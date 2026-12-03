@@ -61,10 +61,14 @@ against, and the noise floor from repeated runs.
   client-streaming `SubmitStream` for the load generator (one stream, many
   orders, acks returned on a server stream). Unary is the end-to-end latency
   measurement; the stream is the throughput measurement.
-- One process per shard. The process owns N books (its symbols) and one
-  matching thread. gRPC completion-queue threads hand orders to the matching
-  thread through a single-producer-per-thread lock-free ring; the matching
-  thread writes acks and trades to an outbound ring consumed by the responders.
+- One process per shard. The process owns the books for its symbols
+  (`symbol % shards == shard`) and matching is single-threaded.
+  **As built in December:** gRPC handler threads serialize on one mutex around
+  the engine; the admitted input sequence and the event log are appended to
+  files, and `replay input.bin` must reproduce `events.bin` byte for byte (the
+  e2e runner checks this after every run). The planned single-producer rings
+  between completion-queue threads and a dedicated matching thread are deferred
+  until measurement shows the mutex, not gRPC itself, is the latency floor.
 - A small gateway process routes by `hash(symbol) % shards`. In quarter 1 the
   load generator can also address shards directly, which is what the
   per-shard numbers use.
@@ -89,8 +93,7 @@ against, and the noise floor from repeated runs.
 |---|---|---|
 | `Price` | `int64_t` ticks | tick size is per-symbol config; 0 means "market" |
 | `Qty` | `int64_t` | lots |
-| `OrderId` | `uint64_t` | assigned by the shard, monotonic per shard |
-| `ClientOrderId` | `uint64_t` | client-supplied, echoed back, not unique-enforced |
+| `OrderId` | `uint64_t` | client-assigned, unique per symbol, 0 reserved; the engine rejects duplicates. This keeps the input file self-contained (a cancel names the id its client chose) and matches FIX ClOrdID / LOBSTER order ids. |
 | `SymbolId` | `uint32_t` | dense index into the shard's book table |
 | `Side` | `enum : uint8_t { Buy, Sell }` | |
 | `TimeInForce` | `enum : uint8_t { GTC, IOC }` | FOK is quarter 2 |
@@ -103,7 +106,7 @@ against, and the noise floor from repeated runs.
 | `NewOrder` (limit) | symbol, side, price, qty, tif, client_id | Match against the opposite side at prices at or better than `price`; rest the remainder if GTC, cancel the remainder if IOC. |
 | `NewOrder` (market) | price = 0 | Match against the opposite side at any price until filled or the book is empty; the remainder is always cancelled (market orders never rest). |
 | `Cancel` | order_id | Remove the resting order. Reject if unknown or already done. |
-| `Replace` | order_id, new_price, new_qty | Cancel-replace. If `new_qty <= filled` reject. Price change or qty increase loses queue position (new order id); qty decrease keeps position and id. |
+| `Replace` | order_id (new), orig_order_id, new_price, new_qty | Cancel-replace with a fresh client id (FIX ClOrdID/OrigClOrdID). If `new_qty <= filled` reject. Same price and qty decrease keeps queue position; any price change or qty increase re-enters as a new aggressive order. Either way the order continues under the new id. |
 
 ### 3.3 Events (outbound, the deterministic log)
 
@@ -165,11 +168,12 @@ measurement is repeated and the spread is reported.
 
 - **First number (this turn): synthetic Poisson order flow.** A generator
   (`tools/gen_flow.py`, seeded) emits a stream for K symbols where orders
-  arrive as a Poisson process, prices are drawn around a random-walking mid
-  with a configurable spread, ~70% of messages are new limit orders, ~25%
-  cancels of live orders, ~5% market orders, with a tunable aggressive
-  fraction so the fill rate is realistic (10 to 20% of limit orders trade).
-  This is flagged in the README as synthetic.
+  arrive as a Poisson process. The generator runs the Python reference book as
+  a shadow book, so cancels and replaces target orders that are really resting
+  and passive prices sit a geometric distance behind the live touch. Mix: 22%
+  cancels, 5% replaces, 2% market orders, the rest limit orders of which 8%
+  price through the spread and 5% are IOC; about 11% of orders trade. This is
+  flagged in the README as synthetic.
 - **Target: real order flow.** LOBSTER sample files (NASDAQ ITCH reconstruction,
   free samples for a few symbols and days) or a Binance L3 capture. The replay
   tool reads a common binary format; a converter per source is the only

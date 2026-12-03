@@ -136,8 +136,9 @@ template <class Eng>
 RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latency,
                    EventSink& sink) {
   Eng eng(symbols);
-  // Pre-touch the event buffer so first-touch page faults are not timed.
-  sink.clear();
+  // Fresh sink per run (sequence numbers restart at 1), with the event buffer
+  // pre-touched so first-touch page faults are not timed.
+  sink = EventSink{};
   sink.events.assign(msgs.size() * 2, Event{});
   sink.clear();
   RunResult r;

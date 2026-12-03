@@ -1,0 +1,10 @@
+# kind cluster with the three shard ports mapped to the host so loadgen on the
+# Mac can reach exchange-0/1/2 at 127.0.0.1:50051/50052/50053 via NodePorts.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - {containerPort: 30051, hostPort: 50051}
+      - {containerPort: 30052, hostPort: 50052}
+      - {containerPort: 30053, hostPort: 50053}

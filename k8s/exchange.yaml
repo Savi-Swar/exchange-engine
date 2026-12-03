@@ -1,0 +1,52 @@
+# Three shard pods as a StatefulSet. Pod ordinal = shard index; the container
+# reads it from the hostname (exchange-N). Clients route symbol s to
+# exchange-{s % 3}.exchange:50051 through the headless service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: exchange
+  labels: {app: exchange}
+spec:
+  clusterIP: None
+  selector: {app: exchange}
+  ports:
+    - {name: grpc, port: 50051, targetPort: 50051}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: exchange
+spec:
+  serviceName: exchange
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: {app: exchange}
+  template:
+    metadata:
+      labels: {app: exchange}
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: shard
+          image: exchange-engine:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - exec exchange_server --port 50051 --shard "${HOSTNAME##*-}" --shards 3 --symbols 24 --log-dir /data
+          ports:
+            - {name: grpc, containerPort: 50051}
+          resources:
+            requests: {cpu: "1", memory: 512Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          readinessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 2
+          livenessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          emptyDir: {}

@@ -1,0 +1,46 @@
+find_package(Protobuf CONFIG QUIET)
+if(NOT Protobuf_FOUND)
+  find_package(Protobuf REQUIRED)
+endif()
+find_package(gRPC CONFIG REQUIRED)
+find_package(Threads REQUIRED)
+
+set(PROTO_SRC ${CMAKE_SOURCE_DIR}/proto/exchange.proto)
+set(GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/gen)
+file(MAKE_DIRECTORY ${GEN_DIR})
+set(GEN_SRCS ${GEN_DIR}/exchange.pb.cc ${GEN_DIR}/exchange.grpc.pb.cc)
+set(GEN_HDRS ${GEN_DIR}/exchange.pb.h ${GEN_DIR}/exchange.grpc.pb.h)
+
+if(TARGET protobuf::protoc)
+  set(PROTOC $<TARGET_FILE:protobuf::protoc>)
+else()
+  set(PROTOC ${Protobuf_PROTOC_EXECUTABLE})
+endif()
+if(TARGET gRPC::grpc_cpp_plugin)
+  set(GRPC_PLUGIN $<TARGET_FILE:gRPC::grpc_cpp_plugin>)
+else()
+  find_program(GRPC_PLUGIN grpc_cpp_plugin REQUIRED)
+endif()
+
+add_custom_command(
+  OUTPUT ${GEN_SRCS} ${GEN_HDRS}
+  COMMAND ${PROTOC}
+          --proto_path=${CMAKE_SOURCE_DIR}/proto
+          --cpp_out=${GEN_DIR}
+          --grpc_out=${GEN_DIR}
+          --plugin=protoc-gen-grpc=${GRPC_PLUGIN}
+          ${PROTO_SRC}
+  DEPENDS ${PROTO_SRC}
+  COMMENT "protoc exchange.proto")
+
+add_library(exchange_proto STATIC ${GEN_SRCS})
+target_include_directories(exchange_proto SYSTEM PUBLIC ${GEN_DIR})
+target_link_libraries(exchange_proto PUBLIC gRPC::grpc++ protobuf::libprotobuf)
+# Generated code is not ours to keep warning-clean.
+target_compile_options(exchange_proto PRIVATE -w)
+
+add_executable(exchange_server server_main.cpp)
+target_link_libraries(exchange_server PRIVATE exchange exchange_proto gRPC::grpc++_reflection Threads::Threads)
+
+add_executable(loadgen loadgen_main.cpp)
+target_link_libraries(loadgen PRIVATE exchange exchange_proto Threads::Threads)

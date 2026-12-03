@@ -1,0 +1,342 @@
+// loadgen: replays a Message file against N shard servers over gRPC and measures
+// client-observed latency.
+//
+//   loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N]
+//           [--mode unary|stream] [--warmup W] [--json out.json]
+//
+// Routing: symbol s goes to targets[s % N]. One thread per symbol, so the
+// per-symbol order of messages (new before its cancel) is preserved; threads
+// for different symbols run concurrently. Each thread has its own channel.
+//
+// Pacing is open loop: message i of a thread has an intended send time
+// start + i / thread_rate. Two latencies are recorded per message:
+//   rtt           = response received - request sent (service time)
+//   response_time = response received - intended send time (what a client at
+//                   that offered rate actually experiences; immune to
+//                   coordinated omission)
+#include <grpcpp/grpcpp.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "exchange.grpc.pb.h"
+#include "exchange/histogram.h"
+#include "exchange/types.h"
+
+using namespace exchange;
+namespace xv1 = exchange::v1;
+using Clock = std::chrono::steady_clock;
+
+namespace {
+
+struct Args {
+  std::vector<std::string> targets;
+  std::string input;
+  std::string json;
+  std::string mode = "unary";
+  double rate = 0;  // total msgs/s; 0 = closed loop (as fast as responses come back)
+  size_t count = 0;
+  size_t warmup = 0;
+};
+
+[[noreturn]] void usage() {
+  std::fprintf(stderr,
+               "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
+               "[--mode unary|stream] [--warmup W] [--json out.json]\n");
+  std::exit(2);
+}
+
+Args parse(int argc, char** argv) {
+  Args a;
+  for (int i = 1; i < argc; ++i) {
+    std::string s = argv[i];
+    auto next = [&] {
+      if (i + 1 >= argc) usage();
+      return std::string(argv[++i]);
+    };
+    if (s == "--targets") {
+      std::string t = next();
+      size_t pos = 0;
+      while (pos <= t.size()) {
+        size_t c = t.find(',', pos);
+        if (c == std::string::npos) c = t.size();
+        a.targets.push_back(t.substr(pos, c - pos));
+        pos = c + 1;
+      }
+    } else if (s == "--input")
+      a.input = next();
+    else if (s == "--json")
+      a.json = next();
+    else if (s == "--mode")
+      a.mode = next();
+    else if (s == "--rate")
+      a.rate = std::atof(next().c_str());
+    else if (s == "--count")
+      a.count = static_cast<size_t>(std::atol(next().c_str()));
+    else if (s == "--warmup")
+      a.warmup = static_cast<size_t>(std::atol(next().c_str()));
+    else
+      usage();
+  }
+  if (a.targets.empty() || a.input.empty()) usage();
+  if (a.mode != "unary" && a.mode != "stream") usage();
+  return a;
+}
+
+std::vector<Message> read_input(const std::string& path, size_t count) {
+  std::ifstream f(path, std::ios::binary | std::ios::ate);
+  if (!f) {
+    std::fprintf(stderr, "cannot open %s\n", path.c_str());
+    std::exit(1);
+  }
+  auto size = static_cast<size_t>(f.tellg());
+  size_t n = size / sizeof(Message);
+  if (count && count < n) n = count;
+  std::vector<Message> msgs(n);
+  f.seekg(0);
+  f.read(reinterpret_cast<char*>(msgs.data()), static_cast<std::streamsize>(n * sizeof(Message)));
+  return msgs;
+}
+
+void fill(const Message& m, xv1::OrderRequest* r) {
+  r->set_kind(static_cast<xv1::OrderRequest_Kind>(m.kind));
+  r->set_side(static_cast<xv1::OrderRequest_Side>(m.side));
+  r->set_tif(static_cast<xv1::OrderRequest_Tif>(m.tif));
+  r->set_symbol(m.symbol);
+  r->set_order_id(m.order_id);
+  r->set_orig_order_id(m.orig_order_id);
+  r->set_account(m.account);
+  r->set_price(m.price);
+  r->set_qty(m.qty);
+}
+
+struct Stats {
+  LatencyHistogram rtt;
+  LatencyHistogram response;
+  uint64_t sent = 0;
+  uint64_t errors = 0;
+  uint64_t events = 0;
+  uint64_t trades = 0;
+  uint64_t rejects = 0;
+  uint64_t late_ns_max = 0;  // how far behind schedule the thread fell at worst
+
+  void merge(const Stats& o) {
+    rtt.merge(o.rtt);
+    response.merge(o.response);
+    sent += o.sent;
+    errors += o.errors;
+    events += o.events;
+    trades += o.trades;
+    rejects += o.rejects;
+    late_ns_max = std::max(late_ns_max, o.late_ns_max);
+  }
+};
+
+void account(Stats& st, const xv1::OrderResponse& resp, bool record, Clock::time_point intended,
+             Clock::time_point sent_at, Clock::time_point got) {
+  if (!record) return;
+  st.rtt.record(static_cast<uint64_t>((got - sent_at).count()));
+  auto rt = got - intended;
+  st.response.record(rt.count() > 0 ? static_cast<uint64_t>(rt.count()) : 0);
+  st.events += static_cast<uint64_t>(resp.events_size());
+  for (const auto& e : resp.events()) {
+    st.trades += e.type() == static_cast<uint32_t>(EventType::Trade);
+    st.rejects += e.type() == static_cast<uint32_t>(EventType::Rejected);
+  }
+}
+
+void wait_until(Clock::time_point t) {
+  auto now = Clock::now();
+  if (t - now > std::chrono::microseconds(150))
+    std::this_thread::sleep_until(t - std::chrono::microseconds(100));
+  while (Clock::now() < t) {
+  }
+}
+
+std::shared_ptr<grpc::Channel> make_channel(const std::string& target, int id) {
+  grpc::ChannelArguments ch;
+  ch.SetInt("exchange.loadgen.thread", id);  // distinct arg => distinct connection
+  ch.SetInt(GRPC_ARG_USE_LOCAL_SUBCHANNEL_POOL, 1);
+  return grpc::CreateCustomChannel(target, grpc::InsecureChannelCredentials(), ch);
+}
+
+// One worker = one symbol's messages against one target.
+void run_unary(const std::vector<const Message*>& msgs, const std::string& target, int id,
+               double rate, size_t warmup, Clock::time_point start, Stats& out) {
+  auto stub = xv1::Exchange::NewStub(make_channel(target, id));
+  xv1::OrderRequest req;
+  xv1::OrderResponse resp;
+  Stats st;
+  for (size_t i = 0; i < msgs.size(); ++i) {
+    Clock::time_point intended =
+        rate > 0 ? start + std::chrono::nanoseconds(static_cast<int64_t>(
+                               static_cast<double>(i) * 1e9 / rate))
+                 : Clock::now();
+    if (rate > 0) wait_until(intended);
+    req.Clear();
+    fill(*msgs[i], &req);
+    auto sent_at = Clock::now();
+    if (sent_at > intended)
+      st.late_ns_max =
+          std::max(st.late_ns_max, static_cast<uint64_t>((sent_at - intended).count()));
+    grpc::ClientContext ctx;
+    ctx.set_wait_for_ready(true);
+    resp.Clear();
+    grpc::Status s = stub->Submit(&ctx, req, &resp);
+    auto got = Clock::now();
+    ++st.sent;
+    if (!s.ok()) {
+      ++st.errors;
+      continue;
+    }
+    account(st, resp, i >= warmup, intended, sent_at, got);
+  }
+  out = st;
+}
+
+void run_stream(const std::vector<const Message*>& msgs, const std::string& target, int id,
+                double rate, size_t warmup, Clock::time_point start, Stats& out) {
+  auto stub = xv1::Exchange::NewStub(make_channel(target, id));
+  grpc::ClientContext ctx;
+  ctx.set_wait_for_ready(true);
+  auto stream = stub->SubmitStream(&ctx);
+  Stats st;
+  // Responses come back in request order; the reader indexes into these.
+  std::vector<Clock::time_point> intended(msgs.size()), sent_at(msgs.size());
+  std::thread reader([&] {
+    xv1::OrderResponse resp;
+    size_t i = 0;
+    while (stream->Read(&resp)) {
+      auto got = Clock::now();
+      if (i < msgs.size()) account(st, resp, i >= warmup, intended[i], sent_at[i], got);
+      ++i;
+    }
+  });
+  xv1::OrderRequest req;
+  for (size_t i = 0; i < msgs.size(); ++i) {
+    intended[i] = rate > 0 ? start + std::chrono::nanoseconds(static_cast<int64_t>(
+                                         static_cast<double>(i) * 1e9 / rate))
+                           : Clock::now();
+    if (rate > 0) wait_until(intended[i]);
+    req.Clear();
+    fill(*msgs[i], &req);
+    sent_at[i] = Clock::now();
+    if (sent_at[i] > intended[i])
+      st.late_ns_max =
+          std::max(st.late_ns_max, static_cast<uint64_t>((sent_at[i] - intended[i]).count()));
+    ++st.sent;
+    if (!stream->Write(req)) {
+      st.errors += msgs.size() - i;
+      break;
+    }
+  }
+  stream->WritesDone();
+  reader.join();
+  grpc::Status s = stream->Finish();
+  if (!s.ok()) ++st.errors;
+  out = st;
+}
+
+std::string pct(const LatencyHistogram& h, const char* name) {
+  char buf[256];
+  std::snprintf(buf, sizeof buf,
+                "    \"%s\": {\"p50_ns\": %llu, \"p90_ns\": %llu, \"p99_ns\": %llu, "
+                "\"p999_ns\": %llu, \"max_ns\": %llu, \"mean_ns\": %.1f, \"count\": %llu}",
+                name, static_cast<unsigned long long>(h.percentile(50)),
+                static_cast<unsigned long long>(h.percentile(90)),
+                static_cast<unsigned long long>(h.percentile(99)),
+                static_cast<unsigned long long>(h.percentile(99.9)),
+                static_cast<unsigned long long>(h.max()), h.mean(),
+                static_cast<unsigned long long>(h.count()));
+  return buf;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  Args a = parse(argc, argv);
+  std::vector<Message> msgs = read_input(a.input, a.count);
+  // Group by symbol, preserving order within each symbol.
+  std::map<SymbolId, std::vector<const Message*>> by_symbol;
+  for (const Message& m : msgs) by_symbol[m.symbol].push_back(&m);
+  size_t workers = by_symbol.size();
+  double per_thread_rate = a.rate > 0 ? a.rate / static_cast<double>(workers) : 0;
+  size_t per_thread_warmup = a.warmup / std::max<size_t>(workers, 1);
+
+  std::fprintf(stderr, "loadgen: %zu messages, %zu symbols -> %zu worker threads, %zu targets, "
+               "mode %s, offered rate %.0f msgs/s\n",
+               msgs.size(), workers, workers, a.targets.size(), a.mode.c_str(), a.rate);
+
+  std::vector<Stats> stats(workers);
+  std::vector<std::thread> threads;
+  auto start = Clock::now() + std::chrono::milliseconds(300);  // let channels connect
+  int id = 0;
+  for (auto& [sym, list] : by_symbol) {
+    const std::string& target = a.targets[sym % a.targets.size()];
+    Stats& st = stats[static_cast<size_t>(id)];
+    if (a.mode == "unary")
+      threads.emplace_back(run_unary, std::cref(list), std::cref(target), id, per_thread_rate,
+                           per_thread_warmup, start, std::ref(st));
+    else
+      threads.emplace_back(run_stream, std::cref(list), std::cref(target), id, per_thread_rate,
+                           per_thread_warmup, start, std::ref(st));
+    ++id;
+  }
+  for (auto& t : threads) t.join();
+  auto end = Clock::now();
+  double seconds = std::chrono::duration<double>(end - start).count();
+
+  Stats total;
+  for (const Stats& s : stats) total.merge(s);
+  double achieved = static_cast<double>(total.sent) / seconds;
+
+  std::string json = "{\n";
+  json += "  \"mode\": \"" + a.mode + "\",\n";
+  json += "  \"targets\": " + std::to_string(a.targets.size()) + ",\n";
+  json += "  \"workers\": " + std::to_string(workers) + ",\n";
+  json += "  \"messages\": " + std::to_string(total.sent) + ",\n";
+  json += "  \"warmup\": " + std::to_string(a.warmup) + ",\n";
+  json += "  \"offered_rate\": " + std::to_string(a.rate) + ",\n";
+  json += "  \"achieved_rate\": " + std::to_string(achieved) + ",\n";
+  json += "  \"seconds\": " + std::to_string(seconds) + ",\n";
+  json += "  \"errors\": " + std::to_string(total.errors) + ",\n";
+  json += "  \"events\": " + std::to_string(total.events) + ",\n";
+  json += "  \"trades\": " + std::to_string(total.trades) + ",\n";
+  json += "  \"rejects\": " + std::to_string(total.rejects) + ",\n";
+  json += "  \"max_behind_schedule_ns\": " + std::to_string(total.late_ns_max) + ",\n";
+  json += pct(total.rtt, "rtt") + ",\n";
+  json += pct(total.response, "response_time") + "\n";
+  json += "}\n";
+
+  std::fprintf(stderr,
+               "sent %llu in %.2f s = %.0f msgs/s (offered %.0f), errors %llu, rejects %llu, "
+               "trades %llu\n  rtt      p50 %llu p99 %llu p99.9 %llu max %llu ns\n  response "
+               "p50 %llu p99 %llu p99.9 %llu max %llu ns\n",
+               static_cast<unsigned long long>(total.sent), seconds, achieved, a.rate,
+               static_cast<unsigned long long>(total.errors),
+               static_cast<unsigned long long>(total.rejects),
+               static_cast<unsigned long long>(total.trades),
+               static_cast<unsigned long long>(total.rtt.percentile(50)),
+               static_cast<unsigned long long>(total.rtt.percentile(99)),
+               static_cast<unsigned long long>(total.rtt.percentile(99.9)),
+               static_cast<unsigned long long>(total.rtt.max()),
+               static_cast<unsigned long long>(total.response.percentile(50)),
+               static_cast<unsigned long long>(total.response.percentile(99)),
+               static_cast<unsigned long long>(total.response.percentile(99.9)),
+               static_cast<unsigned long long>(total.response.max()));
+  if (!a.json.empty()) {
+    std::ofstream f(a.json);
+    f << json;
+  } else {
+    std::fputs(json.c_str(), stdout);
+  }
+  return total.errors ? 1 : 0;
+}

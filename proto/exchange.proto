@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package exchange.v1;
+
+// One shard of the exchange. Clients route by symbol: symbol % shards == shard.
+service Exchange {
+  // One message in, the events it produced out. The end-to-end latency metric.
+  rpc Submit(OrderRequest) returns (OrderResponse);
+  // Many messages per stream; one OrderResponse per request, in order.
+  rpc SubmitStream(stream OrderRequest) returns (stream OrderResponse);
+  // Shard identity and counters, for health checks and the load generator.
+  rpc Info(InfoRequest) returns (InfoResponse);
+}
+
+message OrderRequest {
+  enum Kind { NEW = 0; CANCEL = 1; REPLACE = 2; }
+  enum Side { BUY = 0; SELL = 1; }
+  enum Tif { GTC = 0; IOC = 1; }
+  Kind kind = 1;
+  Side side = 2;
+  Tif tif = 3;
+  uint32 symbol = 4;
+  uint64 order_id = 5;
+  uint64 orig_order_id = 6;
+  uint32 account = 7;
+  int64 price = 8;  // 0 = market on NEW
+  int64 qty = 9;
+  uint64 client_tag = 10;  // echoed back unchanged; the load generator puts a timestamp here
+}
+
+message Event {
+  uint32 type = 1;  // exchange::EventType
+  uint32 aux = 2;   // side / reject reason / cancel reason
+  uint32 symbol = 3;
+  uint64 seq = 4;
+  uint64 id1 = 5;
+  uint64 id2 = 6;
+  int64 price = 7;
+  int64 qty = 8;
+}
+
+message OrderResponse {
+  repeated Event events = 1;
+  uint64 client_tag = 2;
+}
+
+message InfoRequest {}
+
+message InfoResponse {
+  uint32 shard = 1;
+  uint32 shards = 2;
+  uint32 symbols = 3;
+  uint64 messages = 4;
+  uint64 events = 5;
+  uint64 last_seq = 6;
+}

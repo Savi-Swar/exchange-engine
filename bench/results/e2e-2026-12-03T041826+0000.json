@@ -1,0 +1,98 @@
+{
+  "timestamp_utc": "2026-12-03T04:18:26+00:00",
+  "commit": "8dac674",
+  "machine": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.16",
+    "load_avg_1m": 49.8,
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memory_gb": 16
+  },
+  "shards": 3,
+  "symbols": 24,
+  "mode": "unary",
+  "book": "fast",
+  "rate": 150000.0,
+  "repeat": 1,
+  "targets": null,
+  "input": {
+    "name": "flow_600k_24sym.bin",
+    "messages": 600000,
+    "sha256": "7eb60c4ad82325a1d9f8b5735359f7883a2fef6f043db43088aee97ee2eac23d",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+  },
+  "summary": {
+    "achieved_rate_median": 3443.498496,
+    "rtt_p50_ns": 2228224,
+    "rtt_p99_ns": 100663296,
+    "rtt_p999_ns": 301989888,
+    "rtt_max_ns": 640075042,
+    "response_p50_ns": 30064771072,
+    "response_p99_ns": 81604378624,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+  },
+  "runs": [
+    {
+      "loadgen": {
+        "mode": "unary",
+        "targets": 3,
+        "workers": 24,
+        "messages": 300000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 3443.498496,
+        "seconds": 87.1207,
+        "errors": 0,
+        "events": 320492,
+        "trades": 40901,
+        "rejects": 0,
+        "max_behind_schedule_ns": 85120907625,
+        "rtt": {
+          "p50_ns": 2228224,
+          "p90_ns": 12582912,
+          "p99_ns": 100663296,
+          "p999_ns": 301989888,
+          "max_ns": 640075042,
+          "mean_ns": 7368932.1,
+          "count": 270000
+        },
+        "response_time": {
+          "p50_ns": 30064771072,
+          "p90_ns": 77309411328,
+          "p99_ns": 81604378624,
+          "p999_ns": 81604378624,
+          "max_ns": 85121139958,
+          "mean_ns": 38709747788.8,
+          "count": 270000
+        }
+      },
+      "shard_logs": [
+        {
+          "shard": 0,
+          "messages": 99737,
+          "events": 118462,
+          "events_sha256": "0942ccc604affe70a5d5e3be69abf13701a9c3024cb678fa64c7ab9d4d7da370",
+          "reproduced": true
+        },
+        {
+          "shard": 1,
+          "messages": 100059,
+          "events": 118671,
+          "events_sha256": "f823ebe8243ce615773bce3807ec136726dbd36cd65e361c5f9a21319063693f",
+          "reproduced": true
+        },
+        {
+          "shard": 2,
+          "messages": 100204,
+          "events": 118792,
+          "events_sha256": "4d1558b44045f73dcd577aa9878b6d5ef47c9c2302e73b1ead1fc2bb6b1189b1",
+          "reproduced": true
+        }
+      ]
+    }
+  ]
+}

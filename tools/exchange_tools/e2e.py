@@ -1,0 +1,287 @@
+"""End-to-end benchmark: N shard servers + loadgen over gRPC on localhost.
+
+    uv run e2e --build-dir ../build --input ../bench/flow_600k_24sym.bin \
+        --shards 3 --symbols 24 --rate 150000 --repeat 3 --update-readme ../README.md
+
+Per repetition: start the shard processes with log dirs, wait for the ports,
+run loadgen, SIGTERM the shards, then replay each shard's admitted input log
+and require its event log to be reproduced byte for byte. Results go to
+bench/results/e2e-<utc-timestamp>.json and the README block between
+<!-- e2e:start --> and <!-- e2e:end -->.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import signal
+import socket
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from exchange_tools.bench import fmt_ns, git_commit, machine_info, sha256
+
+
+def wait_port(port: int, timeout: float = 10.0) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        with socket.socket() as s:
+            s.settimeout(0.2)
+            try:
+                s.connect(("127.0.0.1", port))
+                return
+            except OSError:
+                time.sleep(0.05)
+    raise SystemExit(f"port {port} not ready after {timeout}s")
+
+
+def start_shards(server: Path, shards: int, symbols: int, base_port: int, logroot: Path, book: str):
+    procs = []
+    for i in range(shards):
+        d = logroot / f"shard{i}"
+        d.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            str(server),
+            "--port",
+            str(base_port + i),
+            "--shard",
+            str(i),
+            "--shards",
+            str(shards),
+            "--symbols",
+            str(symbols),
+            "--log-dir",
+            str(d),
+            "--book",
+            book,
+        ]
+        procs.append(subprocess.Popen(cmd, stderr=subprocess.DEVNULL))
+    for i in range(shards):
+        wait_port(base_port + i)
+    return procs
+
+
+def stop_shards(procs) -> None:
+    for p in procs:
+        p.send_signal(signal.SIGTERM)
+    for p in procs:
+        p.wait(timeout=15)
+
+
+def check_logs(replay: Path, logroot: Path, shards: int, symbols: int) -> list[dict]:
+    out = []
+    for i in range(shards):
+        d = logroot / f"shard{i}"
+        inp, ev, rep = d / "input.bin", d / "events.bin", d / "replayed.bin"
+        subprocess.run(
+            [str(replay), str(inp), "--symbols", str(symbols), "--out", str(rep), "--warmup", "0"],
+            check=True,
+            capture_output=True,
+        )
+        out.append(
+            {
+                "shard": i,
+                "messages": inp.stat().st_size // 48,
+                "events": ev.stat().st_size // 48,
+                "events_sha256": sha256(ev),
+                "reproduced": ev.read_bytes() == rep.read_bytes(),
+            }
+        )
+    return out
+
+
+def run_loadgen(loadgen: Path, targets: list[str], a, tmp: Path) -> dict:
+    js = tmp / "loadgen.json"
+    cmd = [
+        str(loadgen),
+        "--targets",
+        ",".join(targets),
+        "--input",
+        str(a.input),
+        "--rate",
+        str(a.rate),
+        "--mode",
+        a.mode,
+        "--warmup",
+        str(a.warmup),
+        "--json",
+        str(js),
+    ]
+    if a.count:
+        cmd += ["--count", str(a.count)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    print(r.stderr, file=sys.stderr, end="")
+    if r.returncode not in (0, 1):
+        raise SystemExit(f"loadgen failed: {r.stderr}")
+    return json.loads(js.read_text())
+
+
+def med(runs: list[dict], *path):
+    vals = []
+    for r in runs:
+        v = r
+        for k in path:
+            v = v[k]
+        vals.append(v)
+    return statistics.median(vals)
+
+
+def markdown(result: dict) -> str:
+    m = result["machine"]
+    s = result["summary"]
+    load = m.get("load_avg_1m")
+    cores = m.get("cores") or 1
+    cond = f" Load average at start: {load}." if load is not None else ""
+    if load is not None and load > cores:
+        cond += f" **Above the {cores} cores: other work was running; lower bound only.**"
+    lines = [
+        f"Measured {result['timestamp_utc'][:10]} at commit `{result['commit']}` on "
+        f"{m.get('cpu', '?')} ({m.get('cores', '?')} cores), {m.get('platform', '')}.{cond}",
+        "",
+        f"{result['shards']} shard process(es) and the load generator on the same machine, "
+        f"localhost TCP, gRPC {result['mode']} RPCs, one client thread per symbol "
+        f"({result['symbols']} symbols). Input `{result['input']['name']}`, "
+        f"**{result['input']['kind']}**. Median of {result['repeat']} run(s); shards restart "
+        "between runs. RTT is request-to-response; response time is measured from the "
+        "intended (paced) send time, so it includes queueing when the offered rate is not met.",
+        "",
+        "| Shards | Offered (msgs/s) | Achieved | RTT p50 | RTT p99 | RTT p99.9 | RTT max "
+        "| Response p99 | Errors | Rejects | Shard logs reproduced by replay |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| "
+        + " | ".join(
+            [
+                str(result["shards"]),
+                f"{result['rate']:,.0f}",
+                f"{s['achieved_rate_median']:,.0f}",
+                fmt_ns(s["rtt_p50_ns"]),
+                fmt_ns(s["rtt_p99_ns"]),
+                fmt_ns(s["rtt_p999_ns"]),
+                fmt_ns(s["rtt_max_ns"]),
+                fmt_ns(s["response_p99_ns"]),
+                str(s["errors"]),
+                str(s["rejects"]),
+                f"{s['logs_reproduced']}/{s['logs_total']}",
+            ]
+        )
+        + " |",
+    ]
+    return "\n".join(lines)
+
+
+def update_readme(readme: Path, table: str) -> None:
+    start, end = "<!-- e2e:start -->", "<!-- e2e:end -->"
+    text = readme.read_text()
+    if start not in text or end not in text:
+        raise SystemExit(f"{readme} lacks {start}/{end} markers")
+    pre, rest = text.split(start, 1)
+    _, post = rest.split(end, 1)
+    readme.write_text(f"{pre}{start}\n{table}\n{end}{post}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--build-dir", type=Path, default=Path(__file__).resolve().parents[2] / "build")
+    ap.add_argument("--input", type=Path, required=True)
+    ap.add_argument("--kind", default="synthetic Poisson flow (tools/exchange_tools/gen_flow.py)")
+    ap.add_argument("--shards", type=int, default=3)
+    ap.add_argument("--symbols", type=int, default=24)
+    ap.add_argument("--rate", type=float, default=150000)
+    ap.add_argument("--count", type=int, default=0)
+    ap.add_argument("--warmup", type=int, default=30000)
+    ap.add_argument("--mode", choices=["unary", "stream"], default="unary")
+    ap.add_argument("--book", choices=["fast", "map"], default="fast")
+    ap.add_argument("--repeat", type=int, default=3)
+    ap.add_argument("--base-port", type=int, default=50051)
+    ap.add_argument(
+        "--targets", help="comma-separated; skip launching shards (e.g. a kind cluster)"
+    )
+    ap.add_argument(
+        "--results-dir",
+        type=Path,
+        default=Path(__file__).resolve().parents[2] / "bench" / "results",
+    )
+    ap.add_argument("--update-readme", type=Path)
+    a = ap.parse_args(argv)
+
+    server = a.build_dir / "src" / "server" / "exchange_server"
+    loadgen = a.build_dir / "src" / "server" / "loadgen"
+    replay = a.build_dir / "src" / "replay" / "replay"
+    for b in (loadgen, replay) + (() if a.targets else (server,)):
+        if not b.is_file():
+            raise SystemExit(f"missing {b}; build with -DEXCHANGE_BUILD_GRPC=ON")
+    repo = Path(__file__).resolve().parents[2]
+    runs = []
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        for rep in range(a.repeat):
+            logroot = tmp / f"run{rep}"
+            procs = None
+            if a.targets:
+                targets = a.targets.split(",")
+            else:
+                procs = start_shards(server, a.shards, a.symbols, a.base_port, logroot, a.book)
+                targets = [f"127.0.0.1:{a.base_port + i}" for i in range(a.shards)]
+            print(f"[run {rep}] loadgen -> {targets}", file=sys.stderr)
+            lg = run_loadgen(loadgen, targets, a, tmp)
+            logs = []
+            if procs is not None:
+                stop_shards(procs)
+                logs = check_logs(replay, logroot, a.shards, a.symbols)
+            runs.append({"loadgen": lg, "shard_logs": logs})
+
+    summary = {
+        "achieved_rate_median": med(runs, "loadgen", "achieved_rate"),
+        "rtt_p50_ns": med(runs, "loadgen", "rtt", "p50_ns"),
+        "rtt_p99_ns": med(runs, "loadgen", "rtt", "p99_ns"),
+        "rtt_p999_ns": med(runs, "loadgen", "rtt", "p999_ns"),
+        "rtt_max_ns": med(runs, "loadgen", "rtt", "max_ns"),
+        "response_p50_ns": med(runs, "loadgen", "response_time", "p50_ns"),
+        "response_p99_ns": med(runs, "loadgen", "response_time", "p99_ns"),
+        "errors": sum(r["loadgen"]["errors"] for r in runs),
+        "rejects": sum(r["loadgen"]["rejects"] for r in runs),
+        "logs_reproduced": sum(x["reproduced"] for r in runs for x in r["shard_logs"]),
+        "logs_total": sum(len(r["shard_logs"]) for r in runs),
+    }
+    result = {
+        "timestamp_utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "commit": git_commit(repo),
+        "machine": machine_info(),
+        "shards": a.shards,
+        "symbols": a.symbols,
+        "mode": a.mode,
+        "book": a.book,
+        "rate": a.rate,
+        "repeat": a.repeat,
+        "targets": a.targets,
+        "input": {
+            "name": a.input.name,
+            "messages": a.input.stat().st_size // 48,
+            "sha256": sha256(a.input),
+            "kind": a.kind,
+        },
+        "summary": summary,
+        "runs": runs,
+    }
+    a.results_dir.mkdir(parents=True, exist_ok=True)
+    out = a.results_dir / ("e2e-" + result["timestamp_utc"].replace(":", "") + ".json")
+    out.write_text(json.dumps(result, indent=2) + "\n")
+    table = markdown(result)
+    print(table)
+    print(f"\nwrote {out}", file=sys.stderr)
+    if a.update_readme:
+        update_readme(a.update_readme, table)
+    return (
+        0 if summary["errors"] == 0 and summary["logs_reproduced"] == summary["logs_total"] else 1
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

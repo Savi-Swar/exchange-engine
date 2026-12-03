@@ -12,6 +12,7 @@ dependencies = [
 gen-flow = "exchange_tools.gen_flow:main"
 refbook = "exchange_tools.refbook:main"
 bench = "exchange_tools.bench:main"
+e2e = "exchange_tools.e2e:main"
 
 [dependency-groups]
 dev = [

@@ -67,3 +67,28 @@ jobs:
           want=$(cat fixtures/flow_20k.events.sha256)
           ./build/src/replay/replay fixtures/flow_20k.bin --book fast --out /tmp/events.bin >/dev/null
           echo "$want  /tmp/events.bin" | sha256sum -c -
+
+  grpc-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Configure with gRPC
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+      - run: cmake --build build
+      - name: End-to-end smoke (1 shard, 20k messages) and log determinism
+        run: |
+          mkdir -p /tmp/shard0
+          ./build/src/server/exchange_server --port 50051 --shards 1 --symbols 2 --log-dir /tmp/shard0 &
+          sleep 1
+          ./build/src/server/loadgen --targets 127.0.0.1:50051 --input fixtures/flow_20k.bin --rate 20000 --json /tmp/lg.json
+          kill -TERM %1; wait
+          ./build/src/replay/replay /tmp/shard0/input.bin --symbols 2 --out /tmp/replayed.bin >/dev/null
+          cmp /tmp/shard0/events.bin /tmp/replayed.bin && echo "event log reproduced by replay"
+          cat /tmp/lg.json
+      - name: Docker image builds
+        run: docker build -t exchange-engine:ci .
