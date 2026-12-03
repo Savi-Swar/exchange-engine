@@ -7,8 +7,8 @@
 //
 // Scope (quarter 3 of the roadmap, started early): leader election, log
 // replication, commit, follower catch-up, term handling, persistent-state
-// hooks. Not yet: snapshots/log compaction, membership changes, pre-vote,
-// leadership transfer.
+// hooks, pre-vote (thesis section 9.6). Not yet: snapshots/log compaction,
+// membership changes, leadership transfer.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,11 @@ enum class MsgType : uint8_t {
   RequestVoteResp,
   AppendEntries,
   AppendEntriesResp,
+  // Pre-vote: same fields as RequestVote, but `term` is the term the sender
+  // would campaign in and nobody persists anything. Appended last so the
+  // numeric values of the first four (on the wire as uint32) never change.
+  PreVote,
+  PreVoteResp,
 };
 
 struct Message {
@@ -62,6 +67,11 @@ struct Config {
   uint32_t election_timeout_max = 20;
   uint32_t heartbeat_interval = 3;
   size_t max_entries_per_append = 64;
+  // A timed-out follower first asks for pre-votes and only bumps its term
+  // once a quorum would vote for it. Peers refuse while they still hear from
+  // a leader, so a node that was partitioned or restarted cannot depose a
+  // healthy leader by arriving with an inflated term.
+  bool pre_vote = true;
 };
 
 // What must survive a crash. The host persists this when persist_dirty() is
@@ -111,6 +121,8 @@ class Node {
   size_t quorum() const { return (peers_.size() + 1) / 2 + 1; }
   void become_follower(Term t, std::optional<NodeId> leader);
   void become_candidate();
+  void start_pre_vote();
+  void handle_vote_request(const Message& m, bool pre);
   void become_leader();
   void reset_election_timer();
   void send_append(NodeId to, bool heartbeat);
@@ -136,6 +148,7 @@ class Node {
   uint32_t ticks_since_heartbeat_ = 0;
   size_t votes_ = 0;
   std::vector<NodeId> voters_;
+  bool pre_voting_ = false;  // follower collecting pre-votes for term + 1
 
   // Leader state, indexed like peers_.
   std::vector<Index> next_index_;

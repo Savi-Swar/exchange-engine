@@ -29,6 +29,7 @@ void Node::restore(PersistentState s) {
   last_applied_ = 0;
   votes_ = 0;
   voters_.clear();
+  pre_voting_ = false;
   ticks_since_heard_ = 0;
   out_.clear();
   reset_election_timer();
@@ -50,10 +51,32 @@ void Node::become_follower(Term t, std::optional<NodeId> leader) {
   leader_ = leader;
   votes_ = 0;
   voters_.clear();
+  pre_voting_ = false;
   reset_election_timer();
 }
 
+void Node::start_pre_vote() {
+  // Nothing here is persisted: the term, vote and log stay as they are.
+  pre_voting_ = true;
+  leader_.reset();
+  votes_ = 1;
+  voters_.assign(1, id_);
+  reset_election_timer();
+  for (NodeId p : peers_) {
+    Message m;
+    m.type = MsgType::PreVote;
+    m.from = id_;
+    m.to = p;
+    m.term = ps_.current_term + 1;
+    m.last_log_index = last_log_index();
+    m.last_log_term = last_log_term();
+    out_.push_back(std::move(m));
+  }
+  if (votes_ >= quorum()) become_candidate();  // single-node cluster
+}
+
 void Node::become_candidate() {
+  pre_voting_ = false;
   role_ = Role::Candidate;
   leader_.reset();
   ++ps_.current_term;
@@ -64,7 +87,7 @@ void Node::become_candidate() {
   reset_election_timer();
   for (NodeId p : peers_) {
     Message m;
-  m.type = MsgType::RequestVote;
+    m.type = MsgType::RequestVote;
     m.from = id_;
     m.to = p;
     m.term = ps_.current_term;
@@ -92,7 +115,16 @@ void Node::tick() {
     if (++ticks_since_heartbeat_ >= cfg_.heartbeat_interval) broadcast_heartbeat();
     return;
   }
-  if (++ticks_since_heard_ >= election_timeout_) become_candidate();
+  if (++ticks_since_heard_ >= election_timeout_) {
+    // A candidate whose election failed goes back through pre-vote too, so a
+    // candidate cut off mid-election cannot keep inflating its term.
+    if (cfg_.pre_vote) {
+      role_ = Role::Follower;
+      start_pre_vote();
+    } else {
+      become_candidate();
+    }
+  }
 }
 
 void Node::broadcast_heartbeat() {
@@ -132,30 +164,59 @@ std::optional<Index> Node::propose(std::string payload) {
   return last_log_index();
 }
 
+void Node::handle_vote_request(const Message& m, bool pre) {
+  Message r;
+  r.type = pre ? MsgType::PreVoteResp : MsgType::RequestVoteResp;
+  r.from = id_;
+  r.to = m.from;
+  r.term = ps_.current_term;
+  const bool up_to_date = m.last_log_term > last_log_term() ||
+                          (m.last_log_term == last_log_term() && m.last_log_index >= last_log_index());
+  if (pre) {
+    // Grant only if a real vote in m.term could succeed here and no leader
+    // is known to be alive: a leader refuses, and so does a follower that
+    // heard from one within the minimum election timeout. Nothing changes.
+    const bool leader_alive =
+        role_ == Role::Leader ||
+        (leader_.has_value() && ticks_since_heard_ < cfg_.election_timeout_min);
+    r.ok = m.term > ps_.current_term && up_to_date && !leader_alive;
+    if (r.ok) r.term = m.term;  // echo the proposed term so the sender can match it
+  } else {
+    const bool can_vote = !ps_.voted_for.has_value() || *ps_.voted_for == m.from;
+    r.ok = m.term == ps_.current_term && can_vote && up_to_date;
+    if (r.ok) {
+      ps_.voted_for = m.from;
+      dirty_ = true;
+      reset_election_timer();
+    }
+  }
+  out_.push_back(std::move(r));
+}
+
 void Node::handle(const Message& m) {
-  if (m.term > ps_.current_term) {
+  // A pre-vote carries a proposed term, not one anyone holds yet, so it never
+  // moves our term; a granted pre-vote response echoes that proposed term. A
+  // refusal carries the responder's real term, which we adopt if it is ahead.
+  const bool proposed_term =
+      m.type == MsgType::PreVote || (m.type == MsgType::PreVoteResp && m.ok);
+  if (!proposed_term && m.term > ps_.current_term) {
     become_follower(m.term, m.type == MsgType::AppendEntries ? std::optional<NodeId>(m.from)
                                                              : std::nullopt);
   }
   switch (m.type) {
-    case MsgType::RequestVote: {
-      Message r;
-  r.type = MsgType::RequestVoteResp;
-      r.from = id_;
-      r.to = m.from;
-      r.term = ps_.current_term;
-      bool up_to_date = m.last_log_term > last_log_term() ||
-                        (m.last_log_term == last_log_term() && m.last_log_index >= last_log_index());
-      bool can_vote = !ps_.voted_for.has_value() || *ps_.voted_for == m.from;
-      r.ok = m.term == ps_.current_term && can_vote && up_to_date;
-      if (r.ok) {
-        ps_.voted_for = m.from;
-        dirty_ = true;
-        reset_election_timer();
-      }
-      out_.push_back(std::move(r));
+    case MsgType::PreVote:
+      handle_vote_request(m, true);
+      break;
+    case MsgType::PreVoteResp: {
+      if (!pre_voting_ || !m.ok || m.term != ps_.current_term + 1) break;
+      if (std::find(voters_.begin(), voters_.end(), m.from) != voters_.end()) break;
+      voters_.push_back(m.from);
+      if (++votes_ >= quorum()) become_candidate();
       break;
     }
+    case MsgType::RequestVote:
+      handle_vote_request(m, false);
+      break;
     case MsgType::RequestVoteResp: {
       if (role_ != Role::Candidate || m.term != ps_.current_term || !m.ok) break;
       if (std::find(voters_.begin(), voters_.end(), m.from) != voters_.end()) break;
@@ -165,7 +226,7 @@ void Node::handle(const Message& m) {
     }
     case MsgType::AppendEntries: {
       Message r;
-  r.type = MsgType::AppendEntriesResp;
+      r.type = MsgType::AppendEntriesResp;
       r.from = id_;
       r.to = m.from;
       r.term = ps_.current_term;
@@ -177,6 +238,7 @@ void Node::handle(const Message& m) {
       // Valid leader for this term.
       if (role_ != Role::Follower) become_follower(m.term, m.from);
       leader_ = m.from;
+      pre_voting_ = false;
       ticks_since_heard_ = 0;
       // Log consistency check.
       if (m.prev_log_index > last_log_index() || term_at(m.prev_log_index) != m.prev_log_term) {

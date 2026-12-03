@@ -159,7 +159,10 @@ scripts/ci-local.sh
   is Logout. Admin messages are not stored, so resends gap-fill them.
 - Replicated mode re-applies the whole Raft log on restart (no snapshots yet), so
   `input.bin`/`events.bin` are truncated and rewritten; compare logs only after
-  `Info.commit_index` agrees across replicas. A restarted replica with a stale
-  term disrupts the leader once (no pre-vote yet): expect a term bump per restart.
+  `Info.commit_index` agrees across replicas.
+- Raft pre-vote is on (`raft::Config::pre_vote`): a restarted or partitioned
+  replica does not bump the term, so tests may assert term stability. `PreVote`/
+  `PreVoteResp` are appended to `MsgType` because the wire carries the raw
+  number; never reorder that enum.
 - `--warmup` runs in `replay` use a fresh EventSink; sequence numbers must start
   at 1 in every measured run or the determinism hashes drift.

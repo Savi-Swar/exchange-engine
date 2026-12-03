@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include "raft_sim.h"
 
 using raftsim::Params;
@@ -193,6 +195,140 @@ TEST(Raft, ChaosKeepsSafetyInvariants) {
     }
     EXPECT_EQ(s.violations(), 0u) << "seed " << seed << ": " << s.first_violation();
   }
+}
+
+// Pre-vote (Raft thesis section 9.6). A node cut off from the leader keeps
+// timing out; without pre-vote each timeout bumps its term, and on rejoining
+// that higher term forces the healthy leader to step down. With pre-vote it
+// must first win a round that changes no state, which it cannot while the
+// rest of the cluster still hears from the leader.
+struct Rejoin {
+  int leader_before = -1;
+  int leader_after = -1;
+  raft::Term term_before = 0;
+  raft::Term max_term_after = 0;
+  raft::Term isolated_term = 0;
+  size_t applied = 0;
+  size_t violations = 0;
+};
+
+Rejoin isolate_follower_then_heal(bool pre_vote, uint64_t seed) {
+  Params p;
+  p.nodes = 3;
+  p.seed = seed;
+  p.cfg.pre_vote = pre_vote;
+  Sim s(p);
+  s.step(100);
+  Rejoin r;
+  r.leader_before = s.leader();
+  if (r.leader_before < 0) return r;
+  const auto l = static_cast<size_t>(r.leader_before);
+  r.term_before = s.node(l).term();
+  for (int i = 0; i < 20; ++i) s.propose(pay(i));
+  s.settle(300);
+  const size_t f = (l + 1) % 3;
+  std::vector<int> groups(3, 0);
+  groups[f] = 1;
+  s.partition(groups);
+  s.step(400);  // about 25 election timeouts on the isolated side
+  r.isolated_term = s.node(f).term();
+  s.heal();
+  s.step(200);
+  for (int i = 20; i < 40; ++i) s.propose(pay(i));
+  s.settle(500);
+  r.leader_after = s.leader();
+  for (size_t i = 0; i < 3; ++i) r.max_term_after = std::max(r.max_term_after, s.node(i).term());
+  r.applied = s.longest_applied().size();
+  r.violations = s.violations();
+  return r;
+}
+
+TEST(Raft, PreVoteIsolatedFollowerRejoinsWithoutDisruptingLeader) {
+  for (uint64_t seed = 1; seed <= 20; ++seed) {
+    Rejoin r = isolate_follower_then_heal(true, seed);
+    ASSERT_GE(r.leader_before, 0) << "seed " << seed;
+    EXPECT_EQ(r.isolated_term, r.term_before) << "seed " << seed << ": pre-votes must not bump the term";
+    EXPECT_EQ(r.leader_after, r.leader_before) << "seed " << seed;
+    EXPECT_EQ(r.max_term_after, r.term_before) << "seed " << seed;
+    EXPECT_EQ(r.applied, 40u) << "seed " << seed;
+    EXPECT_EQ(r.violations, 0u) << "seed " << seed;
+  }
+}
+
+TEST(Raft, WithoutPreVoteIsolatedFollowerForcesNewTerm) {
+  // The control: the same scenario with pre-vote off disrupts the leader.
+  for (uint64_t seed = 1; seed <= 20; ++seed) {
+    Rejoin r = isolate_follower_then_heal(false, seed);
+    ASSERT_GE(r.leader_before, 0) << "seed " << seed;
+    EXPECT_GT(r.isolated_term, r.term_before + 10) << "seed " << seed;
+    EXPECT_GT(r.max_term_after, r.term_before) << "seed " << seed;
+    EXPECT_EQ(r.applied, 40u) << "seed " << seed;  // still safe, just disruptive
+    EXPECT_EQ(r.violations, 0u) << "seed " << seed;
+  }
+}
+
+TEST(Raft, PreVoteRoundChangesNoPersistentState) {
+  raft::Config cfg;
+  raft::Node n(0, {0, 1, 2}, cfg, 7);
+  std::vector<raft::Message> out;
+  for (int t = 0; t < 100 && out.empty(); ++t) {
+    n.tick();
+    out = n.take_outbound();
+  }
+  ASSERT_EQ(out.size(), 2u);
+  for (const auto& m : out) {
+    EXPECT_EQ(m.type, raft::MsgType::PreVote);
+    EXPECT_EQ(m.term, 1u);  // the term it would campaign in
+  }
+  EXPECT_EQ(n.term(), 0u);
+  EXPECT_FALSE(n.persistent().voted_for.has_value());
+  EXPECT_EQ(n.role(), raft::Role::Follower);
+  // One grant plus its own makes a quorum of three: now it campaigns for real.
+  raft::Message grant;
+  grant.type = raft::MsgType::PreVoteResp;
+  grant.from = 1;
+  grant.to = 0;
+  grant.term = 1;
+  grant.ok = true;
+  n.handle(grant);
+  EXPECT_EQ(n.role(), raft::Role::Candidate);
+  EXPECT_EQ(n.term(), 1u);
+  out = n.take_outbound();
+  ASSERT_EQ(out.size(), 2u);
+  EXPECT_EQ(out[0].type, raft::MsgType::RequestVote);
+}
+
+TEST(Raft, FollowerThatHearsALeaderRejectsPreVote) {
+  raft::Config cfg;
+  raft::Node n(1, {0, 1, 2}, cfg, 7);
+  raft::Message hb;  // heartbeat from leader 0 in term 3
+  hb.type = raft::MsgType::AppendEntries;
+  hb.from = 0;
+  hb.to = 1;
+  hb.term = 3;
+  n.handle(hb);
+  (void)n.take_outbound();
+  raft::Message pv;  // node 2 wants to campaign in term 4 with an equal log
+  pv.type = raft::MsgType::PreVote;
+  pv.from = 2;
+  pv.to = 1;
+  pv.term = 4;
+  n.handle(pv);
+  auto out = n.take_outbound();
+  ASSERT_EQ(out.size(), 1u);
+  EXPECT_EQ(out[0].type, raft::MsgType::PreVoteResp);
+  EXPECT_FALSE(out[0].ok);
+  EXPECT_EQ(n.term(), 3u);
+  // Once the leader has been silent for a full minimum election timeout, grant.
+  for (uint32_t t = 0; t < cfg.election_timeout_min; ++t) n.tick();
+  (void)n.take_outbound();
+  n.handle(pv);
+  out = n.take_outbound();
+  ASSERT_FALSE(out.empty());
+  EXPECT_EQ(out.back().type, raft::MsgType::PreVoteResp);
+  EXPECT_TRUE(out.back().ok);
+  EXPECT_EQ(n.term(), 3u);  // granting a pre-vote changes nothing
+  EXPECT_FALSE(n.persistent().voted_for.has_value());
 }
 
 }  // namespace

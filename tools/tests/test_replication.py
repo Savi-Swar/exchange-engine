@@ -209,3 +209,36 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
             assert out.read_bytes() == events[0]
     finally:
         c.stop()
+
+
+def test_restarted_follower_does_not_bump_the_term(tmp_path):
+    """Pre-vote: a follower that comes back after a crash times out before it hears
+    the leader (its gRPC channels are still connecting), but it may only campaign
+    after a quorum grants it a pre-vote, which the leader's live followers refuse.
+    So the leader keeps its term and its seat."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 51):
+            submit(c.stubs[leader], k)
+        c.wait_converged()
+        term = c.info(leader).term
+        for round_ in range(3):
+            follower = (leader + 1 + round_ % 2) % 3
+            c.kill(follower)
+            time.sleep(0.3)  # 60 ticks: the follower would have timed out several times
+            c.start(follower)
+            for k in range(100 * (round_ + 1), 100 * (round_ + 1) + 20):
+                _, ev = submit_following_leader(c, k)
+                assert ev[0].type == 0
+            c.wait_converged()
+            infos = [c.info(i) for i in range(3)]
+            assert all(x is not None for x in infos)
+            assert c.leader() == leader, f"restart {round_} moved the leader"
+            assert {x.term for x in infos} == {term}, (
+                f"restart {round_} bumped the term: {[x.term for x in infos]} vs {term}"
+            )
+    finally:
+        c.stop()

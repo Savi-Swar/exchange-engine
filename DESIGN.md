@@ -99,8 +99,23 @@ fully deterministic and every failure reproduces from its seed.
 Implemented: leader election, log replication with conflict truncation and a
 next-index hint for fast catch-up, commit by quorum with the term-start no-op,
 persistent state (term, vote, log) as a value the host stores when dirty and
-restores on restart. Not yet: snapshots and log compaction, membership changes,
-pre-vote, leadership transfer, and the gRPC transport between shard replicas.
+restores on restart, and pre-vote (thesis section 9.6). Not yet: snapshots and
+log compaction, membership changes, leadership transfer. The gRPC transport
+between shard replicas is section 9's `RaftHost`.
+
+**Pre-vote.** A follower whose election timer fires does not bump its term. It
+sends `PreVote` carrying the term it would campaign in plus its last log
+position, and nothing is persisted on either side. A peer grants only if that
+term is ahead of its own, the log is at least as up to date, and it has not
+heard from a leader within the minimum election timeout (a leader always
+refuses). With a quorum of grants the node becomes a real candidate. A refusal
+carries the responder's term, which the sender adopts if it is behind. So a
+node that was partitioned, or a replica that restarts and times out before its
+channels connect, cannot depose a healthy leader by arriving with an inflated
+term. `Config::pre_vote` (default on) switches it off; the simulator tests run
+the same isolate-and-heal scenario both ways over 20 seeds: with pre-vote the
+isolated node's term and the leader never change, without it the isolated
+node's term climbs by more than 10 and the leader is deposed on heal.
 
 Testing is Jepsen-style but in-process (`tests/raft_sim.h`): a simulated
 network with per-message delay and loss, partitions, crashes with
@@ -165,9 +180,10 @@ output sequence. That gives one test that catches most bugs:
 1. **Replay equality.** `replay <input.bin>` writes `trades.bin`. Running it
    twice, or on two machines, or on two builds with different optimisation
    levels, produces byte-identical output. CI runs this on every push with a
-   checked-in 100k-order fixture and compares SHA-256 against a committed
+   checked-in 20,000-message fixture (`fixtures/flow_20k.bin`, both level
+   containers) and compares SHA-256 against a committed
    value.
-2. **Differential testing.** A 150-line Python reference order book
+2. **Differential testing.** A 200-line Python reference order book
    (`tools/refbook.py`) is run on the same input; its trade log must match the
    C++ log exactly. The Python book is slow and obviously correct; the C++ book
    is fast and must agree with it. Property-based random inputs (Hypothesis)
@@ -373,9 +389,11 @@ replica, so feeds can be read from followers.
   log file. `fsync` is off unless `--raft-fsync`, which is stated next to every
   number. On restart the replica restores its log, re-applies everything from
   index 1 (there are no snapshots yet), and fetches the rest from the leader.
+  Pre-vote keeps that restart from costing an election: `test_replication.py`
+  restarts a follower three times and asserts the leader and term never move
+  (with pre-vote forced off, the first restart moves the leader).
 - **Known gaps.** No snapshots or log compaction (memory and restart time grow
-  with the log); no pre-vote, so a restarted replica with a stale term forces one
-  needless election; membership is fixed at start; the transport is unary gRPC
+  with the log); membership is fixed at start; the transport is unary gRPC
   rather than a stream. These are the next pieces of the Jun to Aug column.
 
 ## 10. Budget pacing (as built)
