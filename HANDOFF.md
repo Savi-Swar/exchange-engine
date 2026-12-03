@@ -24,8 +24,13 @@ cost number stays "not measured" in the README until a GKE session is approved.
 
 What: a reachable endpoint for external bots, a leaderboard page, SDK docs.
 
-$0 plan: GitHub Pages for the leaderboard and docs (static, rebuilt by a
-GitHub Actions cron from committed results), the venue itself run on this Mac
+Done at $0: the results site is live on GitHub Pages at
+http://saviturswarup.com/exchange-engine/ (rebuilt by `.github/workflows/pages.yml`
+from the committed JSON in `bench/results/`). Its leaderboard page appears once a
+`compete` run is committed. External bots can already read the feed through the
+websocket gateway (`md_ws_gateway`) and trade over gRPC or FIX.
+
+Still open: the venue itself run on this Mac
 behind a free Cloudflare Tunnel or Tailscale Funnel (both free tiers need an
 account but no card) during competition hours only. Nothing here is started
 until you say which tunnel account to use, since it exposes a port on this
@@ -37,3 +42,12 @@ The AMZN 2012-06-21 sample is free and in use. More days/symbols from LOBSTER
 are paid (academic licence). The Coinbase level-3 public feed delivered no
 messages on 2026-12-03 (script kept in tools/); a retry on another day costs
 nothing. No action needed unless you want more real days.
+
+## 4. Where the posts go
+
+`posts/` has two drafts (deterministic replay; sequencer failover). The roadmap
+wants them public. Options at $0: the repo itself (already public), GitHub Pages
+next to the results site, or an external blog that needs an account (dev.to,
+Medium, Substack, all free). Which one, and under what byline, is yours to
+choose; nothing is posted until you say so. The failover post's numbers are
+replaced by the 1,000-kill run before it goes anywhere.

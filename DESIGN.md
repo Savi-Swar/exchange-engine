@@ -1,6 +1,7 @@
 # exchange-engine: design
 
-Status: draft v0.1, 2026-12-02. Quarter 1 (Dec 2026 to Feb 2027) scope.
+Status: v0.2, 2026-12-03. Sections 1 to 6 are the original plan (2026-12-02);
+sections 7 onward describe what is built.
 
 ## 1. Problem
 
@@ -54,8 +55,8 @@ against, and the noise floor from repeated runs.
   at the clearing price.
 - Same determinism rule as the book: given an input file of auction requests
   and bids and a fixed RNG seed, the output log is byte-identical.
-- Quarter-1 delivers the core and its tests; the auction *service* (OpenRTB
-  style requests) is quarter 4 per the roadmap.
+- The core ships with its tests; the auction *service* (OpenRTB-style
+  requests over gRPC) is built on top of it, section 11.
 
 ### 2.3 gRPC front end (`exchange_server`)
 
@@ -85,7 +86,7 @@ against, and the noise floor from repeated runs.
   manifests that run on Docker Desktop's Kubernetes or `kind`. GKE is quarter 1
   stretch, quarter 2 baseline.
 - Persistence: the trade log and the sequenced input log are appended to a
-  file per shard. Replication (Raft) is quarter 3 and is out of scope here.
+  file per shard. Replication (Raft) is built on top of that log, section 9.
 
 ### 2.5 Replicated sequencer (Raft)
 
@@ -184,7 +185,7 @@ output sequence. That gives one test that catches most bugs:
    containers) and compares SHA-256 against a committed
    value.
 2. **Differential testing.** A 200-line Python reference order book
-   (`tools/refbook.py`) is run on the same input; its trade log must match the
+   (`tools/exchange_tools/refbook.py`) is run on the same input; its trade log must match the
    C++ log exactly. The Python book is slow and obviously correct; the C++ book
    is fast and must agree with it. Property-based random inputs (Hypothesis)
    feed both.
@@ -267,7 +268,7 @@ Both are stated in the table.
 | Resilience | pod kill recovers in < 5 s |
 | Input | replay of real order flow (LOBSTER or crypto L3) |
 
-## 7. Risks
+### 6.1 Risks
 
 - **Synthetic flow flatters the engine.** Poisson flow with a random-walk mid
   produces shallower, less bursty books than real flow. Mitigation: label the
@@ -283,13 +284,14 @@ Both are stated in the table.
   quarter. The design leaves seams (the sequenced input log is the Raft log
   later; the event stream is the market data feed later) and stops there.
 
-## 8. Out of scope this quarter
+### 6.2 Not built yet
 
-Raft replication and failover; market data feed; FIX gateway; pre-trade risk;
-the auction *service* (only the auction core and its tests ship); GKE as the
-measured environment (local Kubernetes only); authentication; persistence
-beyond append-only logs; multiple matching threads per shard; FOK and
-stop orders.
+Raft snapshots and log compaction; Raft membership changes and leadership
+transfer; FOK and stop orders; authentication; server-side per-account rate
+limits; GKE as the measured environment (local Kubernetes only); multiple
+matching threads per shard; bid shading in the auction. Everything else the
+plan listed as later (Raft replication and failover, pre-vote, market data, FIX
+gateway, pre-trade risk, the auction service) is built and described below.
 
 ## 7. FIX 4.4 gateway (as built)
 
@@ -331,7 +333,20 @@ on resting orders. The server learns ownership from the stream it already has:
 binding, `Cancelled` and a full fill drop it. Nothing changes in the engine or
 the event layout; the bookkeeping is one hash-map operation per event in the
 server, outside the matching core. Clients dedupe against their own `Submit`
-responses by `Event.seq`.
+responses by `(symbol, seq)`: sequence numbers are per shard, so `seq` alone
+collides across shards (the first version did that and dropped 14 to 21% of a
+bot's fills in a 2-shard competition). The response path can also run ahead of
+the drop copy, so a fill can arrive for an order the client already saw
+replaced or cancelled; it still counts, and moves to the replacing order.
+
+**Barriers instead of sleeps.** The server sends an empty batch on a drop-copy
+stream only when that subscriber's queue is empty, and registers the subscriber
+before the first one. So one empty batch proves a subscription is live, and two
+received after every bot's last `Submit` returned prove every event already
+reached the client (events are queued under the engine mutex before `Submit`
+replies). The runner waits on those instead of fixed sleeps, and `compete`
+reports `fill_mismatches` (each bot's own fill count against the log), which CI
+requires to be empty.
 
 **Id namespaces.** Order ids are 64-bit and client-assigned. The top 16 bits
 name the issuer: SDK clients use their account (1..65279), FIX gateways use
@@ -351,6 +366,15 @@ enforced server-side by account before the public competition.
 maker's and the taker's accounts; positions are marked to the last trade of the
 symbol. This makes the ranking reproducible by any participant with the logs
 and independent of what bots report; the `compete` harness cross-checks the two.
+
+**200-bot rehearsal (quiet-machine slot).** Before any public competition:
+`compete --shards 4 --symbols 16 --bots 200 --seconds 600 --rate-limit 50` on
+this machine. Pass means all of: no market data subscriber dropped, empty
+`fill_mismatches` and PnL mismatches, both drop-copy barriers met, every shard
+log replays identically, and the load average recorded before and after. The
+numbers to report are orders/s sustained, trades, and the harness's own CPU, since
+200 bots in one Python process may saturate the client before the venue; if
+they do, the rehearsal splits bots across processes and says so.
 
 ## 9. Replicated sequencer (as built)
 

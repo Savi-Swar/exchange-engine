@@ -1,6 +1,7 @@
 [project]
 name = "exchange-tools"
 version = "0.1.0"
+license = "MIT"
 description = "Order-flow generator, reference order book, and benchmark runner for exchange-engine"
 requires-python = ">=3.12"
 dependencies = [

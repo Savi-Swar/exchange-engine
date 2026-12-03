@@ -1,6 +1,7 @@
 [project]
 name = "exchange-sdk"
 version = "0.1.0"
+license = "MIT"
 description = "Python SDK for exchange-engine: gRPC order entry, market data, drop copy, FIX 4.4 client, bot framework and leaderboard"
 requires-python = ">=3.12"
 dependencies = [
