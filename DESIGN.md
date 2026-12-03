@@ -47,9 +47,11 @@ against, and the noise floor from repeated runs.
   max(second-highest bid, reserve). No winner if the highest bid is below the
   reserve.
 - Budget pacing: each advertiser has a daily budget and a pacing multiplier in
-  (0, 1]. A bid is admitted with probability equal to the multiplier; the
-  multiplier is adjusted every pacing interval toward the spend curve (linear
-  target spend over the day). Spend is deducted at the clearing price.
+  [0, 1]. A bid is admitted with probability equal to the multiplier; the
+  multiplier is recomputed every pacing interval so the remaining budget is
+  spent evenly over the remaining auctions of the day (section 10). Bids are
+  capped at the remaining budget, so spend never exceeds it, and are deducted
+  at the clearing price.
 - Same determinism rule as the book: given an input file of auction requests
   and bids and a fixed RNG seed, the output log is byte-identical.
 - Quarter-1 delivers the core and its tests; the auction *service* (OpenRTB
@@ -375,3 +377,43 @@ replica, so feeds can be read from followers.
   with the log); no pre-vote, so a restarted replica with a stale term forces one
   needless election; membership is fixed at start; the transport is unary gRPC
   rather than a stream. These are the next pieces of the Jun to Aug column.
+
+## 10. Budget pacing (as built)
+
+The roadmap asks for pacing within 1% of the daily target over a 7-day run.
+The first controller (bang-bang: nudge the multiplier by 500 bp per interval
+toward the linear spend line) missed it badly: an advertiser whose demand in
+the paced market is 20x its budget spends the whole budget before the
+multiplier has slewed from 100% to 0%. `src/auction/pacing_sim` reproduces
+that (27% of advertiser-days within 1%, 38% mean deviation).
+
+- **Rate controller.** Every `pacing_interval` auctions the controller sets
+  `multiplier = desired / demand`, where `desired` is the remaining budget
+  spread evenly over the remaining auctions of the day and `demand` is the
+  advertiser's estimated unthrottled spend per interval. One step lands within
+  a few percent of the right multiplier; the remaining-budget numerator is the
+  integral term, so past under- or overspend is corrected automatically.
+- **Measured demand, not inferred.** Dividing observed spend by the multiplier
+  it ran at is unbiased but useless at low multipliers (a 0.5% multiplier admits
+  five bids per thousand; most intervals observe nothing and the estimate
+  drifts). Instead the auctioneer, which sees every bid, charges each
+  held-back bid its counterfactual clearing price: it would have won if it beat
+  the admitted best under the same tie-break (higher, or equal and earlier),
+  paying max(admitted best, reserve). Actual spend plus counterfactual spend
+  is the demand for the interval, exact at any multiplier including zero, one
+  comparison per held-back bid. It ignores competition between two held-back
+  bids, which overstates demand slightly and makes the controller err toward
+  underspend; the integral term absorbs it. The estimate is smoothed by a 1/2
+  EMA; heavier smoothing (1/4, 1/8) was measured and is worse, because the
+  intraday value curve moves demand faster than the filter follows.
+- **Capped bids.** A bid above the remaining budget is bid at the remaining
+  budget rather than rejected: it can still win at a second price it can
+  afford, so the last few percent of a budget are spendable and spend can
+  never exceed the budget by construction.
+- **Day rollover.** `start_day()` resets spend and the day counter; the
+  multiplier and the demand estimate carry over, so day 2 starts informed.
+- **Limits.** Pacing is probabilistic admission, so the daily result is only
+  as fine as one impression: an advertiser whose budget is worth 14 impressions
+  misses by up to 7% and no controller can fix that (bid shading would). The
+  controller needs at least 200 steps per day; at 20 steps per day the mean
+  deviation is 1.3%. Both are shown by `pacing_sim` and stated in the README.

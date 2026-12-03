@@ -3,9 +3,17 @@
 //
 // Pacing: each advertiser has a daily budget and a pacing multiplier in
 // [0, 1]. A bid is admitted with probability equal to the multiplier. Every
-// `pacing_interval` auctions the controller compares spend so far with the
-// linear target (budget * fraction_of_day_elapsed) and nudges the multiplier
-// up or down by `step`, clamped. Spend is deducted at the clearing price.
+// `pacing_interval` auctions the controller estimates the advertiser's
+// unthrottled demand per interval and sets the multiplier so the remaining
+// budget is spent evenly over the remaining auctions of the day:
+// multiplier = desired rate / demand. Demand is measured, not inferred from
+// the lottery: actual spend plus, for every bid that pacing held back, the
+// counterfactual clearing price it would have paid had it been admitted (the
+// auctioneer knows the admitted winner, so that is one comparison per bid).
+// This is unbiased at any multiplier, including 0, so the controller cannot
+// get stuck throttled; `step_bp` is only used to probe upward before any
+// demand has been observed. Spend is deducted at the clearing price and can
+// never exceed the budget.
 #pragma once
 
 #include <cstdint>
@@ -33,12 +41,16 @@ struct Advertiser {
   Micros daily_budget = 0;
   Micros spent = 0;
   uint32_t pacing_bp = 10000;  // multiplier in basis points, 0..10000
+  Micros spent_at_step = 0;    // spend at the last controller step
+  Micros held_back = 0;        // counterfactual spend of paced-out bids since the last step
+  Micros demand = 0;           // smoothed unthrottled spend per pacing interval
 };
 
 struct PacerConfig {
   uint64_t auctions_per_day = 1'000'000;  // the "day" in auctions, not seconds
   uint64_t pacing_interval = 1000;        // auctions between controller steps
-  uint32_t step_bp = 500;                 // multiplier nudge per step
+  uint32_t step_bp = 500;                 // upward probe per step while demand is unknown
+  uint32_t min_bp = 0;                    // multiplier floor (0 = may pause an advertiser)
   uint64_t seed = 1;
 };
 
@@ -55,8 +67,16 @@ class Auctioneer {
 
   uint64_t auctions_run() const { return auctions_; }
 
+  // Day rollover: spend resets, the pacing multipliers and demand estimates
+  // carry over (they encode what the controller learned about each advertiser),
+  // the day counter restarts so the linear target starts from zero.
+  void start_day();
+  // Spend of a given advertiser in the current day, for reporting.
+  Micros spent(AdvertiserId id) const { return advertisers_[id].spent; }
+
  private:
-  bool admit(Advertiser& a, Micros amount);
+  enum class Admit { Yes, Paced, Unaffordable };
+  Admit admit(Advertiser& a, Micros amount);
   void pace_step();
   uint32_t rand_bp();
 
@@ -64,6 +84,7 @@ class Auctioneer {
   std::vector<Advertiser> advertisers_;
   uint64_t auctions_ = 0;
   uint64_t rng_;
+  std::vector<uint32_t> paced_;  // scratch: indexes into `bids` held back by pacing
 };
 
 }  // namespace auction

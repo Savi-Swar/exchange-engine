@@ -9,6 +9,7 @@ WORKDIR /src
 COPY CMakeLists.txt .
 COPY proto proto
 COPY src src
+COPY sdk/cpp sdk/cpp
 RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DEXCHANGE_BUILD_TESTS=OFF -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_WERROR=OFF \
     && cmake --build build --target exchange_server replay

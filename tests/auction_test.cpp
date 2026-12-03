@@ -62,13 +62,22 @@ TEST(Auction, BudgetExhaustionDropsBidder) {
   auto r = a.run({{x, 900}, {y, 800}}, 0);
   EXPECT_EQ(r.winner, x);
   EXPECT_EQ(a.advertiser(x).spent, 800);
-  // x can afford at most 200 now; a 900 bid is not admitted.
+  // x can afford at most 200 now: its 900 bid is capped to 200, so y wins and
+  // pays x's capped bid as the second price.
   r = a.run({{x, 900}, {y, 800}}, 0);
   EXPECT_EQ(r.winner, y);
-  EXPECT_EQ(r.admitted, 1u);
+  EXPECT_EQ(r.admitted, 2u);
+  EXPECT_EQ(r.clearing_price, 200);
   r = a.run({{x, 150}}, 0);
   EXPECT_TRUE(r.sold);
   EXPECT_EQ(a.advertiser(x).spent, 800);  // paid reserve 0
+  // A capped bid can still win at an affordable second price and never overspends.
+  r = a.run({{x, 900}, {y, 150}}, 0);
+  EXPECT_EQ(r.winner, x);
+  EXPECT_EQ(a.advertiser(x).spent, 950);
+  r = a.run({{x, 900}, {y, 100}}, 0);
+  EXPECT_EQ(r.winner, y);  // x has 50 left, bids 50, loses to 100
+  EXPECT_EQ(r.clearing_price, 50);
 }
 
 TEST(Auction, EmptyAndUnknownBidders) {
@@ -101,6 +110,38 @@ TEST(Auction, PacingKeepsSpendNearLinearTarget) {
   // At half-day it should have spent about half, within 10% of budget.
   EXPECT_NEAR(static_cast<double>(spent_at_half), static_cast<double>(budget) / 2,
               static_cast<double>(budget) * 0.10);
+}
+
+TEST(Auction, PacingSurvivesDemandShockAndDayRollover) {
+  // Demand jumps 20x at mid-day (competitor disappears) and the controller must
+  // still land within 1% of budget; the next day starts from the learned state
+  // and lands within 1% too.
+  PacerConfig c;
+  c.auctions_per_day = 200'000;
+  c.pacing_interval = 1000;
+  c.seed = 5;
+  Auctioneer a(c);
+  auto x = a.add_advertiser(400'000'000);  // 400M micros = 40k wins at 10k
+  auto big = a.add_advertiser(1'000'000'000'000);
+  auto run_day = [&] {
+    a.start_day();
+    for (uint64_t i = 0; i < c.auctions_per_day; ++i) {
+      // First half: x's 10k bid loses to big's 20k nineteen times in twenty.
+      // Second half: big is gone; every admitted x bid wins at the reserve 10k.
+      if (i < c.auctions_per_day / 2 && i % 20 != 0) {
+        a.run({{x, 10'000}, {big, 20'000}}, 10'000);
+      } else {
+        a.run({{x, 10'000}}, 10'000);
+      }
+    }
+    return a.spent(x);
+  };
+  const double budget = static_cast<double>(a.advertiser(x).daily_budget);
+  for (int day = 0; day < 2; ++day) {
+    const double spent = static_cast<double>(run_day());
+    EXPECT_LE(spent, budget);
+    EXPECT_NEAR(spent, budget, budget * 0.01) << "day " << day;
+  }
 }
 
 TEST(Auction, Deterministic) {

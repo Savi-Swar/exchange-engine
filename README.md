@@ -93,6 +93,31 @@ and replication land. kind on macOS routes through the Docker Desktop VM, so
 latency through it (RTT p50 ~2 ms) is not a performance number; the end-to-end
 table above is measured against shard processes on the host.
 
+### Budget pacing (7-day simulation)
+
+`pacing_sim` runs the auction core for 7 simulated days with an intraday value
+curve (prices 1.5x at mid-day), lognormal private values, and budgets set to
+20 to 80% of what each advertiser would spend unthrottled, so pacing is the only
+thing between the advertiser and overspend. Measured 2026-12-03; a run takes a few
+seconds on one core (not a benchmark). Target from the roadmap: within 1% of
+the daily budget on every advertiser-day.
+
+<!-- pacing:start -->
+| Advertisers | Seed | Days x auctions | Interval | Advertiser-days within 1% | Worst | Mean abs | Overspent | Load |
+|---|---|---|---|---|---|---|---|---|
+| 100 | 3 | 7 x 1,000,000 | 1000 | 700/700 (100%) | 0.46% | 0.03% | 0 | 3.5 |
+| 20 | 1 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.05% | 0.01% | 0 | 3.9 |
+| 20 | 2 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.19% | 0.01% | 0 | 3.8 |
+| 20 | 3 | 7 x 1,000,000 | 1000 | 140/140 (100%) | 0.08% | 0.01% | 0 | 3.9 |
+<!-- pacing:end -->
+
+Before the rate controller (bang-bang nudges of 500 bp) the same simulation gave
+27% within 1% and a 38% mean deviation. Two measured limits: the daily result is
+only as fine as one impression (at 200,000 auctions a day with 100 advertisers
+the smallest budget is worth 5 impressions and the worst miss is 5.2%), and the
+controller needs about 200 steps per day (at 20 steps the mean deviation is
+1.3%). Method and the controller design: [DESIGN.md](DESIGN.md) section 10.
+
 ## How to run
 
 ```bash
@@ -203,8 +228,12 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 - One matching thread per shard behind a mutex, not the planned lock-free ring;
   gRPC handler threads serialize on it. Fine for the quarter-1 numbers, and the
   ring only matters once the gRPC layer stops dominating end-to-end latency.
-- No replication, no persistence beyond append-only logs, no market data feed,
-  no FIX, no risk checks. Pod restarts start with an empty book.
+- Replication, market data, FIX and drop copy exist (see the sections above);
+  there are no Raft snapshots, no pre-trade risk checks yet, and a non-replicated
+  pod restart starts with an empty book.
+- Pacing is probabilistic admission, so an advertiser whose daily budget is
+  worth only a handful of impressions cannot be paced to 1%; bid shading is not
+  implemented.
 - macOS has no core isolation; the per-message maximum is scheduler
   preemption, and all numbers carry the load average at the time of the run.
 - `steady_clock` on Apple Silicon ticks every 42 ns, so in-process p50 is
