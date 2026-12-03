@@ -1,0 +1,277 @@
+"""Every number in README.md is generated from committed JSON or declared.
+
+Hand-typed numbers drift; tables generated from committed results do not. This
+check enforces that split:
+
+1. Generated blocks (between `<!-- NAME:start -->` and `<!-- NAME:end -->`) must
+   equal a fresh render of a committed JSON in bench/results/: `bench` and `e2e`
+   by their tools' own renderers (any committed run may be the one shown),
+   `pacing` from all pacing runs, `chaos` from the latest chaos run.
+2. Every other number in README.md prose (outside code fences, inline code and
+   link targets) must be covered by an entry in readme-numbers.json: either
+   `measured`, which names a committed JSON file and a path whose value must
+   match the number as printed, or `literal`, which says why the number is not
+   a measurement (a target, a section number, a protocol version, a config
+   value written in the command next to it).
+3. Numbers in the string literals of the results site generator (site.py) must
+   be declared the same way under `site_literal`: everything else on the page
+   is computed from JSON.
+
+    uv run readme-check                 # CI: fails on any stale block or undeclared number
+    uv run readme-check --update        # rewrite the pacing and chaos blocks from JSON
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import contextlib
+import json
+import re
+import statistics
+import sys
+from pathlib import Path
+
+from exchange_tools import bench, e2e
+from exchange_tools.site import chaos_stats, fmt_int, load_all
+
+REPO = Path(__file__).resolve().parents[2]
+BLOCK = re.compile(r"<!-- (\w+):start -->\n(.*?)\n?<!-- \1:end -->", re.S)
+# A number: not glued to a word, path, flag or version on its left.
+NUM = re.compile(r"(?<![\w.\-/+:#=])\d[\d,]*(?:\.\d+)?(?![\w.]*\d)")
+
+
+# -- generated blocks ---------------------------------------------------------
+def chaos_block(d: dict) -> str:
+    f, note, extra = chaos_stats(d)
+    c = d["check"]
+    identical = c["inputs_identical_across_replicas"] and c["events_identical_across_replicas"]
+    lo, hi = d.get("election_timeout_ms", [None, None])
+    terms = [x for x in d.get("failovers", []) if x.get("term_after") is not None]
+    raw = [x["failover_ms"] for x in d.get("failovers", []) if x.get("failover_ms") is not None]
+    lines = [
+        f"Run `{d['_file']}`: {d['replicas']} replicas, {d['kills']} leader kills, tick "
+        f"{d['tick_ms']} ms (elections after {lo} to {hi} ms of silence), fsync "
+        f"{'on' if d.get('fsync') else 'off'}, load average {d['load_avg_1m_before']} before "
+        f"and {d['load_avg_1m_after']} after.",
+        "",
+        "| metric | value |",
+        "|---|---:|",
+        f"| client-observed failover, SIGKILL to next accepted order: median / p90 / max "
+        f"over {f['n']} kills | {f['median']} / {f['p90']} / {f['max']} ms |",
+        f"| orders acknowledged to the client | {fmt_int(c['acknowledged'])} |",
+        f"| acknowledged orders missing from the final log | {c['lost_acknowledged']} |",
+        f"| orders accepted twice | {c['duplicate_accepts']} |",
+        f"| retried orders rejected as duplicates (retry after a deadline) | "
+        f"{c['retried_duplicate_rejects']} |",
+        f"| replicas with byte-identical input and event logs | "
+        f"{'all' if identical else 'not all'} |",
+        f"| logs reproduced by `replay` | {'yes' if c['logs_replay_identically'] else 'no'} |",
+        f"| elections between kills (restarted replicas) | {extra['between_kills']} |",
+        f"| split votes inside a failover | {extra['within_failovers']} |",
+    ]
+    if "catchup_s" in d:
+        lines.append(f"| follower catch-up after the last kill | {d['catchup_s']} s |")
+    if note:
+        dropped = len(raw) - f["n"]
+        lines += [
+            "",
+            f"Provisional. {dropped} of the {len(raw)} recorded failovers were under 1 ms. "
+            "That was the harness, not the cluster: it counted an acknowledgment the old "
+            "leader sent for an order it had committed just before the SIGKILL landed. "
+            "They are left out above; with them the median would read "
+            f"{round(statistics.median(raw), 2)} ms. The harness now measures from the kill "
+            "to the first success of a call that started after it.",
+        ]
+    if terms:
+        lines += [
+            "",
+            f"Terms went from {terms[0]['term_before']} to {terms[-1]['term_after']} over "
+            f"{len(terms)} kills: {extra['between_kills']} elections happened between kills, "
+            "caused by restarted replicas campaigning before they heard the leader. Raft "
+            "pre-vote prevents that (DESIGN.md section 9); runs recorded before it show it.",
+        ]
+    return "\n".join(lines)
+
+
+def pacing_block(runs: list[dict]) -> str:
+    rows = [
+        "| Advertisers | Seed | Days x auctions | Interval | Advertiser-days within 1% "
+        "| Worst | Mean abs | Overspent | Load |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for d in sorted(runs, key=lambda d: (-d["advertisers"], d["seed"])):
+        rows.append(
+            f"| {d['advertisers']} | {d['seed']} | {d['days']} x {fmt_int(d['per_day'])} "
+            f"| {d['interval']} | {d['within_1pct']}/{d['total']} "
+            f"({100 * d['within_1pct'] / d['total']:.0f}%) | {100 * d['worst_dev']:.2f}% "
+            f"| {100 * d['mean_abs_dev']:.2f}% | {d['overspent']} | {d['load_avg'][0]:.1f} |"
+        )
+    return "\n".join(rows)
+
+
+def expected_blocks(results: Path) -> dict[str, list[str]]:
+    """Block name -> every render a committed JSON can produce for it."""
+    out: dict[str, list[str]] = {"bench": [], "e2e": [], "pacing": [], "chaos": []}
+    for p in sorted(results.glob("*.json")):
+        d = json.loads(p.read_text())
+        if "books" in d:
+            with contextlib.suppress(KeyError):  # first runs predate fields it needs
+                out["bench"].append(bench.markdown(d))
+        elif p.name.startswith("e2e-"):
+            out["e2e"].append(e2e.markdown(d))
+    pacing = load_all(results, "pacing-")
+    if pacing:
+        out["pacing"].append(pacing_block(pacing))
+    chaos = load_all(results, "chaos-")
+    if chaos:
+        out["chaos"].append(chaos_block(chaos[-1]))
+    return out
+
+
+def check_blocks(text: str, results: Path) -> list[str]:
+    errs = []
+    exp = expected_blocks(results)
+    found = {m.group(1): m.group(2) for m in BLOCK.finditer(text)}
+    for name, content in found.items():
+        if name not in exp:
+            errs.append(f"block {name}: no generator")
+        elif content not in exp[name]:
+            errs.append(f"block {name}: does not match any render of the committed JSON")
+    return errs
+
+
+def update(text: str, results: Path) -> str:
+    exp = expected_blocks(results)
+    for name in ("pacing", "chaos"):
+        if exp[name]:
+            text = re.sub(
+                rf"<!-- {name}:start -->\n.*?<!-- {name}:end -->",
+                lambda _m, n=name: f"<!-- {n}:start -->\n{exp[n][0]}\n<!-- {n}:end -->",
+                text,
+                flags=re.S,
+            )
+    return text
+
+
+# -- prose numbers ------------------------------------------------------------
+def prose(text: str) -> str:
+    """README text a reader takes as claims: no generated blocks, code, link targets."""
+    text = BLOCK.sub(" ", text)
+    text = re.sub(r"```.*?```", " ", text, flags=re.S)
+    text = re.sub(r"`[^`\n]*`", " ", text)
+    text = re.sub(r"\]\([^)]*\)", "]", text)
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    return re.sub(r"\s+", " ", text)
+
+
+def lookup(d, path: str):
+    for part in path.split("."):
+        d = d[int(part)] if isinstance(d, list) else d[part]
+    return d
+
+
+def matches(printed: str, value: float, scale: float = 1.0) -> bool:
+    shown = float(printed.replace(",", ""))
+    decimals = len(printed.split(".")[1]) if "." in printed else 0
+    return round(float(value) * scale, decimals) == shown
+
+
+def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
+    body = prose(text)
+    covered: set[int] = set()
+    errs = []
+    for kind in ("measured", "literal"):
+        for e in manifest.get(kind, []):
+            ctx = re.sub(r"\s+", " ", e["context"])
+            starts = [m.start() for m in re.finditer(re.escape(ctx), body)]
+            if not starts:
+                errs.append(f"{kind} entry not in README (stale?): {ctx!r}")
+                continue
+            hits = [
+                s + m.start()
+                for s in starts
+                for m in NUM.finditer(ctx)
+                if m.group(0) == e["number"]
+            ]
+            if not hits:
+                errs.append(f"{kind} entry: {e['number']!r} is not a number in {ctx!r}")
+                continue
+            if kind == "measured":
+                value = lookup(json.loads((repo / e["file"]).read_text()), e["path"])
+                if not matches(e["number"], value, e.get("scale", 1.0)):
+                    errs.append(
+                        f"measured {e['number']!r} in {ctx!r} != {e['file']}:{e['path']} = {value}"
+                    )
+            elif not e.get("reason"):
+                errs.append(f"literal {e['number']!r} in {ctx!r} needs a reason")
+            covered.update(hits)
+    for m in NUM.finditer(body):
+        if m.start() not in covered:
+            around = body[max(0, m.start() - 50) : m.end() + 30]
+            errs.append(f"undeclared number {m.group(0)!r}: ...{around}...")
+    return errs
+
+
+def site_numbers(source: str) -> list[str]:
+    """Numbers in the page text site.py writes: string literals that carry HTML, and
+    the literal parts of f-strings. Docstrings, file globs and CSS are not page text."""
+    tree = ast.parse(source)
+    in_fstring = {id(v) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for v in n.values}
+    out = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+            continue
+        text = node.value
+        if not (id(node) in in_fstring or "<" in text):
+            continue
+        if text.lstrip().startswith(("<style", "body", ":root")) or "{" in text:
+            continue  # CSS: sizes and colours, not claims
+        out += [m.group(0) for m in NUM.finditer(text)]
+    return out
+
+
+def check_site(source: str, manifest: dict) -> list[str]:
+    allowed = {e["number"]: e for e in manifest.get("site_literal", [])}
+    errs = [
+        f"site literal {e['number']!r} needs a reason"
+        for e in allowed.values()
+        if not e.get("reason")
+    ]
+    for n in site_numbers(source):
+        if n not in allowed:
+            errs.append(f"undeclared number {n!r} in a site.py string literal")
+    return errs
+
+
+def run(readme: Path, results: Path, manifest_path: Path, site_py: Path) -> list[str]:
+    text = readme.read_text()
+    manifest = json.loads(manifest_path.read_text())
+    return (
+        check_blocks(text, results)
+        + check_numbers(text, manifest, manifest_path.parent)
+        + check_site(site_py.read_text(), manifest)
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--readme", type=Path, default=REPO / "README.md")
+    ap.add_argument("--results", type=Path, default=REPO / "bench" / "results")
+    ap.add_argument("--manifest", type=Path, default=REPO / "readme-numbers.json")
+    ap.add_argument("--site", type=Path, default=REPO / "tools" / "exchange_tools" / "site.py")
+    ap.add_argument("--update", action="store_true", help="rewrite the pacing and chaos blocks")
+    a = ap.parse_args(argv)
+    if a.update:
+        a.readme.write_text(update(a.readme.read_text(), a.results))
+    errs = run(a.readme, a.results, a.manifest, a.site)
+    for e in errs:
+        print(e)
+    print(f"readme-check: {len(errs)} problem(s)")
+    return 1 if errs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

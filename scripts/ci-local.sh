@@ -53,7 +53,7 @@ BUILD=build gate fast map
 
 if [ "$python" = 1 ]; then
   echo "== python: tools and sdk (ruff + pytest)"
-  (cd tools && uv run ruff check . && uv run ruff format --check . && uv run pytest -q 2>&1 | tail -1)
+  (cd tools && uv run ruff check . && uv run ruff format --check . && uv run readme-check | tail -1 && uv run pytest -q 2>&1 | tail -1)
   (cd sdk/python && uv run ruff check . && uv run ruff format --check . && uv run pytest -q 2>&1 | tail -1)
 fi
 if [ "$smoke" = 1 ]; then

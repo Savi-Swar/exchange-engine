@@ -44,6 +44,10 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
 
+      - name: README numbers (generated from committed JSON or declared in readme-numbers.json)
+        working-directory: tools
+        run: uv run readme-check
+
       - name: Differential tests (C++ vs Python reference book)
         working-directory: tools
         env:

@@ -1,0 +1,201 @@
+{
+ "_doc": "Every number in README.md prose and in site.py page text. 'measured' must match the JSON value at 'path'; 'literal' and 'site_literal' are not measurements and say why. Checked by `uv run readme-check` in CI.",
+ "measured": [
+  {
+   "context": "ticks every 41 ns (24 MHz)",
+   "number": "41",
+   "file": "bench/results/2026-12-03T044548+0000.json",
+   "path": "books.fast.clock_resolution_ns"
+  }
+ ],
+ "literal": [
+  {
+   "context": "Quarter 1 (Dec 2026 to Feb 2027)",
+   "number": "1",
+   "reason": "roadmap quarter label"
+  },
+  {
+   "context": "Quarter 1 (Dec 2026 to Feb 2027)",
+   "number": "2026",
+   "reason": "roadmap quarter label"
+  },
+  {
+   "context": "Quarter 1 (Dec 2026 to Feb 2027)",
+   "number": "2027",
+   "reason": "roadmap quarter label"
+  },
+  {
+   "context": "| In-process throughput | 1M orders/s |",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "| In-process latency | median < 1 µs, p99 < 10 µs |",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "| In-process latency | median < 1 µs, p99 < 10 µs |",
+   "number": "10",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "| gRPC end to end, 3 shards | p99 < 1 ms at 50k orders/s per shard |",
+   "number": "3",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "| gRPC end to end, 3 shards | p99 < 1 ms at 50k orders/s per shard |",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "| gRPC end to end, 3 shards | p99 < 1 ms at 50k orders/s per shard |",
+   "number": "50",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "the 1-minute load average",
+   "number": "1",
+   "reason": "name of the load-average figure recorded in every JSON"
+  },
+  {
+   "context": "the per-shard target of 50k msgs/s at p99 under 1 ms",
+   "number": "50",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "the per-shard target of 50k msgs/s at p99 under 1 ms",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "Budget pacing (7-day simulation)",
+   "number": "7",
+   "reason": "pacing_sim --days default (src/auction/pacing_sim_main.cpp)"
+  },
+  {
+   "context": "runs the auction core for 7 simulated days",
+   "number": "7",
+   "reason": "pacing_sim --days default; also 'days' in every pacing JSON"
+  },
+  {
+   "context": "(prices 1.5x at mid-day)",
+   "number": "1.5",
+   "reason": "intraday value curve in pacing_sim_main.cpp: 1.0 + 0.5 sin(pi t)"
+  },
+  {
+   "context": "budgets set to 20 to 80% of what each advertiser",
+   "number": "20",
+   "reason": "budget fraction 0.2 + 0.8 u in pacing_sim_main.cpp"
+  },
+  {
+   "context": "budgets set to 20 to 80% of what each advertiser",
+   "number": "80",
+   "reason": "budget fraction 0.2 + 0.8 u in pacing_sim_main.cpp"
+  },
+  {
+   "context": "Target from the roadmap: within 1% of the daily budget",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "cannot be paced to 1%, and the controller",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "[DESIGN.md] section 10",
+   "number": "10",
+   "reason": "section reference"
+  },
+  {
+   "context": "on a bidder after 5 consecutive misses",
+   "number": "5",
+   "reason": "--breaker-failures default in auction_server_main.cpp"
+  },
+  {
+   "context": "[DESIGN.md] section 11",
+   "number": "11",
+   "reason": "section reference"
+  },
+  {
+   "context": "FIX 4.4 gateway",
+   "number": "4.4",
+   "reason": "protocol version"
+  },
+  {
+   "context": "covers 24 scenarios",
+   "number": "24",
+   "reason": "number of tests pytest collects from tools/tests/test_fix_cert.py"
+  },
+  {
+   "context": "DESIGN.md section 8)",
+   "number": "8",
+   "reason": "section reference"
+  },
+  {
+   "context": "Replicated shard (Raft, 3 local processes",
+   "number": "3",
+   "reason": "harness configuration (chaos --replicas default)"
+  },
+  {
+   "context": "[DESIGN.md section 9]",
+   "number": "9",
+   "reason": "section reference"
+  },
+  {
+   "context": "The chaos harness starts 3 replicas",
+   "number": "3",
+   "reason": "harness configuration (chaos --replicas default)"
+  },
+  {
+   "context": "failover under 100 ms across 1,000 induced failures",
+   "number": "100",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "failover under 100 ms across 1,000 induced failures",
+   "number": "1,000",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "the 1,000-failure run waits",
+   "number": "1,000",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "A CI-sized version (3 kills)",
+   "number": "3",
+   "reason": "--kills 3 in .github/workflows/ci.yml"
+  },
+  {
+   "context": "cannot be paced to 1%; bid shading",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "ticks every 41 ns (24 MHz)",
+   "number": "24",
+   "reason": "Apple Silicon timer frequency, as printed by src/replay/main.cpp"
+  }
+ ],
+ "site_literal": [
+  {
+   "number": "7",
+   "reason": "pacing_sim --days default"
+  },
+  {
+   "number": "20",
+   "reason": "budget fraction lower bound in pacing_sim_main.cpp"
+  },
+  {
+   "number": "80",
+   "reason": "budget fraction upper bound in pacing_sim_main.cpp"
+  },
+  {
+   "number": "1",
+   "reason": "the 1% pacing target from the roadmap"
+  }
+ ]
+}

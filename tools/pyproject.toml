@@ -21,6 +21,7 @@ e2e = "exchange_tools.e2e:main"
 lobster = "exchange_tools.lobster:main"
 mdwatch = "exchange_tools.mdwatch:main"
 site-build = "exchange_tools.site:main"
+readme-check = "exchange_tools.readme_check:main"
 
 [dependency-groups]
 dev = [
