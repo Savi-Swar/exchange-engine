@@ -144,7 +144,8 @@ def markdown(result: dict) -> str:
         "",
         f"Input: `{inp['name']}`, {inp['messages']:,} messages over {inp['symbols']} symbol(s), "
         f"**{inp['kind']}**. Each number is the median of {result['repeat']} back-to-back runs; "
-        "the noise floor is the spread (max minus min) of those runs.",
+        "the noise floor is half the spread (max minus min) of those runs as ± a "
+        "percentage of the median, with the slowest and fastest run in brackets.",
         "",
         "| Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max "
         "| Trades/run | Replay identical |",

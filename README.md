@@ -45,7 +45,7 @@ lower bound with a wide noise floor; a quiet-machine run replaces them.
 <!-- bench:start -->
 Measured 2026-12-03 at commit `8aa68d3` on Apple M4 (10 cores, 16 GB), macOS-27.2.1-arm64-arm-64bit. Release build (`-O3`), single thread, one shard. 1-minute load average at start: 5.1.
 
-Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Poisson flow (tools/exchange_tools/gen_flow.py)**. Each number is the median of 10 back-to-back runs; the noise floor is the spread (max minus min) of those runs.
+Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Poisson flow (tools/exchange_tools/gen_flow.py)**. Each number is the median of 10 back-to-back runs; the noise floor is half the spread (max minus min) of those runs as ± a percentage of the median, with the slowest and fastest run in brackets.
 
 | Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max | Trades/run | Replay identical |
 |---|---|---|---|---|---|---|---|---|---|
