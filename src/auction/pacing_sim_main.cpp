@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
   std::vector<Bid> bids;
   for (int d = 0; d < days; ++d) {
     ax.start_day();
-    Rng day_rng{seed + static_cast<uint64_t>(d) * 1000003ULL};
+    Rng day_rng{seed + static_cast<uint64_t>(d) * uint64_t{1000003}};
     for (uint64_t i = 0; i < per_day; ++i) {
       Micros v = value_at(i, per_day, day_rng);
       bids.clear();
