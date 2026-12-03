@@ -280,3 +280,81 @@ class Exchange:
             timeout,
             metadata,
             _registered_method=True)
+
+
+class RaftStub:
+    """Raft transport between the replicas of one shard. Messages are the core's
+    raft::Message; delivery is best effort (Raft tolerates loss and reorder).
+    """
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.Step = channel.unary_unary(
+                '/exchange.v1.Raft/Step',
+                request_serializer=exchange__pb2.RaftMessage.SerializeToString,
+                response_deserializer=exchange__pb2.RaftAck.FromString,
+                _registered_method=True)
+
+
+class RaftServicer:
+    """Raft transport between the replicas of one shard. Messages are the core's
+    raft::Message; delivery is best effort (Raft tolerates loss and reorder).
+    """
+
+    def Step(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_RaftServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'Step': grpc.unary_unary_rpc_method_handler(
+                    servicer.Step,
+                    request_deserializer=exchange__pb2.RaftMessage.FromString,
+                    response_serializer=exchange__pb2.RaftAck.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'exchange.v1.Raft', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('exchange.v1.Raft', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class Raft:
+    """Raft transport between the replicas of one shard. Messages are the core's
+    raft::Message; delivery is best effort (Raft tolerates loss and reorder).
+    """
+
+    @staticmethod
+    def Step(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/exchange.v1.Raft/Step',
+            exchange__pb2.RaftMessage.SerializeToString,
+            exchange__pb2.RaftAck.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)

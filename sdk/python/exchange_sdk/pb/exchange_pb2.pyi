@@ -84,20 +84,30 @@ class InfoRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class InfoResponse(_message.Message):
-    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq")
+    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index")
     SHARD_FIELD_NUMBER: _ClassVar[int]
     SHARDS_FIELD_NUMBER: _ClassVar[int]
     SYMBOLS_FIELD_NUMBER: _ClassVar[int]
     MESSAGES_FIELD_NUMBER: _ClassVar[int]
     EVENTS_FIELD_NUMBER: _ClassVar[int]
     LAST_SEQ_FIELD_NUMBER: _ClassVar[int]
+    REPLICA_FIELD_NUMBER: _ClassVar[int]
+    ROLE_FIELD_NUMBER: _ClassVar[int]
+    LEADER_FIELD_NUMBER: _ClassVar[int]
+    TERM_FIELD_NUMBER: _ClassVar[int]
+    COMMIT_INDEX_FIELD_NUMBER: _ClassVar[int]
     shard: int
     shards: int
     symbols: int
     messages: int
     events: int
     last_seq: int
-    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ...) -> None: ...
+    replica: int
+    role: str
+    leader: str
+    term: int
+    commit_index: int
+    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ...) -> None: ...
 
 class MarketDataRequest(_message.Message):
     __slots__ = ("symbols", "depth")
@@ -144,3 +154,46 @@ class ExecutionBatch(_message.Message):
     events: _containers.RepeatedCompositeFieldContainer[Event]
     flags: int
     def __init__(self, events: _Optional[_Iterable[_Union[Event, _Mapping]]] = ..., flags: _Optional[int] = ...) -> None: ...
+
+class RaftEntry(_message.Message):
+    __slots__ = ("term", "index", "payload")
+    TERM_FIELD_NUMBER: _ClassVar[int]
+    INDEX_FIELD_NUMBER: _ClassVar[int]
+    PAYLOAD_FIELD_NUMBER: _ClassVar[int]
+    term: int
+    index: int
+    payload: bytes
+    def __init__(self, term: _Optional[int] = ..., index: _Optional[int] = ..., payload: _Optional[bytes] = ...) -> None: ...
+
+class RaftMessage(_message.Message):
+    __slots__ = ("type", "to", "term", "last_log_index", "last_log_term", "ok", "prev_log_index", "prev_log_term", "leader_commit", "entries", "match_index", "hint_index")
+    TYPE_FIELD_NUMBER: _ClassVar[int]
+    FROM_FIELD_NUMBER: _ClassVar[int]
+    TO_FIELD_NUMBER: _ClassVar[int]
+    TERM_FIELD_NUMBER: _ClassVar[int]
+    LAST_LOG_INDEX_FIELD_NUMBER: _ClassVar[int]
+    LAST_LOG_TERM_FIELD_NUMBER: _ClassVar[int]
+    OK_FIELD_NUMBER: _ClassVar[int]
+    PREV_LOG_INDEX_FIELD_NUMBER: _ClassVar[int]
+    PREV_LOG_TERM_FIELD_NUMBER: _ClassVar[int]
+    LEADER_COMMIT_FIELD_NUMBER: _ClassVar[int]
+    ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    MATCH_INDEX_FIELD_NUMBER: _ClassVar[int]
+    HINT_INDEX_FIELD_NUMBER: _ClassVar[int]
+    type: int
+    to: int
+    term: int
+    last_log_index: int
+    last_log_term: int
+    ok: bool
+    prev_log_index: int
+    prev_log_term: int
+    leader_commit: int
+    entries: _containers.RepeatedCompositeFieldContainer[RaftEntry]
+    match_index: int
+    hint_index: int
+    def __init__(self, type: _Optional[int] = ..., to: _Optional[int] = ..., term: _Optional[int] = ..., last_log_index: _Optional[int] = ..., last_log_term: _Optional[int] = ..., ok: _Optional[bool] = ..., prev_log_index: _Optional[int] = ..., prev_log_term: _Optional[int] = ..., leader_commit: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[RaftEntry, _Mapping]]] = ..., match_index: _Optional[int] = ..., hint_index: _Optional[int] = ..., **kwargs) -> None: ...
+
+class RaftAck(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...

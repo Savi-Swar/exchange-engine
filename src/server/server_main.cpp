@@ -25,11 +25,13 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "exchange.grpc.pb.h"
 #include "exchange/engine.h"
 #include "exchange/market_data.h"
 #include "exchange/md_udp.h"
+#include "replica.h"
 
 using namespace exchange;
 namespace xv1 = exchange::v1;
@@ -46,12 +48,21 @@ struct Args {
   bool echo = false;  // reference mode: no matching, just echo the tag
   std::string md_udp;  // host:port (unicast or multicast group) for the UDP feed
   size_t md_queue_max = 4096;  // batches buffered per gRPC subscriber before drop
+  // Replicated mode: this process is replica `replica_id` of the group `replicas`
+  // (host:port list, index = Raft node id). Submit goes through Raft; every
+  // replica applies the committed sequence and writes identical logs.
+  std::vector<std::string> replicas;
+  uint32_t replica_id = 0;
+  int raft_tick_ms = 5;
+  bool raft_fsync = false;
+  bool replicated() const { return !replicas.empty(); }
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: exchange_server [--port P] [--shard I] [--shards N] [--symbols K] "
-               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT]\n");
+               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT]\n"
+               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync]]\n");
   std::exit(2);
 }
 
@@ -79,10 +90,26 @@ Args parse(int argc, char** argv) {
       a.echo = true;
     else if (s == "--md-udp")
       a.md_udp = next();
+    else if (s == "--replicas") {
+      std::string t = next();
+      size_t pos = 0;
+      while (pos <= t.size()) {
+        size_t c = t.find(',', pos);
+        if (c == std::string::npos) c = t.size();
+        a.replicas.push_back(t.substr(pos, c - pos));
+        pos = c + 1;
+      }
+    } else if (s == "--replica-id")
+      a.replica_id = static_cast<uint32_t>(std::atoi(next().c_str()));
+    else if (s == "--raft-tick-ms")
+      a.raft_tick_ms = std::atoi(next().c_str());
+    else if (s == "--raft-fsync")
+      a.raft_fsync = true;
     else
       usage();
   }
   if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0) usage();
+  if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
   return a;
 }
 
@@ -187,23 +214,32 @@ class Service final : public xv1::Exchange::Service {
     }
   }
 
-  grpc::Status Submit(grpc::ServerContext*, const xv1::OrderRequest* req,
+  grpc::Status Submit(grpc::ServerContext* ctx, const xv1::OrderRequest* req,
                       xv1::OrderResponse* resp) override {
-    handle(*req, resp);
-    return grpc::Status::OK;
+    return handle(ctx, *req, resp);
   }
 
-  grpc::Status SubmitStream(grpc::ServerContext*,
+  grpc::Status SubmitStream(grpc::ServerContext* ctx,
                             grpc::ServerReaderWriter<xv1::OrderResponse, xv1::OrderRequest>* stream)
       override {
     xv1::OrderRequest req;
     xv1::OrderResponse resp;
     while (stream->Read(&req)) {
       resp.Clear();
-      handle(req, &resp);
+      grpc::Status st = handle(ctx, req, &resp);
+      if (!st.ok()) return st;  // e.g. leadership moved: the client reconnects to the leader
       if (!stream->Write(resp)) break;
     }
     return grpc::Status::OK;
+  }
+
+  void attach(RaftHost* host) { host_ = host; }
+
+  // Called by the Raft loop for every committed entry, on every replica.
+  void apply_committed(const Message& m, std::vector<Event>& out) {
+    std::lock_guard<std::mutex> g(mu_);
+    apply_locked(m);
+    out.assign(sink_.events.begin(), sink_.events.end());
   }
 
   grpc::Status Info(grpc::ServerContext*, const xv1::InfoRequest*, xv1::InfoResponse* r) override {
@@ -214,6 +250,19 @@ class Service final : public xv1::Exchange::Service {
     r->set_messages(messages_);
     r->set_events(events_);
     r->set_last_seq(sink_.next_seq() - 1);
+    if (host_) {
+      r->set_replica(args_.replica_id);
+      switch (host_->role()) {
+        case raft::Role::Leader: r->set_role("leader"); break;
+        case raft::Role::Candidate: r->set_role("candidate"); break;
+        case raft::Role::Follower: r->set_role("follower"); break;
+      }
+      r->set_leader(host_->leader_address());
+      r->set_term(host_->term());
+      r->set_commit_index(host_->commit_index());
+    } else {
+      r->set_role("standalone");
+    }
     return grpc::Status::OK;
   }
 
@@ -318,13 +367,37 @@ class Service final : public xv1::Exchange::Service {
   }
 
  private:
-  void handle(const xv1::OrderRequest& req, xv1::OrderResponse* resp) {
-    if (args_.echo) {  // transport-cost reference: no lock, no engine, no log
-      resp->set_client_tag(req.client_tag());
-      return;
-    }
+  grpc::Status handle(grpc::ServerContext* ctx, const xv1::OrderRequest& req, xv1::OrderResponse* resp) {
+    resp->set_client_tag(req.client_tag());
+    if (args_.echo) return grpc::Status::OK;  // transport-cost reference: no lock, no engine, no log
     Message m = to_message(req);
+    if (host_) {
+      std::vector<Event> events;
+      std::string leader;
+      auto deadline = ctx->deadline();
+      auto budget = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::system_clock::now());
+      if (budget.count() <= 0 || budget > std::chrono::seconds(5)) budget = std::chrono::seconds(5);
+      switch (host_->submit(m, events, leader, budget)) {
+        case RaftHost::Result::Applied:
+          resp->mutable_events()->Reserve(static_cast<int>(events.size()));
+          for (const Event& e : events) to_proto(e, resp->add_events());
+          return grpc::Status::OK;
+        case RaftHost::Result::NotLeader:
+          ctx->AddTrailingMetadata("leader", leader);
+          return grpc::Status(grpc::StatusCode::UNAVAILABLE, "not leader; leader=" + leader);
+        case RaftHost::Result::Timeout:
+          return grpc::Status(grpc::StatusCode::DEADLINE_EXCEEDED, "not committed before deadline");
+      }
+    }
     std::lock_guard<std::mutex> g(mu_);
+    apply_locked(m);
+    resp->mutable_events()->Reserve(static_cast<int>(sink_.events.size()));
+    for (const Event& e : sink_.events) to_proto(e, resp->add_events());
+    return grpc::Status::OK;
+  }
+
+  // Under mu_: match, log, feed, drop copy. Leaves the events in sink_.
+  void apply_locked(const Message& m) {
     sink_.clear();
     if (m.symbol % args_.shards != args_.shard || m.symbol >= args_.symbols) {
       sink_.rejected(m.symbol, m.order_id, RejectReason::UnknownSymbol);
@@ -338,9 +411,6 @@ class Service final : public xv1::Exchange::Service {
     md_.on_events(m, sink_.events.data(), sink_.events.size(), md_upd_);
     if (!md_upd_.empty()) publish_md(m.symbol);
     if (m.symbol < args_.symbols) route_executions(m);
-    resp->mutable_events()->Reserve(static_cast<int>(sink_.events.size()));
-    for (const Event& e : sink_.events) to_proto(e, resp->add_events());
-    resp->set_client_tag(req.client_tag());
   }
 
   // Called under mu_: UDP send (ordered by the engine mutex) and gRPC fan-out.
@@ -446,6 +516,7 @@ class Service final : public xv1::Exchange::Service {
   }
 
   Args args_;
+  RaftHost* host_ = nullptr;
   std::mutex mu_;
   Eng engine_;
   EventSink sink_;
@@ -463,26 +534,59 @@ class Service final : public xv1::Exchange::Service {
   std::vector<std::shared_ptr<ExecSubscriber>> exec_subs_;
 };
 
+class RaftService final : public xv1::Raft::Service {
+ public:
+  explicit RaftService(RaftHost* h) : host_(h) {}
+  grpc::Status Step(grpc::ServerContext*, const xv1::RaftMessage* m, xv1::RaftAck*) override {
+    host_->step(*m);
+    return grpc::Status::OK;
+  }
+
+ private:
+  RaftHost* host_;
+};
+
 std::atomic<bool> g_stop{false};
 void on_signal(int) { g_stop = true; }
 
 template <class Eng>
 int serve(const Args& a) {
   Service<Eng> service(a);
+  std::unique_ptr<RaftHost> host;
+  std::unique_ptr<RaftService> raft_service;
+  if (a.replicated()) {
+    ReplicaConfig rc;
+    rc.replicas = a.replicas;
+    rc.id = a.replica_id;
+    rc.tick_ms = a.raft_tick_ms;
+    rc.dir = a.log_dir;
+    rc.fsync = a.raft_fsync;
+    host = std::make_unique<RaftHost>(rc, [&service](const Message& m, std::vector<Event>& out) {
+      service.apply_committed(m, out);
+    });
+    service.attach(host.get());
+    raft_service = std::make_unique<RaftService>(host.get());
+  }
   grpc::EnableDefaultHealthCheckService(true);
   grpc::reflection::InitProtoReflectionServerBuilderPlugin();
   grpc::ServerBuilder b;
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
   b.AddListeningPort(addr, grpc::InsecureServerCredentials());
   b.RegisterService(&service);
+  if (raft_service) b.RegisterService(raft_service.get());
   std::unique_ptr<grpc::Server> server(b.BuildAndStart());
   if (!server) {
     std::fprintf(stderr, "failed to bind %s\n", addr.c_str());
     return 1;
   }
-  std::fprintf(stderr, "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s\n",
+  if (host) host->start();
+  std::fprintf(stderr, "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s\n",
                a.shard, a.shards, a.symbols, a.book.c_str(), a.echo ? ", ECHO MODE" : "",
-               addr.c_str());
+               addr.c_str(),
+               a.replicated() ? (", replica " + std::to_string(a.replica_id) + " of " +
+                                 std::to_string(a.replicas.size()))
+                                    .c_str()
+                              : "");
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);
   while (!g_stop) {
@@ -490,6 +594,16 @@ int serve(const Args& a) {
     service.flush();
   }
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
+  if (host) {
+    host->stop();
+    std::fprintf(stderr,
+                 "replica %u: applied %llu entries, %llu leader changes, %llu appends coalesced, "
+                 "%llu sends failed\n",
+                 a.replica_id, static_cast<unsigned long long>(host->applied()),
+                 static_cast<unsigned long long>(host->leader_changes()),
+                 static_cast<unsigned long long>(host->coalesced()),
+                 static_cast<unsigned long long>(host->send_failures()));
+  }
   service.flush();
   std::fprintf(stderr, "exchange_server shard %u stopped\n", a.shard);
   return 0;

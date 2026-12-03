@@ -39,6 +39,9 @@ cd tools && uv run pytest -q tests/test_fix_cert.py       # 24 session + order s
 cd sdk/python && uv sync && uv run pytest -q                 # book, leaderboard, bots vs fake venue
 cd sdk/python && uv run compete --build ../../build --shards 2 --symbols 4 --bots 12 --seconds 30 --html ../../site/leaderboard.html
 ./build/sdk/cpp/sdk_mm_bot --targets 127.0.0.1:50051 --account 42 --symbol 0 --seconds 10
+# replicated shard: 3 replicas of shard 0 (Raft over gRPC), then the chaos harness
+for i in 0 1 2; do ./build/src/server/exchange_server --port 5008$((i+1)) --shard 0 --shards 1 --symbols 2 --log-dir /tmp/r$i --replicas 127.0.0.1:50081,127.0.0.1:50082,127.0.0.1:50083 --replica-id $i & done
+cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/results/chaos-$(date -u +%Y%m%dT%H%M%SZ).json
 # kubernetes (kind): docker build -t exchange-engine:dev . then k8s/README.md; k8s/podkill.sh times pod recovery
 ```
 
@@ -64,7 +67,12 @@ cd sdk/python && uv run compete --build ../../build --shards 2 --symbols 4 --bot
    framework (`Bot`/`Context`/`BotRunner`), the log-derived leaderboard and the
    `compete` harness. `tools/` depends on it (editable) for `wire` and `fixclient`.
    `sdk/cpp/include/exchange_sdk/client.h` is the C++ equivalent (header-only).
-8. `src/exchange/market_data.h` derives L2 deltas, trades and snapshots from the
+8. `src/server/replica.h` (`RaftHost`) runs `raft::Node` inside the server when
+   `--replicas` is given: one loop thread owns the node, one sender thread per
+   peer (unary `Raft.Step`, AppendEntries coalesced), append-only `raft.log` +
+   `raft.meta` in the log dir. Submit on the leader blocks until its entry
+   commits; followers answer UNAVAILABLE with trailing metadata `leader`.
+9. `src/exchange/market_data.h` derives L2 deltas, trades and snapshots from the
    event stream outside the core; `md_udp.h` frames them as `MDv1` UDP packets with
    gap detection, and the server fans the same updates out over a gRPC stream.
 
@@ -93,5 +101,9 @@ cd sdk/python && uv run compete --build ../../build --shards 2 --symbols 4 --bot
 - FIX session layer: a sequence gap sends one ResendRequest and drops the
   out-of-order message (the counterparty resends); too-low without PossDupFlag
   is Logout. Admin messages are not stored, so resends gap-fill them.
+- Replicated mode re-applies the whole Raft log on restart (no snapshots yet), so
+  `input.bin`/`events.bin` are truncated and rewritten; compare logs only after
+  `Info.commit_index` agrees across replicas. A restarted replica with a stale
+  term disrupts the leader once (no pre-vote yet): expect a term bump per restart.
 - `--warmup` runs in `replay` use a fresh EventSink; sequence numbers must start
   at 1 in every measured run or the determinism hashes drift.

@@ -117,9 +117,12 @@ jobs:
           EXCHANGE_BUILD: ${{ github.workspace }}/build
         run: |
           uv sync --frozen
-          uv run pytest -q tests/test_fix_cert.py tests/test_exec_stream.py
+          uv run pytest -q tests/test_fix_cert.py tests/test_exec_stream.py tests/test_replication.py
           cd ../sdk/python && uv sync --frozen
           uv run compete --build ../../build --shards 2 --symbols 4 --bots 6 --seconds 5 --out /tmp/compete.json
           python3 -c "import json; d=json.load(open('/tmp/compete.json')); assert d['logs_replayed_identically'] and not d['md_dropped'] and d['trades'] > 0 and not d['self_report_mismatches'], d"
+      - name: Chaos smoke (3 replicas, 3 leader kills, no lost acknowledged orders)
+        working-directory: sdk/python
+        run: uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --out /tmp/chaos.json && python3 -c "import json; print(json.dumps(json.load(open('/tmp/chaos.json'))['check']))"
       - name: Docker image builds
         run: docker build -t exchange-engine:ci .

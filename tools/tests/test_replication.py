@@ -1,0 +1,211 @@
+"""Replicated shard (3 replicas, Raft): leader election, follower redirect, identical logs,
+leader kill with no lost acknowledged order, restarted replica catches up.
+
+Skipped unless the gRPC build exists. The long-running chaos harness is `uv run chaos`
+in sdk/python; this is its CI-sized cousin.
+"""
+
+from __future__ import annotations
+
+import os
+import signal
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+import grpc
+import pytest
+
+from exchange_tools.pb import exchange_pb2 as pb
+from exchange_tools.pb import exchange_pb2_grpc as rpc
+
+REPO = Path(__file__).resolve().parents[2]
+BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
+SERVER = BUILD / "src" / "server" / "exchange_server"
+REPLAY = BUILD / "src" / "replay" / "replay"
+
+pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class Cluster:
+    def __init__(self, root: Path, n: int = 3):
+        self.root, self.n = root, n
+        self.ports = [free_port() for _ in range(n)]
+        self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
+        self.procs: list[subprocess.Popen | None] = [None] * n
+        self.stubs = [rpc.ExchangeStub(grpc.insecure_channel(a)) for a in self.addrs]
+
+    def start(self, i: int) -> None:
+        d = self.root / f"r{i}"
+        d.mkdir(exist_ok=True)
+        self.procs[i] = subprocess.Popen(
+            [
+                str(SERVER),
+                "--port",
+                str(self.ports[i]),
+                "--shard",
+                "0",
+                "--shards",
+                "1",
+                "--symbols",
+                "2",
+                "--log-dir",
+                str(d),
+                "--replicas",
+                ",".join(self.addrs),
+                "--replica-id",
+                str(i),
+            ],
+            stderr=subprocess.DEVNULL,
+        )
+
+    def info(self, i: int):
+        try:
+            return self.stubs[i].Info(pb.InfoRequest(), timeout=0.3)
+        except grpc.RpcError:
+            return None
+
+    def leader(self, timeout: float = 5.0) -> int:
+        end = time.time() + timeout
+        while time.time() < end:
+            infos = [self.info(i) for i in range(self.n)]
+            ls = [i for i, x in enumerate(infos) if x is not None and x.role == "leader"]
+            if len(ls) == 1:
+                return ls[0]
+            time.sleep(0.01)
+        raise AssertionError("no single leader")
+
+    def kill(self, i: int) -> None:
+        self.procs[i].send_signal(signal.SIGKILL)
+        self.procs[i].wait()
+        self.procs[i] = None
+
+    def stop(self) -> None:
+        for p in self.procs:
+            if p is not None:
+                p.send_signal(signal.SIGTERM)
+        for p in self.procs:
+            if p is not None:
+                p.wait(timeout=10)
+
+    def wait_converged(self, timeout: float = 10.0) -> None:
+        end = time.time() + timeout
+        while time.time() < end:
+            infos = [self.info(i) for i in range(self.n)]
+            if all(x is not None for x in infos) and len({x.commit_index for x in infos}) == 1:
+                time.sleep(0.3)  # log flush interval
+                return
+            time.sleep(0.02)
+        raise AssertionError("replicas did not converge")
+
+    def logs(self, name: str) -> list[bytes]:
+        return [(self.root / f"r{i}" / name).read_bytes() for i in range(self.n)]
+
+
+def submit(stub, k: int):
+    return stub.Submit(
+        pb.OrderRequest(kind=0, side=k % 2, symbol=k % 2, order_id=k, account=1, price=100, qty=1),
+        timeout=1.0,
+    ).events
+
+
+def submit_following_leader(c: Cluster, k: int, timeout: float = 3.0):
+    """What a client does: try replicas, follow the leader hint, until one accepts."""
+    end = time.time() + timeout
+    i = 0
+    while time.time() < end:
+        try:
+            return i, submit(c.stubs[i], k)
+        except grpc.RpcError as e:
+            hint = ""
+            if e.code() == grpc.StatusCode.UNAVAILABLE:
+                hint = dict(e.trailing_metadata()).get("leader", "")
+            i = (
+                c.addrs.index(hint)
+                if hint in c.addrs and c.addrs.index(hint) != i
+                else (i + 1) % c.n
+            )
+            time.sleep(0.005)
+    raise AssertionError("no replica accepted the order within the timeout")
+
+
+def test_replicated_shard_survives_leader_kill(tmp_path):
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        follower = (leader + 1) % 3
+        # A follower redirects. (A transport-level UNAVAILABLE while the channel is
+        # still connecting carries no metadata; retry briefly until the venue answers.)
+        hint = None
+        end = time.time() + 3
+        while hint is None and time.time() < end:
+            with pytest.raises(grpc.RpcError) as ei:
+                submit(c.stubs[follower], 1)
+            assert ei.value.code() == grpc.StatusCode.UNAVAILABLE
+            hint = dict(ei.value.trailing_metadata()).get("leader")
+            if hint is None:
+                time.sleep(0.05)
+        assert hint == c.addrs[leader]
+
+        acked = []
+        for k in range(1, 201):
+            ev = submit(c.stubs[leader], k)
+            assert ev[0].type == 0
+            acked.append(k)
+        c.wait_converged()
+        assert len(set(c.logs("input.bin"))) == 1 and len(set(c.logs("events.bin"))) == 1
+
+        c.kill(leader)
+        t0 = time.time()
+        new_leader, _ = submit_following_leader(c, 1001)
+        first_ok = time.time() - t0
+        acked.append(1001)
+        assert new_leader != leader
+        assert first_ok < 2.0, f"failover took {first_ok:.3f}s"
+        for k in range(1002, 1200):
+            _, ev = submit_following_leader(c, k)
+            assert ev[0].type == 0
+            acked.append(k)
+
+        c.start(leader)  # restart the killed replica: must catch up from its Raft log + leader
+        for k2 in range(5000, 5100):
+            submit_following_leader(c, k2)
+            acked.append(k2)
+        c.wait_converged()
+        c.stop()
+        inputs = c.logs("input.bin")
+        events = c.logs("events.bin")
+        assert len(set(inputs)) == 1, "input logs differ across replicas"
+        assert len(set(events)) == 1, "event logs differ across replicas"
+        ids = [
+            int.from_bytes(inputs[0][o + 8 : o + 16], "little")
+            for o in range(0, len(inputs[0]), 48)
+        ]
+        assert set(acked) <= set(ids), "an acknowledged order is missing from the log"
+        assert len(ids) == len(set(ids))
+        if REPLAY.is_file():
+            out = tmp_path / "re.bin"
+            subprocess.run(
+                [
+                    str(REPLAY),
+                    str(tmp_path / "r0" / "input.bin"),
+                    "--symbols",
+                    "2",
+                    "--out",
+                    str(out),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            assert out.read_bytes() == events[0]
+    finally:
+        c.stop()

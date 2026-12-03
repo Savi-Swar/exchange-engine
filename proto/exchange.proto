@@ -62,6 +62,12 @@ message InfoResponse {
   uint64 messages = 4;
   uint64 events = 5;
   uint64 last_seq = 6;
+  // Replicated mode only.
+  uint32 replica = 7;
+  string role = 8;        // leader | follower | candidate | standalone
+  string leader = 9;      // host:port of the current leader if known
+  uint64 term = 10;
+  uint64 commit_index = 11;
 }
 
 message MarketDataRequest {
@@ -91,3 +97,33 @@ message ExecutionBatch {
   repeated Event events = 1;
   uint32 flags = 2;  // 1 = subscriber was too slow and is being dropped
 }
+
+// Raft transport between the replicas of one shard. Messages are the core's
+// raft::Message; delivery is best effort (Raft tolerates loss and reorder).
+service Raft {
+  rpc Step(RaftMessage) returns (RaftAck);
+}
+
+message RaftEntry {
+  uint64 term = 1;
+  uint64 index = 2;
+  bytes payload = 3;  // 48-byte exchange Message, or empty for the leader no-op
+}
+
+message RaftMessage {
+  uint32 type = 1;  // raft::MsgType
+  uint32 from = 2;
+  uint32 to = 3;
+  uint64 term = 4;
+  uint64 last_log_index = 5;
+  uint64 last_log_term = 6;
+  bool ok = 7;
+  uint64 prev_log_index = 8;
+  uint64 prev_log_term = 9;
+  uint64 leader_commit = 10;
+  repeated RaftEntry entries = 11;
+  uint64 match_index = 12;
+  uint64 hint_index = 13;
+}
+
+message RaftAck {}

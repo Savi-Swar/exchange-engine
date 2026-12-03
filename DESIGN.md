@@ -333,3 +333,45 @@ enforced server-side by account before the public competition.
 maker's and the taker's accounts; positions are marked to the last trade of the
 symbol. This makes the ranking reproducible by any participant with the logs
 and independent of what bots report; the `compete` harness cross-checks the two.
+
+## 9. Replicated sequencer (as built)
+
+A shard can run as a group of N `exchange_server` processes (`--replicas
+a,b,c --replica-id i`). The leader proposes each client message as one Raft
+entry; every replica applies the committed sequence to its own engine, so the
+input and event logs of all replicas are byte-identical and any replica's log
+replays to the same events. Market data and drop copy are published by every
+replica, so feeds can be read from followers.
+
+- **Host, not core.** `src/server/replica.h` wraps the pure `raft::Node`
+  (section 2.5) with threads and I/O: one loop thread owns the node (ticks every
+  `--raft-tick-ms`, default 5 ms, so elections fire after 50 to 100 ms of
+  silence), one sender thread per peer makes unary `Raft.Step` calls with a
+  100 ms deadline, and the gRPC handler threads only enqueue. The core is still
+  tested only in the deterministic simulator; the host is tested by the chaos
+  harness against real processes.
+- **AppendEntries coalescing.** The core sends an AppendEntries to every peer on
+  every proposal. At thousands of proposals per second a synchronous unary
+  sender cannot keep up, and a follower that is catching up starves. Between two
+  responses from a peer the leader's `next_index` for it does not move, so
+  consecutive AppendEntries carry nested windows from the same start; the sender
+  drains its queue and keeps only the newest AppendEntries (plus every vote and
+  response). Before this a restarted replica stayed 4,000 entries behind for
+  seconds; after it, replicas converge within the harness's post-run wait.
+- **Client semantics.** Submit on the leader blocks until the entry commits and
+  is applied; the reply is the events. Followers answer `UNAVAILABLE` with
+  trailing metadata `leader`; the SDK follows the hint. A leadership change does
+  not fail a pending proposal: if the entry still commits under the new leader
+  the client gets its events; if a different entry lands at that index it is told
+  to retry. Only a client deadline leaves the outcome unknown, and a retried New
+  then comes back as a `DuplicateOrder` reject, which the harness counts
+  separately from a duplicate acceptance (which has never occurred).
+- **Persistence.** `raft.log` is append-only (term, length, payload per entry)
+  and `raft.meta` holds the term and vote; a conflict-truncation rewrites the
+  log file. `fsync` is off unless `--raft-fsync`, which is stated next to every
+  number. On restart the replica restores its log, re-applies everything from
+  index 1 (there are no snapshots yet), and fetches the rest from the leader.
+- **Known gaps.** No snapshots or log compaction (memory and restart time grow
+  with the log); no pre-vote, so a restarted replica with a stale term forces one
+  needless election; membership is fixed at start; the transport is unary gRPC
+  rather than a stream. These are the next pieces of the Jun to Aug column.

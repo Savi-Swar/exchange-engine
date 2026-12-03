@@ -1,0 +1,201 @@
+{
+ "utc": "2026-12-03T14:53:03+00:00",
+ "platform": "macOS-27.2.1-arm64-arm-64bit",
+ "load_avg_1m_before": 2.8,
+ "load_avg_1m_after": 3.5,
+ "replicas": 3,
+ "kills": 20,
+ "tick_ms": 5,
+ "fsync": false,
+ "election_timeout_ms": [
+  50,
+  100
+ ],
+ "client_ok": 90070,
+ "client_failed_calls": 0,
+ "sdk_retries": 191,
+ "sdk_redirects": 86,
+ "failover_ms": {
+  "n": 20,
+  "min": 0.1,
+  "median": 84.3,
+  "p90": 126.7,
+  "max": 178.6
+ },
+ "converged_after_run": true,
+ "catchup_s": 0.025,
+ "failovers": [
+  {
+   "kill": 0,
+   "killed": 2,
+   "new_leader": 1,
+   "term_before": 1,
+   "term_after": 2,
+   "failover_ms": 0.4
+  },
+  {
+   "kill": 1,
+   "killed": 1,
+   "new_leader": 0,
+   "term_before": 2,
+   "term_after": 3,
+   "failover_ms": 83.5
+  },
+  {
+   "kill": 2,
+   "killed": 2,
+   "new_leader": 1,
+   "term_before": 8,
+   "term_after": 9,
+   "failover_ms": 133.0
+  },
+  {
+   "kill": 3,
+   "killed": 1,
+   "new_leader": 0,
+   "term_before": 11,
+   "term_after": 12,
+   "failover_ms": 85.2
+  },
+  {
+   "kill": 4,
+   "killed": 0,
+   "new_leader": 2,
+   "term_before": 12,
+   "term_after": 13,
+   "failover_ms": 88.0
+  },
+  {
+   "kill": 5,
+   "killed": 2,
+   "new_leader": 0,
+   "term_before": 13,
+   "term_after": 14,
+   "failover_ms": 64.2
+  },
+  {
+   "kill": 6,
+   "killed": 0,
+   "new_leader": 2,
+   "term_before": 14,
+   "term_after": 15,
+   "failover_ms": 126.7
+  },
+  {
+   "kill": 7,
+   "killed": 2,
+   "new_leader": 1,
+   "term_before": 15,
+   "term_after": 16,
+   "failover_ms": 0.1
+  },
+  {
+   "kill": 8,
+   "killed": 1,
+   "new_leader": 0,
+   "term_before": 16,
+   "term_after": 17,
+   "failover_ms": 89.9
+  },
+  {
+   "kill": 9,
+   "killed": 0,
+   "new_leader": 1,
+   "term_before": 19,
+   "term_after": 20,
+   "failover_ms": 68.0
+  },
+  {
+   "kill": 10,
+   "killed": 2,
+   "new_leader": 0,
+   "term_before": 22,
+   "term_after": 23,
+   "failover_ms": 0.1
+  },
+  {
+   "kill": 11,
+   "killed": 0,
+   "new_leader": 2,
+   "term_before": 23,
+   "term_after": 24,
+   "failover_ms": 88.3
+  },
+  {
+   "kill": 12,
+   "killed": 1,
+   "new_leader": 0,
+   "term_before": 27,
+   "term_after": 28,
+   "failover_ms": 89.8
+  },
+  {
+   "kill": 13,
+   "killed": 0,
+   "new_leader": 2,
+   "term_before": 28,
+   "term_after": 29,
+   "failover_ms": 0.2
+  },
+  {
+   "kill": 14,
+   "killed": 2,
+   "new_leader": 1,
+   "term_before": 29,
+   "term_after": 30,
+   "failover_ms": 0.1
+  },
+  {
+   "kill": 15,
+   "killed": 1,
+   "new_leader": 2,
+   "term_before": 35,
+   "term_after": 36,
+   "failover_ms": 70.4
+  },
+  {
+   "kill": 16,
+   "killed": 2,
+   "new_leader": 0,
+   "term_before": 36,
+   "term_after": 37,
+   "failover_ms": 0.1
+  },
+  {
+   "kill": 17,
+   "killed": 0,
+   "new_leader": 2,
+   "term_before": 37,
+   "term_after": 38,
+   "failover_ms": 90.9
+  },
+  {
+   "kill": 18,
+   "killed": 1,
+   "new_leader": 0,
+   "term_before": 40,
+   "term_after": 41,
+   "failover_ms": 90.0
+  },
+  {
+   "kill": 19,
+   "killed": 2,
+   "new_leader": 0,
+   "term_before": 43,
+   "term_after": 45,
+   "failover_ms": 178.6
+  }
+ ],
+ "check": {
+  "applied_messages": 90084,
+  "acknowledged": 90070,
+  "lost_acknowledged": 0,
+  "retried_duplicate_rejects": 14,
+  "duplicate_accepts": 0,
+  "inputs_prefix_consistent": true,
+  "inputs_identical_across_replicas": true,
+  "lagging_replicas": [],
+  "events_identical_across_replicas": true,
+  "logs_replay_identically": true
+ }
+}

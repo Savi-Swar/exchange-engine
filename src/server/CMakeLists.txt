@@ -40,7 +40,7 @@ target_link_libraries(exchange_proto PUBLIC gRPC::grpc++ protobuf::libprotobuf)
 target_compile_options(exchange_proto PRIVATE -w)
 
 add_executable(exchange_server server_main.cpp)
-target_link_libraries(exchange_server PRIVATE exchange exchange_proto gRPC::grpc++_reflection Threads::Threads)
+target_link_libraries(exchange_server PRIVATE exchange raft exchange_proto gRPC::grpc++_reflection Threads::Threads)
 
 add_executable(loadgen loadgen_main.cpp)
 target_link_libraries(loadgen PRIVATE exchange exchange_proto Threads::Threads)

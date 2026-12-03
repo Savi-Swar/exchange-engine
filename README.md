@@ -164,6 +164,35 @@ against the log-derived number. A 6-bot, 8-second smoke on this machine (load
 avg 8, not a benchmark): 682 orders, 70 trades, 745 feed updates, logs replayed
 identically, 0 bot/log PnL disagreements. The same harness runs in CI.
 
+Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
+
+```bash
+cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/results/chaos.json
+```
+
+The chaos harness starts 3 replicas of one shard, keeps a client submitting
+through the SDK (which follows leader hints), SIGKILLs the leader 20 times,
+restarts it each time, and then checks the logs. Result on this machine
+([chaos-20261203T145236Z.json](bench/results/chaos-20261203T145236Z.json), load avg 2.8 to 3.5, tick 5 ms so
+elections fire after 50 to 100 ms of silence, no fsync):
+
+| metric | value |
+|---|---:|
+| leader kills | 20 |
+| client-observed failover (SIGKILL to next accepted order), median / p90 / max | 84.3 / 126.7 / 178.6 ms |
+| orders acknowledged to the client during the run | 90,070 |
+| acknowledged orders missing from the final log | 0 |
+| orders accepted twice | 0 |
+| retried orders rejected as duplicates (at-least-once retry after a deadline) | 14 |
+| replicas with byte-identical input and event logs | 3 of 3 |
+| logs reproduced by `replay` | yes |
+| follower catch-up after the last kill | 0.025 s |
+
+The roadmap asks for failover under 100 ms across 1,000 induced failures; the
+median is there, the tail is not yet (election timeout randomisation dominates),
+and the 1,000-failure run waits for a quiet-machine slot. A CI-sized version
+(3 kills) runs on every push.
+
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
 ## Limits

@@ -1,0 +1,361 @@
+"""Chaos harness for the replicated sequencer: kill the leader repeatedly while a
+client keeps submitting, then prove nothing acknowledged was lost, nothing was
+applied twice, and every replica's log is byte-identical.
+
+    uv run chaos --build ../../build --replicas 3 --kills 20 --seconds-between 1.0 \
+        --out ../../bench/results/chaos-<ts>.json
+
+Per failure the harness records the client-observed failover time: from SIGKILL
+of the leader to the first successful Submit on the new leader. The killed
+replica is restarted after `--restart-after` seconds and must catch up. At the
+end the acknowledged order ids (what the client was told succeeded) are checked
+against the input log of every replica: all present (no lost acknowledged
+orders), each exactly once (no duplicate application), identical order and
+identical event logs across replicas (deterministic replication).
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import json
+import os
+import platform
+import signal
+import socket
+import statistics
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+import grpc
+
+from exchange_sdk.client import BUY, SELL, ExchangeClient
+from exchange_sdk.pb import exchange_pb2 as pb
+from exchange_sdk.pb import exchange_pb2_grpc as rpc
+from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter_messages
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def load_avg() -> float | None:
+    with contextlib.suppress(OSError):
+        return round(os.getloadavg()[0], 1)
+    return None
+
+
+class Group:
+    """N replica processes of shard 0 with per-replica log dirs."""
+
+    def __init__(self, server: Path, n: int, symbols: int, root: Path, tick_ms: int, fsync: bool):
+        self.server, self.n, self.symbols, self.root = server, n, symbols, root
+        self.tick_ms, self.fsync = tick_ms, fsync
+        self.ports = [free_port() for _ in range(n)]
+        self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
+        self.procs: list[subprocess.Popen | None] = [None] * n
+        self.stubs = [rpc.ExchangeStub(grpc.insecure_channel(a)) for a in self.addrs]
+
+    def start(self, i: int) -> None:
+        d = self.root / f"r{i}"
+        d.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            str(self.server),
+            "--port",
+            str(self.ports[i]),
+            "--shard",
+            "0",
+            "--shards",
+            "1",
+            "--symbols",
+            str(self.symbols),
+            "--log-dir",
+            str(d),
+            "--replicas",
+            ",".join(self.addrs),
+            "--replica-id",
+            str(i),
+            "--raft-tick-ms",
+            str(self.tick_ms),
+        ]
+        if self.fsync:
+            cmd.append("--raft-fsync")
+        with open(d / "stderr.log", "ab") as err:
+            self.procs[i] = subprocess.Popen(cmd, stderr=err)
+
+    def start_all(self) -> None:
+        for i in range(self.n):
+            self.start(i)
+
+    def kill(self, i: int) -> None:
+        p = self.procs[i]
+        if p is not None:
+            p.send_signal(signal.SIGKILL)
+            p.wait()
+            self.procs[i] = None
+
+    def stop_all(self) -> None:
+        for p in self.procs:
+            if p is not None:
+                p.send_signal(signal.SIGTERM)
+        for i, p in enumerate(self.procs):
+            if p is not None:
+                p.wait(timeout=10)
+                self.procs[i] = None
+
+    def info(self, i: int, timeout: float = 0.3):
+        try:
+            return self.stubs[i].Info(pb.InfoRequest(), timeout=timeout)
+        except grpc.RpcError:
+            return None
+
+    def leader(self, timeout: float = 5.0) -> int | None:
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            infos = [self.info(i) for i in range(self.n)]
+            leaders = [i for i, x in enumerate(infos) if x is not None and x.role == "leader"]
+            if len(leaders) == 1:
+                return leaders[0]
+            time.sleep(0.01)
+        return None
+
+
+class Submitter(threading.Thread):
+    """Keeps submitting orders through the SDK; records acknowledged ids and failures."""
+
+    def __init__(self, client: ExchangeClient, symbols: int):
+        super().__init__(daemon=True)
+        self.client, self.symbols = client, symbols
+        self.acked: list[int] = []
+        self.failed = 0
+        self.ok_times: list[float] = []  # monotonic time of each success
+        self.stop = threading.Event()
+        self._k = 0
+
+    def run(self) -> None:
+        while not self.stop.is_set():
+            self._k += 1
+            sym = self._k % self.symbols
+            side = BUY if self._k % 2 else SELL
+            price = 100 + (self._k % 9) - 4
+            try:
+                evs = self.client.new(sym, side, 1, price)
+            except grpc.RpcError:
+                self.failed += 1
+                continue
+            if evs:
+                self.acked.append(evs[0].id1)
+                self.ok_times.append(time.monotonic())
+
+
+def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
+    """Check the logs. The reference is the longest input log (a replica stopped while
+    still catching up is reported as lagging, not as divergence, if it is a prefix)."""
+    inputs = []
+    for i in range(n):
+        data = (root / f"r{i}" / "input.bin").read_bytes()
+        inputs.append([m.order_id for m in iter_messages(data)])
+    ref_i = max(range(n), key=lambda i: len(inputs[i]))
+    ref = inputs[ref_i]
+    prefix_ok = all(ref[: len(x)] == x for x in inputs)
+    lagging = [i for i in range(n) if len(inputs[i]) < len(ref)]
+    seen = set(ref)
+    lost = [a for a in acked if a not in seen]
+    # Duplicate *acceptance* is the real anomaly; a retried New that the engine
+    # rejects as DuplicateOrder is at-least-once delivery doing its job.
+    accepted: dict[int, int] = {}
+    dup_rejects = 0
+    for etype, aux, _res, _sym, _seq, id1, _id2, _px, _qty in iter_events(
+        (root / f"r{ref_i}" / "events.bin").read_bytes()
+    ):
+        if etype == ACCEPTED:
+            accepted[id1] = accepted.get(id1, 0) + 1
+        elif etype == REJECTED and aux == R_DUPLICATE:
+            dup_rejects += 1
+    dup_accepts = sum(1 for v in accepted.values() if v > 1)
+    replayed = None
+    digests = []
+    for i in range(n):
+        d = root / f"r{i}"
+        digests.append(hash((d / "events.bin").read_bytes()))
+        if replay is not None and replay.is_file():
+            subprocess.run(
+                [
+                    str(replay),
+                    str(d / "input.bin"),
+                    "--symbols",
+                    str(symbols),
+                    "--out",
+                    str(d / "re.bin"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            ok = (d / "re.bin").read_bytes() == (d / "events.bin").read_bytes()
+            replayed = ok if replayed is None else (replayed and ok)
+    return {
+        "applied_messages": len(ref),
+        "acknowledged": len(acked),
+        "lost_acknowledged": len(lost),
+        "retried_duplicate_rejects": dup_rejects,
+        "duplicate_accepts": dup_accepts,
+        "inputs_prefix_consistent": prefix_ok,
+        "inputs_identical_across_replicas": all(x == ref for x in inputs),
+        "lagging_replicas": lagging,
+        "events_identical_across_replicas": all(x == digests[0] for x in digests),
+        "logs_replay_identically": replayed,
+    }
+
+
+def run(
+    build: Path,
+    replicas: int,
+    kills: int,
+    gap: float,
+    restart_after: float,
+    symbols: int,
+    root: Path,
+    tick_ms: int,
+    fsync: bool,
+) -> dict:
+    server = build / "src" / "server" / "exchange_server"
+    if not server.is_file():
+        raise SystemExit(f"missing {server}; build with -DEXCHANGE_BUILD_GRPC=ON")
+    g = Group(server, replicas, symbols, root, tick_ms, fsync)
+    g.start_all()
+    first = g.leader()
+    if first is None:
+        g.stop_all()
+        raise SystemExit("no leader elected")
+    client = ExchangeClient(["|".join(g.addrs)], account=1, timeout=5.0)
+    sub = Submitter(client, symbols)
+    load_before = load_avg()
+    sub.start()
+    time.sleep(gap)
+    failovers = []
+    for k in range(kills):
+        leader = g.leader()
+        if leader is None:
+            failovers.append({"kill": k, "error": "no leader before kill"})
+            break
+        term_before = g.info(leader).term
+        n_ok_before = len(sub.ok_times)
+        t_kill = time.monotonic()
+        g.kill(leader)
+        # First success strictly after the kill.
+        while True:
+            if len(sub.ok_times) > n_ok_before and sub.ok_times[-1] > t_kill:
+                break
+            if time.monotonic() - t_kill > 10:
+                break
+            time.sleep(0.001)
+        later = [t for t in sub.ok_times[n_ok_before:] if t > t_kill]
+        fo_ms = (later[0] - t_kill) * 1000 if later else None
+        new_leader = g.leader()
+        failovers.append(
+            {
+                "kill": k,
+                "killed": leader,
+                "new_leader": new_leader,
+                "term_before": term_before,
+                "term_after": g.info(new_leader).term if new_leader is not None else None,
+                "failover_ms": round(fo_ms, 1) if fo_ms is not None else None,
+            }
+        )
+        time.sleep(restart_after)
+        g.start(leader)
+        time.sleep(gap)
+    time.sleep(1.0)
+    sub.stop.set()
+    sub.join(timeout=10)
+    # Wait for every replica to converge on the leader's commit index (catch-up).
+    t_conv = time.monotonic()
+    converged = False
+    while time.monotonic() - t_conv < 30:
+        infos = [g.info(i) for i in range(replicas)]
+        if all(x is not None for x in infos) and len({x.commit_index for x in infos}) == 1:
+            converged = True
+            break
+        time.sleep(0.02)
+    catchup_s = round(time.monotonic() - t_conv, 3)
+    time.sleep(0.3)  # applied entries reach the log files (flushed every 200 ms)
+    g.stop_all()
+    load_after = load_avg()
+    check = verify(root, replicas, sub.acked, build / "src" / "replay" / "replay", symbols)
+    fos = [f["failover_ms"] for f in failovers if f.get("failover_ms") is not None]
+    return {
+        "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "platform": platform.platform(),
+        "load_avg_1m_before": load_before,
+        "load_avg_1m_after": load_after,
+        "replicas": replicas,
+        "kills": kills,
+        "tick_ms": tick_ms,
+        "fsync": fsync,
+        "election_timeout_ms": [tick_ms * 10, tick_ms * 20],
+        "client_ok": len(sub.acked),
+        "client_failed_calls": sub.failed,
+        "sdk_retries": client.retries,
+        "sdk_redirects": client.redirects,
+        "failover_ms": {
+            "n": len(fos),
+            "min": round(min(fos), 1) if fos else None,
+            "median": round(statistics.median(fos), 1) if fos else None,
+            "p90": round(sorted(fos)[int(0.9 * (len(fos) - 1))], 1) if fos else None,
+            "max": round(max(fos), 1) if fos else None,
+        },
+        "converged_after_run": converged,
+        "catchup_s": catchup_s,
+        "failovers": failovers,
+        "check": check,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--build", default="../../build")
+    ap.add_argument("--replicas", type=int, default=3)
+    ap.add_argument("--kills", type=int, default=20)
+    ap.add_argument("--seconds-between", type=float, default=1.0)
+    ap.add_argument("--restart-after", type=float, default=0.5)
+    ap.add_argument("--symbols", type=int, default=2)
+    ap.add_argument("--tick-ms", type=int, default=5)
+    ap.add_argument("--fsync", action="store_true")
+    ap.add_argument("--logs", default=None)
+    ap.add_argument("--out", default=None)
+    a = ap.parse_args(argv)
+    import tempfile
+
+    root = Path(a.logs) if a.logs else Path(tempfile.mkdtemp(prefix="chaos-"))
+    res = run(
+        Path(a.build).resolve(),
+        a.replicas,
+        a.kills,
+        a.seconds_between,
+        a.restart_after,
+        a.symbols,
+        root,
+        a.tick_ms,
+        a.fsync,
+    )
+    print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
+    if a.out:
+        Path(a.out).write_text(json.dumps(res, indent=1))
+    c = res["check"]
+    bad = (
+        c["lost_acknowledged"]
+        or c["duplicate_accepts"]
+        or not c["inputs_identical_across_replicas"]
+        or not c["events_identical_across_replicas"]
+        or c["logs_replay_identically"] is False
+    )
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

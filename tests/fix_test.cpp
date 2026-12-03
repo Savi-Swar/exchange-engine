@@ -222,7 +222,9 @@ TEST_F(SessionFixture, NoLogonWithinTimeoutDisconnects) {
 TEST_F(SessionFixture, AppMessagesDeliveredInOrder) {
   s.on_bytes(c.logon(), 0);
   out();
-  s.on_bytes(c.order("o1") + c.order("o2"), 1);
+  std::string two = c.order("o1");  // sequenced: operand evaluation order of + is unspecified
+  two += c.order("o2");
+  s.on_bytes(two, 1);
   ASSERT_EQ(app.size(), 2u);
   EXPECT_EQ(app[0].get_or(tag::ClOrdID), "o1");
   EXPECT_EQ(app[1].get_or(tag::ClOrdID), "o2");
@@ -230,7 +232,8 @@ TEST_F(SessionFixture, AppMessagesDeliveredInOrder) {
 }
 
 TEST_F(SessionFixture, PartialBytesReassemble) {
-  std::string wire = c.logon() + c.order("o1");
+  std::string wire = c.logon();
+  wire += c.order("o1");
   for (size_t i = 0; i < wire.size(); i += 7) s.on_bytes(wire.substr(i, 7), 0);
   EXPECT_TRUE(s.logged_on());
   ASSERT_EQ(app.size(), 1u);
@@ -259,7 +262,9 @@ TEST_F(SessionFixture, SeqGapTriggersOneResendRequestAndDropsMessage) {
   s.on_bytes(c.logon(), 0);
   out();
   c.seq = 5;  // skip 2..4
-  s.on_bytes(c.order("late") + c.order("later"), 1);
+  std::string gap = c.order("late");
+  gap += c.order("later");
+  s.on_bytes(gap, 1);
   EXPECT_TRUE(app.empty());
   auto o = out();
   ASSERT_EQ(o.size(), 1u);  // one ResendRequest for both out-of-order messages

@@ -8,14 +8,22 @@
     for sym, upd in c.market_data([0, 1]):                      # (symbol, MarketDataUpdate)
         ...
 
-Routing: symbol s lives on shard s % len(targets). Order ids are allocated as
-(account << 48) | n so they are unique per account across symbols and never
-collide with the FIX gateway's (0xFF00 | gateway_id) << 48 range.
+Routing: symbol s lives on shard s % len(targets). A target may name a replica
+group as "h:p|h:p|h:p"; the client follows the leader hint the venue returns
+(gRPC UNAVAILABLE with trailing metadata "leader") and retries until its
+timeout. Order ids are allocated as (account << 48) | n so they are unique per
+account across symbols and never collide with the FIX gateway's
+(0xFF00 | gateway_id) << 48 range.
+
+Retry semantics: a retried NEW after an unknown outcome (deadline) may come back
+as a DuplicateOrder reject, which means the first attempt was applied.
 """
 
 from __future__ import annotations
 
+import contextlib
 import threading
+import time
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
@@ -93,10 +101,16 @@ class ExchangeClient:
             raise ValueError("account must be in 1..65279 (0xFF00+ is reserved for gateways)")
         self.account = account
         self.timeout = timeout
-        self._chans = [grpc.insecure_channel(t) for t in self.targets]
-        self._stubs = [rpc.ExchangeStub(ch) for ch in self._chans]
+        # Per shard: the replica addresses, their channels/stubs, and the index we believe leads.
+        self._replicas: list[list[str]] = [t.split("|") for t in self.targets]
+        self._chans = [[grpc.insecure_channel(a) for a in reps] for reps in self._replicas]
+        self._shard_stubs = [[rpc.ExchangeStub(ch) for ch in chs] for chs in self._chans]
+        self._leader = [0] * len(self.targets)
+        self._stubs = [stubs[0] for stubs in self._shard_stubs]  # current leader stub per shard
         self._next = 0
         self._lock = threading.Lock()
+        self.redirects = 0
+        self.retries = 0
 
     # -- ids -------------------------------------------------------------
     def next_id(self) -> int:
@@ -109,9 +123,36 @@ class ExchangeClient:
 
     # -- order entry -----------------------------------------------------
     def _submit(self, req: pb.OrderRequest) -> list[Event]:
-        stub = self._stubs[self.shard_of(req.symbol)]
-        resp = stub.Submit(req, timeout=self.timeout)
-        return [Event.from_proto(e) for e in resp.events]
+        shard = self.shard_of(req.symbol)
+        reps = self._replicas[shard]
+        deadline = time.monotonic() + self.timeout
+        attempt = 0
+        while True:
+            idx = self._leader[shard]
+            stub = self._shard_stubs[shard][idx]
+            per_call = max(0.05, min(0.5, deadline - time.monotonic()))
+            try:
+                resp = stub.Submit(req, timeout=per_call)
+                return [Event.from_proto(e) for e in resp.events]
+            except grpc.RpcError as e:
+                code = e.code()
+                if len(reps) == 1 and code != grpc.StatusCode.UNAVAILABLE:
+                    raise
+                if time.monotonic() >= deadline:
+                    raise
+                hint = ""
+                if code == grpc.StatusCode.UNAVAILABLE:
+                    with contextlib.suppress(Exception):
+                        hint = dict(e.trailing_metadata()).get("leader", "")
+                if hint in reps and reps.index(hint) != idx:
+                    self._leader[shard] = reps.index(hint)
+                    self.redirects += 1
+                else:
+                    self._leader[shard] = (idx + 1) % len(reps)
+                self._stubs[shard] = self._shard_stubs[shard][self._leader[shard]]
+                self.retries += 1
+                attempt += 1
+                time.sleep(min(0.05, 0.002 * attempt))
 
     def new(
         self,
@@ -210,8 +251,9 @@ class ExchangeClient:
                 raise RuntimeError("market data subscriber dropped as too slow")
 
     def close(self) -> None:
-        for ch in self._chans:
-            ch.close()
+        for chs in self._chans:
+            for ch in chs:
+                ch.close()
 
 
 def _merge(client: ExchangeClient, shards, accts, cancel_holder) -> Iterator[Event]:

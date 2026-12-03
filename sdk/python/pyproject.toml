@@ -12,6 +12,7 @@ dependencies = [
 [project.scripts]
 compete = "exchange_sdk.compete:main"
 leaderboard = "exchange_sdk.leaderboard:main"
+chaos = "exchange_sdk.chaos:main"
 
 [dependency-groups]
 dev = [
