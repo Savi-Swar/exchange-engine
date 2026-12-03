@@ -10,6 +10,7 @@ that JSON between <!-- bench:start --> and <!-- bench:end --> markers.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -28,6 +29,8 @@ def sh(cmd: list[str]) -> str:
 
 def machine_info() -> dict:
     info = {"platform": platform.platform(), "python": platform.python_version()}
+    with contextlib.suppress(OSError):
+        info["load_avg_1m"] = round(os.getloadavg()[0], 1)
     if sys.platform == "darwin":
         try:
             info["cpu"] = sh(["sysctl", "-n", "machdep.cpu.brand_string"])
@@ -124,9 +127,20 @@ def markdown(result: dict) -> str:
     cpu = m.get("cpu", "unknown CPU")
     hw = f"{cpu} ({m.get('cores', '?')} cores, {m.get('memory_gb', '?')} GB)"
     hw += f", {m.get('platform', '')}"
+    load = m.get("load_avg_1m")
+    cores = m.get("cores") or 1
+    cond = ""
+    if load is not None:
+        cond = f" 1-minute load average at start: {load}"
+        if load > cores:
+            cond += (
+                f" (**above the {cores} cores: other work was running; "
+                "treat these as a lower bound and rerun on an idle machine**)"
+            )
+        cond += "."
     lines = [
         f"Measured {result['timestamp_utc'][:10]} at commit `{result['commit']}` on {hw}. "
-        "Release build (`-O3`), single thread, one shard.",
+        f"Release build (`-O3`), single thread, one shard.{cond}",
         "",
         f"Input: `{inp['name']}`, {inp['messages']:,} messages over {inp['symbols']} symbol(s), "
         f"**{inp['kind']}**. Each number is the median of {result['repeat']} back-to-back runs; "
