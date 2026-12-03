@@ -26,7 +26,7 @@ struct RiskLimits {
 };
 
 enum class RiskReject : uint8_t {
-  Qty = 8,         // RejectReason values 8..11 extend the engine's enum
+  OrderQty = 8,  // RejectReason values 8..11 extend the engine's enum
   Notional = 9,
   Position = 10,
   OpenOrders = 11,
@@ -106,7 +106,7 @@ class RiskEngine {
   bool check_common(const Message& m, Side side, Price price, Qty qty, AccountId acct,
                     Qty freed_same_side, EventSink& out) {
     const RiskLimits& l = limits_for(acct);
-    if (l.max_order_qty && qty > l.max_order_qty) return reject(m, RiskReject::Qty, out);
+    if (l.max_order_qty && qty > l.max_order_qty) return reject(m, RiskReject::OrderQty, out);
     if (l.max_notional) {
       if (price <= 0) return reject(m, RiskReject::Notional, out);
       if (qty > l.max_notional / price) return reject(m, RiskReject::Notional, out);

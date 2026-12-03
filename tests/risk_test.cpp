@@ -56,7 +56,7 @@ struct RiskFixture : ::testing::Test {
 
 TEST_F(RiskFixture, OrderQtyLimit) {
   apply(limit(1, Side::Buy, 100, 101));
-  EXPECT_EQ(last_reject(), static_cast<uint8_t>(RiskReject::Qty));
+  EXPECT_EQ(last_reject(), static_cast<uint8_t>(RiskReject::OrderQty));
   auto ev = apply(limit(2, Side::Buy, 100, 100));
   EXPECT_EQ(ev[0].type, EventType::Accepted);
 }
@@ -139,14 +139,14 @@ TEST_F(RiskFixture, ReplaceIsChecked) {
   EXPECT_EQ(risk.account(1)->open_orders, 2u);
   // Qty limit applies to the replaced remaining too.
   apply(replace(2, 13, 100, 1001));
-  EXPECT_EQ(last_reject(), static_cast<uint8_t>(RiskReject::Qty));
+  EXPECT_EQ(last_reject(), static_cast<uint8_t>(RiskReject::OrderQty));
 }
 
 TEST_F(RiskFixture, PerAccountOverride) {
   risk.set_limits(7, RiskLimits{});  // unlimited
   EXPECT_EQ(apply(limit(1, Side::Buy, 100, 5000, 7))[0].type, EventType::Accepted);
   apply(limit(2, Side::Buy, 100, 5000, 8));
-  EXPECT_EQ(last_reject(), static_cast<uint8_t>(RiskReject::Qty));
+  EXPECT_EQ(last_reject(), static_cast<uint8_t>(RiskReject::OrderQty));
 }
 
 TEST(RiskEngine, NoLimitsIsTransparent) {
@@ -154,7 +154,7 @@ TEST(RiskEngine, NoLimitsIsTransparent) {
   FastEngine plain(1);
   EventSink a, b;
   for (OrderId i = 1; i <= 50; ++i) {
-    Message m = limit(i, i % 2 ? Side::Buy : Side::Sell, 100 + static_cast<Price>(i % 3), 10, 1 + i % 3);
+    Message m = limit(i, i % 2 ? Side::Buy : Side::Sell, 100 + static_cast<Price>(i % 3), 10, static_cast<AccountId>(1 + i % 3));
     risk.apply(m, a);
     plain.apply(m, b);
   }

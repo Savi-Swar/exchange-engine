@@ -5,6 +5,7 @@ add_executable(exchange_tests
   engine_test.cpp
   risk_test.cpp
   raft_test.cpp
+  market_data_test.cpp
   auction_test.cpp)
 target_link_libraries(exchange_tests PRIVATE exchange auction raft GTest::gtest_main)
 # -Wconversion fires inside gtest's own headers on some toolchains; keep ours strict.
