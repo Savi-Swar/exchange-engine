@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdio>
 
 #include "raft_sim.h"
 
@@ -140,12 +141,19 @@ TEST(Raft, ConvergesUnderMessageLoss) {
 
 // Random chaos: crashes, restarts, partitions, loss. Safety must hold at
 // every tick; after the chaos stops the cluster must converge.
+// Run twice: plain logs, and with every node compacting its log into a snapshot
+// every 40 applied entries (so restarts restore from snapshots and lagging nodes
+// catch up through InstallSnapshot while the chaos runs).
 TEST(Raft, ChaosKeepsSafetyInvariants) {
+  size_t installs = 0;  // over all seeds of the snapshot pass
+  for (size_t snapshot_every : {size_t{0}, size_t{40}})
   for (uint64_t seed = 1; seed <= 12; ++seed) {
+    SCOPED_TRACE("snapshot_every " + std::to_string(snapshot_every));
     Params p;
     p.nodes = 5;
     p.seed = seed;
     p.max_delay = 4;
+    p.snapshot_every = snapshot_every;
     Sim s(p);
     uint64_t r = seed * 1234567;
     auto rnd = [&] {
@@ -194,7 +202,16 @@ TEST(Raft, ChaosKeepsSafetyInvariants) {
       prev = n;
     }
     EXPECT_EQ(s.violations(), 0u) << "seed " << seed << ": " << s.first_violation();
+    for (size_t i = 0; i < 5; ++i) {
+      if (snapshot_every == 0) {
+        EXPECT_EQ(s.snapshots_installed(i), 0u);
+      }
+      installs += s.snapshots_installed(i);
+    }
   }
+  // The snapshot pass must actually send InstallSnapshot, or it tests nothing new.
+  EXPECT_GE(installs, 12u);
+  std::printf("chaos: %zu snapshots installed over 12 seeds\n", installs);
 }
 
 // Pre-vote (Raft thesis section 9.6). A node cut off from the leader keeps
@@ -329,6 +346,88 @@ TEST(Raft, FollowerThatHearsALeaderRejectsPreVote) {
   EXPECT_TRUE(out.back().ok);
   EXPECT_EQ(n.term(), 3u);  // granting a pre-vote changes nothing
   EXPECT_FALSE(n.persistent().voted_for.has_value());
+}
+
+
+// Snapshots (log compaction, Raft paper section 7).
+TEST(Raft, LaggingFollowerCatchesUpThroughInstallSnapshot) {
+  Params p;
+  p.nodes = 3;
+  p.snapshot_every = 50;
+  Sim s(p);
+  s.step(100);
+  const int l = s.leader();
+  ASSERT_GE(l, 0);
+  const size_t lagger = (static_cast<size_t>(l) + 1) % 3;
+  for (int i = 0; i < 20; ++i) s.propose(pay(i));
+  s.settle(300);
+  s.crash(lagger);
+  for (int i = 20; i < 300; ++i) s.propose(pay(i));
+  s.settle(1000);
+  // The leader compacted past everything the lagger has.
+  EXPECT_GT(s.node(static_cast<size_t>(l)).snapshot_index(), 200u);
+  EXPECT_LT(s.node(static_cast<size_t>(l)).persistent().log.size(), 60u);
+  s.restart(lagger);
+  s.settle(1000);
+  ASSERT_TRUE(s.converged());
+  EXPECT_GE(s.snapshots_installed(lagger), 1u);
+  const auto& a = s.applied(lagger);
+  ASSERT_EQ(a.size(), 300u);
+  for (int i = 0; i < 300; ++i) EXPECT_EQ(a[static_cast<size_t>(i)], pay(i));
+  EXPECT_EQ(s.violations(), 0u) << s.first_violation();
+}
+
+TEST(Raft, RestartRestoresFromOwnSnapshotThenReplaysTheRest) {
+  Params p;
+  p.nodes = 3;
+  p.snapshot_every = 30;
+  Sim s(p);
+  s.step(100);
+  for (int i = 0; i < 100; ++i) s.propose(pay(i));
+  s.settle(500);
+  const int l = s.leader();
+  const size_t f = (static_cast<size_t>(l) + 2) % 3;
+  const auto snap = s.node(f).snapshot_index();
+  EXPECT_GT(snap, 60u);
+  s.crash(f);
+  s.restart(f);
+  // Restored straight from its own disk: snapshot first, then the log tail.
+  EXPECT_EQ(s.node(f).snapshot_index(), snap);
+  EXPECT_EQ(s.node(f).commit_index(), snap);
+  s.settle(500);
+  ASSERT_TRUE(s.converged());
+  EXPECT_EQ(s.applied(f).size(), 100u);
+  EXPECT_EQ(s.violations(), 0u) << s.first_violation();
+}
+
+TEST(Raft, CompactKeepsTermsAndRefusesUnappliedEntries) {
+  raft::Node n(0, {0}, raft::Config{}, 1);
+  for (int t = 0; t < 30 && n.role() != raft::Role::Leader; ++t) n.tick();
+  ASSERT_EQ(n.role(), raft::Role::Leader);
+  for (int i = 0; i < 10; ++i) n.propose(pay(i));
+  (void)n.take_committed();  // single node: everything committed and applied
+  const auto last = n.last_log_index();
+  const auto term = n.last_log_term();
+  n.compact(last + 5, "too far");  // beyond what was applied: ignored
+  EXPECT_EQ(n.snapshot_index(), 0u);
+  n.compact(6, "first six");
+  EXPECT_EQ(n.snapshot_index(), 6u);
+  EXPECT_EQ(n.persistent().log.size(), last - 6);
+  EXPECT_EQ(n.last_log_index(), last);
+  EXPECT_EQ(n.last_log_term(), term);
+  EXPECT_EQ(n.persistent().snapshot, "first six");
+  EXPECT_EQ(n.persistent().snapshot_term, term);
+  n.compact(last, "all");  // whole log: the last term now comes from the snapshot
+  EXPECT_TRUE(n.persistent().log.empty());
+  EXPECT_EQ(n.last_log_index(), last);
+  EXPECT_EQ(n.last_log_term(), term);
+  auto idx = n.propose("after");
+  ASSERT_TRUE(idx.has_value());
+  EXPECT_EQ(*idx, last + 1);
+  auto c = n.take_committed();
+  ASSERT_EQ(c.size(), 1u);
+  EXPECT_EQ(c[0].payload, "after");
+  EXPECT_EQ(c[0].index, last + 1);
 }
 
 }  // namespace

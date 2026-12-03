@@ -7,12 +7,14 @@
 //
 // Scope (quarter 3 of the roadmap, started early): leader election, log
 // replication, commit, follower catch-up, term handling, persistent-state
-// hooks, pre-vote (thesis section 9.6). Not yet: snapshots/log compaction,
-// membership changes, leadership transfer.
+// hooks, pre-vote (thesis section 9.6), snapshots and log compaction (paper
+// section 7). Not yet: membership changes, leadership transfer, chunked
+// snapshot transfer.
 #pragma once
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -38,6 +40,10 @@ enum class MsgType : uint8_t {
   // numeric values of the first four (on the wire as uint32) never change.
   PreVote,
   PreVoteResp,
+  // Leader to a follower whose next entry was compacted away: prev_log_index /
+  // prev_log_term name the snapshot's last included entry, `snapshot` is the
+  // state machine image. Answered with AppendEntriesResp (match_index = index).
+  InstallSnapshot,
 };
 
 struct Message {
@@ -58,6 +64,15 @@ struct Message {
   // AppendEntriesResp
   Index match_index = 0;  // on success: last index now replicated
   Index hint_index = 0;   // on failure: follower's suggested next_index
+  // InstallSnapshot
+  std::string snapshot;
+};
+
+// A state machine image covering every entry up to `index` (whose term is `term`).
+struct Snapshot {
+  Index index = 0;
+  Term term = 0;
+  std::string data;
 };
 
 enum class Role : uint8_t { Follower, Candidate, Leader };
@@ -80,7 +95,11 @@ struct Config {
 struct PersistentState {
   Term current_term = 0;
   std::optional<NodeId> voted_for;
-  std::vector<Entry> log;  // log[i].index == i + 1
+  // Entries up to snapshot_index live only in `snapshot` (opaque to Raft).
+  Index snapshot_index = 0;
+  Term snapshot_term = 0;
+  std::string snapshot;
+  std::vector<Entry> log;  // log[i].index == snapshot_index + i + 1
 };
 
 class Node {
@@ -98,8 +117,10 @@ class Node {
   Term term() const { return ps_.current_term; }
   std::optional<NodeId> leader() const { return leader_; }
   Index commit_index() const { return commit_index_; }
-  Index last_log_index() const { return ps_.log.size(); }
-  Term last_log_term() const { return ps_.log.empty() ? 0 : ps_.log.back().term; }
+  Index last_applied() const { return last_applied_; }
+  Index snapshot_index() const { return ps_.snapshot_index; }
+  Index last_log_index() const { return ps_.snapshot_index + ps_.log.size(); }
+  Term last_log_term() const { return ps_.log.empty() ? ps_.snapshot_term : ps_.log.back().term; }
 
   // Advance time by one tick: election timeouts and heartbeats.
   void tick();
@@ -111,8 +132,17 @@ class Node {
 
   std::vector<Message> take_outbound() { return std::move(out_); }
   // Entries committed since the last call, in index order. Includes the
-  // leader no-ops (empty payload); hosts skip those.
+  // leader no-ops (empty payload); hosts skip those. Call take_snapshot() first:
+  // after a restore or an InstallSnapshot the state machine must load the image
+  // before applying the entries that follow it.
   std::vector<Entry> take_committed();
+  // A snapshot the host must load into its state machine, replacing it (after
+  // restore() from a persisted snapshot, or after a leader sent one).
+  std::optional<Snapshot> take_snapshot() { return std::exchange(pending_snapshot_, std::nullopt); }
+  // Log compaction: the host has applied everything up to `upto` and `data` is
+  // its state machine image at that point. Entries up to `upto` are dropped.
+  // Ignored unless snapshot_index() < upto <= last_applied().
+  void compact(Index upto, std::string data);
 
   // For tests and metrics.
   size_t peers() const { return peers_.size(); }
@@ -128,7 +158,14 @@ class Node {
   void send_append(NodeId to, bool heartbeat);
   void broadcast_heartbeat();
   void advance_commit();
-  Term term_at(Index i) const { return i == 0 ? 0 : ps_.log[i - 1].term; }
+  // Valid for i == 0, i == snapshot_index and i in (snapshot_index, last_log_index].
+  Term term_at(Index i) const {
+    if (i == 0) return 0;
+    if (i <= ps_.snapshot_index) return i == ps_.snapshot_index ? ps_.snapshot_term : 0;
+    return ps_.log[i - ps_.snapshot_index - 1].term;
+  }
+  const Entry& entry(Index i) const { return ps_.log[i - ps_.snapshot_index - 1]; }
+  void install_snapshot(const Message& m);
   uint64_t rng();
 
   NodeId id_;
@@ -149,6 +186,7 @@ class Node {
   size_t votes_ = 0;
   std::vector<NodeId> voters_;
   bool pre_voting_ = false;  // follower collecting pre-votes for term + 1
+  std::optional<Snapshot> pending_snapshot_;
 
   // Leader state, indexed like peers_.
   std::vector<Index> next_index_;

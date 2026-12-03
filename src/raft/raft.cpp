@@ -25,8 +25,12 @@ void Node::restore(PersistentState s) {
   dirty_ = false;
   role_ = Role::Follower;
   leader_.reset();
-  commit_index_ = 0;
-  last_applied_ = 0;
+  // Everything in the snapshot was committed and applied before it was taken.
+  commit_index_ = ps_.snapshot_index;
+  last_applied_ = ps_.snapshot_index;
+  pending_snapshot_.reset();
+  if (ps_.snapshot_index > 0)
+    pending_snapshot_ = Snapshot{ps_.snapshot_index, ps_.snapshot_term, ps_.snapshot};
   votes_ = 0;
   voters_.clear();
   pre_voting_ = false;
@@ -135,6 +139,19 @@ void Node::broadcast_heartbeat() {
 void Node::send_append(NodeId to, bool heartbeat) {
   size_t k = static_cast<size_t>(std::find(peers_.begin(), peers_.end(), to) - peers_.begin());
   Index next = next_index_[k];
+  if (next <= ps_.snapshot_index) {  // the entries it needs were compacted away
+    Message m;
+    m.type = MsgType::InstallSnapshot;
+    m.from = id_;
+    m.to = to;
+    m.term = ps_.current_term;
+    m.prev_log_index = ps_.snapshot_index;
+    m.prev_log_term = ps_.snapshot_term;
+    m.leader_commit = commit_index_;
+    m.snapshot = ps_.snapshot;
+    out_.push_back(std::move(m));
+    return;
+  }
   Message m;
   m.type = MsgType::AppendEntries;
   m.from = id_;
@@ -145,7 +162,7 @@ void Node::send_append(NodeId to, bool heartbeat) {
   m.leader_commit = commit_index_;
   if (!heartbeat || next <= last_log_index()) {
     Index end = std::min<Index>(last_log_index(), next + cfg_.max_entries_per_append - 1);
-    for (Index i = next; i <= end; ++i) m.entries.push_back(ps_.log[i - 1]);
+    for (Index i = next; i <= end; ++i) m.entries.push_back(entry(i));
   }
   out_.push_back(std::move(m));
 }
@@ -200,8 +217,8 @@ void Node::handle(const Message& m) {
   const bool proposed_term =
       m.type == MsgType::PreVote || (m.type == MsgType::PreVoteResp && m.ok);
   if (!proposed_term && m.term > ps_.current_term) {
-    become_follower(m.term, m.type == MsgType::AppendEntries ? std::optional<NodeId>(m.from)
-                                                             : std::nullopt);
+    const bool from_leader = m.type == MsgType::AppendEntries || m.type == MsgType::InstallSnapshot;
+    become_follower(m.term, from_leader ? std::optional<NodeId>(m.from) : std::nullopt);
   }
   switch (m.type) {
     case MsgType::PreVote:
@@ -240,8 +257,11 @@ void Node::handle(const Message& m) {
       leader_ = m.from;
       pre_voting_ = false;
       ticks_since_heard_ = 0;
-      // Log consistency check.
-      if (m.prev_log_index > last_log_index() || term_at(m.prev_log_index) != m.prev_log_term) {
+      // Log consistency check. Below our snapshot everything is committed, so it
+      // matches the leader by the Log Matching property; check from there.
+      const Index base = ps_.snapshot_index;
+      if (m.prev_log_index > last_log_index() ||
+          (m.prev_log_index >= base && term_at(m.prev_log_index) != m.prev_log_term)) {
         r.ok = false;
         // Hint: the follower's last index (or the start of the conflicting term).
         if (m.prev_log_index > last_log_index()) {
@@ -249,7 +269,7 @@ void Node::handle(const Message& m) {
         } else {
           Term bad = term_at(m.prev_log_index);
           Index i = m.prev_log_index;
-          while (i > 1 && term_at(i - 1) == bad) --i;
+          while (i > base + 1 && term_at(i - 1) == bad) --i;
           r.hint_index = i;
         }
         out_.push_back(std::move(r));
@@ -259,9 +279,10 @@ void Node::handle(const Message& m) {
       Index idx = m.prev_log_index;
       for (const Entry& e : m.entries) {
         ++idx;
+        if (idx <= base) continue;  // already in our snapshot
         if (idx <= last_log_index()) {
-          if (ps_.log[idx - 1].term == e.term) continue;
-          ps_.log.resize(idx - 1);
+          if (entry(idx).term == e.term) continue;
+          ps_.log.resize(idx - base - 1);
           dirty_ = true;
         }
         ps_.log.push_back(e);
@@ -275,6 +296,9 @@ void Node::handle(const Message& m) {
       out_.push_back(std::move(r));
       break;
     }
+    case MsgType::InstallSnapshot:
+      install_snapshot(m);
+      break;
     case MsgType::AppendEntriesResp: {
       if (role_ != Role::Leader || m.term != ps_.current_term) break;
       auto it = std::find(peers_.begin(), peers_.end(), m.from);
@@ -313,9 +337,58 @@ std::vector<Entry> Node::take_committed() {
   std::vector<Entry> out;
   while (last_applied_ < commit_index_) {
     ++last_applied_;
-    out.push_back(ps_.log[last_applied_ - 1]);
+    out.push_back(entry(last_applied_));
   }
   return out;
+}
+
+void Node::install_snapshot(const Message& m) {
+  Message r;
+  r.type = MsgType::AppendEntriesResp;
+  r.from = id_;
+  r.to = m.from;
+  r.term = ps_.current_term;
+  if (m.term < ps_.current_term) {
+    out_.push_back(std::move(r));
+    return;
+  }
+  if (role_ != Role::Follower) become_follower(m.term, m.from);
+  leader_ = m.from;
+  pre_voting_ = false;
+  ticks_since_heard_ = 0;
+  const Index idx = m.prev_log_index;
+  r.ok = true;
+  r.match_index = idx;
+  if (idx <= commit_index_) {  // nothing new: we already hold everything it covers
+    r.match_index = std::max(idx, std::min(commit_index_, last_log_index()));
+    out_.push_back(std::move(r));
+    return;
+  }
+  // Keep our entries after the snapshot only if the log agrees at its last entry.
+  std::vector<Entry> tail;
+  if (idx < last_log_index() && term_at(idx) == m.prev_log_term)
+    tail.assign(ps_.log.begin() + static_cast<std::ptrdiff_t>(idx - ps_.snapshot_index),
+                ps_.log.end());
+  ps_.log = std::move(tail);
+  ps_.snapshot_index = idx;
+  ps_.snapshot_term = m.prev_log_term;
+  ps_.snapshot = m.snapshot;
+  dirty_ = true;
+  commit_index_ = idx;
+  last_applied_ = idx;
+  pending_snapshot_ = Snapshot{idx, m.prev_log_term, m.snapshot};
+  if (m.leader_commit > commit_index_) commit_index_ = std::min(m.leader_commit, last_log_index());
+  out_.push_back(std::move(r));
+}
+
+void Node::compact(Index upto, std::string data) {
+  if (upto <= ps_.snapshot_index || upto > last_applied_) return;
+  const Term t = term_at(upto);
+  ps_.log.erase(ps_.log.begin(), ps_.log.begin() + static_cast<std::ptrdiff_t>(upto - ps_.snapshot_index));
+  ps_.snapshot_index = upto;
+  ps_.snapshot_term = t;
+  ps_.snapshot = std::move(data);
+  dirty_ = true;
 }
 
 }  // namespace raft

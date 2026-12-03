@@ -252,7 +252,7 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   gRPC handler threads serialize on it. Fine for the quarter-1 numbers, and the
   ring only matters once the gRPC layer stops dominating end-to-end latency.
 - Replication, market data (UDP, gRPC stream, websocket gateway), FIX, drop
-  copy and pre-trade risk limits exist (see the sections above); there are no Raft snapshots, risk limits are per process
+  copy and pre-trade risk limits exist (see the sections above); the Raft core has snapshots but the server does not compact its log yet, risk limits are per process
   rather than per account over the wire, and a non-replicated pod restart starts
   with an empty book.
 - Pacing is probabilistic admission, so an advertiser whose daily budget is

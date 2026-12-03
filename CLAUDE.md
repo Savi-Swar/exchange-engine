@@ -162,7 +162,9 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 - FIX session layer: a sequence gap sends one ResendRequest and drops the
   out-of-order message (the counterparty resends); too-low without PossDupFlag
   is Logout. Admin messages are not stored, so resends gap-fill them.
-- Replicated mode re-applies the whole Raft log on restart (no snapshots yet), so
+- Raft snapshots exist in the core and simulator (`Node::compact`, `InstallSnapshot`,
+  `take_snapshot()` before `take_committed()`), not in the server: replicated mode
+  re-applies the whole Raft log on restart, so
   `input.bin`/`events.bin` are truncated and rewritten; compare logs only after
   `Info.commit_index` agrees across replicas.
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn

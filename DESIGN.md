@@ -100,8 +100,9 @@ fully deterministic and every failure reproduces from its seed.
 Implemented: leader election, log replication with conflict truncation and a
 next-index hint for fast catch-up, commit by quorum with the term-start no-op,
 persistent state (term, vote, log) as a value the host stores when dirty and
-restores on restart, and pre-vote (thesis section 9.6). Not yet: snapshots and
-log compaction, membership changes, leadership transfer. The gRPC transport
+restores on restart, pre-vote (thesis section 9.6), and snapshots with log
+compaction (paper section 7). Not yet: membership changes, leadership transfer,
+and snapshots in the server (the core and simulator have them; section 9). The gRPC transport
 between shard replicas is section 9's `RaftHost`.
 
 **Pre-vote.** A follower whose election timer fires does not bump its term. It
@@ -117,6 +118,25 @@ term. `Config::pre_vote` (default on) switches it off; the simulator tests run
 the same isolate-and-heal scenario both ways over 20 seeds: with pre-vote the
 isolated node's term and the leader never change, without it the isolated
 node's term climbs by more than 10 and the leader is deposed on heal.
+
+**Snapshots.** The host calls `compact(upto, data)` with a serialized state
+machine covering everything applied up to `upto`; the node drops those entries
+and keeps the index and term of the last one, so the consistency check and the
+election comparison still work on an empty log. A leader whose follower needs
+an entry that was compacted away sends `InstallSnapshot` (the snapshot plus its
+index and term, answered with an ordinary `AppendEntriesResp`). The follower
+keeps any entries after the snapshot only if its log has the snapshot's last
+entry with the same term, otherwise it discards the whole log; either way its
+commit and applied indexes jump to the snapshot, and the host collects the
+snapshot with `take_snapshot()` before any further committed entries. After a
+restart `restore()` hands the host its own snapshot the same way and replays
+only the entries after it. The simulator snapshots its toy state machine (the
+applied list) and checks that a snapshot reproduces exactly what the node had
+applied at those indexes. The chaos test runs its 12 seeds a second time with
+every node compacting every 40 applied entries, and asserts that snapshots are
+actually installed (300 over the 12 seeds). Three mutants were checked against
+the tests: zeroing the snapshot term, not handing the snapshot to the host, and
+keeping a follower's tail without the term check; each fails at least one test.
 
 Testing is Jepsen-style but in-process (`tests/raft_sim.h`): a simulated
 network with per-message delay and loss, partitions, crashes with
@@ -286,7 +306,8 @@ Both are stated in the table.
 
 ### 6.2 Not built yet
 
-Raft snapshots and log compaction; Raft membership changes and leadership
+Raft snapshots in the server (the Raft core has them; the replica host does
+not yet serialize engine state or carry snapshots over gRPC); Raft membership changes and leadership
 transfer; FOK and stop orders; authentication; server-side per-account rate
 limits; GKE as the measured environment (local Kubernetes only); multiple
 matching threads per shard; bid shading in the auction. Everything else the
@@ -425,8 +446,10 @@ replica, so feeds can be read from followers.
   Pre-vote keeps that restart from costing an election: `test_replication.py`
   restarts a follower three times and asserts the leader and term never move
   (with pre-vote forced off, the first restart moves the leader).
-- **Known gaps.** No snapshots or log compaction (memory and restart time grow
-  with the log); membership is fixed at start; the transport is unary gRPC
+- **Known gaps.** The server does not compact yet (memory and restart time grow
+  with the log): the Raft core supports snapshots (section 2), but the host still
+  needs to serialize engine state, persist the snapshot next to `raft.meta`, and
+  carry `InstallSnapshot` in the `Raft.Step` proto; membership is fixed at start; the transport is unary gRPC
   rather than a stream. These are the next pieces of the Jun to Aug column.
 
 ## 10. Budget pacing (as built)

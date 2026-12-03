@@ -26,6 +26,9 @@ struct Params {
   uint32_t max_delay = 3;
   double drop_prob = 0.0;
   raft::Config cfg{};
+  // Each node compacts its log into a snapshot every this many applied entries
+  // (0 = never). The snapshot is the applied (index, payload) list, serialized.
+  size_t snapshot_every = 0;
 };
 
 class Sim {
@@ -40,6 +43,8 @@ class Sim {
       applied_.emplace_back();
       applied_index_.emplace_back();
       applied_last_index_.push_back(0);
+      installed_.push_back(0);
+      restored_from_.push_back(0);
       group_.push_back(0);
     }
   }
@@ -48,6 +53,8 @@ class Sim {
   bool alive(size_t i) const { return alive_[i]; }
   uint64_t now() const { return tick_; }
   const std::vector<std::string>& applied(size_t i) const { return applied_[i]; }
+  // Snapshots a node loaded from a leader (not from its own disk on restart).
+  size_t snapshots_installed(size_t i) const { return installed_[i]; }
 
   // Returns the index of the unique alive leader with the highest term, or -1.
   int leader() const {
@@ -73,6 +80,7 @@ class Sim {
     nodes_[i] = std::make_unique<raft::Node>(static_cast<raft::NodeId>(i), ids, p_.cfg,
                                              p_.seed + i * 1000 + tick_);
     nodes_[i]->restore(disk_[i]);
+    restored_from_[i] = disk_[i].snapshot_index;
     alive_[i] = true;
     // The node re-applies from index 1 (no snapshots yet); drain() checks that
     // what it re-applies equals what it applied before the crash.
@@ -150,27 +158,65 @@ class Sim {
         uint32_t d = p_.min_delay + static_cast<uint32_t>(rnd() % (p_.max_delay - p_.min_delay + 1));
         net_.push_back(Packet{tick_ + d, std::move(m)});
       }
+      if (auto snap = nodes_[i]->take_snapshot()) {
+        if (snap->index == restored_from_[i])
+          restored_from_[i] = 0;  // its own snapshot, loaded on restart
+        else
+          ++installed_[i];
+        for (auto& [index, payload] : decode(snap->data)) apply(i, index, payload);
+        applied_last_index_[i] = std::max(applied_last_index_[i], snap->index);
+      }
       for (raft::Entry& e : nodes_[i]->take_committed()) {
         if (e.payload.empty()) continue;  // leader no-op
-        auto& idx = applied_index_[i];
-        if (e.index <= applied_last_index_[i]) {
-          // Re-applied after a restart: must be identical to what was applied before.
-          auto it = std::lower_bound(idx.begin(), idx.end(), e.index);
-          if (it == idx.end() || *it != e.index ||
-              applied_[i][static_cast<size_t>(it - idx.begin())] != e.payload)
-            violate("node " + std::to_string(i) + " re-applied a different entry at " +
-                    std::to_string(e.index));
-        } else {
-          applied_[i].push_back(e.payload);
-          idx.push_back(e.index);
-          applied_last_index_[i] = e.index;
-        }
+        apply(i, e.index, e.payload);
+      }
+      if (p_.snapshot_every > 0) {
+        raft::Node& n = *nodes_[i];
+        if (n.last_applied() >= n.snapshot_index() + p_.snapshot_every)
+          n.compact(n.last_applied(), encode(i, n.last_applied()));
       }
       if (nodes_[i]->persist_dirty()) {
         disk_[i] = nodes_[i]->persistent();
         nodes_[i]->clear_dirty();
       }
     }
+  }
+
+  // The state machine: the applied (index, payload) list. Applying an index at or
+  // below what was applied before (a restart re-applying, or a snapshot covering
+  // it) must reproduce exactly what was applied then.
+  void apply(size_t i, raft::Index index, const std::string& payload) {
+    auto& idx = applied_index_[i];
+    if (index <= applied_last_index_[i]) {
+      auto it = std::lower_bound(idx.begin(), idx.end(), index);
+      if (it == idx.end() || *it != index || applied_[i][static_cast<size_t>(it - idx.begin())] != payload)
+        violate("node " + std::to_string(i) + " re-applied a different entry at " + std::to_string(index));
+      return;
+    }
+    applied_[i].push_back(payload);
+    idx.push_back(index);
+    applied_last_index_[i] = index;
+  }
+
+  std::string encode(size_t i, raft::Index upto) const {
+    std::string out;
+    for (size_t k = 0; k < applied_index_[i].size() && applied_index_[i][k] <= upto; ++k)
+      out += std::to_string(applied_index_[i][k]) + ":" + std::to_string(applied_[i][k].size()) + ":" +
+             applied_[i][k];
+    return out;
+  }
+
+  static std::vector<std::pair<raft::Index, std::string>> decode(const std::string& s) {
+    std::vector<std::pair<raft::Index, std::string>> out;
+    size_t p = 0;
+    while (p < s.size()) {
+      size_t a = s.find(':', p), b = s.find(':', a + 1);
+      raft::Index index = std::stoull(s.substr(p, a - p));
+      size_t len = std::stoull(s.substr(a + 1, b - a - 1));
+      out.emplace_back(index, s.substr(b + 1, len));
+      p = b + 1 + len;
+    }
+    return out;
   }
 
   void deliver() {
@@ -224,6 +270,8 @@ class Sim {
   std::vector<std::vector<std::string>> applied_;
   std::vector<std::vector<raft::Index>> applied_index_;
   std::vector<raft::Index> applied_last_index_;
+  std::vector<size_t> installed_;
+  std::vector<raft::Index> restored_from_;
   std::vector<int> group_;
   std::deque<Packet> net_;
   std::vector<std::string> proposed_;
