@@ -60,6 +60,20 @@ tool and must reproduce the shard's event log byte for byte.
 Not yet measured on an idle machine.
 <!-- e2e:end -->
 
+### Kubernetes (kind, local)
+
+Validated 2026-12-02 on Docker Desktop 29 + kind: `docker build` produces a
+171 MB image; a 3-replica StatefulSet with gRPC readiness probes is Ready about
+3 s after `kubectl apply`; the load generator on the host reaches all three
+shards through NodePorts with zero errors; `kubectl delete pod exchange-1` is
+replaced and Ready again in about a second (measure with `k8s/podkill.sh`,
+which waits for a new pod uid; a plain `kubectl wait` can return while the old
+pod is still terminating). The restarted shard starts with an empty book, so
+cancels for its old orders are rejected afterwards: expected until persistence
+and replication land. kind on macOS routes through the Docker Desktop VM, so
+latency through it (RTT p50 ~2 ms) is not a performance number; the end-to-end
+table above is measured against shard processes on the host.
+
 ## How to run
 
 ```bash
@@ -74,6 +88,16 @@ Generate flow and replay it:
 cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4
 ./build/src/replay/replay bench/flow_1m.bin --latency --repeat 3 --out /tmp/events.bin
 ```
+
+gRPC shards and the load generator (needs gRPC and protobuf; `brew install grpc protobuf`):
+
+```bash
+cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON && cmake --build build
+cd tools && uv run gen-flow ../bench/flow_600k_24sym.bin -n 600000 -k 24 -s 3
+uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols 24 --rate 150000 --with-echo
+```
+
+Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
 ## Limits
 

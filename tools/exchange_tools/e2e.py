@@ -40,7 +40,9 @@ def wait_port(port: int, timeout: float = 10.0) -> None:
     raise SystemExit(f"port {port} not ready after {timeout}s")
 
 
-def start_shards(server: Path, shards: int, symbols: int, base_port: int, logroot: Path, book: str):
+def start_shards(
+    server: Path, shards: int, symbols: int, base_port: int, logroot: Path, book: str, echo: bool
+):
     procs = []
     for i in range(shards):
         d = logroot / f"shard{i}"
@@ -60,6 +62,8 @@ def start_shards(server: Path, shards: int, symbols: int, base_port: int, logroo
             "--book",
             book,
         ]
+        if echo:
+            cmd.append("--echo")
         procs.append(subprocess.Popen(cmd, stderr=subprocess.DEVNULL))
     for i in range(shards):
         wait_port(base_port + i)
@@ -131,6 +135,41 @@ def med(runs: list[dict], *path):
     return statistics.median(vals)
 
 
+def summarize(runs: list[dict]) -> dict:
+    return {
+        "achieved_rate_median": med(runs, "loadgen", "achieved_rate"),
+        "rtt_p50_ns": med(runs, "loadgen", "rtt", "p50_ns"),
+        "rtt_p99_ns": med(runs, "loadgen", "rtt", "p99_ns"),
+        "rtt_p999_ns": med(runs, "loadgen", "rtt", "p999_ns"),
+        "rtt_max_ns": med(runs, "loadgen", "rtt", "max_ns"),
+        "response_p50_ns": med(runs, "loadgen", "response_time", "p50_ns"),
+        "response_p99_ns": med(runs, "loadgen", "response_time", "p99_ns"),
+        "errors": sum(r["loadgen"]["errors"] for r in runs),
+        "rejects": sum(r["loadgen"]["rejects"] for r in runs),
+        "logs_reproduced": sum(x["reproduced"] for r in runs for x in r["shard_logs"]),
+        "logs_total": sum(len(r["shard_logs"]) for r in runs),
+    }
+
+
+def row(label: str, result: dict, s: dict) -> str:
+    logs = f"{s['logs_reproduced']}/{s['logs_total']}" if s["logs_total"] else "n/a"
+    cells = [
+        label,
+        str(result["shards"]),
+        f"{result['rate']:,.0f}",
+        f"{s['achieved_rate_median']:,.0f}",
+        fmt_ns(s["rtt_p50_ns"]),
+        fmt_ns(s["rtt_p99_ns"]),
+        fmt_ns(s["rtt_p999_ns"]),
+        fmt_ns(s["rtt_max_ns"]),
+        fmt_ns(s["response_p99_ns"]),
+        str(s["errors"]),
+        str(s["rejects"]),
+        logs,
+    ]
+    return "| " + " | ".join(cells) + " |"
+
+
 def markdown(result: dict) -> str:
     m = result["machine"]
     s = result["summary"]
@@ -150,27 +189,20 @@ def markdown(result: dict) -> str:
         "between runs. RTT is request-to-response; response time is measured from the "
         "intended (paced) send time, so it includes queueing when the offered rate is not met.",
         "",
-        "| Shards | Offered (msgs/s) | Achieved | RTT p50 | RTT p99 | RTT p99.9 | RTT max "
-        "| Response p99 | Errors | Rejects | Shard logs reproduced by replay |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
-        "| "
-        + " | ".join(
-            [
-                str(result["shards"]),
-                f"{result['rate']:,.0f}",
-                f"{s['achieved_rate_median']:,.0f}",
-                fmt_ns(s["rtt_p50_ns"]),
-                fmt_ns(s["rtt_p99_ns"]),
-                fmt_ns(s["rtt_p999_ns"]),
-                fmt_ns(s["rtt_max_ns"]),
-                fmt_ns(s["response_p99_ns"]),
-                str(s["errors"]),
-                str(s["rejects"]),
-                f"{s['logs_reproduced']}/{s['logs_total']}",
-            ]
-        )
-        + " |",
+        "| Server | Shards | Offered (msgs/s) | Achieved | RTT p50 | RTT p99 | RTT p99.9 "
+        "| RTT max | Response p99 | Errors | Rejects | Shard logs reproduced by replay |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        row("matching engine", result, s),
     ]
+    if result.get("echo_summary"):
+        lines.append(row("echo (gRPC only, no matching)", result, result["echo_summary"]))
+        lines += [
+            "",
+            "The echo row is the same server with `--echo`: the request is acknowledged "
+            "without touching the engine or the logs, so it is the cost of gRPC, TCP loopback "
+            "and the client threads alone. The difference between the rows is what matching "
+            "plus the mutex plus the log append cost end to end.",
+        ]
     return "\n".join(lines)
 
 
@@ -218,38 +250,35 @@ def main(argv: list[str] | None = None) -> int:
         if not b.is_file():
             raise SystemExit(f"missing {b}; build with -DEXCHANGE_BUILD_GRPC=ON")
     repo = Path(__file__).resolve().parents[2]
-    runs = []
-    with tempfile.TemporaryDirectory() as td:
-        tmp = Path(td)
-        for rep in range(a.repeat):
-            logroot = tmp / f"run{rep}"
-            procs = None
-            if a.targets:
-                targets = a.targets.split(",")
-            else:
-                procs = start_shards(server, a.shards, a.symbols, a.base_port, logroot, a.book)
-                targets = [f"127.0.0.1:{a.base_port + i}" for i in range(a.shards)]
-            print(f"[run {rep}] loadgen -> {targets}", file=sys.stderr)
-            lg = run_loadgen(loadgen, targets, a, tmp)
-            logs = []
-            if procs is not None:
-                stop_shards(procs)
-                logs = check_logs(replay, logroot, a.shards, a.symbols)
-            runs.append({"loadgen": lg, "shard_logs": logs})
 
-    summary = {
-        "achieved_rate_median": med(runs, "loadgen", "achieved_rate"),
-        "rtt_p50_ns": med(runs, "loadgen", "rtt", "p50_ns"),
-        "rtt_p99_ns": med(runs, "loadgen", "rtt", "p99_ns"),
-        "rtt_p999_ns": med(runs, "loadgen", "rtt", "p999_ns"),
-        "rtt_max_ns": med(runs, "loadgen", "rtt", "max_ns"),
-        "response_p50_ns": med(runs, "loadgen", "response_time", "p50_ns"),
-        "response_p99_ns": med(runs, "loadgen", "response_time", "p99_ns"),
-        "errors": sum(r["loadgen"]["errors"] for r in runs),
-        "rejects": sum(r["loadgen"]["rejects"] for r in runs),
-        "logs_reproduced": sum(x["reproduced"] for r in runs for x in r["shard_logs"]),
-        "logs_total": sum(len(r["shard_logs"]) for r in runs),
-    }
+    def do_runs(echo: bool) -> list[dict]:
+        runs = []
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            for rep in range(a.repeat):
+                logroot = tmp / f"run{rep}"
+                procs = None
+                if a.targets:
+                    targets = a.targets.split(",")
+                else:
+                    procs = start_shards(
+                        server, a.shards, a.symbols, a.base_port, logroot, a.book, echo
+                    )
+                    targets = [f"127.0.0.1:{a.base_port + i}" for i in range(a.shards)]
+                print(f"[{'echo' if echo else 'engine'} run {rep}] -> {targets}", file=sys.stderr)
+                lg = run_loadgen(loadgen, targets, a, tmp)
+                logs = []
+                if procs is not None:
+                    stop_shards(procs)
+                    if not echo:
+                        logs = check_logs(replay, logroot, a.shards, a.symbols)
+                runs.append({"loadgen": lg, "shard_logs": logs})
+        return runs
+
+    runs = do_runs(echo=False)
+    summary = summarize(runs)
+    echo_runs = do_runs(echo=True) if a.with_echo and not a.targets else []
+    echo_summary = summarize(echo_runs) if echo_runs else None
     result = {
         "timestamp_utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "commit": git_commit(repo),
@@ -269,6 +298,8 @@ def main(argv: list[str] | None = None) -> int:
         },
         "summary": summary,
         "runs": runs,
+        "echo_summary": echo_summary,
+        "echo_runs": echo_runs,
     }
     a.results_dir.mkdir(parents=True, exist_ok=True)
     out = a.results_dir / ("e2e-" + result["timestamp_utc"].replace(":", "") + ".json")

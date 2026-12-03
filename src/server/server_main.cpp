@@ -36,12 +36,13 @@ struct Args {
   uint32_t symbols = 1;
   std::string log_dir;
   std::string book = "fast";
+  bool echo = false;  // reference mode: no matching, just echo the tag
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: exchange_server [--port P] [--shard I] [--shards N] [--symbols K] "
-               "[--log-dir DIR] [--book fast|map]\n");
+               "[--log-dir DIR] [--book fast|map] [--echo]\n");
   std::exit(2);
 }
 
@@ -65,6 +66,8 @@ Args parse(int argc, char** argv) {
       a.log_dir = next();
     else if (s == "--book")
       a.book = next();
+    else if (s == "--echo")
+      a.echo = true;
     else
       usage();
   }
@@ -171,6 +174,10 @@ class Service final : public xv1::Exchange::Service {
 
  private:
   void handle(const xv1::OrderRequest& req, xv1::OrderResponse* resp) {
+    if (args_.echo) {  // transport-cost reference: no lock, no engine, no log
+      resp->set_client_tag(req.client_tag());
+      return;
+    }
     Message m = to_message(req);
     std::lock_guard<std::mutex> g(mu_);
     sink_.clear();
@@ -213,8 +220,9 @@ int serve(const Args& a) {
     std::fprintf(stderr, "failed to bind %s\n", addr.c_str());
     return 1;
   }
-  std::fprintf(stderr, "exchange_server shard %u/%u, %u symbols, %s book, listening on %s\n",
-               a.shard, a.shards, a.symbols, a.book.c_str(), addr.c_str());
+  std::fprintf(stderr, "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s\n",
+               a.shard, a.shards, a.symbols, a.book.c_str(), a.echo ? ", ECHO MODE" : "",
+               addr.c_str());
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);
   while (!g_stop) {
