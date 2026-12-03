@@ -4,8 +4,9 @@ add_executable(exchange_tests
   order_book_test.cpp
   engine_test.cpp
   risk_test.cpp
+  raft_test.cpp
   auction_test.cpp)
-target_link_libraries(exchange_tests PRIVATE exchange auction GTest::gtest_main)
+target_link_libraries(exchange_tests PRIVATE exchange auction raft GTest::gtest_main)
 # -Wconversion fires inside gtest's own headers on some toolchains; keep ours strict.
 target_compile_options(exchange_tests PRIVATE -Wno-sign-conversion -Wno-conversion)
 include(GoogleTest)

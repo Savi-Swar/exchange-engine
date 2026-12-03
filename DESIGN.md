@@ -85,6 +85,34 @@ against, and the noise floor from repeated runs.
 - Persistence: the trade log and the sequenced input log are appended to a
   file per shard. Replication (Raft) is quarter 3 and is out of scope here.
 
+### 2.5 Replicated sequencer (Raft)
+
+Started early (roadmap quarter 3) because the deterministic core makes it
+cheap to test. `src/raft/` is a pure Raft state machine: no threads, clocks or
+sockets. The host calls `tick()` per time unit, feeds inbound messages to
+`handle()`, drains outbound messages and committed entries. All randomness
+(election timeouts) comes from a seeded generator, so a simulated cluster is
+fully deterministic and every failure reproduces from its seed.
+
+Implemented: leader election, log replication with conflict truncation and a
+next-index hint for fast catch-up, commit by quorum with the term-start no-op,
+persistent state (term, vote, log) as a value the host stores when dirty and
+restores on restart. Not yet: snapshots and log compaction, membership changes,
+pre-vote, leadership transfer, and the gRPC transport between shard replicas.
+
+Testing is Jepsen-style but in-process (`tests/raft_sim.h`): a simulated
+network with per-message delay and loss, partitions, crashes with
+persistent-state restore. Invariants checked every tick: election safety (one
+leader per term), state-machine safety (every node's applied sequence is a
+prefix of the longest), leader completeness (nothing applied is ever lost;
+a restarted node re-applies identical entries). Scenarios: leader crash,
+minority-partitioned leader whose uncommitted entries are overwritten, 20%
+message loss, and a 12-seed random chaos run (crashes, restarts, partitions,
+loss) that must converge afterwards. In the exchange, the Raft log is the
+sequenced input log already written by each shard: every replica applies the
+same `Message` sequence to the same engine and produces the same event log,
+which the replay tool already verifies.
+
 ## 3. Data model
 
 ### 3.1 Types

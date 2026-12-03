@@ -24,6 +24,7 @@ target_include_directories(exchange INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(exchange INTERFACE exchange_warnings)
 
 add_subdirectory(src/auction)
+add_subdirectory(src/raft)
 add_subdirectory(src/replay)
 
 if(EXCHANGE_BUILD_TESTS)
