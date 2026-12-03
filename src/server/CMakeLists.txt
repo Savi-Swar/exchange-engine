@@ -44,3 +44,6 @@ target_link_libraries(exchange_server PRIVATE exchange exchange_proto gRPC::grpc
 
 add_executable(loadgen loadgen_main.cpp)
 target_link_libraries(loadgen PRIVATE exchange exchange_proto Threads::Threads)
+
+add_executable(fix_gateway fix_gateway_main.cpp)
+target_link_libraries(fix_gateway PRIVATE exchange exchange_proto Threads::Threads)

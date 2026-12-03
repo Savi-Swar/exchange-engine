@@ -272,3 +272,34 @@ the auction *service* (only the auction core and its tests ship); GKE as the
 measured environment (local Kubernetes only); authentication; persistence
 beyond append-only logs; multiple matching threads per shard; FOK and
 stop orders.
+
+## 7. FIX 4.4 gateway (as built)
+
+The gateway is a separate process in front of the shards, like any client. It
+owns TCP sessions in one `poll()` loop and forwards each application message as
+one synchronous gRPC `Submit`, so per-session ordering is preserved and the
+engine stays unaware of FIX. The session layer (`src/fix/fix_session.h`) is a
+pure state machine with an injected clock: bytes in, bytes out, application
+messages up. That is what makes the 18 session unit tests deterministic.
+
+Decisions:
+
+- **Identity.** SenderCompID is the account (first logon allocates an
+  `AccountId`); no passwords on the paper venue. ClOrdID is unique per session
+  and mapped to an engine id `(gateway_id << 48) | n`, so ids never collide
+  across gateways or with the load generator.
+- **Fills to the resting side.** Trade events name maker and taker ids; the
+  gateway reports to both when both entered through it. An order that rests via
+  another gateway gets no FIX fill report today; the fix is a drop-copy stream
+  from the shard (events by account), which is on the list for the replicated
+  sequencer work.
+- **Resend.** Application messages are stored per session for ResendRequest and
+  go out with PossDupFlag and OrigSendingTime; admin messages are not stored and
+  are gap-filled with SequenceReset. Inbound gaps produce one ResendRequest and
+  drop the out-of-order message rather than queueing it.
+- **Rejects.** Gateway-side validation rejects before touching the engine
+  (unknown symbol, bad side/qty/price/TIF, duplicate ClOrdID); engine rejects
+  map to OrdRejReason 1/3/6/99 with the engine's reason in Text. Cancel and
+  replace failures are OrderCancelReject with CxlRejResponseTo set.
+- **Integers only.** Price and quantity are the engine's integer ticks and lots.
+  A symbol table with tick sizes is a later addition.

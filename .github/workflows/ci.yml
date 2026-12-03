@@ -90,5 +90,16 @@ jobs:
           ./build/src/replay/replay /tmp/shard0/input.bin --symbols 2 --out /tmp/replayed.bin >/dev/null
           cmp /tmp/shard0/events.bin /tmp/replayed.bin && echo "event log reproduced by replay"
           cat /tmp/lg.json
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/uv.lock
+      - name: FIX 4.4 gateway certification (simplefix reference client)
+        working-directory: tools
+        env:
+          EXCHANGE_BUILD: ${{ github.workspace }}/build
+        run: |
+          uv sync --frozen
+          uv run pytest -q tests/test_fix_cert.py
       - name: Docker image builds
         run: docker build -t exchange-engine:ci .

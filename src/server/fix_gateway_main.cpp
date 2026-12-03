@@ -1,0 +1,659 @@
+// fix_gateway: FIX 4.4 acceptor in front of the gRPC shards.
+//
+//   fix_gateway --port 9878 --targets h:p[,h:p...] --symbols N [--comp-id EXCHANGE]
+//               [--gateway-id 1]
+//
+// One poll() thread owns every TCP session. Each inbound application message
+// becomes one Message, is routed to shard (symbol % shards) with a synchronous
+// Submit, and the events that come back become ExecutionReports (35=8) or
+// OrderCancelRejects (35=9) on the originating session, plus fill reports on
+// the resting side when that order also entered through this gateway.
+//
+// Identity: SenderCompID is the account (first logon of a CompID allocates an
+// AccountId; it drives self-trade prevention). ClOrdID is unique per session;
+// the gateway maps it to an engine OrderId of the form (gateway_id << 48) | n so
+// ids never collide with other gateways or the load generator.
+//
+// Symbols are "SYM<n>" or plain "<n>" with n < --symbols. OrdType 1 (market) or
+// 2 (limit); TimeInForce 0 (Day) and 1 (GTC) map to GTC, 3 to IOC. Prices and
+// quantities are integers (ticks, lots) exactly as the engine sees them.
+#include <grpcpp/grpcpp.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <poll.h>
+#include <signal.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <atomic>
+#include <charconv>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fcntl.h>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "exchange.grpc.pb.h"
+#include "exchange/types.h"
+#include "fix/fix_message.h"
+#include "fix/fix_session.h"
+
+using namespace exchange;
+namespace xv1 = exchange::v1;
+namespace tag = fix::tag;
+namespace msg = fix::msg;
+
+namespace {
+
+std::atomic<bool> g_stop{false};
+void on_signal(int) { g_stop = true; }
+
+struct Args {
+  int port = 9878;
+  std::vector<std::string> targets;
+  uint32_t symbols = 0;
+  std::string comp_id = "EXCHANGE";
+  uint64_t gateway_id = 1;
+  int heartbeat_default_s = 30;
+};
+
+[[noreturn]] void usage() {
+  std::fprintf(stderr,
+               "usage: fix_gateway --port P --targets h:p[,h:p...] --symbols N [--comp-id ID] "
+               "[--gateway-id G]\n");
+  std::exit(2);
+}
+
+Args parse_args(int argc, char** argv) {
+  Args a;
+  for (int i = 1; i < argc; ++i) {
+    std::string s = argv[i];
+    auto next = [&] {
+      if (i + 1 >= argc) usage();
+      return std::string(argv[++i]);
+    };
+    if (s == "--port")
+      a.port = std::atoi(next().c_str());
+    else if (s == "--targets") {
+      std::string t = next();
+      size_t pos = 0;
+      while (pos <= t.size()) {
+        size_t c = t.find(',', pos);
+        if (c == std::string::npos) c = t.size();
+        a.targets.push_back(t.substr(pos, c - pos));
+        pos = c + 1;
+      }
+    } else if (s == "--symbols")
+      a.symbols = static_cast<uint32_t>(std::atoi(next().c_str()));
+    else if (s == "--comp-id")
+      a.comp_id = next();
+    else if (s == "--gateway-id")
+      a.gateway_id = static_cast<uint64_t>(std::atoll(next().c_str()));
+    else
+      usage();
+  }
+  if (a.targets.empty() || a.symbols == 0) usage();
+  return a;
+}
+
+int64_t now_ms() {
+  using namespace std::chrono;
+  return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
+}
+
+bool parse_symbol(std::string_view s, uint32_t symbols, SymbolId& out) {
+  if (s.size() > 3 && (s.substr(0, 3) == "SYM" || s.substr(0, 3) == "sym")) s.remove_prefix(3);
+  uint32_t v = 0;
+  auto [p, ec] = std::from_chars(s.data(), s.data() + s.size(), v);
+  if (ec != std::errc() || p != s.data() + s.size() || v >= symbols) return false;
+  out = v;
+  return true;
+}
+
+const char* reject_text(RejectReason r) {
+  switch (r) {
+    case RejectReason::None: return "none";
+    case RejectReason::UnknownOrder: return "unknown order";
+    case RejectReason::DuplicateOrder: return "duplicate order id";
+    case RejectReason::BadQty: return "bad quantity";
+    case RejectReason::BadPrice: return "bad price";
+    case RejectReason::PriceOutOfBand: return "price outside band";
+    case RejectReason::BadReplaceQty: return "replace quantity not above filled quantity";
+    case RejectReason::UnknownSymbol: return "unknown symbol";
+  }
+  return "rejected";
+}
+
+// FIX OrdRejReason (103) for an engine reject.
+int ord_rej_reason(RejectReason r) {
+  switch (r) {
+    case RejectReason::UnknownSymbol: return 1;
+    case RejectReason::DuplicateOrder: return 6;
+    case RejectReason::PriceOutOfBand: return 3;  // order exceeds limit
+    default: return 99;
+  }
+}
+
+const char* cancel_text(CancelReason r) {
+  switch (r) {
+    case CancelReason::User: return "";
+    case CancelReason::Ioc: return "IOC remainder cancelled";
+    case CancelReason::MarketRemainder: return "market order exhausted liquidity";
+    case CancelReason::SelfTrade: return "self-trade prevention";
+  }
+  return "";
+}
+
+std::string decimal(int64_t num, int64_t den) {  // avg price with 4 decimals
+  if (den == 0) return "0";
+  int64_t whole = num / den, frac = (num % den) * 10000 / den;
+  char buf[48];
+  std::snprintf(buf, sizeof buf, "%lld.%04lld", static_cast<long long>(whole),
+                static_cast<long long>(frac));
+  return buf;
+}
+
+struct OrderRec {
+  int conn_id;
+  std::string cl_ord_id;
+  std::string symbol_str;
+  SymbolId symbol;
+  Side side;
+  char ord_type;  // '1' market, '2' limit
+  char tif;       // FIX TimeInForce char as received
+  Price price;
+  Qty qty;        // total
+  Qty cum = 0;
+  int64_t notional = 0;
+};
+
+struct Conn {
+  int id;
+  int fd;
+  std::unique_ptr<fix::Session> session;
+  std::string wbuf;
+  AccountId account = 0;
+  std::unordered_map<std::string, OrderId> cl_to_id;
+  bool closing = false;
+};
+
+class Gateway {
+ public:
+  explicit Gateway(Args a) : args_(std::move(a)) {
+    for (auto& t : args_.targets) {
+      grpc::ChannelArguments ca;
+      ca.SetInt(GRPC_ARG_KEEPALIVE_TIME_MS, 10'000);
+      stubs_.push_back(xv1::Exchange::NewStub(grpc::CreateCustomChannel(t, grpc::InsecureChannelCredentials(), ca)));
+    }
+  }
+
+  int run() {
+    int lfd = socket(AF_INET, SOCK_STREAM, 0);
+    int one = 1;
+    setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    addr.sin_port = htons(static_cast<uint16_t>(args_.port));
+    if (bind(lfd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 || listen(lfd, 64) != 0) {
+      std::perror("bind/listen");
+      return 1;
+    }
+    fcntl(lfd, F_SETFL, O_NONBLOCK);
+    std::fprintf(stderr, "fix_gateway %s listening on 0.0.0.0:%d, %zu shard(s), %u symbols\n",
+                 args_.comp_id.c_str(), args_.port, stubs_.size(), args_.symbols);
+    std::fflush(stderr);
+
+    while (!g_stop) {
+      std::vector<pollfd> pfds;
+      pfds.push_back({lfd, POLLIN, 0});
+      for (auto& c : conns_) pfds.push_back({c->fd, static_cast<short>(POLLIN | (c->wbuf.empty() ? 0 : POLLOUT)), 0});
+      int n = poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 100);
+      int64_t now = now_ms();
+      if (n > 0) {
+        if (pfds[0].revents & POLLIN) accept_one(lfd, now);
+        for (size_t i = 1; i < pfds.size(); ++i) {
+          Conn* c = conns_[i - 1].get();
+          if (pfds[i].revents & (POLLIN | POLLHUP | POLLERR)) read_from(*c, now);
+          if (pfds[i].revents & POLLOUT) flush(*c);
+        }
+      }
+      for (auto& c : conns_) {
+        c->session->on_timer(now);
+        pump(*c);
+      }
+      std::erase_if(conns_, [&](const std::unique_ptr<Conn>& c) {
+        if (!c->session->should_disconnect() && !c->closing) return false;
+        flush(*c);
+        if (!c->session->last_error().empty())
+          std::fprintf(stderr, "session %s closed: %s\n", c->session->target_comp_id().c_str(),
+                       c->session->last_error().c_str());
+        close(c->fd);
+        for (auto& [cl, id] : c->cl_to_id) orders_.erase(id);  // orders stay live on the book
+        return true;
+      });
+    }
+    close(lfd);
+    std::printf("{\"sessions_total\": %llu, \"orders\": %llu, \"exec_reports\": %llu, \"cancel_rejects\": %llu, "
+                "\"rpc_errors\": %llu}\n",
+                static_cast<unsigned long long>(sessions_total_), static_cast<unsigned long long>(orders_total_),
+                static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(cancel_rejects_),
+                static_cast<unsigned long long>(rpc_errors_));
+    return 0;
+  }
+
+ private:
+  void accept_one(int lfd, int64_t now) {
+    for (;;) {
+      int fd = accept(lfd, nullptr, nullptr);
+      if (fd < 0) return;
+      fcntl(fd, F_SETFL, O_NONBLOCK);
+      int one = 1;
+      setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+      auto c = std::make_unique<Conn>();
+      c->id = next_conn_id_++;
+      c->fd = fd;
+      fix::SessionConfig cfg;
+      cfg.sender_comp_id = args_.comp_id;
+      cfg.default_heartbeat_ms = args_.heartbeat_default_s * 1000;
+      Conn* raw = c.get();
+      c->session = std::make_unique<fix::Session>(cfg, now, [this, raw](const fix::Message& m) { on_app(*raw, m); });
+      conns_.push_back(std::move(c));
+      ++sessions_total_;
+    }
+  }
+
+  void read_from(Conn& c, int64_t now) {
+    char buf[65536];
+    for (;;) {
+      ssize_t r = read(c.fd, buf, sizeof buf);
+      if (r > 0) {
+        c.session->on_bytes(std::string_view(buf, static_cast<size_t>(r)), now);
+        pump(c);
+        if (r < static_cast<ssize_t>(sizeof buf)) return;
+      } else if (r == 0) {
+        c.closing = true;
+        return;
+      } else {
+        if (errno != EAGAIN && errno != EWOULDBLOCK) c.closing = true;
+        return;
+      }
+    }
+  }
+
+  void pump(Conn& c) {
+    if (c.session->has_outbound()) {
+      c.wbuf += c.session->take_outbound();
+      flush(c);
+    }
+  }
+
+  void flush(Conn& c) {
+    while (!c.wbuf.empty()) {
+      ssize_t w = write(c.fd, c.wbuf.data(), c.wbuf.size());
+      if (w > 0) {
+        c.wbuf.erase(0, static_cast<size_t>(w));
+      } else {
+        if (w < 0 && errno != EAGAIN && errno != EWOULDBLOCK) c.closing = true;
+        return;
+      }
+    }
+  }
+
+  AccountId account_for(Conn& c) {
+    if (c.account) return c.account;
+    const std::string& comp = c.session->target_comp_id();
+    auto it = accounts_.find(comp);
+    if (it == accounts_.end()) it = accounts_.emplace(comp, static_cast<AccountId>(accounts_.size() + 1)).first;
+    c.account = it->second;
+    return c.account;
+  }
+
+  OrderId alloc_id() { return (args_.gateway_id << 48) | ++id_counter_; }
+
+  // ---- application layer -------------------------------------------------
+
+  void on_app(Conn& c, const fix::Message& m) {
+    std::string_view t = m.type();
+    if (t == msg::NewOrderSingle) return on_new(c, m);
+    if (t == msg::OrderCancelRequest) return on_cancel(c, m);
+    if (t == msg::OrderCancelReplaceRequest) return on_replace(c, m);
+    fix::Message r;  // BusinessMessageReject
+    r.set(tag::MsgType, "j");
+    if (auto s = m.get_int(tag::MsgSeqNum)) r.set(tag::RefSeqNum, *s);
+    r.set(tag::RefMsgType, t);
+    r.set(380, 3);  // unsupported message type
+    r.set(tag::Text, "unsupported message type");
+    c.session->send_app(r, now_ms());
+  }
+
+  // Common ExecutionReport skeleton for an order we track.
+  fix::Message er(const OrderRec& o, OrderId engine_id, char exec_type, char status) {
+    fix::Message e;
+    e.set(tag::MsgType, msg::ExecutionReport);
+    e.set(tag::OrderID, static_cast<int64_t>(engine_id));
+    e.set(tag::ClOrdID, o.cl_ord_id);
+    e.set(tag::ExecID, static_cast<int64_t>(++exec_id_));
+    e.set(tag::ExecType, exec_type);
+    e.set(tag::OrdStatus, status);
+    e.set(tag::Symbol, o.symbol_str);
+    e.set(tag::Side, o.side == Side::Buy ? '1' : '2');
+    e.set(tag::OrderQty, o.qty);
+    e.set(tag::OrdType, o.ord_type);
+    if (o.ord_type == '2') e.set(tag::Price, o.price);
+    e.set(tag::TimeInForce, o.tif);
+    e.set(tag::LeavesQty, std::max<Qty>(0, o.qty - o.cum));
+    e.set(tag::CumQty, o.cum);
+    e.set(tag::AvgPx, decimal(o.notional, o.cum));
+    e.set(tag::TransactTime, fix::utc_timestamp(now_ms()));
+    return e;
+  }
+
+  void send(Conn& c, fix::Message m) {
+    c.session->send_app(std::move(m), now_ms());
+    ++exec_reports_;
+  }
+
+  void reject_new(Conn& c, const fix::Message& in, int reason, std::string_view text) {
+    fix::Message e;
+    e.set(tag::MsgType, msg::ExecutionReport);
+    e.set(tag::OrderID, "NONE");
+    e.set(tag::ClOrdID, in.get_or(tag::ClOrdID));
+    e.set(tag::ExecID, static_cast<int64_t>(++exec_id_));
+    e.set(tag::ExecType, '8');
+    e.set(tag::OrdStatus, '8');
+    if (in.has(tag::Symbol)) e.set(tag::Symbol, in.get_or(tag::Symbol));
+    if (in.has(tag::Side)) e.set(tag::Side, in.get_or(tag::Side));
+    if (in.has(tag::OrderQty)) e.set(tag::OrderQty, in.get_or(tag::OrderQty));
+    e.set(tag::LeavesQty, 0);
+    e.set(tag::CumQty, 0);
+    e.set(tag::AvgPx, 0);
+    e.set(tag::OrdRejReason, reason);
+    e.set(tag::Text, text);
+    e.set(tag::TransactTime, fix::utc_timestamp(now_ms()));
+    send(c, std::move(e));
+  }
+
+  void cancel_reject(Conn& c, const fix::Message& in, char response_to, int reason, std::string_view text,
+                     std::string_view order_id = "NONE", char status = '8') {
+    fix::Message r;
+    r.set(tag::MsgType, msg::OrderCancelReject);
+    r.set(tag::OrderID, order_id);
+    r.set(tag::ClOrdID, in.get_or(tag::ClOrdID));
+    r.set(tag::OrigClOrdID, in.get_or(tag::OrigClOrdID));
+    r.set(tag::OrdStatus, status);
+    r.set(tag::CxlRejResponseTo, response_to);
+    r.set(tag::CxlRejReason, reason);
+    r.set(tag::Text, text);
+    r.set(tag::TransactTime, fix::utc_timestamp(now_ms()));
+    c.session->send_app(std::move(r), now_ms());
+    ++cancel_rejects_;
+  }
+
+  bool submit(const Message& m, xv1::OrderResponse& resp) {
+    xv1::OrderRequest req;
+    req.set_kind(static_cast<xv1::OrderRequest::Kind>(m.kind));
+    req.set_side(static_cast<xv1::OrderRequest::Side>(m.side));
+    req.set_tif(static_cast<xv1::OrderRequest::Tif>(m.tif));
+    req.set_symbol(m.symbol);
+    req.set_order_id(m.order_id);
+    req.set_orig_order_id(m.orig_order_id);
+    req.set_account(m.account);
+    req.set_price(m.price);
+    req.set_qty(m.qty);
+    grpc::ClientContext ctx;
+    ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::seconds(2));
+    grpc::Status st = stubs_[m.symbol % stubs_.size()]->Submit(&ctx, req, &resp);
+    if (!st.ok()) {
+      ++rpc_errors_;
+      std::fprintf(stderr, "Submit to shard %zu failed: %s\n", m.symbol % stubs_.size(), st.error_message().c_str());
+      return false;
+    }
+    return true;
+  }
+
+  void on_new(Conn& c, const fix::Message& in) {
+    std::string cl = std::string(in.get_or(tag::ClOrdID));
+    if (cl.empty()) return reject_new(c, in, 99, "missing ClOrdID");
+    if (c.cl_to_id.count(cl)) return reject_new(c, in, 6, "duplicate ClOrdID");
+    SymbolId sym;
+    if (!parse_symbol(in.get_or(tag::Symbol), args_.symbols, sym)) return reject_new(c, in, 1, "unknown symbol");
+    std::string_view side_s = in.get_or(tag::Side);
+    if (side_s != "1" && side_s != "2") return reject_new(c, in, 99, "Side must be 1 or 2");
+    auto qty = in.get_int(tag::OrderQty);
+    if (!qty || *qty <= 0) return reject_new(c, in, 99, "OrderQty must be a positive integer");
+    std::string_view ot = in.get_or(tag::OrdType, "2");
+    if (ot != "1" && ot != "2") return reject_new(c, in, 99, "OrdType must be 1 (market) or 2 (limit)");
+    Price price = 0;
+    if (ot == "2") {
+      auto p = in.get_int(tag::Price);
+      if (!p || *p <= 0) return reject_new(c, in, 99, "limit order needs a positive integer Price");
+      price = *p;
+    }
+    std::string_view tif_s = in.get_or(tag::TimeInForce, "0");
+    TimeInForce tif;
+    if (tif_s == "0" || tif_s == "1") tif = TimeInForce::GTC;
+    else if (tif_s == "3") tif = TimeInForce::IOC;
+    else return reject_new(c, in, 99, "TimeInForce must be 0, 1 or 3");
+
+    OrderId id = alloc_id();
+    OrderRec rec{c.id, cl, std::string(in.get_or(tag::Symbol)), sym, side_s == "1" ? Side::Buy : Side::Sell,
+                 ot[0], tif_s[0], price, *qty};
+    orders_[id] = rec;
+    c.cl_to_id[cl] = id;
+    ++orders_total_;
+
+    Message m{};
+    m.kind = MsgKind::New;
+    m.side = rec.side;
+    m.tif = tif;
+    m.symbol = sym;
+    m.order_id = id;
+    m.account = account_for(c);
+    m.price = price;
+    m.qty = *qty;
+    xv1::OrderResponse resp;
+    if (!submit(m, resp)) {
+      orders_.erase(id);
+      c.cl_to_id.erase(cl);
+      return reject_new(c, in, 99, "shard unavailable");
+    }
+    dispatch(resp, MsgKind::New, &in, &c);
+  }
+
+  void on_cancel(Conn& c, const fix::Message& in) {
+    std::string orig = std::string(in.get_or(tag::OrigClOrdID));
+    auto it = c.cl_to_id.find(orig);
+    if (it == c.cl_to_id.end()) return cancel_reject(c, in, '1', 1, "unknown order");
+    OrderId id = it->second;
+    auto rit = orders_.find(id);
+    if (rit == orders_.end()) return cancel_reject(c, in, '1', 1, "unknown order");
+    Message m{};
+    m.kind = MsgKind::Cancel;
+    m.symbol = rit->second.symbol;
+    m.order_id = id;
+    xv1::OrderResponse resp;
+    if (!submit(m, resp)) return cancel_reject(c, in, '1', 99, "shard unavailable", std::to_string(id));
+    dispatch(resp, MsgKind::Cancel, &in, &c);
+  }
+
+  void on_replace(Conn& c, const fix::Message& in) {
+    std::string orig = std::string(in.get_or(tag::OrigClOrdID));
+    std::string cl = std::string(in.get_or(tag::ClOrdID));
+    auto it = c.cl_to_id.find(orig);
+    if (it == c.cl_to_id.end()) return cancel_reject(c, in, '2', 1, "unknown order");
+    if (cl.empty() || c.cl_to_id.count(cl)) return cancel_reject(c, in, '2', 99, "ClOrdID missing or duplicate");
+    OrderId old_id = it->second;
+    auto rit = orders_.find(old_id);
+    if (rit == orders_.end()) return cancel_reject(c, in, '2', 1, "unknown order");
+    const OrderRec& old = rit->second;
+    auto qty = in.get_int(tag::OrderQty);
+    auto price = in.get_int(tag::Price);
+    if (!qty || *qty <= 0) return cancel_reject(c, in, '2', 99, "OrderQty must be a positive integer", std::to_string(old_id));
+    if (!price || *price <= 0) return cancel_reject(c, in, '2', 99, "Price must be a positive integer", std::to_string(old_id));
+    OrderId new_id = alloc_id();
+    // Pre-register the new id so a Replaced event (and fills on it) resolve.
+    OrderRec nrec = old;
+    nrec.cl_ord_id = cl;
+    nrec.price = *price;
+    nrec.qty = *qty;
+    pending_replace_ = {old_id, new_id, orig};
+    orders_[new_id] = nrec;
+    c.cl_to_id[cl] = new_id;
+
+    Message m{};
+    m.kind = MsgKind::Replace;
+    m.symbol = old.symbol;
+    m.order_id = new_id;
+    m.orig_order_id = old_id;
+    m.price = *price;
+    m.qty = *qty;
+    xv1::OrderResponse resp;
+    if (!submit(m, resp)) {
+      orders_.erase(new_id);
+      c.cl_to_id.erase(cl);
+      return cancel_reject(c, in, '2', 99, "shard unavailable", std::to_string(old_id));
+    }
+    dispatch(resp, MsgKind::Replace, &in, &c);
+  }
+
+  Conn* conn_by_id(int id) {
+    for (auto& c : conns_)
+      if (c->id == id && !c->session->should_disconnect()) return c.get();
+    return nullptr;
+  }
+
+  // Turn the engine's events into FIX messages. `in`/`c` are the request that
+  // caused them (for reject attribution); fills may go to other sessions.
+  void dispatch(const xv1::OrderResponse& resp, MsgKind kind, const fix::Message* in, Conn* c) {
+    for (const auto& ev : resp.events()) {
+      auto type = static_cast<EventType>(ev.type());
+      switch (type) {
+        case EventType::Accepted: {
+          auto it = orders_.find(ev.id1());
+          if (it == orders_.end()) break;
+          if (Conn* oc = conn_by_id(it->second.conn_id)) send(*oc, er(it->second, ev.id1(), '0', '0'));
+          break;
+        }
+        case EventType::Rejected: {
+          auto reason = static_cast<RejectReason>(ev.aux());
+          if (kind == MsgKind::New) {
+            auto it = orders_.find(ev.id1());
+            if (it != orders_.end()) {
+              if (Conn* oc = conn_by_id(it->second.conn_id)) {
+                fix::Message e = er(it->second, ev.id1(), '8', '8');
+                e.put(tag::OrderID, "NONE");
+                e.set(tag::OrdRejReason, ord_rej_reason(reason));
+                e.set(tag::Text, reject_text(reason));
+                send(*oc, std::move(e));
+                oc->cl_to_id.erase(it->second.cl_ord_id);
+              }
+              orders_.erase(it);
+            }
+          } else if (c && in) {
+            if (kind == MsgKind::Replace) {
+              orders_.erase(pending_replace_.new_id);
+              c->cl_to_id.erase(std::string(in->get_or(tag::ClOrdID)));
+            }
+            // UnknownOrder here means it filled or was cancelled between our
+            // map lookup and the engine; report it as such.
+            char status = reason == RejectReason::UnknownOrder ? '2' : '0';
+            cancel_reject(*c, *in, kind == MsgKind::Cancel ? '1' : '2', reason == RejectReason::UnknownOrder ? 1 : 99,
+                          reject_text(reason), std::to_string(kind == MsgKind::Cancel ? ev.id1() : pending_replace_.old_id),
+                          status);
+          }
+          break;
+        }
+        case EventType::Trade: {
+          for (OrderId id : {ev.id1(), ev.id2()}) {
+            auto it = orders_.find(id);
+            if (it == orders_.end()) continue;
+            OrderRec& o = it->second;
+            o.cum += ev.qty();
+            o.notional += ev.price() * ev.qty();
+            bool done = o.cum >= o.qty;
+            if (Conn* oc = conn_by_id(o.conn_id)) {
+              fix::Message e = er(o, id, 'F', done ? '2' : '1');
+              e.set(tag::LastQty, ev.qty());
+              e.set(tag::LastPx, ev.price());
+              send(*oc, std::move(e));
+              if (done) oc->cl_to_id.erase(o.cl_ord_id);
+            }
+            if (done) orders_.erase(it);
+          }
+          break;
+        }
+        case EventType::Cancelled: {
+          auto it = orders_.find(ev.id1());
+          if (it == orders_.end()) break;
+          OrderRec& o = it->second;
+          auto reason = static_cast<CancelReason>(ev.aux());
+          if (Conn* oc = conn_by_id(o.conn_id)) {
+            fix::Message e = er(o, ev.id1(), '4', '4');
+            e.put(tag::LeavesQty, 0);
+            if (reason == CancelReason::User && kind == MsgKind::Cancel && in) {
+              e.put(tag::ClOrdID, in->get_or(tag::ClOrdID));
+              e.set(tag::OrigClOrdID, o.cl_ord_id);
+            } else if (reason != CancelReason::User) {
+              e.set(tag::Text, cancel_text(reason));
+            }
+            send(*oc, std::move(e));
+            oc->cl_to_id.erase(o.cl_ord_id);
+          }
+          orders_.erase(it);
+          break;
+        }
+        case EventType::Replaced: {
+          auto nit = orders_.find(ev.id2());
+          auto oit = orders_.find(ev.id1());
+          if (nit == orders_.end()) break;
+          OrderRec& n = nit->second;
+          if (oit != orders_.end()) {
+            n.cum = oit->second.cum;
+            n.notional = oit->second.notional;
+          }
+          n.price = ev.price();
+          n.qty = ev.qty();
+          if (Conn* oc = conn_by_id(n.conn_id)) {
+            fix::Message e = er(n, ev.id2(), '5', n.cum > 0 ? '1' : '0');
+            e.set(tag::OrigClOrdID, pending_replace_.orig_cl);
+            send(*oc, std::move(e));
+            oc->cl_to_id.erase(pending_replace_.orig_cl);
+          }
+          if (oit != orders_.end()) orders_.erase(oit);
+          break;
+        }
+      }
+    }
+  }
+
+  struct PendingReplace {
+    OrderId old_id = 0, new_id = 0;
+    std::string orig_cl;
+  } pending_replace_;
+
+  Args args_;
+  std::vector<std::unique_ptr<xv1::Exchange::Stub>> stubs_;
+  std::vector<std::unique_ptr<Conn>> conns_;
+  std::unordered_map<OrderId, OrderRec> orders_;
+  std::unordered_map<std::string, AccountId> accounts_;
+  int next_conn_id_ = 1;
+  uint64_t id_counter_ = 0, exec_id_ = 0;
+  uint64_t sessions_total_ = 0, orders_total_ = 0, exec_reports_ = 0, cancel_rejects_ = 0, rpc_errors_ = 0;
+};
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  Args a = parse_args(argc, argv);
+  signal(SIGINT, on_signal);
+  signal(SIGTERM, on_signal);
+  signal(SIGPIPE, SIG_IGN);
+  Gateway g(a);
+  return g.run();
+}

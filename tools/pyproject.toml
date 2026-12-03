@@ -24,6 +24,7 @@ dev = [
     "pytest>=8.3",
     "hypothesis>=6.112",
     "ruff>=0.8",
+    "simplefix>=1.0.17",
 ]
 
 [build-system]

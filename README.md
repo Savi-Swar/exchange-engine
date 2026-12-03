@@ -130,6 +130,24 @@ at 20k msgs/s the UDP subscriber saw 124,416 updates in 96,715 packets with 0
 gaps and the gRPC stream 62,244 updates with no slow-subscriber drops (load avg
 3.9, not a benchmark).
 
+FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
+
+```bash
+./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4
+cd tools && uv run pytest -q tests/test_fix_cert.py    # certification against the simplefix reference client
+```
+
+The certification suite runs in CI on every push and covers 24 scenarios:
+logon with ResetSeqNumFlag, heartbeat and TestRequest both ways, sequence gap
+(ResendRequest, GapFill, PossDup resend), too-low sequence (Logout), ResendRequest
+replaying ExecutionReports with PossDupFlag and OrigSendingTime, logout
+handshake; limit and market acks, fills reported to both sides with
+CumQty/LeavesQty/AvgPx, partial fills, IOC remainder, cancel, replace that keeps
+CumQty, replace that crosses, cancel/replace rejects with reasons, six
+NewOrderSingle reject reasons, duplicate ClOrdID, BusinessMessageReject for
+unsupported types, and self-trade prevention. The shard log written during the
+suite replays byte-identically.
+
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
 ## Limits

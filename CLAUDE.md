@@ -32,6 +32,9 @@ cd tools && uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols
 ./build/src/server/exchange_server --port 50051 --shard 0 --shards 1 --symbols 4 --log-dir /tmp/s0 --md-udp 127.0.0.1:30100
 ./build/src/tools/mdsub --port 30100 --seconds 5          # UDP subscriber: counts, gaps, reorders
 cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   # gRPC stream watcher
+# FIX 4.4 gateway in front of the shards; certification suite drives it with simplefix
+./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4
+cd tools && uv run pytest -q tests/test_fix_cert.py       # 24 session + order scenarios, needs the gRPC build
 # kubernetes (kind): docker build -t exchange-engine:dev . then k8s/README.md; k8s/podkill.sh times pod recovery
 ```
 
@@ -47,7 +50,12 @@ cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   
    a latency histogram; `tools/` (uv) generates flow, has the Python reference
    book for differential tests, and runs/records benchmarks to `bench/results/`.
 5. `src/server/` (gRPC, optional) and `k8s/` wrap one `Engine` per shard pod.
-6. `src/exchange/market_data.h` derives L2 deltas, trades and snapshots from the
+6. `src/fix/` is the FIX 4.4 framing and session state machine (no sockets;
+   unit-tested with an injected clock); `src/server/fix_gateway_main.cpp` is the
+   poll()-loop acceptor that maps ClOrdID/CompID to engine ids/accounts and turns
+   events into ExecutionReports. `tools/exchange_tools/fixclient.py` is the
+   simplefix reference client and the seed of the Python SDK.
+7. `src/exchange/market_data.h` derives L2 deltas, trades and snapshots from the
    event stream outside the core; `md_udp.h` frames them as `MDv1` UDP packets with
    gap detection, and the server fans the same updates out over a gRPC stream.
 
@@ -66,5 +74,8 @@ cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   
 - Never benchmark while anything else heavy runs (other sessions' builds, Docker,
   kind). Check `uptime` first; the scripts record the load average and flag
   results taken above 10 (the core count) as lower bounds.
+- FIX session layer: a sequence gap sends one ResendRequest and drops the
+  out-of-order message (the counterparty resends); too-low without PossDupFlag
+  is Logout. Admin messages are not stored, so resends gap-fill them.
 - `--warmup` runs in `replay` use a fresh EventSink; sequence numbers must start
   at 1 in every measured run or the determinism hashes drift.
