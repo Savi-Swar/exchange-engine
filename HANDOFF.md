@@ -45,9 +45,9 @@ nothing. No action needed unless you want more real days.
 
 ## 4. Where the posts go
 
-`posts/` has two drafts (deterministic replay; sequencer failover). The roadmap
-wants them public. Options at $0: the repo itself (already public), GitHub Pages
-next to the results site, or an external blog that needs an account (dev.to,
-Medium, Substack, all free). Which one, and under what byline, is yours to
-choose; nothing is posted until you say so. The failover post's numbers are
-replaced by the 1,000-kill run before it goes anywhere.
+Two drafts in your voice (deterministic replay; sequencer failover) live
+outside the repo at `~/Projects/career/drafts/exchange-engine/`. They are yours
+to publish or not; nothing links to them and nothing posts them. They were
+briefly committed under `posts/` (added in commit 05093ce, deleted in 6dedece),
+so they remain readable in this public repo's history until you decide whether
+to rewrite it. The failover draft's numbers wait on the 1,000-kill run.
