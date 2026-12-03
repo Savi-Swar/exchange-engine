@@ -100,7 +100,10 @@ def summarize(raw: dict) -> dict:
         "events": runs[0]["events"],
         "trades": runs[0]["trades"],
         "timer_overhead_ns": raw["timer_overhead_ns"],
+        "clock_resolution_ns": raw.get("clock_resolution_ns", 0),
+        "warmup_runs": raw.get("warmup_runs", 0),
         "latency_sampled": raw["latency_sampled"],
+        "mean_ns_from_throughput": 1e9 / med,
     }
     if raw["latency_sampled"]:
         for k in ("p50_ns", "p90_ns", "p99_ns", "p999_ns", "max_ns", "mean_ns"):
@@ -129,14 +132,18 @@ def markdown(result: dict) -> str:
         f"**{inp['kind']}**. Each number is the median of {result['repeat']} back-to-back runs; "
         "the noise floor is the spread (max minus min) of those runs.",
         "",
-        "| Book | Throughput (msgs/s) | Noise floor | p50 | p99 | p99.9 | max "
+        "| Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max "
         "| Trades/run | Replay identical |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for book, s in result["books"].items():
         det = result["determinism"][book]
+        mean = fmt_ns(s["mean_ns_from_throughput"])
         if s["latency_sampled"]:
             lat = [fmt_ns(s[k + "_median"]) for k in ("p50_ns", "p99_ns", "p999_ns", "max_ns")]
+            res = s.get("clock_resolution_ns", 0)
+            if res and s["p50_ns_median"] <= res:
+                lat[0] = f"< {res} ns*"
         else:
             lat = ["-"] * 4
         floor = (
@@ -144,18 +151,28 @@ def markdown(result: dict) -> str:
             f"({s['msgs_per_sec_min']:,.0f} to {s['msgs_per_sec_max']:,.0f})"
         )
         ident = f"{'yes' if det['identical'] else 'NO'} (`{det['sha256'][:12]}`)"
-        cells = [book, f"{s['msgs_per_sec_median']:,.0f}", floor, *lat, f"{s['trades']:,}", ident]
+        cells = [
+            book,
+            f"{s['msgs_per_sec_median']:,.0f}",
+            floor,
+            mean,
+            *lat,
+            f"{s['trades']:,}",
+            ident,
+        ]
         lines.append("| " + " | ".join(cells) + " |")
     sampled = [s for s in result["books"].values() if s["latency_sampled"]]
     if sampled:
-        oh = sampled[0]["timer_overhead_ns"]
+        res = sampled[0].get("clock_resolution_ns", 0)
         lines += [
             "",
-            "Latency is `steady_clock` around each `apply()` call, in the same process; the timer "
-            f"itself costs about {oh} ns per sample and is included in the per-message numbers "
-            "(not subtracted). Histogram resolution is 6.25% (16 sub-buckets per power of two). "
-            "Throughput runs are separate from latency runs so the timer does not slow the "
-            "throughput loop.",
+            "Mean is total run time divided by messages (no per-message timer). The percentiles "
+            "are `steady_clock` around each `apply()` call in the same process, from separate runs "
+            f"so the timer does not slow the throughput loop. \\* The clock ticks every {res} ns "
+            "on this machine, so a p50 at or below one tick means the median message is faster "
+            "than the clock can resolve; p99 and above are well over one tick and are real. "
+            "Histogram resolution is 6.25% (16 sub-buckets per power of two). The max is "
+            "scheduler preemption: macOS, no core isolation.",
         ]
     return "\n".join(lines)
 
@@ -216,7 +233,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[{book}] latency x{a.repeat}", file=sys.stderr)
                 lat = summarize(run_replay(a.replay, a.input, book, a.repeat, True, tmp))
                 for k, v in lat.items():
-                    if k.startswith(("p50", "p90", "p99", "max_ns", "mean_ns", "timer", "latency")):
+                    if k.startswith(
+                        ("p50", "p90", "p99", "max_ns", "mean_ns", "timer", "clock", "latency")
+                    ):
                         s[k] = v
             result["books"][book] = s
             print(f"[{book}] determinism", file=sys.stderr)

@@ -20,6 +20,11 @@
 #include "exchange/engine.h"
 #include "exchange/histogram.h"
 
+#ifdef __APPLE__
+#include <pthread.h>
+#include <sys/qos.h>
+#endif
+
 using namespace exchange;
 using Clock = std::chrono::steady_clock;
 
@@ -31,6 +36,7 @@ struct Args {
   std::string json;
   std::string book = "fast";
   int repeat = 1;
+  int warmup = 1;
   bool latency = false;
   size_t symbols = 0;
 };
@@ -38,7 +44,7 @@ struct Args {
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: replay <input.bin> [--out events.bin] [--book fast|map] [--repeat N] "
-               "[--latency] [--json out.json] [--symbols N]\n");
+               "[--warmup N] [--latency] [--json out.json] [--symbols N]\n");
   std::exit(2);
 }
 
@@ -58,6 +64,8 @@ Args parse(int argc, char** argv) {
       a.book = next();
     else if (s == "--repeat")
       a.repeat = std::atoi(next().c_str());
+    else if (s == "--warmup")
+      a.warmup = std::atoi(next().c_str());
     else if (s == "--symbols")
       a.symbols = static_cast<size_t>(std::atol(next().c_str()));
     else if (s == "--latency")
@@ -90,6 +98,21 @@ std::vector<Message> read_input(const std::string& path) {
   return msgs;
 }
 
+// Smallest nonzero difference between consecutive clock reads: the clock's
+// effective resolution. On Apple Silicon steady_clock ticks at 24 MHz (41.67 ns),
+// so per-message latencies below that are reported as 0 or one tick.
+uint64_t clock_resolution_ns() {
+  uint64_t best = UINT64_MAX;
+  auto prev = Clock::now();
+  for (int i = 0; i < 200000; ++i) {
+    auto t = Clock::now();
+    auto d = static_cast<uint64_t>((t - prev).count());
+    if (d > 0 && d < best) best = d;
+    prev = t;
+  }
+  return best == UINT64_MAX ? 0 : best;
+}
+
 uint64_t timer_overhead_ns() {
   std::vector<uint64_t> d;
   d.reserve(100000);
@@ -113,8 +136,10 @@ template <class Eng>
 RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latency,
                    EventSink& sink) {
   Eng eng(symbols);
+  // Pre-touch the event buffer so first-touch page faults are not timed.
   sink.clear();
-  sink.events.reserve(msgs.size() * 2);
+  sink.events.assign(msgs.size() * 2, Event{});
+  sink.clear();
   RunResult r;
   auto start = Clock::now();
   if (latency) {
@@ -144,7 +169,13 @@ int main(int argc, char** argv) {
     for (const Message& m : msgs) symbols = std::max<size_t>(symbols, m.symbol + 1);
     if (symbols == 0) symbols = 1;
   }
+#ifdef __APPLE__
+  // Ask the scheduler for a performance core; without this the run may land on
+  // an efficiency core and the spread between repetitions doubles.
+  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#endif
   uint64_t overhead = a.latency ? timer_overhead_ns() : 0;
+  uint64_t resolution = a.latency ? clock_resolution_ns() : 0;
 
   std::string json = "{\n";
   json += "  \"input\": \"" + a.input + "\",\n";
@@ -153,9 +184,17 @@ int main(int argc, char** argv) {
   json += "  \"symbols\": " + std::to_string(symbols) + ",\n";
   json += "  \"latency_sampled\": " + std::string(a.latency ? "true" : "false") + ",\n";
   json += "  \"timer_overhead_ns\": " + std::to_string(overhead) + ",\n";
+  json += "  \"clock_resolution_ns\": " + std::to_string(resolution) + ",\n";
+  json += "  \"warmup_runs\": " + std::to_string(a.warmup) + ",\n";
   json += "  \"runs\": [\n";
 
   EventSink sink;
+  for (int i = 0; i < a.warmup; ++i) {
+    if (a.book == "fast")
+      run_once<FastEngine>(msgs, symbols, false, sink);
+    else
+      run_once<MapEngine>(msgs, symbols, false, sink);
+  }
   for (int rep = 0; rep < a.repeat; ++rep) {
     RunResult r = a.book == "fast" ? run_once<FastEngine>(msgs, symbols, a.latency, sink)
                                    : run_once<MapEngine>(msgs, symbols, a.latency, sink);

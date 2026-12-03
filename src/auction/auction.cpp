@@ -31,11 +31,12 @@ void Auctioneer::pace_step() {
   // Linear spend target: budget * (auctions so far / auctions per day).
   for (Advertiser& a : advertisers_) {
     if (a.daily_budget <= 0) continue;
-    // target = budget * auctions_ / per_day, computed without overflow for
-    // budgets up to ~9e12 micros (~$9M).
-    Micros target = static_cast<Micros>(
-        static_cast<__int128>(a.daily_budget) * static_cast<__int128>(auctions_) /
-        static_cast<__int128>(cfg_.auctions_per_day));
+    // target = budget * auctions_ / per_day, split as (budget / per_day) *
+    // auctions_ + (budget % per_day) * auctions_ / per_day so neither product
+    // overflows int64 while auctions_ <= per_day <= ~3e9.
+    const Micros per_day = static_cast<Micros>(cfg_.auctions_per_day);
+    const Micros n = static_cast<Micros>(auctions_);
+    Micros target = (a.daily_budget / per_day) * n + ((a.daily_budget % per_day) * n) / per_day;
     if (a.spent > target) {
       a.pacing_bp = a.pacing_bp > cfg_.step_bp ? a.pacing_bp - cfg_.step_bp : 0;
     } else if (a.spent < target) {

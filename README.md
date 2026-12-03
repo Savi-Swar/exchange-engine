@@ -29,7 +29,16 @@ benchmark methodology are in [DESIGN.md](DESIGN.md).
 ## Results
 
 <!-- bench:start -->
-None yet. See DESIGN.md section 5 for how they will be measured.
+Measured 2026-12-03 at commit `f0c1c50` on Apple M4 (10 cores, 16 GB), macOS-27.2.1-arm64-arm-64bit. Release build (`-O3`), single thread, one shard.
+
+Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Poisson flow (tools/exchange_tools/gen_flow.py)**. Each number is the median of 10 back-to-back runs; the noise floor is the spread (max minus min) of those runs.
+
+| Book | Throughput (msgs/s) | Noise floor | p50 | p99 | p99.9 | max | Trades/run | Replay identical |
+|---|---|---|---|---|---|---|---|---|
+| fast | 15,880,808 | ±17.2% (13,808,563 to 19,267,436) | 42 ns | 448 ns | 896 ns | 814.65 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| map | 9,894,868 | ±28.2% (5,090,794 to 10,664,207) | 42 ns | 448 ns | 832 ns | 838.35 µs | 152,346 | yes (`bc404ce9c6a5`) |
+
+Latency is `steady_clock` around each `apply()` call, in the same process; the timer itself costs about 0 ns per sample and is included in the per-message numbers (not subtracted). Histogram resolution is 6.25% (16 sub-buckets per power of two). Throughput runs are separate from latency runs so the timer does not slow the throughput loop.
 <!-- bench:end -->
 
 ## How to run
