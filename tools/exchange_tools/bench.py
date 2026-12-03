@@ -1,0 +1,238 @@
+"""Benchmark runner: repeated replays, noise floor, determinism check, JSON + README table.
+
+    uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m.bin \
+        --repeat 10 --book both --update-readme ../README.md
+
+Writes bench/results/<utc-timestamp>.json. The README table is generated from
+that JSON between <!-- bench:start --> and <!-- bench:end --> markers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import platform
+import statistics
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def sh(cmd: list[str]) -> str:
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def machine_info() -> dict:
+    info = {"platform": platform.platform(), "python": platform.python_version()}
+    if sys.platform == "darwin":
+        try:
+            info["cpu"] = sh(["sysctl", "-n", "machdep.cpu.brand_string"])
+            info["cores"] = int(sh(["sysctl", "-n", "hw.ncpu"]))
+            info["memory_gb"] = round(int(sh(["sysctl", "-n", "hw.memsize"])) / 2**30)
+        except Exception:  # noqa: BLE001
+            pass
+    elif sys.platform.startswith("linux"):
+        try:
+            for line in Path("/proc/cpuinfo").read_text().splitlines():
+                if line.startswith("model name"):
+                    info["cpu"] = line.split(":", 1)[1].strip()
+                    break
+            info["cores"] = os.cpu_count()
+        except Exception:  # noqa: BLE001
+            pass
+    return info
+
+
+def git_commit(repo: Path) -> str:
+    try:
+        return sh(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"])
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def run_replay(replay: Path, inp: Path, book: str, repeat: int, latency: bool, tmp: Path) -> dict:
+    js = tmp / f"{book}.json"
+    cmd = [str(replay), str(inp), "--book", book, "--repeat", str(repeat), "--json", str(js)]
+    if latency:
+        cmd.append("--latency")
+    subprocess.run(cmd, check=True, capture_output=True)
+    return json.loads(js.read_text())
+
+
+def determinism(replay: Path, inp: Path, book: str, tmp: Path) -> dict:
+    hashes = []
+    for i in range(2):
+        out = tmp / f"events_{book}_{i}.bin"
+        subprocess.run(
+            [str(replay), str(inp), "--book", book, "--out", str(out)],
+            check=True,
+            capture_output=True,
+        )
+        hashes.append(sha256(out))
+    return {"sha256": hashes[0], "identical": hashes[0] == hashes[1]}
+
+
+def summarize(raw: dict) -> dict:
+    runs = raw["runs"]
+    mps = [r["msgs_per_sec"] for r in runs]
+    med = statistics.median(mps)
+    s = {
+        "runs": len(runs),
+        "msgs_per_sec_median": med,
+        "msgs_per_sec_min": min(mps),
+        "msgs_per_sec_max": max(mps),
+        "msgs_per_sec_spread_pct": (max(mps) - min(mps)) / med * 100,
+        "msgs_per_sec_cv_pct": (statistics.pstdev(mps) / statistics.mean(mps) * 100)
+        if len(mps) > 1
+        else 0.0,
+        "events": runs[0]["events"],
+        "trades": runs[0]["trades"],
+        "timer_overhead_ns": raw["timer_overhead_ns"],
+        "latency_sampled": raw["latency_sampled"],
+    }
+    if raw["latency_sampled"]:
+        for k in ("p50_ns", "p90_ns", "p99_ns", "p999_ns", "max_ns", "mean_ns"):
+            vals = [r[k] for r in runs]
+            s[k + "_median"] = statistics.median(vals)
+            s[k + "_min"] = min(vals)
+            s[k + "_max"] = max(vals)
+    return s
+
+
+def fmt_ns(ns: float) -> str:
+    return f"{ns / 1000:.2f} µs" if ns >= 1000 else f"{ns:.0f} ns"
+
+
+def markdown(result: dict) -> str:
+    m = result["machine"]
+    inp = result["input"]
+    cpu = m.get("cpu", "unknown CPU")
+    hw = f"{cpu} ({m.get('cores', '?')} cores, {m.get('memory_gb', '?')} GB)"
+    hw += f", {m.get('platform', '')}"
+    lines = [
+        f"Measured {result['timestamp_utc'][:10]} at commit `{result['commit']}` on {hw}. "
+        "Release build (`-O3`), single thread, one shard.",
+        "",
+        f"Input: `{inp['name']}`, {inp['messages']:,} messages over {inp['symbols']} symbol(s), "
+        f"**{inp['kind']}**. Each number is the median of {result['repeat']} back-to-back runs; "
+        "the noise floor is the spread (max minus min) of those runs.",
+        "",
+        "| Book | Throughput (msgs/s) | Noise floor | p50 | p99 | p99.9 | max "
+        "| Trades/run | Replay identical |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for book, s in result["books"].items():
+        det = result["determinism"][book]
+        if s["latency_sampled"]:
+            lat = [fmt_ns(s[k + "_median"]) for k in ("p50_ns", "p99_ns", "p999_ns", "max_ns")]
+        else:
+            lat = ["-"] * 4
+        floor = (
+            f"±{s['msgs_per_sec_spread_pct'] / 2:.1f}% "
+            f"({s['msgs_per_sec_min']:,.0f} to {s['msgs_per_sec_max']:,.0f})"
+        )
+        ident = f"{'yes' if det['identical'] else 'NO'} (`{det['sha256'][:12]}`)"
+        cells = [book, f"{s['msgs_per_sec_median']:,.0f}", floor, *lat, f"{s['trades']:,}", ident]
+        lines.append("| " + " | ".join(cells) + " |")
+    sampled = [s for s in result["books"].values() if s["latency_sampled"]]
+    if sampled:
+        oh = sampled[0]["timer_overhead_ns"]
+        lines += [
+            "",
+            "Latency is `steady_clock` around each `apply()` call, in the same process; the timer "
+            f"itself costs about {oh} ns per sample and is included in the per-message numbers "
+            "(not subtracted). Histogram resolution is 6.25% (16 sub-buckets per power of two). "
+            "Throughput runs are separate from latency runs so the timer does not slow the "
+            "throughput loop.",
+        ]
+    return "\n".join(lines)
+
+
+def update_readme(readme: Path, table: str) -> None:
+    start, end = "<!-- bench:start -->", "<!-- bench:end -->"
+    text = readme.read_text()
+    if start not in text or end not in text:
+        raise SystemExit(f"{readme} lacks {start}/{end} markers")
+    pre, rest = text.split(start, 1)
+    _, post = rest.split(end, 1)
+    readme.write_text(f"{pre}{start}\n{table}\n{end}{post}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--replay", required=True, type=Path)
+    ap.add_argument("--input", required=True, type=Path)
+    ap.add_argument("--kind", default="synthetic Poisson flow (tools/exchange_tools/gen_flow.py)")
+    ap.add_argument("--repeat", type=int, default=10)
+    ap.add_argument("--book", choices=["fast", "map", "both"], default="both")
+    ap.add_argument("--no-latency", action="store_true")
+    ap.add_argument(
+        "--results-dir",
+        type=Path,
+        default=Path(__file__).resolve().parents[2] / "bench" / "results",
+    )
+    ap.add_argument("--update-readme", type=Path)
+    a = ap.parse_args(argv)
+
+    repo = Path(__file__).resolve().parents[2]
+    books = ["fast", "map"] if a.book == "both" else [a.book]
+    result = {
+        "timestamp_utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "commit": git_commit(repo),
+        "machine": machine_info(),
+        "repeat": a.repeat,
+        "input": {
+            "name": a.input.name,
+            "bytes": a.input.stat().st_size,
+            "messages": a.input.stat().st_size // 48,
+            "sha256": sha256(a.input),
+            "kind": a.kind,
+        },
+        "books": {},
+        "determinism": {},
+    }
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        for book in books:
+            print(f"[{book}] throughput x{a.repeat}", file=sys.stderr)
+            thr = run_replay(a.replay, a.input, book, a.repeat, False, tmp)
+            s = summarize(thr)
+            result["input"]["symbols"] = thr["symbols"]
+            if not a.no_latency:
+                print(f"[{book}] latency x{a.repeat}", file=sys.stderr)
+                lat = summarize(run_replay(a.replay, a.input, book, a.repeat, True, tmp))
+                for k, v in lat.items():
+                    if k.startswith(("p50", "p90", "p99", "max_ns", "mean_ns", "timer", "latency")):
+                        s[k] = v
+            result["books"][book] = s
+            print(f"[{book}] determinism", file=sys.stderr)
+            result["determinism"][book] = determinism(a.replay, a.input, book, tmp)
+
+    a.results_dir.mkdir(parents=True, exist_ok=True)
+    out = a.results_dir / (result["timestamp_utc"].replace(":", "") + ".json")
+    out.write_text(json.dumps(result, indent=2) + "\n")
+    table = markdown(result)
+    print(table)
+    print(f"\nwrote {out}", file=sys.stderr)
+    if a.update_readme:
+        update_readme(a.update_readme, table)
+        print(f"updated {a.update_readme}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,234 @@
+# exchange-engine: design
+
+Status: draft v0.1, 2026-12-02. Quarter 1 (Dec 2026 to Feb 2027) scope.
+
+## 1. Problem
+
+Build a matching engine and an ad-auction service that behave like production
+venues: deterministic, replayable, measured, and deployable as a sharded cloud
+service. The quarter-1 question is narrow: **how fast and how correct can a
+single-shard C++20 limit order book be, and what does it cost to put gRPC and
+Kubernetes in front of it?**
+
+The numbers that matter are the ones a reader can reproduce. Every result in
+the README names the machine, the input file, the reference it is compared
+against, and the noise floor from repeated runs.
+
+## 2. Architecture
+
+```
+                 +-------------------+        +-------------------+
+ load generator  |  gateway (gRPC)   |  --->  |  shard 0 (AAPL..) |  --> trade log
+ (Python/C++) -> |  routes by symbol |  --->  |  shard 1 (MSFT..) |  --> trade log
+                 |  hash(symbol)%N   |  --->  |  shard 2 (...)    |  --> trade log
+                 +-------------------+        +-------------------+
+                       (optional; clients may also hit shards directly)
+```
+
+### 2.1 Matching core (`libexchange`, C++20, no exceptions on the hot path)
+
+- One `OrderBook` per symbol. Price-time priority (FIFO within a price level).
+- Price levels: a sorted container keyed by integer price ticks. Two
+  implementations are planned and benchmarked against each other:
+  1. `std::map<Price, Level>` baseline (simple, O(log n) per level lookup).
+  2. A dense array of levels indexed by price offset from a reference price,
+     with a bitmap for best-bid/ask discovery (O(1) in the common case).
+  The README reports both; the second is the one that targets 1M orders/s.
+- Orders live in a pool indexed by `OrderId`; a level holds an intrusive
+  doubly-linked list of resting orders so cancel is O(1) after the id lookup.
+- Quantities and prices are `int64_t` ticks. No floating point anywhere in the
+  matching path.
+- The core is single-threaded per shard. Concurrency is at the shard level
+  (one book set per thread or process), never inside a book.
+
+### 2.2 Auction core (`libauction`)
+
+- Second-price (Vickrey) auction per request: highest bid wins, pays
+  max(second-highest bid, reserve). No winner if the highest bid is below the
+  reserve.
+- Budget pacing: each advertiser has a daily budget and a pacing multiplier in
+  (0, 1]. A bid is admitted with probability equal to the multiplier; the
+  multiplier is adjusted every pacing interval toward the spend curve (linear
+  target spend over the day). Spend is deducted at the clearing price.
+- Same determinism rule as the book: given an input file of auction requests
+  and bids and a fixed RNG seed, the output log is byte-identical.
+- Quarter-1 delivers the core and its tests; the auction *service* (OpenRTB
+  style requests) is quarter 4 per the roadmap.
+
+### 2.3 gRPC front end (`exchange_server`)
+
+- Proto: `SubmitOrder`, `CancelOrder`, `ReplaceOrder`, unary; plus a
+  client-streaming `SubmitStream` for the load generator (one stream, many
+  orders, acks returned on a server stream). Unary is the end-to-end latency
+  measurement; the stream is the throughput measurement.
+- One process per shard. The process owns N books (its symbols) and one
+  matching thread. gRPC completion-queue threads hand orders to the matching
+  thread through a single-producer-per-thread lock-free ring; the matching
+  thread writes acks and trades to an outbound ring consumed by the responders.
+- A small gateway process routes by `hash(symbol) % shards`. In quarter 1 the
+  load generator can also address shards directly, which is what the
+  per-shard numbers use.
+
+### 2.4 Sharding and deployment
+
+- Shard = a set of symbols, statically assigned by a config map. No cross-shard
+  orders exist (one symbol lives on one shard), so there is no cross-shard
+  coordination in quarter 1.
+- Deployment unit: a `StatefulSet` of shard pods plus a `Deployment` for the
+  gateway and a `Service` per shard. Quarter 1 delivers a Dockerfile and
+  manifests that run on Docker Desktop's Kubernetes or `kind`. GKE is quarter 1
+  stretch, quarter 2 baseline.
+- Persistence: the trade log and the sequenced input log are appended to a
+  file per shard. Replication (Raft) is quarter 3 and is out of scope here.
+
+## 3. Data model
+
+### 3.1 Types
+
+| Type | Representation | Notes |
+|---|---|---|
+| `Price` | `int64_t` ticks | tick size is per-symbol config; 0 means "market" |
+| `Qty` | `int64_t` | lots |
+| `OrderId` | `uint64_t` | assigned by the shard, monotonic per shard |
+| `ClientOrderId` | `uint64_t` | client-supplied, echoed back, not unique-enforced |
+| `SymbolId` | `uint32_t` | dense index into the shard's book table |
+| `Side` | `enum : uint8_t { Buy, Sell }` | |
+| `TimeInForce` | `enum : uint8_t { GTC, IOC }` | FOK is quarter 2 |
+| `SeqNo` | `uint64_t` | position in the shard's input sequence |
+
+### 3.2 Order types (inbound messages)
+
+| Message | Fields | Semantics |
+|---|---|---|
+| `NewOrder` (limit) | symbol, side, price, qty, tif, client_id | Match against the opposite side at prices at or better than `price`; rest the remainder if GTC, cancel the remainder if IOC. |
+| `NewOrder` (market) | price = 0 | Match against the opposite side at any price until filled or the book is empty; the remainder is always cancelled (market orders never rest). |
+| `Cancel` | order_id | Remove the resting order. Reject if unknown or already done. |
+| `Replace` | order_id, new_price, new_qty | Cancel-replace. If `new_qty <= filled` reject. Price change or qty increase loses queue position (new order id); qty decrease keeps position and id. |
+
+### 3.3 Events (outbound, the deterministic log)
+
+| Event | Fields |
+|---|---|
+| `Accepted` | seq, order_id, client_id |
+| `Rejected` | seq, client_id, reason |
+| `Trade` | seq, maker_order_id, taker_order_id, price, qty, aggressor_side |
+| `Cancelled` | seq, order_id, remaining_qty, reason (user, ioc, market_remainder, self_trade) |
+| `Replaced` | seq, old_order_id, new_order_id |
+
+Trades print at the **maker's** price (price improvement goes to the taker).
+
+### 3.4 Self-trade prevention
+
+Orders carry an `account` id. If an incoming order would match a resting order
+from the same account, the resting order is cancelled (cancel-oldest policy)
+and matching continues. This is the policy most venues call "cancel resting";
+other policies are out of scope.
+
+## 4. Correctness strategy: determinism and replay
+
+The engine is a pure function from an ordered input sequence to an ordered
+output sequence. That gives one test that catches most bugs:
+
+1. **Replay equality.** `replay <input.bin>` writes `trades.bin`. Running it
+   twice, or on two machines, or on two builds with different optimisation
+   levels, produces byte-identical output. CI runs this on every push with a
+   checked-in 100k-order fixture and compares SHA-256 against a committed
+   value.
+2. **Differential testing.** A 150-line Python reference order book
+   (`tools/refbook.py`) is run on the same input; its trade log must match the
+   C++ log exactly. The Python book is slow and obviously correct; the C++ book
+   is fast and must agree with it. Property-based random inputs (Hypothesis)
+   feed both.
+3. **Invariants** checked in debug builds after every message: bid < ask when
+   both sides exist; every level's total equals the sum of its orders; no
+   order with zero remaining quantity rests; order id lookup and level lists
+   agree.
+4. **Unit tests** for each order type and edge case (section 6 of the task:
+   partial fills, self-trade, empty book, price improvement, IOC with no
+   liquidity, replace that loses or keeps priority, cancel of a filled order).
+
+Rules that make determinism hold: no wall-clock reads in the matching path
+(timestamps come from the input sequence), no unordered containers whose
+iteration order leaks into output, no floating point, fixed RNG seed in the
+auction pacer.
+
+## 5. Benchmark methodology
+
+### 5.1 Machine
+
+All quarter-1 numbers are measured on: Apple M4 (4 performance + 6 efficiency
+cores), 16 GB, macOS 27.2.1, Apple clang 21, `-O3 -DNDEBUG`, release build.
+The benchmark pins nothing (macOS has no public affinity API); instead each
+measurement is repeated and the spread is reported.
+
+### 5.2 Input
+
+- **First number (this turn): synthetic Poisson order flow.** A generator
+  (`tools/gen_flow.py`, seeded) emits a stream for K symbols where orders
+  arrive as a Poisson process, prices are drawn around a random-walking mid
+  with a configurable spread, ~70% of messages are new limit orders, ~25%
+  cancels of live orders, ~5% market orders, with a tunable aggressive
+  fraction so the fill rate is realistic (10 to 20% of limit orders trade).
+  This is flagged in the README as synthetic.
+- **Target: real order flow.** LOBSTER sample files (NASDAQ ITCH reconstruction,
+  free samples for a few symbols and days) or a Binance L3 capture. The replay
+  tool reads a common binary format; a converter per source is the only
+  per-source code. Real flow is the February milestone.
+
+### 5.3 Measurements
+
+| Measurement | Method | Reported as |
+|---|---|---|
+| In-process throughput | Replay the whole file through one book in one thread, time the loop with `steady_clock`, divide. | orders/s, median of N runs, with min and max |
+| In-process latency | Per message, `steady_clock` before and after `book.apply()`; store nanoseconds in an HDR-style histogram (log-linear buckets). The timer overhead is measured separately with an empty apply and subtracted from nothing, only reported. | p50, p90, p99, p99.9, max in ns |
+| gRPC end to end | Load generator sends unary `SubmitOrder` at a fixed rate from a separate process on the same machine, records client-observed round trip per request into the same histogram. | p50, p99 in µs at a stated offered rate, per shard count |
+| Noise floor | The in-process benchmark is run 10 times back to back with the same input; the spread of the medians (max minus min, and the coefficient of variation) is the noise floor. Any improvement smaller than the noise floor is reported as "no measurable change". | spread in orders/s and in ns at p99 |
+
+Every table in the README includes: the commit hash, the input file and its
+size, the machine line above, the number of repetitions, and the noise floor.
+Results are also written as JSON under `bench/results/` by the benchmark
+script so the README table is generated, not typed.
+
+### 5.4 Reference
+
+There is no single open-source reference exchange with published numbers on
+this hardware, so the in-process reference is the `std::map` baseline book in
+this repo (same tests, same input), and for gRPC the reference is a gRPC echo
+server on the same machine (what the transport costs with no matching at all).
+Both are stated in the table.
+
+## 6. Targets (Dec 2026 to Feb 2027, from the roadmap)
+
+| Target | Value |
+|---|---|
+| Single-shard in-process throughput | 1M orders/s |
+| In-process latency | median < 1 µs, p99 < 10 µs |
+| End to end over gRPC | p99 < 1 ms at 50k orders/s per shard, 3 shards |
+| Determinism | byte-identical trade log on replay (CI gate) |
+| Soak | 24 hours, zero dropped or duplicated orders |
+| Resilience | pod kill recovers in < 5 s |
+| Input | replay of real order flow (LOBSTER or crypto L3) |
+
+## 7. Risks
+
+- **Synthetic flow flatters the engine.** Poisson flow with a random-walk mid
+  produces shallower, less bursty books than real flow. Mitigation: label the
+  number as synthetic, land real data before the end of January.
+- **macOS timing noise.** No core pinning, a shared machine, efficiency cores.
+  Mitigation: repetitions and a reported noise floor; a Linux rerun in CI or
+  on a GCP VM before the numbers go on a resume.
+- **gRPC overhead dominates end to end.** Unary gRPC on localhost is typically
+  50 to 150 µs; 1 ms p99 is reachable but the p99 is at the mercy of the
+  completion-queue thread scheduling. Mitigation: measure the echo-server
+  reference first so the matching cost is separable.
+- **Scope creep toward the end state.** Raft, FIX, market data are not this
+  quarter. The design leaves seams (the sequenced input log is the Raft log
+  later; the event stream is the market data feed later) and stops there.
+
+## 8. Out of scope this quarter
+
+Raft replication and failover; market data feed; FIX gateway; pre-trade risk;
+the auction *service* (only the auction core and its tests ship); GKE as the
+measured environment (local Kubernetes only); authentication; persistence
+beyond append-only logs; multiple matching threads per shard; FOK and
+stop orders.

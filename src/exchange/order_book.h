@@ -1,0 +1,320 @@
+// Single-symbol limit order book with price-time priority. Single-threaded.
+// Templated on the price-level container (MapLevels or ArrayLevels).
+//
+// Semantics (see DESIGN.md section 3):
+//   * Trades print at the resting (maker) order's price.
+//   * Market orders (price 0) never rest; the remainder is cancelled.
+//   * IOC remainders are cancelled.
+//   * Self-trade prevention: an incoming order never trades with a resting
+//     order of the same account; the resting order is cancelled instead and
+//     matching continues (cancel-resting policy).
+//   * Replace: new id always; same price and qty decrease keeps queue
+//     position, anything else re-enters as a new aggressive order.
+#pragma once
+
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
+#include "exchange/event_sink.h"
+#include "exchange/id_map.h"
+#include "exchange/levels.h"
+#include "exchange/types.h"
+
+namespace exchange {
+
+struct Order {
+  OrderId id = 0;
+  Price price = 0;
+  Qty remaining = 0;
+  Qty filled = 0;
+  AccountId account = 0;
+  uint32_t prev = kNil;
+  uint32_t next = kNil;
+  Side side = Side::Buy;
+};
+
+template <class Levels>
+class OrderBook {
+ public:
+  explicit OrderBook(SymbolId symbol, const BookConfig& cfg = BookConfig{})
+      : symbol_(symbol),
+        cfg_(cfg),
+        bids_(Side::Buy, cfg),
+        asks_(Side::Sell, cfg),
+        ids_(cfg.initial_orders) {
+    pool_.reserve(cfg.initial_orders);
+  }
+
+  SymbolId symbol() const { return symbol_; }
+
+  void apply(const Message& m, EventSink& out) {
+    switch (m.kind) {
+      case MsgKind::New:
+        new_order(m, out);
+        break;
+      case MsgKind::Cancel:
+        cancel(m, out);
+        break;
+      case MsgKind::Replace:
+        replace(m, out);
+        break;
+    }
+  }
+
+  // ---- read-only inspection (tests, market data later) ----
+  bool has_bid() const { return !bids_.empty(); }
+  bool has_ask() const { return !asks_.empty(); }
+  Price best_bid() const { return bids_.best_price(); }
+  Price best_ask() const { return asks_.best_price(); }
+  Qty best_bid_qty() { return bids_.best().total; }
+  Qty best_ask_qty() { return asks_.best().total; }
+  size_t open_orders() const { return ids_.size(); }
+
+  const Order* find(OrderId id) const {
+    uint32_t s = ids_.find(id);
+    return s == IdMap::kNotFound ? nullptr : &pool_[s];
+  }
+
+  // Walks every level and order; returns false on any broken invariant.
+  // Used by tests after each operation. O(n).
+  bool check_invariants() const {
+    if (has_bid() && has_ask() && best_bid() >= best_ask()) return false;
+    size_t live = 0;
+    for (size_t s = 0; s < pool_.size(); ++s) {
+      if (!is_free(static_cast<uint32_t>(s))) {
+        const Order& o = pool_[s];
+        if (o.remaining <= 0) return false;
+        if (ids_.find(o.id) != s) return false;
+        ++live;
+      }
+    }
+    return live == ids_.size();
+  }
+
+ private:
+  Levels& levels(Side s) { return s == Side::Buy ? bids_ : asks_; }
+
+  static bool crosses(Side taker, Price limit, Price resting) {
+    return taker == Side::Buy ? limit >= resting : limit <= resting;
+  }
+
+  uint32_t alloc() {
+    if (free_head_ != kNil) {
+      uint32_t s = free_head_;
+      free_head_ = pool_[s].next;
+      pool_[s] = Order{};
+      return s;
+    }
+    pool_.emplace_back();
+    return static_cast<uint32_t>(pool_.size() - 1);
+  }
+
+  void release(uint32_t s) {
+    pool_[s].remaining = 0;
+    pool_[s].id = 0;
+    pool_[s].next = free_head_;
+    pool_[s].prev = kFreeMark;
+    free_head_ = s;
+  }
+
+  bool is_free(uint32_t s) const { return pool_[s].id == 0; }
+
+  void unlink(Level& lvl, uint32_t s) {
+    Order& o = pool_[s];
+    if (o.prev != kNil)
+      pool_[o.prev].next = o.next;
+    else
+      lvl.head = o.next;
+    if (o.next != kNil)
+      pool_[o.next].prev = o.prev;
+    else
+      lvl.tail = o.prev;
+    lvl.total -= o.remaining;
+    --lvl.count;
+  }
+
+  void rest(uint32_t s, EventSink&) {
+    Order& o = pool_[s];
+    Levels& lv = levels(o.side);
+    Level& lvl = lv.get_or_create(o.price);
+    o.prev = lvl.tail;
+    o.next = kNil;
+    if (lvl.tail != kNil)
+      pool_[lvl.tail].next = s;
+    else
+      lvl.head = s;
+    lvl.tail = s;
+    lvl.total += o.remaining;
+    if (++lvl.count == 1) lv.on_level_nonempty(o.price);
+    ids_.insert(o.id, s);
+  }
+
+  // Matches an incoming order against the opposite side. Returns the unfilled
+  // quantity. `limit` 0 means market.
+  Qty match(Side side, Price limit, Qty qty, AccountId account, OrderId taker, EventSink& out) {
+    Levels& book = levels(opposite(side));
+    while (qty > 0 && !book.empty()) {
+      Price lp = book.best_price();
+      if (limit != 0 && !crosses(side, limit, lp)) break;
+      Level& lvl = book.best();
+      uint32_t s = lvl.head;
+      while (s != kNil && qty > 0) {
+        Order& o = pool_[s];
+        uint32_t next = o.next;
+        if (o.account == account) {
+          out.cancelled(symbol_, o.id, o.remaining, CancelReason::SelfTrade);
+          unlink(lvl, s);
+          ids_.erase(o.id);
+          release(s);
+          s = next;
+          continue;
+        }
+        Qty fill = std::min(qty, o.remaining);
+        out.trade(symbol_, o.id, taker, lp, fill, side);
+        o.remaining -= fill;
+        o.filled += fill;
+        lvl.total -= fill;
+        qty -= fill;
+        if (o.remaining == 0) {
+          unlink(lvl, s);
+          ids_.erase(o.id);
+          release(s);
+        }
+        s = next;
+      }
+      if (lvl.count == 0) book.on_level_empty(lp);
+    }
+    return qty;
+  }
+
+  void new_order(const Message& m, EventSink& out) {
+    if (m.order_id == 0 || ids_.find(m.order_id) != IdMap::kNotFound) {
+      out.rejected(symbol_, m.order_id, RejectReason::DuplicateOrder);
+      return;
+    }
+    if (m.qty <= 0) {
+      out.rejected(symbol_, m.order_id, RejectReason::BadQty);
+      return;
+    }
+    if (m.price < 0) {
+      out.rejected(symbol_, m.order_id, RejectReason::BadPrice);
+      return;
+    }
+    if (m.price != 0 && !levels(m.side).in_band(m.price)) {
+      out.rejected(symbol_, m.order_id, RejectReason::PriceOutOfBand);
+      return;
+    }
+    out.accepted(symbol_, m.order_id, m.price, m.qty);
+    Qty remaining = match(m.side, m.price, m.qty, m.account, m.order_id, out);
+    if (remaining == 0) return;
+    if (m.price == 0) {
+      out.cancelled(symbol_, m.order_id, remaining, CancelReason::MarketRemainder);
+    } else if (m.tif == TimeInForce::IOC) {
+      out.cancelled(symbol_, m.order_id, remaining, CancelReason::Ioc);
+    } else {
+      uint32_t s = alloc();
+      Order& o = pool_[s];
+      o.id = m.order_id;
+      o.price = m.price;
+      o.remaining = remaining;
+      o.filled = m.qty - remaining;
+      o.account = m.account;
+      o.side = m.side;
+      rest(s, out);
+    }
+  }
+
+  void cancel(const Message& m, EventSink& out) {
+    uint32_t s = ids_.find(m.order_id);
+    if (s == IdMap::kNotFound) {
+      out.rejected(symbol_, m.order_id, RejectReason::UnknownOrder);
+      return;
+    }
+    Order& o = pool_[s];
+    Levels& lv = levels(o.side);
+    Level& lvl = lv.get_or_create(o.price);
+    Qty remaining = o.remaining;
+    OrderId id = o.id;
+    Price price = o.price;
+    unlink(lvl, s);
+    if (lvl.count == 0) lv.on_level_empty(price);
+    ids_.erase(id);
+    release(s);
+    out.cancelled(symbol_, id, remaining, CancelReason::User);
+  }
+
+  void replace(const Message& m, EventSink& out) {
+    uint32_t s = ids_.find(m.orig_order_id);
+    if (s == IdMap::kNotFound) {
+      out.rejected(symbol_, m.order_id, RejectReason::UnknownOrder);
+      return;
+    }
+    if (m.order_id == 0 || ids_.find(m.order_id) != IdMap::kNotFound) {
+      out.rejected(symbol_, m.order_id, RejectReason::DuplicateOrder);
+      return;
+    }
+    if (m.price <= 0) {
+      out.rejected(symbol_, m.order_id, RejectReason::BadPrice);
+      return;
+    }
+    Order& o = pool_[s];
+    if (!levels(o.side).in_band(m.price)) {
+      out.rejected(symbol_, m.order_id, RejectReason::PriceOutOfBand);
+      return;
+    }
+    if (m.qty <= o.filled) {
+      out.rejected(symbol_, m.order_id, RejectReason::BadReplaceQty);
+      return;
+    }
+    Qty new_remaining = m.qty - o.filled;
+    Levels& lv = levels(o.side);
+    Level& lvl = lv.get_or_create(o.price);
+    if (m.price == o.price && new_remaining < o.remaining) {
+      // Quantity decrease at the same price keeps queue position.
+      lvl.total -= o.remaining - new_remaining;
+      o.remaining = new_remaining;
+      ids_.erase(m.orig_order_id);
+      o.id = m.order_id;
+      ids_.insert(o.id, s);
+      out.replaced(symbol_, m.orig_order_id, m.order_id, m.price, m.qty);
+      return;
+    }
+    // Everything else loses priority: pull the order and re-enter it.
+    Side side = o.side;
+    AccountId account = o.account;
+    Qty filled = o.filled;
+    Price old_price = o.price;
+    unlink(lvl, s);
+    if (lvl.count == 0) lv.on_level_empty(old_price);
+    ids_.erase(m.orig_order_id);
+    release(s);
+    out.replaced(symbol_, m.orig_order_id, m.order_id, m.price, m.qty);
+    Qty remaining = match(side, m.price, new_remaining, account, m.order_id, out);
+    if (remaining == 0) return;
+    uint32_t ns = alloc();
+    Order& n = pool_[ns];
+    n.id = m.order_id;
+    n.price = m.price;
+    n.remaining = remaining;
+    n.filled = filled + (new_remaining - remaining);
+    n.account = account;
+    n.side = side;
+    rest(ns, out);
+  }
+
+  static constexpr uint32_t kFreeMark = 0xFFFFFFFEu;
+
+  SymbolId symbol_;
+  BookConfig cfg_;
+  Levels bids_;
+  Levels asks_;
+  std::vector<Order> pool_;
+  uint32_t free_head_ = kNil;
+  IdMap ids_;
+};
+
+using MapBook = OrderBook<MapLevels>;
+using FastBook = OrderBook<ArrayLevels>;
+
+}  // namespace exchange

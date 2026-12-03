@@ -1,0 +1,36 @@
+# build
+build/
+build-*/
+cmake-build-*/
+*.o
+*.a
+*.dylib
+*.so
+compile_commands.json
+.cache/
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+
+# benchmark scratch (results/*.json are committed on purpose)
+bench/*.bin
+bench/out/
+fixtures/*.events
+*.events
+
+# secrets and local config
+.env
+.env.*
+.claude/worktrees/
+.claude/settings.local.json
+
+# editor / os
+.DS_Store
+.idea/
+.vscode/

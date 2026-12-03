@@ -1,0 +1,200 @@
+// replay: run an input file of Messages through a single-shard engine, write
+// the event log, and report throughput and the per-message latency histogram.
+//
+//   replay <input.bin> [--out events.bin] [--book fast|map] [--repeat N]
+//          [--latency] [--json out.json] [--symbols N]
+//
+// Timing: throughput is wall-clock over the whole apply loop (events are
+// appended to an in-memory vector; the file write happens after the clock
+// stops). Latency is steady_clock around each apply() call; the timer's own
+// cost is measured and reported as timer_overhead_ns.
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "exchange/engine.h"
+#include "exchange/histogram.h"
+
+using namespace exchange;
+using Clock = std::chrono::steady_clock;
+
+namespace {
+
+struct Args {
+  std::string input;
+  std::string out;
+  std::string json;
+  std::string book = "fast";
+  int repeat = 1;
+  bool latency = false;
+  size_t symbols = 0;
+};
+
+[[noreturn]] void usage() {
+  std::fprintf(stderr,
+               "usage: replay <input.bin> [--out events.bin] [--book fast|map] [--repeat N] "
+               "[--latency] [--json out.json] [--symbols N]\n");
+  std::exit(2);
+}
+
+Args parse(int argc, char** argv) {
+  Args a;
+  for (int i = 1; i < argc; ++i) {
+    std::string s = argv[i];
+    auto next = [&] {
+      if (i + 1 >= argc) usage();
+      return std::string(argv[++i]);
+    };
+    if (s == "--out")
+      a.out = next();
+    else if (s == "--json")
+      a.json = next();
+    else if (s == "--book")
+      a.book = next();
+    else if (s == "--repeat")
+      a.repeat = std::atoi(next().c_str());
+    else if (s == "--symbols")
+      a.symbols = static_cast<size_t>(std::atol(next().c_str()));
+    else if (s == "--latency")
+      a.latency = true;
+    else if (s.rfind("--", 0) == 0)
+      usage();
+    else
+      a.input = s;
+  }
+  if (a.input.empty() || a.repeat < 1) usage();
+  if (a.book != "fast" && a.book != "map") usage();
+  return a;
+}
+
+std::vector<Message> read_input(const std::string& path) {
+  std::ifstream f(path, std::ios::binary | std::ios::ate);
+  if (!f) {
+    std::fprintf(stderr, "cannot open %s\n", path.c_str());
+    std::exit(1);
+  }
+  auto size = static_cast<size_t>(f.tellg());
+  if (size % sizeof(Message) != 0) {
+    std::fprintf(stderr, "%s: size %zu is not a multiple of %zu\n", path.c_str(), size,
+                 sizeof(Message));
+    std::exit(1);
+  }
+  std::vector<Message> msgs(size / sizeof(Message));
+  f.seekg(0);
+  f.read(reinterpret_cast<char*>(msgs.data()), static_cast<std::streamsize>(size));
+  return msgs;
+}
+
+uint64_t timer_overhead_ns() {
+  std::vector<uint64_t> d;
+  d.reserve(100000);
+  for (int i = 0; i < 100000; ++i) {
+    auto t0 = Clock::now();
+    auto t1 = Clock::now();
+    d.push_back(static_cast<uint64_t>((t1 - t0).count()));
+  }
+  std::nth_element(d.begin(), d.begin() + 50000, d.end());
+  return d[50000];
+}
+
+struct RunResult {
+  double seconds = 0;
+  size_t events = 0;
+  size_t trades = 0;
+  LatencyHistogram hist;
+};
+
+template <class Eng>
+RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latency,
+                   EventSink& sink) {
+  Eng eng(symbols);
+  sink.clear();
+  sink.events.reserve(msgs.size() * 2);
+  RunResult r;
+  auto start = Clock::now();
+  if (latency) {
+    for (const Message& m : msgs) {
+      auto t0 = Clock::now();
+      eng.apply(m, sink);
+      auto t1 = Clock::now();
+      r.hist.record(static_cast<uint64_t>((t1 - t0).count()));
+    }
+  } else {
+    for (const Message& m : msgs) eng.apply(m, sink);
+  }
+  auto end = Clock::now();
+  r.seconds = std::chrono::duration<double>(end - start).count();
+  r.events = sink.events.size();
+  for (const Event& e : sink.events) r.trades += e.type == EventType::Trade;
+  return r;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  Args a = parse(argc, argv);
+  std::vector<Message> msgs = read_input(a.input);
+  size_t symbols = a.symbols;
+  if (symbols == 0) {
+    for (const Message& m : msgs) symbols = std::max<size_t>(symbols, m.symbol + 1);
+    if (symbols == 0) symbols = 1;
+  }
+  uint64_t overhead = a.latency ? timer_overhead_ns() : 0;
+
+  std::string json = "{\n";
+  json += "  \"input\": \"" + a.input + "\",\n";
+  json += "  \"book\": \"" + a.book + "\",\n";
+  json += "  \"messages\": " + std::to_string(msgs.size()) + ",\n";
+  json += "  \"symbols\": " + std::to_string(symbols) + ",\n";
+  json += "  \"latency_sampled\": " + std::string(a.latency ? "true" : "false") + ",\n";
+  json += "  \"timer_overhead_ns\": " + std::to_string(overhead) + ",\n";
+  json += "  \"runs\": [\n";
+
+  EventSink sink;
+  for (int rep = 0; rep < a.repeat; ++rep) {
+    RunResult r = a.book == "fast" ? run_once<FastEngine>(msgs, symbols, a.latency, sink)
+                                   : run_once<MapEngine>(msgs, symbols, a.latency, sink);
+    double mps = static_cast<double>(msgs.size()) / r.seconds;
+    char buf[512];
+    std::snprintf(buf, sizeof buf,
+                  "    {\"run\": %d, \"seconds\": %.6f, \"msgs_per_sec\": %.0f, \"events\": %zu, "
+                  "\"trades\": %zu, \"p50_ns\": %llu, \"p90_ns\": %llu, \"p99_ns\": %llu, "
+                  "\"p999_ns\": %llu, \"max_ns\": %llu, \"mean_ns\": %.1f}%s\n",
+                  rep, r.seconds, mps, r.events, r.trades,
+                  static_cast<unsigned long long>(r.hist.percentile(50)),
+                  static_cast<unsigned long long>(r.hist.percentile(90)),
+                  static_cast<unsigned long long>(r.hist.percentile(99)),
+                  static_cast<unsigned long long>(r.hist.percentile(99.9)),
+                  static_cast<unsigned long long>(r.hist.max()), r.hist.mean(),
+                  rep + 1 < a.repeat ? "," : "");
+    json += buf;
+    std::fprintf(stderr, "run %d: %zu msgs in %.3f s = %.0f msgs/s, %zu events, %zu trades", rep,
+                 msgs.size(), r.seconds, mps, r.events, r.trades);
+    if (a.latency)
+      std::fprintf(stderr, ", p50 %llu p99 %llu p99.9 %llu max %llu ns",
+                   static_cast<unsigned long long>(r.hist.percentile(50)),
+                   static_cast<unsigned long long>(r.hist.percentile(99)),
+                   static_cast<unsigned long long>(r.hist.percentile(99.9)),
+                   static_cast<unsigned long long>(r.hist.max()));
+    std::fprintf(stderr, "\n");
+  }
+  json += "  ]\n}\n";
+
+  if (!a.out.empty()) {
+    std::ofstream f(a.out, std::ios::binary);
+    f.write(reinterpret_cast<const char*>(sink.events.data()),
+            static_cast<std::streamsize>(sink.events.size() * sizeof(Event)));
+  }
+  if (!a.json.empty()) {
+    std::ofstream f(a.json);
+    f << json;
+  } else {
+    std::fputs(json.c_str(), stdout);
+  }
+  return 0;
+}
