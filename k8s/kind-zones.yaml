@@ -1,0 +1,13 @@
+# kind cluster with three workers labelled as three zones, for the replicated
+# shard in replicated.yaml. kind runs every "zone" on this one Mac, so this
+# checks placement and failure handling, not cross-zone latency.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+    labels: {topology.kubernetes.io/zone: zone-a}
+  - role: worker
+    labels: {topology.kubernetes.io/zone: zone-b}
+  - role: worker
+    labels: {topology.kubernetes.io/zone: zone-c}

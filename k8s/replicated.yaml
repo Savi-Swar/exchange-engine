@@ -1,0 +1,95 @@
+# One shard as three Raft replicas, one per zone (DESIGN.md section 9).
+#
+# Placement: a topology spread constraint on topology.kubernetes.io/zone with
+# maxSkew 1 and DoNotSchedule, plus required anti-affinity on the hostname, so
+# losing one zone (or one node) costs one replica and the other two keep a
+# quorum. With three zones and three replicas that is exactly one per zone; a
+# fourth pod in the same group would wait rather than double up.
+#
+# State: Raft's term, vote and log must survive a pod restart or a replica can
+# vote twice in one term, so each replica gets a PersistentVolumeClaim (kind's
+# default local-path class locally; a zonal persistent disk on GKE, which also
+# pins the pod to its zone after the first schedule).
+#
+# Peers find each other through the headless service; publishNotReadyAddresses
+# lets replicas resolve each other before any of them is ready, which they
+# need to elect the first leader.
+apiVersion: v1
+kind: Service
+metadata:
+  name: shard0
+  labels: {app: shard0}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: {app: shard0}
+  ports:
+    - {name: grpc, port: 50051, targetPort: 50051}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: shard0
+spec:
+  maxUnavailable: 1  # voluntary disruptions (drains, upgrades) never break quorum
+  selector:
+    matchLabels: {app: shard0}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: shard0
+spec:
+  serviceName: shard0
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: {app: shard0}
+  template:
+    metadata:
+      labels: {app: shard0}
+    spec:
+      terminationGracePeriodSeconds: 5
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: {app: shard0}
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: shard0}
+      containers:
+        - name: replica
+          image: exchange-engine:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          # Ordinal = replica id; every replica gets the same peer list in the same order.
+          args:
+            - >-
+              exec exchange_server --port 50051 --shard 0 --shards 1 --symbols 24 --log-dir /data
+              --replicas shard0-0.shard0:50051,shard0-1.shard0:50051,shard0-2.shard0:50051
+              --replica-id "${HOSTNAME##*-}"
+          ports:
+            - {name: grpc, containerPort: 50051}
+          resources:
+            requests: {cpu: "1", memory: 512Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          readinessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 2
+          livenessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}

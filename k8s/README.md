@@ -17,3 +17,31 @@ kind delete cluster --name exchange
 Pod ordinal is the shard index; the headless service gives each pod a stable
 name (`exchange-N.exchange`). Logs are on an `emptyDir`, so a restarted pod
 starts with an empty book: persistence and replication are later milestones.
+
+## Replicated shard across three zones (kind)
+
+`replicated.yaml` runs shard 0 as three Raft replicas, one per zone:
+a topology spread constraint on `topology.kubernetes.io/zone` (maxSkew 1,
+DoNotSchedule), required anti-affinity per node, a PodDisruptionBudget of one,
+and a PersistentVolumeClaim per replica so Raft's term, vote and log survive a
+pod restart. `kind-zones.yaml` gives kind three workers labelled zone-a/b/c.
+
+```bash
+docker build -t exchange-engine:dev .
+kind create cluster --name zones --config k8s/kind-zones.yaml
+kind load docker-image exchange-engine:dev --name zones
+kubectl apply -f k8s/replicated.yaml
+kubectl rollout status statefulset/shard0 --timeout=180s
+# one replica per zone:
+kubectl get pods -l app=shard0 -o wide
+kubectl get nodes -L topology.kubernetes.io/zone
+# lose a zone: cordon and delete its replica; the other two keep a quorum and
+# the replacement pod waits (DoNotSchedule) until the zone is back.
+kubectl cordon zones-worker && kubectl delete pod -l app=shard0 --field-selector spec.nodeName=zones-worker
+kubectl uncordon zones-worker
+kind delete cluster --name zones
+```
+
+kind puts every "zone" on this Mac, so this checks placement and zone-loss
+handling, not cross-zone latency. The manifests are schema-checked with
+`kubeconform -strict`; the live kind run above is still to be recorded.
