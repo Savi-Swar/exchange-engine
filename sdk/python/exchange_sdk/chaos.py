@@ -125,6 +125,29 @@ class Group:
         return None
 
 
+def failover_ms(
+    starts: list[float], ends: list[float], ok: list[bool], t_kill: float
+) -> float | None:
+    """Client-observed failover: from the kill to the completion of the first successful
+    call that STARTED after the kill. A call started before the kill can be acknowledged
+    by the old leader just after the signal is sent (it was already committed), which is
+    not a failover; the first version of this harness counted those as ~0.1 ms."""
+    done = [e for s, e, k in zip(starts, ends, ok, strict=True) if k and s > t_kill]
+    return round((min(done) - t_kill) * 1000, 1) if done else None
+
+
+def extra_elections(failovers: list[dict]) -> dict:
+    """Terms that a kill does not explain. One kill should cost exactly one election
+    (term + 1). Growth between kills comes from restarted replicas campaigning (what
+    pre-vote prevents); extra growth inside a failover is a split vote."""
+    fos = [f for f in failovers if f.get("term_after") is not None]
+    between = sum(
+        max(0, b["term_before"] - a["term_after"]) for a, b in zip(fos, fos[1:], strict=False)
+    )
+    within = sum(max(0, f["term_after"] - f["term_before"] - 1) for f in fos)
+    return {"between_kills": between, "within_failovers": within}
+
+
 class Submitter(threading.Thread):
     """Keeps submitting orders through the SDK; records acknowledged ids and failures."""
 
@@ -134,6 +157,10 @@ class Submitter(threading.Thread):
         self.acked: list[int] = []
         self.failed = 0
         self.ok_times: list[float] = []  # monotonic time of each success
+        # Every call, successful or not: start, end, success (for failover_ms).
+        self.starts: list[float] = []
+        self.ends: list[float] = []
+        self.oks: list[bool] = []
         self.stop = threading.Event()
         self._k = 0
 
@@ -143,14 +170,23 @@ class Submitter(threading.Thread):
             sym = self._k % self.symbols
             side = BUY if self._k % 2 else SELL
             price = 100 + (self._k % 9) - 4
+            t0 = time.monotonic()
             try:
                 evs = self.client.new(sym, side, 1, price)
             except grpc.RpcError:
                 self.failed += 1
+                self._record(t0, False)
                 continue
             if evs:
                 self.acked.append(evs[0].id1)
                 self.ok_times.append(time.monotonic())
+            self._record(t0, bool(evs))
+
+    def _record(self, t0: float, ok: bool) -> None:
+        # Appended in this order so a reader that sees n ends also sees n starts.
+        self.starts.append(t0)
+        self.oks.append(ok)
+        self.ends.append(time.monotonic())
 
 
 def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
@@ -244,18 +280,18 @@ def run(
             failovers.append({"kill": k, "error": "no leader before kill"})
             break
         term_before = g.info(leader).term
-        n_ok_before = len(sub.ok_times)
+        n_before = len(sub.ends)
         t_kill = time.monotonic()
         g.kill(leader)
-        # First success strictly after the kill.
-        while True:
-            if len(sub.ok_times) > n_ok_before and sub.ok_times[-1] > t_kill:
-                break
-            if time.monotonic() - t_kill > 10:
-                break
-            time.sleep(0.001)
-        later = [t for t in sub.ok_times[n_ok_before:] if t > t_kill]
-        fo_ms = (later[0] - t_kill) * 1000 if later else None
+        # Wait for the first success of a call that started after the kill.
+        fo_ms = None
+        while fo_ms is None and time.monotonic() - t_kill <= 10:
+            n = len(sub.ends)
+            fo_ms = failover_ms(
+                sub.starts[n_before:n], sub.ends[n_before:n], sub.oks[n_before:n], t_kill
+            )
+            if fo_ms is None:
+                time.sleep(0.001)
         new_leader = g.leader()
         failovers.append(
             {
@@ -264,7 +300,7 @@ def run(
                 "new_leader": new_leader,
                 "term_before": term_before,
                 "term_after": g.info(new_leader).term if new_leader is not None else None,
-                "failover_ms": round(fo_ms, 1) if fo_ms is not None else None,
+                "failover_ms": fo_ms,
             }
         )
         time.sleep(restart_after)
@@ -298,6 +334,8 @@ def run(
         "tick_ms": tick_ms,
         "fsync": fsync,
         "election_timeout_ms": [tick_ms * 10, tick_ms * 20],
+        "failover_definition": "kill to first success of a call started after the kill",
+        "extra_elections": extra_elections(failovers),
         "client_ok": len(sub.acked),
         "client_failed_calls": sub.failed,
         "sdk_retries": client.retries,

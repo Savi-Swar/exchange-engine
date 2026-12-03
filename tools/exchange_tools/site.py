@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import statistics
 from pathlib import Path
 
 try:
@@ -122,23 +123,66 @@ def section_e2e(results: Path) -> str:
     )
 
 
+def chaos_stats(d: dict) -> tuple[dict, str, dict]:
+    """Failover stats from the per-kill list, plus a note and the extra elections.
+
+    Runs recorded before `failover_definition` existed timed the first ack after the
+    kill, which can be the old leader acknowledging an order it committed just before
+    SIGKILL (~0.1 ms). Those sub-millisecond entries are not failovers and are dropped
+    here, with a note; newer runs time the first success of a call started after the
+    kill and are used as recorded."""
+    fos = [x for x in d.get("failovers", []) if x.get("failover_ms") is not None]
+    ms = [float(x["failover_ms"]) for x in fos]
+    note = ""
+    if "failover_definition" not in d:
+        dropped = [m for m in ms if m < 1.0]
+        ms = [m for m in ms if m >= 1.0]
+        if dropped:
+            note = (
+                f"Provisional until the quiet-machine re-run. {len(dropped)} sub-millisecond "
+                "entries left out: this run's harness counted an acknowledgment the old leader "
+                "sent for an order committed before the kill, which is not a failover."
+            )
+    ms.sort()
+    stats = {"n": len(ms), "min": None, "median": None, "p90": None, "max": None}
+    if ms:
+        stats.update(
+            min=round(ms[0], 1),
+            median=round(statistics.median(ms), 2),  # mean of two middles: keep .05
+            p90=round(ms[int(0.9 * (len(ms) - 1))], 1),
+            max=round(ms[-1], 1),
+        )
+    terms = [x for x in fos if x.get("term_after") is not None]
+    extra = d.get("extra_elections") or {
+        "between_kills": sum(
+            max(0, b["term_before"] - a["term_after"])
+            for a, b in zip(terms, terms[1:], strict=False)
+        ),
+        "within_failovers": sum(max(0, x["term_after"] - x["term_before"] - 1) for x in terms),
+    }
+    return stats, note, extra
+
+
 def section_chaos(results: Path) -> str:
     runs = load_all(results, "chaos-")
     if not runs:
         return "<p>No chaos run recorded yet.</p>"
     d = runs[-1]
-    f = d["failover_ms"]
+    f, note, extra = chaos_stats(d)
     c = d["check"]
     return (
         f'<p class="meta">{esc(d.get("utc", ""))}, {d.get("replicas")} replicas, {d.get("kills")} leader kills, '
         f"tick {d.get('tick_ms')} ms, fsync {'on' if d.get('fsync') else 'off'}, load {d.get('load_avg_1m_before')} to {d.get('load_avg_1m_after')}.</p>"
         "<table><tr><th>Failover</th><th>min</th><th>median</th><th>p90</th><th>max</th></tr>"
         f"<tr><td>{f['n']} failovers (ms)</td><td>{f['min']}</td><td>{f['median']}</td><td>{f['p90']}</td><td>{f['max']}</td></tr></table>"
-        "<table><tr><th>Check</th><th>Value</th></tr>"
+        + (f'<p class="meta">{esc(note)}</p>' if note else "")
+        + "<table><tr><th>Check</th><th>Value</th></tr>"
         f"<tr><td>acknowledged orders</td><td>{fmt_int(c['acknowledged'])}</td></tr>"
         f"<tr><td>lost acknowledged</td><td>{c['lost_acknowledged']}</td></tr>"
         f"<tr><td>duplicate accepts</td><td>{c['duplicate_accepts']}</td></tr>"
         f"<tr><td>retried duplicate rejects</td><td>{c['retried_duplicate_rejects']}</td></tr>"
+        f"<tr><td>elections between kills (restarted replicas)</td><td>{extra['between_kills']}</td></tr>"
+        f"<tr><td>split votes inside a failover</td><td>{extra['within_failovers']}</td></tr>"
         f"<tr><td>input logs identical across replicas</td><td>{'yes' if c['inputs_identical_across_replicas'] else 'no'}</td></tr>"
         f"<tr><td>event logs identical across replicas</td><td>{'yes' if c['events_identical_across_replicas'] else 'no'}</td></tr>"
         f"<tr><td>logs replay identically</td><td>{'yes' if c['logs_replay_identically'] else 'no'}</td></tr></table>"

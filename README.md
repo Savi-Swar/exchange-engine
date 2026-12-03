@@ -151,7 +151,7 @@ cd tools && uv sync && uv run pytest -q                  # differential tests vs
 Generate flow and replay it:
 
 ```bash
-cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4
+(cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4)
 ./build/src/replay/replay bench/flow_1m.bin --latency --repeat 3 --out /tmp/events.bin
 ```
 
@@ -226,7 +226,7 @@ elections fire after 50 to 100 ms of silence, no fsync):
 | metric | value |
 |---|---:|
 | leader kills | 20 |
-| client-observed failover (SIGKILL to next accepted order), median / p90 / max | 84.3 / 126.7 / 178.6 ms |
+| client-observed failover (SIGKILL to next accepted order), median / p90 / max, the 14 kills that needed an election (provisional) | 89.05 / 126.7 / 178.6 ms |
 | orders acknowledged to the client during the run | 90,070 |
 | acknowledged orders missing from the final log | 0 |
 | orders accepted twice | 0 |
@@ -234,6 +234,17 @@ elections fire after 50 to 100 ms of silence, no fsync):
 | replicas with byte-identical input and event logs | 3 of 3 |
 | logs reproduced by `replay` | yes |
 | follower catch-up after the last kill | 0.025 s |
+
+Six of the 20 recorded failovers were under 0.5 ms. That was the harness, not
+the cluster: it counted an acknowledgment the old leader sent for an order it
+had committed just before the SIGKILL landed. Those six are left out of the
+table (the JSON still has all 20, with a median of 84.3 ms). The harness now
+measures from the kill to the first success of a call that started after it.
+These numbers are provisional until the 1,000-kill run on a quiet machine.
+The run also went from term 1 to term 45: 23 elections happened between kills,
+caused by restarted replicas campaigning with a stale view. Raft pre-vote now
+prevents that (DESIGN.md section 9), and the harness records those extra
+elections per run.
 
 The roadmap asks for failover under 100 ms across 1,000 induced failures; the
 median is there, the tail is not yet (election timeout randomisation dominates),
@@ -259,7 +270,7 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   implemented.
 - macOS has no core isolation; the per-message maximum is scheduler
   preemption, and all numbers carry the load average at the time of the run.
-- `steady_clock` on Apple Silicon ticks every 42 ns, so in-process p50 is
+- `steady_clock` on Apple Silicon ticks every 41 ns (24 MHz), so in-process p50 is
   reported as below one tick rather than as a number.
 
 ## License
