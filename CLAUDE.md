@@ -32,6 +32,8 @@ cd tools && uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols
 ./build/src/server/exchange_server --port 50051 --shard 0 --shards 1 --symbols 4 --log-dir /tmp/s0 --md-udp 127.0.0.1:30100
 ./build/src/tools/mdsub --port 30100 --seconds 5          # UDP subscriber: counts, gaps, reorders
 cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   # gRPC stream watcher
+./build/src/server/md_ws_gateway --port 8080 --targets 127.0.0.1:50051 --symbols 4   # external feed: ws://host:8080/?symbols=0,1 (JSON frames)
+cd tools && uv run pytest -q tests/test_md_ws.py                                     # snapshot then deltas, two clients == gRPC stream
 # FIX 4.4 gateway in front of the shards; certification suite drives it with simplefix
 ./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4
 cd tools && uv run pytest -q tests/test_fix_cert.py       # 24 session + order scenarios, needs the gRPC build
@@ -96,6 +98,11 @@ scripts/ci-local.sh
     bidder (lognormal prices, configurable delay and hangs); `auction_loadgen`
     drives it, replays the log (`--verify-log`) and measures the core alone
     (`--inproc`). Binaries land in `build/src/server/` with the other gRPC targets.
+11. `src/server/md_ws_gateway_main.cpp` is the external leg of the feed: it
+    subscribes to every shard's `SubscribeMarketData` stream, keeps an L2 book per
+    symbol, and serves websocket clients (RFC 6455 framed by hand, JSON per frame:
+    snapshot_begin/snap/snapshot_end, then l2/trade/heartbeat); slow clients are
+    closed at `--max-buffer-bytes`. No dependency beyond gRPC.
 
 ## Gotchas
 
@@ -123,6 +130,10 @@ scripts/ci-local.sh
 - Never push to main without `scripts/ci-local.sh` passing: macOS/Clang passing
   says nothing about GCC (`-Wsign-conversion` on `uint64_t` vs `unsigned long
   long`, `-Wformat-truncation`) or the Docker build context. Iterate on a branch.
+- md_ws_gateway's poll loop builds its pollfd array before accepting; only the
+  connections that were polled are read that iteration (a freshly accepted
+  connection has no pollfd yet). Websocket tests must use a second account for
+  the aggressor or self-trade prevention cancels the resting order instead of trading.
 - Auction exchange: bids are sorted by advertiser before the auction because
   arrival order is not reproducible; the log records that order, so `--verify-log`
   replays it exactly. A bidder's connection setup counts against `tmax`; the

@@ -38,3 +38,4 @@ fixtures/*.events
 # real order-flow data (see data/README.md)
 data/*
 !data/README.md
+.megapowers/

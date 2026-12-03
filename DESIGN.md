@@ -480,3 +480,28 @@ every limit at 0 the wrapper only tracks and the determinism fixture is
 unchanged. Limits are process-wide today (`set_limits` per account exists in
 the class but has no RPC); a per-account limits API and kill switch are the
 next step.
+
+## 13. Websocket market data (as built)
+
+The roadmap's feed has two legs: multicast-style UDP in-cluster (section on
+`md_udp.h`) and websocket externally. `md_ws_gateway` is the external leg, a
+separate process like the FIX gateway so the shard never holds a slow public
+client. It subscribes to each shard's gRPC `SubscribeMarketData` stream (one
+reader thread per shard), maintains an L2 book per symbol from the snapshot
+levels and deltas, and owns every websocket connection on one poll() thread:
+handshake (SHA-1 and base64 implemented in place; the RFC 6455 sample key
+produces the RFC's sample accept value), text frames out, ping/close frames
+in. A new client gets a snapshot of each subscribed symbol from the gateway's
+own books (`snapshot_begin`, `snap` levels, `snapshot_end`) on the poll thread,
+then the live stream, so no update is missed or duplicated between the two. A
+client whose outbound buffer exceeds `--max-buffer-bytes` gets a close frame
+(1009) and is dropped: the same slow-subscriber policy as the gRPC stream and
+the UDP feed's gap detection, chosen over unbounded buffering.
+
+Test: two websocket clients and the shard's own gRPC stream see the same
+(seq, type, side, price, qty) sequence for a symbol; snapshot carries the
+resting levels; an unsubscribed symbol never appears. Fan-out to 1,000
+subscribers at p99 under 2 ms is the roadmap metric and waits for a quiet
+machine; the design choice that matters for it is one writer thread with
+non-blocking sockets and a shared pre-framed byte string per update (one
+`frame_text` per update, appended to every subscriber's buffer).

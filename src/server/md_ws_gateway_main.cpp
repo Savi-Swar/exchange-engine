@@ -1,0 +1,567 @@
+// md_ws_gateway: market data over websocket for external subscribers.
+//
+//   md_ws_gateway --port 8080 --targets h:p[,h:p...] --symbols N [--depth 10]
+//                 [--max-buffer-bytes 4194304]
+//
+// In-cluster the feed is UDP (md_udp.h) and the gRPC stream; this gateway is
+// the external leg: it subscribes to every shard's SubscribeMarketData stream,
+// keeps an L2 book per symbol from the deltas, and serves websocket clients
+// (RFC 6455, text frames, one JSON object per frame). A client connects with
+// GET /?symbols=0,1,2 (default: all) and receives a snapshot of each symbol
+// (snapshot_begin, one level per line, snapshot_end) and then every delta and
+// trade in engine sequence order. A client that cannot keep up (outbound
+// buffer over --max-buffer-bytes) is closed rather than buffered without bound,
+// the same policy as the gRPC stream.
+//
+// Threads: one gRPC reader per shard pushes JSON lines into a queue; one
+// poll() thread owns every TCP connection, the handshakes, the frames and the
+// fan-out. Readers wake the poll thread through a pipe.
+//
+// Wire format (one object per frame):
+//   {"t":"snapshot_begin","s":0,"seq":123}
+//   {"t":"snap","s":0,"seq":123,"side":"b","px":100500,"qty":300}  one resting level of the snapshot
+//   {"t":"snapshot_end","s":0,"seq":123}
+//   {"t":"l2","s":0,"seq":124,"side":"b","px":100500,"qty":300}    qty 0 = level removed
+//   {"t":"trade","s":0,"seq":125,"side":"s","px":100500,"qty":100} side = aggressor
+//   {"t":"heartbeat"}                                                 when the shard sends one
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <grpcpp/grpcpp.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "exchange.grpc.pb.h"
+
+namespace xv1 = exchange::v1;
+
+namespace {
+
+struct Args {
+  int port = 8080;
+  std::vector<std::string> targets;
+  uint32_t symbols = 1;
+  uint32_t depth = 10;
+  size_t max_buffer = 4u << 20;
+};
+
+[[noreturn]] void usage() {
+  std::fprintf(stderr,
+               "usage: md_ws_gateway --port P --targets h:p[,h:p...] --symbols N [--depth D] [--max-buffer-bytes B]\n");
+  std::exit(2);
+}
+
+Args parse(int argc, char** argv) {
+  Args a;
+  for (int i = 1; i < argc; ++i) {
+    std::string s = argv[i];
+    auto next = [&] {
+      if (i + 1 >= argc) usage();
+      return std::string(argv[++i]);
+    };
+    if (s == "--port") a.port = std::atoi(next().c_str());
+    else if (s == "--targets") {
+      std::string t = next();
+      size_t pos = 0;
+      while (pos <= t.size()) {
+        size_t c = t.find(',', pos);
+        if (c == std::string::npos) c = t.size();
+        if (c > pos) a.targets.push_back(t.substr(pos, c - pos));
+        pos = c + 1;
+      }
+    } else if (s == "--symbols") a.symbols = static_cast<uint32_t>(std::atoi(next().c_str()));
+    else if (s == "--depth") a.depth = static_cast<uint32_t>(std::atoi(next().c_str()));
+    else if (s == "--max-buffer-bytes") a.max_buffer = std::strtoull(next().c_str(), nullptr, 10);
+    else usage();
+  }
+  if (a.targets.empty()) usage();
+  return a;
+}
+
+// ------------------------------------------------------------------ SHA-1 + base64 (handshake only)
+std::array<uint8_t, 20> sha1(const std::string& in) {
+  uint32_t h[5] = {0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0};
+  std::vector<uint8_t> msg(in.begin(), in.end());
+  const uint64_t bits = static_cast<uint64_t>(in.size()) * 8;
+  msg.push_back(0x80);
+  while (msg.size() % 64 != 56) msg.push_back(0);
+  for (int i = 7; i >= 0; --i) msg.push_back(static_cast<uint8_t>(bits >> (8 * i)));
+  auto rol = [](uint32_t x, int n) { return (x << n) | (x >> (32 - n)); };
+  for (size_t off = 0; off < msg.size(); off += 64) {
+    uint32_t w[80];
+    for (int i = 0; i < 16; ++i)
+      w[i] = static_cast<uint32_t>(msg[off + 4 * static_cast<size_t>(i)]) << 24 |
+             static_cast<uint32_t>(msg[off + 4 * static_cast<size_t>(i) + 1]) << 16 |
+             static_cast<uint32_t>(msg[off + 4 * static_cast<size_t>(i) + 2]) << 8 |
+             static_cast<uint32_t>(msg[off + 4 * static_cast<size_t>(i) + 3]);
+    for (int i = 16; i < 80; ++i) w[i] = rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+    for (int i = 0; i < 80; ++i) {
+      uint32_t f, k;
+      if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999; }
+      else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
+      else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
+      else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+      uint32_t t = rol(a, 5) + f + e + k + w[i];
+      e = d; d = c; c = rol(b, 30); b = a; a = t;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e;
+  }
+  std::array<uint8_t, 20> out{};
+  for (int i = 0; i < 5; ++i)
+    for (int j = 0; j < 4; ++j) out[static_cast<size_t>(4 * i + j)] = static_cast<uint8_t>(h[i] >> (24 - 8 * j));
+  return out;
+}
+
+std::string base64(const uint8_t* p, size_t n) {
+  static const char* tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string out;
+  for (size_t i = 0; i < n; i += 3) {
+    uint32_t v = static_cast<uint32_t>(p[i]) << 16;
+    if (i + 1 < n) v |= static_cast<uint32_t>(p[i + 1]) << 8;
+    if (i + 2 < n) v |= static_cast<uint32_t>(p[i + 2]);
+    out.push_back(tbl[(v >> 18) & 63]);
+    out.push_back(tbl[(v >> 12) & 63]);
+    out.push_back(i + 1 < n ? tbl[(v >> 6) & 63] : '=');
+    out.push_back(i + 2 < n ? tbl[v & 63] : '=');
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ L2 books kept from the stream
+struct Book {
+  std::map<int64_t, int64_t, std::greater<>> bids;  // price -> qty, best first
+  std::map<int64_t, int64_t> asks;
+  uint64_t seq = 0;
+};
+
+// Shard update types (market_data.h MdType): 0 level, 1 trade, 2 snapshot level, 3 heartbeat.
+enum : uint32_t { kLevel = 0, kTrade = 1, kSnapshot = 2, kHeartbeat = 3 };
+
+std::string json_level(const char* type, uint32_t sym, uint64_t seq, uint32_t side, int64_t px, int64_t qty) {
+  char buf[192];
+  std::snprintf(buf, sizeof buf, "{\"t\":\"%s\",\"s\":%u,\"seq\":%llu,\"side\":\"%s\",\"px\":%lld,\"qty\":%lld}", type, sym,
+                static_cast<unsigned long long>(seq), side == 0 ? "b" : "s", static_cast<long long>(px),
+                static_cast<long long>(qty));
+  return buf;
+}
+
+std::string json_marker(const char* type, uint32_t sym, uint64_t seq) {
+  char buf[96];
+  std::snprintf(buf, sizeof buf, "{\"t\":\"%s\",\"s\":%u,\"seq\":%llu}", type, sym, static_cast<unsigned long long>(seq));
+  return buf;
+}
+
+// JSON for one live update from the shard.
+std::string json_update(const xv1::MarketDataUpdate& u) {
+  const char* type = u.type() == kLevel ? "l2" : u.type() == kTrade ? "trade" : "snap";
+  return json_level(type, u.symbol(), u.seq(), u.side(), u.price(), u.qty());
+}
+
+struct Conn {
+  int fd;
+  std::string in;        // bytes read, not yet consumed
+  std::string out;       // bytes to write
+  bool upgraded = false;
+  bool closing = false;
+  std::vector<bool> wants;
+};
+
+// Queue from the gRPC readers to the poll thread: (symbol, json) pairs, or
+// symbol = UINT32_MAX for a heartbeat to every client.
+struct Fanout {
+  std::mutex mu;
+  std::deque<std::pair<uint32_t, std::string>> q;
+  int wake_fd = -1;
+  void push(uint32_t sym, std::string s) {
+    {
+      std::lock_guard<std::mutex> lk(mu);
+      q.emplace_back(sym, std::move(s));
+    }
+    char c = 1;
+    (void)!write(wake_fd, &c, 1);
+  }
+};
+
+std::string frame_text(const std::string& payload) {
+  std::string f;
+  f.push_back(static_cast<char>(0x81));  // FIN + text
+  if (payload.size() < 126) {
+    f.push_back(static_cast<char>(payload.size()));
+  } else if (payload.size() < 65536) {
+    f.push_back(static_cast<char>(126));
+    f.push_back(static_cast<char>(payload.size() >> 8));
+    f.push_back(static_cast<char>(payload.size() & 0xff));
+  } else {
+    f.push_back(static_cast<char>(127));
+    for (int i = 7; i >= 0; --i) f.push_back(static_cast<char>((static_cast<uint64_t>(payload.size()) >> (8 * i)) & 0xff));
+  }
+  f += payload;
+  return f;
+}
+
+std::string frame_control(uint8_t opcode, const std::string& payload) {
+  std::string f;
+  f.push_back(static_cast<char>(0x80 | opcode));
+  f.push_back(static_cast<char>(payload.size() & 0x7f));
+  f += payload;
+  return f;
+}
+
+class Gateway {
+ public:
+  explicit Gateway(Args a) : args_(std::move(a)), books_(a.symbols) {}
+
+  int run() {
+    int pipefd[2];
+    if (pipe(pipefd) != 0) return 1;
+    fcntl(pipefd[0], F_SETFL, O_NONBLOCK);
+    fanout_.wake_fd = pipefd[1];
+
+    int lfd = socket(AF_INET, SOCK_STREAM, 0);
+    int one = 1;
+    setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    addr.sin_port = htons(static_cast<uint16_t>(args_.port));
+    if (bind(lfd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 || listen(lfd, 128) != 0) {
+      std::perror("md_ws_gateway: bind/listen");
+      return 1;
+    }
+    fcntl(lfd, F_SETFL, O_NONBLOCK);
+    std::fprintf(stderr, "md_ws_gateway: ws://0.0.0.0:%d/?symbols=... from %zu shard(s), %u symbols\n", args_.port,
+                 args_.targets.size(), args_.symbols);
+
+    for (const std::string& t : args_.targets) readers_.emplace_back([this, t] { reader(t); });
+
+    std::vector<pollfd> pfds;
+    while (!stop_.load()) {
+      pfds.clear();
+      pfds.push_back({lfd, POLLIN, 0});
+      pfds.push_back({pipefd[0], POLLIN, 0});
+      const size_t polled = conns_.size();  // connections accepted below have no pollfd yet
+      for (auto& c : conns_) pfds.push_back({c->fd, static_cast<short>(POLLIN | (c->out.empty() ? 0 : POLLOUT)), 0});
+      int n = poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 100);
+      if (n < 0) continue;
+      if (pfds[0].revents & POLLIN) accept_all(lfd);
+      if (pfds[1].revents & POLLIN) {
+        char buf[256];
+        while (read(pipefd[0], buf, sizeof buf) > 0) {
+        }
+        drain_fanout();
+      }
+      for (size_t i = 0; i < polled; ++i) {
+        Conn& c = *conns_[i];
+        short re = pfds[i + 2].revents;
+        if (re & (POLLERR | POLLHUP | POLLNVAL)) c.closing = true;
+        if (!c.closing && (re & POLLIN)) on_readable(c);
+        if (!c.closing && (re & POLLOUT)) flush(c);
+      }
+      // Close what asked to close once its buffer drained (or immediately on error).
+      for (size_t i = 0; i < conns_.size();) {
+        Conn& c = *conns_[i];
+        if (c.closing && c.out.empty()) {
+          close(c.fd);
+          conns_.erase(conns_.begin() + static_cast<long>(i));
+          --clients_;
+        } else {
+          ++i;
+        }
+      }
+    }
+    for (auto& c : conns_) close(c->fd);
+    close(lfd);
+    for (auto& t : readers_) t.join();
+    std::fprintf(stderr, "md_ws_gateway: %llu updates received, %llu frames sent, %llu clients served, %llu dropped (slow)\n",
+                 static_cast<unsigned long long>(updates_.load()), static_cast<unsigned long long>(frames_),
+                 static_cast<unsigned long long>(served_), static_cast<unsigned long long>(dropped_));
+    return 0;
+  }
+
+  void stop() { stop_.store(true); }
+
+ private:
+  // gRPC reader: one shard's stream in, books updated, JSON lines queued.
+  void reader(const std::string& target) {
+    while (!stop_.load()) {
+      auto chan = grpc::CreateChannel(target, grpc::InsecureChannelCredentials());
+      auto stub = xv1::Exchange::NewStub(chan);
+      grpc::ClientContext ctx;
+      xv1::MarketDataRequest req;
+      req.set_depth(args_.depth);
+      auto stream = stub->SubscribeMarketData(&ctx, req);
+      {  // a (re)subscription starts with a full snapshot: forget the old books
+        std::lock_guard<std::mutex> lk(books_mu_);
+        for (Book& b : books_) {
+          b.bids.clear();
+          b.asks.clear();
+        }
+      }
+      xv1::MarketDataBatch batch;
+      while (!stop_.load() && stream->Read(&batch)) {
+        std::vector<std::pair<uint32_t, std::string>> lines;
+        lines.reserve(static_cast<size_t>(batch.updates_size()));
+        {
+          std::lock_guard<std::mutex> lk(books_mu_);
+          for (const auto& u : batch.updates()) {
+            if (u.type() == kHeartbeat) {
+              lines.emplace_back(UINT32_MAX, "{\"t\":\"heartbeat\"}");
+              continue;
+            }
+            if (u.symbol() >= args_.symbols) continue;
+            apply_to_book(u);
+            lines.emplace_back(u.symbol(), json_update(u));
+          }
+        }
+        updates_.fetch_add(static_cast<uint64_t>(batch.updates_size()), std::memory_order_relaxed);
+        for (auto& l : lines) fanout_.push(l.first, std::move(l.second));
+      }
+      if (stop_.load()) break;
+      std::fprintf(stderr, "md_ws_gateway: stream from %s ended (%s); reconnecting\n", target.c_str(),
+                   stream->Finish().error_message().c_str());
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+  }
+
+  void apply_to_book(const xv1::MarketDataUpdate& u) {
+    Book& b = books_[u.symbol()];
+    if (u.type() == kLevel || u.type() == kSnapshot) {
+      auto set = [&](auto& side) {
+        if (u.qty() == 0) side.erase(u.price());
+        else side[u.price()] = u.qty();
+      };
+      if (u.side() == 0) set(b.bids);
+      else set(b.asks);
+    }
+    b.seq = u.seq();
+  }
+
+  // Snapshot of one symbol from the gateway's own book, for a new client.
+  void snapshot_json(uint32_t sym, std::vector<std::string>& out) {
+    std::lock_guard<std::mutex> lk(books_mu_);
+    const Book& b = books_[sym];
+    out.push_back(json_marker("snapshot_begin", sym, b.seq));
+    size_t n = 0;
+    for (auto& [px, qty] : b.bids) {
+      if (n++ >= args_.depth) break;
+      out.push_back(json_level("snap", sym, b.seq, 0, px, qty));
+    }
+    n = 0;
+    for (auto& [px, qty] : b.asks) {
+      if (n++ >= args_.depth) break;
+      out.push_back(json_level("snap", sym, b.seq, 1, px, qty));
+    }
+    out.push_back(json_marker("snapshot_end", sym, b.seq));
+  }
+
+  void accept_all(int lfd) {
+    for (;;) {
+      int fd = accept(lfd, nullptr, nullptr);
+      if (fd < 0) break;
+      fcntl(fd, F_SETFL, O_NONBLOCK);
+      int one = 1;
+      setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+      auto c = std::make_unique<Conn>();
+      c->fd = fd;
+      c->wants.assign(args_.symbols, true);
+      conns_.push_back(std::move(c));
+      ++clients_;
+      ++served_;
+    }
+  }
+
+  void drain_fanout() {
+    std::deque<std::pair<uint32_t, std::string>> q;
+    {
+      std::lock_guard<std::mutex> lk(fanout_.mu);
+      q.swap(fanout_.q);
+    }
+    for (auto& [sym, json] : q) {
+      const std::string frame = frame_text(json);
+      for (auto& c : conns_) {
+        if (!c->upgraded || c->closing) continue;
+        if (sym != UINT32_MAX && !c->wants[sym]) continue;
+        c->out += frame;
+        ++frames_;
+        if (c->out.size() > args_.max_buffer) {  // slow consumer: cut it off
+          c->out.clear();
+          c->out = frame_control(0x8, std::string("\x03\xf1", 2) + "slow consumer");  // 1009 message too big
+          c->closing = true;
+          ++dropped_;
+        }
+      }
+    }
+    for (auto& c : conns_)
+      if (!c->out.empty()) flush(*c);
+  }
+
+  void flush(Conn& c) {
+    while (!c.out.empty()) {
+      ssize_t n = write(c.fd, c.out.data(), c.out.size());
+      if (n > 0) {
+        c.out.erase(0, static_cast<size_t>(n));
+      } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+        return;
+      } else {
+        c.closing = true;
+        c.out.clear();
+        return;
+      }
+    }
+  }
+
+  void on_readable(Conn& c) {
+    char buf[4096];
+    ssize_t n = read(c.fd, buf, sizeof buf);
+    if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+      c.closing = true;
+      c.out.clear();
+      return;
+    }
+    if (n < 0) return;
+    c.in.append(buf, static_cast<size_t>(n));
+    if (!c.upgraded) handshake(c);
+    else
+      while (parse_frame(c)) {
+      }
+  }
+
+  void handshake(Conn& c) {
+    size_t end = c.in.find("\r\n\r\n");
+    if (end == std::string::npos) {
+      if (c.in.size() > 16384) c.closing = true;
+      return;
+    }
+    std::string req = c.in.substr(0, end + 4);
+    c.in.erase(0, end + 4);
+    // Request line: GET /?symbols=0,1 HTTP/1.1
+    size_t sp1 = req.find(' '), sp2 = req.find(' ', sp1 + 1);
+    std::string path = sp1 != std::string::npos && sp2 != std::string::npos ? req.substr(sp1 + 1, sp2 - sp1 - 1) : "/";
+    std::string key;
+    size_t k = req.find("Sec-WebSocket-Key:");
+    if (k != std::string::npos) {
+      size_t s = k + 18;
+      while (s < req.size() && req[s] == ' ') ++s;
+      size_t e = req.find("\r\n", s);
+      key = req.substr(s, e - s);
+    }
+    if (key.empty() || req.rfind("GET ", 0) != 0) {
+      c.out = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n";
+      c.closing = true;
+      return;
+    }
+    size_t q = path.find("symbols=");
+    if (q != std::string::npos) {
+      std::fill(c.wants.begin(), c.wants.end(), false);
+      size_t pos = q + 8;
+      while (pos < path.size() && (std::isdigit(static_cast<unsigned char>(path[pos])) || path[pos] == ',')) {
+        if (path[pos] == ',') {
+          ++pos;
+          continue;
+        }
+        uint32_t sym = static_cast<uint32_t>(std::strtoul(path.c_str() + pos, nullptr, 10));
+        if (sym < args_.symbols) c.wants[sym] = true;
+        while (pos < path.size() && std::isdigit(static_cast<unsigned char>(path[pos]))) ++pos;
+      }
+    }
+    auto digest = sha1(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
+    c.out = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " +
+            base64(digest.data(), digest.size()) + "\r\n\r\n";
+    c.upgraded = true;
+    // Snapshot of every subscribed symbol, then live updates follow in order:
+    // both happen on this thread, so nothing is missed or duplicated.
+    std::vector<std::string> lines;
+    for (uint32_t s = 0; s < args_.symbols; ++s)
+      if (c.wants[s]) snapshot_json(s, lines);
+    for (auto& l : lines) {
+      c.out += frame_text(l);
+      ++frames_;
+    }
+    flush(c);
+  }
+
+  // One client frame: ping -> pong, close -> close, text/binary ignored.
+  bool parse_frame(Conn& c) {
+    if (c.in.size() < 2) return false;
+    const auto* p = reinterpret_cast<const uint8_t*>(c.in.data());
+    const uint8_t opcode = p[0] & 0x0f;
+    const bool masked = p[1] & 0x80;
+    uint64_t len = p[1] & 0x7f;
+    size_t hdr = 2;
+    if (len == 126) {
+      if (c.in.size() < 4) return false;
+      len = static_cast<uint64_t>(p[2]) << 8 | p[3];
+      hdr = 4;
+    } else if (len == 127) {
+      if (c.in.size() < 10) return false;
+      len = 0;
+      for (int i = 0; i < 8; ++i) len = len << 8 | p[2 + i];
+      hdr = 10;
+    }
+    if (masked) hdr += 4;
+    if (len > (1u << 20)) {
+      c.closing = true;
+      return false;
+    }
+    if (c.in.size() < hdr + len) return false;
+    std::string payload = c.in.substr(hdr, static_cast<size_t>(len));
+    if (masked)
+      for (size_t i = 0; i < payload.size(); ++i) payload[i] = static_cast<char>(payload[i] ^ c.in[hdr - 4 + (i % 4)]);
+    c.in.erase(0, hdr + static_cast<size_t>(len));
+    if (opcode == 0x8) {  // close: echo and drop
+      c.out += frame_control(0x8, payload.substr(0, 2));
+      c.closing = true;
+      flush(c);
+      return false;
+    }
+    if (opcode == 0x9) c.out += frame_control(0xA, payload);  // ping -> pong
+    return true;
+  }
+
+  Args args_;
+  std::atomic<bool> stop_{false};
+  std::vector<std::thread> readers_;
+  std::mutex books_mu_;
+  std::vector<Book> books_;
+  Fanout fanout_;
+  std::vector<std::unique_ptr<Conn>> conns_;
+  std::atomic<uint64_t> updates_{0};
+  uint64_t frames_ = 0, served_ = 0, dropped_ = 0, clients_ = 0;
+};
+
+Gateway* g_gateway = nullptr;
+void on_signal(int) {
+  if (g_gateway) g_gateway->stop();
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  Args a = parse(argc, argv);
+  Gateway g(a);
+  g_gateway = &g;
+  std::signal(SIGINT, on_signal);
+  std::signal(SIGTERM, on_signal);
+  std::signal(SIGPIPE, SIG_IGN);
+  return g.run();
+}

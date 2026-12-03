@@ -76,3 +76,8 @@ target_link_libraries(bidder_sim PRIVATE auction_proto Threads::Threads)
 
 add_executable(auction_loadgen ${CMAKE_SOURCE_DIR}/src/auction/auction_loadgen_main.cpp)
 target_link_libraries(auction_loadgen PRIVATE auction auction_proto exchange Threads::Threads)
+
+# Websocket market data gateway: subscribes to the shards' gRPC streams and
+# fans JSON frames out to external clients (RFC 6455 by hand, no dependency).
+add_executable(md_ws_gateway md_ws_gateway_main.cpp)
+target_link_libraries(md_ws_gateway PRIVATE exchange exchange_proto Threads::Threads)
