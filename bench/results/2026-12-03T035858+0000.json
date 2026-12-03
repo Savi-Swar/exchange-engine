@@ -1,0 +1,92 @@
+{
+  "timestamp_utc": "2026-12-03T03:58:58+00:00",
+  "commit": "f0c1c50",
+  "machine": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.16",
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memory_gb": 16
+  },
+  "repeat": 10,
+  "input": {
+    "name": "flow_1m_4sym.bin",
+    "bytes": 48000000,
+    "messages": 1000000,
+    "sha256": "9febd6dc6935ac19586604ba8bf1b75405bc8a6dafc5d22c870e0a13dc1212c4",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)",
+    "symbols": 4
+  },
+  "books": {
+    "fast": {
+      "runs": 10,
+      "msgs_per_sec_median": 15880808.0,
+      "msgs_per_sec_min": 13808563,
+      "msgs_per_sec_max": 19267436,
+      "msgs_per_sec_spread_pct": 34.37402555335976,
+      "msgs_per_sec_cv_pct": 11.610931531411484,
+      "events": 1187407,
+      "trades": 152346,
+      "timer_overhead_ns": 0,
+      "latency_sampled": true,
+      "p50_ns_median": 42.0,
+      "p50_ns_min": 40,
+      "p50_ns_max": 42,
+      "p90_ns_median": 160.0,
+      "p90_ns_min": 124,
+      "p90_ns_max": 288,
+      "p99_ns_median": 448.0,
+      "p99_ns_min": 416,
+      "p99_ns_max": 768,
+      "p999_ns_median": 896.0,
+      "p999_ns_min": 768,
+      "p999_ns_max": 1856,
+      "max_ns_median": 814646.0,
+      "max_ns_min": 716084,
+      "max_ns_max": 1943667,
+      "mean_ns_median": 69.5,
+      "mean_ns_min": 59.2,
+      "mean_ns_max": 112.9
+    },
+    "map": {
+      "runs": 10,
+      "msgs_per_sec_median": 9894868.5,
+      "msgs_per_sec_min": 5090794,
+      "msgs_per_sec_max": 10664207,
+      "msgs_per_sec_spread_pct": 56.326296807279455,
+      "msgs_per_sec_cv_pct": 18.112012629708097,
+      "events": 1187407,
+      "trades": 152346,
+      "timer_overhead_ns": 0,
+      "latency_sampled": true,
+      "p50_ns_median": 42.0,
+      "p50_ns_min": 42,
+      "p50_ns_max": 80,
+      "p90_ns_median": 160.0,
+      "p90_ns_min": 160,
+      "p90_ns_max": 320,
+      "p99_ns_median": 448.0,
+      "p99_ns_min": 416,
+      "p99_ns_max": 928,
+      "p999_ns_median": 832.0,
+      "p999_ns_min": 736,
+      "p999_ns_max": 4352,
+      "max_ns_median": 838354.5,
+      "max_ns_min": 691250,
+      "max_ns_max": 6608958,
+      "mean_ns_median": 75.55,
+      "mean_ns_min": 73.1,
+      "mean_ns_max": 163.9
+    }
+  },
+  "determinism": {
+    "fast": {
+      "sha256": "bc404ce9c6a58dcac6fb7869388624141812743cbcb72942f30f085e75fa20b0",
+      "identical": true
+    },
+    "map": {
+      "sha256": "bc404ce9c6a58dcac6fb7869388624141812743cbcb72942f30f085e75fa20b0",
+      "identical": true
+    }
+  }
+}

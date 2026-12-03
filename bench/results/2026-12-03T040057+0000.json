@@ -1,0 +1,98 @@
+{
+  "timestamp_utc": "2026-12-03T04:00:57+00:00",
+  "commit": "9cb917b",
+  "machine": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.16",
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memory_gb": 16
+  },
+  "repeat": 10,
+  "input": {
+    "name": "flow_1m_4sym.bin",
+    "bytes": 48000000,
+    "messages": 1000000,
+    "sha256": "9febd6dc6935ac19586604ba8bf1b75405bc8a6dafc5d22c870e0a13dc1212c4",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)",
+    "symbols": 4
+  },
+  "books": {
+    "fast": {
+      "runs": 10,
+      "msgs_per_sec_median": 1601665.0,
+      "msgs_per_sec_min": 785463,
+      "msgs_per_sec_max": 3352452,
+      "msgs_per_sec_spread_pct": 160.2700314984719,
+      "msgs_per_sec_cv_pct": 47.54134383228475,
+      "events": 1187407,
+      "trades": 152346,
+      "timer_overhead_ns": 0,
+      "clock_resolution_ns": 41,
+      "warmup_runs": 1,
+      "latency_sampled": true,
+      "mean_ns_from_throughput": 535.5878009166585,
+      "p50_ns_median": 142.0,
+      "p50_ns_min": 124,
+      "p50_ns_max": 160,
+      "p90_ns_median": 432.0,
+      "p90_ns_min": 320,
+      "p90_ns_max": 448,
+      "p99_ns_median": 1008.0,
+      "p99_ns_min": 704,
+      "p99_ns_max": 1216,
+      "p999_ns_median": 10240.0,
+      "p999_ns_min": 4608,
+      "p999_ns_max": 22528,
+      "max_ns_median": 52176312.5,
+      "max_ns_min": 12713542,
+      "max_ns_max": 164977541,
+      "mean_ns_median": 463.05,
+      "mean_ns_min": 287.3,
+      "mean_ns_max": 774.7
+    },
+    "map": {
+      "runs": 10,
+      "msgs_per_sec_median": 1407107.0,
+      "msgs_per_sec_min": 1078175,
+      "msgs_per_sec_max": 1911429,
+      "msgs_per_sec_spread_pct": 59.217529299477576,
+      "msgs_per_sec_cv_pct": 18.42073452314742,
+      "events": 1187407,
+      "trades": 152346,
+      "timer_overhead_ns": 0,
+      "clock_resolution_ns": 41,
+      "warmup_runs": 1,
+      "latency_sampled": true,
+      "mean_ns_from_throughput": 1719.5470369195345,
+      "p50_ns_median": 248.0,
+      "p50_ns_min": 208,
+      "p50_ns_max": 288,
+      "p90_ns_median": 576.0,
+      "p90_ns_min": 496,
+      "p90_ns_max": 608,
+      "p99_ns_median": 1632.0,
+      "p99_ns_min": 992,
+      "p99_ns_max": 2816,
+      "p999_ns_median": 61440.0,
+      "p999_ns_min": 11264,
+      "p999_ns_max": 131072,
+      "max_ns_median": 157610083.5,
+      "max_ns_min": 49077667,
+      "max_ns_max": 217734958,
+      "mean_ns_median": 1577.15,
+      "mean_ns_min": 748.5,
+      "mean_ns_max": 2403.2
+    }
+  },
+  "determinism": {
+    "fast": {
+      "sha256": "1d0effd5da97f0b6174f7fffc9f924a3d27458712e012a8eddf7718685cfcc9a",
+      "identical": true
+    },
+    "map": {
+      "sha256": "1d0effd5da97f0b6174f7fffc9f924a3d27458712e012a8eddf7718685cfcc9a",
+      "identical": true
+    }
+  }
+}

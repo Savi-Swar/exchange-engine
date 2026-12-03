@@ -29,16 +29,16 @@ benchmark methodology are in [DESIGN.md](DESIGN.md).
 ## Results
 
 <!-- bench:start -->
-Measured 2026-12-03 at commit `f0c1c50` on Apple M4 (10 cores, 16 GB), macOS-27.2.1-arm64-arm-64bit. Release build (`-O3`), single thread, one shard.
+Measured 2026-12-03 at commit `9cb917b` on Apple M4 (10 cores, 16 GB), macOS-27.2.1-arm64-arm-64bit. Release build (`-O3`), single thread, one shard.
 
 Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Poisson flow (tools/exchange_tools/gen_flow.py)**. Each number is the median of 10 back-to-back runs; the noise floor is the spread (max minus min) of those runs.
 
-| Book | Throughput (msgs/s) | Noise floor | p50 | p99 | p99.9 | max | Trades/run | Replay identical |
-|---|---|---|---|---|---|---|---|---|
-| fast | 15,880,808 | ±17.2% (13,808,563 to 19,267,436) | 42 ns | 448 ns | 896 ns | 814.65 µs | 152,346 | yes (`bc404ce9c6a5`) |
-| map | 9,894,868 | ±28.2% (5,090,794 to 10,664,207) | 42 ns | 448 ns | 832 ns | 838.35 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max | Trades/run | Replay identical |
+|---|---|---|---|---|---|---|---|---|---|
+| fast | 1,601,665 | ±80.1% (785,463 to 3,352,452) | 536 ns | 142 ns | 1.01 µs | 10.24 µs | 52176.31 µs | 152,346 | yes (`1d0effd5da97`) |
+| map | 1,407,107 | ±29.6% (1,078,175 to 1,911,429) | 1.72 µs | 248 ns | 1.63 µs | 61.44 µs | 157610.08 µs | 152,346 | yes (`1d0effd5da97`) |
 
-Latency is `steady_clock` around each `apply()` call, in the same process; the timer itself costs about 0 ns per sample and is included in the per-message numbers (not subtracted). Histogram resolution is 6.25% (16 sub-buckets per power of two). Throughput runs are separate from latency runs so the timer does not slow the throughput loop.
+Mean is total run time divided by messages (no per-message timer). The percentiles are `steady_clock` around each `apply()` call in the same process, from separate runs so the timer does not slow the throughput loop. \* The clock ticks every 41 ns on this machine, so a p50 at or below one tick means the median message is faster than the clock can resolve; p99 and above are well over one tick and are real. Histogram resolution is 6.25% (16 sub-buckets per power of two). The max is scheduler preemption: macOS, no core isolation.
 <!-- bench:end -->
 
 ## How to run
