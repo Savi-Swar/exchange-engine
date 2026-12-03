@@ -5,6 +5,7 @@ add_executable(exchange_tests
   engine_test.cpp
   risk_test.cpp
   raft_test.cpp
+  raft_log_test.cpp
   market_data_test.cpp
   md_udp_test.cpp
   fix_test.cpp

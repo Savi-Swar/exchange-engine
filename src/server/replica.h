@@ -40,6 +40,7 @@
 #include "exchange.grpc.pb.h"
 #include "exchange/types.h"
 #include "raft/raft.h"
+#include "raft/raft_log.h"
 
 namespace exchange {
 
@@ -344,17 +345,16 @@ class RaftHost {
       }
       std::fclose(f);
     }
-    if (FILE* f = std::fopen(log_path().c_str(), "rb")) {
-      for (;;) {
-        uint64_t term = 0;
-        uint32_t len = 0;
-        if (std::fread(&term, sizeof term, 1, f) != 1 || std::fread(&len, sizeof len, 1, f) != 1) break;
-        std::string payload(len, '\0');
-        if (len && std::fread(payload.data(), 1, len, f) != len) break;  // torn tail: drop
-        ps.log.push_back({term, ps.log.size() + 1, std::move(payload)});
+    raft::LoadedLog loaded = raft::read_log(log_path());
+    if (loaded.torn) {  // crash mid-append: drop the partial record from the file too
+      std::fprintf(stderr, "replica %u: torn raft.log tail, truncating to %llu bytes\n", cfg_.id,
+                   static_cast<unsigned long long>(loaded.good_bytes));
+      if (!raft::truncate_log(log_path(), loaded.good_bytes)) {
+        std::perror("truncate raft.log");
+        std::abort();  // appending behind garbage would lose entries on the next restart
       }
-      std::fclose(f);
     }
+    ps.log = std::move(loaded.entries);
     persisted_entries_ = ps.log.size();
     persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
     persisted_term_ = ps.current_term;
@@ -394,13 +394,8 @@ class RaftHost {
       ++rewrites_;
     }
     if (!log_file_) return;
-    for (size_t i = persisted_entries_; i < ps.log.size(); ++i) {
-      const auto& e = ps.log[i];
-      uint32_t len = static_cast<uint32_t>(e.payload.size());
-      std::fwrite(&e.term, sizeof e.term, 1, log_file_);
-      std::fwrite(&len, sizeof len, 1, log_file_);
-      if (len) std::fwrite(e.payload.data(), 1, len, log_file_);
-    }
+    for (size_t i = persisted_entries_; i < ps.log.size(); ++i)
+      raft::append_entry(log_file_, ps.log[i].term, ps.log[i].payload);
     if (ps.log.size() != persisted_entries_) {
       std::fflush(log_file_);
       if (cfg_.fsync) fsync(fileno(log_file_));

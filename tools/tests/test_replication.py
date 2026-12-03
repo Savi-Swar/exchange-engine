@@ -242,3 +242,37 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
             )
     finally:
         c.stop()
+
+
+def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
+    """A crash mid-append leaves a torn last record in raft.log. Recovery must drop it
+    and cut it off the file; appending behind it loses everything written after the
+    first restart when the replica restarts again."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        follower = (leader + 1) % 3
+        for k in range(1, 41):
+            submit(c.stubs[leader], k)
+        c.wait_converged()
+        c.kill(follower)
+        log = tmp_path / f"r{follower}" / "raft.log"
+        with log.open("ab") as f:  # a record header promising 64 bytes, then 5
+            f.write((99).to_bytes(8, "little") + (64).to_bytes(4, "little") + b"torn!")
+        c.start(follower)  # restart 1: drops and truncates the torn tail
+        for k in range(100, 140):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        c.kill(follower)
+        c.start(follower)  # restart 2: must read back everything appended after restart 1
+        for k in range(200, 220):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        c.stop()
+        assert len(set(c.logs("input.bin"))) == 1, "input logs differ across replicas"
+        assert len(set(c.logs("events.bin"))) == 1, "event logs differ across replicas"
+        assert len(set(c.logs("raft.log"))) == 1, "raft logs differ across replicas"
+    finally:
+        c.stop()

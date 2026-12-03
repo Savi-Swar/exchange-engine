@@ -411,7 +411,13 @@ replica, so feeds can be read from followers.
 - **Persistence.** `raft.log` is append-only (term, length, payload per entry)
   and `raft.meta` holds the term and vote; a conflict-truncation rewrites the
   log file. `fsync` is off unless `--raft-fsync`, which is stated next to every
-  number. On restart the replica restores its log, re-applies everything from
+  number. A crash mid-append leaves a torn last record; recovery
+  (`src/raft/raft_log.h`) drops it and truncates the file to the last complete
+  record before appending again. The first version dropped it without
+  truncating, so later records landed behind the torn bytes and the next
+  restart misread them; `RaftLog.*` and `test_replication.py` cover both
+  restarts. Records carry no checksum yet, so a flipped bit inside a complete
+  record is not detected. On restart the replica restores its log, re-applies everything from
   index 1 (there are no snapshots yet), and fetches the rest from the leader.
   Pre-vote keeps that restart from costing an election: `test_replication.py`
   restarts a follower three times and asserts the leader and term never move
