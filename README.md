@@ -246,9 +246,10 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 - One matching thread per shard behind a mutex, not the planned lock-free ring;
   gRPC handler threads serialize on it. Fine for the quarter-1 numbers, and the
   ring only matters once the gRPC layer stops dominating end-to-end latency.
-- Replication, market data, FIX and drop copy exist (see the sections above);
-  there are no Raft snapshots, no pre-trade risk checks yet, and a non-replicated
-  pod restart starts with an empty book.
+- Replication, market data, FIX, drop copy and pre-trade risk limits exist (see
+  the sections above); there are no Raft snapshots, risk limits are per process
+  rather than per account over the wire, and a non-replicated pod restart starts
+  with an empty book.
 - Pacing is probabilistic admission, so an advertiser whose daily budget is
   worth only a handful of impressions cannot be paced to 1%; bid shading is not
   implemented.

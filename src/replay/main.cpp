@@ -3,6 +3,7 @@
 //
 //   replay <input.bin> [--out events.bin] [--book fast|map] [--repeat N]
 //          [--latency] [--json out.json] [--symbols N]
+//          [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K]
 //
 // Timing: throughput is wall-clock over the whole apply loop (events are
 // appended to an in-memory vector; the file write happens after the clock
@@ -19,6 +20,7 @@
 
 #include "exchange/engine.h"
 #include "exchange/histogram.h"
+#include "exchange/risk.h"
 
 #ifdef __APPLE__
 #include <pthread.h>
@@ -39,12 +41,14 @@ struct Args {
   int warmup = 1;
   bool latency = false;
   size_t symbols = 0;
+  RiskLimits risk;  // same flags as exchange_server, so a risk-enabled shard's log replays identically
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: replay <input.bin> [--out events.bin] [--book fast|map] [--repeat N] "
-               "[--warmup N] [--latency] [--json out.json] [--symbols N]\n");
+               "[--warmup N] [--latency] [--json out.json] [--symbols N] [--max-order-qty Q] "
+               "[--max-notional N] [--max-position P] [--max-open-orders K]\n");
   std::exit(2);
 }
 
@@ -68,6 +72,14 @@ Args parse(int argc, char** argv) {
       a.warmup = std::atoi(next().c_str());
     else if (s == "--symbols")
       a.symbols = static_cast<size_t>(std::atol(next().c_str()));
+    else if (s == "--max-order-qty")
+      a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
+    else if (s == "--max-notional")
+      a.risk.max_notional = std::strtoll(next().c_str(), nullptr, 10);
+    else if (s == "--max-position")
+      a.risk.max_position = std::strtoll(next().c_str(), nullptr, 10);
+    else if (s == "--max-open-orders")
+      a.risk.max_open_orders = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--latency")
       a.latency = true;
     else if (s.rfind("--", 0) == 0)
@@ -134,8 +146,10 @@ struct RunResult {
 
 template <class Eng>
 RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latency,
-                   EventSink& sink) {
-  Eng eng(symbols);
+                   EventSink& sink, const RiskLimits& risk) {
+  // The risk wrapper is always in the path (as in the server) so measured
+  // latency includes its per-message cost; with all limits 0 it only tracks.
+  RiskEngine<Eng> eng(symbols, risk);
   // Fresh sink per run (sequence numbers restart at 1), with the event buffer
   // pre-touched so first-touch page faults are not timed.
   sink = EventSink{};
@@ -192,13 +206,13 @@ int main(int argc, char** argv) {
   EventSink sink;
   for (int i = 0; i < a.warmup; ++i) {
     if (a.book == "fast")
-      run_once<FastEngine>(msgs, symbols, false, sink);
+      run_once<FastEngine>(msgs, symbols, false, sink, a.risk);
     else
-      run_once<MapEngine>(msgs, symbols, false, sink);
+      run_once<MapEngine>(msgs, symbols, false, sink, a.risk);
   }
   for (int rep = 0; rep < a.repeat; ++rep) {
-    RunResult r = a.book == "fast" ? run_once<FastEngine>(msgs, symbols, a.latency, sink)
-                                   : run_once<MapEngine>(msgs, symbols, a.latency, sink);
+    RunResult r = a.book == "fast" ? run_once<FastEngine>(msgs, symbols, a.latency, sink, a.risk)
+                                   : run_once<MapEngine>(msgs, symbols, a.latency, sink, a.risk);
     double mps = static_cast<double>(msgs.size()) / r.seconds;
     char buf[512];
     std::snprintf(buf, sizeof buf,

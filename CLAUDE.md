@@ -24,7 +24,7 @@ cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/fl
 ./build/src/replay/replay fixtures/flow_20k.bin --out /tmp/e.bin >/dev/null && echo "$(cat fixtures/flow_20k.events.sha256)  /tmp/e.bin" | shasum -a 256 -c -
 # gRPC server + load generator (needs brew install grpc protobuf)
 cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON && cmake --build build
-./build/src/server/exchange_server --port 50051 --shard 0 --shards 3 --symbols 24 --log-dir /tmp/s0 [--echo]
+./build/src/server/exchange_server --port 50051 --shard 0 --shards 3 --symbols 24 --log-dir /tmp/s0 [--echo] [--max-order-qty Q --max-notional N --max-position P --max-open-orders K]
 ./build/src/server/loadgen --targets 127.0.0.1:50051,127.0.0.1:50052,127.0.0.1:50053 --input bench/flow_600k_24sym.bin --rate 150000 --warmup 30000 --mode unary|stream
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block
 cd tools && uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols 24 --rate 150000 --repeat 3 --with-echo --update-readme ../README.md
@@ -106,6 +106,9 @@ scripts/ci-local.sh
   stream (`own_` per symbol); fills on resting orders reach their owner only
   through `SubscribeExecutions`. Submit responses only carry the caller's events.
 
+- Pre-trade risk (`src/exchange/risk.h`) sits in front of the engine in both the
+  server and `replay`; its rejects (RejectReason 8..11) are in the event log, so
+  replay a risk-enabled shard's log with the same `--max-*` flags or the hash differs.
 - Order ids are client-assigned and must be unique per symbol; 0 is reserved.
   Replace carries a NEW id in `order_id` and the resting one in `orig_order_id`.
 - Changing any matching rule means changing `tools/exchange_tools/refbook.py` too,

@@ -463,3 +463,20 @@ gRPC service, second-price clearing with budget pacing (section 10).
   fields the auction needs), no creative or user-matching logic, no
   multi-slot requests, no exchange-side bid shading, fixed bidder set per
   process apart from `RegisterBidder`.
+
+## 12. Pre-trade risk (as built)
+
+`RiskEngine<Eng>` (`src/exchange/risk.h`) wraps the matching engine: before a
+New or Replace reaches the book it checks order quantity, notional at the limit
+price (or the touch, for market orders), the worst-case position (current
+position plus same-side resting quantity plus this order) and the open-order
+count against the account's limits; a breach is a `Rejected` event with reason
+8 to 11 and nothing reaches the book. After the engine runs it tracks fills,
+cancels and replaces to keep position and open quantity current. The server
+and `replay` both run the wrapper (flags `--max-order-qty`, `--max-notional`,
+`--max-position`, `--max-open-orders`, 0 = off), so a risk-enabled shard's
+event log replays byte-identically when `replay` is given the same flags; with
+every limit at 0 the wrapper only tracks and the determinism fixture is
+unchanged. Limits are process-wide today (`set_limits` per account exists in
+the class but has no RPC); a per-account limits API and kill switch are the
+next step.

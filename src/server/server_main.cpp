@@ -31,6 +31,7 @@
 #include "exchange/engine.h"
 #include "exchange/market_data.h"
 #include "exchange/md_udp.h"
+#include "exchange/risk.h"
 #include "replica.h"
 
 using namespace exchange;
@@ -48,6 +49,10 @@ struct Args {
   bool echo = false;  // reference mode: no matching, just echo the tag
   std::string md_udp;  // host:port (unicast or multicast group) for the UDP feed
   size_t md_queue_max = 4096;  // batches buffered per gRPC subscriber before drop
+  // Pre-trade risk limits applied to every account (0 = off). Rejects carry
+  // RejectReason 8..11 and are in the event log, so `replay` needs the same
+  // flags to reproduce a risk-enabled shard's log.
+  RiskLimits risk;
   // Replicated mode: this process is replica `replica_id` of the group `replicas`
   // (host:port list, index = Raft node id). Submit goes through Raft; every
   // replica applies the committed sequence and writes identical logs.
@@ -60,7 +65,7 @@ struct Args {
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
-               "usage: exchange_server [--port P] [--shard I] [--shards N] [--symbols K] "
+               "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync]]\n");
   std::exit(2);
@@ -88,6 +93,14 @@ Args parse(int argc, char** argv) {
       a.book = next();
     else if (s == "--echo")
       a.echo = true;
+    else if (s == "--max-order-qty")
+      a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
+    else if (s == "--max-notional")
+      a.risk.max_notional = std::strtoll(next().c_str(), nullptr, 10);
+    else if (s == "--max-position")
+      a.risk.max_position = std::strtoll(next().c_str(), nullptr, 10);
+    else if (s == "--max-open-orders")
+      a.risk.max_open_orders = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--md-udp")
       a.md_udp = next();
     else if (s == "--replicas") {
@@ -205,7 +218,7 @@ template <class Eng>
 class Service final : public xv1::Exchange::Service {
  public:
   Service(const Args& a)
-      : args_(a), engine_(a.symbols), logs_(a.log_dir), md_(a.symbols), own_(a.symbols) {
+      : args_(a), engine_(a.symbols, a.risk), logs_(a.log_dir), md_(a.symbols), own_(a.symbols) {
     if (!a.md_udp.empty()) {
       auto c = a.md_udp.find(':');
       if (c != std::string::npos)
@@ -518,7 +531,7 @@ class Service final : public xv1::Exchange::Service {
   Args args_;
   RaftHost* host_ = nullptr;
   std::mutex mu_;
-  Eng engine_;
+  RiskEngine<Eng> engine_;  // pre-trade checks in front of the matching engine
   EventSink sink_;
   Logs logs_;
   uint64_t messages_ = 0;
