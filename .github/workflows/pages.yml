@@ -1,0 +1,39 @@
+# Publish the results site to GitHub Pages from the committed JSON in
+# bench/results/. Runs after every push to main; the page is static and every
+# number on it is read from a result file that names its commit and load.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ["bench/results/**", "tools/exchange_tools/site.py", "sdk/python/exchange_sdk/leaderboard.py", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Build site
+        working-directory: tools
+        run: |
+          uv sync --frozen
+          uv run site-build --results ../bench/results --out ../site --commit "$GITHUB_SHA"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -39,3 +39,4 @@ fixtures/*.events
 data/*
 !data/README.md
 .megapowers/
+site/

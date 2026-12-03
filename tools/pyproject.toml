@@ -19,6 +19,7 @@ bench = "exchange_tools.bench:main"
 e2e = "exchange_tools.e2e:main"
 lobster = "exchange_tools.lobster:main"
 mdwatch = "exchange_tools.mdwatch:main"
+site-build = "exchange_tools.site:main"
 
 [dependency-groups]
 dev = [
@@ -42,6 +43,9 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"exchange_tools/site.py" = ["E501"]  # HTML/CSS template strings
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

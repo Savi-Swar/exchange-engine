@@ -1,0 +1,231 @@
+"""Build the static results site (GitHub Pages) from committed results.
+
+    uv run site-build [--results ../bench/results] [--out ../site] [--commit SHA]
+
+Every number on the page comes from a JSON file in bench/results/ that records
+the commit, the machine and the load average of its run; nothing is typed in.
+Sections: in-process matching benchmark, end to end over gRPC, replicated
+shard chaos run, budget pacing, bot competition leaderboard (when a
+compete-*.json exists). Missing inputs produce an honest "not recorded yet".
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+from pathlib import Path
+
+try:
+    from exchange_sdk.leaderboard import render_html as render_leaderboard
+except ImportError:  # the SDK is an editable dependency; keep the site buildable without it
+    render_leaderboard = None
+
+STYLE = """
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#1b1f23}
+h1{font-size:1.7rem}h2{font-size:1.25rem;margin-top:2.2rem;border-bottom:1px solid #e1e4e8;padding-bottom:.3rem}
+table{border-collapse:collapse;width:100%;margin:.8rem 0}th,td{border:1px solid #e1e4e8;padding:.35rem .6rem;text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}th{background:#f6f8fa}
+.meta{color:#586069;font-size:.9rem}.flag{color:#b31d28}.ok{color:#22863a}code{background:#f6f8fa;padding:.1rem .3rem;border-radius:3px}
+"""
+
+
+def esc(x: object) -> str:
+    return html.escape(str(x))
+
+
+def fmt_int(x: float) -> str:
+    return f"{int(round(x)):,}"
+
+
+def fmt_ns(ns: float) -> str:
+    if ns < 1_000:
+        return f"{ns:.0f} ns"
+    if ns < 1_000_000:
+        return f"{ns / 1_000:.1f} µs"
+    return f"{ns / 1_000_000:.2f} ms"
+
+
+def load_all(results: Path, prefix: str) -> list[dict]:
+    out = []
+    for p in sorted(results.glob(f"{prefix}*.json")):
+        try:
+            d = json.loads(p.read_text())
+        except json.JSONDecodeError:
+            continue
+        d["_file"] = p.name
+        out.append(d)
+    return out
+
+
+def load_flag(load: float | None, cores: int | None) -> str:
+    if load is None:
+        return ""
+    cores = cores or 10
+    cls = "flag" if load > cores else "ok"
+    note = " (above the core count: a lower bound, not a benchmark)" if load > cores else ""
+    return f'<span class="{cls}">load {load:.1f}{note}</span>'
+
+
+def section_bench(results: Path) -> str:
+    runs = [d for d in load_all(results, "2026-") + load_all(results, "20") if "books" in d]
+    if not runs:
+        return "<p>No in-process benchmark recorded yet.</p>"
+    d = runs[-1]
+    m = d.get("machine", {})
+    rows = []
+    for book, b in d["books"].items():
+        det = d.get("determinism", {}).get(book, {})
+        rows.append(
+            f"<tr><td>{esc(book)}</td><td>{fmt_int(b['msgs_per_sec_median'])}</td>"
+            f"<td>±{b['msgs_per_sec_spread_pct'] / 2:.1f}%</td><td>{fmt_ns(b.get('p50_ns_median', 0))}</td>"
+            f"<td>{fmt_ns(b.get('p99_ns_median', 0))}</td><td>{fmt_ns(b.get('p999_ns_median', 0))}</td>"
+            f"<td>{'yes' if det.get('identical') else 'no'}</td></tr>"
+        )
+    inp = d.get("input", {})
+    return (
+        f'<p class="meta">{esc(d.get("timestamp_utc", ""))}, commit <code>{esc(str(d.get("commit", ""))[:7])}</code>, '
+        f"{esc(m.get('cpu', ''))} ({m.get('cores', '?')} cores), {load_flag(m.get('load_avg_1m'), m.get('cores'))}. "
+        f"Input {esc(inp.get('name', ''))}: {fmt_int(inp.get('messages', 0))} messages, {esc(inp.get('kind', ''))}. "
+        f"Median of {d.get('repeat', '?')} runs; the noise column is half the max-min spread.</p>"
+        "<table><tr><th>Book</th><th>msgs/s (median)</th><th>Noise</th><th>p50</th><th>p99</th><th>p99.9</th><th>Replay identical</th></tr>"
+        + "".join(rows)
+        + "</table>"
+    )
+
+
+def section_e2e(results: Path) -> str:
+    runs = load_all(results, "e2e-")
+    if not runs:
+        return "<p>No end-to-end run recorded yet.</p>"
+    d = runs[-1]
+    m = d.get("machine", {})
+    s = d["summary"]
+    rows = [
+        f"<tr><td>{d.get('shards')} shard(s), {esc(d.get('mode', ''))}</td><td>{fmt_int(d.get('rate', 0))}</td>"
+        f"<td>{fmt_int(s['achieved_rate_median'])}</td><td>{fmt_ns(s['rtt_p50_ns'])}</td><td>{fmt_ns(s['rtt_p99_ns'])}</td>"
+        f"<td>{fmt_ns(s['rtt_p999_ns'])}</td><td>{s['errors']}</td><td>{s['logs_reproduced']}/{s['logs_total']}</td></tr>"
+    ]
+    e = d.get("echo_summary")
+    if e:
+        rows.append(
+            f"<tr><td>echo reference (no matching)</td><td>{fmt_int(d.get('rate', 0))}</td><td>{fmt_int(e['achieved_rate_median'])}</td>"
+            f"<td>{fmt_ns(e['rtt_p50_ns'])}</td><td>{fmt_ns(e['rtt_p99_ns'])}</td><td>{fmt_ns(e['rtt_p999_ns'])}</td><td>{e['errors']}</td><td>n/a</td></tr>"
+        )
+    return (
+        f'<p class="meta">{esc(d.get("timestamp_utc", ""))}, commit <code>{esc(str(d.get("commit", ""))[:7])}</code>, '
+        f"{esc(m.get('cpu', ''))}, {load_flag(m.get('load_avg_1m'), m.get('cores'))}. Shards and load generator on one "
+        f"machine over localhost gRPC; median of {d.get('repeat', '?')} runs.</p>"
+        "<table><tr><th>Setup</th><th>Offered/s</th><th>Achieved/s</th><th>RTT p50</th><th>RTT p99</th><th>RTT p99.9</th><th>Errors</th><th>Logs replayed</th></tr>"
+        + "".join(rows)
+        + "</table>"
+    )
+
+
+def section_chaos(results: Path) -> str:
+    runs = load_all(results, "chaos-")
+    if not runs:
+        return "<p>No chaos run recorded yet.</p>"
+    d = runs[-1]
+    f = d["failover_ms"]
+    c = d["check"]
+    return (
+        f'<p class="meta">{esc(d.get("utc", ""))}, {d.get("replicas")} replicas, {d.get("kills")} leader kills, '
+        f"tick {d.get('tick_ms')} ms, fsync {'on' if d.get('fsync') else 'off'}, load {d.get('load_avg_1m_before')} to {d.get('load_avg_1m_after')}.</p>"
+        "<table><tr><th>Failover</th><th>min</th><th>median</th><th>p90</th><th>max</th></tr>"
+        f"<tr><td>{f['n']} failovers (ms)</td><td>{f['min']}</td><td>{f['median']}</td><td>{f['p90']}</td><td>{f['max']}</td></tr></table>"
+        "<table><tr><th>Check</th><th>Value</th></tr>"
+        f"<tr><td>acknowledged orders</td><td>{fmt_int(c['acknowledged'])}</td></tr>"
+        f"<tr><td>lost acknowledged</td><td>{c['lost_acknowledged']}</td></tr>"
+        f"<tr><td>duplicate accepts</td><td>{c['duplicate_accepts']}</td></tr>"
+        f"<tr><td>retried duplicate rejects</td><td>{c['retried_duplicate_rejects']}</td></tr>"
+        f"<tr><td>input logs identical across replicas</td><td>{'yes' if c['inputs_identical_across_replicas'] else 'no'}</td></tr>"
+        f"<tr><td>event logs identical across replicas</td><td>{'yes' if c['events_identical_across_replicas'] else 'no'}</td></tr>"
+        f"<tr><td>logs replay identically</td><td>{'yes' if c['logs_replay_identically'] else 'no'}</td></tr></table>"
+    )
+
+
+def section_pacing(results: Path) -> str:
+    runs = load_all(results, "pacing-")
+    if not runs:
+        return "<p>No pacing simulation recorded yet.</p>"
+    rows = []
+    for d in runs:
+        rows.append(
+            f"<tr><td>{d['advertisers']}</td><td>{d['seed']}</td><td>{d['days']} × {fmt_int(d['per_day'])}</td>"
+            f"<td>{d['within_1pct']}/{d['total']} ({100 * d['within_1pct'] / d['total']:.0f}%)</td>"
+            f"<td>{100 * d['worst_dev']:.2f}%</td><td>{100 * d['mean_abs_dev']:.2f}%</td><td>{d['overspent']}</td>"
+            f"<td>{d['load_avg'][0]:.1f}</td></tr>"
+        )
+    return (
+        '<p class="meta">7-day simulation of the auction core: intraday value curve, lognormal private values, '
+        "budgets at 20 to 80% of unthrottled spend. Target: within 1% of the daily budget on every advertiser-day.</p>"
+        "<table><tr><th>Advertisers</th><th>Seed</th><th>Days × auctions</th><th>Within 1%</th><th>Worst</th><th>Mean abs</th><th>Overspent</th><th>Load</th></tr>"
+        + "".join(rows)
+        + "</table>"
+    )
+
+
+def section_compete(results: Path, out: Path) -> str:
+    runs = load_all(results, "compete-")
+    if not runs:
+        return "<p>No competition recorded yet. The harness is <code>uv run compete</code> in sdk/python; results land here when a run is committed.</p>"
+    d = runs[-1]
+    link = ""
+    if render_leaderboard and "leaderboard" in d:
+        names = (
+            {int(k): v for k, v in d.get("names", {}).items()}
+            if isinstance(d.get("names"), dict)
+            else None
+        )
+        (out / "leaderboard.html").write_text(
+            render_leaderboard(d["leaderboard"], "Leaderboard", names)
+        )
+        link = ' <a href="leaderboard.html">Full leaderboard</a>.'
+    return (
+        f'<p class="meta">{esc(d.get("_file", ""))}: {d.get("bots")} bots, {d.get("seconds")} s, {fmt_int(d.get("messages", 0))} messages '
+        f"({fmt_int(d.get('msgs_per_s', 0))}/s), {fmt_int(d.get('trades', 0))} trades, market data dropped: {d.get('md_dropped')}, "
+        f"logs replayed identically: {'yes' if d.get('logs_replayed_identically') else 'no'}.{link}</p>"
+    )
+
+
+def build(results: Path, out: Path, commit: str | None) -> Path:
+    out.mkdir(parents=True, exist_ok=True)
+    sections = [
+        ("In-process matching", section_bench(results)),
+        ("End to end over gRPC", section_e2e(results)),
+        ("Replicated shard under chaos", section_chaos(results)),
+        ("Budget pacing", section_pacing(results)),
+        ("Bot competition", section_compete(results, out)),
+    ]
+    body = "".join(f"<h2>{esc(t)}</h2>{s}" for t, s in sections)
+    commit_line = f" Built from commit <code>{esc(commit[:7])}</code>." if commit else ""
+    page = (
+        "<!doctype html><html lang=en><head><meta charset=utf-8><title>exchange-engine results</title>"
+        f"<meta name=viewport content='width=device-width,initial-scale=1'><style>{STYLE}</style></head><body>"
+        "<h1>exchange-engine: measured results</h1>"
+        "<p>A C++20 matching engine, Raft-replicated shards, market data, FIX, an RTB auction service. "
+        'Source and method: <a href="https://github.com/Savi-Swar/exchange-engine">github.com/Savi-Swar/exchange-engine</a> '
+        "(README and DESIGN.md). Every number below is read from a committed JSON result that records the commit, "
+        f"the machine and the load average at the time of the run; runs taken above the core count are flagged.{commit_line}</p>"
+        + body
+        + "</body></html>"
+    )
+    (out / "index.html").write_text(page)
+    (out / ".nojekyll").write_text("")
+    return out / "index.html"
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--results", default="../bench/results")
+    ap.add_argument("--out", default="../site")
+    ap.add_argument("--commit", default=None)
+    a = ap.parse_args(argv)
+    p = build(Path(a.results), Path(a.out), a.commit)
+    print(f"wrote {p}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
