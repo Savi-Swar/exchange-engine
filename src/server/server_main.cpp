@@ -17,6 +17,8 @@
 #include <condition_variable>
 #include <deque>
 #include <memory>
+#include <tuple>
+#include <unordered_map>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -152,10 +154,31 @@ struct MdSubscriber {
   bool closed = false;
 };
 
+struct ExecSubscriber {
+  std::mutex mu;
+  std::condition_variable cv;
+  std::deque<std::vector<Event>> queue;
+  std::vector<AccountId> accounts;  // sorted; empty = all
+  bool dropped = false;
+  bool closed = false;
+  bool wants(AccountId a) const {
+    return accounts.empty() || std::binary_search(accounts.begin(), accounts.end(), a);
+  }
+};
+
+// Who owns a live order, for the execution feed. Kept per symbol because order
+// ids are unique per symbol only.
+struct Own {
+  AccountId account;
+  Qty total;
+  Qty filled;
+};
+
 template <class Eng>
 class Service final : public xv1::Exchange::Service {
  public:
-  Service(const Args& a) : args_(a), engine_(a.symbols), logs_(a.log_dir), md_(a.symbols) {
+  Service(const Args& a)
+      : args_(a), engine_(a.symbols), logs_(a.log_dir), md_(a.symbols), own_(a.symbols) {
     if (!a.md_udp.empty()) {
       auto c = a.md_udp.find(':');
       if (c != std::string::npos)
@@ -247,6 +270,48 @@ class Service final : public xv1::Exchange::Service {
     return grpc::Status::OK;
   }
 
+  grpc::Status SubscribeExecutions(grpc::ServerContext* ctx, const xv1::ExecutionRequest* req,
+                                   grpc::ServerWriter<xv1::ExecutionBatch>* writer) override {
+    auto sub = std::make_shared<ExecSubscriber>();
+    for (uint32_t a : req->accounts()) sub->accounts.push_back(a);
+    std::sort(sub->accounts.begin(), sub->accounts.end());
+    {
+      std::lock_guard<std::mutex> g(mu_);  // register at a message boundary
+      std::lock_guard<std::mutex> g2(exec_subs_mu_);
+      exec_subs_.push_back(sub);
+    }
+    bool ok = true;
+    while (ok && !ctx->IsCancelled()) {
+      std::vector<Event> batch;
+      bool dropped;
+      {
+        std::unique_lock<std::mutex> lk(sub->mu);
+        sub->cv.wait_for(lk, std::chrono::milliseconds(200),
+                         [&] { return !sub->queue.empty() || sub->dropped; });
+        dropped = sub->dropped;
+        if (!sub->queue.empty()) {
+          batch = std::move(sub->queue.front());
+          sub->queue.pop_front();
+        }
+      }
+      if (batch.empty() && !dropped) {
+        ok = writer->Write(xv1::ExecutionBatch{});  // heartbeat: empty batch
+        continue;
+      }
+      xv1::ExecutionBatch out;
+      for (const Event& e : batch) to_proto(e, out.add_events());
+      if (dropped) out.set_flags(1);
+      ok = writer->Write(out);
+      if (dropped) break;
+    }
+    {
+      std::lock_guard<std::mutex> g(exec_subs_mu_);
+      sub->closed = true;
+      std::erase(exec_subs_, sub);
+    }
+    return grpc::Status::OK;
+  }
+
   void flush() {
     std::lock_guard<std::mutex> g(mu_);
     logs_.flush();
@@ -272,6 +337,7 @@ class Service final : public xv1::Exchange::Service {
     md_upd_.clear();
     md_.on_events(m, sink_.events.data(), sink_.events.size(), md_upd_);
     if (!md_upd_.empty()) publish_md(m.symbol);
+    if (m.symbol < args_.symbols) route_executions(m);
     resp->mutable_events()->Reserve(static_cast<int>(sink_.events.size()));
     for (const Event& e : sink_.events) to_proto(e, resp->add_events());
     resp->set_client_tag(req.client_tag());
@@ -290,6 +356,81 @@ class Service final : public xv1::Exchange::Service {
         sub->queue.clear();
       } else {
         sub->queue.push_back(md_upd_);
+      }
+      sub->cv.notify_one();
+    }
+  }
+
+  // Called under mu_. Tracks order ownership from the message/event stream and
+  // fans each event out to the execution subscribers of the accounts it touches.
+  void route_executions(const Message& m) {
+    auto& own = own_[m.symbol];
+    exec_owners_.clear();
+    exec_owners_.resize(sink_.events.size());
+    for (size_t i = 0; i < sink_.events.size(); ++i) {
+      const Event& e = sink_.events[i];
+      auto& [a1, a2, has1, has2] = exec_owners_[i];
+      has1 = has2 = false;
+      auto owner = [&](OrderId id, AccountId& a, bool& has) {
+        auto it = own.find(id);
+        if (it != own.end()) {
+          a = it->second.account;
+          has = true;
+        }
+        return it;
+      };
+      switch (e.type) {
+        case EventType::Accepted:
+          own[e.id1] = Own{m.account, e.qty, 0};
+          a1 = m.account;
+          has1 = true;
+          break;
+        case EventType::Rejected:
+          if (m.kind == MsgKind::New) {
+            a1 = m.account;
+            has1 = true;
+          } else {
+            owner(m.kind == MsgKind::Replace ? m.orig_order_id : e.id1, a1, has1);
+          }
+          break;
+        case EventType::Trade: {
+          auto it1 = owner(e.id1, a1, has1);
+          if (it1 != own.end() && (it1->second.filled += e.qty) >= it1->second.total) own.erase(it1);
+          auto it2 = owner(e.id2, a2, has2);
+          if (it2 != own.end() && (it2->second.filled += e.qty) >= it2->second.total) own.erase(it2);
+          break;
+        }
+        case EventType::Cancelled: {
+          auto it = owner(e.id1, a1, has1);
+          if (it != own.end()) own.erase(it);
+          break;
+        }
+        case EventType::Replaced: {
+          auto it = owner(e.id1, a1, has1);
+          if (it != own.end()) {
+            own[e.id2] = Own{it->second.account, e.qty, it->second.filled};
+            own.erase(it);
+          }
+          break;
+        }
+      }
+    }
+    std::lock_guard<std::mutex> g(exec_subs_mu_);
+    if (exec_subs_.empty()) return;
+    for (auto& sub : exec_subs_) {
+      std::vector<Event> batch;
+      for (size_t i = 0; i < sink_.events.size(); ++i) {
+        const auto& [a1, a2, has1, has2] = exec_owners_[i];
+        if ((has1 && sub->wants(a1)) || (has2 && sub->wants(a2))) batch.push_back(sink_.events[i]);
+      }
+      if (batch.empty()) continue;
+      std::lock_guard<std::mutex> lk(sub->mu);
+      if (sub->dropped) continue;
+      if (sub->queue.size() >= args_.md_queue_max) {
+        sub->dropped = true;
+        sub->queue.clear();
+      } else {
+        sub->queue.push_back(std::move(batch));
       }
       sub->cv.notify_one();
     }
@@ -316,6 +457,10 @@ class Service final : public xv1::Exchange::Service {
   std::unique_ptr<UdpPublisher> udp_;
   std::mutex subs_mu_;
   std::vector<std::shared_ptr<MdSubscriber>> subs_;
+  std::vector<std::unordered_map<OrderId, Own>> own_;
+  std::vector<std::tuple<AccountId, AccountId, bool, bool>> exec_owners_;
+  std::mutex exec_subs_mu_;
+  std::vector<std::shared_ptr<ExecSubscriber>> exec_subs_;
 };
 
 std::atomic<bool> g_stop{false};

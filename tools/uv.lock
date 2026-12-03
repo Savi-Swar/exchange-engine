@@ -101,10 +101,35 @@ wheels = [
 ]
 
 [[package]]
+name = "exchange-sdk"
+version = "0.1.0"
+source = { editable = "../sdk/python" }
+dependencies = [
+    { name = "grpcio" },
+    { name = "protobuf" },
+    { name = "simplefix" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "grpcio", specifier = ">=1.86.0" },
+    { name = "protobuf", specifier = ">=6.0" },
+    { name = "simplefix", specifier = ">=1.0.17" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "grpcio-tools", specifier = ">=1.86.0" },
+    { name = "pytest", specifier = ">=8.3" },
+    { name = "ruff", specifier = ">=0.8" },
+]
+
+[[package]]
 name = "exchange-tools"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "exchange-sdk" },
     { name = "grpcio" },
     { name = "grpcio-tools" },
     { name = "matplotlib" },
@@ -122,6 +147,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "exchange-sdk", editable = "../sdk/python" },
     { name = "grpcio", specifier = ">=1.86.0" },
     { name = "grpcio-tools", specifier = ">=1.86.0" },
     { name = "matplotlib", specifier = ">=3.9" },

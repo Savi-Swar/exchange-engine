@@ -148,6 +148,22 @@ NewOrderSingle reject reasons, duplicate ClOrdID, BusinessMessageReject for
 unsupported types, and self-trade prevention. The shard log written during the
 suite replays byte-identically.
 
+SDKs and bots ([sdk/python/README.md](sdk/python/README.md), [sdk/cpp](sdk/cpp/include/exchange_sdk/client.h)):
+
+```bash
+cd sdk/python && uv sync
+uv run compete --build ../../build --shards 2 --symbols 4 --bots 12 --seconds 30 --html leaderboard.html
+```
+
+`compete` starts the shards, runs a deterministic population of market makers,
+noise traders and momentum bots (one account each, one thread each, drop-copy
+stream for resting fills), stops, and ranks accounts by PnL computed from the
+shard logs alone. It then replays every shard log and fails if the event log is
+not reproduced byte for byte, and cross-checks each bot's own PnL accounting
+against the log-derived number. A 6-bot, 8-second smoke on this machine (load
+avg 8, not a benchmark): 682 orders, 70 trades, 745 feed updates, logs replayed
+identically, 0 bot/log PnL disagreements. The same harness runs in CI.
+
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
 ## Limits

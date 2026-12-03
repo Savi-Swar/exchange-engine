@@ -303,3 +303,33 @@ Decisions:
   replace failures are OrderCancelReject with CxlRejResponseTo set.
 - **Integers only.** Price and quantity are the engine's integer ticks and lots.
   A symbol table with tick sizes is a later addition.
+
+## 8. Drop copy, SDKs and the competition harness (as built)
+
+**Drop copy.** `SubscribeExecutions(accounts)` streams every event that touches
+an order owned by one of the accounts, in engine sequence order, including fills
+on resting orders. The server learns ownership from the stream it already has:
+`Accepted` binds `order_id` to the message's account, `Replaced` moves the
+binding, `Cancelled` and a full fill drop it. Nothing changes in the engine or
+the event layout; the bookkeeping is one hash-map operation per event in the
+server, outside the matching core. Clients dedupe against their own `Submit`
+responses by `Event.seq`.
+
+**Id namespaces.** Order ids are 64-bit and client-assigned. The top 16 bits
+name the issuer: SDK clients use their account (1..65279), FIX gateways use
+`0xFF00 | gateway_id`. This keeps ids unique per symbol without a central
+allocator and lets a drop-copy consumer tell at a glance whose order a trade
+names.
+
+**Bot framework.** A bot implements `on_tick(ctx)` (and optionally `on_fill`);
+the runner owns the threads: one market data thread per shard feeding shared
+`L2Book`s, one drop-copy thread per bot, one tick thread per bot. `Context` is
+the only API a bot touches, so bots are unit-tested against a fake client. The
+rate limit (orders per second per bot) is enforced client-side here and will be
+enforced server-side by account before the public competition.
+
+**Leaderboard.** Ranking is computed from the shard's `input.bin` and
+`events.bin` only. Every trade moves `qty` lots at the trade price between the
+maker's and the taker's accounts; positions are marked to the last trade of the
+symbol. This makes the ranking reproducible by any participant with the logs
+and independent of what bots report; the `compete` harness cross-checks the two.

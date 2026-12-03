@@ -50,6 +50,23 @@ jobs:
           EXCHANGE_REPLAY: ${{ github.workspace }}/build/src/replay/replay
         run: uv run pytest -q
 
+  sdk-python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: sdk/python/uv.lock
+      - name: Lint and unit tests (book, leaderboard, bots against a fake venue)
+        working-directory: sdk/python
+        run: |
+          uv sync --frozen
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pytest -q
+
   debug-build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -94,12 +111,15 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: tools/uv.lock
-      - name: FIX 4.4 gateway certification (simplefix reference client)
+      - name: FIX certification, drop-copy stream, bot competition smoke
         working-directory: tools
         env:
           EXCHANGE_BUILD: ${{ github.workspace }}/build
         run: |
           uv sync --frozen
-          uv run pytest -q tests/test_fix_cert.py
+          uv run pytest -q tests/test_fix_cert.py tests/test_exec_stream.py
+          cd ../sdk/python && uv sync --frozen
+          uv run compete --build ../../build --shards 2 --symbols 4 --bots 6 --seconds 5 --out /tmp/compete.json
+          python3 -c "import json; d=json.load(open('/tmp/compete.json')); assert d['logs_replayed_identically'] and not d['md_dropped'] and d['trades'] > 0 and not d['self_report_mismatches'], d"
       - name: Docker image builds
         run: docker build -t exchange-engine:ci .

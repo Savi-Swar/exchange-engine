@@ -14,6 +14,11 @@ service Exchange {
   // and trade ticks. Slow subscribers are disconnected rather than buffered
   // without bound (flags = 1 on the last batch sent).
   rpc SubscribeMarketData(MarketDataRequest) returns (stream MarketDataBatch);
+  // Drop copy: every event that touches an order owned by one of the requested
+  // accounts, including fills on resting orders, in engine sequence order.
+  // Clients dedupe against Submit responses by Event.seq. Slow subscribers are
+  // disconnected (flags = 1 on the last batch).
+  rpc SubscribeExecutions(ExecutionRequest) returns (stream ExecutionBatch);
 }
 
 message OrderRequest {
@@ -75,5 +80,14 @@ message MarketDataUpdate {
 
 message MarketDataBatch {
   repeated MarketDataUpdate updates = 1;
+  uint32 flags = 2;  // 1 = subscriber was too slow and is being dropped
+}
+
+message ExecutionRequest {
+  repeated uint32 accounts = 1;  // empty = all accounts on this shard
+}
+
+message ExecutionBatch {
+  repeated Event events = 1;
   uint32 flags = 2;  // 1 = subscriber was too slow and is being dropped
 }

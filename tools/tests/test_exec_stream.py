@@ -1,0 +1,139 @@
+"""SubscribeExecutions (drop copy): fills on resting orders reach their owner.
+
+Skipped unless the gRPC build exists.
+"""
+
+from __future__ import annotations
+
+import os
+import queue
+import socket
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+import grpc
+import pytest
+
+from exchange_tools.pb import exchange_pb2 as pb
+from exchange_tools.pb import exchange_pb2_grpc as rpc
+
+REPO = Path(__file__).resolve().parents[2]
+BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
+SERVER = BUILD / "src" / "server" / "exchange_server"
+
+pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
+
+ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED = 0, 1, 2, 3, 4
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def shard(tmp_path_factory):
+    port = free_port()
+    p = subprocess.Popen(
+        [
+            str(SERVER),
+            "--port",
+            str(port),
+            "--shard",
+            "0",
+            "--shards",
+            "1",
+            "--symbols",
+            "2",
+            "--log-dir",
+            str(tmp_path_factory.mktemp("s0")),
+        ],
+        stderr=subprocess.DEVNULL,
+    )
+    chan = grpc.insecure_channel(f"127.0.0.1:{port}")
+    grpc.channel_ready_future(chan).result(timeout=10)
+    yield rpc.ExchangeStub(chan)
+    p.terminate()
+    p.wait(timeout=5)
+
+
+class Sub:
+    def __init__(self, stub, accounts):
+        self.q: queue.Queue = queue.Queue()
+        self.call = stub.SubscribeExecutions(pb.ExecutionRequest(accounts=accounts))
+        self.t = threading.Thread(target=self._run, daemon=True)
+        self.t.start()
+        time.sleep(0.3)  # registered before orders flow
+
+    def _run(self):
+        try:
+            for batch in self.call:
+                for e in batch.events:
+                    self.q.put(e)
+        except grpc.RpcError:
+            pass
+
+    def events(self, n, timeout=3.0):
+        out = []
+        end = time.time() + timeout
+        while len(out) < n and time.time() < end:
+            try:
+                out.append(self.q.get(timeout=max(0.01, end - time.time())))
+            except queue.Empty:
+                break
+        return out
+
+    def close(self):
+        self.call.cancel()
+
+
+def submit(stub, **kw):
+    return stub.Submit(pb.OrderRequest(**kw)).events
+
+
+def test_resting_owner_gets_fill_and_only_its_events(shard):
+    a7, a8 = Sub(shard, [7]), Sub(shard, [8])
+    try:
+        ev = submit(shard, kind=0, side=0, symbol=0, order_id=1001, account=7, price=100, qty=10)
+        assert ev[0].type == ACCEPTED
+        # Account 8 aggresses; the fill must reach account 7 via the stream.
+        ev = submit(shard, kind=0, side=1, symbol=0, order_id=2001, account=8, price=100, qty=4)
+        assert [e.type for e in ev] == [ACCEPTED, TRADE]
+        got7 = a7.events(2)
+        assert [e.type for e in got7] == [ACCEPTED, TRADE]
+        assert got7[1].id1 == 1001 and got7[1].id2 == 2001 and got7[1].qty == 4
+        got8 = a8.events(2)
+        assert [e.type for e in got8] == [ACCEPTED, TRADE]
+        assert got8[0].id1 == 2001
+        # Cancel the remainder: only 7 hears about it.
+        ev = submit(shard, kind=1, symbol=0, order_id=1001)
+        assert ev[0].type == CANCELLED and ev[0].qty == 6
+        assert [e.type for e in a7.events(1)] == [CANCELLED]
+        assert a8.events(1, timeout=0.5) == []
+    finally:
+        a7.close()
+        a8.close()
+
+
+def test_replace_keeps_ownership_and_all_accounts_filter(shard):
+    a9, everyone = Sub(shard, [9]), Sub(shard, [])
+    try:
+        submit(shard, kind=0, side=0, symbol=1, order_id=3001, account=9, price=50, qty=5)
+        submit(shard, kind=2, symbol=1, order_id=3002, orig_order_id=3001, price=51, qty=8)
+        submit(shard, kind=0, side=1, symbol=1, order_id=4001, account=10, price=51, qty=8)
+        got = a9.events(3)
+        assert [e.type for e in got] == [ACCEPTED, REPLACED, TRADE]
+        assert got[2].id1 == 3002 and got[2].qty == 8
+        # Rejected cancel of an unknown id is attributed to nobody but the caller.
+        ev = submit(shard, kind=1, symbol=1, order_id=999)
+        assert ev[0].type == REJECTED
+        assert a9.events(1, timeout=0.5) == []
+        # The all-accounts subscriber sees every attributed event, not the orphan reject.
+        assert [e.type for e in everyone.events(4)] == [ACCEPTED, REPLACED, ACCEPTED, TRADE]
+        assert everyone.events(1, timeout=0.5) == []
+    finally:
+        a9.close()
+        everyone.close()

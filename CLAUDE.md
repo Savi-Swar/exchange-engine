@@ -35,6 +35,10 @@ cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   
 # FIX 4.4 gateway in front of the shards; certification suite drives it with simplefix
 ./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4
 cd tools && uv run pytest -q tests/test_fix_cert.py       # 24 session + order scenarios, needs the gRPC build
+# SDKs and bots: Python SDK (sdk/python), C++ SDK header (sdk/cpp), competition harness
+cd sdk/python && uv sync && uv run pytest -q                 # book, leaderboard, bots vs fake venue
+cd sdk/python && uv run compete --build ../../build --shards 2 --symbols 4 --bots 12 --seconds 30 --html ../../site/leaderboard.html
+./build/sdk/cpp/sdk_mm_bot --targets 127.0.0.1:50051 --account 42 --symbol 0 --seconds 10
 # kubernetes (kind): docker build -t exchange-engine:dev . then k8s/README.md; k8s/podkill.sh times pod recovery
 ```
 
@@ -55,11 +59,23 @@ cd tools && uv run pytest -q tests/test_fix_cert.py       # 24 session + order s
    poll()-loop acceptor that maps ClOrdID/CompID to engine ids/accounts and turns
    events into ExecutionReports. `tools/exchange_tools/fixclient.py` is the
    simplefix reference client and the seed of the Python SDK.
-7. `src/exchange/market_data.h` derives L2 deltas, trades and snapshots from the
+7. `sdk/python` (uv package `exchange-sdk`) is the client library: gRPC order
+   entry, `SubscribeExecutions` drop copy, feed + `L2Book`, FIX client, the bot
+   framework (`Bot`/`Context`/`BotRunner`), the log-derived leaderboard and the
+   `compete` harness. `tools/` depends on it (editable) for `wire` and `fixclient`.
+   `sdk/cpp/include/exchange_sdk/client.h` is the C++ equivalent (header-only).
+8. `src/exchange/market_data.h` derives L2 deltas, trades and snapshots from the
    event stream outside the core; `md_udp.h` frames them as `MDv1` UDP packets with
    gap detection, and the server fans the same updates out over a gRPC stream.
 
 ## Gotchas
+
+- Order-id namespaces: SDK clients use `(account << 48) | n` with account in
+  1..65279; the FIX gateway uses `(0xFF00 | gateway_id) << 48`; synthetic flow
+  from `gen-flow` uses small ids. Never mix a gateway and gen-flow on one shard.
+- The server's `route_executions` tracks order ownership from the message/event
+  stream (`own_` per symbol); fills on resting orders reach their owner only
+  through `SubscribeExecutions`. Submit responses only carry the caller's events.
 
 - Order ids are client-assigned and must be unique per symbol; 0 is reserved.
   Replace carries a NEW id in `order_id` and the resting one in `orig_order_id`.

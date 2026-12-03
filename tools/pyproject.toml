@@ -9,6 +9,7 @@ dependencies = [
     "websockets>=17.4",
     "grpcio>=1.86.0",
     "grpcio-tools>=1.86.0",
+    "exchange-sdk",
 ]
 
 [project.scripts]
@@ -44,3 +45,6 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+exchange-sdk = { path = "../sdk/python", editable = true }

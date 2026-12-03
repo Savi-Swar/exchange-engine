@@ -1,0 +1,145 @@
+"""Bots against a fake client: no venue, deterministic."""
+
+import threading
+
+from exchange_sdk.book import L2Book
+from exchange_sdk.bots import Account, Context, MarketMaker, Momentum, NoiseTrader
+from exchange_sdk.client import ACCEPTED, BUY, CANCELLED, SELL, TRADE, Event
+
+
+class FakeClient:
+    """Accepts everything; fills a configurable fraction of orders immediately at price."""
+
+    def __init__(self, account, fill_every=0):
+        self.account = account
+        self._n = 0
+        self.seq = 0
+        self.fill_every = fill_every
+        self.calls = []
+
+    def next_id(self):
+        self._n += 1
+        return (self.account << 48) | self._n
+
+    def _ev(self, t, **kw):
+        self.seq += 1
+        base = dict(type=t, aux=0, symbol=0, seq=self.seq, id1=0, id2=0, price=0, qty=0)
+        base.update(kw)
+        return Event(**base)
+
+    def new(self, symbol, side, qty, price=0, tif=0, order_id=None):
+        self.calls.append(("new", symbol, side, qty, price, tif))
+        evs = [self._ev(ACCEPTED, symbol=symbol, id1=order_id, price=price, qty=qty)]
+        if self.fill_every and self._n % self.fill_every == 0:
+            evs.append(
+                self._ev(
+                    TRADE,
+                    aux=side,
+                    symbol=symbol,
+                    id1=999,
+                    id2=order_id,
+                    price=price or 100,
+                    qty=qty,
+                )
+            )
+        elif tif == 1:  # IOC with nothing to hit: the venue cancels the remainder
+            evs.append(self._ev(CANCELLED, aux=1, symbol=symbol, id1=order_id, qty=qty))
+        return evs
+
+    def cancel(self, symbol, order_id):
+        self.calls.append(("cancel", symbol, order_id))
+        return [self._ev(CANCELLED, symbol=symbol, id1=order_id, qty=1)]
+
+    def replace(self, symbol, orig, qty, price, order_id=None):
+        self.calls.append(("replace", symbol, orig, qty, price))
+        return []
+
+
+def ctx_with_book(client, bids, asks, last=None):
+    book = L2Book(0, dict(bids), dict(asks), last)
+    return Context(client, {0: book}, threading.Lock(), 1, rate_limit=0)
+
+
+def test_account_bookkeeping_dedupes_and_marks():
+    a = Account(1)
+    from exchange_sdk.bots import OpenOrder
+
+    a.open_orders[5] = OpenOrder(5, 0, BUY, 100, 10)
+    t = Event(TRADE, 1, 0, 7, 5, 6, 100, 4)
+    assert a.apply(t) and not a.apply(t)  # second delivery (drop copy) is ignored
+    assert a.position[0] == 4 and a.cash[0] == -400 and a.open_orders[5].remaining == 6
+    assert a.pnl({0: 101.0}) == 4.0
+    a.apply(Event(TRADE, 1, 0, 8, 5, 9, 100, 6))
+    assert 5 not in a.open_orders and a.position[0] == 10
+
+
+def test_market_maker_quotes_both_sides_and_requotes_on_move():
+    c = FakeClient(7)
+    mm = MarketMaker(7, symbols=(0,), size=5, half_spread=2, levels=2)
+    ctx = ctx_with_book(c, {100: 5}, {102: 5})
+    mm.on_tick(ctx)
+    news = [k for k in c.calls if k[0] == "new"]
+    assert len(news) == 4 and {k[2] for k in news} == {BUY, SELL}
+    bids = sorted(k[4] for k in news if k[2] == BUY)
+    asks = sorted(k[4] for k in news if k[2] == SELL)
+    assert bids == [98, 99] and asks == [103, 104] and max(bids) < min(asks)
+    c.calls.clear()
+    mm.on_tick(ctx)  # unchanged mid: no churn
+    assert c.calls == []
+    ctx2 = ctx_with_book(c, {104: 5}, {106: 5})
+    ctx2.state = ctx.state
+    mm.on_tick(ctx2)
+    kinds = [k[0] for k in c.calls]
+    assert kinds.count("cancel") == 4 and kinds.count("new") == 4
+
+
+def test_market_maker_skews_when_long():
+    c = FakeClient(8)
+    mm = MarketMaker(8, symbols=(0,), size=5, half_spread=2, levels=1, max_pos=10)
+    ctx = ctx_with_book(c, {100: 5}, {102: 5})
+    ctx.state.position[0] = 10  # at max long: no more bids, ask skewed down
+    mm.on_tick(ctx)
+    news = [k for k in c.calls if k[0] == "new"]
+    assert all(k[2] == SELL for k in news) and news[0][4] < 103
+
+
+def test_noise_trader_is_marketable_and_bounded():
+    c = FakeClient(9)
+    nt = NoiseTrader(9, symbols=(0,), p=1.0, max_size=3, seed=1)
+    ctx = ctx_with_book(c, {100: 5}, {101: 5})
+    for _ in range(200):
+        nt.on_tick(ctx)
+    news = [k for k in c.calls if k[0] == "new"]
+    assert news and all(1 <= k[3] <= 3 for k in news)
+    ioc = [k for k in news if k[5] == 1]
+    assert all(k[4] in (100, 101) for k in ioc) and len(ioc) > len(news) // 2
+    assert len(ctx.open_orders) <= 21
+
+
+def test_momentum_enters_after_streak_and_flattens():
+    c = FakeClient(10, fill_every=1)
+    mo = Momentum(10, symbols=(0,), k=2, size=3)
+    for px in (100, 101, 102):
+        mo.on_tick(ctx := ctx_with_book(c, {px - 1: 5}, {px + 1: 5}, last=px))
+        ctx_state = ctx.state
+    # state is per Context here; use one shared Account across ticks instead
+    c = FakeClient(10, fill_every=1)
+    mo = Momentum(10, symbols=(0,), k=2, size=3)
+    shared = Account(10)
+    for px in (100, 101, 102):
+        ctx = ctx_with_book(c, {px - 1: 5}, {px + 1: 5}, last=px)
+        ctx.state = shared
+        mo.on_tick(ctx)
+    assert shared.position[0] == 3
+    ctx = ctx_with_book(c, {101: 5}, {103: 5}, last=101)  # streak breaks
+    ctx.state = shared
+    mo.on_tick(ctx)
+    assert shared.position[0] == 0
+    del ctx_state
+
+
+def test_rate_limit_blocks_excess_sends():
+    c = FakeClient(11)
+    ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=5)
+    sent = [bool(ctx.buy(0, 1, 10)) for _ in range(8)]
+    assert sent == [True] * 5 + [False] * 3

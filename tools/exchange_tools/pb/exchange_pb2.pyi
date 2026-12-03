@@ -130,3 +130,17 @@ class MarketDataBatch(_message.Message):
     updates: _containers.RepeatedCompositeFieldContainer[MarketDataUpdate]
     flags: int
     def __init__(self, updates: _Optional[_Iterable[_Union[MarketDataUpdate, _Mapping]]] = ..., flags: _Optional[int] = ...) -> None: ...
+
+class ExecutionRequest(_message.Message):
+    __slots__ = ("accounts",)
+    ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
+    accounts: _containers.RepeatedScalarFieldContainer[int]
+    def __init__(self, accounts: _Optional[_Iterable[int]] = ...) -> None: ...
+
+class ExecutionBatch(_message.Message):
+    __slots__ = ("events", "flags")
+    EVENTS_FIELD_NUMBER: _ClassVar[int]
+    FLAGS_FIELD_NUMBER: _ClassVar[int]
+    events: _containers.RepeatedCompositeFieldContainer[Event]
+    flags: int
+    def __init__(self, events: _Optional[_Iterable[_Union[Event, _Mapping]]] = ..., flags: _Optional[int] = ...) -> None: ...

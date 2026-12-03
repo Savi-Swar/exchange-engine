@@ -191,11 +191,10 @@ inline std::string utc_timestamp(int64_t unix_ms) {
   int64_t d = doy - (153 * mp + 2) / 5 + 1;
   int64_t m = mp < 10 ? mp + 3 : mp - 9;
   if (m <= 2) ++y;
-  char buf[32];
-  std::snprintf(buf, sizeof buf, "%04lld%02lld%02lld-%02lld:%02lld:%02lld.%03d",
-                static_cast<long long>(y), static_cast<long long>(m), static_cast<long long>(d),
-                static_cast<long long>(rem / 3600), static_cast<long long>(rem % 3600 / 60),
-                static_cast<long long>(rem % 60), ms);
+  char buf[128];  // generous so GCC can prove no truncation
+  std::snprintf(buf, sizeof buf, "%04lld%02d%02d-%02d:%02d:%02d.%03d", static_cast<long long>(y),
+                static_cast<int>(m), static_cast<int>(d), static_cast<int>(rem / 3600),
+                static_cast<int>(rem % 3600 / 60), static_cast<int>(rem % 60), ms);
   return buf;
 }
 

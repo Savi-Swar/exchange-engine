@@ -45,4 +45,5 @@ endif()
 
 if(EXCHANGE_BUILD_GRPC)
   add_subdirectory(src/server)
+  add_subdirectory(sdk/cpp)
 endif()

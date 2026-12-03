@@ -1,0 +1,245 @@
+"""gRPC client for a sharded exchange-engine venue.
+
+    c = ExchangeClient(["127.0.0.1:50051", "127.0.0.1:50052"], account=7)
+    events = c.new(symbol=0, side=BUY, qty=10, price=100)      # -> [Event(...)]
+    c.cancel(symbol=0, order_id=events[0].id1)
+    for e in c.executions():                                    # drop copy incl. resting fills
+        ...
+    for sym, upd in c.market_data([0, 1]):                      # (symbol, MarketDataUpdate)
+        ...
+
+Routing: symbol s lives on shard s % len(targets). Order ids are allocated as
+(account << 48) | n so they are unique per account across symbols and never
+collide with the FIX gateway's (0xFF00 | gateway_id) << 48 range.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+
+import grpc
+
+from exchange_sdk.pb import exchange_pb2 as pb
+from exchange_sdk.pb import exchange_pb2_grpc as rpc
+from exchange_sdk.wire import ACCEPTED, BUY, CANCELLED, GTC, IOC, REJECTED, REPLACED, SELL, TRADE
+
+__all__ = [
+    "ACCEPTED",
+    "BUY",
+    "CANCELLED",
+    "GTC",
+    "IOC",
+    "REJECTED",
+    "REPLACED",
+    "SELL",
+    "TRADE",
+    "Event",
+    "ExchangeClient",
+    "RouteError",
+]
+
+REJECT_TEXT = {
+    1: "unknown order",
+    2: "duplicate order id",
+    3: "bad quantity",
+    4: "bad price",
+    5: "price outside band",
+    6: "replace qty not above filled",
+    7: "unknown symbol",
+}
+CANCEL_TEXT = {0: "user", 1: "IOC remainder", 2: "market remainder", 3: "self-trade prevention"}
+
+
+@dataclass(slots=True, frozen=True)
+class Event:
+    type: int
+    aux: int
+    symbol: int
+    seq: int
+    id1: int
+    id2: int
+    price: int
+    qty: int
+
+    @classmethod
+    def from_proto(cls, e) -> Event:
+        return cls(e.type, e.aux, e.symbol, e.seq, e.id1, e.id2, e.price, e.qty)
+
+    def describe(self) -> str:
+        t = self.type
+        if t == ACCEPTED:
+            return f"accepted {self.id1} {self.qty}@{self.price or 'mkt'}"
+        if t == REJECTED:
+            return f"rejected {self.id1}: {REJECT_TEXT.get(self.aux, self.aux)}"
+        if t == TRADE:
+            return f"trade maker={self.id1} taker={self.id2} {self.qty}@{self.price}"
+        if t == CANCELLED:
+            return f"cancelled {self.id1} rem={self.qty} ({CANCEL_TEXT.get(self.aux, self.aux)})"
+        return f"replaced {self.id1}->{self.id2} {self.qty}@{self.price}"
+
+
+class RouteError(ValueError):
+    pass
+
+
+class ExchangeClient:
+    def __init__(self, targets: Iterable[str], account: int, timeout: float = 2.0):
+        self.targets = list(targets)
+        if not self.targets:
+            raise RouteError("need at least one shard target")
+        if not 0 < account < 0xFF00:
+            raise ValueError("account must be in 1..65279 (0xFF00+ is reserved for gateways)")
+        self.account = account
+        self.timeout = timeout
+        self._chans = [grpc.insecure_channel(t) for t in self.targets]
+        self._stubs = [rpc.ExchangeStub(ch) for ch in self._chans]
+        self._next = 0
+        self._lock = threading.Lock()
+
+    # -- ids -------------------------------------------------------------
+    def next_id(self) -> int:
+        with self._lock:
+            self._next += 1
+            return (self.account << 48) | self._next
+
+    def shard_of(self, symbol: int) -> int:
+        return symbol % len(self._stubs)
+
+    # -- order entry -----------------------------------------------------
+    def _submit(self, req: pb.OrderRequest) -> list[Event]:
+        stub = self._stubs[self.shard_of(req.symbol)]
+        resp = stub.Submit(req, timeout=self.timeout)
+        return [Event.from_proto(e) for e in resp.events]
+
+    def new(
+        self,
+        symbol: int,
+        side: int,
+        qty: int,
+        price: int = 0,
+        tif: int = GTC,
+        order_id: int | None = None,
+    ) -> list[Event]:
+        """Limit (price > 0) or market (price == 0) order. Returns the events it caused."""
+        oid = self.next_id() if order_id is None else order_id
+        return self._submit(
+            pb.OrderRequest(
+                kind=0,
+                side=side,
+                tif=tif,
+                symbol=symbol,
+                order_id=oid,
+                account=self.account,
+                price=price,
+                qty=qty,
+            )
+        )
+
+    def cancel(self, symbol: int, order_id: int) -> list[Event]:
+        return self._submit(pb.OrderRequest(kind=1, symbol=symbol, order_id=order_id))
+
+    def replace(
+        self, symbol: int, orig_order_id: int, qty: int, price: int, order_id: int | None = None
+    ) -> list[Event]:
+        """qty is the new TOTAL quantity (filled + remaining). Returns events; the new id is
+        events[0].id2 on success."""
+        oid = self.next_id() if order_id is None else order_id
+        return self._submit(
+            pb.OrderRequest(
+                kind=2,
+                symbol=symbol,
+                order_id=oid,
+                orig_order_id=orig_order_id,
+                price=price,
+                qty=qty,
+            )
+        )
+
+    # -- info ------------------------------------------------------------
+    def info(self, shard: int = 0) -> dict:
+        r = self._stubs[shard].Info(pb.InfoRequest(), timeout=self.timeout)
+        return {
+            "shard": r.shard,
+            "shards": r.shards,
+            "symbols": r.symbols,
+            "messages": r.messages,
+            "events": r.events,
+            "last_seq": r.last_seq,
+        }
+
+    # -- streams ---------------------------------------------------------
+    def executions(
+        self,
+        shard: int | None = None,
+        accounts: Iterable[int] | None = None,
+        cancel_holder: list | None = None,
+    ) -> Iterator[Event]:
+        """Drop copy for this account (default) on one shard (default: all shards, merged by
+        a thread per shard). Pass cancel_holder=[] to get the stream call objects for cancel()."""
+        accts = [self.account] if accounts is None else list(accounts)
+        shards = range(len(self._stubs)) if shard is None else [shard]
+        if len(list(shards)) == 1:
+            s = next(iter(shards))
+            call = self._stubs[s].SubscribeExecutions(pb.ExecutionRequest(accounts=accts))
+            if cancel_holder is not None:
+                cancel_holder.append(call)
+            for batch in call:
+                yield from (Event.from_proto(e) for e in batch.events)
+            return
+        yield from _merge(self, shards, accts, cancel_holder)
+
+    def market_data(
+        self,
+        symbols: Iterable[int] = (),
+        depth: int = 10,
+        shard: int = 0,
+        cancel_holder: list | None = None,
+    ):
+        """Yield (symbol, type, side, price, qty, seq) tuples from one shard's feed."""
+        call = self._stubs[shard].SubscribeMarketData(
+            pb.MarketDataRequest(symbols=list(symbols), depth=depth)
+        )
+        if cancel_holder is not None:
+            cancel_holder.append(call)
+        for batch in call:
+            for u in batch.updates:
+                yield (u.symbol, u.type, u.side, u.price, u.qty, u.seq)
+            if batch.flags & 1:
+                raise RuntimeError("market data subscriber dropped as too slow")
+
+    def close(self) -> None:
+        for ch in self._chans:
+            ch.close()
+
+
+def _merge(client: ExchangeClient, shards, accts, cancel_holder) -> Iterator[Event]:
+    import queue
+
+    q: queue.Queue = queue.Queue()
+    calls = []
+
+    def pump(s):
+        call = client._stubs[s].SubscribeExecutions(pb.ExecutionRequest(accounts=accts))
+        calls.append(call)
+        try:
+            for batch in call:
+                for e in batch.events:
+                    q.put(Event.from_proto(e))
+        except grpc.RpcError:
+            pass
+        q.put(None)
+
+    threads = [threading.Thread(target=pump, args=(s,), daemon=True) for s in shards]
+    for t in threads:
+        t.start()
+    if cancel_holder is not None:
+        cancel_holder.extend(calls)
+    live = len(threads)
+    while live:
+        item = q.get()
+        if item is None:
+            live -= 1
+            continue
+        yield item
