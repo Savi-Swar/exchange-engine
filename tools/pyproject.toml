@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0",
     "matplotlib>=3.9",
+    "websockets>=17.4",
 ]
 
 [project.scripts]
@@ -13,6 +14,7 @@ gen-flow = "exchange_tools.gen_flow:main"
 refbook = "exchange_tools.refbook:main"
 bench = "exchange_tools.bench:main"
 e2e = "exchange_tools.e2e:main"
+lobster = "exchange_tools.lobster:main"
 
 [dependency-groups]
 dev = [

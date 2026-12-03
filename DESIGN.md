@@ -174,10 +174,18 @@ measurement is repeated and the spread is reported.
   cancels, 5% replaces, 2% market orders, the rest limit orders of which 8%
   price through the spread and 5% are IOC; about 11% of orders trade. This is
   flagged in the README as synthetic.
-- **Target: real order flow.** LOBSTER sample files (NASDAQ ITCH reconstruction,
-  free samples for a few symbols and days) or a Binance L3 capture. The replay
-  tool reads a common binary format; a converter per source is the only
-  per-source code. Real flow is the February milestone.
+- **Real order flow (landed 2026-12-03):** the LOBSTER AMZN 2012-06-21 level-10
+  sample (NASDAQ ITCH reconstruction, 269,748 messages, one trading day),
+  converted by `tools/exchange_tools/lobster.py`: new limit orders map 1:1;
+  partial cancels become same-price qty-down replaces (queue position kept);
+  deletes become cancels; visible executions become IOC takers from the
+  opposite side at the execution price, so price-time priority decides which
+  resting order fills; hidden executions are skipped. The book is seeded from
+  the first snapshot row. Cancels of pre-09:30 orders (2.3%) are dropped at
+  conversion and 1.9% of the remaining cancels hit orders the engine already
+  filled where its queue diverged from NASDAQ's; both are reported. The
+  replay tool reads the same binary format as the synthetic flow, so one
+  converter per source is the only per-source code. See `data/README.md`.
 
 ### 5.3 Measurements
 

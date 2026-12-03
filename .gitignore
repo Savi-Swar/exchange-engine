@@ -34,3 +34,7 @@ fixtures/*.events
 .DS_Store
 .idea/
 .vscode/
+
+# real order-flow data (see data/README.md)
+data/*
+!data/README.md
