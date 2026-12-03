@@ -1,0 +1,62 @@
+{
+  "timestamp_utc": "2026-12-03T04:45:57+00:00",
+  "commit": "8aa68d3",
+  "machine": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.16",
+    "load_avg_1m": 6.8,
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memory_gb": 16
+  },
+  "repeat": 10,
+  "input": {
+    "name": "flow_1m_1sym.bin",
+    "bytes": 48000000,
+    "messages": 1000000,
+    "sha256": "0d4dd53b848fd6c8d9bd46dc395e3d674ad49804f184cb91a81074ede5071b72",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)",
+    "symbols": 1
+  },
+  "books": {
+    "fast": {
+      "runs": 10,
+      "msgs_per_sec_median": 13335594.5,
+      "msgs_per_sec_min": 12180089,
+      "msgs_per_sec_max": 14943253,
+      "msgs_per_sec_spread_pct": 20.720216110350385,
+      "msgs_per_sec_cv_pct": 6.37696516269685,
+      "events": 1188324,
+      "trades": 153086,
+      "timer_overhead_ns": 0,
+      "clock_resolution_ns": 41,
+      "warmup_runs": 1,
+      "latency_sampled": true,
+      "mean_ns_from_throughput": 121.61386709416374,
+      "p50_ns_median": 42.0,
+      "p50_ns_min": 42,
+      "p50_ns_max": 42,
+      "p90_ns_median": 208.0,
+      "p90_ns_min": 160,
+      "p90_ns_max": 288,
+      "p99_ns_median": 472.0,
+      "p99_ns_min": 416,
+      "p99_ns_max": 608,
+      "p999_ns_median": 896.0,
+      "p999_ns_min": 736,
+      "p999_ns_max": 1280,
+      "max_ns_median": 4102312.5,
+      "max_ns_min": 3679458,
+      "max_ns_max": 6462500,
+      "mean_ns_median": 94.6,
+      "mean_ns_min": 81.6,
+      "mean_ns_max": 120.9
+    }
+  },
+  "determinism": {
+    "fast": {
+      "sha256": "894b72fe402e7b60990221f1cdc1852733081e8c68f87594e7fa5babdda31c3e",
+      "identical": true
+    }
+  }
+}

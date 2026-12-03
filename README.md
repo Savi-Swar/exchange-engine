@@ -37,14 +37,14 @@ quick runs between those builds reached 17 to 18M msgs/s on the fast book with
 a ±6% spread, which will be re-measured and recorded on an idle machine.
 
 <!-- bench:start -->
-Measured 2026-12-03 at commit `ee859d8` on Apple M4 (10 cores, 16 GB), macOS-27.2.1-arm64-arm-64bit. Release build (`-O3`), single thread, one shard.
+Measured 2026-12-03 at commit `8aa68d3` on Apple M4 (10 cores, 16 GB), macOS-27.2.1-arm64-arm-64bit. Release build (`-O3`), single thread, one shard. 1-minute load average at start: 5.1.
 
 Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Poisson flow (tools/exchange_tools/gen_flow.py)**. Each number is the median of 10 back-to-back runs; the noise floor is the spread (max minus min) of those runs.
 
 | Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max | Trades/run | Replay identical |
 |---|---|---|---|---|---|---|---|---|---|
-| fast | 1,027,554 | ±31.4% (633,823 to 1,279,790) | 1.20 µs | 208 ns | 864 ns | 1.82 µs | 78224.31 µs | 152,346 | yes (`1d0effd5da97`) |
-| map | 554,698 | ±69.7% (320,456 to 1,094,074) | 1.89 µs | 248 ns | 1.12 µs | 11.52 µs | 78596.00 µs | 152,346 | yes (`1d0effd5da97`) |
+| fast | 10,524,679 | ±48.4% (7,288,645 to 17,480,849) | 123 ns | 42 ns | 576 ns | 1.41 µs | 1083.98 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| map | 7,699,656 | ±46.2% (3,781,429 to 10,889,856) | 170 ns | 80 ns | 672 ns | 1.92 µs | 1881.54 µs | 152,346 | yes (`bc404ce9c6a5`) |
 
 Mean is total run time divided by messages (no per-message timer). The percentiles are `steady_clock` around each `apply()` call in the same process, from separate runs so the timer does not slow the throughput loop. \* The clock ticks every 41 ns on this machine, so a p50 at or below one tick means the median message is faster than the clock can resolve; p99 and above are well over one tick and are real. Histogram resolution is 6.25% (16 sub-buckets per power of two). The max is scheduler preemption: macOS, no core isolation.
 <!-- bench:end -->
@@ -57,8 +57,27 @@ shard's admitted input log is replayed through the single-threaded `replay`
 tool and must reproduce the shard's event log byte for byte.
 
 <!-- e2e:start -->
-Not yet measured on an idle machine.
+Measured 2026-12-03 at commit `8aa68d3` on Apple M4 (10 cores), macOS-27.2.1-arm64-arm-64bit. Load average at start: 18.9. **Above the 10 cores: other work was running; lower bound only.**
+
+3 shard process(es) and the load generator on the same machine, localhost TCP, gRPC unary RPCs, one client thread per symbol (24 symbols). Input `flow_600k_24sym.bin`, **synthetic Poisson flow (tools/exchange_tools/gen_flow.py)**. Median of 3 run(s); shards restart between runs. RTT is request-to-response; response time is measured from the intended (paced) send time, so it includes queueing when the offered rate is not met.
+
+| Server | Shards | Offered (msgs/s) | Achieved | RTT p50 | RTT p99 | RTT p99.9 | RTT max | Response p99 | Errors | Rejects | Shard logs reproduced by replay |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| matching engine | 3 | 150,000 | 34,467 | 589.82 µs | 2097.15 µs | 11010.05 µs | 93629.46 µs | 12884901.89 µs | 0 | 0 | 9/9 |
+| echo (gRPC only, no matching) | 3 | 150,000 | 39,787 | 524.29 µs | 1769.47 µs | 8126.46 µs | 78865.50 µs | 10737418.24 µs | 0 | 0 | n/a |
+
+The echo row is the same server with `--echo`: the request is acknowledged without touching the engine or the logs, so it is the cost of gRPC, TCP loopback and the client threads alone. The difference between the rows is what matching plus the mutex plus the log append cost end to end.
 <!-- e2e:end -->
+
+The "load average at start" in the table above was sampled by an earlier
+version of the runner *after* the run, so it mostly measures the run itself
+(27 processes and threads of our own); `uptime` immediately before it showed
+4.6. The runner now samples before starting the shards. The synchronous unary
+client is concurrency-bound: 24 threads with one request in flight each cannot
+offer more than about 24 / RTT, roughly 40k msgs/s, which is why both rows
+achieve far less than the 150k offered. The bidi-stream mode and an async
+client are the next measurements; the per-shard target of 50k msgs/s at p99
+under 1 ms is not yet demonstrated.
 
 ### Kubernetes (kind, local)
 

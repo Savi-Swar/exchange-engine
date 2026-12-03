@@ -235,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--targets", help="comma-separated; skip launching shards (e.g. a kind cluster)"
     )
+    ap.add_argument("--with-echo", action="store_true", help="also run the echo reference")
     ap.add_argument(
         "--results-dir",
         type=Path,
@@ -275,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
                 runs.append({"loadgen": lg, "shard_logs": logs})
         return runs
 
+    machine = machine_info()  # sample load BEFORE our own shards and client threads add to it
     runs = do_runs(echo=False)
     summary = summarize(runs)
     echo_runs = do_runs(echo=True) if a.with_echo and not a.targets else []
@@ -282,7 +284,7 @@ def main(argv: list[str] | None = None) -> int:
     result = {
         "timestamp_utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "commit": git_commit(repo),
-        "machine": machine_info(),
+        "machine": machine,
         "shards": a.shards,
         "symbols": a.symbols,
         "mode": a.mode,
