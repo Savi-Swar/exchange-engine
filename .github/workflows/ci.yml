@@ -124,5 +124,8 @@ jobs:
       - name: Chaos smoke (3 replicas, 3 leader kills, no lost acknowledged orders)
         working-directory: sdk/python
         run: uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --out /tmp/chaos.json && python3 -c "import json; print(json.dumps(json.load(open('/tmp/chaos.json'))['check']))"
+      - name: Auction service (timeouts, circuit breaker, pacing, log replay)
+        working-directory: tools
+        run: uv run pytest -q tests/test_auction_service.py
       - name: Docker image builds
         run: docker build -t exchange-engine:ci .

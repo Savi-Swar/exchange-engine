@@ -6,13 +6,21 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
+# Build-time knobs: scripts/ci-local.sh turns tests and -Werror on to reproduce
+# the Linux GCC CI jobs; the shipped image keeps them off.
+ARG EXCHANGE_WERROR=OFF
+ARG EXCHANGE_BUILD_TESTS=OFF
+ARG JOBS=2
 COPY CMakeLists.txt .
 COPY proto proto
 COPY src src
 COPY sdk/cpp sdk/cpp
+COPY tests tests
+COPY fixtures fixtures
 RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-      -DEXCHANGE_BUILD_TESTS=OFF -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_WERROR=OFF \
-    && cmake --build build --target exchange_server replay
+      -DEXCHANGE_BUILD_TESTS=${EXCHANGE_BUILD_TESTS} -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_WERROR=${EXCHANGE_WERROR} \
+    && if [ "${EXCHANGE_BUILD_TESTS}" = "ON" ]; then cmake --build build -j${JOBS}; \
+       else cmake --build build -j${JOBS} --target exchange_server replay; fi
 
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \

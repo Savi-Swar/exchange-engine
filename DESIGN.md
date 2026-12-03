@@ -417,3 +417,49 @@ that (27% of advertiser-days within 1%, 38% mean deviation).
   misses by up to 7% and no controller can fix that (bid shading would). The
   controller needs at least 200 steps per day; at 20 steps per day the mean
   deviation is 1.3%. Both are shown by `pacing_sim` and stated in the README.
+
+## 11. Auction service (as built)
+
+`auction_server` is the real-time-bidding exchange the roadmap's last column
+asks for: OpenRTB-shaped requests (`proto/auction.proto`: an impression with a
+placement, a floor and a size; a `tmax`), demand-side bidders behind a `Bidder`
+gRPC service, second-price clearing with budget pacing (section 10).
+
+- **Fan-out under one deadline.** Each auction issues one `Bid` call per
+  registered bidder through the gRPC callback API with the deadline set to
+  `tmax`, then waits on a condition variable until every call completed or the
+  deadline passed. gRPC fails the late calls with `DEADLINE_EXCEEDED` itself;
+  anything still in flight at collection time is cancelled and counted as a
+  timeout; a late answer finds its memory alive (the fan-out state is shared)
+  and is discarded. A publisher therefore always gets an answer within `tmax`
+  plus the auction itself, whatever the slowest bidder does.
+- **Circuit breaker.** `--breaker-failures` consecutive timeouts or errors
+  open a bidder's breaker for `--breaker-ms`; while open the bidder is skipped
+  (counted as `skipped_open`), and when the window ends one probe call goes
+  through: success closes the breaker, failure reopens it. A bidder with a dead
+  backend costs the exchange one `tmax` per breaker window instead of one per
+  auction. A bidder's TCP connection setup counts against its first `tmax`, so
+  the exchange starts connecting at registration.
+- **Deterministic core, non-deterministic edge.** Arrival order of bids is not
+  reproducible, so the bids that arrived in time are sorted by advertiser (then
+  price) before the auction, which runs under one mutex together with the local
+  synthetic bidders' draws, the day rollover and the log append. The log holds,
+  per auction, exactly the bids the auction saw and its outcome; `auction_loadgen
+  --verify-log` replays it through a fresh `Auctioneer` and reports `identical`
+  or `DIFFERENT`. The network layer decides *which* bids compete; the auction
+  itself is a pure function of them. Same split as the matching engine's
+  input log and event log.
+- **Three throughput numbers, kept apart.** `auction_loadgen --inproc K` is the
+  core alone (the roadmap's 1M auctions/s is a core and sharding number: one
+  `Auctioneer` per shard, no shared state between shards); `--local-bidders N`
+  on the server is the exchange with the gRPC front end but no bidder round
+  trip; real `bidder_sim` processes add the round trip and `tmax`. Only the
+  first two are bounded by this machine; the third is bounded by the bidders'
+  latency and the loadgen's thread count (a synchronous loadgen thread blocks
+  for `tmax` whenever a bidder times out, so `--threads` must exceed rate x
+  `tmax`). All three are measured on a quiet machine only; the smoke numbers in
+  the README are labelled as such.
+- **Not built.** No OpenRTB JSON over HTTP (the protobuf schema mirrors the
+  fields the auction needs), no creative or user-matching logic, no
+  multi-slot requests, no exchange-side bid shading, fixed bidder set per
+  process apart from `RegisterBidder`.

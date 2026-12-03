@@ -39,6 +39,25 @@ target_link_libraries(exchange_proto PUBLIC gRPC::grpc++ protobuf::libprotobuf)
 # Generated code is not ours to keep warning-clean.
 target_compile_options(exchange_proto PRIVATE -w)
 
+# Auction service proto (separate service, same toolchain).
+set(AUCTION_PROTO_SRC ${CMAKE_SOURCE_DIR}/proto/auction.proto)
+set(AUCTION_GEN_SRCS ${GEN_DIR}/auction.pb.cc ${GEN_DIR}/auction.grpc.pb.cc)
+set(AUCTION_GEN_HDRS ${GEN_DIR}/auction.pb.h ${GEN_DIR}/auction.grpc.pb.h)
+add_custom_command(
+  OUTPUT ${AUCTION_GEN_SRCS} ${AUCTION_GEN_HDRS}
+  COMMAND ${PROTOC}
+          --proto_path=${CMAKE_SOURCE_DIR}/proto
+          --cpp_out=${GEN_DIR}
+          --grpc_out=${GEN_DIR}
+          --plugin=protoc-gen-grpc=${GRPC_PLUGIN}
+          ${AUCTION_PROTO_SRC}
+  DEPENDS ${AUCTION_PROTO_SRC}
+  COMMENT "protoc auction.proto")
+add_library(auction_proto STATIC ${AUCTION_GEN_SRCS})
+target_include_directories(auction_proto SYSTEM PUBLIC ${GEN_DIR})
+target_link_libraries(auction_proto PUBLIC gRPC::grpc++ protobuf::libprotobuf)
+target_compile_options(auction_proto PRIVATE -w)
+
 add_executable(exchange_server server_main.cpp)
 target_link_libraries(exchange_server PRIVATE exchange raft exchange_proto gRPC::grpc++_reflection Threads::Threads)
 
@@ -47,3 +66,13 @@ target_link_libraries(loadgen PRIVATE exchange exchange_proto Threads::Threads)
 
 add_executable(fix_gateway fix_gateway_main.cpp)
 target_link_libraries(fix_gateway PRIVATE exchange exchange_proto Threads::Threads)
+
+# Auction service: exchange, reference bidder, load generator, log replay.
+add_executable(auction_server ${CMAKE_SOURCE_DIR}/src/auction/auction_server_main.cpp)
+target_link_libraries(auction_server PRIVATE auction auction_proto gRPC::grpc++_reflection Threads::Threads)
+
+add_executable(bidder_sim ${CMAKE_SOURCE_DIR}/src/auction/bidder_sim_main.cpp)
+target_link_libraries(bidder_sim PRIVATE auction_proto Threads::Threads)
+
+add_executable(auction_loadgen ${CMAKE_SOURCE_DIR}/src/auction/auction_loadgen_main.cpp)
+target_link_libraries(auction_loadgen PRIVATE auction auction_proto exchange Threads::Threads)

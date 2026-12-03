@@ -118,6 +118,24 @@ the smallest budget is worth 5 impressions and the worst miss is 5.2%), and the
 controller needs about 200 steps per day (at 20 steps the mean deviation is
 1.3%). Method and the controller design: [DESIGN.md](DESIGN.md) section 10.
 
+### Auction service (real-time bidding)
+
+`auction_server` fans each impression out to registered bidders under one
+deadline (`tmax`), excludes bidders that miss it, opens a circuit breaker on a
+bidder after 5 consecutive misses, runs the second-price auction with budget
+pacing and logs the bids it saw; `auction_loadgen --verify-log` replays the log
+and must print `identical`. Smoke run 2026-12-03 (not a benchmark: load 3.0,
+2 loadgen threads, laptop): 3 `bidder_sim` processes (normal, 80 ms delay
+against a 50 ms `tmax`, 50% hang), 500 auctions at an offered 200/s: 500 ok,
+0 errors, 82.8% sold, the late bidder answered 0 of 11 probes and was skipped
+for 489 auctions with its breaker open, the hanging bidder timed out 51 of 107
+requests, RTT p50 0.75 ms / p99 56.6 ms (the p99 is the deadline: an auction
+with a timing-out bidder takes `tmax`), log replay 500/500 identical. The
+integration test (`tools/tests/test_auction_service.py`) asserts the timeout,
+breaker, budget-cap and replay behaviour in CI. Throughput numbers (core alone,
+exchange with local bidders, exchange with remote bidders) wait for a quiet
+machine; design and limits: [DESIGN.md](DESIGN.md) section 11.
+
 ## How to run
 
 ```bash

@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package auction.v1;
+
+// Real-time bidding exchange, OpenRTB-shaped but not the full spec: a publisher
+// sends one impression, the exchange asks every registered bidder for a price
+// in parallel under a deadline, runs a second-price auction with reserve and
+// budget pacing, and answers with the winner and the clearing price.
+service Auction {
+  // One impression in, the auction result out. Bidders that miss `tmax_ms`
+  // are excluded from this auction and counted; the publisher's deadline is
+  // tmax plus the auction itself (microseconds).
+  rpc RunAuction(AuctionRequest) returns (AuctionResponse);
+  // Register a bidder endpoint for an advertiser with a daily budget. Bidders
+  // can also be given on the command line.
+  rpc RegisterBidder(RegisterRequest) returns (RegisterResponse);
+  // Counters per bidder and for the exchange: requests, bids, timeouts, wins,
+  // spend, pacing multiplier, circuit breaker state.
+  rpc Stats(StatsRequest) returns (StatsResponse);
+}
+
+// Implemented by bidders (demand-side platforms). `bidder_sim` is the reference.
+service Bidder {
+  rpc Bid(BidRequest) returns (BidResponse);
+}
+
+message Imp {
+  string tagid = 1;           // placement id on the publisher's site
+  int64 bidfloor_micros = 2;  // reserve price for this impression
+  uint32 w = 3;
+  uint32 h = 4;
+}
+
+message AuctionRequest {
+  string id = 1;              // publisher's request id, echoed
+  Imp imp = 2;
+  string site_domain = 3;
+  string user_id = 4;
+  uint32 tmax_ms = 5;         // per-bidder deadline; 0 = server default
+  uint64 client_tag = 6;      // echoed back unchanged (load generator timestamp)
+}
+
+message AuctionResponse {
+  string id = 1;
+  bool sold = 2;
+  uint32 winner = 3;               // advertiser id
+  int64 clearing_price_micros = 4; // max(second bid, reserve)
+  int64 winning_bid_micros = 5;
+  uint32 bidders_asked = 6;
+  uint32 bids_received = 7;        // priced bids that arrived in time
+  uint32 bids_timed_out = 8;
+  uint32 admitted = 9;             // bids that passed pacing and budget
+  uint64 seq = 10;                 // auction sequence number in the exchange log
+  uint64 client_tag = 11;
+}
+
+message BidRequest {
+  string id = 1;
+  Imp imp = 2;
+  string site_domain = 3;
+  string user_id = 4;
+  uint32 tmax_ms = 5;
+  uint32 advertiser = 6;      // whom the exchange is asking
+}
+
+message BidResponse {
+  string id = 1;
+  int64 price_micros = 2;     // 0 = no bid
+  string creative_id = 3;
+}
+
+message RegisterRequest {
+  string address = 1;             // host:port of a Bidder service
+  uint32 advertiser = 2;          // 0 = assign the next id
+  int64 daily_budget_micros = 3;
+}
+
+message RegisterResponse {
+  uint32 advertiser = 1;
+}
+
+message StatsRequest {}
+
+message BidderStats {
+  uint32 advertiser = 1;
+  string address = 2;
+  uint64 requests = 3;
+  uint64 bids = 4;
+  uint64 timeouts = 5;
+  uint64 errors = 6;
+  uint64 skipped_open = 7;   // auctions skipped while the circuit breaker was open
+  uint64 wins = 8;
+  int64 spent_micros = 9;    // today
+  int64 daily_budget_micros = 10;
+  uint32 pacing_bp = 11;
+  bool circuit_open = 12;
+}
+
+message StatsResponse {
+  uint64 auctions = 1;
+  uint64 sold = 2;
+  int64 revenue_micros = 3;
+  uint64 day = 4;            // day index (auctions / auctions_per_day)
+  uint32 tmax_ms = 5;
+  repeated BidderStats bidders = 6;
+}
