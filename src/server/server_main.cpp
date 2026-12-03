@@ -14,6 +14,9 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <memory>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -23,6 +26,8 @@
 
 #include "exchange.grpc.pb.h"
 #include "exchange/engine.h"
+#include "exchange/market_data.h"
+#include "exchange/md_udp.h"
 
 using namespace exchange;
 namespace xv1 = exchange::v1;
@@ -37,12 +42,14 @@ struct Args {
   std::string log_dir;
   std::string book = "fast";
   bool echo = false;  // reference mode: no matching, just echo the tag
+  std::string md_udp;  // host:port (unicast or multicast group) for the UDP feed
+  size_t md_queue_max = 4096;  // batches buffered per gRPC subscriber before drop
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: exchange_server [--port P] [--shard I] [--shards N] [--symbols K] "
-               "[--log-dir DIR] [--book fast|map] [--echo]\n");
+               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT]\n");
   std::exit(2);
 }
 
@@ -68,6 +75,8 @@ Args parse(int argc, char** argv) {
       a.book = next();
     else if (s == "--echo")
       a.echo = true;
+    else if (s == "--md-udp")
+      a.md_udp = next();
     else
       usage();
   }
@@ -132,10 +141,28 @@ class Logs {
   FILE* events_ = nullptr;
 };
 
+// One gRPC market-data subscriber: a bounded queue of batches fed by the
+// matching thread and drained by the stream's handler thread.
+struct MdSubscriber {
+  std::mutex mu;
+  std::condition_variable cv;
+  std::deque<std::vector<MdUpdate>> queue;
+  std::vector<bool> wants;  // per symbol
+  bool dropped = false;
+  bool closed = false;
+};
+
 template <class Eng>
 class Service final : public xv1::Exchange::Service {
  public:
-  Service(const Args& a) : args_(a), engine_(a.symbols), logs_(a.log_dir) {}
+  Service(const Args& a) : args_(a), engine_(a.symbols), logs_(a.log_dir), md_(a.symbols) {
+    if (!a.md_udp.empty()) {
+      auto c = a.md_udp.find(':');
+      if (c != std::string::npos)
+        udp_ = std::make_unique<UdpPublisher>(a.md_udp.substr(0, c),
+                                              std::atoi(a.md_udp.c_str() + c + 1));
+    }
+  }
 
   grpc::Status Submit(grpc::ServerContext*, const xv1::OrderRequest* req,
                       xv1::OrderResponse* resp) override {
@@ -167,6 +194,59 @@ class Service final : public xv1::Exchange::Service {
     return grpc::Status::OK;
   }
 
+  grpc::Status SubscribeMarketData(grpc::ServerContext* ctx, const xv1::MarketDataRequest* req,
+                                   grpc::ServerWriter<xv1::MarketDataBatch>* writer) override {
+    auto sub = std::make_shared<MdSubscriber>();
+    sub->wants.assign(args_.symbols, req->symbols_size() == 0);
+    for (uint32_t s : req->symbols())
+      if (s < args_.symbols) sub->wants[s] = true;
+    size_t depth = req->depth() ? req->depth() : 10;
+    // Snapshot under the engine lock, then register so no update is missed.
+    xv1::MarketDataBatch snap;
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      std::vector<MdUpdate> v;
+      for (SymbolId s = 0; s < args_.symbols; ++s)
+        if (sub->wants[s]) md_.snapshot(s, depth, v);
+      for (const MdUpdate& u : v) md_to_proto(u, snap.add_updates());
+      std::lock_guard<std::mutex> g2(subs_mu_);
+      subs_.push_back(sub);
+    }
+    bool ok = writer->Write(snap);
+    while (ok && !ctx->IsCancelled()) {
+      std::vector<MdUpdate> batch;
+      bool dropped;
+      {
+        std::unique_lock<std::mutex> lk(sub->mu);
+        sub->cv.wait_for(lk, std::chrono::milliseconds(200),
+                         [&] { return !sub->queue.empty() || sub->dropped; });
+        dropped = sub->dropped;
+        if (!sub->queue.empty()) {
+          batch = std::move(sub->queue.front());
+          sub->queue.pop_front();
+        }
+      }
+      if (batch.empty() && !dropped) {
+        xv1::MarketDataBatch hb;
+        auto* u = hb.add_updates();
+        u->set_type(static_cast<uint32_t>(MdType::Heartbeat));
+        ok = writer->Write(hb);
+        continue;
+      }
+      xv1::MarketDataBatch out;
+      for (const MdUpdate& u : batch) md_to_proto(u, out.add_updates());
+      if (dropped) out.set_flags(1);
+      ok = writer->Write(out);
+      if (dropped) break;
+    }
+    {
+      std::lock_guard<std::mutex> g(subs_mu_);
+      sub->closed = true;
+      std::erase(subs_, sub);
+    }
+    return grpc::Status::OK;
+  }
+
   void flush() {
     std::lock_guard<std::mutex> g(mu_);
     logs_.flush();
@@ -189,9 +269,39 @@ class Service final : public xv1::Exchange::Service {
     logs_.write(m, sink_.events.data(), sink_.events.size());
     ++messages_;
     events_ += sink_.events.size();
+    md_upd_.clear();
+    md_.on_events(m, sink_.events.data(), sink_.events.size(), md_upd_);
+    if (!md_upd_.empty()) publish_md(m.symbol);
     resp->mutable_events()->Reserve(static_cast<int>(sink_.events.size()));
     for (const Event& e : sink_.events) to_proto(e, resp->add_events());
     resp->set_client_tag(req.client_tag());
+  }
+
+  // Called under mu_: UDP send (ordered by the engine mutex) and gRPC fan-out.
+  void publish_md(SymbolId sym) {
+    if (udp_) udp_->publish(md_upd_);
+    std::lock_guard<std::mutex> g(subs_mu_);
+    for (auto& sub : subs_) {
+      if (sym >= sub->wants.size() || !sub->wants[sym]) continue;
+      std::lock_guard<std::mutex> lk(sub->mu);
+      if (sub->dropped) continue;
+      if (sub->queue.size() >= args_.md_queue_max) {
+        sub->dropped = true;
+        sub->queue.clear();
+      } else {
+        sub->queue.push_back(md_upd_);
+      }
+      sub->cv.notify_one();
+    }
+  }
+
+  static void md_to_proto(const MdUpdate& u, xv1::MarketDataUpdate* out) {
+    out->set_type(static_cast<uint32_t>(u.type));
+    out->set_side(u.side);
+    out->set_symbol(u.symbol);
+    out->set_seq(u.seq);
+    out->set_price(u.price);
+    out->set_qty(u.qty);
   }
 
   Args args_;
@@ -201,6 +311,11 @@ class Service final : public xv1::Exchange::Service {
   Logs logs_;
   uint64_t messages_ = 0;
   uint64_t events_ = 0;
+  MarketDataBuilder md_;
+  std::vector<MdUpdate> md_upd_;
+  std::unique_ptr<UdpPublisher> udp_;
+  std::mutex subs_mu_;
+  std::vector<std::shared_ptr<MdSubscriber>> subs_;
 };
 
 std::atomic<bool> g_stop{false};

@@ -10,6 +10,10 @@ service Exchange {
   rpc SubmitStream(stream OrderRequest) returns (stream OrderResponse);
   // Shard identity and counters, for health checks and the load generator.
   rpc Info(InfoRequest) returns (InfoResponse);
+  // Market data: a snapshot of the requested symbols, then live level-2 deltas
+  // and trade ticks. Slow subscribers are disconnected rather than buffered
+  // without bound (flags = 1 on the last batch sent).
+  rpc SubscribeMarketData(MarketDataRequest) returns (stream MarketDataBatch);
 }
 
 message OrderRequest {
@@ -53,4 +57,23 @@ message InfoResponse {
   uint64 messages = 4;
   uint64 events = 5;
   uint64 last_seq = 6;
+}
+
+message MarketDataRequest {
+  repeated uint32 symbols = 1;  // empty = all symbols on this shard
+  uint32 depth = 2;             // snapshot depth per side (default 10)
+}
+
+message MarketDataUpdate {
+  uint32 type = 1;    // 0 level, 1 trade, 2 snapshot level, 3 heartbeat
+  uint32 side = 2;    // level: Side; trade: aggressor side
+  uint32 symbol = 3;
+  uint64 seq = 4;     // engine event sequence that produced this update
+  int64 price = 5;
+  int64 qty = 6;      // level: new total (0 = removed); trade: size
+}
+
+message MarketDataBatch {
+  repeated MarketDataUpdate updates = 1;
+  uint32 flags = 2;  // 1 = subscriber was too slow and is being dropped
 }

@@ -116,6 +116,20 @@ cd tools && uv run gen-flow ../bench/flow_600k_24sym.bin -n 600000 -k 24 -s 3
 uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols 24 --rate 150000 --with-echo
 ```
 
+Market data (L2 deltas, trade ticks, snapshots) over UDP and a gRPC server stream:
+
+```bash
+./build/src/server/exchange_server --port 50051 --shard 0 --shards 1 --symbols 4 --log-dir /tmp/s0 --md-udp 127.0.0.1:30100
+./build/src/tools/mdsub --port 30100 --seconds 5                       # UDP: packets, updates, gaps
+cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5       # gRPC: snapshot then live
+```
+
+The feed is derived from the event stream outside the matching core, so the
+shard log still replays byte-identically with market data enabled. On one shard
+at 20k msgs/s the UDP subscriber saw 124,416 updates in 96,715 packets with 0
+gaps and the gRPC stream 62,244 updates with no slow-subscriber drops (load avg
+3.9, not a benchmark).
+
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
 ## Limits

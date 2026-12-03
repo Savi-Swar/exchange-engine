@@ -7,6 +7,8 @@ dependencies = [
     "numpy>=2.0",
     "matplotlib>=3.9",
     "websockets>=17.4",
+    "grpcio>=1.86.0",
+    "grpcio-tools>=1.86.0",
 ]
 
 [project.scripts]
@@ -15,6 +17,7 @@ refbook = "exchange_tools.refbook:main"
 bench = "exchange_tools.bench:main"
 e2e = "exchange_tools.e2e:main"
 lobster = "exchange_tools.lobster:main"
+mdwatch = "exchange_tools.mdwatch:main"
 
 [dependency-groups]
 dev = [
@@ -32,6 +35,7 @@ packages = ["exchange_tools"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["exchange_tools/pb"]
 target-version = "py312"
 
 [tool.ruff.lint]

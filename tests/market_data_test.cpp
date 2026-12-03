@@ -169,8 +169,12 @@ TEST_F(MdFixture, AgreesWithBookOnRandomFlow) {
     }
     apply(m);
     ASSERT_EQ(md.live_orders(), book.open_orders()) << "msg " << i;
-    if (book.has_bid()) ASSERT_EQ(md.level(0, Side::Buy, book.best_bid()), book.best_bid_qty()) << "msg " << i;
-    if (book.has_ask()) ASSERT_EQ(md.level(0, Side::Sell, book.best_ask()), book.best_ask_qty()) << "msg " << i;
+    if (book.has_bid()) {
+      ASSERT_EQ(md.level(0, Side::Buy, book.best_bid()), book.best_bid_qty()) << "msg " << i;
+    }
+    if (book.has_ask()) {
+      ASSERT_EQ(md.level(0, Side::Sell, book.best_ask()), book.best_ask_qty()) << "msg " << i;
+    }
   }
 }
 

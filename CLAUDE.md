@@ -28,6 +28,10 @@ cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON && cmake --build build
 ./build/src/server/loadgen --targets 127.0.0.1:50051,127.0.0.1:50052,127.0.0.1:50053 --input bench/flow_600k_24sym.bin --rate 150000 --warmup 30000 --mode unary|stream
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block
 cd tools && uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols 24 --rate 150000 --repeat 3 --with-echo --update-readme ../README.md
+# market data: UDP multicast/unicast feed (--md-udp) and gRPC SubscribeMarketData stream
+./build/src/server/exchange_server --port 50051 --shard 0 --shards 1 --symbols 4 --log-dir /tmp/s0 --md-udp 127.0.0.1:30100
+./build/src/tools/mdsub --port 30100 --seconds 5          # UDP subscriber: counts, gaps, reorders
+cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   # gRPC stream watcher
 # kubernetes (kind): docker build -t exchange-engine:dev . then k8s/README.md; k8s/podkill.sh times pod recovery
 ```
 
@@ -43,6 +47,9 @@ cd tools && uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols
    a latency histogram; `tools/` (uv) generates flow, has the Python reference
    book for differential tests, and runs/records benchmarks to `bench/results/`.
 5. `src/server/` (gRPC, optional) and `k8s/` wrap one `Engine` per shard pod.
+6. `src/exchange/market_data.h` derives L2 deltas, trades and snapshots from the
+   event stream outside the core; `md_udp.h` frames them as `MDv1` UDP packets with
+   gap detection, and the server fans the same updates out over a gRPC stream.
 
 ## Gotchas
 
