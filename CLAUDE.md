@@ -165,6 +165,9 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 - Replicated mode re-applies the whole Raft log on restart (no snapshots yet), so
   `input.bin`/`events.bin` are truncated and rewritten; compare logs only after
   `Info.commit_index` agrees across replicas.
+- `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
+  last record is truncated on restart; a bad checksum mid-log makes the replica
+  exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.
 - Raft pre-vote is on (`raft::Config::pre_vote`): a restarted or partitioned
   replica does not bump the term, so tests may assert term stability. `PreVote`/
   `PreVoteResp` are appended to `MsgType` because the wire carries the raw

@@ -346,6 +346,15 @@ class RaftHost {
       std::fclose(f);
     }
     raft::LoadedLog loaded = raft::read_log(log_path());
+    if (loaded.corrupt) {  // not a torn write: entries a quorum counted may be damaged
+      std::fprintf(stderr,
+                   "replica %u: raft.log fails its checksum after %zu good entries (byte %llu) "
+                   "and more records follow; refusing to start. Restore this replica from a "
+                   "healthy peer (delete its log dir) once the cause is understood.\n",
+                   cfg_.id, loaded.entries.size(),
+                   static_cast<unsigned long long>(loaded.good_bytes));
+      std::exit(3);
+    }
     if (loaded.torn) {  // crash mid-append: drop the partial record from the file too
       std::fprintf(stderr, "replica %u: torn raft.log tail, truncating to %llu bytes\n", cfg_.id,
                    static_cast<unsigned long long>(loaded.good_bytes));

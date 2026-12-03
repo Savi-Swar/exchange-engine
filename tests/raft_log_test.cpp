@@ -39,12 +39,12 @@ TEST(RaftLog, ReadsWhatWasAppended) {
 }
 
 TEST(RaftLog, TornTailIsDroppedAndCutSoLaterAppendsSurviveTheNextRestart) {
-  for (size_t keep : {3u, 8u, 12u, 14u}) {  // inside the term, inside len, after len, mid-payload
+  for (size_t keep : {3u, 8u, 12u, 14u, 20u}) {  // in term, at len, in crc, at payload, mid-payload
     auto path = tmp_log("raftlog_torn.bin");
     append(path, 1, "first");
     append(path, 1, "second");
     const auto good = std::filesystem::file_size(path);
-    append(path, 2, "torn-record");  // header 12 bytes + 11 payload
+    append(path, 2, "torn-record");  // header 16 bytes + 11 payload
     std::filesystem::resize_file(path, good + keep);  // crash mid-append
 
     auto r = raft::read_log(path);  // restart 1
@@ -67,6 +67,53 @@ TEST(RaftLog, MissingFileIsAnEmptyLog) {
   EXPECT_TRUE(r.entries.empty());
   EXPECT_EQ(r.good_bytes, 0u);
   EXPECT_FALSE(r.torn);
+}
+
+
+void flip_byte(const std::string& path, uint64_t offset) {
+  FILE* f = std::fopen(path.c_str(), "r+b");
+  ASSERT_NE(f, nullptr);
+  std::fseek(f, static_cast<long>(offset), SEEK_SET);
+  int c = std::fgetc(f);
+  std::fseek(f, static_cast<long>(offset), SEEK_SET);
+  std::fputc(c ^ 0x01, f);
+  std::fclose(f);
+}
+
+TEST(RaftLog, BitFlipInTheLastRecordIsATornWrite) {
+  auto path = tmp_log("raftlog_flip_last.bin");
+  append(path, 1, "first");
+  const auto good = std::filesystem::file_size(path);
+  append(path, 1, "second");
+  flip_byte(path, good + 16 + 2);  // inside the last payload
+  auto r = raft::read_log(path);
+  EXPECT_EQ(r.entries.size(), 1u);
+  EXPECT_TRUE(r.torn);
+  EXPECT_FALSE(r.corrupt);
+  EXPECT_EQ(r.good_bytes, good);
+}
+
+TEST(RaftLog, BitFlipBeforeTheLastRecordIsCorruption) {
+  auto path = tmp_log("raftlog_flip_mid.bin");
+  append(path, 1, "first");
+  append(path, 1, "second");
+  append(path, 2, "third");
+  flip_byte(path, 16 + 1);  // inside the first payload
+  auto r = raft::read_log(path);
+  EXPECT_TRUE(r.corrupt) << "a damaged record followed by good ones is not a torn tail";
+  EXPECT_EQ(r.entries.size(), 0u);
+  EXPECT_EQ(r.good_bytes, 0u);
+  // A flipped term is caught too: the checksum covers term and length.
+  auto path2 = tmp_log("raftlog_flip_term.bin");
+  append(path2, 1, "first");
+  append(path2, 1, "second");
+  flip_byte(path2, 0);
+  EXPECT_TRUE(raft::read_log(path2).corrupt);
+}
+
+TEST(RaftLog, Crc32cKnownAnswer) {
+  // RFC 3720 appendix B.4: CRC32C of "123456789".
+  EXPECT_EQ(raft::crc32c("123456789", 9), 0xE3069283u);
 }
 
 }  // namespace

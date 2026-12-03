@@ -408,7 +408,7 @@ replica, so feeds can be read from followers.
   to retry. Only a client deadline leaves the outcome unknown, and a retried New
   then comes back as a `DuplicateOrder` reject, which the harness counts
   separately from a duplicate acceptance (which has never occurred).
-- **Persistence.** `raft.log` is append-only (term, length, payload per entry)
+- **Persistence.** `raft.log` is append-only (term, length, CRC32C, payload per entry)
   and `raft.meta` holds the term and vote; a conflict-truncation rewrites the
   log file. `fsync` is off unless `--raft-fsync`, which is stated next to every
   number. A crash mid-append leaves a torn last record; recovery
@@ -416,8 +416,11 @@ replica, so feeds can be read from followers.
   record before appending again. The first version dropped it without
   truncating, so later records landed behind the torn bytes and the next
   restart misread them; `RaftLog.*` and `test_replication.py` cover both
-  restarts. Records carry no checksum yet, so a flipped bit inside a complete
-  record is not detected. On restart the replica restores its log, re-applies everything from
+  restarts. Each record carries a CRC32C over term, length and payload. A bad
+  checksum on the last record is a torn write (truncated like a short one); a
+  bad checksum with records after it is corruption, and the replica exits with
+  code 3 instead of dropping entries a quorum may have counted (restore it from
+  a healthy peer by deleting its log directory). On restart the replica restores its log, re-applies everything from
   index 1 (there are no snapshots yet), and fetches the rest from the leader.
   Pre-vote keeps that restart from costing an election: `test_replication.py`
   restarts a follower three times and asserts the leader and term never move

@@ -276,3 +276,32 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
         assert len(set(c.logs("raft.log"))) == 1, "raft logs differ across replicas"
     finally:
         c.stop()
+
+
+def test_corrupt_raft_log_refuses_to_start(tmp_path):
+    """A record failing its checksum with good records after it is corruption, not a torn
+    write: the replica exits (code 3) instead of dropping entries a quorum may have
+    counted, and the other two keep serving."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        follower = (leader + 1) % 3
+        for k in range(1, 31):
+            submit(c.stubs[leader], k)
+        c.wait_converged()
+        c.kill(follower)
+        log = tmp_path / f"r{follower}" / "raft.log"
+        data = bytearray(log.read_bytes())
+        data[16 + 1] ^= 0x01  # first record's payload (or its first byte if empty)
+        data[2] ^= 0x01  # and its term, so even an empty no-op record fails
+        log.write_bytes(bytes(data))
+        c.start(follower)
+        assert c.procs[follower].wait(timeout=10) == 3
+        c.procs[follower] = None
+        for k in range(100, 120):
+            _, ev = submit_following_leader(c, k)
+            assert ev[0].type == 0
+    finally:
+        c.stop()
