@@ -10,7 +10,7 @@ kubectl rollout status statefulset/exchange --timeout=120s
 ./build/src/server/loadgen --targets 127.0.0.1:50051,127.0.0.1:50052,127.0.0.1:50053 \
     --input bench/flow_600k_24sym.bin --rate 150000 --warmup 30000
 # pod-kill recovery check
-kubectl delete pod exchange-1 && kubectl rollout status statefulset/exchange
+k8s/podkill.sh exchange-1 10 bench/results/podkill-$(date -u +%Y%m%dT%H%M%SZ).json
 kind delete cluster --name exchange
 ```
 
