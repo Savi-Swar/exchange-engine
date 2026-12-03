@@ -55,8 +55,9 @@ cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/r
 cd tools && uv run pytest -q tests/test_auction_service.py                          # timeouts, breaker, pacing cap, replay
 # results site (GitHub Pages, built by .github/workflows/pages.yml from bench/results/*.json)
 cd tools && uv run site-build --results ../bench/results --out ../site && open ../site/index.html
-# before every push: the CI jobs' equivalents, including the Linux GCC build with tests inside Docker
-scripts/ci-local.sh
+# before every push: every CI job's equivalent (Linux GCC build+tests in Docker, image, local ctest,
+# determinism gate, Python suites, e2e/compete/chaos smokes, ASan+UBSan build in build-asan/)
+scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to skip parts while iterating
 # kubernetes (kind): docker build -t exchange-engine:dev . then k8s/README.md; k8s/podkill.sh times pod recovery
 ```
 
@@ -164,5 +165,15 @@ scripts/ci-local.sh
   replica does not bump the term, so tests may assert term stability. `PreVote`/
   `PreVoteResp` are appended to `MsgType` because the wire carries the raw
   number; never reorder that enum.
+- Bot `Account` state is fed by two threads (Submit responses and the drop copy),
+  so `apply` takes a lock, dedupes on (symbol, seq) because seq is per shard, and
+  counts fills on orders already replaced/cancelled (the response path can run
+  ahead). BotRunner waits on drop-copy heartbeats, not sleeps: one per stream
+  before trading (subscribed), two after the bots stop (drained). compete's
+  `fill_mismatches` must be empty; CI asserts it.
+- Chaos failover = SIGKILL to the first success of a call that STARTED after the
+  kill (`chaos.failover_ms`). Runs recorded before that (no `failover_definition`
+  key) include old-leader acks of ~0.1 ms; the site drops those with a note.
+  `extra_elections.between_kills` counts terms no kill explains (pre-vote's job).
 - `--warmup` runs in `replay` use a fresh EventSink; sequence numbers must start
   at 1 in every measured run or the determinism hashes drift.

@@ -3,17 +3,21 @@
 #   1. build-test on Linux GCC with -Werror inside Docker (the compiler CI uses;
 #      macOS/Clang passing locally says nothing about GCC's warnings).
 #   2. The runtime image build (the grpc-build job's last step).
-#   3. The local Release build's full ctest and the Python suites.
-# Usage: scripts/ci-local.sh [--no-docker] [--no-python]
+#   3. The local Release build's full ctest, the determinism gate and the Python suites.
+#   4. The grpc-build job's smokes: end-to-end log determinism, bot competition, chaos.
+#   5. The debug-build job: ASan+UBSan build, ctest, determinism gate (build-asan/).
+# Usage: scripts/ci-local.sh [--no-docker] [--no-python] [--no-smoke] [--no-asan]
 # Honors CMAKE_BUILD_PARALLEL_LEVEL (default 2: daytime quiet mode).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
-docker=1 python=1
+docker=1 python=1 smoke=1 asan=1
 for a in "$@"; do
   case "$a" in
     --no-docker) docker=0 ;;
     --no-python) python=0 ;;
+    --no-smoke) smoke=0 ;;
+    --no-asan) asan=0 ;;
     *) echo "unknown arg $a" >&2; exit 2 ;;
   esac
 done
@@ -35,10 +39,47 @@ echo "== local Release build + ctest"
 cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON >/dev/null
 cmake --build build 2>&1 | grep -E "error|warning" && { echo "local build has warnings/errors"; exit 1; } || true
 ctest --test-dir build -j"$CMAKE_BUILD_PARALLEL_LEVEL" 2>&1 | tail -1
+gate() {  # determinism gate: byte-identical event log vs the committed hash
+  local want; want=$(cat fixtures/flow_20k.events.sha256)
+  for book in "$@"; do
+    "$BUILD"/src/replay/replay fixtures/flow_20k.bin --book "$book" --out "$tmp/events_$book.bin" >/dev/null
+    echo "$want  $tmp/events_$book.bin" | shasum -a 256 -c - >/dev/null
+  done
+  echo "determinism gate ok ($*)"
+}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+BUILD=build gate fast map
 
 if [ "$python" = 1 ]; then
   echo "== python: tools and sdk (ruff + pytest)"
   (cd tools && uv run ruff check . && uv run ruff format --check . && uv run pytest -q 2>&1 | tail -1)
   (cd sdk/python && uv run ruff check . && uv run ruff format --check . && uv run pytest -q 2>&1 | tail -1)
+fi
+if [ "$smoke" = 1 ]; then
+  echo "== grpc smokes: end-to-end log determinism, competition, chaos"
+  mkdir -p "$tmp/shard0"
+  ./build/src/server/exchange_server --port 50951 --shards 1 --symbols 2 --log-dir "$tmp/shard0" 2>/dev/null &
+  srv=$!
+  sleep 1
+  ./build/src/server/loadgen --targets 127.0.0.1:50951 --input fixtures/flow_20k.bin --rate 20000 --json "$tmp/lg.json" >/dev/null
+  kill -TERM "$srv"; wait "$srv" || true
+  ./build/src/replay/replay "$tmp/shard0/input.bin" --symbols 2 --out "$tmp/replayed.bin" >/dev/null
+  cmp "$tmp/shard0/events.bin" "$tmp/replayed.bin"
+  echo "event log reproduced by replay"
+  (cd sdk/python \
+    && uv run compete --build ../../build --shards 2 --symbols 4 --bots 6 --seconds 5 --out "$tmp/compete.json" >/dev/null \
+    && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['logs_replayed_identically'] and not d['md_dropped'] and d['trades'] > 0 and not d['self_report_mismatches'] and not d['fill_mismatches'] and d['drop_copy_ready'] and d['drop_copy_drained'], d; print('compete ok')" "$tmp/compete.json" \
+    && uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --out "$tmp/chaos.json" >/dev/null \
+    && python3 -c "import json,sys; c=json.load(open(sys.argv[1]))['check']; assert c['lost_acknowledged'] == 0 and c['duplicate_accepts'] == 0 and c['logs_replay_identically'], c; print('chaos ok')" "$tmp/chaos.json")
+fi
+
+if [ "$asan" = 1 ]; then
+  echo "== debug build with ASan+UBSan (build-asan/), ctest, determinism gate"
+  cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+    -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" >/dev/null
+  cmake --build build-asan >/dev/null
+  ctest --test-dir build-asan -j"$CMAKE_BUILD_PARALLEL_LEVEL" 2>&1 | tail -1
+  BUILD=build-asan gate fast
 fi
 echo "== all CI equivalents passed"
