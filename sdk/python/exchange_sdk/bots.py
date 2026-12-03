@@ -33,6 +33,7 @@ from exchange_sdk.client import (
     TRADE,
     Event,
     ExchangeClient,
+    Heartbeat,
 )
 
 
@@ -58,42 +59,70 @@ class Account:
     position: dict[int, int] = field(default_factory=dict)  # symbol -> signed lots
     cash: dict[int, int] = field(default_factory=dict)  # symbol -> integer ticks*lots
     open_orders: dict[int, OpenOrder] = field(default_factory=dict)  # order_id -> order
-    seen_seq: set[int] = field(default_factory=set)
+    # (symbol, seq): sequence numbers are per shard and a symbol lives on one shard,
+    # so seq alone collides across shards.
+    seen: set[tuple[int, int]] = field(default_factory=set)
+    # Orders no longer open (filled, cancelled, replaced, rejected): order_id -> (symbol, side).
+    _closed: dict[int, tuple[int, int]] = field(default_factory=dict, repr=False)
+    _successor: dict[int, int] = field(default_factory=dict, repr=False)  # replaced -> new id
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
     fills: int = 0
     volume: int = 0
     sent: int = 0
     rejects: int = 0
 
     def apply(self, e: Event) -> bool:
-        """Apply one event; returns False if it was a duplicate (seen via both paths)."""
-        if e.seq in self.seen_seq:
-            return False
-        self.seen_seq.add(e.seq)
-        if e.type == REJECTED:
-            self.rejects += 1
-            self.open_orders.pop(e.id1, None)
-        elif e.type == TRADE:
-            for oid in (e.id1, e.id2):
-                o = self.open_orders.get(oid)
-                if o is None:
-                    continue
-                o.filled += e.qty
-                sign = 1 if o.side == BUY else -1
-                self.position[o.symbol] = self.position.get(o.symbol, 0) + sign * e.qty
-                self.cash[o.symbol] = self.cash.get(o.symbol, 0) - sign * e.qty * e.price
-                self.fills += 1
-                self.volume += e.qty
-                if o.remaining <= 0:
-                    del self.open_orders[oid]
-        elif e.type == CANCELLED:
-            self.open_orders.pop(e.id1, None)
-        elif e.type == REPLACED:
-            o = self.open_orders.pop(e.id1, None)
-            if o is not None:
-                self.open_orders[e.id2] = OpenOrder(
-                    e.id2, o.symbol, o.side, e.price, e.qty, o.filled
-                )
-        return True
+        """Apply one event; returns False if it was a duplicate (seen via both paths).
+
+        Two threads feed this (the bot's own Submit responses and the drop copy), and
+        the response path can run ahead: a REPLACED or CANCELLED from a response can be
+        applied before the drop copy delivers a fill that hit the old order earlier.
+        So fills count for any order this account ever had, open or not, and a late
+        fill on a replaced order is carried to the order that replaced it."""
+        with self._lock:
+            key = (e.symbol, e.seq)
+            if key in self.seen:
+                return False
+            self.seen.add(key)
+            if e.type == REJECTED:
+                self.rejects += 1
+                self._close(e.id1)
+            elif e.type == TRADE:
+                for oid in (e.id1, e.id2):
+                    o = self.open_orders.get(oid)
+                    info = (o.symbol, o.side) if o is not None else self._closed.get(oid)
+                    if info is None:
+                        continue
+                    symbol, side = info
+                    sign = 1 if side == BUY else -1
+                    self.position[symbol] = self.position.get(symbol, 0) + sign * e.qty
+                    self.cash[symbol] = self.cash.get(symbol, 0) - sign * e.qty * e.price
+                    self.fills += 1
+                    self.volume += e.qty
+                    live = oid
+                    while o is None and live in self._successor:  # late fill: replaced
+                        live = self._successor[live]
+                        o = self.open_orders.get(live)
+                    if o is not None:
+                        o.filled += e.qty
+                        if o.remaining <= 0:
+                            self._close(live)
+            elif e.type == CANCELLED:
+                self._close(e.id1)
+            elif e.type == REPLACED:
+                o = self.open_orders.get(e.id1)
+                if o is not None:
+                    self._close(e.id1)
+                    self._successor[e.id1] = e.id2
+                    self.open_orders[e.id2] = OpenOrder(
+                        e.id2, o.symbol, o.side, e.price, e.qty, o.filled
+                    )
+            return True
+
+    def _close(self, oid: int) -> None:
+        o = self.open_orders.pop(oid, None)
+        if o is not None:
+            self._closed[oid] = (o.symbol, o.side)
 
     def pnl(self, marks: dict[int, float]) -> float:
         """Cash plus position marked at `marks[symbol]` (symbols without a mark count 0)."""
@@ -378,6 +407,10 @@ class BotRunner:
         self.books_lock = threading.Lock()
         self.contexts: dict[int, Context] = {}
         self._stop = threading.Event()
+        self._beats: dict[int, dict] = {}  # account -> shard -> heartbeat receive times
+        self._beats_cv = threading.Condition()
+        self.drop_copy_ready = False
+        self.drop_copy_drained = False
         self.md_updates = 0
         self.md_dropped = False
 
@@ -399,15 +432,42 @@ class BotRunner:
                 self.md_dropped = True
                 print(f"market data thread for shard {shard} ended: {ex}")
 
-    def _exec_thread(self, bot: Bot, ctx: Context, holder: list):
+    def _exec_thread(self, bot: Bot, ctx: Context, holder: list, beats: dict):
         try:
-            for e in ctx.client.executions(cancel_holder=holder):
+            for e in ctx.client.executions(cancel_holder=holder, heartbeats=True):
+                if isinstance(e, Heartbeat):
+                    with self._beats_cv:
+                        beats.setdefault(e.shard, []).append(time.monotonic())
+                        self._beats_cv.notify_all()
+                    continue
                 if e.type == TRADE and ctx.state.apply(e):
                     bot.on_fill(ctx, e)
                 else:
                     ctx.state.apply(e)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as ex:  # noqa: BLE001
+            ctx.log.append(f"drop copy ended: {ex!r}")
+
+    def _wait_beats(self, n_after: int, since: float, timeout: float = 5.0) -> bool:
+        """Until every bot's stream on every shard has received n_after heartbeats after
+        `since`. One means subscribed; two after the last order means drained: the
+        second was sent after the first was received, so after `since`."""
+        shards = range(len(self.targets))
+        end = time.monotonic() + timeout
+
+        def done() -> bool:
+            return all(
+                sum(1 for t in beats.get(s, ()) if t > since) >= n_after
+                for beats in self._beats.values()
+                for s in shards
+            )
+
+        with self._beats_cv:
+            while not done():
+                left = end - time.monotonic()
+                if left <= 0:
+                    return False
+                self._beats_cv.wait(left)
+        return True
 
     def _bot_thread(self, bot: Bot, ctx: Context):
         bot.on_start(ctx)
@@ -448,8 +508,13 @@ class BotRunner:
             self.contexts[bot.account] = ctx
             h = []
             holders.append(h)
-            threading.Thread(target=self._exec_thread, args=(bot, ctx, h), daemon=True).start()
-        time.sleep(0.3)  # drop-copy subscriptions registered before any order
+            beats: dict = {}
+            self._beats[bot.account] = beats
+            threading.Thread(
+                target=self._exec_thread, args=(bot, ctx, h, beats), daemon=True
+            ).start()
+        # Every drop-copy subscription registered before any order (a heartbeat proves it).
+        self.drop_copy_ready = self._wait_beats(1, since=0.0)
         for bot in self.bots:
             t = threading.Thread(target=self._bot_thread, args=(bot, self.contexts[bot.account]))
             t.start()
@@ -458,7 +523,9 @@ class BotRunner:
         self._stop.set()
         for t in bot_threads:
             t.join(timeout=10)
-        time.sleep(0.2)  # let final drop-copy events land
+        # Every Submit has returned, so every event is queued server-side; wait until
+        # each stream has drained it (two heartbeats after this point).
+        self.drop_copy_drained = self._wait_beats(2, since=time.monotonic())
         for h in holders:
             for call in h:
                 call.cancel()
@@ -482,6 +549,8 @@ class BotRunner:
                 }
             )
         return {
+            "drop_copy_ready": self.drop_copy_ready,
+            "drop_copy_drained": self.drop_copy_drained,
             "bots": rows,
             "md_updates": self.md_updates,
             "md_dropped": self.md_dropped,

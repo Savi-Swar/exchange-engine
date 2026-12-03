@@ -60,6 +60,17 @@ REJECT_TEXT = {
 CANCEL_TEXT = {0: "user", 1: "IOC remainder", 2: "market remainder", 3: "self-trade prevention"}
 
 
+@dataclass(frozen=True)
+class Heartbeat:
+    """An empty batch on a drop-copy stream (only with heartbeats=True). The server
+    sends one only when this subscriber's queue is empty, and registers the
+    subscriber before the first, so: the first heartbeat on a stream means the
+    subscription is live, and a heartbeat sent after an order's Submit returned
+    means every event of that order was already delivered on this stream."""
+
+    shard: int
+
+
 @dataclass(slots=True, frozen=True)
 class Event:
     type: int
@@ -216,20 +227,24 @@ class ExchangeClient:
         shard: int | None = None,
         accounts: Iterable[int] | None = None,
         cancel_holder: list | None = None,
-    ) -> Iterator[Event]:
+        heartbeats: bool = False,
+    ) -> Iterator[Event | Heartbeat]:
         """Drop copy for this account (default) on one shard (default: all shards, merged by
-        a thread per shard). Pass cancel_holder=[] to get the stream call objects for cancel()."""
+        a thread per shard). Pass cancel_holder=[] to get the stream call objects for cancel().
+        With heartbeats=True, empty batches are yielded as Heartbeat(shard)."""
         accts = [self.account] if accounts is None else list(accounts)
-        shards = range(len(self._stubs)) if shard is None else [shard]
-        if len(list(shards)) == 1:
-            s = next(iter(shards))
+        shards = list(range(len(self._stubs))) if shard is None else [shard]
+        if len(shards) == 1:
+            s = shards[0]
             call = self._stubs[s].SubscribeExecutions(pb.ExecutionRequest(accounts=accts))
             if cancel_holder is not None:
                 cancel_holder.append(call)
             for batch in call:
+                if heartbeats and not batch.events:
+                    yield Heartbeat(s)
                 yield from (Event.from_proto(e) for e in batch.events)
             return
-        yield from _merge(self, shards, accts, cancel_holder)
+        yield from _merge(self, shards, accts, cancel_holder, heartbeats)
 
     def market_data(
         self,
@@ -256,17 +271,21 @@ class ExchangeClient:
                 ch.close()
 
 
-def _merge(client: ExchangeClient, shards, accts, cancel_holder) -> Iterator[Event]:
+def _merge(
+    client: ExchangeClient, shards, accts, cancel_holder, heartbeats: bool = False
+) -> Iterator[Event | Heartbeat]:
     import queue
 
     q: queue.Queue = queue.Queue()
-    calls = []
 
     def pump(s):
         call = client._stubs[s].SubscribeExecutions(pb.ExecutionRequest(accounts=accts))
-        calls.append(call)
+        if cancel_holder is not None:
+            cancel_holder.append(call)  # from this thread: the call exists only once created
         try:
             for batch in call:
+                if heartbeats and not batch.events:
+                    q.put(Heartbeat(s))
                 for e in batch.events:
                     q.put(Event.from_proto(e))
         except grpc.RpcError:
@@ -276,8 +295,6 @@ def _merge(client: ExchangeClient, shards, accts, cancel_holder) -> Iterator[Eve
     threads = [threading.Thread(target=pump, args=(s,), daemon=True) for s in shards]
     for t in threads:
         t.start()
-    if cancel_holder is not None:
-        cancel_holder.extend(calls)
     live = len(threads)
     while live:
         item = q.get()

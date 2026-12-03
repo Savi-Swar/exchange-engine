@@ -81,3 +81,11 @@ def test_two_shards_are_merged(tmp_path):
     rows = {r["account"]: r for r in board["rows"]}
     assert rows[5]["volume"] == 3 and rows[5]["position"] == {"0": 1, "1": 2}
     assert rows[5]["pnl"] == 0 and rows[6]["pnl"] == 0 and rows[7]["pnl"] == 0
+
+
+def test_fill_mismatches_are_exact():
+    from exchange_sdk.compete import fill_mismatches
+
+    me = [{"account": 1, "fills": 5}, {"account": 2, "fills": 3}, {"account": 3, "fills": 0}]
+    log = [{"account": 1, "fills": 5}, {"account": 2, "fills": 4}]
+    assert fill_mismatches(me, log) == {2: [3, 4]}

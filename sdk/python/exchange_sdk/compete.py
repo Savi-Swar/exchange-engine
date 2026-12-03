@@ -158,10 +158,25 @@ def run(
         "bot_rejects": sum(r["rejects"] for r in result["bots"]),
         "md_updates": result["md_updates"],
         "md_dropped": result["md_dropped"],
+        "drop_copy_ready": result["drop_copy_ready"],
+        "drop_copy_drained": result["drop_copy_drained"],
+        # Each bot's own fill count (from its responses and drop copy) against the log.
+        # Exact: any difference is a lost or double-counted event, not rounding.
+        "fill_mismatches": fill_mismatches(result["bots"], board["rows"]),
         "logs_replayed_identically": replayed,
         "names": names,
         "leaderboard": board,
         "bots_self_report": result["bots"],
+    }
+
+
+def fill_mismatches(self_rows: list[dict], board_rows: list[dict]) -> dict[int, list[int]]:
+    """account -> [self-reported fills, log-derived fills] where they differ."""
+    log = {r["account"]: r["fills"] for r in board_rows}
+    return {
+        r["account"]: [r["fills"], log.get(r["account"], 0)]
+        for r in self_rows
+        if r["fills"] != log.get(r["account"], 0)
     }
 
 

@@ -73,6 +73,41 @@ def test_account_bookkeeping_dedupes_and_marks():
     assert 5 not in a.open_orders and a.position[0] == 10
 
 
+def test_same_seq_on_two_shards_are_two_fills():
+    # Each shard has its own sequence counter, so seq 7 on symbol 0 (shard 0) and
+    # seq 7 on symbol 1 (shard 1) are different events. Deduping on seq alone
+    # dropped about a fifth of all fills in a 2-shard competition.
+    from exchange_sdk.bots import OpenOrder
+
+    a = Account(1)
+    a.open_orders[5] = OpenOrder(5, 0, BUY, 100, 10)
+    a.open_orders[6] = OpenOrder(6, 1, SELL, 200, 10)
+    assert a.apply(Event(TRADE, 1, 0, 7, 5, 9, 100, 2))
+    assert a.apply(Event(TRADE, 1, 1, 7, 6, 9, 200, 3))
+    assert a.fills == 2 and a.position == {0: 2, 1: -3}
+    assert not a.apply(Event(TRADE, 1, 1, 7, 6, 9, 200, 3))  # true duplicate still ignored
+
+
+def test_fill_on_replaced_order_arriving_late_still_counts():
+    # The bot applies REPLACED from its own Submit response before the drop copy
+    # delivers a fill that hit the old order earlier (seq 10 < 11). The fill must
+    # count, and the live order's filled quantity must include it.
+    from exchange_sdk.bots import OpenOrder
+    from exchange_sdk.client import REPLACED
+
+    a = Account(1)
+    a.open_orders[5] = OpenOrder(5, 0, BUY, 100, 10)
+    assert a.apply(Event(REPLACED, 0, 0, 11, 5, 6, 101, 10))  # response path first
+    assert a.apply(Event(TRADE, 1, 0, 10, 5, 99, 100, 4))  # drop copy, later
+    assert a.fills == 1 and a.position == {0: 4} and a.cash == {0: -400}
+    assert a.open_orders[6].remaining == 6
+    # A fill on a cancelled order that arrives after the cancel also counts.
+    a.open_orders[7] = OpenOrder(7, 1, SELL, 200, 3)
+    a.apply(Event(CANCELLED, 0, 1, 21, 7, 0, 0, 3))
+    a.apply(Event(TRADE, 1, 1, 20, 7, 98, 200, 2))
+    assert a.fills == 2 and a.position[1] == -2
+
+
 def test_market_maker_quotes_both_sides_and_requotes_on_move():
     c = FakeClient(7)
     mm = MarketMaker(7, symbols=(0,), size=5, half_spread=2, levels=2)
