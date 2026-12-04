@@ -280,11 +280,13 @@ class Gateway {
     }
     for (auto& t : readers_) t.join();
     std::printf("{\"sessions_total\": %llu, \"orders\": %llu, \"exec_reports\": %llu, \"cancel_rejects\": %llu, "
-                "\"rpc_errors\": %llu, \"drop_copy_fills\": %llu, \"drop_copy_reconnects\": %llu}\n",
+                "\"rpc_errors\": %llu, \"drop_copy_fills\": %llu, \"drop_copy_reconnects\": %llu, "
+                "\"drop_copy_sync_timeouts\": %llu}\n",
                 static_cast<unsigned long long>(sessions_total_), static_cast<unsigned long long>(orders_total_),
                 static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(cancel_rejects_),
                 static_cast<unsigned long long>(rpc_errors_), static_cast<unsigned long long>(drop_copy_fills_),
-                static_cast<unsigned long long>(drop_copy_reconnects_.load()));
+                static_cast<unsigned long long>(drop_copy_reconnects_.load()),
+                static_cast<unsigned long long>(drop_copy_sync_timeouts_));
     return 0;
   }
 
@@ -521,7 +523,7 @@ class Gateway {
       c.cl_to_id.erase(cl);
       return reject_new(c, in, 99, "shard unavailable");
     }
-    dispatch(resp, MsgKind::New, &in, &c);
+    dispatch(resp, MsgKind::New, &in, &c, m);
   }
 
   void on_cancel(Conn& c, const fix::Message& in) {
@@ -537,7 +539,7 @@ class Gateway {
     m.order_id = id;
     xv1::OrderResponse resp;
     if (!submit(m, resp)) return cancel_reject(c, in, '1', 99, "shard unavailable", std::to_string(id));
-    dispatch(resp, MsgKind::Cancel, &in, &c);
+    dispatch(resp, MsgKind::Cancel, &in, &c, m);
   }
 
   void on_replace(Conn& c, const fix::Message& in) {
@@ -577,7 +579,7 @@ class Gateway {
       c.cl_to_id.erase(cl);
       return cancel_reject(c, in, '2', 99, "shard unavailable", std::to_string(old_id));
     }
-    dispatch(resp, MsgKind::Replace, &in, &c);
+    dispatch(resp, MsgKind::Replace, &in, &c, m);
   }
 
   Conn* conn_by_id(int id) {
@@ -588,7 +590,10 @@ class Gateway {
 
   // Turn the engine's events into FIX messages. `in`/`c` are the request that
   // caused them (for reject attribution); fills may go to other sessions.
-  void dispatch(const xv1::OrderResponse& resp, MsgKind kind, const fix::Message* in, Conn* c) {
+  void dispatch(const xv1::OrderResponse& resp, MsgKind kind, const fix::Message* in, Conn* c,
+                const Message& req) {
+    // A new order never rested before this response: nothing of it is in flight.
+    sync_drop_copy(resp, shard_of(req), kind == MsgKind::New ? req.order_id : 0);
     for (const auto& ev : resp.events()) {
       auto type = static_cast<EventType>(ev.type());
       switch (type) {
@@ -675,6 +680,32 @@ class Gateway {
     }
   }
 
+  size_t shard_of(const Message& m) const { return m.symbol % stubs_.size(); }
+
+  // A resting order of ours can be filled by another front end (drop copy, async) and
+  // then cancelled or replaced by us (Submit response, sync). The Cancelled/Replaced
+  // event erases the order here, so a fill with a lower seq still in flight on the
+  // drop copy would find no order and never be reported. Before handling such an
+  // event, wait until this shard's drop copy has passed its seq (the stream carries
+  // every event of the shard in seq order, including that one), then drain it.
+  void sync_drop_copy(const xv1::OrderResponse& resp, size_t shard, OrderId fresh) {
+    uint64_t need = 0;
+    for (const auto& ev : resp.events()) {
+      auto type = static_cast<EventType>(ev.type());
+      if (type != EventType::Cancelled && type != EventType::Replaced) continue;
+      if (ev.id1() == fresh || !orders_.count(ev.id1())) continue;
+      need = std::max<uint64_t>(need, ev.seq());
+    }
+    if (need == 0) return;
+    {
+      std::unique_lock<std::mutex> lk(q_mu_);
+      if (last_seq_.size() < args_.targets.size()) last_seq_.resize(args_.targets.size(), 0);
+      if (!q_cv_.wait_for(lk, std::chrono::milliseconds(500), [&] { return last_seq_[shard] >= need; }))
+        ++drop_copy_sync_timeouts_;  // stream down or slow: a fill may go unreported
+    }
+    drain_drop_copy();
+  }
+
   void report_fill(OrderId id, int64_t price, int64_t qty) {
     auto it = orders_.find(id);
     if (it == orders_.end()) return;
@@ -703,6 +734,10 @@ class Gateway {
     // registration, so a test can stop the gateway inside that window.
     const char* hold = std::getenv("FIX_GATEWAY_TEST_REGISTER_DELAY_MS");
     const long hold_ms = hold ? std::atol(hold) : 0;
+    // Test hook: deliver each batch that carries a trade late, so our own Submit
+    // responses (a cancel, say) overtake drop-copy fills sequenced before them.
+    const char* lag = std::getenv("FIX_GATEWAY_TEST_DROP_COPY_DELAY_MS");
+    const long lag_ms = lag ? std::atol(lag) : 0;
     while (!stop_readers_) {
       if (hold_ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(hold_ms));
       grpc::ClientContext ctx;
@@ -719,11 +754,23 @@ class Gateway {
       auto stream = stubs_[shard]->SubscribeExecutions(&ctx, req);
       xv1::ExecutionBatch batch;
       while (!stop_readers_ && stream->Read(&batch)) {
+        if (lag_ms > 0 && std::any_of(batch.events().begin(), batch.events().end(), [](const xv1::Event& e) {
+              return static_cast<EventType>(e.type()) == EventType::Trade;
+            }))
+          std::this_thread::sleep_for(std::chrono::milliseconds(lag_ms));
         std::vector<std::array<int64_t, 3>> fills;  // maker id, price, qty
-        for (const auto& ev : batch.events())
+        uint64_t max_seq = 0;
+        for (const auto& ev : batch.events()) {
+          max_seq = std::max<uint64_t>(max_seq, ev.seq());
           if (static_cast<EventType>(ev.type()) == EventType::Trade && ours(ev.id1()) && !ours(ev.id2()))
             fills.push_back({static_cast<int64_t>(ev.id1()), ev.price(), ev.qty()});
+        }
         std::lock_guard<std::mutex> lk(q_mu_);
+        if (last_seq_.size() < args_.targets.size()) last_seq_.resize(args_.targets.size(), 0);
+        if (max_seq > last_seq_[shard]) {
+          last_seq_[shard] = max_seq;
+          q_cv_.notify_all();
+        }
         if (first) {
           first = false;
           ++subscribed_;
@@ -785,6 +832,8 @@ class Gateway {
   std::atomic<bool> stop_readers_{false};
   std::atomic<uint64_t> drop_copy_reconnects_{0};
   uint64_t drop_copy_fills_ = 0;
+  std::vector<uint64_t> last_seq_;  // per shard: highest event seq the drop copy has delivered
+  uint64_t drop_copy_sync_timeouts_ = 0;
 };
 
 }  // namespace

@@ -346,6 +346,18 @@ Decisions:
   reported. The competition harness found this gap: before the fix, 122 fills on
   resting FIX orders in a 12-bot smoke run were never reported, and
   `tests/test_fix_cert.py` now covers it.
+- **Fill before cancel.** The two paths are not ordered with each other. When a
+  resting order of ours is hit by someone else and then cancelled or replaced by
+  us, the `Cancelled`/`Replaced` event comes back in our `Submit` response, which
+  can overtake the fill still in flight on the drop copy; the gateway used to
+  forget the order at that point and drop the fill (one lost fill in the CI
+  compete-week smoke). The drop copy carries every event of its shard in seq
+  order, including our cancel, so before handling such an event the gateway
+  waits until that shard's reader has delivered its seq (bounded at 500 ms,
+  counted as `drop_copy_sync_timeouts`), then drains the fills. The wait costs a
+  cancel of a resting order one drop-copy hop; a new order's own IOC remainder
+  never waits. `tests/test_fix_gateway_fill_order.py` delays the drop copy with a
+  test hook and fails without the wait.
 - **Resend.** Application messages are stored per session for ResendRequest and
   go out with PossDupFlag and OrigSendingTime; admin messages are not stored and
   are gap-filled with SequenceReset. Inbound gaps produce one ResendRequest and
