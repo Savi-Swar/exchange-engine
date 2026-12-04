@@ -6,6 +6,32 @@
    "number": "41",
    "file": "bench/results/2026-12-03T044548+0000.json",
    "path": "books.fast.clock_resolution_ns"
+  },
+  {
+   "context": "at 50,000 msgs/s offered",
+   "number": "50,000",
+   "file": "bench/results/e2e-2026-12-04T025234+0000.json",
+   "path": "rate"
+  },
+  {
+   "context": "offered across 3 shards",
+   "number": "3",
+   "file": "bench/results/e2e-2026-12-04T025234+0000.json",
+   "path": "shards"
+  },
+  {
+   "context": "RTT p99 was 475 µs",
+   "number": "475",
+   "file": "bench/results/e2e-2026-12-04T025234+0000.json",
+   "path": "summary.rtt_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "and 442 µs for echo",
+   "number": "442",
+   "file": "bench/results/e2e-2026-12-04T025234+0000.json",
+   "path": "echo_summary.rtt_p99_ns",
+   "scale": 0.001
   }
  ],
  "literal": [
@@ -53,11 +79,6 @@
    "context": "| gRPC end to end, 3 shards | p99 < 1 ms at 50k orders/s per shard |",
    "number": "50",
    "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
-  },
-  {
-   "context": "the 1-minute load average",
-   "number": "1",
-   "reason": "name of the load-average figure recorded in every JSON"
   },
   {
    "context": "the per-shard target of 50k msgs/s at p99 under 1 ms",
@@ -160,11 +181,6 @@
    "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
   },
   {
-   "context": "the 1,000-failure run waits",
-   "number": "1,000",
-   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
-  },
-  {
    "context": "A CI-sized version (3 kills)",
    "number": "3",
    "reason": "--kills 3 in .github/workflows/ci.yml"
@@ -178,6 +194,21 @@
    "context": "ticks every 41 ns (24 MHz)",
    "number": "24",
    "reason": "Apple Silicon timer frequency, as printed by src/replay/main.cpp"
+  },
+  {
+   "context": "DESIGN.md section 12 has",
+   "number": "12",
+   "reason": "section reference"
+  },
+  {
+   "context": "(DESIGN.md section 9)",
+   "number": "9",
+   "reason": "section reference"
+  },
+  {
+   "context": "The 1,000-failure run was started",
+   "number": "1,000",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2): the planned number of kills, not a measurement"
   }
  ],
  "site_literal": [

@@ -37,7 +37,11 @@ def test_hand_typed_number_fails(tmp_path):
 
 def test_stale_generated_block_fails(tmp_path):
     readme, manifest, results = copy_repo_docs(tmp_path)
-    readme.write_text(readme.read_text().replace("| 89.05 / 126.7", "| 84.3 / 126.7", 1))
+    text = readme.read_text()
+    assert "| orders accepted twice | 0 |" in text
+    readme.write_text(
+        text.replace("| orders accepted twice | 0 |", "| orders accepted twice | 1 |", 1)
+    )
     errs = run(readme, results, manifest, SITE)
     assert any("block chaos" in e for e in errs), errs
 
@@ -146,3 +150,25 @@ def test_quiet_chaos_block_counts_extra_elections_plainly():
     block = readme_check.chaos_block(quiet_chaos_run(1))
     assert "3 elections between kills and 0 split votes" in block
     assert "pre-vote prevents" not in block
+
+
+def test_update_fills_auction_and_scale_from_the_newest_run(tmp_path):
+    import json
+
+    from test_auction_bench import result as auction_result
+    from test_scale import result as scale_result
+
+    old, new = auction_result(), auction_result()
+    new["core"][0]["aggregate_per_s"] = old["core"][0]["aggregate_per_s"] + 1
+    (tmp_path / "auction-20261201T000000Z.json").write_text(json.dumps(old))
+    (tmp_path / "auction-20261202T000000Z.json").write_text(json.dumps(new))
+    (tmp_path / "scale-20261202T000000Z.json").write_text(json.dumps(scale_result()))
+    text = (
+        "a\n<!-- auction:start -->\n<!-- auction:end -->\n"
+        "<!-- scale:start -->\nx\n<!-- scale:end -->\n"
+    )
+    out = readme_check.update(text, tmp_path)
+    exp = readme_check.expected_blocks(tmp_path)
+    assert exp["auction"][-1] in out and exp["auction"][0] not in out
+    assert exp["scale"][0] in out
+    assert readme_check.check_blocks(out, tmp_path) == []

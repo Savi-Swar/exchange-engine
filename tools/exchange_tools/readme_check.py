@@ -19,7 +19,7 @@ check enforces that split:
    is computed from JSON.
 
     uv run readme-check                 # CI: fails on any stale block or undeclared number
-    uv run readme-check --update        # rewrite the pacing and chaos blocks from JSON
+    uv run readme-check --update        # rewrite pacing, chaos, auction, scale blocks
 """
 
 from __future__ import annotations
@@ -181,11 +181,11 @@ def check_blocks(text: str, results: Path) -> list[str]:
 
 def update(text: str, results: Path) -> str:
     exp = expected_blocks(results)
-    for name in ("pacing", "chaos"):
-        if exp[name]:
+    for name in ("pacing", "chaos", "auction", "scale"):
+        if exp[name]:  # renders are in file-name (timestamp) order: the last is the newest
             text = re.sub(
                 rf"<!-- {name}:start -->\n.*?<!-- {name}:end -->",
-                lambda _m, n=name: f"<!-- {n}:start -->\n{exp[n][0]}\n<!-- {n}:end -->",
+                lambda _m, n=name: f"<!-- {n}:start -->\n{exp[n][-1]}\n<!-- {n}:end -->",
                 text,
                 flags=re.S,
             )
@@ -300,7 +300,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--results", type=Path, default=REPO / "bench" / "results")
     ap.add_argument("--manifest", type=Path, default=REPO / "readme-numbers.json")
     ap.add_argument("--site", type=Path, default=REPO / "tools" / "exchange_tools" / "site.py")
-    ap.add_argument("--update", action="store_true", help="rewrite the pacing and chaos blocks")
+    ap.add_argument(
+        "--update", action="store_true", help="rewrite the pacing, chaos, auction and scale blocks"
+    )
     a = ap.parse_args(argv)
     if a.update:
         a.readme.write_text(update(a.readme.read_text(), a.results))

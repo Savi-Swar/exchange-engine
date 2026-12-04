@@ -1,0 +1,51 @@
+{
+ "what": "interleaved A/B of replay throughput: build before the risk layer vs builds with it",
+ "method": "replay bench/flow_1m_4sym.bin --repeat 3, median of the 3 runs per round, builds alternated round by round; both write byte-identical event logs (sha256 prefix bc404ce9c6a58dca)",
+ "input": "flow_1m_4sym.bin (synthetic Poisson flow, ~320k orders resting at the end)",
+ "machine": {
+  "cpu": "Apple M4",
+  "cores": 10,
+  "memory_gb": 16,
+  "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale",
+  "heavy_processes": []
+ },
+ "comparisons": [
+  {
+   "baseline_commit": "8aa68d3",
+   "candidate_commit": "aa1c7e3",
+   "candidate": "risk layer with two unordered_map per-order indexes",
+   "load_avg_1m_at_start": 1.76,
+   "baseline_msgs_per_s": [
+    27863464,
+    27247956,
+    27056978,
+    27282989,
+    26269990
+   ],
+   "candidate_msgs_per_s": [
+    6032726,
+    6075506,
+    6021338,
+    5057928,
+    5915684
+   ]
+  },
+  {
+   "baseline_commit": "8aa68d3",
+   "candidate_commit": "7971e42 (working tree, before commit)",
+   "candidate": "per-account totals only, owners from the book, dense account table",
+   "load_avg_1m_at_start": 1.51,
+   "baseline_msgs_per_s": [
+    27911553,
+    28229382,
+    27903214
+   ],
+   "candidate_msgs_per_s": [
+    21818360,
+    21236063,
+    21810469
+   ]
+  }
+ ],
+ "utc": "2026-12-04T03:03:00+00:00"
+}
