@@ -265,6 +265,38 @@ def run(a) -> dict:
     wait_port(fp)
     wait_port(wp)
     ws_url = f"ws://127.0.0.1:{wp}/"
+    venue = [(f"shard{i}", s) for i, s in enumerate(shards)] + [
+        ("fix_gateway", gws[0]),
+        ("ws_gateway", gws[1]),
+    ]
+
+    def stack_dumps(tag: str) -> None:
+        """Every venue thread's stack via gdb (CI: sudo, ptrace is restricted)."""
+        if not a.stack_dumps:
+            return
+        for name, pr in venue:
+            if pr.poll() is not None:
+                continue
+            with (
+                (logroot / f"stack-{name}-{tag}.out").open("w") as f,
+                contextlib.suppress(OSError, subprocess.TimeoutExpired),
+            ):
+                subprocess.run(
+                    [
+                        "sudo",
+                        "-n",
+                        "gdb",
+                        "-batch",
+                        "-p",
+                        str(pr.pid),
+                        "-ex",
+                        "thread apply all bt",
+                    ],
+                    stdout=f,
+                    stderr=subprocess.STDOUT,
+                    timeout=60,
+                    check=False,
+                )
 
     def bot_cmd(p: dict, day: int, seconds: float, out: Path, est_day: float = 0) -> list[str]:
         return [
@@ -387,6 +419,7 @@ def run(a) -> dict:
             last_ok[0] = now
             return total
 
+        dumped = {"t60": False, "silent": False}
         start_msgs = None
         while start_msgs is None and time.monotonic() - t0 < 120:
             start_msgs = venue_messages()
@@ -403,7 +436,13 @@ def run(a) -> dict:
                 mem_min = min(mem_min, f)
             rss_max = max(rss_max, rss_mb([pr.pid for _, _, pr in procs if pr.poll() is None]))
             mon["load_1m_max"] = max(mon["load_1m_max"], round(os.getloadavg()[0], 2))
+            if not dumped["t60"] and time.monotonic() - t0 >= 60:
+                dumped["t60"] = True
+                stack_dumps(f"day{day}-t60")
             cur = venue_messages()
+            if cur is None and not dumped["silent"] and time.monotonic() - last_ok[0] > 20:
+                dumped["silent"] = True
+                stack_dumps(f"day{day}-silent")
             done = (cur - start_msgs) if cur is not None else 0
             if time.monotonic() - last_ok[0] > 60 and not any(
                 "venue silent" in x for x in incidents if x.startswith(f"day {day}:")
@@ -641,6 +680,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--mem-floor", type=int, default=30, help="percent of memory kept free")
     ap.add_argument("--target", type=int, default=100_000_000, help="messages for the week")
     ap.add_argument("--logroot", default=None)
+    ap.add_argument(
+        "--stack-dumps",
+        action="store_true",
+        help="gdb every venue process 60 s into each day and at the first 20 s of Info silence",
+    )
     ap.add_argument("--keep-logs", action="store_true")
     ap.add_argument("--html", default=None)
     ap.add_argument("--out", type=Path, required=True)
