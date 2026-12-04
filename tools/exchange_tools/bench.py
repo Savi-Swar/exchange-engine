@@ -22,6 +22,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from exchange_sdk.machine import machine_state
+
 
 def sh(cmd: list[str]) -> str:
     return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout.strip()
@@ -31,6 +33,7 @@ def machine_info() -> dict:
     info = {"platform": platform.platform(), "python": platform.python_version()}
     with contextlib.suppress(OSError):
         info["load_avg_1m"] = round(os.getloadavg()[0], 1)
+    info["state"] = machine_state()  # swap and heavy foreign processes too
     if sys.platform == "darwin":
         try:
             info["cpu"] = sh(["sysctl", "-n", "machdep.cpu.brand_string"])

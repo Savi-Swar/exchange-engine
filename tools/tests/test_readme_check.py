@@ -6,6 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
+from exchange_tools import readme_check
 from exchange_tools.readme_check import matches, run
 
 REPO = Path(__file__).resolve().parents[2]
@@ -84,3 +85,64 @@ def test_matches_uses_the_printed_precision():
     assert matches("90,070", 90070)
     assert matches("0.46", 0.004563, scale=100)
     assert not matches("84.3", 89.05)
+
+
+def quiet_chaos_run(between: int) -> dict:
+    fos = []
+    for k in range(4):
+        t = 1 + k * (1 + between)
+        fos.append(
+            {
+                "kill": k,
+                "term_before": t,
+                "term_after": t + 1,
+                "failover_ms": [40.0, 80.0, 150.0, None][k],
+                "rejoin_ms": [300.0, 320.0, 900.0, 1000.0][k],
+            }
+        )
+    return {
+        "_file": "chaos-x.json",
+        "replicas": 3,
+        "kills": 4,
+        "tick_ms": 5,
+        "fsync": False,
+        "election_timeout_ms": [50, 100],
+        "load_avg_1m_before": 1.0,
+        "load_avg_1m_after": 1.5,
+        "failover_definition": "kill to first success of a call started after the kill",
+        "next_kill_waits_for_rejoin": True,
+        "rejoin_ms": {
+            "n": 4,
+            "median": 610.0,
+            "p90": 900.0,
+            "max": 1000.0,
+            "first": 300.0,
+            "last": 1000.0,
+        },
+        "extra_elections": {"between_kills": between * 3, "within_failovers": 0},
+        "failovers": fos,
+        "check": {
+            "inputs_identical_across_replicas": True,
+            "events_identical_across_replicas": True,
+            "acknowledged": 1234,
+            "lost_acknowledged": 0,
+            "duplicate_accepts": 0,
+            "retried_duplicate_rejects": 0,
+            "logs_replay_identically": True,
+        },
+    }
+
+
+def test_quiet_chaos_block_reports_the_target_and_rejoin():
+    block = readme_check.chaos_block(quiet_chaos_run(0))
+    assert "| failovers under 100 ms | 2 of 3 |" in block
+    assert "| kills with no failover within 10 s | 1 |" in block
+    assert "| 610.0 / 900.0 / 1000.0 ms (300.0, 1000.0) |" in block
+    assert "exactly one election per kill, none between kills" in block
+    assert "Provisional" not in block
+
+
+def test_quiet_chaos_block_counts_extra_elections_plainly():
+    block = readme_check.chaos_block(quiet_chaos_run(1))
+    assert "3 elections between kills and 0 split votes" in block
+    assert "pre-vote prevents" not in block

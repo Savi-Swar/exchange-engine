@@ -123,3 +123,18 @@ def test_chaos_new_metric_is_used_as_recorded(tmp_path):
     assert "<td>2 failovers (ms)</td><td>0.9</td>" in page
     assert "sub-millisecond" not in page
     assert "<td>elections between kills (restarted replicas)</td><td>0</td>" in page
+
+
+def test_auction_and_scale_sections_render_from_their_json(tmp_path):
+    from test_auction_bench import result as auction_result
+    from test_scale import result as scale_result
+
+    results = tmp_path / "results"
+    results.mkdir()
+    (results / "auction-20261203T230000Z.json").write_text(json.dumps(auction_result()))
+    (results / "scale-20261203T230000Z.json").write_text(json.dumps(scale_result()))
+    page = build(results, tmp_path / "site", None).read_text()
+    assert "<td>2</td><td>7,800,000</td><td>±1.3%</td>" in page
+    assert "<td>4</td><td>36,000,000</td><td>90%</td>" in page
+    assert "<svg viewBox=" in page and "<polyline points=" in page
+    assert "DIFFERENT" in page  # the failed replay row is shown, not hidden

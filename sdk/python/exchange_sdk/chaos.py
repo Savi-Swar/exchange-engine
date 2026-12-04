@@ -33,6 +33,7 @@ from pathlib import Path
 import grpc
 
 from exchange_sdk.client import BUY, SELL, ExchangeClient
+from exchange_sdk.machine import machine_state
 from exchange_sdk.pb import exchange_pb2 as pb
 from exchange_sdk.pb import exchange_pb2_grpc as rpc
 from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter_messages
@@ -136,6 +137,21 @@ def failover_ms(
     return round((min(done) - t_kill) * 1000, 1) if done else None
 
 
+def summary(xs: list[float | None]) -> dict:
+    v = sorted(x for x in xs if x is not None)
+    if not v:
+        return {"n": 0}
+    return {
+        "n": len(v),
+        "missing": len(xs) - len(v),
+        "median": round(statistics.median(v), 1),
+        "p90": round(v[int(0.9 * (len(v) - 1))], 1),
+        "max": round(v[-1], 1),
+        "first": next((x for x in xs if x is not None), None),
+        "last": next((x for x in reversed(xs) if x is not None), None),
+    }
+
+
 def extra_elections(failovers: list[dict]) -> dict:
     """Terms that a kill does not explain. One kill should cost exactly one election
     (term + 1). Growth between kills comes from restarted replicas campaigning (what
@@ -187,6 +203,24 @@ class Submitter(threading.Thread):
         self.starts.append(t0)
         self.oks.append(ok)
         self.ends.append(time.monotonic())
+
+
+def rejoin_ms(g: Group, i: int, leader: int | None, timeout: float = 120.0) -> float | None:
+    """Time from restarting replica i until its commit index reaches the leader's
+    commit index at the moment of the restart. The next kill waits for this, so a
+    failover never depends on a replica that is still replaying its log (with no
+    snapshots in the server, that replay grows with the log)."""
+    t0 = time.monotonic()
+    target = None
+    while time.monotonic() - t0 < timeout:
+        if target is None and leader is not None:
+            li = g.info(leader)
+            target = li.commit_index if li is not None else None
+        x = g.info(i)
+        if target is not None and x is not None and x.commit_index >= target:
+            return round(1000 * (time.monotonic() - t0), 1)
+        time.sleep(0.01)
+    return None
 
 
 def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
@@ -258,10 +292,12 @@ def run(
     root: Path,
     tick_ms: int,
     fsync: bool,
+    wait_rejoin: bool = True,
 ) -> dict:
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
         raise SystemExit(f"missing {server}; build with -DEXCHANGE_BUILD_GRPC=ON")
+    t_start = time.monotonic()
     g = Group(server, replicas, symbols, root, tick_ms, fsync)
     g.start_all()
     first = g.leader()
@@ -271,6 +307,7 @@ def run(
     client = ExchangeClient(["|".join(g.addrs)], account=1, timeout=5.0)
     sub = Submitter(client, symbols)
     load_before = load_avg()
+    machine_before = machine_state()
     sub.start()
     time.sleep(gap)
     failovers = []
@@ -305,6 +342,7 @@ def run(
         )
         time.sleep(restart_after)
         g.start(leader)
+        failovers[-1]["rejoin_ms"] = rejoin_ms(g, leader, new_leader) if wait_rejoin else None
         time.sleep(gap)
     time.sleep(1.0)
     sub.stop.set()
@@ -322,6 +360,7 @@ def run(
     time.sleep(0.3)  # applied entries reach the log files (flushed every 200 ms)
     g.stop_all()
     load_after = load_avg()
+    machine_after = machine_state()
     check = verify(root, replicas, sub.acked, build / "src" / "replay" / "replay", symbols)
     fos = [f["failover_ms"] for f in failovers if f.get("failover_ms") is not None]
     return {
@@ -329,12 +368,17 @@ def run(
         "platform": platform.platform(),
         "load_avg_1m_before": load_before,
         "load_avg_1m_after": load_after,
+        "machine_before": machine_before,
+        "machine_after": machine_after,
+        "wall_s": round(time.monotonic() - t_start, 1),
         "replicas": replicas,
         "kills": kills,
         "tick_ms": tick_ms,
         "fsync": fsync,
         "election_timeout_ms": [tick_ms * 10, tick_ms * 20],
         "failover_definition": "kill to first success of a call started after the kill",
+        "next_kill_waits_for_rejoin": wait_rejoin,
+        "rejoin_ms": summary([f.get("rejoin_ms") for f in failovers]),
         "extra_elections": extra_elections(failovers),
         "client_ok": len(sub.acked),
         "client_failed_calls": sub.failed,
@@ -366,6 +410,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fsync", action="store_true")
     ap.add_argument("--logs", default=None)
     ap.add_argument("--out", default=None)
+    ap.add_argument(
+        "--no-wait-rejoin",
+        action="store_true",
+        help="kill again after --seconds-between even if the restarted replica is catching up",
+    )
     a = ap.parse_args(argv)
     import tempfile
 
@@ -380,6 +429,7 @@ def main(argv: list[str] | None = None) -> int:
         root,
         a.tick_ms,
         a.fsync,
+        not a.no_wait_rejoin,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:

@@ -22,6 +22,8 @@ lobster = "exchange_tools.lobster:main"
 mdwatch = "exchange_tools.mdwatch:main"
 site-build = "exchange_tools.site:main"
 readme-check = "exchange_tools.readme_check:main"
+auction-bench = "exchange_tools.auction_bench:main"
+scale = "exchange_tools.scale:main"
 
 [dependency-groups]
 dev = [
