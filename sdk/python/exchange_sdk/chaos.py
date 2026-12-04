@@ -29,6 +29,7 @@ import struct
 import subprocess
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
 import grpc
@@ -195,14 +196,37 @@ def extra_elections(failovers: list[dict]) -> dict:
     return {"between_kills": between, "within_failovers": within}
 
 
+# Each submitter cancels its own order from this many acknowledged orders back,
+# so at most this many of its orders rest at once: the book, and with it each
+# replica's memory and state image, stays bounded however long the run.
+CANCEL_LAG = 64
+
+
+def order_for(k: int, symbols: int) -> tuple[int, int, int]:
+    """(symbol, side, price) of the k-th new order. Both sides reach every symbol
+    and prices cycle over 96..104 (an odd cycle against alternating sides), so
+    orders cross and trade. Before 2026-12-04 the side was k % 2 like the symbol:
+    with 2 symbols one symbol only got buys and the other only sells, nothing
+    traded and the book grew by every order."""
+    sym = k % symbols
+    j = k // symbols
+    side = BUY if j % 2 else SELL
+    price = 100 + (j % 9) - 4
+    return sym, side, price
+
+
 class Submitter(threading.Thread):
-    """Keeps submitting orders through the SDK; records acknowledged ids and failures."""
+    """Keeps submitting orders through the SDK, cancelling its own order from
+    CANCEL_LAG acknowledgements back; records acknowledged ids and failures. Every
+    call (new or cancel) counts for failover timing: either one succeeding means
+    the group has a leader again."""
 
     def __init__(self, client: ExchangeClient, symbols: int):
         super().__init__(daemon=True)
         self.client, self.symbols = client, symbols
         self.acked: list[int] = []
         self.failed = 0
+        self.cancels = 0
         self.ok_times: list[float] = []  # monotonic time of each success
         # Every call, successful or not: start, end, success (for failover_ms).
         self.starts: list[float] = []
@@ -210,24 +234,36 @@ class Submitter(threading.Thread):
         self.oks: list[bool] = []
         self.stop = threading.Event()
         self._k = 0
+        self._resting: deque[tuple[int, int]] = deque()  # (symbol, id), oldest first
 
     def run(self) -> None:
         while not self.stop.is_set():
-            self._k += 1
-            sym = self._k % self.symbols
-            side = BUY if self._k % 2 else SELL
-            price = 100 + (self._k % 9) - 4
-            t0 = time.monotonic()
-            try:
-                evs = self.client.new(sym, side, 1, price)
-            except grpc.RpcError:
-                self.failed += 1
-                self._record(t0, False)
+            if len(self._resting) > CANCEL_LAG:
+                sym, oid = self._resting[0]
+                if self._call(lambda s=sym, o=oid: self.client.cancel(s, o)) is not None:
+                    self._resting.popleft()  # cancelled, or already filled (rejected)
+                    self.cancels += 1
                 continue
+            self._k += 1
+            sym, side, price = order_for(self._k, self.symbols)
+            evs = self._call(lambda s=sym, sd=side, p=price: self.client.new(s, sd, 1, p))
             if evs:
                 self.acked.append(evs[0].id1)
-                self.ok_times.append(time.monotonic())
-            self._record(t0, bool(evs))
+                self._resting.append((sym, evs[0].id1))
+
+    def _call(self, fn) -> list | None:
+        """One SDK call; its events, or None if it failed."""
+        t0 = time.monotonic()
+        try:
+            evs = fn()
+        except grpc.RpcError:
+            self.failed += 1
+            self._record(t0, False)
+            return None
+        if evs:
+            self.ok_times.append(time.monotonic())
+        self._record(t0, bool(evs))
+        return evs if evs else None
 
     def _record(self, t0: float, ok: bool) -> None:
         # Appended in this order so a reader that sees n ends also sees n starts.
@@ -505,7 +541,12 @@ def run(
         "next_kill_waits_for_rejoin": wait_rejoin,
         "rejoin_ms": summary([f.get("rejoin_ms") for f in failovers]),
         "extra_elections": extra_elections(failovers),
+        "flow": (
+            f"limit orders of qty 1 at 96..104 on both sides of {symbols} symbols (order_for); "
+            f"each acknowledged order cancelled {CANCEL_LAG} acknowledgements later"
+        ),
         "client_ok": len(sub.acked),
+        "client_cancels": sub.cancels,
         "client_failed_calls": sub.failed,
         "sdk_retries": client.retries,
         "sdk_redirects": client.redirects,
