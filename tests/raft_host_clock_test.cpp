@@ -201,4 +201,51 @@ TEST(RaftHostClock, LateLeaderKeepsWallClockHeartbeatCadence) {
   }
 }
 
+// Three nodes, each driven by its own HostClock on simulated wall time. The
+// leader's loop only wakes every k ticks (persistently late); the followers'
+// loops wake every tick. Messages are delivered at the receiver's next pass.
+// Across seeds (so the followers' election timeouts cover 10..20 ticks), no
+// follower may ever ask for a pre-vote, and the leader keeps its term and seat.
+TEST(RaftHostClock, PersistentlyLateLeaderIsNotDeposed) {
+  const raft::Config cfg;
+  for (uint32_t k : {1u, 2u, 3u, 4u, 5u, 6u}) {
+    for (uint64_t seed = 1; seed <= 10; ++seed) {
+      SCOPED_TRACE(testing::Message() << "leader wakes every " << k << " ticks, seed " << seed);
+      raft::Node n0(0, {1, 2}, cfg, seed);
+      raft::Node n1(1, {0, 2}, cfg, seed * 101 + 1);
+      raft::Node n2(2, {0, 1}, cfg, seed * 101 + 2);
+      elect(n0);
+      raft::Node* nodes[3] = {&n0, &n1, &n2};
+      std::vector<Message> in[3];
+      size_t campaigns = 0;
+      auto route = [&](raft::Node& n) {
+        for (auto& m : n.take_outbound()) {
+          if (m.type == MsgType::PreVote || m.type == MsgType::RequestVote) ++campaigns;
+          in[m.to].push_back(std::move(m));
+        }
+      };
+      const auto t0 = HostClock::Clock::now();
+      HostClock clocks[3] = {{t0, kTick}, {t0, kTick}, {t0, kTick}};
+      n0.heartbeat_now();  // the followers learn the leader
+      route(n0);
+      for (uint32_t step = 1; step <= 400; ++step) {
+        const auto t = t0 + step * kTick;
+        for (int f : {1, 2}) {
+          clocks[f].pass(*nodes[f], in[f], t);
+          route(*nodes[f]);
+        }
+        if (step % k == 0) {
+          clocks[0].pass(n0, in[0], t);
+          route(n0);
+        }
+      }
+      EXPECT_EQ(campaigns, 0u) << "a follower campaigned against a live leader";
+      EXPECT_EQ(n0.role(), raft::Role::Leader);
+      for (raft::Node* n : nodes) EXPECT_EQ(n->term(), 1u);
+      EXPECT_EQ(n1.leader(), std::optional<raft::NodeId>(0));
+      EXPECT_EQ(n2.leader(), std::optional<raft::NodeId>(0));
+    }
+  }
+}
+
 }  // namespace
