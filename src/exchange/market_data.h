@@ -33,7 +33,7 @@ static_assert(sizeof(MdUpdate) == 32);
 
 class MarketDataBuilder {
  public:
-  explicit MarketDataBuilder(size_t num_symbols) : books_(num_symbols) {}
+  explicit MarketDataBuilder(size_t num_symbols) : books_(num_symbols), live_(num_symbols) {}
 
   // Consume the engine's events for one inbound message; appends updates.
   void on_events(const Message& m, const Event* ev, size_t n, std::vector<MdUpdate>& out) {
@@ -49,11 +49,12 @@ class MarketDataBuilder {
           break;
         case EventType::Trade: {
           // Maker (resting) side loses e.qty at e.price.
-          auto it = live_.find(key(e.symbol, e.id1));
-          if (it != live_.end()) {
+          auto& lv = live_[e.symbol];
+          auto it = lv.find(e.id1);
+          if (it != lv.end()) {
             it->second.remaining -= e.qty;
             change_level(e.symbol, it->second.side, e.price, -e.qty, e.seq, out);
-            if (it->second.remaining <= 0) live_.erase(it);
+            if (it->second.remaining <= 0) lv.erase(it);
           }
           if (pending_.valid && e.id2 == pending_id_) pending_.remaining -= e.qty;
           out.push_back(MdUpdate{MdType::Trade, e.aux, 0, e.symbol, e.seq, e.price, e.qty});
@@ -64,19 +65,21 @@ class MarketDataBuilder {
             pending_.valid = false;  // IOC / market remainder never rested
             break;
           }
-          auto it = live_.find(key(e.symbol, e.id1));
-          if (it != live_.end()) {
+          auto& lv = live_[e.symbol];
+          auto it = lv.find(e.id1);
+          if (it != lv.end()) {
             change_level(e.symbol, it->second.side, it->second.price, -it->second.remaining, e.seq,
                          out);
-            live_.erase(it);
+            lv.erase(it);
           }
           break;
         }
         case EventType::Replaced: {
-          auto it = live_.find(key(e.symbol, e.id1));
-          if (it == live_.end()) break;
+          auto& lv = live_[e.symbol];
+          auto it = lv.find(e.id1);
+          if (it == lv.end()) break;
           Live old = it->second;
-          live_.erase(it);
+          lv.erase(it);
           change_level(e.symbol, old.side, old.price, -old.remaining, e.seq, out);
           // The replaced order re-enters like a new order with the new id: its
           // remaining is new total minus what the old one had filled, which the
@@ -94,7 +97,7 @@ class MarketDataBuilder {
     // Whatever is left of the inbound (or replaced) order rests.
     if (pending_.valid && pending_.remaining > 0 && pending_.price != 0) {
       Live l = pending_;
-      live_[key(l.symbol, pending_id_)] = l;
+      live_[l.symbol][pending_id_] = l;
       change_level(l.symbol, l.side, l.price, l.remaining, n ? ev[n - 1].seq : 0, out);
     }
     pending_.valid = false;
@@ -120,7 +123,11 @@ class MarketDataBuilder {
     auto it = m.find(p);
     return it == m.end() ? 0 : it->second;
   }
-  size_t live_orders() const { return live_.size(); }
+  size_t live_orders() const {
+    size_t n = 0;
+    for (const auto& lv : live_) n += lv.size();
+    return n;
+  }
 
   // ---- state image (Raft snapshots) ----
   // The L2 totals are the sums of the live orders' remaining quantities, so
@@ -175,7 +182,6 @@ class MarketDataBuilder {
     std::map<Price, Qty> bids, asks;
   };
 
-  static uint64_t key(SymbolId s, OrderId id) { return (static_cast<uint64_t>(s) << 48) ^ id; }
 
   void change_level(SymbolId sym, Side side, Price p, Qty delta, SeqNo seq,
                     std::vector<MdUpdate>& out) {
@@ -190,7 +196,9 @@ class MarketDataBuilder {
   }
 
   std::vector<L2> books_;
-  std::unordered_map<uint64_t, Live> live_;
+  // Live orders per symbol, by order id (ids are unique per symbol only; SDK
+  // ids repeat across symbols, so a combined key would collide).
+  std::vector<std::unordered_map<OrderId, Live>> live_;
   Live pending_;
   OrderId pending_id_ = 0;
   SeqNo last_seq_ = 0;

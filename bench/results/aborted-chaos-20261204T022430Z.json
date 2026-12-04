@@ -1,0 +1,31 @@
+{
+ "what": "1,000-kill chaos run (scripts/bench-slot.sh, commit aa1c7e3), stopped by hand before the end; the harness writes its JSON only at the end, so this file records what was observed when it was stopped",
+ "command": "uv run chaos --build ../../build --kills 1000 --out ../../bench/results/chaos-20261204T022430Z.json",
+ "started_utc": "2026-12-04T02:24:30Z",
+ "observed_utc": "2026-12-04T02:48:00Z",
+ "stopped_utc": "2026-12-04T02:49:00Z",
+ "observed": {
+  "raft_term_replica0": 317,
+  "kills_estimate": "about 316: with pre-vote each kill adds one term (the 50-kill fsync run went from term 1 to 53 with 2 split votes)",
+  "input_log_bytes_replica0": 259415808,
+  "input_log_messages_replica0": 5404496,
+  "raft_log_bytes_replica0": 345920880,
+  "log_dir_mb_per_replica": [
+   850,
+   851,
+   850
+  ],
+  "replica_rss_kb": {
+   "r0 (19 s after restart)": 461488,
+   "r1 (11 s after restart)": 1486880,
+   "r2 (3 s after restart, replaying)": 2078576
+  },
+  "free_memory_mb": 110,
+  "swap_used_mb": 3064.31,
+  "swap_total_mb": 4096,
+  "load_avg_1m": 6.8,
+  "foreign_processes_above_half_a_core": 0
+ },
+ "why_stopped": "with no snapshots in the server each replica keeps and replays its whole Raft log, so memory and restart time grow with every kill; at about a third of the run free memory was 110 MB with swap mostly used, so the remaining kills would have measured swapping rather than failover",
+ "next": "rerun after the server compacts its log (branch claude/server-snapshots)"
+}
