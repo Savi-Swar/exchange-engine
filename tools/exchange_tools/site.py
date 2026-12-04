@@ -182,7 +182,7 @@ def section_chaos(results: Path) -> str:
         f"<tr><td>duplicate accepts</td><td>{c['duplicate_accepts']}</td></tr>"
         f"<tr><td>retried duplicate rejects</td><td>{c['retried_duplicate_rejects']}</td></tr>"
         f"<tr><td>elections between kills (restarted replicas)</td><td>{extra['between_kills']}</td></tr>"
-        f"<tr><td>split votes inside a failover</td><td>{extra['within_failovers']}</td></tr>"
+        f"<tr><td>extra elections inside a failover</td><td>{extra['within_failovers']}</td></tr>"
         f"<tr><td>input logs identical across replicas</td><td>{'yes' if c['inputs_identical_across_replicas'] else 'no'}</td></tr>"
         f"<tr><td>event logs identical across replicas</td><td>{'yes' if c['events_identical_across_replicas'] else 'no'}</td></tr>"
         f"<tr><td>logs replay identically</td><td>{'yes' if c['logs_replay_identically'] else 'no'}</td></tr></table>"
