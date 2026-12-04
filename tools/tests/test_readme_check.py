@@ -6,6 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
+from exchange_tools import readme_check
 from exchange_tools.readme_check import matches, run
 
 REPO = Path(__file__).resolve().parents[2]
@@ -36,7 +37,11 @@ def test_hand_typed_number_fails(tmp_path):
 
 def test_stale_generated_block_fails(tmp_path):
     readme, manifest, results = copy_repo_docs(tmp_path)
-    readme.write_text(readme.read_text().replace("| 89.05 / 126.7", "| 84.3 / 126.7", 1))
+    text = readme.read_text()
+    assert "| orders accepted twice | 0 |" in text
+    readme.write_text(
+        text.replace("| orders accepted twice | 0 |", "| orders accepted twice | 1 |", 1)
+    )
     errs = run(readme, results, manifest, SITE)
     assert any("block chaos" in e for e in errs), errs
 
@@ -84,3 +89,86 @@ def test_matches_uses_the_printed_precision():
     assert matches("90,070", 90070)
     assert matches("0.46", 0.004563, scale=100)
     assert not matches("84.3", 89.05)
+
+
+def quiet_chaos_run(between: int) -> dict:
+    fos = []
+    for k in range(4):
+        t = 1 + k * (1 + between)
+        fos.append(
+            {
+                "kill": k,
+                "term_before": t,
+                "term_after": t + 1,
+                "failover_ms": [40.0, 80.0, 150.0, None][k],
+                "rejoin_ms": [300.0, 320.0, 900.0, 1000.0][k],
+            }
+        )
+    return {
+        "_file": "chaos-x.json",
+        "replicas": 3,
+        "kills": 4,
+        "tick_ms": 5,
+        "fsync": False,
+        "election_timeout_ms": [50, 100],
+        "load_avg_1m_before": 1.0,
+        "load_avg_1m_after": 1.5,
+        "failover_definition": "kill to first success of a call started after the kill",
+        "next_kill_waits_for_rejoin": True,
+        "rejoin_ms": {
+            "n": 4,
+            "median": 610.0,
+            "p90": 900.0,
+            "max": 1000.0,
+            "first": 300.0,
+            "last": 1000.0,
+        },
+        "extra_elections": {"between_kills": between * 3, "within_failovers": 0},
+        "failovers": fos,
+        "check": {
+            "inputs_identical_across_replicas": True,
+            "events_identical_across_replicas": True,
+            "acknowledged": 1234,
+            "lost_acknowledged": 0,
+            "duplicate_accepts": 0,
+            "retried_duplicate_rejects": 0,
+            "logs_replay_identically": True,
+        },
+    }
+
+
+def test_quiet_chaos_block_reports_the_target_and_rejoin():
+    block = readme_check.chaos_block(quiet_chaos_run(0))
+    assert "| failovers under 100 ms | 2 of 3 |" in block
+    assert "| kills with no failover within 10 s | 1 |" in block
+    assert "| 610.0 / 900.0 / 1000.0 ms (300.0, 1000.0) |" in block
+    assert "exactly one election per kill, none between kills" in block
+    assert "Provisional" not in block
+
+
+def test_quiet_chaos_block_counts_extra_elections_plainly():
+    block = readme_check.chaos_block(quiet_chaos_run(1))
+    assert "3 elections between kills and 0 split votes" in block
+    assert "pre-vote prevents" not in block
+
+
+def test_update_fills_auction_and_scale_from_the_newest_run(tmp_path):
+    import json
+
+    from test_auction_bench import result as auction_result
+    from test_scale import result as scale_result
+
+    old, new = auction_result(), auction_result()
+    new["core"][0]["aggregate_per_s"] = old["core"][0]["aggregate_per_s"] + 1
+    (tmp_path / "auction-20261201T000000Z.json").write_text(json.dumps(old))
+    (tmp_path / "auction-20261202T000000Z.json").write_text(json.dumps(new))
+    (tmp_path / "scale-20261202T000000Z.json").write_text(json.dumps(scale_result()))
+    text = (
+        "a\n<!-- auction:start -->\n<!-- auction:end -->\n"
+        "<!-- scale:start -->\nx\n<!-- scale:end -->\n"
+    )
+    out = readme_check.update(text, tmp_path)
+    exp = readme_check.expected_blocks(tmp_path)
+    assert exp["auction"][-1] in out and exp["auction"][0] not in out
+    assert exp["scale"][0] in out
+    assert readme_check.check_blocks(out, tmp_path) == []

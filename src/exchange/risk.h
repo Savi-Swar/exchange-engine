@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
@@ -40,6 +41,8 @@ class RiskEngine {
       : engine_(num_symbols), limits_(limits), symbols_(num_symbols) {
     (void)cfg;
   }
+  RiskEngine(const RiskEngine&) = delete;  // account pointers are into owned_
+  RiskEngine& operator=(const RiskEngine&) = delete;
 
   Eng& engine() { return engine_; }
   void set_limits(AccountId account, RiskLimits l) { per_account_[account] = l; }
@@ -52,8 +55,9 @@ class RiskEngine {
   };
 
   const AccountState* account(AccountId a) const {
-    auto it = accounts_.find(a);
-    return it == accounts_.end() ? nullptr : &it->second;
+    if (a < dense_.size()) return dense_[a];
+    auto it = sparse_.find(a);
+    return it == sparse_.end() ? nullptr : it->second;
   }
 
   // ---- state image (Raft snapshots): books, positions, live orders ----
@@ -136,32 +140,53 @@ class RiskEngine {
       if (!check_replace(m, out)) return;
     }
     size_t before = out.events.size();
+    owners_.clear();
+    out.owners = &owners_;
     engine_.apply(m, out);
-    for (size_t i = before; i < out.events.size(); ++i) track(m, out.events[i]);
+    out.owners = nullptr;
+    for (size_t i = before; i < out.events.size(); ++i) track(out.events[i], owners_[i - before]);
   }
 
  private:
-  struct Live {
-    AccountId account;
-    SymbolId symbol;
-    Side side;
-    Price price;
-    Qty remaining;
-  };
-
+  // Per-account totals only. Everything per order (account, side, remaining,
+  // filled) is the book's: read with book().find() before a replace, and
+  // reported per event through EventSink::owners after one. Keeping a second
+  // per-order index here cost 3x throughput on a book with 300k resting orders
+  // (two random-access hash tables no longer fit in cache together).
   const RiskLimits& limits_for(AccountId a) const {
+    if (per_account_.empty()) return limits_;
     auto it = per_account_.find(a);
     return it == per_account_.end() ? limits_ : it->second;
   }
 
+  // Account ids are small and dense in practice (SDK 1..65279, gateways from
+  // 0xFF00, FIX CompIDs numbered from 1), so state() is a direct-indexed
+  // pointer table up to kDenseAccounts and a hash map only above it. Every
+  // event touches one or two accounts; at ~36 ns per message for the bare
+  // engine, a hash lookup per event was a fifth of the budget.
+  static constexpr AccountId kDenseAccounts = 1u << 17;
+
   AccountState& state(AccountId a) {
-    auto& s = accounts_[a];
-    if (s.position.empty()) {
-      s.position.assign(symbols_, 0);
-      s.open_buy.assign(symbols_, 0);
-      s.open_sell.assign(symbols_, 0);
+    if (a < dense_.size() && dense_[a] != nullptr) return *dense_[a];
+    return create(a);
+  }
+
+  AccountState& create(AccountId a) {
+    if (a >= kDenseAccounts) {
+      auto it = sparse_.find(a);
+      if (it != sparse_.end()) return *it->second;
     }
-    return s;
+    auto& n = owned_.emplace_back(std::make_unique<AccountState>());
+    n->position.assign(symbols_, 0);
+    n->open_buy.assign(symbols_, 0);
+    n->open_sell.assign(symbols_, 0);
+    if (a < kDenseAccounts) {
+      if (a >= dense_.size()) dense_.resize(std::max<size_t>(size_t{a} + 1, dense_.size() * 2), nullptr);
+      dense_[a] = n.get();
+    } else {
+      sparse_[a] = n.get();
+    }
+    return *n;
   }
 
   bool reject(const Message& m, RiskReject r, EventSink& out) {
@@ -204,86 +229,64 @@ class RiskEngine {
   }
 
   bool check_replace(const Message& m, EventSink& out) {
-    auto it = live_.find(key(m.symbol, m.orig_order_id));
-    if (it == live_.end()) return true;  // let the engine reject UnknownOrder
-    const Live& o = it->second;
-    Qty filled_so_far = 0;
-    auto fit = filled_.find(key(m.symbol, m.orig_order_id));
-    if (fit != filled_.end()) filled_so_far = fit->second;
-    Qty new_remaining = m.qty - filled_so_far;
+    if (m.symbol >= symbols_) return true;  // the engine rejects it
+    const Order* o = engine_.book(m.symbol).find(m.orig_order_id);
+    if (o == nullptr) return true;  // let the engine reject UnknownOrder
+    Qty new_remaining = m.qty - o->filled;
     if (new_remaining <= 0) return true;  // engine rejects BadReplaceQty
-    return check_common(m, o.side, m.price, new_remaining, o.account, o.remaining, out);
+    return check_common(m, o->side, m.price, new_remaining, o->account, o->remaining, out);
   }
 
-  static uint64_t key(SymbolId s, OrderId id) { return (static_cast<uint64_t>(s) << 48) ^ id; }
-
-  void add_live(AccountId acct, SymbolId sym, Side side, Price price, OrderId id, Qty rem) {
-    live_[key(sym, id)] = Live{acct, sym, side, price, rem};
-    AccountState& s = state(acct);
-    (side == Side::Buy ? s.open_buy : s.open_sell)[sym] += rem;
-    ++s.open_orders;
+  static std::vector<Qty>& open_side(AccountState& s, Side side) {
+    return side == Side::Buy ? s.open_buy : s.open_sell;
   }
 
-  void remove_live(SymbolId sym, OrderId id) {
-    auto it = live_.find(key(sym, id));
-    if (it == live_.end()) return;
-    Live& o = it->second;
-    AccountState& s = state(o.account);
-    (o.side == Side::Buy ? s.open_buy : s.open_sell)[sym] -= o.remaining;
-    --s.open_orders;
-    live_.erase(it);
-    filled_.erase(key(sym, id));
-  }
+  // The order the current message is driving through the book: the new order,
+  // or the re-entered order of a replace that lost priority.
+  struct Taker {
+    AccountId account = 0;
+    Side side = Side::Buy;
+    Qty remaining = 0;
+  };
 
-  void fill(SymbolId sym, OrderId id, AccountId acct_hint, Side side_hint, Qty qty) {
-    auto it = live_.find(key(sym, id));
-    if (it != live_.end()) {
-      Live& o = it->second;
-      AccountState& s = state(o.account);
-      s.position[sym] += o.side == Side::Buy ? qty : -qty;
-      (o.side == Side::Buy ? s.open_buy : s.open_sell)[sym] -= qty;
-      o.remaining -= qty;
-      filled_[key(sym, id)] += qty;
-      if (o.remaining == 0) {
-        --s.open_orders;
-        live_.erase(it);
-        filled_.erase(key(sym, id));
-      }
-    } else {
-      // Taker that is not (yet) resting: account from the inbound message.
-      AccountState& s = state(acct_hint);
-      s.position[sym] += side_hint == Side::Buy ? qty : -qty;
-    }
-  }
-
-  // Updates account state from the events the engine produced for message m.
-  void track(const Message& m, const Event& e) {
+  void track(const Event& e, const Owner& w) {
+    const SymbolId sym = e.symbol;
+    if (sym >= symbols_) return;
     switch (e.type) {
-      case EventType::Accepted:
-        // Resting is decided after matching; we register the taker as live with
-        // its full qty and let Trade/Cancelled events bring it down.
-        add_live(m.account, m.symbol, m.side, m.price, m.order_id, m.qty);
-        taker_filled_ = 0;
-        break;
-      case EventType::Trade: {
-        // e.id1 = maker (resting), e.id2 = taker (the inbound order).
-        fill(e.symbol, e.id1, 0, Side::Buy, e.qty);
-        fill(e.symbol, e.id2, m.account, m.side, e.qty);
+      case EventType::Accepted: {
+        // Resting is decided after matching: count the full qty as open and
+        // let Trade/Cancelled events bring it down.
+        AccountState& s = state(w.account);
+        open_side(s, w.side)[sym] += w.remaining;
+        ++s.open_orders;
+        taker_ = Taker{w.account, w.side, w.remaining};
         break;
       }
-      case EventType::Cancelled:
-        remove_live(e.symbol, e.id1);
+      case EventType::Trade: {
+        const Qty q = e.qty;
+        AccountState& mk = state(w.account);
+        mk.position[sym] += w.side == Side::Buy ? q : -q;
+        open_side(mk, w.side)[sym] -= q;
+        if (w.remaining == 0) --mk.open_orders;
+        AccountState& tk = state(taker_.account);
+        tk.position[sym] += taker_.side == Side::Buy ? q : -q;
+        open_side(tk, taker_.side)[sym] -= q;
+        taker_.remaining -= q;
+        if (taker_.remaining == 0) --tk.open_orders;
         break;
+      }
+      case EventType::Cancelled: {
+        AccountState& s = state(w.account);
+        open_side(s, w.side)[sym] -= e.qty;
+        --s.open_orders;
+        break;
+      }
       case EventType::Replaced: {
-        auto it = live_.find(key(e.symbol, e.id1));
-        if (it == live_.end()) break;
-        Live o = it->second;
-        Qty filled_so_far = 0;
-        auto fit = filled_.find(key(e.symbol, e.id1));
-        if (fit != filled_.end()) filled_so_far = fit->second;
-        remove_live(e.symbol, e.id1);
-        add_live(o.account, e.symbol, o.side, e.price, e.id2, e.qty - filled_so_far);
-        filled_[key(e.symbol, e.id2)] = filled_so_far;
+        // Still one order; its open qty becomes the new qty minus what had filled.
+        AccountState& s = state(w.account);
+        const Qty now = e.qty - w.filled;
+        open_side(s, w.side)[sym] += now - w.remaining;
+        taker_ = Taker{w.account, w.side, now};
         break;
       }
       case EventType::Rejected:
@@ -295,10 +298,11 @@ class RiskEngine {
   RiskLimits limits_;
   size_t symbols_;
   std::unordered_map<AccountId, RiskLimits> per_account_;
-  std::unordered_map<AccountId, AccountState> accounts_;
-  std::unordered_map<uint64_t, Live> live_;
-  std::unordered_map<uint64_t, Qty> filled_;
-  Qty taker_filled_ = 0;
+  std::vector<std::unique_ptr<AccountState>> owned_;  // creation order; stable addresses
+  std::vector<AccountState*> dense_;                     // account id -> state, below kDenseAccounts
+  std::unordered_map<AccountId, AccountState*> sparse_;  // the rest
+  std::vector<Owner> owners_;  // per event of the current apply()
+  Taker taker_;
 };
 
 }  // namespace exchange

@@ -581,6 +581,30 @@ unchanged. Limits are process-wide today (`set_limits` per account exists in
 the class but has no RPC); a per-account limits API and kill switch are the
 next step.
 
+State is per account only: signed position and open buy and sell quantity per
+symbol, and the open-order count. The wrapper keeps nothing per order. Before a
+replace it reads the original order (account, side, remaining, filled) from the
+book with `book().find()`; after the engine runs it reads, for each event, the
+order's owner as the book saw it when it emitted the event (`EventSink::owners`,
+an opt-in vector of `Owner` parallel to the events and outside the 48-byte log:
+the maker of a trade, the cancelled order, the original of a replace). The
+book builds an `Owner` only behind `out.tracking()`, so the bare engine pays
+one predictable branch per event. Accounts are a pointer table indexed by
+account id up to 2^17 (SDK ids, gateway ids and FIX CompID numbers all fall
+there) with a hash map above it.
+
+The first version kept its own per-order index (two `unordered_map`s keyed by
+`(symbol << 48) ^ id`). On the bench flow, about 320k resting orders by the
+end, that second random-access index pushed the engine's own id-map lookups out
+of cache: an interleaved A/B against the commit before risk measured about
+6M msgs/s against 28M, byte-identical output
+(`bench/results/ab-risk-20261204T030300Z.json`). Its key also collided across
+symbols because SDK order ids carry the account in bits 48 and up. The rewrite
+runs at about 21.6M msgs/s with the wrapper in the path. Tests: the collision
+case, and a differential test of the account totals against a per-order
+reference over random flows with cancels, replaces, IOC and market orders,
+checked after every message (three mutants of the tracking code all fail it).
+
 ## 13. Websocket market data (as built)
 
 The roadmap's feed has two legs: multicast-style UDP in-cluster (section on

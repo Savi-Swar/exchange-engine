@@ -1,0 +1,396 @@
+{
+ "utc": "2026-12-04T02:22:36+00:00",
+ "commit": "aa1c7e3",
+ "machine": {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "load_avg_1m": 12.8,
+  "state": {
+   "load_avg": [
+    12.83,
+    8.53,
+    6.22
+   ],
+   "heavy_processes": [
+    {
+     "pid": 47140,
+     "cpu_pct": 0.0,
+     "rss_gb": 1.21,
+     "command": "Google Chrome Helper (Aperitif Renderer)"
+    }
+   ],
+   "swap_used_mb": 3389.7,
+   "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale"
+  },
+  "cpu": "Apple M4",
+  "cores": 10,
+  "memory_gb": 16
+ },
+ "machine_after": {
+  "load_avg": [
+   10.55,
+   8.45,
+   6.33
+  ],
+  "heavy_processes": [
+   {
+    "pid": 47140,
+    "cpu_pct": 0.0,
+    "rss_gb": 1.2,
+    "command": "Google Chrome Helper (Aperitif Renderer)"
+   }
+  ],
+  "swap_used_mb": 3389.7,
+  "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale"
+ },
+ "core_bidders": 20,
+ "core_count": 5000000,
+ "repeat": 3,
+ "core": [
+  {
+   "processes": 1,
+   "aggregate_per_s": 2365811,
+   "runs_aggregate_per_s": [
+    2362826,
+    2365811,
+    2366080
+   ],
+   "median_run": {
+    "processes": 1,
+    "per_process_per_s": [
+     2365810
+    ],
+    "aggregate_per_s": 2365811,
+    "sold": 5000000
+   }
+  },
+  {
+   "processes": 2,
+   "aggregate_per_s": 4668796,
+   "runs_aggregate_per_s": [
+    4667205,
+    4668796,
+    4669690
+   ],
+   "median_run": {
+    "processes": 2,
+    "per_process_per_s": [
+     2334400,
+     2334610
+    ],
+    "aggregate_per_s": 4668796,
+    "sold": 10000000
+   }
+  },
+  {
+   "processes": 4,
+   "aggregate_per_s": 9170778,
+   "runs_aggregate_per_s": [
+    9167709,
+    9170778,
+    9216632
+   ],
+   "median_run": {
+    "processes": 4,
+    "per_process_per_s": [
+     2292690,
+     2294980,
+     2298190,
+     2299480
+    ],
+    "aggregate_per_s": 9170778,
+    "sold": 20000000
+   }
+  },
+  {
+   "processes": 8,
+   "aggregate_per_s": 14454679,
+   "runs_aggregate_per_s": [
+    14290665,
+    14454679,
+    14473403
+   ],
+   "median_run": {
+    "processes": 8,
+    "per_process_per_s": [
+     1806840,
+     1809320,
+     1814310,
+     1811190,
+     1828470,
+     1818050,
+     1813060,
+     1822870
+    ],
+    "aggregate_per_s": 14454679,
+    "sold": 40000000
+   }
+  }
+ ],
+ "threads": 64,
+ "seconds": 5.0,
+ "tmax_ms": 50,
+ "service": [
+  {
+   "mode": "load",
+   "target": "127.0.0.1:55643",
+   "offered_rate": 5000,
+   "threads": 64,
+   "sent": 25000,
+   "ok": 25000,
+   "errors": 0,
+   "seconds": 4.99756,
+   "auctions_per_s": 5002.44,
+   "sold": 24971,
+   "bidders_asked": 200000,
+   "bids": 113742,
+   "timeouts": 0,
+   "rtt_us": {
+    "p50": 1376,
+    "p99": 2883,
+    "p999": 3276,
+    "max": 3569
+   },
+   "response_us": {
+    "p50": 4980,
+    "p99": 6815,
+    "p999": 7340,
+    "max": 7608
+   },
+   "load_avg_1m": 10.6011,
+   "exchange_auctions": 25000,
+   "exchange_sold": 24971,
+   "kind": "local",
+   "bidders": 8,
+   "tmax_ms": 50,
+   "log_replay_identical": true,
+   "machine": {
+    "load_avg": [
+     10.6,
+     8.35,
+     6.23
+    ],
+    "heavy_processes": [
+     {
+      "pid": 47140,
+      "cpu_pct": 0.0,
+      "rss_gb": 1.2,
+      "command": "Google Chrome Helper (Aperitif Renderer)"
+     }
+    ],
+    "swap_used_mb": 3389.7,
+    "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale"
+   }
+  },
+  {
+   "mode": "load",
+   "target": "127.0.0.1:55650",
+   "offered_rate": 20000,
+   "threads": 64,
+   "sent": 100000,
+   "ok": 100000,
+   "errors": 0,
+   "seconds": 4.9998,
+   "auctions_per_s": 20000.8,
+   "sold": 99863,
+   "bidders_asked": 800000,
+   "bids": 456029,
+   "timeouts": 0,
+   "rtt_us": {
+    "p50": 1179,
+    "p99": 2752,
+    "p999": 4063,
+    "max": 6240
+   },
+   "response_us": {
+    "p50": 1703,
+    "p99": 4718,
+    "p999": 7602,
+    "max": 10294
+   },
+   "load_avg_1m": 9.27197,
+   "exchange_auctions": 100000,
+   "exchange_sold": 99863,
+   "kind": "local",
+   "bidders": 8,
+   "tmax_ms": 50,
+   "log_replay_identical": true,
+   "machine": {
+    "load_avg": [
+     9.27,
+     8.14,
+     6.18
+    ],
+    "heavy_processes": [
+     {
+      "pid": 47140,
+      "cpu_pct": 0.0,
+      "rss_gb": 1.2,
+      "command": "Google Chrome Helper (Aperitif Renderer)"
+     }
+    ],
+    "swap_used_mb": 3389.7,
+    "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale"
+   }
+  },
+  {
+   "mode": "load",
+   "target": "127.0.0.1:55657",
+   "offered_rate": 50000,
+   "threads": 64,
+   "sent": 250000,
+   "ok": 250000,
+   "errors": 0,
+   "seconds": 5.00044,
+   "auctions_per_s": 49995.6,
+   "sold": 249688,
+   "bidders_asked": 2000000,
+   "bids": 1140632,
+   "timeouts": 0,
+   "rtt_us": {
+    "p50": 950,
+    "p99": 1703,
+    "p999": 3538,
+    "max": 5673
+   },
+   "response_us": {
+    "p50": 1638,
+    "p99": 29360,
+    "p999": 37748,
+    "max": 42667
+   },
+   "load_avg_1m": 8.76953,
+   "exchange_auctions": 250000,
+   "exchange_sold": 249688,
+   "kind": "local",
+   "bidders": 8,
+   "tmax_ms": 50,
+   "log_replay_identical": true,
+   "machine": {
+    "load_avg": [
+     8.77,
+     8.06,
+     6.16
+    ],
+    "heavy_processes": [
+     {
+      "pid": 47140,
+      "cpu_pct": 0.0,
+      "rss_gb": 1.2,
+      "command": "Google Chrome Helper (Aperitif Renderer)"
+     }
+    ],
+    "swap_used_mb": 3389.7,
+    "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale"
+   }
+  },
+  {
+   "mode": "load",
+   "target": "127.0.0.1:55678",
+   "offered_rate": 2000,
+   "threads": 64,
+   "sent": 10000,
+   "ok": 10000,
+   "errors": 0,
+   "seconds": 5.00279,
+   "auctions_per_s": 1998.88,
+   "sold": 9986,
+   "bidders_asked": 40000,
+   "bids": 32013,
+   "timeouts": 0,
+   "rtt_us": {
+    "p50": 2752,
+    "p99": 7340,
+    "p999": 8388,
+    "max": 8961
+   },
+   "response_us": {
+    "p50": 8126,
+    "p99": 14155,
+    "p999": 15204,
+    "max": 16511
+   },
+   "load_avg_1m": 8.86768,
+   "exchange_auctions": 10000,
+   "exchange_sold": 9986,
+   "kind": "remote",
+   "bidders": 4,
+   "tmax_ms": 50,
+   "log_replay_identical": true,
+   "machine": {
+    "load_avg": [
+     8.87,
+     8.09,
+     6.18
+    ],
+    "heavy_processes": [
+     {
+      "pid": 47140,
+      "cpu_pct": 0.0,
+      "rss_gb": 1.2,
+      "command": "Google Chrome Helper (Aperitif Renderer)"
+     }
+    ],
+    "swap_used_mb": 3389.7,
+    "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale"
+   }
+  },
+  {
+   "mode": "load",
+   "target": "127.0.0.1:55704",
+   "offered_rate": 10000,
+   "threads": 64,
+   "sent": 50000,
+   "ok": 50000,
+   "errors": 0,
+   "seconds": 5.00108,
+   "auctions_per_s": 9997.85,
+   "sold": 49912,
+   "bidders_asked": 200000,
+   "bids": 159997,
+   "timeouts": 0,
+   "rtt_us": {
+    "p50": 2621,
+    "p99": 4194,
+    "p999": 5242,
+    "max": 6542
+   },
+   "response_us": {
+    "p50": 3670,
+    "p99": 5242,
+    "p999": 6029,
+    "max": 8182
+   },
+   "load_avg_1m": 8.15723,
+   "exchange_auctions": 50000,
+   "exchange_sold": 49912,
+   "kind": "remote",
+   "bidders": 4,
+   "tmax_ms": 50,
+   "log_replay_identical": true,
+   "machine": {
+    "load_avg": [
+     8.16,
+     7.95,
+     6.14
+    ],
+    "heavy_processes": [
+     {
+      "pid": 47140,
+      "cpu_pct": 0.0,
+      "rss_gb": 1.2,
+      "command": "Google Chrome Helper (Aperitif Renderer)"
+     }
+    ],
+    "swap_used_mb": 3389.7,
+    "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale"
+   }
+  }
+ ],
+ "core_spread_pct": {
+  "1": 0.1,
+  "2": 0.0,
+  "4": 0.3,
+  "8": 0.6
+ }
+}

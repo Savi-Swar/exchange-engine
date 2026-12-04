@@ -233,13 +233,98 @@ def section_compete(results: Path, out: Path) -> str:
     )
 
 
+def section_auction(results: Path) -> str:
+    runs = load_all(results, "auction-")
+    if not runs:
+        return "<p>No auction throughput run recorded yet.</p>"
+    d = runs[-1]
+    m = d["machine"]
+    rows = "".join(
+        f"<tr><td>{c['processes']}</td><td>{fmt_int(c['aggregate_per_s'])}</td>"
+        f"<td>±{d['core_spread_pct'][str(c['processes'])]}%</td></tr>"
+        for c in d["core"]
+    )
+    svc = "".join(
+        f"<tr><td>{r['bidders']} {'in process' if r['kind'] == 'local' else 'over gRPC'}</td>"
+        f"<td>{fmt_int(r['offered_rate'])}</td><td>{fmt_int(r['auctions_per_s'])}</td>"
+        f"<td>{r['rtt_us']['p50']}</td><td>{r['rtt_us']['p99']}</td><td>{r['response_us']['p99']}</td>"
+        f"<td>{r['errors']}</td><td>{'identical' if r['log_replay_identical'] else 'DIFFERENT'}</td></tr>"
+        for r in d["service"]
+    )
+    return (
+        f'<p class="meta">{esc(d["utc"])}, commit <code>{esc(d["commit"][:7])}</code>, '
+        f"{esc(m.get('cpu', ''))}, {load_flag(m['state']['load_avg'][0], m.get('cores'))}. "
+        f"Core alone: {d['core_bidders']} bidders, {fmt_int(d['core_count'])} auctions per process.</p>"
+        f"<table><tr><th>Processes</th><th>Auctions/s (aggregate)</th><th>Noise floor</th></tr>{rows}</table>"
+        "<table><tr><th>Bidders</th><th>Offered/s</th><th>Achieved/s</th><th>RTT p50 (µs)</th>"
+        f"<th>RTT p99 (µs)</th><th>Response p99 (µs)</th><th>Errors</th><th>Log replay</th></tr>{svc}</table>"
+    )
+
+
+def scale_svg(rows: list[dict]) -> str:
+    """Aggregate rate against shard count, with the linear-scaling line from one shard."""
+    w, h, pad, dash = 480, 260, 44, 4
+    one = rows[0]["aggregate_msgs_per_sec"] / rows[0]["shards"]
+    pmax = max(r["shards"] for r in rows)
+    ymax = max(pmax * one, max(r["aggregate_msgs_per_sec"] for r in rows)) * 1.05
+
+    def x(p: float) -> float:
+        return round(pad + (w - 2 * pad) * p / pmax, 1)
+
+    def y(v: float) -> float:
+        return round(h - pad - (h - 2 * pad) * v / ymax, 1)
+
+    pts = " ".join(f"{x(r['shards'])},{y(r['aggregate_msgs_per_sec'])}" for r in rows)
+    zero, top = 0, ymax / 1e6
+    dots = "".join(
+        f'<circle cx="{x(r["shards"])}" cy="{y(r["aggregate_msgs_per_sec"])}" r="{pad / 11}"/>'
+        for r in rows
+    )
+    ticks = "".join(
+        f'<text x="{x(r["shards"])}" y="{h - pad / 2}" text-anchor="middle">{r["shards"]}</text>'
+        for r in rows
+    )
+    return (
+        f'<svg viewBox="{zero} {zero} {w} {h}" role="img" aria-label="aggregate throughput by shards">'
+        f'<line x1="{x(zero)}" y1="{y(zero)}" x2="{x(pmax)}" y2="{y(pmax * one)}" '
+        f'stroke="#bbb" stroke-dasharray="{dash}"/>'
+        f'<polyline points="{pts}" fill="none" stroke="#246"/>{dots}{ticks}'
+        f'<text x="{pad}" y="{pad / 2}">{top:.0f}M msgs/s</text>'
+        f'<text x="{w / 2}" y="{h - pad / 8}" text-anchor="middle">shards</text></svg>'
+    )
+
+
+def section_scale(results: Path) -> str:
+    runs = load_all(results, "scale-")
+    if not runs:
+        return "<p>No scale study recorded yet.</p>"
+    d = runs[-1]
+    m = d["machine"]
+    one = d["rows"][0]["aggregate_msgs_per_sec"] / d["rows"][0]["shards"]
+    rows = "".join(
+        f"<tr><td>{r['shards']}</td><td>{fmt_int(r['aggregate_msgs_per_sec'])}</td>"
+        f"<td>{100 * r['aggregate_msgs_per_sec'] / (r['shards'] * one):.0f}%</td></tr>"
+        for r in d["rows"]
+    )
+    return (
+        f'<p class="meta">{esc(d["utc"])}, commit <code>{esc(d["commit"][:7])}</code>, '
+        f"{esc(m.get('cpu', ''))}, {load_flag(m.get('load_avg_1m'), m.get('cores'))}. "
+        "Independent shards on separate cores, in process (no network); the dashed line is linear "
+        "scaling from one shard.</p>"
+        + scale_svg(d["rows"])
+        + f"<table><tr><th>Shards</th><th>Aggregate msgs/s</th><th>Efficiency</th></tr>{rows}</table>"
+    )
+
+
 def build(results: Path, out: Path, commit: str | None) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     sections = [
         ("In-process matching", section_bench(results)),
+        ("Horizontal scale (in process)", section_scale(results)),
         ("End to end over gRPC", section_e2e(results)),
         ("Replicated shard under chaos", section_chaos(results)),
         ("Budget pacing", section_pacing(results)),
+        ("Auction service throughput", section_auction(results)),
         ("Bot competition", section_compete(results, out)),
     ]
     body = "".join(f"<h2>{esc(t)}</h2>{s}" for t, s in sections)

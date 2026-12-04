@@ -6,11 +6,27 @@
 
 namespace exchange {
 
+// Who owned the order an event is about, as the book knew it when it emitted
+// the event. Not part of the 48-byte event log: a consumer that needs it (the
+// risk layer) points EventSink::owners at a vector for one apply() call, and
+// gets one Owner per event, so it never has to keep its own per-order index.
+//   Accepted:  the taker; remaining = its qty.
+//   Trade:     the maker; remaining = what is left of it after this fill.
+//   Cancelled: the cancelled order (or the taker's remainder).
+//   Replaced:  the original order; remaining and filled from before the replace.
+struct Owner {
+  AccountId account = 0;
+  Side side = Side::Buy;
+  Qty remaining = 0;
+  Qty filled = 0;
+};
+
 // Collects events for one apply() call or one whole replay. Stamps the shard
 // sequence number so the event log is totally ordered.
 class EventSink {
  public:
   std::vector<Event> events;
+  std::vector<Owner>* owners = nullptr;  // see Owner; null (the default) costs one branch
 
   SeqNo next_seq() const { return seq_ + 1; }
   void set_last_seq(SeqNo s) { seq_ = s; }  // restoring a state image
@@ -18,7 +34,12 @@ class EventSink {
   void push(Event e) {
     e.seq = ++seq_;
     events.push_back(e);
+    if (owners != nullptr) owners->push_back(Owner{});
   }
+  // The book calls this right after an emit when tracking(); building the
+  // Owner only then keeps the untracked path as cheap as before.
+  bool tracking() const { return owners != nullptr; }
+  void own(Owner who) { owners->back() = who; }
 
   void accepted(SymbolId sym, OrderId id, Price price, Qty qty) {
     push(Event{EventType::Accepted, 0, 0, sym, 0, id, 0, price, qty});

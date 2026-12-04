@@ -1,0 +1,354 @@
+{
+  "timestamp_utc": "2026-12-04T02:21:36+00:00",
+  "commit": "aa1c7e3",
+  "machine": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "python": "3.12.16",
+    "load_avg_1m": 16.5,
+    "state": {
+      "load_avg": [
+        16.46,
+        8.76,
+        6.22
+      ],
+      "heavy_processes": [
+        {
+          "pid": 47140,
+          "cpu_pct": 0.0,
+          "rss_gb": 1.2,
+          "command": "Google Chrome Helper (Aperitif Renderer)"
+        }
+      ],
+      "swap_used_mb": 3389.7,
+      "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale"
+    },
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memory_gb": 16
+  },
+  "shards": 3,
+  "symbols": 24,
+  "mode": "stream",
+  "book": "fast",
+  "rate": 150000.0,
+  "repeat": 3,
+  "targets": null,
+  "input": {
+    "name": "flow_600k_24sym.bin",
+    "messages": 600000,
+    "sha256": "7eb60c4ad82325a1d9f8b5735359f7883a2fef6f043db43088aee97ee2eac23d",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+  },
+  "summary": {
+    "achieved_rate_median": 146340.865559,
+    "rtt_p50_ns": 4063232,
+    "rtt_p99_ns": 142606336,
+    "rtt_p999_ns": 234881024,
+    "rtt_max_ns": 294704375,
+    "response_p50_ns": 100663296,
+    "response_p99_ns": 318767104,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 9,
+    "logs_total": 9
+  },
+  "runs": [
+    {
+      "loadgen": {
+        "mode": "stream",
+        "targets": 3,
+        "workers": 24,
+        "messages": 600000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 146542.124833,
+        "seconds": 4.094386,
+        "errors": 0,
+        "events": 677149,
+        "trades": 87098,
+        "rejects": 0,
+        "max_behind_schedule_ns": 418760875,
+        "rtt": {
+          "p50_ns": 3670016,
+          "p90_ns": 50331648,
+          "p99_ns": 142606336,
+          "p999_ns": 234881024,
+          "max_ns": 294704375,
+          "mean_ns": 15863543.5,
+          "count": 570000
+        },
+        "response_time": {
+          "p50_ns": 92274688,
+          "p90_ns": 218103808,
+          "p99_ns": 318767104,
+          "p999_ns": 486539264,
+          "max_ns": 589506125,
+          "mean_ns": 108213540.1,
+          "count": 570000
+        }
+      },
+      "shard_logs": [
+        {
+          "shard": 0,
+          "messages": 199781,
+          "events": 237458,
+          "events_sha256": "04fdf693498ae6cd369c6cb7906048735de9e9da083f6745ffc0fdb3be223f00",
+          "reproduced": true
+        },
+        {
+          "shard": 1,
+          "messages": 200223,
+          "events": 237687,
+          "events_sha256": "09763d1e16b27e5448bb124aa354fb84bdee3a1ddd83c8e443f0dfe98f15e25c",
+          "reproduced": true
+        },
+        {
+          "shard": 2,
+          "messages": 199996,
+          "events": 237437,
+          "events_sha256": "99976f4c3f7a3ebcaedd4dd63716370a0664a1cac6cd0c7c1a7ed6dc5ab8185a",
+          "reproduced": true
+        }
+      ]
+    },
+    {
+      "loadgen": {
+        "mode": "stream",
+        "targets": 3,
+        "workers": 24,
+        "messages": 600000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 146296.300355,
+        "seconds": 4.101266,
+        "errors": 0,
+        "events": 677149,
+        "trades": 87098,
+        "rejects": 0,
+        "max_behind_schedule_ns": 386479834,
+        "rtt": {
+          "p50_ns": 4980736,
+          "p90_ns": 75497472,
+          "p99_ns": 142606336,
+          "p999_ns": 260046848,
+          "max_ns": 376353083,
+          "mean_ns": 20986085.7,
+          "count": 570000
+        },
+        "response_time": {
+          "p50_ns": 109051904,
+          "p90_ns": 243269632,
+          "p99_ns": 352321536,
+          "p999_ns": 419430400,
+          "max_ns": 481558000,
+          "mean_ns": 120837568.1,
+          "count": 570000
+        }
+      },
+      "shard_logs": [
+        {
+          "shard": 0,
+          "messages": 199781,
+          "events": 237458,
+          "events_sha256": "03c81a865eb56803f3c7c7d4e52cb15e5bc2d294f78da791a665bcfeca360cdf",
+          "reproduced": true
+        },
+        {
+          "shard": 1,
+          "messages": 200223,
+          "events": 237687,
+          "events_sha256": "4ea925dbdc568feb8056c168eb45ca3121d5390b26ca814e86562e5b5a7c72c0",
+          "reproduced": true
+        },
+        {
+          "shard": 2,
+          "messages": 199996,
+          "events": 237437,
+          "events_sha256": "81a262e3162f97fc8140975177c4448b4af5c6604933a0f2c208e7d9eed0c67a",
+          "reproduced": true
+        }
+      ]
+    },
+    {
+      "loadgen": {
+        "mode": "stream",
+        "targets": 3,
+        "workers": 24,
+        "messages": 600000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 146340.865559,
+        "seconds": 4.100017,
+        "errors": 0,
+        "events": 677149,
+        "trades": 87098,
+        "rejects": 0,
+        "max_behind_schedule_ns": 345479250,
+        "rtt": {
+          "p50_ns": 4063232,
+          "p90_ns": 62914560,
+          "p99_ns": 134217728,
+          "p999_ns": 201326592,
+          "max_ns": 272798458,
+          "mean_ns": 19052676.8,
+          "count": 570000
+        },
+        "response_time": {
+          "p50_ns": 100663296,
+          "p90_ns": 226492416,
+          "p99_ns": 318767104,
+          "p999_ns": 385875968,
+          "max_ns": 441324625,
+          "mean_ns": 111934022.2,
+          "count": 570000
+        }
+      },
+      "shard_logs": [
+        {
+          "shard": 0,
+          "messages": 199781,
+          "events": 237458,
+          "events_sha256": "6c43767cc0cf29d2bbb1c0b497719f453b0dd434cc0e1cdf6f0acf0e5889cf5f",
+          "reproduced": true
+        },
+        {
+          "shard": 1,
+          "messages": 200223,
+          "events": 237687,
+          "events_sha256": "42da6fe8fddd3eded64d84709aa43fbdab0e486b4eb1a5d4c0d3d75e70b53769",
+          "reproduced": true
+        },
+        {
+          "shard": 2,
+          "messages": 199996,
+          "events": 237437,
+          "events_sha256": "7d86d47dca313066c380efe2a688e8fd227196c00e6cda31229c97963ff31293",
+          "reproduced": true
+        }
+      ]
+    }
+  ],
+  "echo_summary": {
+    "achieved_rate_median": 146516.906976,
+    "rtt_p50_ns": 2228224,
+    "rtt_p99_ns": 121634816,
+    "rtt_p999_ns": 176160768,
+    "rtt_max_ns": 294462959,
+    "response_p50_ns": 92274688,
+    "response_p99_ns": 318767104,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 0,
+    "logs_total": 0
+  },
+  "echo_runs": [
+    {
+      "loadgen": {
+        "mode": "stream",
+        "targets": 3,
+        "workers": 24,
+        "messages": 600000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 146516.906976,
+        "seconds": 4.095091,
+        "errors": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 363845375,
+        "rtt": {
+          "p50_ns": 2228224,
+          "p90_ns": 33554432,
+          "p99_ns": 117440512,
+          "p999_ns": 226492416,
+          "max_ns": 269621458,
+          "mean_ns": 11596289.3,
+          "count": 570000
+        },
+        "response_time": {
+          "p50_ns": 83886080,
+          "p90_ns": 209715200,
+          "p99_ns": 301989888,
+          "p999_ns": 402653184,
+          "max_ns": 495535750,
+          "mean_ns": 98593177.7,
+          "count": 570000
+        }
+      },
+      "shard_logs": []
+    },
+    {
+      "loadgen": {
+        "mode": "stream",
+        "targets": 3,
+        "workers": 24,
+        "messages": 600000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 146824.340919,
+        "seconds": 4.086516,
+        "errors": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 381958709,
+        "rtt": {
+          "p50_ns": 2097152,
+          "p90_ns": 24117248,
+          "p99_ns": 121634816,
+          "p999_ns": 176160768,
+          "max_ns": 294462959,
+          "mean_ns": 10233456.8,
+          "count": 570000
+        },
+        "response_time": {
+          "p50_ns": 92274688,
+          "p90_ns": 218103808,
+          "p99_ns": 318767104,
+          "p999_ns": 436207616,
+          "max_ns": 511796125,
+          "mean_ns": 106675220.4,
+          "count": 570000
+        }
+      },
+      "shard_logs": []
+    },
+    {
+      "loadgen": {
+        "mode": "stream",
+        "targets": 3,
+        "workers": 24,
+        "messages": 600000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 145818.007886,
+        "seconds": 4.114718,
+        "errors": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 371903875,
+        "rtt": {
+          "p50_ns": 2490368,
+          "p90_ns": 41943040,
+          "p99_ns": 134217728,
+          "p999_ns": 176160768,
+          "max_ns": 353725791,
+          "mean_ns": 13066539.3,
+          "count": 570000
+        },
+        "response_time": {
+          "p50_ns": 96468992,
+          "p90_ns": 226492416,
+          "p99_ns": 335544320,
+          "p999_ns": 452984832,
+          "max_ns": 511121750,
+          "mean_ns": 111323061.5,
+          "count": 570000
+        }
+      },
+      "shard_logs": []
+    }
+  ]
+}

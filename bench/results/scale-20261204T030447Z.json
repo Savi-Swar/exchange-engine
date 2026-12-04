@@ -1,0 +1,430 @@
+{
+ "utc": "2026-12-04T03:04:52+00:00",
+ "commit": "7971e42",
+ "machine": {
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "load_avg_1m": 1.7,
+  "state": {
+   "load_avg": [
+    1.73,
+    2.28,
+    3.91
+   ],
+   "heavy_processes": [
+    {
+     "pid": 47140,
+     "cpu_pct": 0.0,
+     "rss_gb": 1.35,
+     "command": "Google Chrome Helper (Aperitif Renderer)"
+    },
+    {
+     "pid": 81175,
+     "cpu_pct": 0.0,
+     "rss_gb": 1.04,
+     "command": "Google Chrome Helper (Aperitif Renderer)"
+    }
+   ],
+   "swap_used_mb": 3040.3,
+   "bench_lock": "exchange-engine 2026-12-03T21:18-0500 failover+auction+bench+e2e+scale"
+  },
+  "cpu": "Apple M4",
+  "cores": 10,
+  "memory_gb": 16
+ },
+ "input_name": "flow_1m_4sym.bin",
+ "input_sha256": "9febd6dc6935ac19586604ba8bf1b75405bc8a6dafc5d22c870e0a13dc1212c4",
+ "messages": 1000000,
+ "repeat": 5,
+ "rows": [
+  {
+   "shards": 1,
+   "aggregate_msgs_per_sec": 21171937,
+   "slowest_shard": 21171937,
+   "fastest_shard": 21171937,
+   "per_shard": [
+    {
+     "median_msgs_per_sec": 21171937,
+     "noise_pct": 2.0,
+     "runs": [
+      21171937,
+      21120402,
+      21198997,
+      21061703,
+      21901667
+     ]
+    }
+   ]
+  },
+  {
+   "shards": 2,
+   "aggregate_msgs_per_sec": 32374748,
+   "slowest_shard": 16187374,
+   "fastest_shard": 16345311,
+   "per_shard": [
+    {
+     "median_msgs_per_sec": 16187374,
+     "noise_pct": 0.9,
+     "runs": [
+      16443267,
+      16273724,
+      16144081,
+      16174098,
+      16187374
+     ]
+    },
+    {
+     "median_msgs_per_sec": 16345311,
+     "noise_pct": 1.1,
+     "runs": [
+      16225963,
+      16192005,
+      16345311,
+      16433550,
+      16545756
+     ]
+    }
+   ]
+  },
+  {
+   "shards": 4,
+   "aggregate_msgs_per_sec": 43414124,
+   "slowest_shard": 10853531,
+   "fastest_shard": 10932327,
+   "per_shard": [
+    {
+     "median_msgs_per_sec": 10853531,
+     "noise_pct": 3.9,
+     "runs": [
+      10938924,
+      10853531,
+      10852613,
+      10177888,
+      11013928
+     ]
+    },
+    {
+     "median_msgs_per_sec": 10932327,
+     "noise_pct": 3.5,
+     "runs": [
+      11038370,
+      10561948,
+      10354977,
+      10932327,
+      11130404
+     ]
+    },
+    {
+     "median_msgs_per_sec": 10904268,
+     "noise_pct": 2.5,
+     "runs": [
+      10572678,
+      10520765,
+      10904268,
+      11021070,
+      11066890
+     ]
+    },
+    {
+     "median_msgs_per_sec": 10923157,
+     "noise_pct": 2.6,
+     "runs": [
+      11226610,
+      10649410,
+      10853609,
+      11154650,
+      10923157
+     ]
+    }
+   ]
+  },
+  {
+   "shards": 6,
+   "aggregate_msgs_per_sec": 49621260,
+   "slowest_shard": 8270210,
+   "fastest_shard": 8499357,
+   "per_shard": [
+    {
+     "median_msgs_per_sec": 8305930,
+     "noise_pct": 4.3,
+     "runs": [
+      8317372,
+      7880640,
+      8305930,
+      8037826,
+      8602511
+     ]
+    },
+    {
+     "median_msgs_per_sec": 8325644,
+     "noise_pct": 1.0,
+     "runs": [
+      8325644,
+      8223338,
+      8217037,
+      8377770,
+      8386011
+     ]
+    },
+    {
+     "median_msgs_per_sec": 8377478,
+     "noise_pct": 2.1,
+     "runs": [
+      8518075,
+      8493311,
+      8377478,
+      8322171,
+      8170566
+     ]
+    },
+    {
+     "median_msgs_per_sec": 8270210,
+     "noise_pct": 4.2,
+     "runs": [
+      8556894,
+      8270210,
+      8213566,
+      8506623,
+      7859254
+     ]
+    },
+    {
+     "median_msgs_per_sec": 8394341,
+     "noise_pct": 5.3,
+     "runs": [
+      8319860,
+      8570030,
+      8394341,
+      8026490,
+      8919148
+     ]
+    },
+    {
+     "median_msgs_per_sec": 8499357,
+     "noise_pct": 4.4,
+     "runs": [
+      8158592,
+      8046981,
+      8499357,
+      8788685,
+      8748584
+     ]
+    }
+   ]
+  },
+  {
+   "shards": 8,
+   "aggregate_msgs_per_sec": 54165008,
+   "slowest_shard": 6770626,
+   "fastest_shard": 7002405,
+   "per_shard": [
+    {
+     "median_msgs_per_sec": 6955659,
+     "noise_pct": 6.5,
+     "runs": [
+      6102164,
+      6813333,
+      7004430,
+      6968708,
+      6955659
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6891536,
+     "noise_pct": 5.8,
+     "runs": [
+      6232419,
+      6899230,
+      6679636,
+      6891536,
+      7033911
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6896714,
+     "noise_pct": 2.4,
+     "runs": [
+      6627544,
+      6955103,
+      6896714,
+      6944260,
+      6885229
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6959945,
+     "noise_pct": 2.6,
+     "runs": [
+      6642894,
+      6925032,
+      7007561,
+      6959945,
+      7005876
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6836945,
+     "noise_pct": 5.9,
+     "runs": [
+      6616867,
+      6901795,
+      6836945,
+      6609245,
+      7418148
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6770626,
+     "noise_pct": 2.4,
+     "runs": [
+      6642030,
+      6970726,
+      6709835,
+      6770626,
+      6961534
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6970793,
+     "noise_pct": 5.5,
+     "runs": [
+      6889409,
+      7076068,
+      6970793,
+      6908817,
+      7662850
+     ]
+    },
+    {
+     "median_msgs_per_sec": 7002405,
+     "noise_pct": 6.6,
+     "runs": [
+      6115831,
+      7002405,
+      6952526,
+      7042799,
+      7010699
+     ]
+    }
+   ]
+  },
+  {
+   "shards": 10,
+   "aggregate_msgs_per_sec": 56839620,
+   "slowest_shard": 5683962,
+   "fastest_shard": 6737680,
+   "per_shard": [
+    {
+     "median_msgs_per_sec": 6394269,
+     "noise_pct": 9.5,
+     "runs": [
+      7004340,
+      5783328,
+      6330817,
+      6557447,
+      6394269
+     ]
+    },
+    {
+     "median_msgs_per_sec": 5869195,
+     "noise_pct": 7.1,
+     "runs": [
+      6540893,
+      5841295,
+      5703666,
+      5869195,
+      5994307
+     ]
+    },
+    {
+     "median_msgs_per_sec": 5993283,
+     "noise_pct": 39.6,
+     "runs": [
+      5993283,
+      6271788,
+      4473859,
+      4789491,
+      9219174
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6032708,
+     "noise_pct": 8.3,
+     "runs": [
+      5608475,
+      6032708,
+      6604267,
+      5897423,
+      6441146
+     ]
+    },
+    {
+     "median_msgs_per_sec": 5683962,
+     "noise_pct": 13.8,
+     "runs": [
+      5742201,
+      5674358,
+      5683962,
+      5664544,
+      7230377
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6737680,
+     "noise_pct": 18.7,
+     "runs": [
+      5509858,
+      6737680,
+      8026146,
+      6438749,
+      7734052
+     ]
+    },
+    {
+     "median_msgs_per_sec": 5998045,
+     "noise_pct": 4.9,
+     "runs": [
+      6038951,
+      5998045,
+      5908606,
+      5910767,
+      6500846
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6022488,
+     "noise_pct": 8.5,
+     "runs": [
+      6342684,
+      5711414,
+      6022488,
+      5790132,
+      6736766
+     ]
+    },
+    {
+     "median_msgs_per_sec": 5848388,
+     "noise_pct": 10.5,
+     "runs": [
+      6825772,
+      5817162,
+      5594922,
+      5848388,
+      6495007
+     ]
+    },
+    {
+     "median_msgs_per_sec": 6216753,
+     "noise_pct": 7.2,
+     "runs": [
+      5562000,
+      6099583,
+      6216753,
+      6399082,
+      6462243
+     ]
+    }
+   ]
+  }
+ ]
+}

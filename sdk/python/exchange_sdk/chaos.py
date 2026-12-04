@@ -34,6 +34,7 @@ from pathlib import Path
 import grpc
 
 from exchange_sdk.client import BUY, SELL, ExchangeClient
+from exchange_sdk.machine import machine_state
 from exchange_sdk.pb import exchange_pb2 as pb
 from exchange_sdk.pb import exchange_pb2_grpc as rpc
 from exchange_sdk.wire import ACCEPTED, EVT, R_DUPLICATE, REJECTED, iter_events, iter_messages
@@ -100,6 +101,20 @@ class Group:
         with open(d / "stderr.log", "ab") as err:
             self.procs[i] = subprocess.Popen(cmd, stderr=err)
 
+    def rss_mb(self) -> list[float | None]:
+        """Resident memory of each live replica (ps), None for a stopped one."""
+        out: list[float | None] = []
+        for p in self.procs:
+            if p is None or p.poll() is not None:
+                out.append(None)
+                continue
+            r = subprocess.run(["ps", "-o", "rss=", "-p", str(p.pid)], capture_output=True, text=True)
+            try:
+                out.append(round(int(r.stdout.strip()) / 1024, 1))
+            except ValueError:
+                out.append(None)
+        return out
+
     def start_all(self) -> None:
         for i in range(self.n):
             self.start(i)
@@ -146,6 +161,21 @@ def failover_ms(
     not a failover; the first version of this harness counted those as ~0.1 ms."""
     done = [e for s, e, k in zip(starts, ends, ok, strict=True) if k and s > t_kill]
     return round((min(done) - t_kill) * 1000, 1) if done else None
+
+
+def summary(xs: list[float | None]) -> dict:
+    v = sorted(x for x in xs if x is not None)
+    if not v:
+        return {"n": 0}
+    return {
+        "n": len(v),
+        "missing": len(xs) - len(v),
+        "median": round(statistics.median(v), 1),
+        "p90": round(v[int(0.9 * (len(v) - 1))], 1),
+        "max": round(v[-1], 1),
+        "first": next((x for x in xs if x is not None), None),
+        "last": next((x for x in reversed(xs) if x is not None), None),
+    }
 
 
 def extra_elections(failovers: list[dict]) -> dict:
@@ -199,6 +229,19 @@ class Submitter(threading.Thread):
         self.starts.append(t0)
         self.oks.append(ok)
         self.ends.append(time.monotonic())
+
+
+def snapshot_stats(info) -> dict | None:
+    """The server's snapshot counters from Info (None if the replica did not answer)."""
+    if info is None:
+        return None
+    return {
+        "snapshot_index": info.snapshot_index,
+        "taken": info.snapshots_taken,
+        "installed": info.snapshots_installed,
+        "max_us": info.snapshot_max_us,
+        "bytes": info.snapshot_bytes,
+    }
 
 
 def log_base(d: Path) -> tuple[int, int]:
@@ -284,88 +327,22 @@ def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: i
     }
 
 
-def run(self) -> None:
-        while not self.stop.is_set():
-            self._k += 1
-            sym = self._k % self.symbols
-            side = BUY if self._k % 2 else SELL
-            price = 100 + (self._k % 9) - 4
-            t0 = time.monotonic()
-            try:
-                evs = self.client.new(sym, side, 1, price)
-            except grpc.RpcError:
-                self.failed += 1
-                self._record(t0, False)
-                continue
-            if evs:
-                self.acked.append(evs[0].id1)
-                self.ok_times.append(time.monotonic())
-            self._record(t0, bool(evs))
-
-    def _record(self, t0: float, ok: bool) -> None:
-        # Appended in this order so a reader that sees n ends also sees n starts.
-        self.starts.append(t0)
-        self.oks.append(ok)
-        self.ends.append(time.monotonic())
-
-
-def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
-    """Check the logs. The reference is the longest input log (a replica stopped while
-    still catching up is reported as lagging, not as divergence, if it is a prefix)."""
-    inputs = []
-    for i in range(n):
-        data = (root / f"r{i}" / "input.bin").read_bytes()
-        inputs.append([m.order_id for m in iter_messages(data)])
-    ref_i = max(range(n), key=lambda i: len(inputs[i]))
-    ref = inputs[ref_i]
-    prefix_ok = all(ref[: len(x)] == x for x in inputs)
-    lagging = [i for i in range(n) if len(inputs[i]) < len(ref)]
-    seen = set(ref)
-    lost = [a for a in acked if a not in seen]
-    # Duplicate *acceptance* is the real anomaly; a retried New that the engine
-    # rejects as DuplicateOrder is at-least-once delivery doing its job.
-    accepted: dict[int, int] = {}
-    dup_rejects = 0
-    for etype, aux, _res, _sym, _seq, id1, _id2, _px, _qty in iter_events(
-        (root / f"r{ref_i}" / "events.bin").read_bytes()
-    ):
-        if etype == ACCEPTED:
-            accepted[id1] = accepted.get(id1, 0) + 1
-        elif etype == REJECTED and aux == R_DUPLICATE:
-            dup_rejects += 1
-    dup_accepts = sum(1 for v in accepted.values() if v > 1)
-    replayed = None
-    digests = []
-    for i in range(n):
-        d = root / f"r{i}"
-        digests.append(hash((d / "events.bin").read_bytes()))
-        if replay is not None and replay.is_file():
-            subprocess.run(
-                [
-                    str(replay),
-                    str(d / "input.bin"),
-                    "--symbols",
-                    str(symbols),
-                    "--out",
-                    str(d / "re.bin"),
-                ],
-                check=True,
-                capture_output=True,
-            )
-            ok = (d / "re.bin").read_bytes() == (d / "events.bin").read_bytes()
-            replayed = ok if replayed is None else (replayed and ok)
-    return {
-        "applied_messages": len(ref),
-        "acknowledged": len(acked),
-        "lost_acknowledged": len(lost),
-        "retried_duplicate_rejects": dup_rejects,
-        "duplicate_accepts": dup_accepts,
-        "inputs_prefix_consistent": prefix_ok,
-        "inputs_identical_across_replicas": all(x == ref for x in inputs),
-        "lagging_replicas": lagging,
-        "events_identical_across_replicas": all(x == digests[0] for x in digests),
-        "logs_replay_identically": replayed,
-    }
+def rejoin_ms(g: Group, i: int, leader: int | None, timeout: float = 120.0) -> float | None:
+    """Time from restarting replica i until its commit index reaches the leader's
+    commit index at the moment of the restart. The next kill waits for this, so a
+    failover never depends on a replica that is still replaying its log (with no
+    snapshots in the server, that replay grows with the log)."""
+    t0 = time.monotonic()
+    target = None
+    while time.monotonic() - t0 < timeout:
+        if target is None and leader is not None:
+            li = g.info(leader)
+            target = li.commit_index if li is not None else None
+        x = g.info(i)
+        if target is not None and x is not None and x.commit_index >= target:
+            return round(1000 * (time.monotonic() - t0), 1)
+        time.sleep(0.01)
+    return None
 
 
 def run(
@@ -378,11 +355,14 @@ def run(
     root: Path,
     tick_ms: int,
     fsync: bool,
+    wait_rejoin: bool = True,
+    snapshot_every: int | None = None,
 ) -> dict:
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
         raise SystemExit(f"missing {server}; build with -DEXCHANGE_BUILD_GRPC=ON")
-    g = Group(server, replicas, symbols, root, tick_ms, fsync)
+    t_start = time.monotonic()
+    g = Group(server, replicas, symbols, root, tick_ms, fsync, snapshot_every)
     g.start_all()
     first = g.leader()
     if first is None:
@@ -391,6 +371,7 @@ def run(
     client = ExchangeClient(["|".join(g.addrs)], account=1, timeout=5.0)
     sub = Submitter(client, symbols)
     load_before = load_avg()
+    machine_before = machine_state()
     sub.start()
     time.sleep(gap)
     failovers = []
@@ -421,10 +402,12 @@ def run(
                 "term_before": term_before,
                 "term_after": g.info(new_leader).term if new_leader is not None else None,
                 "failover_ms": fo_ms,
+                "rss_mb": g.rss_mb(),
             }
         )
         time.sleep(restart_after)
         g.start(leader)
+        failovers[-1]["rejoin_ms"] = rejoin_ms(g, leader, new_leader) if wait_rejoin else None
         time.sleep(gap)
     time.sleep(1.0)
     sub.stop.set()
@@ -439,9 +422,12 @@ def run(
             break
         time.sleep(0.02)
     catchup_s = round(time.monotonic() - t_conv, 3)
+    snapshots = [snapshot_stats(g.info(i)) for i in range(replicas)]
+    rss_end = g.rss_mb()
     time.sleep(0.3)  # applied entries reach the log files (flushed every 200 ms)
     g.stop_all()
     load_after = load_avg()
+    machine_after = machine_state()
     check = verify(root, replicas, sub.acked, build / "src" / "replay" / "replay", symbols)
     fos = [f["failover_ms"] for f in failovers if f.get("failover_ms") is not None]
     return {
@@ -449,12 +435,17 @@ def run(
         "platform": platform.platform(),
         "load_avg_1m_before": load_before,
         "load_avg_1m_after": load_after,
+        "machine_before": machine_before,
+        "machine_after": machine_after,
+        "wall_s": round(time.monotonic() - t_start, 1),
         "replicas": replicas,
         "kills": kills,
         "tick_ms": tick_ms,
         "fsync": fsync,
         "election_timeout_ms": [tick_ms * 10, tick_ms * 20],
         "failover_definition": "kill to first success of a call started after the kill",
+        "next_kill_waits_for_rejoin": wait_rejoin,
+        "rejoin_ms": summary([f.get("rejoin_ms") for f in failovers]),
         "extra_elections": extra_elections(failovers),
         "client_ok": len(sub.acked),
         "client_failed_calls": sub.failed,
@@ -469,6 +460,15 @@ def run(
         },
         "converged_after_run": converged,
         "catchup_s": catchup_s,
+        "snapshot_every": snapshot_every,
+        "snapshots": snapshots,
+        "replica_rss_mb": {
+            "max_at_any_kill": max(
+                (max(x for x in f["rss_mb"] if x is not None) for f in failovers if f.get("rss_mb")),
+                default=None,
+            ),
+            "at_end": rss_end,
+        },
         "failovers": failovers,
         "check": check,
     }
@@ -484,8 +484,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--symbols", type=int, default=2)
     ap.add_argument("--tick-ms", type=int, default=5)
     ap.add_argument("--fsync", action="store_true")
+    ap.add_argument(
+        "--snapshot-every",
+        type=int,
+        default=None,
+        help="replica flag: snapshot and compact every N applied entries (server default if unset)",
+    )
     ap.add_argument("--logs", default=None)
     ap.add_argument("--out", default=None)
+    ap.add_argument(
+        "--no-wait-rejoin",
+        action="store_true",
+        help="kill again after --seconds-between even if the restarted replica is catching up",
+    )
     a = ap.parse_args(argv)
     import tempfile
 
@@ -500,6 +511,8 @@ def main(argv: list[str] | None = None) -> int:
         root,
         a.tick_ms,
         a.fsync,
+        not a.no_wait_rejoin,
+        a.snapshot_every,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:

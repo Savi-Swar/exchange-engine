@@ -6,7 +6,8 @@ check enforces that split:
 1. Generated blocks (between `<!-- NAME:start -->` and `<!-- NAME:end -->`) must
    equal a fresh render of a committed JSON in bench/results/: `bench` and `e2e`
    by their tools' own renderers (any committed run may be the one shown),
-   `pacing` from all pacing runs, `chaos` from the latest chaos run.
+   `pacing` from all pacing runs, `chaos` from the latest chaos run, `auction`
+   and `scale` from any committed run of their tools.
 2. Every other number in README.md prose (outside code fences, inline code and
    link targets) must be covered by an entry in readme-numbers.json: either
    `measured`, which names a committed JSON file and a path whose value must
@@ -18,7 +19,7 @@ check enforces that split:
    is computed from JSON.
 
     uv run readme-check                 # CI: fails on any stale block or undeclared number
-    uv run readme-check --update        # rewrite the pacing and chaos blocks from JSON
+    uv run readme-check --update        # rewrite pacing, chaos, auction, scale blocks
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from exchange_tools import bench, e2e
+from exchange_tools import auction_bench, bench, e2e, scale
 from exchange_tools.site import chaos_stats, fmt_int, load_all
 
 REPO = Path(__file__).resolve().parents[2]
@@ -70,6 +71,19 @@ def chaos_block(d: dict) -> str:
         f"| elections between kills (restarted replicas) | {extra['between_kills']} |",
         f"| split votes inside a failover | {extra['within_failovers']} |",
     ]
+    if "next_kill_waits_for_rejoin" in d:  # runs from the quiet-machine slot on
+        ms = [x["failover_ms"] for x in d["failovers"] if x.get("failover_ms") is not None]
+        under = sum(1 for m in ms if m < 100)
+        lines.append(f"| failovers under 100 ms | {fmt_int(under)} of {fmt_int(len(ms))} |")
+        missing = d["kills"] - len(ms)
+        lines.append(f"| kills with no failover within 10 s | {missing} |")
+        r = d.get("rejoin_ms") or {}
+        if r.get("n"):
+            lines.append(
+                f"| restarted replica back to the leader's commit index: median / p90 / max "
+                f"(first kill, last kill) | {r['median']} / {r['p90']} / {r['max']} ms "
+                f"({r['first']}, {r['last']}) |"
+            )
     if "catchup_s" in d:
         lines.append(f"| follower catch-up after the last kill | {d['catchup_s']} s |")
     if note:
@@ -83,7 +97,20 @@ def chaos_block(d: dict) -> str:
             f"{round(statistics.median(raw), 2)} ms. The harness now measures from the kill "
             "to the first success of a call that started after it.",
         ]
-    if terms:
+    if terms and extra["between_kills"] == 0 and extra["within_failovers"] == 0:
+        lines += [
+            "",
+            f"Terms went from {terms[0]['term_before']} to {terms[-1]['term_after']} over "
+            f"{len(terms)} kills: exactly one election per kill, none between kills.",
+        ]
+    elif terms and "next_kill_waits_for_rejoin" in d:
+        lines += [
+            "",
+            f"Terms went from {terms[0]['term_before']} to {terms[-1]['term_after']} over "
+            f"{len(terms)} kills: {extra['between_kills']} elections between kills and "
+            f"{extra['within_failovers']} split votes inside failovers.",
+        ]
+    elif terms:
         lines += [
             "",
             f"Terms went from {terms[0]['term_before']} to {terms[-1]['term_after']} over "
@@ -112,7 +139,14 @@ def pacing_block(runs: list[dict]) -> str:
 
 def expected_blocks(results: Path) -> dict[str, list[str]]:
     """Block name -> every render a committed JSON can produce for it."""
-    out: dict[str, list[str]] = {"bench": [], "e2e": [], "pacing": [], "chaos": []}
+    out: dict[str, list[str]] = {
+        "bench": [],
+        "e2e": [],
+        "pacing": [],
+        "chaos": [],
+        "auction": [],
+        "scale": [],
+    }
     for p in sorted(results.glob("*.json")):
         d = json.loads(p.read_text())
         if "books" in d:
@@ -120,6 +154,10 @@ def expected_blocks(results: Path) -> dict[str, list[str]]:
                 out["bench"].append(bench.markdown(d))
         elif p.name.startswith("e2e-"):
             out["e2e"].append(e2e.markdown(d))
+        elif p.name.startswith("auction-"):
+            out["auction"].append(auction_bench.markdown(d))
+        elif p.name.startswith("scale-"):
+            out["scale"].append(scale.markdown(d))
     pacing = load_all(results, "pacing-")
     if pacing:
         out["pacing"].append(pacing_block(pacing))
@@ -143,11 +181,11 @@ def check_blocks(text: str, results: Path) -> list[str]:
 
 def update(text: str, results: Path) -> str:
     exp = expected_blocks(results)
-    for name in ("pacing", "chaos"):
-        if exp[name]:
+    for name in ("pacing", "chaos", "auction", "scale"):
+        if exp[name]:  # renders are in file-name (timestamp) order: the last is the newest
             text = re.sub(
                 rf"<!-- {name}:start -->\n.*?<!-- {name}:end -->",
-                lambda _m, n=name: f"<!-- {n}:start -->\n{exp[n][0]}\n<!-- {n}:end -->",
+                lambda _m, n=name: f"<!-- {n}:start -->\n{exp[n][-1]}\n<!-- {n}:end -->",
                 text,
                 flags=re.S,
             )
@@ -262,7 +300,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--results", type=Path, default=REPO / "bench" / "results")
     ap.add_argument("--manifest", type=Path, default=REPO / "readme-numbers.json")
     ap.add_argument("--site", type=Path, default=REPO / "tools" / "exchange_tools" / "site.py")
-    ap.add_argument("--update", action="store_true", help="rewrite the pacing and chaos blocks")
+    ap.add_argument(
+        "--update", action="store_true", help="rewrite the pacing, chaos, auction and scale blocks"
+    )
     a = ap.parse_args(argv)
     if a.update:
         a.readme.write_text(update(a.readme.read_text(), a.results))
