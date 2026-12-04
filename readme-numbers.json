@@ -34,18 +34,6 @@
    "scale": 0.001
   },
   {
-   "context": "The 50-kill run with fsync",
-   "number": "50",
-   "file": "bench/results/chaos-20261204T150204Z-fsync.json",
-   "path": "kills"
-  },
-  {
-   "context": "had a median of 103.3 ms",
-   "number": "103.3",
-   "file": "bench/results/chaos-20261204T150204Z-fsync.json",
-   "path": "failover_ms.median"
-  },
-  {
    "context": "reached 77% CPU",
    "number": "77",
    "file": "bench/results/chaos-20261204T153020Z.json",
@@ -192,6 +180,145 @@
    "number": "1,000",
    "file": "bench/results/aborted-chaos-20261204T151603Z.json",
    "path": "harness_result.kills"
+  },
+  {
+   "context": "It still started with 3,040 MB",
+   "number": "3,040",
+   "file": "bench/results/2026-12-04T030443+0000.json",
+   "path": "machine.state.swap_used_mb"
+  },
+  {
+   "context": "(16,667 per shard",
+   "number": "16,667",
+   "file": "bench/results/e2e-2026-12-04T025234+0000.json",
+   "path": "rate",
+   "scale": 0.3333333333333333
+  },
+  {
+   "context": "runs at 557 µs, 475 µs and 459 µs",
+   "number": "557",
+   "file": "bench/results/e2e-2026-12-04T025234+0000.json",
+   "path": "runs.0.loadgen.rtt.p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "runs at 557 µs, 475 µs and 459 µs",
+   "number": "475",
+   "file": "bench/results/e2e-2026-12-04T025234+0000.json",
+   "path": "runs.1.loadgen.rtt.p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "runs at 557 µs, 475 µs and 459 µs",
+   "number": "459",
+   "file": "bench/results/e2e-2026-12-04T025234+0000.json",
+   "path": "runs.2.loadgen.rtt.p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "the p99 is the 125.8 ms in the block above",
+   "number": "125.8",
+   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+   "path": "summary.rtt_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "The 1,000-kill chaos run below",
+   "number": "1,000",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "kills"
+  },
+  {
+   "context": "The core alone, at 2,365,811 auctions/s",
+   "number": "2,365,811",
+   "file": "bench/results/auction-20261204T022136Z.json",
+   "path": "core.0.aggregate_per_s"
+  },
+  {
+   "context": "the highest rate measured is 49,996/s",
+   "number": "49,996",
+   "file": "bench/results/auction-20261204T022136Z.json",
+   "path": "service.2.auctions_per_s"
+  },
+  {
+   "context": "started at a load average of 12.83",
+   "number": "12.83",
+   "file": "bench/results/auction-20261204T022136Z.json",
+   "path": "machine.state.load_avg.0"
+  },
+  {
+   "context": "Two 50-kill runs with fsync on",
+   "number": "50",
+   "file": "bench/results/chaos-20261204T145025Z-fsync.json",
+   "path": "kills"
+  },
+  {
+   "context": "had medians of 90.8 ms",
+   "number": "90.8",
+   "file": "bench/results/chaos-20261204T145025Z-fsync.json",
+   "path": "failover_ms.median"
+  },
+  {
+   "context": "maximum 152.8 ms, 26 of 50 under 100 ms",
+   "number": "152.8",
+   "file": "bench/results/chaos-20261204T145025Z-fsync.json",
+   "path": "failover_ms.max"
+  },
+  {
+   "context": "maximum 152.8 ms, 26 of 50 under 100 ms",
+   "number": "26",
+   "file": "bench/results/chaos-20261204T145025Z-fsync.json",
+   "path": "failovers",
+   "count_below": {
+    "field": "failover_ms",
+    "value": 100
+   }
+  },
+  {
+   "context": "maximum 152.8 ms, 26 of 50 under 100 ms",
+   "number": "50",
+   "file": "bench/results/chaos-20261204T145025Z-fsync.json",
+   "path": "kills"
+  },
+  {
+   "context": "under 100 ms) and 103.3 ms",
+   "number": "103.3",
+   "file": "bench/results/chaos-20261204T150204Z-fsync.json",
+   "path": "failover_ms.median"
+  },
+  {
+   "context": "maximum 139.6 ms, 24 of 50 under 100 ms",
+   "number": "139.6",
+   "file": "bench/results/chaos-20261204T150204Z-fsync.json",
+   "path": "failover_ms.max"
+  },
+  {
+   "context": "maximum 139.6 ms, 24 of 50 under 100 ms",
+   "number": "24",
+   "file": "bench/results/chaos-20261204T150204Z-fsync.json",
+   "path": "failovers",
+   "count_below": {
+    "field": "failover_ms",
+    "value": 100
+   }
+  },
+  {
+   "context": "maximum 139.6 ms, 24 of 50 under 100 ms",
+   "number": "50",
+   "file": "bench/results/chaos-20261204T150204Z-fsync.json",
+   "path": "kills"
+  },
+  {
+   "context": "The 1,000-kill run was gated",
+   "number": "1,000",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "kills"
+  },
+  {
+   "context": "p50 of 42 ns is one clock tick",
+   "number": "42",
+   "file": "bench/results/2026-12-04T030443+0000.json",
+   "path": "books.fast.p50_ns_median"
   }
  ],
  "literal": [
@@ -238,16 +365,6 @@
   {
    "context": "| gRPC end to end, 3 shards | p99 < 1 ms at 50k orders/s per shard |",
    "number": "50",
-   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
-  },
-  {
-   "context": "the per-shard target of 50k msgs/s at p99 under 1 ms",
-   "number": "50",
-   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
-  },
-  {
-   "context": "the per-shard target of 50k msgs/s at p99 under 1 ms",
-   "number": "1",
    "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
   },
   {
@@ -384,6 +501,66 @@
    "context": "each cancelled 64 acknowledgements later",
    "number": "64",
    "reason": "CANCEL_LAG constant in sdk/python/exchange_sdk/chaos.py"
+  },
+  {
+   "context": "| 24-hour soak | zero dropped or duplicated orders |",
+   "number": "24",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "| Pod kill | recovers under 5 s |",
+   "number": "5",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "(the 2026-12-03 pacing runs predate that field)",
+   "number": "2026",
+   "reason": "date (the runs' file names)"
+  },
+  {
+   "context": "results from 2026-12-04 on also record",
+   "number": "2026",
+   "reason": "date (the runs' file names)"
+  },
+  {
+   "context": "renderer processes over 1 GB resident",
+   "number": "1",
+   "reason": "threshold for a heavy process in exchange_sdk.machine.machine_state"
+  },
+  {
+   "context": "The per-shard target of 50k msgs/s at p99 under 1 ms is therefore missed",
+   "number": "50",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "The per-shard target of 50k msgs/s at p99 under 1 ms is therefore missed",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "target of 1M auctions/s aggregate (a target for late 2027)",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "target of 1M auctions/s aggregate (a target for late 2027)",
+   "number": "2027",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "about 20 times under it",
+   "number": "20",
+   "reason": "1,000,000 / 49,996 (the two numbers before it), rounded"
+  },
+  {
+   "context": "maximum 152.8 ms, 26 of 50 under 100 ms",
+   "number": "100",
+   "reason": "the roadmap's failover target, used as the threshold"
+  },
+  {
+   "context": "maximum 139.6 ms, 24 of 50 under 100 ms",
+   "number": "100",
+   "reason": "the roadmap's failover target, used as the threshold"
   }
  ],
  "site_literal": [

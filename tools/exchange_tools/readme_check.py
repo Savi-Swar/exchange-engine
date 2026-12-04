@@ -12,7 +12,8 @@ check enforces that split:
 2. Every other number in README.md prose (outside code fences, inline code and
    link targets) must be covered by an entry in readme-numbers.json: either
    `measured`, which names a committed JSON file and a path whose value must
-   match the number as printed, or `literal`, which says why the number is not
+   match the number as printed (with `count_below`, the number of items in the
+   list at that path whose field is below a bound), or `literal`, which says why the number is not
    a measurement (a target, a section number, a protocol version, a config
    value written in the command next to it).
 3. Numbers in the string literals of the results site generator (site.py) must
@@ -253,6 +254,9 @@ def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
                 continue
             if kind == "measured":
                 value = lookup(json.loads((repo / e["file"]).read_text()), e["path"])
+                if "count_below" in e:  # how many items of the list at path are below a bound
+                    f, bound = e["count_below"]["field"], e["count_below"]["value"]
+                    value = sum(1 for x in value if x.get(f) is not None and x[f] < bound)
                 if not matches(e["number"], value, e.get("scale", 1.0)):
                     errs.append(
                         f"measured {e['number']!r} in {ctx!r} != {e['file']}:{e['path']} = {value}"

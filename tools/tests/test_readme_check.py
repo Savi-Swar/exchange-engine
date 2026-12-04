@@ -59,6 +59,24 @@ def test_measured_entry_must_match_its_json(tmp_path):
     assert any("measured '42'" in e and "= 41" in e for e in errs), errs
 
 
+def test_count_below_entry_counts_the_list_and_must_match(tmp_path):
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    old = "maximum 152.8 ms, 26 of 50 under 100 ms"
+    new = "maximum 152.8 ms, 27 of 50 under 100 ms"
+    assert old in readme.read_text().replace("\n", " ")
+    readme.write_text(readme.read_text().replace("152.8 ms, 26\nof 50", "152.8 ms, 27\nof 50"))
+    m = json.loads(manifest.read_text())
+    for kind in ("measured", "literal"):
+        for e in m[kind]:
+            if e["context"] == old:
+                e["context"] = new
+                if e["number"] == "26":
+                    e["number"] = "27"
+    manifest.write_text(json.dumps(m))
+    errs = run(readme, results, manifest, SITE)
+    assert any("measured '27'" in e and "= 26" in e for e in errs), errs
+
+
 def test_stale_manifest_entry_fails(tmp_path):
     readme, manifest, results = copy_repo_docs(tmp_path)
     m = json.loads(manifest.read_text())

@@ -2,8 +2,9 @@
 
     uv run site-build [--results ../bench/results] [--out ../site] [--commit SHA]
 
-Every number on the page comes from a JSON file in bench/results/ that records
-the commit, the machine and the load average of its run; nothing is typed in.
+Every number on the page comes from a JSON file in bench/results/; each section
+names its run's commit where the JSON records one, the machine and the load
+average; nothing is typed in.
 Sections: in-process matching benchmark, end to end over gRPC, replicated
 shard chaos run, budget pacing, bot competition leaderboard (when a
 compete-*.json exists). Missing inputs produce an honest "not recorded yet".
@@ -45,6 +46,28 @@ def fmt_ns(ns: float) -> str:
     if ns < 1_000_000:
         return f"{ns / 1_000:.1f} µs"
     return f"{ns / 1_000_000:.2f} ms"
+
+
+# Roadmap failover target (ms) the chaos section reports against.
+FAILOVER_TARGET_MS = 100
+# Runs whose numbers include a known defect fixed later, keyed by commit prefix.
+COMMIT_NOTES = {
+    "aa1c7e3": "built before the risk-layer fix (commit 7971e42), so the slower risk "
+    "layer is inside these numbers; not rerun yet",
+}
+
+
+def commit_note(commit: object) -> str:
+    c = str(commit or "")
+    for k, v in COMMIT_NOTES.items():
+        if c.startswith(k):
+            return f' <span class="flag">This run was {esc(v)}.</span>'
+    return ""
+
+
+def under_target(d: dict) -> tuple[int, int]:
+    ms = [x["failover_ms"] for x in d.get("failovers", []) if x.get("failover_ms") is not None]
+    return sum(1 for m in ms if m < FAILOVER_TARGET_MS), len(ms)
 
 
 def load_all(results: Path, prefix: str) -> list[dict]:
@@ -116,7 +139,7 @@ def section_e2e(results: Path) -> str:
     return (
         f'<p class="meta">{esc(d.get("timestamp_utc", ""))}, commit <code>{esc(str(d.get("commit", ""))[:7])}</code>, '
         f"{esc(m.get('cpu', ''))}, {load_flag(m.get('load_avg_1m'), m.get('cores'))}. Shards and load generator on one "
-        f"machine over localhost gRPC; median of {d.get('repeat', '?')} runs.</p>"
+        f"machine over localhost gRPC; median of {d.get('repeat', '?')} runs.{commit_note(d.get('commit'))}</p>"
         "<table><tr><th>Setup</th><th>Offered/s</th><th>Achieved/s</th><th>RTT p50</th><th>RTT p99</th><th>RTT p99.9</th><th>Errors</th><th>Logs replayed</th></tr>"
         + "".join(rows)
         + "</table>"
@@ -170,10 +193,38 @@ def section_chaos(results: Path) -> str:
     d = runs[-1]
     f, note, extra = chaos_stats(d)
     c = d["check"]
+    under, n = under_target(d)
+    met = n > 0 and under == n and d.get("kills") == n
+    verdict = (
+        f'<p><strong class="{"ok" if met else "flag"}">Roadmap target, failover under '
+        f"{FAILOVER_TARGET_MS} ms on every kill: {'met' if met else 'not met'}.</strong> "
+        f"{fmt_int(under)} of {fmt_int(n)} failovers were under {FAILOVER_TARGET_MS} ms.</p>"
+    )
+    others = [
+        r
+        for r in runs[:-1]
+        if "failover_definition" in r and r.get("failover_ms", {}).get("median") is not None
+    ]
+    other_rows = "".join(
+        f"<tr><td><code>{esc(r['_file'])}</code></td><td>{esc(str(r.get('commit') or 'not recorded'))}</td>"
+        f"<td>{r.get('kills')}</td><td>{'on' if r.get('fsync') else 'off'}</td>"
+        f"<td>{r['failover_ms']['median']}</td><td>{r['failover_ms']['max']}</td>"
+        f"<td>{under_target(r)[0]} of {under_target(r)[1]}</td></tr>"
+        for r in others
+    )
+    other_table = (
+        "<p>Other chaos runs (same failover definition):</p><table><tr><th>Run</th><th>Commit</th>"
+        f"<th>Kills</th><th>fsync</th><th>Median (ms)</th><th>Max (ms)</th><th>Under {FAILOVER_TARGET_MS} ms</th></tr>"
+        f"{other_rows}</table>"
+        if others
+        else ""
+    )
     return (
-        f'<p class="meta">{esc(d.get("utc", ""))}, {d.get("replicas")} replicas, {d.get("kills")} leader kills, '
+        f'<p class="meta">{esc(d.get("utc", ""))}, commit <code>{esc(str(d.get("commit", "not recorded")))}</code>, '
+        f"{d.get('replicas')} replicas, {d.get('kills')} leader kills, "
         f"tick {d.get('tick_ms')} ms, fsync {'on' if d.get('fsync') else 'off'}, load {d.get('load_avg_1m_before')} to {d.get('load_avg_1m_after')}.</p>"
-        "<table><tr><th>Failover</th><th>min</th><th>median</th><th>p90</th><th>max</th></tr>"
+        + verdict
+        + "<table><tr><th>Failover</th><th>min</th><th>median</th><th>p90</th><th>max</th></tr>"
         f"<tr><td>{f['n']} failovers (ms)</td><td>{f['min']}</td><td>{f['median']}</td><td>{f['p90']}</td><td>{f['max']}</td></tr></table>"
         + (f'<p class="meta">{esc(note)}</p>' if note else "")
         + "<table><tr><th>Check</th><th>Value</th></tr>"
@@ -186,6 +237,7 @@ def section_chaos(results: Path) -> str:
         f"<tr><td>input logs identical across replicas</td><td>{'yes' if c['inputs_identical_across_replicas'] else 'no'}</td></tr>"
         f"<tr><td>event logs identical across replicas</td><td>{'yes' if c['events_identical_across_replicas'] else 'no'}</td></tr>"
         f"<tr><td>logs replay identically</td><td>{'yes' if c['logs_replay_identically'] else 'no'}</td></tr></table>"
+        + other_table
     )
 
 
@@ -254,7 +306,8 @@ def section_auction(results: Path) -> str:
     return (
         f'<p class="meta">{esc(d["utc"])}, commit <code>{esc(d["commit"][:7])}</code>, '
         f"{esc(m.get('cpu', ''))}, {load_flag(m['state']['load_avg'][0], m.get('cores'))}. "
-        f"Core alone: {d['core_bidders']} bidders, {fmt_int(d['core_count'])} auctions per process.</p>"
+        f"Core alone: {d['core_bidders']} bidders, {fmt_int(d['core_count'])} auctions per process."
+        f"{commit_note(d.get('commit'))}</p>"
         f"<table><tr><th>Processes</th><th>Auctions/s (aggregate)</th><th>Noise floor</th></tr>{rows}</table>"
         "<table><tr><th>Bidders</th><th>Offered/s</th><th>Achieved/s</th><th>RTT p50 (µs)</th>"
         f"<th>RTT p99 (µs)</th><th>Response p99 (µs)</th><th>Errors</th><th>Log replay</th></tr>{svc}</table>"
@@ -335,8 +388,9 @@ def build(results: Path, out: Path, commit: str | None) -> Path:
         "<h1>exchange-engine: measured results</h1>"
         "<p>A C++20 matching engine, Raft-replicated shards, market data, FIX, an RTB auction service. "
         'Source and method: <a href="https://github.com/Savi-Swar/exchange-engine">github.com/Savi-Swar/exchange-engine</a> '
-        "(README and DESIGN.md). Every number below is read from a committed JSON result that records the commit, "
-        f"the machine and the load average at the time of the run; runs taken above the core count are flagged.{commit_line}</p>"
+        "(README and DESIGN.md). Every number below is read from a committed JSON result. Each section names "
+        "the machine and the load average of its run, and its commit where the JSON records one (the budget pacing "
+        f"runs predate that field); runs taken above the core count are flagged.{commit_line}</p>"
         + body
         + "</body></html>"
     )
