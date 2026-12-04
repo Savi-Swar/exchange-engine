@@ -35,7 +35,7 @@ cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   
 ./build/src/server/md_ws_gateway --port 8080 --targets 127.0.0.1:50051 --symbols 4   # external feed: ws://host:8080/?symbols=0,1 (JSON frames)
 cd tools && uv run pytest -q tests/test_md_ws.py                                     # snapshot then deltas, two clients == gRPC stream
 # FIX 4.4 gateway in front of the shards; certification suite drives it with simplefix
-./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4
+./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4 [--max-msg-rate 1000 --msg-burst 200 --max-out-bytes 16777216]
 cd tools && uv run pytest -q tests/test_fix_cert.py       # 26 session + order scenarios, needs the gRPC build
 # SDKs and bots: Python SDK (sdk/python), C++ SDK header (sdk/cpp), competition harness
 cd sdk/python && uv sync && uv run pytest -q                 # book, leaderboard, bots vs fake venue
@@ -131,7 +131,11 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   Cancelled/Replaced on a resting order it waits for the drop copy to reach that
   event's seq (`sync_drop_copy`), or a fill still in flight is lost. Its poll
   loop reads at most 8 KB per connection per pass; never drain one socket to
-  EAGAIN there (a pipelining client starves every other session).
+  EAGAIN there (a pipelining client starves every other session). It also
+  throttles each session (`--max-msg-rate`, default 1,000/s, burst 200;
+  BusinessMessageReject 35=j when exceeded) and drops a session whose unread
+  replies pass `--max-out-bytes`; a test that pipelines on purpose passes
+  `--max-msg-rate 0`.
 - The server's `route_executions` tracks order ownership from the message/event
   stream (`own_` per symbol); fills on resting orders reach their owner only
   through `SubscribeExecutions`. Submit responses only carry the caller's events.

@@ -368,7 +368,20 @@ Decisions:
   (pipelined orders) held the single poll thread and starved every other
   session: in a 50-bot competition day one pass lasted the whole 600 s.
   `tests/test_fix_gateway_fairness.py` pipelines 60,000 orders on one session
-  and requires a second session's logon answered within 1 s.
+  and requires a second session's logon answered within 1 s. That bound is in
+  messages, not time: N busy sessions cost up to N x 40 Submits per pass.
+- **Throttle and slow consumers.** The gateway, not the client, caps each
+  session: a token bucket on application messages (`--max-msg-rate`, default
+  1,000/s, `--msg-burst` 200; 0 turns it off). An order, cancel or replace that
+  finds the bucket empty gets a BusinessMessageReject (35=j, 380=0, 58=
+  "throttle limit exceeded", 379=its ClOrdID) and never reaches a shard, so a
+  flooding session costs the poll thread a parse and a reject instead of a
+  `Submit`. A session whose unread replies pass `--max-out-bytes` (16 MiB) is
+  disconnected. `tests/test_fix_gateway_throttle.py` runs four flooding
+  sessions (5,000 orders each, rate 200/s) beside a quiet one and requires the
+  flooders rejected and the quiet session's median latency within 10 ms of its
+  median alone (38 ms over with the throttle off); a second test sends 50,000
+  orders without reading and requires the disconnect while others are served.
 - **Resend.** Application messages are stored per session for ResendRequest and
   go out with PossDupFlag and OrigSendingTime; admin messages are not stored and
   are gap-filled with SequenceReset. Inbound gaps produce one ResendRequest and
