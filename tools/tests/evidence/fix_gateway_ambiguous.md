@@ -32,7 +32,7 @@ E           ValueError: invalid literal for int() with base 10: b'NONE'
 >       assert got == [("8", "A", "A"), ("8", "0", "0"), ("8", "F", "1")], got
 E       AssertionError: []
 E       assert [] == [('8', 'A', '...8', 'F', '1')]
-E         
+E
 E         Right contains 3 more items, first extra item: ('8', 'A', 'A')
 E         Use -v to get more diff
 2 failed, 1 deselected in 10.26s
@@ -57,6 +57,44 @@ gateway stats: {"sessions_total": 2, "orders": 1, "exec_reports": 3, "cancel_rej
 3 passed in 14.29s
 3 passed in 13.89s
 ```
+
+## A cancel or replace of a PendingNew order is refused (review follow-up)
+
+The verifier found that a cancel sent while the order was still PendingNew was answered
+as if the order were filled (39=2), and the order then went live. Now the gateway
+answers OrderCancelReject 39=A 102=99 "order is pending new; retry after its outcome"
+for both a cancel (434=1) and a replace (434=2), sends nothing to the shard, and the
+same cancel after the New report works. The new test checks this, the shard's events
+(Accepted, then Cancelled, nothing else) and `pending_refusals == 2`.
+
+With that test the file has 4 tests. 3 of 3 runs passed, at load 4.5 to 5.7 on 10 cores:
+
+```text
+4 passed in 17.44s
+4 passed in 17.29s
+4 passed in 15.97s
+```
+
+## Cost of the second lock per new order
+
+The drop-copy queue lock is now taken twice per new order: once to watch the id, once
+to drain. Measured as the round trip of 3,000 sequential limit orders through one FIX
+session to the ExecutionReport (no delay hook firing). The old gateway is PR 7's
+build (55d859b): main's gateway at e71a672 plus one stats line every 10 s, with the
+same order path and one lock per order. It alternates with this branch's gateway, 3
+runs each, against the same server build, on the 10-core dev Mac at load 4.5 to 5.5
+under background QoS:
+
+| run | old p50 / p90 / p99 (µs) | new p50 / p90 / p99 (µs) |
+|---|---|---|
+| 1 | 785.5 / 868.4 / 1,065.7 | 754.5 / 896.1 / 2,204.2 |
+| 2 | 640.8 / 878.2 / 5,961.2 | 749.7 / 841.3 / 1,124.7 |
+| 3 | 761.8 / 857.9 / 9,840.5 | 752.4 / 849.8 / 7,225.1 |
+
+The run-to-run spread within one build (p50 641 to 786 µs for old, p99 1.1 to 9.8 ms)
+is larger than any difference between builds, so the second lock costs less than this
+machine can measure. The p99 column is load noise. This is not a quiet-machine
+measurement; the claim is only "no visible cost", not a number.
 
 The demo script is not committed. It is the first test case run as a script against
 either build: `EXCHANGE_BUILD` pointing at a directory whose `src/server/` holds this
