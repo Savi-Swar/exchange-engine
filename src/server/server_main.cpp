@@ -557,6 +557,18 @@ class Service final : public xv1::Exchange::Service {
     resp->set_client_tag(req.client_tag());
     if (args_.echo) return grpc::Status::OK;  // transport-cost reference: no lock, no engine, no log
     Message m = to_message(req);
+    // Test hook: a new order of this qty is applied this many ms late, after a client
+    // deadline shorter than that has passed (the gateway's ambiguous-outcome test).
+    static const long test_delay_ms = [] {
+      const char* v = std::getenv("EXCHANGE_TEST_SUBMIT_DELAY_MS");
+      return v ? std::atol(v) : 0L;
+    }();
+    static const long test_delay_qty = [] {
+      const char* v = std::getenv("EXCHANGE_TEST_SUBMIT_DELAY_QTY");
+      return v ? std::atol(v) : 0L;
+    }();
+    if (test_delay_ms > 0 && m.kind == MsgKind::New && m.qty == test_delay_qty)
+      std::this_thread::sleep_for(std::chrono::milliseconds(test_delay_ms));
     if (host_) {
       std::vector<Event> events;
       std::string leader;
