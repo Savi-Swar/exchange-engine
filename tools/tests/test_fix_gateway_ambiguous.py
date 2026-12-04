@@ -7,8 +7,15 @@ order; a client that re-sends then holds two. The gateway now answers PendingNew
 (150=A, 39=A) and reports the real outcome from the shard's drop copy, and a re-sent
 ClOrdID is rejected as a duplicate.
 
-The shard's test hook EXCHANGE_TEST_SUBMIT_DELAY_MS applies new orders of quantity
-EXCHANGE_TEST_SUBMIT_DELAY_QTY that much later, past the gateway's
+Cancels and replaces work the same way: a timed-out cancel is PendingCancel
+(150=6, 39=6) and a timed-out replace PendingReplace (150=E, 39=E); the drop copy's
+Cancelled/Replaced/Rejected is then reported as the Submit response would have been,
+or, if the order fills completely first, an OrderCancelReject "too late" (102=0).
+A second cancel or replace while one is pending is rejected with 102=3.
+
+The shard's test hook EXCHANGE_TEST_SUBMIT_DELAY_MS applies new orders and replaces of
+quantity EXCHANGE_TEST_SUBMIT_DELAY_QTY (and every cancel, with
+EXCHANGE_TEST_SUBMIT_DELAY_CANCELS=1) that much later, past the gateway's
 --submit-deadline-ms. Skipped unless the gRPC build exists.
 """
 
@@ -33,17 +40,20 @@ pytestmark = pytest.mark.skipif(
 )
 
 DEADLINE_MS, DELAY_MS, SLOW_QTY = 200, 700, 7  # only qty-7 orders are slow
-ACCEPTED, REJECTED, TRADE, CANCELLED = 0, 1, 2, 3
+ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED = 0, 1, 2, 3, 4
 Ev = namedtuple("Ev", "type aux reserved symbol seq id1 id2 price qty")
 
 
-def start(tmp_path: Path) -> tuple[subprocess.Popen, subprocess.Popen, int, Path]:
+def start(
+    tmp_path: Path, slow_cancels: bool = False
+) -> tuple[subprocess.Popen, subprocess.Popen, int, Path]:
     sp, gp = free_port(), free_port()
     logdir = tmp_path / "s"
     logdir.mkdir()
     env = os.environ | {
         "EXCHANGE_TEST_SUBMIT_DELAY_MS": str(DELAY_MS),
         "EXCHANGE_TEST_SUBMIT_DELAY_QTY": str(SLOW_QTY),
+        "EXCHANGE_TEST_SUBMIT_DELAY_CANCELS": "1" if slow_cancels else "0",
     }
     s = subprocess.Popen(
         [str(SERVER), "--port", str(sp), "--shard", "0", "--shards", "1", "--symbols", "2"]
@@ -149,6 +159,139 @@ def test_an_order_on_time_is_not_pending(tmp_path):
                 p.kill()
     assert got == [("8", "0", "0")], got
     assert stats["ambiguous_submits"] == 0, stats
+
+
+def app(c: FixClient, quiet: float = 1.5) -> list[tuple[str, ...]]:
+    """Every ER / cancel reject until quiet: (35, 11, 41, 150, 39, 102), '' if absent."""
+    msgs = c.inbox + c.drain(quiet)
+    c.inbox = []
+    tags = (35, 11, 41, 150, 39, 102)
+    return [
+        tuple((m.get(t) or b"").decode() for t in tags) for m in msgs if m.get(35) in (b"8", b"9")
+    ]
+
+
+def run(tmp_path, slow_cancels, body):
+    """Start shard + gateway, run body(gp), stop; returns (body's result, stats, events)."""
+    s, gw, gp, logdir = start(tmp_path, slow_cancels)
+    try:
+        out = body(gp)
+        stats, events = stop(s, gw, logdir)
+    finally:
+        for p in (gw, s):
+            if p.poll() is None:
+                p.kill()
+    return out, stats, events
+
+
+def logon(gp: int, sender: str) -> FixClient:
+    c = FixClient("127.0.0.1", gp, sender=sender, timeout=5)
+    c.logon(reset=True)
+    return c
+
+
+def test_a_late_cancel_is_pending_then_cancelled_once(tmp_path):
+    def body(gp):
+        a = logon(gp, "LATECXL")
+        a.new_order("o1", "SYM0", "1", qty=2, price=100)
+        a.expect("8", **{"11": "o1", "150": "0"})
+        a.cancel("c1", "o1", "SYM0", "1")  # applied 700 ms late
+        pending = a.expect("8", **{"11": "c1"})
+        a.cancel("c2", "o1", "SYM0", "1")  # while c1 is pending
+        return pending, app(a)
+
+    (pending, got), stats, events = run(tmp_path, True, body)
+    assert (pending.get(150), pending.get(39), pending.get(41)) == (b"6", b"6", b"o1"), pending
+    # c2 is refused (102=3: already pending), then c1's outcome: Cancelled, exactly once.
+    assert got == [("9", "c2", "o1", "", "6", "3"), ("8", "c1", "o1", "4", "4", "")], got
+    assert len([e for e in events if e.type == CANCELLED]) == 1, events
+    assert stats["ambiguous_cancels"] == 1 and stats["pending_x_resolved"] == 1, stats
+    assert stats["pending_x_unresolved"] == 0 and stats["pending_x_too_late"] == 0, stats
+
+
+def test_a_late_cancel_that_loses_to_a_fill_is_too_late(tmp_path):
+    def body(gp):
+        maker = logon(gp, "CXLMAKER")
+        maker.new_order("m1", "SYM0", "2", qty=3, price=100)
+        maker.expect("8", **{"11": "m1", "150": "0"})
+        maker.cancel("mc", "m1", "SYM0", "2")  # applied 700 ms late: after the fill
+        maker.expect("8", **{"11": "mc", "150": "6"})
+        taker = logon(gp, "CXLTAKER")
+        taker.new_order("t1", "SYM0", "1", qty=3, price=100)  # on time: fills all 3
+        return app(maker), app(taker)
+
+    (made, took), stats, events = run(tmp_path, True, body)
+    # The fill, then the pending cancel's answer: too late (102=0), order filled (39=2).
+    assert made == [("8", "m1", "", "F", "2", ""), ("9", "mc", "m1", "", "2", "0")], made
+    assert ("8", "t1", "", "F", "2", "") in took, took
+    assert [e.type for e in events].count(CANCELLED) == 0, events
+    assert stats["pending_x_too_late"] == 1 and stats["pending_x_unresolved"] == 0, stats
+
+
+def test_a_late_replace_is_pending_then_replaced_once(tmp_path):
+    def body(gp):
+        a = logon(gp, "LATEREP")
+        a.new_order("o1", "SYM1", "1", qty=2, price=100)
+        a.expect("8", **{"11": "o1", "150": "0"})
+        a.replace("r1", "o1", "SYM1", "1", qty=SLOW_QTY, price=101)  # applied 700 ms late
+        pending = a.expect("8", **{"11": "r1"})
+        a.replace("r2", "o1", "SYM1", "1", qty=3, price=101)  # while r1 is pending
+        got = app(a)
+        a.cancel("c1", "r1", "SYM1", "1")  # the replacement is a normal order afterwards
+        return pending, got, app(a)
+
+    (pending, got, cancelled), stats, events = run(tmp_path, False, body)
+    assert (pending.get(150), pending.get(39), pending.get(41)) == (b"E", b"E", b"o1"), pending
+    assert got == [("9", "r2", "o1", "", "E", "3"), ("8", "r1", "o1", "5", "0", "")], got
+    assert cancelled == [("8", "c1", "r1", "4", "4", "")], cancelled
+    assert [e.type for e in events].count(REPLACED) == 1, events
+    assert stats["ambiguous_replaces"] == 1 and stats["pending_x_resolved"] == 1, stats
+    assert stats["pending_x_unresolved"] == 0, stats
+
+
+def test_a_late_replace_that_crosses_reports_its_fill_once_to_both_sides(tmp_path):
+    def body(gp):
+        maker = logon(gp, "REPMAKER")
+        maker.new_order("m1", "SYM0", "2", qty=3, price=100)
+        maker.expect("8", **{"11": "m1", "150": "0"})
+        taker = logon(gp, "REPTAKER")
+        taker.new_order("t1", "SYM0", "1", qty=2, price=99)
+        taker.expect("8", **{"11": "t1", "150": "0"})
+        taker.replace("t2", "t1", "SYM0", "1", qty=SLOW_QTY, price=100)  # crosses 3, rests 4
+        return app(taker), app(maker)
+
+    (took, made), stats, events = run(tmp_path, False, body)
+    assert took == [
+        ("8", "t2", "t1", "E", "E", ""),
+        ("8", "t2", "t1", "5", "0", ""),
+        ("8", "t2", "", "F", "1", ""),
+    ], took
+    assert made == [("8", "m1", "", "F", "2", "")], made
+    trades = [e for e in events if e.type == TRADE]
+    assert len(trades) == 1 and trades[0].qty == 3, trades
+    assert stats["ambiguous_replaces"] == 1 and stats["pending_x_unresolved"] == 0, stats
+
+
+def test_a_late_replace_the_engine_rejects_leaves_the_order_as_it_was(tmp_path):
+    def body(gp):
+        maker = logon(gp, "REJMAKER")
+        maker.new_order("m1", "SYM0", "2", qty=10, price=100)
+        maker.expect("8", **{"11": "m1", "150": "0"})
+        taker = logon(gp, "REJTAKER")
+        taker.new_order("t1", "SYM0", "1", qty=8, price=100)  # fills 8 of 10
+        taker.expect("8", **{"11": "t1", "150": "F"})
+        maker.expect("8", **{"11": "m1", "150": "F"})
+        maker.replace("m2", "m1", "SYM0", "2", qty=SLOW_QTY, price=100)  # 7 <= 8 filled
+        got = app(maker)
+        maker.cancel("mc", "m1", "SYM0", "2")  # the original order still stands
+        return got, app(maker)
+
+    (got, cancelled), stats, events = run(tmp_path, False, body)
+    assert [g[:4] for g in got] == [("8", "m2", "m1", "E"), ("9", "m2", "m1", "")], got
+    assert cancelled == [("8", "mc", "m1", "4", "4", "")], cancelled
+    assert [e.type for e in events].count(REPLACED) == 0, events
+    assert stats["ambiguous_replaces"] == 1 and stats["pending_x_resolved"] == 1, stats
+    assert stats["pending_x_unresolved"] == 0, stats
 
 
 def test_a_cancel_or_replace_of_a_pending_new_order_is_refused_until_it_resolves(tmp_path):
