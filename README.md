@@ -94,8 +94,9 @@ and past four the extra shards run on the efficiency cores (the M4 has four
 performance and six efficiency cores). Each shard's working set with this flow
 (book, order pool and id map, tens of MB) is also larger than the shared L2, so
 shards compete for memory bandwidth; the two causes are not separated yet. The
-roadmap's aggregate target for ten shards is met in process, its near-linear
-scaling is not; one shard per machine is the run that would settle it.
+roadmap's aggregate target for ten shards is met in process, though that row
+has by far the widest noise floor (the efficiency cores are in use), and its
+near-linear scaling is not; one shard per machine is the run that would settle it.
 
 ### End to end over gRPC
 
@@ -124,7 +125,9 @@ Below saturation the same setup gives the latency target its first number: at
 50,000 msgs/s offered across 3 shards the RTT p99 was 475 µs with matching and
 442 µs for echo, so matching, risk and the log append add tens of microseconds
 and gRPC over loopback is the rest
-(`bench/results/e2e-2026-12-04T025234+0000.json`). That is one machine over
+(`bench/results/e2e-2026-12-04T025234+0000.json`). Those runs, like the auction
+and chaos runs below, were built from the commit before the risk fix above, so
+the slower risk layer is inside that p99; they are rerun in the next slot. That is one machine over
 loopback, not in-cluster, and not the replicated path, where every order also
 waits for a Raft commit. The synchronous unary client is concurrency-bound (one
 request in flight per symbol thread), and the per-shard target of 50k msgs/s at
@@ -313,11 +316,16 @@ Run `chaos-20261204T022236Z-fsync.json`: 3 replicas, 50 leader kills, tick 5 ms 
 Terms went from 1 to 53 over 50 kills: 0 elections between kills and 2 split votes inside failovers.
 <!-- chaos:end -->
 
-The roadmap asks for failover under 100 ms across 1,000 induced failures. On the
-quiet machine the median is just under it and the tail is not: the randomised
-election timeout plus the client's retry sets it. Pre-vote shows: no elections
+The roadmap asks for failover under 100 ms across 1,000 induced failures. In the
+run above the median is just under it and the tail is not: the randomised
+election timeout plus the client's retry sets it. The run started straight after
+the end-to-end runs of the same slot, so the 1-minute load average it recorded
+was still high from them; its process list shows no other process above half a
+core, and the auction runs started the same way. Pre-vote shows: no elections
 between kills. The 1,000-failure run was started and stopped about a third of
-the way in. Without snapshots in the server every replica holds and replays its
+the way in (what was observed is recorded in
+`bench/results/aborted-chaos-20261204T022430Z.json`; the harness writes its
+own JSON only at the end). Without snapshots in the server every replica holds and replays its
 whole Raft log, so memory and restart time grew with every kill and the machine
 would have been swapping well before the end, which would have measured the
 swap rather than the failover. It reruns once the server compacts its log
