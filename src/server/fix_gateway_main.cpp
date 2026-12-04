@@ -9,10 +9,19 @@
 // OrderCancelRejects (35=9) on the originating session, plus fill reports on
 // the resting side when that order also entered through this gateway.
 //
-// Identity: SenderCompID is the account (first logon of a CompID allocates an
-// AccountId; it drives self-trade prevention). ClOrdID is unique per session;
-// the gateway maps it to an engine OrderId of the form (gateway_id << 48) | n so
-// ids never collide with other gateways or the load generator.
+// Identity: SenderCompID is the account. "A<n>" (n in 1..65279) is account n;
+// the first logon of any other CompID allocates an AccountId from 0xFF01 up. The
+// account drives self-trade prevention. ClOrdID is unique per session;
+// the gateway maps it to an engine OrderId of the form ((0xFF00 | gateway_id) << 48) | n
+// (gateway_id 0..255) so ids never collide with other gateways, SDK clients
+// ((account << 48) | n, account < 0xFF00) or the load generator.
+//
+// Fills on a resting order whose aggressor came from another front end (a gRPC
+// client, another gateway) never pass through this gateway's Submit calls, so the
+// gateway also holds one SubscribeExecutions stream per shard (all accounts) and
+// reports a trade from it when the resting order is ours and the aggressor is not;
+// trades our own orders aggressed are reported from the Submit response. The two
+// paths never report the same fill. It subscribes before it listens.
 //
 // Symbols are "SYM<n>" or plain "<n>" with n < --symbols. OrdType 1 (market) or
 // 2 (limit); TimeInForce 0 (Day) and 1 (GTC) map to GTC, 3 to IOC. Prices and
@@ -26,6 +35,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
+#include <condition_variable>
 #include <atomic>
 #include <charconv>
 #include <chrono>
@@ -33,8 +44,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <deque>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -97,7 +111,7 @@ Args parse_args(int argc, char** argv) {
     else
       usage();
   }
-  if (a.targets.empty() || a.symbols == 0) usage();
+  if (a.targets.empty() || a.symbols == 0 || a.gateway_id > 0xFF) usage();
   return a;
 }
 
@@ -193,6 +207,18 @@ class Gateway {
   }
 
   int run() {
+    int pipefd[2];
+    if (pipe(pipefd) != 0) return 1;
+    fcntl(pipefd[0], F_SETFL, O_NONBLOCK);
+    wake_fd_ = pipefd[1];
+    for (size_t i = 0; i < args_.targets.size(); ++i) readers_.emplace_back([this, i] { reader(i); });
+    {  // every shard's stream is up (its first batch or heartbeat arrived) before we listen
+      std::unique_lock<std::mutex> lk(q_mu_);
+      q_cv_.wait_for(lk, std::chrono::seconds(5), [&] { return subscribed_ == args_.targets.size(); });
+      if (subscribed_ != args_.targets.size())
+        std::fprintf(stderr, "fix_gateway: only %zu of %zu execution streams up; continuing\n", subscribed_,
+                     args_.targets.size());
+    }
     int lfd = socket(AF_INET, SOCK_STREAM, 0);
     int one = 1;
     setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
@@ -212,17 +238,24 @@ class Gateway {
     while (!g_stop) {
       std::vector<pollfd> pfds;
       pfds.push_back({lfd, POLLIN, 0});
+      pfds.push_back({pipefd[0], POLLIN, 0});
       for (auto& c : conns_) pfds.push_back({c->fd, static_cast<short>(POLLIN | (c->wbuf.empty() ? 0 : POLLOUT)), 0});
       int n = poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 100);
       int64_t now = now_ms();
       if (n > 0) {
         if (pfds[0].revents & POLLIN) accept_one(lfd, now);
-        for (size_t i = 1; i < pfds.size(); ++i) {
-          Conn* c = conns_[i - 1].get();
+        if (pfds[1].revents & POLLIN) {
+          char buf[256];
+          while (read(pipefd[0], buf, sizeof buf) > 0) {
+          }
+        }
+        for (size_t i = 2; i < pfds.size(); ++i) {
+          Conn* c = conns_[i - 2].get();
           if (pfds[i].revents & (POLLIN | POLLHUP | POLLERR)) read_from(*c, now);
           if (pfds[i].revents & POLLOUT) flush(*c);
         }
       }
+      drain_drop_copy();
       for (auto& c : conns_) {
         c->session->on_timer(now);
         pump(*c);
@@ -239,11 +272,21 @@ class Gateway {
       });
     }
     close(lfd);
+    stop_readers_ = true;
+    {
+      std::lock_guard<std::mutex> lk(q_mu_);
+      for (auto* ctx : reader_ctx_)
+        if (ctx) ctx->TryCancel();
+    }
+    for (auto& t : readers_) t.join();
     std::printf("{\"sessions_total\": %llu, \"orders\": %llu, \"exec_reports\": %llu, \"cancel_rejects\": %llu, "
-                "\"rpc_errors\": %llu}\n",
+                "\"rpc_errors\": %llu, \"drop_copy_fills\": %llu, \"drop_copy_reconnects\": %llu, "
+                "\"drop_copy_sync_timeouts\": %llu}\n",
                 static_cast<unsigned long long>(sessions_total_), static_cast<unsigned long long>(orders_total_),
                 static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(cancel_rejects_),
-                static_cast<unsigned long long>(rpc_errors_));
+                static_cast<unsigned long long>(rpc_errors_), static_cast<unsigned long long>(drop_copy_fills_),
+                static_cast<unsigned long long>(drop_copy_reconnects_.load()),
+                static_cast<unsigned long long>(drop_copy_sync_timeouts_));
     return 0;
   }
 
@@ -309,12 +352,29 @@ class Gateway {
     if (c.account) return c.account;
     const std::string& comp = c.session->target_comp_id();
     auto it = accounts_.find(comp);
-    if (it == accounts_.end()) it = accounts_.emplace(comp, static_cast<AccountId>(accounts_.size() + 1)).first;
+    if (it == accounts_.end()) {
+      AccountId a = explicit_account(comp);
+      if (a == 0) a = kAllocatedBase + ++allocated_;
+      it = accounts_.emplace(comp, a).first;
+    }
     c.account = it->second;
     return c.account;
   }
 
-  OrderId alloc_id() { return (args_.gateway_id << 48) | ++id_counter_; }
+  // "A<n>" with n in 1..65279 (the SDK's account range) trades as account n, so a
+  // harness running FIX and gRPC clients side by side knows who is who. Any other
+  // CompID gets an account above that range, in order of first logon.
+  static AccountId explicit_account(const std::string& comp) {
+    if (comp.size() < 2 || comp.size() > 6 || comp[0] != 'A') return 0;
+    uint32_t n = 0;
+    auto [p, ec] = std::from_chars(comp.data() + 1, comp.data() + comp.size(), n);
+    if (ec != std::errc() || p != comp.data() + comp.size() || n == 0 || n >= kAllocatedBase) return 0;
+    return n;
+  }
+  static constexpr AccountId kAllocatedBase = 0xFF00;
+
+  uint64_t id_prefix() const { return 0xFF00 | args_.gateway_id; }
+  OrderId alloc_id() { return (id_prefix() << 48) | ++id_counter_; }
 
   // ---- application layer -------------------------------------------------
 
@@ -463,7 +523,7 @@ class Gateway {
       c.cl_to_id.erase(cl);
       return reject_new(c, in, 99, "shard unavailable");
     }
-    dispatch(resp, MsgKind::New, &in, &c);
+    dispatch(resp, MsgKind::New, &in, &c, m);
   }
 
   void on_cancel(Conn& c, const fix::Message& in) {
@@ -479,7 +539,7 @@ class Gateway {
     m.order_id = id;
     xv1::OrderResponse resp;
     if (!submit(m, resp)) return cancel_reject(c, in, '1', 99, "shard unavailable", std::to_string(id));
-    dispatch(resp, MsgKind::Cancel, &in, &c);
+    dispatch(resp, MsgKind::Cancel, &in, &c, m);
   }
 
   void on_replace(Conn& c, const fix::Message& in) {
@@ -519,7 +579,7 @@ class Gateway {
       c.cl_to_id.erase(cl);
       return cancel_reject(c, in, '2', 99, "shard unavailable", std::to_string(old_id));
     }
-    dispatch(resp, MsgKind::Replace, &in, &c);
+    dispatch(resp, MsgKind::Replace, &in, &c, m);
   }
 
   Conn* conn_by_id(int id) {
@@ -530,7 +590,10 @@ class Gateway {
 
   // Turn the engine's events into FIX messages. `in`/`c` are the request that
   // caused them (for reject attribution); fills may go to other sessions.
-  void dispatch(const xv1::OrderResponse& resp, MsgKind kind, const fix::Message* in, Conn* c) {
+  void dispatch(const xv1::OrderResponse& resp, MsgKind kind, const fix::Message* in, Conn* c,
+                const Message& req) {
+    // A new order never rested before this response: nothing of it is in flight.
+    sync_drop_copy(resp, shard_of(req), kind == MsgKind::New ? req.order_id : 0);
     for (const auto& ev : resp.events()) {
       auto type = static_cast<EventType>(ev.type());
       switch (type) {
@@ -570,22 +633,7 @@ class Gateway {
           break;
         }
         case EventType::Trade: {
-          for (OrderId id : {ev.id1(), ev.id2()}) {
-            auto it = orders_.find(id);
-            if (it == orders_.end()) continue;
-            OrderRec& o = it->second;
-            o.cum += ev.qty();
-            o.notional += ev.price() * ev.qty();
-            bool done = o.cum >= o.qty;
-            if (Conn* oc = conn_by_id(o.conn_id)) {
-              fix::Message e = er(o, id, 'F', done ? '2' : '1');
-              e.set(tag::LastQty, ev.qty());
-              e.set(tag::LastPx, ev.price());
-              send(*oc, std::move(e));
-              if (done) oc->cl_to_id.erase(o.cl_ord_id);
-            }
-            if (done) orders_.erase(it);
-          }
+          for (OrderId id : {ev.id1(), ev.id2()}) report_fill(id, ev.price(), ev.qty());
           break;
         }
         case EventType::Cancelled: {
@@ -632,6 +680,148 @@ class Gateway {
     }
   }
 
+  size_t shard_of(const Message& m) const { return m.symbol % stubs_.size(); }
+
+  // A resting order of ours can be filled by another front end (drop copy, async) and
+  // then cancelled or replaced by us (Submit response, sync). The Cancelled/Replaced
+  // event erases the order here, so a fill with a lower seq still in flight on the
+  // drop copy would find no order and never be reported. Before handling such an
+  // event, wait until this shard's drop copy has passed its seq (the stream carries
+  // every event of the shard in seq order, including that one), then drain it.
+  void sync_drop_copy(const xv1::OrderResponse& resp, size_t shard, OrderId fresh) {
+    uint64_t need = 0;
+    for (const auto& ev : resp.events()) {
+      auto type = static_cast<EventType>(ev.type());
+      if (type != EventType::Cancelled && type != EventType::Replaced) continue;
+      if (ev.id1() == fresh || !orders_.count(ev.id1())) continue;
+      need = std::max<uint64_t>(need, ev.seq());
+    }
+    if (need == 0) return;
+    {
+      std::unique_lock<std::mutex> lk(q_mu_);
+      size_drop_copy_state();
+      // A stream that is down never catches up: don't stall every session on it
+      // (fills during the gap are lost either way; see drop_copy_reconnects).
+      q_cv_.wait_for(lk, std::chrono::milliseconds(500),
+                     [&] { return last_seq_[shard] >= need || !stream_up_[shard]; });
+      if (last_seq_[shard] < need) ++drop_copy_sync_timeouts_;  // down or slow: a fill may go unreported
+    }
+    drain_drop_copy();
+  }
+
+  void size_drop_copy_state() {  // caller holds q_mu_
+    if (last_seq_.size() < args_.targets.size()) {
+      last_seq_.resize(args_.targets.size(), 0);
+      stream_up_.resize(args_.targets.size(), 0);
+    }
+  }
+
+  void report_fill(OrderId id, int64_t price, int64_t qty) {
+    auto it = orders_.find(id);
+    if (it == orders_.end()) return;
+    OrderRec& o = it->second;
+    o.cum += qty;
+    o.notional += price * qty;
+    bool done = o.cum >= o.qty;
+    if (Conn* oc = conn_by_id(o.conn_id)) {
+      fix::Message e = er(o, id, 'F', done ? '2' : '1');
+      e.set(tag::LastQty, qty);
+      e.set(tag::LastPx, price);
+      send(*oc, std::move(e));
+      if (done) oc->cl_to_id.erase(o.cl_ord_id);
+    }
+    if (done) orders_.erase(it);
+  }
+
+  bool ours(OrderId id) const { return (id >> 48) == id_prefix(); }
+
+  // Drop copy: one shard's SubscribeExecutions (all accounts). Trades whose maker is
+  // one of our orders and whose aggressor is not go to the poll thread; everything
+  // else reaches FIX sessions through the Submit responses.
+  void reader(size_t shard) {
+    bool first = true;
+    // Test hook: hold every (re)subscription between the stop check and the context
+    // registration, so a test can stop the gateway inside that window.
+    const char* hold = std::getenv("FIX_GATEWAY_TEST_REGISTER_DELAY_MS");
+    const long hold_ms = hold ? std::atol(hold) : 0;
+    // Test hook: deliver each batch that carries a trade late, so our own Submit
+    // responses (a cancel, say) overtake drop-copy fills sequenced before them.
+    const char* lag = std::getenv("FIX_GATEWAY_TEST_DROP_COPY_DELAY_MS");
+    const long lag_ms = lag ? std::atol(lag) : 0;
+    while (!stop_readers_) {
+      if (hold_ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(hold_ms));
+      grpc::ClientContext ctx;
+      {
+        std::lock_guard<std::mutex> lk(q_mu_);
+        if (reader_ctx_.size() < args_.targets.size()) reader_ctx_.resize(args_.targets.size(), nullptr);
+        reader_ctx_[shard] = &ctx;
+        // a restarted shard with a fresh log starts its seq again from 1
+        size_drop_copy_state();
+        last_seq_[shard] = 0;
+        // run() may have set the flag and cancelled the registered contexts between our
+        // loop check and this registration; cancel our own so Read returns and join() does
+        // not hang (TryCancel before the call starts cancels it when it starts)
+        if (stop_readers_) ctx.TryCancel();
+      }
+      xv1::ExecutionRequest req;
+      auto stream = stubs_[shard]->SubscribeExecutions(&ctx, req);
+      xv1::ExecutionBatch batch;
+      while (!stop_readers_ && stream->Read(&batch)) {
+        if (lag_ms > 0 && std::any_of(batch.events().begin(), batch.events().end(), [](const xv1::Event& e) {
+              return static_cast<EventType>(e.type()) == EventType::Trade;
+            }))
+          std::this_thread::sleep_for(std::chrono::milliseconds(lag_ms));
+        std::vector<std::array<int64_t, 3>> fills;  // maker id, price, qty
+        uint64_t max_seq = 0;
+        for (const auto& ev : batch.events()) {
+          max_seq = std::max<uint64_t>(max_seq, ev.seq());
+          if (static_cast<EventType>(ev.type()) == EventType::Trade && ours(ev.id1()) && !ours(ev.id2()))
+            fills.push_back({static_cast<int64_t>(ev.id1()), ev.price(), ev.qty()});
+        }
+        std::lock_guard<std::mutex> lk(q_mu_);
+        stream_up_[shard] = 1;
+        if (max_seq > last_seq_[shard]) {
+          last_seq_[shard] = max_seq;
+          q_cv_.notify_all();
+        }
+        if (first) {
+          first = false;
+          ++subscribed_;
+          q_cv_.notify_all();
+        }
+        for (auto& f : fills) q_.push_back(f);
+        if (!fills.empty()) {
+          char c = 1;
+          (void)!write(wake_fd_, &c, 1);
+        }
+      }
+      grpc::Status st = stream->Finish();
+      {
+        std::lock_guard<std::mutex> lk(q_mu_);
+        reader_ctx_[shard] = nullptr;
+        stream_up_[shard] = 0;
+        q_cv_.notify_all();  // release a dispatch waiting on this stream
+      }
+      if (stop_readers_) break;
+      ++drop_copy_reconnects_;  // fills on our resting orders during the gap are not reported
+      std::fprintf(stderr, "fix_gateway: execution stream from shard %zu ended (%s); resubscribing\n", shard,
+                   st.error_message().c_str());
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+  }
+
+  void drain_drop_copy() {
+    std::deque<std::array<int64_t, 3>> q;
+    {
+      std::lock_guard<std::mutex> lk(q_mu_);
+      q.swap(q_);
+    }
+    for (auto& [id, price, qty] : q) {
+      ++drop_copy_fills_;
+      report_fill(static_cast<OrderId>(id), price, qty);
+    }
+  }
+
   struct PendingReplace {
     OrderId old_id = 0, new_id = 0;
     std::string orig_cl;
@@ -642,9 +832,24 @@ class Gateway {
   std::vector<std::unique_ptr<Conn>> conns_;
   std::unordered_map<OrderId, OrderRec> orders_;
   std::unordered_map<std::string, AccountId> accounts_;
+  AccountId allocated_ = 0;
   int next_conn_id_ = 1;
   uint64_t id_counter_ = 0, exec_id_ = 0;
   uint64_t sessions_total_ = 0, orders_total_ = 0, exec_reports_ = 0, cancel_rejects_ = 0, rpc_errors_ = 0;
+  // Drop copy readers -> poll thread.
+  std::vector<std::thread> readers_;
+  std::vector<grpc::ClientContext*> reader_ctx_;
+  std::mutex q_mu_;
+  std::condition_variable q_cv_;
+  std::deque<std::array<int64_t, 3>> q_;
+  size_t subscribed_ = 0;
+  int wake_fd_ = -1;
+  std::atomic<bool> stop_readers_{false};
+  std::atomic<uint64_t> drop_copy_reconnects_{0};
+  uint64_t drop_copy_fills_ = 0;
+  std::vector<uint64_t> last_seq_;  // per shard: highest event seq the drop copy has delivered
+  std::vector<char> stream_up_;     // per shard: the current subscription has delivered a batch
+  uint64_t drop_copy_sync_timeouts_ = 0;
 };
 
 }  // namespace

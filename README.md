@@ -256,7 +256,7 @@ FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gatewa
 cd tools && uv run pytest -q tests/test_fix_cert.py    # certification against the simplefix reference client
 ```
 
-The certification suite runs in CI on every push and covers 24 scenarios:
+The certification suite runs in CI on every push and covers 26 scenarios:
 logon with ResetSeqNumFlag, heartbeat and TestRequest both ways, sequence gap
 (ResendRequest, GapFill, PossDup resend), too-low sequence (Logout), ResendRequest
 replaying ExecutionReports with PossDupFlag and OrigSendingTime, logout
@@ -264,7 +264,8 @@ handshake; limit and market acks, fills reported to both sides with
 CumQty/LeavesQty/AvgPx, partial fills, IOC remainder, cancel, replace that keeps
 CumQty, replace that crosses, cancel/replace rejects with reasons, six
 NewOrderSingle reject reasons, duplicate ClOrdID, BusinessMessageReject for
-unsupported types, and self-trade prevention. The shard log written during the
+unsupported types, self-trade prevention, CompID `A<n>` trading as account n, and
+a fill report for a resting FIX order hit by a gRPC client. The shard log written during the
 suite replays byte-identically.
 
 SDKs and bots ([sdk/python/README.md](sdk/python/README.md), [sdk/cpp](sdk/cpp/include/exchange_sdk/client.h)):

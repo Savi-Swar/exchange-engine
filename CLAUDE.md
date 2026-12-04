@@ -36,7 +36,7 @@ cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   
 cd tools && uv run pytest -q tests/test_md_ws.py                                     # snapshot then deltas, two clients == gRPC stream
 # FIX 4.4 gateway in front of the shards; certification suite drives it with simplefix
 ./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4
-cd tools && uv run pytest -q tests/test_fix_cert.py       # 24 session + order scenarios, needs the gRPC build
+cd tools && uv run pytest -q tests/test_fix_cert.py       # 26 session + order scenarios, needs the gRPC build
 # SDKs and bots: Python SDK (sdk/python), C++ SDK header (sdk/cpp), competition harness
 cd sdk/python && uv sync && uv run pytest -q                 # book, leaderboard, bots vs fake venue
 cd sdk/python && uv run compete --build ../../build --shards 2 --symbols 4 --bots 12 --seconds 30 --html ../../site/leaderboard.html
@@ -123,6 +123,13 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 - Order-id namespaces: SDK clients use `(account << 48) | n` with account in
   1..65279; the FIX gateway uses `(0xFF00 | gateway_id) << 48`; synthetic flow
   from `gen-flow` uses small ids. Never mix a gateway and gen-flow on one shard.
+- FIX CompID `A<n>` trades as account n (shares the SDK account space); other
+  CompIDs get accounts from 0xFF01. The gateway reports fills on its resting
+  orders hit by other front ends from a per-shard `SubscribeExecutions` reader,
+  and fills its own orders aggressed from the `Submit` response; keep that split
+  (maker ours and taker not -> drop copy) or fills get reported twice. Before a
+  Cancelled/Replaced on a resting order it waits for the drop copy to reach that
+  event's seq (`sync_drop_copy`), or a fill still in flight is lost.
 - The server's `route_executions` tracks order ownership from the message/event
   stream (`own_` per symbol); fills on resting orders reach their owner only
   through `SubscribeExecutions`. Submit responses only carry the caller's events.

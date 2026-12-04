@@ -306,8 +306,8 @@
    "reason": "protocol version"
   },
   {
-   "context": "covers 24 scenarios",
-   "number": "24",
+   "context": "covers 26 scenarios",
+   "number": "26",
    "reason": "number of tests pytest collects from tools/tests/test_fix_cert.py"
   },
   {
