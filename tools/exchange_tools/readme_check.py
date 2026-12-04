@@ -51,6 +51,8 @@ def chaos_block(d: dict) -> str:
     lo, hi = d.get("election_timeout_ms", [None, None])
     terms = [x for x in d.get("failovers", []) if x.get("term_after") is not None]
     raw = [x["failover_ms"] for x in d.get("failovers", []) if x.get("failover_ms") is not None]
+    # A kill that took the term up by more than one needed extra elections.
+    extra_kills = sum(1 for x in terms if x["term_after"] - x["term_before"] > 1)
     lines = [
         f"Run `{d['_file']}`: {d['replicas']} replicas, {d['kills']} leader kills, tick "
         f"{d['tick_ms']} ms (elections after {lo} to {hi} ms of silence), fsync "
@@ -70,12 +72,16 @@ def chaos_block(d: dict) -> str:
         f"{'all' if identical else 'not all'} |",
         f"| logs reproduced by `replay` | {'yes' if c['logs_replay_identically'] else 'no'} |",
         f"| elections between kills (restarted replicas) | {extra['between_kills']} |",
-        f"| split votes inside a failover | {extra['within_failovers']} |",
+        f"| extra elections inside a failover (kills affected) | "
+        f"{extra['within_failovers']} ({extra_kills}) |",
     ]
     if "next_kill_waits_for_rejoin" in d:  # runs from the quiet-machine slot on
         ms = [x["failover_ms"] for x in d["failovers"] if x.get("failover_ms") is not None]
         under = sum(1 for m in ms if m < 100)
         lines.append(f"| failovers under 100 ms | {fmt_int(under)} of {fmt_int(len(ms))} |")
+        over150 = sum(1 for m in ms if m > 150)
+        over200 = sum(1 for m in ms if m > 200)
+        lines.append(f"| failovers over 150 ms / over 200 ms | {over150} / {over200} |")
         missing = d["kills"] - len(ms)
         lines.append(f"| kills with no failover within 10 s | {missing} |")
         r = d.get("rejoin_ms") or {}
@@ -109,7 +115,7 @@ def chaos_block(d: dict) -> str:
             "",
             f"Terms went from {terms[0]['term_before']} to {terms[-1]['term_after']} over "
             f"{len(terms)} kills: {extra['between_kills']} elections between kills and "
-            f"{extra['within_failovers']} split votes inside failovers.",
+            f"{extra['within_failovers']} extra elections inside {extra_kills} failovers.",
         ]
     elif terms:
         lines += [

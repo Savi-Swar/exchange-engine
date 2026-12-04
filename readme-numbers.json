@@ -34,24 +34,6 @@
    "scale": 0.001
   },
   {
-   "context": "the median meets it (95.6 ms)",
-   "number": "95.6",
-   "file": "bench/results/chaos-20261204T153020Z.json",
-   "path": "failover_ms.median"
-  },
-  {
-   "context": "and 20 of the 1,000 kills needed",
-   "number": "20",
-   "file": "bench/results/chaos-20261204T153020Z.json",
-   "path": "extra_elections.within_failovers"
-  },
-  {
-   "context": "and 20 of the 1,000 kills needed",
-   "number": "1,000",
-   "file": "bench/results/chaos-20261204T153020Z.json",
-   "path": "kills"
-  },
-  {
    "context": "The 50-kill run with fsync",
    "number": "50",
    "file": "bench/results/chaos-20261204T150204Z-fsync.json",
@@ -134,6 +116,82 @@
    "number": "9",
    "file": "bench/results/chaos-20261204T153020Z.json",
    "path": "check.segments_per_replica.2"
+  },
+  {
+   "context": "the median is 95.6 ms",
+   "number": "95.6",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "failover_ms.median"
+  },
+  {
+   "context": "the p90 is 135.7 ms",
+   "number": "135.7",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "failover_ms.p90"
+  },
+  {
+   "context": "maximum 268.9 ms",
+   "number": "268.9",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "failover_ms.max"
+  },
+  {
+   "context": "and 20 extra elections after split votes",
+   "number": "20",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "extra_elections.within_failovers"
+  },
+  {
+   "context": "started with 6.6 GB of swap",
+   "number": "6.6",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "machine_before.swap_used_mb",
+   "scale": 0.001
+  },
+  {
+   "context": "stopped itself at kill 221",
+   "number": "221",
+   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+   "path": "harness_result.failovers.221.kill"
+  },
+  {
+   "context": "reached 1.7 to 2.5 GB per replica",
+   "number": "1.7",
+   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+   "path": "harness_result.replica_rss_mb.peak_per_replica.2",
+   "scale": 0.001
+  },
+  {
+   "context": "reached 1.7 to 2.5 GB per replica",
+   "number": "2.5",
+   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+   "path": "harness_result.replica_rss_mb.max_at_any_kill",
+   "scale": 0.001
+  },
+  {
+   "context": "swap 7.8 GB",
+   "number": "7.8",
+   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+   "path": "harness_result.machine_after.swap_used_mb",
+   "scale": 0.001
+  },
+  {
+   "context": "the 1-minute load 47",
+   "number": "47",
+   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+   "path": "harness_result.machine_after.load_avg.0"
+  },
+  {
+   "context": "The run above is the 1,000-failure run",
+   "number": "1,000",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "kills"
+  },
+  {
+   "context": "Two earlier 1,000-kill attempts",
+   "number": "1,000",
+   "file": "bench/results/aborted-chaos-20261204T151603Z.json",
+   "path": "harness_result.kills"
   }
  ],
  "literal": [
@@ -301,6 +359,31 @@
    "context": "DESIGN.md section 12 has",
    "number": "12",
    "reason": "section reference"
+  },
+  {
+   "context": "the kills under 100 ms and over 150 and 200 ms",
+   "number": "100",
+   "reason": "threshold of a generated chaos-table row"
+  },
+  {
+   "context": "the kills under 100 ms and over 150 and 200 ms",
+   "number": "150",
+   "reason": "threshold of a generated chaos-table row"
+  },
+  {
+   "context": "the kills under 100 ms and over 150 and 200 ms",
+   "number": "200",
+   "reason": "threshold of a generated chaos-table row"
+  },
+  {
+   "context": "the 1-minute load 47",
+   "number": "1",
+   "reason": "unit of the load average, not a measurement"
+  },
+  {
+   "context": "each cancelled 64 acknowledgements later",
+   "number": "64",
+   "reason": "CANCEL_LAG constant in sdk/python/exchange_sdk/chaos.py"
   }
  ],
  "site_literal": [

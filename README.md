@@ -307,38 +307,55 @@ Run `chaos-20261204T153020Z.json`: 3 replicas, 1000 leader kills, tick 5 ms (ele
 | replicas with byte-identical input and event logs | all |
 | logs reproduced by `replay` | yes |
 | elections between kills (restarted replicas) | 0 |
-| split votes inside a failover | 20 |
+| extra elections inside a failover (kills affected) | 20 (19) |
 | failovers under 100 ms | 567 of 1,000 |
+| failovers over 150 ms / over 200 ms | 26 / 4 |
 | kills with no failover within 10 s | 0 |
 | restarted replica back to the leader's commit index: median / p90 / max (first kill, last kill) | 425.3 / 576.4 / 2392.9 ms (325.0, 272.5) |
 | follower catch-up after the last kill | 0.024 s |
 
-Terms went from 1 to 1021 over 1000 kills: 0 elections between kills and 20 split votes inside failovers.
+Terms went from 1 to 1021 over 1000 kills: 0 elections between kills and 20 extra elections inside 19 failovers.
 <!-- chaos:end -->
 
-The roadmap asks for failover under 100 ms across 1,000 induced failures. The
-run above is that run: the median meets it (95.6 ms) and the tail does not (the
-table counts the kills under it). The randomised election timeout plus the
-client's retry set the tail, and 20 of the 1,000 kills needed a second election
-after a split vote. The run is on the snapshot branch with the host-loop fix (a
-follower descheduled past its election timeout no longer grants a pre-vote; a
-late leader still heartbeats on time) and fsync off. The 50-kill run with fsync
-on (`bench/results/chaos-20261204T150204Z-fsync.json`) had a median of 103.3 ms
-and no split votes. The machine was gated before the run; iCloud sync (`cloudd`)
-reached 77% CPU right after the gate passed, and the JSON records it.
+The roadmap asks for failover under 100 ms across 1,000 induced failures. That
+target is not met. The run above is the 1,000-failure run: the median is 95.6 ms,
+but the p90 is 135.7 ms and the maximum 268.9 ms, and the table counts the kills
+under 100 ms and over 150 and 200 ms. The randomised election timeout plus the
+client's retry set the tail, and 20 extra elections after split votes made some
+failovers longer (the table gives how many kills they hit). The run has the
+host-loop fix (a follower descheduled past its election timeout no longer grants
+a pre-vote; a late leader still heartbeats on time) and fsync off. The 50-kill
+run with fsync on (`bench/results/chaos-20261204T150204Z-fsync.json`) had a
+median of 103.3 ms and no extra elections. The machine was gated before the run,
+but it started with 6.6 GB of swap in use left over from the aborted run below,
+and iCloud sync (`cloudd`) reached 77% CPU right after the gate passed; the JSON
+records both.
 
-Snapshots are what let the run finish. The first attempt without them was
-stopped about a third of the way in because every replica held and replayed its
-whole Raft log and the machine was about to swap
-(`bench/results/aborted-chaos-20261204T022430Z.json`). With snapshots, after
-8,136,531 applied messages, peak resident memory per replica was 70.3, 71.6 and
-70.5 MB, and the live log segment on disk ended at 6.9 to 54.9 MB per replica.
-By default the server drops a log segment once a snapshot replaces it. Chaos runs
-pass `--keep-history` so the checker can see every message: those older segments
-came to 731.5 to 815.5 MB per replica. Every replica installed a snapshot at
-some point, so none holds the whole log; the checker stitches the history from
-all replicas' segments (15 on one replica, 13 and 9 on the others), found no gaps, and the stitched
-log replays to identical events.
+Two earlier 1,000-kill attempts did not finish, and both used an order flow with
+a harness bug: it took both the symbol and the side from the same counter, so one
+symbol only ever got buys and the other only sells, nothing crossed, and every
+order rested. The first (`bench/results/aborted-chaos-20261204T022430Z.json`) ran
+before the server took snapshots and was stopped by hand about a third of the way
+in with the machine close to swapping; the growing Raft log and the growing book
+both drove that, and its JSON names only the log. The second
+(`bench/results/aborted-chaos-20261204T151603Z.json`) had snapshots and stopped
+itself at kill 221 when no leader was elected in time: the resting book had
+grown to millions of orders per replica, peak resident memory reached 1.7 to
+2.5 GB per replica, swap 7.8 GB and the 1-minute load 47. Snapshots bound the
+Raft log, not state the workload keeps adding. The passing run uses a corrected
+flow (the `flow` field in its JSON): orders on both sides of both symbols at
+nearby prices, each cancelled 64 acknowledgements later, so the book stays
+bounded.
+
+On that flow, after 8,136,531 applied messages, peak resident memory per replica
+was 70.3, 71.6 and 70.5 MB, and the live log segment on disk ended at 6.9 to
+54.9 MB per replica. By default the server drops a log segment once a snapshot
+replaces it. Chaos runs pass `--keep-history` so the checker can see every
+message: those older segments came to 731.5 to 815.5 MB per replica. Each
+replica's history starts after the beginning of the log (the checker records
+all three as partial), so no replica holds the whole log; the checker stitches
+the history from all replicas' segments (15 on one replica, 13 and 9 on the
+others), found no gaps, and the stitched log replays to identical events.
 A CI-sized version (3 kills) runs on every push.
 
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).

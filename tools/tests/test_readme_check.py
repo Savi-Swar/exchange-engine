@@ -148,8 +148,24 @@ def test_quiet_chaos_block_reports_the_target_and_rejoin():
 
 def test_quiet_chaos_block_counts_extra_elections_plainly():
     block = readme_check.chaos_block(quiet_chaos_run(1))
-    assert "3 elections between kills and 0 split votes" in block
+    assert "3 elections between kills and 0 extra elections inside 0 failovers" in block
     assert "pre-vote prevents" not in block
+
+
+def test_quiet_chaos_block_counts_kills_with_extra_elections_and_the_tail():
+    d = quiet_chaos_run(0)
+    # Kill 1 needed two extra elections (term +3), kill 2 one (term +2).
+    d["failovers"][1]["term_after"] += 2
+    d["failovers"][2]["term_after"] += 1
+    d["failovers"][3]["term_before"] += 3
+    d["failovers"][3]["term_after"] += 3
+    d["failovers"][1]["failover_ms"] = 210.0
+    d["extra_elections"] = {"between_kills": 0, "within_failovers": 3}
+    block = readme_check.chaos_block(d)
+    assert "| extra elections inside a failover (kills affected) | 3 (2) |" in block
+    assert "| failovers over 150 ms / over 200 ms | 1 / 1 |" in block
+    assert "0 elections between kills and 3 extra elections inside 2 failovers" in block
+    assert "split votes" not in block
 
 
 def test_update_fills_auction_and_scale_from_the_newest_run(tmp_path):
