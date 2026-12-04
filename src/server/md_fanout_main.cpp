@@ -1,6 +1,6 @@
 // md_fanout: market-data fan-out latency for N gRPC subscribers of one shard.
 //
-//   md_fanout --target 127.0.0.1:50051 --subscribers 1000 --rate 1000 --seconds 20 \
+//   md_fanout --target 127.0.0.1:50051 --subscribers 1000 --rate 1000 --seconds 20
 //             [--symbols 4] [--channels 10] [--json out.json]
 //
 // One process opens N SubscribeMarketData streams (gRPC callback API, so N
