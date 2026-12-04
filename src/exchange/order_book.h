@@ -164,6 +164,7 @@ class OrderBook {
         uint32_t next = o.next;
         if (o.account == account) {
           out.cancelled(symbol_, o.id, o.remaining, CancelReason::SelfTrade);
+          if (out.tracking()) out.own(Owner{o.account, o.side, o.remaining, o.filled});
           unlink(lvl, s);
           ids_.erase(o.id);
           release(s);
@@ -172,6 +173,7 @@ class OrderBook {
         }
         Qty fill = std::min(qty, o.remaining);
         out.trade(symbol_, o.id, taker, lp, fill, side);
+        if (out.tracking()) out.own(Owner{o.account, o.side, o.remaining - fill, o.filled + fill});
         o.remaining -= fill;
         o.filled += fill;
         lvl.total -= fill;
@@ -206,12 +208,15 @@ class OrderBook {
       return;
     }
     out.accepted(symbol_, m.order_id, m.price, m.qty);
+    if (out.tracking()) out.own(Owner{m.account, m.side, m.qty, 0});
     Qty remaining = match(m.side, m.price, m.qty, m.account, m.order_id, out);
     if (remaining == 0) return;
     if (m.price == 0) {
       out.cancelled(symbol_, m.order_id, remaining, CancelReason::MarketRemainder);
+      if (out.tracking()) out.own(Owner{m.account, m.side, remaining, m.qty - remaining});
     } else if (m.tif == TimeInForce::IOC) {
       out.cancelled(symbol_, m.order_id, remaining, CancelReason::Ioc);
+      if (out.tracking()) out.own(Owner{m.account, m.side, remaining, m.qty - remaining});
     } else {
       uint32_t s = alloc();
       Order& o = pool_[s];
@@ -237,11 +242,15 @@ class OrderBook {
     Qty remaining = o.remaining;
     OrderId id = o.id;
     Price price = o.price;
+    const AccountId account = o.account;
+    const Side side = o.side;
+    const Qty filled = o.filled;
     unlink(lvl, s);
     if (lvl.count == 0) lv.on_level_empty(price);
     ids_.erase(id);
     release(s);
     out.cancelled(symbol_, id, remaining, CancelReason::User);
+    if (out.tracking()) out.own(Owner{account, side, remaining, filled});
   }
 
   void replace(const Message& m, EventSink& out) {
@@ -268,6 +277,7 @@ class OrderBook {
       return;
     }
     Qty new_remaining = m.qty - o.filled;
+    const Owner before{o.account, o.side, o.remaining, o.filled};  // for out.own()
     Levels& lv = levels(o.side);
     Level& lvl = lv.get_or_create(o.price);
     if (m.price == o.price && new_remaining < o.remaining) {
@@ -278,6 +288,7 @@ class OrderBook {
       o.id = m.order_id;
       ids_.insert(o.id, s);
       out.replaced(symbol_, m.orig_order_id, m.order_id, m.price, m.qty);
+      if (out.tracking()) out.own(before);
       return;
     }
     // Everything else loses priority: pull the order and re-enter it.
@@ -290,6 +301,7 @@ class OrderBook {
     ids_.erase(m.orig_order_id);
     release(s);
     out.replaced(symbol_, m.orig_order_id, m.order_id, m.price, m.qty);
+    if (out.tracking()) out.own(before);
     Qty remaining = match(side, m.price, new_remaining, account, m.order_id, out);
     if (remaining == 0) return;
     uint32_t ns = alloc();
