@@ -53,6 +53,11 @@ GRPC_KINDS = ("mm", "noise", "momo", "meanrev", "arb", "flood", "vanish")
 KINDS = (*GRPC_KINDS, "fix", "badfix", "slowws")
 
 
+def cpu_s() -> float:
+    r = resource.getrusage(resource.RUSAGE_SELF)
+    return round(r.ru_utime + r.ru_stime, 2)
+
+
 def peak_rss_mb() -> float:
     r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return round(r / 2**20 if sys.platform == "darwin" else r / 2**10, 1)
@@ -442,6 +447,7 @@ def main(argv: list[str] | None = None) -> int:
         account=a.account,
         wall_s=round(time.monotonic() - t0, 1),
         peak_rss_mb=peak_rss_mb(),
+        cpu_s=cpu_s(),
     )
     a.out.write_text(json.dumps(res))
     if a.kind == "vanish":

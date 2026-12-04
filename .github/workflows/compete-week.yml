@@ -27,7 +27,8 @@ concurrency:
 
 jobs:
   plan:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'compete-week'
+    # label compete-week: the full week (defaults); compete-diag: one 600 s day at full size
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'compete-week' || github.event.label.name == 'compete-diag'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -43,10 +44,10 @@ jobs:
     steps:
       - id: p
         env:
-          DAYS: ${{ inputs.days || '7' }}
+          DAYS: ${{ inputs.days || (github.event.label.name == 'compete-diag' && '1') || '7' }}
           BOTS: ${{ inputs.bots || '200' }}
           TARGET: ${{ inputs.target || '100000000' }}
-          DAY_SECONDS: ${{ inputs.day_seconds || '18000' }}
+          DAY_SECONDS: ${{ inputs.day_seconds || (github.event.label.name == 'compete-diag' && '600') || '18000' }}
           TICK_MS: ${{ inputs.tick_ms || '10' }}
           SEED: ${{ inputs.seed || '1' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -116,6 +117,9 @@ jobs:
         run: |
           mkdir -p dbg
           cp /tmp/compete/*.out dbg/ 2>/dev/null || true
+          # gateway/shard stderr (periodic stats, errors) and non-empty bot stderr, tails only
+          for f in /tmp/compete/*.err; do [ -f "$f" ] && tail -c 300000 "$f" > "dbg/$(basename "$f")"; done
+          find /tmp/compete -path '*/day*' -name '*.err' -size +0 | head -50 | while read -r f; do tail -c 20000 "$f" > "dbg/bot-$(basename "$f")"; done
           find /tmp/compete -name '*.json' -size -2M -exec cp {} dbg/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()

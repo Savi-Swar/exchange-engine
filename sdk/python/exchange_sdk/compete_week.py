@@ -43,6 +43,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import grpc
+
 from exchange_sdk.client import ExchangeClient
 from exchange_sdk.compete import free_port, load_avg, wait_port
 from exchange_sdk.leaderboard import compute, render_html
@@ -308,9 +310,12 @@ def run(a) -> dict:
         timeout=60,
         check=False,
     )
-    probe_rss = (
-        json.loads(probe_out.read_text()).get("peak_rss_mb", 60.0) if probe_out.exists() else 60.0
-    )
+    probe = json.loads(probe_out.read_text()) if probe_out.exists() else {}
+    probe_rss = probe.get("peak_rss_mb", 60.0)
+    # CPU is recorded, not enforced yet: a bot's share of a core at this tick, and how
+    # many such bots the runner's cores could carry at 75% busy.
+    probe_cpu = (probe.get("cpu_s") or 0) / max(probe.get("wall_s") or 3, 0.1)
+    cores = os.cpu_count() or 1
     free = mem_free_pct()
     total = total_mem_mb()
     headroom_mb = (free - a.mem_floor) / 100 * total if free is not None else 0
@@ -322,6 +327,9 @@ def run(a) -> dict:
         "fit": fit,
         "running": n,
         "probe_peak_rss_mb": probe_rss,
+        "probe_cpu_fraction": round(probe_cpu, 3),
+        "cores": cores,
+        "cpu_fit_at_75pct": int(cores * 0.75 / probe_cpu) if probe_cpu > 0 else None,
         "mem_free_pct_before": free,
         "mem_floor_pct": a.mem_floor,
         "total_mem_mb": round(total),
@@ -359,7 +367,33 @@ def run(a) -> dict:
             if i % 20 == 19:
                 time.sleep(0.2)  # stagger interpreter start-up
         mem_min, rss_max = 100, 0.0
-        start_msgs = sum(feed.info(shard=s)["messages"] for s in range(a.shards))
+        mon = {"info_misses": 0, "info_max_ms": 0.0, "load_1m_max": 0.0, "longest_silence_s": 0.0}
+        last_ok = [time.monotonic()]
+
+        def venue_messages(mon: dict = mon, last_ok: list = last_ok) -> int | None:
+            """Messages across shards, or None if a shard missed the deadline (counted)."""
+            t = time.monotonic()
+            try:
+                total = sum(feed.info(shard=s, timeout=10)["messages"] for s in range(a.shards))
+            except grpc.RpcError:
+                mon["info_misses"] += 1
+                mon["longest_silence_s"] = max(
+                    mon["longest_silence_s"], time.monotonic() - last_ok[0]
+                )
+                return None
+            now = time.monotonic()
+            mon["info_max_ms"] = max(mon["info_max_ms"], round((now - t) * 1000, 1))
+            mon["longest_silence_s"] = max(mon["longest_silence_s"], round(now - last_ok[0], 1))
+            last_ok[0] = now
+            return total
+
+        start_msgs = None
+        while start_msgs is None and time.monotonic() - t0 < 120:
+            start_msgs = venue_messages()
+        if start_msgs is None:
+            raise SystemExit(
+                f"day {day}: venue did not answer Info for 120 s after the bots started"
+            )
         ended_by = "bots finished"
         term_at = None
         deadline = t0 + a.day_seconds + 60
@@ -368,7 +402,13 @@ def run(a) -> dict:
             if f is not None:
                 mem_min = min(mem_min, f)
             rss_max = max(rss_max, rss_mb([pr.pid for _, _, pr in procs if pr.poll() is None]))
-            done = sum(feed.info(shard=s)["messages"] for s in range(a.shards)) - start_msgs
+            mon["load_1m_max"] = max(mon["load_1m_max"], round(os.getloadavg()[0], 2))
+            cur = venue_messages()
+            done = (cur - start_msgs) if cur is not None else 0
+            if time.monotonic() - last_ok[0] > 60 and not any(
+                "venue silent" in x for x in incidents if x.startswith(f"day {day}:")
+            ):
+                incidents.append(f"day {day}: venue silent > 60 s (Info missed its 10 s deadline)")
             if term_at is None and (done >= per_day or time.monotonic() - t0 >= a.day_seconds):
                 ended_by = "message target" if done >= per_day else "time cap"
                 term_at = time.monotonic()
@@ -386,7 +426,7 @@ def run(a) -> dict:
                 )
         wall = time.monotonic() - t0
         est_day = wall
-        info = [feed.info(shard=s) for s in range(a.shards)]
+        info = [feed.info(shard=s, timeout=30) for s in range(a.shards)]
         marks.append([(x["messages"], x["events"]) for x in info])
         crashed = 0
         for p, out, pr in procs:
@@ -437,6 +477,7 @@ def run(a) -> dict:
                 "bots_rss_max_mb": rss_max,
                 "crashed": crashed,
                 "ended_by": ended_by,
+                "monitor": mon,
             }
         )
         print(

@@ -216,8 +216,8 @@ class ExchangeClient:
         )
 
     # -- info ------------------------------------------------------------
-    def info(self, shard: int = 0) -> dict:
-        r = self._stubs[shard].Info(pb.InfoRequest(), timeout=self.timeout)
+    def info(self, shard: int = 0, timeout: float | None = None) -> dict:
+        r = self._stubs[shard].Info(pb.InfoRequest(), timeout=timeout or self.timeout)
         return {
             "shard": r.shard,
             "shards": r.shards,
