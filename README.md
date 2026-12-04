@@ -283,6 +283,26 @@ against the log-derived number, and each bot's fill count against the log
 exactly (the first version of the bot runner lost fills; DESIGN.md section 8).
 A short version runs in CI on every push and fails on any disagreement.
 
+Simulated competition week ([DESIGN.md section 8](DESIGN.md#8-drop-copy-sdks-and-the-competition-harness-as-built)):
+
+```bash
+cd sdk/python && uv run compete-week --build ../../build --bots 200 --days 7 --out week.json
+```
+
+`compete-week` runs every participant as its own process against the real front
+ends: gRPC traders (market makers, noise, momentum, mean reversion, cross-symbol
+arbitrage), FIX traders through the FIX gateway, websocket feed readers, and
+adversarial clients (an order flooder, clients that vanish mid-session, malformed
+FIX, websocket consumers that never read). After each day it replays every shard
+log, reconciles each bot's own count of accepted orders and fills with the log,
+and counts any difference, crash or straggler as an incident. The number of
+processes is sized to free memory and the result says how. The full week runs on
+GitHub Actions (workflow `compete-week`, one job per simulated day, merged by
+`compete-merge`); a short day with one participant of every kind runs in CI on
+every push. The harness has already found one gateway defect: fills on resting
+FIX orders hit by gRPC clients were never reported to the FIX session (fixed with
+a drop-copy reader in the gateway; DESIGN.md section 7).
+
 Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
 
 ```bash
@@ -327,7 +347,7 @@ host-loop fix (a follower descheduled past its election timeout no longer grants
 a pre-vote; a late leader still heartbeats on time) and fsync off. The 50-kill
 run with fsync on (`bench/results/chaos-20261204T150204Z-fsync.json`) had a
 median of 103.3 ms and no extra elections. The machine was gated before the run,
-but it started with 6.6 GB of swap in use left over from the aborted run below,
+but it started with 6.6 GB of swap in use, probably left over from the aborted run below,
 and iCloud sync (`cloudd`) reached 77% CPU right after the gate passed; the JSON
 records both.
 

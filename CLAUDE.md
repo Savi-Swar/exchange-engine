@@ -41,6 +41,13 @@ cd tools && uv run pytest -q tests/test_fix_cert.py       # 24 session + order s
 cd sdk/python && uv sync && uv run pytest -q                 # book, leaderboard, bots vs fake venue
 cd sdk/python && uv run compete --build ../../build --shards 2 --symbols 4 --bots 12 --seconds 30 --html ../../site/leaderboard.html
 ./build/sdk/cpp/sdk_mm_bot --targets 127.0.0.1:50051 --account 42 --symbol 0 --seconds 10
+# simulated competition: one process per bot over gRPC + FIX + websocket, adversarial clients,
+# replay + per-bot reconciliation; the full week runs on Actions only (one job per day), never locally
+cd sdk/python && uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --target 20000 --out /tmp/cw.json
+cd sdk/python && uv run compete-merge --days 7 --target 100000000 --out week.json day-*.json
+gh workflow run compete-week -f days=7     # or label a PR `compete-week`; artifacts: day-N, compete-week
+# every local build/test goes through the gate: refuses under another session's HARD lock or at 1-min load >= 6
+scripts/lock-gate.sh cmake --build build -j2
 # replicated shard: 3 replicas of shard 0 (Raft over gRPC), then the chaos harness
 for i in 0 1 2; do ./build/src/server/exchange_server --port 5008$((i+1)) --shard 0 --shards 1 --symbols 2 --log-dir /tmp/r$i --replicas 127.0.0.1:50081,127.0.0.1:50082,127.0.0.1:50083 --replica-id $i & done
 cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/results/chaos-$(date -u +%Y%m%dT%H%M%SZ).json
@@ -123,6 +130,11 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 - Order-id namespaces: SDK clients use `(account << 48) | n` with account in
   1..65279; the FIX gateway uses `(0xFF00 | gateway_id) << 48`; synthetic flow
   from `gen-flow` uses small ids. Never mix a gateway and gen-flow on one shard.
+- FIX CompID `A<n>` trades as account n (shares the SDK account space); other
+  CompIDs get accounts from 0xFF01. The gateway reports fills on its resting
+  orders hit by other front ends from a per-shard `SubscribeExecutions` reader,
+  and fills its own orders aggressed from the `Submit` response; keep that split
+  (maker ours and taker not -> drop copy) or fills get reported twice.
 - The server's `route_executions` tracks order ownership from the message/event
   stream (`own_` per symbol); fills on resting orders reach their owner only
   through `SubscribeExecutions`. Submit responses only carry the caller's events.
