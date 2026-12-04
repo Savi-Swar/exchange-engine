@@ -127,7 +127,9 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   CompIDs get accounts from 0xFF01. The gateway reports fills on its resting
   orders hit by other front ends from a per-shard `SubscribeExecutions` reader,
   and fills its own orders aggressed from the `Submit` response; keep that split
-  (maker ours and taker not -> drop copy) or fills get reported twice.
+  (maker ours and taker not -> drop copy) or fills get reported twice. Before a
+  Cancelled/Replaced on a resting order it waits for the drop copy to reach that
+  event's seq (`sync_drop_copy`), or a fill still in flight is lost.
 - The server's `route_executions` tracks order ownership from the message/event
   stream (`own_` per symbol); fills on resting orders reach their owner only
   through `SubscribeExecutions`. Submit responses only carry the caller's events.
