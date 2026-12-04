@@ -49,6 +49,7 @@
 
 #include "exchange.grpc.pb.h"
 #include "exchange/types.h"
+#include "raft/host_clock.h"
 #include "raft/raft.h"
 #include "raft/raft_log.h"
 
@@ -217,24 +218,19 @@ class RaftHost {
 
   void loop() {
     using Clock = std::chrono::steady_clock;
-    auto next_tick = Clock::now() + std::chrono::milliseconds(cfg_.tick_ms);
+    raft::HostClock clock(Clock::now(), std::chrono::milliseconds(cfg_.tick_ms));
     std::vector<raft::Message> inbound;
     std::vector<std::shared_ptr<Pending>> proposals;
     std::optional<raft::NodeId> last_leader;
     while (running_) {
       {
         std::unique_lock<std::mutex> lk(mu_);
-        cv_.wait_until(lk, next_tick, [&] { return !inbound_.empty() || !proposals_.empty() || !running_; });
+        cv_.wait_until(lk, clock.next_tick(), [&] { return !inbound_.empty() || !proposals_.empty() || !running_; });
         inbound.swap(inbound_);
         proposals.swap(proposals_);
       }
       auto now = Clock::now();
-      while (now >= next_tick) {
-        node_->tick();
-        next_tick += std::chrono::milliseconds(cfg_.tick_ms);
-      }
-      for (const auto& m : inbound) node_->handle(m);
-      inbound.clear();
+      clock.pass(*node_, inbound, now);
       for (auto& p : proposals) {
         auto idx = node_->propose(p->payload);
         if (!idx) {

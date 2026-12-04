@@ -124,6 +124,11 @@ class Node {
 
   // Advance time by one tick: election timeouts and heartbeats.
   void tick();
+  // Leader only (otherwise a no-op): heartbeat now, as if heartbeat_interval
+  // ticks had passed. For hosts that drop missed ticks (raft/host_clock.h).
+  void heartbeat_now() {
+    if (role_ == Role::Leader) broadcast_heartbeat();
+  }
   // Handle one inbound message.
   void handle(const Message& m);
   // Leader only: append a client command. Returns its index, or nullopt if
