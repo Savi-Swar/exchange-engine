@@ -1,5 +1,7 @@
 #include "exchange/market_data.h"
 
+#include "exchange/engine.h"
+
 #include <gtest/gtest.h>
 
 #include <random>
@@ -176,6 +178,32 @@ TEST_F(MdFixture, AgreesWithBookOnRandomFlow) {
       ASSERT_EQ(md.level(0, Side::Sell, book.best_ask()), book.best_ask_qty()) << "msg " << i;
     }
   }
+}
+
+// SDK order ids carry the account in bits 48 and up, so (symbol << 48) ^ id is
+// not unique across symbols: account 1's order 5 on symbol 1 and account 2's
+// order 5 on symbol 0 used to share one live-order slot, and cancelling one
+// moved the other symbol's level.
+TEST(MarketData, OrdersOnDifferentSymbolsNeverShareLiveState) {
+  FastEngine eng(2);
+  MarketDataBuilder md(2);
+  EventSink sink;
+  std::vector<MdUpdate> upd;
+  auto apply = [&](Message m, SymbolId sym) {
+    m.symbol = sym;
+    sink.clear();
+    eng.apply(m, sink);
+    md.on_events(m, sink.events.data(), sink.events.size(), upd);
+  };
+  const OrderId a1 = (OrderId{1} << 48) | 5;
+  apply(limit(a1, Side::Buy, 100, 10, 1), 1);
+  apply(limit(5, Side::Buy, 100, 20, 2), 0);
+  EXPECT_EQ(md.level(1, Side::Buy, 100), 10);
+  EXPECT_EQ(md.level(0, Side::Buy, 100), 20);
+  apply(cancel(a1), 1);
+  EXPECT_EQ(md.level(1, Side::Buy, 100), 0);
+  EXPECT_EQ(md.level(0, Side::Buy, 100), 20);
+  EXPECT_EQ(md.live_orders(), 1u);
 }
 
 }  // namespace
