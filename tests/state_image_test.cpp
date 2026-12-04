@@ -114,6 +114,15 @@ void check_cuts(const std::vector<Message>& flow, size_t symbols, RiskLimits lim
     Shard<Eng> b(symbols, limits);
     ASSERT_TRUE(b.load(image));
     EXPECT_EQ(b.save(), image);  // the image is canonical: load then save is the identity
+    // What a new market data subscriber sees right after the restore (the
+    // snapshot carries the last sequence number) must match the original.
+    for (SymbolId sym = 0; sym < symbols; ++sym) {
+      std::vector<MdUpdate> sa, sb;
+      a.md.snapshot(sym, 1000, sa);
+      b.md.snapshot(sym, 1000, sb);
+      ASSERT_EQ(sa.size(), sb.size());
+      EXPECT_EQ(std::memcmp(sa.data(), sb.data(), sa.size() * sizeof(MdUpdate)), 0) << "symbol " << sym;
+    }
     a.events.clear();
     for (size_t i = cut; i < flow.size(); ++i) {
       a.apply(flow[i]);

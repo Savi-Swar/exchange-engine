@@ -7,7 +7,8 @@ check enforces that split:
    equal a fresh render of a committed JSON in bench/results/: `bench` and `e2e`
    by their tools' own renderers (any committed run may be the one shown),
    `pacing` from all pacing runs, `chaos` from the latest chaos run, `auction`
-   and `scale` from any committed run of their tools.
+   and `scale` from any committed run of their tools, `zones` (Raft simulator
+   failover study) and `soak` likewise.
 2. Every other number in README.md prose (outside code fences, inline code and
    link targets) must be covered by an entry in readme-numbers.json: either
    `measured`, which names a committed JSON file and a path whose value must
@@ -19,7 +20,7 @@ check enforces that split:
    is computed from JSON.
 
     uv run readme-check                 # CI: fails on any stale block or undeclared number
-    uv run readme-check --update        # rewrite pacing, chaos, auction, scale blocks
+    uv run readme-check --update        # rewrite every block not written by its tool
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from exchange_tools import auction_bench, bench, e2e, scale
+from exchange_tools import auction_bench, bench, e2e, mdfanout, scale, soak, zones
 from exchange_tools.site import chaos_stats, fmt_int, load_all
 
 REPO = Path(__file__).resolve().parents[2]
@@ -146,6 +147,9 @@ def expected_blocks(results: Path) -> dict[str, list[str]]:
         "chaos": [],
         "auction": [],
         "scale": [],
+        "zones": [],
+        "soak": [],
+        "mdfanout": [],
     }
     for p in sorted(results.glob("*.json")):
         d = json.loads(p.read_text())
@@ -158,6 +162,12 @@ def expected_blocks(results: Path) -> dict[str, list[str]]:
             out["auction"].append(auction_bench.markdown(d))
         elif p.name.startswith("scale-"):
             out["scale"].append(scale.markdown(d))
+        elif p.name.startswith("mdfanout-"):
+            out["mdfanout"].append(mdfanout.markdown(d))
+        elif p.name.startswith(("zones-", "soak-")):
+            d["_file"] = p.name
+            kind = "zones" if p.name.startswith("zones-") else "soak"
+            out[kind].append((zones if kind == "zones" else soak).markdown(d))
     pacing = load_all(results, "pacing-")
     if pacing:
         out["pacing"].append(pacing_block(pacing))
@@ -181,7 +191,7 @@ def check_blocks(text: str, results: Path) -> list[str]:
 
 def update(text: str, results: Path) -> str:
     exp = expected_blocks(results)
-    for name in ("pacing", "chaos", "auction", "scale"):
+    for name in ("pacing", "chaos", "auction", "scale", "zones", "soak", "mdfanout"):
         if exp[name]:  # renders are in file-name (timestamp) order: the last is the newest
             text = re.sub(
                 rf"<!-- {name}:start -->\n.*?<!-- {name}:end -->",
@@ -301,7 +311,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--manifest", type=Path, default=REPO / "readme-numbers.json")
     ap.add_argument("--site", type=Path, default=REPO / "tools" / "exchange_tools" / "site.py")
     ap.add_argument(
-        "--update", action="store_true", help="rewrite the pacing, chaos, auction and scale blocks"
+        "--update",
+        action="store_true",
+        help="rewrite the pacing, chaos, auction, scale, zones and soak blocks",
     )
     a = ap.parse_args(argv)
     if a.update:

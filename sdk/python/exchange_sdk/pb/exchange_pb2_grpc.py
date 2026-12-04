@@ -3,7 +3,7 @@
 import grpc
 import warnings
 
-from exchange_sdk.pb import exchange_pb2 as exchange__pb2
+from exchange_sdk.pb import exchange_pb2 as exchange__sdk_dot_pb_dot_exchange__pb2
 
 GRPC_GENERATED_VERSION = '1.86.0'
 GRPC_VERSION = grpc.__version__
@@ -18,7 +18,7 @@ except ImportError:
 if _version_not_supported:
     raise RuntimeError(
         f'The grpc package installed is at version {GRPC_VERSION},'
-        + ' but the generated code in exchange_pb2_grpc.py depends on'
+        + ' but the generated code in exchange_sdk/pb/exchange_pb2_grpc.py depends on'
         + f' grpcio>={GRPC_GENERATED_VERSION}.'
         + f' Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}'
         + f' or downgrade your generated code using grpcio-tools<={GRPC_VERSION}.'
@@ -37,28 +37,28 @@ class ExchangeStub:
         """
         self.Submit = channel.unary_unary(
                 '/exchange.v1.Exchange/Submit',
-                request_serializer=exchange__pb2.OrderRequest.SerializeToString,
-                response_deserializer=exchange__pb2.OrderResponse.FromString,
+                request_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.OrderRequest.SerializeToString,
+                response_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.OrderResponse.FromString,
                 _registered_method=True)
         self.SubmitStream = channel.stream_stream(
                 '/exchange.v1.Exchange/SubmitStream',
-                request_serializer=exchange__pb2.OrderRequest.SerializeToString,
-                response_deserializer=exchange__pb2.OrderResponse.FromString,
+                request_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.OrderRequest.SerializeToString,
+                response_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.OrderResponse.FromString,
                 _registered_method=True)
         self.Info = channel.unary_unary(
                 '/exchange.v1.Exchange/Info',
-                request_serializer=exchange__pb2.InfoRequest.SerializeToString,
-                response_deserializer=exchange__pb2.InfoResponse.FromString,
+                request_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.InfoRequest.SerializeToString,
+                response_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.InfoResponse.FromString,
                 _registered_method=True)
         self.SubscribeMarketData = channel.unary_stream(
                 '/exchange.v1.Exchange/SubscribeMarketData',
-                request_serializer=exchange__pb2.MarketDataRequest.SerializeToString,
-                response_deserializer=exchange__pb2.MarketDataBatch.FromString,
+                request_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.MarketDataRequest.SerializeToString,
+                response_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.MarketDataBatch.FromString,
                 _registered_method=True)
         self.SubscribeExecutions = channel.unary_stream(
                 '/exchange.v1.Exchange/SubscribeExecutions',
-                request_serializer=exchange__pb2.ExecutionRequest.SerializeToString,
-                response_deserializer=exchange__pb2.ExecutionBatch.FromString,
+                request_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.ExecutionRequest.SerializeToString,
+                response_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.ExecutionBatch.FromString,
                 _registered_method=True)
 
 
@@ -111,28 +111,28 @@ def add_ExchangeServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Submit': grpc.unary_unary_rpc_method_handler(
                     servicer.Submit,
-                    request_deserializer=exchange__pb2.OrderRequest.FromString,
-                    response_serializer=exchange__pb2.OrderResponse.SerializeToString,
+                    request_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.OrderRequest.FromString,
+                    response_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.OrderResponse.SerializeToString,
             ),
             'SubmitStream': grpc.stream_stream_rpc_method_handler(
                     servicer.SubmitStream,
-                    request_deserializer=exchange__pb2.OrderRequest.FromString,
-                    response_serializer=exchange__pb2.OrderResponse.SerializeToString,
+                    request_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.OrderRequest.FromString,
+                    response_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.OrderResponse.SerializeToString,
             ),
             'Info': grpc.unary_unary_rpc_method_handler(
                     servicer.Info,
-                    request_deserializer=exchange__pb2.InfoRequest.FromString,
-                    response_serializer=exchange__pb2.InfoResponse.SerializeToString,
+                    request_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.InfoRequest.FromString,
+                    response_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.InfoResponse.SerializeToString,
             ),
             'SubscribeMarketData': grpc.unary_stream_rpc_method_handler(
                     servicer.SubscribeMarketData,
-                    request_deserializer=exchange__pb2.MarketDataRequest.FromString,
-                    response_serializer=exchange__pb2.MarketDataBatch.SerializeToString,
+                    request_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.MarketDataRequest.FromString,
+                    response_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.MarketDataBatch.SerializeToString,
             ),
             'SubscribeExecutions': grpc.unary_stream_rpc_method_handler(
                     servicer.SubscribeExecutions,
-                    request_deserializer=exchange__pb2.ExecutionRequest.FromString,
-                    response_serializer=exchange__pb2.ExecutionBatch.SerializeToString,
+                    request_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.ExecutionRequest.FromString,
+                    response_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.ExecutionBatch.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -161,8 +161,8 @@ class Exchange:
             request,
             target,
             '/exchange.v1.Exchange/Submit',
-            exchange__pb2.OrderRequest.SerializeToString,
-            exchange__pb2.OrderResponse.FromString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.OrderRequest.SerializeToString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.OrderResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -188,8 +188,8 @@ class Exchange:
             request_iterator,
             target,
             '/exchange.v1.Exchange/SubmitStream',
-            exchange__pb2.OrderRequest.SerializeToString,
-            exchange__pb2.OrderResponse.FromString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.OrderRequest.SerializeToString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.OrderResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -215,8 +215,8 @@ class Exchange:
             request,
             target,
             '/exchange.v1.Exchange/Info',
-            exchange__pb2.InfoRequest.SerializeToString,
-            exchange__pb2.InfoResponse.FromString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.InfoRequest.SerializeToString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.InfoResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -242,8 +242,8 @@ class Exchange:
             request,
             target,
             '/exchange.v1.Exchange/SubscribeMarketData',
-            exchange__pb2.MarketDataRequest.SerializeToString,
-            exchange__pb2.MarketDataBatch.FromString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.MarketDataRequest.SerializeToString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.MarketDataBatch.FromString,
             options,
             channel_credentials,
             insecure,
@@ -269,8 +269,8 @@ class Exchange:
             request,
             target,
             '/exchange.v1.Exchange/SubscribeExecutions',
-            exchange__pb2.ExecutionRequest.SerializeToString,
-            exchange__pb2.ExecutionBatch.FromString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.ExecutionRequest.SerializeToString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.ExecutionBatch.FromString,
             options,
             channel_credentials,
             insecure,
@@ -295,8 +295,8 @@ class RaftStub:
         """
         self.Step = channel.unary_unary(
                 '/exchange.v1.Raft/Step',
-                request_serializer=exchange__pb2.RaftMessage.SerializeToString,
-                response_deserializer=exchange__pb2.RaftAck.FromString,
+                request_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.RaftMessage.SerializeToString,
+                response_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.RaftAck.FromString,
                 _registered_method=True)
 
 
@@ -316,8 +316,8 @@ def add_RaftServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Step': grpc.unary_unary_rpc_method_handler(
                     servicer.Step,
-                    request_deserializer=exchange__pb2.RaftMessage.FromString,
-                    response_serializer=exchange__pb2.RaftAck.SerializeToString,
+                    request_deserializer=exchange__sdk_dot_pb_dot_exchange__pb2.RaftMessage.FromString,
+                    response_serializer=exchange__sdk_dot_pb_dot_exchange__pb2.RaftAck.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -347,8 +347,8 @@ class Raft:
             request,
             target,
             '/exchange.v1.Raft/Step',
-            exchange__pb2.RaftMessage.SerializeToString,
-            exchange__pb2.RaftAck.FromString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.RaftMessage.SerializeToString,
+            exchange__sdk_dot_pb_dot_exchange__pb2.RaftAck.FromString,
             options,
             channel_credentials,
             insecure,

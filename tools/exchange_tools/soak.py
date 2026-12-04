@@ -38,9 +38,7 @@ from exchange_tools.bench import git_commit, machine_info, sha256
 from exchange_tools.e2e import check_logs, start_shards, stop_shards
 
 REPO = Path(__file__).resolve().parents[2]
-PROGRESS = re.compile(
-    r"progress (\d+) s: sent (\d+), accepted (\d+), rejects (\d+), errors (\d+)"
-)
+PROGRESS = re.compile(r"progress (\d+) s: sent (\d+), accepted (\d+), rejects (\d+), errors (\d+)")
 
 
 def rss_mb(pid: int) -> float | None:
@@ -67,7 +65,8 @@ def markdown(d: dict) -> str:
     hours = d["seconds"] / 3600
     lines = [
         f"Run `{d['_file']}`: {d['shards']} shards, {hours:.1f} hours at {d['offered_rate']:,} "
-        f"orders/s offered, commit `{d['commit'][:7]}`, load average {m.get('load_avg_1m')} at start.",
+        f"orders/s offered, commit `{d['commit'][:7]}`, "
+        f"load average {m.get('load_avg_1m')} at start.",
         "",
         "| metric | value |",
         "|---|---:|",
@@ -116,8 +115,21 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.monotonic()
     with open(lg_log, "w") as err:
         lg = subprocess.Popen(
-            [str(loadgen), "--targets", targets, "--input", str(a.input), "--rate", str(a.rate),
-             "--loops", str(loops), "--progress-s", "60", "--json", str(lg_json)],
+            [
+                str(loadgen),
+                "--targets",
+                targets,
+                "--input",
+                str(a.input),
+                "--rate",
+                str(a.rate),
+                "--loops",
+                str(loops),
+                "--progress-s",
+                "60",
+                "--json",
+                str(lg_json),
+            ],
             stderr=err,
             stdout=subprocess.DEVNULL,
         )

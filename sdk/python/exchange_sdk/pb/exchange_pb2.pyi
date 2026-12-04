@@ -84,7 +84,7 @@ class InfoRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class InfoResponse(_message.Message):
-    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index")
+    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index", "snapshot_index", "snapshots_taken", "snapshots_installed", "snapshot_max_us", "snapshot_bytes")
     SHARD_FIELD_NUMBER: _ClassVar[int]
     SHARDS_FIELD_NUMBER: _ClassVar[int]
     SYMBOLS_FIELD_NUMBER: _ClassVar[int]
@@ -96,6 +96,11 @@ class InfoResponse(_message.Message):
     LEADER_FIELD_NUMBER: _ClassVar[int]
     TERM_FIELD_NUMBER: _ClassVar[int]
     COMMIT_INDEX_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_INDEX_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOTS_TAKEN_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOTS_INSTALLED_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_MAX_US_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_BYTES_FIELD_NUMBER: _ClassVar[int]
     shard: int
     shards: int
     symbols: int
@@ -107,7 +112,12 @@ class InfoResponse(_message.Message):
     leader: str
     term: int
     commit_index: int
-    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ...) -> None: ...
+    snapshot_index: int
+    snapshots_taken: int
+    snapshots_installed: int
+    snapshot_max_us: int
+    snapshot_bytes: int
+    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ..., snapshot_index: _Optional[int] = ..., snapshots_taken: _Optional[int] = ..., snapshots_installed: _Optional[int] = ..., snapshot_max_us: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ...) -> None: ...
 
 class MarketDataRequest(_message.Message):
     __slots__ = ("symbols", "depth")
@@ -166,7 +176,7 @@ class RaftEntry(_message.Message):
     def __init__(self, term: _Optional[int] = ..., index: _Optional[int] = ..., payload: _Optional[bytes] = ...) -> None: ...
 
 class RaftMessage(_message.Message):
-    __slots__ = ("type", "to", "term", "last_log_index", "last_log_term", "ok", "prev_log_index", "prev_log_term", "leader_commit", "entries", "match_index", "hint_index")
+    __slots__ = ("type", "to", "term", "last_log_index", "last_log_term", "ok", "prev_log_index", "prev_log_term", "leader_commit", "entries", "match_index", "hint_index", "snapshot")
     TYPE_FIELD_NUMBER: _ClassVar[int]
     FROM_FIELD_NUMBER: _ClassVar[int]
     TO_FIELD_NUMBER: _ClassVar[int]
@@ -180,6 +190,7 @@ class RaftMessage(_message.Message):
     ENTRIES_FIELD_NUMBER: _ClassVar[int]
     MATCH_INDEX_FIELD_NUMBER: _ClassVar[int]
     HINT_INDEX_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_FIELD_NUMBER: _ClassVar[int]
     type: int
     to: int
     term: int
@@ -192,7 +203,8 @@ class RaftMessage(_message.Message):
     entries: _containers.RepeatedCompositeFieldContainer[RaftEntry]
     match_index: int
     hint_index: int
-    def __init__(self, type: _Optional[int] = ..., to: _Optional[int] = ..., term: _Optional[int] = ..., last_log_index: _Optional[int] = ..., last_log_term: _Optional[int] = ..., ok: _Optional[bool] = ..., prev_log_index: _Optional[int] = ..., prev_log_term: _Optional[int] = ..., leader_commit: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[RaftEntry, _Mapping]]] = ..., match_index: _Optional[int] = ..., hint_index: _Optional[int] = ..., **kwargs) -> None: ...
+    snapshot: bytes
+    def __init__(self, type: _Optional[int] = ..., to: _Optional[int] = ..., term: _Optional[int] = ..., last_log_index: _Optional[int] = ..., last_log_term: _Optional[int] = ..., ok: _Optional[bool] = ..., prev_log_index: _Optional[int] = ..., prev_log_term: _Optional[int] = ..., leader_commit: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[RaftEntry, _Mapping]]] = ..., match_index: _Optional[int] = ..., hint_index: _Optional[int] = ..., snapshot: _Optional[bytes] = ..., **kwargs) -> None: ...
 
 class RaftAck(_message.Message):
     __slots__ = ()

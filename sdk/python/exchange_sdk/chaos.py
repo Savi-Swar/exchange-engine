@@ -108,7 +108,9 @@ class Group:
             if p is None or p.poll() is not None:
                 out.append(None)
                 continue
-            r = subprocess.run(["ps", "-o", "rss=", "-p", str(p.pid)], capture_output=True, text=True)
+            r = subprocess.run(
+                ["ps", "-o", "rss=", "-p", str(p.pid)], capture_output=True, text=True
+            )
             try:
                 out.append(round(int(r.stdout.strip()) / 1024, 1))
             except ValueError:
@@ -464,7 +466,11 @@ def run(
         "snapshots": snapshots,
         "replica_rss_mb": {
             "max_at_any_kill": max(
-                (max(x for x in f["rss_mb"] if x is not None) for f in failovers if f.get("rss_mb")),
+                (
+                    max(x for x in f["rss_mb"] if x is not None)
+                    for f in failovers
+                    if f.get("rss_mb")
+                ),
                 default=None,
             ),
             "at_end": rss_end,

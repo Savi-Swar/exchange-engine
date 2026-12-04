@@ -41,5 +41,9 @@ def test_last_progress_reads_the_newest_line(tmp_path):
         "progress 120 s: sent 240000, accepted 238000, rejects 2000, errors 1\n"
     )
     assert last_progress(log) == {
-        "elapsed_s": 120, "sent": 240000, "accepted": 238000, "rejects": 2000, "errors": 1,
+        "elapsed_s": 120,
+        "sent": 240000,
+        "accepted": 238000,
+        "rejects": 2000,
+        "errors": 1,
     }

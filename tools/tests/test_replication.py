@@ -238,7 +238,8 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
             c.wait_converged()
             infos = [c.info(i) for i in range(3)]
             assert all(x is not None for x in infos)
-            assert c.leader() == leader, f"restart {round_} moved the leader"
+            seen = [(x.role, x.term) for x in infos]
+            assert c.leader() == leader, f"restart {round_} moved the leader from {leader}: {seen}"
             assert {x.term for x in infos} == {term}, (
                 f"restart {round_} bumped the term: {[x.term for x in infos]} vs {term}"
             )
@@ -346,9 +347,11 @@ def test_snapshots_compact_install_and_restore(tmp_path):
         assert c.info(follower).snapshots_installed >= 1
         # Cancels of orders placed before the image: the restored books know them.
         for k in range(1, 41):
-            ev = c.stubs[c.leader()].Submit(
-                pb.OrderRequest(kind=1, symbol=k % 2, order_id=k, account=1), timeout=1.0
-            ).events
+            ev = (
+                c.stubs[c.leader()]
+                .Submit(pb.OrderRequest(kind=1, symbol=k % 2, order_id=k, account=1), timeout=1.0)
+                .events
+            )
             assert ev[0].type == 3, f"cancel {k}: {ev}"  # Cancelled
         for k in range(401, 451):
             submit_following_leader(c, k)
@@ -369,7 +372,14 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     assert ref_ev[be * 48 :] == events[follower]
     out = tmp_path / "re.bin"
     subprocess.run(
-        [str(REPLAY), str(tmp_path / f"r{full[0]}" / "input.bin"), "--symbols", "2", "--out", str(out)],
+        [
+            str(REPLAY),
+            str(tmp_path / f"r{full[0]}" / "input.bin"),
+            "--symbols",
+            "2",
+            "--out",
+            str(out),
+        ],
         check=True,
         capture_output=True,
     )

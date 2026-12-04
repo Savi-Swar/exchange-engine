@@ -18,8 +18,9 @@ def markdown(d: dict) -> str:
     intra = d["delay_ms"]["intra_zone"]
     cross = d["delay_ms"]["cross_zone_extra"]
     lines = [
-        f"Run `{d['_file']}` (simulated time, seed {d['seed']}): {d['failures_per_layout']:,} leader "
-        f"crashes per layout, election timeout {lo} to {hi} ms, heartbeat {d['heartbeat_ms']} ms, "
+        f"Run `{d['_file']}` (simulated time, seed {d['seed']}): "
+        f"{d['failures_per_layout']:,} leader crashes per layout, "
+        f"election timeout {lo} to {hi} ms, heartbeat {d['heartbeat_ms']} ms, "
         f"one-way delay {intra[0]} to {intra[1]} ms inside a zone plus {cross[0]} to {cross[1]} ms "
         "between zones.",
         "",

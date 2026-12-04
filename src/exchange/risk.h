@@ -41,8 +41,12 @@ class RiskEngine {
       : engine_(num_symbols), limits_(limits), symbols_(num_symbols) {
     (void)cfg;
   }
-  RiskEngine(const RiskEngine&) = delete;  // account pointers are into owned_
+  // Copying would leave dense_/sparse_ pointing at the source's accounts; a move
+  // keeps them valid (the states are heap objects owned through owned_).
+  RiskEngine(const RiskEngine&) = delete;
   RiskEngine& operator=(const RiskEngine&) = delete;
+  RiskEngine(RiskEngine&&) = default;
+  RiskEngine& operator=(RiskEngine&&) = default;
 
   Eng& engine() { return engine_; }
   void set_limits(AccountId account, RiskLimits l) { per_account_[account] = l; }
@@ -60,17 +64,21 @@ class RiskEngine {
     return it == sparse_.end() ? nullptr : it->second;
   }
 
-  // ---- state image (Raft snapshots): books, positions, live orders ----
-  // Per-account limits are configuration, not state, and are not included.
-  void save(StateWriter& w) {
+  // ---- state image (Raft snapshots): books, then per-account totals ----
+  // Per-order facts travel with the books; per-account limits are
+  // configuration, not state, and are not included.
+  void save(StateWriter& w) const {
     w.put<uint64_t>(symbols_);
-    for (size_t s = 0; s < symbols_; ++s) save_book(engine_.book(static_cast<SymbolId>(s)), w);
+    for (size_t s = 0; s < symbols_; ++s)
+      save_book(const_cast<Eng&>(engine_).book(static_cast<SymbolId>(s)), w);
     std::vector<AccountId> accts;
-    for (const auto& kv : accounts_) accts.push_back(kv.first);
+    for (size_t a = 0; a < dense_.size(); ++a)
+      if (dense_[a] != nullptr) accts.push_back(static_cast<AccountId>(a));
+    for (const auto& kv : sparse_) accts.push_back(kv.first);
     std::sort(accts.begin(), accts.end());
     w.put<uint64_t>(accts.size());
     for (AccountId a : accts) {
-      const AccountState& s = accounts_.at(a);
+      const AccountState& s = *account(a);
       w.put(a);
       for (size_t i = 0; i < symbols_; ++i) {
         w.put(s.position[i]);
@@ -79,56 +87,27 @@ class RiskEngine {
       }
       w.put(s.open_orders);
     }
-    std::vector<uint64_t> keys;
-    for (const auto& kv : live_) keys.push_back(kv.first);
-    std::sort(keys.begin(), keys.end());
-    w.put<uint64_t>(keys.size());
-    for (uint64_t k : keys) {
-      const Live& o = live_.at(k);
-      w.put(k);
-      w.put(o.account);
-      w.put(o.symbol);
-      w.put(o.side);
-      w.put(o.price);
-      w.put(o.remaining);
-    }
-    keys.clear();
-    for (const auto& kv : filled_) keys.push_back(kv.first);
-    std::sort(keys.begin(), keys.end());
-    w.put<uint64_t>(keys.size());
-    for (uint64_t k : keys) {
-      w.put(k);
-      w.put(filled_.at(k));
-    }
   }
 
   // Only on a freshly constructed engine with the same symbol count.
   bool load(StateReader& r) {
-    if (r.get<uint64_t>() != symbols_ || !accounts_.empty() || !live_.empty()) return false;
+    if (r.get<uint64_t>() != symbols_ || !owned_.empty()) return false;
     for (size_t s = 0; s < symbols_; ++s)
       if (!load_book(engine_.book(static_cast<SymbolId>(s)), r)) return false;
-    for (uint64_t n = r.count(4 + 24 * symbols_ + 4); n > 0; --n) {
-      AccountState& s = state(r.get<AccountId>());
+    AccountId prev = 0;
+    bool first = true;
+    for (uint64_t n = r.count(4 + 24 * symbols_ + 4); n > 0 && r.ok(); --n) {
+      const AccountId a = r.get<AccountId>();
+      if (!first && a <= prev) return false;  // written sorted and unique
+      first = false;
+      prev = a;
+      AccountState& s = state(a);
       for (size_t i = 0; i < symbols_; ++i) {
         s.position[i] = r.get<Qty>();
         s.open_buy[i] = r.get<Qty>();
         s.open_sell[i] = r.get<Qty>();
       }
       s.open_orders = r.get<uint32_t>();
-    }
-    for (uint64_t n = r.count(8 + 4 + 4 + 1 + 8 + 8); n > 0; --n) {
-      uint64_t k = r.get<uint64_t>();
-      Live o{};
-      o.account = r.get<AccountId>();
-      o.symbol = r.get<SymbolId>();
-      o.side = r.get<Side>();
-      o.price = r.get<Price>();
-      o.remaining = r.get<Qty>();
-      live_[k] = o;
-    }
-    for (uint64_t n = r.count(16); n > 0; --n) {
-      uint64_t k = r.get<uint64_t>();
-      filled_[k] = r.get<Qty>();
     }
     return r.ok();
   }
