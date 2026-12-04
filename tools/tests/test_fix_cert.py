@@ -416,3 +416,69 @@ def test_self_trade_prevention_cancels_resting(venue):
     c.expect("8")
     c.logout()
     c.close()
+
+
+def test_comp_id_of_the_form_a_number_trades_as_that_account(venue):
+    # The simulated competition runs FIX bots next to gRPC bots and ranks them from
+    # the shard log, so it must know which account a FIX session trades as. A
+    # SenderCompID "A<n>" (n in 1..65279) is account n; other CompIDs are allocated.
+    # Checked live: account 4242's drop copy must carry the FIX order's events.
+    import queue
+    import threading
+
+    from exchange_sdk.client import ExchangeClient, Heartbeat
+
+    dc = ExchangeClient([f"127.0.0.1:{venue['grpc_port']}"], account=4242)
+    got: queue.Queue = queue.Queue()
+    holder: list = []
+
+    def listen():
+        try:
+            for e in dc.executions(cancel_holder=holder, heartbeats=True):
+                got.put(e)
+        except Exception:  # noqa: BLE001  cancelled at the end
+            pass
+
+    threading.Thread(target=listen, daemon=True).start()
+    first = got.get(timeout=5)  # subscribed once a heartbeat arrives
+    assert isinstance(first, Heartbeat)
+    c = client(venue, sender="A4242")
+    c.new_order(cid(), "SYM3", "1", qty=2, price=55)
+    c.expect("8")
+    deadline = time.monotonic() + 5
+    seen = []
+    while time.monotonic() < deadline:
+        try:
+            e = got.get(timeout=0.5)
+        except queue.Empty:
+            continue
+        if not isinstance(e, Heartbeat):
+            seen.append(e)
+            break
+    for call in holder:
+        call.cancel()
+    c.logout()
+    c.close()
+    assert seen and seen[0].symbol == 3 and seen[0].price == 55
+
+
+def test_resting_fix_order_filled_by_a_grpc_client_gets_a_fill_report(venue):
+    # Found by the simulated competition: the gateway only saw events from its own
+    # Submit calls, so a FIX order resting on the book that a gRPC client traded
+    # against filled without the FIX session ever hearing of it. The gateway now
+    # also reads each shard's execution stream for fills on its resting orders.
+    from exchange_sdk.client import BUY, IOC, ExchangeClient
+
+    c = client(venue, sender="A4300")
+    rest = cid()
+    c.new_order(rest, "SYM1", "2", qty=4, price=88)  # sell 4 @ 88, rests
+    c.expect("8", **{"39": "0"})
+    taker = ExchangeClient([f"127.0.0.1:{venue['grpc_port']}"], account=4301)
+    taker.new(1, BUY, 3, 88, IOC)  # buys 3 of them over gRPC
+    fill = fields(c.expect("8", timeout=3, **{"150": "F"}))
+    assert fill[11] == rest and fill[32] == "3" and fill[31] == "88" and fill[39] == "1"
+    taker.new(1, BUY, 1, 88, IOC)
+    done = fields(c.expect("8", timeout=3, **{"150": "F"}))
+    assert done[32] == "1" and done[39] == "2"
+    c.logout()
+    c.close()

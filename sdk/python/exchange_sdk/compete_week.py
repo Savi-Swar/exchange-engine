@@ -1,0 +1,616 @@
+"""Simulated competition week: independent bot processes on the real front ends.
+
+    uv run compete-week --build ../../build --bots 200 --days 7 --day-seconds 300 \\
+        --out ../../bench/results/compete-week-$(date -u +%Y%m%dT%H%M%SZ).json
+
+Starts the shards, the FIX gateway and the websocket market-data gateway, then for
+each simulated trading day starts one OS process per participant
+(`exchange_sdk.botproc`): market makers, noise, momentum, mean reversion and
+cross-symbol arbitrage over gRPC (a third of them reading market data from the
+websocket gateway), noise traders over FIX, and adversarial clients (a flooder
+that ignores the rate limit, clients that vanish mid-day leaving quotes, malformed
+FIX sessions, websocket subscribers that never read). A day is a session of
+`--day-seconds`; a week is `--days` of them, compressed in time.
+
+Afterwards the leaderboard (per day and for the week) comes from the shard logs,
+not from what bots report, and the run counts as incident-free only if:
+every trading bot's own count of accepted orders and fills equals the log's for
+its account (a bot that vanished may have fills after it left, so only <= for
+its fills); every shard log replays to identical events; the gateways had no RPC
+errors; no participant process crashed or hung; and a clean FIX session still
+works after the malformed ones.
+
+How many processes fit is measured, not assumed: one probe process's peak RSS,
+the free memory, and `--mem-floor` (the bench protocol keeps 30% free) give the
+number that runs; the JSON records the request, the fit and the reason.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import json
+import os
+import platform
+import random
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from exchange_sdk.client import ExchangeClient
+from exchange_sdk.compete import free_port, load_avg, wait_port
+from exchange_sdk.leaderboard import compute, render_html
+from exchange_sdk.machine import machine_state
+from exchange_sdk.wire import EVT, MSG
+
+# Share of the field per kind (normalised); adversarial kinds are a small minority.
+MIX = {
+    "mm": 0.20,
+    "noise": 0.20,
+    "momo": 0.10,
+    "meanrev": 0.12,
+    "arb": 0.10,
+    "fix": 0.14,
+    "flood": 0.02,
+    "vanish": 0.04,
+    "badfix": 0.04,
+    "slowws": 0.04,
+}
+TRADING = ("mm", "noise", "momo", "meanrev", "arb", "fix", "flood", "vanish")
+ACCOUNT_BASE = 1000
+
+
+RUNNER_ENV = ("RUNNER_NAME", "RUNNER_OS", "RUNNER_ARCH", "ImageOS", "ImageVersion", "GITHUB_RUN_ID")
+
+
+def runner() -> dict | None:
+    """Which GitHub Actions runner ran this (None outside Actions)."""
+    if not os.environ.get("GITHUB_ACTIONS"):
+        return None
+    return {k: os.environ.get(k) for k in RUNNER_ENV}
+
+
+def commit() -> str | None:
+    # EXCHANGE_COMMIT: the workflow passes the PR head (GITHUB_SHA is the merge commit there)
+    sha = os.environ.get("EXCHANGE_COMMIT") or os.environ.get("GITHUB_SHA")
+    if sha:
+        return sha[:7]
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5
+        )
+        return out.stdout.strip() or None
+    return None
+
+
+def population(n: int, seed: int, mix: dict[str, float] = MIX) -> list[dict]:
+    """n participants: kind counts proportional to `mix` (largest remainder), at least
+    one of each kind when n allows, shuffled deterministically by `seed`."""
+    total = sum(mix.values())
+    raw = {k: n * v / total for k, v in mix.items()}
+    counts = {k: int(r) for k, r in raw.items()}
+    if n >= len(mix):
+        for k in counts:
+            counts[k] = max(1, counts[k])
+    floor = 1 if n >= len(mix) else 0
+    while sum(counts.values()) > n:
+        k = max(
+            (k for k in counts if counts[k] > floor), key=lambda k: (counts[k] - raw[k], counts[k])
+        )
+        counts[k] -= 1
+    for k in sorted(raw, key=lambda k: raw[k] - int(raw[k]), reverse=True):
+        if sum(counts.values()) >= n:
+            break
+        counts[k] += 1
+    kinds = [k for k, c in counts.items() for _ in range(c)]
+    random.Random(seed).shuffle(kinds)
+    out = []
+    grpc_seen = 0
+    for i, k in enumerate(kinds):
+        md = "grpc"
+        if k in ("mm", "noise", "momo", "meanrev", "arb", "vanish"):
+            md = "ws" if grpc_seen % 3 == 2 else "grpc"
+            grpc_seen += 1
+        elif k in ("fix", "slowws"):
+            md = "ws"
+        out.append({"kind": k, "account": ACCOUNT_BASE + i, "md": md, "seed": seed * 1000 + i})
+    return out
+
+
+def _meminfo() -> dict[str, int]:
+    """Linux /proc/meminfo in kB (empty elsewhere)."""
+    out: dict[str, int] = {}
+    with contextlib.suppress(OSError), open("/proc/meminfo") as f:
+        for line in f:
+            k, _, v = line.partition(":")
+            out[k] = int(v.split()[0])
+    return out
+
+
+def mem_free_pct() -> int | None:
+    """Memory free as the bench protocol measures it: macOS memory_pressure's
+    free percentage, Linux MemAvailable over MemTotal."""
+    mi = _meminfo()
+    if mi.get("MemTotal"):
+        return int(100 * mi.get("MemAvailable", 0) / mi["MemTotal"])
+    try:
+        out = subprocess.run(["memory_pressure", "-Q"], capture_output=True, text=True).stdout
+    except OSError:
+        return None
+    m = re.search(r"free percentage:\s*(\d+)%", out)
+    return int(m.group(1)) if m else None
+
+
+def total_mem_mb() -> float:
+    mi = _meminfo()
+    if mi.get("MemTotal"):
+        return mi["MemTotal"] / 1024
+    try:
+        out = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True)
+        return int(out.stdout) / 2**20
+    except (OSError, ValueError):
+        return 0.0
+
+
+def rss_mb(pids: list[int]) -> float:
+    if not pids:
+        return 0.0
+    out = subprocess.run(
+        ["ps", "-o", "rss=", "-p", ",".join(map(str, pids))], capture_output=True, text=True
+    ).stdout
+    return round(sum(int(x) for x in out.split()) / 1024, 1)
+
+
+def reconcile(
+    self_rows: dict[int, dict], log_rows: dict[int, dict], vanished: set[int]
+) -> list[dict]:
+    """Accounts whose own counts differ from the log's. Exact equality: any difference is
+    a lost, duplicated or misattributed acknowledgement or fill, not rounding."""
+    bad = []
+    for acct, mine in sorted(self_rows.items()):
+        log = log_rows.get(acct, {"accepted": 0, "fills": 0})
+        fills_ok = (
+            mine["fills"] <= log["fills"] if acct in vanished else mine["fills"] == log["fills"]
+        )
+        if mine["accepted"] != log["accepted"] or not fills_ok:
+            bad.append(
+                {
+                    "account": acct,
+                    "self_accepted": mine["accepted"],
+                    "log_accepted": log["accepted"],
+                    "self_fills": mine["fills"],
+                    "log_fills": log["fills"],
+                    "vanished": acct in vanished,
+                }
+            )
+    return bad
+
+
+def prefix_board(logs: list[Path], marks: list[tuple[int, int]], tmp: Path) -> dict:
+    """Leaderboard over the first (messages, events) of each shard log."""
+    dirs = []
+    for i, (d, (nm, ne)) in enumerate(zip(logs, marks, strict=True)):
+        p = tmp / f"s{i}"
+        p.mkdir(parents=True, exist_ok=True)
+        (p / "input.bin").write_bytes((d / "input.bin").read_bytes()[: nm * MSG.size])
+        (p / "events.bin").write_bytes((d / "events.bin").read_bytes()[: ne * EVT.size])
+        dirs.append(p)
+    return compute(dirs)
+
+
+def run(a) -> dict:
+    build = Path(a.build)
+    server = build / "src" / "server" / "exchange_server"
+    fixgw = build / "src" / "server" / "fix_gateway"
+    wsgw = build / "src" / "server" / "md_ws_gateway"
+    replay = build / "src" / "replay" / "replay"
+    for b in (server, fixgw, wsgw, replay):
+        if not b.is_file():
+            raise SystemExit(f"missing {b}; build with -DEXCHANGE_BUILD_GRPC=ON")
+    logroot = Path(a.logroot) if a.logroot else Path(tempfile.mkdtemp(prefix="compete-week-"))
+    logroot.mkdir(parents=True, exist_ok=True)
+    risk = ["--max-open-orders", str(a.max_open_orders)] if a.max_open_orders else []
+    machine_before = machine_state()
+    load_before = load_avg()
+
+    ports = [free_port() for _ in range(a.shards)]
+    shards = []
+    for i in range(a.shards):
+        d = logroot / f"shard{i}"
+        d.mkdir(exist_ok=True)
+        shards.append(
+            subprocess.Popen(
+                [
+                    str(server),
+                    "--port",
+                    str(ports[i]),
+                    "--shard",
+                    str(i),
+                    "--shards",
+                    str(a.shards),
+                    "--symbols",
+                    str(a.symbols),
+                    "--log-dir",
+                    str(d),
+                    *risk,
+                ],
+                stderr=(logroot / f"shard{i}.err").open("w"),
+            )
+        )
+    for p in ports:
+        wait_port(p)
+    targets = ",".join(f"127.0.0.1:{p}" for p in ports)
+    fp, wp = free_port(), free_port()
+    fix_out = (logroot / "fix_gateway.out").open("w")
+    gws = [
+        subprocess.Popen(
+            [str(fixgw), "--port", str(fp), "--targets", targets, "--symbols", str(a.symbols)],
+            stdout=fix_out,
+            stderr=(logroot / "fix_gateway.err").open("w"),
+        ),
+        subprocess.Popen(
+            [str(wsgw), "--port", str(wp), "--targets", targets, "--symbols", str(a.symbols)],
+            stdout=(logroot / "ws_gateway.out").open("w"),
+            stderr=(logroot / "ws_gateway.err").open("w"),
+        ),
+    ]
+    wait_port(fp)
+    wait_port(wp)
+    ws_url = f"ws://127.0.0.1:{wp}/"
+
+    def bot_cmd(p: dict, day: int, seconds: float, out: Path, est_day: float = 0) -> list[str]:
+        return [
+            sys.executable,
+            "-m",
+            "exchange_sdk.botproc",
+            "--kind",
+            p["kind"],
+            "--account",
+            str(p["account"]),
+            "--targets",
+            targets,
+            "--symbols",
+            str(a.symbols),
+            "--seconds",
+            str(seconds),
+            "--seed",
+            str(p["seed"] * 10 + day),
+            "--day",
+            str(day),
+            "--md",
+            p["md"],
+            "--ws",
+            ws_url,
+            "--fix",
+            f"127.0.0.1:{fp}",
+            "--rate-limit",
+            str(a.rate_limit),
+            "--tick-ms",
+            str(a.tick_ms),
+            "--vanish-after",
+            str(round(est_day, 1)),
+            "--out",
+            str(out),
+        ]
+
+    # How many fit: one probe market maker's peak RSS against the memory floor.
+    probe_out = logroot / "probe.json"
+    subprocess.run(
+        bot_cmd(
+            {"kind": "mm", "account": ACCOUNT_BASE - 1, "md": "grpc", "seed": 0}, 0, 3, probe_out
+        ),
+        timeout=60,
+        check=False,
+    )
+    probe_rss = (
+        json.loads(probe_out.read_text()).get("peak_rss_mb", 60.0) if probe_out.exists() else 60.0
+    )
+    free = mem_free_pct()
+    total = total_mem_mb()
+    headroom_mb = (free - a.mem_floor) / 100 * total if free is not None else 0
+    fit = max(1, int(headroom_mb / (probe_rss * 1.25)))  # 25% margin: bots grow as books fill
+    n = min(a.bots, fit)
+    pop = population(n, a.seed)
+    sizing = {
+        "requested": a.bots,
+        "fit": fit,
+        "running": n,
+        "probe_peak_rss_mb": probe_rss,
+        "mem_free_pct_before": free,
+        "mem_floor_pct": a.mem_floor,
+        "total_mem_mb": round(total),
+        "rule": "running = min(requested, (free% - floor%) x total / (1.25 x probe peak RSS))",
+    }
+
+    days = []
+    self_rows: dict[int, dict] = {}
+    incidents: list[str] = []
+    adversarial: dict = {"badfix": [], "slowws": [], "flood": []}
+    vanished: set[int] = set()
+    marks = []
+    t_week = time.monotonic()
+    feed = ExchangeClient(targets.split(","), account=0xFEFE)
+    per_day = a.day_messages or max(1, a.target // a.days)
+    est_day = a.day_seconds / 3  # day 0 guess for when vanishers leave; then the last day's length
+    for day in range(a.day_index, a.day_index + a.days):
+        ddir = logroot / f"day{day}"
+        ddir.mkdir(exist_ok=True)
+        procs = []
+        t0 = time.monotonic()
+        for i, p in enumerate(pop):
+            out = ddir / f"{p['account']}.json"
+            procs.append(
+                (
+                    p,
+                    out,
+                    subprocess.Popen(
+                        bot_cmd(p, day, a.day_seconds + 30, out, est_day),
+                        stdout=subprocess.DEVNULL,
+                        stderr=(ddir / f"{p['account']}.err").open("w"),
+                    ),
+                )
+            )
+            if i % 20 == 19:
+                time.sleep(0.2)  # stagger interpreter start-up
+        mem_min, rss_max = 100, 0.0
+        start_msgs = sum(feed.info(shard=s)["messages"] for s in range(a.shards))
+        ended_by = "bots finished"
+        term_at = None
+        deadline = t0 + a.day_seconds + 60
+        while any(pr.poll() is None for _, _, pr in procs) and time.monotonic() < deadline:
+            f = mem_free_pct()
+            if f is not None:
+                mem_min = min(mem_min, f)
+            rss_max = max(rss_max, rss_mb([pr.pid for _, _, pr in procs if pr.poll() is None]))
+            done = sum(feed.info(shard=s)["messages"] for s in range(a.shards)) - start_msgs
+            if term_at is None and (done >= per_day or time.monotonic() - t0 >= a.day_seconds):
+                ended_by = "message target" if done >= per_day else "time cap"
+                term_at = time.monotonic()
+                for _, _, pr in procs:  # the close: every participant stops and reports
+                    if pr.poll() is None:
+                        pr.send_signal(signal.SIGTERM)
+                deadline = min(deadline, term_at + 60)
+            time.sleep(1)
+        for p, _, pr in procs:
+            if pr.poll() is None:
+                pr.kill()
+                pr.wait()
+                incidents.append(
+                    f"day {day}: {p['kind']} {p['account']} hung past the day and was killed"
+                )
+        wall = time.monotonic() - t0
+        est_day = wall
+        info = [feed.info(shard=s) for s in range(a.shards)]
+        marks.append([(x["messages"], x["events"]) for x in info])
+        crashed = 0
+        for p, out, pr in procs:
+            if not out.exists():
+                crashed += 1
+                incidents.append(
+                    f"day {day}: {p['kind']} {p['account']} exited {pr.returncode} without a result"
+                )
+                continue
+            r = json.loads(out.read_text())
+            if r.get("error"):
+                incidents.append(f"day {day}: {p['kind']} {p['account']} raised {r['error']}")
+            if p["kind"] == "badfix":
+                adversarial["badfix"].append(
+                    {"day": day, **{k: r.get(k) for k in ("cases", "healthy_after")}}
+                )
+                if not r.get("healthy_after"):
+                    incidents.append(
+                        f"day {day}: FIX gateway did not serve a clean session after malformed ones"
+                    )
+            elif p["kind"] == "slowws":
+                adversarial["slowws"].append(
+                    {"day": day, "conns": r.get("slow_conns"), "closed": r.get("closed_by_gateway")}
+                )
+            row = r.get("row")
+            if p["kind"] in TRADING and row:
+                s = self_rows.setdefault(
+                    p["account"],
+                    {"kind": p["kind"], "accepted": 0, "fills": 0, "sent": 0, "rejects": 0},
+                )
+                for k in ("accepted", "fills", "sent", "rejects"):
+                    s[k] += row.get(k, 0)
+                if p["kind"] == "vanish":
+                    vanished.add(p["account"])
+                if p["kind"] == "flood":
+                    adversarial["flood"].append(
+                        {"day": day, "sent": row.get("sent"), "rejects": row.get("rejects")}
+                    )
+        prev = [sum(m) for m in zip(*marks[-2], strict=True)] if len(marks) > 1 else [0, 0]
+        msgs = sum(x["messages"] for x in info)
+        days.append(
+            {
+                "day": day,
+                "wall_s": round(wall, 1),
+                "messages": msgs - prev[0],
+                "msgs_per_s": round((msgs - prev[0]) / wall),
+                "mem_free_min_pct": mem_min,
+                "bots_rss_max_mb": rss_max,
+                "crashed": crashed,
+                "ended_by": ended_by,
+            }
+        )
+        print(
+            f"day {day}: {days[-1]['messages']:,} messages in {wall:.0f} s, "
+            f"mem free min {mem_min}%",
+            flush=True,
+        )
+    week_s = time.monotonic() - t_week
+    load_after = load_avg()
+    machine_after = machine_state()
+
+    for g in gws:
+        g.send_signal(signal.SIGTERM)
+    for g in gws:
+        try:
+            g.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            g.kill()
+    fix_out.close()
+    for s in shards:
+        s.send_signal(signal.SIGTERM)
+    for i, s in enumerate(shards):
+        s.wait(timeout=30)
+        if s.returncode not in (0, -signal.SIGTERM):
+            incidents.append(f"shard {i} exited {s.returncode}")
+    gw_stats = {}
+    lines = (logroot / "fix_gateway.out").read_text().strip().splitlines()
+    if lines:
+        with contextlib.suppress(json.JSONDecodeError):
+            gw_stats = json.loads(lines[-1])
+    if gw_stats.get("rpc_errors"):
+        incidents.append(f"FIX gateway rpc_errors {gw_stats['rpc_errors']}")
+
+    logs = [logroot / f"shard{i}" for i in range(a.shards)]
+    board = compute(logs)
+    replayed = True
+    for d in logs:
+        subprocess.run(
+            [
+                str(replay),
+                str(d / "input.bin"),
+                "--symbols",
+                str(a.symbols),
+                *risk,
+                "--out",
+                str(d / "re.bin"),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        if (d / "re.bin").read_bytes() != (d / "events.bin").read_bytes():
+            replayed = False
+            incidents.append(f"{d.name}: replay differs from the live event log")
+    log_rows = {r["account"]: r for r in board["rows"]}
+    mismatches = reconcile(self_rows, log_rows, vanished)
+    for m in mismatches:
+        incidents.append(
+            f"account {m['account']}: self accepted/fills "
+            f"{m['self_accepted']}/{m['self_fills']} vs log {m['log_accepted']}/{m['log_fills']}"
+        )
+
+    daily = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, mk in enumerate(marks):
+            b = prefix_board(logs, mk, Path(tmp) / f"d{i}")
+            daily.append(
+                {
+                    "day": a.day_index + i,
+                    "top": [
+                        {"rank": r["rank"], "account": r["account"], "pnl": r["pnl"]}
+                        for r in b["rows"][:10]
+                    ],
+                }
+            )
+    kinds = {p["account"]: p["kind"] for p in pop}
+    names = {acct: f"{k}-{acct}" for acct, k in kinds.items()}
+    if a.html:
+        Path(a.html).write_text(render_html(board, title="Simulated competition week", names=names))
+    new_orders = sum(r["orders"] for r in board["rows"])
+    result = {
+        "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "platform": platform.platform(),
+        "cpus": os.cpu_count(),
+        "commit": commit(),
+        "runner": runner(),
+        "machine_before": machine_before,
+        "machine_after": machine_after,
+        "load_avg_1m_before": load_before,
+        "load_avg_1m_after": load_after,
+        "config": {
+            "shards": a.shards,
+            "symbols": a.symbols,
+            "days": a.days,
+            "day_seconds": a.day_seconds,
+            "seed": a.seed,
+            "day_index": a.day_index,
+            "rate_limit": a.rate_limit,
+            "tick_ms": a.tick_ms,
+            "day_messages": per_day,
+            "max_open_orders": a.max_open_orders,
+            "mix": MIX,
+        },
+        "sizing": sizing,
+        "population": {k: sum(1 for p in pop if p["kind"] == k) for k in MIX},
+        "md_sources": {s: sum(1 for p in pop if p["md"] == s) for s in ("grpc", "ws")},
+        "week_wall_s": round(week_s, 1),
+        "messages": board["messages"],
+        "new_orders": new_orders,
+        "trades": board["trades"],
+        "days": days,
+        "target_messages": a.target,
+        "target_met": board["messages"] >= a.target,
+        "check": {
+            "logs_replay_identically": replayed,
+            "reconciled_accounts": len(self_rows),
+            "mismatches": mismatches,
+            "fix_gateway": gw_stats,
+        },
+        "adversarial": adversarial,
+        "incidents": incidents,
+        "incident_free": not incidents,
+        "leaderboard": [
+            {
+                **{
+                    k: r[k]
+                    for k in ("account", "pnl", "orders", "accepted", "rejected", "fills", "volume")
+                },
+                "kind": kinds.get(r["account"], "probe"),
+            }
+            for r in board["rows"]
+        ],
+        "daily_top10": daily,
+        "logroot": str(logroot),
+    }
+    if not a.keep_logs and a.logroot is None:
+        shutil.rmtree(logroot, ignore_errors=True)
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--build", required=True)
+    ap.add_argument("--shards", type=int, default=3)
+    ap.add_argument("--symbols", type=int, default=8)
+    ap.add_argument("--bots", type=int, default=200)
+    ap.add_argument("--days", type=int, default=7)
+    ap.add_argument(
+        "--day-index", type=int, default=0, help="first day's number (one matrix job per day)"
+    )
+    ap.add_argument("--day-seconds", type=float, default=900, help="cap on one day's length")
+    ap.add_argument(
+        "--day-messages",
+        type=int,
+        default=0,
+        help="a day closes at this many (default target/days)",
+    )
+    ap.add_argument("--tick-ms", type=int, default=10, help="bot decision interval (not flood)")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--rate-limit", type=int, default=1000, help="per-bot courtesy limit, orders/s")
+    ap.add_argument("--max-open-orders", type=int, default=500, help="venue risk limit per account")
+    ap.add_argument("--mem-floor", type=int, default=30, help="percent of memory kept free")
+    ap.add_argument("--target", type=int, default=100_000_000, help="messages for the week")
+    ap.add_argument("--logroot", default=None)
+    ap.add_argument("--keep-logs", action="store_true")
+    ap.add_argument("--html", default=None)
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    res = run(a)
+    a.out.write_text(json.dumps(res, indent=1))
+    print(
+        json.dumps({k: res[k] for k in ("messages", "trades", "incident_free", "sizing")}, indent=1)
+    )
+    return 0 if res["incident_free"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
