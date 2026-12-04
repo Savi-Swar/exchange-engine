@@ -311,21 +311,23 @@ class Gateway {
     }
   }
 
+  // One bounded read per connection per poll pass. Every message turns into a
+  // synchronous Submit, so draining a connection until a short read let one client
+  // that keeps its socket full (pipelined orders) hold the poll thread indefinitely
+  // and starve every other session. poll() is level-triggered: what is left is read
+  // on the next pass, after every other ready connection has had its turn.
+  static constexpr size_t kReadQuantum = 8192;  // ~40 NewOrderSingles
+
   void read_from(Conn& c, int64_t now) {
-    char buf[65536];
-    for (;;) {
-      ssize_t r = read(c.fd, buf, sizeof buf);
-      if (r > 0) {
-        c.session->on_bytes(std::string_view(buf, static_cast<size_t>(r)), now);
-        pump(c);
-        if (r < static_cast<ssize_t>(sizeof buf)) return;
-      } else if (r == 0) {
-        c.closing = true;
-        return;
-      } else {
-        if (errno != EAGAIN && errno != EWOULDBLOCK) c.closing = true;
-        return;
-      }
+    char buf[kReadQuantum];
+    ssize_t r = read(c.fd, buf, sizeof buf);
+    if (r > 0) {
+      c.session->on_bytes(std::string_view(buf, static_cast<size_t>(r)), now);
+      pump(c);
+    } else if (r == 0) {
+      c.closing = true;
+    } else if (errno != EAGAIN && errno != EWOULDBLOCK) {
+      c.closing = true;
     }
   }
 

@@ -129,7 +129,9 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   and fills its own orders aggressed from the `Submit` response; keep that split
   (maker ours and taker not -> drop copy) or fills get reported twice. Before a
   Cancelled/Replaced on a resting order it waits for the drop copy to reach that
-  event's seq (`sync_drop_copy`), or a fill still in flight is lost.
+  event's seq (`sync_drop_copy`), or a fill still in flight is lost. Its poll
+  loop reads at most 8 KB per connection per pass; never drain one socket to
+  EAGAIN there (a pipelining client starves every other session).
 - The server's `route_executions` tracks order ownership from the message/event
   stream (`own_` per symbol); fills on resting orders reach their owner only
   through `SubscribeExecutions`. Submit responses only carry the caller's events.

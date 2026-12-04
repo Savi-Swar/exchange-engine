@@ -361,6 +361,14 @@ Decisions:
   The high-water seq resets on resubscribe, since a shard restarted on a fresh
   log numbers from 1 again. A new order's own IOC remainder never waits. `tests/test_fix_gateway_fill_order.py` delays the drop copy with a
   test hook and fails without the wait.
+- **Fairness.** The poll loop gives each ready connection one read of at most
+  8 KB per pass (about 40 orders), then moves on; poll() is level-triggered, so
+  the rest is read next pass. It used to read until a short read, and every
+  message is a synchronous `Submit`, so a client that kept its socket full
+  (pipelined orders) held the single poll thread and starved every other
+  session: in a 50-bot competition day one pass lasted the whole 600 s.
+  `tests/test_fix_gateway_fairness.py` pipelines 60,000 orders on one session
+  and requires a second session's logon answered within 1 s.
 - **Resend.** Application messages are stored per session for ResendRequest and
   go out with PossDupFlag and OrigSendingTime; admin messages are not stored and
   are gap-filled with SequenceReset. Inbound gaps produce one ResendRequest and
