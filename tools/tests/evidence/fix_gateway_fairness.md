@@ -65,3 +65,23 @@ FAILED tests/test_fix_gateway_fairness.py::test_a_pipelining_session_does_not_st
 ============================== 1 passed in 3.44s ===============================
 ============================== 1 passed in 3.30s ===============================
 ```
+
+## Logon wait with the fix (verifier request): 3 of 3 passed
+
+Rerun 2026-12-04 ~20:15Z with `-s` so the test prints how long QUIETB's logon took
+while FLOODA was still pipelining; same machine, load averages 5.03 / 4.87 / 5.04
+(1-min) after each run, `taskpolicy -b`.
+
+```text
+QUIETB logon answered after 39.6 ms   1 passed in 3.97s
+QUIETB logon answered after 32.0 ms   1 passed in 3.90s
+QUIETB logon answered after 49.0 ms   1 passed in 4.22s
+```
+
+What the fix bounds and what it does not: a waiting session is served within one
+poll pass, and a pass now costs at most one 8 KB read (about 40 synchronous
+Submits) per busy session. That is a bound in messages, not in time: with N
+sessions all pipelining, a new logon waits up to N x 40 Submits. This test has one
+busy session. A per-session message-rate limit (the follow-up PR) is what turns it
+into a time bound. The gateway's reply buffer for a client that never reads still
+grows without limit here; the same follow-up caps it.

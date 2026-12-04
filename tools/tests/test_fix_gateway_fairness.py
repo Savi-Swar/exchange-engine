@@ -56,6 +56,7 @@ def test_a_pipelining_session_does_not_starve_a_new_one(tmp_path):
         b = FixClient("127.0.0.1", gp, sender="QUIETB", timeout=WAIT_S)
         b.logon(reset=True)  # FixTimeout if the gateway is stuck on A
         waited = time.monotonic() - t0
+        print(f"QUIETB logon answered after {waited * 1000:.1f} ms")  # evidence file records it
         assert not done.is_set(), "A's sender finished before B was served: no starvation shown"
         assert waited < WAIT_S, waited
         b.close()
