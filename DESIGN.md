@@ -324,15 +324,28 @@ messages up. That is what makes the 18 session unit tests deterministic.
 
 Decisions:
 
-- **Identity.** SenderCompID is the account (first logon allocates an
-  `AccountId`); no passwords on the paper venue. ClOrdID is unique per session
-  and mapped to an engine id `(gateway_id << 48) | n`, so ids never collide
-  across gateways or with the load generator.
-- **Fills to the resting side.** Trade events name maker and taker ids; the
-  gateway reports to both when both entered through it. An order that rests via
-  another gateway gets no FIX fill report today; the fix is a drop-copy stream
-  from the shard (events by account), which is on the list for the replicated
-  sequencer work.
+- **Identity.** SenderCompID is the account: `A<n>` (n in 1..65279, the SDK's
+  account range) trades as account n, so FIX and gRPC clients of one harness
+  share an account space; any other CompID gets an `AccountId` from 0xFF01 up on
+  first logon. No passwords on the paper venue. ClOrdID is unique per session
+  and mapped to an engine id `((0xFF00 | gateway_id) << 48) | n` (gateway_id
+  0..255), so ids never collide across gateways, with SDK clients, or with the
+  load generator. Before 2026-12-04 the prefix was `gateway_id` alone, and
+  gateway 1's ids overlapped SDK account 1's.
+- **Fills to the resting side.** Trade events name maker and taker ids. A trade
+  that one of our orders aggressed comes back in that order's `Submit` response
+  and is reported to both sides if both are ours. A trade on our resting order
+  whose aggressor is someone else (a gRPC client, another gateway) never passes
+  through our `Submit` calls, so the gateway holds one `SubscribeExecutions`
+  stream per shard (all accounts). A reader thread per stream queues trades whose
+  maker is ours and whose taker is not, and wakes the poll loop through a pipe.
+  The two paths split trades on who the aggressor was, so neither reports a fill
+  twice. The gateway waits (up to 5 s) for every stream's first batch or heartbeat
+  before it listens. A stream that drops is resubscribed and counted
+  (`drop_copy_reconnects` in the exit stats); fills during the gap are not
+  reported. The simulated-competition harness found this gap: 122 fills on
+  resting FIX orders in a 12-bot smoke run were never reported, and
+  `tests/test_fix_cert.py` now covers it.
 - **Resend.** Application messages are stored per session for ResendRequest and
   go out with PossDupFlag and OrigSendingTime; admin messages are not stored and
   are gap-filled with SequenceReset. Inbound gaps produce one ResendRequest and
