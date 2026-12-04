@@ -1,0 +1,312 @@
+# Long runs on GitHub's machines, each split into parallel jobs under the 6 h cap.
+#
+#   chaos48  - the 48 h chaos soak: 10 segments x 4.8 h, each its own 3-replica
+#              group under continuous faults (leader/follower kills, SIGSTOP
+#              pauses, iptables partitions, fsfreeze disk stalls), client-side
+#              availability, then every log checked; merged into one result.
+#   soak24   - the 24 h steady-load soak: 5 segments x 4.8 h of 3 shards at
+#              2,000 orders/s; dropped/duplicated and replay per segment.
+#   kills1000 - the 1,000-kill chaos run, repeated (correctness at scale; failover
+#              timings for the README stay on the Mac).
+#
+# Segments run on separate runners (at most 3 chaos, 1 soak and 1 kill job at a
+# time, with 3 competition days: 8 runners for this repo), so "48 h" is 48 h of
+# fault injection in total, not one cluster for 48 h of wall time; the result
+# says so. Run: Actions -> soaks -> Run workflow, or label a pull request `soaks`.
+name: soaks
+
+on:
+  workflow_dispatch:
+    inputs:
+      suites:
+        {
+          description: "comma list: chaos48,soak24,kills1000",
+          default: "chaos48,soak24,kills1000",
+        }
+      chaos_segments: { default: "10" }
+      chaos_hours: { description: "hours per chaos segment", default: "4.8" }
+      soak_segments: { default: "5" }
+      soak_hours: { description: "hours per soak segment", default: "4.8" }
+      kills_runs: { default: "3" }
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: soaks-${{ github.ref }}-${{ github.event.label.name || 'dispatch' }}
+  cancel-in-progress: false
+
+env:
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  plan:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'soaks'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      chaos: ${{ steps.p.outputs.chaos }}
+      soak: ${{ steps.p.outputs.soak }}
+      kills: ${{ steps.p.outputs.kills }}
+      n_chaos: ${{ steps.p.outputs.n_chaos }}
+      chaos_hours: ${{ steps.p.outputs.chaos_hours }}
+      soak_hours: ${{ steps.p.outputs.soak_hours }}
+    steps:
+      - id: p
+        env:
+          SUITES: ${{ inputs.suites || 'chaos48,soak24,kills1000' }}
+          NC: ${{ inputs.chaos_segments || '10' }}
+          CH: ${{ inputs.chaos_hours || '4.8' }}
+          NS: ${{ inputs.soak_segments || '5' }}
+          SH: ${{ inputs.soak_hours || '4.8' }}
+          NK: ${{ inputs.kills_runs || '3' }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          s = os.environ["SUITES"].split(",")
+          on = lambda k, n: json.dumps(list(range(int(n))) if k in s else [])
+          print("chaos=" + on("chaos48", os.environ["NC"]))
+          print("soak=" + on("soak24", os.environ["NS"]))
+          print("kills=" + on("kills1000", os.environ["NK"]))
+          print("n_chaos=" + (os.environ["NC"] if "chaos48" in s else "0"))
+          print("chaos_hours=" + str(float(os.environ["CH"])))
+          print("soak_hours=" + str(float(os.environ["SH"])))
+          # each segment plus setup and the end-of-run checks must fit the 350 min job
+          margin_s, job_s = 45 * 60, 350 * 60
+          for k, h in (("chaos", os.environ["CH"]), ("soak", os.environ["SH"])):
+              if float(h) * 3600 + margin_s > job_s:
+                  raise SystemExit(f"{k} segment {h} h + {margin_s} s margin > {job_s} s job timeout")
+          EOF
+          cat "$GITHUB_OUTPUT"
+
+  chaos:
+    needs: plan
+    if: needs.plan.outputs.chaos != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 3  # runners are shared across every repo of the account: this repo's matrices together use at most 8
+      matrix:
+        segment: ${{ fromJSON(needs.plan.outputs.chaos) }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.HEAD_SHA }}" }
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Build server and replay
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server replay
+      - uses: astral-sh/setup-uv@v5
+        with: { enable-cache: true, cache-dependency-glob: sdk/python/uv.lock }
+      - name: Replica users, binaries, one loop filesystem per replica
+        run: |
+          set -eux
+          for i in 0 1 2; do sudo useradd -r -M -s /usr/sbin/nologin chaos$i; done
+          sudo mkdir -p /opt/xbuild/src/server /opt/xbuild/src/replay /srv/chaos
+          sudo cp build/src/server/exchange_server /opt/xbuild/src/server/
+          sudo cp build/src/replay/replay /opt/xbuild/src/replay/
+          sudo chmod -R a+rX /opt/xbuild
+          for i in 0 1 2; do
+            sudo fallocate -l 4G /mnt/chaos-r$i.img
+            sudo mkfs.ext4 -q /mnt/chaos-r$i.img
+            sudo mkdir -p /srv/chaos/r$i
+            sudo mount -o loop /mnt/chaos-r$i.img /srv/chaos/r$i
+            sudo chown chaos$i /srv/chaos/r$i
+          done
+          nproc; free -m; df -h / /mnt /srv/chaos/r0; uptime; sudo iptables -L -n | head -5
+      - name: Setup done (apt, build, mounts)
+        run: echo "T_SETUP=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Chaos segment ${{ matrix.segment }}
+        working-directory: sdk/python
+        env:
+          EXCHANGE_COMMIT: ${{ env.HEAD_SHA }}
+        run: |
+          uv sync --frozen
+          sudo -E env "PATH=$PATH" .venv/bin/chaos-soak --build /opt/xbuild \
+            --hours ${{ needs.plan.outputs.chaos_hours }} --seed $(( ${{ matrix.segment }} + 1 )) \
+            --segment ${{ matrix.segment }} \
+            --faults kill_leader,kill_follower,pause,partition,disk --require-all \
+            --users chaos0,chaos1,chaos2 --logs /srv/chaos --fsync \
+            --out "$GITHUB_WORKSPACE/chaos-soak-${{ matrix.segment }}.json"
+      - name: Collect
+        if: always()
+        run: |
+          sudo chown "$USER" chaos-soak-*.json 2>/dev/null || true
+          mkdir -p dbg && for i in 0 1 2; do sudo tail -c 200000 /srv/chaos/r$i/stderr.log > dbg/r$i.stderr.log 2>/dev/null || true; done
+          sudo chown -R "$USER" dbg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chaos-soak-${{ matrix.segment }}
+          path: |
+            chaos-soak-${{ matrix.segment }}.json
+            dbg/
+          retention-days: 30
+      - name: Step timings (measured margin under the job timeout)
+        if: always()
+        run: |
+          python3 - <<'EOF' | tee "timings-${{ github.job }}-${{ strategy.job-index }}.json" >> "$GITHUB_STEP_SUMMARY"
+          import json, os, time
+          t0, ts, now = int(os.environ["T0"]), int(os.environ.get("T_SETUP") or 0), int(time.time())
+          d = {"job": os.environ["GITHUB_JOB"], "index": ${{ strategy.job-index }},
+               "setup_s": ts - t0 if ts else None, "run_and_checks_s": now - ts if ts else None,
+               "total_s": now - t0, "job_timeout_s": 350 * 60}
+          d["margin_s"] = d["job_timeout_s"] - d["total_s"]
+          print(json.dumps(d))
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "timings-${{ github.job }}-${{ strategy.job-index }}", path: "timings-*.json", retention-days: 90 }
+
+  chaos-merge:
+    needs: [plan, chaos]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.chaos != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.HEAD_SHA }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: chaos-soak-*, path: segs }
+      - uses: astral-sh/setup-uv@v5
+      - name: Merge segments
+        working-directory: sdk/python
+        run: |
+          uv sync --frozen
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          uv run chaos-soak-merge --expect ${{ needs.plan.outputs.n_chaos }} \
+            --out "$GITHUB_WORKSPACE/chaos-soak-48h-$stamp.json" \
+            $(find "$GITHUB_WORKSPACE/segs" -name 'chaos-soak-*.json' | sort)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: chaos-soak-48h,
+            path: chaos-soak-48h-*.json,
+            retention-days: 90,
+          }
+
+  soak:
+    needs: plan
+    if: needs.plan.outputs.soak != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1  # runners are shared across every repo of the account: this repo's matrices together use at most 8
+      matrix:
+        segment: ${{ fromJSON(needs.plan.outputs.soak) }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.HEAD_SHA }}" }
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Build server, loadgen, replay
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server loadgen replay
+      - uses: astral-sh/setup-uv@v5
+        with: { enable-cache: true, cache-dependency-glob: tools/uv.lock }
+      - name: Setup done (apt, build, mounts)
+        run: echo "T_SETUP=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Soak segment ${{ matrix.segment }}
+        working-directory: tools
+        run: |
+          uv sync --frozen
+          nproc; free -m; df -h / /mnt; uptime
+          sudo mkdir -p /mnt/soak && sudo chown "$USER" /mnt/soak
+          uv run gen-flow /mnt/soak/flow_600k_24sym.bin -n 600000 -k 24 -s $(( ${{ matrix.segment }} + 1 ))
+          uv run soak --build ../build --input /mnt/soak/flow_600k_24sym.bin --shards 3 --symbols 24 \
+            --rate 2000 --hours ${{ needs.plan.outputs.soak_hours }} --logs /mnt/soak/logs \
+            --out "$GITHUB_WORKSPACE/soak-${{ matrix.segment }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: "soak-${{ matrix.segment }}",
+            path: "soak-${{ matrix.segment }}.json",
+            retention-days: 90,
+          }
+      - name: Step timings (measured margin under the job timeout)
+        if: always()
+        run: |
+          python3 - <<'EOF' | tee "timings-${{ github.job }}-${{ strategy.job-index }}.json" >> "$GITHUB_STEP_SUMMARY"
+          import json, os, time
+          t0, ts, now = int(os.environ["T0"]), int(os.environ.get("T_SETUP") or 0), int(time.time())
+          d = {"job": os.environ["GITHUB_JOB"], "index": ${{ strategy.job-index }},
+               "setup_s": ts - t0 if ts else None, "run_and_checks_s": now - ts if ts else None,
+               "total_s": now - t0, "job_timeout_s": 350 * 60}
+          d["margin_s"] = d["job_timeout_s"] - d["total_s"]
+          print(json.dumps(d))
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "timings-${{ github.job }}-${{ strategy.job-index }}", path: "timings-*.json", retention-days: 90 }
+
+  kills:
+    needs: plan
+    if: needs.plan.outputs.kills != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1  # runners are shared across every repo of the account: this repo's matrices together use at most 8
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.kills) }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.HEAD_SHA }}" }
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Build server and replay
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server replay
+      - uses: astral-sh/setup-uv@v5
+        with: { enable-cache: true, cache-dependency-glob: sdk/python/uv.lock }
+      - name: Setup done (apt, build, mounts)
+        run: echo "T_SETUP=$(date +%s)" >> "$GITHUB_ENV"
+      - name: 1,000 leader kills, run ${{ matrix.run }}
+        working-directory: sdk/python
+        run: |
+          uv sync --frozen
+          nproc; free -m; uptime
+          sudo mkdir -p /mnt/kills && sudo chown "$USER" /mnt/kills
+          uv run chaos --build ../../build --kills 1000 --logs /mnt/kills \
+            --out "$GITHUB_WORKSPACE/chaos-kills1000-${{ matrix.run }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: "kills1000-${{ matrix.run }}",
+            path: "chaos-kills1000-*.json",
+            retention-days: 90,
+          }
+      - name: Step timings (measured margin under the job timeout)
+        if: always()
+        run: |
+          python3 - <<'EOF' | tee "timings-${{ github.job }}-${{ strategy.job-index }}.json" >> "$GITHUB_STEP_SUMMARY"
+          import json, os, time
+          t0, ts, now = int(os.environ["T0"]), int(os.environ.get("T_SETUP") or 0), int(time.time())
+          d = {"job": os.environ["GITHUB_JOB"], "index": ${{ strategy.job-index }},
+               "setup_s": ts - t0 if ts else None, "run_and_checks_s": now - ts if ts else None,
+               "total_s": now - t0, "job_timeout_s": 350 * 60}
+          d["margin_s"] = d["job_timeout_s"] - d["total_s"]
+          print(json.dumps(d))
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "timings-${{ github.job }}-${{ strategy.job-index }}", path: "timings-*.json", retention-days: 90 }

@@ -447,14 +447,44 @@ maker's and the taker's accounts; positions are marked to the last trade of the
 symbol. This makes the ranking reproducible by any participant with the logs
 and independent of what bots report; the `compete` harness cross-checks the two.
 
-**200-bot rehearsal (quiet-machine slot).** Before any public competition:
-`compete --shards 4 --symbols 16 --bots 200 --seconds 600 --rate-limit 50` on
-this machine. Pass means all of: no market data subscriber dropped, empty
-`fill_mismatches` and PnL mismatches, both drop-copy barriers met, every shard
-log replays identically, and the load average recorded before and after. The
-numbers to report are orders/s sustained, trades, and the harness's own CPU, since
-200 bots in one Python process may saturate the client before the venue; if
-they do, the rehearsal splits bots across processes and says so.
+**Simulated competition week (`compete-week`, roadmap revision 2026-12-04).**
+Each participant is its own OS process (`exchange_sdk.botproc`), so 200 of them
+are 200 independent clients with their own connections, threads and memory, not
+200 objects sharing one interpreter. The population (`compete_week.MIX`) is market
+makers 20%, noise 20%, momentum 10%, mean reversion 12%, cross-symbol arbitrage
+10%, FIX traders 14% (simplefix over the FIX gateway, CompID `A<account>`), and
+four adversarial kinds at 2 to 4% each: a flooder that ignores the courtesy rate
+limit and runs into the venue's open-order limit, clients that vanish mid-session
+(`os._exit`, no logout), malformed FIX (garbage before logon, bad checksum, a
+missing symbol, a sequence number too low, a 1 MB message, then a healthy session
+from the same process), and websocket consumers that never read until the
+gateway closes them. A third of the gRPC traders read the websocket feed instead
+of the gRPC stream. Accounts start at 1000; the seed fixes kinds and strategy
+parameters.
+
+The orchestrator starts the shards (with the open-order risk limit), the FIX and
+websocket gateways, then runs days. A day ends when the shards have logged its
+message target (SIGTERM to every bot, 60 s grace, a straggler is killed and is an
+incident) or at a wall-time cap. Order ids carry the day (`day << 40` below the
+account bits, FIX ClOrdIDs prefixed `d<day>f`) so days never reuse ids. After the
+last day it stops the gateways, replays every shard log with the same risk flags,
+and reconciles every bot's own counts (accepted orders, fills) with the log;
+vanished bots only have to be at or below the log, since they die before
+reporting. An incident is any of: a replay difference, a reconciliation
+mismatch, a bot or shard crash, a straggler, a FIX gateway RPC error. The
+leaderboard is the log-derived one above, plus a top 10 per day from log
+prefixes (`Info` marks the log position at each day boundary).
+
+The process count is sized to the machine, not assumed: a probe bot's peak RSS
+sets `running = min(requested, (free% - floor%) x total / (1.25 x probe RSS))`,
+and the result records the rule, the inputs, and memory and load before and
+after. The week (100M messages) runs on GitHub Actions
+(`.github/workflows/compete-week.yml`): one job per simulated day on a fresh
+venue (books start empty each day, as at a real exchange's open; the same
+population returns), all days in parallel under the 6 h job cap, then
+`compete-merge` sums the days into the week: a weekly leaderboard summing each
+account's P&L, each day's winner, every incident, and the runner each day ran on.
+CI runs one short 12-process day of the same harness on every push.
 
 ## 9. Replicated sequencer (as built)
 
