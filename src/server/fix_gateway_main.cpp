@@ -699,11 +699,21 @@ class Gateway {
     if (need == 0) return;
     {
       std::unique_lock<std::mutex> lk(q_mu_);
-      if (last_seq_.size() < args_.targets.size()) last_seq_.resize(args_.targets.size(), 0);
-      if (!q_cv_.wait_for(lk, std::chrono::milliseconds(500), [&] { return last_seq_[shard] >= need; }))
-        ++drop_copy_sync_timeouts_;  // stream down or slow: a fill may go unreported
+      size_drop_copy_state();
+      // A stream that is down never catches up: don't stall every session on it
+      // (fills during the gap are lost either way; see drop_copy_reconnects).
+      q_cv_.wait_for(lk, std::chrono::milliseconds(500),
+                     [&] { return last_seq_[shard] >= need || !stream_up_[shard]; });
+      if (last_seq_[shard] < need) ++drop_copy_sync_timeouts_;  // down or slow: a fill may go unreported
     }
     drain_drop_copy();
+  }
+
+  void size_drop_copy_state() {  // caller holds q_mu_
+    if (last_seq_.size() < args_.targets.size()) {
+      last_seq_.resize(args_.targets.size(), 0);
+      stream_up_.resize(args_.targets.size(), 0);
+    }
   }
 
   void report_fill(OrderId id, int64_t price, int64_t qty) {
@@ -745,6 +755,9 @@ class Gateway {
         std::lock_guard<std::mutex> lk(q_mu_);
         if (reader_ctx_.size() < args_.targets.size()) reader_ctx_.resize(args_.targets.size(), nullptr);
         reader_ctx_[shard] = &ctx;
+        // a restarted shard with a fresh log starts its seq again from 1
+        size_drop_copy_state();
+        last_seq_[shard] = 0;
         // run() may have set the flag and cancelled the registered contexts between our
         // loop check and this registration; cancel our own so Read returns and join() does
         // not hang (TryCancel before the call starts cancels it when it starts)
@@ -766,7 +779,7 @@ class Gateway {
             fills.push_back({static_cast<int64_t>(ev.id1()), ev.price(), ev.qty()});
         }
         std::lock_guard<std::mutex> lk(q_mu_);
-        if (last_seq_.size() < args_.targets.size()) last_seq_.resize(args_.targets.size(), 0);
+        stream_up_[shard] = 1;
         if (max_seq > last_seq_[shard]) {
           last_seq_[shard] = max_seq;
           q_cv_.notify_all();
@@ -786,6 +799,8 @@ class Gateway {
       {
         std::lock_guard<std::mutex> lk(q_mu_);
         reader_ctx_[shard] = nullptr;
+        stream_up_[shard] = 0;
+        q_cv_.notify_all();  // release a dispatch waiting on this stream
       }
       if (stop_readers_) break;
       ++drop_copy_reconnects_;  // fills on our resting orders during the gap are not reported
@@ -833,6 +848,7 @@ class Gateway {
   std::atomic<uint64_t> drop_copy_reconnects_{0};
   uint64_t drop_copy_fills_ = 0;
   std::vector<uint64_t> last_seq_;  // per shard: highest event seq the drop copy has delivered
+  std::vector<char> stream_up_;     // per shard: the current subscription has delivered a batch
   uint64_t drop_copy_sync_timeouts_ = 0;
 };
 

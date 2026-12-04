@@ -354,9 +354,12 @@ Decisions:
   compete-week smoke). The drop copy carries every event of its shard in seq
   order, including our cancel, so before handling such an event the gateway
   waits until that shard's reader has delivered its seq (bounded at 500 ms,
-  counted as `drop_copy_sync_timeouts`), then drains the fills. The wait costs a
-  cancel of a resting order one drop-copy hop; a new order's own IOC remainder
-  never waits. `tests/test_fix_gateway_fill_order.py` delays the drop copy with a
+  counted as `drop_copy_sync_timeouts`), then drains the fills. With a healthy
+  stream the wait costs a cancel of a resting order one drop-copy hop; a slow
+  stream stalls the single poll thread (every session) for up to the 500 ms
+  bound; a stream that is down is not waited on (its gap loses fills anyway).
+  The high-water seq resets on resubscribe, since a shard restarted on a fresh
+  log numbers from 1 again. A new order's own IOC remainder never waits. `tests/test_fix_gateway_fill_order.py` delays the drop copy with a
   test hook and fails without the wait.
 - **Resend.** Application messages are stored per session for ResendRequest and
   go out with PossDupFlag and OrigSendingTime; admin messages are not stored and
