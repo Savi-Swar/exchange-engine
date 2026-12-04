@@ -16,7 +16,7 @@ on:
       target: { description: "messages for the week", default: "100000000" }
       day_seconds:
         { description: "cap on one day's wall time (s)", default: "18000" }
-      tick_ms: { description: "bot decision interval (ms)", default: "10" }
+      tick_ms: { description: "bot decision interval (ms)", default: "50" }
       seed: { description: "population seed", default: "1" }
   pull_request:
     types: [labeled]
@@ -50,7 +50,7 @@ jobs:
           BOTS: ${{ inputs.bots || '200' }}
           TARGET: ${{ inputs.target || '100000000' }}
           DAY_SECONDS: ${{ inputs.day_seconds || (github.event.label.name == 'compete-diag' && '600') || '18000' }}
-          TICK_MS: ${{ inputs.tick_ms || '10' }}
+          TICK_MS: ${{ inputs.tick_ms || '50' }}
           SEED: ${{ inputs.seed || '1' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DIAG: ${{ github.event.label.name == 'compete-diag' && '1' || '0' }}
