@@ -166,7 +166,7 @@ def test_flooding_sessions_are_rejected_and_a_quiet_one_keeps_its_latency(tmp_pa
         assert r["ers"] <= BURST + RATE * r["seconds"] + 20, r
         assert r["rejects"] >= FLOOD // 2, r
     assert stats["throttle_rejects"] == sum(r["rejects"] for r in results)
-    # Throttle off, the same run gave a 38 ms median (evidence file); the bound sits well below.
+    # Throttle off, this median was 14-23 ms in 3 runs (evidence/throttle/*.json).
     assert med_busy < med_alone + 10.0, (med_alone, med_busy)
 
 

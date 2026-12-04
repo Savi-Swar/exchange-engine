@@ -32,7 +32,7 @@ cd tools && FIX_THROTTLE_OFF=1 FIX_THROTTLE_JSON=$PWD/tests/evidence/throttle uv
 | throttle-off-20261204T201553Z | off | 1.56 ms | 23.08 ms | 74.4 ms | 20,000 | 0 |
 | throttle-off-20261204T201637Z | off | 1.51 ms | 22.11 ms | 69.4 ms | 20,000 | 0 |
 
-- **Throttle off:** all three runs fail the test, because every flooder order is accepted (the assertion on accepted orders). The quiet session's median beside the flooders is 14 to 23 ms. An earlier off run on the same machine, before the JSON dump existed, measured 38.2 ms, so the size of that slowdown varies from run to run.
+- **Throttle off:** all three runs fail the test, because every flooder order is accepted (the assertion on accepted orders). The quiet session's median beside the flooders is 14 to 23 ms.
 - **Throttle on:** the quiet session's median beside the flooders equals its median alone, within 0.1 ms. The test asserts on the median (within 10 ms of alone), not on the max. The 219.5 ms max in the first on-run is one order among 40.
 - **What a throttled flooder gets:** 35=j, 380=0, 58="throttle limit exceeded", 372=D and 379=its ClOrdID, and the message never reaches the shard. The gateway's `throttle_rejects` equals the sum of the flooders' rejects in every on-run.
 
