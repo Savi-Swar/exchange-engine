@@ -607,7 +607,11 @@ def main(argv: list[str] | None = None) -> int:
     res = run(a)
     a.out.write_text(json.dumps(res, indent=1))
     print(
-        json.dumps({k: res[k] for k in ("messages", "trades", "incident_free", "sizing")}, indent=1)
+        json.dumps(
+            {k: res[k] for k in ("messages", "trades", "incident_free", "sizing")}
+            | {"incidents": res["incidents"][:50], "check": res["check"]},
+            indent=1,
+        )
     )
     return 0 if res["incident_free"] else 1
 
