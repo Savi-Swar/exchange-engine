@@ -33,7 +33,17 @@ def test_a_pipelining_session_does_not_starve_a_new_one(tmp_path):
     sp, gp = free_port(), free_port()
     s = shard(sp, tmp_path / "s")
     gw = subprocess.Popen(
-        [str(GATEWAY), "--port", str(gp), "--targets", f"127.0.0.1:{sp}", "--symbols", "2"],
+        [
+            str(GATEWAY),
+            "--port",
+            str(gp),
+            "--targets",
+            f"127.0.0.1:{sp}",
+            "--symbols",
+            "2",
+            "--max-msg-rate",
+            "0",
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
