@@ -323,7 +323,7 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     matches the leader's logs at that offset. A full restart then restores every
     replica from its own image and replays only the entries after it, keeping the
     log files byte for byte."""
-    c = Cluster(tmp_path, extra=["--snapshot-every", "40"])
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40", "--keep-history"])
     for i in range(3):
         c.start(i)
     try:
@@ -370,8 +370,9 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     bm, be = bases[follower]
     assert ref_in[bm * 48 :] == inputs[follower]
     assert ref_ev[be * 48 :] == events[follower]
-    # The history it had before the install is kept, not truncated: the segment
-    # from 0 (its first) sits under its own base and matches the others there.
+    # With --keep-history the history it had before the install is kept, not
+    # truncated: the segment from 0 (its first) sits under its own base and
+    # matches the others there.
     fd = tmp_path / f"r{follower}"
     kept_in, kept_ev = (fd / "input.0.bin").read_bytes(), (fd / "events.0.bin").read_bytes()
     assert 0 < len(kept_in) <= bm * 48 and ref_in[: len(kept_in)] == kept_in
@@ -401,3 +402,35 @@ def test_snapshots_compact_install_and_restore(tmp_path):
         c.stop()
     assert c.logs("input.bin") == inputs
     assert c.logs("events.bin") == events
+
+
+def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path):
+    """Without --keep-history a follower that installs the leader's image keeps
+    only the segment after it, so disk stays bounded the way memory does; that
+    segment still matches the full-history replicas at its base."""
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40"])
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 121):
+            submit(c.stubs[leader], k)
+        c.wait_converged()
+        follower = (leader + 1) % 3
+        c.kill(follower)
+        for k in range(121, 241):
+            submit_following_leader(c, k)
+        c.start(follower)
+        c.wait_converged(timeout=15)
+        assert c.info(follower).snapshots_installed >= 1
+    finally:
+        c.stop()
+    fd = tmp_path / f"r{follower}"
+    assert not list(fd.glob("input.*.bin")) and not list(fd.glob("events.*.bin"))
+    bm, be = log_base(fd)
+    assert bm > 0
+    full = next(i for i in range(3) if log_base(tmp_path / f"r{i}") == (0, 0))
+    ref_in = (tmp_path / f"r{full}" / "input.bin").read_bytes()
+    ref_ev = (tmp_path / f"r{full}" / "events.bin").read_bytes()
+    assert ref_in[bm * 48 :] == (fd / "input.bin").read_bytes()
+    assert ref_ev[be * 48 :] == (fd / "events.bin").read_bytes()

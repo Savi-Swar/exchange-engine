@@ -9,8 +9,9 @@
 // A replica that installed a Raft snapshot from its leader starts a new
 // segment: <log-dir>/logs.base then records how many messages and events came
 // before the first record of input.bin / events.bin (absent = 0, the whole
-// history), and the segment before it is kept as input.<base>.bin /
-// events.<base>.bin (named by that older segment's own base).
+// history). With --keep-history the segment before it is kept as
+// input.<base>.bin / events.<base>.bin (named by that older segment's own
+// base); without it, it is dropped.
 //
 //   exchange_server [--port 50051] [--shard 0] [--shards 1] [--symbols 1]
 //                   [--log-dir DIR] [--book fast|map]
@@ -70,6 +71,9 @@ struct Args {
   int raft_tick_ms = 5;
   bool raft_fsync = false;
   uint64_t snapshot_every = 100000;  // Raft log entries between state images (0 = never)
+  // Keep the log segment a snapshot install replaces (audit and chaos runs);
+  // off by default, so disk stays bounded like memory.
+  bool keep_history = false;
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -78,7 +82,7 @@ struct Args {
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync] "
-               "[--snapshot-every N]]\n");
+               "[--snapshot-every N] [--keep-history]]\n");
   std::exit(2);
 }
 
@@ -131,6 +135,8 @@ Args parse(int argc, char** argv) {
       a.raft_fsync = true;
     else if (s == "--snapshot-every")
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--keep-history")
+      a.keep_history = true;
     else
       usage();
   }
@@ -166,7 +172,7 @@ void to_proto(const Event& e, xv1::Event* out) {
 
 class Logs {
  public:
-  explicit Logs(const std::string& dir) : dir_(dir) {}
+  Logs(const std::string& dir, bool keep_history) : dir_(dir), keep_history_(keep_history) {}
   ~Logs() { close(); }
 
   // Continue the history from a state with `msgs` messages and `evs` events
@@ -195,10 +201,11 @@ class Logs {
       input_ = std::fopen(in.c_str(), "ab");
       events_ = std::fopen(out.c_str(), "ab");
     } else {
-      // A new segment keeps the old one under its base offsets instead of
-      // truncating it: the input log is the audit record, and a chaos run's
-      // checker stitches the whole history from every replica's segments.
-      if (msgs != 0 && (file_size(in) > 0 || file_size(out) > 0)) {
+      // With --keep-history a new segment keeps the old one under its base
+      // offsets instead of truncating it: the input log is the audit record, and
+      // a chaos run's checker stitches the whole history from every replica's
+      // segments. Without it the old segment is dropped, so disk stays bounded.
+      if (keep_history_ && msgs != 0 && (file_size(in) > 0 || file_size(out) > 0)) {
         const std::string old_in = dir_ + "/input." + std::to_string(bm) + ".bin";
         const std::string old_out = dir_ + "/events." + std::to_string(be) + ".bin";
         if (std::rename(in.c_str(), old_in.c_str()) != 0 || std::rename(out.c_str(), old_out.c_str()) != 0) {
@@ -248,6 +255,7 @@ class Logs {
 
   std::string dir_;
   FILE* input_ = nullptr;
+  bool keep_history_ = false;
   FILE* events_ = nullptr;
 };
 
@@ -286,7 +294,7 @@ template <class Eng>
 class Service final : public xv1::Exchange::Service {
  public:
   Service(const Args& a)
-      : args_(a), engine_(a.symbols, a.risk), logs_(a.log_dir), md_(a.symbols), own_(a.symbols) {
+      : args_(a), engine_(a.symbols, a.risk), logs_(a.log_dir, a.keep_history), md_(a.symbols), own_(a.symbols) {
     // A replica may restore a snapshot before its first entry; it opens its logs then.
     if (!a.replicated()) logs_.open_at(0, 0);
     if (!a.md_udp.empty()) {

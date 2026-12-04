@@ -96,6 +96,9 @@ class Group:
         ]
         if self.fsync:
             cmd.append("--raft-fsync")
+        # The checker needs every replica's whole history, including the segment a
+        # snapshot install replaces (off by default in the server).
+        cmd.append("--keep-history")
         if self.snapshot_every is not None:
             cmd += ["--snapshot-every", str(self.snapshot_every)]
         with open(d / "stderr.log", "ab") as err:
@@ -293,6 +296,27 @@ def stitch(pieces: list[tuple[int, bytes]]) -> tuple[bytes, list[tuple[int, int]
         pos = b + len(x) // REC
 
 
+def disk_mb(root: Path, n: int) -> dict:
+    """On-disk size per replica at the end, split into what the server keeps
+    anyway (Raft log and snapshot, current log segment) and the older segments
+    kept only because of --keep-history."""
+
+    def mb(paths) -> float:
+        return round(sum(p.stat().st_size for p in paths if p.is_file()) / 1e6, 1)
+
+    per, kept = [], []
+    for i in range(n):
+        d = root / f"r{i}"
+        old = [*d.glob("input.*.bin"), *d.glob("events.*.bin")]
+        kept.append(mb(old))
+        per.append(round(mb(d.iterdir()) - kept[-1], 1))
+    return {
+        "per_replica_without_kept_history": per,
+        "kept_history_per_replica": kept,
+        "total": round(sum(per) + sum(kept), 1),
+    }
+
+
 def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
     """Check the logs. The reference history is stitched from every segment every
     replica holds (a replica that installed a leader's snapshot keeps its older
@@ -462,6 +486,7 @@ def run(
     load_after = load_avg()
     machine_after = machine_state()
     check = verify(root, replicas, sub.acked, build / "src" / "replay" / "replay", symbols)
+    disk = disk_mb(root, replicas)
     fos = [f["failover_ms"] for f in failovers if f.get("failover_ms") is not None]
     return {
         "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
@@ -504,8 +529,20 @@ def run(
                 ),
                 default=None,
             ),
+            "peak_per_replica": [
+                max(
+                    (
+                        f["rss_mb"][i]
+                        for f in failovers
+                        if f.get("rss_mb") and f["rss_mb"][i] is not None
+                    ),
+                    default=None,
+                )
+                for i in range(replicas)
+            ],
             "at_end": rss_end,
         },
+        "replica_disk_mb": disk,
         "failovers": failovers,
         "check": check,
     }

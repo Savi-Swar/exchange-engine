@@ -469,9 +469,14 @@ replica, so feeds can be read from followers.
   InstallSnapshot message (at most one in flight per peer every 200 ms; gRPC
   message limit raised to 1 GiB) and restores it the same way, but it never saw
   the history before the image: it starts a new log segment and records the
-  segment's base in `logs.base`. The chaos harness compares each replica's
-  segment with the full-history replicas at that offset; `replay` runs on the
-  full-history logs. Open market-data and drop-copy streams on a replica that
+  segment's base in `logs.base`. By default the segment it replaces is
+  dropped, so disk is bounded the way memory is; with `--keep-history` (audit
+  and chaos runs) it is kept as `input.<base>.bin`/`events.<base>.bin`. The
+  chaos harness passes the flag, stitches the whole history from every
+  replica's segments, checks each segment against it at its offset, fails the
+  run on any record no replica holds, and runs `replay` on the stitched input.
+  (A 1,000-kill run without this could not be checked: by the end every
+  replica had installed an image and none held the log from message 0.) Open market-data and drop-copy streams on a replica that
   installs an image are ended with the dropped flag, so clients resubscribe.
 - **Known gaps.** Membership is fixed at start; the transport is unary gRPC
   rather than a stream; a snapshot serializes under the engine mutex, so a very

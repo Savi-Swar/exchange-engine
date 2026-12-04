@@ -178,8 +178,11 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   restart from its own snapshot truncates `input.bin`/`events.bin` to the lengths
   the image recorded; a follower that installs the leader's image starts a new
   log segment and writes `logs.base` (messages, events before it), so its logs
-  are a suffix. Compare logs at their offsets (`chaos.verify` does) and replay
-  only full-history replicas; compare only after `Info.commit_index` agrees.
+  are a suffix. The replaced segment is dropped unless the server runs with
+  `--keep-history` (then it stays as `input.<base>.bin`/`events.<base>.bin`);
+  the chaos harness always passes it and `chaos.verify` stitches the history
+  from every replica's segments, failing on a gap. Compare only after
+  `Info.commit_index` agrees.
   Anything added to the server's state machine must go into `snapshot()`/
   `restore()` or a restored replica diverges (`tests/state_image_test.cpp`).
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
