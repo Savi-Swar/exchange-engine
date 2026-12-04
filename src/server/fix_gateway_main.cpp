@@ -699,12 +699,21 @@ class Gateway {
   // else reaches FIX sessions through the Submit responses.
   void reader(size_t shard) {
     bool first = true;
+    // Test hook: hold every (re)subscription between the stop check and the context
+    // registration, so a test can stop the gateway inside that window.
+    const char* hold = std::getenv("FIX_GATEWAY_TEST_REGISTER_DELAY_MS");
+    const long hold_ms = hold ? std::atol(hold) : 0;
     while (!stop_readers_) {
+      if (hold_ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(hold_ms));
       grpc::ClientContext ctx;
       {
         std::lock_guard<std::mutex> lk(q_mu_);
         if (reader_ctx_.size() < args_.targets.size()) reader_ctx_.resize(args_.targets.size(), nullptr);
         reader_ctx_[shard] = &ctx;
+        // run() may have set the flag and cancelled the registered contexts between our
+        // loop check and this registration; cancel our own so Read returns and join() does
+        // not hang (TryCancel before the call starts cancels it when it starts)
+        if (stop_readers_) ctx.TryCancel();
       }
       xv1::ExecutionRequest req;
       auto stream = stubs_[shard]->SubscribeExecutions(&ctx, req);
