@@ -32,6 +32,108 @@
    "file": "bench/results/e2e-2026-12-04T025234+0000.json",
    "path": "echo_summary.rtt_p99_ns",
    "scale": 0.001
+  },
+  {
+   "context": "the median meets it (95.6 ms)",
+   "number": "95.6",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "failover_ms.median"
+  },
+  {
+   "context": "and 20 of the 1,000 kills needed",
+   "number": "20",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "extra_elections.within_failovers"
+  },
+  {
+   "context": "and 20 of the 1,000 kills needed",
+   "number": "1,000",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "kills"
+  },
+  {
+   "context": "The 50-kill run with fsync",
+   "number": "50",
+   "file": "bench/results/chaos-20261204T150204Z-fsync.json",
+   "path": "kills"
+  },
+  {
+   "context": "had a median of 103.3 ms",
+   "number": "103.3",
+   "file": "bench/results/chaos-20261204T150204Z-fsync.json",
+   "path": "failover_ms.median"
+  },
+  {
+   "context": "reached 77% CPU",
+   "number": "77",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "machine_before.heavy_processes.0.cpu_pct"
+  },
+  {
+   "context": "after 8,136,531 applied messages",
+   "number": "8,136,531",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "check.applied_messages"
+  },
+  {
+   "context": "per replica was 70.3, 71.6 and",
+   "number": "70.3",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "replica_rss_mb.peak_per_replica.0"
+  },
+  {
+   "context": "per replica was 70.3, 71.6 and",
+   "number": "71.6",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "replica_rss_mb.peak_per_replica.1"
+  },
+  {
+   "context": "71.6 and 70.5 MB",
+   "number": "70.5",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "replica_rss_mb.peak_per_replica.2"
+  },
+  {
+   "context": "ended at 6.9 to 54.9 MB",
+   "number": "6.9",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "replica_disk_mb.per_replica_without_kept_history.0"
+  },
+  {
+   "context": "ended at 6.9 to 54.9 MB",
+   "number": "54.9",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "replica_disk_mb.per_replica_without_kept_history.2"
+  },
+  {
+   "context": "came to 731.5 to 815.5 MB",
+   "number": "731.5",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "replica_disk_mb.kept_history_per_replica.1"
+  },
+  {
+   "context": "came to 731.5 to 815.5 MB",
+   "number": "815.5",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "replica_disk_mb.kept_history_per_replica.0"
+  },
+  {
+   "context": "segments (15 on one replica",
+   "number": "15",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "check.segments_per_replica.0"
+  },
+  {
+   "context": "13 and 9 on the others",
+   "number": "13",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "check.segments_per_replica.1"
+  },
+  {
+   "context": "13 and 9 on the others",
+   "number": "9",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "check.segments_per_replica.2"
   }
  ],
  "literal": [
@@ -199,16 +301,6 @@
    "context": "DESIGN.md section 12 has",
    "number": "12",
    "reason": "section reference"
-  },
-  {
-   "context": "The 1,000-failure run has not produced",
-   "number": "1,000",
-   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2): the planned number of kills, not a measurement"
-  },
-  {
-   "context": "ran all 1,000 kills",
-   "number": "1,000",
-   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2): the planned number of kills, not a measurement"
   }
  ],
  "site_literal": [
