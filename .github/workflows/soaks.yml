@@ -9,7 +9,8 @@
 #   kills1000 - the 1,000-kill chaos run, repeated (correctness at scale; failover
 #              timings for the README stay on the Mac).
 #
-# The segments run at the same time on separate runners, so "48 h" is 48 h of
+# Segments run on separate runners (at most 3 chaos, 1 soak and 1 kill job at a
+# time, with 3 competition days: 8 runners for this repo), so "48 h" is 48 h of
 # fault injection in total, not one cluster for 48 h of wall time; the result
 # says so. Run: Actions -> soaks -> Run workflow, or label a pull request `soaks`.
 name: soaks
@@ -78,6 +79,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
+      max-parallel: 3  # runners are shared across every repo of the account: this repo's matrices together use at most 8
       matrix:
         segment: ${{ fromJSON(needs.plan.outputs.chaos) }}
     steps:
@@ -170,6 +172,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
+      max-parallel: 1  # runners are shared across every repo of the account: this repo's matrices together use at most 8
       matrix:
         segment: ${{ fromJSON(needs.plan.outputs.soak) }}
     steps:
@@ -211,6 +214,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
+      max-parallel: 1  # runners are shared across every repo of the account: this repo's matrices together use at most 8
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.kills) }}
     steps:
