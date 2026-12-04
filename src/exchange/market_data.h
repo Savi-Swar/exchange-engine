@@ -132,28 +132,33 @@ class MarketDataBuilder {
   // ---- state image (Raft snapshots) ----
   // The L2 totals are the sums of the live orders' remaining quantities, so
   // only the live orders and the last sequence number are stored.
+  // Records go symbol by symbol, ids ascending within a symbol, so equal
+  // states give equal bytes.
   void save(StateWriter& w) const {
-    std::vector<uint64_t> keys;
-    for (const auto& kv : live_) keys.push_back(kv.first);
-    std::sort(keys.begin(), keys.end());
     w.put(last_seq_);
-    w.put<uint64_t>(keys.size());
-    for (uint64_t k : keys) {
-      const Live& l = live_.at(k);
-      w.put(k);
-      w.put(l.symbol);
-      w.put(l.side);
-      w.put(l.price);
-      w.put(l.remaining);
-      w.put(l.total);
+    w.put<uint64_t>(live_orders());
+    std::vector<OrderId> ids;
+    for (const auto& lv : live_) {
+      ids.clear();
+      for (const auto& kv : lv) ids.push_back(kv.first);
+      std::sort(ids.begin(), ids.end());
+      for (OrderId id : ids) {
+        const Live& l = lv.at(id);
+        w.put(id);
+        w.put(l.symbol);
+        w.put(l.side);
+        w.put(l.price);
+        w.put(l.remaining);
+        w.put(l.total);
+      }
     }
   }
 
   bool load(StateReader& r) {
-    if (!live_.empty()) return false;
+    if (live_orders() != 0) return false;
     last_seq_ = r.get<SeqNo>();
     for (uint64_t n = r.count(8 + 4 + 1 + 8 + 8 + 8); n > 0; --n) {
-      uint64_t k = r.get<uint64_t>();
+      const OrderId id = r.get<OrderId>();
       Live l{};
       l.symbol = r.get<SymbolId>();
       l.side = r.get<Side>();
@@ -162,7 +167,7 @@ class MarketDataBuilder {
       l.total = r.get<Qty>();
       l.valid = true;
       if (!r.ok() || l.symbol >= books_.size()) return false;
-      live_[k] = l;
+      if (!live_[l.symbol].emplace(id, l).second) return false;  // the same order twice
       auto& m = l.side == Side::Buy ? books_[l.symbol].bids : books_[l.symbol].asks;
       m[l.price] += l.remaining;
     }

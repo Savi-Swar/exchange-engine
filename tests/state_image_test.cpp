@@ -38,7 +38,9 @@ std::vector<Message> random_flow(uint64_t seed, size_t n) {
   };
   std::vector<Message> v;
   std::vector<std::pair<SymbolId, OrderId>> ids;
-  OrderId next = 1;
+  // Ids count per symbol, as SDK ids do, so the same id lives on several
+  // symbols at once and any state keyed by id alone would collide.
+  OrderId next[4] = {1, 1, 1, 1};
   for (size_t i = 0; i < n; ++i) {
     Message m{};
     uint64_t k = rnd() % 100;
@@ -47,7 +49,7 @@ std::vector<Message> random_flow(uint64_t seed, size_t n) {
       m.kind = MsgKind::New;
       m.side = rnd() % 2 ? Side::Buy : Side::Sell;
       m.tif = rnd() % 10 == 0 ? TimeInForce::IOC : TimeInForce::GTC;
-      m.order_id = next++;
+      m.order_id = next[m.symbol]++;
       m.account = static_cast<AccountId>(1 + rnd() % 6);
       m.price = rnd() % 25 == 0 ? 0 : static_cast<Price>(95 + rnd() % 11);
       m.qty = static_cast<Qty>(1 + rnd() % 20);
@@ -62,7 +64,7 @@ std::vector<Message> random_flow(uint64_t seed, size_t n) {
       m.kind = MsgKind::Replace;
       m.symbol = s;
       m.orig_order_id = id;
-      m.order_id = next++;
+      m.order_id = next[m.symbol]++;
       m.price = static_cast<Price>(95 + rnd() % 11);
       m.qty = static_cast<Qty>(1 + rnd() % 30);
       ids.emplace_back(s, m.order_id);
