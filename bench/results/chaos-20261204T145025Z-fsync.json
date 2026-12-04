@@ -1,0 +1,537 @@
+{
+  "utc": "2026-12-04T14:52:18+00:00",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "load_avg_1m_before": 4.1,
+  "load_avg_1m_after": 5.8,
+  "machine_before": {
+    "load_avg": [
+      4.06,
+      3.1,
+      3.18
+    ],
+    "heavy_processes": [
+      {
+        "pid": 99583,
+        "cpu_pct": 101.4,
+        "rss_gb": 0.01,
+        "command": "PerfPowerServices"
+      }
+    ],
+    "swap_used_mb": 7802.7,
+    "bench_lock": "exchange-engine 2026-12-04T14:50:07Z HARD chaos: 50-kill fsync on PR4 49730c9, then 1000-kill on snapshots 5df7a69"
+  },
+  "machine_after": {
+    "load_avg": [
+      5.85,
+      3.93,
+      3.48
+    ],
+    "heavy_processes": [],
+    "swap_used_mb": 7762.7,
+    "bench_lock": "exchange-engine 2026-12-04T14:50:07Z HARD chaos: 50-kill fsync on PR4 49730c9, then 1000-kill on snapshots 5df7a69"
+  },
+  "wall_s": 112.6,
+  "replicas": 3,
+  "kills": 50,
+  "tick_ms": 5,
+  "fsync": true,
+  "election_timeout_ms": [
+    50,
+    100
+  ],
+  "failover_definition": "kill to first success of a call started after the kill",
+  "next_kill_waits_for_rejoin": true,
+  "rejoin_ms": {
+    "n": 50,
+    "missing": 0,
+    "median": 567.5,
+    "p90": 705.3,
+    "max": 883.2,
+    "first": 593.1,
+    "last": 742.8
+  },
+  "extra_elections": {
+    "between_kills": 0,
+    "within_failovers": 0
+  },
+  "client_ok": 434036,
+  "client_failed_calls": 0,
+  "sdk_retries": 428,
+  "sdk_redirects": 201,
+  "failover_ms": {
+    "n": 50,
+    "min": 65.9,
+    "median": 90.8,
+    "p90": 132.9,
+    "max": 152.8
+  },
+  "converged_after_run": true,
+  "catchup_s": 0.025,
+  "failovers": [
+    {
+      "kill": 0,
+      "killed": 1,
+      "new_leader": 2,
+      "term_before": 1,
+      "term_after": 2,
+      "failover_ms": 65.9,
+      "rejoin_ms": 593.1
+    },
+    {
+      "kill": 1,
+      "killed": 2,
+      "new_leader": 1,
+      "term_before": 2,
+      "term_after": 3,
+      "failover_ms": 89.5,
+      "rejoin_ms": 604.9
+    },
+    {
+      "kill": 2,
+      "killed": 1,
+      "new_leader": 0,
+      "term_before": 3,
+      "term_after": 4,
+      "failover_ms": 134.8,
+      "rejoin_ms": 557.4
+    },
+    {
+      "kill": 3,
+      "killed": 0,
+      "new_leader": 1,
+      "term_before": 4,
+      "term_after": 5,
+      "failover_ms": 105.0,
+      "rejoin_ms": 423.4
+    },
+    {
+      "kill": 4,
+      "killed": 1,
+      "new_leader": 0,
+      "term_before": 5,
+      "term_after": 6,
+      "failover_ms": 85.3,
+      "rejoin_ms": 541.9
+    },
+    {
+      "kill": 5,
+      "killed": 0,
+      "new_leader": 1,
+      "term_before": 6,
+      "term_after": 7,
+      "failover_ms": 110.6,
+      "rejoin_ms": 225.9
+    },
+    {
+      "kill": 6,
+      "killed": 1,
+      "new_leader": 0,
+      "term_before": 7,
+      "term_after": 8,
+      "failover_ms": 87.4,
+      "rejoin_ms": 492.3
+    },
+    {
+      "kill": 7,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 8,
+      "term_after": 9,
+      "failover_ms": 130.4,
+      "rejoin_ms": 343.8
+    },
+    {
+      "kill": 8,
+      "killed": 2,
+      "new_leader": 1,
+      "term_before": 9,
+      "term_after": 10,
+      "failover_ms": 87.2,
+      "rejoin_ms": 387.7
+    },
+    {
+      "kill": 9,
+      "killed": 1,
+      "new_leader": 2,
+      "term_before": 10,
+      "term_after": 11,
+      "failover_ms": 67.4,
+      "rejoin_ms": 571.7
+    },
+    {
+      "kill": 10,
+      "killed": 2,
+      "new_leader": 1,
+      "term_before": 11,
+      "term_after": 12,
+      "failover_ms": 85.4,
+      "rejoin_ms": 579.4
+    },
+    {
+      "kill": 11,
+      "killed": 1,
+      "new_leader": 0,
+      "term_before": 12,
+      "term_after": 13,
+      "failover_ms": 83.3,
+      "rejoin_ms": 582.6
+    },
+    {
+      "kill": 12,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 13,
+      "term_after": 14,
+      "failover_ms": 86.4,
+      "rejoin_ms": 421.7
+    },
+    {
+      "kill": 13,
+      "killed": 2,
+      "new_leader": 1,
+      "term_before": 14,
+      "term_after": 15,
+      "failover_ms": 132.9,
+      "rejoin_ms": 425.9
+    },
+    {
+      "kill": 14,
+      "killed": 1,
+      "new_leader": 2,
+      "term_before": 15,
+      "term_after": 16,
+      "failover_ms": 114.6,
+      "rejoin_ms": 442.3
+    },
+    {
+      "kill": 15,
+      "killed": 2,
+      "new_leader": 0,
+      "term_before": 16,
+      "term_after": 17,
+      "failover_ms": 105.0,
+      "rejoin_ms": 588.3
+    },
+    {
+      "kill": 16,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 17,
+      "term_after": 18,
+      "failover_ms": 90.6,
+      "rejoin_ms": 415.9
+    },
+    {
+      "kill": 17,
+      "killed": 2,
+      "new_leader": 0,
+      "term_before": 18,
+      "term_after": 19,
+      "failover_ms": 68.3,
+      "rejoin_ms": 338.3
+    },
+    {
+      "kill": 18,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 19,
+      "term_after": 20,
+      "failover_ms": 87.9,
+      "rejoin_ms": 423.0
+    },
+    {
+      "kill": 19,
+      "killed": 2,
+      "new_leader": 1,
+      "term_before": 20,
+      "term_after": 21,
+      "failover_ms": 88.1,
+      "rejoin_ms": 614.4
+    },
+    {
+      "kill": 20,
+      "killed": 1,
+      "new_leader": 0,
+      "term_before": 21,
+      "term_after": 22,
+      "failover_ms": 134.9,
+      "rejoin_ms": 484.6
+    },
+    {
+      "kill": 21,
+      "killed": 0,
+      "new_leader": 1,
+      "term_before": 22,
+      "term_after": 23,
+      "failover_ms": 70.7,
+      "rejoin_ms": 447.0
+    },
+    {
+      "kill": 22,
+      "killed": 1,
+      "new_leader": 2,
+      "term_before": 23,
+      "term_after": 24,
+      "failover_ms": 68.5,
+      "rejoin_ms": 551.8
+    },
+    {
+      "kill": 23,
+      "killed": 2,
+      "new_leader": 0,
+      "term_before": 24,
+      "term_after": 25,
+      "failover_ms": 109.8,
+      "rejoin_ms": 552.7
+    },
+    {
+      "kill": 24,
+      "killed": 0,
+      "new_leader": 1,
+      "term_before": 25,
+      "term_after": 26,
+      "failover_ms": 73.9,
+      "rejoin_ms": 563.3
+    },
+    {
+      "kill": 25,
+      "killed": 1,
+      "new_leader": 0,
+      "term_before": 26,
+      "term_after": 27,
+      "failover_ms": 135.3,
+      "rejoin_ms": 591.7
+    },
+    {
+      "kill": 26,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 27,
+      "term_after": 28,
+      "failover_ms": 88.9,
+      "rejoin_ms": 547.5
+    },
+    {
+      "kill": 27,
+      "killed": 2,
+      "new_leader": 0,
+      "term_before": 28,
+      "term_after": 29,
+      "failover_ms": 111.6,
+      "rejoin_ms": 544.3
+    },
+    {
+      "kill": 28,
+      "killed": 0,
+      "new_leader": 1,
+      "term_before": 29,
+      "term_after": 30,
+      "failover_ms": 110.6,
+      "rejoin_ms": 550.3
+    },
+    {
+      "kill": 29,
+      "killed": 1,
+      "new_leader": 2,
+      "term_before": 30,
+      "term_after": 31,
+      "failover_ms": 108.2,
+      "rejoin_ms": 653.1
+    },
+    {
+      "kill": 30,
+      "killed": 2,
+      "new_leader": 0,
+      "term_before": 31,
+      "term_after": 32,
+      "failover_ms": 66.4,
+      "rejoin_ms": 501.7
+    },
+    {
+      "kill": 31,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 32,
+      "term_after": 33,
+      "failover_ms": 91.1,
+      "rejoin_ms": 557.3
+    },
+    {
+      "kill": 32,
+      "killed": 2,
+      "new_leader": 0,
+      "term_before": 33,
+      "term_after": 34,
+      "failover_ms": 101.8,
+      "rejoin_ms": 608.9
+    },
+    {
+      "kill": 33,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 34,
+      "term_after": 35,
+      "failover_ms": 86.2,
+      "rejoin_ms": 573.9
+    },
+    {
+      "kill": 34,
+      "killed": 2,
+      "new_leader": 0,
+      "term_before": 35,
+      "term_after": 36,
+      "failover_ms": 70.9,
+      "rejoin_ms": 580.9
+    },
+    {
+      "kill": 35,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 36,
+      "term_after": 37,
+      "failover_ms": 136.3,
+      "rejoin_ms": 883.2
+    },
+    {
+      "kill": 36,
+      "killed": 2,
+      "new_leader": 0,
+      "term_before": 37,
+      "term_after": 38,
+      "failover_ms": 69.3,
+      "rejoin_ms": 653.3
+    },
+    {
+      "kill": 37,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 38,
+      "term_after": 39,
+      "failover_ms": 88.3,
+      "rejoin_ms": 686.3
+    },
+    {
+      "kill": 38,
+      "killed": 2,
+      "new_leader": 1,
+      "term_before": 39,
+      "term_after": 40,
+      "failover_ms": 130.6,
+      "rejoin_ms": 538.7
+    },
+    {
+      "kill": 39,
+      "killed": 1,
+      "new_leader": 2,
+      "term_before": 40,
+      "term_after": 41,
+      "failover_ms": 109.0,
+      "rejoin_ms": 736.4
+    },
+    {
+      "kill": 40,
+      "killed": 2,
+      "new_leader": 1,
+      "term_before": 41,
+      "term_after": 42,
+      "failover_ms": 90.3,
+      "rejoin_ms": 629.0
+    },
+    {
+      "kill": 41,
+      "killed": 1,
+      "new_leader": 2,
+      "term_before": 42,
+      "term_after": 43,
+      "failover_ms": 102.4,
+      "rejoin_ms": 578.5
+    },
+    {
+      "kill": 42,
+      "killed": 2,
+      "new_leader": 1,
+      "term_before": 43,
+      "term_after": 44,
+      "failover_ms": 131.7,
+      "rejoin_ms": 633.1
+    },
+    {
+      "kill": 43,
+      "killed": 1,
+      "new_leader": 0,
+      "term_before": 44,
+      "term_after": 45,
+      "failover_ms": 86.3,
+      "rejoin_ms": 671.5
+    },
+    {
+      "kill": 44,
+      "killed": 0,
+      "new_leader": 1,
+      "term_before": 45,
+      "term_after": 46,
+      "failover_ms": 104.4,
+      "rejoin_ms": 560.5
+    },
+    {
+      "kill": 45,
+      "killed": 1,
+      "new_leader": 0,
+      "term_before": 46,
+      "term_after": 47,
+      "failover_ms": 130.7,
+      "rejoin_ms": 719.8
+    },
+    {
+      "kill": 46,
+      "killed": 0,
+      "new_leader": 1,
+      "term_before": 47,
+      "term_after": 48,
+      "failover_ms": 104.9,
+      "rejoin_ms": 705.3
+    },
+    {
+      "kill": 47,
+      "killed": 1,
+      "new_leader": 0,
+      "term_before": 48,
+      "term_after": 49,
+      "failover_ms": 131.8,
+      "rejoin_ms": 706.6
+    },
+    {
+      "kill": 48,
+      "killed": 0,
+      "new_leader": 2,
+      "term_before": 49,
+      "term_after": 50,
+      "failover_ms": 90.3,
+      "rejoin_ms": 672.1
+    },
+    {
+      "kill": 49,
+      "killed": 2,
+      "new_leader": 1,
+      "term_before": 50,
+      "term_after": 51,
+      "failover_ms": 152.8,
+      "rejoin_ms": 742.8
+    }
+  ],
+  "check": {
+    "applied_messages": 434065,
+    "acknowledged": 434036,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 29,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "logs_replay_identically": true
+  },
+  "commit": "49730c9 (PR #4 head, claude/prevote-stall-order)",
+  "bg_work": true,
+  "contention": "exchange-engine held the HARD lock from 14:50:07Z, but another session (nanoserve) disclosed ruff + pytest at background QoS from about 14:50Z to 14:52Z, overlapping most of this 113 s run; a search-engine python process at 93% CPU was also seen at 14:50:21Z. The correctness checks stand; the failover and rejoin timings are not quoted as headline. A gated rerun follows in the same slot."
+}

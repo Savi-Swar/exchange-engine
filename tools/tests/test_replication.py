@@ -370,6 +370,12 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     bm, be = bases[follower]
     assert ref_in[bm * 48 :] == inputs[follower]
     assert ref_ev[be * 48 :] == events[follower]
+    # The history it had before the install is kept, not truncated: the segment
+    # from 0 (its first) sits under its own base and matches the others there.
+    fd = tmp_path / f"r{follower}"
+    kept_in, kept_ev = (fd / "input.0.bin").read_bytes(), (fd / "events.0.bin").read_bytes()
+    assert 0 < len(kept_in) <= bm * 48 and ref_in[: len(kept_in)] == kept_in
+    assert 0 < len(kept_ev) <= be * 48 and ref_ev[: len(kept_ev)] == kept_ev
     out = tmp_path / "re.bin"
     subprocess.run(
         [

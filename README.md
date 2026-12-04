@@ -295,41 +295,45 @@ restarts it each time, and then checks the logs. The block below is generated
 from the latest committed chaos JSON by `uv run readme-check --update`:
 
 <!-- chaos:start -->
-Run `chaos-20261204T022236Z-fsync.json`: 3 replicas, 50 leader kills, tick 5 ms (elections after 50 to 100 ms of silence), fsync on, load average 10.1 before and 6.9 after.
+Run `chaos-20261204T150204Z-fsync.json`: 3 replicas, 50 leader kills, tick 5 ms (elections after 50 to 100 ms of silence), fsync on, load average 5.2 before and 5.1 after.
 
 | metric | value |
 |---|---:|
-| client-observed failover, SIGKILL to next accepted order: median / p90 / max over 50 kills | 95.45 / 141.5 / 236.8 ms |
-| orders acknowledged to the client | 466,621 |
+| client-observed failover, SIGKILL to next accepted order: median / p90 / max over 50 kills | 103.3 / 132.8 / 139.6 ms |
+| orders acknowledged to the client | 447,996 |
 | acknowledged orders missing from the final log | 0 |
 | orders accepted twice | 0 |
-| retried orders rejected as duplicates (retry after a deadline) | 31 |
+| retried orders rejected as duplicates (retry after a deadline) | 23 |
 | replicas with byte-identical input and event logs | all |
 | logs reproduced by `replay` | yes |
 | elections between kills (restarted replicas) | 0 |
-| split votes inside a failover | 2 |
-| failovers under 100 ms | 28 of 50 |
+| split votes inside a failover | 0 |
+| failovers under 100 ms | 24 of 50 |
 | kills with no failover within 10 s | 0 |
-| restarted replica back to the leader's commit index: median / p90 / max (first kill, last kill) | 546.2 / 795.3 / 917.9 ms (329.0, 908.7) |
-| follower catch-up after the last kill | 0.021 s |
+| restarted replica back to the leader's commit index: median / p90 / max (first kill, last kill) | 577.2 / 688.0 / 850.8 ms (598.7, 850.8) |
+| follower catch-up after the last kill | 0.026 s |
 
-Terms went from 1 to 53 over 50 kills: 0 elections between kills and 2 split votes inside failovers.
+Terms went from 1 to 51 over 50 kills: exactly one election per kill, none between kills.
 <!-- chaos:end -->
 
 The roadmap asks for failover under 100 ms across 1,000 induced failures. In the
-run above the median is just under it and the tail is not: the randomised
-election timeout plus the client's retry sets it. The run started straight after
-the end-to-end runs of the same slot, so the 1-minute load average it recorded
-was still high from them; its process list shows no other process above half a
-core, and the auction runs started the same way. Pre-vote shows: no elections
-between kills. The 1,000-failure run was started and stopped about a third of
-the way in (what was observed is recorded in
-`bench/results/aborted-chaos-20261204T022430Z.json`; the harness writes its
-own JSON only at the end). Without snapshots in the server every replica holds and replays its
-whole Raft log, so memory and restart time grew with every kill and the machine
-would have been swapping well before the end, which would have measured the
-swap rather than the failover. It reruns once the server compacts its log
-(DESIGN.md section 9). A CI-sized version (3 kills) runs on every push.
+run above the median is just over it (the table counts the kills under it)
+and the tail is not: the randomised election timeout plus the client's retry sets it. The run is
+on the host-loop fix (a follower descheduled past its election timeout no longer
+grants a pre-vote; a late leader still heartbeats on time) and started after a
+gate on foreign CPU, resident memory and free memory (recorded in its JSON).
+Exactly one election per kill, and no split votes.
+
+The 1,000-failure run has not produced a result yet. The first attempt, before
+the server took snapshots, was stopped about a third of the way in because every
+replica held and replayed its whole Raft log and the machine was about to swap
+(`bench/results/aborted-chaos-20261204T022430Z.json`). The second, with
+snapshots, ran all 1,000 kills but could not be checked: by the end every
+replica had installed a snapshot from a leader and the server had discarded the
+history before it, so no replica held the start of the log. The server now keeps
+that older segment and the checker stitches the history from every replica's
+segments; the run is being repeated.
+A CI-sized version (3 kills) runs on every push.
 
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 

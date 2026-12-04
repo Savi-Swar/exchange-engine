@@ -6,9 +6,11 @@
 // replaces the planned lock-free ring until the ring is measured to matter.
 // The admitted input sequence and the event log are appended to files under
 // --log-dir, so `replay <log-dir>/input.bin` must reproduce events.bin exactly.
-// A replica that installed a Raft snapshot from its leader holds only the
-// history after it: <log-dir>/logs.base then records how many messages and
-// events came before the first record (absent = 0, the whole history).
+// A replica that installed a Raft snapshot from its leader starts a new
+// segment: <log-dir>/logs.base then records how many messages and events came
+// before the first record of input.bin / events.bin (absent = 0, the whole
+// history), and the segment before it is kept as input.<base>.bin /
+// events.<base>.bin (named by that older segment's own base).
 //
 //   exchange_server [--port 50051] [--shard 0] [--shards 1] [--symbols 1]
 //                   [--log-dir DIR] [--book fast|map]
@@ -193,6 +195,17 @@ class Logs {
       input_ = std::fopen(in.c_str(), "ab");
       events_ = std::fopen(out.c_str(), "ab");
     } else {
+      // A new segment keeps the old one under its base offsets instead of
+      // truncating it: the input log is the audit record, and a chaos run's
+      // checker stitches the whole history from every replica's segments.
+      if (msgs != 0 && (file_size(in) > 0 || file_size(out) > 0)) {
+        const std::string old_in = dir_ + "/input." + std::to_string(bm) + ".bin";
+        const std::string old_out = dir_ + "/events." + std::to_string(be) + ".bin";
+        if (std::rename(in.c_str(), old_in.c_str()) != 0 || std::rename(out.c_str(), old_out.c_str()) != 0) {
+          std::perror("keep old log segment");
+          std::exit(1);
+        }
+      }
       input_ = std::fopen(in.c_str(), "wb");
       events_ = std::fopen(out.c_str(), "wb");
       if (msgs == 0 && evs == 0) {

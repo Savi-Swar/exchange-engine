@@ -37,7 +37,7 @@ from exchange_sdk.client import BUY, SELL, ExchangeClient
 from exchange_sdk.machine import machine_state
 from exchange_sdk.pb import exchange_pb2 as pb
 from exchange_sdk.pb import exchange_pb2_grpc as rpc
-from exchange_sdk.wire import ACCEPTED, EVT, R_DUPLICATE, REJECTED, iter_events, iter_messages
+from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter_messages
 
 
 def free_port() -> int:
@@ -256,35 +256,64 @@ def log_base(d: Path) -> tuple[int, int]:
     return (m, e)
 
 
+REC = 48  # bytes per input message and per event (wire.MSG / wire.EVT)
+
+
+def segments(d: Path) -> list[tuple[int, int, bytes, bytes]]:
+    """Every log segment a replica holds, as (message base, event base, input bytes,
+    event bytes): the segments it kept when it installed a leader's snapshot
+    (input.<base>.bin / events.<base>.bin, paired in base order) and the current
+    one (input.bin / events.bin, based at logs.base)."""
+    ins = sorted((int(p.name.split(".")[1]), p) for p in d.glob("input.*.bin"))
+    evs = sorted((int(p.name.split(".")[1]), p) for p in d.glob("events.*.bin"))
+    if len(ins) != len(evs):
+        raise SystemExit(f"{d}: {len(ins)} kept input segments but {len(evs)} event segments")
+    out = [
+        (bm, be, pi.read_bytes(), pe.read_bytes())
+        for (bm, pi), (be, pe) in zip(ins, evs, strict=True)
+    ]
+    bm, be = log_base(d)
+    out.append((bm, be, (d / "input.bin").read_bytes(), (d / "events.bin").read_bytes()))
+    return out
+
+
+def stitch(pieces: list[tuple[int, bytes]]) -> tuple[bytes, list[tuple[int, int]]]:
+    """Join segments (base in records, bytes) into one history from record 0, always
+    continuing with the piece that reaches furthest. Stops at the first record no
+    piece holds; returns the history and that gap (start, next base) if any."""
+    hist = bytearray()
+    pos = 0
+    while True:
+        cover = [(b, x) for b, x in pieces if b <= pos < b + len(x) // REC]
+        if not cover:
+            later = [b for b, x in pieces if b > pos and x]
+            return bytes(hist), ([(pos, min(later))] if later else [])
+        b, x = max(cover, key=lambda bx: bx[0] + len(bx[1]) // REC)
+        hist += x[(pos - b) * REC :]
+        pos = b + len(x) // REC
+
+
 def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
-    """Check the logs. The reference is the longest full-history input log; a replica
-    stopped while still catching up is reported as lagging, not as divergence, if its
-    log is a prefix. A replica that installed a snapshot holds a segment of the
-    history starting at its logs.base; that segment must match the reference there."""
-    bases = [log_base(root / f"r{i}") for i in range(n)]
-    inputs, events = [], []
-    for i in range(n):
-        d = root / f"r{i}"
-        inputs.append([m.order_id for m in iter_messages((d / "input.bin").read_bytes())])
-        events.append((d / "events.bin").read_bytes())
-    full = [i for i in range(n) if bases[i] == (0, 0)]
-    if not full:
-        raise SystemExit("no replica holds the full history (all installed snapshots)")
-    ref_i = max(full, key=lambda i: len(inputs[i]))
-    ref, ref_events = inputs[ref_i], events[ref_i]
+    """Check the logs. The reference history is stitched from every segment every
+    replica holds (a replica that installed a leader's snapshot keeps its older
+    segment), and every segment must match it where it lies. A replica stopped
+    while still catching up is reported as lagging, not as divergence. A record no
+    replica holds is a history gap, which fails the run: acknowledged orders there
+    cannot be checked."""
+    segs = [segments(root / f"r{i}") for i in range(n)]
+    ref, in_gaps = stitch([(bm, x) for s in segs for bm, _be, x, _y in s])
+    ref_events, ev_gaps = stitch([(be, y) for s in segs for _bm, be, _x, y in s])
 
-    def inside(i: int) -> bool:
-        bm, be = bases[i]
-        return (
-            ref[bm : bm + len(inputs[i])] == inputs[i]
-            and ref_events[be * EVT.size : be * EVT.size + len(events[i])] == events[i]
-        )
+    def matches(hist: bytes, base: int, x: bytes) -> bool:
+        return hist[base * REC : base * REC + len(x)] == x
 
-    def complete(i: int) -> bool:
-        return inside(i) and bases[i][0] + len(inputs[i]) == len(ref)
-
-    lagging = [i for i in range(n) if bases[i][0] + len(inputs[i]) < len(ref)]
-    seen = set(ref)
+    inputs_ok = all(matches(ref, bm, x) for s in segs for bm, _be, x, _y in s)
+    events_ok = all(matches(ref_events, be, y) for s in segs for _bm, be, _x, y in s)
+    ends = [s[-1][0] + len(s[-1][2]) // REC for s in segs]
+    ev_ends = [s[-1][1] + len(s[-1][3]) // REC for s in segs]
+    applied = len(ref) // REC
+    lagging = [i for i in range(n) if ends[i] < applied]
+    seen = {m.order_id for m in iter_messages(ref)}
     lost = [a for a in acked if a not in seen]
     # Duplicate *acceptance* is the real anomaly; a retried New that the engine
     # rejects as DuplicateOrder is at-least-once delivery doing its job.
@@ -297,34 +326,36 @@ def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: i
             dup_rejects += 1
     dup_accepts = sum(1 for v in accepted.values() if v > 1)
     replayed = None
-    for i in full:  # a segment cannot be replayed without the state before it
-        d = root / f"r{i}"
-        if replay is not None and replay.is_file():
-            subprocess.run(
-                [
-                    str(replay),
-                    str(d / "input.bin"),
-                    "--symbols",
-                    str(symbols),
-                    "--out",
-                    str(d / "re.bin"),
-                ],
-                check=True,
-                capture_output=True,
-            )
-            ok = (d / "re.bin").read_bytes() == events[i]
-            replayed = ok if replayed is None else (replayed and ok)
+    if replay is not None and replay.is_file() and not in_gaps:
+        # The stitched history from message 0 must reproduce the stitched events.
+        (root / "stitched_input.bin").write_bytes(ref)
+        subprocess.run(
+            [
+                str(replay),
+                str(root / "stitched_input.bin"),
+                "--symbols",
+                str(symbols),
+                "--out",
+                str(root / "stitched_re.bin"),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        replayed = (root / "stitched_re.bin").read_bytes() == ref_events
     return {
-        "applied_messages": len(ref),
+        "applied_messages": applied,
         "acknowledged": len(acked),
         "lost_acknowledged": len(lost),
         "retried_duplicate_rejects": dup_rejects,
         "duplicate_accepts": dup_accepts,
-        "inputs_prefix_consistent": all(inside(i) for i in range(n)),
-        "inputs_identical_across_replicas": all(complete(i) for i in range(n)),
+        "inputs_prefix_consistent": inputs_ok,
+        "inputs_identical_across_replicas": inputs_ok and not lagging,
         "lagging_replicas": lagging,
-        "events_identical_across_replicas": all(complete(i) for i in range(n)),
-        "partial_history_replicas": [i for i in range(n) if i not in full],
+        "events_identical_across_replicas": events_ok
+        and all(e == len(ref_events) // REC for e in ev_ends),
+        "history_gaps": {"inputs": in_gaps, "events": ev_gaps},
+        "segments_per_replica": [len(s) for s in segs],
+        "partial_history_replicas": [i for i in range(n) if log_base(root / f"r{i}") != (0, 0)],
         "logs_replay_identically": replayed,
     }
 
@@ -530,6 +561,8 @@ def main(argv: list[str] | None = None) -> int:
         or not c["inputs_identical_across_replicas"]
         or not c["events_identical_across_replicas"]
         or c["logs_replay_identically"] is False
+        or c["history_gaps"]["inputs"]
+        or c["history_gaps"]["events"]
     )
     return 1 if bad else 0
 

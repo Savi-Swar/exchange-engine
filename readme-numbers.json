@@ -201,19 +201,14 @@
    "reason": "section reference"
   },
   {
-   "context": "(DESIGN.md section 9)",
-   "number": "9",
-   "reason": "section reference"
-  },
-  {
-   "context": "The 1,000-failure run was started",
+   "context": "The 1,000-failure run has not produced",
    "number": "1,000",
    "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2): the planned number of kills, not a measurement"
   },
   {
-   "context": "the 1-minute load average it recorded",
-   "number": "1",
-   "reason": "name of the load-average figure recorded in every JSON"
+   "context": "ran all 1,000 kills",
+   "number": "1,000",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2): the planned number of kills, not a measurement"
   }
  ],
  "site_literal": [
