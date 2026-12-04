@@ -319,6 +319,33 @@
    "number": "42",
    "file": "bench/results/2026-12-04T030443+0000.json",
    "path": "books.fast.p50_ns_median"
+  },
+  {
+   "context": "the echo row's 104.9 ms at the same rate",
+   "number": "104.9",
+   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+   "path": "echo_summary.rtt_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "offered rate, 1.2 ms, but it achieved only 52,157 msgs/s",
+   "number": "1.2",
+   "file": "bench/results/e2e-2026-12-04T022105+0000.json",
+   "path": "summary.rtt_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "offered rate, 1.2 ms, but it achieved only 52,157 msgs/s",
+   "number": "52,157",
+   "file": "bench/results/e2e-2026-12-04T022105+0000.json",
+   "path": "summary.achieved_rate_median"
+  },
+  {
+   "context": "(response p99 7.2 s",
+   "number": "7.2",
+   "file": "bench/results/e2e-2026-12-04T022105+0000.json",
+   "path": "summary.response_p99_ns",
+   "scale": 1e-09
   }
  ],
  "literal": [

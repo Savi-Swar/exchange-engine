@@ -133,7 +133,13 @@ per-shard target rate) the RTT p99 was 475 µs with matching (the median of thre
 runs at 557 µs, 475 µs and 459 µs) and 442 µs for echo, so matching, risk and the log
 append add tens of microseconds and gRPC over loopback is the rest
 (`bench/results/e2e-2026-12-04T025234+0000.json`). At the target's rate the p99
-is the 125.8 ms in the block above. The per-shard target of 50k msgs/s at p99
+is the 125.8 ms in the block above (the stream client on a quiet machine), and
+the echo row's 104.9 ms at the same rate shows that most of it is the gRPC and
+load-generator path, not matching. The unary client had a lower RTT p99 at that
+offered rate, 1.2 ms, but it achieved only 52,157 msgs/s, so requests waited
+before they were sent (response p99 7.2 s,
+`bench/results/e2e-2026-12-04T022105+0000.json`); the stream client is the
+headline because it is the only one that carries the target rate. The per-shard target of 50k msgs/s at p99
 under 1 ms is therefore missed at the target rate, not merely undemonstrated.
 These e2e runs and the auction runs below were built from `aa1c7e3`, the commit
 before the risk fix above, so the slower risk layer is inside their numbers;
