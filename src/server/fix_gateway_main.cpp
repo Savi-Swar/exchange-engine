@@ -36,6 +36,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
+#include <cmath>
 #include <condition_variable>
 #include <atomic>
 #include <charconv>
@@ -74,12 +76,16 @@ struct Args {
   std::string comp_id = "EXCHANGE";
   uint64_t gateway_id = 1;
   int heartbeat_default_s = 30;
-  // Per-session throttle on application messages (orders, cancels, replaces): a token
-  // bucket refilled at max_msg_rate per second holding at most msg_burst. A message
-  // that finds it empty gets a BusinessMessageReject and never reaches a shard.
-  // 0 turns the throttle off.
+  // Per-session throttle: a token bucket refilled at max_msg_rate per second holding
+  // at most msg_burst, for new orders, replaces and anything else application-level.
+  // Cancels have their own, larger bucket: they only take risk off, so a session that
+  // has run out of order tokens can still pull its orders. A message that finds its
+  // bucket empty gets a BusinessMessageReject and never reaches a shard. A rate of 0
+  // turns that bucket off.
   double max_msg_rate = 1000;
   double msg_burst = 200;
+  double max_cancel_rate = 5000;
+  double cancel_burst = 1000;
   // A session whose unread replies exceed this is disconnected (a client that sends
   // and never reads would otherwise grow the gateway's memory without bound).
   size_t max_out_bytes = 16u << 20;
@@ -88,8 +94,22 @@ struct Args {
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: fix_gateway --port P --targets h:p[,h:p...] --symbols N [--comp-id ID] "
-               "[--gateway-id G] [--max-msg-rate PER_S (0 = off)] [--msg-burst N] [--max-out-bytes B]\n");
+               "[--gateway-id G] [--max-msg-rate PER_S (0 = off)] [--msg-burst N] [--max-cancel-rate PER_S (0 = off)] "
+               "[--cancel-burst N] [--max-out-bytes B]\n");
   std::exit(2);
+}
+
+// Strict number for a limit flag: the whole argument must parse as a finite value >= 0.
+// A typo must stop the gateway, never turn a limit off (atof("abc") is 0).
+double limit_arg(const char* flag, const std::string& v) {
+  char* end = nullptr;
+  errno = 0;
+  double d = std::strtod(v.c_str(), &end);
+  if (v.empty() || end != v.c_str() + v.size() || errno != 0 || !std::isfinite(d) || d < 0) {
+    std::fprintf(stderr, "fix_gateway: %s needs a number >= 0, got '%s'\n", flag, v.c_str());
+    std::exit(2);
+  }
+  return d;
 }
 
 Args parse_args(int argc, char** argv) {
@@ -118,17 +138,23 @@ Args parse_args(int argc, char** argv) {
     else if (s == "--gateway-id")
       a.gateway_id = static_cast<uint64_t>(std::atoll(next().c_str()));
     else if (s == "--max-msg-rate")
-      a.max_msg_rate = std::atof(next().c_str());
+      a.max_msg_rate = limit_arg("--max-msg-rate", next());
     else if (s == "--msg-burst")
-      a.msg_burst = std::atof(next().c_str());
+      a.msg_burst = limit_arg("--msg-burst", next());
+    else if (s == "--max-cancel-rate")
+      a.max_cancel_rate = limit_arg("--max-cancel-rate", next());
+    else if (s == "--cancel-burst")
+      a.cancel_burst = limit_arg("--cancel-burst", next());
     else if (s == "--max-out-bytes")
-      a.max_out_bytes = static_cast<size_t>(std::atoll(next().c_str()));
+      a.max_out_bytes = static_cast<size_t>(limit_arg("--max-out-bytes", next()));
     else
       usage();
   }
-  if (a.targets.empty() || a.symbols == 0 || a.gateway_id > 0xFF || a.max_msg_rate < 0 || a.msg_burst < 1 ||
-      a.max_out_bytes == 0)
-    usage();
+  if (a.targets.empty() || a.symbols == 0 || a.gateway_id > 0xFF) usage();
+  if (a.msg_burst < 1 || a.cancel_burst < 1 || a.max_out_bytes == 0) {
+    std::fprintf(stderr, "fix_gateway: --msg-burst and --cancel-burst must be >= 1, --max-out-bytes > 0\n");
+    std::exit(2);
+  }
   return a;
 }
 
@@ -203,6 +229,26 @@ struct OrderRec {
   int64_t notional = 0;
 };
 
+int64_t steady_us() {
+  using namespace std::chrono;
+  return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+struct Bucket {
+  double tokens = 0;      // filled to the burst at accept
+  int64_t refill_us = 0;  // steady-clock time of the last refill
+  // Takes one token; false when empty. A rate of 0 means no limit.
+  bool take(double rate, double burst) {
+    if (rate <= 0) return true;
+    int64_t now = steady_us();
+    tokens = std::min(burst, tokens + static_cast<double>(now - refill_us) * rate / 1e6);
+    refill_us = now;
+    if (tokens < 1) return false;
+    tokens -= 1;
+    return true;
+  }
+};
+
 struct Conn {
   int id;
   int fd;
@@ -211,14 +257,9 @@ struct Conn {
   AccountId account = 0;
   std::unordered_map<std::string, OrderId> cl_to_id;
   bool closing = false;
-  double tokens = 0;      // throttle bucket, filled to the burst at accept
-  int64_t refill_us = 0;  // steady-clock time of the last refill
+  Bucket orders;   // new orders, replaces, other application messages
+  Bucket cancels;  // cancels only
 };
-
-int64_t steady_us() {
-  using namespace std::chrono;
-  return duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count();
-}
 
 class Gateway {
  public:
@@ -327,8 +368,8 @@ class Gateway {
       auto c = std::make_unique<Conn>();
       c->id = next_conn_id_++;
       c->fd = fd;
-      c->tokens = args_.msg_burst;
-      c->refill_us = steady_us();
+      c->orders = {args_.msg_burst, steady_us()};
+      c->cancels = {args_.cancel_burst, steady_us()};
       fix::SessionConfig cfg;
       cfg.sender_comp_id = args_.comp_id;
       cfg.default_heartbeat_ms = args_.heartbeat_default_s * 1000;
@@ -415,22 +456,15 @@ class Gateway {
 
   // ---- application layer -------------------------------------------------
 
-  // Takes one token from the session's bucket; false when it is empty.
-  bool admit(Conn& c) {
-    if (args_.max_msg_rate <= 0) return true;
-    int64_t now = steady_us();
-    c.tokens = std::min(args_.msg_burst,
-                        c.tokens + static_cast<double>(now - c.refill_us) * args_.max_msg_rate / 1e6);
-    c.refill_us = now;
-    if (c.tokens < 1) return false;
-    c.tokens -= 1;
-    return true;
+  bool admit(Conn& c, std::string_view type) {
+    if (type == msg::OrderCancelRequest) return c.cancels.take(args_.max_cancel_rate, args_.cancel_burst);
+    return c.orders.take(args_.max_msg_rate, args_.msg_burst);
   }
 
   void on_app(Conn& c, const fix::Message& m) {
     std::string_view t = m.type();
     if (c.closing) return;  // slow consumer being dropped: do no more work for it
-    if (!admit(c)) {
+    if (!admit(c, t)) {
       fix::Message r;  // BusinessMessageReject; the message never reaches a shard
       r.set(tag::MsgType, "j");
       if (auto s = m.get_int(tag::MsgSeqNum)) r.set(tag::RefSeqNum, *s);

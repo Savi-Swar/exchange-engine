@@ -371,17 +371,28 @@ Decisions:
   and requires a second session's logon answered within 1 s. That bound is in
   messages, not time: N busy sessions cost up to N x 40 Submits per pass.
 - **Throttle and slow consumers.** The gateway, not the client, caps each
-  session: a token bucket on application messages (`--max-msg-rate`, default
-  1,000/s, `--msg-burst` 200; 0 turns it off). An order, cancel or replace that
-  finds the bucket empty gets a BusinessMessageReject (35=j, 380=0, 58=
-  "throttle limit exceeded", 379=its ClOrdID) and never reaches a shard, so a
-  flooding session costs the poll thread a parse and a reject instead of a
-  `Submit`. A session whose unread replies pass `--max-out-bytes` (16 MiB) is
-  disconnected. `tests/test_fix_gateway_throttle.py` runs four flooding
-  sessions (5,000 orders each, rate 200/s) beside a quiet one and requires the
-  flooders rejected and the quiet session's median latency within 10 ms of its
-  median alone (38 ms over with the throttle off); a second test sends 50,000
-  orders without reading and requires the disconnect while others are served.
+  session with two token buckets. New orders, replaces and any other
+  application message share one (`--max-msg-rate`, default 1,000/s,
+  `--msg-burst` 200). Cancels get their own, larger one (`--max-cancel-rate`,
+  default 5,000/s, `--cancel-burst` 1,000): a cancel only takes risk off, so a
+  session that has used up its order tokens can still pull its orders. A
+  message that finds its bucket empty gets a BusinessMessageReject (35=j,
+  380=0, 58="throttle limit exceeded", 379=its ClOrdID) and never reaches a
+  shard, so a flooding session costs the poll thread a parse and a reject
+  instead of a `Submit`; the bucket is charged before validation, so malformed
+  messages spend tokens too. A rate of 0 turns a bucket off; a limit flag that
+  is not a whole number >= 0 (`abc`, `1000x`, `nan`) stops the gateway at
+  startup instead of turning the limit off. A session whose unread replies pass
+  `--max-out-bytes` (16 MiB) is disconnected.
+  `tests/test_fix_gateway_throttle.py` runs four flooding sessions (5,000
+  orders each, rate 200/s) beside a quiet one and requires the flooders
+  rejected and the quiet session's median latency within 10 ms of its median
+  alone. Three runs each way (raw latencies in
+  `tools/tests/evidence/throttle/*.json`): see
+  `tools/tests/evidence/fix_gateway_throttle.md` for the medians with the
+  throttle on and off. Other tests there cover a session that never reads
+  (disconnected while others are served), cancels after the order bucket is
+  empty, and bad limit flags.
 - **Resend.** Application messages are stored per session for ResendRequest and
   go out with PossDupFlag and OrigSendingTime; admin messages are not stored and
   are gap-filled with SequenceReset. Inbound gaps produce one ResendRequest and
