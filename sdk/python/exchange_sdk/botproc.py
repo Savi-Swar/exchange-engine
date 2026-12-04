@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import faulthandler
 import json
 import os
 import random
@@ -41,16 +42,40 @@ from exchange_sdk.strategies import CrossSymbolArb, Flooder, MeanReversion
 # SIGTERM from the orchestrator ends the day: every kind stops, reports and exits.
 STOP = threading.Event()
 _stop_hooks: list = []
+_term = False
 
 
 def _on_term(*_):
+    # Only a flag: the handler runs on the main thread between bytecodes, possibly
+    # while that thread holds an Event's lock (or inside an earlier handler's
+    # Event.set when a second SIGTERM arrives), and threading locks are not
+    # reentrant, so taking one here deadlocked hosts at the end of the day.
+    global _term
+    _term = True
+
+
+def _term_watch() -> None:
+    """Turn the flag into STOP.set() and stop hooks, from a thread that may take locks.
+
+    Keeps running so a hook registered after the signal (a runner still starting up)
+    is called as well."""
+    while not _term:
+        time.sleep(0.1)
     STOP.set()
-    for h in _stop_hooks:
-        h()
+    called = 0
+    while True:
+        while called < len(_stop_hooks):
+            _stop_hooks[called]()
+            called += 1
+        time.sleep(0.1)
 
 
 GRPC_KINDS = ("mm", "noise", "momo", "meanrev", "arb", "flood", "vanish")
-KINDS = (*GRPC_KINDS, "fix", "badfix", "slowws")
+# Kinds that can share a process (`--kind host`): one BotRunner, one market data feed
+# per shard for the whole group, a drop copy and a result file per bot. Vanishers die
+# without cleanup and flooders are meant to hog their own process, so they stay alone.
+HOSTABLE = ("mm", "noise", "momo", "meanrev", "arb")
+KINDS = (*GRPC_KINDS, "fix", "badfix", "slowws", "host")
 
 
 def cpu_s() -> float:
@@ -124,6 +149,36 @@ def run_grpc(a) -> dict:
     return out
 
 
+def run_host(a) -> dict[int, dict]:
+    """Several gRPC bots in one process: per-account results, same shape as run_grpc."""
+    group = json.loads(a.group)
+    md_ws = a.ws if a.md == "ws" else None
+    runner = BotRunner(
+        a.targets.split(","), a.symbols, rate_limit=a.rate_limit, md_ws=md_ws, id_base=a.day << 40
+    )
+    for g in group:
+        if g["kind"] not in HOSTABLE:
+            raise ValueError(f"{g['kind']} cannot be hosted")
+        bot = make_bot(g["kind"], g["account"], a.symbols, g["seed"])
+        if a.tick_ms:
+            bot.tick_ms = a.tick_ms
+        runner.add(bot)
+    _stop_hooks.append(runner.stop)
+    res = runner.run(a.seconds)
+    shared = {
+        "front": "grpc",
+        "md": res.get("md_source", "grpc"),
+        "drop_copy_ready": res["drop_copy_ready"],
+        "drop_copy_drained": res["drop_copy_drained"],
+        "md_updates": res["md_updates"],
+        "md_dropped": res["md_dropped"],
+        "vanished": False,
+        "ran_s": round(a.seconds, 1),
+        "host_bots": len(group),
+    }
+    return {row["account"]: {**shared, "row": row} for row in res["bots"]}
+
+
 # -- FIX trader --------------------------------------------------------------
 class FixTrader:
     """Noise-style trader over FIX: marketable IOC orders at the touch and resting
@@ -143,6 +198,11 @@ class FixTrader:
         self.sent = self.fills = self.volume = self.rejects = self.accepted = 0
         self.position: dict[int, int] = {}
         self.max_open = 10
+        # Orders and cancels sent and not yet answered. A real client caps this; without
+        # a cap a bot pipelined ~30k orders into a gateway that had fallen behind.
+        self.inflight: set[str] = set()
+        self.max_inflight = 8
+        self.inflight_skips = 0
         self.prefix = prefix
 
     def _id(self) -> str:
@@ -150,9 +210,13 @@ class FixTrader:
         return f"{self.prefix}{self.n}"
 
     def _handle(self, m) -> None:
+        if m.get(35) == b"9":  # cancel reject answers the cancel's ClOrdID
+            self.inflight.discard((m.get(11) or b"").decode())
+            return
         if m.get(35) != b"8":
             return
         cl = (m.get(11) or b"").decode()
+        self.inflight.discard(cl)
         et = m.get(150)
         if et == b"F":
             qty = int(m.get(32))
@@ -193,6 +257,9 @@ class FixTrader:
             pass
 
     def tick(self, books: dict[int, L2Book], lock: threading.Lock) -> None:
+        if len(self.inflight) >= self.max_inflight:
+            self.inflight_skips += 1
+            return
         sym = self.rng.randrange(self.symbols)
         with lock:
             b = books.get(sym)
@@ -203,19 +270,24 @@ class FixTrader:
         s = f"SYM{sym}"
         if self.rng.random() < 0.6 and bid and ask:
             px = ask if side == "1" else bid
-            self.c.new_order(self._id(), s, side, qty, px, tif="3")
+            cl = self._id()
+            self.c.new_order(cl, s, side, qty, px, tif="3")
+            self.inflight.add(cl)
         else:
             ref = (bid + ask) // 2 if bid and ask else (last or 10_000)
             off = self.rng.randint(1, 4)
             px = ref - off if side == "1" else ref + off
             cl = self._id()
             self.c.new_order(cl, s, side, qty, px, tif="1")
+            self.inflight.add(cl)
             self.open[cl] = (s, side)
         self.sent += 1
         if len(self.open) > self.max_open:
             old = next(iter(self.open))
             s0, side0 = self.open.pop(old)
-            self.c.cancel(self._id(), old, s0, side0)
+            k = self._id()
+            self.c.cancel(k, old, s0, side0)
+            self.inflight.add(k)
             self.sent += 1
 
     def run(self, seconds: float, ws_url: str, tick_s: float = 0.02) -> dict:
@@ -253,6 +325,7 @@ class FixTrader:
                 "accepted": self.accepted,
                 "position": self.position,
                 "open_orders": len(self.open),
+                "inflight_skips": self.inflight_skips,
             },
             "md_updates": stats.get("ws_frames", 0),
             "md_dropped": bool(stats.get("ws_error")),
@@ -408,7 +481,8 @@ def run_slowws(ws_url: str, seconds: float, conns: int = 3) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--kind", choices=KINDS, required=True)
-    ap.add_argument("--account", type=int, required=True)
+    ap.add_argument("--account", type=int, default=0)
+    ap.add_argument("--group", default="", help="host: JSON list of {kind, account, seed}")
     ap.add_argument("--targets", default="")
     ap.add_argument("--symbols", type=int, default=8)
     ap.add_argument("--seconds", type=float, default=30)
@@ -422,10 +496,26 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--vanish-after", type=float, default=0, help="vanish: expected day length, seconds"
     )
-    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True, help="result file (host: directory)")
     a = ap.parse_args(argv)
     signal.signal(signal.SIGTERM, _on_term)
+    threading.Thread(target=_term_watch, daemon=True).start()
+    faulthandler.register(signal.SIGUSR1, all_threads=True)  # stacks to stderr on demand
     t0 = time.monotonic()
+    if a.kind == "host":
+        group = json.loads(a.group)
+        try:
+            results = run_host(a)
+            for r in results.values():
+                r["error"] = None
+        except Exception as ex:  # noqa: BLE001  every member reports the host's failure
+            results = {g["account"]: {"row": None, "error": repr(ex)} for g in group}
+        kinds = {g["account"]: g["kind"] for g in group}
+        host = {"wall_s": round(time.monotonic() - t0, 1), "peak_rss_mb": peak_rss_mb()}
+        for acct, r in results.items():
+            r.update(kind=kinds.get(acct), account=acct, host_cpu_s=cpu_s(), **host)
+            (a.out / f"{acct}.json").write_text(json.dumps(r))
+        return 0
     try:
         if a.kind in GRPC_KINDS:
             res = run_grpc(a)

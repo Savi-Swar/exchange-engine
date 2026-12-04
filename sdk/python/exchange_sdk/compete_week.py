@@ -45,6 +45,7 @@ from pathlib import Path
 
 import grpc
 
+from exchange_sdk.botproc import HOSTABLE
 from exchange_sdk.client import ExchangeClient
 from exchange_sdk.compete import free_port, load_avg, wait_port
 from exchange_sdk.leaderboard import compute, render_html
@@ -366,6 +367,8 @@ def run(a) -> dict:
         "mem_floor_pct": a.mem_floor,
         "total_mem_mb": round(total),
         "rule": "running = min(requested, (free% - floor%) x total / (1.25 x probe peak RSS))",
+        "group_size": a.group_size,
+        "tick_ms": a.tick_ms,
     }
 
     days = []
@@ -383,7 +386,34 @@ def run(a) -> dict:
         ddir.mkdir(exist_ok=True)
         procs = []
         t0 = time.monotonic()
-        for i, p in enumerate(pop):
+        # Hostable kinds share processes, `group_size` bots each, grouped by feed source;
+        # every other kind gets its own process. Each member still writes its own result.
+        hosted = [p for p in pop if a.group_size > 1 and p["kind"] in HOSTABLE]
+        singles = [p for p in pop if p not in hosted]
+        launches = 0
+        for md in ("grpc", "ws"):
+            members = [p for p in hosted if p["md"] == md]
+            for k in range(0, len(members), a.group_size):
+                grp = members[k : k + a.group_size]
+                spec = [
+                    {"kind": p["kind"], "account": p["account"], "seed": p["seed"] * 10 + day}
+                    for p in grp
+                ]
+                pr = subprocess.Popen(
+                    bot_cmd(
+                        {"kind": "host", "account": 0, "seed": 0, "md": md},
+                        day,
+                        a.day_seconds + 30,
+                        ddir,
+                        est_day,
+                    )
+                    + ["--group", json.dumps(spec)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=(ddir / f"host-{md}-{k // a.group_size}.err").open("w"),
+                )
+                procs += [(p, ddir / f"{p['account']}.json", pr) for p in grp]
+                launches += 1
+        for p in singles:
             out = ddir / f"{p['account']}.json"
             procs.append(
                 (
@@ -396,7 +426,8 @@ def run(a) -> dict:
                     ),
                 )
             )
-            if i % 20 == 19:
+            launches += 1
+            if launches % 20 == 19:
                 time.sleep(0.2)  # stagger interpreter start-up
         mem_min, rss_max = 100, 0.0
         mon = {"info_misses": 0, "info_max_ms": 0.0, "load_1m_max": 0.0, "longest_silence_s": 0.0}
@@ -434,7 +465,9 @@ def run(a) -> dict:
             f = mem_free_pct()
             if f is not None:
                 mem_min = min(mem_min, f)
-            rss_max = max(rss_max, rss_mb([pr.pid for _, _, pr in procs if pr.poll() is None]))
+            rss_max = max(
+                rss_max, rss_mb(list({pr.pid for _, _, pr in procs if pr.poll() is None}))
+            )
             mon["load_1m_max"] = max(mon["load_1m_max"], round(os.getloadavg()[0], 2))
             if not dumped["t60"] and time.monotonic() - t0 >= 60:
                 dumped["t60"] = True
@@ -458,6 +491,8 @@ def run(a) -> dict:
             time.sleep(1)
         for p, _, pr in procs:
             if pr.poll() is None:
+                pr.send_signal(signal.SIGUSR1)  # botproc dumps every thread's stack to its .err
+                time.sleep(1)
                 pr.kill()
                 pr.wait()
                 incidents.append(
@@ -517,6 +552,7 @@ def run(a) -> dict:
                 "crashed": crashed,
                 "ended_by": ended_by,
                 "monitor": mon,
+                "processes": launches,
             }
         )
         print(
@@ -673,7 +709,13 @@ def main(argv: list[str] | None = None) -> int:
         default=0,
         help="a day closes at this many (default target/days)",
     )
-    ap.add_argument("--tick-ms", type=int, default=10, help="bot decision interval (not flood)")
+    ap.add_argument("--tick-ms", type=int, default=50, help="bot decision interval (not flood)")
+    ap.add_argument(
+        "--group-size",
+        type=int,
+        default=8,
+        help="gRPC strategy bots per process (shared feed, own drop copy); 1 = one each",
+    )
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--rate-limit", type=int, default=1000, help="per-bot courtesy limit, orders/s")
     ap.add_argument("--max-open-orders", type=int, default=500, help="venue risk limit per account")
