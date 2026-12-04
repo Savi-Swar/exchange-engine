@@ -253,7 +253,8 @@ def run(a) -> dict:
     fix_out = (logroot / "fix_gateway.out").open("w")
     gws = [
         subprocess.Popen(
-            [str(fixgw), "--port", str(fp), "--targets", targets, "--symbols", str(a.symbols)],
+            [str(fixgw), "--port", str(fp), "--targets", targets, "--symbols", str(a.symbols)]
+            + ["--max-msg-rate", str(a.fix_max_msg_rate), "--msg-burst", str(a.fix_msg_burst)],
             stdout=fix_out,
             stderr=(logroot / "fix_gateway.err").open("w"),
         ),
@@ -533,6 +534,13 @@ def run(a) -> dict:
                 )
                 for k in ("accepted", "fills", "sent", "rejects"):
                     s[k] += row.get(k, 0)
+                if "throttled" in row:  # FIX bots: gateway throttle rejects, logged per bot
+                    s["throttled"] = s.get("throttled", 0) + row["throttled"]
+                    if row["throttled"]:
+                        incidents.append(
+                            f"day {day}: {p['kind']} {p['account']} throttled {row['throttled']} "
+                            "times (bots are sized to stay under the gateway limit)"
+                        )
                 if p["kind"] == "vanish":
                     vanished.add(p["account"])
                 if p["kind"] == "flood":
@@ -651,6 +659,10 @@ def run(a) -> dict:
             "day_index": a.day_index,
             "rate_limit": a.rate_limit,
             "tick_ms": a.tick_ms,
+            "fix_gateway_limits": {
+                "max_msg_rate": a.fix_max_msg_rate,
+                "msg_burst": a.fix_msg_burst,
+            },
             "day_messages": per_day,
             "max_open_orders": a.max_open_orders,
             "mix": MIX,
@@ -716,6 +728,11 @@ def main(argv: list[str] | None = None) -> int:
         default=8,
         help="gRPC strategy bots per process (shared feed, own drop copy); 1 = one each",
     )
+    # A FIX bot sends at most one order and one cancel per fixed-period tick, so at the
+    # default 50 ms tick it stays at or under 40 msgs/s, far under the gateway's limit;
+    # a throttled bot is an incident, not a strategy result.
+    ap.add_argument("--fix-max-msg-rate", type=int, default=1000, help="gateway per-session limit")
+    ap.add_argument("--fix-msg-burst", type=int, default=200, help="gateway per-session burst")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--rate-limit", type=int, default=1000, help="per-bot courtesy limit, orders/s")
     ap.add_argument("--max-open-orders", type=int, default=500, help="venue risk limit per account")

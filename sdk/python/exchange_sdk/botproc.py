@@ -203,6 +203,7 @@ class FixTrader:
         self.inflight: set[str] = set()
         self.max_inflight = 8
         self.inflight_skips = 0
+        self.throttled = 0  # BusinessMessageRejects from the gateway's per-session throttle
         self.prefix = prefix
 
     def _id(self) -> str:
@@ -212,6 +213,12 @@ class FixTrader:
     def _handle(self, m) -> None:
         if m.get(35) == b"9":  # cancel reject answers the cancel's ClOrdID
             self.inflight.discard((m.get(11) or b"").decode())
+            return
+        if m.get(35) == b"j":  # throttled: the message never reached a shard
+            cl = (m.get(379) or b"").decode()
+            self.inflight.discard(cl)
+            self.open.pop(cl, None)
+            self.throttled += 1
             return
         if m.get(35) != b"8":
             return
@@ -290,7 +297,7 @@ class FixTrader:
             self.inflight.add(k)
             self.sent += 1
 
-    def run(self, seconds: float, ws_url: str, tick_s: float = 0.02) -> dict:
+    def run(self, seconds: float, ws_url: str, tick_s: float = 0.05) -> dict:
         from exchange_sdk import wsfeed
 
         books: dict[int, L2Book] = {}
@@ -302,9 +309,17 @@ class FixTrader:
         t.start()
         self.c.logon(reset=True)
         end = time.monotonic() + seconds
+        # Fixed-period ticks: at most one order and one cancel per tick, however fast
+        # the replies come back (pumping until the next tick, not until the first
+        # reply, which let the loop run as fast as the round trip).
+        nxt = time.monotonic()
         while time.monotonic() < end and not STOP.is_set():
             self.tick(books, lock)
-            self._pump(tick_s)
+            nxt += tick_s
+            while (left := nxt - time.monotonic()) > 0:
+                self._pump(left)
+            if -left > tick_s:  # fell behind: do not burst to catch up
+                nxt = time.monotonic()
         for cl, (s, side) in list(self.open.items()):
             self.c.cancel(self._id(), cl, s, side)
             self.sent += 1
@@ -326,6 +341,7 @@ class FixTrader:
                 "position": self.position,
                 "open_orders": len(self.open),
                 "inflight_skips": self.inflight_skips,
+                "throttled": self.throttled,
             },
             "md_updates": stats.get("ws_frames", 0),
             "md_dropped": bool(stats.get("ws_error")),
@@ -522,7 +538,7 @@ def main(argv: list[str] | None = None) -> int:
         elif a.kind == "fix":
             h, p = a.fix.split(":")
             res = FixTrader(h, int(p), a.account, a.symbols, a.seed, prefix=f"d{a.day}f").run(
-                a.seconds, a.ws
+                a.seconds, a.ws, tick_s=(a.tick_ms or 50) / 1000
             )
         elif a.kind == "badfix":
             h, p = a.fix.split(":")
