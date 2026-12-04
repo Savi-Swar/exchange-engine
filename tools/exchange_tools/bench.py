@@ -156,7 +156,9 @@ def markdown(result: dict) -> str:
     ]
     for book, s in result["books"].items():
         det = result["determinism"][book]
-        mean = fmt_ns(s["mean_ns_from_throughput"])
+        # derived from the throughput column at render time, so the two always agree (the
+        # stored mean_ns_from_throughput of the 2026-12-04 slot run does not equal it)
+        mean = fmt_ns(1e9 / s["msgs_per_sec_median"])
         if s["latency_sampled"]:
             lat = [fmt_ns(s[k + "_median"]) for k in ("p50_ns", "p99_ns", "p999_ns", "max_ns")]
             res = s.get("clock_resolution_ns", 0)
