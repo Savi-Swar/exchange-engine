@@ -316,6 +316,16 @@
    "reason": "section reference"
   },
   {
+   "context": "[DESIGN.md section 8]",
+   "number": "8",
+   "reason": "section reference"
+  },
+  {
+   "context": "DESIGN.md section 7)",
+   "number": "7",
+   "reason": "section reference"
+  },
+  {
    "context": "Replicated shard (Raft, 3 local processes",
    "number": "3",
    "reason": "harness configuration (chaos --replicas default)"

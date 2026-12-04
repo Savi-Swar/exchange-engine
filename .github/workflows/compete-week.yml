@@ -22,13 +22,14 @@ on:
     types: [labeled]
 
 concurrency:
-  group: compete-week-${{ github.ref }}
+  group: compete-week-${{ github.ref }}-${{ github.event.label.name || 'dispatch' }}
   cancel-in-progress: false
 
 jobs:
   plan:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'compete-week'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       days: ${{ steps.p.outputs.days }}
       n: ${{ steps.p.outputs.n }}
@@ -59,6 +60,11 @@ jobs:
           for k in ("BOTS", "TARGET", "DAY_SECONDS", "TICK_MS", "SEED"):
               print(f"{k.lower()}={int(os.environ[k])}")
           print("commit=" + os.environ["HEAD"][:7])
+          # a day's wall-time cap plus setup (apt, build ~10 min) and the after-day
+          # checks (replay, reconcile, daily boards; ~35 min allowed) must fit the job
+          margin_s, job_s = 45 * 60, 350 * 60
+          if int(os.environ["DAY_SECONDS"]) + margin_s > job_s:
+              raise SystemExit(f"day_seconds {os.environ['DAY_SECONDS']} + {margin_s} s margin > {job_s} s job timeout")
           EOF
           cat "$GITHUB_OUTPUT"
 
@@ -72,6 +78,8 @@ jobs:
       matrix:
         day: ${{ fromJSON(needs.plan.outputs.days) }}
     steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -89,6 +97,8 @@ jobs:
           cache-dependency-glob: sdk/python/uv.lock
       - name: Machine
         run: nproc; free -m; df -h .; uptime
+      - name: Setup done (apt, build, mounts)
+        run: echo "T_SETUP=$(date +%s)" >> "$GITHUB_ENV"
       - name: Day ${{ matrix.day }}
         working-directory: sdk/python
         env:
@@ -115,11 +125,27 @@ jobs:
             day-${{ matrix.day }}.json
             dbg/
           retention-days: 30
+      - name: Step timings (measured margin under the job timeout)
+        if: always()
+        run: |
+          python3 - <<'EOF' | tee "timings-${{ github.job }}-${{ strategy.job-index }}.json" >> "$GITHUB_STEP_SUMMARY"
+          import json, os, time
+          t0, ts, now = int(os.environ["T0"]), int(os.environ.get("T_SETUP") or 0), int(time.time())
+          d = {"job": os.environ["GITHUB_JOB"], "index": ${{ strategy.job-index }},
+               "setup_s": ts - t0 if ts else None, "run_and_checks_s": now - ts if ts else None,
+               "total_s": now - t0, "job_timeout_s": 350 * 60}
+          d["margin_s"] = d["job_timeout_s"] - d["total_s"]
+          print(json.dumps(d))
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "timings-${{ github.job }}-${{ strategy.job-index }}", path: "timings-*.json", retention-days: 90 }
 
   merge:
     needs: [plan, day]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
