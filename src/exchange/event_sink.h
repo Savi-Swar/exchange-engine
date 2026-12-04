@@ -13,6 +13,7 @@ class EventSink {
   std::vector<Event> events;
 
   SeqNo next_seq() const { return seq_ + 1; }
+  void set_last_seq(SeqNo s) { seq_ = s; }  // restoring a state image
 
   void push(Event e) {
     e.seq = ++seq_;

@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "exchange/state_io.h"
 #include "exchange/types.h"
 
 namespace exchange {
@@ -120,6 +121,46 @@ class MarketDataBuilder {
     return it == m.end() ? 0 : it->second;
   }
   size_t live_orders() const { return live_.size(); }
+
+  // ---- state image (Raft snapshots) ----
+  // The L2 totals are the sums of the live orders' remaining quantities, so
+  // only the live orders and the last sequence number are stored.
+  void save(StateWriter& w) const {
+    std::vector<uint64_t> keys;
+    for (const auto& kv : live_) keys.push_back(kv.first);
+    std::sort(keys.begin(), keys.end());
+    w.put(last_seq_);
+    w.put<uint64_t>(keys.size());
+    for (uint64_t k : keys) {
+      const Live& l = live_.at(k);
+      w.put(k);
+      w.put(l.symbol);
+      w.put(l.side);
+      w.put(l.price);
+      w.put(l.remaining);
+      w.put(l.total);
+    }
+  }
+
+  bool load(StateReader& r) {
+    if (!live_.empty()) return false;
+    last_seq_ = r.get<SeqNo>();
+    for (uint64_t n = r.count(8 + 4 + 1 + 8 + 8 + 8); n > 0; --n) {
+      uint64_t k = r.get<uint64_t>();
+      Live l{};
+      l.symbol = r.get<SymbolId>();
+      l.side = r.get<Side>();
+      l.price = r.get<Price>();
+      l.remaining = r.get<Qty>();
+      l.total = r.get<Qty>();
+      l.valid = true;
+      if (!r.ok() || l.symbol >= books_.size()) return false;
+      live_[k] = l;
+      auto& m = l.side == Side::Buy ? books_[l.symbol].bids : books_[l.symbol].asks;
+      m[l.price] += l.remaining;
+    }
+    return r.ok();
+  }
 
  private:
   struct Live {

@@ -25,6 +25,7 @@ import platform
 import signal
 import socket
 import statistics
+import struct
 import subprocess
 import threading
 import time
@@ -35,7 +36,7 @@ import grpc
 from exchange_sdk.client import BUY, SELL, ExchangeClient
 from exchange_sdk.pb import exchange_pb2 as pb
 from exchange_sdk.pb import exchange_pb2_grpc as rpc
-from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter_messages
+from exchange_sdk.wire import ACCEPTED, EVT, R_DUPLICATE, REJECTED, iter_events, iter_messages
 
 
 def free_port() -> int:
@@ -53,9 +54,18 @@ def load_avg() -> float | None:
 class Group:
     """N replica processes of shard 0 with per-replica log dirs."""
 
-    def __init__(self, server: Path, n: int, symbols: int, root: Path, tick_ms: int, fsync: bool):
+    def __init__(
+        self,
+        server: Path,
+        n: int,
+        symbols: int,
+        root: Path,
+        tick_ms: int,
+        fsync: bool,
+        snapshot_every: int | None = None,
+    ):
         self.server, self.n, self.symbols, self.root = server, n, symbols, root
-        self.tick_ms, self.fsync = tick_ms, fsync
+        self.tick_ms, self.fsync, self.snapshot_every = tick_ms, fsync, snapshot_every
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
         self.procs: list[subprocess.Popen | None] = [None] * n
@@ -85,6 +95,8 @@ class Group:
         ]
         if self.fsync:
             cmd.append("--raft-fsync")
+        if self.snapshot_every is not None:
+            cmd += ["--snapshot-every", str(self.snapshot_every)]
         with open(d / "stderr.log", "ab") as err:
             self.procs[i] = subprocess.Popen(cmd, stderr=err)
 
@@ -165,6 +177,114 @@ class Submitter(threading.Thread):
         self._k = 0
 
     def run(self) -> None:
+        while not self.stop.is_set():
+            self._k += 1
+            sym = self._k % self.symbols
+            side = BUY if self._k % 2 else SELL
+            price = 100 + (self._k % 9) - 4
+            t0 = time.monotonic()
+            try:
+                evs = self.client.new(sym, side, 1, price)
+            except grpc.RpcError:
+                self.failed += 1
+                self._record(t0, False)
+                continue
+            if evs:
+                self.acked.append(evs[0].id1)
+                self.ok_times.append(time.monotonic())
+            self._record(t0, bool(evs))
+
+    def _record(self, t0: float, ok: bool) -> None:
+        # Appended in this order so a reader that sees n ends also sees n starts.
+        self.starts.append(t0)
+        self.oks.append(ok)
+        self.ends.append(time.monotonic())
+
+
+def log_base(d: Path) -> tuple[int, int]:
+    """(messages, events) before the first record of a replica's logs: nonzero only
+    after it installed a snapshot from the leader and started a new log segment."""
+    p = d / "logs.base"
+    if not p.is_file():
+        return (0, 0)
+    m, e = struct.unpack("<QQ", p.read_bytes()[:16])
+    return (m, e)
+
+
+def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
+    """Check the logs. The reference is the longest full-history input log; a replica
+    stopped while still catching up is reported as lagging, not as divergence, if its
+    log is a prefix. A replica that installed a snapshot holds a segment of the
+    history starting at its logs.base; that segment must match the reference there."""
+    bases = [log_base(root / f"r{i}") for i in range(n)]
+    inputs, events = [], []
+    for i in range(n):
+        d = root / f"r{i}"
+        inputs.append([m.order_id for m in iter_messages((d / "input.bin").read_bytes())])
+        events.append((d / "events.bin").read_bytes())
+    full = [i for i in range(n) if bases[i] == (0, 0)]
+    if not full:
+        raise SystemExit("no replica holds the full history (all installed snapshots)")
+    ref_i = max(full, key=lambda i: len(inputs[i]))
+    ref, ref_events = inputs[ref_i], events[ref_i]
+
+    def inside(i: int) -> bool:
+        bm, be = bases[i]
+        return (
+            ref[bm : bm + len(inputs[i])] == inputs[i]
+            and ref_events[be * EVT.size : be * EVT.size + len(events[i])] == events[i]
+        )
+
+    def complete(i: int) -> bool:
+        return inside(i) and bases[i][0] + len(inputs[i]) == len(ref)
+
+    lagging = [i for i in range(n) if bases[i][0] + len(inputs[i]) < len(ref)]
+    seen = set(ref)
+    lost = [a for a in acked if a not in seen]
+    # Duplicate *acceptance* is the real anomaly; a retried New that the engine
+    # rejects as DuplicateOrder is at-least-once delivery doing its job.
+    accepted: dict[int, int] = {}
+    dup_rejects = 0
+    for etype, aux, _res, _sym, _seq, id1, _id2, _px, _qty in iter_events(ref_events):
+        if etype == ACCEPTED:
+            accepted[id1] = accepted.get(id1, 0) + 1
+        elif etype == REJECTED and aux == R_DUPLICATE:
+            dup_rejects += 1
+    dup_accepts = sum(1 for v in accepted.values() if v > 1)
+    replayed = None
+    for i in full:  # a segment cannot be replayed without the state before it
+        d = root / f"r{i}"
+        if replay is not None and replay.is_file():
+            subprocess.run(
+                [
+                    str(replay),
+                    str(d / "input.bin"),
+                    "--symbols",
+                    str(symbols),
+                    "--out",
+                    str(d / "re.bin"),
+                ],
+                check=True,
+                capture_output=True,
+            )
+            ok = (d / "re.bin").read_bytes() == events[i]
+            replayed = ok if replayed is None else (replayed and ok)
+    return {
+        "applied_messages": len(ref),
+        "acknowledged": len(acked),
+        "lost_acknowledged": len(lost),
+        "retried_duplicate_rejects": dup_rejects,
+        "duplicate_accepts": dup_accepts,
+        "inputs_prefix_consistent": all(inside(i) for i in range(n)),
+        "inputs_identical_across_replicas": all(complete(i) for i in range(n)),
+        "lagging_replicas": lagging,
+        "events_identical_across_replicas": all(complete(i) for i in range(n)),
+        "partial_history_replicas": [i for i in range(n) if i not in full],
+        "logs_replay_identically": replayed,
+    }
+
+
+def run(self) -> None:
         while not self.stop.is_set():
             self._k += 1
             sym = self._k % self.symbols

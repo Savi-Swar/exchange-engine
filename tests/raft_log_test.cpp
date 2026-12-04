@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -109,6 +110,49 @@ TEST(RaftLog, BitFlipBeforeTheLastRecordIsCorruption) {
   append(path2, 1, "second");
   flip_byte(path2, 0);
   EXPECT_TRUE(raft::read_log(path2).corrupt);
+}
+
+TEST(RaftLog, CompactedLogStartsAtItsBaseAndKeepsAppending) {
+  auto path = tmp_log("raftlog_base.bin");
+  std::vector<raft::Entry> tail = {{3, 101, "x"}, {4, 102, ""}};
+  ASSERT_TRUE(raft::write_log(path, 100, 3, tail, false));
+  append(path, 4, "after");
+  auto r = raft::read_log(path);
+  EXPECT_EQ(r.base_index, 100u);
+  EXPECT_EQ(r.base_term, 3u);
+  ASSERT_EQ(r.entries.size(), 3u);
+  EXPECT_EQ(r.entries[0].index, 101u);
+  EXPECT_EQ(r.entries[2].index, 103u);
+  EXPECT_EQ(r.entries[2].payload, "after");
+  EXPECT_EQ(r.good_bytes, std::filesystem::file_size(path));
+  // Header only (everything compacted) and no header at all.
+  ASSERT_TRUE(raft::write_log(path, 7, 2, {}, false));
+  r = raft::read_log(path);
+  EXPECT_EQ(r.base_index, 7u);
+  EXPECT_TRUE(r.entries.empty());
+  ASSERT_TRUE(raft::write_log(path, 0, 0, tail, false));
+  r = raft::read_log(path);
+  EXPECT_EQ(r.base_index, 0u);
+  EXPECT_EQ(r.entries[0].index, 1u);
+}
+
+TEST(RaftLog, SnapshotFileRoundTripsAndRefusesDamage) {
+  auto path = tmp_log("raftsnap.bin");
+  EXPECT_FALSE(raft::read_snapshot(path).snapshot.has_value());
+  EXPECT_FALSE(raft::read_snapshot(path).corrupt);  // no file is not damage
+  raft::Snapshot s{42, 5, std::string("state\0image", 11)};
+  ASSERT_TRUE(raft::write_snapshot(path, s, false));
+  auto r = raft::read_snapshot(path);
+  ASSERT_TRUE(r.snapshot.has_value());
+  EXPECT_EQ(r.snapshot->index, 42u);
+  EXPECT_EQ(r.snapshot->term, 5u);
+  EXPECT_EQ(r.snapshot->data, s.data);
+  const auto size = std::filesystem::file_size(path);
+  flip_byte(path, size - 3);  // inside the data
+  EXPECT_TRUE(raft::read_snapshot(path).corrupt);
+  ASSERT_TRUE(raft::write_snapshot(path, s, false));
+  std::filesystem::resize_file(path, size - 1);
+  EXPECT_TRUE(raft::read_snapshot(path).corrupt);
 }
 
 TEST(RaftLog, Crc32cKnownAnswer) {

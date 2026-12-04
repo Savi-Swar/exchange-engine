@@ -10,6 +10,7 @@
 // max_open_orders per account.
 #pragma once
 
+#include <algorithm>
 #include <cstdlib>
 #include <unordered_map>
 #include <vector>
@@ -53,6 +54,79 @@ class RiskEngine {
   const AccountState* account(AccountId a) const {
     auto it = accounts_.find(a);
     return it == accounts_.end() ? nullptr : &it->second;
+  }
+
+  // ---- state image (Raft snapshots): books, positions, live orders ----
+  // Per-account limits are configuration, not state, and are not included.
+  void save(StateWriter& w) {
+    w.put<uint64_t>(symbols_);
+    for (size_t s = 0; s < symbols_; ++s) save_book(engine_.book(static_cast<SymbolId>(s)), w);
+    std::vector<AccountId> accts;
+    for (const auto& kv : accounts_) accts.push_back(kv.first);
+    std::sort(accts.begin(), accts.end());
+    w.put<uint64_t>(accts.size());
+    for (AccountId a : accts) {
+      const AccountState& s = accounts_.at(a);
+      w.put(a);
+      for (size_t i = 0; i < symbols_; ++i) {
+        w.put(s.position[i]);
+        w.put(s.open_buy[i]);
+        w.put(s.open_sell[i]);
+      }
+      w.put(s.open_orders);
+    }
+    std::vector<uint64_t> keys;
+    for (const auto& kv : live_) keys.push_back(kv.first);
+    std::sort(keys.begin(), keys.end());
+    w.put<uint64_t>(keys.size());
+    for (uint64_t k : keys) {
+      const Live& o = live_.at(k);
+      w.put(k);
+      w.put(o.account);
+      w.put(o.symbol);
+      w.put(o.side);
+      w.put(o.price);
+      w.put(o.remaining);
+    }
+    keys.clear();
+    for (const auto& kv : filled_) keys.push_back(kv.first);
+    std::sort(keys.begin(), keys.end());
+    w.put<uint64_t>(keys.size());
+    for (uint64_t k : keys) {
+      w.put(k);
+      w.put(filled_.at(k));
+    }
+  }
+
+  // Only on a freshly constructed engine with the same symbol count.
+  bool load(StateReader& r) {
+    if (r.get<uint64_t>() != symbols_ || !accounts_.empty() || !live_.empty()) return false;
+    for (size_t s = 0; s < symbols_; ++s)
+      if (!load_book(engine_.book(static_cast<SymbolId>(s)), r)) return false;
+    for (uint64_t n = r.count(4 + 24 * symbols_ + 4); n > 0; --n) {
+      AccountState& s = state(r.get<AccountId>());
+      for (size_t i = 0; i < symbols_; ++i) {
+        s.position[i] = r.get<Qty>();
+        s.open_buy[i] = r.get<Qty>();
+        s.open_sell[i] = r.get<Qty>();
+      }
+      s.open_orders = r.get<uint32_t>();
+    }
+    for (uint64_t n = r.count(8 + 4 + 4 + 1 + 8 + 8); n > 0; --n) {
+      uint64_t k = r.get<uint64_t>();
+      Live o{};
+      o.account = r.get<AccountId>();
+      o.symbol = r.get<SymbolId>();
+      o.side = r.get<Side>();
+      o.price = r.get<Price>();
+      o.remaining = r.get<Qty>();
+      live_[k] = o;
+    }
+    for (uint64_t n = r.count(16); n > 0; --n) {
+      uint64_t k = r.get<uint64_t>();
+      filled_[k] = r.get<Qty>();
+    }
+    return r.ok();
   }
 
   void apply(const Message& m, EventSink& out) {

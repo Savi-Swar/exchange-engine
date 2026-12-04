@@ -11,6 +11,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -29,6 +30,11 @@ struct Params {
   // Each node compacts its log into a snapshot every this many applied entries
   // (0 = never). The snapshot is the applied (index, payload) list, serialized.
   size_t snapshot_every = 0;
+  // Zones: zone[i] is node i's zone (empty = one zone). A message between zones
+  // takes cross_min..cross_max extra ticks on top of min_delay..max_delay.
+  std::vector<int> zone;
+  uint32_t cross_min = 0;
+  uint32_t cross_max = 0;
 };
 
 class Sim {
@@ -90,12 +96,13 @@ class Sim {
   void set_drop(double p) { p_.drop_prob = p; }
 
   // Propose through the current leader; returns false if there is none.
-  bool propose(const std::string& payload) {
+  bool propose(const std::string& payload) { return propose_index(payload).has_value(); }
+  std::optional<raft::Index> propose_index(const std::string& payload) {
     int l = leader();
-    if (l < 0) return false;
-    bool ok = nodes_[static_cast<size_t>(l)]->propose(payload).has_value();
-    if (ok) proposed_.push_back(payload);
-    return ok;
+    if (l < 0) return std::nullopt;
+    auto idx = nodes_[static_cast<size_t>(l)]->propose(payload);
+    if (idx) proposed_.push_back(payload);
+    return idx;
   }
 
   void step(size_t ticks = 1) {
@@ -156,6 +163,8 @@ class Sim {
       for (raft::Message& m : nodes_[i]->take_outbound()) {
         if (p_.drop_prob > 0 && (rnd() % 10000) < static_cast<uint64_t>(p_.drop_prob * 10000)) continue;
         uint32_t d = p_.min_delay + static_cast<uint32_t>(rnd() % (p_.max_delay - p_.min_delay + 1));
+        if (!p_.zone.empty() && p_.zone[i] != p_.zone[m.to])
+          d += p_.cross_min + static_cast<uint32_t>(rnd() % (p_.cross_max - p_.cross_min + 1));
         net_.push_back(Packet{tick_ + d, std::move(m)});
       }
       if (auto snap = nodes_[i]->take_snapshot()) {
@@ -245,12 +254,21 @@ class Sim {
         violate("two leaders in term " + std::to_string(t));
       leader_of_term_[t] = i;
     }
-    // State machine safety and leader completeness.
-    const auto& ref = longest_applied();
+    // State machine safety: the first value applied at an index anywhere is
+    // canonical, and every node must apply exactly that value there. Checked
+    // incrementally (each applied entry once), which is as strict as comparing
+    // every node with the longest sequence on every tick.
     for (size_t i = 0; i < nodes_.size(); ++i) {
       const auto& a = applied_[i];
-      for (size_t k = 0; k < a.size(); ++k)
-        if (a[k] != ref[k]) violate("node " + std::to_string(i) + " diverges at index " + std::to_string(k + 1));
+      size_t& done = checked_[i];
+      if (done > a.size()) done = a.size();  // shrinking is reported below
+      for (size_t k = done; k < a.size(); ++k) {
+        if (k == canonical_.size())
+          canonical_.push_back(a[k]);
+        else if (a[k] != canonical_[k])
+          violate("node " + std::to_string(i) + " diverges at index " + std::to_string(k + 1));
+      }
+      done = a.size();
       // Nothing once applied may be lost: a node's applied list never shrinks.
       if (a.size() < applied_high_[i]) violate("node " + std::to_string(i) + " lost applied entries");
       applied_high_[i] = std::max(applied_high_[i], a.size());
@@ -277,6 +295,8 @@ class Sim {
   std::vector<std::string> proposed_;
   std::map<raft::Term, size_t> leader_of_term_;
   std::map<size_t, size_t> applied_high_;
+  std::map<size_t, size_t> checked_;
+  std::vector<std::string> canonical_;
   size_t violations_ = 0;
   std::string first_violation_;
 };

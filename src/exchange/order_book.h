@@ -19,6 +19,7 @@
 #include "exchange/event_sink.h"
 #include "exchange/id_map.h"
 #include "exchange/levels.h"
+#include "exchange/state_io.h"
 #include "exchange/types.h"
 
 namespace exchange {
@@ -74,6 +75,46 @@ class OrderBook {
   const Order* find(OrderId id) const {
     uint32_t s = ids_.find(id);
     return s == IdMap::kNotFound ? nullptr : &pool_[s];
+  }
+
+  // ---- state image (Raft snapshots) ----
+  // Every resting order: bids then asks, by price, each level in queue order.
+  // restore_resting() on an empty book rebuilds the same queues, so matching
+  // after a restore is identical to matching on the original book.
+  std::vector<Order> resting() {
+    std::vector<std::pair<uint8_t, Price>> keys;
+    for (size_t s = 0; s < pool_.size(); ++s)
+      if (!is_free(static_cast<uint32_t>(s)))
+        keys.emplace_back(static_cast<uint8_t>(pool_[s].side), pool_[s].price);
+    std::sort(keys.begin(), keys.end());
+    keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+    std::vector<Order> out;
+    out.reserve(ids_.size());
+    for (auto [side, price] : keys) {
+      Level& lvl = levels(static_cast<Side>(side)).get_or_create(price);
+      for (uint32_t s = lvl.head; s != kNil; s = pool_[s].next) out.push_back(pool_[s]);
+    }
+    return out;
+  }
+
+  bool restore_resting(const std::vector<Order>& orders) {
+    if (ids_.size() != 0) return false;
+    EventSink unused;
+    for (const Order& r : orders) {
+      if (r.id == 0 || r.remaining <= 0 || r.filled < 0 || ids_.find(r.id) != IdMap::kNotFound ||
+          r.price <= 0 || !levels(r.side).in_band(r.price))
+        return false;
+      uint32_t s = alloc();
+      Order& o = pool_[s];
+      o.id = r.id;
+      o.price = r.price;
+      o.remaining = r.remaining;
+      o.filled = r.filled;
+      o.account = r.account;
+      o.side = r.side;
+      rest(s, unused);
+    }
+    return check_invariants();
   }
 
   // Walks every level and order; returns false on any broken invariant.
@@ -316,5 +357,35 @@ class OrderBook {
 
 using MapBook = OrderBook<MapLevels>;
 using FastBook = OrderBook<ArrayLevels>;
+
+template <class Book>
+void save_book(Book& b, StateWriter& w) {
+  const std::vector<Order> v = b.resting();
+  w.put<uint64_t>(v.size());
+  for (const Order& o : v) {
+    w.put(o.id);
+    w.put(o.side);
+    w.put(o.price);
+    w.put(o.remaining);
+    w.put(o.filled);
+    w.put(o.account);
+  }
+}
+
+template <class Book>
+bool load_book(Book& b, StateReader& r) {
+  const uint64_t n = r.count(8 + 1 + 8 + 8 + 8 + 4);
+  std::vector<Order> v(static_cast<size_t>(n));
+  for (Order& o : v) {
+    o.id = r.get<OrderId>();
+    o.side = r.get<Side>();
+    o.price = r.get<Price>();
+    o.remaining = r.get<Qty>();
+    o.filled = r.get<Qty>();
+    o.account = r.get<AccountId>();
+    if (static_cast<uint8_t>(o.side) > 1) return false;
+  }
+  return r.ok() && b.restore_resting(v);
+}
 
 }  // namespace exchange

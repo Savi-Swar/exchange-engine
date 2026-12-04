@@ -50,6 +50,7 @@ gate() {  # determinism gate: byte-identical event log vs the committed hash
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 BUILD=build gate fast map
+./build/tests/raft_zone_study --failures 50 --json "$tmp/zones.json" >/dev/null && echo "zone study ok"
 
 if [ "$python" = 1 ]; then
   echo "== python: tools and sdk (ruff + pytest)"
@@ -67,6 +68,13 @@ if [ "$smoke" = 1 ]; then
   ./build/src/replay/replay "$tmp/shard0/input.bin" --symbols 2 --out "$tmp/replayed.bin" >/dev/null
   cmp "$tmp/shard0/events.bin" "$tmp/replayed.bin"
   echo "event log reproduced by replay"
+  mkdir -p "$tmp/mdf"
+  ./build/src/server/exchange_server --port 50971 --shards 1 --symbols 4 --log-dir "$tmp/mdf" 2>/dev/null &
+  srv=$!
+  sleep 1
+  ./build/src/server/md_fanout --target 127.0.0.1:50971 --subscribers 50 --channels 5 --rate 500 --seconds 3 --json "$tmp/mdf.json" >/dev/null
+  kill -TERM "$srv"; wait "$srv" || true
+  echo "md fan-out ok"
   (cd sdk/python \
     && uv run compete --build ../../build --shards 2 --symbols 4 --bots 6 --seconds 5 --out "$tmp/compete.json" >/dev/null \
     && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['logs_replayed_identically'] and not d['md_dropped'] and d['trades'] > 0 and not d['self_report_mismatches'] and not d['fill_mismatches'] and d['drop_copy_ready'] and d['drop_copy_drained'], d; print('compete ok')" "$tmp/compete.json" \

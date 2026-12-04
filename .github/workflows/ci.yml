@@ -23,6 +23,8 @@ jobs:
 
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
+      - name: Cross-zone failover study, CI size (simulated time; safety must hold)
+        run: ./build/tests/raft_zone_study --failures 50 --json /tmp/zones.json
 
       - name: Determinism gate (byte-identical event log vs committed hash)
         run: |
@@ -111,6 +113,14 @@ jobs:
           ./build/src/replay/replay /tmp/shard0/input.bin --symbols 2 --out /tmp/replayed.bin >/dev/null
           cmp /tmp/shard0/events.bin /tmp/replayed.bin && echo "event log reproduced by replay"
           cat /tmp/lg.json
+      - name: Market data fan-out smoke (50 subscribers, every update delivered, no drops)
+        run: |
+          mkdir -p /tmp/mdf
+          ./build/src/server/exchange_server --port 50071 --shards 1 --symbols 4 --log-dir /tmp/mdf &
+          sleep 1
+          ./build/src/server/md_fanout --target 127.0.0.1:50071 --subscribers 50 --channels 5 --rate 500 --seconds 3 --json /tmp/mdf.json
+          kill -TERM %1; wait
+          cat /tmp/mdf.json
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true

@@ -68,6 +68,11 @@ message InfoResponse {
   string leader = 9;      // host:port of the current leader if known
   uint64 term = 10;
   uint64 commit_index = 11;
+  uint64 snapshot_index = 12;       // last entry covered by this replica's snapshot
+  uint64 snapshots_taken = 13;      // compactions since start
+  uint64 snapshots_installed = 14;  // state images received from a leader since start
+  uint64 snapshot_max_us = 15;      // longest time spent serializing one image (engine paused)
+  uint64 snapshot_bytes = 16;       // size of the last image taken or installed
 }
 
 message MarketDataRequest {
@@ -124,6 +129,7 @@ message RaftMessage {
   repeated RaftEntry entries = 11;
   uint64 match_index = 12;
   uint64 hint_index = 13;
+  bytes snapshot = 14;  // InstallSnapshot: the state image (prev_log_index/term = its last entry)
 }
 
 message RaftAck {}

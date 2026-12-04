@@ -6,12 +6,16 @@
 // replaces the planned lock-free ring until the ring is measured to matter.
 // The admitted input sequence and the event log are appended to files under
 // --log-dir, so `replay <log-dir>/input.bin` must reproduce events.bin exactly.
+// A replica that installed a Raft snapshot from its leader holds only the
+// history after it: <log-dir>/logs.base then records how many messages and
+// events came before the first record (absent = 0, the whole history).
 //
 //   exchange_server [--port 50051] [--shard 0] [--shards 1] [--symbols 1]
 //                   [--log-dir DIR] [--book fast|map]
 #include <grpcpp/ext/proto_server_reflection_plugin.h>
 #include <grpcpp/grpcpp.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -26,6 +30,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "exchange.grpc.pb.h"
 #include "exchange/engine.h"
@@ -60,6 +67,7 @@ struct Args {
   uint32_t replica_id = 0;
   int raft_tick_ms = 5;
   bool raft_fsync = false;
+  uint64_t snapshot_every = 100000;  // Raft log entries between state images (0 = never)
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -67,7 +75,8 @@ struct Args {
   std::fprintf(stderr,
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT]\n"
-               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync]]\n");
+               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync] "
+               "[--snapshot-every N]]\n");
   std::exit(2);
 }
 
@@ -118,6 +127,8 @@ Args parse(int argc, char** argv) {
       a.raft_tick_ms = std::atoi(next().c_str());
     else if (s == "--raft-fsync")
       a.raft_fsync = true;
+    else if (s == "--snapshot-every")
+      a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
     else
       usage();
   }
@@ -153,10 +164,45 @@ void to_proto(const Event& e, xv1::Event* out) {
 
 class Logs {
  public:
-  explicit Logs(const std::string& dir) {
-    if (dir.empty()) return;
-    input_ = std::fopen((dir + "/input.bin").c_str(), "wb");
-    events_ = std::fopen((dir + "/events.bin").c_str(), "wb");
+  explicit Logs(const std::string& dir) : dir_(dir) {}
+  ~Logs() { close(); }
+
+  // Continue the history from a state with `msgs` messages and `evs` events
+  // behind it. If the files on disk hold that much history, keep exactly that
+  // prefix (a restart from this replica's own snapshot); otherwise start a new
+  // segment and record its base (a snapshot installed from the leader, whose
+  // history this replica never saw). (0, 0) is a fresh start.
+  void open_at(uint64_t msgs, uint64_t evs) {
+    if (dir_.empty()) return;
+    close();
+    const std::string in = dir_ + "/input.bin", out = dir_ + "/events.bin", base = dir_ + "/logs.base";
+    uint64_t bm = 0, be = 0;
+    if (FILE* f = std::fopen(base.c_str(), "rb")) {
+      if (std::fread(&bm, sizeof bm, 1, f) != 1 || std::fread(&be, sizeof be, 1, f) != 1) bm = be = 0;
+      std::fclose(f);
+    }
+    const bool keep = (msgs != 0 || evs != 0) && msgs >= bm && evs >= be &&
+                      file_size(in) >= (msgs - bm) * sizeof(Message) &&
+                      file_size(out) >= (evs - be) * sizeof(Event);
+    if (keep) {
+      if (::truncate(in.c_str(), static_cast<off_t>((msgs - bm) * sizeof(Message))) != 0 ||
+          ::truncate(out.c_str(), static_cast<off_t>((evs - be) * sizeof(Event))) != 0) {
+        std::perror("truncate logs");
+        std::exit(1);
+      }
+      input_ = std::fopen(in.c_str(), "ab");
+      events_ = std::fopen(out.c_str(), "ab");
+    } else {
+      input_ = std::fopen(in.c_str(), "wb");
+      events_ = std::fopen(out.c_str(), "wb");
+      if (msgs == 0 && evs == 0) {
+        std::remove(base.c_str());
+      } else if (FILE* f = std::fopen(base.c_str(), "wb")) {
+        std::fwrite(&msgs, sizeof msgs, 1, f);
+        std::fwrite(&evs, sizeof evs, 1, f);
+        std::fclose(f);
+      }
+    }
     if (!input_ || !events_) {
       std::perror("log-dir");
       std::exit(1);
@@ -164,12 +210,10 @@ class Logs {
     std::setvbuf(input_, nullptr, _IOFBF, 1 << 20);
     std::setvbuf(events_, nullptr, _IOFBF, 1 << 20);
   }
-  ~Logs() {
-    if (input_) std::fclose(input_);
-    if (events_) std::fclose(events_);
-  }
+
   void write(const Message& m, const Event* ev, size_t n) {
-    if (!input_) return;
+    if (dir_.empty()) return;
+    if (!input_) open_at(0, 0);
     std::fwrite(&m, sizeof m, 1, input_);
     std::fwrite(ev, sizeof(Event), n, events_);
   }
@@ -179,6 +223,17 @@ class Logs {
   }
 
  private:
+  static uint64_t file_size(const std::string& p) {
+    struct stat st {};
+    return ::stat(p.c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_size) : 0;
+  }
+  void close() {
+    if (input_) std::fclose(input_);
+    if (events_) std::fclose(events_);
+    input_ = events_ = nullptr;
+  }
+
+  std::string dir_;
   FILE* input_ = nullptr;
   FILE* events_ = nullptr;
 };
@@ -219,6 +274,8 @@ class Service final : public xv1::Exchange::Service {
  public:
   Service(const Args& a)
       : args_(a), engine_(a.symbols, a.risk), logs_(a.log_dir), md_(a.symbols), own_(a.symbols) {
+    // A replica may restore a snapshot before its first entry; it opens its logs then.
+    if (!a.replicated()) logs_.open_at(0, 0);
     if (!a.md_udp.empty()) {
       auto c = a.md_udp.find(':');
       if (c != std::string::npos)
@@ -255,6 +312,96 @@ class Service final : public xv1::Exchange::Service {
     out.assign(sink_.events.begin(), sink_.events.end());
   }
 
+  // ---- Raft snapshots: the whole state machine as one image ----
+  // Taken on the Raft loop thread after an entry is applied, so it is exactly
+  // the state after that entry. Holds the engine mutex while it serializes.
+  static constexpr uint64_t kImageMagic = 0x3147414D49584545ull;  // "EEXIMAG1"
+
+  std::string snapshot() {
+    std::lock_guard<std::mutex> g(mu_);
+    logs_.flush();  // a restart from this image keeps the log prefix it covers
+    StateWriter w;
+    w.put(kImageMagic);
+    w.put(args_.shard);
+    w.put(args_.shards);
+    w.put(args_.symbols);
+    engine_.save(w);
+    md_.save(w);
+    w.put(sink_.next_seq() - 1);
+    w.put(messages_);
+    w.put(events_);
+    for (const auto& own : own_) {
+      std::vector<OrderId> ids;
+      for (const auto& kv : own) ids.push_back(kv.first);
+      std::sort(ids.begin(), ids.end());
+      w.put<uint64_t>(ids.size());
+      for (OrderId id : ids) {
+        const Own& o = own.at(id);
+        w.put(id);
+        w.put(o.account);
+        w.put(o.total);
+        w.put(o.filled);
+      }
+    }
+    return w.take();
+  }
+
+  // Replaces the state machine with an image (on restart, or when the leader
+  // sends one because the entries this replica needs were compacted away).
+  // Builds the new state aside and swaps it in only if the whole image parses.
+  bool restore(const std::string& image) {
+    StateReader r(image);
+    if (r.get<uint64_t>() != kImageMagic || r.get<uint32_t>() != args_.shard ||
+        r.get<uint32_t>() != args_.shards || r.get<uint32_t>() != args_.symbols)
+      return false;
+    RiskEngine<Eng> engine(args_.symbols, args_.risk);
+    MarketDataBuilder md(args_.symbols);
+    if (!engine.load(r) || !md.load(r)) return false;
+    const SeqNo seq = r.get<SeqNo>();
+    const uint64_t messages = r.get<uint64_t>(), events = r.get<uint64_t>();
+    std::vector<std::unordered_map<OrderId, Own>> own(args_.symbols);
+    for (auto& m : own)
+      for (uint64_t n = r.count(8 + 4 + 8 + 8); n > 0; --n) {
+        OrderId id = r.get<OrderId>();
+        Own o{};
+        o.account = r.get<AccountId>();
+        o.total = r.get<Qty>();
+        o.filled = r.get<Qty>();
+        m[id] = o;
+      }
+    if (!r.ok() || !r.done()) return false;
+    std::lock_guard<std::mutex> g(mu_);
+    engine_ = std::move(engine);
+    md_ = std::move(md);
+    own_ = std::move(own);
+    sink_ = EventSink{};
+    sink_.set_last_seq(seq);
+    messages_ = messages;
+    events_ = events;
+    logs_.open_at(messages, events);
+    // Streams that were following the old state would see it jump: end them
+    // with the dropped flag so clients resubscribe (and get a fresh snapshot).
+    {
+      std::lock_guard<std::mutex> lk(subs_mu_);
+      for (auto& sub : subs_) {
+        std::lock_guard<std::mutex> l2(sub->mu);
+        sub->dropped = true;
+        sub->queue.clear();
+        sub->cv.notify_one();
+      }
+    }
+    {
+      std::lock_guard<std::mutex> lk(exec_subs_mu_);
+      for (auto& sub : exec_subs_) {
+        std::lock_guard<std::mutex> l2(sub->mu);
+        sub->dropped = true;
+        sub->queue.clear();
+        sub->cv.notify_one();
+      }
+    }
+    return true;
+  }
+
   grpc::Status Info(grpc::ServerContext*, const xv1::InfoRequest*, xv1::InfoResponse* r) override {
     std::lock_guard<std::mutex> g(mu_);
     r->set_shard(args_.shard);
@@ -273,6 +420,11 @@ class Service final : public xv1::Exchange::Service {
       r->set_leader(host_->leader_address());
       r->set_term(host_->term());
       r->set_commit_index(host_->commit_index());
+      r->set_snapshot_index(host_->snapshot_index());
+      r->set_snapshots_taken(host_->snapshots_taken());
+      r->set_snapshots_installed(host_->snapshots_installed());
+      r->set_snapshot_max_us(host_->snapshot_max_us());
+      r->set_snapshot_bytes(host_->snapshot_bytes());
     } else {
       r->set_role("standalone");
     }
@@ -574,9 +726,11 @@ int serve(const Args& a) {
     rc.tick_ms = a.raft_tick_ms;
     rc.dir = a.log_dir;
     rc.fsync = a.raft_fsync;
-    host = std::make_unique<RaftHost>(rc, [&service](const Message& m, std::vector<Event>& out) {
-      service.apply_committed(m, out);
-    });
+    rc.snapshot_every = a.snapshot_every;
+    host = std::make_unique<RaftHost>(
+        rc, [&service](const Message& m, std::vector<Event>& out) { service.apply_committed(m, out); },
+        [&service] { return service.snapshot(); },
+        [&service](const std::string& image) { return service.restore(image); });
     service.attach(host.get());
     raft_service = std::make_unique<RaftService>(host.get());
   }
@@ -587,6 +741,7 @@ int serve(const Args& a) {
   b.AddListeningPort(addr, grpc::InsecureServerCredentials());
   b.RegisterService(&service);
   if (raft_service) b.RegisterService(raft_service.get());
+  b.SetMaxReceiveMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
   std::unique_ptr<grpc::Server> server(b.BuildAndStart());
   if (!server) {
     std::fprintf(stderr, "failed to bind %s\n", addr.c_str());
