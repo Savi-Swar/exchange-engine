@@ -121,4 +121,84 @@ TEST(RaftHostClock, StallDropsMissedTicks) {
   EXPECT_GT(clock.next_tick(), t + 100ms);
 }
 
+// Node 0 of {0, 1, 2} wins an election at term 1 (pre-vote, then vote, from 1).
+void elect(raft::Node& n) {
+  const raft::Config cfg;
+  bool asked = false;
+  for (uint32_t i = 0; i <= cfg.election_timeout_max && !asked; ++i) {
+    n.tick();
+    for (const auto& m : n.take_outbound()) asked |= m.type == MsgType::PreVote;
+  }
+  ASSERT_TRUE(asked);
+  Message r;
+  r.type = MsgType::PreVoteResp;
+  r.from = 1;
+  r.to = 0;
+  r.term = n.term() + 1;
+  r.ok = true;
+  n.handle(r);
+  r.type = MsgType::RequestVoteResp;
+  r.term = n.term();
+  n.handle(r);
+  ASSERT_EQ(n.role(), raft::Role::Leader);
+  (void)n.take_outbound();
+}
+
+bool heartbeat_sent(raft::Node& n) {
+  bool to1 = false, to2 = false;
+  for (const auto& m : n.take_outbound()) {
+    if (m.type != MsgType::AppendEntries) continue;
+    to1 |= m.to == 1;
+    to2 |= m.to == 2;
+  }
+  return to1 && to2;
+}
+
+// The followers' clocks ran through the leader's stall, so the leader owes
+// them a heartbeat on its first pass after it, not heartbeat_interval passes later.
+TEST(RaftHostClock, StalledLeaderHeartbeatsInFirstPassAfterStall) {
+  for (auto stall : {60ms, 150ms, 1000ms}) {
+    SCOPED_TRACE(stall.count());
+    raft::Node l(0, {1, 2}, raft::Config{}, 7);
+    elect(l);
+    auto t = HostClock::Clock::now();
+    HostClock clock(t, kTick);
+    std::vector<Message> in;
+    clock.pass(l, in, t);
+    EXPECT_FALSE(heartbeat_sent(l));
+    clock.pass(l, in, t + stall);
+    EXPECT_TRUE(heartbeat_sent(l)) << "no heartbeat on the first pass after a " << stall.count()
+                                   << " ms stall";
+  }
+}
+
+// A leader whose loop only wakes every k ticks (background QoS stretching its
+// waits) must keep heartbeating on wall time: the gap between heartbeats stays
+// within max(k, heartbeat_interval) ticks and below the followers' minimum
+// election timeout, so they never campaign against it.
+TEST(RaftHostClock, LateLeaderKeepsWallClockHeartbeatCadence) {
+  const raft::Config cfg;
+  for (uint32_t k : {1u, 2u, 3u, 4u}) {
+    SCOPED_TRACE(k);
+    raft::Node l(0, {1, 2}, cfg, 7);
+    elect(l);
+    const auto t0 = HostClock::Clock::now();
+    HostClock clock(t0, kTick);
+    std::vector<Message> in;
+    auto last = t0;
+    std::chrono::nanoseconds widest{0};
+    for (auto t = t0 + k * kTick; t < t0 + 120 * kTick; t += k * kTick) {
+      clock.pass(l, in, t);
+      if (heartbeat_sent(l)) {
+        widest = std::max<std::chrono::nanoseconds>(widest, t - last);
+        last = t;
+      }
+    }
+    const auto ticks = widest / kTick;
+    EXPECT_LE(ticks, std::max<int64_t>(k, cfg.heartbeat_interval))
+        << "widest heartbeat gap " << ticks << " ticks";
+    EXPECT_LT(ticks, static_cast<int64_t>(cfg.election_timeout_min));
+  }
+}
+
 }  // namespace
