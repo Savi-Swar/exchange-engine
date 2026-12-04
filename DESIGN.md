@@ -387,7 +387,18 @@ Decisions:
   only while its order is live, so a re-send after PendingNew is rejected
   (103=6). Limits: the gateway does not retry, because the engine's
   duplicate-id check covers only resting orders, so a retry of an order that
-  had filled or was an IOC would enter a second one; an order the shard never
+  had filled or was an IOC would enter a second one; while an order is
+  PendingNew and unresolved, a cancel or replace of it is refused with
+  OrderCancelReject 39=A without reaching the shard (sent on, it could arrive
+  before the order, come back UnknownOrder and be reported as filled while the
+  order then went live; `pending_refusals`), and the client retries once the
+  outcome arrives; a ClOrdID stays used after any reject, including "shard
+  unavailable", so re-sending one gets 103=6 (clients must take a new ClOrdID,
+  as FIX expects), and the per-session set of used ClOrdIDs grows for the life
+  of the session (one string per order sent; the throttle bounds the rate, the
+  slow-consumer cap does not cover it); each new order now takes the reader
+  lock twice (watch set insert and erase), and its cost on order latency has
+  not been measured; an order the shard never
   receives stays PendingNew (exit stats `pending_unresolved`) until a status
   query exists; a cancel or replace whose `Submit` times out is still
   reported as rejected. `tests/test_fix_gateway_ambiguous.py` delays one

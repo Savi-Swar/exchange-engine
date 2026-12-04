@@ -559,6 +559,8 @@ class Service final : public xv1::Exchange::Service {
     Message m = to_message(req);
     // Test hook: a new order of this qty is applied this many ms late, after a client
     // deadline shorter than that has passed (the gateway's ambiguous-outcome test).
+    // Read once at startup and inert unless both variables are set; never set them on
+    // a server that takes real flow, since every matching order would be delayed.
     static const long test_delay_ms = [] {
       const char* v = std::getenv("EXCHANGE_TEST_SUBMIT_DELAY_MS");
       return v ? std::atol(v) : 0L;

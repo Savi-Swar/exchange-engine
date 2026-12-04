@@ -359,7 +359,7 @@ class Gateway {
                 "\"rpc_errors\": %llu, \"drop_copy_fills\": %llu, \"drop_copy_reconnects\": %llu, "
                 "\"drop_copy_sync_timeouts\": %llu, \"throttle_rejects\": %llu, \"slow_consumer_closes\": %llu, "
                 "\"ambiguous_submits\": %llu, \"pending_resolved\": %llu, \"pending_unresolved\": %llu, "
-                "\"pending_dropped\": %llu}\n",
+                "\"pending_dropped\": %llu, \"pending_refusals\": %llu}\n",
                 static_cast<unsigned long long>(sessions_total_), static_cast<unsigned long long>(orders_total_),
                 static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(cancel_rejects_),
                 static_cast<unsigned long long>(rpc_errors_), static_cast<unsigned long long>(drop_copy_fills_),
@@ -371,7 +371,8 @@ class Gateway {
                 static_cast<unsigned long long>(pending_resolved_),
                 static_cast<unsigned long long>(std::count_if(pending_.begin(), pending_.end(),
                                                               [](const auto& p) { return !p.second.seen; })),
-                static_cast<unsigned long long>(pending_dropped_));
+                static_cast<unsigned long long>(pending_dropped_),
+                static_cast<unsigned long long>(pending_refusals_));
     return 0;
   }
 
@@ -669,6 +670,19 @@ class Gateway {
     dispatch(resp, MsgKind::New, &in, &c, m);
   }
 
+  // A PendingNew order the shard may not have yet: a cancel or replace sent now could
+  // reach it first and be refused as an unknown order (which the reject path reports
+  // as filled) while the order then goes live. Refuse it here instead; the client
+  // retries once the order's outcome arrives.
+  bool pending_new(OrderId id) const {
+    auto p = pending_.find(id);
+    return p != pending_.end() && !p->second.seen;
+  }
+  void reject_pending(Conn& c, const fix::Message& in, char response_to, OrderId id) {
+    ++pending_refusals_;
+    cancel_reject(c, in, response_to, 99, "order is pending new; retry after its outcome", std::to_string(id), 'A');
+  }
+
   void on_cancel(Conn& c, const fix::Message& in) {
     std::string orig = std::string(in.get_or(tag::OrigClOrdID));
     auto it = c.cl_to_id.find(orig);
@@ -676,6 +690,7 @@ class Gateway {
     OrderId id = it->second;
     auto rit = orders_.find(id);
     if (rit == orders_.end()) return cancel_reject(c, in, '1', 1, "unknown order");
+    if (pending_new(id)) return reject_pending(c, in, '1', id);
     Message m{};
     m.kind = MsgKind::Cancel;
     m.symbol = rit->second.symbol;
@@ -695,6 +710,7 @@ class Gateway {
     OrderId old_id = it->second;
     auto rit = orders_.find(old_id);
     if (rit == orders_.end()) return cancel_reject(c, in, '2', 1, "unknown order");
+    if (pending_new(old_id)) return reject_pending(c, in, '2', old_id);
     const OrderRec& old = rit->second;
     auto qty = in.get_int(tag::OrderQty);
     auto price = in.get_int(tag::Price);
@@ -1049,7 +1065,7 @@ class Gateway {
     bool seen = false;  // the drop copy has delivered one of its events
   };
   std::unordered_map<OrderId, Pending> pending_;
-  uint64_t ambiguous_submits_ = 0, pending_resolved_ = 0, pending_dropped_ = 0;
+  uint64_t ambiguous_submits_ = 0, pending_resolved_ = 0, pending_dropped_ = 0, pending_refusals_ = 0;
   size_t subscribed_ = 0;
   int wake_fd_ = -1;
   std::atomic<bool> stop_readers_{false};

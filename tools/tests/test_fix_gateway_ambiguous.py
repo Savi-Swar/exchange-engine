@@ -33,7 +33,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 DEADLINE_MS, DELAY_MS, SLOW_QTY = 200, 700, 7  # only qty-7 orders are slow
-ACCEPTED, REJECTED, TRADE = 0, 1, 2
+ACCEPTED, REJECTED, TRADE, CANCELLED = 0, 1, 2, 3
 Ev = namedtuple("Ev", "type aux reserved symbol seq id1 id2 price qty")
 
 
@@ -149,3 +149,33 @@ def test_an_order_on_time_is_not_pending(tmp_path):
                 p.kill()
     assert got == [("8", "0", "0")], got
     assert stats["ambiguous_submits"] == 0, stats
+
+
+def test_a_cancel_or_replace_of_a_pending_new_order_is_refused_until_it_resolves(tmp_path):
+    # Found by the verifier: a cancel sent at once reached the shard before the late
+    # order, came back UnknownOrder and was reported as 39=2 (filled); the order then
+    # went live. The gateway now refuses it with 39=A without sending it to the shard.
+    s, gw, gp, logdir = start(tmp_path)
+    try:
+        a = FixClient("127.0.0.1", gp, sender="PENDCXL", timeout=5)
+        a.logon(reset=True)
+        a.new_order("p1", "SYM0", "1", qty=SLOW_QTY, price=100)
+        a.expect("8", **{"11": "p1", "150": "A"})
+        a.cancel("c1", "p1", "SYM0", "1")
+        refused_cxl = a.expect("9", **{"11": "c1"})
+        a.replace("r1", "p1", "SYM0", "1", qty=3, price=100)
+        refused_rep = a.expect("9", **{"11": "r1"})
+        a.expect("8", **{"11": "p1", "150": "0"})  # the late order's outcome
+        a.cancel("c2", "p1", "SYM0", "1")  # now a normal cancel
+        done = a.expect("8", **{"11": "c2"})
+        stats, events = stop(s, gw, logdir)
+    finally:
+        for p in (gw, s):
+            if p.poll() is None:
+                p.kill()
+    for m, to in ((refused_cxl, b"1"), (refused_rep, b"2")):
+        assert (m.get(39), m.get(102), m.get(434)) == (b"A", b"99", to), m
+    assert (done.get(150), done.get(39)) == (b"4", b"4"), done
+    # The shard saw the order and the one cancel that was sent: no replace, no reject.
+    assert [e.type for e in events] == [ACCEPTED, CANCELLED], events
+    assert stats["pending_refusals"] == 2 and stats["pending_unresolved"] == 0, stats
