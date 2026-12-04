@@ -81,3 +81,7 @@ target_link_libraries(auction_loadgen PRIVATE auction auction_proto exchange Thr
 # fans JSON frames out to external clients (RFC 6455 by hand, no dependency).
 add_executable(md_ws_gateway md_ws_gateway_main.cpp)
 target_link_libraries(md_ws_gateway PRIVATE exchange exchange_proto Threads::Threads)
+
+# Market-data fan-out benchmark: N gRPC subscribers, order send to every receipt.
+add_executable(md_fanout md_fanout_main.cpp)
+target_link_libraries(md_fanout PRIVATE exchange exchange_proto Threads::Threads)

@@ -25,9 +25,11 @@ import platform
 import signal
 import socket
 import statistics
+import struct
 import subprocess
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
 import grpc
@@ -54,9 +56,18 @@ def load_avg() -> float | None:
 class Group:
     """N replica processes of shard 0 with per-replica log dirs."""
 
-    def __init__(self, server: Path, n: int, symbols: int, root: Path, tick_ms: int, fsync: bool):
+    def __init__(
+        self,
+        server: Path,
+        n: int,
+        symbols: int,
+        root: Path,
+        tick_ms: int,
+        fsync: bool,
+        snapshot_every: int | None = None,
+    ):
         self.server, self.n, self.symbols, self.root = server, n, symbols, root
-        self.tick_ms, self.fsync = tick_ms, fsync
+        self.tick_ms, self.fsync, self.snapshot_every = tick_ms, fsync, snapshot_every
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
         self.procs: list[subprocess.Popen | None] = [None] * n
@@ -86,8 +97,29 @@ class Group:
         ]
         if self.fsync:
             cmd.append("--raft-fsync")
+        # The checker needs every replica's whole history, including the segment a
+        # snapshot install replaces (off by default in the server).
+        cmd.append("--keep-history")
+        if self.snapshot_every is not None:
+            cmd += ["--snapshot-every", str(self.snapshot_every)]
         with open(d / "stderr.log", "ab") as err:
             self.procs[i] = subprocess.Popen(cmd, stderr=err)
+
+    def rss_mb(self) -> list[float | None]:
+        """Resident memory of each live replica (ps), None for a stopped one."""
+        out: list[float | None] = []
+        for p in self.procs:
+            if p is None or p.poll() is not None:
+                out.append(None)
+                continue
+            r = subprocess.run(
+                ["ps", "-o", "rss=", "-p", str(p.pid)], capture_output=True, text=True
+            )
+            try:
+                out.append(round(int(r.stdout.strip()) / 1024, 1))
+            except ValueError:
+                out.append(None)
+        return out
 
     def start_all(self) -> None:
         for i in range(self.n):
@@ -164,14 +196,37 @@ def extra_elections(failovers: list[dict]) -> dict:
     return {"between_kills": between, "within_failovers": within}
 
 
+# Each submitter cancels its own order from this many acknowledged orders back,
+# so at most this many of its orders rest at once: the book, and with it each
+# replica's memory and state image, stays bounded however long the run.
+CANCEL_LAG = 64
+
+
+def order_for(k: int, symbols: int) -> tuple[int, int, int]:
+    """(symbol, side, price) of the k-th new order. Both sides reach every symbol
+    and prices cycle over 96..104 (an odd cycle against alternating sides), so
+    orders cross and trade. Before 2026-12-04 the side was k % 2 like the symbol:
+    with 2 symbols one symbol only got buys and the other only sells, nothing
+    traded and the book grew by every order."""
+    sym = k % symbols
+    j = k // symbols
+    side = BUY if j % 2 else SELL
+    price = 100 + (j % 9) - 4
+    return sym, side, price
+
+
 class Submitter(threading.Thread):
-    """Keeps submitting orders through the SDK; records acknowledged ids and failures."""
+    """Keeps submitting orders through the SDK, cancelling its own order from
+    CANCEL_LAG acknowledgements back; records acknowledged ids and failures. Every
+    call (new or cancel) counts for failover timing: either one succeeding means
+    the group has a leader again."""
 
     def __init__(self, client: ExchangeClient, symbols: int):
         super().__init__(daemon=True)
         self.client, self.symbols = client, symbols
         self.acked: list[int] = []
         self.failed = 0
+        self.cancels = 0
         self.ok_times: list[float] = []  # monotonic time of each success
         # Every call, successful or not: start, end, success (for failover_ms).
         self.starts: list[float] = []
@@ -179,30 +234,190 @@ class Submitter(threading.Thread):
         self.oks: list[bool] = []
         self.stop = threading.Event()
         self._k = 0
+        self._resting: deque[tuple[int, int]] = deque()  # (symbol, id), oldest first
 
     def run(self) -> None:
         while not self.stop.is_set():
-            self._k += 1
-            sym = self._k % self.symbols
-            side = BUY if self._k % 2 else SELL
-            price = 100 + (self._k % 9) - 4
-            t0 = time.monotonic()
-            try:
-                evs = self.client.new(sym, side, 1, price)
-            except grpc.RpcError:
-                self.failed += 1
-                self._record(t0, False)
+            if len(self._resting) > CANCEL_LAG:
+                sym, oid = self._resting[0]
+                if self._call(lambda s=sym, o=oid: self.client.cancel(s, o)) is not None:
+                    self._resting.popleft()  # cancelled, or already filled (rejected)
+                    self.cancels += 1
                 continue
+            self._k += 1
+            sym, side, price = order_for(self._k, self.symbols)
+            evs = self._call(lambda s=sym, sd=side, p=price: self.client.new(s, sd, 1, p))
             if evs:
                 self.acked.append(evs[0].id1)
-                self.ok_times.append(time.monotonic())
-            self._record(t0, bool(evs))
+                self._resting.append((sym, evs[0].id1))
+
+    def _call(self, fn) -> list | None:
+        """One SDK call; its events, or None if it failed."""
+        t0 = time.monotonic()
+        try:
+            evs = fn()
+        except grpc.RpcError:
+            self.failed += 1
+            self._record(t0, False)
+            return None
+        if evs:
+            self.ok_times.append(time.monotonic())
+        self._record(t0, bool(evs))
+        return evs if evs else None
 
     def _record(self, t0: float, ok: bool) -> None:
         # Appended in this order so a reader that sees n ends also sees n starts.
         self.starts.append(t0)
         self.oks.append(ok)
         self.ends.append(time.monotonic())
+
+
+def snapshot_stats(info) -> dict | None:
+    """The server's snapshot counters from Info (None if the replica did not answer)."""
+    if info is None:
+        return None
+    return {
+        "snapshot_index": info.snapshot_index,
+        "taken": info.snapshots_taken,
+        "installed": info.snapshots_installed,
+        "max_us": info.snapshot_max_us,
+        "bytes": info.snapshot_bytes,
+    }
+
+
+def log_base(d: Path) -> tuple[int, int]:
+    """(messages, events) before the first record of a replica's logs: nonzero only
+    after it installed a snapshot from the leader and started a new log segment."""
+    p = d / "logs.base"
+    if not p.is_file():
+        return (0, 0)
+    m, e = struct.unpack("<QQ", p.read_bytes()[:16])
+    return (m, e)
+
+
+REC = 48  # bytes per input message and per event (wire.MSG / wire.EVT)
+
+
+def segments(d: Path) -> list[tuple[int, int, bytes, bytes]]:
+    """Every log segment a replica holds, as (message base, event base, input bytes,
+    event bytes): the segments it kept when it installed a leader's snapshot
+    (input.<base>.bin / events.<base>.bin, paired in base order) and the current
+    one (input.bin / events.bin, based at logs.base)."""
+    ins = sorted((int(p.name.split(".")[1]), p) for p in d.glob("input.*.bin"))
+    evs = sorted((int(p.name.split(".")[1]), p) for p in d.glob("events.*.bin"))
+    if len(ins) != len(evs):
+        raise SystemExit(f"{d}: {len(ins)} kept input segments but {len(evs)} event segments")
+    out = [
+        (bm, be, pi.read_bytes(), pe.read_bytes())
+        for (bm, pi), (be, pe) in zip(ins, evs, strict=True)
+    ]
+    bm, be = log_base(d)
+    out.append((bm, be, (d / "input.bin").read_bytes(), (d / "events.bin").read_bytes()))
+    return out
+
+
+def stitch(pieces: list[tuple[int, bytes]]) -> tuple[bytes, list[tuple[int, int]]]:
+    """Join segments (base in records, bytes) into one history from record 0, always
+    continuing with the piece that reaches furthest. Stops at the first record no
+    piece holds; returns the history and that gap (start, next base) if any."""
+    hist = bytearray()
+    pos = 0
+    while True:
+        cover = [(b, x) for b, x in pieces if b <= pos < b + len(x) // REC]
+        if not cover:
+            later = [b for b, x in pieces if b > pos and x]
+            return bytes(hist), ([(pos, min(later))] if later else [])
+        b, x = max(cover, key=lambda bx: bx[0] + len(bx[1]) // REC)
+        hist += x[(pos - b) * REC :]
+        pos = b + len(x) // REC
+
+
+def disk_mb(root: Path, n: int) -> dict:
+    """On-disk size per replica at the end, split into what the server keeps
+    anyway (Raft log and snapshot, current log segment) and the older segments
+    kept only because of --keep-history."""
+
+    def mb(paths) -> float:
+        return round(sum(p.stat().st_size for p in paths if p.is_file()) / 1e6, 1)
+
+    per, kept = [], []
+    for i in range(n):
+        d = root / f"r{i}"
+        old = [*d.glob("input.*.bin"), *d.glob("events.*.bin")]
+        kept.append(mb(old))
+        per.append(round(mb(d.iterdir()) - kept[-1], 1))
+    return {
+        "per_replica_without_kept_history": per,
+        "kept_history_per_replica": kept,
+        "total": round(sum(per) + sum(kept), 1),
+    }
+
+
+def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
+    """Check the logs. The reference history is stitched from every segment every
+    replica holds (a replica that installed a leader's snapshot keeps its older
+    segment), and every segment must match it where it lies. A replica stopped
+    while still catching up is reported as lagging, not as divergence. A record no
+    replica holds is a history gap, which fails the run: acknowledged orders there
+    cannot be checked."""
+    segs = [segments(root / f"r{i}") for i in range(n)]
+    ref, in_gaps = stitch([(bm, x) for s in segs for bm, _be, x, _y in s])
+    ref_events, ev_gaps = stitch([(be, y) for s in segs for _bm, be, _x, y in s])
+
+    def matches(hist: bytes, base: int, x: bytes) -> bool:
+        return hist[base * REC : base * REC + len(x)] == x
+
+    inputs_ok = all(matches(ref, bm, x) for s in segs for bm, _be, x, _y in s)
+    events_ok = all(matches(ref_events, be, y) for s in segs for _bm, be, _x, y in s)
+    ends = [s[-1][0] + len(s[-1][2]) // REC for s in segs]
+    ev_ends = [s[-1][1] + len(s[-1][3]) // REC for s in segs]
+    applied = len(ref) // REC
+    lagging = [i for i in range(n) if ends[i] < applied]
+    seen = {m.order_id for m in iter_messages(ref)}
+    lost = [a for a in acked if a not in seen]
+    # Duplicate *acceptance* is the real anomaly; a retried New that the engine
+    # rejects as DuplicateOrder is at-least-once delivery doing its job.
+    accepted: dict[int, int] = {}
+    dup_rejects = 0
+    for etype, aux, _res, _sym, _seq, id1, _id2, _px, _qty in iter_events(ref_events):
+        if etype == ACCEPTED:
+            accepted[id1] = accepted.get(id1, 0) + 1
+        elif etype == REJECTED and aux == R_DUPLICATE:
+            dup_rejects += 1
+    dup_accepts = sum(1 for v in accepted.values() if v > 1)
+    replayed = None
+    if replay is not None and replay.is_file() and not in_gaps:
+        # The stitched history from message 0 must reproduce the stitched events.
+        (root / "stitched_input.bin").write_bytes(ref)
+        subprocess.run(
+            [
+                str(replay),
+                str(root / "stitched_input.bin"),
+                "--symbols",
+                str(symbols),
+                "--out",
+                str(root / "stitched_re.bin"),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        replayed = (root / "stitched_re.bin").read_bytes() == ref_events
+    return {
+        "applied_messages": applied,
+        "acknowledged": len(acked),
+        "lost_acknowledged": len(lost),
+        "retried_duplicate_rejects": dup_rejects,
+        "duplicate_accepts": dup_accepts,
+        "inputs_prefix_consistent": inputs_ok,
+        "inputs_identical_across_replicas": inputs_ok and not lagging,
+        "lagging_replicas": lagging,
+        "events_identical_across_replicas": events_ok
+        and all(e == len(ref_events) // REC for e in ev_ends),
+        "history_gaps": {"inputs": in_gaps, "events": ev_gaps},
+        "segments_per_replica": [len(s) for s in segs],
+        "partial_history_replicas": [i for i in range(n) if log_base(root / f"r{i}") != (0, 0)],
+        "logs_replay_identically": replayed,
+    }
 
 
 def rejoin_ms(g: Group, i: int, leader: int | None, timeout: float = 120.0) -> float | None:
@@ -223,65 +438,6 @@ def rejoin_ms(g: Group, i: int, leader: int | None, timeout: float = 120.0) -> f
     return None
 
 
-def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
-    """Check the logs. The reference is the longest input log (a replica stopped while
-    still catching up is reported as lagging, not as divergence, if it is a prefix)."""
-    inputs = []
-    for i in range(n):
-        data = (root / f"r{i}" / "input.bin").read_bytes()
-        inputs.append([m.order_id for m in iter_messages(data)])
-    ref_i = max(range(n), key=lambda i: len(inputs[i]))
-    ref = inputs[ref_i]
-    prefix_ok = all(ref[: len(x)] == x for x in inputs)
-    lagging = [i for i in range(n) if len(inputs[i]) < len(ref)]
-    seen = set(ref)
-    lost = [a for a in acked if a not in seen]
-    # Duplicate *acceptance* is the real anomaly; a retried New that the engine
-    # rejects as DuplicateOrder is at-least-once delivery doing its job.
-    accepted: dict[int, int] = {}
-    dup_rejects = 0
-    for etype, aux, _res, _sym, _seq, id1, _id2, _px, _qty in iter_events(
-        (root / f"r{ref_i}" / "events.bin").read_bytes()
-    ):
-        if etype == ACCEPTED:
-            accepted[id1] = accepted.get(id1, 0) + 1
-        elif etype == REJECTED and aux == R_DUPLICATE:
-            dup_rejects += 1
-    dup_accepts = sum(1 for v in accepted.values() if v > 1)
-    replayed = None
-    digests = []
-    for i in range(n):
-        d = root / f"r{i}"
-        digests.append(hash((d / "events.bin").read_bytes()))
-        if replay is not None and replay.is_file():
-            subprocess.run(
-                [
-                    str(replay),
-                    str(d / "input.bin"),
-                    "--symbols",
-                    str(symbols),
-                    "--out",
-                    str(d / "re.bin"),
-                ],
-                check=True,
-                capture_output=True,
-            )
-            ok = (d / "re.bin").read_bytes() == (d / "events.bin").read_bytes()
-            replayed = ok if replayed is None else (replayed and ok)
-    return {
-        "applied_messages": len(ref),
-        "acknowledged": len(acked),
-        "lost_acknowledged": len(lost),
-        "retried_duplicate_rejects": dup_rejects,
-        "duplicate_accepts": dup_accepts,
-        "inputs_prefix_consistent": prefix_ok,
-        "inputs_identical_across_replicas": all(x == ref for x in inputs),
-        "lagging_replicas": lagging,
-        "events_identical_across_replicas": all(x == digests[0] for x in digests),
-        "logs_replay_identically": replayed,
-    }
-
-
 def run(
     build: Path,
     replicas: int,
@@ -293,12 +449,13 @@ def run(
     tick_ms: int,
     fsync: bool,
     wait_rejoin: bool = True,
+    snapshot_every: int | None = None,
 ) -> dict:
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
         raise SystemExit(f"missing {server}; build with -DEXCHANGE_BUILD_GRPC=ON")
     t_start = time.monotonic()
-    g = Group(server, replicas, symbols, root, tick_ms, fsync)
+    g = Group(server, replicas, symbols, root, tick_ms, fsync, snapshot_every)
     g.start_all()
     first = g.leader()
     if first is None:
@@ -338,6 +495,7 @@ def run(
                 "term_before": term_before,
                 "term_after": g.info(new_leader).term if new_leader is not None else None,
                 "failover_ms": fo_ms,
+                "rss_mb": g.rss_mb(),
             }
         )
         time.sleep(restart_after)
@@ -357,11 +515,14 @@ def run(
             break
         time.sleep(0.02)
     catchup_s = round(time.monotonic() - t_conv, 3)
+    snapshots = [snapshot_stats(g.info(i)) for i in range(replicas)]
+    rss_end = g.rss_mb()
     time.sleep(0.3)  # applied entries reach the log files (flushed every 200 ms)
     g.stop_all()
     load_after = load_avg()
     machine_after = machine_state()
     check = verify(root, replicas, sub.acked, build / "src" / "replay" / "replay", symbols)
+    disk = disk_mb(root, replicas)
     fos = [f["failover_ms"] for f in failovers if f.get("failover_ms") is not None]
     return {
         "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
@@ -380,7 +541,12 @@ def run(
         "next_kill_waits_for_rejoin": wait_rejoin,
         "rejoin_ms": summary([f.get("rejoin_ms") for f in failovers]),
         "extra_elections": extra_elections(failovers),
+        "flow": (
+            f"limit orders of qty 1 at 96..104 on both sides of {symbols} symbols (order_for); "
+            f"each acknowledged order cancelled {CANCEL_LAG} acknowledgements later"
+        ),
         "client_ok": len(sub.acked),
+        "client_cancels": sub.cancels,
         "client_failed_calls": sub.failed,
         "sdk_retries": client.retries,
         "sdk_redirects": client.redirects,
@@ -393,6 +559,31 @@ def run(
         },
         "converged_after_run": converged,
         "catchup_s": catchup_s,
+        "snapshot_every": snapshot_every,
+        "snapshots": snapshots,
+        "replica_rss_mb": {
+            "max_at_any_kill": max(
+                (
+                    max(x for x in f["rss_mb"] if x is not None)
+                    for f in failovers
+                    if f.get("rss_mb")
+                ),
+                default=None,
+            ),
+            "peak_per_replica": [
+                max(
+                    (
+                        f["rss_mb"][i]
+                        for f in failovers
+                        if f.get("rss_mb") and f["rss_mb"][i] is not None
+                    ),
+                    default=None,
+                )
+                for i in range(replicas)
+            ],
+            "at_end": rss_end,
+        },
+        "replica_disk_mb": disk,
         "failovers": failovers,
         "check": check,
     }
@@ -408,6 +599,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--symbols", type=int, default=2)
     ap.add_argument("--tick-ms", type=int, default=5)
     ap.add_argument("--fsync", action="store_true")
+    ap.add_argument(
+        "--snapshot-every",
+        type=int,
+        default=None,
+        help="replica flag: snapshot and compact every N applied entries (server default if unset)",
+    )
     ap.add_argument("--logs", default=None)
     ap.add_argument("--out", default=None)
     ap.add_argument(
@@ -430,6 +627,7 @@ def main(argv: list[str] | None = None) -> int:
         a.tick_ms,
         a.fsync,
         not a.no_wait_rejoin,
+        a.snapshot_every,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:
@@ -441,6 +639,8 @@ def main(argv: list[str] | None = None) -> int:
         or not c["inputs_identical_across_replicas"]
         or not c["events_identical_across_replicas"]
         or c["logs_replay_identically"] is False
+        or c["history_gaps"]["inputs"]
+        or c["history_gaps"]["events"]
     )
     return 1 if bad else 0
 

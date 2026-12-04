@@ -29,6 +29,7 @@ class EventSink {
   std::vector<Owner>* owners = nullptr;  // see Owner; null (the default) costs one branch
 
   SeqNo next_seq() const { return seq_ + 1; }
+  void set_last_seq(SeqNo s) { seq_ = s; }  // restoring a state image
 
   void push(Event e) {
     e.seq = ++seq_;

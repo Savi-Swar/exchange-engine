@@ -101,9 +101,9 @@ Implemented: leader election, log replication with conflict truncation and a
 next-index hint for fast catch-up, commit by quorum with the term-start no-op,
 persistent state (term, vote, log) as a value the host stores when dirty and
 restores on restart, pre-vote (thesis section 9.6), and snapshots with log
-compaction (paper section 7). Not yet: membership changes, leadership transfer,
-and snapshots in the server (the core and simulator have them; section 9). The gRPC transport
-between shard replicas is section 9's `RaftHost`.
+compaction (paper section 7), which the server uses with a serialized shard
+state (section 9). Not yet: membership changes, leadership transfer. The gRPC
+transport between shard replicas is section 9's `RaftHost`.
 
 **Pre-vote.** A follower whose election timer fires does not bump its term. It
 sends `PreVote` carrying the term it would campaign in plus its last log
@@ -306,8 +306,7 @@ Both are stated in the table.
 
 ### 6.2 Not built yet
 
-Raft snapshots in the server (the Raft core has them; the replica host does
-not yet serialize engine state or carry snapshots over gRPC); Raft membership changes and leadership
+Raft membership changes and leadership
 transfer; FOK and stop orders; authentication; server-side per-account rate
 limits; GKE as the measured environment (local Kubernetes only); multiple
 matching threads per shard; bid shading in the auction. Everything else the
@@ -446,11 +445,43 @@ replica, so feeds can be read from followers.
   Pre-vote keeps that restart from costing an election: `test_replication.py`
   restarts a follower three times and asserts the leader and term never move
   (with pre-vote forced off, the first restart moves the leader).
-- **Known gaps.** The server does not compact yet (memory and restart time grow
-  with the log): the Raft core supports snapshots (section 2), but the host still
-  needs to serialize engine state, persist the snapshot next to `raft.meta`, and
-  carry `InstallSnapshot` in the `Raft.Step` proto; membership is fixed at start; the transport is unary gRPC
-  rather than a stream. These are the next pieces of the Jun to Aug column.
+- **Snapshots in the server.** Every `--snapshot-every` applied entries (default
+  100,000; 0 turns it off) the Raft loop asks the shard for a state image and
+  compacts the log up to the last applied entry. The image is the whole state
+  machine, written by `Service::snapshot()` under the engine mutex: each book's
+  resting orders in queue order (`OrderBook::resting()`), the risk engine's
+  positions and live-order table, the market-data builder's live orders (the L2
+  totals are recomputed from them), the order-ownership table that routes the
+  drop copy, the sequence counter, and how many messages and events the logs
+  hold. `restore()` builds a fresh engine from an image and swaps it in only if
+  every byte parses; `tests/state_image_test.cpp` cuts random and fixture flows
+  at several points, restores into fresh objects, and requires the rest of the
+  flow to produce byte-identical events and market data on both, with risk
+  limits on, for both book types. On disk, `raft.snap` (index, term, length,
+  CRC32C, image) is written to a temp file and renamed; then `raft.log` is
+  rewritten to start with a header record (term 0: base index and term) and
+  the entries after the snapshot. A crash between the two leaves a log whose
+  base is at or below the snapshot, which the loader trims. On restart the
+  replica restores its own image before applying anything, truncates
+  `input.bin`/`events.bin` to the lengths the image records, and replays only
+  the entries after it, so its logs stay byte-identical to before. A follower
+  whose next entry was compacted away on the leader receives the image in an
+  InstallSnapshot message (at most one in flight per peer every 200 ms; gRPC
+  message limit raised to 1 GiB) and restores it the same way, but it never saw
+  the history before the image: it starts a new log segment and records the
+  segment's base in `logs.base`. By default the segment it replaces is
+  dropped, so disk is bounded the way memory is; with `--keep-history` (audit
+  and chaos runs) it is kept as `input.<base>.bin`/`events.<base>.bin`. The
+  chaos harness passes the flag, stitches the whole history from every
+  replica's segments, checks each segment against it at its offset, fails the
+  run on any record no replica holds, and runs `replay` on the stitched input.
+  (A 1,000-kill run without this could not be checked: by the end every
+  replica had installed an image and none held the log from message 0.) Open market-data and drop-copy streams on a replica that
+  installs an image are ended with the dropped flag, so clients resubscribe.
+- **Known gaps.** Membership is fixed at start; the transport is unary gRPC
+  rather than a stream; a snapshot serializes under the engine mutex, so a very
+  large book pauses matching for the time it takes to copy it (measured per
+  run in the chaos output). These are the next pieces of the Jun to Aug column.
 
 ## 10. Budget pacing (as built)
 

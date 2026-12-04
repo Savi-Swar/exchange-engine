@@ -44,6 +44,15 @@ cd sdk/python && uv run compete --build ../../build --shards 2 --symbols 4 --bot
 # replicated shard: 3 replicas of shard 0 (Raft over gRPC), then the chaos harness
 for i in 0 1 2; do ./build/src/server/exchange_server --port 5008$((i+1)) --shard 0 --shards 1 --symbols 2 --log-dir /tmp/r$i --replicas 127.0.0.1:50081,127.0.0.1:50082,127.0.0.1:50083 --replica-id $i & done
 cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/results/chaos-$(date -u +%Y%m%dT%H%M%SZ).json
+# cross-zone failover study on the Raft simulator (simulated time, seed 42; README block via readme-check)
+./build/tests/raft_zone_study --failures 1000 --json bench/results/zones-sim-$(date -u +%Y%m%dT%H%M%SZ).json
+# market data fan-out: N gRPC subscribers, latency from intended send to receipt (roadmap: 1,000 at p99 < 2 ms)
+./build/src/server/md_fanout --target 127.0.0.1:50051 --subscribers 1000 --channels 10 --rate 1000 --seconds 20 --json bench/results/mdfanout-$(date -u +%Y%m%dT%H%M%SZ).json
+# soak: hours of steady load, then dropped/duplicated count and replay of every shard log
+cd tools && uv run soak --input ../bench/flow_600k_24sym.bin --shards 3 --rate 2000 --hours 24 --out ../bench/results/soak-$(date -u +%Y%m%dT%H%M%SZ).json
+# every quiet-machine measurement in one go (hold ~/Projects/.bench-lock): scripts/bench-slot.sh
+# regenerate Python gRPC stubs after a proto change (sdk and tools)
+scripts/gen-py-stubs.sh
 # budget pacing: 7-day simulation of the auction core; writes JSON with load average
 ./build/src/auction/pacing_sim --days 7 --per-day 1000000 --advertisers 20 --seed 1 --json bench/results/pacing-$(date -u +%Y%m%dT%H%M%SZ)-20adv-s1.json
 # auction service: exchange + simulated bidders + load generator + log replay check
@@ -162,11 +171,20 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 - FIX session layer: a sequence gap sends one ResendRequest and drops the
   out-of-order message (the counterparty resends); too-low without PossDupFlag
   is Logout. Admin messages are not stored, so resends gap-fill them.
-- Raft snapshots exist in the core and simulator (`Node::compact`, `InstallSnapshot`,
-  `take_snapshot()` before `take_committed()`), not in the server: replicated mode
-  re-applies the whole Raft log on restart, so
-  `input.bin`/`events.bin` are truncated and rewritten; compare logs only after
-  `Info.commit_index` agrees across replicas.
+- Raft snapshots: the server images its whole state machine every
+  `--snapshot-every` applied entries (books in queue order, risk accounts, market
+  data, `own_`, event seq, log lengths; `src/exchange/state_io.h`, fail-closed
+  reader) into `raft.snap`, then rewrites `raft.log` from a base header. A
+  restart from its own snapshot truncates `input.bin`/`events.bin` to the lengths
+  the image recorded; a follower that installs the leader's image starts a new
+  log segment and writes `logs.base` (messages, events before it), so its logs
+  are a suffix. The replaced segment is dropped unless the server runs with
+  `--keep-history` (then it stays as `input.<base>.bin`/`events.<base>.bin`);
+  the chaos harness always passes it and `chaos.verify` stitches the history
+  from every replica's segments, failing on a gap. Compare only after
+  `Info.commit_index` agrees.
+  Anything added to the server's state machine must go into `snapshot()`/
+  `restore()` or a restored replica diverges (`tests/state_image_test.cpp`).
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
   last record is truncated on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.

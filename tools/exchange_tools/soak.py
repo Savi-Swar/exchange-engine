@@ -1,0 +1,194 @@
+"""Soak: shards under steady load for hours; nothing dropped, nothing duplicated.
+
+    uv run soak --input ../bench/flow_600k_24sym.bin --shards 3 --symbols 24 \
+        --rate 2000 --hours 24 --out ../bench/results/soak-<ts>.json
+
+Starts the shard servers, runs `loadgen --loops` (the flow repeated with fresh
+order ids each pass) at a fixed offered rate for the requested time, and every
+`--sample-min` minutes records each shard's resident memory, the load average
+and the client's cumulative counters. At the end:
+
+- dropped or duplicated: every request the client got a response for must be
+  in exactly one shard's input log, so the shards' input counts must add up to
+  the client's successful sends (and the client must see no errors, whose
+  outcome would be unknown);
+- determinism: every shard's input log, replayed, reproduces its event log
+  byte for byte.
+
+The logs are deleted after the check unless --keep-logs (a day at 2,000
+orders/s is about 30 GB).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import math
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from exchange_sdk.machine import machine_state
+
+from exchange_tools.bench import git_commit, machine_info, sha256
+from exchange_tools.e2e import check_logs, start_shards, stop_shards
+
+REPO = Path(__file__).resolve().parents[2]
+PROGRESS = re.compile(r"progress (\d+) s: sent (\d+), accepted (\d+), rejects (\d+), errors (\d+)")
+
+
+def rss_mb(pid: int) -> float | None:
+    out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True)
+    try:
+        return round(int(out.stdout.strip()) / 1024, 1)
+    except ValueError:
+        return None
+
+
+def last_progress(log: Path) -> dict | None:
+    hits = PROGRESS.findall(log.read_text(errors="replace")) if log.exists() else []
+    if not hits:
+        return None
+    s, sent, acc, rej, err = (int(x) for x in hits[-1])
+    return {"elapsed_s": s, "sent": sent, "accepted": acc, "rejects": rej, "errors": err}
+
+
+def markdown(d: dict) -> str:
+    c, m = d["check"], d["machine"]
+    tl = d["timeline"]
+    first = [x for x in tl[0]["rss_mb"] if x is not None] if tl else []
+    last = [x for x in tl[-1]["rss_mb"] if x is not None] if tl else []
+    hours = d["seconds"] / 3600
+    lines = [
+        f"Run `{d['_file']}`: {d['shards']} shards, {hours:.1f} hours at {d['offered_rate']:,} "
+        f"orders/s offered, commit `{d['commit'][:7]}`, "
+        f"load average {m.get('load_avg_1m')} at start.",
+        "",
+        "| metric | value |",
+        "|---|---:|",
+        f"| orders sent and answered | {c['client_ok']:,} |",
+        f"| orders in the shards' input logs | {c['logged']:,} |",
+        f"| dropped (answered but not logged) or duplicated (logged twice) | "
+        f"{abs(c['client_ok'] - c['logged'])} |",
+        f"| client errors (outcome unknown) | {c['client_errors']} |",
+        f"| shard logs reproduced by replay | {c['reproduced']}/{d['shards']} |",
+        f"| achieved rate | {d['achieved_rate']:,.0f} orders/s |",
+    ]
+    if first and last:
+        lines.append(
+            f"| shard resident memory, first sample to last (max shard) | {max(first):,.0f} MB "
+            f"to {max(last):,.0f} MB |"
+        )
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--build", type=Path, default=REPO / "build")
+    ap.add_argument("--input", type=Path, required=True)
+    ap.add_argument("--shards", type=int, default=3)
+    ap.add_argument("--symbols", type=int, default=24)
+    ap.add_argument("--rate", type=int, default=2000)
+    ap.add_argument("--hours", type=float, default=24.0)
+    ap.add_argument("--sample-min", type=float, default=10.0)
+    ap.add_argument("--base-port", type=int, default=50061)
+    ap.add_argument("--logs", type=Path)
+    ap.add_argument("--keep-logs", action="store_true")
+    ap.add_argument("--out", type=Path)
+    a = ap.parse_args(argv)
+    server = a.build / "src" / "server" / "exchange_server"
+    loadgen = a.build / "src" / "server" / "loadgen"
+    replay = a.build / "src" / "replay" / "replay"
+    n = a.input.stat().st_size // 48
+    loops = max(1, math.ceil(a.rate * a.hours * 3600 / n))
+    root = a.logs or Path(tempfile.mkdtemp(prefix="soak-"))
+    machine = machine_info()
+    procs = start_shards(server, a.shards, a.symbols, a.base_port, root, "fast", False)
+    targets = ",".join(f"127.0.0.1:{a.base_port + i}" for i in range(a.shards))
+    lg_log, lg_json = root / "loadgen.log", root / "loadgen.json"
+    t0 = time.monotonic()
+    with open(lg_log, "w") as err:
+        lg = subprocess.Popen(
+            [
+                str(loadgen),
+                "--targets",
+                targets,
+                "--input",
+                str(a.input),
+                "--rate",
+                str(a.rate),
+                "--loops",
+                str(loops),
+                "--progress-s",
+                "60",
+                "--json",
+                str(lg_json),
+            ],
+            stderr=err,
+            stdout=subprocess.DEVNULL,
+        )
+        timeline = []
+        next_sample = t0
+        while lg.poll() is None:
+            if time.monotonic() >= next_sample:
+                st = machine_state()
+                timeline.append(
+                    {
+                        "elapsed_s": round(time.monotonic() - t0),
+                        "rss_mb": [rss_mb(p.pid) for p in procs],
+                        "load_avg": st.get("load_avg"),
+                        "client": last_progress(lg_log),
+                    }
+                )
+                print(json.dumps(timeline[-1]), flush=True)
+                next_sample += a.sample_min * 60
+            time.sleep(1)
+    seconds = time.monotonic() - t0
+    time.sleep(0.5)  # shards flush their logs every 200 ms
+    stop_shards(procs)
+    lg_res = json.loads(lg_json.read_text())
+    logs = check_logs(replay, root, a.shards, a.symbols)
+    ok = lg_res["messages"] - lg_res["errors"]
+    logged = sum(x["messages"] for x in logs)
+    d = {
+        "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "commit": git_commit(REPO),
+        "machine": machine,
+        "machine_after": machine_state(),
+        "input_name": a.input.name,
+        "input_sha256": sha256(a.input),
+        "shards": a.shards,
+        "symbols": a.symbols,
+        "offered_rate": a.rate,
+        "loops": loops,
+        "seconds": round(seconds, 1),
+        "achieved_rate": round(lg_res["messages"] / seconds, 1),
+        "loadgen": lg_res,
+        "timeline": timeline,
+        "shard_logs": logs,
+        "check": {
+            "client_ok": ok,
+            "client_errors": lg_res["errors"],
+            "logged": logged,
+            "reproduced": sum(1 for x in logs if x["reproduced"]),
+        },
+    }
+    if a.out:
+        a.out.write_text(json.dumps(d, indent=1))
+    d["_file"] = a.out.name if a.out else "soak"
+    print(markdown(d))
+    if not a.keep_logs and not a.logs:
+        shutil.rmtree(root, ignore_errors=True)
+    c = d["check"]
+    good = c["client_ok"] == c["logged"] and c["client_errors"] == 0 and c["reproduced"] == a.shards
+    return 0 if good else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

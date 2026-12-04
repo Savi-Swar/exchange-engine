@@ -13,6 +13,16 @@
 // A record that fails its checksum and is followed by more bytes is not a torn
 // write but corruption: `corrupt` is set and the host must refuse to start
 // rather than drop entries a quorum may have counted.
+//
+// After compaction the log starts at a snapshot: its first record is a header
+// with term 0 (no real entry has term 0) and a 16-byte payload holding the
+// base index and term, and the next record is entry base + 1. A log without a
+// header starts at index 1. The log is rewritten (write_log: temp file then
+// rename) after the snapshot file it follows is in place, so a crash between
+// the two leaves a log whose base is at or below the snapshot.
+//
+// raft.snap: magic | index | term | len (u64 each) | crc32c (u32) | data, also
+// written to a temp file and renamed into place.
 #pragma once
 
 #include <unistd.h>
@@ -20,6 +30,8 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,6 +40,8 @@
 namespace raft {
 
 struct LoadedLog {
+  Index base_index = 0;  // entries[0] is base_index + 1
+  Term base_term = 0;
   std::vector<Entry> entries;
   uint64_t good_bytes = 0;  // bytes covered by good records
   bool torn = false;        // the last record is short or fails its checksum
@@ -81,8 +95,13 @@ inline LoadedLog read_log(const std::string& path) {
       (last ? r.torn : r.corrupt) = true;
       break;
     }
-    r.entries.push_back({term, r.entries.size() + 1, std::move(payload)});
     r.good_bytes += sizeof term + sizeof len + sizeof crc + len;
+    if (term == 0 && len == 16 && r.good_bytes == 32 && r.entries.empty()) {  // base header
+      std::memcpy(&r.base_index, payload.data(), 8);
+      std::memcpy(&r.base_term, payload.data() + 8, 8);
+      continue;
+    }
+    r.entries.push_back({term, r.base_index + r.entries.size() + 1, std::move(payload)});
   }
   std::fclose(f);
   return r;
@@ -99,6 +118,81 @@ inline void append_entry(FILE* f, Term term, const std::string& payload) {
   std::fwrite(&len, sizeof len, 1, f);
   std::fwrite(&crc, sizeof crc, 1, f);
   if (len) std::fwrite(payload.data(), 1, len, f);
+}
+
+inline std::string base_payload(Index base_index, Term base_term) {
+  std::string p(16, '\0');
+  std::memcpy(p.data(), &base_index, 8);
+  std::memcpy(p.data() + 8, &base_term, 8);
+  return p;
+}
+
+inline bool sync_and_close(FILE* f, bool fsync_it) {
+  bool ok = std::fflush(f) == 0;
+  if (fsync_it) ok = ::fsync(fileno(f)) == 0 && ok;
+  return std::fclose(f) == 0 && ok;
+}
+
+// Replaces the log file: header (if base_index > 0) then `entries`.
+inline bool write_log(const std::string& path, Index base_index, Term base_term,
+                      const std::vector<Entry>& entries, bool fsync_it) {
+  const std::string tmp = path + ".tmp";
+  FILE* f = std::fopen(tmp.c_str(), "wb");
+  if (!f) return false;
+  if (base_index > 0) append_entry(f, 0, base_payload(base_index, base_term));
+  for (const Entry& e : entries) append_entry(f, e.term, e.payload);
+  return sync_and_close(f, fsync_it) && std::rename(tmp.c_str(), path.c_str()) == 0;
+}
+
+constexpr uint64_t kSnapMagic = 0x31504E5354464152ull;  // "RAFTSNP1"
+
+inline bool write_snapshot(const std::string& path, const Snapshot& s, bool fsync_it) {
+  const std::string tmp = path + ".tmp";
+  FILE* f = std::fopen(tmp.c_str(), "wb");
+  if (!f) return false;
+  const uint64_t len = s.data.size();
+  uint32_t crc = crc32c(&s.index, sizeof s.index);
+  crc = crc32c(&s.term, sizeof s.term, crc);
+  crc = crc32c(s.data.data(), s.data.size(), crc);
+  std::fwrite(&kSnapMagic, sizeof kSnapMagic, 1, f);
+  std::fwrite(&s.index, sizeof s.index, 1, f);
+  std::fwrite(&s.term, sizeof s.term, 1, f);
+  std::fwrite(&len, sizeof len, 1, f);
+  std::fwrite(&crc, sizeof crc, 1, f);
+  if (len) std::fwrite(s.data.data(), 1, s.data.size(), f);
+  return sync_and_close(f, fsync_it) && std::rename(tmp.c_str(), path.c_str()) == 0;
+}
+
+struct LoadedSnapshot {
+  std::optional<Snapshot> snapshot;  // empty if there is no file
+  bool corrupt = false;              // a file that is short or fails its checksum
+};
+
+inline LoadedSnapshot read_snapshot(const std::string& path) {
+  LoadedSnapshot r;
+  FILE* f = std::fopen(path.c_str(), "rb");
+  if (!f) return r;
+  uint64_t magic = 0, len = 0;
+  uint32_t crc = 0;
+  Snapshot s;
+  bool ok = std::fread(&magic, sizeof magic, 1, f) == 1 && magic == kSnapMagic &&
+            std::fread(&s.index, sizeof s.index, 1, f) == 1 &&
+            std::fread(&s.term, sizeof s.term, 1, f) == 1 && std::fread(&len, sizeof len, 1, f) == 1 &&
+            std::fread(&crc, sizeof crc, 1, f) == 1 && len < (uint64_t{1} << 40);
+  if (ok) {
+    s.data.resize(static_cast<size_t>(len));
+    ok = (len == 0 || std::fread(s.data.data(), 1, s.data.size(), f) == s.data.size()) &&
+         std::fgetc(f) == EOF;
+    uint32_t c = crc32c(&s.index, sizeof s.index);
+    c = crc32c(&s.term, sizeof s.term, c);
+    ok = ok && crc32c(s.data.data(), s.data.size(), c) == crc;
+  }
+  std::fclose(f);
+  if (ok)
+    r.snapshot = std::move(s);
+  else
+    r.corrupt = true;
+  return r;
 }
 
 }  // namespace raft

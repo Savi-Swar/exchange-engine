@@ -41,8 +41,12 @@ class RiskEngine {
       : engine_(num_symbols), limits_(limits), symbols_(num_symbols) {
     (void)cfg;
   }
-  RiskEngine(const RiskEngine&) = delete;  // account pointers are into owned_
+  // Copying would leave dense_/sparse_ pointing at the source's accounts; a move
+  // keeps them valid (the states are heap objects owned through owned_).
+  RiskEngine(const RiskEngine&) = delete;
   RiskEngine& operator=(const RiskEngine&) = delete;
+  RiskEngine(RiskEngine&&) = default;
+  RiskEngine& operator=(RiskEngine&&) = default;
 
   Eng& engine() { return engine_; }
   void set_limits(AccountId account, RiskLimits l) { per_account_[account] = l; }
@@ -58,6 +62,54 @@ class RiskEngine {
     if (a < dense_.size()) return dense_[a];
     auto it = sparse_.find(a);
     return it == sparse_.end() ? nullptr : it->second;
+  }
+
+  // ---- state image (Raft snapshots): books, then per-account totals ----
+  // Per-order facts travel with the books; per-account limits are
+  // configuration, not state, and are not included.
+  void save(StateWriter& w) const {
+    w.put<uint64_t>(symbols_);
+    for (size_t s = 0; s < symbols_; ++s)
+      save_book(const_cast<Eng&>(engine_).book(static_cast<SymbolId>(s)), w);
+    std::vector<AccountId> accts;
+    for (size_t a = 0; a < dense_.size(); ++a)
+      if (dense_[a] != nullptr) accts.push_back(static_cast<AccountId>(a));
+    for (const auto& kv : sparse_) accts.push_back(kv.first);
+    std::sort(accts.begin(), accts.end());
+    w.put<uint64_t>(accts.size());
+    for (AccountId a : accts) {
+      const AccountState& s = *account(a);
+      w.put(a);
+      for (size_t i = 0; i < symbols_; ++i) {
+        w.put(s.position[i]);
+        w.put(s.open_buy[i]);
+        w.put(s.open_sell[i]);
+      }
+      w.put(s.open_orders);
+    }
+  }
+
+  // Only on a freshly constructed engine with the same symbol count.
+  bool load(StateReader& r) {
+    if (r.get<uint64_t>() != symbols_ || !owned_.empty()) return false;
+    for (size_t s = 0; s < symbols_; ++s)
+      if (!load_book(engine_.book(static_cast<SymbolId>(s)), r)) return false;
+    AccountId prev = 0;
+    bool first = true;
+    for (uint64_t n = r.count(4 + 24 * symbols_ + 4); n > 0 && r.ok(); --n) {
+      const AccountId a = r.get<AccountId>();
+      if (!first && a <= prev) return false;  // written sorted and unique
+      first = false;
+      prev = a;
+      AccountState& s = state(a);
+      for (size_t i = 0; i < symbols_; ++i) {
+        s.position[i] = r.get<Qty>();
+        s.open_buy[i] = r.get<Qty>();
+        s.open_sell[i] = r.get<Qty>();
+      }
+      s.open_orders = r.get<uint32_t>();
+    }
+    return r.ok();
   }
 
   void apply(const Message& m, EventSink& out) {

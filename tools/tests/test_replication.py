@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import signal
 import socket
+import struct
 import subprocess
 import time
 from pathlib import Path
@@ -35,8 +36,8 @@ def free_port() -> int:
 
 
 class Cluster:
-    def __init__(self, root: Path, n: int = 3):
-        self.root, self.n = root, n
+    def __init__(self, root: Path, n: int = 3, extra: list[str] | None = None):
+        self.root, self.n, self.extra = root, n, extra or []
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
         self.procs: list[subprocess.Popen | None] = [None] * n
@@ -62,6 +63,7 @@ class Cluster:
                 ",".join(self.addrs),
                 "--replica-id",
                 str(i),
+                *self.extra,
             ],
             stderr=subprocess.DEVNULL,
         )
@@ -236,7 +238,8 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
             c.wait_converged()
             infos = [c.info(i) for i in range(3)]
             assert all(x is not None for x in infos)
-            assert c.leader() == leader, f"restart {round_} moved the leader"
+            seen = [(x.role, x.term) for x in infos]
+            assert c.leader() == leader, f"restart {round_} moved the leader from {leader}: {seen}"
             assert {x.term for x in infos} == {term}, (
                 f"restart {round_} bumped the term: {[x.term for x in infos]} vs {term}"
             )
@@ -305,3 +308,129 @@ def test_corrupt_raft_log_refuses_to_start(tmp_path):
             assert ev[0].type == 0
     finally:
         c.stop()
+
+
+def log_base(d: Path) -> tuple[int, int]:
+    p = d / "logs.base"
+    return struct.unpack("<QQ", p.read_bytes()[:16]) if p.is_file() else (0, 0)
+
+
+def test_snapshots_compact_install_and_restore(tmp_path):
+    """--snapshot-every 40: every replica compacts its Raft log into a state image.
+    A follower that is down while the leader compacts past it gets the image
+    (InstallSnapshot), restores the books from it, and from then on applies the
+    same entries with the same results: its log segment (starting at logs.base)
+    matches the leader's logs at that offset. A full restart then restores every
+    replica from its own image and replays only the entries after it, keeping the
+    log files byte for byte."""
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40", "--keep-history"])
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        # symbol k % 2 with side k % 2: buys rest on symbol 0, sells on symbol 1,
+        # so the books (and the image) grow; cancels below exercise the restored ids.
+        for k in range(1, 201):
+            submit(c.stubs[leader], k)
+        c.wait_converged()
+        infos = [c.info(i) for i in range(3)]
+        assert all(x.snapshots_taken >= 1 and x.snapshot_index > 0 for x in infos), infos
+        follower = (leader + 1) % 3
+        behind = c.info(follower).commit_index
+        c.kill(follower)
+        for k in range(201, 401):
+            submit_following_leader(c, k)
+        leader = c.leader()
+        assert c.info(leader).snapshot_index > behind  # the follower's next entry is gone
+        c.start(follower)
+        c.wait_converged(timeout=15)
+        assert c.info(follower).snapshots_installed >= 1
+        # Cancels of orders placed before the image: the restored books know them.
+        for k in range(1, 41):
+            ev = (
+                c.stubs[c.leader()]
+                .Submit(pb.OrderRequest(kind=1, symbol=k % 2, order_id=k, account=1), timeout=1.0)
+                .events
+            )
+            assert ev[0].type == 3, f"cancel {k}: {ev}"  # Cancelled
+        for k in range(401, 451):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        follower_info = c.info(follower)
+        assert follower_info.snapshots_installed >= 1
+    finally:
+        c.stop()
+    inputs, events = c.logs("input.bin"), c.logs("events.bin")
+    bases = [log_base(tmp_path / f"r{i}") for i in range(3)]
+    assert bases[follower] != (0, 0)
+    full = [i for i in range(3) if bases[i] == (0, 0)]
+    assert len(full) == 2 and inputs[full[0]] == inputs[full[1]]
+    assert events[full[0]] == events[full[1]]
+    ref_in, ref_ev = inputs[full[0]], events[full[0]]
+    bm, be = bases[follower]
+    assert ref_in[bm * 48 :] == inputs[follower]
+    assert ref_ev[be * 48 :] == events[follower]
+    # With --keep-history the history it had before the install is kept, not
+    # truncated: the segment from 0 (its first) sits under its own base and
+    # matches the others there.
+    fd = tmp_path / f"r{follower}"
+    kept_in, kept_ev = (fd / "input.0.bin").read_bytes(), (fd / "events.0.bin").read_bytes()
+    assert 0 < len(kept_in) <= bm * 48 and ref_in[: len(kept_in)] == kept_in
+    assert 0 < len(kept_ev) <= be * 48 and ref_ev[: len(kept_ev)] == kept_ev
+    out = tmp_path / "re.bin"
+    subprocess.run(
+        [
+            str(REPLAY),
+            str(tmp_path / f"r{full[0]}" / "input.bin"),
+            "--symbols",
+            "2",
+            "--out",
+            str(out),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    assert out.read_bytes() == ref_ev
+    # Restart everyone: each restores its own image and replays only the tail.
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        c.wait_converged()
+        assert all(c.info(i).snapshot_index > 0 for i in range(3))
+    finally:
+        c.stop()
+    assert c.logs("input.bin") == inputs
+    assert c.logs("events.bin") == events
+
+
+def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path):
+    """Without --keep-history a follower that installs the leader's image keeps
+    only the segment after it, so disk stays bounded the way memory does; that
+    segment still matches the full-history replicas at its base."""
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40"])
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 121):
+            submit(c.stubs[leader], k)
+        c.wait_converged()
+        follower = (leader + 1) % 3
+        c.kill(follower)
+        for k in range(121, 241):
+            submit_following_leader(c, k)
+        c.start(follower)
+        c.wait_converged(timeout=15)
+        assert c.info(follower).snapshots_installed >= 1
+    finally:
+        c.stop()
+    fd = tmp_path / f"r{follower}"
+    assert not list(fd.glob("input.*.bin")) and not list(fd.glob("events.*.bin"))
+    bm, be = log_base(fd)
+    assert bm > 0
+    full = next(i for i in range(3) if log_base(tmp_path / f"r{i}") == (0, 0))
+    ref_in = (tmp_path / f"r{full}" / "input.bin").read_bytes()
+    ref_ev = (tmp_path / f"r{full}" / "events.bin").read_bytes()
+    assert ref_in[bm * 48 :] == (fd / "input.bin").read_bytes()
+    assert ref_ev[be * 48 :] == (fd / "events.bin").read_bytes()

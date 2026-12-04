@@ -12,14 +12,24 @@
 // retry); if a different entry lands at that index the client is told to
 // retry at the new leader. Only a client timeout leaves the outcome unknown.
 //
-// Persistence: raft.log is append-only (term, len, payload records); raft.meta
-// holds current_term and voted_for; both live in the replica's log dir. On a
-// log conflict the file is rewritten. fsync is optional (--raft-fsync) and off
-// by default, which is stated in the results.
+// Persistence: raft.log is append-only (term, len, crc, payload records);
+// raft.meta holds current_term and voted_for; both live in the replica's log
+// dir. On a log conflict the file is rewritten. fsync is optional
+// (--raft-fsync) and off by default, which is stated in the results.
+//
+// Snapshots: every `snapshot_every` applied entries the loop asks the host
+// service for a state image (TakeSnapshot) and compacts the Raft log up to the
+// last applied entry. raft.snap is written first, then raft.log is rewritten
+// to start after it (raft_log.h). On restart the image is handed back to the
+// service (Restore) before any entry is applied, and only the entries after it
+// are replayed. A follower whose next entry was compacted away on the leader
+// receives the image in an InstallSnapshot message (at most one in flight per
+// peer every 200 ms) and restores it the same way.
 #pragma once
 
 #include <grpcpp/grpcpp.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -53,6 +63,7 @@ struct ReplicaConfig {
   int tick_ms = 5;
   std::string dir;  // where raft.log / raft.meta live ("" = memory only)
   bool fsync = false;
+  uint64_t snapshot_every = 0;  // applied entries between snapshots (0 = never compact)
   raft::Config raft;
 };
 
@@ -60,9 +71,14 @@ class RaftHost {
  public:
   // apply(m, out): apply one committed message to the engine and fill its events.
   using Apply = std::function<void(const Message&, std::vector<Event>&)>;
+  // take(): the state image after the last applied entry. restore(image): replace
+  // the state machine with an image; false if it does not parse.
+  using TakeSnapshot = std::function<std::string()>;
+  using Restore = std::function<bool(const std::string&)>;
   enum class Result { Applied, NotLeader, Timeout };
 
-  RaftHost(ReplicaConfig cfg, Apply apply) : cfg_(std::move(cfg)), apply_(std::move(apply)) {
+  RaftHost(ReplicaConfig cfg, Apply apply, TakeSnapshot take = {}, Restore restore = {})
+      : cfg_(std::move(cfg)), apply_(std::move(apply)), take_(std::move(take)), restore_(std::move(restore)) {
     std::vector<raft::NodeId> peers;
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i)
       if (i != cfg_.id) peers.push_back(i);
@@ -79,10 +95,12 @@ class RaftHost {
       ca.SetInt(GRPC_ARG_KEEPALIVE_TIME_MS, 1000);
       ca.SetInt(GRPC_ARG_INITIAL_RECONNECT_BACKOFF_MS, 50);
       ca.SetInt(GRPC_ARG_MAX_RECONNECT_BACKOFF_MS, 200);
+      ca.SetMaxSendMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
       stubs_.push_back(xv1::Raft::NewStub(
           grpc::CreateCustomChannel(cfg_.replicas[i], grpc::InsecureChannelCredentials(), ca)));
     }
     for (size_t i = 0; i < cfg_.replicas.size(); ++i) peer_queues_.push_back(std::make_unique<PeerQueue>());
+    last_image_sent_.resize(cfg_.replicas.size());
   }
 
   ~RaftHost() { stop(); }
@@ -121,6 +139,7 @@ class RaftHost {
     m.hint_index = pm.hint_index();
     m.entries.reserve(static_cast<size_t>(pm.entries_size()));
     for (const auto& e : pm.entries()) m.entries.push_back({e.term(), e.index(), e.payload()});
+    m.snapshot = pm.snapshot();
     {
       std::lock_guard<std::mutex> g(mu_);
       inbound_.push_back(std::move(m));
@@ -170,6 +189,11 @@ class RaftHost {
   uint64_t leader_changes() const { return leader_changes_; }
   uint64_t coalesced() const { return coalesced_; }
   uint64_t send_failures() const { return send_failures_; }
+  raft::Index snapshot_index() const { return snapshot_index_; }
+  uint64_t snapshots_taken() const { return snapshots_taken_; }
+  uint64_t snapshots_installed() const { return snapshots_installed_; }
+  uint64_t snapshot_max_us() const { return snapshot_max_us_; }
+  uint64_t snapshot_bytes() const { return snapshot_bytes_; }
 
  private:
   struct Outcome {
@@ -222,11 +246,33 @@ class RaftHost {
         node_->clear_dirty();
       }
       for (auto& m : node_->take_outbound()) {
+        if (m.type == raft::MsgType::InstallSnapshot) {  // heartbeats would resend it every tick
+          auto& last = last_image_sent_[m.to];
+          if (now - last < std::chrono::milliseconds(200)) continue;
+          last = now;
+        }
         auto& pq = *peer_queues_[m.to];
         std::lock_guard<std::mutex> g(pq.mu);
         if (pq.q.size() >= 4096) pq.q.pop_front();
         pq.q.push_back(std::move(m));
         pq.cv.notify_one();
+      }
+      // A state image (our own after a restart, or one the leader sent) replaces
+      // the state machine before any later entry is applied.
+      if (auto snap = node_->take_snapshot()) {
+        if (!restore_ || !restore_(snap->data)) {
+          std::fprintf(stderr, "replica %u: cannot load the state image at index %llu; stopping\n",
+                       cfg_.id, static_cast<unsigned long long>(snap->index));
+          std::exit(3);
+        }
+        if (snap->index != restored_own_index_) ++snapshots_installed_;
+        snapshot_bytes_ = snap->data.size();
+        restored_own_index_ = 0;
+        // Proposals at or below it will never come back as entries here.
+        for (auto it = pending_.begin(); it != pending_.end() && it->first <= snap->index;) {
+          it->second->promise.set_value(Outcome{});
+          it = pending_.erase(it);
+        }
       }
       for (auto& e : node_->take_committed()) {
         auto it = pending_.find(e.index);
@@ -249,6 +295,18 @@ class RaftHost {
           pending_.erase(it);
         }
       }
+      if (cfg_.snapshot_every > 0 && take_ &&
+          node_->last_applied() >= node_->snapshot_index() + cfg_.snapshot_every) {
+        const auto t0 = Clock::now();
+        std::string image = take_();
+        const auto us = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count());
+        snapshot_max_us_ = std::max<uint64_t>(snapshot_max_us_, us);
+        snapshot_bytes_ = image.size();
+        node_->compact(node_->last_applied(), std::move(image));  // persisted on the next pass
+        ++snapshots_taken_;
+      }
+      snapshot_index_ = node_->snapshot_index();
       // Refresh snapshots for the handler threads.
       {
         std::lock_guard<std::mutex> g(mu_);
@@ -280,15 +338,16 @@ class RaftHost {
       // the same start and the newest one (latest leader_commit, widest window)
       // subsumes the rest. If next_index did move, the peer already acknowledged
       // the dropped prefix. Votes and responses are all kept, in order.
+      // The same holds for InstallSnapshot: the newest image subsumes older ones.
       std::deque<raft::Message> batch;
-      size_t last_append = raw.size();
-      for (size_t i = raw.size(); i-- > 0;)
-        if (raw[i].type == raft::MsgType::AppendEntries) {
-          last_append = i;
-          break;
-        }
+      size_t last_append = raw.size(), last_image = raw.size();
+      for (size_t i = raw.size(); i-- > 0;) {
+        if (raw[i].type == raft::MsgType::AppendEntries && last_append == raw.size()) last_append = i;
+        if (raw[i].type == raft::MsgType::InstallSnapshot && last_image == raw.size()) last_image = i;
+      }
       for (size_t i = 0; i < raw.size(); ++i) {
-        if (raw[i].type == raft::MsgType::AppendEntries && i != last_append) {
+        if ((raw[i].type == raft::MsgType::AppendEntries && i != last_append) ||
+            (raw[i].type == raft::MsgType::InstallSnapshot && i != last_image)) {
           ++coalesced_;
           continue;
         }
@@ -314,8 +373,10 @@ class RaftHost {
           pe->set_index(e.index);
           pe->set_payload(e.payload);
         }
+        if (!m.snapshot.empty()) pm.set_snapshot(m.snapshot);
         grpc::ClientContext ctx;
-        ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::milliseconds(100));
+        ctx.set_deadline(std::chrono::system_clock::now() +
+                         std::chrono::milliseconds(m.snapshot.empty() ? 100 : 5000));
         ctx.set_wait_for_ready(false);
         xv1::RaftAck ack;
         grpc::Status st = stubs_[peer]->Step(&ctx, pm, &ack);
@@ -327,6 +388,7 @@ class RaftHost {
   // ---- persistence ------------------------------------------------------
 
   std::string log_path() const { return cfg_.dir + "/raft.log"; }
+  std::string snap_path() const { return cfg_.dir + "/raft.snap"; }
   std::string meta_path() const { return cfg_.dir + "/raft.meta"; }
 
   void load_persistent() {
@@ -340,6 +402,12 @@ class RaftHost {
         if (voted) ps.voted_for = voted - 1;
       }
       std::fclose(f);
+    }
+    raft::LoadedSnapshot snap = raft::read_snapshot(snap_path());
+    if (snap.corrupt) {  // written to a temp file and renamed: damage, not a crash
+      std::fprintf(stderr, "replica %u: raft.snap is damaged; refusing to start. Restore this replica "
+                   "from a healthy peer (delete its log dir).\n", cfg_.id);
+      std::exit(3);
     }
     raft::LoadedLog loaded = raft::read_log(log_path());
     if (loaded.corrupt) {  // not a torn write: entries a quorum counted may be damaged
@@ -359,14 +427,43 @@ class RaftHost {
         std::abort();  // appending behind garbage would lose entries on the next restart
       }
     }
-    ps.log = std::move(loaded.entries);
+    // The log starts at or below the snapshot (it is rewritten only after the
+    // snapshot is in place). Entries the snapshot covers are dropped; the one at
+    // its index, if still there, must carry its term.
+    const raft::Index si = snap.snapshot ? snap.snapshot->index : 0;
+    const raft::Term st = snap.snapshot ? snap.snapshot->term : 0;
+    bool consistent = loaded.base_index <= si && (loaded.base_index != si || loaded.base_term == st);
+    for (auto& e : loaded.entries) {
+      if (e.index == si && e.term != st) consistent = false;
+      if (e.index > si) ps.log.push_back(std::move(e));
+    }
+    if (!consistent || (!ps.log.empty() && ps.log.front().index != si + 1)) {
+      std::fprintf(stderr, "replica %u: raft.log (base %llu) does not continue raft.snap (index %llu); "
+                   "refusing to start\n", cfg_.id, static_cast<unsigned long long>(loaded.base_index),
+                   static_cast<unsigned long long>(si));
+      std::exit(3);
+    }
+    if (snap.snapshot) {
+      ps.snapshot_index = si;
+      ps.snapshot_term = st;
+      ps.snapshot = std::move(snap.snapshot->data);
+    }
+    if (loaded.base_index != si &&  // crashed between writing raft.snap and rewriting raft.log
+        !raft::write_log(log_path(), si, st, ps.log, cfg_.fsync)) {
+      std::perror("rewrite raft.log");
+      std::abort();
+    }
+    persisted_snapshot_index_ = si;
+    restored_own_index_ = si;
+    snapshot_index_ = si;
     persisted_entries_ = ps.log.size();
     persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
     persisted_term_ = ps.current_term;
     persisted_vote_ = ps.voted_for;
-    if (!ps.log.empty() || ps.current_term) {
-      std::fprintf(stderr, "replica %u restored term %llu, %zu log entries\n", cfg_.id,
-                   static_cast<unsigned long long>(ps.current_term), ps.log.size());
+    if (!ps.log.empty() || ps.current_term || si) {
+      std::fprintf(stderr, "replica %u restored term %llu, snapshot at %llu, %zu log entries after it\n",
+                   cfg_.id, static_cast<unsigned long long>(ps.current_term),
+                   static_cast<unsigned long long>(si), ps.log.size());
       node_->restore(std::move(ps));
     }
     log_file_ = std::fopen(log_path().c_str(), "ab");
@@ -389,14 +486,32 @@ class RaftHost {
       persisted_term_ = ps.current_term;
       persisted_vote_ = ps.voted_for;
     }
+    // A new snapshot (compaction or one installed from the leader): write it,
+    // then rewrite the log to start after it.
+    if (ps.snapshot_index != persisted_snapshot_index_) {
+      if (!raft::write_snapshot(snap_path(), {ps.snapshot_index, ps.snapshot_term, ps.snapshot}, cfg_.fsync)) {
+        std::perror("write raft.snap");
+        std::abort();
+      }
+      persisted_snapshot_index_ = ps.snapshot_index;
+      persisted_entries_ = ps.log.size() + 1;  // force the rewrite below
+      persisted_last_term_ = 0;
+    }
     // Append-only fast path: the persisted prefix is unchanged.
     bool prefix_ok = ps.log.size() >= persisted_entries_ &&
                      (persisted_entries_ == 0 || ps.log[persisted_entries_ - 1].term == persisted_last_term_);
-    if (!prefix_ok) {  // conflict truncated our log: rewrite
+    if (!prefix_ok) {  // conflict truncated our log, or it was compacted: rewrite it whole
       if (log_file_) std::fclose(log_file_);
-      log_file_ = std::fopen(log_path().c_str(), "wb");
-      persisted_entries_ = 0;
+      log_file_ = nullptr;
+      if (!raft::write_log(log_path(), ps.snapshot_index, ps.snapshot_term, ps.log, cfg_.fsync)) {
+        std::perror("rewrite raft.log");
+        std::abort();
+      }
+      log_file_ = std::fopen(log_path().c_str(), "ab");
+      persisted_entries_ = ps.log.size();
+      persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
       ++rewrites_;
+      return;
     }
     if (!log_file_) return;
     for (size_t i = persisted_entries_; i < ps.log.size(); ++i)
@@ -411,6 +526,8 @@ class RaftHost {
 
   ReplicaConfig cfg_;
   Apply apply_;
+  TakeSnapshot take_;
+  Restore restore_;
   std::unique_ptr<raft::Node> node_;
   std::vector<std::unique_ptr<xv1::Raft::Stub>> stubs_;
   std::vector<std::unique_ptr<PeerQueue>> peer_queues_;
@@ -429,6 +546,11 @@ class RaftHost {
   std::atomic<raft::Index> snapshot_commit_{0};
   std::optional<raft::NodeId> snapshot_leader_;  // under mu_
   std::atomic<uint64_t> applied_{0}, leader_changes_{0}, send_failures_{0}, rewrites_{0}, coalesced_{0};
+  std::atomic<raft::Index> snapshot_index_{0};
+  std::atomic<uint64_t> snapshots_taken_{0}, snapshots_installed_{0}, snapshot_max_us_{0}, snapshot_bytes_{0};
+  std::vector<std::chrono::steady_clock::time_point> last_image_sent_;  // loop thread only
+  raft::Index restored_own_index_ = 0;       // the image loaded from disk at start (not "installed")
+  raft::Index persisted_snapshot_index_ = 0;
 
   FILE* log_file_ = nullptr;
   size_t persisted_entries_ = 0;

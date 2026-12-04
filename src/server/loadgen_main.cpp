@@ -3,6 +3,11 @@
 //
 //   loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N]
 //           [--mode unary|stream] [--warmup W] [--json out.json]
+//           [--loops K] [--progress-s S]
+//
+// --loops K (unary mode, for soaks) sends the input K times; pass p adds
+// p x (largest order id in the file + 1) to every order id, so each pass is a
+// fresh set of orders. --progress-s prints cumulative counters every S seconds.
 //
 // Routing: symbol s goes to targets[s % N]. One thread per symbol, so the
 // per-symbol order of messages (new before its cancel) is preserved; threads
@@ -17,6 +22,7 @@
 #include <grpcpp/grpcpp.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -45,12 +51,16 @@ struct Args {
   double rate = 0;  // total msgs/s; 0 = closed loop (as fast as responses come back)
   size_t count = 0;
   size_t warmup = 0;
+  uint64_t loops = 1;
+  double progress_s = 0;
 };
+
+std::atomic<uint64_t> g_sent{0}, g_errors{0}, g_rejects{0}, g_accepted{0};
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
-               "[--mode unary|stream] [--warmup W] [--json out.json]\n");
+               "[--mode unary|stream] [--warmup W] [--json out.json] [--loops K] [--progress-s S]\n");
   std::exit(2);
 }
 
@@ -83,11 +93,16 @@ Args parse(int argc, char** argv) {
       a.count = static_cast<size_t>(std::atol(next().c_str()));
     else if (s == "--warmup")
       a.warmup = static_cast<size_t>(std::atol(next().c_str()));
+    else if (s == "--loops")
+      a.loops = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--progress-s")
+      a.progress_s = std::atof(next().c_str());
     else
       usage();
   }
   if (a.targets.empty() || a.input.empty()) usage();
   if (a.mode != "unary" && a.mode != "stream") usage();
+  if (a.loops == 0 || (a.loops > 1 && a.mode != "unary")) usage();
   return a;
 }
 
@@ -153,6 +168,13 @@ void account(Stats& st, const xv1::OrderResponse& resp, bool record, Clock::time
   }
 }
 
+void count_global(const xv1::OrderResponse& resp) {
+  for (const auto& e : resp.events()) {
+    if (e.type() == static_cast<uint32_t>(EventType::Rejected)) g_rejects.fetch_add(1, std::memory_order_relaxed);
+    if (e.type() == static_cast<uint32_t>(EventType::Accepted)) g_accepted.fetch_add(1, std::memory_order_relaxed);
+  }
+}
+
 void wait_until(Clock::time_point t) {
   auto now = Clock::now();
   if (t - now > std::chrono::microseconds(150))
@@ -170,19 +192,25 @@ std::shared_ptr<grpc::Channel> make_channel(const std::string& target, int id) {
 
 // One worker = one symbol's messages against one target.
 void run_unary(const std::vector<const Message*>& msgs, const std::string& target, int id,
-               double rate, size_t warmup, Clock::time_point start, Stats& out) {
+               double rate, size_t warmup, Clock::time_point start, uint64_t loops, OrderId id_span,
+               Stats& out) {
   auto stub = xv1::Exchange::NewStub(make_channel(target, id));
   xv1::OrderRequest req;
   xv1::OrderResponse resp;
   Stats st;
-  for (size_t i = 0; i < msgs.size(); ++i) {
+  const size_t total = msgs.size() * static_cast<size_t>(loops);
+  for (size_t i = 0; i < total; ++i) {
+    Message m = *msgs[i % msgs.size()];
+    const OrderId shift = static_cast<OrderId>(i / msgs.size()) * id_span;
+    if (m.order_id) m.order_id += shift;
+    if (m.orig_order_id) m.orig_order_id += shift;
     Clock::time_point intended =
         rate > 0 ? start + std::chrono::nanoseconds(static_cast<int64_t>(
                                static_cast<double>(i) * 1e9 / rate))
                  : Clock::now();
     if (rate > 0) wait_until(intended);
     req.Clear();
-    fill(*msgs[i], &req);
+    fill(m, &req);
     auto sent_at = Clock::now();
     if (sent_at > intended)
       st.late_ns_max =
@@ -193,10 +221,13 @@ void run_unary(const std::vector<const Message*>& msgs, const std::string& targe
     grpc::Status s = stub->Submit(&ctx, req, &resp);
     auto got = Clock::now();
     ++st.sent;
+    g_sent.fetch_add(1, std::memory_order_relaxed);
     if (!s.ok()) {
       ++st.errors;
+      g_errors.fetch_add(1, std::memory_order_relaxed);
       continue;
     }
+    count_global(resp);
     account(st, resp, i >= warmup, intended, sent_at, got);
   }
   out = st;
@@ -216,6 +247,7 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
     size_t i = 0;
     while (stream->Read(&resp)) {
       auto got = Clock::now();
+      count_global(resp);
       if (i < msgs.size()) account(st, resp, i >= warmup, intended[i], sent_at[i], got);
       ++i;
     }
@@ -233,6 +265,7 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
       st.late_ns_max =
           std::max(st.late_ns_max, static_cast<uint64_t>((sent_at[i] - intended[i]).count()));
     ++st.sent;
+    g_sent.fetch_add(1, std::memory_order_relaxed);
     if (!stream->Write(req)) {
       st.errors += msgs.size() - i;
       break;
@@ -270,6 +303,8 @@ int main(int argc, char** argv) {
   size_t workers = by_symbol.size();
   double per_thread_rate = a.rate > 0 ? a.rate / static_cast<double>(workers) : 0;
   size_t per_thread_warmup = a.warmup / std::max<size_t>(workers, 1);
+  OrderId id_span = 1;
+  for (const Message& m : msgs) id_span = std::max({id_span, m.order_id + 1, m.orig_order_id + 1});
 
   std::fprintf(stderr, "loadgen: %zu messages, %zu symbols -> %zu worker threads, %zu targets, "
                "mode %s, offered rate %.0f msgs/s\n",
@@ -284,13 +319,31 @@ int main(int argc, char** argv) {
     Stats& st = stats[static_cast<size_t>(id)];
     if (a.mode == "unary")
       threads.emplace_back(run_unary, std::cref(list), std::cref(target), id, per_thread_rate,
-                           per_thread_warmup, start, std::ref(st));
+                           per_thread_warmup, start, a.loops, id_span, std::ref(st));
     else
       threads.emplace_back(run_stream, std::cref(list), std::cref(target), id, per_thread_rate,
                            per_thread_warmup, start, std::ref(st));
     ++id;
   }
+  std::atomic<bool> finished{false};
+  std::thread progress;
+  if (a.progress_s > 0)
+    progress = std::thread([&] {
+      auto next = start;
+      while (!finished.load()) {
+        next += std::chrono::milliseconds(static_cast<int64_t>(a.progress_s * 1000));
+        while (!finished.load() && Clock::now() < next) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        if (finished.load()) break;
+        double el = std::chrono::duration<double>(Clock::now() - start).count();
+        std::fprintf(stderr, "progress %.0f s: sent %llu, accepted %llu, rejects %llu, errors %llu\n", el,
+                     static_cast<unsigned long long>(g_sent.load()), static_cast<unsigned long long>(g_accepted.load()),
+                     static_cast<unsigned long long>(g_rejects.load()),
+                     static_cast<unsigned long long>(g_errors.load()));
+      }
+    });
   for (auto& t : threads) t.join();
+  finished = true;
+  if (progress.joinable()) progress.join();
   auto end = Clock::now();
   double seconds = std::chrono::duration<double>(end - start).count();
 
@@ -312,6 +365,8 @@ int main(int argc, char** argv) {
   json += "  \"trades\": " + std::to_string(total.trades) + ",\n";
   json += "  \"rejects\": " + std::to_string(total.rejects) + ",\n";
   json += "  \"max_behind_schedule_ns\": " + std::to_string(total.late_ns_max) + ",\n";
+  json += "  \"loops\": " + std::to_string(a.loops) + ",\n";
+  json += "  \"accepted\": " + std::to_string(g_accepted.load()) + ",\n";
   json += pct(total.rtt, "rtt") + ",\n";
   json += pct(total.response, "response_time") + "\n";
   json += "}\n";
