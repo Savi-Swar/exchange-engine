@@ -99,12 +99,15 @@ struct Event {
 static_assert(sizeof(Event) == 48);
 
 // Id history sizing (DESIGN.md 14.2). A client's retry of an id, or a gateway's
-// Status for it, must reach the book while the id is still remembered. The FIX
-// gateway asks after 2 x its submit deadline (2 s) and that Status may itself take
-// one more deadline: a 6 s window. The competition's measured peak (ladder run
-// 47419440161: 1,746 messages/s over all 200 bots and 8 symbols) is taken as
-// 2,000 New/s on one symbol. An id is kept for at least N newer ids, so N must be
-// at least 2,000 x 6 = 12,000; the default doubles that and rounds up to 2^15.
+// Status for it, must reach the book while the id is still remembered.
+// The window is a contract, not a measurement: the FIX gateway's Status sender
+// (DESIGN.md 14.4, the next PR) is to ask 2 x its submit deadline (2 s) after an
+// order went pending, and that Status may take one more deadline: 6 s. The gateway
+// must keep its deadline within this window. The rate: the competition ladder's
+// busiest rung (bench/results/ladder-rates-47419440161.json: 1,000 New/s over all
+// 8 symbols, a 10-minute average) doubled and taken as if it hit one symbol:
+// 2,000 New/s. An id is kept for at least N newer ids, so N must be at least
+// 2,000 x 6 = 12,000; the default doubles that and rounds up to 2^15.
 inline constexpr uint64_t kRetryWindowMs = 6000;
 inline constexpr uint64_t kPeakNewRatePerSymbol = 2000;
 // The smallest N that keeps an id for window_ms at `rate` new ids/s on one symbol.

@@ -112,3 +112,23 @@ def test_cpp_matches_reference_on_adversarial_flow(replay_bin, tmp_path_factory,
     want = refbook.run(msgs, symbols=2, id_history=id_history)
     assert cpp_events(replay_bin, msgs, tmp_path, "fast", 2, id_history) == want
     assert cpp_events(replay_bin, msgs, tmp_path, "map", 2, id_history) == want
+
+
+def test_default_id_history_is_the_same_in_replay_and_the_reference(replay_bin, tmp_path):
+    """Neither side is given N: the C++ default (BookConfig::id_history) and
+    wire.ID_HISTORY must agree. Ids 1..2N (IOC, nothing to trade with) keep id 1,
+    so reusing it is a duplicate; id 2N + 1 drops the generation holding it, so
+    reusing it then is accepted. A smaller default fails the first probe, a larger
+    one the second."""
+    n = w.ID_HISTORY
+
+    def new(i: int) -> w.Message:
+        return w.Message(w.NEW, w.BUY, w.IOC, 0, i, 0, 1, 100, 1)
+
+    msgs = [new(i) for i in range(1, 2 * n + 1)] + [new(1), new(2 * n + 1), new(1)]
+    ref = refbook.run(msgs)
+    ev = list(w.iter_events(ref))
+    last = [e for e in ev if e[5] == 1][-3:]  # id 1: rejected, then accepted and cancelled
+    assert [e[0] for e in last] == [w.REJECTED, w.ACCEPTED, w.CANCELLED]
+    assert last[0][1] == w.R_DUPLICATE
+    assert cpp_events(replay_bin, msgs, tmp_path) == ref

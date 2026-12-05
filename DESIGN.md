@@ -895,15 +895,19 @@ proves nothing and the outcome stays unknown.
   answers `Fenced` without inserting anything.
 - **Default N = 2^15 = 32,768, sized from correctness, not throughput.** A
   retried New, or a gateway's Status for an order whose Submit timed out, must
-  reach the book while its id is still remembered. The FIX gateway sends that
-  Status 2 x `--submit-deadline-ms` (2 s) after the order went pending, and the
-  Status itself may take one more deadline: a 6 s window
-  (`kRetryWindowMs`). The competition's measured peak (ladder run 47419440161:
-  1,746 messages/s over all 200 bots and all 8 symbols) is taken, as if all of
-  it were News on one symbol, as 2,000 New/s (`kPeakNewRatePerSymbol`). An id
-  is kept for at least N newer ids, so N must be at least 2,000 x 6 = 12,000;
+  reach the book while its id is still remembered. The window is a contract
+  with the gateway, not a measurement: 14.4's Status sender (the next PR; the
+  gateway at this point ignores Status events) asks 2 x `--submit-deadline-ms`
+  (2 s) after the order went pending, and the Status itself may take one more
+  deadline, so 6 s (`kRetryWindowMs`); that PR checks its deadline against it.
+  The rate is the competition ladder's busiest rung
+  (`bench/results/ladder-rates-47419440161.json`: 50 bots, 1,746 messages/s of
+  which 1,000 were News, over all 8 symbols, a 10-minute average), doubled and
+  taken as if it all hit one symbol: 2,000 New/s (`kPeakNewRatePerSymbol`). An
+  id is kept for at least N newer ids, so N must be at least 2,000 x 6 = 12,000;
   the default doubles that and rounds up to a power of two. `types.h` holds the
-  arithmetic and a `static_assert` that the default covers it twice.
+  arithmetic and a `static_assert` that the default covers it twice;
+  `tools/tests/test_refbook.py` pins the C++ default to `wire.ID_HISTORY`.
 - **Startup refuses a history that is too short.** `exchange_server` takes
   `--retry-window-ms` (default 6,000) and `--peak-new-rate` (per symbol,
   default 2,000) and refuses, with the size that would do, any `--id-history`

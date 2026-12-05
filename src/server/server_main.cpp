@@ -166,6 +166,14 @@ Args parse(int argc, char** argv) {
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
+  if (need > exchange::IdHistory::kMaxN) {
+    std::fprintf(stderr,
+                 "exchange_server: --peak-new-rate %llu/s over --retry-window-ms %llu needs %zu ids, more than the "
+                 "largest --id-history (2^30): no history size covers that window\n",
+                 static_cast<unsigned long long>(a.peak_new_rate), static_cast<unsigned long long>(a.retry_window_ms),
+                 need);
+    std::exit(2);
+  }
   if (a.book_cfg.id_history < need) {
     // An id would be forgotten before a retry of it could arrive: a late retry is
     // accepted as a new order, and a Status for it cannot say whether it ran.

@@ -1,0 +1,1003 @@
+{
+ "what": "replay throughput of PR 13 (order id history + Status) and measurement variants against main, on GitHub Actions",
+ "method": "each runner builds every variant (Release), replays the same gen-flow flow (1M messages, 4 symbols, seed 1; r1/r10 = the same flow with 1%/10% of ids moved late, 0.9%/8.1% below an earlier id) once per round with --warmup 1 --repeat 1, 12 rounds (later runs: builds in a seeded shuffled order per round, taskset -c 2), and reports per flow and book the median over rounds of build/base in the same round. base_again is main built a second time: the A/A noise floor. Shared runners: relative numbers only, not a headline.",
+ "workflow": "claude/idhist-bench-ab:.github/workflows/idhist-ab.yml",
+ "variants_branch": "claude/idhist-variants (measurement-only commits)",
+ "runs": {
+  "47545226002": {
+   "tested": "generational history (340bcaa) vs main, in-order flow",
+   "builds": {
+    "_bench_commit": "aaaf932a9dde57e81dbc293e372840491ddddff3"
+   },
+   "runners": {
+    "1": {
+     "cpu": "Intel(R) Xeon(R) 6975P-C",
+     "load_before": "17:01:03 up 4 min,  0 users,  load average: 0.54, 0.20, 0.08",
+     "load_after": "17:01:21 up 4 min,  0 users,  load average: 0.67, 0.25, 0.10",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca"
+     ],
+     "paired_median_vs_base": {
+      "head": {
+       "1m/fast": 0.838,
+       "1m/map": 0.888
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 9195357.0,
+      "1m/map": 7611997.5
+     }
+    },
+    "2": {
+     "cpu": "AMD EPYC 7763 64-Core Processor",
+     "load_before": "17:00:45 up 11 min,  0 users,  load average: 0.85, 0.33, 0.16",
+     "load_after": "17:01:08 up 11 min,  0 users,  load average: 0.97, 0.40, 0.18",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca"
+     ],
+     "paired_median_vs_base": {
+      "head": {
+       "1m/fast": 0.811,
+       "1m/map": 0.878
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 8119186.0,
+      "1m/map": 7010972.5
+     }
+    }
+   }
+  },
+  "47546502079": {
+   "tested": "allocation and layout variants: prefault, seqless ring, noop",
+   "builds": {
+    "base": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "head": "340bcaa247d81978347b3249d1f1ecbdd56088b9",
+    "prefault": "c27f201372fdf01218f1cc2a504e3649477c7eaa",
+    "seqless": "edd3107ba2fb0db634ed956a70e10c2c38550e23",
+    "seqless_prefault": "a65631d444620553867a3c83c4c1b40ab188595f",
+    "noop": "286e1baffa5dd451be5d462f633351bc02271565",
+    "_bench_commit": "5e10ed79af68a1b6643705c6c8780a8c6624ee0f"
+   },
+   "runners": {
+    "1": {
+     "cpu": "AMD EPYC 9V74 80-Core Processor",
+     "load_before": "17:13:32 up 5 min,  0 users,  load average: 0.68, 0.30, 0.14",
+     "load_after": "17:14:33 up 6 min,  0 users,  load average: 0.96, 0.46, 0.20",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca"
+     ],
+     "paired_median_vs_base": {
+      "head": {
+       "1m/fast": 0.807,
+       "1m/map": 0.869
+      },
+      "noop": {
+       "1m/fast": 0.874,
+       "1m/map": 0.924
+      },
+      "prefault": {
+       "1m/fast": 0.803,
+       "1m/map": 0.869
+      },
+      "seqless": {
+       "1m/fast": 0.846,
+       "1m/map": 0.886
+      },
+      "seqless_prefault": {
+       "1m/fast": 0.85,
+       "1m/map": 0.895
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 8767266.5,
+      "1m/map": 7420799.0
+     }
+    },
+    "2": {
+     "cpu": "AMD EPYC 7763 64-Core Processor",
+     "load_before": "17:13:42 up 2 min,  0 users,  load average: 0.92, 0.37, 0.14",
+     "load_after": "17:14:51 up 3 min,  0 users,  load average: 0.98, 0.50, 0.21",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca"
+     ],
+     "paired_median_vs_base": {
+      "head": {
+       "1m/fast": 0.81,
+       "1m/map": 0.851
+      },
+      "noop": {
+       "1m/fast": 0.879,
+       "1m/map": 0.927
+      },
+      "prefault": {
+       "1m/fast": 0.846,
+       "1m/map": 0.859
+      },
+      "seqless": {
+       "1m/fast": 0.831,
+       "1m/map": 0.867
+      },
+      "seqless_prefault": {
+       "1m/fast": 0.846,
+       "1m/map": 0.868
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 7903357.5,
+      "1m/map": 7077816.5
+     }
+    }
+   }
+  },
+  "47548345101": {
+   "tested": "allocation variants (noalloc, mmap, huge pages); 1% and 10% late-id flows",
+   "builds": {
+    "base": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "head": "340bcaa247d81978347b3249d1f1ecbdd56088b9",
+    "noop": "286e1baffa5dd451be5d462f633351bc02271565",
+    "noop_noalloc": "d35d78e510f7d41e0ec5127ff2467725d6ceb0c6",
+    "noop_mmap": "8336c4b67ebda994959535d4e62dae49d2031db9",
+    "mmap": "edbbd1c1ffb84de6b8cf98a624a8c7c670ea2aed",
+    "mmap_huge": "66abdbf418597e51a22c9402a799e6cdaf73b1af",
+    "_bench_commit": "1d8946f6c962ad7340bd55bc5aa8b44b1e69ef65"
+   },
+   "runners": {
+    "1": {
+     "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+     "load_before": "17:32:38 up 1 min,  0 users,  load average: 1.08, 0.41, 0.15",
+     "load_after": "17:37:38 up 6 min,  0 users,  load average: 1.12, 0.87, 0.43",
+     "event_log_sha256_prefixes": [
+      "58104ba491545a3b",
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "head": {
+       "1m/fast": 0.858,
+       "1m/map": 0.927,
+       "r1/fast": 0.744,
+       "r1/map": 0.8,
+       "r10/fast": 0.729,
+       "r10/map": 0.802
+      },
+      "mmap": {
+       "1m/fast": 0.889,
+       "1m/map": 0.928,
+       "r1/fast": 0.759,
+       "r1/map": 0.791,
+       "r10/fast": 0.728,
+       "r10/map": 0.781
+      },
+      "mmap_huge": {
+       "1m/fast": 0.831,
+       "1m/map": 0.881,
+       "r1/fast": 0.755,
+       "r1/map": 0.78,
+       "r10/fast": 0.733,
+       "r10/map": 0.801
+      },
+      "noop": {
+       "1m/fast": 0.886,
+       "1m/map": 0.959,
+       "r1/fast": 0.876,
+       "r1/map": 0.963,
+       "r10/fast": 0.863,
+       "r10/map": 0.985
+      },
+      "noop_mmap": {
+       "1m/fast": 0.923,
+       "1m/map": 0.972,
+       "r1/fast": 0.941,
+       "r1/map": 0.965,
+       "r10/fast": 0.976,
+       "r10/map": 0.97
+      },
+      "noop_noalloc": {
+       "1m/fast": 0.911,
+       "1m/map": 0.975,
+       "r1/fast": 0.899,
+       "r1/map": 0.968,
+       "r10/fast": 0.913,
+       "r10/map": 0.967
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 5416128.0,
+      "1m/map": 4650698.5,
+      "r1/fast": 5447540.5,
+      "r1/map": 4709764.5,
+      "r10/fast": 5559046.0,
+      "r10/map": 4673917.0
+     }
+    },
+    "2": {
+     "cpu": "AMD EPYC 7763 64-Core Processor",
+     "load_before": "17:32:40 up 5 min,  0 users,  load average: 0.78, 0.31, 0.11",
+     "load_after": "17:37:51 up 10 min,  0 users,  load average: 1.11, 0.86, 0.42",
+     "event_log_sha256_prefixes": [
+      "58104ba491545a3b",
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "head": {
+       "1m/fast": 0.827,
+       "1m/map": 0.827,
+       "r1/fast": 0.737,
+       "r1/map": 0.742,
+       "r10/fast": 0.637,
+       "r10/map": 0.714
+      },
+      "mmap": {
+       "1m/fast": 0.86,
+       "1m/map": 0.855,
+       "r1/fast": 0.737,
+       "r1/map": 0.752,
+       "r10/fast": 0.664,
+       "r10/map": 0.698
+      },
+      "mmap_huge": {
+       "1m/fast": 0.858,
+       "1m/map": 0.88,
+       "r1/fast": 0.74,
+       "r1/map": 0.749,
+       "r10/fast": 0.682,
+       "r10/map": 0.737
+      },
+      "noop": {
+       "1m/fast": 0.905,
+       "1m/map": 0.899,
+       "r1/fast": 0.861,
+       "r1/map": 0.907,
+       "r10/fast": 0.845,
+       "r10/map": 0.971
+      },
+      "noop_mmap": {
+       "1m/fast": 0.925,
+       "1m/map": 0.871,
+       "r1/fast": 0.864,
+       "r1/map": 0.9,
+       "r10/fast": 0.882,
+       "r10/map": 0.924
+      },
+      "noop_noalloc": {
+       "1m/fast": 0.921,
+       "1m/map": 0.88,
+       "r1/fast": 0.925,
+       "r1/map": 0.903,
+       "r10/fast": 0.815,
+       "r10/map": 0.972
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 5791833.5,
+      "1m/map": 5218306.0,
+      "r1/fast": 5676548.5,
+      "r1/map": 5101915.0,
+      "r10/fast": 5999144.5,
+      "r10/map": 5183502.0
+     }
+    }
+   }
+  },
+  "47549431604": {
+   "tested": "main built twice (A/A), shuffled order, pinned CPU; noop and head",
+   "builds": {
+    "base": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "base_again": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "noop_noalloc": "d35d78e510f7d41e0ec5127ff2467725d6ceb0c6",
+    "noop": "286e1baffa5dd451be5d462f633351bc02271565",
+    "head": "340bcaa247d81978347b3249d1f1ecbdd56088b9",
+    "_bench_commit": "bb2c0bc130cbecfd5e1714189e1fd6323b2253a1"
+   },
+   "runners": {
+    "1": {
+     "cpu": "AMD EPYC 7763 64-Core Processor",
+     "load_before": "17:43:50 up 1 min,  0 users,  load average: 1.48, 0.48, 0.17",
+     "load_after": "17:47:12 up 4 min,  0 users,  load average: 1.09, 0.81, 0.37",
+     "event_log_sha256_prefixes": [
+      "58104ba491545a3b",
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 1.023,
+       "1m/map": 1.058,
+       "r1/fast": 0.97,
+       "r1/map": 0.996,
+       "r10/fast": 1.023,
+       "r10/map": 1.02
+      },
+      "head": {
+       "1m/fast": 0.836,
+       "1m/map": 0.87,
+       "r1/fast": 0.663,
+       "r1/map": 0.736,
+       "r10/fast": 0.663,
+       "r10/map": 0.734
+      },
+      "noop": {
+       "1m/fast": 0.893,
+       "1m/map": 0.931,
+       "r1/fast": 0.855,
+       "r1/map": 0.874,
+       "r10/fast": 0.905,
+       "r10/map": 0.942
+      },
+      "noop_noalloc": {
+       "1m/fast": 0.918,
+       "1m/map": 0.916,
+       "r1/fast": 0.912,
+       "r1/map": 0.879,
+       "r10/fast": 0.884,
+       "r10/map": 0.985
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 6147048.5,
+      "1m/map": 5527454.0,
+      "r1/fast": 6361730.0,
+      "r1/map": 5708715.5,
+      "r10/fast": 6174303.0,
+      "r10/map": 5397796.5
+     }
+    },
+    "2": {
+     "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_before": "17:43:44 up 3 min,  0 users,  load average: 0.85, 0.34, 0.13",
+     "load_after": "17:46:56 up 6 min,  0 users,  load average: 1.10, 0.70, 0.31",
+     "event_log_sha256_prefixes": [
+      "58104ba491545a3b",
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 0.981,
+       "1m/map": 0.988,
+       "r1/fast": 0.986,
+       "r1/map": 1.006,
+       "r10/fast": 0.997,
+       "r10/map": 0.986
+      },
+      "head": {
+       "1m/fast": 0.798,
+       "1m/map": 0.821,
+       "r1/fast": 0.695,
+       "r1/map": 0.727,
+       "r10/fast": 0.68,
+       "r10/map": 0.714
+      },
+      "noop": {
+       "1m/fast": 0.757,
+       "1m/map": 0.904,
+       "r1/fast": 0.773,
+       "r1/map": 0.912,
+       "r10/fast": 0.769,
+       "r10/map": 0.909
+      },
+      "noop_noalloc": {
+       "1m/fast": 0.901,
+       "1m/map": 0.922,
+       "r1/fast": 0.905,
+       "r1/map": 0.922,
+       "r10/fast": 0.891,
+       "r10/map": 0.936
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 6676299.0,
+      "1m/map": 5392501.0,
+      "r1/fast": 6684123.5,
+      "r1/map": 5386408.5,
+      "r10/fast": 6577794.0,
+      "r10/map": 5345672.0
+     }
+    }
+   }
+  },
+  "47553450540": {
+   "tested": "bisect of the noop gap: one piece of the change removed at a time",
+   "builds": {
+    "base": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "base_again": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "noop_noalloc": "d35d78e510f7d41e0ec5127ff2467725d6ceb0c6",
+    "minus_cfgfield": "5bf2edbfbe52790fbd64972091762629eca81650",
+    "minus_member": "85543916e2c1de900fd18948de54d9e62f0728ec",
+    "minus_statuscase": "f5a8879a7402fedcf15309f9f15deb3f3440db10",
+    "minus_riskcfg": "b59b506f6f009fe177f403be129e6d6cd97f4995",
+    "_bench_commit": "02afca18d6109a4a153ec0bb0842ced7effd9aca"
+   },
+   "runners": {
+    "1": {
+     "cpu": "AMD EPYC 9V74 80-Core Processor",
+     "load_before": "18:24:52 up 2 min,  0 users,  load average: 1.16, 0.39, 0.14",
+     "load_after": "18:26:05 up 3 min,  0 users,  load average: 1.27, 0.60, 0.23",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 0.895,
+       "1m/map": 0.992
+      },
+      "minus_cfgfield": {
+       "1m/fast": 0.884,
+       "1m/map": 0.967
+      },
+      "minus_member": {
+       "1m/fast": 0.926,
+       "1m/map": 0.968
+      },
+      "minus_riskcfg": {
+       "1m/fast": 0.84,
+       "1m/map": 0.948
+      },
+      "minus_statuscase": {
+       "1m/fast": 0.896,
+       "1m/map": 1.011
+      },
+      "noop_noalloc": {
+       "1m/fast": 0.926,
+       "1m/map": 0.952
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 8398989.5,
+      "1m/map": 6883847.5
+     }
+    },
+    "2": {
+     "cpu": "AMD EPYC 9V45 96-Core Processor",
+     "load_before": "18:24:31 up 1 min,  0 users,  load average: 0.77, 0.23, 0.08",
+     "load_after": "18:25:25 up 2 min,  0 users,  load average: 0.97, 0.37, 0.14",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 1.054,
+       "1m/map": 0.994
+      },
+      "minus_cfgfield": {
+       "1m/fast": 0.927,
+       "1m/map": 0.923
+      },
+      "minus_member": {
+       "1m/fast": 0.907,
+       "1m/map": 0.959
+      },
+      "minus_riskcfg": {
+       "1m/fast": 0.91,
+       "1m/map": 0.943
+      },
+      "minus_statuscase": {
+       "1m/fast": 0.985,
+       "1m/map": 1.009
+      },
+      "noop_noalloc": {
+       "1m/fast": 0.911,
+       "1m/map": 0.93
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 11268224.0,
+      "1m/map": 9489269.5
+     }
+    }
+   }
+  },
+  "47554623955": {
+   "tested": "cold status(), and the late-id window",
+   "builds": {
+    "base": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "base_again": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "noop_noalloc_cold": "ff6976ba16eaedc2320a6e6d58adad2a58d19194",
+    "head_cold": "44d44d62e9e4a2af0c5694a08ecce79c700e163d",
+    "window_cold": "e0eddf230ed6c773e14350c322dba6c8d77c9bae",
+    "_bench_commit": "f6e61235f025c7f9ba7bcd6a1c14d54ef2494deb"
+   },
+   "runners": {
+    "1": {
+     "cpu": "AMD EPYC 7763 64-Core Processor",
+     "load_before": "18:36:26 up 2 min,  0 users,  load average: 1.19, 0.51, 0.19",
+     "load_after": "18:39:16 up 5 min,  0 users,  load average: 1.20, 0.79, 0.36",
+     "event_log_sha256_prefixes": [
+      "58104ba491545a3b",
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 1.008,
+       "1m/map": 1.006,
+       "r1/fast": 1.014,
+       "r1/map": 1.008,
+       "r10/fast": 0.99,
+       "r10/map": 0.986
+      },
+      "head_cold": {
+       "1m/fast": 0.803,
+       "1m/map": 0.892,
+       "r1/fast": 0.686,
+       "r1/map": 0.756,
+       "r10/fast": 0.644,
+       "r10/map": 0.706
+      },
+      "noop_noalloc_cold": {
+       "1m/fast": 0.955,
+       "1m/map": 0.96,
+       "r1/fast": 0.993,
+       "r1/map": 0.971,
+       "r10/fast": 0.99,
+       "r10/map": 0.981
+      },
+      "window_cold": {
+       "1m/fast": 0.77,
+       "1m/map": 0.827,
+       "r1/fast": 0.758,
+       "r1/map": 0.816,
+       "r10/fast": 0.771,
+       "r10/map": 0.809
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 8154316.0,
+      "1m/map": 7139097.5,
+      "r1/fast": 8129660.0,
+      "r1/map": 7142021.5,
+      "r10/fast": 8128277.0,
+      "r10/map": 7146193.0
+     }
+    },
+    "2": {
+     "cpu": "AMD EPYC 7763 64-Core Processor",
+     "load_before": "18:36:21 up 1 min,  0 users,  load average: 2.26, 0.74, 0.26",
+     "load_after": "18:39:15 up 3 min,  0 users,  load average: 1.21, 0.93, 0.42",
+     "event_log_sha256_prefixes": [
+      "58104ba491545a3b",
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 1.002,
+       "1m/map": 0.965,
+       "r1/fast": 0.995,
+       "r1/map": 0.996,
+       "r10/fast": 0.973,
+       "r10/map": 1.056
+      },
+      "head_cold": {
+       "1m/fast": 0.811,
+       "1m/map": 0.889,
+       "r1/fast": 0.683,
+       "r1/map": 0.759,
+       "r10/fast": 0.622,
+       "r10/map": 0.742
+      },
+      "noop_noalloc_cold": {
+       "1m/fast": 0.987,
+       "1m/map": 0.972,
+       "r1/fast": 1.008,
+       "r1/map": 0.975,
+       "r10/fast": 0.975,
+       "r10/map": 1.008
+      },
+      "window_cold": {
+       "1m/fast": 0.786,
+       "1m/map": 0.816,
+       "r1/fast": 0.765,
+       "r1/map": 0.8,
+       "r10/fast": 0.754,
+       "r10/map": 0.83
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 7631654.0,
+      "1m/map": 6993714.5,
+      "r1/fast": 7804668.5,
+      "r1/map": 6872658.0,
+      "r10/fast": 7915265.5,
+      "r10/map": 6662652.5
+     }
+    }
+   }
+  },
+  "47555510088": {
+   "tested": "ring-write diagnostic (noring) and non-temporal ring stores",
+   "builds": {
+    "base": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "base_again": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "head_cold": "44d44d62e9e4a2af0c5694a08ecce79c700e163d",
+    "head_cold_noring": "9692f8aa227ed1c2c20cc7d1d9bc76b404dca7a4",
+    "head_cold_nt": "a96c14f30885c5f34c99cbc2f9fcbe79a5971a5f",
+    "window_cold": "e0eddf230ed6c773e14350c322dba6c8d77c9bae",
+    "window_cold_nt": "65f45742dae64b6db1ac739f353f50eea503ebaa",
+    "_bench_commit": "be4cb381cd292e822af9dbb9119cb2e17855c965"
+   },
+   "runners": {
+    "1": {
+     "cpu": "AMD EPYC 9V74 80-Core Processor",
+     "load_before": "18:46:02 up 1 min,  0 users,  load average: 1.20, 0.49, 0.18",
+     "load_after": "19:22:56 up 38 min,  0 users,  load average: 1.11, 1.10, 1.04",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 0.965,
+       "1m/map": 0.989,
+       "r10/fast": 0.992,
+       "r10/map": 0.994
+      },
+      "head_cold": {
+       "1m/fast": 0.839,
+       "1m/map": 0.883,
+       "r10/fast": 0.677,
+       "r10/map": 0.763
+      },
+      "head_cold_noring": {
+       "1m/fast": 0.887,
+       "1m/map": 0.943,
+       "r10/fast": 0.003,
+       "r10/map": 0.004
+      },
+      "head_cold_nt": {
+       "1m/fast": 0.833,
+       "1m/map": 0.877,
+       "r10/fast": 0.625,
+       "r10/map": 0.704
+      },
+      "window_cold": {
+       "1m/fast": 0.797,
+       "1m/map": 0.869,
+       "r10/fast": 0.817,
+       "r10/map": 0.868
+      },
+      "window_cold_nt": {
+       "1m/fast": 0.801,
+       "1m/map": 0.87,
+       "r10/fast": 0.849,
+       "r10/map": 0.876
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 7285333.5,
+      "1m/map": 6153658.5,
+      "r10/fast": 7202249.5,
+      "r10/map": 5891159.5
+     }
+    },
+    "2": {
+     "cpu": "AMD EPYC 7763 64-Core Processor",
+     "load_before": "18:45:45 up 1 min,  0 users,  load average: 1.71, 0.65, 0.24",
+     "load_after": "19:27:14 up 42 min,  0 users,  load average: 1.16, 1.20, 1.12",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 0.997,
+       "1m/map": 1.008,
+       "r10/fast": 1.012,
+       "r10/map": 1.024
+      },
+      "head_cold": {
+       "1m/fast": 0.785,
+       "1m/map": 0.893,
+       "r10/fast": 0.654,
+       "r10/map": 0.717
+      },
+      "head_cold_noring": {
+       "1m/fast": 0.834,
+       "1m/map": 0.968,
+       "r10/fast": 0.003,
+       "r10/map": 0.003
+      },
+      "head_cold_nt": {
+       "1m/fast": 0.758,
+       "1m/map": 0.841,
+       "r10/fast": 0.586,
+       "r10/map": 0.622
+      },
+      "window_cold": {
+       "1m/fast": 0.753,
+       "1m/map": 0.813,
+       "r10/fast": 0.719,
+       "r10/map": 0.766
+      },
+      "window_cold_nt": {
+       "1m/fast": 0.736,
+       "1m/map": 0.806,
+       "r10/fast": 0.73,
+       "r10/map": 0.771
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 7940766.0,
+      "1m/map": 6819899.5,
+      "r10/fast": 7805654.5,
+      "r10/map": 6814565.5
+     }
+    }
+   }
+  },
+  "47559832329": {
+   "tested": "inline fast path (a), and (a) skipping main's resting-id lookup (b)",
+   "builds": {
+    "base": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "base_again": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "head_cold": "44d44d62e9e4a2af0c5694a08ecce79c700e163d",
+    "head_fast": "d454923fecd4dc042eb950cb05fd5b951ead8355",
+    "head_fast_skip": "780564d2171a6368f1c45ef56f9f47e856088cca",
+    "_bench_commit": "da805b385681e8f259d7a1963f9322f813a60a87"
+   },
+   "runners": {
+    "1": {
+     "cpu": "AMD EPYC 9V74 80-Core Processor",
+     "load_before": "19:29:40 up 2 min,  0 users,  load average: 0.87, 0.32, 0.12",
+     "load_after": "19:31:30 up 4 min,  0 users,  load average: 1.07, 0.57, 0.24",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 1.026,
+       "1m/map": 1.034,
+       "r10/fast": 1.012,
+       "r10/map": 1.002
+      },
+      "head_cold": {
+       "1m/fast": 0.882,
+       "1m/map": 0.903,
+       "r10/fast": 0.68,
+       "r10/map": 0.699
+      },
+      "head_fast": {
+       "1m/fast": 0.867,
+       "1m/map": 0.934,
+       "r10/fast": 0.664,
+       "r10/map": 0.714
+      },
+      "head_fast_skip": {
+       "1m/fast": 0.863,
+       "1m/map": 0.914,
+       "r10/fast": 0.697,
+       "r10/map": 0.769
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 7849831.5,
+      "1m/map": 6882668.0,
+      "r10/fast": 7750753.5,
+      "r10/map": 6933647.5
+     }
+    },
+    "2": {
+     "cpu": "Intel(R) Xeon(R) 6975P-C",
+     "load_before": "19:29:55 up 3 min,  0 users,  load average: 0.75, 0.50, 0.22",
+     "load_after": "19:31:26 up 5 min,  0 users,  load average: 1.02, 0.65, 0.31",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 1.014,
+       "1m/map": 1.028,
+       "r10/fast": 1.024,
+       "r10/map": 1.003
+      },
+      "head_cold": {
+       "1m/fast": 0.831,
+       "1m/map": 0.9,
+       "r10/fast": 0.693,
+       "r10/map": 0.771
+      },
+      "head_fast": {
+       "1m/fast": 0.836,
+       "1m/map": 0.88,
+       "r10/fast": 0.703,
+       "r10/map": 0.75
+      },
+      "head_fast_skip": {
+       "1m/fast": 0.844,
+       "1m/map": 0.924,
+       "r10/fast": 0.696,
+       "r10/map": 0.776
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 9787643.5,
+      "1m/map": 7755476.0,
+      "r10/fast": 9626390.5,
+      "r10/map": 7808961.0
+     }
+    }
+   }
+  },
+  "47560405800": {
+   "tested": "retention sweep: N = 2^18, 2^16, 2^14, 2^12",
+   "builds": {
+    "base": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "base_again": "d6ebebd88a7a67a386f8cdc68650eebc18ab86f6",
+    "head_cold": "44d44d62e9e4a2af0c5694a08ecce79c700e163d",
+    "head_cold_n16": "44d44d62e9e4a2af0c5694a08ecce79c700e163d",
+    "head_cold_n14": "44d44d62e9e4a2af0c5694a08ecce79c700e163d",
+    "head_cold_n12": "44d44d62e9e4a2af0c5694a08ecce79c700e163d",
+    "_bench_commit": "670ad717a6c63895060f8afcaa8de57a7409849f"
+   },
+   "runners": {
+    "1": {
+     "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_before": "19:35:50 up 1 min,  0 users,  load average: 0.93, 0.31, 0.11",
+     "load_after": "19:38:21 up 3 min,  0 users,  load average: 1.16, 0.70, 0.29",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 0.969,
+       "1m/map": 1.0,
+       "r10/fast": 1.009,
+       "r10/map": 0.982
+      },
+      "head_cold": {
+       "1m/fast": 0.794,
+       "1m/map": 0.878,
+       "r10/fast": 0.676,
+       "r10/map": 0.751
+      },
+      "head_cold_n12": {
+       "1m/fast": 0.817,
+       "1m/map": 0.889,
+       "r10/fast": 0.774,
+       "r10/map": 0.847
+      },
+      "head_cold_n14": {
+       "1m/fast": 0.78,
+       "1m/map": 0.871,
+       "r10/fast": 0.747,
+       "r10/map": 0.799
+      },
+      "head_cold_n16": {
+       "1m/fast": 0.806,
+       "1m/map": 0.883,
+       "r10/fast": 0.706,
+       "r10/map": 0.762
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 7025205.5,
+      "1m/map": 5654288.0,
+      "r10/fast": 6990479.0,
+      "r10/map": 5631554.0
+     }
+    },
+    "2": {
+     "cpu": "AMD EPYC 9V74 80-Core Processor",
+     "load_before": "19:35:39 up 1 min,  0 users,  load average: 1.31, 0.43, 0.15",
+     "load_after": "19:37:54 up 3 min,  0 users,  load average: 1.15, 0.72, 0.30",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 0.984,
+       "1m/map": 1.017,
+       "r10/fast": 0.978,
+       "r10/map": 1.007
+      },
+      "head_cold": {
+       "1m/fast": 0.825,
+       "1m/map": 0.979,
+       "r10/fast": 0.635,
+       "r10/map": 0.745
+      },
+      "head_cold_n12": {
+       "1m/fast": 0.959,
+       "1m/map": 1.003,
+       "r10/fast": 0.819,
+       "r10/map": 0.899
+      },
+      "head_cold_n14": {
+       "1m/fast": 0.875,
+       "1m/map": 0.941,
+       "r10/fast": 0.749,
+       "r10/map": 0.892
+      },
+      "head_cold_n16": {
+       "1m/fast": 0.849,
+       "1m/map": 0.908,
+       "r10/fast": 0.648,
+       "r10/map": 0.772
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 7457642.0,
+      "1m/map": 6407017.5,
+      "r10/fast": 7960290.5,
+      "r10/map": 6539350.0
+     }
+    }
+   }
+  },
+  "47563810271": {
+   "tested": "final: main 0de6766 vs PR 13 head 8c4cc83 at the default N = 2^15",
+   "builds": {
+    "base": "0de6766738da640eaf5b226581433ae6b05e24f0",
+    "base_again": "0de6766738da640eaf5b226581433ae6b05e24f0",
+    "head": "8c4cc839f3643f7e608015f38e10bac53c788506",
+    "_bench_commit": "64e763ed7287074cf48227b136377933946cdb47"
+   },
+   "runners": {
+    "1": {
+     "cpu": "AMD EPYC 9V45 96-Core Processor",
+     "load_before": "20:11:51 up 0 min,  0 users,  load average: 0.64, 0.17, 0.06",
+     "load_after": "20:12:34 up 1 min,  0 users,  load average: 0.95, 0.32, 0.12",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 0.977,
+       "1m/map": 1.006,
+       "r10/fast": 0.992,
+       "r10/map": 0.972
+      },
+      "head": {
+       "1m/fast": 0.817,
+       "1m/map": 0.905,
+       "r10/fast": 0.714,
+       "r10/map": 0.798
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 12909595.0,
+      "1m/map": 10160813.0,
+      "r10/fast": 12706219.0,
+      "r10/map": 10445628.0
+     }
+    },
+    "2": {
+     "cpu": "AMD EPYC 9V45 96-Core Processor",
+     "load_before": "20:13:13 up 0 min,  0 users,  load average: 0.81, 0.25, 0.09",
+     "load_after": "20:13:59 up 1 min,  0 users,  load average: 0.98, 0.39, 0.14",
+     "event_log_sha256_prefixes": [
+      "bc404ce9c6a58dca",
+      "e2ea2a7d0ed0eb86"
+     ],
+     "paired_median_vs_base": {
+      "base_again": {
+       "1m/fast": 0.977,
+       "1m/map": 0.959,
+       "r10/fast": 0.936,
+       "r10/map": 1.017
+      },
+      "head": {
+       "1m/fast": 0.792,
+       "1m/map": 0.876,
+       "r10/fast": 0.682,
+       "r10/map": 0.789
+      }
+     },
+     "base_msgs_per_s_median": {
+      "1m/fast": 11698147.5,
+      "1m/map": 9665930.0,
+      "r10/fast": 12291451.5,
+      "r10/map": 9284494.0
+     }
+    }
+   }
+  }
+ }
+}

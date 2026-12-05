@@ -183,6 +183,19 @@ def test_startup_refuses_a_history_shorter_than_the_retry_window(tmp_path):
     _, err = p.communicate(timeout=10)
     assert p.returncode == 2, err
     assert "--id-history 11999" in err and "use --id-history >= 12000" in err, err
+    # Bounds on the inputs (a day, 1e9/s), and a window no N up to 2^30 can cover.
+    for bad in (
+        ["--retry-window-ms", "0"],
+        ["--retry-window-ms", "86400001"],
+        ["--peak-new-rate", "0"],
+        ["--peak-new-rate", "1000000001"],
+    ):
+        q = _start(bad, tmp_path)
+        q.communicate(timeout=10)
+        assert q.returncode == 2, bad
+    q = _start(["--peak-new-rate", "1000000000", "--retry-window-ms", "86400000"], tmp_path)
+    _, err = q.communicate(timeout=10)
+    assert q.returncode == 2 and "no history size covers that window" in err, err
     p = _start(["--id-history", "12000"], tmp_path / "a")  # exactly the minimum
     p2 = _start(["--id-history", "11999", "--peak-new-rate", "1000"], tmp_path / "b")
     try:
