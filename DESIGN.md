@@ -576,6 +576,47 @@ replica, so feeds can be read from followers.
   (A 1,000-kill run without this could not be checked: by the end every
   replica had installed an image and none held the log from message 0.) Open market-data and drop-copy streams on a replica that
   installs an image are ended with the dropped flag, so clients resubscribe.
+- **Timing: wall time, not loop passes** (design for this change). Until now
+  `raft/host_clock.h` ran one tick per loop pass and dropped missed ticks, so
+  that a stall of this node's own loop would not count as silence from the
+  leader. Measured limit of that rule (2026-12-05): under macOS background QoS
+  (`taskpolicy -b`, which every local test step uses) a 5 ms sleep woke after a
+  median of 73 ms (p90 103 ms, max 184 ms; 209 of 296 wakes over 50 ms), so
+  the loop ran about 14 passes a second. An election timeout of 10 to 20 ticks
+  then took 0.7 to 1.5 s of wall time to fire, failovers in
+  `test_replication.py` took 2.2 and 2.5 s against a 2 s bound, and coalesced
+  wakeups lined the replicas up so a fresh cluster could go 5 s without a
+  single leader. The 50 to 100 ms failover holds only while the loop wakes on
+  time.
+
+  The change keeps the core pure (it still counts ticks) and makes the host
+  feed it wall time:
+  1. **Arrival stamps.** The handler threads stamp each inbound message with
+     its arrival time. A pass advances the node to each message's arrival
+     time, hands it the message, and then advances to now. Ticks between two
+     heartbeats are real silence and count; a stall of the loop while
+     heartbeats were queued counts only up to the last heartbeat. A paused
+     node (SIGSTOP) whose queue held nothing from the leader does time out on
+     waking, but pre-vote still keeps it from deposing a leader the others hear.
+  2. **Timeouts that follow the observed cadence.** With wall-time timeouts, a
+     leader whose loop wakes every 100 ms would be deposed by followers with a
+     50 to 100 ms timeout. So a follower tracks the widest gap between
+     heartbeats from its current leader (and its own widest loop pass, for
+     startup) over a window, and its election timeout is drawn from
+     [max(min, 2g), max(max, 4g)] ticks, where g is that gap in ticks. On a
+     host that wakes on time g is about the heartbeat interval and nothing
+     changes; on a coalescing host the timeout grows to a few wakeups instead
+     of tens of passes. The range is at least 2g wide, so replicas woken at the
+     same coalesced instants still spread their candidacies.
+  3. The leader keeps heartbeating at once after a late pass (unchanged).
+
+  Simulator tests: a stalled follower loop (200 ms passes) with a dead leader
+  still times out on wall time; a paused node that wakes late cannot depose a
+  healthy leader (pre-vote); a leader waking every k ticks for k up to 40 is
+  never deposed; three replicas woken only at the same coalesced instants
+  elect exactly one leader within a bound across seeds; failover on a
+  coalescing schedule is measured before and after. On Actions,
+  `test_replication.py`'s failover times are recorded before and after.
 - **Known gaps.** Membership is fixed at start; the transport is unary gRPC
   rather than a stream; a snapshot serializes under the engine mutex, so a very
   large book pauses matching for the time it takes to copy it (measured per
