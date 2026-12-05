@@ -6,6 +6,7 @@ name: idhist-ab
 # seqless = 8-byte ring slots (id only); noop = history skipped (the floor);
 # noalloc = nothing allocated; mmap = own mappings instead of calloc; huge = MADV_HUGEPAGE rings.
 # base_again = main built twice: the noise and position floor.
+# minus_* = noop_noalloc with one piece of PR 13 taken out (bisecting its non-history cost).
 on:
   push:
     branches: [claude/idhist-bench-ab]
@@ -21,12 +22,15 @@ jobs:
       matrix:
         runner: [1, 2]
     env:
+      FLOWS: 1m
       BUILDS: >-
         base=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
         base_again=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
         noop_noalloc=d35d78e510f7d41e0ec5127ff2467725d6ceb0c6
-        noop=286e1baffa5dd451be5d462f633351bc02271565
-        head=340bcaa247d81978347b3249d1f1ecbdd56088b9
+        minus_cfgfield=5bf2edbfbe52790fbd64972091762629eca81650
+        minus_member=85543916e2c1de900fd18948de54d9e62f0728ec
+        minus_statuscase=f5a8879a7402fedcf15309f9f15deb3f3440db10
+        minus_riskcfg=b59b506f6f009fe177f403be129e6d6cd97f4995
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,7 +65,7 @@ jobs:
             order=$(python3 -c "import random,sys; n=sys.argv[2:]; random.Random(int(sys.argv[1])).shuffle(n); print(*n)" $i $names)
             echo "round $i: $order" >> /tmp/ab/order.txt
             for t in $order; do
-              for flow in 1m r1 r10; do
+              for flow in $FLOWS; do
                 for book in fast map; do
                   taskset -c 2 /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin --book $book --warmup 1 --repeat 1 \
                     --json /tmp/ab/$t-$flow-$book-$i.json 2>>/tmp/ab/stderr.txt
@@ -70,15 +74,15 @@ jobs:
             done
           done
           uptime | tee /tmp/ab/load_after.txt
-          for t in $names; do for flow in 1m r1 r10; do /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin --out /tmp/ab/events-$flow-$t.bin >/dev/null 2>&1; done; done
+          for t in $names; do for flow in $FLOWS; do /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin --out /tmp/ab/events-$flow-$t.bin >/dev/null 2>&1; done; done
           sha256sum /tmp/ab/events-*.bin | tee /tmp/ab/events.sha256; rm /tmp/ab/events-*.bin
           nproc > /tmp/ab/nproc.txt; uname -a > /tmp/ab/uname.txt
           grep "model name" /proc/cpuinfo | head -1 > /tmp/ab/cpu.txt
           cat /sys/kernel/mm/transparent_hugepage/enabled > /tmp/ab/thp.txt || true
           python3 - <<'PY'
-          import json, statistics as st
+          import json, os, statistics as st
           names = open("/tmp/ab/names.txt").read().split()
-          for flow in ("1m", "r1", "r10"):
+          for flow in os.environ["FLOWS"].split():
            for book in ("fast", "map"):
               r = {t: [json.load(open(f"/tmp/ab/{t}-{flow}-{book}-{i}.json"))["runs"][0]["msgs_per_sec"] for i in range(1, 13)] for t in names}
               b = st.median(r["base"])
@@ -86,6 +90,55 @@ jobs:
               for t in names[1:]:
                   paired = sorted(x / y for x, y in zip(r[t], r["base"]))
                   print(f"  {t:17s} median {st.median(r[t]):>12,.0f}  paired/base median {st.median(paired):.3f} (min {paired[0]:.3f}, max {paired[-1]:.3f})")
+          PY
+      - name: Instructions and cycles per message (perf stat)
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y linux-tools-common "linux-tools-$(uname -r)" >/dev/null 2>&1 || sudo apt-get install -y linux-tools-generic >/dev/null 2>&1 || true
+          sudo sysctl -w kernel.perf_event_paranoid=-1 || true
+          PERF=$(command -v perf || ls /usr/lib/linux-tools/*/perf 2>/dev/null | head -1)
+          echo "perf: $PERF" | tee /tmp/ab/perf.txt
+          names=$(cat /tmp/ab/names.txt)
+          # Whole process: file loading is included (the same work for every build), so
+          # ratios are slightly diluted toward 1.
+          for flow in $FLOWS; do
+            for book in fast map; do
+              for t in $names; do
+                for rep in 1 2 3; do
+                  taskset -c 2 $PERF stat -x, -e instructions,cycles -o /tmp/ab/perf-$t-$flow-$book-$rep.csv \
+                    /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin --book $book --warmup 0 --repeat 1 >/dev/null 2>&1 || true
+                done
+              done
+            done
+          done
+          python3 - <<'PY'
+          import glob, os, statistics as st
+          def read(f):
+              v = {}
+              for line in open(f):
+                  parts = line.strip().split(",")
+                  if len(parts) > 2 and parts[2].startswith(("instructions", "cycles")):
+                      try:
+                          v[parts[2].split(":")[0]] = float(parts[0])
+                      except ValueError:
+                          pass
+              return v
+          names = open("/tmp/ab/names.txt").read().split()
+          for flow in os.environ["FLOWS"].split():
+              for book in ("fast", "map"):
+                  row = {}
+                  for t in names:
+                      ins = [read(f).get("instructions") for f in glob.glob(f"/tmp/ab/perf-{t}-{flow}-{book}-*.csv")]
+                      ins = [x for x in ins if x]
+                      row[t] = st.median(ins) if ins else None
+                  b = row.get("base")
+                  if not b:
+                      print(f"flow {flow} {book}: no instruction counts (counters unavailable?)")
+                      continue
+                  print(f"flow {flow} {book}: instructions relative to base")
+                  for t in names[1:]:
+                      if row[t]:
+                          print(f"  {t:17s} {row[t] / b:.4f}  ({row[t]:,.0f} total)")
           PY
       - uses: actions/upload-artifact@v4
         with:
