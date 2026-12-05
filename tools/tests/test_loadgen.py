@@ -32,7 +32,13 @@ REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
 LOADGEN = BUILD / "src" / "server" / "loadgen"
 
-pytestmark = pytest.mark.skipif(not LOADGEN.is_file(), reason="gRPC build not found")
+# The whole module is timing: the shared fixture paces loadgen at RATE msgs/s, and
+# under background QoS each pacing sleep is coalesced (a 5 ms sleep wakes at about
+# 73 ms), so the run outlives its 60 s timeout and every test errors in setup.
+pytestmark = [
+    pytest.mark.skipif(not LOADGEN.is_file(), reason="gRPC build not found"),
+    pytest.mark.timing,
+]
 
 N, RATE, SERVICE_S, STALL_AT, STALL_S = 600, 400, 0.002, 200, 0.3
 
@@ -103,7 +109,6 @@ def test_every_message_sent_once_and_acknowledged(result):
     assert r["rtt"]["count"] == N and r["response_time"]["count"] == N
 
 
-@pytest.mark.timing
 def test_rtt_is_service_time(result):
     r, _ = result
     ms = 1e6
