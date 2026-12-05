@@ -374,7 +374,7 @@ class OrderBook {
 
   // A Status is a write: an id the book has never accepted (while remembered)
   // is fenced, so its original, if it ever arrives, is DuplicateOrder.
-  void status(const Message& m, EventSink& out) {
+  [[gnu::cold, gnu::noinline]] void status(const Message& m, EventSink& out) {
     const OrderId id = m.order_id;
     if (id == 0) {
       out.status(symbol_, id, OrderState::Fenced, 0, 0, history_.oldest_retained());

@@ -38,9 +38,7 @@ template <class Eng>
 class RiskEngine {
  public:
   RiskEngine(size_t num_symbols, RiskLimits limits, const BookConfig& cfg = BookConfig{})
-      : engine_(num_symbols), limits_(limits), symbols_(num_symbols) {
-    (void)cfg;
-  }
+      : engine_(num_symbols, cfg), limits_(limits), symbols_(num_symbols) {}
   // Copying would leave dense_/sparse_ pointing at the source's accounts; a move
   // keeps them valid (the states are heap objects owned through owned_).
   RiskEngine(const RiskEngine&) = delete;
