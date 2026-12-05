@@ -22,7 +22,7 @@ service Exchange {
 }
 
 message OrderRequest {
-  enum Kind { NEW = 0; CANCEL = 1; REPLACE = 2; }
+  enum Kind { NEW = 0; CANCEL = 1; REPLACE = 2; STATUS = 3; }  // STATUS: DESIGN.md 14.3
   enum Side { BUY = 0; SELL = 1; }
   enum Tif { GTC = 0; IOC = 1; }
   Kind kind = 1;
@@ -38,7 +38,7 @@ message OrderRequest {
 }
 
 message Event {
-  uint32 type = 1;  // exchange::EventType
+  uint32 type = 1;  // exchange::EventType (5 = Status: aux = OrderState, id2 = oldest retained seq)
   uint32 aux = 2;   // side / reject reason / cancel reason
   uint32 symbol = 3;
   uint64 seq = 4;

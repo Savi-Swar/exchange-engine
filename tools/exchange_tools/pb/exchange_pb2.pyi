@@ -14,9 +14,11 @@ class OrderRequest(_message.Message):
         NEW: _ClassVar[OrderRequest.Kind]
         CANCEL: _ClassVar[OrderRequest.Kind]
         REPLACE: _ClassVar[OrderRequest.Kind]
+        STATUS: _ClassVar[OrderRequest.Kind]
     NEW: OrderRequest.Kind
     CANCEL: OrderRequest.Kind
     REPLACE: OrderRequest.Kind
+    STATUS: OrderRequest.Kind
     class Side(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
         __slots__ = ()
         BUY: _ClassVar[OrderRequest.Side]
