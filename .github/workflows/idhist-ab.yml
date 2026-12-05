@@ -1,6 +1,7 @@
 name: idhist-ab
 # Temporary: replay throughput with and without the order id history (DESIGN.md 14),
 # both builds on one runner, runs interleaved. Lives only on claude/idhist-bench-ab.
+# Head: the generational history (two rings, per-prefix watermark, lazy index).
 on:
   push:
     branches: [claude/idhist-bench-ab]
@@ -29,8 +30,8 @@ jobs:
             cmake --build /tmp/$t/build --target replay
           done
         env:
-          BASE_SHA: d6ebebd
-          HEAD_SHA: 4b65accd218f647c64d75a1dc62955772dd8a16f
+          BASE_SHA: d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
+          HEAD_SHA: 340bcaa247d81978347b3249d1f1ecbdd56088b9
       - uses: astral-sh/setup-uv@v5
       - name: Flow
         working-directory: tools
@@ -39,13 +40,11 @@ jobs:
         run: |
           mkdir -p /tmp/ab
           uptime | tee /tmp/ab/load_before.txt
-          for i in $(seq 1 8); do
-            for book in fast map; do
-              /tmp/base/build/src/replay/replay /tmp/flow_1m.bin --book $book --warmup 1 --repeat 1 \
-                --json /tmp/ab/base-$book-$i.json 2>>/tmp/ab/stderr.txt
-              for n in 1024 16384 65536 262144; do
-                /tmp/head/build/src/replay/replay /tmp/flow_1m.bin --book $book --warmup 1 --repeat 1 \
-                  --id-history $n --json /tmp/ab/head$n-$book-$i.json 2>>/tmp/ab/stderr.txt
+          for i in $(seq 1 12); do
+            for t in base head; do
+              for book in fast map; do
+                /tmp/$t/build/src/replay/replay /tmp/flow_1m.bin --book $book --warmup 1 --repeat 1 \
+                  --json /tmp/ab/$t-$book-$i.json 2>>/tmp/ab/stderr.txt
               done
             done
           done
@@ -57,12 +56,12 @@ jobs:
           python3 - <<'EOF'
           import glob, json, statistics as st
           for book in ("fast", "map"):
-              get = lambda t: [json.load(open(f))["runs"][0]["msgs_per_sec"] for f in sorted(glob.glob(f"/tmp/ab/{t}-{book}-*.json"))]
-              b = st.median(get("base"))
-              print(f"{book}: base median {b:,.0f} msgs/s")
-              for n in (1024, 16384, 65536, 262144):
-                  h = st.median(get(f"head{n}"))
-                  print(f"  id_history {n}: median {h:,.0f} msgs/s, head/base {h/b:.3f}")
+              r = {t: [json.load(open(f"/tmp/ab/{t}-{book}-{i}.json"))["runs"][0]["msgs_per_sec"] for i in range(1, 13)] for t in ("base", "head")}
+              b, h = st.median(r["base"]), st.median(r["head"])
+              paired = sorted(x / y for x, y in zip(r["head"], r["base"]))
+              print(f"{book}: base median {b:,.0f} msgs/s, head median {h:,.0f} msgs/s, head/base {h/b:.3f}")
+              print(f"  paired head/base: median {st.median(paired):.3f}, min {paired[0]:.3f}, max {paired[-1]:.3f}")
+              print(f"  base {sorted(r['base'])}\n  head {sorted(r['head'])}")
           EOF
       - uses: actions/upload-artifact@v4
         with:
