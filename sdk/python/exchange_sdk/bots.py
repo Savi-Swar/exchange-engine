@@ -141,6 +141,10 @@ class Account:
         with self._lock:
             return list(self._pending)
 
+    def is_pending(self, oid: int) -> bool:
+        with self._lock:
+            return oid in self._pending
+
     def expire_pending(self, now: float, after: float) -> int:
         """Close pending orders that no event has settled within `after` seconds: the
         shard never saw them. Should one arrive after all, its fills still count (a
@@ -265,7 +269,9 @@ class Context:
 
     def cancel(self, order_id: int) -> list[Event]:
         o = self.state.open_orders.get(order_id)
-        if o is None or not self._allow():
+        # Not for a pending order: a cancel that beat the late New to the shard would
+        # come back UnknownOrder and close an order the shard then accepts.
+        if o is None or self.state.is_pending(order_id) or not self._allow():
             return []
         self.state.sent += 1
         try:
@@ -279,7 +285,7 @@ class Context:
 
     def replace(self, order_id: int, qty: int, price: int) -> list[Event]:
         o = self.state.open_orders.get(order_id)
-        if o is None or not self._allow():
+        if o is None or self.state.is_pending(order_id) or not self._allow():  # as cancel
             return []
         self.state.sent += 1
         try:

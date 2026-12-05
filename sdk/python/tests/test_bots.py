@@ -7,7 +7,7 @@ import grpc
 from exchange_sdk.book import L2Book
 from exchange_sdk.bots import Account, Context, MarketMaker, Momentum, NoiseTrader
 from exchange_sdk.client import ACCEPTED, BUY, CANCELLED, REJECTED, SELL, TRADE, Event
-from exchange_sdk.wire import R_DUPLICATE
+from exchange_sdk.wire import R_DUPLICATE, R_UNKNOWN_ORDER
 
 
 class FakeClient:
@@ -262,3 +262,31 @@ def test_a_send_that_fails_before_reaching_the_venue_is_dropped():
     ctx = Context(BadSymbol(24), {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
     assert ctx.buy(0, 1, 100) == []
     assert ctx.open_orders == {} and ctx.state.pending_ids() == []
+
+
+def test_a_cancel_or_replace_of_a_pending_order_waits_for_the_drop_copy():
+    """A cancel that reached the shard before the timed-out New would come back
+    UnknownOrder and make the bot forget an order the shard then accepts. So the
+    bot does not send one: the order stays open and pending until its Accepted."""
+
+    class UnknownOnCancel(TimingOutClient):
+        def cancel(self, symbol, order_id):
+            self.calls.append(("cancel", symbol, order_id))
+            return [self._ev(REJECTED, aux=R_UNKNOWN_ORDER, symbol=symbol, id1=order_id)]
+
+        def replace(self, symbol, orig, qty, price, order_id=None):
+            self.calls.append(("replace", symbol, orig, qty, price))
+            return [self._ev(REJECTED, aux=R_UNKNOWN_ORDER, symbol=symbol, id1=orig)]
+
+    c = UnknownOnCancel(25)
+    ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    ctx.buy(0, 2, 100)
+    (oid,) = ctx.open_orders
+    assert ctx.cancel(oid) == [] and ctx.replace(oid, 3, 101) == []
+    ctx.cancel_all()
+    assert [k for k, *_ in c.calls] == ["new"]  # nothing sent for a pending order
+    assert oid in ctx.open_orders and ctx.state.pending_ids() == [oid]
+    ctx.state.apply(drop_copy(c, ACCEPTED, id1=oid, price=100, qty=2))
+    assert ctx.state.pending_ids() == []
+    ctx.cancel(oid)  # settled: now it goes out
+    assert [k for k, *_ in c.calls] == ["new", "cancel"]

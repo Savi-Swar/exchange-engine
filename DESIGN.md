@@ -491,6 +491,8 @@ replica, so feeds can be read from followers.
   SDK (`Context.send`) keeps an order whose Submit failed with a gRPC error
   open as pending; the drop copy's Accepted or Rejected settles it, a
   `DuplicateOrder` for an id it holds open rejects the retry and not the order,
+  a cancel or replace of a pending order is not sent until it is settled
+  (one that beat the late New would come back `UnknownOrder` and close it),
   and a pending order nothing settles within 3x the client timeout is closed
   (`pending_unresolved` in the bot report; a fill that still arrives counts).
 - **Persistence.** `raft.log` is append-only (term, length, CRC32C, payload per entry)
