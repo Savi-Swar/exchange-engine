@@ -164,5 +164,6 @@
       "sha256": "bc404ce9c6a58dcac6fb7869388624141812743cbcb72942f30f085e75fa20b0",
       "identical": true
     }
-  }
+  },
+  "build_note": "commit records HEAD at run time (e17e4bc); the replay binary also had the uncommitted P-core probe committed next in 17faa8b (src/replay/main.cpp: pcore_frac, qos; no matching-code change). Checking out e17e4bc reproduces the throughput but not the pcore fields."
 }

@@ -69,7 +69,8 @@ and 0.966 (map) of the commit before it, with main against itself at 1.000, and
 (`bench/results/ab-idhist-m4-20261205T2117Z.json`). On the x86 Actions runners
 the same history costs 10 to 21% (paired runs, both books, ids in order: 18%
 and 21% on the fast book, 10% and 12% on the map book, one figure per runner;
-Actions run 47563810271, with the nine runs before it in
+Actions run 47563810271 at head `8c4cc83`, whose matching code is unchanged
+since, with the nine runs before it in
 `bench/results/idhist-ab-actions-20261205.json`), so the 4% here is this
 machine's figure, not a general one.
 Ten variants meant to make it cheaper were measured and none did; DESIGN.md
