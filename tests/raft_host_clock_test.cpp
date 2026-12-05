@@ -185,7 +185,9 @@ TEST(RaftHostClock, OneStallDoesNotStretchLaterTimeouts) {
       campaigned = seen(f).campaigned;
     }
     EXPECT_TRUE(campaigned);
-    if (stalls == 1) EXPECT_LE(ticks, cfg.election_timeout_max + 1);
+    if (stalls == 1) {
+      EXPECT_LE(ticks, cfg.election_timeout_max + 1);
+    }
   }
 }
 
@@ -457,7 +459,9 @@ TEST(RaftHostClock, CoalescedFailoverOnWallTime) {
     std::printf("[ coalesced failover ] wake every %u ticks: median %llu ticks before, %llu after\n", k,
                 static_cast<unsigned long long>(before), static_cast<unsigned long long>(after));
     EXPECT_LE(after, 12u * k + 40u) << "failover " << after << " ticks";
-    if (k > 1) EXPECT_LT(after, before);
+    if (k > 1) {
+      EXPECT_LT(after, before);
+    }
   }
 }
 
