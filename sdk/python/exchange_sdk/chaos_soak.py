@@ -172,13 +172,36 @@ class Nemesis:
             self.resume(i)
 
 
-def converge(g: Group, timeout: float) -> float | None:
-    """Seconds until every replica answers with the same commit index (None: not in time)."""
+CONVERGENCE_DEFINITION = (
+    "after each fault heals: seconds until every replica's commit index reaches the highest "
+    "commit index any replica reported at the first poll (the client keeps writing meanwhile); "
+    "after the run, with no load: seconds until all commit indexes are equal"
+)
+
+
+def converge(g: Group, timeout: float, equal: bool = False) -> float | None:
+    """Seconds until every replica has caught up (None: not in time).
+
+    Under load (the soak keeps writing during and after each fault) a follower learns
+    each commit index one append later, so all replicas report the same index at one
+    instant only by luck: run 47389302140 counted 38-69% of faults as "no convergence"
+    on some runners while every log matched and nothing acknowledged was lost. So the
+    target is fixed when polling starts: the highest commit index any replica reports
+    then, and every replica must reach it. With `equal` (the end of the run, no load),
+    the indexes must be the same.
+    """
     t0 = time.monotonic()
+    target: int | None = None
     while time.monotonic() - t0 < timeout:
         infos = [g.info(i) for i in range(g.n)]
-        if all(x is not None for x in infos) and len({x.commit_index for x in infos}) == 1:
-            return round(time.monotonic() - t0, 3)
+        seen = [x.commit_index for x in infos if x is not None]
+        if target is None and seen:
+            target = max(seen)
+        if len(seen) == g.n:
+            if equal and len(set(seen)) == 1:
+                return round(time.monotonic() - t0, 3)
+            if not equal and target is not None and min(seen) >= target:
+                return round(time.monotonic() - t0, 3)
         time.sleep(0.05)
     return None
 
@@ -304,7 +327,7 @@ def run(a: argparse.Namespace) -> dict:
     time.sleep(1.0)
     sub.stop.set()
     sub.join(timeout=15)
-    conv = converge(g, 60)
+    conv = converge(g, 60, equal=True)
     snapshots = [snapshot_stats(g.info(i)) for i in range(a.replicas)]
     rss_end = g.rss_mb()
     time.sleep(0.3)
@@ -372,6 +395,7 @@ def run(a: argparse.Namespace) -> dict:
             "sdk_redirects": client.redirects,
         },
         "availability": avail_client,
+        "convergence_definition": CONVERGENCE_DEFINITION,
         "converged_after_run_s": conv,
         "snapshots": snapshots,
         "replica_rss_mb_at_end": rss_end,

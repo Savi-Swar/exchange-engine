@@ -2,7 +2,14 @@
 
 from pathlib import Path
 
-from exchange_sdk.chaos_soak import ALL_FAULTS, availability, available_faults, merge_segments, plan
+from exchange_sdk.chaos_soak import (
+    ALL_FAULTS,
+    availability,
+    available_faults,
+    converge,
+    merge_segments,
+    plan,
+)
 
 
 def test_every_window_with_a_fast_success_is_up():
@@ -86,3 +93,40 @@ def test_segments_pool_windows_and_any_incident_fails_the_soak():
         and m["incidents"] == ["segment 1: x"]
         and m["lost_acknowledged"] == 1
     )
+
+
+class _Info:
+    def __init__(self, commit_index):
+        self.commit_index = commit_index
+
+
+class _LoadedGroup:
+    """Replica 0 commits 5 entries per poll; followers trail it by `lag` polls (None: stuck)."""
+
+    def __init__(self, lags):
+        self.n = 1 + len(lags)
+        self.lags = lags
+        self.history = [100]
+        self.polls = 0
+
+    def info(self, i):
+        if i == 0:
+            self.polls += 1
+            self.history.append(self.history[-1] + 5)
+            return _Info(self.history[-1])
+        lag = self.lags[i - 1]
+        if lag is None:
+            return _Info(100)
+        return _Info(self.history[max(0, len(self.history) - 1 - lag)])
+
+
+def test_converge_under_load_waits_for_the_target_not_equal_indexes():
+    # The indexes are never equal at one instant (the leader keeps committing), yet the
+    # followers do catch up with where the leader was: that is convergence.
+    g = _LoadedGroup([1, 3])
+    assert converge(g, timeout=2.0) is not None
+    assert converge(_LoadedGroup([1, 3]), timeout=0.3, equal=True) is None
+
+
+def test_converge_reports_a_follower_that_never_catches_up():
+    assert converge(_LoadedGroup([1, None]), timeout=0.3) is None
