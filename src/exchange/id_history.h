@@ -24,6 +24,8 @@
 #include <new>
 #include <stdexcept>
 
+#include <sys/mman.h>
+
 #include "exchange/state_io.h"
 #include "exchange/types.h"
 
@@ -41,9 +43,12 @@ class IdHistory {
     while (cap < n_ * 2) cap <<= 1;
     mask_ = cap - 1;
     for (Gen& g : gens_) {
-      (void)g;  // VARIANT noalloc
+      // VARIANT mmap: own mappings, outside the malloc heap.
+      g.ring = mapped<Entry>(n_, false);
+      g.index = mapped<Slot>(cap, false);
+      g.fence = mapped<uint64_t>(words(), false);
     }
-    // VARIANT noalloc: no marks
+    marks_ = mapped<Mark>(kMarks, false);
   }
 
   size_t capacity() const { return n_; }  // the minimum retention, in ids
@@ -57,7 +62,6 @@ class IdHistory {
 
   // Not const: it may build an index (lazily, see above).
   Found find(OrderId id) {
-    if (id != 0) return Found::No;  // VARIANT noop
     if (above_mark(id)) return Found::No;
     for (Gen& g : gens_) {
       if (g.count == 0) continue;
@@ -75,7 +79,6 @@ class IdHistory {
 
   // The caller has checked that id is not 0 and not already remembered.
   void remember(OrderId id, SeqNo seq, bool fence) {
-    if (id != 0) return;  // VARIANT noop
     if (cur().count == n_) {
       cur_ ^= 1;
       Gen& g = cur();
@@ -152,7 +155,8 @@ class IdHistory {
   static constexpr size_t kMarks = 1024;  // prefixes tracked per book; the rest always look up
 
   struct Free {
-    void operator()(void* p) const { std::free(p); }
+    size_t bytes;  // no initializer: GCC needs it default-constructible inside the incomplete class
+    void operator()(void* p) const { munmap(p, bytes); }
   };
   struct Gen {
     std::unique_ptr<Entry[], Free> ring;
@@ -164,7 +168,17 @@ class IdHistory {
   };
 
   template <class T>
-  static T* zeroed(size_t count) {
+  static std::unique_ptr<T[], Free> mapped(size_t count, [[maybe_unused]] bool huge) {
+    const size_t bytes = count * sizeof(T);
+    void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (p == MAP_FAILED) throw std::bad_alloc();
+#ifdef MADV_HUGEPAGE
+    if (huge) madvise(p, bytes, MADV_HUGEPAGE);
+#endif
+    return std::unique_ptr<T[], Free>(static_cast<T*>(p), Free{bytes});
+  }
+  template <class T>
+  [[maybe_unused]] static T* zeroed(size_t count) {
     void* p = std::calloc(count, sizeof(T));
     if (p == nullptr) throw std::bad_alloc();
     return static_cast<T*>(p);
