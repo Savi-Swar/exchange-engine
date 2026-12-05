@@ -487,7 +487,12 @@ replica, so feeds can be read from followers.
   the client gets its events; if a different entry lands at that index it is told
   to retry. Only a client deadline leaves the outcome unknown, and a retried New
   then comes back as a `DuplicateOrder` reject, which the harness counts
-  separately from a duplicate acceptance (which has never occurred).
+  separately from a duplicate acceptance (which has never occurred). The bot
+  SDK (`Context.send`) keeps an order whose Submit failed with a gRPC error
+  open as pending; the drop copy's Accepted or Rejected settles it, a
+  `DuplicateOrder` for an id it holds open rejects the retry and not the order,
+  and a pending order nothing settles within 3x the client timeout is closed
+  (`pending_unresolved` in the bot report; a fill that still arrives counts).
 - **Persistence.** `raft.log` is append-only (term, length, CRC32C, payload per entry)
   and `raft.meta` holds the term and vote; a conflict-truncation rewrites the
   log file. `fsync` is off unless `--raft-fsync`, which is stated next to every

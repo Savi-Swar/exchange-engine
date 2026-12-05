@@ -2,9 +2,12 @@
 
 import threading
 
+import grpc
+
 from exchange_sdk.book import L2Book
 from exchange_sdk.bots import Account, Context, MarketMaker, Momentum, NoiseTrader
-from exchange_sdk.client import ACCEPTED, BUY, CANCELLED, SELL, TRADE, Event
+from exchange_sdk.client import ACCEPTED, BUY, CANCELLED, REJECTED, SELL, TRADE, Event
+from exchange_sdk.wire import R_DUPLICATE
 
 
 class FakeClient:
@@ -178,3 +181,84 @@ def test_rate_limit_blocks_excess_sends():
     ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=5)
     sent = [bool(ctx.buy(0, 1, 10)) for _ in range(8)]
     assert sent == [True] * 5 + [False] * 3
+
+
+# -- a send whose outcome is unknown (ladder run 47419440161, account 1018: three
+# Submits hit DEADLINE_EXCEEDED, the shard applied them, and two fills on them were
+# ignored because the bot had dropped the orders: self 0 fills, log 2) ------------
+
+
+class DeadlineExceeded(grpc.RpcError):
+    def code(self):
+        return grpc.StatusCode.DEADLINE_EXCEEDED
+
+
+class TimingOutClient(FakeClient):
+    """Every new order times out; the shard may still apply it."""
+
+    def new(self, symbol, side, qty, price=0, tif=0, order_id=None):
+        self.calls.append(("new", symbol, side, qty, price, tif))
+        raise DeadlineExceeded()
+
+
+class DuplicateOnRetryClient(FakeClient):
+    """The client's own retry after a deadline: the first attempt landed, so the
+    retry of the same id is rejected as a duplicate."""
+
+    def new(self, symbol, side, qty, price=0, tif=0, order_id=None):
+        self.calls.append(("new", symbol, side, qty, price, tif))
+        return [self._ev(REJECTED, aux=R_DUPLICATE, symbol=symbol, id1=order_id)]
+
+
+def drop_copy(c, t, **kw):
+    """An event as the drop copy delivers it: the venue's own sequence number."""
+    return c._ev(t, **kw)
+
+
+def test_a_send_that_times_out_stays_open_and_the_drop_copy_resolves_it():
+    c = TimingOutClient(21)
+    ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    assert ctx.buy(0, 3, 100) == []
+    (oid,) = ctx.open_orders
+    assert ctx.state.pending_ids() == [oid]
+    ctx.state.apply(drop_copy(c, ACCEPTED, id1=oid, price=100, qty=3))
+    assert ctx.state.pending_ids() == []
+    ctx.state.apply(drop_copy(c, TRADE, aux=SELL, id1=oid, id2=999, price=100, qty=2))
+    assert ctx.state.fills == 1 and ctx.position(0) == 2
+    assert ctx.open_orders[oid].remaining == 1
+    assert ctx.state.rejects == 0
+
+
+def test_a_retry_rejected_as_duplicate_keeps_the_first_attempts_order():
+    c = DuplicateOnRetryClient(22)
+    ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    ctx.sell(0, 2, 105)
+    (oid,) = ctx.open_orders  # the order the first attempt placed is still ours
+    ctx.state.apply(drop_copy(c, TRADE, aux=BUY, id1=oid, id2=998, price=105, qty=2))
+    assert ctx.state.fills == 1 and ctx.position(0) == -2
+    assert ctx.open_orders == {}  # filled
+
+
+def test_a_timed_out_send_the_shard_never_saw_expires_and_late_fills_still_count():
+    c = TimingOutClient(23)
+    ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    ctx.now = 50.0
+    ctx.buy(0, 1, 100)
+    (oid,) = ctx.open_orders
+    ctx.state.expire_pending(50.0 + ctx.pending_expiry_s - 0.1, ctx.pending_expiry_s)
+    assert oid in ctx.open_orders  # not yet
+    ctx.state.expire_pending(50.0 + ctx.pending_expiry_s + 0.1, ctx.pending_expiry_s)
+    assert ctx.open_orders == {} and ctx.state.unresolved == 1
+    # Should it arrive after all, its fill is still this account's.
+    ctx.state.apply(drop_copy(c, TRADE, aux=SELL, id1=oid, id2=997, price=100, qty=1))
+    assert ctx.state.fills == 1 and ctx.position(0) == 1
+
+
+def test_a_send_that_fails_before_reaching_the_venue_is_dropped():
+    class BadSymbol(FakeClient):
+        def new(self, *a, **kw):
+            raise ValueError("symbol out of range")
+
+    ctx = Context(BadSymbol(24), {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    assert ctx.buy(0, 1, 100) == []
+    assert ctx.open_orders == {} and ctx.state.pending_ids() == []
