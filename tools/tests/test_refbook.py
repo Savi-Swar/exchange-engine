@@ -11,13 +11,15 @@ from exchange_tools import wire as w
 from exchange_tools.gen_flow import generate, write
 
 
-def cpp_events(replay_bin, msgs, tmp_path, book="fast", symbols=0):
+def cpp_events(replay_bin, msgs, tmp_path, book="fast", symbols=0, id_history=0):
     inp = tmp_path / "in.bin"
     out = tmp_path / f"out_{book}.bin"
     write(msgs, inp)
     cmd = [str(replay_bin), str(inp), "--book", book, "--out", str(out)]
     if symbols:
         cmd += ["--symbols", str(symbols)]
+    if id_history:
+        cmd += ["--id-history", str(id_history)]
     subprocess.run(cmd, check=True, capture_output=True)
     return out.read_bytes()
 
@@ -36,6 +38,41 @@ def test_refbook_basic_semantics():
     assert [e[4] for e in ev] == [1, 2, 3, 4]
 
 
+def test_refbook_id_history_and_status():
+    sell = w.Message(w.NEW, w.SELL, w.GTC, 0, 1, 0, 1, 101, 5)
+    msgs = [
+        sell,
+        w.Message(w.NEW, w.BUY, w.IOC, 0, 2, 0, 2, 101, 5),  # fills 1; 2 is done too
+        sell,  # 1 filled: still a duplicate
+        w.Message(w.STATUS, order_id=1),  # Done
+        w.Message(w.STATUS, order_id=9),  # never seen: Fenced, and remembered
+        w.Message(w.NEW, w.BUY, w.GTC, 0, 9, 0, 2, 100, 1),  # the late original
+        w.Message(w.STATUS, order_id=9),  # still Fenced
+        w.Message(w.STATUS, order_id=0),  # id 0: Fenced, never remembered
+    ]
+    ev = list(w.iter_events(refbook.run(msgs, symbols=1, id_history=3)))
+    kinds = [(e[0], e[1], e[5]) for e in ev]
+    assert kinds == [
+        (w.ACCEPTED, 0, 1),
+        (w.ACCEPTED, 0, 2),
+        (w.TRADE, w.BUY, 1),
+        (w.REJECTED, w.R_DUPLICATE, 1),
+        (w.STATUS_EVENT, w.S_DONE, 1),
+        (w.STATUS_EVENT, w.S_FENCED, 9),
+        (w.REJECTED, w.R_DUPLICATE, 9),
+        (w.STATUS_EVENT, w.S_FENCED, 9),
+        (w.STATUS_EVENT, w.S_FENCED, 0),
+    ]
+    # Ids 1, 2, 9 fill the 3-slot history: the oldest retained seq is id 1's Accepted.
+    assert ev[5][6] == 1 and ev[4][6] == 0
+
+
+def test_an_evicted_id_is_accepted_again():
+    new = [w.Message(w.NEW, w.SELL, w.IOC, 0, i, 0, 1, 101, 1) for i in (1, 2, 3, 1)]
+    ev = list(w.iter_events(refbook.run(new, symbols=1, id_history=2)))
+    assert [e[0] for e in ev] == [w.ACCEPTED, w.CANCELLED] * 4
+
+
 @pytest.mark.parametrize("seed", [1, 2, 3])
 @pytest.mark.parametrize("book", ["fast", "map"])
 def test_cpp_matches_reference_on_generated_flow(replay_bin, tmp_path, seed, book):
@@ -45,7 +82,7 @@ def test_cpp_matches_reference_on_generated_flow(replay_bin, tmp_path, seed, boo
 
 msg_strategy = st.builds(
     w.Message,
-    kind=st.sampled_from([w.NEW, w.NEW, w.NEW, w.CANCEL, w.REPLACE]),
+    kind=st.sampled_from([w.NEW, w.NEW, w.NEW, w.CANCEL, w.REPLACE, w.STATUS]),
     side=st.sampled_from([w.BUY, w.SELL]),
     tif=st.sampled_from([w.GTC, w.GTC, w.IOC]),
     symbol=st.integers(0, 1),
@@ -62,11 +99,12 @@ msg_strategy = st.builds(
     deadline=None,
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
 )
-@given(st.lists(msg_strategy, min_size=1, max_size=60))
-def test_cpp_matches_reference_on_adversarial_flow(replay_bin, tmp_path_factory, msgs):
+@given(st.lists(msg_strategy, min_size=1, max_size=60), st.sampled_from([1, 3, 8, w.ID_HISTORY]))
+def test_cpp_matches_reference_on_adversarial_flow(replay_bin, tmp_path_factory, msgs, id_history):
     tmp_path = tmp_path_factory.mktemp("adv")
     # Small id space and tiny prices so duplicates, unknown ids, out-of-band,
-    # self-trades and replaces of partially filled orders all happen often.
-    want = refbook.run(msgs, symbols=2)
-    assert cpp_events(replay_bin, msgs, tmp_path, "fast", symbols=2) == want
-    assert cpp_events(replay_bin, msgs, tmp_path, "map", symbols=2) == want
+    # self-trades and replaces of partially filled orders all happen often;
+    # small id histories so ids are evicted, reused and fenced (DESIGN.md 14).
+    want = refbook.run(msgs, symbols=2, id_history=id_history)
+    assert cpp_events(replay_bin, msgs, tmp_path, "fast", 2, id_history) == want
+    assert cpp_events(replay_bin, msgs, tmp_path, "map", 2, id_history) == want

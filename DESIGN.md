@@ -869,19 +869,23 @@ and an empty history together. A gateway that sees its drop copy's seq go
 backwards treats that as such a restart: for orders sent before it, `Fenced`
 proves nothing and the outcome stays unknown.
 
-- **Store.** A FIFO ring of N slots, each (id, seq), 16 bytes; an
-  open-addressing set of 2N slots at 50% load, 8 bytes each; and a separate
-  bitset, one bit per ring slot, marking fenced ids (ids are
-  `(account << 48) | n`, so no bit of the id itself is free). At N the store is
-  32N + N/8 bytes. An empty set slot holds id 0, as in `IdMap`: id 0 is
-  reserved (`types.h`), and New and Replace already reject it
-  (`DuplicateOrder`), so it never enters the history. A Status on id 0 answers
-  `Fenced` without inserting anything.
+- **Store** (`src/exchange/id_history.h`). A FIFO ring of N slots, each
+  (id, seq), 16 bytes; an open-addressing index of at least 2N slots (a power
+  of two, so at most 50% full), 8 bytes each; and a separate bitset, one bit
+  per ring slot, marking fenced ids (ids are `(account << 48) | n`, so no bit
+  of the id itself is free). An index slot holds the ring position plus one
+  (0 = empty) and 32 bits of the id's hash, so a probe compares the hash
+  before it reads the ring; deletion on eviction is backward-shift, as in
+  `IdMap`. At N = 2^18 the store is 4 + 4 MiB + 32 KiB. Id 0 is reserved
+  (`types.h`), and New and Replace reject it (`DuplicateOrder`), so it never
+  enters the history. A Status on id 0 answers `Fenced` without inserting
+  anything.
 - **Default N = 2^18 = 262,144:** 8 MiB per symbol, allocated zeroed with
   `calloc` so pages a book never touches cost nothing. Tests, fuzzers and
   benches that build many small books pay only for the ids they use, and
   `--symbols K` reserves, not commits, K x 8 MiB. `BookConfig::id_history`
-  sets N.
+  sets N; `exchange_server --id-history N` and `replay --id-history N` pass it
+  (every replica of a shard, and the replay of its log, must use the same N).
 - **Retention rule.** An id is remembered until N newer ids have been
   remembered on its symbol. At the 200-bot ladder's rate (about 175 messages
   per symbol per second) that is about 25 minutes. Several flooding sessions
@@ -899,10 +903,13 @@ Other tests reuse an id after a fill or cancel on purpose; the full ctest,
 the determinism gate and the refbook differential run before any claim that
 nothing else moved, and each test that changes is named in the PR.
 
-**State image.** `save_book` writes the ring (ids, seqs, fence bits; at most
-4 MiB per symbol at the default) and `load_book` rebuilds the set from it, so a
-snapshot install does not carry the table. `tests/state_image_test.cpp` gets a
-case. The history enters the determinism hash through the events it changes.
+**State image.** `save_book` writes the ring oldest first (count, a full flag,
+then id, seq and fence bit per id; at most 4.25 MiB per symbol at the default)
+and `load_book` rebuilds the index from it, so a snapshot install does not
+carry the table. The image magic moves to `EEXIMAG2`: an image without the
+history is refused, never read as an empty one. `tests/state_image_test.cpp`
+gets a case. The history enters the determinism hash through the events it
+changes.
 
 ### 14.3 Status query
 
@@ -925,7 +932,8 @@ oldest retained seq (below).
 
 **What `Fenced` proves.** "Not in the history" means either "never accepted"
 or "accepted and evicted". The answer carries in id2 the seq of the oldest
-id still in the ring (0 while the ring has never wrapped). The gateway records
+id still in the ring once the ring is full (0 before that: nothing has been
+evicted, and the next id evicts nothing). The gateway records
 the shard's seq when it sends an order (the last seq its drop copy has seen
 from that shard). An order accepted after that send has a larger seq. So if
 the oldest retained seq is at or before the send seq, nothing that order could

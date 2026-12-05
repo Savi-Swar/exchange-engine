@@ -41,14 +41,15 @@ struct Args {
   int warmup = 1;
   bool latency = false;
   size_t symbols = 0;
+  BookConfig book_cfg;  // --id-history N: ids remembered per book (DESIGN.md 14.2)
   RiskLimits risk;  // same flags as exchange_server, so a risk-enabled shard's log replays identically
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: replay <input.bin> [--out events.bin] [--book fast|map] [--repeat N] "
-               "[--warmup N] [--latency] [--json out.json] [--symbols N] [--max-order-qty Q] "
-               "[--max-notional N] [--max-position P] [--max-open-orders K]\n");
+               "[--warmup N] [--latency] [--json out.json] [--symbols N] [--id-history N] "
+               "[--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K]\n");
   std::exit(2);
 }
 
@@ -72,6 +73,8 @@ Args parse(int argc, char** argv) {
       a.warmup = std::atoi(next().c_str());
     else if (s == "--symbols")
       a.symbols = static_cast<size_t>(std::atol(next().c_str()));
+    else if (s == "--id-history")
+      a.book_cfg.id_history = static_cast<size_t>(std::atol(next().c_str()));
     else if (s == "--max-order-qty")
       a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
     else if (s == "--max-notional")
@@ -146,10 +149,10 @@ struct RunResult {
 
 template <class Eng>
 RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latency,
-                   EventSink& sink, const RiskLimits& risk) {
+                   EventSink& sink, const RiskLimits& risk, const BookConfig& cfg) {
   // The risk wrapper is always in the path (as in the server) so measured
   // latency includes its per-message cost; with all limits 0 it only tracks.
-  RiskEngine<Eng> eng(symbols, risk);
+  RiskEngine<Eng> eng(symbols, risk, cfg);
   // Fresh sink per run (sequence numbers restart at 1), with the event buffer
   // pre-touched so first-touch page faults are not timed.
   sink = EventSink{};
@@ -206,13 +209,13 @@ int main(int argc, char** argv) {
   EventSink sink;
   for (int i = 0; i < a.warmup; ++i) {
     if (a.book == "fast")
-      run_once<FastEngine>(msgs, symbols, false, sink, a.risk);
+      run_once<FastEngine>(msgs, symbols, false, sink, a.risk, a.book_cfg);
     else
-      run_once<MapEngine>(msgs, symbols, false, sink, a.risk);
+      run_once<MapEngine>(msgs, symbols, false, sink, a.risk, a.book_cfg);
   }
   for (int rep = 0; rep < a.repeat; ++rep) {
-    RunResult r = a.book == "fast" ? run_once<FastEngine>(msgs, symbols, a.latency, sink, a.risk)
-                                   : run_once<MapEngine>(msgs, symbols, a.latency, sink, a.risk);
+    RunResult r = a.book == "fast" ? run_once<FastEngine>(msgs, symbols, a.latency, sink, a.risk, a.book_cfg)
+                                   : run_once<MapEngine>(msgs, symbols, a.latency, sink, a.risk, a.book_cfg);
     double mps = static_cast<double>(msgs.size()) / r.seconds;
     char buf[512];
     std::snprintf(buf, sizeof buf,

@@ -231,6 +231,7 @@ struct RefRisk {
           break;
         }
         case EventType::Rejected:
+        case EventType::Status:
           break;
       }
       if (v.type == EventType::Trade) {

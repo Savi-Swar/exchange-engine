@@ -25,7 +25,8 @@ SERVER = BUILD / "src" / "server" / "exchange_server"
 
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
 
-ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED = 0, 1, 2, 3, 4
+ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED, STATUS = 0, 1, 2, 3, 4, 5
+RESTING, DONE, FENCED = 0, 1, 2
 
 
 def free_port() -> int:
@@ -136,4 +137,29 @@ def test_replace_keeps_ownership_and_all_accounts_filter(shard):
         assert everyone.events(1, timeout=0.5) == []
     finally:
         a9.close()
+        everyone.close()
+
+
+def test_status_answers_the_caller_only_and_fences_a_late_new(shard):
+    """DESIGN.md 14.3: Status goes through the shard like an order; the answer is
+    in the caller's Submit response and never on the drop copy."""
+    everyone = Sub(shard, [])
+    try:
+        submit(shard, kind=0, side=0, symbol=0, order_id=5001, account=11, price=40, qty=3)
+        (ev,) = submit(shard, kind=3, symbol=0, order_id=5001)
+        assert (ev.type, ev.aux, ev.qty, ev.price) == (STATUS, RESTING, 3, 40)
+        submit(shard, kind=1, symbol=0, order_id=5001)
+        assert submit(shard, kind=3, symbol=0, order_id=5001)[0].aux == DONE
+        (ev,) = submit(shard, kind=3, symbol=0, order_id=5002)
+        assert (ev.type, ev.aux, ev.id2) == (STATUS, FENCED, 0)
+        # The fenced id's late original is a duplicate (reason 2), and so is a reused one.
+        for oid in (5002, 5001):
+            (rej,) = submit(
+                shard, kind=0, side=0, symbol=0, order_id=oid, account=11, price=40, qty=1
+            )
+            assert (rej.type, rej.aux) == (REJECTED, 2)
+        got = everyone.events(8, timeout=1.0)
+        assert STATUS not in [e.type for e in got]
+        assert [e.type for e in got] == [ACCEPTED, CANCELLED, REJECTED, REJECTED]
+    finally:
         everyone.close()

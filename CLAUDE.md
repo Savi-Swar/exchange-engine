@@ -140,7 +140,8 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   A new order whose `Submit` times out (`--submit-deadline-ms`) gets PendingNew
   (150=A) and its outcome from the drop copy (`watch_`/`pending_`); never turn
   that back into a reject, and never retry with the same engine id (the
-  engine's duplicate check covers resting orders only). A timed-out cancel or
+  engine remembers only the last N accepted or fenced ids per symbol,
+  `--id-history`, DESIGN.md 14; a Status query is how to settle one). A timed-out cancel or
   replace is PendingCancel/PendingReplace (150=6/E), resolved from the drop
   copy through `watch_x_`/`pending_x_` with a stored copy of the request; a
   second cancel/replace of that order meanwhile gets 102=3.

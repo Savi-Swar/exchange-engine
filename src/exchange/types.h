@@ -20,12 +20,14 @@ constexpr Side opposite(Side s) { return s == Side::Buy ? Side::Sell : Side::Buy
 
 enum class TimeInForce : uint8_t { GTC = 0, IOC = 1 };
 
-enum class MsgKind : uint8_t { New = 0, Cancel = 1, Replace = 2 };
+// Status (DESIGN.md 14.3) asks the shard about order_id; it is ordered and
+// replicated like an order, and it can fence an id the book never accepted.
+enum class MsgKind : uint8_t { New = 0, Cancel = 1, Replace = 2, Status = 3 };
 
 enum class RejectReason : uint8_t {
   None = 0,
   UnknownOrder = 1,    // cancel/replace of an id that is not resting
-  DuplicateOrder = 2,  // new/replace with an id that is already resting
+  DuplicateOrder = 2,  // new/replace with id 0 or an id in the book's id history
   BadQty = 3,          // qty <= 0
   BadPrice = 4,        // price < 0, or replace to a non-positive price
   PriceOutOfBand = 5,  // limit price outside the book's configured band
@@ -63,6 +65,15 @@ enum class EventType : uint8_t {
   Trade = 2,      // id1 = maker (resting) id, id2 = taker id, price, qty, aux = aggressor Side
   Cancelled = 3,  // id1 = order_id, qty = remaining cancelled, aux = CancelReason
   Replaced = 4,   // id1 = orig id, id2 = new id, price = new price, qty = new total qty
+  Status = 5,     // id1 = order_id, aux = OrderState, qty = remaining, price = limit,
+                  // id2 = oldest retained seq of the id history (0 before it is full)
+};
+
+// The answer to a Status message (DESIGN.md 14.3).
+enum class OrderState : uint8_t {
+  Resting = 0,  // on the book; qty and price are its remaining and limit
+  Done = 1,     // accepted once, no longer resting
+  Fenced = 2,   // never accepted while remembered; now fenced, so a late New is DuplicateOrder
 };
 
 // Outbound event, 48 bytes. The event log is the sequence of these.
@@ -84,6 +95,7 @@ struct BookConfig {
   Price min_price = 1;
   Price max_price = 1 << 16;
   size_t initial_orders = 1 << 16;
+  size_t id_history = size_t{1} << 18;  // ids remembered per book (DESIGN.md 14.2)
 };
 
 }  // namespace exchange

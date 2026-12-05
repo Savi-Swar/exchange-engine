@@ -64,6 +64,9 @@ struct Args {
   // RejectReason 8..11 and are in the event log, so `replay` needs the same
   // flags to reproduce a risk-enabled shard's log.
   RiskLimits risk;
+  // Ids each book remembers for the duplicate check and Status (DESIGN.md 14.2).
+  // Part of the state machine: every replica of a shard must use the same value.
+  BookConfig book_cfg;
   // Replicated mode: this process is replica `replica_id` of the group `replicas`
   // (host:port list, index = Raft node id). Submit goes through Raft; every
   // replica applies the committed sequence and writes identical logs.
@@ -81,7 +84,7 @@ struct Args {
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
-               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT]\n"
+               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync] "
                "[--snapshot-every N] [--keep-history]]\n");
   std::exit(2);
@@ -138,10 +141,12 @@ Args parse(int argc, char** argv) {
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
       a.keep_history = true;
+    else if (s == "--id-history")
+      a.book_cfg.id_history = std::strtoull(next().c_str(), nullptr, 10);
     else
       usage();
   }
-  if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0) usage();
+  if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.book_cfg.id_history == 0) usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
   return a;
 }
@@ -295,7 +300,7 @@ template <class Eng>
 class Service final : public xv1::Exchange::Service {
  public:
   Service(const Args& a)
-      : args_(a), engine_(a.symbols, a.risk), logs_(a.log_dir, a.keep_history), md_(a.symbols), own_(a.symbols) {
+      : args_(a), engine_(a.symbols, a.risk, a.book_cfg), logs_(a.log_dir, a.keep_history), md_(a.symbols), own_(a.symbols) {
     // A replica may restore a snapshot before its first entry; it opens its logs then.
     if (!a.replicated()) logs_.open_at(0, 0);
     if (!a.md_udp.empty()) {
@@ -337,7 +342,7 @@ class Service final : public xv1::Exchange::Service {
   // ---- Raft snapshots: the whole state machine as one image ----
   // Taken on the Raft loop thread after an entry is applied, so it is exactly
   // the state after that entry. Holds the engine mutex while it serializes.
-  static constexpr uint64_t kImageMagic = 0x3147414D49584545ull;  // "EEXIMAG1"
+  static constexpr uint64_t kImageMagic = 0x3247414D49584545ull;  // "EEXIMAG2": books carry id history
 
   std::string snapshot() {
     std::lock_guard<std::mutex> g(mu_);
@@ -376,7 +381,7 @@ class Service final : public xv1::Exchange::Service {
     if (r.get<uint64_t>() != kImageMagic || r.get<uint32_t>() != args_.shard ||
         r.get<uint32_t>() != args_.shards || r.get<uint32_t>() != args_.symbols)
       return false;
-    RiskEngine<Eng> engine(args_.symbols, args_.risk);
+    RiskEngine<Eng> engine(args_.symbols, args_.risk, args_.book_cfg);
     MarketDataBuilder md(args_.symbols);
     if (!engine.load(r) || !md.load(r)) return false;
     const SeqNo seq = r.get<SeqNo>();
@@ -690,6 +695,8 @@ class Service final : public xv1::Exchange::Service {
           }
           break;
         }
+        case EventType::Status:  // no owner: the answer goes only to the caller
+          break;
       }
     }
     std::lock_guard<std::mutex> g(exec_subs_mu_);

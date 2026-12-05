@@ -91,6 +91,7 @@ class MarketDataBuilder {
           break;
         }
         case EventType::Rejected:
+        case EventType::Status:  // a query: the book did not change
           break;
       }
     }
