@@ -140,10 +140,20 @@ UNKNOWN_ORDER, DUPLICATE_ORDER = 1, 2  # RejectReason
 def not_leader_hint(e: grpc.RpcError) -> str | None:
     """The leader hint of a follower's not-leader answer ("" if it knows none), or
     None if the error is not one. The server attaches `leader` to every not-leader
-    UNAVAILABLE, so a request answered that way was not entered. An UNAVAILABLE
-    without it is the transport: refused before sending (safe), or dropped
-    mid-request, when the request may have been applied. A client cannot tell those
-    two apart, so it must treat both as maybe applied."""
+    UNAVAILABLE, so a request answered that way was almost always not entered. An
+    UNAVAILABLE without it is the transport: refused before sending (safe), or
+    dropped mid-request, when the request may have been applied. A client cannot
+    tell those two apart, so it must treat both as maybe applied.
+
+    Residual, not handled: a former leader that proposed the request, fell far
+    behind and then installed a snapshot past the proposal's index answers
+    not-leader with a hint (replica.h, the pending proposals at or below the
+    image), though a new leader may have committed and applied the entry. A
+    retry would then see DuplicateOrder or UnknownOrder and fail the test. It
+    needs a leader to lose its seat and a whole snapshot interval while one
+    request waits, so it is not modelled. (An entry a new leader commits that
+    reaches the old leader as a log entry answers applied, so that path is
+    fine.)"""
     if e.code() != grpc.StatusCode.UNAVAILABLE:
         return None
     md = dict(e.trailing_metadata() or ())
