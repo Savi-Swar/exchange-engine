@@ -24,8 +24,6 @@
 #include <new>
 #include <stdexcept>
 
-#include <sys/mman.h>
-
 #include "exchange/state_io.h"
 #include "exchange/types.h"
 
@@ -43,12 +41,9 @@ class IdHistory {
     while (cap < n_ * 2) cap <<= 1;
     mask_ = cap - 1;
     for (Gen& g : gens_) {
-      // VARIANT mmap: own mappings, outside the malloc heap.
-      g.ring = mapped<Entry>(n_, false);
-      g.index = mapped<Slot>(cap, false);
-      g.fence = mapped<uint64_t>(words(), false);
+      (void)g;  // VARIANT noalloc
     }
-    marks_ = mapped<Mark>(kMarks, false);
+    // VARIANT noalloc: no marks
   }
 
   size_t capacity() const { return n_; }  // the minimum retention, in ids
@@ -157,8 +152,7 @@ class IdHistory {
   static constexpr size_t kMarks = 1024;  // prefixes tracked per book; the rest always look up
 
   struct Free {
-    size_t bytes;  // no initializer: GCC needs it default-constructible inside the incomplete class
-    void operator()(void* p) const { munmap(p, bytes); }
+    void operator()(void* p) const { std::free(p); }
   };
   struct Gen {
     std::unique_ptr<Entry[], Free> ring;
@@ -170,17 +164,7 @@ class IdHistory {
   };
 
   template <class T>
-  static std::unique_ptr<T[], Free> mapped(size_t count, [[maybe_unused]] bool huge) {
-    const size_t bytes = count * sizeof(T);
-    void* p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (p == MAP_FAILED) throw std::bad_alloc();
-#ifdef MADV_HUGEPAGE
-    if (huge) madvise(p, bytes, MADV_HUGEPAGE);
-#endif
-    return std::unique_ptr<T[], Free>(static_cast<T*>(p), Free{bytes});
-  }
-  template <class T>
-  [[maybe_unused]] static T* zeroed(size_t count) {
+  static T* zeroed(size_t count) {
     void* p = std::calloc(count, sizeof(T));
     if (p == nullptr) throw std::bad_alloc();
     return static_cast<T*>(p);

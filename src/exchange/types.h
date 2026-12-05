@@ -95,7 +95,6 @@ struct BookConfig {
   Price min_price = 1;
   Price max_price = 1 << 16;
   size_t initial_orders = 1 << 16;
-  size_t id_history = size_t{1} << 18;  // ids remembered per book (DESIGN.md 14.2)
 };
 
 }  // namespace exchange
