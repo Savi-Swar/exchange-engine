@@ -133,18 +133,42 @@ def submit(stub, k: int):
     ).events
 
 
-ACCEPTED, REJECTED = 0, 1
-DUPLICATE_ORDER = 2  # RejectReason
+ACCEPTED, REJECTED, CANCELLED = 0, 1, 3  # EventType
+UNKNOWN_ORDER, DUPLICATE_ORDER = 1, 2  # RejectReason
+
+
+def not_leader_hint(e: grpc.RpcError) -> str | None:
+    """The leader hint of a follower's not-leader answer ("" if it knows none), or
+    None if the error is not one. The server attaches `leader` to every not-leader
+    UNAVAILABLE, so a request answered that way was almost always not entered. An
+    UNAVAILABLE without it is the transport: refused before sending (safe), or
+    dropped mid-request, when the request may have been applied. A client cannot
+    tell those two apart, so it must treat both as maybe applied.
+
+    Residual, not handled: a former leader that proposed the request, fell far
+    behind and then installed a snapshot past the proposal's index answers
+    not-leader with a hint (replica.h, the pending proposals at or below the
+    image), though a new leader may have committed and applied the entry. A
+    retry would then see DuplicateOrder or UnknownOrder and fail the test. It
+    needs a leader to lose its seat and a whole snapshot interval while one
+    request waits, so it is not modelled. (An entry a new leader commits that
+    reaches the old leader as a log entry answers applied, so that path is
+    fine.)"""
+    if e.code() != grpc.StatusCode.UNAVAILABLE:
+        return None
+    md = dict(e.trailing_metadata() or ())
+    return md.get("leader")
 
 
 def submit_following_leader(c: Cluster, k: int, timeout: float = 5.0, trace: list | None = None):
     """What a client does: try replicas, follow the leader hint, until one answers.
 
-    A Submit that timed out may still have been applied. The retry reuses the id, so
-    if the first attempt landed the retry is Rejected(DuplicateOrder): these orders
-    never cross, so the first attempt's order is resting and its Accepted stands. The
-    retry is then reported as accepted (events None), and the input log holds the id
-    twice: count Accepted events, not input records, when checking for doubles.
+    A Submit that timed out, or whose connection failed, may still have been
+    applied. The retry reuses the id, so if the first attempt landed the retry is
+    Rejected(DuplicateOrder): these orders never cross, so the first attempt's order
+    is resting and its Accepted stands. The retry is then reported as accepted
+    (events None), and the input log holds the id twice: count Accepted events, not
+    input records, when checking for doubles.
     `trace` collects (replica, status, seconds) per failed attempt for the assertion
     message."""
     end = time.time() + timeout
@@ -156,10 +180,8 @@ def submit_following_leader(c: Cluster, k: int, timeout: float = 5.0, trace: lis
         except grpc.RpcError as e:
             if trace is not None:
                 trace.append((i, e.code().name, round(time.time() - t, 3)))
-            hint = ""
-            if e.code() == grpc.StatusCode.UNAVAILABLE:
-                hint = dict(e.trailing_metadata()).get("leader", "")
-            else:
+            hint = not_leader_hint(e)
+            if hint is None:  # timed out, or the connection failed: it may have landed
                 maybe_applied = True
             i = (
                 c.addrs.index(hint)
@@ -174,31 +196,44 @@ def submit_following_leader(c: Cluster, k: int, timeout: float = 5.0, trace: lis
     raise AssertionError(f"no replica accepted order {k} within {timeout}s: {trace}")
 
 
-def accepted_counts(events: bytes) -> dict[int, int]:
-    """Accepted events per order id in an events.bin (48-byte Event records)."""
+def accepted_counts(events: bytes, event_type: int = ACCEPTED) -> dict[int, int]:
+    """Events of one type (Accepted by default) per order id in an events.bin
+    (48-byte Event records)."""
     n: dict[int, int] = {}
     for o in range(0, len(events), 48):
-        if events[o] == ACCEPTED:
+        if events[o] == event_type:
             k = int.from_bytes(events[o + 16 : o + 24], "little")
             n[k] = n.get(k, 0) + 1
     return n
 
 
 def call_following_leader(c: Cluster, req, timeout: float = 5.0):
-    """One request to whichever replica leads, retried only on UNAVAILABLE (not the
-    leader, or not reachable), so a request is never applied twice: unlike a
-    timed-out Submit, a not-leader answer means the request was not entered."""
+    """A cancel sent to whichever replica leads, retried only on UNAVAILABLE.
+
+    A not-leader answer means the cancel was not entered, so the retry is safe. A
+    connection failure may have applied it; the retry is then Rejected(UnknownOrder)
+    and this returns None, and the caller checks the event log for exactly one
+    Cancelled. DEADLINE_EXCEEDED is raised, not retried: a cancel that timed out may
+    have applied, and the test would rather fail on a failover slower than the 1 s
+    deadline than guess. Waiting out the first election (c.leader()) before the
+    cancels keeps that to a real stall."""
     end = time.time() + timeout
-    i = c.leader()
+    i, maybe_applied = c.leader(), False
     while True:
         try:
-            return c.stubs[i].Submit(req, timeout=1.0).events
+            ev = c.stubs[i].Submit(req, timeout=1.0).events
         except grpc.RpcError as e:
+            hint = not_leader_hint(e)
             if e.code() != grpc.StatusCode.UNAVAILABLE or time.time() > end:
                 raise
-            hint = dict(e.trailing_metadata()).get("leader", "")
+            if hint is None:
+                maybe_applied = True
             i = c.addrs.index(hint) if hint in c.addrs else (i + 1) % c.n
             time.sleep(0.005)
+            continue
+        if maybe_applied and ev[0].type == REJECTED and ev[0].aux == UNKNOWN_ORDER:
+            return None
+        return ev
 
 
 def test_replicated_shard_survives_leader_kill(tmp_path):
@@ -421,7 +456,7 @@ def test_snapshots_compact_install_and_restore(tmp_path):
         for k in range(1, 41):
             cancel = pb.OrderRequest(kind=1, symbol=k % 2, order_id=k, account=1)
             ev = call_following_leader(c, cancel)
-            assert ev[0].type == 3, f"cancel {k}: {ev}"  # Cancelled
+            assert ev is None or ev[0].type == CANCELLED, f"cancel {k}: {ev}"
         for k in range(401, 451):
             submit_following_leader(c, k)
         c.wait_converged()
@@ -436,6 +471,8 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     assert len(full) == 2 and inputs[full[0]] == inputs[full[1]]
     assert events[full[0]] == events[full[1]]
     ref_in, ref_ev = inputs[full[0]], events[full[0]]
+    cancelled = accepted_counts(ref_ev, CANCELLED)
+    assert all(cancelled.get(k) == 1 for k in range(1, 41)), cancelled
     bm, be = bases[follower]
     assert ref_in[bm * 48 :] == inputs[follower]
     assert ref_ev[be * 48 :] == events[follower]
