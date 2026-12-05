@@ -20,9 +20,9 @@ ps -Axo pid=,pcpu=,rss=,comm= | awk '$2 > 50 || $3 > 1048576' || true
 step "build (Release, gRPC) is current"
 cmake --build build -j10 >/dev/null
 
-step "in-process bench: 1M messages, both books, 10 runs"
+step "in-process bench: 1M messages, both books, 11 processes x 10 runs"
 (cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m_4sym.bin \
-  --repeat 10 --book both --update-readme ../README.md)
+  --repeat 10 --invocations 11 --book both --update-readme ../README.md)
 
 step "scale study: 1 to 10 shards in process"
 (cd tools && uv run scale --replay ../build/src/replay/replay --input ../bench/flow_1m_4sym.bin \

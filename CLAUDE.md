@@ -19,7 +19,7 @@ cd tools && uv sync && uv run ruff check . && uv run ruff format . && uv run pyt
 # generate synthetic flow, replay it, benchmark it
 cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4 -s 1
 ./build/src/replay/replay bench/flow_1m.bin --latency --repeat 3
-cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m.bin --repeat 10 --update-readme ../README.md
+cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m.bin --repeat 10 --invocations 11 --update-readme ../README.md   # median of 11 processes; each run records its P-core share
 # determinism gate exactly as CI runs it
 ./build/src/replay/replay fixtures/flow_20k.bin --out /tmp/e.bin >/dev/null && echo "$(cat fixtures/flow_20k.events.sha256)  /tmp/e.bin" | shasum -a 256 -c -
 # gRPC server + load generator (needs brew install grpc protobuf)

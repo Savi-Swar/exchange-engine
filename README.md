@@ -60,15 +60,30 @@ in the path the engine runs at about four fifths of its bare speed. The same
 change fixed a key collision in that index (two accounts' orders on different
 symbols could share a slot). DESIGN.md section 12 has the details.
 
-<!-- bench:start -->
-Measured 2026-12-04 at commit `7971e42` on Apple M4 (10 cores, 16 GB), macOS-27.2.1-arm64-arm-64bit. Release build (`-O3`), single thread, one shard. 1-minute load average at start: 1.8.
+The table is the engine with the order id history on at its default size
+(DESIGN.md section 14.2: a New or Replace reusing a recent id is a duplicate).
+On this machine the history costs about 4% on the fast book and 3% on the map
+book: in the same slot, 20 interleaved rounds put this commit at 0.961 (fast)
+and 0.966 (map) of the commit before it, with main against itself at 1.000, and
+12 alternating bench invocations in a second slot agree at 0.952 and 0.963
+(`bench/results/ab-idhist-m4-20261205T2117Z.json`). On x86 Actions runners it
+costs more: 0.82 and 0.79 of main on the fast book, 0.91 and 0.88 on the map
+book, one figure per runner (`bench/results/idhist-ab-actions-20261205.json`).
+Ten variants meant to make it cheaper were measured and none did; DESIGN.md
+section 14.2 lists them. The table takes the median of 11 replay processes
+rather than one: in the first slot, single processes of either build sometimes
+ran about 20% slower for all ten of their runs, cause not confirmed, and every
+run now records whether it ran on a performance core.
 
-Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Poisson flow (tools/exchange_tools/gen_flow.py)**. Each number is the median of 10 back-to-back runs; the noise floor is half the spread (max minus min) of those runs as ± a percentage of the median, with the slowest and fastest run in brackets.
+<!-- bench:start -->
+Measured 2026-12-05 at commit `e17e4bc` on Apple M4 (10 cores, 16 GB), macOS-27.2.1-arm64-arm-64bit. Release build (`-O3`), single thread, one shard. 1-minute load average at start: 2.1.
+
+Input: `flow_1m_4sym.bin`, 1,000,000 messages over 4 symbol(s), **synthetic Poisson flow (tools/exchange_tools/gen_flow.py)**. Each throughput is the median over 11 separate replay processes, run one after another with the books alternating, of each process's median of 10 back-to-back runs; the noise floor is half the spread (max minus min) of those 11 medians as ± a percentage of the median, with the slowest and fastest process in brackets. Every timed run reported the share of its CPU time spent on performance cores; the lowest was 100%.
 
 | Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max | Trades/run | Replay identical |
 |---|---|---|---|---|---|---|---|---|---|
-| fast | 21,617,498 | ±1.4% (21,337,107 to 21,945,807) | 46 ns | 42 ns | 248 ns | 368 ns | 595.48 µs | 152,346 | yes (`bc404ce9c6a5`) |
-| map | 16,254,268 | ±1.8% (15,787,936 to 16,357,142) | 62 ns | 42 ns | 268 ns | 368 ns | 593.33 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| fast | 20,363,675 | ±1.5% (20,089,314 to 20,709,918) | 49 ns | 42 ns | 208 ns | 288 ns | 608.65 µs | 152,346 | yes (`bc404ce9c6a5`) |
+| map | 15,358,442 | ±1.0% (15,155,776 to 15,469,194) | 65 ns | 42 ns | 208 ns | 288 ns | 598.62 µs | 152,346 | yes (`bc404ce9c6a5`) |
 
 Mean is total run time divided by messages (no per-message timer). The percentiles are `steady_clock` around each `apply()` call in the same process, from separate runs so the timer does not slow the throughput loop. \* The clock ticks every 41 ns on this machine, so a p50 at or below one tick means the median message is faster than the clock can resolve; p99 and above are well over one tick and are real. Histogram resolution is 6.25% (16 sub-buckets per power of two). The max is scheduler preemption: macOS, no core isolation.
 <!-- bench:end -->

@@ -261,7 +261,7 @@ measurement is repeated and the spread is reported.
 | In-process throughput | Replay the whole file through one book in one thread, time the loop with `steady_clock`, divide. | orders/s, median of N runs, with min and max |
 | In-process latency | Per message, `steady_clock` before and after `book.apply()`; store nanoseconds in an HDR-style histogram (log-linear buckets). The timer overhead is measured separately with an empty apply and subtracted from nothing, only reported. | p50, p90, p99, p99.9, max in ns |
 | gRPC end to end | Load generator sends unary `SubmitOrder` at a fixed rate from a separate process on the same machine, records client-observed round trip per request into the same histogram. | p50, p99 in µs at a stated offered rate, per shard count |
-| Noise floor | The in-process benchmark is run 10 times back to back with the same input; the spread of the medians (max minus min, and the coefficient of variation) is the noise floor. Any improvement smaller than the noise floor is reported as "no measurable change". | spread in orders/s and in ns at p99 |
+| Noise floor | The in-process benchmark is run 10 times back to back with the same input, in each of 11 separate processes (`bench --invocations 11`, since 2026-12-05: on the M4 a single process of either build sometimes ran about 20% slow for all its runs); the headline is the median of the process medians and the noise floor their spread (max minus min). Every timed run records the share of its CPU time on performance cores (macOS `proc_pid_rusage`). Any improvement smaller than the noise floor is reported as "no measurable change". | spread in orders/s and in ns at p99 |
 
 Every table in the README includes: the commit hash, the input file and its
 size, the machine line above, the number of repetitions, and the noise floor.
@@ -929,6 +929,34 @@ proves nothing and the outcome stays unknown.
   never a wrong one.
 - **Per symbol.** The shard has no sessions, and ids are unique per symbol.
   Per account would let memory grow with the number of accounts.
+- **Measured cost.** On x86 Actions runners (AMD EPYC, one CPU, 12 shuffled
+  rounds, paired against main built in the same job, with main against a
+  second build of itself as the noise floor) the history at the default N
+  runs at 0.79 to 0.82 of main on the fast book and 0.88 to 0.91 on the map
+  book with ids in order, and 0.68 to 0.71 / 0.79 to 0.80 with 8% of ids late
+  (`bench/results/idhist-ab-actions-20261205.json`, run 47563810271). On the
+  M4 README slot it costs about 4% on the fast book and 3% on the map book
+  (0.961 and 0.966 over 20 interleaved rounds, main against itself 1.000;
+  `bench/results/ab-idhist-m4-20261205T2117Z.json`). Diagnostic builds put
+  about 5 points in the ring append and about 10 in the per-New bookkeeping
+  (watermark compare and raise, counters); the runners expose no perf
+  counters, so that split comes from the variants, not instruction counts.
+  `OrderBook::status` is `[[gnu::cold, gnu::noinline]]`: inlined into
+  `apply()` it cost about 7 points on the order path.
+- **Negative results.** Ten variants meant to make it cheaper, each paired
+  against main on two runners; none closed the gap, so none is here:
+  prefaulted rings, `mmap` rings and 2 MiB huge-page rings (within noise of
+  `calloc` and of each other); a ring without seqs (8-byte slots), alone and
+  prefaulted (no better); non-temporal stores for the ring (worse in order and
+  with late ids); an inline fast path with the slow paths out of line (noise);
+  letting the watermark also skip the resting-id lookup (proven correct first,
+  by a load fuzz with probes around every mark and a mutant that does not
+  raise marks on load, caught on both books, but no faster); a smaller N
+  (2^16, 2^14, 2^12: no change outside noise, and N is sized by the retry
+  window anyway); and a per-prefix window of the last 4,096 late ids (late ids
+  cheaper, 8% late on the fast book 0.72 to 0.82 against 0.62 to 0.69, but 3
+  to 4 points worse in order; late ids are rare in every flow we generate, so
+  it is measured and parked on `claude/idhist-window`).
 
 **Duplicate check.** A New or Replace whose id is in the history is
 `Rejected(DuplicateOrder)`, as a resting duplicate is today. This changes a
