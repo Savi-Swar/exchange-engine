@@ -601,9 +601,16 @@ replica, so feeds can be read from followers.
   2. **Timeouts that follow the node's own loop.** With wall-time timeouts and
      every loop on a host waking every 100 ms, followers with a 50 to 100 ms
      timeout would depose a live leader between two of its heartbeats. So a
-     node tracks g, the widest of its last 32 loop passes in ticks, scales its
-     drawn election timeout by max(1, 2g / min) (capped at 200 ticks, 1 s),
-     and counts a leader alive for max(min, 2g). While every pass is at most
+     node tracks g, in ticks: the width of its current pass, or the
+     second-widest of its last 32, whichever is larger. (A pass here is one
+     advance of the node: the clock feeds the ticks up to each queued message,
+     then up to now, so a stall with heartbeats queued is several short
+     advances, and only a stall with nothing queued is one wide one.) It scales
+     its drawn election timeout by max(1, 2g / min) (capped at 200 ticks, 1 s),
+     and counts a leader alive for max(min, 2g). The current pass counts in
+     full because while a stall is being fed it is the only evidence of a late
+     host; afterwards one outlier is dropped, so a single stall does not stretch
+     the next 32 passes. While every pass is at most
      half the minimum timeout nothing changes, so a host that wakes on time
      and the simulator behave exactly as before. On a coalescing host the
      timeout becomes 2 to 4 wakeups instead of 10 to 20 passes, and the drawn
@@ -614,11 +621,29 @@ replica, so feeds can be read from followers.
      than its followers, which is out of scope below.)
   3. The leader keeps heartbeating at once after a late pass (unchanged).
 
+  Costs, both liveness only (no timer decides a vote or a term; there is no
+  lease, read index or check-quorum):
+  - Two or more wide passes within 32 keep the timeout scaled, up to the
+    200-tick cap, and pre-vote refuses other candidates for as long (the alive
+    window grows to the same cap). A leader that dies in that window is
+    replaced after up to 1 s. It decays once the wide passes leave the last 32.
+  - A node that was paused with nothing queued (SIGSTOP) wakes, feeds the whole
+    pause, and may time out before it handles the heartbeats stamped at its
+    wake. It then asks for pre-votes, the peers refuse, and no term moves. The
+    cost is one refused pre-vote round. Handing over messages stamped within a
+    tick of `now` before advancing would avoid it, but that is a heuristic, so
+    it is not done.
+
   Tests (`tests/raft_host_clock_test.cpp`), all on simulated wall time:
   - A follower whose loop runs every 200 ms, with a dead leader, campaigns
     within 1 s (the old clock needed 2 to 4 s).
-  - A node paused for 2 s (SIGSTOP: its queue is stamped when it wakes) may ask
-    for pre-votes on waking; both peers refuse, and no term or leader moves.
+  - A node paused for 2 s (simulated: its queue is stamped at its wake, as
+    after SIGSTOP) may ask for pre-votes on waking; both peers refuse, and no
+    term or leader moves.
+  - One 150 ms stall with nothing queued does not stretch later timeouts: a
+    leader that dies after it is replaced on the drawn timeout (with the widest
+    of 32 it took 31 ticks against at most 21). Two such stalls keep the
+    timeout scaled.
   - Three replicas woken only at the same instants, k ticks apart (k = 15 is
     the measured 75 ms median; 30 and 40 cover the tail): across 20 seeds they
     elect one leader and keep it with no campaign against it.
@@ -629,8 +654,10 @@ replica, so feeds can be read from followers.
     followers on time, keeps its seat. A leader that alone is much later than
     its followers' timeout is still replaced; adapting to the leader's own
     lateness would need it to advertise its cadence, which is not done.
-  On Actions, `test_replication.py`'s failover times are recorded before and
-  after.
+  On Actions (Linux runners, which wake on time), chaos with 30 kills per side
+  gave failover medians of 99.1 ms before and 79.0 ms after, a difference that
+  is not significant; no extra elections on either side
+  (`tools/tests/evidence/raft_wall_time_failover_ab.md`).
 - **Known gaps.** Membership is fixed at start; the transport is unary gRPC
   rather than a stream; a snapshot serializes under the engine mutex, so a very
   large book pauses matching for the time it takes to copy it (measured per

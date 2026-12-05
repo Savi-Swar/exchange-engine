@@ -143,6 +143,52 @@ TEST(RaftHostClock, SilentLeaderStillTimesOutTickByTick) {
   EXPECT_EQ(clock.dropped_ticks(), 0u);
 }
 
+// One stall does not stretch the timeout for the next 32 passes. A stall with
+// heartbeats queued is fed one arrival at a time (a few ticks per advance), so
+// only a stall with nothing queued (handler threads starved too, here 150 ms,
+// the heartbeat stamped at its end) is a wide pass. After one, a leader that then
+// dies is replaced on the drawn timeout, not the stretched one (with the widest
+// of 32 it was 6x, 60 to 120 ticks). Two in 32 passes are a host that is late
+// repeatedly, and the timeout stays scaled.
+TEST(RaftHostClock, OneStallDoesNotStretchLaterTimeouts) {
+  for (int stalls : {1, 2}) {
+    SCOPED_TRACE(stalls);
+    raft::Config cfg;
+    raft::Node f(1, {0, 2}, cfg, 7);
+    auto t = HostClock::Clock::now();
+    HostClock clock(t, kTick);
+    std::vector<In> in{{heartbeat(1), t}};
+    clock.pass(f, in, t);
+    (void)f.take_outbound();
+    for (int s = 0; s < stalls; ++s) {
+      t += 150ms;
+      in = {{heartbeat(1), t}};
+      clock.pass(f, in, t);
+      ASSERT_FALSE(seen(f).campaigned) << "campaigned on a stall the heartbeat ended";
+      t += kTick;  // one ordinary pass between stalls
+      in = {{heartbeat(1), t}};
+      clock.pass(f, in, t);
+      (void)f.take_outbound();
+    }
+    if (stalls == 1) {
+      EXPECT_LE(f.effective_timeout(), cfg.election_timeout_max);
+    } else {
+      EXPECT_GT(f.effective_timeout(), cfg.election_timeout_max);
+    }
+    // The leader dies now. Ordinary 1-tick passes from here.
+    uint32_t ticks = 0;
+    bool campaigned = false;
+    for (; ticks < cfg.adaptive_cap + 1 && !campaigned; ++ticks) {
+      t += kTick;
+      in.clear();
+      clock.pass(f, in, t);
+      campaigned = seen(f).campaigned;
+    }
+    EXPECT_TRUE(campaigned);
+    if (stalls == 1) EXPECT_LE(ticks, cfg.election_timeout_max + 1);
+  }
+}
+
 // A stall is fed to the node as the wall time it covered, in one pass, and the
 // clock counts the ticks that came in passes wider than one.
 TEST(RaftHostClock, StallFeedsWallTimeInOnePass) {

@@ -89,10 +89,11 @@ struct Config {
   // healthy leader by arriving with an inflated term.
   bool pre_vote = true;
   // Timeouts follow this node's own loop (DESIGN.md section 9, timing): with g
-  // the widest of its last 32 passes (advance()) in ticks, the drawn election
-  // timeout is scaled by max(1, 2g / election_timeout_min), capped at
-  // adaptive_cap ticks, and it counts a leader alive for max(min, 2g). While
-  // every pass is at most half the minimum timeout nothing changes.
+  // the current pass (advance()) or the second-widest of the last 32, whichever
+  // is larger, in ticks, the drawn election timeout is scaled by
+  // max(1, 2g / election_timeout_min), capped at adaptive_cap ticks, and it
+  // counts a leader alive for max(min, 2g). While every pass is at most half
+  // the minimum timeout nothing changes.
   bool adaptive_timeout = true;
   uint32_t adaptive_cap = 200;
 };

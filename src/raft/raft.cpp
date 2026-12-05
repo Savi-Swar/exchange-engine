@@ -45,10 +45,22 @@ void Node::reset_election_timer() {
   election_timeout_ = cfg_.election_timeout_min + static_cast<uint32_t>(rng() % span);
 }
 
+// The current pass, or the second-widest of the last 32, whichever is wider. The
+// current pass counts in full: a stall is the only evidence of a late host while
+// it is being fed. Afterwards one outlier does not stretch the next 32 passes;
+// two or more (a host that is late repeatedly) do.
 uint32_t Node::observed_gap() const {
-  uint32_t g = 0;
-  for (uint32_t x : pass_gaps_) g = std::max(g, x);
-  return g;
+  uint32_t first = 0, second = 0;
+  for (uint32_t x : pass_gaps_) {
+    if (x > first) {
+      second = first;
+      first = x;
+    } else if (x > second) {
+      second = x;
+    }
+  }
+  const uint32_t current = pass_gaps_[(pass_pos_ + pass_gaps_.size() - 1) % pass_gaps_.size()];
+  return std::max(current, second);
 }
 
 uint32_t Node::effective_timeout() const {
