@@ -44,7 +44,8 @@ class OrderBook {
         cfg_(cfg),
         bids_(Side::Buy, cfg),
         asks_(Side::Sell, cfg),
-        ids_(cfg.initial_orders) {
+        ids_(cfg.initial_orders),
+        history_(cfg.id_history) {
     pool_.reserve(cfg.initial_orders);
   }
 
@@ -62,7 +63,6 @@ class OrderBook {
         replace(m, out);
         break;
       case MsgKind::Status:
-        status(m, out);
         break;
     }
   }
@@ -81,6 +81,8 @@ class OrderBook {
     return s == IdMap::kNotFound ? nullptr : &pool_[s];
   }
 
+  const IdHistory& history() const { return history_; }
+  IdHistory& history() { return history_; }  // load_book
 
   // ---- state image (Raft snapshots) ----
   // Every resting order: bids then asks, by price, each level in queue order.
@@ -238,7 +240,7 @@ class OrderBook {
 
   // Id 0, a resting id, or any id the history remembers (DESIGN.md 14.2).
   bool duplicate(OrderId id) {
-    return id == 0 || ids_.find(id) != IdMap::kNotFound;
+    return id == 0 || ids_.find(id) != IdMap::kNotFound || history_.find(id) != IdHistory::Found::No;
   }
 
   void new_order(const Message& m, EventSink& out) {
@@ -258,6 +260,7 @@ class OrderBook {
       out.rejected(symbol_, m.order_id, RejectReason::PriceOutOfBand);
       return;
     }
+    history_.remember(m.order_id, out.next_seq(), false);
     out.accepted(symbol_, m.order_id, m.price, m.qty);
     if (out.tracking()) out.own(Owner{m.account, m.side, m.qty, 0});
     Qty remaining = match(m.side, m.price, m.qty, m.account, m.order_id, out);
@@ -338,6 +341,7 @@ class OrderBook {
       ids_.erase(m.orig_order_id);
       o.id = m.order_id;
       ids_.insert(o.id, s);
+      history_.remember(m.order_id, out.next_seq(), false);
       out.replaced(symbol_, m.orig_order_id, m.order_id, m.price, m.qty);
       if (out.tracking()) out.own(before);
       return;
@@ -351,6 +355,7 @@ class OrderBook {
     if (lvl.count == 0) lv.on_level_empty(old_price);
     ids_.erase(m.orig_order_id);
     release(s);
+    history_.remember(m.order_id, out.next_seq(), false);
     out.replaced(symbol_, m.orig_order_id, m.order_id, m.price, m.qty);
     if (out.tracking()) out.own(before);
     Qty remaining = match(side, m.price, new_remaining, account, m.order_id, out);
@@ -369,7 +374,28 @@ class OrderBook {
   // A Status is a write: an id the book has never accepted (while remembered)
   // is fenced, so its original, if it ever arrives, is DuplicateOrder.
   void status(const Message& m, EventSink& out) {
-    out.status(symbol_, m.order_id, OrderState::Fenced, 0, 0, 0);
+    const OrderId id = m.order_id;
+    if (id == 0) {
+      out.status(symbol_, id, OrderState::Fenced, 0, 0, history_.oldest_retained());
+      return;
+    }
+    if (const uint32_t s = ids_.find(id); s != IdMap::kNotFound) {
+      out.status(symbol_, id, OrderState::Resting, pool_[s].price, pool_[s].remaining,
+                 history_.oldest_retained());
+      return;
+    }
+    switch (history_.find(id)) {
+      case IdHistory::Found::Accepted:
+        out.status(symbol_, id, OrderState::Done, 0, 0, history_.oldest_retained());
+        return;
+      case IdHistory::Found::Fenced:
+        out.status(symbol_, id, OrderState::Fenced, 0, 0, history_.oldest_retained());
+        return;
+      case IdHistory::Found::No:
+        break;
+    }
+    history_.remember(id, out.next_seq(), true);
+    out.status(symbol_, id, OrderState::Fenced, 0, 0, history_.oldest_retained());
   }
 
   static constexpr uint32_t kFreeMark = 0xFFFFFFFEu;
@@ -381,6 +407,7 @@ class OrderBook {
   std::vector<Order> pool_;
   uint32_t free_head_ = kNil;
   IdMap ids_;
+  IdHistory history_;
 };
 
 using MapBook = OrderBook<MapLevels>;
@@ -398,6 +425,7 @@ void save_book(Book& b, StateWriter& w) {
     w.put(o.filled);
     w.put(o.account);
   }
+  b.history().save(w);
 }
 
 template <class Book>
@@ -413,7 +441,7 @@ bool load_book(Book& b, StateReader& r) {
     o.account = r.get<AccountId>();
     if (static_cast<uint8_t>(o.side) > 1) return false;
   }
-  return r.ok() && b.restore_resting(v);
+  return r.ok() && b.restore_resting(v) && b.history().load(r) && r.ok();
 }
 
 }  // namespace exchange
