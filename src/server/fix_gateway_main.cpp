@@ -360,7 +360,8 @@ class Gateway {
                 "\"drop_copy_sync_timeouts\": %llu, \"throttle_rejects\": %llu, \"slow_consumer_closes\": %llu, "
                 "\"ambiguous_submits\": %llu, \"pending_resolved\": %llu, \"pending_unresolved\": %llu, "
                 "\"pending_dropped\": %llu, \"pending_refusals\": %llu, \"ambiguous_cancels\": %llu, \"ambiguous_replaces\": %llu, "
-                "\"pending_x_resolved\": %llu, \"pending_x_too_late\": %llu, \"pending_x_unresolved\": %llu}\n",
+                "\"pending_x_resolved\": %llu, \"pending_x_too_late\": %llu, \"pending_x_unresolved\": %llu, "
+                "\"pending_x_refusals\": %llu}\n",
                 static_cast<unsigned long long>(sessions_total_), static_cast<unsigned long long>(orders_total_),
                 static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(cancel_rejects_),
                 static_cast<unsigned long long>(rpc_errors_), static_cast<unsigned long long>(drop_copy_fills_),
@@ -378,7 +379,8 @@ class Gateway {
                 static_cast<unsigned long long>(ambiguous_replaces_),
                 static_cast<unsigned long long>(pending_x_resolved_),
                 static_cast<unsigned long long>(pending_x_too_late_),
-                static_cast<unsigned long long>(pending_x_.size()));
+                static_cast<unsigned long long>(pending_x_.size()),
+                static_cast<unsigned long long>(pending_x_refusals_));
     return 0;
   }
 
@@ -715,6 +717,13 @@ class Gateway {
     cancel_reject(c, in, response_to, 99, "order is pending new; retry after its outcome", std::to_string(id), 'A');
   }
 
+  // 102=3 (FIX: already in PendingCancel or PendingReplace), with that pending status.
+  void reject_pending_x(Conn& c, const fix::Message& in, char response_to, OrderId id, const PendingX& px) {
+    ++pending_x_refusals_;
+    cancel_reject(c, in, response_to, 3, "order is pending cancel or replace", std::to_string(id),
+                  px.kind == MsgKind::Cancel ? '6' : 'E');
+  }
+
   void on_cancel(Conn& c, const fix::Message& in) {
     std::string orig = std::string(in.get_or(tag::OrigClOrdID));
     auto it = c.cl_to_id.find(orig);
@@ -723,9 +732,7 @@ class Gateway {
     auto rit = orders_.find(id);
     if (rit == orders_.end()) return cancel_reject(c, in, '1', 1, "unknown order");
     if (pending_new(id)) return reject_pending(c, in, '1', id);
-    if (const PendingX* px = pending_x_for(id))
-      return cancel_reject(c, in, '1', 3, "order is pending cancel or replace", std::to_string(id),
-                           px->kind == MsgKind::Cancel ? '6' : 'E');
+    if (const PendingX* px = pending_x_for(id)) return reject_pending_x(c, in, '1', id, *px);
     Message m{};
     m.kind = MsgKind::Cancel;
     m.symbol = rit->second.symbol;
@@ -761,9 +768,7 @@ class Gateway {
     auto rit = orders_.find(old_id);
     if (rit == orders_.end()) return cancel_reject(c, in, '2', 1, "unknown order");
     if (pending_new(old_id)) return reject_pending(c, in, '2', old_id);
-    if (const PendingX* px = pending_x_for(old_id))
-      return cancel_reject(c, in, '2', 3, "order is pending cancel or replace", std::to_string(old_id),
-                           px->kind == MsgKind::Cancel ? '6' : 'E');
+    if (const PendingX* px = pending_x_for(old_id)) return reject_pending_x(c, in, '2', old_id, *px);
     const OrderRec& old = rit->second;
     auto qty = in.get_int(tag::OrderQty);
     auto price = in.get_int(tag::Price);
@@ -1236,7 +1241,8 @@ class Gateway {
   // Poll thread only: by the order a timed-out cancel/replace acts on (PendingX above).
   std::unordered_map<OrderId, PendingX> pending_x_;
   std::unordered_map<OrderId, OrderId> rep_by_new_;  // replacement id -> the order it replaces
-  uint64_t ambiguous_cancels_ = 0, ambiguous_replaces_ = 0, pending_x_resolved_ = 0, pending_x_too_late_ = 0;
+  uint64_t ambiguous_cancels_ = 0, ambiguous_replaces_ = 0, pending_x_resolved_ = 0, pending_x_too_late_ = 0,
+           pending_x_refusals_ = 0;
   size_t subscribed_ = 0;
   int wake_fd_ = -1;
   std::atomic<bool> stop_readers_{false};

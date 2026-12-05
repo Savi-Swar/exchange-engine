@@ -207,6 +207,7 @@ def test_a_late_cancel_is_pending_then_cancelled_once(tmp_path):
     assert len([e for e in events if e.type == CANCELLED]) == 1, events
     assert stats["ambiguous_cancels"] == 1 and stats["pending_x_resolved"] == 1, stats
     assert stats["pending_x_unresolved"] == 0 and stats["pending_x_too_late"] == 0, stats
+    assert stats["pending_x_refusals"] == 1, stats  # c2
 
 
 def test_a_late_cancel_that_loses_to_a_fill_is_too_late(tmp_path):
@@ -256,6 +257,7 @@ def test_a_late_replace_is_pending_then_replaced_once(tmp_path):
     assert [e.type for e in events].count(REPLACED) == 1, events
     assert stats["ambiguous_replaces"] == 1 and stats["pending_x_resolved"] == 1, stats
     assert stats["pending_x_unresolved"] == 0, stats
+    assert stats["pending_x_refusals"] == 3, stats  # r2, c0, r3
 
 
 def test_a_late_replace_that_crosses_reports_its_fill_once_to_both_sides(tmp_path):

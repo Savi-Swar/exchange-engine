@@ -65,7 +65,8 @@ The same 6 tests against this branch: `6 passed, 3 deselected in 28.64s`.
 - A late cancel that loses to a fill: the fill is reported, then the cancel is
   rejected as too late (39=2, 102=0).
 - A late replace: PendingReplace, then Replaced once. A second replace while it is
-  pending gets 102=3 with status E; a cancel of the replacement then works.
+  pending gets 102=3 with status E, and so does a cancel or replace of the
+  replacement; once the replace has resolved, a cancel of the replacement works.
 - A late replace that crosses: the taker sees PendingReplace, Replaced, then its fill;
   the maker sees its fill once.
 - A late replace the engine rejects: the order stays as it was and is still
@@ -85,7 +86,9 @@ The same 6 tests against this branch: `6 passed, 3 deselected in 28.64s`.
 The verifier found that while a replace was pending, a cancel or replace of the
 replacement's ClOrdID (registered before the shard applies the replace) went to the
 shard and, arriving before the late replace, would come back UnknownOrder. Now it is
-refused with 102=3 and status E, as for the original order. The late-replace test
+refused with 102=3 and status E, as for the original order. These refusals, and the 102=3
+refusals of a second cancel or replace of a pending order, are counted in the
+gateway's `pending_x_refusals` stat (PendingNew refusals stay in `pending_refusals`). The late-replace test
 sends both (c0 cancels r1, r3 replaces r1) while r1 is pending and expects both
 refused. With that, 3 of 3 runs at load 5 to 7 (10 cores, background QoS):
 
