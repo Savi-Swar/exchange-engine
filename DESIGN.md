@@ -715,11 +715,26 @@ Every `OrderBook` remembers the ids it has accepted (a New that is Accepted, a
 Replace's new id) and the ids fenced by a status query (14.3), each with the
 shard sequence number at which it was remembered.
 
+**Which sequence number.** It is the seq of the event that remembered the id
+(the Accepted, Replaced or Status event). That is the engine's one per-shard
+event counter, the same seq every event carries on the drop copy. So the seq a
+gateway records from its drop copy and the seq in the ring are the same
+counter. It is state-machine state: every replica applies the same entries and
+gets the same seqs. A snapshot image stores it (`state_io.h` already writes the
+event seq), so an installed snapshot continues it, and a leader change does not
+touch it. An unreplicated shard restarted without its state starts the counter
+and an empty history together. A gateway that sees its drop copy's seq go
+backwards treats that as such a restart: for orders sent before it, `Fenced`
+proves nothing and the outcome stays unknown.
+
 - **Store.** A FIFO ring of N slots, each (id, seq), 16 bytes; an
   open-addressing set of 2N slots at 50% load, 8 bytes each; and a separate
   bitset, one bit per ring slot, marking fenced ids (ids are
   `(account << 48) | n`, so no bit of the id itself is free). At N the store is
-  32N + N/8 bytes.
+  32N + N/8 bytes. An empty set slot holds id 0, as in `IdMap`: id 0 is
+  reserved (`types.h`), and New and Replace already reject it
+  (`DuplicateOrder`), so it never enters the history. A Status on id 0 answers
+  `Fenced` without inserting anything.
 - **Default N = 2^18 = 262,144:** 8 MiB per symbol, allocated zeroed with
   `calloc` so pages a book never touches cost nothing. Tests, fuzzers and
   benches that build many small books pay only for the ids they use, and
@@ -772,13 +787,17 @@ id still in the ring (0 while the ring has never wrapped). The gateway records
 the shard's seq when it sends an order (the last seq its drop copy has seen
 from that shard). An order accepted after that send has a larger seq. So if
 the oldest retained seq is at or before the send seq, nothing that order could
-have produced was evicted, and `Fenced` means "never reached the shard". If it
-is after, the gateway reports the outcome as unknown, not as a reject.
+have produced was evicted, and `Fenced` means "no accepted order for this id". That is either an order
+that never reached the shard, or one the shard rejected (risk, validation,
+bad quantity): only an Accepted New or a Replace's new id enters the history.
+Either way the order is not live and never will be. If it is after, the gateway
+reports the outcome as unknown, not as a reject.
 
 A second query of a fenced id answers `Fenced` again (the bit is kept), so
 queries are idempotent and safe to retry. Each Status that fences uses a
-history slot, so a Status flood evicts like a New flood; 14.3 turns that into
-"unknown" answers, not wrong ones. The Status event is in the event log
+history slot, so a Status flood evicts like a New flood; the oldest-retained-seq
+rule above ("What `Fenced` proves") turns that into "unknown" answers, not wrong
+ones. The Status event is in the event log
 (replay reproduces it) and in the caller's Submit response. `route_executions`
 gives it no owner, so it is not on the drop copy; market data ignores it.
 
@@ -794,8 +813,10 @@ ids it allocated itself.
 - **PendingNew unresolved after 2x `--submit-deadline-ms`** (a sweep in the poll
   loop): Status on its id.
   - `Fenced`, and the oldest retained seq is at or before the send seq:
-    ExecutionReport Rejected (150=8, 39=8), "did not reach the shard". The
-    ClOrdID stays used.
+    ExecutionReport Rejected (150=8, 39=8), Text "no accepted order for this
+    id". The ClOrdID stays used. (If the shard did reject it and the drop copy
+    lost the reject, Rejected is still the right outcome; only the reason is
+    lost.)
   - `Fenced` otherwise: the order stays pending; the exit stats count it
     under `pending_unknown`.
   - `Resting`: ExecutionReport New with LeavesQty from the answer. If part of
@@ -803,15 +824,19 @@ ids it allocated itself.
   - `Done`: the drop copy lost the order's events (a stream gap). The gateway
     reports from the events it does hold. Without them it says "closed, reason
     unknown" in Text (status 39=4 is not claimed) and counts `pending_lost`.
-- **Pending replace**: Status on the new id. A sound `Fenced` means the replace
-  can never apply: OrderCancelReject 102=0, drop the replacement. `Resting` or
+- **Pending replace**: Status on the new id. A sound `Fenced` means no
+  accepted replacement under that id (never arrived, or the engine rejected the
+  replace), and the replace can never apply: OrderCancelReject 102=0, drop the replacement. `Resting` or
   `Done` means it applied; with a drop-copy gap the gateway reports Replaced
   without the trades.
 - **Pending cancel**: a cancel carries no id of its own, so it cannot be fenced.
   The gateway re-sends the cancel (a second cancel of a gone order is an
   UnknownOrder reject, kept internal and never forwarded as 35=9), then queries
   the target.
-  - `Resting`: re-send again, up to 3 times.
+  - `Resting`: re-send the cancel and query again, one `--submit-deadline-ms`
+    apart, up to 3 tries in all. The tries start after the 2x deadline sweep
+    fires and are not counted inside it, so a cancel is unresolved for at most
+    about 5x the deadline before the reject below.
   - `Done`: if the gateway holds the order's Cancelled, Cancelled. If it holds
     a fill that closed the order, too late (102=0). Otherwise "closed, reason
     unknown" in Text: a filled order is never reported Cancelled.
