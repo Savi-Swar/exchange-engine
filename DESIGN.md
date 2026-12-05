@@ -159,7 +159,7 @@ which the replay tool already verifies.
 |---|---|---|
 | `Price` | `int64_t` ticks | tick size is per-symbol config; 0 means "market" |
 | `Qty` | `int64_t` | lots |
-| `OrderId` | `uint64_t` | client-assigned, unique per symbol, 0 reserved; the engine rejects duplicates. This keeps the input file self-contained (a cancel names the id its client chose) and matches FIX ClOrdID / LOBSTER order ids. |
+| `OrderId` | `uint64_t` | client-assigned, unique per symbol, 0 reserved; the engine rejects duplicates (from PR 1, any id it remembers, not only resting ones: section 14). This keeps the input file self-contained (a cancel names the id its client chose) and matches FIX ClOrdID / LOBSTER order ids. |
 | `SymbolId` | `uint32_t` | dense index into the shard's book table |
 | `Side` | `enum : uint8_t { Buy, Sell }` | |
 | `TimeInForce` | `enum : uint8_t { GTC, IOC }` | FOK is quarter 2 |
@@ -694,3 +694,115 @@ subscribers at p99 under 2 ms is the roadmap metric and waits for a quiet
 machine; the design choice that matters for it is one writer thread with
 non-blocking sockets and a shared pre-framed byte string per update (one
 `frame_text` per update, appended to every subscriber's buffer).
+
+## 14. Order id history and the status query (design; PR 1)
+
+### 14.1 Problem
+
+1. The engine's `DuplicateOrder` check looks only at resting ids (`ids_`). An id
+   whose order filled, was cancelled, was replaced away or was an IOC can be
+   entered again. So no client can safely retry a timed-out New with the same
+   id: if the first attempt filled, the retry is a second order.
+2. A FIX gateway with a PendingNew the drop copy never settled
+   (`pending_unresolved`) cannot learn whether the shard ever saw the order. The
+   same holds for a cancel or replace stuck pending (`pending_x_unresolved`).
+   "The shard does not know this id" is not a final answer while the original
+   message can still arrive.
+
+### 14.2 Id history in the book
+
+Every `OrderBook` remembers the ids it has accepted: a New that is Accepted and a
+Replace's new id. It also remembers every id fenced by a status query (14.3),
+with one flag bit saying which.
+
+- **Retention rule.** An id is remembered until N newer ids have been remembered
+  on its symbol. N is `BookConfig::id_history`, default 2^20 = 1,048,576. The
+  store is a FIFO ring of ids plus an open-addressing set, 16 bytes per slot,
+  about 16 MiB per symbol at the default.
+- **What that buys.** At the 200-bot ladder's rate (about 1,400 msgs/s over 8
+  symbols, about 175 per symbol per second) an id is remembered for about 100
+  minutes. The gateway's retry and status window is seconds.
+- **Per symbol, not per session or account.** The shard has no sessions, and ids
+  are already unique per symbol. Per account would let memory grow with the
+  number of accounts. The cost: one account flooding a symbol shortens everyone's
+  window on it. The gateway throttle (1,000 msgs/s per session) bounds that: at
+  N = 2^20 one flooding session still leaves about 17 minutes.
+
+**Duplicate check.** A New or Replace whose id is in the history is
+`Rejected(DuplicateOrder)`, as a resting duplicate is today. This changes a
+matching rule, so `tools/exchange_tools/refbook.py` changes the same way and the
+differential tests cover it. `fixtures/flow_20k.bin` reuses none of its 15,642
+New and Replace ids (checked), so its event hash must not move; if it does, the
+PR says why.
+
+### 14.3 Status query
+
+`MsgKind::Status = 3` (proto `OrderRequest.Kind.STATUS = 3`, appended). A
+`Message{kind=Status, symbol, order_id}` goes through the same path as orders: it
+is logged in `input.bin` and, on a replicated shard, goes through Raft. So it is
+ordered against the original Submit. The engine answers with
+`EventType::Status = 5` (appended after `Replaced = 4`): id1 = the id, aux =
+state, qty = remaining, price = limit price.
+
+| State | Meaning |
+|---|---|
+| `Resting` | on the book; qty and price are its remaining and limit |
+| `Done` | in the history as accepted, no longer resting (filled, cancelled, replaced away, IOC) |
+| `Fenced` | never accepted. The query inserts the id into the history as fenced, so the original, if it ever arrives, is `DuplicateOrder`. "Never reached the shard" becomes final. |
+
+A second query of a fenced id answers `Fenced` again, so queries are idempotent
+and safe to retry on a timeout. The Status event is in the event log (replay
+reproduces it) and in the caller's Submit response. `route_executions` gives it
+no owner, so it is not on the drop copy; market data ignores it.
+
+**State image.** The history (ring order and flags) is added to
+`save_book`/`load_book`, so a snapshot install or a restart restores it, and
+`tests/state_image_test.cpp` gets a case. It enters the determinism hash through
+the events it changes.
+
+### 14.4 Gateway use
+
+- **PendingNew unresolved after 2x `--submit-deadline-ms`** (a sweep in the poll
+  loop): Status on its id.
+  - `Fenced`: ExecutionReport Rejected (150=8, 39=8), "did not reach the shard".
+    The ClOrdID stays used.
+  - `Resting`: ExecutionReport New with LeavesQty from the answer. If part of it
+    filled, Text says fills were missed (see limits).
+  - `Done`: the drop copy lost its events (a stream gap). ExecutionReport with the
+    order closed and Text saying so; `pending_lost` in the stats.
+- **Pending replace**: Status on the new id. `Fenced` means the replace can never
+  apply: OrderCancelReject 102=0 and drop the replacement. `Resting` or `Done`
+  means it applied; with a drop-copy gap the gateway reports Replaced without the
+  trades.
+- **Pending cancel**: a cancel carries no id of its own, so it cannot be fenced.
+  The gateway re-sends the cancel (idempotent: a second cancel of a gone order is
+  an UnknownOrder reject), then queries the target. `Done` means Cancelled;
+  `Resting` means re-send again, up to 3 times, then reject.
+- **OrderStatusRequest (35=H)** from a client: ExecutionReport 150=I with the
+  gateway's own record. If the order is pending, the gateway first runs the query
+  above, so a client can force the resolution.
+
+### 14.5 Tests
+
+- **Engine, both level containers.** A New reusing a filled, cancelled, IOC or
+  replaced-away id is `DuplicateOrder`; an id evicted after N newer ids is
+  accepted again (small N). Status returns `Resting`, `Done` and `Fenced`, and a
+  fenced id's late New is `DuplicateOrder`.
+- **Refbook differential.** The same rules across random flows with id reuse.
+- **State image.** The history round-trips; a restored replica rejects the same
+  duplicates.
+- **Gateway.** The shard test hook drops (not delays) a New: after the sweep the
+  client gets one Rejected and the shard log has no Accepted. A hook that delays
+  past the sweep: `Fenced` first, then the late original is `DuplicateOrder` in
+  the log, and the client saw exactly one outcome. 35=H on a pending order
+  resolves it.
+
+### 14.6 Limits
+
+- **Retention is a count, not a time.** Past N newer ids on its symbol, an old id
+  can be reused. `id_history` is a flag.
+- **Fills missed in a drop-copy gap.** `Resting` and `Done` tell the gateway that
+  fills were missed, not which ones; Text says so. Not replaying the gap is an
+  existing limit (`drop_copy_reconnects`).
+- **Memory.** 16 MiB per symbol at the default N, allocated up front so the hot
+  path never grows it.
