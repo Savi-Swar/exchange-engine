@@ -598,6 +598,88 @@ replica, so feeds can be read from followers.
   (A 1,000-kill run without this could not be checked: by the end every
   replica had installed an image and none held the log from message 0.) Open market-data and drop-copy streams on a replica that
   installs an image are ended with the dropped flag, so clients resubscribe.
+- **Timing: wall time, not loop passes** (design for this change). Until now
+  `raft/host_clock.h` ran one tick per loop pass and dropped missed ticks, so
+  that a stall of this node's own loop would not count as silence from the
+  leader. Measured limit of that rule (2026-12-05): under macOS background QoS
+  (`taskpolicy -b`, which every local test step uses) a 5 ms sleep woke after a
+  median of 73 ms (p90 103 ms, max 184 ms; 209 of 296 wakes over 50 ms), so
+  the loop ran about 14 passes a second. An election timeout of 10 to 20 ticks
+  then took 0.7 to 1.5 s of wall time to fire, failovers in
+  `test_replication.py` took 2.2 and 2.5 s against a 2 s bound, and coalesced
+  wakeups lined the replicas up so a fresh cluster could go 5 s without a
+  single leader. The 50 to 100 ms failover holds only while the loop wakes on
+  time.
+
+  The change keeps the core pure (it still counts ticks) and makes the host
+  feed it wall time:
+  1. **Arrival stamps.** The handler threads stamp each inbound message with
+     its arrival time. A pass advances the node to each message's arrival
+     time, hands it the message, and then advances to now. Ticks between two
+     heartbeats are real silence and count; a stall of the loop while
+     heartbeats were queued counts only up to the last heartbeat. A paused
+     node (SIGSTOP) whose queue held nothing from the leader does time out on
+     waking, but pre-vote still keeps it from deposing a leader the others hear.
+  2. **Timeouts that follow the node's own loop.** With wall-time timeouts and
+     every loop on a host waking every 100 ms, followers with a 50 to 100 ms
+     timeout would depose a live leader between two of its heartbeats. So a
+     node tracks g, in ticks: the width of its current pass, or the
+     second-widest of its last 32, whichever is larger. (A pass here is one
+     advance of the node: the clock feeds the ticks up to each queued message,
+     then up to now, so a stall with heartbeats queued is several short
+     advances, and only a stall with nothing queued is one wide one.) It scales
+     its drawn election timeout by max(1, 2g / min) (capped at 200 ticks, 1 s),
+     and counts a leader alive for max(min, 2g). The current pass counts in
+     full because while a stall is being fed it is the only evidence of a late
+     host; afterwards one outlier is dropped, so a single stall does not stretch
+     the next 32 passes. While every pass is at most
+     half the minimum timeout nothing changes, so a host that wakes on time
+     and the simulator behave exactly as before. On a coalescing host the
+     timeout becomes 2 to 4 wakeups instead of 10 to 20 passes, and the drawn
+     spread scales with it, so replicas woken at the same instants still
+     spread their candidacies. (An earlier draft also adapted to the gaps
+     between the leader's heartbeats; in the simulator that stretched timeouts
+     on ordinary network delay and drops, and it served only a leader slower
+     than its followers, which is out of scope below.)
+  3. The leader keeps heartbeating at once after a late pass (unchanged).
+
+  Costs, both liveness only (no timer decides a vote or a term; there is no
+  lease, read index or check-quorum):
+  - Two or more wide passes within 32 keep the timeout scaled, up to the
+    200-tick cap, and pre-vote refuses other candidates for as long (the alive
+    window grows to the same cap). A leader that dies in that window is
+    replaced after up to 1 s. It decays once the wide passes leave the last 32.
+  - A node that was paused with nothing queued (SIGSTOP) wakes, feeds the whole
+    pause, and may time out before it handles the heartbeats stamped at its
+    wake. It then asks for pre-votes, the peers refuse, and no term moves. The
+    cost is one refused pre-vote round. Handing over messages stamped within a
+    tick of `now` before advancing would avoid it, but that is a heuristic, so
+    it is not done.
+
+  Tests (`tests/raft_host_clock_test.cpp`), all on simulated wall time:
+  - A follower whose loop runs every 200 ms, with a dead leader, campaigns
+    within 1 s (the old clock needed 2 to 4 s).
+  - A node paused for 2 s (simulated: its queue is stamped at its wake, as
+    after SIGSTOP) may ask for pre-votes on waking; both peers refuse, and no
+    term or leader moves.
+  - One 150 ms stall with nothing queued does not stretch later timeouts: a
+    leader that dies after it is replaced on the drawn timeout (with the widest
+    of 32 it took 31 ticks against at most 21). Two such stalls keep the
+    timeout scaled.
+  - Three replicas woken only at the same instants, k ticks apart (k = 15 is
+    the measured 75 ms median; 30 and 40 cover the tail): across 20 seeds they
+    elect one leader and keep it with no campaign against it.
+  - Failover on that schedule, against the old clock emulated in the same
+    test: medians are printed and the new one must be lower and within about
+    12 wakeups.
+  - Unchanged: a leader alone whose loop wakes up to 6 ticks late, with
+    followers on time, keeps its seat. A leader that alone is much later than
+    its followers' timeout is still replaced; adapting to the leader's own
+    lateness would need it to advertise its cadence, which is not done.
+  On Actions (Linux runners, which wake on time), chaos with 30 kills per side
+  gave failover medians of 99.1 ms before and 79.0 ms after, a difference that
+  is not significant; no extra elections on either side
+  (`tools/tests/evidence/raft_wall_time_failover_ab.md`).
 - **Known gaps.** Membership is fixed at start; the transport is unary gRPC
   rather than a stream; a snapshot serializes under the engine mutex, so a very
   large book pauses matching for the time it takes to copy it (measured per

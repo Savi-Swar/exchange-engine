@@ -12,6 +12,7 @@
 // snapshot transfer.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -87,6 +88,14 @@ struct Config {
   // a leader, so a node that was partitioned or restarted cannot depose a
   // healthy leader by arriving with an inflated term.
   bool pre_vote = true;
+  // Timeouts follow this node's own loop (DESIGN.md section 9, timing): with g
+  // the current pass (advance()) or the second-widest of the last 32, whichever
+  // is larger, in ticks, the drawn election timeout is scaled by
+  // max(1, 2g / election_timeout_min), capped at adaptive_cap ticks, and it
+  // counts a leader alive for max(min, 2g). While every pass is at most half
+  // the minimum timeout nothing changes.
+  bool adaptive_timeout = true;
+  uint32_t adaptive_cap = 200;
 };
 
 // What must survive a crash. The host persists this when persist_dirty() is
@@ -124,6 +133,13 @@ class Node {
 
   // Advance time by one tick: election timeouts and heartbeats.
   void tick();
+  // Advance time by `ticks` at once: one host pass that covered that much wall
+  // time. A follower or candidate counts every tick; a leader late by more than
+  // one tick heartbeats at once (its followers' clocks kept running). The pass
+  // width feeds the adaptive timeout.
+  void advance(uint32_t ticks);
+  // The election timeout in force now, in ticks (for tests and metrics).
+  uint32_t effective_timeout() const;
   // Leader only (otherwise a no-op): heartbeat now, as if heartbeat_interval
   // ticks had passed. For hosts that drop missed ticks (raft/host_clock.h).
   void heartbeat_now() {
@@ -187,6 +203,10 @@ class Node {
   Index last_applied_ = 0;
   uint32_t ticks_since_heard_ = 0;
   uint32_t election_timeout_ = 0;
+  std::array<uint32_t, 32> pass_gaps_{};  // widths of recent advance() passes, in ticks
+  size_t pass_pos_ = 0;
+  uint32_t observed_gap() const;
+  uint32_t alive_window() const;
   uint32_t ticks_since_heartbeat_ = 0;
   size_t votes_ = 0;
   std::vector<NodeId> voters_;
