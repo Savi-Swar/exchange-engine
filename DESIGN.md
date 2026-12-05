@@ -918,13 +918,15 @@ Other tests reuse an id after a fill or cancel on purpose; the full ctest,
 the determinism gate and the refbook differential run before any claim that
 nothing else moved, and each test that changes is named in the PR.
 
-**State image.** `save_book` writes the history oldest first (the older and
-current generation counts, a dropped flag, then id, seq and fence bit per id;
+**State image.** `save_book` writes N, then the history oldest first (the
+older and current generation counts, a dropped flag, then id, seq and fence bit per id;
 at most 8.5 MiB per symbol at the default), keeping generation boundaries so a
 restored book evicts at the same points; `load_book` checks the shape (one
 partial generation and nothing dropped, or a full older one and a non-empty
 current one), strictly increasing seqs and unique non-zero ids, and refuses a
-history from a larger N. Indexes are rebuilt lazily, so a snapshot install does
+history saved with any other N (it would evict at other points: a silent
+divergence between replicas). N is 1 to 2^30 (index slots hold ring positions
+as uint32); `replay` and `exchange_server` refuse anything else. Indexes are rebuilt lazily, so a snapshot install does
 not carry them. The image magic moves to `EEXIMAG2`: an image without the
 history is refused, never read as an empty one. `tests/state_image_test.cpp`
 gets a case. The history enters the determinism hash through the events it
