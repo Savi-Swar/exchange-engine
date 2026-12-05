@@ -39,11 +39,13 @@ jobs:
         run: |
           mkdir -p /tmp/ab
           uptime | tee /tmp/ab/load_before.txt
-          for i in $(seq 1 12); do
-            for t in base head; do
-              for book in fast map; do
-                /tmp/$t/build/src/replay/replay /tmp/flow_1m.bin --book $book --warmup 1 --repeat 1 \
-                  --json /tmp/ab/$t-$book-$i.json 2>>/tmp/ab/stderr.txt
+          for i in $(seq 1 8); do
+            for book in fast map; do
+              /tmp/base/build/src/replay/replay /tmp/flow_1m.bin --book $book --warmup 1 --repeat 1 \
+                --json /tmp/ab/base-$book-$i.json 2>>/tmp/ab/stderr.txt
+              for n in 1024 16384 65536 262144; do
+                /tmp/head/build/src/replay/replay /tmp/flow_1m.bin --book $book --warmup 1 --repeat 1 \
+                  --id-history $n --json /tmp/ab/head$n-$book-$i.json 2>>/tmp/ab/stderr.txt
               done
             done
           done
@@ -55,10 +57,12 @@ jobs:
           python3 - <<'EOF'
           import glob, json, statistics as st
           for book in ("fast", "map"):
-              r = {t: [json.load(open(f))["runs"][0]["msgs_per_sec"] for f in sorted(glob.glob(f"/tmp/ab/{t}-{book}-*.json"))] for t in ("base", "head")}
-              b, h = st.median(r["base"]), st.median(r["head"])
-              print(f"{book}: base median {b:,.0f} msgs/s, head median {h:,.0f} msgs/s, head/base {h/b:.3f}")
-              print(f"  base {sorted(r['base'])}\n  head {sorted(r['head'])}")
+              get = lambda t: [json.load(open(f))["runs"][0]["msgs_per_sec"] for f in sorted(glob.glob(f"/tmp/ab/{t}-{book}-*.json"))]
+              b = st.median(get("base"))
+              print(f"{book}: base median {b:,.0f} msgs/s")
+              for n in (1024, 16384, 65536, 262144):
+                  h = st.median(get(f"head{n}"))
+                  print(f"  id_history {n}: median {h:,.0f} msgs/s, head/base {h/b:.3f}")
           EOF
       - uses: actions/upload-artifact@v4
         with:
