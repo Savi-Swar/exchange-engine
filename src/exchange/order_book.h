@@ -240,8 +240,14 @@ class OrderBook {
   }
 
   // Id 0, a resting id, or any id the history remembers (DESIGN.md 14.2).
+  // An id above its prefix's watermark was never accepted here, so it is not
+  // resting either (load_book raises the watermarks for restored resting ids):
+  // the common case skips both lookups.
   bool duplicate(OrderId id) {
-    return id == 0 || ids_.find(id) != IdMap::kNotFound || history_.find(id) != IdHistory::Found::No;
+    if (id == 0) return true;
+    if (history_.surely_new(id)) [[likely]]
+      return false;
+    return ids_.find(id) != IdMap::kNotFound || history_.find(id) != IdHistory::Found::No;
   }
 
   void new_order(const Message& m, EventSink& out) {
@@ -442,7 +448,9 @@ bool load_book(Book& b, StateReader& r) {
     o.account = r.get<AccountId>();
     if (static_cast<uint8_t>(o.side) > 1) return false;
   }
-  return r.ok() && b.restore_resting(v) && b.history().load(r) && r.ok();
+  if (!(r.ok() && b.restore_resting(v) && b.history().load(r) && r.ok())) return false;
+  for (const Order& o : v) b.history().note_resting(o.id);
+  return true;
 }
 
 }  // namespace exchange
