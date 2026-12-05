@@ -22,6 +22,7 @@
 #include <cstring>
 #include <memory>
 #include <new>
+#include <stdexcept>
 
 #include "exchange/state_io.h"
 #include "exchange/types.h"
@@ -30,7 +31,12 @@ namespace exchange {
 
 class IdHistory {
  public:
-  explicit IdHistory(size_t n) : n_(n == 0 ? 1 : n) {
+  // Largest N: index slots hold ring positions as uint32, and the index has at
+  // least 2N slots.
+  static constexpr size_t kMaxN = size_t{1} << 30;
+
+  explicit IdHistory(size_t n) : n_(n) {
+    if (n_ == 0 || n_ > kMaxN) throw std::invalid_argument("IdHistory: N must be in 1..2^30");
     size_t cap = 16;
     while (cap < n_ * 2) cap <<= 1;
     mask_ = cap - 1;
@@ -88,10 +94,11 @@ class IdHistory {
     raise_mark(id);
   }
 
-  // Oldest first: the older and current generation sizes, the dropped flag, then
-  // (id, seq, fenced) per id. Generation boundaries are kept, so a restored book
-  // evicts at the same points as the original.
+  // N, then oldest first: the older and current generation sizes, the dropped
+  // flag, then (id, seq, fenced) per id. Generation boundaries are kept, so a
+  // restored book evicts at the same points as the original.
   void save(StateWriter& w) const {
+    w.put<uint64_t>(n_);
     w.put<uint64_t>(older().count);
     w.put<uint64_t>(cur().count);
     w.put<uint8_t>(dropped_ ? 1 : 0);
@@ -103,9 +110,11 @@ class IdHistory {
       }
   }
 
-  // Into an empty history of the same N.
+  // Into an empty history of the same N: a history saved with another N would
+  // evict at other points, so it is refused rather than diverging later.
   bool load(StateReader& r) {
     if (size() != 0) return false;
+    if (r.get<uint64_t>() != n_ || !r.ok()) return false;
     const uint64_t old_n = r.get<uint64_t>(), cur_n = r.get<uint64_t>();
     const uint8_t dropped = r.get<uint8_t>();
     // Shapes a history can have: one partial generation and nothing dropped yet,

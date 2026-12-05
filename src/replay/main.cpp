@@ -56,9 +56,8 @@ struct Args {
   std::fprintf(stderr,
                "usage: replay <input.bin> [--out events.bin] [--book fast|map] [--repeat N] "
                "[--warmup N] [--latency] [--json out.json] [--symbols N] [--shard I --shards N] "
-               "[--id-history N] [--max-order-qty Q] [--max-notional N] [--max-position P] "
-               "[--max-open-orders K]
-");
+               "[--id-history N (1..2^30)] [--max-order-qty Q] [--max-notional N] "
+               "[--max-position P] [--max-open-orders K]\n");
   std::exit(2);
 }
 
@@ -127,7 +126,7 @@ Args parse(int argc, char** argv) {
     else if (s == "--shards")
       a.shards = static_cast<uint32_t>(std::atoi(next().c_str())), a.shards_given = true;
     else if (s == "--id-history")
-      a.book_cfg.id_history = static_cast<size_t>(std::atol(next().c_str()));
+      a.book_cfg.id_history = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--max-order-qty")
       a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
     else if (s == "--max-notional")
@@ -146,6 +145,7 @@ Args parse(int argc, char** argv) {
   if (a.input.empty() || a.repeat < 1) usage();
   if (a.book != "fast" && a.book != "map") usage();
   if (a.shards == 0 || a.shard >= a.shards) usage();
+  if (a.book_cfg.id_history == 0 || a.book_cfg.id_history > IdHistory::kMaxN) usage();
   apply_shard_meta(a);
   return a;
 }

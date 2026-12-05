@@ -85,7 +85,7 @@ struct Args {
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
-               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N]\n"
+               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N (1..2^30)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync] "
                "[--snapshot-every N] [--keep-history]]\n");
   std::exit(2);
@@ -147,7 +147,9 @@ Args parse(int argc, char** argv) {
     else
       usage();
   }
-  if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.book_cfg.id_history == 0) usage();
+  if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.book_cfg.id_history == 0 ||
+      a.book_cfg.id_history > exchange::IdHistory::kMaxN)
+    usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
   return a;
 }

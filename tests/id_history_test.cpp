@@ -6,6 +6,9 @@
 #include <gtest/gtest.h>
 
 #include <random>
+#include <stdexcept>
+#include <string>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -132,6 +135,67 @@ TEST(IdHistory, SaveLoadIsCanonicalAndChecked) {
   used.remember(1, 1, false);
   StateReader r3(img);
   EXPECT_FALSE(used.load(r3));
+}
+
+// A hand-built image: N, older count, current count, dropped flag, then
+// (id, seq, fenced) per id, oldest first.
+struct Img {
+  uint64_t n, old_n, cur_n;
+  uint8_t dropped;
+  std::vector<std::tuple<OrderId, SeqNo, uint8_t>> ids;
+  std::string bytes() const {
+    StateWriter w;
+    w.put<uint64_t>(n);
+    w.put<uint64_t>(old_n);
+    w.put<uint64_t>(cur_n);
+    w.put<uint8_t>(dropped);
+    for (const auto& [id, seq, f] : ids) {
+      w.put(id);
+      w.put(seq);
+      w.put<uint8_t>(f);
+    }
+    return w.take();
+  }
+};
+bool loads(const Img& img, size_t n = 2) {
+  IdHistory h(n);
+  const std::string b = img.bytes();
+  StateReader r(b);
+  return h.load(r) && r.done();
+}
+
+TEST(IdHistory, LoadRefusesEveryImageAHistoryCannotHave) {
+  // N = 2. The valid shapes first, so each refusal below is about one field.
+  EXPECT_TRUE(loads({2, 0, 0, 0, {}}));
+  EXPECT_TRUE(loads({2, 0, 2, 0, {{5, 1, 0}, {6, 2, 1}}}));
+  EXPECT_TRUE(loads({2, 2, 1, 0, {{5, 1, 0}, {6, 2, 0}, {7, 3, 0}}}));
+  EXPECT_TRUE(loads({2, 2, 1, 1, {{5, 1, 0}, {6, 2, 0}, {7, 3, 0}}}));
+  // Another N, even when the ids would fit: it would evict at other points.
+  EXPECT_FALSE(loads({3, 0, 2, 0, {{5, 1, 0}, {6, 2, 0}}}));
+  EXPECT_FALSE(loads({2, 0, 2, 0, {{5, 1, 0}, {6, 2, 0}}}, 3));
+  // Shape: dropped with nothing older; a partial older generation; a full older
+  // one with an empty current one; a generation larger than N; a flag not 0/1.
+  EXPECT_FALSE(loads({2, 0, 1, 1, {{5, 1, 0}}}));
+  EXPECT_FALSE(loads({2, 1, 1, 0, {{5, 1, 0}, {6, 2, 0}}}));
+  EXPECT_FALSE(loads({2, 2, 0, 0, {{5, 1, 0}, {6, 2, 0}}}));
+  EXPECT_FALSE(loads({2, 0, 3, 0, {{5, 1, 0}, {6, 2, 0}, {7, 3, 0}}}));
+  EXPECT_FALSE(loads({2, 2, 1, 2, {{5, 1, 0}, {6, 2, 0}, {7, 3, 0}}}));
+  // Entries: id 0, a repeated id, seqs not increasing, a fence byte not 0/1.
+  EXPECT_FALSE(loads({2, 0, 2, 0, {{0, 1, 0}, {6, 2, 0}}}));
+  EXPECT_FALSE(loads({2, 2, 1, 0, {{5, 1, 0}, {6, 2, 0}, {5, 3, 0}}}));
+  EXPECT_FALSE(loads({2, 0, 2, 0, {{5, 2, 0}, {6, 2, 0}}}));
+  EXPECT_FALSE(loads({2, 0, 2, 0, {{5, 1, 0}, {6, 2, 2}}}));
+  // Truncated.
+  const std::string b = Img{2, 0, 2, 0, {{5, 1, 0}, {6, 2, 0}}}.bytes();
+  const std::string cut = b.substr(0, b.size() - 1);
+  IdHistory h(2);
+  StateReader r(cut);
+  EXPECT_FALSE(h.load(r) && r.done());
+}
+
+TEST(IdHistory, NOutsideOneToTwoToTheThirtyIsRefused) {
+  EXPECT_THROW(IdHistory(0), std::invalid_argument);
+  EXPECT_THROW(IdHistory(IdHistory::kMaxN + 1), std::invalid_argument);
 }
 
 Message msg(MsgKind k, OrderId id, Side side = Side::Buy, Price px = 100, Qty qty = 5,
