@@ -241,7 +241,7 @@ class OrderBook {
 
   // Id 0, a resting id, or any id the history remembers (DESIGN.md 14.2).
   bool duplicate(OrderId id) {
-    return id == 0 || ids_.find(id) != IdMap::kNotFound || history_.find(id) != IdHistory::Found::No;
+    return id == 0 || ids_.find(id) != IdMap::kNotFound || history_.contains(id);
   }
 
   void new_order(const Message& m, EventSink& out) {
@@ -374,7 +374,9 @@ class OrderBook {
 
   // A Status is a write: an id the book has never accepted (while remembered)
   // is fenced, so its original, if it ever arrives, is DuplicateOrder.
-  void status(const Message& m, EventSink& out) {
+  // Cold and out of line: inlined into apply() it cost about 7% of replay
+  // throughput on Actions with no Status in the flow (DESIGN.md 14.2).
+  [[gnu::cold, gnu::noinline]] void status(const Message& m, EventSink& out) {
     const OrderId id = m.order_id;
     if (id == 0) {
       out.status(symbol_, id, OrderState::Fenced, 0, 0, history_.oldest_retained());
