@@ -96,6 +96,9 @@ class Account:
                 self._pending.pop(e.id2, None)
             if e.type == REJECTED:
                 self.rejects += 1
+                # A reject names the message's order_id: a New's id, a cancel's target
+                # (UnknownOrder: not resting, so closing it is right) or a replace's NEW
+                # id, never the order it would replace, which stays open.
                 # A DuplicateOrder for an id this account holds open rejects a retry,
                 # not the order: the first attempt placed it and it is still resting.
                 if not (e.aux == R_DUPLICATE and e.id1 in self.open_orders):
