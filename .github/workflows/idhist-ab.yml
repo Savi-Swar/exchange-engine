@@ -28,8 +28,9 @@ jobs:
         base=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
         base_again=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
         head_cold=44d44d62e9e4a2af0c5694a08ecce79c700e163d
-        head_fast=d454923fecd4dc042eb950cb05fd5b951ead8355
-        head_fast_skip=780564d2171a6368f1c45ef56f9f47e856088cca
+        head_cold_n16=44d44d62e9e4a2af0c5694a08ecce79c700e163d
+        head_cold_n14=44d44d62e9e4a2af0c5694a08ecce79c700e163d
+        head_cold_n12=44d44d62e9e4a2af0c5694a08ecce79c700e163d
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,6 +55,8 @@ jobs:
       - name: Interleaved runs
         run: |
           mkdir -p /tmp/ab
+          # A build named *_n<k> runs with --id-history 2^k (retention vs cost).
+          hargs() { case $1 in *_n[0-9]*) echo "--id-history $((1 << ${1##*_n}))";; esac; }
           names=$(for b in $BUILDS; do echo ${b%%=*}; done)
           echo $names > /tmp/ab/names.txt
           uptime | tee /tmp/ab/load_before.txt
@@ -66,14 +69,14 @@ jobs:
             for t in $order; do
               for flow in $FLOWS; do
                 for book in fast map; do
-                  taskset -c 2 /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin --book $book --warmup 1 --repeat 1 \
+                  taskset -c 2 /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin --book $book --warmup 1 --repeat 1 $(hargs $t) \
                     --json /tmp/ab/$t-$flow-$book-$i.json 2>>/tmp/ab/stderr.txt
                 done
               done
             done
           done
           uptime | tee /tmp/ab/load_after.txt
-          for t in $names; do for flow in $FLOWS; do /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin --out /tmp/ab/events-$flow-$t.bin >/dev/null 2>&1; done; done
+          for t in $names; do for flow in $FLOWS; do /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin $(hargs $t) --out /tmp/ab/events-$flow-$t.bin >/dev/null 2>&1; done; done
           sha256sum /tmp/ab/events-*.bin | tee /tmp/ab/events.sha256; rm /tmp/ab/events-*.bin
           nproc > /tmp/ab/nproc.txt; uname -a > /tmp/ab/uname.txt
           grep "model name" /proc/cpuinfo | head -1 > /tmp/ab/cpu.txt
