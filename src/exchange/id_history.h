@@ -15,28 +15,14 @@
 // built lazily from its ring at that point, with prefetching, and a dropped
 // generation's index is cleared with one memset. Memory comes from calloc, so
 // an index that is never needed is never committed.
-//
-// Ids that arrive a little late (below the watermark but close to it) would
-// otherwise each need the index, and the first one builds a whole generation's
-// index. So the first late id of a prefix gives that prefix a window: one bit
-// per id value in (watermark - kWin, watermark], set for every id remembered
-// in it and cleared when its generation is dropped, filled once from the rings.
-// A late id inside the window is then one bit test. Answers stay exact: an id
-// value entering the window (the watermark moving up) starts with its bit clear.
 #pragma once
 
 #include <cstdint>
 #include <cstdlib>
-#include <algorithm>
-#include <array>
 #include <cstring>
-#if defined(__x86_64__) && defined(__SSE2__)
-#include <immintrin.h>
-#endif
 #include <memory>
 #include <new>
 #include <stdexcept>
-#include <vector>
 
 #include "exchange/state_io.h"
 #include "exchange/types.h"
@@ -71,80 +57,39 @@ class IdHistory {
 
   enum class Found : uint8_t { No, Accepted, Fenced };
 
-  // Whether id is remembered: the duplicate check. Not const: it may give a
-  // prefix a window or build an index (lazily, see above).
-  bool contains(OrderId id) {
-    Mark* m = mark_for(id, false);
-    if (m != nullptr) {
-      if (id > m->max) return false;
-      if (m->max - id < kWin) {
-        if (m->win1 == 0) open_window(*m);
-        return test(window(*m), id);
-      }
-    } else if (!overflow_) {
-      return false;
-    }
-    return find_in_index(id) != Found::No;
+  // True if id is above every id ever remembered with its prefix, so this book
+  // never accepted or fenced it. Inline: one compare when the id's prefix is the
+  // last one seen (runs of one client's ids).
+  bool surely_new(OrderId id) {
+    const Mark* m = last_;
+    if (m != nullptr && m->prefix1 == prefix1_of(id)) [[likely]]
+      return id > m->max;
+    return surely_new_slow(id);
   }
 
-  // Remembered and how (a Status needs Accepted vs Fenced). Not const, as above.
+  // Not const: it may build an index (lazily, see above).
   Found find(OrderId id) {
-    if (above_mark(id)) return Found::No;
-    return find_in_index(id);
+    if (surely_new(id)) return Found::No;
+    return find_slow(id);
   }
 
- private:
-  Found find_in_index(OrderId id) {
-    for (Gen& g : gens_) {
-      if (g.count == 0) continue;
-      build_index(g);
-      const uint32_t h = hash32(id);
-      for (size_t i = h & mask_;; i = (i + 1) & mask_) {
-        const Slot& s = g.index[i];
-        if (s.pos1 == 0) break;
-        if (s.tag == h && g.ring[s.pos1 - 1].id == id)
-          return fenced(g, s.pos1 - 1) ? Found::Fenced : Found::Accepted;
-      }
-    }
-    return Found::No;
-  }
-
- public:
   // The caller has checked that id is not 0 and not already remembered.
+  // Inline: the common case is an accepted (unfenced) id, with the same prefix
+  // as the last one, going into a generation that is neither empty nor full.
   void remember(OrderId id, SeqNo seq, bool fence) {
-    if (cur().count == n_) {
-      cur_ ^= 1;
-      Gen& g = cur();
-      if (g.count > 0) {
-        dropped_ = true;
-        if (!windows_.empty()) forget_in_windows(g);
-        if (g.indexed > 0) std::memset(g.index.get(), 0, (mask_ + 1) * sizeof(Slot));
-        std::memset(g.fence.get(), 0, words() * sizeof(uint64_t));
-        g.count = g.indexed = 0;
-      }
-    }
     Gen& g = cur();
-    if (g.count == 0) g.first_seq = seq;
-#if defined(__x86_64__) && defined(__SSE2__)
-    // VARIANT nt: non-temporal stores, so the ring does not displace the book's cache lines.
-    _mm_stream_si64(reinterpret_cast<long long*>(&g.ring[g.count].id), static_cast<long long>(id));
-    _mm_stream_si64(reinterpret_cast<long long*>(&g.ring[g.count].seq), static_cast<long long>(seq));
-#else
-    g.ring[g.count] = Entry{id, seq};
-#endif
-    if (fence) g.fence[g.count / 64] |= uint64_t{1} << (g.count % 64);
-    ++g.count;
-    Mark* m = mark_for(id, true);
-    if (m == nullptr) {
-      overflow_ = true;
+    Mark* m = last_;
+    if (!fence && g.count != 0 && g.count != n_ && m != nullptr && m->prefix1 == prefix1_of(id)) [[likely]] {
+      g.ring[g.count++] = Entry{id, seq};
+      if (id > m->max) m->max = id;
       return;
     }
-    if (id > m->max) {
-      if (m->win1 != 0) slide(window(*m), m->max, id);
-      m->max = id;
-    }
-    if (m->win1 != 0 && m->max - id < kWin) set(window(*m), id);
+    remember_slow(id, seq, fence);
   }
+
+  // A resting id restored from an image: raise its prefix's watermark, so
+  // surely_new() stays false for it.
+  void note_resting(OrderId id) { raise_mark(id); }
 
   // N, then oldest first: the older and current generation sizes, the dropped
   // flag, then (id, seq, fenced) per id. Generation boundaries are kept, so a
@@ -198,10 +143,8 @@ class IdHistory {
   struct Mark {
     uint64_t max;      // highest id remembered with this prefix
     uint32_t prefix1;  // prefix + 1; 0 = empty
-    uint32_t win1;     // its window's index in windows_ + 1; 0 = none yet
+    uint32_t pad;
   };
-  static constexpr uint64_t kWin = 4096;  // id values per window
-  using Window = std::array<uint64_t, kWin / 64>;
   static_assert(sizeof(Entry) == 16 && sizeof(Slot) == 8 && sizeof(Mark) == 16);
   static constexpr size_t kMarks = 1024;  // prefixes tracked per book; the rest always look up
 
@@ -255,6 +198,42 @@ class IdHistory {
     }
     return nullptr;
   }
+  static uint32_t prefix1_of(OrderId id) { return static_cast<uint32_t>(id >> 48) + 1; }
+  [[gnu::noinline]] bool surely_new_slow(OrderId id) { return above_mark(id); }
+  [[gnu::noinline]] Found find_slow(OrderId id) {
+    for (Gen& g : gens_) {
+      if (g.count == 0) continue;
+      build_index(g);
+      const uint32_t h = hash32(id);
+      for (size_t i = h & mask_;; i = (i + 1) & mask_) {
+        const Slot& s = g.index[i];
+        if (s.pos1 == 0) break;
+        if (s.tag == h && g.ring[s.pos1 - 1].id == id)
+          return fenced(g, s.pos1 - 1) ? Found::Fenced : Found::Accepted;
+      }
+    }
+    return Found::No;
+  }
+
+  [[gnu::cold, gnu::noinline]] void remember_slow(OrderId id, SeqNo seq, bool fence) {
+    if (cur().count == n_) {
+      cur_ ^= 1;
+      Gen& g = cur();
+      if (g.count > 0) {
+        dropped_ = true;
+        if (g.indexed > 0) std::memset(g.index.get(), 0, (mask_ + 1) * sizeof(Slot));
+        std::memset(g.fence.get(), 0, words() * sizeof(uint64_t));
+        g.count = g.indexed = 0;
+      }
+    }
+    Gen& g = cur();
+    if (g.count == 0) g.first_seq = seq;
+    g.ring[g.count] = Entry{id, seq};
+    if (fence) g.fence[g.count / 64] |= uint64_t{1} << (g.count % 64);
+    ++g.count;
+    raise_mark(id);
+  }
+
   bool above_mark(OrderId id) {
     const Mark* m = mark_for(id, false);
     if (m != nullptr) return id > m->max;
@@ -262,49 +241,13 @@ class IdHistory {
     // full when it was (then `overflow_` is set and we must look).
     return !overflow_;
   }
-
-  Window& window(const Mark& m) { return windows_[m.win1 - 1]; }
-  static size_t bit(OrderId id) { return static_cast<size_t>(id & (kWin - 1)); }
-  static bool test(const Window& w, OrderId id) { return (w[bit(id) / 64] >> (bit(id) % 64)) & 1; }
-  static void set(Window& w, OrderId id) { w[bit(id) / 64] |= uint64_t{1} << (bit(id) % 64); }
-  static void clear(Window& w, OrderId id) { w[bit(id) / 64] &= ~(uint64_t{1} << (bit(id) % 64)); }
-
-  // The watermark moves from `from` to `to`: id values from + 1 .. to enter the
-  // window (and those kWin below them leave it), so their bits start clear.
-  static void slide(Window& w, OrderId from, OrderId to) {
-    if (to - from >= kWin) {
-      w.fill(0);
+  void raise_mark(OrderId id) {
+    Mark* m = mark_for(id, true);
+    if (m == nullptr) {
+      overflow_ = true;
       return;
     }
-    for (OrderId v = from + 1; v <= to;) {
-      const size_t b = bit(v);
-      const size_t n = static_cast<size_t>(std::min<uint64_t>(to - v + 1, 64 - b % 64));
-      const uint64_t mask = n == 64 ? ~uint64_t{0} : ((uint64_t{1} << n) - 1) << (b % 64);
-      w[b / 64] &= ~mask;
-      v += n;
-    }
-  }
-
-  // The first late id of this prefix: a window, filled from both generations.
-  void open_window(Mark& m) {
-    windows_.emplace_back();
-    m.win1 = static_cast<uint32_t>(windows_.size());
-    Window& w = window(m);
-    w.fill(0);
-    for (const Gen& g : gens_)
-      for (size_t p = 0; p < g.count; ++p) {
-        const OrderId id = g.ring[p].id;
-        if (static_cast<uint32_t>(id >> 48) + 1 == m.prefix1 && m.max - id < kWin) set(w, id);
-      }
-  }
-
-  // A generation is dropped: its ids still inside a window lose their bits.
-  void forget_in_windows(const Gen& g) {
-    for (size_t p = 0; p < g.count; ++p) {
-      const OrderId id = g.ring[p].id;
-      const Mark* m = mark_for(id, false);
-      if (m != nullptr && m->win1 != 0 && m->max - id < kWin) clear(window(*m), id);
-    }
+    if (id > m->max) m->max = id;
   }
 
   void build_index(Gen& g) {
@@ -327,7 +270,6 @@ class IdHistory {
   bool overflow_ = false;  // some prefix had no watermark slot: lookups cannot skip
   std::unique_ptr<Mark[], Free> marks_;
   Mark* last_ = nullptr;  // the slot mark_for found last
-  std::vector<Window> windows_;
 };
 
 }  // namespace exchange
