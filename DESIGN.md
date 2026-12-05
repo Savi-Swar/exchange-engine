@@ -370,6 +370,44 @@ Decisions:
   `tests/test_fix_gateway_fairness.py` pipelines 60,000 orders on one session
   and requires a second session's logon answered within 1 s. That bound is in
   messages, not time: N busy sessions cost up to N x 40 Submits per pass.
+- **Ambiguous outcomes.** A `Submit` that runs out of its deadline
+  (`--submit-deadline-ms`, default 2 s) may still be applied: a slow shard
+  applies it late, and a replicated leader answers DEADLINE_EXCEEDED for an
+  entry that commits afterwards. The gateway used to answer the client with a
+  reject ("shard unavailable"); a client that then re-sent held two orders and
+  knew of one. For a new order the gateway now answers PendingNew (150=A,
+  39=A) and reports the real outcome from the shard's drop copy: before each
+  `Submit` the order's id is added to a watch set under the reader's lock, so
+  the reader keeps that order's own events (its Accepted or Rejected, its
+  trades as the aggressor, its IOC or market remainder cancelled); if the
+  response arrives they are dropped, and if the deadline passed they go
+  through the same ExecutionReport code as a response would. Later events of
+  a resting order (fills as maker, a user cancel) never match, so nothing is
+  reported twice. A ClOrdID is a duplicate for the life of the session, not
+  only while its order is live, so a re-send after PendingNew is rejected
+  (103=6). Limits: the gateway does not retry, because the engine's
+  duplicate-id check covers only resting orders, so a retry of an order that
+  had filled or was an IOC would enter a second one; while an order is
+  PendingNew and unresolved, a cancel or replace of it is refused with
+  OrderCancelReject 39=A without reaching the shard (sent on, it could arrive
+  before the order, come back UnknownOrder and be reported as filled while the
+  order then went live; `pending_refusals`), and the client retries once the
+  outcome arrives; a ClOrdID stays used after any reject, including "shard
+  unavailable", so re-sending one gets 103=6 (clients must take a new ClOrdID,
+  as FIX expects), and the per-session set of used ClOrdIDs grows for the life
+  of the session (one string per order sent; the throttle bounds the rate, the
+  slow-consumer cap does not cover it); each new order now takes the reader
+  lock twice (watch set insert and erase), at no cost visible against this
+  machine's run-to-run spread (`tools/tests/evidence/fix_gateway_ambiguous.md`;
+  not a quiet-machine number); an order the shard never
+  receives stays PendingNew (exit stats `pending_unresolved`) until a status
+  query exists; a cancel or replace whose `Submit` times out is still
+  reported as rejected. `tests/test_fix_gateway_ambiguous.py` delays one
+  order on the shard past the deadline (test hook
+  `EXCHANGE_TEST_SUBMIT_DELAY_MS`/`_QTY`) and requires one PendingNew, exactly
+  one outcome, one order in the shard's event log, and a duplicate reject for
+  the re-send; a second case has the late order aggress and checks that each
+  side hears of the fill once.
 - **Throttle and slow consumers.** The gateway, not the client, caps each
   session with two token buckets. New orders, replaces and any other
   application message share one (`--max-msg-rate`, default 1,000/s,

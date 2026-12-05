@@ -52,6 +52,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "exchange.grpc.pb.h"
@@ -89,13 +90,16 @@ struct Args {
   // A session whose unread replies exceed this is disconnected (a client that sends
   // and never reads would otherwise grow the gateway's memory without bound).
   size_t max_out_bytes = 16u << 20;
+  // Deadline on each Submit to a shard. A Submit that runs out of it may still have
+  // been applied (a slow shard, or a replicated entry committed after the deadline).
+  int64_t submit_deadline_ms = 2000;
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: fix_gateway --port P --targets h:p[,h:p...] --symbols N [--comp-id ID] "
                "[--gateway-id G] [--max-msg-rate PER_S (0 = off)] [--msg-burst N] [--max-cancel-rate PER_S (0 = off)] "
-               "[--cancel-burst N] [--max-out-bytes B]\n");
+               "[--cancel-burst N] [--max-out-bytes B] [--submit-deadline-ms MS]\n");
   std::exit(2);
 }
 
@@ -145,14 +149,18 @@ Args parse_args(int argc, char** argv) {
       a.max_cancel_rate = limit_arg("--max-cancel-rate", next());
     else if (s == "--cancel-burst")
       a.cancel_burst = limit_arg("--cancel-burst", next());
+    else if (s == "--submit-deadline-ms")
+      a.submit_deadline_ms = static_cast<int64_t>(limit_arg("--submit-deadline-ms", next()));
     else if (s == "--max-out-bytes")
       a.max_out_bytes = static_cast<size_t>(limit_arg("--max-out-bytes", next()));
     else
       usage();
   }
   if (a.targets.empty() || a.symbols == 0 || a.gateway_id > 0xFF) usage();
-  if (a.msg_burst < 1 || a.cancel_burst < 1 || a.max_out_bytes == 0) {
-    std::fprintf(stderr, "fix_gateway: --msg-burst and --cancel-burst must be >= 1, --max-out-bytes > 0\n");
+  if (a.msg_burst < 1 || a.cancel_burst < 1 || a.max_out_bytes == 0 || a.submit_deadline_ms < 1) {
+    std::fprintf(stderr,
+                 "fix_gateway: --msg-burst and --cancel-burst must be >= 1, --max-out-bytes and "
+                 "--submit-deadline-ms > 0\n");
     std::exit(2);
   }
   return a;
@@ -256,6 +264,9 @@ struct Conn {
   std::string wbuf;
   AccountId account = 0;
   std::unordered_map<std::string, OrderId> cl_to_id;
+  // Every ClOrdID this session has sent on a new order or replace, live or not: a
+  // resend of one (say after a PendingNew) is a duplicate, never a second order.
+  std::unordered_set<std::string> used_cl;
   bool closing = false;
   Bucket orders;   // new orders, replaces, other application messages
   Bucket cancels;  // cancels only
@@ -346,14 +357,22 @@ class Gateway {
     for (auto& t : readers_) t.join();
     std::printf("{\"sessions_total\": %llu, \"orders\": %llu, \"exec_reports\": %llu, \"cancel_rejects\": %llu, "
                 "\"rpc_errors\": %llu, \"drop_copy_fills\": %llu, \"drop_copy_reconnects\": %llu, "
-                "\"drop_copy_sync_timeouts\": %llu, \"throttle_rejects\": %llu, \"slow_consumer_closes\": %llu}\n",
+                "\"drop_copy_sync_timeouts\": %llu, \"throttle_rejects\": %llu, \"slow_consumer_closes\": %llu, "
+                "\"ambiguous_submits\": %llu, \"pending_resolved\": %llu, \"pending_unresolved\": %llu, "
+                "\"pending_dropped\": %llu, \"pending_refusals\": %llu}\n",
                 static_cast<unsigned long long>(sessions_total_), static_cast<unsigned long long>(orders_total_),
                 static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(cancel_rejects_),
                 static_cast<unsigned long long>(rpc_errors_), static_cast<unsigned long long>(drop_copy_fills_),
                 static_cast<unsigned long long>(drop_copy_reconnects_.load()),
                 static_cast<unsigned long long>(drop_copy_sync_timeouts_),
                 static_cast<unsigned long long>(throttle_rejects_),
-                static_cast<unsigned long long>(slow_consumer_closes_));
+                static_cast<unsigned long long>(slow_consumer_closes_),
+                static_cast<unsigned long long>(ambiguous_submits_),
+                static_cast<unsigned long long>(pending_resolved_),
+                static_cast<unsigned long long>(std::count_if(pending_.begin(), pending_.end(),
+                                                              [](const auto& p) { return !p.second.seen; })),
+                static_cast<unsigned long long>(pending_dropped_),
+                static_cast<unsigned long long>(pending_refusals_));
     return 0;
   }
 
@@ -551,7 +570,11 @@ class Gateway {
     ++cancel_rejects_;
   }
 
-  bool submit(const Message& m, xv1::OrderResponse& resp) {
+  enum class Sent { Ok, Failed, Unknown };
+
+  // Failed: the shard did not apply it (refused, or unreachable). Unknown: the
+  // deadline passed, and the shard may still have applied it or may yet apply it.
+  Sent submit3(const Message& m, xv1::OrderResponse& resp) {
     xv1::OrderRequest req;
     req.set_kind(static_cast<xv1::OrderRequest::Kind>(m.kind));
     req.set_side(static_cast<xv1::OrderRequest::Side>(m.side));
@@ -563,20 +586,24 @@ class Gateway {
     req.set_price(m.price);
     req.set_qty(m.qty);
     grpc::ClientContext ctx;
-    ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::seconds(2));
+    ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::milliseconds(args_.submit_deadline_ms));
     grpc::Status st = stubs_[m.symbol % stubs_.size()]->Submit(&ctx, req, &resp);
     if (!st.ok()) {
       ++rpc_errors_;
       std::fprintf(stderr, "Submit to shard %zu failed: %s\n", m.symbol % stubs_.size(), st.error_message().c_str());
-      return false;
+      return st.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED ? Sent::Unknown : Sent::Failed;
     }
-    return true;
+    return Sent::Ok;
   }
+
+  // Cancels and replaces: an unknown outcome is still reported as a reject (see
+  // DESIGN, "Ambiguous outcomes": only new orders are resolved from the drop copy).
+  bool submit(const Message& m, xv1::OrderResponse& resp) { return submit3(m, resp) == Sent::Ok; }
 
   void on_new(Conn& c, const fix::Message& in) {
     std::string cl = std::string(in.get_or(tag::ClOrdID));
     if (cl.empty()) return reject_new(c, in, 99, "missing ClOrdID");
-    if (c.cl_to_id.count(cl)) return reject_new(c, in, 6, "duplicate ClOrdID");
+    if (c.cl_to_id.count(cl) || c.used_cl.count(cl)) return reject_new(c, in, 6, "duplicate ClOrdID");
     SymbolId sym;
     if (!parse_symbol(in.get_or(tag::Symbol), args_.symbols, sym)) return reject_new(c, in, 1, "unknown symbol");
     std::string_view side_s = in.get_or(tag::Side);
@@ -602,6 +629,7 @@ class Gateway {
                  ot[0], tif_s[0], price, *qty};
     orders_[id] = rec;
     c.cl_to_id[cl] = id;
+    c.used_cl.insert(cl);
     ++orders_total_;
 
     Message m{};
@@ -614,12 +642,45 @@ class Gateway {
     m.price = price;
     m.qty = *qty;
     xv1::OrderResponse resp;
-    if (!submit(m, resp)) {
+    {  // watched before it can reach the shard, so no event of it can slip past the reader
+      std::lock_guard<std::mutex> lk(q_mu_);
+      watch_.insert(id);
+    }
+    Sent sent = submit3(m, resp);
+    if (sent == Sent::Unknown) {
+      // The shard may have it. Never reject (the client would re-send while the order
+      // lives: two orders); answer PendingNew and resolve from the drop copy, which
+      // carries this order's Accepted/Rejected/Trade/Cancelled events like any other.
+      ++ambiguous_submits_;
+      pending_[id] = Pending{shard_of(m), false};
+      fix::Message e = er(rec, id, 'A', 'A');
+      e.set(tag::Text, "shard did not answer in time; outcome follows");
+      send(c, std::move(e));
+      return;
+    }
+    {
+      std::lock_guard<std::mutex> lk(q_mu_);
+      watch_.erase(id);  // the response is the outcome; drain_drop_copy drops any copy
+    }
+    if (sent == Sent::Failed) {
       orders_.erase(id);
       c.cl_to_id.erase(cl);
       return reject_new(c, in, 99, "shard unavailable");
     }
     dispatch(resp, MsgKind::New, &in, &c, m);
+  }
+
+  // A PendingNew order the shard may not have yet: a cancel or replace sent now could
+  // reach it first and be refused as an unknown order (which the reject path reports
+  // as filled) while the order then goes live. Refuse it here instead; the client
+  // retries once the order's outcome arrives.
+  bool pending_new(OrderId id) const {
+    auto p = pending_.find(id);
+    return p != pending_.end() && !p->second.seen;
+  }
+  void reject_pending(Conn& c, const fix::Message& in, char response_to, OrderId id) {
+    ++pending_refusals_;
+    cancel_reject(c, in, response_to, 99, "order is pending new; retry after its outcome", std::to_string(id), 'A');
   }
 
   void on_cancel(Conn& c, const fix::Message& in) {
@@ -629,6 +690,7 @@ class Gateway {
     OrderId id = it->second;
     auto rit = orders_.find(id);
     if (rit == orders_.end()) return cancel_reject(c, in, '1', 1, "unknown order");
+    if (pending_new(id)) return reject_pending(c, in, '1', id);
     Message m{};
     m.kind = MsgKind::Cancel;
     m.symbol = rit->second.symbol;
@@ -643,10 +705,12 @@ class Gateway {
     std::string cl = std::string(in.get_or(tag::ClOrdID));
     auto it = c.cl_to_id.find(orig);
     if (it == c.cl_to_id.end()) return cancel_reject(c, in, '2', 1, "unknown order");
-    if (cl.empty() || c.cl_to_id.count(cl)) return cancel_reject(c, in, '2', 99, "ClOrdID missing or duplicate");
+    if (cl.empty() || c.cl_to_id.count(cl) || c.used_cl.count(cl))
+      return cancel_reject(c, in, '2', 99, "ClOrdID missing or duplicate");
     OrderId old_id = it->second;
     auto rit = orders_.find(old_id);
     if (rit == orders_.end()) return cancel_reject(c, in, '2', 1, "unknown order");
+    if (pending_new(old_id)) return reject_pending(c, in, '2', old_id);
     const OrderRec& old = rit->second;
     auto qty = in.get_int(tag::OrderQty);
     auto price = in.get_int(tag::Price);
@@ -661,6 +725,7 @@ class Gateway {
     pending_replace_ = {old_id, new_id, orig};
     orders_[new_id] = nrec;
     c.cl_to_id[cl] = new_id;
+    c.used_cl.insert(cl);
 
     Message m{};
     m.kind = MsgKind::Replace;
@@ -690,7 +755,11 @@ class Gateway {
                 const Message& req) {
     // A new order never rested before this response: nothing of it is in flight.
     sync_drop_copy(resp, shard_of(req), kind == MsgKind::New ? req.order_id : 0);
-    for (const auto& ev : resp.events()) {
+    for (const auto& ev : resp.events()) dispatch_event(ev, kind, in, c);
+  }
+
+  void dispatch_event(const xv1::Event& ev, MsgKind kind, const fix::Message* in, Conn* c) {
+    {
       auto type = static_cast<EventType>(ev.type());
       switch (type) {
         case EventType::Accepted: {
@@ -867,14 +936,13 @@ class Gateway {
               return static_cast<EventType>(e.type()) == EventType::Trade;
             }))
           std::this_thread::sleep_for(std::chrono::milliseconds(lag_ms));
-        std::vector<std::array<int64_t, 3>> fills;  // maker id, price, qty
         uint64_t max_seq = 0;
+        std::lock_guard<std::mutex> lk(q_mu_);
+        size_t before = q_.size();
         for (const auto& ev : batch.events()) {
           max_seq = std::max<uint64_t>(max_seq, ev.seq());
-          if (static_cast<EventType>(ev.type()) == EventType::Trade && ours(ev.id1()) && !ours(ev.id2()))
-            fills.push_back({static_cast<int64_t>(ev.id1()), ev.price(), ev.qty()});
+          if (maker_fill(ev) || watched(ev)) q_.push_back(ev);
         }
-        std::lock_guard<std::mutex> lk(q_mu_);
         stream_up_[shard] = 1;
         if (max_seq > last_seq_[shard]) {
           last_seq_[shard] = max_seq;
@@ -885,8 +953,7 @@ class Gateway {
           ++subscribed_;
           q_cv_.notify_all();
         }
-        for (auto& f : fills) q_.push_back(f);
-        if (!fills.empty()) {
+        if (q_.size() != before) {
           char c = 1;
           (void)!write(wake_fd_, &c, 1);
         }
@@ -906,15 +973,67 @@ class Gateway {
     }
   }
 
+  // A fill on a resting order of ours by someone else's aggressor.
+  bool maker_fill(const xv1::Event& ev) const {
+    return static_cast<EventType>(ev.type()) == EventType::Trade && ours(ev.id1()) && !ours(ev.id2());
+  }
+
+  // An event of a new order's own processing whose Submit outcome is (or may become)
+  // unknown: its Accepted/Rejected, its trades as the aggressor, its IOC or market
+  // remainder cancelled. Later events of a resting order (fills as maker, a user
+  // cancel, a replace) never match, so they are not reported twice. Caller holds q_mu_.
+  bool watched(const xv1::Event& ev) const {
+    if (watch_.empty()) return false;
+    switch (static_cast<EventType>(ev.type())) {
+      case EventType::Accepted:
+      case EventType::Rejected:
+        return watch_.count(ev.id1()) > 0;
+      case EventType::Trade:
+        return watch_.count(ev.id2()) > 0;
+      case EventType::Cancelled: {
+        auto r = static_cast<CancelReason>(ev.aux());
+        return (r == CancelReason::Ioc || r == CancelReason::MarketRemainder) && watch_.count(ev.id1()) > 0;
+      }
+      default:
+        return false;
+    }
+  }
+
   void drain_drop_copy() {
-    std::deque<std::array<int64_t, 3>> q;
+    std::deque<xv1::Event> q;
     {
       std::lock_guard<std::mutex> lk(q_mu_);
       q.swap(q_);
     }
-    for (auto& [id, price, qty] : q) {
-      ++drop_copy_fills_;
-      report_fill(static_cast<OrderId>(id), price, qty);
+    for (const auto& ev : q) {
+      if (maker_fill(ev)) {
+        ++drop_copy_fills_;
+        report_fill(ev.id1(), ev.price(), ev.qty());
+        continue;
+      }
+      // An order whose Submit answered: the response already carried this event.
+      OrderId x = static_cast<EventType>(ev.type()) == EventType::Trade ? ev.id2() : ev.id1();
+      auto pit = pending_.find(x);
+      if (pit == pending_.end()) continue;
+      if (!pit->second.seen) {
+        pit->second.seen = true;
+        ++pending_resolved_;
+      }
+      dispatch_event(ev, MsgKind::New, nullptr, nullptr);
+    }
+    // Stop watching orders that are gone (filled, cancelled, rejected, session closed).
+    // A resting one stays watched; none of its later events match `watched`.
+    for (auto it = pending_.begin(); it != pending_.end();) {
+      if (orders_.count(it->first)) {
+        ++it;
+        continue;
+      }
+      if (!it->second.seen) ++pending_dropped_;  // its session went away first
+      {
+        std::lock_guard<std::mutex> lk(q_mu_);
+        watch_.erase(it->first);
+      }
+      it = pending_.erase(it);
     }
   }
 
@@ -938,7 +1057,15 @@ class Gateway {
   std::vector<grpc::ClientContext*> reader_ctx_;
   std::mutex q_mu_;
   std::condition_variable q_cv_;
-  std::deque<std::array<int64_t, 3>> q_;
+  std::deque<xv1::Event> q_;               // maker fills and watched events, in stream order
+  std::unordered_set<OrderId> watch_;      // new orders whose drop-copy events we keep
+  // Poll thread only: new orders whose Submit ran out of its deadline.
+  struct Pending {
+    size_t shard = 0;
+    bool seen = false;  // the drop copy has delivered one of its events
+  };
+  std::unordered_map<OrderId, Pending> pending_;
+  uint64_t ambiguous_submits_ = 0, pending_resolved_ = 0, pending_dropped_ = 0, pending_refusals_ = 0;
   size_t subscribed_ = 0;
   int wake_fd_ = -1;
   std::atomic<bool> stop_readers_{false};
