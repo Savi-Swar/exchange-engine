@@ -5,11 +5,13 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <random>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "exchange/engine.h"
@@ -70,6 +72,54 @@ TEST(IdHistory, MatchesAModelOverManyEvictions) {
           ASSERT_EQ(h.find(probe), model(probe)) << "n " << n << " id " << probe;
         ASSERT_EQ(h.size(), older.size() + cur.size());
       }
+    }
+  }
+}
+
+// The duplicate check (contains) on ids that mostly increase per prefix but
+// often arrive late, by a little (inside the late-id window) or a lot (below it,
+// so the index answers), with jumps past the window and generations dropped
+// while their ids are still inside it. Checked against a two-generation model
+// after every step, for every recent id of every prefix.
+TEST(IdHistory, LateIdsMatchAModelInsideAndBelowTheWindow) {
+  for (size_t n : {size_t{1}, size_t{3}, size_t{16}, size_t{300}, size_t{5000}}) {
+    IdHistory h(n);
+    std::unordered_set<OrderId> older, cur;
+    std::mt19937_64 rng(n * 7 + 1);
+    SeqNo seq = 0;
+    auto model = [&](OrderId id) { return older.count(id) + cur.count(id) > 0; };
+    OrderId next[3] = {1, 1, 1};
+    for (int i = 0; i < 30000; ++i) {
+      const OrderId prefix = rng() % 3;
+      OrderId low;
+      const uint64_t r = rng() % 100;
+      if (r < 70) {
+        low = next[prefix]++;  // in order
+      } else if (r < 85) {
+        low = next[prefix] - std::min<OrderId>(next[prefix] - 1, 1 + rng() % 64);  // a little late
+      } else if (r < 93) {
+        low = next[prefix] - std::min<OrderId>(next[prefix] - 1, 1 + rng() % 20000);  // maybe below the window
+      } else {
+        next[prefix] += 1 + rng() % 9000;  // a jump, sometimes past the whole window
+        low = next[prefix]++;
+      }
+      const OrderId id = (prefix << 48) | low;
+      const bool in = model(id);
+      ASSERT_EQ(h.contains(id), in) << "n " << n << " step " << i << " id " << id;
+      if (in) continue;
+      if (cur.size() == n) {
+        older = std::move(cur);
+        cur.clear();
+      }
+      h.remember(id, ++seq, rng() % 8 == 0);
+      cur.insert(id);
+      if (i % 499 == 0)
+        for (OrderId p = 0; p < 3; ++p)
+          for (OrderId k = next[p] > 5000 ? next[p] - 5000 : 1; k < next[p] + 2; ++k) {
+            const OrderId probe = (p << 48) | k;
+            ASSERT_EQ(h.contains(probe), model(probe)) << "n " << n << " step " << i << " probe " << probe;
+            ASSERT_EQ(h.find(probe) != IdHistory::Found::No, model(probe)) << "probe " << probe;
+          }
     }
   }
 }
