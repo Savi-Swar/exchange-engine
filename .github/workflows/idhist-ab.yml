@@ -5,6 +5,7 @@ name: idhist-ab
 # (measurement only): prefault = ring pages committed at construction;
 # seqless = 8-byte ring slots (id only); noop = history skipped (the floor);
 # noalloc = nothing allocated; mmap = own mappings instead of calloc; huge = MADV_HUGEPAGE rings.
+# base_again = main built twice: the noise and position floor.
 on:
   push:
     branches: [claude/idhist-bench-ab]
@@ -22,12 +23,10 @@ jobs:
     env:
       BUILDS: >-
         base=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
-        head=340bcaa247d81978347b3249d1f1ecbdd56088b9
-        noop=286e1baffa5dd451be5d462f633351bc02271565
+        base_again=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
         noop_noalloc=d35d78e510f7d41e0ec5127ff2467725d6ceb0c6
-        noop_mmap=8336c4b67ebda994959535d4e62dae49d2031db9
-        mmap=edbbd1c1ffb84de6b8cf98a624a8c7c670ea2aed
-        mmap_huge=66abdbf418597e51a22c9402a799e6cdaf73b1af
+        noop=286e1baffa5dd451be5d462f633351bc02271565
+        head=340bcaa247d81978347b3249d1f1ecbdd56088b9
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +36,7 @@ jobs:
         run: |
           for b in $BUILDS; do
             t=${b%%=*}; sha=${b#*=}
-            git worktree add /tmp/$t "$sha"
+            git worktree add --detach /tmp/$t "$sha"
             cmake -S /tmp/$t -B /tmp/$t/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_TESTS=OFF
             cmake --build /tmp/$t/build --target replay
           done
@@ -56,11 +55,15 @@ jobs:
           echo $names > /tmp/ab/names.txt
           uptime | tee /tmp/ab/load_before.txt
           cp /tmp/reorder.txt /tmp/ab/
+          # Builds in a fresh random order each round (seeded by the round), pinned to
+          # one CPU, so no build gets a fixed position in the cycle.
           for i in $(seq 1 12); do
-            for t in $names; do
+            order=$(python3 -c "import random,sys; n=sys.argv[2:]; random.Random(int(sys.argv[1])).shuffle(n); print(*n)" $i $names)
+            echo "round $i: $order" >> /tmp/ab/order.txt
+            for t in $order; do
               for flow in 1m r1 r10; do
                 for book in fast map; do
-                  /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin --book $book --warmup 1 --repeat 1 \
+                  taskset -c 2 /tmp/$t/build/src/replay/replay /tmp/flow_$flow.bin --book $book --warmup 1 --repeat 1 \
                     --json /tmp/ab/$t-$flow-$book-$i.json 2>>/tmp/ab/stderr.txt
                 done
               done
