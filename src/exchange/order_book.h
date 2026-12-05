@@ -343,7 +343,7 @@ class OrderBook {
       o.id = m.order_id;
       ids_.insert(o.id, s);
       history_.remember(m.order_id, out.next_seq(), false);
-    out.replaced(symbol_, m.orig_order_id, m.order_id, m.price, m.qty);
+      out.replaced(symbol_, m.orig_order_id, m.order_id, m.price, m.qty);
       if (out.tracking()) out.own(before);
       return;
     }
