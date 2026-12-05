@@ -20,7 +20,7 @@ ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED, STATUS_EVENT = 0, 1, 2, 3, 4, 5
 # OrderState, the aux of a Status event (DESIGN.md 14.3)
 S_RESTING, S_DONE, S_FENCED = 0, 1, 2
 # Ids each book remembers by default (BookConfig::id_history)
-ID_HISTORY = 1 << 18
+ID_HISTORY = 1 << 15
 
 # RejectReason
 R_UNKNOWN_ORDER, R_DUPLICATE, R_BAD_QTY, R_BAD_PRICE, R_OUT_OF_BAND, R_BAD_REPLACE_QTY = (

@@ -141,7 +141,10 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   (150=A) and its outcome from the drop copy (`watch_`/`pending_`); never turn
   that back into a reject, and never retry with the same engine id (the
   engine remembers only the last N to 2N - 1 accepted or fenced ids per
-  symbol, `--id-history`, DESIGN.md 14; a Status query is how to settle one).
+  symbol, `--id-history`, default 2^15, DESIGN.md 14.2; a Status query is how to
+  settle one). `exchange_server` refuses an `--id-history` below
+  `--peak-new-rate` x `--retry-window-ms` (defaults 2,000/s and 6 s, the FIX
+  gateway's 3 x `--submit-deadline-ms`); raise both together with the gateway's deadline.
   Its duplicate check is free only while each id prefix (`id >> 48`) issues
   increasing ids; an id below its prefix's high-water mark costs a hash lookup. A timed-out cancel or
   replace is PendingCancel/PendingReplace (150=6/E), resolved from the drop

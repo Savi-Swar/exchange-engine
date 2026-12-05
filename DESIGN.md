@@ -893,19 +893,36 @@ proves nothing and the outcome stays unknown.
 - Id 0 is reserved (`types.h`), and New and Replace reject it
   (`DuplicateOrder`), so it never enters the history. A Status on id 0
   answers `Fenced` without inserting anything.
-- **Default N = 2^18 = 262,144:** two rings of 4 MiB, two indexes of 4 MiB
-  and 64 KiB of fence bits per symbol, all from `calloc`, so pages a book never
-  touches cost nothing: the rings commit as ids arrive, an index only if a
-  lookup ever needs it. `--symbols K` reserves, not commits, K x 16 MiB.
-  `BookConfig::id_history` sets N; `exchange_server --id-history N` and
-  `replay --id-history N` pass it (every replica of a shard, and the replay
-  of its log, must use the same N).
+- **Default N = 2^15 = 32,768, sized from correctness, not throughput.** A
+  retried New, or a gateway's Status for an order whose Submit timed out, must
+  reach the book while its id is still remembered. The FIX gateway sends that
+  Status 2 x `--submit-deadline-ms` (2 s) after the order went pending, and the
+  Status itself may take one more deadline: a 6 s window
+  (`kRetryWindowMs`). The competition's measured peak (ladder run 47419440161:
+  1,746 messages/s over all 200 bots and all 8 symbols) is taken, as if all of
+  it were News on one symbol, as 2,000 New/s (`kPeakNewRatePerSymbol`). An id
+  is kept for at least N newer ids, so N must be at least 2,000 x 6 = 12,000;
+  the default doubles that and rounds up to a power of two. `types.h` holds the
+  arithmetic and a `static_assert` that the default covers it twice.
+- **Startup refuses a history that is too short.** `exchange_server` takes
+  `--retry-window-ms` (default 6,000) and `--peak-new-rate` (per symbol,
+  default 2,000) and refuses, with the size that would do, any `--id-history`
+  below rate x window. A deployment with faster clients or a longer gateway
+  deadline states them, and the server sizes against them; the server cannot
+  measure the rate itself without a clock in the state machine.
+- **Memory at the default:** two rings of 512 KiB, two indexes of 512 KiB, 8 KiB
+  of fence bits and 16 KiB of watermarks per symbol (about 2 MiB), all from
+  `calloc`, so pages a book never touches cost nothing: the rings commit as ids
+  arrive, an index only if a lookup ever needs it. `BookConfig::id_history`
+  sets N; `exchange_server --id-history N` and `replay --id-history N` pass it
+  (every replica of a shard, and the replay of its log, must use the same N).
 - **Retention rule.** An id is remembered until at least N and at most 2N - 1
   newer ids have been remembered on its symbol (its generation is dropped when
-  the generation after the next one starts). At the 200-bot ladder's rate
-  (about 175 messages per symbol per second) N is about 25 minutes. Several
-  flooding sessions can cut it to seconds; 14.3 makes that cost an "unknown"
-  answer, never a wrong one.
+  the generation after the next one starts). At the design rate that is at
+  least 16 s; at the 200-bot ladder's average (about 175 messages per symbol
+  per second) about 3 minutes. Flooding sessions faster than the declared rate
+  can cut it below the retry window; 14.3 makes that cost an "unknown" answer,
+  never a wrong one.
 - **Per symbol.** The shard has no sessions, and ids are unique per symbol.
   Per account would let memory grow with the number of accounts.
 
@@ -920,7 +937,7 @@ nothing else moved, and each test that changes is named in the PR.
 
 **State image.** `save_book` writes N, then the history oldest first (the
 older and current generation counts, a dropped flag, then id, seq and fence bit per id;
-at most 8.5 MiB per symbol at the default), keeping generation boundaries so a
+at most 17 bytes x (2N - 1), about 1.1 MiB per symbol at the default), keeping generation boundaries so a
 restored book evicts at the same points; `load_book` checks the shape (one
 partial generation and nothing dropped, or a full older one and a non-empty
 current one), strictly increasing seqs and unique non-zero ids, and refuses a

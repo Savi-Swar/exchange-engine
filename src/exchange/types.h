@@ -98,12 +98,27 @@ struct Event {
 };
 static_assert(sizeof(Event) == 48);
 
+// Id history sizing (DESIGN.md 14.2). A client's retry of an id, or a gateway's
+// Status for it, must reach the book while the id is still remembered. The FIX
+// gateway asks after 2 x its submit deadline (2 s) and that Status may itself take
+// one more deadline: a 6 s window. The competition's measured peak (ladder run
+// 47419440161: 1,746 messages/s over all 200 bots and 8 symbols) is taken as
+// 2,000 New/s on one symbol. An id is kept for at least N newer ids, so N must be
+// at least 2,000 x 6 = 12,000; the default doubles that and rounds up to 2^15.
+inline constexpr uint64_t kRetryWindowMs = 6000;
+inline constexpr uint64_t kPeakNewRatePerSymbol = 2000;
+// The smallest N that keeps an id for window_ms at `rate` new ids/s on one symbol.
+constexpr size_t min_id_history(uint64_t rate, uint64_t window_ms) {
+  return static_cast<size_t>((rate * window_ms + 999) / 1000);
+}
+
 // Per-book configuration. Limit prices must lie in [min_price, max_price].
 struct BookConfig {
   Price min_price = 1;
   Price max_price = 1 << 16;
   size_t initial_orders = 1 << 16;
-  size_t id_history = size_t{1} << 18;  // ids remembered per book (DESIGN.md 14.2)
+  size_t id_history = size_t{1} << 15;  // ids remembered per book (sizing above)
 };
+static_assert(BookConfig{}.id_history >= 2 * min_id_history(kPeakNewRatePerSymbol, kRetryWindowMs));
 
 }  // namespace exchange

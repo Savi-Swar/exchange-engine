@@ -163,3 +163,32 @@ def test_status_answers_the_caller_only_and_fences_a_late_new(shard):
         assert [e.type for e in got] == [ACCEPTED, CANCELLED, REJECTED, REJECTED]
     finally:
         everyone.close()
+
+
+def _start(args: list[str], tmp_path: Path) -> subprocess.Popen:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    return subprocess.Popen(
+        [str(SERVER), "--port", str(free_port()), "--log-dir", str(tmp_path), *args],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def test_startup_refuses_a_history_shorter_than_the_retry_window(tmp_path):
+    """DESIGN.md 14.2: an --id-history that would forget an id before a retry of it
+    could arrive (N < peak New rate x retry window) is refused at startup, with
+    the size that would do. The same N starts once the declared rate allows it."""
+    p = _start(["--id-history", "11999"], tmp_path)  # defaults: 2,000/s x 6 s = 12,000
+    _, err = p.communicate(timeout=10)
+    assert p.returncode == 2, err
+    assert "--id-history 11999" in err and "use --id-history >= 12000" in err, err
+    p = _start(["--id-history", "12000"], tmp_path / "a")  # exactly the minimum
+    p2 = _start(["--id-history", "11999", "--peak-new-rate", "1000"], tmp_path / "b")
+    try:
+        time.sleep(1.0)
+        assert p.poll() is None and p2.poll() is None, (p.returncode, p2.returncode)
+    finally:
+        for q in (p, p2):
+            q.terminate()
+            q.wait(timeout=10)
