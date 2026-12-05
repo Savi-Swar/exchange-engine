@@ -23,13 +23,15 @@ jobs:
       matrix:
         runner: [1, 2]
     env:
-      FLOWS: 1m r1 r10
+      FLOWS: 1m r10
       BUILDS: >-
         base=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
         base_again=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
-        noop_noalloc_cold=ff6976ba16eaedc2320a6e6d58adad2a58d19194
         head_cold=44d44d62e9e4a2af0c5694a08ecce79c700e163d
+        head_cold_noring=9692f8aa227ed1c2c20cc7d1d9bc76b404dca7a4
+        head_cold_nt=a96c14f30885c5f34c99cbc2f9fcbe79a5971a5f
         window_cold=e0eddf230ed6c773e14350c322dba6c8d77c9bae
+        window_cold_nt=65f45742dae64b6db1ac739f353f50eea503ebaa
     steps:
       - uses: actions/checkout@v4
         with:
