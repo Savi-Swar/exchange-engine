@@ -29,6 +29,7 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <new>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -862,5 +863,13 @@ void check_log_dir_layout(const Args& a) {
 int main(int argc, char** argv) {
   Args a = parse(argc, argv);
   check_log_dir_layout(a);
-  return a.book == "map" ? serve<MapEngine>(a) : serve<FastEngine>(a);
+  try {
+    return a.book == "map" ? serve<MapEngine>(a) : serve<FastEngine>(a);
+  } catch (const std::bad_alloc&) {
+    // Each book reserves its id history up front (DESIGN.md 14.2: about 64 bytes per id of N
+    // per symbol, committed only as used); a large --id-history times --symbols can exceed it.
+    std::fprintf(stderr, "exchange_server: out of memory (--id-history %zu, --symbols %u)\n",
+                 a.book_cfg.id_history, a.symbols);
+    return 1;
+  }
 }

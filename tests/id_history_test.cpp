@@ -174,11 +174,13 @@ TEST(IdHistory, LoadRefusesEveryImageAHistoryCannotHave) {
   EXPECT_FALSE(loads({3, 0, 2, 0, {{5, 1, 0}, {6, 2, 0}}}));
   EXPECT_FALSE(loads({2, 0, 2, 0, {{5, 1, 0}, {6, 2, 0}}}, 3));
   // Shape: dropped with nothing older; a partial older generation; a full older
-  // one with an empty current one; a generation larger than N; a flag not 0/1.
+  // one with an empty current one; a generation larger than N (with nothing
+  // older, and after a full older one); a flag not 0/1.
   EXPECT_FALSE(loads({2, 0, 1, 1, {{5, 1, 0}}}));
   EXPECT_FALSE(loads({2, 1, 1, 0, {{5, 1, 0}, {6, 2, 0}}}));
   EXPECT_FALSE(loads({2, 2, 0, 0, {{5, 1, 0}, {6, 2, 0}}}));
   EXPECT_FALSE(loads({2, 0, 3, 0, {{5, 1, 0}, {6, 2, 0}, {7, 3, 0}}}));
+  EXPECT_FALSE(loads({2, 2, 3, 1, {{5, 1, 0}, {6, 2, 0}, {7, 3, 0}, {8, 4, 0}, {9, 5, 0}}}));
   EXPECT_FALSE(loads({2, 2, 1, 2, {{5, 1, 0}, {6, 2, 0}, {7, 3, 0}}}));
   // Entries: id 0, a repeated id, seqs not increasing, a fence byte not 0/1.
   EXPECT_FALSE(loads({2, 0, 2, 0, {{0, 1, 0}, {6, 2, 0}}}));
