@@ -42,8 +42,6 @@ class IdHistory {
     mask_ = cap - 1;
     for (Gen& g : gens_) {
       g.ring.reset(zeroed<Entry>(n_));
-      // VARIANT prefault: commit the ring pages now, not in the hot path.
-      for (size_t b = 0; b < n_ * sizeof(Entry); b += 4096) reinterpret_cast<volatile char*>(g.ring.get())[b] = 0;
       g.index.reset(zeroed<Slot>(cap));
       g.fence.reset(zeroed<uint64_t>(words()));
     }
@@ -90,7 +88,7 @@ class IdHistory {
     }
     Gen& g = cur();
     if (g.count == 0) g.first_seq = seq;
-    g.ring[g.count] = Entry{id, seq};
+    g.ring[g.count] = Entry{id};
     if (fence) g.fence[g.count / 64] |= uint64_t{1} << (g.count % 64);
     ++g.count;
     raise_mark(id);
@@ -107,7 +105,7 @@ class IdHistory {
     for (const Gen* g : {&older(), &cur()})
       for (size_t p = 0; p < g->count; ++p) {
         w.put(g->ring[p].id);
-        w.put(g->ring[p].seq);
+        w.put(g->first_seq + p);  // VARIANT seqless: not the real seq
         w.put<uint8_t>(fenced(*g, p) ? 1 : 0);
       }
   }
@@ -137,9 +135,8 @@ class IdHistory {
   }
 
  private:
-  struct Entry {
+  struct Entry {  // VARIANT seqless: 8 bytes
     OrderId id;
-    SeqNo seq;
   };
   struct Slot {
     uint32_t pos1;  // ring position + 1; 0 = empty
@@ -150,7 +147,7 @@ class IdHistory {
     uint32_t prefix1;  // prefix + 1; 0 = empty
     uint32_t pad;
   };
-  static_assert(sizeof(Entry) == 16 && sizeof(Slot) == 8 && sizeof(Mark) == 16);
+  static_assert(sizeof(Entry) == 8 && sizeof(Slot) == 8 && sizeof(Mark) == 16);
   static constexpr size_t kMarks = 1024;  // prefixes tracked per book; the rest always look up
 
   struct Free {
