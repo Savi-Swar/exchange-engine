@@ -174,8 +174,10 @@ class Nemesis:
 
 CONVERGENCE_DEFINITION = (
     "after each fault heals: seconds until every replica's commit index reaches the highest "
-    "commit index any replica reported at the first poll (the client keeps writing meanwhile); "
-    "after the run, with no load: seconds until all commit indexes are equal"
+    "commit index reported by any replica up to the first poll that every replica answered "
+    "(caught up to where the cluster was when the fault healed, not 'live now'; the client "
+    "keeps writing meanwhile); after the run, with no load: seconds until all commit indexes "
+    "are equal"
 )
 
 
@@ -186,21 +188,25 @@ def converge(g: Group, timeout: float, equal: bool = False) -> float | None:
     each commit index one append later, so all replicas report the same index at one
     instant only by luck: run 47389302140 counted 38-69% of faults as "no convergence"
     on some runners while every log matched and nothing acknowledged was lost. So the
-    target is fixed when polling starts: the highest commit index any replica reports
-    then, and every replica must reach it. With `equal` (the end of the run, no load),
-    the indexes must be the same.
+    target is fixed once: the highest commit index any replica reported up to and
+    including the first poll that every replica answered (a restarted or resumed leader
+    may answer late, and it is the one that knows the real index), and every replica
+    must reach it. With `equal` (the end of the run, no load), the indexes must be the
+    same.
     """
     t0 = time.monotonic()
-    target: int | None = None
+    target = -1
+    fixed = False
     while time.monotonic() - t0 < timeout:
         infos = [g.info(i) for i in range(g.n)]
         seen = [x.commit_index for x in infos if x is not None]
-        if target is None and seen:
-            target = max(seen)
+        if not fixed and seen:
+            target = max(target, *seen)
         if len(seen) == g.n:
+            fixed = True
             if equal and len(set(seen)) == 1:
                 return round(time.monotonic() - t0, 3)
-            if not equal and target is not None and min(seen) >= target:
+            if not equal and min(seen) >= target:
                 return round(time.monotonic() - t0, 3)
         time.sleep(0.05)
     return None

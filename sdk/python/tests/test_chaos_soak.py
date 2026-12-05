@@ -130,3 +130,35 @@ def test_converge_under_load_waits_for_the_target_not_equal_indexes():
 
 def test_converge_reports_a_follower_that_never_catches_up():
     assert converge(_LoadedGroup([1, None]), timeout=0.3) is None
+
+
+class _StaticGroup:
+    """Fixed commit indexes; None never answers. `late` answers only from its second poll on."""
+
+    def __init__(self, indexes, late=None):
+        self.indexes = indexes
+        self.n = len(indexes)
+        self.late = late
+        self.asked = [0] * self.n
+
+    def info(self, i):
+        self.asked[i] += 1
+        if self.indexes[i] is None or (i == self.late and self.asked[i] == 1):
+            return None
+        return _Info(self.indexes[i])
+
+
+def test_converge_needs_every_replica_at_the_target_exactly():
+    assert converge(_StaticGroup([105, 104, 105]), timeout=0.3) is None
+    assert converge(_StaticGroup([105, 105, 105]), timeout=0.3) is not None
+
+
+def test_converge_waits_for_a_replica_that_does_not_answer():
+    assert converge(_StaticGroup([105, 105, None]), timeout=0.3) is None
+
+
+def test_a_leader_answering_late_still_sets_the_target():
+    # The leader (500) misses the first poll; the followers at 100 must not count as
+    # caught up when it answers.
+    assert converge(_StaticGroup([500, 100, 100], late=0), timeout=0.3) is None
+    assert converge(_StaticGroup([500, 500, 500], late=0), timeout=0.3) is not None
