@@ -23,6 +23,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from exchange_sdk import wire
 from exchange_sdk.bots import BotRunner, MarketMaker, Momentum, NoiseTrader
 from exchange_sdk.leaderboard import compute, render_html, render_markdown
 
@@ -99,7 +100,7 @@ def run(
                     "--log-dir",
                     str(d),
                 ],
-                stderr=subprocess.DEVNULL,
+                stderr=(d / "server.err").open("wb"),
             )
         )
     for p in ports:
@@ -114,13 +115,18 @@ def run(
     result = runner.run(seconds)
     elapsed = time.monotonic() - t0
     load_after = load_avg()
+    # A server that died during the run (or never bound its port) is the first
+    # suspect when the logs do not replay: record it rather than infer it.
+    alive_at_end = [p.poll() is None for p in procs]
     for p in procs:
-        p.send_signal(signal.SIGTERM)
+        if p.poll() is None:
+            p.send_signal(signal.SIGTERM)
     for p in procs:
         p.wait(timeout=10)
     logs = [logroot / f"shard{i}" for i in range(shards)]
     board = compute(logs)
     replayed = None
+    mismatch: list[dict] = []
     if replay.is_file():
         replayed = True
         for d in logs:
@@ -138,6 +144,7 @@ def run(
             )
             if (d / "re.bin").read_bytes() != (d / "events.bin").read_bytes():
                 replayed = False
+                mismatch.append(first_difference(d))
     names = {b.account: f"{b.name}-{b.account}" for b in pop}
     total_sent = sum(r["sent"] for r in result["bots"])
     return {
@@ -164,9 +171,60 @@ def run(
         # Exact: any difference is a lost or double-counted event, not rounding.
         "fill_mismatches": fill_mismatches(result["bots"], board["rows"]),
         "logs_replayed_identically": replayed,
+        "diagnostics": {
+            "ports": ports,
+            "servers_alive_at_end": alive_at_end,
+            "server_exit_codes": [p.returncode for p in procs],
+            "server_stderr_tail": [tail(d / "server.err") for d in logs],
+            "reject_reasons": [reject_reasons(d / "events.bin") for d in logs],
+            "replay_mismatch": mismatch,
+        },
         "names": names,
         "leaderboard": board,
         "bots_self_report": result["bots"],
+    }
+
+
+def tail(path: Path, n: int = 400) -> str:
+    try:
+        return path.read_bytes()[-n:].decode(errors="replace")
+    except OSError as e:
+        return f"<{e}>"
+
+
+def reject_reasons(events: Path) -> dict[str, int]:
+    """RejectReason name -> count in one shard's event log."""
+    names = {v: k for k, v in vars(wire).items() if k.startswith("R_") and isinstance(v, int)}
+    out: dict[str, int] = {}
+    if not events.is_file():
+        return {"<no events.bin>": 1}
+    for e in wire.iter_events(events.read_bytes()):
+        if e[0] == wire.REJECTED:
+            k = names.get(e[1], str(e[1]))
+            out[k] = out.get(k, 0) + 1
+    return out
+
+
+def first_difference(d: Path) -> dict:
+    """Where the live event log and its replay first part, with both events."""
+    live = (d / "events.bin").read_bytes()
+    re = (d / "re.bin").read_bytes()
+    n = wire.EVT.size
+    i = 0
+    while i * n < min(len(live), len(re)) and live[i * n : (i + 1) * n] == re[i * n : (i + 1) * n]:
+        i += 1
+
+    def ev(b: bytes) -> list[int] | None:
+        return list(wire.EVT.unpack(b[i * n : (i + 1) * n])) if len(b) >= (i + 1) * n else None
+
+    return {
+        "shard_dir": d.name,
+        "live_events": len(live) // n,
+        "replay_events": len(re) // n,
+        "input_messages": (d / "input.bin").stat().st_size // wire.MSG.size,
+        "first_diff_index": i,
+        "live": ev(live),
+        "replay": ev(re),
     }
 
 
