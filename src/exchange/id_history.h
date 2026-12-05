@@ -44,7 +44,7 @@ class IdHistory {
     mask_ = cap - 1;
     for (Gen& g : gens_) {
       // VARIANT mmap: own mappings, outside the malloc heap.
-      g.ring = mapped<Entry>(n_, false);
+      g.ring = mapped<Entry>(n_, true);
       g.index = mapped<Slot>(cap, false);
       g.fence = mapped<uint64_t>(words(), false);
     }
