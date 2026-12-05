@@ -5,9 +5,14 @@ import threading
 import grpc
 
 from exchange_sdk.book import L2Book
-from exchange_sdk.bots import Account, Context, MarketMaker, Momentum, NoiseTrader
+from exchange_sdk.bots import Account, Context, MarketMaker, Momentum, NoiseTrader, OpenOrder
 from exchange_sdk.client import ACCEPTED, BUY, CANCELLED, REJECTED, SELL, TRADE, Event
-from exchange_sdk.wire import R_DUPLICATE, R_UNKNOWN_ORDER
+from exchange_sdk.wire import (
+    R_BAD_REPLACE_QTY,
+    R_DUPLICATE,
+    R_OUT_OF_BAND,
+    R_UNKNOWN_ORDER,
+)
 
 
 class FakeClient:
@@ -276,7 +281,9 @@ def test_a_cancel_or_replace_of_a_pending_order_waits_for_the_drop_copy():
 
         def replace(self, symbol, orig, qty, price, order_id=None):
             self.calls.append(("replace", symbol, orig, qty, price))
-            return [self._ev(REJECTED, aux=R_UNKNOWN_ORDER, symbol=symbol, id1=orig)]
+            # As the engine does: a replace's reject carries its NEW id in id1.
+            new_id = self.next_id() if order_id is None else order_id
+            return [self._ev(REJECTED, aux=R_UNKNOWN_ORDER, symbol=symbol, id1=new_id)]
 
     c = UnknownOnCancel(25)
     ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
@@ -290,3 +297,46 @@ def test_a_cancel_or_replace_of_a_pending_order_waits_for_the_drop_copy():
     assert ctx.state.pending_ids() == []
     ctx.cancel(oid)  # settled: now it goes out
     assert [k for k, *_ in c.calls] == ["new", "cancel"]
+
+
+class RejectingReplaceClient(FakeClient):
+    """A venue that rejects every replace the way the engine does (order_book.h
+    replace(): every reject names the message's order_id, the replacement's NEW id)."""
+
+    def __init__(self, account, aux):
+        super().__init__(account)
+        self.aux = aux
+
+    def replace(self, symbol, orig, qty, price, order_id=None):
+        self.calls.append(("replace", symbol, orig, qty, price))
+        new_id = self.next_id() if order_id is None else order_id
+        return [self._ev(REJECTED, aux=self.aux, symbol=symbol, id1=new_id)]
+
+
+def test_a_rejected_replace_leaves_the_original_order_open():
+    """The engine rejects a replace under the replacement's new id, which the bot
+    never registered, so closing id1 on a reject never forgets the live order."""
+    for aux in (R_BAD_REPLACE_QTY, R_OUT_OF_BAND, R_UNKNOWN_ORDER):
+        c = RejectingReplaceClient(26, aux)
+        ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+        ctx.buy(0, 2, 100)
+        (oid,) = ctx.open_orders
+        (ev,) = ctx.replace(oid, 1, 101)
+        assert ev.type == REJECTED and ev.id1 != oid, ev
+        assert list(ctx.open_orders) == [oid], (aux, ctx.open_orders)
+        assert ctx.open_orders[oid].price == 100 and ctx.open_orders[oid].qty == 2
+        assert ctx.state.rejects == 1
+        ctx.cancel(oid)  # still cancellable
+        assert ctx.open_orders == {}
+
+
+def test_a_reject_closes_only_an_order_the_venue_does_not_hold():
+    """Which reject closes what. An UnknownOrder cancel names an order that is not
+    resting (filled or already cancelled): closing it is right. A DuplicateOrder
+    naming an order still open rejects a retry, not the order (PR 12)."""
+    a = Account(27)
+    c = FakeClient(27)
+    a.open_orders = {k: OpenOrder(k, 0, BUY, 100, 1) for k in (5, 6)}  # as Context.send
+    a.apply(drop_copy(c, REJECTED, aux=R_DUPLICATE, id1=6))  # a retry of 6
+    a.apply(drop_copy(c, REJECTED, aux=R_UNKNOWN_ORDER, id1=5))  # cancel of a gone 5
+    assert list(a.open_orders) == [6] and a.rejects == 2
