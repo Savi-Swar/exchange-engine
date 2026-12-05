@@ -240,7 +240,7 @@ class OrderBook {
   }
 
   // Id 0, a resting id, or any id the history remembers (DESIGN.md 14.2).
-  bool duplicate(OrderId id) const {
+  bool duplicate(OrderId id) {
     return id == 0 || ids_.find(id) != IdMap::kNotFound || history_.find(id) != IdHistory::Found::No;
   }
 

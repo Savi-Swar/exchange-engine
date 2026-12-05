@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections import OrderedDict
 from dataclasses import dataclass
 
 from exchange_tools import wire as w
@@ -31,8 +30,11 @@ class RefBook:
         self.symbol = symbol
         self.sink = sink
         self.orders: dict[int, Order] = {}
-        # Id history (DESIGN.md 14.2): id -> (seq, fenced), oldest first, at most N.
-        self.history: OrderedDict[int, tuple[int, bool]] = OrderedDict()
+        # Id history (DESIGN.md 14.2): two generations of at most N ids each,
+        # id -> (seq, fenced). When the current one is full, the older is dropped.
+        self.older: dict[int, tuple[int, bool]] = {}
+        self.current: dict[int, tuple[int, bool]] = {}
+        self.dropped = False
         self.levels: tuple[dict[int, list[int]], dict[int, list[int]]] = ({}, {})
 
     # -- events --
@@ -43,19 +45,23 @@ class RefBook:
         self._emit(w.REJECTED, reason, oid, 0, 0, 0)
 
     # -- id history --
+    def _known(self, oid: int) -> tuple[int, bool] | None:
+        return self.current.get(oid) or self.older.get(oid)
+
     def _duplicate(self, oid: int) -> bool:
-        return oid == 0 or oid in self.orders or oid in self.history
+        return oid == 0 or oid in self.orders or self._known(oid) is not None
 
     def _remember(self, oid: int, fenced: bool) -> None:
-        self.history[oid] = (self.sink.seq + 1, fenced)  # the seq of the event about to go out
-        if len(self.history) > self.sink.id_history:
-            self.history.popitem(last=False)
+        if len(self.current) == self.sink.id_history:
+            self.dropped = self.dropped or bool(self.older)
+            self.older, self.current = self.current, {}
+        self.current[oid] = (self.sink.seq + 1, fenced)  # the seq of the event about to go out
 
     def _oldest_retained(self) -> int:
-        # The C++ ring reports its oldest seq once it is full (the next id evicts it).
-        if len(self.history) < self.sink.id_history:
+        # 0 until a generation has been dropped, then the older generation's first seq.
+        if not self.dropped:
             return 0
-        return next(iter(self.history.values()))[0]
+        return next(iter(self.older.values()))[0]
 
     # -- helpers --
     @staticmethod
@@ -125,7 +131,7 @@ class RefBook:
         o = self.orders.get(oid)
         if o is not None:
             return self._status_event(oid, w.S_RESTING, o.price, o.remaining)
-        known = self.history.get(oid)
+        known = self._known(oid)
         if known is not None:
             return self._status_event(oid, w.S_FENCED if known[1] else w.S_DONE)
         self._remember(oid, True)

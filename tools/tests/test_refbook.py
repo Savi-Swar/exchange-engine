@@ -63,14 +63,18 @@ def test_refbook_id_history_and_status():
         (w.STATUS_EVENT, w.S_FENCED, 9),
         (w.STATUS_EVENT, w.S_FENCED, 0),
     ]
-    # Ids 1, 2, 9 fill the 3-slot history: the oldest retained seq is id 1's Accepted.
-    assert ev[5][6] == 1 and ev[4][6] == 0
+    # Nothing has been evicted yet, so every answer carries oldest retained seq 0.
+    assert all(e[6] == 0 for e in ev if e[0] == w.STATUS_EVENT)
 
 
-def test_an_evicted_id_is_accepted_again():
-    new = [w.Message(w.NEW, w.SELL, w.IOC, 0, i, 0, 1, 101, 1) for i in (1, 2, 3, 1)]
+def test_an_id_is_forgotten_with_its_generation():
+    # N = 2: ids 1-2 fill one generation, 3-4 the next, 5 drops the first.
+    new = [w.Message(w.NEW, w.SELL, w.IOC, 0, i, 0, 1, 101, 1) for i in (1, 2, 3, 4, 1, 5, 1)]
     ev = list(w.iter_events(refbook.run(new, symbols=1, id_history=2)))
-    assert [e[0] for e in ev] == [w.ACCEPTED, w.CANCELLED] * 4
+    assert [e[0] for e in ev] == [w.ACCEPTED, w.CANCELLED] * 4 + [w.REJECTED] + [
+        w.ACCEPTED,
+        w.CANCELLED,
+    ] * 2
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
