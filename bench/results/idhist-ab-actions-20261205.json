@@ -999,5 +999,21 @@
     }
    }
   }
+ },
+ "final_run_cost_pct": {
+  "run": "47563810271",
+  "definition": "100 x (1 - paired median of head/main), ids in order, per runner",
+  "runners": {
+   "1": {
+    "fast": 18.3,
+    "map": 9.5
+   },
+   "2": {
+    "fast": 20.8,
+    "map": 12.4
+   }
+  },
+  "min": 9.5,
+  "max": 20.8
  }
 }

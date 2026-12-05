@@ -66,9 +66,12 @@ On this machine the history costs about 4% on the fast book and 3% on the map
 book: in the same slot, 20 interleaved rounds put this commit at 0.961 (fast)
 and 0.966 (map) of the commit before it, with main against itself at 1.000, and
 12 alternating bench invocations in a second slot agree at 0.952 and 0.963
-(`bench/results/ab-idhist-m4-20261205T2117Z.json`). On x86 Actions runners it
-costs more: 0.82 and 0.79 of main on the fast book, 0.91 and 0.88 on the map
-book, one figure per runner (`bench/results/idhist-ab-actions-20261205.json`).
+(`bench/results/ab-idhist-m4-20261205T2117Z.json`). On the x86 Actions runners
+the same history costs 10 to 21% (paired runs, both books, ids in order: 18%
+and 21% on the fast book, 10% and 12% on the map book, one figure per runner;
+Actions run 47563810271, with the nine runs before it in
+`bench/results/idhist-ab-actions-20261205.json`), so the 4% here is this
+machine's figure, not a general one.
 Ten variants meant to make it cheaper were measured and none did; DESIGN.md
 section 14.2 lists them. The table takes the median of 11 replay processes
 rather than one: in the first slot, single processes of either build sometimes

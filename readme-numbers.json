@@ -384,30 +384,6 @@
    "path": "paired_ab.main_again_vs_main_fast"
   },
   {
-   "context": "costs more: 0.82 and",
-   "number": "0.82",
-   "file": "bench/results/idhist-ab-actions-20261205.json",
-   "path": "runs.47563810271.runners.1.paired_median_vs_base.head.1m/fast"
-  },
-  {
-   "context": "0.82 and 0.79 of main",
-   "number": "0.79",
-   "file": "bench/results/idhist-ab-actions-20261205.json",
-   "path": "runs.47563810271.runners.2.paired_median_vs_base.head.1m/fast"
-  },
-  {
-   "context": "fast book, 0.91 and",
-   "number": "0.91",
-   "file": "bench/results/idhist-ab-actions-20261205.json",
-   "path": "runs.47563810271.runners.1.paired_median_vs_base.head.1m/map"
-  },
-  {
-   "context": "0.91 and 0.88 on the map",
-   "number": "0.88",
-   "file": "bench/results/idhist-ab-actions-20261205.json",
-   "path": "runs.47563810271.runners.2.paired_median_vs_base.head.1m/map"
-  },
-  {
    "context": "in a second slot agree at 0.952",
    "number": "0.952",
    "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
@@ -424,6 +400,42 @@
    "number": "11",
    "file": "bench/results/2026-12-05T215246+0000.json",
    "path": "invocations"
+  },
+  {
+   "context": "history costs 10 to 21%",
+   "number": "10",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.min"
+  },
+  {
+   "context": "costs 10 to 21% (paired",
+   "number": "21",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.max"
+  },
+  {
+   "context": "ids in order: 18%",
+   "number": "18",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.runners.1.fast"
+  },
+  {
+   "context": "and 21% on the fast book",
+   "number": "21",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.runners.2.fast"
+  },
+  {
+   "context": "fast book, 10% and",
+   "number": "10",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.runners.1.map"
+  },
+  {
+   "context": "10% and 12% on the map",
+   "number": "12",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.runners.2.map"
   }
  ],
  "literal": [
@@ -686,6 +698,16 @@
    "context": "ran about 20% slower for all ten",
    "number": "20",
    "reason": "rounded gap between the slow invocations (fast book about 17M msgs/s, two_speed_runs in the ab-idhist-m4 JSON) and the usual 21M"
+  },
+  {
+   "context": "Actions run 47563810271",
+   "number": "47563810271",
+   "reason": "GitHub Actions run id"
+  },
+  {
+   "context": "so the 4% here is",
+   "number": "4",
+   "reason": "repeats the M4 cost declared above (bench_invocations.cost_fast_pct)"
   }
  ],
  "site_literal": [
