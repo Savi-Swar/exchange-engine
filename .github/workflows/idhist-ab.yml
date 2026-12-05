@@ -1,7 +1,9 @@
 name: idhist-ab
-# Temporary: replay throughput with and without the order id history (DESIGN.md 14),
-# both builds on one runner, runs interleaved. Lives only on claude/idhist-bench-ab.
-# Head: the generational history (two rings, per-prefix watermark, lazy index).
+# Temporary: replay throughput of main against variants of the order id history
+# (DESIGN.md 14), every build on one runner, runs interleaved. Lives only on
+# claude/idhist-bench-ab. Variants are commits on claude/idhist-variants
+# (measurement only): prefault = ring pages committed at construction;
+# seqless = 8-byte ring slots (id only); noop = history skipped (the floor).
 on:
   push:
     branches: [claude/idhist-bench-ab]
@@ -10,28 +12,33 @@ on:
 jobs:
   ab:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
         runner: [1, 2]
+    env:
+      BUILDS: >-
+        base=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
+        head=340bcaa247d81978347b3249d1f1ecbdd56088b9
+        prefault=c27f201372fdf01218f1cc2a504e3649477c7eaa
+        seqless=edd3107ba2fb0db634ed956a70e10c2c38550e23
+        seqless_prefault=a65631d444620553867a3c83c4c1b40ab188595f
+        noop=286e1baffa5dd451be5d462f633351bc02271565
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
-      - name: Build base (main) and head (this change)
+      - name: Build every variant
         run: |
-          git worktree add /tmp/base "$BASE_SHA"
-          git worktree add /tmp/head "$HEAD_SHA"
-          for t in base head; do
+          for b in $BUILDS; do
+            t=${b%%=*}; sha=${b#*=}
+            git worktree add /tmp/$t "$sha"
             cmake -S /tmp/$t -B /tmp/$t/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_TESTS=OFF
             cmake --build /tmp/$t/build --target replay
           done
-        env:
-          BASE_SHA: d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
-          HEAD_SHA: 340bcaa247d81978347b3249d1f1ecbdd56088b9
       - uses: astral-sh/setup-uv@v5
       - name: Flow
         working-directory: tools
@@ -39,9 +46,11 @@ jobs:
       - name: Interleaved runs
         run: |
           mkdir -p /tmp/ab
+          names=$(for b in $BUILDS; do echo ${b%%=*}; done)
+          echo $names > /tmp/ab/names.txt
           uptime | tee /tmp/ab/load_before.txt
           for i in $(seq 1 12); do
-            for t in base head; do
+            for t in $names; do
               for book in fast map; do
                 /tmp/$t/build/src/replay/replay /tmp/flow_1m.bin --book $book --warmup 1 --repeat 1 \
                   --json /tmp/ab/$t-$book-$i.json 2>>/tmp/ab/stderr.txt
@@ -49,20 +58,22 @@ jobs:
             done
           done
           uptime | tee /tmp/ab/load_after.txt
-          for t in base head; do /tmp/$t/build/src/replay/replay /tmp/flow_1m.bin --out /tmp/ab/events-$t.bin >/dev/null 2>&1; done
+          for t in $names; do /tmp/$t/build/src/replay/replay /tmp/flow_1m.bin --out /tmp/ab/events-$t.bin >/dev/null 2>&1; done
           sha256sum /tmp/ab/events-*.bin | tee /tmp/ab/events.sha256; rm /tmp/ab/events-*.bin
           nproc > /tmp/ab/nproc.txt; uname -a > /tmp/ab/uname.txt
-          cat /proc/cpuinfo | grep "model name" | head -1 > /tmp/ab/cpu.txt
-          python3 - <<'EOF'
-          import glob, json, statistics as st
+          grep "model name" /proc/cpuinfo | head -1 > /tmp/ab/cpu.txt
+          cat /sys/kernel/mm/transparent_hugepage/enabled > /tmp/ab/thp.txt || true
+          python3 - <<'PY'
+          import json, statistics as st
+          names = open("/tmp/ab/names.txt").read().split()
           for book in ("fast", "map"):
-              r = {t: [json.load(open(f"/tmp/ab/{t}-{book}-{i}.json"))["runs"][0]["msgs_per_sec"] for i in range(1, 13)] for t in ("base", "head")}
-              b, h = st.median(r["base"]), st.median(r["head"])
-              paired = sorted(x / y for x, y in zip(r["head"], r["base"]))
-              print(f"{book}: base median {b:,.0f} msgs/s, head median {h:,.0f} msgs/s, head/base {h/b:.3f}")
-              print(f"  paired head/base: median {st.median(paired):.3f}, min {paired[0]:.3f}, max {paired[-1]:.3f}")
-              print(f"  base {sorted(r['base'])}\n  head {sorted(r['head'])}")
-          EOF
+              r = {t: [json.load(open(f"/tmp/ab/{t}-{book}-{i}.json"))["runs"][0]["msgs_per_sec"] for i in range(1, 13)] for t in names}
+              b = st.median(r["base"])
+              print(f"{book}: base median {b:,.0f} msgs/s")
+              for t in names[1:]:
+                  paired = sorted(x / y for x, y in zip(r[t], r["base"]))
+                  print(f"  {t:17s} median {st.median(r[t]):>12,.0f}  paired/base median {st.median(paired):.3f} (min {paired[0]:.3f}, max {paired[-1]:.3f})")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: idhist-ab-${{ matrix.runner }}
