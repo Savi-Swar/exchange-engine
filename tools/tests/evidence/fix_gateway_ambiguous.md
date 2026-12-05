@@ -75,6 +75,13 @@ With that test the file has 4 tests. 3 of 3 runs passed, at load 4.5 to 5.7 on 1
 4 passed in 15.97s
 ```
 
+The verifier's own 3 runs of the file at 755232d (load 5 to 7, background QoS) passed
+2 of 3. The failure was the older test `test_an_order_on_time_is_not_pending`:
+`RuntimeError: port ... never opened` from `wait_port` (10 s) in `start()`, before
+any order was sent. The gateway did not open its listening port within 10 s under
+that load. That is a startup-timeout flake of the test harness, not of this change,
+and it is left as is here rather than hidden by a longer timeout.
+
 ## Cost of the second lock per new order
 
 The drop-copy queue lock is now taken twice per new order: once to watch the id, once

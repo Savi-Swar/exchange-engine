@@ -397,8 +397,9 @@ Decisions:
   as FIX expects), and the per-session set of used ClOrdIDs grows for the life
   of the session (one string per order sent; the throttle bounds the rate, the
   slow-consumer cap does not cover it); each new order now takes the reader
-  lock twice (watch set insert and erase), and its cost on order latency has
-  not been measured; an order the shard never
+  lock twice (watch set insert and erase), at no cost visible against this
+  machine's run-to-run spread (`tools/tests/evidence/fix_gateway_ambiguous.md`;
+  not a quiet-machine number); an order the shard never
   receives stays PendingNew (exit stats `pending_unresolved`) until a status
   query exists; a cancel or replace whose `Submit` times out is still
   reported as rejected. `tests/test_fix_gateway_ambiguous.py` delays one
