@@ -21,6 +21,7 @@
 #include "exchange/engine.h"
 #include "exchange/histogram.h"
 #include "exchange/risk.h"
+#include "exchange/shard_meta.h"
 
 #ifdef __APPLE__
 #include <pthread.h>
@@ -41,15 +42,62 @@ struct Args {
   int warmup = 1;
   bool latency = false;
   size_t symbols = 0;
+  // Replay a shard's log under the server's ownership rule (symbols it does not
+  // serve are UnknownSymbol, as live). Taken from shard.meta beside the input
+  // when present (flags must then agree with it), else from --shard/--shards.
+  uint32_t shard = 0;
+  uint32_t shards = 1;
+  bool shard_given = false, shards_given = false, symbols_given = false;
   RiskLimits risk;  // same flags as exchange_server, so a risk-enabled shard's log replays identically
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: replay <input.bin> [--out events.bin] [--book fast|map] [--repeat N] "
-               "[--warmup N] [--latency] [--json out.json] [--symbols N] [--max-order-qty Q] "
+               "[--warmup N] [--latency] [--json out.json] [--symbols N] [--shard I --shards N] "
+               "[--max-order-qty Q] "
                "[--max-notional N] [--max-position P] [--max-open-orders K]\n");
   std::exit(2);
+}
+
+// shard.meta beside the input (written by exchange_server) fixes the layout;
+// any flag that contradicts it is refused rather than silently overridden.
+void apply_shard_meta(Args& a) {
+  const auto slash = a.input.find_last_of('/');
+  const std::string dir = slash == std::string::npos ? "." : a.input.substr(0, slash);
+  const std::string path = dir + "/" + kShardMetaFile;
+  std::string err;
+  const auto meta = read_shard_meta(path, err);
+  if (!err.empty()) {
+    std::fprintf(stderr, "%s\n", err.c_str());
+    std::exit(2);
+  }
+  if (!meta) {
+    // A server log (input.bin, or a kept segment input.<base>.bin) without its
+    // meta file: the layout is unknown, and assuming one shard would accept
+    // another shard's symbols. Demand the flags. Generated flows and fixtures
+    // (any other name) are single-shard by construction.
+    const std::string name = a.input.substr(slash == std::string::npos ? 0 : slash + 1);
+    const bool server_log = name == "input.bin" || (name.rfind("input.", 0) == 0 && name.size() > 10 &&
+                                                    name.compare(name.size() - 4, 4, ".bin") == 0);
+    if (server_log && !(a.shard_given && a.shards_given)) {
+      std::fprintf(stderr,
+                   "%s looks like a server log but %s is missing: pass --shard I --shards N "
+                   "(and --symbols) for the layout it was written under\n",
+                   a.input.c_str(), path.c_str());
+      std::exit(2);
+    }
+    return;
+  }
+  if ((a.shard_given && a.shard != meta->shard) || (a.shards_given && a.shards != meta->shards) ||
+      (a.symbols_given && a.symbols != meta->symbols)) {
+    std::fprintf(stderr, "%s says the log is %s; the flags say shard %u of %u, %zu symbols\n",
+                 path.c_str(), meta->describe().c_str(), a.shard, a.shards, a.symbols);
+    std::exit(2);
+  }
+  a.shard = meta->shard;
+  a.shards = meta->shards;
+  a.symbols = static_cast<size_t>(meta->symbols);
 }
 
 Args parse(int argc, char** argv) {
@@ -71,7 +119,11 @@ Args parse(int argc, char** argv) {
     else if (s == "--warmup")
       a.warmup = std::atoi(next().c_str());
     else if (s == "--symbols")
-      a.symbols = static_cast<size_t>(std::atol(next().c_str()));
+      a.symbols = static_cast<size_t>(std::atol(next().c_str())), a.symbols_given = true;
+    else if (s == "--shard")
+      a.shard = static_cast<uint32_t>(std::atoi(next().c_str())), a.shard_given = true;
+    else if (s == "--shards")
+      a.shards = static_cast<uint32_t>(std::atoi(next().c_str())), a.shards_given = true;
     else if (s == "--max-order-qty")
       a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
     else if (s == "--max-notional")
@@ -89,6 +141,8 @@ Args parse(int argc, char** argv) {
   }
   if (a.input.empty() || a.repeat < 1) usage();
   if (a.book != "fast" && a.book != "map") usage();
+  if (a.shards == 0 || a.shard >= a.shards) usage();
+  apply_shard_meta(a);
   return a;
 }
 
@@ -144,9 +198,24 @@ struct RunResult {
   LatencyHistogram hist;
 };
 
+// Times `apply` over every message; with latency, also each call.
+template <class Apply>
+void drive(const std::vector<Message>& msgs, bool latency, RunResult& r, Apply&& apply) {
+  if (latency) {
+    for (const Message& m : msgs) {
+      auto t0 = Clock::now();
+      apply(m);
+      auto t1 = Clock::now();
+      r.hist.record(static_cast<uint64_t>((t1 - t0).count()));
+    }
+  } else {
+    for (const Message& m : msgs) apply(m);
+  }
+}
+
 template <class Eng>
 RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latency,
-                   EventSink& sink, const RiskLimits& risk) {
+                   EventSink& sink, const RiskLimits& risk, uint32_t shard, uint32_t shards) {
   // The risk wrapper is always in the path (as in the server) so measured
   // latency includes its per-message cost; with all limits 0 it only tracks.
   RiskEngine<Eng> eng(symbols, risk);
@@ -157,15 +226,15 @@ RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latenc
   sink.clear();
   RunResult r;
   auto start = Clock::now();
-  if (latency) {
-    for (const Message& m : msgs) {
-      auto t0 = Clock::now();
-      eng.apply(m, sink);
-      auto t1 = Clock::now();
-      r.hist.record(static_cast<uint64_t>((t1 - t0).count()));
-    }
+  if (shards > 1) {
+    drive(msgs, latency, r, [&](const Message& m) {
+      if (!shard_owns(m.symbol, shard, shards, symbols))
+        sink.rejected(m.symbol, m.order_id, RejectReason::UnknownSymbol);
+      else
+        eng.apply(m, sink);
+    });
   } else {
-    for (const Message& m : msgs) eng.apply(m, sink);
+    drive(msgs, latency, r, [&](const Message& m) { eng.apply(m, sink); });
   }
   auto end = Clock::now();
   r.seconds = std::chrono::duration<double>(end - start).count();
@@ -206,13 +275,14 @@ int main(int argc, char** argv) {
   EventSink sink;
   for (int i = 0; i < a.warmup; ++i) {
     if (a.book == "fast")
-      run_once<FastEngine>(msgs, symbols, false, sink, a.risk);
+      run_once<FastEngine>(msgs, symbols, false, sink, a.risk, a.shard, a.shards);
     else
-      run_once<MapEngine>(msgs, symbols, false, sink, a.risk);
+      run_once<MapEngine>(msgs, symbols, false, sink, a.risk, a.shard, a.shards);
   }
   for (int rep = 0; rep < a.repeat; ++rep) {
-    RunResult r = a.book == "fast" ? run_once<FastEngine>(msgs, symbols, a.latency, sink, a.risk)
-                                   : run_once<MapEngine>(msgs, symbols, a.latency, sink, a.risk);
+    RunResult r = a.book == "fast"
+                      ? run_once<FastEngine>(msgs, symbols, a.latency, sink, a.risk, a.shard, a.shards)
+                      : run_once<MapEngine>(msgs, symbols, a.latency, sink, a.risk, a.shard, a.shards);
     double mps = static_cast<double>(msgs.size()) / r.seconds;
     char buf[512];
     std::snprintf(buf, sizeof buf,

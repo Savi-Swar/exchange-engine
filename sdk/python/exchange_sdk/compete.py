@@ -39,10 +39,33 @@ def wait_port(port: int, timeout: float = 10.0) -> None:
     raise SystemExit(f"port {port} not ready")
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+def free_ports(n: int) -> list[int]:
+    """n distinct free ports: every socket stays bound until all are chosen, so the
+    kernel cannot hand out the same port twice."""
+    socks = []
+    try:
+        for _ in range(n):
+            s = socket.socket()
+            s.bind(("127.0.0.1", 0))
+            socks.append(s)
+        return [s.getsockname()[1] for s in socks]
+    finally:
+        for s in socks:
+            s.close()
+
+
+def wait_listening(proc: subprocess.Popen, err: Path, port: int, timeout: float = 10.0) -> None:
+    """Until this server says it is listening. A connect to its port is not proof:
+    another process may hold the port, and then this server exits instead."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if proc.poll() is not None:
+            raise SystemExit(f"server for port {port} exited {proc.returncode}: {err.read_text()}")
+        if "listening on" in err.read_text(errors="replace"):
+            wait_port(port)
+            return
+        time.sleep(0.05)
+    raise SystemExit(f"server for port {port} not listening after {timeout} s")
 
 
 def load_avg() -> float | None:
@@ -80,7 +103,7 @@ def run(
     replay = build / "src" / "replay" / "replay"
     if not server.is_file():
         raise SystemExit(f"missing {server}; build with -DEXCHANGE_BUILD_GRPC=ON")
-    ports = [free_port() for _ in range(shards)]
+    ports = free_ports(shards)
     procs = []
     for i in range(shards):
         d = logroot / f"shard{i}"
@@ -103,8 +126,8 @@ def run(
                 stderr=(d / "server.err").open("wb"),
             )
         )
-    for p in ports:
-        wait_port(p)
+    for i, (p, port) in enumerate(zip(procs, ports, strict=True)):
+        wait_listening(p, logroot / f"shard{i}" / "server.err", port)
     load_before = load_avg()
     targets = [f"127.0.0.1:{p}" for p in ports]
     runner = BotRunner(targets, symbols, rate_limit=rate_limit)
@@ -129,13 +152,17 @@ def run(
     mismatch: list[dict] = []
     if replay.is_file():
         replayed = True
-        for d in logs:
+        for i, d in enumerate(logs):
             subprocess.run(
                 [
                     str(replay),
                     str(d / "input.bin"),
                     "--symbols",
                     str(symbols),
+                    "--shard",
+                    str(i),
+                    "--shards",
+                    str(shards),
                     "--out",
                     str(d / "re.bin"),
                 ],

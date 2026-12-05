@@ -151,6 +151,14 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 - Pre-trade risk (`src/exchange/risk.h`) sits in front of the engine in both the
   server and `replay`; its rejects (RejectReason 8..11) are in the event log, so
   replay a risk-enabled shard's log with the same `--max-*` flags or the hash differs.
+- A shard server rejects symbols it does not serve (`shard_owns`, `types.h`) as
+  UnknownSymbol and logs them, so a shard's log replays only under its layout.
+  The server writes it to `<log-dir>/shard.meta` (and refuses a dir written
+  under another layout); `replay` reads the file beside its input and refuses
+  `--shard/--shards/--symbols` that contradict it. A bare `input.bin` copied
+  without it needs those flags. `exchange_server` disables
+  SO_REUSEPORT, so a second server on a taken port fails to bind (gRPC would
+  otherwise share the port on Linux and hand it another shard's connections).
 - Order ids are client-assigned and must be unique per symbol; 0 is reserved.
   Replace carries a NEW id in `order_id` and the resting one in `orig_order_id`.
 - Changing any matching rule means changing `tools/exchange_tools/refbook.py` too,

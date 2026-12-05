@@ -43,6 +43,7 @@
 #include "exchange/market_data.h"
 #include "exchange/md_udp.h"
 #include "exchange/risk.h"
+#include "exchange/shard_meta.h"
 #include "replica.h"
 
 using namespace exchange;
@@ -606,7 +607,7 @@ class Service final : public xv1::Exchange::Service {
   // Under mu_: match, log, feed, drop copy. Leaves the events in sink_.
   void apply_locked(const Message& m) {
     sink_.clear();
-    if (m.symbol % args_.shards != args_.shard || m.symbol >= args_.symbols) {
+    if (!shard_owns(m.symbol, args_.shard, args_.shards, args_.symbols)) {
       sink_.rejected(m.symbol, m.order_id, RejectReason::UnknownSymbol);
     } else {
       engine_.apply(m, sink_);
@@ -781,6 +782,10 @@ int serve(const Args& a) {
   grpc::ServerBuilder b;
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
   b.AddListeningPort(addr, grpc::InsecureServerCredentials());
+  // No SO_REUSEPORT (gRPC sets it by default on Linux): a second server on a
+  // taken port must fail here, not share the port and receive another shard's
+  // connections (whose orders it would reject as UnknownSymbol).
+  b.AddChannelArgument(GRPC_ARG_ALLOW_REUSEPORT, 0);
   b.RegisterService(&service);
   if (raft_service) b.RegisterService(raft_service.get());
   b.SetMaxReceiveMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
@@ -821,7 +826,32 @@ int serve(const Args& a) {
 
 }  // namespace
 
+// The log dir records the layout its logs were written under (shard_meta.h).
+// A dir written under another layout is refused: appending would leave a log
+// that no single replay reproduces.
+void check_log_dir_layout(const Args& a) {
+  if (a.log_dir.empty()) return;
+  const std::string path = a.log_dir + "/" + exchange::kShardMetaFile;
+  const exchange::ShardMeta want{a.shard, a.shards, a.symbols};
+  std::string err;
+  if (auto have = exchange::read_shard_meta(path, err)) {
+    if (*have == want) return;
+    std::fprintf(stderr, "%s holds logs of %s; this server is %s. Use another --log-dir.\n",
+                 a.log_dir.c_str(), have->describe().c_str(), want.describe().c_str());
+    std::exit(2);
+  }
+  if (!err.empty()) {
+    std::fprintf(stderr, "%s\n", err.c_str());
+    std::exit(2);
+  }
+  if (!exchange::write_shard_meta(path, want)) {
+    std::perror(path.c_str());
+    std::exit(1);
+  }
+}
+
 int main(int argc, char** argv) {
   Args a = parse(argc, argv);
+  check_log_dir_layout(a);
   return a.book == "map" ? serve<MapEngine>(a) : serve<FastEngine>(a);
 }
