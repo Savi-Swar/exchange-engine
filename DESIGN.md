@@ -860,7 +860,7 @@ shard sequence number at which it was remembered.
 **Which sequence number.** It is the seq of the event that remembered the id
 (the Accepted, Replaced or Status event). That is the engine's one per-shard
 event counter, the same seq every event carries on the drop copy. So the seq a
-gateway records from its drop copy and the seq in the ring are the same
+gateway records from its drop copy and the seq in the history are the same
 counter. It is state-machine state: every replica applies the same entries and
 gets the same seqs. A snapshot image stores it (`state_io.h` already writes the
 event seq), so an installed snapshot continues it, and a leader change does not
@@ -869,28 +869,43 @@ and an empty history together. A gateway that sees its drop copy's seq go
 backwards treats that as such a restart: for orders sent before it, `Fenced`
 proves nothing and the outcome stays unknown.
 
-- **Store** (`src/exchange/id_history.h`). A FIFO ring of N slots, each
-  (id, seq), 16 bytes; an open-addressing index of at least 2N slots (a power
-  of two, so at most 50% full), 8 bytes each; and a separate bitset, one bit
-  per ring slot, marking fenced ids (ids are `(account << 48) | n`, so no bit
-  of the id itself is free). An index slot holds the ring position plus one
-  (0 = empty) and 32 bits of the id's hash, so a probe compares the hash
-  before it reads the ring; deletion on eviction is backward-shift, as in
-  `IdMap`. At N = 2^18 the store is 4 + 4 MiB + 32 KiB. Id 0 is reserved
-  (`types.h`), and New and Replace reject it (`DuplicateOrder`), so it never
-  enters the history. A Status on id 0 answers `Fenced` without inserting
-  anything.
-- **Default N = 2^18 = 262,144:** 8 MiB per symbol, allocated zeroed with
-  `calloc` so pages a book never touches cost nothing. Tests, fuzzers and
-  benches that build many small books pay only for the ids they use, and
-  `--symbols K` reserves, not commits, K x 8 MiB. `BookConfig::id_history`
-  sets N; `exchange_server --id-history N` and `replay --id-history N` pass it
-  (every replica of a shard, and the replay of its log, must use the same N).
-- **Retention rule.** An id is remembered until N newer ids have been
-  remembered on its symbol. At the 200-bot ladder's rate (about 175 messages
-  per symbol per second) that is about 25 minutes. Several flooding sessions
-  can cut it to seconds; 14.3 makes that cost an "unknown" answer, never a
-  wrong one.
+- **Store, as built** (`src/exchange/id_history.h`). Two generations, each an
+  append-only ring of N (id, seq) slots (16 bytes), a fence bitset (one bit
+  per slot; ids are `(account << 48) | n`, so no bit of the id itself is free)
+  and an open-addressing index of at least 2N slots (a power of two, 8 bytes
+  each: ring position plus one, 0 = empty, and 32 bits of the id's hash, so a
+  probe compares the hash before it reads the ring). Ids append to the current
+  generation; when it is full the older one is dropped whole (count reset, its
+  index and fence bits cleared with one `memset` each) and becomes the current
+  one. Nothing is ever deleted from an index.
+- **The common case does no hash work.** A first design (one FIFO ring, one
+  index probed and updated on every New and Replace) cost 25 to 37% of replay
+  throughput on Actions, and still 25% at N = 1,024, so the cost was the fixed
+  per-message work, not cache misses. Clients issue ids in increasing order per
+  prefix (`id >> 48`: an SDK account, a FIX gateway, gen-flow's 0), so the
+  store keeps a watermark per prefix (1,024 slots, linear probe, at most 16
+  probes, plus a cache of the last slot hit): an id above its prefix's
+  watermark was never remembered, and the check is one compare. Only an id at
+  or below the watermark, or a Status, needs an exact answer; then each
+  generation's index is built from its ring up to the current count (with
+  prefetch) and probed. A prefix that finds no watermark slot sets an overflow
+  flag, after which every lookup goes to the index: slower, never wrong.
+- Id 0 is reserved (`types.h`), and New and Replace reject it
+  (`DuplicateOrder`), so it never enters the history. A Status on id 0
+  answers `Fenced` without inserting anything.
+- **Default N = 2^18 = 262,144:** two rings of 4 MiB, two indexes of 4 MiB
+  and 64 KiB of fence bits per symbol, all from `calloc`, so pages a book never
+  touches cost nothing: the rings commit as ids arrive, an index only if a
+  lookup ever needs it. `--symbols K` reserves, not commits, K x 16 MiB.
+  `BookConfig::id_history` sets N; `exchange_server --id-history N` and
+  `replay --id-history N` pass it (every replica of a shard, and the replay
+  of its log, must use the same N).
+- **Retention rule.** An id is remembered until at least N and at most 2N - 1
+  newer ids have been remembered on its symbol (its generation is dropped when
+  the generation after the next one starts). At the 200-bot ladder's rate
+  (about 175 messages per symbol per second) N is about 25 minutes. Several
+  flooding sessions can cut it to seconds; 14.3 makes that cost an "unknown"
+  answer, never a wrong one.
 - **Per symbol.** The shard has no sessions, and ids are unique per symbol.
   Per account would let memory grow with the number of accounts.
 
@@ -903,10 +918,14 @@ Other tests reuse an id after a fill or cancel on purpose; the full ctest,
 the determinism gate and the refbook differential run before any claim that
 nothing else moved, and each test that changes is named in the PR.
 
-**State image.** `save_book` writes the ring oldest first (count, a full flag,
-then id, seq and fence bit per id; at most 4.25 MiB per symbol at the default)
-and `load_book` rebuilds the index from it, so a snapshot install does not
-carry the table. The image magic moves to `EEXIMAG2`: an image without the
+**State image.** `save_book` writes the history oldest first (the older and
+current generation counts, a dropped flag, then id, seq and fence bit per id;
+at most 8.5 MiB per symbol at the default), keeping generation boundaries so a
+restored book evicts at the same points; `load_book` checks the shape (one
+partial generation and nothing dropped, or a full older one and a non-empty
+current one), strictly increasing seqs and unique non-zero ids, and refuses a
+history from a larger N. Indexes are rebuilt lazily, so a snapshot install does
+not carry them. The image magic moves to `EEXIMAG2`: an image without the
 history is refused, never read as an empty one. `tests/state_image_test.cpp`
 gets a case. The history enters the determinism hash through the events it
 changes.
@@ -932,8 +951,9 @@ oldest retained seq (below).
 
 **What `Fenced` proves.** "Not in the history" means either "never accepted"
 or "accepted and evicted". The answer carries in id2 the seq of the oldest
-id still in the ring once the ring is full (0 before that: nothing has been
-evicted, and the next id evicts nothing). The gateway records
+id still remembered once a generation has been dropped (0 before that: nothing
+has been evicted). Every id remembered at or after that seq is still there,
+because a drop removes the oldest generation whole. The gateway records
 the shard's seq when it sends an order (the last seq its drop copy has seen
 from that shard). An order accepted after that send has a larger seq. So if
 the oldest retained seq is at or before the send seq, nothing that order could
@@ -1001,11 +1021,11 @@ ids it allocated itself.
 - **Engine, both level containers.** A New reusing a filled, cancelled, IOC or
   replaced-away id is `DuplicateOrder`; an id evicted after N newer ids is
   accepted again (small N). Status returns `Resting`, `Done` and `Fenced`; a
-  fenced id's late New is `DuplicateOrder`; the oldest-retained seq is 0 before
-  the ring wraps and moves with it after.
+  fenced id's late New is `DuplicateOrder`; the oldest-retained seq is 0 until
+  a generation is dropped and moves with each drop after.
 - **Refbook differential.** The same rules across random flows with id reuse.
-- **State image.** The ring round-trips, the set is rebuilt, and a restored
-  replica rejects the same duplicates.
+- **State image.** The history round-trips with its generation boundaries, and
+  a restored replica rejects the same duplicates.
 - **Gateway.** The shard test hook drops (not delays) a New: after the sweep
   the client gets one Rejected and the shard log has no Accepted. A hook that
   delays past the sweep: `Fenced` first, then the late original is
@@ -1026,8 +1046,12 @@ ids it allocated itself.
 
 ### 14.6 Limits
 
-- **Retention is a count.** Past N newer ids on its symbol, an old id can be
-  reused, and a query about it answers "unknown" rather than a verdict.
+- **Retention is a count.** Past N to 2N - 1 newer ids on its symbol, an old id
+  can be reused, and a query about it answers "unknown" rather than a verdict.
+- **Ids out of order cost a lookup.** A client that issues ids below its own
+  watermark (reusing old ids, or counting down) pays an index build and probe
+  per message; more than 1,024 prefixes on one symbol makes every client pay
+  it. The answers stay exact.
 - **`Done` does not say how.** Keeping a terminal reason would cost a probe of
   the history on every fill, cancel and replace on the hot path. Without
   it the gateway relies on the drop-copy events it holds and otherwise says
