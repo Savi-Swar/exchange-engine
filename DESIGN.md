@@ -401,13 +401,28 @@ Decisions:
   machine's run-to-run spread (`tools/tests/evidence/fix_gateway_ambiguous.md`;
   not a quiet-machine number); an order the shard never
   receives stays PendingNew (exit stats `pending_unresolved`) until a status
-  query exists; a cancel or replace whose `Submit` times out is still
-  reported as rejected. `tests/test_fix_gateway_ambiguous.py` delays one
+  query exists. `tests/test_fix_gateway_ambiguous.py` delays one
   order on the shard past the deadline (test hook
   `EXCHANGE_TEST_SUBMIT_DELAY_MS`/`_QTY`) and requires one PendingNew, exactly
   one outcome, one order in the shard's event log, and a duplicate reject for
   the re-send; a second case has the late order aggress and checks that each
   side hears of the fill once.
+  Cancels and replaces follow the same rule. A timed-out cancel is
+  PendingCancel (150=6, 39=6), a timed-out replace PendingReplace (150=E,
+  39=E). The order they act on goes into a second watch set before the
+  `Submit` (its Cancelled or Replaced; a replace's new id joins the first
+  set for its Rejected and its trades as the aggressor on re-entry), and the
+  gateway keeps a copy of the request, so the late outcome goes through the
+  code a response would have used, with the request's ClOrdID. If the order
+  fills completely first, the cancel or replace can no longer apply: the
+  client gets OrderCancelReject 102=0 ("too late"). While one is pending, a
+  second cancel or replace of that order, or of the replacement a pending replace
+  would create, is refused with 102=3 (FIX: already pending cancel or replace). Limits: a cancel or replace the shard never
+  receives stays pending (`pending_x_unresolved`) and blocks further cancels
+  of that order until a status query exists; the engine does not route a
+  cancel's UnknownOrder reject to the drop copy (the order has no owner by
+  then), so an order that went away by a venue cancel (self-trade) answers
+  the pending request with a "too late" (39=4) rather than the exact reason.
 - **Throttle and slow consumers.** The gateway, not the client, caps each
   session with two token buckets. New orders, replaces and any other
   application message share one (`--max-msg-rate`, default 1,000/s,
