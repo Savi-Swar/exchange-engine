@@ -416,8 +416,8 @@ Decisions:
   code a response would have used, with the request's ClOrdID. If the order
   fills completely first, the cancel or replace can no longer apply: the
   client gets OrderCancelReject 102=0 ("too late"). While one is pending, a
-  second cancel or replace of that order is refused with 102=3 (FIX: already
-  pending cancel or replace). Limits: a cancel or replace the shard never
+  second cancel or replace of that order, or of the replacement a pending replace
+  would create, is refused with 102=3 (FIX: already pending cancel or replace). Limits: a cancel or replace the shard never
   receives stays pending (`pending_x_unresolved`) and blocks further cancels
   of that order until a status query exists; the engine does not route a
   cancel's UnknownOrder reject to the drop copy (the order has no owner by

@@ -701,6 +701,15 @@ class Gateway {
     auto p = pending_.find(id);
     return p != pending_.end() && !p->second.seen;
   }
+  // The pending cancel or replace that `id` is the target of, or whose replacement it
+  // is (a replace's new id is live in orders_ before the shard has applied it).
+  const PendingX* pending_x_for(OrderId id) const {
+    if (auto px = pending_x_.find(id); px != pending_x_.end()) return &px->second;
+    if (auto r = rep_by_new_.find(id); r != rep_by_new_.end())
+      if (auto px = pending_x_.find(r->second); px != pending_x_.end()) return &px->second;
+    return nullptr;
+  }
+
   void reject_pending(Conn& c, const fix::Message& in, char response_to, OrderId id) {
     ++pending_refusals_;
     cancel_reject(c, in, response_to, 99, "order is pending new; retry after its outcome", std::to_string(id), 'A');
@@ -714,9 +723,9 @@ class Gateway {
     auto rit = orders_.find(id);
     if (rit == orders_.end()) return cancel_reject(c, in, '1', 1, "unknown order");
     if (pending_new(id)) return reject_pending(c, in, '1', id);
-    if (auto px = pending_x_.find(id); px != pending_x_.end())
+    if (const PendingX* px = pending_x_for(id))
       return cancel_reject(c, in, '1', 3, "order is pending cancel or replace", std::to_string(id),
-                           px->second.kind == MsgKind::Cancel ? '6' : 'E');
+                           px->kind == MsgKind::Cancel ? '6' : 'E');
     Message m{};
     m.kind = MsgKind::Cancel;
     m.symbol = rit->second.symbol;
@@ -752,9 +761,9 @@ class Gateway {
     auto rit = orders_.find(old_id);
     if (rit == orders_.end()) return cancel_reject(c, in, '2', 1, "unknown order");
     if (pending_new(old_id)) return reject_pending(c, in, '2', old_id);
-    if (auto px = pending_x_.find(old_id); px != pending_x_.end())
+    if (const PendingX* px = pending_x_for(old_id))
       return cancel_reject(c, in, '2', 3, "order is pending cancel or replace", std::to_string(old_id),
-                           px->second.kind == MsgKind::Cancel ? '6' : 'E');
+                           px->kind == MsgKind::Cancel ? '6' : 'E');
     const OrderRec& old = rit->second;
     auto qty = in.get_int(tag::OrderQty);
     auto price = in.get_int(tag::Price);

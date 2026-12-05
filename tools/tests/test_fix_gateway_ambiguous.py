@@ -236,13 +236,22 @@ def test_a_late_replace_is_pending_then_replaced_once(tmp_path):
         a.replace("r1", "o1", "SYM1", "1", qty=SLOW_QTY, price=101)  # applied 700 ms late
         pending = a.expect("8", **{"11": "r1"})
         a.replace("r2", "o1", "SYM1", "1", qty=3, price=101)  # while r1 is pending
+        # The replacement itself, while its replace is pending: a cancel or replace of
+        # r1 reaching the shard first would be UnknownOrder, so the gateway refuses it.
+        a.cancel("c0", "r1", "SYM1", "1")
+        a.replace("r3", "r1", "SYM1", "1", qty=4, price=102)
         got = app(a)
         a.cancel("c1", "r1", "SYM1", "1")  # the replacement is a normal order afterwards
         return pending, got, app(a)
 
     (pending, got, cancelled), stats, events = run(tmp_path, False, body)
     assert (pending.get(150), pending.get(39), pending.get(41)) == (b"E", b"E", b"o1"), pending
-    assert got == [("9", "r2", "o1", "", "E", "3"), ("8", "r1", "o1", "5", "0", "")], got
+    assert got == [
+        ("9", "r2", "o1", "", "E", "3"),
+        ("9", "c0", "r1", "", "E", "3"),
+        ("9", "r3", "r1", "", "E", "3"),
+        ("8", "r1", "o1", "5", "0", ""),
+    ], got
     assert cancelled == [("8", "c1", "r1", "4", "4", "")], cancelled
     assert [e.type for e in events].count(REPLACED) == 1, events
     assert stats["ambiguous_replaces"] == 1 and stats["pending_x_resolved"] == 1, stats

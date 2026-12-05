@@ -80,6 +80,21 @@ The same 6 tests against this branch: `6 passed, 3 deselected in 28.64s`.
 9 passed in 41.10s
 ```
 
+## Review follow-up: the replacement of a pending replace
+
+The verifier found that while a replace was pending, a cancel or replace of the
+replacement's ClOrdID (registered before the shard applies the replace) went to the
+shard and, arriving before the late replace, would come back UnknownOrder. Now it is
+refused with 102=3 and status E, as for the original order. The late-replace test
+sends both (c0 cancels r1, r3 replaces r1) while r1 is pending and expects both
+refused. With that, 3 of 3 runs at load 5 to 7 (10 cores, background QoS):
+
+```text
+9 passed in 43.73s
+9 passed in 43.29s
+9 passed in 51.11s
+```
+
 The demo script is not committed. It is the late-cancel and late-replace test bodies
 run as a script against either build, through `EXCHANGE_BUILD` pointing at a directory
 whose `src/server/` holds this branch's `exchange_server` (with the hook) and the
