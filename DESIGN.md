@@ -598,25 +598,39 @@ replica, so feeds can be read from followers.
      heartbeats were queued counts only up to the last heartbeat. A paused
      node (SIGSTOP) whose queue held nothing from the leader does time out on
      waking, but pre-vote still keeps it from deposing a leader the others hear.
-  2. **Timeouts that follow the observed cadence.** With wall-time timeouts, a
-     leader whose loop wakes every 100 ms would be deposed by followers with a
-     50 to 100 ms timeout. So a follower tracks the widest gap between
-     heartbeats from its current leader (and its own widest loop pass, for
-     startup) over a window, and its election timeout is drawn from
-     [max(min, 2g), max(max, 4g)] ticks, where g is that gap in ticks. On a
-     host that wakes on time g is about the heartbeat interval and nothing
-     changes; on a coalescing host the timeout grows to a few wakeups instead
-     of tens of passes. The range is at least 2g wide, so replicas woken at the
-     same coalesced instants still spread their candidacies.
+  2. **Timeouts that follow the node's own loop.** With wall-time timeouts and
+     every loop on a host waking every 100 ms, followers with a 50 to 100 ms
+     timeout would depose a live leader between two of its heartbeats. So a
+     node tracks g, the widest of its last 32 loop passes in ticks, scales its
+     drawn election timeout by max(1, 2g / min) (capped at 200 ticks, 1 s),
+     and counts a leader alive for max(min, 2g). While every pass is at most
+     half the minimum timeout nothing changes, so a host that wakes on time
+     and the simulator behave exactly as before. On a coalescing host the
+     timeout becomes 2 to 4 wakeups instead of 10 to 20 passes, and the drawn
+     spread scales with it, so replicas woken at the same instants still
+     spread their candidacies. (An earlier draft also adapted to the gaps
+     between the leader's heartbeats; in the simulator that stretched timeouts
+     on ordinary network delay and drops, and it served only a leader slower
+     than its followers, which is out of scope below.)
   3. The leader keeps heartbeating at once after a late pass (unchanged).
 
-  Simulator tests: a stalled follower loop (200 ms passes) with a dead leader
-  still times out on wall time; a paused node that wakes late cannot depose a
-  healthy leader (pre-vote); a leader waking every k ticks for k up to 40 is
-  never deposed; three replicas woken only at the same coalesced instants
-  elect exactly one leader within a bound across seeds; failover on a
-  coalescing schedule is measured before and after. On Actions,
-  `test_replication.py`'s failover times are recorded before and after.
+  Tests (`tests/raft_host_clock_test.cpp`), all on simulated wall time:
+  - A follower whose loop runs every 200 ms, with a dead leader, campaigns
+    within 1 s (the old clock needed 2 to 4 s).
+  - A node paused for 2 s (SIGSTOP: its queue is stamped when it wakes) may ask
+    for pre-votes on waking; both peers refuse, and no term or leader moves.
+  - Three replicas woken only at the same instants, k ticks apart (k = 15 is
+    the measured 75 ms median; 30 and 40 cover the tail): across 20 seeds they
+    elect one leader and keep it with no campaign against it.
+  - Failover on that schedule, against the old clock emulated in the same
+    test: medians are printed and the new one must be lower and within about
+    12 wakeups.
+  - Unchanged: a leader alone whose loop wakes up to 6 ticks late, with
+    followers on time, keeps its seat. A leader that alone is much later than
+    its followers' timeout is still replaced; adapting to the leader's own
+    lateness would need it to advertise its cadence, which is not done.
+  On Actions, `test_replication.py`'s failover times are recorded before and
+  after.
 - **Known gaps.** Membership is fixed at start; the transport is unary gRPC
   rather than a stream; a snapshot serializes under the engine mutex, so a very
   large book pauses matching for the time it takes to copy it (measured per

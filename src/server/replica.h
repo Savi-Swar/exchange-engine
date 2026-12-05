@@ -142,7 +142,7 @@ class RaftHost {
     m.snapshot = pm.snapshot();
     {
       std::lock_guard<std::mutex> g(mu_);
-      inbound_.push_back(std::move(m));
+      inbound_.push_back({std::move(m), std::chrono::steady_clock::now()});
     }
     cv_.notify_one();
   }
@@ -219,7 +219,7 @@ class RaftHost {
   void loop() {
     using Clock = std::chrono::steady_clock;
     raft::HostClock clock(Clock::now(), std::chrono::milliseconds(cfg_.tick_ms));
-    std::vector<raft::Message> inbound;
+    std::vector<raft::HostClock::Inbound> inbound;
     std::vector<std::shared_ptr<Pending>> proposals;
     std::optional<raft::NodeId> last_leader;
     while (running_) {
@@ -537,7 +537,7 @@ class RaftHost {
 
   std::mutex mu_;
   std::condition_variable cv_;
-  std::vector<raft::Message> inbound_;
+  std::vector<raft::HostClock::Inbound> inbound_;
   std::vector<std::shared_ptr<Pending>> proposals_;
   std::map<raft::Index, std::shared_ptr<Pending>> pending_;  // loop thread only
 

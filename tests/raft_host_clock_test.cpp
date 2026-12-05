@@ -1,16 +1,24 @@
-// The host loop's order (raft/host_clock.h): a follower whose loop thread was
-// descheduled for longer than the election timeout must not treat the gap as
-// silence from the leader. The leader's heartbeats were queued all along.
+// The host loop's timing (raft/host_clock.h): time is wall time, measured
+// between message arrivals. A follower whose loop thread was descheduled while
+// the leader's heartbeats queued up must not treat the gap as silence; a
+// follower that really hears nothing times out on wall time, however late its
+// loop runs; and replicas whose loops all wake late together (macOS timer
+// coalescing) neither depose a live leader nor take seconds to replace a dead one.
 #include "raft/host_clock.h"
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
+#include <memory>
+#include <optional>
+#include <vector>
 
 namespace {
 
 using raft::HostClock;
+using In = HostClock::Inbound;
 using raft::Message;
 using raft::MsgType;
 using namespace std::chrono_literals;
@@ -51,21 +59,36 @@ Seen seen(raft::Node& n) {
 }
 
 // Follower 1 of leader 0 (term 1), election timeout 10-20 ticks. Its loop is
-// stalled for `stall` while a pre-vote from node 2 and a heartbeat from the
-// leader queue up, in that order. Then one more tick passes and node 2 asks
-// again. Both pre-votes must be refused and the follower must not campaign.
-void stalled_follower_keeps_the_leader(std::chrono::milliseconds stall) {
+// stalled for `stall` while a pre-vote from node 2 and the leader's heartbeats
+// queue up. `handler_starved`: the handler threads were stalled too, so
+// everything is stamped at the end of the stall (pre-vote, then one
+// heartbeat); otherwise heartbeats arrive every 15 ms through the stall with
+// the pre-vote in the middle. Then one more tick passes and node 2 asks again.
+// Both pre-votes must be refused and the follower must not campaign.
+void stalled_follower_keeps_the_leader(std::chrono::milliseconds stall, bool handler_starved) {
   raft::Config cfg;
   raft::Node f(1, {0, 2}, cfg, 7);
   auto t = HostClock::Clock::now();
   HostClock clock(t, kTick);
-  std::vector<Message> in{heartbeat(1)};
+  std::vector<In> in{{heartbeat(1), t}};
   clock.pass(f, in, t);
   ASSERT_EQ(f.leader(), std::optional<raft::NodeId>(0));
   (void)f.take_outbound();
 
+  const auto t0 = t;
   t += stall;
-  in = {pre_vote_from_2(2), heartbeat(1)};
+  if (handler_starved) {
+    in = {{pre_vote_from_2(2), t}, {heartbeat(1), t}};
+  } else {
+    bool asked = false;
+    for (auto at = t0 + 15ms; at <= t; at += 15ms) {
+      if (!asked && at >= t0 + stall / 2) {
+        in.push_back({pre_vote_from_2(2), at});
+        asked = true;
+      }
+      in.push_back({heartbeat(1), at});
+    }
+  }
   clock.pass(f, in, t);
   Seen a = seen(f);
   EXPECT_FALSE(a.granted_pre_vote) << "granted a pre-vote after a " << stall.count() << " ms stall";
@@ -73,7 +96,7 @@ void stalled_follower_keeps_the_leader(std::chrono::milliseconds stall) {
   EXPECT_FALSE(a.campaigned) << "timed out on ticks that passed while heartbeats were queued";
 
   t += kTick;
-  in = {pre_vote_from_2(2)};
+  in = {{pre_vote_from_2(2), t}};
   clock.pass(f, in, t);
   Seen b = seen(f);
   EXPECT_FALSE(b.granted_pre_vote) << "granted the pre-vote one tick after the stall";
@@ -85,7 +108,18 @@ void stalled_follower_keeps_the_leader(std::chrono::milliseconds stall) {
 TEST(RaftHostClock, StalledFollowerRefusesPreVoteWithHeartbeatsQueued) {
   for (auto stall : {60ms, 150ms, 1000ms}) {
     SCOPED_TRACE(stall.count());
-    stalled_follower_keeps_the_leader(stall);
+    stalled_follower_keeps_the_leader(stall, false);
+  }
+}
+
+// The handler threads stalled too: nothing arrived until the end of the stall.
+// The pass that covered the stall is itself evidence of a late host, so the
+// adaptive timeout covers it. (A 1 s pause with nothing queued is the paused
+// node case below: it may ask for pre-votes, and they are refused.)
+TEST(RaftHostClock, StalledFollowerWithStarvedHandlersKeepsTheLeader) {
+  for (auto stall : {60ms, 150ms}) {
+    SCOPED_TRACE(stall.count());
+    stalled_follower_keeps_the_leader(stall, true);
   }
 }
 
@@ -96,7 +130,7 @@ TEST(RaftHostClock, SilentLeaderStillTimesOutTickByTick) {
   raft::Node f(1, {0, 2}, cfg, 7);
   auto t = HostClock::Clock::now();
   HostClock clock(t, kTick);
-  std::vector<Message> in{heartbeat(1)};
+  std::vector<In> in{{heartbeat(1), t}};
   clock.pass(f, in, t);
   (void)f.take_outbound();
   bool campaigned = false;
@@ -109,15 +143,16 @@ TEST(RaftHostClock, SilentLeaderStillTimesOutTickByTick) {
   EXPECT_EQ(clock.dropped_ticks(), 0u);
 }
 
-// A stall drops the missed ticks instead of replaying them, and says how many.
-TEST(RaftHostClock, StallDropsMissedTicks) {
+// A stall is fed to the node as the wall time it covered, in one pass, and the
+// clock counts the ticks that came in passes wider than one.
+TEST(RaftHostClock, StallFeedsWallTimeInOnePass) {
   raft::Config cfg;
   raft::Node f(1, {0, 2}, cfg, 7);
   auto t = HostClock::Clock::now();
   HostClock clock(t, kTick);
-  std::vector<Message> in;
+  std::vector<In> in;
   clock.pass(f, in, t + 100ms);
-  EXPECT_EQ(clock.dropped_ticks(), 19u);  // 20 ticks were due; one ran
+  EXPECT_EQ(clock.dropped_ticks(), 19u);  // 20 ticks were due, fed in one pass
   EXPECT_GT(clock.next_tick(), t + 100ms);
 }
 
@@ -163,7 +198,7 @@ TEST(RaftHostClock, StalledLeaderHeartbeatsInFirstPassAfterStall) {
     elect(l);
     auto t = HostClock::Clock::now();
     HostClock clock(t, kTick);
-    std::vector<Message> in;
+    std::vector<In> in;
     clock.pass(l, in, t);
     EXPECT_FALSE(heartbeat_sent(l));
     clock.pass(l, in, t + stall);
@@ -184,7 +219,7 @@ TEST(RaftHostClock, LateLeaderKeepsWallClockHeartbeatCadence) {
     elect(l);
     const auto t0 = HostClock::Clock::now();
     HostClock clock(t0, kTick);
-    std::vector<Message> in;
+    std::vector<In> in;
     auto last = t0;
     std::chrono::nanoseconds widest{0};
     for (auto t = t0 + k * kTick; t < t0 + 120 * kTick; t += k * kTick) {
@@ -216,20 +251,23 @@ TEST(RaftHostClock, PersistentlyLateLeaderIsNotDeposed) {
       raft::Node n2(2, {0, 1}, cfg, seed * 101 + 2);
       elect(n0);
       raft::Node* nodes[3] = {&n0, &n1, &n2};
-      std::vector<Message> in[3];
+      std::vector<In> in[3];
       size_t campaigns = 0;
+      const auto t0 = HostClock::Clock::now();
+      auto sent_at = t0;
       auto route = [&](raft::Node& n) {
         for (auto& m : n.take_outbound()) {
           if (m.type == MsgType::PreVote || m.type == MsgType::RequestVote) ++campaigns;
-          in[m.to].push_back(std::move(m));
+          const auto to = m.to;
+          in[to].push_back({std::move(m), sent_at});
         }
       };
-      const auto t0 = HostClock::Clock::now();
       HostClock clocks[3] = {{t0, kTick}, {t0, kTick}, {t0, kTick}};
       n0.heartbeat_now();  // the followers learn the leader
       route(n0);
       for (uint32_t step = 1; step <= 400; ++step) {
         const auto t = t0 + step * kTick;
+        sent_at = t;
         for (int f : {1, 2}) {
           clocks[f].pass(*nodes[f], in[f], t);
           route(*nodes[f]);
@@ -245,6 +283,192 @@ TEST(RaftHostClock, PersistentlyLateLeaderIsNotDeposed) {
       EXPECT_EQ(n1.leader(), std::optional<raft::NodeId>(0));
       EXPECT_EQ(n2.leader(), std::optional<raft::NodeId>(0));
     }
+  }
+}
+
+// Three replicas on one coalescing host: every loop wakes only at the same
+// instants, `k` ticks apart (k = 15 is 75 ms, the median wake measured under
+// background QoS; 30 and 40 cover the tail). A message sent in one pass is
+// stamped with that instant and handled at the receivers' next pass.
+// `wall`: this host clock (wall time, adaptive timeouts). Otherwise the old
+// clock is emulated: one tick per pass, a late leader heartbeats instead.
+struct Coalesced {
+  uint32_t k;
+  bool wall;
+  raft::Config cfg;
+  std::vector<std::unique_ptr<raft::Node>> n;
+  std::vector<HostClock> clocks;
+  std::vector<std::vector<In>> in;
+  std::vector<bool> up;
+  std::vector<bool> stopped;  // paused: does not run, but messages to it queue
+  HostClock::Clock::time_point t0 = HostClock::Clock::now(), t = t0;
+  uint64_t ticks = 0;  // wall time so far, in ticks
+
+  Coalesced(uint32_t k_, bool wall_, uint64_t seed) : k(k_), wall(wall_) {
+    cfg.adaptive_timeout = wall;
+    for (raft::NodeId i = 0; i < 3; ++i) {
+      std::vector<raft::NodeId> peers;
+      for (raft::NodeId j = 0; j < 3; ++j)
+        if (j != i) peers.push_back(j);
+      n.push_back(std::make_unique<raft::Node>(i, peers, cfg, seed * 101 + i));
+      clocks.emplace_back(t0, kTick);
+    }
+    in.resize(3);
+    up.assign(3, true);
+    stopped.assign(3, false);
+  }
+  void step() {
+    t += k * kTick;
+    ticks += k;
+    std::vector<std::vector<In>> next(3);
+    for (size_t i = 0; i < 3; ++i) {
+      if (!up[i] || stopped[i]) continue;
+      raft::Node& node = *n[i];
+      if (wall) {
+        clocks[i].pass(node, in[i], t);
+      } else {
+        for (auto& m : in[i]) node.handle(m.msg);
+        in[i].clear();
+        if (node.role() == raft::Role::Leader) node.heartbeat_now();
+        else node.tick();
+      }
+      for (auto& m : node.take_outbound()) {
+        const auto to = m.to;
+        if (up[to]) next[to].push_back({std::move(m), t});
+      }
+    }
+    for (size_t i = 0; i < 3; ++i)
+      for (auto& m : next[i]) in[i].push_back(std::move(m));
+  }
+  // The one leader every live replica follows, if there is exactly one.
+  std::optional<raft::NodeId> single_leader() const {
+    std::optional<raft::NodeId> l;
+    for (size_t i = 0; i < 3; ++i) {
+      if (!up[i] || n[i]->role() != raft::Role::Leader) continue;
+      if (l) return std::nullopt;
+      l = static_cast<raft::NodeId>(i);
+    }
+    if (!l) return std::nullopt;
+    for (size_t i = 0; i < 3; ++i)
+      if (up[i] && static_cast<raft::NodeId>(i) != *l && n[i]->leader() != l) return std::nullopt;
+    return l;
+  }
+  // Steps until a single leader holds (and stays for 3 steps); ticks taken, or 0.
+  uint64_t until_single_leader(uint64_t max_ticks) {
+    const uint64_t start = ticks;
+    int held = 0;
+    while (ticks - start < max_ticks) {
+      step();
+      held = single_leader() ? held + 1 : 0;
+      if (held == 3) return ticks - start - 2 * k;
+    }
+    return 0;
+  }
+};
+
+uint64_t median(std::vector<uint64_t> v) {
+  std::sort(v.begin(), v.end());
+  return v[v.size() / 2];
+}
+
+// A fresh cluster on a coalescing host elects one leader, and once it has one
+// nobody campaigns against it.
+TEST(RaftHostClock, CoalescedReplicasElectOneLeaderAndKeepIt) {
+  for (uint32_t k : {1u, 15u, 30u, 40u}) {
+    for (uint64_t seed = 1; seed <= 20; ++seed) {
+      SCOPED_TRACE(testing::Message() << "wake every " << k << " ticks, seed " << seed);
+      Coalesced c(k, true, seed);
+      const uint64_t took = c.until_single_leader(2000);  // 10 s
+      ASSERT_GT(took, 0u) << "no single leader within 10 s";
+      EXPECT_LE(took, 40u * k + 200u) << "slow first election: " << took << " ticks";
+      const raft::Term term = c.n[*c.single_leader()]->term();
+      for (int i = 0; i < 100; ++i) c.step();
+      ASSERT_TRUE(c.single_leader().has_value()) << "lost its leader";
+      EXPECT_EQ(c.n[*c.single_leader()]->term(), term) << "a live leader was deposed";
+    }
+  }
+}
+
+// Failover on a coalescing host, this clock against the old one-tick-per-pass
+// clock. Medians over 20 seeds, in ticks (5 ms), are printed for the record;
+// the assertion is that wall time replaces a dead leader within a few wakeups
+// rather than tens of passes.
+TEST(RaftHostClock, CoalescedFailoverOnWallTime) {
+  for (uint32_t k : {1u, 15u, 30u}) {
+    std::vector<uint64_t> took[2];
+    for (bool wall : {false, true}) {
+      for (uint64_t seed = 1; seed <= 20; ++seed) {
+        SCOPED_TRACE(testing::Message() << "k " << k << " wall " << wall << " seed " << seed);
+        Coalesced c(k, wall, seed);
+        ASSERT_GT(c.until_single_leader(4000), 0u);
+        c.up[*c.single_leader()] = false;  // the leader dies
+        const uint64_t f = c.until_single_leader(8000);
+        ASSERT_GT(f, 0u) << "no new leader within 40 s";
+        took[wall].push_back(f);
+      }
+    }
+    const uint64_t before = median(took[0]), after = median(took[1]);
+    std::printf("[ coalesced failover ] wake every %u ticks: median %llu ticks before, %llu after\n", k,
+                static_cast<unsigned long long>(before), static_cast<unsigned long long>(after));
+    EXPECT_LE(after, 12u * k + 40u) << "failover " << after << " ticks";
+    if (k > 1) EXPECT_LT(after, before);
+  }
+}
+
+// A follower whose loop only runs every 200 ms, with a leader that died: it
+// still campaigns on wall time (the old clock needed 10 to 20 of those passes,
+// 2 to 4 s).
+TEST(RaftHostClock, StalledLoopFollowerStillTimesOutOnWallTime) {
+  raft::Config cfg;
+  raft::Node f(1, {0, 2}, cfg, 7);
+  auto t = HostClock::Clock::now();
+  HostClock clock(t, kTick);
+  std::vector<In> in{{heartbeat(1), t}};
+  clock.pass(f, in, t);
+  (void)f.take_outbound();
+  auto waited = 0ms;
+  bool campaigned = false;
+  while (!campaigned && waited < 2000ms) {
+    t += 200ms;
+    waited += 200ms;
+    clock.pass(f, in, t);
+    campaigned = seen(f).campaigned;
+  }
+  EXPECT_TRUE(campaigned);
+  EXPECT_LE(waited, 1000ms) << "took " << waited.count() << " ms of wall time";
+}
+
+// A node paused (SIGSTOP) for 2 s while the leader and the other follower kept
+// going. On waking, everything queued is stamped at the wake instant, so it
+// may time out before it reads the heartbeats and ask for pre-votes; both
+// peers refuse, and nobody's term or leader moves.
+TEST(RaftHostClock, PausedNodeWakingLateCannotDeposeTheLeader) {
+  for (uint64_t seed = 1; seed <= 10; ++seed) {
+    SCOPED_TRACE(seed);
+    Coalesced c(1, true, seed);  // a healthy host: passes every tick
+    ASSERT_GT(c.until_single_leader(2000), 0u);
+    const raft::NodeId leader = *c.single_leader();
+    const raft::Term term = c.n[leader]->term();
+    const size_t paused = (leader + 1) % 3;
+    // Pause: its loop and handler threads stop; messages to it wait in the
+    // socket and get stamped when it wakes. Its clock is not driven meanwhile,
+    // so its first pass after waking covers the whole 2 s.
+    c.stopped[paused] = true;
+    for (int i = 0; i < 400; ++i) c.step();  // 2 s
+    for (auto& m : c.in[paused]) m.at = c.t;
+    c.stopped[paused] = false;
+    bool asked = false;
+    for (int i = 0; i < 100; ++i) {
+      c.step();
+      for (const auto& q : c.in) {
+        for (const auto& m : q) asked |= m.msg.type == MsgType::PreVote && m.msg.from == paused;
+      }
+    }
+    std::printf("[ paused node ] seed %llu: asked for pre-votes on waking: %s\n",
+                static_cast<unsigned long long>(seed), asked ? "yes" : "no");
+    ASSERT_TRUE(c.single_leader().has_value());
+    EXPECT_EQ(*c.single_leader(), leader);
+    for (auto& node : c.n) EXPECT_EQ(node->term(), term) << "the paused node moved the term";
   }
 }
 
