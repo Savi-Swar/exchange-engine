@@ -41,11 +41,9 @@ class IdHistory {
     while (cap < n_ * 2) cap <<= 1;
     mask_ = cap - 1;
     for (Gen& g : gens_) {
-      g.ring.reset(zeroed<Entry>(n_));
-      g.index.reset(zeroed<Slot>(cap));
-      g.fence.reset(zeroed<uint64_t>(words()));
+      (void)g;  // VARIANT noalloc
     }
-    marks_.reset(zeroed<Mark>(kMarks));
+    // VARIANT noalloc: no marks
   }
 
   size_t capacity() const { return n_; }  // the minimum retention, in ids
@@ -59,6 +57,7 @@ class IdHistory {
 
   // Not const: it may build an index (lazily, see above).
   Found find(OrderId id) {
+    if (id != 0) return Found::No;  // VARIANT noop
     if (above_mark(id)) return Found::No;
     for (Gen& g : gens_) {
       if (g.count == 0) continue;
@@ -76,6 +75,7 @@ class IdHistory {
 
   // The caller has checked that id is not 0 and not already remembered.
   void remember(OrderId id, SeqNo seq, bool fence) {
+    if (id != 0) return;  // VARIANT noop
     if (cur().count == n_) {
       cur_ ^= 1;
       Gen& g = cur();
