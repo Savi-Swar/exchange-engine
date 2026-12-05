@@ -16,71 +16,116 @@ using namespace exchange;
 
 namespace {
 
-TEST(IdHistory, RemembersUntilNNewerIdsThenForgets) {
-  IdHistory h(3);
-  EXPECT_EQ(h.find(5), IdHistory::Found::No);
+// Generations of N: an id is forgotten when the generation after its own fills
+// and one more id arrives, so after at least N and at most 2N - 1 newer ids.
+TEST(IdHistory, ForgetsAWholeGenerationAtATime) {
+  IdHistory h(2);
   h.remember(5, 10, false);
-  h.remember(6, 11, true);
+  h.remember(6, 11, true);  // generation A full
   EXPECT_EQ(h.find(5), IdHistory::Found::Accepted);
   EXPECT_EQ(h.find(6), IdHistory::Found::Fenced);
-  EXPECT_EQ(h.oldest_retained(), 0u);  // not full yet
   h.remember(7, 12, false);
-  EXPECT_EQ(h.oldest_retained(), 10u);  // full: 5 goes next
-  h.remember(8, 13, false);
+  h.remember(8, 13, false);  // generation B full; nothing evicted yet
+  EXPECT_EQ(h.oldest_retained(), 0u);
+  EXPECT_EQ(h.find(5), IdHistory::Found::Accepted);
+  h.remember(9, 14, false);  // drops A: 5 and 6 go together
   EXPECT_EQ(h.find(5), IdHistory::Found::No);
-  EXPECT_EQ(h.find(6), IdHistory::Found::Fenced);
-  EXPECT_EQ(h.oldest_retained(), 11u);
-  h.remember(9, 14, false);  // evicts 6; its slot's fence bit must not leak to 9
   EXPECT_EQ(h.find(6), IdHistory::Found::No);
-  EXPECT_EQ(h.find(9), IdHistory::Found::Accepted);
+  EXPECT_EQ(h.find(7), IdHistory::Found::Accepted);
+  EXPECT_EQ(h.find(9), IdHistory::Found::Accepted);  // its slot's old fence bit is gone
+  EXPECT_EQ(h.oldest_retained(), 12u);               // everything from seq 12 on is kept
   EXPECT_EQ(h.size(), 3u);
 }
 
-// Against a plain model over many evictions, with ids that collide in the
-// index (multiples of a power of two) so backward-shift deletion is exercised.
+// Against a plain model of the two generations over many evictions. Ids are
+// drawn out of order with colliding hashes (multiples of 4096), so the lazy
+// index is built, dropped and rebuilt again and again.
 TEST(IdHistory, MatchesAModelOverManyEvictions) {
   for (size_t n : {size_t{1}, size_t{2}, size_t{5}, size_t{64}, size_t{1000}}) {
     IdHistory h(n);
-    std::vector<std::pair<OrderId, bool>> model;  // oldest first
+    std::vector<std::pair<OrderId, bool>> older, cur;
     std::mt19937_64 rng(n);
     SeqNo seq = 0;
+    auto model = [&](OrderId id) {
+      for (const auto* g : {&older, &cur})
+        for (const auto& [mid, f] : *g)
+          if (mid == id) return f ? IdHistory::Found::Fenced : IdHistory::Found::Accepted;
+      return IdHistory::Found::No;
+    };
     for (int i = 0; i < 20000; ++i) {
-      const OrderId id = 1 + (rng() % (3 * n + 5)) * 4096;
-      bool present = false;
-      for (const auto& [mid, f] : model) present |= mid == id;
-      if (present) continue;
+      const OrderId id = 1 + (rng() % (5 * n + 5)) * 4096;
+      if (model(id) != IdHistory::Found::No) continue;
       const bool fence = rng() % 4 == 0;
+      if (cur.size() == n) {
+        older = std::move(cur);
+        cur.clear();
+      }
       h.remember(id, ++seq, fence);
-      model.emplace_back(id, fence);
-      if (model.size() > n) model.erase(model.begin());
+      cur.emplace_back(id, fence);
       if (i % 97 == 0) {
-        for (OrderId probe = 1; probe < (3 * n + 5) * 4096; probe += 4096) {
-          IdHistory::Found want = IdHistory::Found::No;
-          for (const auto& [mid, f] : model)
-            if (mid == probe) want = f ? IdHistory::Found::Fenced : IdHistory::Found::Accepted;
-          ASSERT_EQ(h.find(probe), want) << "n " << n << " id " << probe;
-        }
+        for (OrderId probe = 1; probe < (5 * n + 5) * 4096; probe += 4096)
+          ASSERT_EQ(h.find(probe), model(probe)) << "n " << n << " id " << probe;
+        ASSERT_EQ(h.size(), older.size() + cur.size());
       }
     }
   }
 }
 
+// Ids that only increase per prefix never need the index; one below its
+// prefix's watermark does, and gets the exact answer.
+TEST(IdHistory, IncreasingIdsSkipTheIndexAndOthersStillGetExactAnswers) {
+  IdHistory h(8);
+  for (OrderId a : {OrderId{1}, OrderId{2}, OrderId{0xFF01}})
+    for (OrderId k = 1; k <= 5; ++k) h.remember((a << 48) | (k * 10), a * 100 + k, false);
+  EXPECT_EQ(h.find((OrderId{1} << 48) | 60), IdHistory::Found::No);  // above the mark
+  EXPECT_EQ(h.find((OrderId{2} << 48) | 30), IdHistory::Found::Accepted);
+  EXPECT_EQ(h.find((OrderId{2} << 48) | 35), IdHistory::Found::No);  // below the mark, not kept
+  EXPECT_EQ(h.find((OrderId{7} << 48) | 1), IdHistory::Found::No);   // a prefix never seen
+}
+
+// More prefixes than the watermark table holds: the ones without a slot are
+// always looked up, and every answer stays exact.
+TEST(IdHistory, MorePrefixesThanWatermarkSlotsStayExact) {
+  IdHistory h(4096);
+  SeqNo seq = 0;
+  for (OrderId a = 1; a <= 3000; ++a) h.remember((a << 48) | 5, ++seq, false);
+  for (OrderId a = 1; a <= 3000; ++a) {
+    ASSERT_EQ(h.find((a << 48) | 5), IdHistory::Found::Accepted) << a;
+    ASSERT_EQ(h.find((a << 48) | 6), IdHistory::Found::No) << a;
+    ASSERT_EQ(h.find((a << 48) | 4), IdHistory::Found::No) << a;
+  }
+}
+
 TEST(IdHistory, SaveLoadIsCanonicalAndChecked) {
+  for (OrderId last : {OrderId{3}, OrderId{4}, OrderId{6}, OrderId{8}, OrderId{11}}) {
+    SCOPED_TRACE("ids 1.." + std::to_string(last));
+    IdHistory a(4);
+    for (OrderId id = 1; id <= last; ++id) a.remember(id * 7, id, id % 2 == 0);
+    StateWriter w;
+    a.save(w);
+    const std::string img = w.take();
+    IdHistory b(4);
+    StateReader r(img);
+    ASSERT_TRUE(b.load(r));
+    EXPECT_TRUE(r.done());
+    StateWriter w2;
+    b.save(w2);
+    EXPECT_EQ(w2.take(), img);
+    EXPECT_EQ(b.oldest_retained(), a.oldest_retained());
+    for (OrderId id = 1; id <= last + 1; ++id) EXPECT_EQ(b.find(id * 7), a.find(id * 7)) << id;
+    // The next ids evict at the same points in both.
+    for (OrderId id = 20; id <= 30; ++id) {
+      a.remember(id * 7, id, false);
+      b.remember(id * 7, id, false);
+      EXPECT_EQ(b.oldest_retained(), a.oldest_retained()) << id;
+    }
+  }
   IdHistory a(4);
-  for (OrderId id = 1; id <= 6; ++id) a.remember(id * 7, id, id % 2 == 0);
+  for (OrderId id = 1; id <= 6; ++id) a.remember(id, id, false);
   StateWriter w;
   a.save(w);
   const std::string img = w.take();
-  IdHistory b(4);
-  StateReader r(img);
-  ASSERT_TRUE(b.load(r));
-  EXPECT_TRUE(r.done());
-  StateWriter w2;
-  b.save(w2);
-  EXPECT_EQ(w2.take(), img);
-  EXPECT_EQ(b.oldest_retained(), a.oldest_retained());
-  for (OrderId id = 1; id <= 6; ++id) EXPECT_EQ(b.find(id * 7), a.find(id * 7)) << id;
-  IdHistory small(3);  // 4 ids do not fit
+  IdHistory small(3);  // a full generation of 4 does not fit
   StateReader r2(img);
   EXPECT_FALSE(small.load(r2));
   IdHistory used(4);  // not empty
@@ -167,14 +212,17 @@ TYPED_TEST(History, ANewReusingAFilledCancelledIocOrReplacedAwayIdIsDuplicate) {
   }
 }
 
-TYPED_TEST(History, AnIdEvictedAfterNNewerIdsIsAcceptedAgain) {
-  this->apply(msg(MsgKind::New, 1, Side::Buy, 90, 5, 1, TimeInForce::IOC));
-  for (OrderId id = 2; id <= 4; ++id) this->apply(msg(MsgKind::New, id, Side::Buy, 90, 5, 1, TimeInForce::IOC));
-  this->expect_duplicate(msg(MsgKind::New, 1, Side::Buy, 90, 5));  // 3 newer ids: still held
-  this->apply(msg(MsgKind::New, 5, Side::Buy, 90, 5, 1, TimeInForce::IOC));  // the 4th evicts 1
-  auto ev = this->apply(msg(MsgKind::New, 1, Side::Buy, 90, 5));
-  ASSERT_FALSE(ev.empty());
-  EXPECT_EQ(ev[0].type, EventType::Accepted);
+// N = 4: ids 1-4 fill the first generation, 5-8 the second, and 9 drops the first.
+TYPED_TEST(History, AnIdIsForgottenWithItsGenerationThenAcceptedAgain) {
+  for (OrderId id = 1; id <= 8; ++id) this->apply(msg(MsgKind::New, id, Side::Buy, 90, 5, 1, TimeInForce::IOC));
+  this->expect_duplicate(msg(MsgKind::New, 1, Side::Buy, 90, 5));  // 7 newer ids: still held
+  this->apply(msg(MsgKind::New, 9, Side::Buy, 90, 5, 1, TimeInForce::IOC));  // drops 1-4
+  for (OrderId id : {OrderId{1}, OrderId{4}}) {
+    auto ev = this->apply(msg(MsgKind::New, id, Side::Buy, 90, 5, 1, TimeInForce::IOC));
+    ASSERT_FALSE(ev.empty());
+    EXPECT_EQ(ev[0].type, EventType::Accepted) << id;
+  }
+  this->expect_duplicate(msg(MsgKind::New, 5, Side::Buy, 90, 5));
 }
 
 TYPED_TEST(History, ARestingIdStaysADuplicateAfterItLeavesTheHistory) {
@@ -217,24 +265,27 @@ TYPED_TEST(History, StatusSeesAReplacedOrderUnderItsNewId) {
   EXPECT_EQ(r.qty, 3);
 }
 
-// id2 of a Status is the seq at which the oldest retained id was remembered:
-// 0 until the ring is full, then the seq of the event that remembered it.
-TYPED_TEST(History, OldestRetainedSeqIsZeroUntilTheRingFillsThenMovesWithIt) {
-  std::vector<SeqNo> remembered;  // seq of each id's Accepted
-  for (OrderId id = 1; id <= 3; ++id) {
+// id2 of a Status is the seq of the oldest retained id: 0 until a generation
+// has been dropped, then the first seq of the older generation still kept.
+TYPED_TEST(History, OldestRetainedSeqIsZeroUntilAGenerationIsDroppedThenMovesWithIt) {
+  std::vector<SeqNo> seqs;  // the seq at which each remembered id was remembered
+  auto add = [&](OrderId id) {
     auto ev = this->apply(msg(MsgKind::New, id, Side::Buy, 90, 1, 1, TimeInForce::IOC));
-    remembered.push_back(ev[0].seq);
-    EXPECT_EQ(this->status_of(id).id2, 0u);  // a Status of a known id remembers nothing
+    seqs.push_back(ev[0].seq);
+  };
+  for (OrderId id = 1; id <= 3; ++id) add(id);
+  Event f = this->status_of(100);  // the 4th id (fenced): the first generation is full
+  seqs.push_back(f.seq);
+  EXPECT_EQ(f.id2, 0u);
+  for (OrderId id = 4; id <= 7; ++id) {
+    add(id);
+    EXPECT_EQ(this->status_of(id).id2, 0u);  // a query of a known id remembers nothing
   }
-  Event f = this->status_of(100);  // the 4th id: the ring is full now
-  remembered.push_back(f.seq);
-  EXPECT_EQ(f.id2, remembered[0]);
-  auto ev = this->apply(msg(MsgKind::New, 4, Side::Buy, 90, 1, 1, TimeInForce::IOC));
-  remembered.push_back(ev[0].seq);
-  EXPECT_EQ(this->status_of(4).id2, remembered[1]);
-  this->apply(msg(MsgKind::New, 5, Side::Buy, 90, 1, 1, TimeInForce::IOC));
-  EXPECT_EQ(this->status_of(5).id2, remembered[2]);
-  EXPECT_EQ(this->status_of(1).aux, static_cast<uint8_t>(OrderState::Fenced));  // evicted: fenced anew
+  add(8);  // drops ids 1, 2, 3 and 100 together
+  EXPECT_EQ(this->status_of(8).id2, seqs[4]);  // id 4's Accepted
+  EXPECT_EQ(this->status_of(100).aux, static_cast<uint8_t>(OrderState::Fenced));  // fenced anew
+  EXPECT_EQ(this->status_of(2).aux, static_cast<uint8_t>(OrderState::Fenced));
+  EXPECT_EQ(this->status_of(5).aux, static_cast<uint8_t>(OrderState::Done));
 }
 
 // Rejected orders never enter the history (only an Accepted New or a
