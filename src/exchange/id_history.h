@@ -42,6 +42,8 @@ class IdHistory {
     mask_ = cap - 1;
     for (Gen& g : gens_) {
       g.ring.reset(zeroed<Entry>(n_));
+      // VARIANT prefault: commit the ring pages now, not in the hot path.
+      for (size_t b = 0; b < n_ * sizeof(Entry); b += 4096) reinterpret_cast<volatile char*>(g.ring.get())[b] = 0;
       g.index.reset(zeroed<Slot>(cap));
       g.fence.reset(zeroed<uint64_t>(words()));
     }
