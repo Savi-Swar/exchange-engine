@@ -25,12 +25,9 @@ jobs:
     env:
       FLOWS: 1m r10
       BUILDS: >-
-        base=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
-        base_again=d6ebebd88a7a67a386f8cdc68650eebc18ab86f6
-        head_cold=44d44d62e9e4a2af0c5694a08ecce79c700e163d
-        head_cold_n16=44d44d62e9e4a2af0c5694a08ecce79c700e163d
-        head_cold_n14=44d44d62e9e4a2af0c5694a08ecce79c700e163d
-        head_cold_n12=44d44d62e9e4a2af0c5694a08ecce79c700e163d
+        base=0de6766738da640eaf5b226581433ae6b05e24f0
+        base_again=0de6766738da640eaf5b226581433ae6b05e24f0
+        head=8c4cc839f3643f7e608015f38e10bac53c788506
     steps:
       - uses: actions/checkout@v4
         with:
