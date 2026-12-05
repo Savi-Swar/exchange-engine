@@ -63,6 +63,7 @@ class OrderBook {
         replace(m, out);
         break;
       case MsgKind::Status:
+        status(m, out);
         break;
     }
   }
