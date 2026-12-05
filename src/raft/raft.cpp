@@ -45,6 +45,51 @@ void Node::reset_election_timer() {
   election_timeout_ = cfg_.election_timeout_min + static_cast<uint32_t>(rng() % span);
 }
 
+// The current pass, or the second-widest of the last 32, whichever is wider. The
+// current pass counts in full: a stall is the only evidence of a late host while
+// it is being fed. Afterwards one outlier does not stretch the next 32 passes;
+// two or more (a host that is late repeatedly) do.
+uint32_t Node::observed_gap() const {
+  uint32_t first = 0, second = 0;
+  for (uint32_t x : pass_gaps_) {
+    if (x > first) {
+      second = first;
+      first = x;
+    } else if (x > second) {
+      second = x;
+    }
+  }
+  const uint32_t current = pass_gaps_[(pass_pos_ + pass_gaps_.size() - 1) % pass_gaps_.size()];
+  return std::max(current, second);
+}
+
+uint32_t Node::effective_timeout() const {
+  const uint64_t two_g = 2ull * observed_gap();
+  if (!cfg_.adaptive_timeout || two_g <= cfg_.election_timeout_min) return election_timeout_;
+  // Scale the drawn timeout, so the spread between replicas scales with it.
+  const uint64_t scaled = static_cast<uint64_t>(election_timeout_) * two_g / cfg_.election_timeout_min;
+  return static_cast<uint32_t>(std::min<uint64_t>(scaled, std::max(cfg_.adaptive_cap, election_timeout_)));
+}
+
+uint32_t Node::alive_window() const {
+  if (!cfg_.adaptive_timeout) return cfg_.election_timeout_min;
+  return std::max(cfg_.election_timeout_min, std::min(2 * observed_gap(), cfg_.adaptive_cap));
+}
+
+void Node::advance(uint32_t ticks) {
+  if (ticks == 0) return;
+  pass_gaps_[pass_pos_++ % pass_gaps_.size()] = ticks;
+  if (role_ == Role::Leader) {
+    if (ticks > 1) {
+      broadcast_heartbeat();
+    } else {
+      tick();
+    }
+    return;
+  }
+  for (uint32_t i = 0; i < ticks; ++i) tick();
+}
+
 void Node::become_follower(Term t, std::optional<NodeId> leader) {
   if (t > ps_.current_term) {
     ps_.current_term = t;
@@ -119,7 +164,7 @@ void Node::tick() {
     if (++ticks_since_heartbeat_ >= cfg_.heartbeat_interval) broadcast_heartbeat();
     return;
   }
-  if (++ticks_since_heard_ >= election_timeout_) {
+  if (++ticks_since_heard_ >= effective_timeout()) {
     // A candidate whose election failed goes back through pre-vote too, so a
     // candidate cut off mid-election cannot keep inflating its term.
     if (cfg_.pre_vote) {
@@ -195,7 +240,7 @@ void Node::handle_vote_request(const Message& m, bool pre) {
     // heard from one within the minimum election timeout. Nothing changes.
     const bool leader_alive =
         role_ == Role::Leader ||
-        (leader_.has_value() && ticks_since_heard_ < cfg_.election_timeout_min);
+        (leader_.has_value() && ticks_since_heard_ < alive_window());
     r.ok = m.term > ps_.current_term && up_to_date && !leader_alive;
     if (r.ok) r.term = m.term;  // echo the proposed term so the sender can match it
   } else {

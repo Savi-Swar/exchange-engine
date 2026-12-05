@@ -31,6 +31,7 @@
 #include <cstdlib>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -557,6 +558,26 @@ class Service final : public xv1::Exchange::Service {
     resp->set_client_tag(req.client_tag());
     if (args_.echo) return grpc::Status::OK;  // transport-cost reference: no lock, no engine, no log
     Message m = to_message(req);
+    // Test hook: a new order or replace of this qty (and, with ..._CANCELS=1, every
+    // cancel) is applied this many ms late, after a client deadline shorter than that
+    // has passed (the gateway's ambiguous-outcome tests). Read once at startup and inert
+    // unless set; never set them on a server that takes real flow, since every matching
+    // order would be delayed.
+    static const long test_delay_ms = [] {
+      const char* v = std::getenv("EXCHANGE_TEST_SUBMIT_DELAY_MS");
+      return v ? std::atol(v) : 0L;
+    }();
+    static const long test_delay_qty = [] {
+      const char* v = std::getenv("EXCHANGE_TEST_SUBMIT_DELAY_QTY");
+      return v ? std::atol(v) : 0L;
+    }();
+    static const bool test_delay_cancels = [] {
+      const char* v = std::getenv("EXCHANGE_TEST_SUBMIT_DELAY_CANCELS");
+      return v && std::string_view(v) == "1";
+    }();
+    if (test_delay_ms > 0 && (((m.kind == MsgKind::New || m.kind == MsgKind::Replace) && m.qty == test_delay_qty) ||
+                              (m.kind == MsgKind::Cancel && test_delay_cancels)))
+      std::this_thread::sleep_for(std::chrono::milliseconds(test_delay_ms));
     if (host_) {
       std::vector<Event> events;
       std::string leader;

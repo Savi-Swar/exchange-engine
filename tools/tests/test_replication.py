@@ -65,7 +65,7 @@ class Cluster:
                 str(i),
                 *self.extra,
             ],
-            stderr=subprocess.DEVNULL,
+            stderr=(d / "stderr.log").open("ab"),  # kept for failure messages (tail)
         )
 
     def info(self, i: int):
@@ -82,7 +82,7 @@ class Cluster:
             if len(ls) == 1:
                 return ls[0]
             time.sleep(0.01)
-        raise AssertionError("no single leader")
+        raise AssertionError(f"no single leader\n{self.diagnose()}")
 
     def kill(self, i: int) -> None:
         self.procs[i].send_signal(signal.SIGKILL)
@@ -105,7 +105,22 @@ class Cluster:
                 time.sleep(0.3)  # log flush interval
                 return
             time.sleep(0.02)
-        raise AssertionError("replicas did not converge")
+        infos = [self.info(i) for i in range(self.n)]
+        state = [None if x is None else (x.role, x.commit_index, x.snapshot_index) for x in infos]
+        raise AssertionError(
+            f"replicas did not converge: (role, commit, snapshot) {state}\n{self.diagnose()}"
+        )
+
+    def diagnose(self) -> str:
+        """Each replica's exit status (None = running) and the end of its stderr."""
+        out = []
+        for i in range(self.n):
+            p = self.procs[i]
+            rc = "stopped by the test" if p is None else p.poll()
+            f = self.root / f"r{i}" / "stderr.log"
+            tail = f.read_text(errors="replace").splitlines()[-4:] if f.exists() else []
+            out.append(f"r{i}: exit {rc}; stderr tail {tail}")
+        return "\n".join(out)
 
     def logs(self, name: str) -> list[bytes]:
         return [(self.root / f"r{i}" / name).read_bytes() for i in range(self.n)]
@@ -118,24 +133,107 @@ def submit(stub, k: int):
     ).events
 
 
-def submit_following_leader(c: Cluster, k: int, timeout: float = 3.0):
-    """What a client does: try replicas, follow the leader hint, until one accepts."""
+ACCEPTED, REJECTED, CANCELLED = 0, 1, 3  # EventType
+UNKNOWN_ORDER, DUPLICATE_ORDER = 1, 2  # RejectReason
+
+
+def not_leader_hint(e: grpc.RpcError) -> str | None:
+    """The leader hint of a follower's not-leader answer ("" if it knows none), or
+    None if the error is not one. The server attaches `leader` to every not-leader
+    UNAVAILABLE, so a request answered that way was almost always not entered. An
+    UNAVAILABLE without it is the transport: refused before sending (safe), or
+    dropped mid-request, when the request may have been applied. A client cannot
+    tell those two apart, so it must treat both as maybe applied.
+
+    Residual, not handled: a former leader that proposed the request, fell far
+    behind and then installed a snapshot past the proposal's index answers
+    not-leader with a hint (replica.h, the pending proposals at or below the
+    image), though a new leader may have committed and applied the entry. A
+    retry would then see DuplicateOrder or UnknownOrder and fail the test. It
+    needs a leader to lose its seat and a whole snapshot interval while one
+    request waits, so it is not modelled. (An entry a new leader commits that
+    reaches the old leader as a log entry answers applied, so that path is
+    fine.)"""
+    if e.code() != grpc.StatusCode.UNAVAILABLE:
+        return None
+    md = dict(e.trailing_metadata() or ())
+    return md.get("leader")
+
+
+def submit_following_leader(c: Cluster, k: int, timeout: float = 5.0, trace: list | None = None):
+    """What a client does: try replicas, follow the leader hint, until one answers.
+
+    A Submit that timed out, or whose connection failed, may still have been
+    applied. The retry reuses the id, so if the first attempt landed the retry is
+    Rejected(DuplicateOrder): these orders never cross, so the first attempt's order
+    is resting and its Accepted stands. The retry is then reported as accepted
+    (events None), and the input log holds the id twice: count Accepted events, not
+    input records, when checking for doubles.
+    `trace` collects (replica, status, seconds) per failed attempt for the assertion
+    message."""
     end = time.time() + timeout
-    i = 0
+    i, maybe_applied = 0, False
     while time.time() < end:
+        t = time.time()
         try:
-            return i, submit(c.stubs[i], k)
+            ev = submit(c.stubs[i], k)
         except grpc.RpcError as e:
-            hint = ""
-            if e.code() == grpc.StatusCode.UNAVAILABLE:
-                hint = dict(e.trailing_metadata()).get("leader", "")
+            if trace is not None:
+                trace.append((i, e.code().name, round(time.time() - t, 3)))
+            hint = not_leader_hint(e)
+            if hint is None:  # timed out, or the connection failed: it may have landed
+                maybe_applied = True
             i = (
                 c.addrs.index(hint)
                 if hint in c.addrs and c.addrs.index(hint) != i
                 else (i + 1) % c.n
             )
             time.sleep(0.005)
-    raise AssertionError("no replica accepted the order within the timeout")
+            continue
+        if maybe_applied and ev[0].type == REJECTED and ev[0].aux == DUPLICATE_ORDER:
+            return i, None
+        return i, ev
+    raise AssertionError(f"no replica accepted order {k} within {timeout}s: {trace}")
+
+
+def accepted_counts(events: bytes, event_type: int = ACCEPTED) -> dict[int, int]:
+    """Events of one type (Accepted by default) per order id in an events.bin
+    (48-byte Event records)."""
+    n: dict[int, int] = {}
+    for o in range(0, len(events), 48):
+        if events[o] == event_type:
+            k = int.from_bytes(events[o + 16 : o + 24], "little")
+            n[k] = n.get(k, 0) + 1
+    return n
+
+
+def call_following_leader(c: Cluster, req, timeout: float = 5.0):
+    """A cancel sent to whichever replica leads, retried only on UNAVAILABLE.
+
+    A not-leader answer means the cancel was not entered, so the retry is safe. A
+    connection failure may have applied it; the retry is then Rejected(UnknownOrder)
+    and this returns None, and the caller checks the event log for exactly one
+    Cancelled. DEADLINE_EXCEEDED is raised, not retried: a cancel that timed out may
+    have applied, and the test would rather fail on a failover slower than the 1 s
+    deadline than guess. Waiting out the first election (c.leader()) before the
+    cancels keeps that to a real stall."""
+    end = time.time() + timeout
+    i, maybe_applied = c.leader(), False
+    while True:
+        try:
+            ev = c.stubs[i].Submit(req, timeout=1.0).events
+        except grpc.RpcError as e:
+            hint = not_leader_hint(e)
+            if e.code() != grpc.StatusCode.UNAVAILABLE or time.time() > end:
+                raise
+            if hint is None:
+                maybe_applied = True
+            i = c.addrs.index(hint) if hint in c.addrs else (i + 1) % c.n
+            time.sleep(0.005)
+            continue
+        if maybe_applied and ev[0].type == REJECTED and ev[0].aux == UNKNOWN_ORDER:
+            return None
+        return ev
 
 
 def test_replicated_shard_survives_leader_kill(tmp_path):
@@ -158,24 +256,27 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
                 time.sleep(0.05)
         assert hint == c.addrs[leader]
 
+        # Leadership can move on a loaded machine (CI); follow it, as a client would.
         acked = []
         for k in range(1, 201):
-            ev = submit(c.stubs[leader], k)
-            assert ev[0].type == 0
+            _, ev = submit_following_leader(c, k)
+            assert ev is None or ev[0].type == ACCEPTED, ev
             acked.append(k)
         c.wait_converged()
         assert len(set(c.logs("input.bin"))) == 1 and len(set(c.logs("events.bin"))) == 1
+        leader = c.leader()  # the replica to kill is whichever leads now
 
         c.kill(leader)
         t0 = time.time()
-        new_leader, _ = submit_following_leader(c, 1001)
+        trace: list = []
+        new_leader, _ = submit_following_leader(c, 1001, trace=trace)
         first_ok = time.time() - t0
         acked.append(1001)
         assert new_leader != leader
-        assert first_ok < 2.0, f"failover took {first_ok:.3f}s"
+        assert first_ok < 2.0, f"failover took {first_ok:.3f}s; failed attempts {trace}"
         for k in range(1002, 1200):
             _, ev = submit_following_leader(c, k)
-            assert ev[0].type == 0
+            assert ev is None or ev[0].type == ACCEPTED, ev
             acked.append(k)
 
         c.start(leader)  # restart the killed replica: must catch up from its Raft log + leader
@@ -193,7 +294,9 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
             for o in range(0, len(inputs[0]), 48)
         ]
         assert set(acked) <= set(ids), "an acknowledged order is missing from the log"
-        assert len(ids) == len(set(ids))
+        accepted = accepted_counts(events[0])
+        assert all(accepted.get(k) == 1 for k in acked), "an order missing or applied twice"
+        assert max(accepted.values()) == 1
         if REPLAY.is_file():
             out = tmp_path / "re.bin"
             subprocess.run(
@@ -234,7 +337,7 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
             c.start(follower)
             for k in range(100 * (round_ + 1), 100 * (round_ + 1) + 20):
                 _, ev = submit_following_leader(c, k)
-                assert ev[0].type == 0
+                assert ev is None or ev[0].type == ACCEPTED, ev
             c.wait_converged()
             infos = [c.info(i) for i in range(3)]
             assert all(x is not None for x in infos)
@@ -255,11 +358,11 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
     for i in range(3):
         c.start(i)
     try:
-        leader = c.leader()
-        follower = (leader + 1) % 3
+        c.leader()  # wait out the first election
         for k in range(1, 41):
-            submit(c.stubs[leader], k)
+            submit_following_leader(c, k)
         c.wait_converged()
+        follower = (c.leader() + 1) % 3
         c.kill(follower)
         log = tmp_path / f"r{follower}" / "raft.log"
         with log.open("ab") as f:  # a record header promising 64 bytes, then 5
@@ -289,11 +392,12 @@ def test_corrupt_raft_log_refuses_to_start(tmp_path):
     for i in range(3):
         c.start(i)
     try:
+        c.leader()  # wait out the first election
+        for k in range(1, 31):
+            submit_following_leader(c, k)
+        c.wait_converged()
         leader = c.leader()
         follower = (leader + 1) % 3
-        for k in range(1, 31):
-            submit(c.stubs[leader], k)
-        c.wait_converged()
         c.kill(follower)
         log = tmp_path / f"r{follower}" / "raft.log"
         data = bytearray(log.read_bytes())
@@ -305,7 +409,7 @@ def test_corrupt_raft_log_refuses_to_start(tmp_path):
         c.procs[follower] = None
         for k in range(100, 120):
             _, ev = submit_following_leader(c, k)
-            assert ev[0].type == 0
+            assert ev is None or ev[0].type == ACCEPTED, ev
     finally:
         c.stop()
 
@@ -327,12 +431,15 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     for i in range(3):
         c.start(i)
     try:
-        leader = c.leader()
+        c.leader()  # wait out the first election
         # symbol k % 2 with side k % 2: buys rest on symbol 0, sells on symbol 1,
         # so the books (and the image) grow; cancels below exercise the restored ids.
+        # Leadership can move on a loaded machine (CI run 47419423000 failed here
+        # with "not leader"); follow it, as a client would.
         for k in range(1, 201):
-            submit(c.stubs[leader], k)
+            submit_following_leader(c, k)
         c.wait_converged()
+        leader = c.leader()
         infos = [c.info(i) for i in range(3)]
         assert all(x.snapshots_taken >= 1 and x.snapshot_index > 0 for x in infos), infos
         follower = (leader + 1) % 3
@@ -347,12 +454,9 @@ def test_snapshots_compact_install_and_restore(tmp_path):
         assert c.info(follower).snapshots_installed >= 1
         # Cancels of orders placed before the image: the restored books know them.
         for k in range(1, 41):
-            ev = (
-                c.stubs[c.leader()]
-                .Submit(pb.OrderRequest(kind=1, symbol=k % 2, order_id=k, account=1), timeout=1.0)
-                .events
-            )
-            assert ev[0].type == 3, f"cancel {k}: {ev}"  # Cancelled
+            cancel = pb.OrderRequest(kind=1, symbol=k % 2, order_id=k, account=1)
+            ev = call_following_leader(c, cancel)
+            assert ev is None or ev[0].type == CANCELLED, f"cancel {k}: {ev}"
         for k in range(401, 451):
             submit_following_leader(c, k)
         c.wait_converged()
@@ -367,6 +471,8 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     assert len(full) == 2 and inputs[full[0]] == inputs[full[1]]
     assert events[full[0]] == events[full[1]]
     ref_in, ref_ev = inputs[full[0]], events[full[0]]
+    cancelled = accepted_counts(ref_ev, CANCELLED)
+    assert all(cancelled.get(k) == 1 for k in range(1, 41)), cancelled
     bm, be = bases[follower]
     assert ref_in[bm * 48 :] == inputs[follower]
     assert ref_ev[be * 48 :] == events[follower]
@@ -412,11 +518,11 @@ def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path):
     for i in range(3):
         c.start(i)
     try:
-        leader = c.leader()
+        c.leader()  # wait out the first election
         for k in range(1, 121):
-            submit(c.stubs[leader], k)
+            submit_following_leader(c, k)
         c.wait_converged()
-        follower = (leader + 1) % 3
+        follower = (c.leader() + 1) % 3
         c.kill(follower)
         for k in range(121, 241):
             submit_following_leader(c, k)

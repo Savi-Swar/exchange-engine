@@ -103,6 +103,7 @@ def test_every_message_sent_once_and_acknowledged(result):
     assert r["rtt"]["count"] == N and r["response_time"]["count"] == N
 
 
+@pytest.mark.timing
 def test_rtt_is_service_time(result):
     r, _ = result
     ms = 1e6

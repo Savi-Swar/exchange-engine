@@ -131,7 +131,7 @@ jobs:
           EXCHANGE_BUILD: ${{ github.workspace }}/build
         run: |
           uv sync --frozen
-          uv run pytest -q tests/test_fix_cert.py tests/test_fix_gateway_shutdown.py tests/test_fix_gateway_fill_order.py tests/test_fix_gateway_fairness.py tests/test_fix_gateway_throttle.py tests/test_exec_stream.py tests/test_replication.py tests/test_risk.py tests/test_md_ws.py tests/test_loadgen.py
+          uv run pytest -q tests/test_fix_cert.py tests/test_fix_gateway_shutdown.py tests/test_fix_gateway_fill_order.py tests/test_fix_gateway_fairness.py tests/test_fix_gateway_throttle.py tests/test_fix_gateway_ambiguous.py tests/test_exec_stream.py tests/test_replication.py tests/test_risk.py tests/test_md_ws.py tests/test_loadgen.py
           cd ../sdk/python && uv sync --frozen
           uv run compete --build ../../build --shards 2 --symbols 4 --bots 6 --seconds 5 --out /tmp/compete.json
           python3 -c "import json; d=json.load(open('/tmp/compete.json')); assert d['logs_replayed_identically'] and not d['md_dropped'] and d['trades'] > 0 and not d['self_report_mismatches'] and not d['fill_mismatches'] and d['drop_copy_ready'] and d['drop_copy_drained'], d"

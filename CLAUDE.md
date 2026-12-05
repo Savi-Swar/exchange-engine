@@ -35,7 +35,7 @@ cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   
 ./build/src/server/md_ws_gateway --port 8080 --targets 127.0.0.1:50051 --symbols 4   # external feed: ws://host:8080/?symbols=0,1 (JSON frames)
 cd tools && uv run pytest -q tests/test_md_ws.py                                     # snapshot then deltas, two clients == gRPC stream
 # FIX 4.4 gateway in front of the shards; certification suite drives it with simplefix
-./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4 [--max-msg-rate 1000 --msg-burst 200 --max-cancel-rate 5000 --cancel-burst 1000 --max-out-bytes 16777216]
+./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4 [--max-msg-rate 1000 --msg-burst 200 --max-cancel-rate 5000 --cancel-burst 1000 --max-out-bytes 16777216 --submit-deadline-ms 2000]
 cd tools && uv run pytest -q tests/test_fix_cert.py       # 26 session + order scenarios, needs the gRPC build
 # SDKs and bots: Python SDK (sdk/python), C++ SDK header (sdk/cpp), competition harness
 cd sdk/python && uv sync && uv run pytest -q                 # book, leaderboard, bots vs fake venue
@@ -144,6 +144,13 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   BusinessMessageReject 35=j when exceeded) and drops a session whose unread
   replies pass `--max-out-bytes`; a test that pipelines on purpose passes
   `--max-msg-rate 0`.
+  A new order whose `Submit` times out (`--submit-deadline-ms`) gets PendingNew
+  (150=A) and its outcome from the drop copy (`watch_`/`pending_`); never turn
+  that back into a reject, and never retry with the same engine id (the
+  engine's duplicate check covers resting orders only). A timed-out cancel or
+  replace is PendingCancel/PendingReplace (150=6/E), resolved from the drop
+  copy through `watch_x_`/`pending_x_` with a stored copy of the request; a
+  second cancel/replace of that order meanwhile gets 102=3.
 - The server's `route_executions` tracks order ownership from the message/event
   stream (`own_` per symbol); fills on resting orders reach their owner only
   through `SubscribeExecutions`. Submit responses only carry the caller's events.

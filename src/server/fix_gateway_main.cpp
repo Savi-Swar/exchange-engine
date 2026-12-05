@@ -52,6 +52,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "exchange.grpc.pb.h"
@@ -89,13 +90,16 @@ struct Args {
   // A session whose unread replies exceed this is disconnected (a client that sends
   // and never reads would otherwise grow the gateway's memory without bound).
   size_t max_out_bytes = 16u << 20;
+  // Deadline on each Submit to a shard. A Submit that runs out of it may still have
+  // been applied (a slow shard, or a replicated entry committed after the deadline).
+  int64_t submit_deadline_ms = 2000;
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: fix_gateway --port P --targets h:p[,h:p...] --symbols N [--comp-id ID] "
                "[--gateway-id G] [--max-msg-rate PER_S (0 = off)] [--msg-burst N] [--max-cancel-rate PER_S (0 = off)] "
-               "[--cancel-burst N] [--max-out-bytes B]\n");
+               "[--cancel-burst N] [--max-out-bytes B] [--submit-deadline-ms MS]\n");
   std::exit(2);
 }
 
@@ -145,14 +149,18 @@ Args parse_args(int argc, char** argv) {
       a.max_cancel_rate = limit_arg("--max-cancel-rate", next());
     else if (s == "--cancel-burst")
       a.cancel_burst = limit_arg("--cancel-burst", next());
+    else if (s == "--submit-deadline-ms")
+      a.submit_deadline_ms = static_cast<int64_t>(limit_arg("--submit-deadline-ms", next()));
     else if (s == "--max-out-bytes")
       a.max_out_bytes = static_cast<size_t>(limit_arg("--max-out-bytes", next()));
     else
       usage();
   }
   if (a.targets.empty() || a.symbols == 0 || a.gateway_id > 0xFF) usage();
-  if (a.msg_burst < 1 || a.cancel_burst < 1 || a.max_out_bytes == 0) {
-    std::fprintf(stderr, "fix_gateway: --msg-burst and --cancel-burst must be >= 1, --max-out-bytes > 0\n");
+  if (a.msg_burst < 1 || a.cancel_burst < 1 || a.max_out_bytes == 0 || a.submit_deadline_ms < 1) {
+    std::fprintf(stderr,
+                 "fix_gateway: --msg-burst and --cancel-burst must be >= 1, --max-out-bytes and "
+                 "--submit-deadline-ms > 0\n");
     std::exit(2);
   }
   return a;
@@ -256,6 +264,9 @@ struct Conn {
   std::string wbuf;
   AccountId account = 0;
   std::unordered_map<std::string, OrderId> cl_to_id;
+  // Every ClOrdID this session has sent on a new order or replace, live or not: a
+  // resend of one (say after a PendingNew) is a duplicate, never a second order.
+  std::unordered_set<std::string> used_cl;
   bool closing = false;
   Bucket orders;   // new orders, replaces, other application messages
   Bucket cancels;  // cancels only
@@ -365,14 +376,30 @@ class Gateway {
     for (auto& t : readers_) t.join();
     std::printf("{\"sessions_total\": %llu, \"orders\": %llu, \"exec_reports\": %llu, \"cancel_rejects\": %llu, "
                 "\"rpc_errors\": %llu, \"drop_copy_fills\": %llu, \"drop_copy_reconnects\": %llu, "
-                "\"drop_copy_sync_timeouts\": %llu, \"throttle_rejects\": %llu, \"slow_consumer_closes\": %llu}\n",
+                "\"drop_copy_sync_timeouts\": %llu, \"throttle_rejects\": %llu, \"slow_consumer_closes\": %llu, "
+                "\"ambiguous_submits\": %llu, \"pending_resolved\": %llu, \"pending_unresolved\": %llu, "
+                "\"pending_dropped\": %llu, \"pending_refusals\": %llu, \"ambiguous_cancels\": %llu, \"ambiguous_replaces\": %llu, "
+                "\"pending_x_resolved\": %llu, \"pending_x_too_late\": %llu, \"pending_x_unresolved\": %llu, "
+                "\"pending_x_refusals\": %llu}\n",
                 static_cast<unsigned long long>(sessions_total_), static_cast<unsigned long long>(orders_total_),
                 static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(cancel_rejects_),
                 static_cast<unsigned long long>(rpc_errors_), static_cast<unsigned long long>(drop_copy_fills_),
                 static_cast<unsigned long long>(drop_copy_reconnects_.load()),
                 static_cast<unsigned long long>(drop_copy_sync_timeouts_),
                 static_cast<unsigned long long>(throttle_rejects_),
-                static_cast<unsigned long long>(slow_consumer_closes_));
+                static_cast<unsigned long long>(slow_consumer_closes_),
+                static_cast<unsigned long long>(ambiguous_submits_),
+                static_cast<unsigned long long>(pending_resolved_),
+                static_cast<unsigned long long>(std::count_if(pending_.begin(), pending_.end(),
+                                                              [](const auto& p) { return !p.second.seen; })),
+                static_cast<unsigned long long>(pending_dropped_),
+                static_cast<unsigned long long>(pending_refusals_),
+                static_cast<unsigned long long>(ambiguous_cancels_),
+                static_cast<unsigned long long>(ambiguous_replaces_),
+                static_cast<unsigned long long>(pending_x_resolved_),
+                static_cast<unsigned long long>(pending_x_too_late_),
+                static_cast<unsigned long long>(pending_x_.size()),
+                static_cast<unsigned long long>(pending_x_refusals_));
     return 0;
   }
 
@@ -570,7 +597,26 @@ class Gateway {
     ++cancel_rejects_;
   }
 
-  bool submit(const Message& m, xv1::OrderResponse& resp) {
+  struct PendingReplace {
+    OrderId old_id = 0, new_id = 0;
+    std::string orig_cl;
+  };
+  // Poll thread only: cancels and replaces whose Submit ran out of its deadline, by the
+  // order they act on, with a copy of the request so the late outcome is reported as the
+  // response would have been.
+  struct PendingX {
+    MsgKind kind = MsgKind::Cancel;
+    int conn_id = 0;
+    fix::Message in;
+    PendingReplace rep;
+    bool seen = false;
+  };
+
+  enum class Sent { Ok, Failed, Unknown };
+
+  // Failed: the shard did not apply it (refused, or unreachable). Unknown: the
+  // deadline passed, and the shard may still have applied it or may yet apply it.
+  Sent submit3(const Message& m, xv1::OrderResponse& resp) {
     xv1::OrderRequest req;
     req.set_kind(static_cast<xv1::OrderRequest::Kind>(m.kind));
     req.set_side(static_cast<xv1::OrderRequest::Side>(m.side));
@@ -582,20 +628,26 @@ class Gateway {
     req.set_price(m.price);
     req.set_qty(m.qty);
     grpc::ClientContext ctx;
-    ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::seconds(2));
+    ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::milliseconds(args_.submit_deadline_ms));
     grpc::Status st = stubs_[m.symbol % stubs_.size()]->Submit(&ctx, req, &resp);
     if (!st.ok()) {
       ++rpc_errors_;
       std::fprintf(stderr, "Submit to shard %zu failed: %s\n", m.symbol % stubs_.size(), st.error_message().c_str());
-      return false;
+      return st.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED ? Sent::Unknown : Sent::Failed;
     }
-    return true;
+    return Sent::Ok;
+  }
+
+  void watch_target(OrderId id, bool on) {  // a resting order a cancel or replace is about to hit
+    std::lock_guard<std::mutex> lk(q_mu_);
+    if (on) watch_x_.insert(id);
+    else watch_x_.erase(id);
   }
 
   void on_new(Conn& c, const fix::Message& in) {
     std::string cl = std::string(in.get_or(tag::ClOrdID));
     if (cl.empty()) return reject_new(c, in, 99, "missing ClOrdID");
-    if (c.cl_to_id.count(cl)) return reject_new(c, in, 6, "duplicate ClOrdID");
+    if (c.cl_to_id.count(cl) || c.used_cl.count(cl)) return reject_new(c, in, 6, "duplicate ClOrdID");
     SymbolId sym;
     if (!parse_symbol(in.get_or(tag::Symbol), args_.symbols, sym)) return reject_new(c, in, 1, "unknown symbol");
     std::string_view side_s = in.get_or(tag::Side);
@@ -621,6 +673,7 @@ class Gateway {
                  ot[0], tif_s[0], price, *qty};
     orders_[id] = rec;
     c.cl_to_id[cl] = id;
+    c.used_cl.insert(cl);
     ++orders_total_;
 
     Message m{};
@@ -633,12 +686,61 @@ class Gateway {
     m.price = price;
     m.qty = *qty;
     xv1::OrderResponse resp;
-    if (!submit(m, resp)) {
+    {  // watched before it can reach the shard, so no event of it can slip past the reader
+      std::lock_guard<std::mutex> lk(q_mu_);
+      watch_.insert(id);
+    }
+    Sent sent = submit3(m, resp);
+    if (sent == Sent::Unknown) {
+      // The shard may have it. Never reject (the client would re-send while the order
+      // lives: two orders); answer PendingNew and resolve from the drop copy, which
+      // carries this order's Accepted/Rejected/Trade/Cancelled events like any other.
+      ++ambiguous_submits_;
+      pending_[id] = Pending{shard_of(m), false};
+      fix::Message e = er(rec, id, 'A', 'A');
+      e.set(tag::Text, "shard did not answer in time; outcome follows");
+      send(c, std::move(e));
+      return;
+    }
+    {
+      std::lock_guard<std::mutex> lk(q_mu_);
+      watch_.erase(id);  // the response is the outcome; drain_drop_copy drops any copy
+    }
+    if (sent == Sent::Failed) {
       orders_.erase(id);
       c.cl_to_id.erase(cl);
       return reject_new(c, in, 99, "shard unavailable");
     }
     dispatch(resp, MsgKind::New, &in, &c, m);
+  }
+
+  // A PendingNew order the shard may not have yet: a cancel or replace sent now could
+  // reach it first and be refused as an unknown order (which the reject path reports
+  // as filled) while the order then goes live. Refuse it here instead; the client
+  // retries once the order's outcome arrives.
+  bool pending_new(OrderId id) const {
+    auto p = pending_.find(id);
+    return p != pending_.end() && !p->second.seen;
+  }
+  // The pending cancel or replace that `id` is the target of, or whose replacement it
+  // is (a replace's new id is live in orders_ before the shard has applied it).
+  const PendingX* pending_x_for(OrderId id) const {
+    if (auto px = pending_x_.find(id); px != pending_x_.end()) return &px->second;
+    if (auto r = rep_by_new_.find(id); r != rep_by_new_.end())
+      if (auto px = pending_x_.find(r->second); px != pending_x_.end()) return &px->second;
+    return nullptr;
+  }
+
+  void reject_pending(Conn& c, const fix::Message& in, char response_to, OrderId id) {
+    ++pending_refusals_;
+    cancel_reject(c, in, response_to, 99, "order is pending new; retry after its outcome", std::to_string(id), 'A');
+  }
+
+  // 102=3 (FIX: already in PendingCancel or PendingReplace), with that pending status.
+  void reject_pending_x(Conn& c, const fix::Message& in, char response_to, OrderId id, const PendingX& px) {
+    ++pending_x_refusals_;
+    cancel_reject(c, in, response_to, 3, "order is pending cancel or replace", std::to_string(id),
+                  px.kind == MsgKind::Cancel ? '6' : 'E');
   }
 
   void on_cancel(Conn& c, const fix::Message& in) {
@@ -648,12 +750,29 @@ class Gateway {
     OrderId id = it->second;
     auto rit = orders_.find(id);
     if (rit == orders_.end()) return cancel_reject(c, in, '1', 1, "unknown order");
+    if (pending_new(id)) return reject_pending(c, in, '1', id);
+    if (const PendingX* px = pending_x_for(id)) return reject_pending_x(c, in, '1', id, *px);
     Message m{};
     m.kind = MsgKind::Cancel;
     m.symbol = rit->second.symbol;
     m.order_id = id;
     xv1::OrderResponse resp;
-    if (!submit(m, resp)) return cancel_reject(c, in, '1', 99, "shard unavailable", std::to_string(id));
+    watch_target(id, true);
+    Sent sent = submit3(m, resp);
+    if (sent == Sent::Unknown) {
+      // The shard may cancel it yet: PendingCancel, and the drop copy's Cancelled (or a
+      // fill that completes the order first) gives the outcome.
+      ++ambiguous_cancels_;
+      pending_x_[id] = PendingX{MsgKind::Cancel, c.id, in, {}, false};
+      fix::Message e = er(rit->second, id, '6', '6');
+      e.put(tag::ClOrdID, in.get_or(tag::ClOrdID));
+      e.set(tag::OrigClOrdID, rit->second.cl_ord_id);
+      e.set(tag::Text, "shard did not answer in time; outcome follows");
+      send(c, std::move(e));
+      return;
+    }
+    watch_target(id, false);
+    if (sent == Sent::Failed) return cancel_reject(c, in, '1', 99, "shard unavailable", std::to_string(id));
     dispatch(resp, MsgKind::Cancel, &in, &c, m);
   }
 
@@ -662,10 +781,13 @@ class Gateway {
     std::string cl = std::string(in.get_or(tag::ClOrdID));
     auto it = c.cl_to_id.find(orig);
     if (it == c.cl_to_id.end()) return cancel_reject(c, in, '2', 1, "unknown order");
-    if (cl.empty() || c.cl_to_id.count(cl)) return cancel_reject(c, in, '2', 99, "ClOrdID missing or duplicate");
+    if (cl.empty() || c.cl_to_id.count(cl) || c.used_cl.count(cl))
+      return cancel_reject(c, in, '2', 99, "ClOrdID missing or duplicate");
     OrderId old_id = it->second;
     auto rit = orders_.find(old_id);
     if (rit == orders_.end()) return cancel_reject(c, in, '2', 1, "unknown order");
+    if (pending_new(old_id)) return reject_pending(c, in, '2', old_id);
+    if (const PendingX* px = pending_x_for(old_id)) return reject_pending_x(c, in, '2', old_id, *px);
     const OrderRec& old = rit->second;
     auto qty = in.get_int(tag::OrderQty);
     auto price = in.get_int(tag::Price);
@@ -680,6 +802,7 @@ class Gateway {
     pending_replace_ = {old_id, new_id, orig};
     orders_[new_id] = nrec;
     c.cl_to_id[cl] = new_id;
+    c.used_cl.insert(cl);
 
     Message m{};
     m.kind = MsgKind::Replace;
@@ -689,7 +812,31 @@ class Gateway {
     m.price = *price;
     m.qty = *qty;
     xv1::OrderResponse resp;
-    if (!submit(m, resp)) {
+    watch_target(old_id, true);
+    {
+      std::lock_guard<std::mutex> lk(q_mu_);
+      watch_.insert(new_id);  // its Rejected, or its trades as the aggressor once re-entered
+    }
+    Sent sent = submit3(m, resp);
+    if (sent == Sent::Unknown) {
+      // PendingReplace; the drop copy's Replaced or Rejected (or a fill that completes
+      // the old order first) gives the outcome, reported as the response would have been.
+      ++ambiguous_replaces_;
+      pending_x_[old_id] = PendingX{MsgKind::Replace, c.id, in, pending_replace_, false};
+      rep_by_new_[new_id] = old_id;
+      fix::Message e = er(orders_.at(old_id), old_id, 'E', 'E');
+      e.put(tag::ClOrdID, cl);
+      e.set(tag::OrigClOrdID, orig);
+      e.set(tag::Text, "shard did not answer in time; outcome follows");
+      send(c, std::move(e));
+      return;
+    }
+    watch_target(old_id, false);
+    {
+      std::lock_guard<std::mutex> lk(q_mu_);
+      watch_.erase(new_id);
+    }
+    if (sent == Sent::Failed) {
       orders_.erase(new_id);
       c.cl_to_id.erase(cl);
       return cancel_reject(c, in, '2', 99, "shard unavailable", std::to_string(old_id));
@@ -709,7 +856,11 @@ class Gateway {
                 const Message& req) {
     // A new order never rested before this response: nothing of it is in flight.
     sync_drop_copy(resp, shard_of(req), kind == MsgKind::New ? req.order_id : 0);
-    for (const auto& ev : resp.events()) {
+    for (const auto& ev : resp.events()) dispatch_event(ev, kind, in, c);
+  }
+
+  void dispatch_event(const xv1::Event& ev, MsgKind kind, const fix::Message* in, Conn* c) {
+    {
       auto type = static_cast<EventType>(ev.type());
       switch (type) {
         case EventType::Accepted: {
@@ -850,7 +1001,33 @@ class Gateway {
       send(*oc, std::move(e));
       if (done) oc->cl_to_id.erase(o.cl_ord_id);
     }
-    if (done) orders_.erase(it);
+    if (done) {
+      orders_.erase(it);
+      resolve_too_late(id, '2');
+    }
+  }
+
+  // A cancel or replace still pending on an order that is gone: it can no longer apply.
+  void resolve_too_late(OrderId old_id, char status) {
+    auto px = pending_x_.find(old_id);
+    if (px == pending_x_.end() || px->second.seen) return;
+    PendingX p = std::move(px->second);
+    pending_x_.erase(px);
+    ++pending_x_too_late_;
+    Conn* c = conn_by_id(p.conn_id);
+    if (c)
+      cancel_reject(*c, p.in, p.kind == MsgKind::Cancel ? '1' : '2', 0, "too late: the order is already done",
+                    std::to_string(old_id), status);
+    if (p.kind == MsgKind::Replace) drop_replacement(p, c);
+    watch_target(old_id, false);
+  }
+
+  void drop_replacement(const PendingX& p, Conn* c) {  // the replace never applied
+    orders_.erase(p.rep.new_id);
+    rep_by_new_.erase(p.rep.new_id);
+    if (c) c->cl_to_id.erase(std::string(p.in.get_or(tag::ClOrdID)));
+    std::lock_guard<std::mutex> lk(q_mu_);
+    watch_.erase(p.rep.new_id);
   }
 
   bool ours(OrderId id) const { return (id >> 48) == id_prefix(); }
@@ -891,14 +1068,13 @@ class Gateway {
               return static_cast<EventType>(e.type()) == EventType::Trade;
             }))
           std::this_thread::sleep_for(std::chrono::milliseconds(lag_ms));
-        std::vector<std::array<int64_t, 3>> fills;  // maker id, price, qty
         uint64_t max_seq = 0;
+        std::lock_guard<std::mutex> lk(q_mu_);
+        size_t before = q_.size();
         for (const auto& ev : batch.events()) {
           max_seq = std::max<uint64_t>(max_seq, ev.seq());
-          if (static_cast<EventType>(ev.type()) == EventType::Trade && ours(ev.id1()) && !ours(ev.id2()))
-            fills.push_back({static_cast<int64_t>(ev.id1()), ev.price(), ev.qty()});
+          if (maker_fill(ev) || watched(ev)) q_.push_back(ev);
         }
-        std::lock_guard<std::mutex> lk(q_mu_);
         stream_up_[shard] = 1;
         if (max_seq > last_seq_[shard]) {
           last_seq_[shard] = max_seq;
@@ -909,8 +1085,7 @@ class Gateway {
           ++subscribed_;
           q_cv_.notify_all();
         }
-        for (auto& f : fills) q_.push_back(f);
-        if (!fills.empty()) {
+        if (q_.size() != before) {
           char c = 1;
           (void)!write(wake_fd_, &c, 1);
         }
@@ -930,22 +1105,137 @@ class Gateway {
     }
   }
 
+  // A fill on a resting order of ours by someone else's aggressor.
+  bool maker_fill(const xv1::Event& ev) const {
+    return static_cast<EventType>(ev.type()) == EventType::Trade && ours(ev.id1()) && !ours(ev.id2());
+  }
+
+  // An event of a new order's own processing whose Submit outcome is (or may become)
+  // unknown: its Accepted/Rejected, its trades as the aggressor, its IOC or market
+  // remainder cancelled. Later events of a resting order (fills as maker, a user
+  // cancel, a replace) never match, so they are not reported twice. Caller holds q_mu_.
+  // Also the Cancelled/Replaced of a resting order a cancel or replace is aimed at
+  // (`watch_x_`); a replace's Rejected and re-entry trades carry its new id (`watch_`).
+  bool watched(const xv1::Event& ev) const {
+    if (watch_.empty() && watch_x_.empty()) return false;
+    switch (static_cast<EventType>(ev.type())) {
+      case EventType::Accepted:
+      case EventType::Rejected:
+        return watch_.count(ev.id1()) > 0;
+      case EventType::Trade:
+        return watch_.count(ev.id2()) > 0;
+      case EventType::Cancelled: {
+        auto r = static_cast<CancelReason>(ev.aux());
+        if ((r == CancelReason::Ioc || r == CancelReason::MarketRemainder) && watch_.count(ev.id1()) > 0) return true;
+        return watch_x_.count(ev.id1()) > 0;
+      }
+      case EventType::Replaced:
+        return watch_x_.count(ev.id1()) > 0;
+      default:
+        return false;
+    }
+  }
+
   void drain_drop_copy() {
-    std::deque<std::array<int64_t, 3>> q;
+    std::deque<xv1::Event> q;
     {
       std::lock_guard<std::mutex> lk(q_mu_);
       q.swap(q_);
     }
-    for (auto& [id, price, qty] : q) {
-      ++drop_copy_fills_;
-      report_fill(static_cast<OrderId>(id), price, qty);
+    for (const auto& ev : q) {
+      if (maker_fill(ev)) {
+        ++drop_copy_fills_;
+        report_fill(ev.id1(), ev.price(), ev.qty());
+        continue;
+      }
+      auto type = static_cast<EventType>(ev.type());
+      if (resolve_target(ev, type)) continue;
+      if (type == EventType::Replaced) continue;  // its replace answered: the response had it
+      if (type == EventType::Cancelled) {
+        auto r = static_cast<CancelReason>(ev.aux());
+        if (r != CancelReason::Ioc && r != CancelReason::MarketRemainder) continue;  // ditto, a cancel
+      }
+      // An order whose Submit answered: the response already carried this event.
+      OrderId x = type == EventType::Trade ? ev.id2() : ev.id1();
+      auto pit = pending_.find(x);
+      if (pit == pending_.end()) continue;
+      if (!pit->second.seen) {
+        pit->second.seen = true;
+        ++pending_resolved_;
+      }
+      dispatch_event(ev, MsgKind::New, nullptr, nullptr);
+    }
+    // Stop watching orders that are gone (filled, cancelled, rejected, session closed).
+    // A resting one stays watched; none of its later events match `watched`.
+    for (auto it = pending_.begin(); it != pending_.end();) {
+      if (orders_.count(it->first)) {
+        ++it;
+        continue;
+      }
+      if (!it->second.seen) ++pending_dropped_;  // its session went away first
+      {
+        std::lock_guard<std::mutex> lk(q_mu_);
+        watch_.erase(it->first);
+      }
+      it = pending_.erase(it);
+    }
+    // A pending cancel/replace whose order went away other than by a fill (a fill
+    // resolves it in report_fill): cancelled by the venue, or its session closed.
+    for (auto it = pending_x_.begin(); it != pending_x_.end();) {
+      OrderId old_id = it->first;
+      ++it;
+      if (!orders_.count(old_id)) resolve_too_late(old_id, '4');
+    }
+    // A replaced order that rests (or is gone) no longer needs its re-entry watched.
+    for (auto it = rep_by_new_.begin(); it != rep_by_new_.end();) {
+      if (pending_x_.count(it->second) || orders_.count(it->first)) {
+        ++it;
+        continue;
+      }
+      {
+        std::lock_guard<std::mutex> lk(q_mu_);
+        watch_.erase(it->first);
+      }
+      it = rep_by_new_.erase(it);
     }
   }
 
-  struct PendingReplace {
-    OrderId old_id = 0, new_id = 0;
-    std::string orig_cl;
-  } pending_replace_;
+  // The outcome of a cancel or replace whose Submit timed out: its target's Cancelled
+  // or Replaced, the replace's Rejected, or the replacement's trades as the aggressor.
+  // Reported exactly as the Submit response would have been. False: not one of ours.
+  bool resolve_target(const xv1::Event& ev, EventType type) {
+    if (pending_x_.empty() && rep_by_new_.empty()) return false;
+    OrderId old_id = 0;
+    if (type == EventType::Cancelled || type == EventType::Replaced) {
+      old_id = ev.id1();
+    } else if (type == EventType::Rejected || type == EventType::Trade) {
+      auto r = rep_by_new_.find(type == EventType::Trade ? ev.id2() : ev.id1());
+      if (r == rep_by_new_.end()) return false;
+      if (type == EventType::Trade) {  // the re-entered order crossed: report both sides
+        dispatch_event(ev, MsgKind::Replace, nullptr, nullptr);
+        return true;
+      }
+      old_id = r->second;
+    }
+    auto px = pending_x_.find(old_id);
+    if (px == pending_x_.end() || px->second.seen) return false;
+    px->second.seen = true;
+    PendingX p = std::move(px->second);
+    // The venue cancelled the old order first (self-trade): the replace cannot apply.
+    const bool too_late = p.kind == MsgKind::Replace && type == EventType::Cancelled;
+    ++(too_late ? pending_x_too_late_ : pending_x_resolved_);
+    pending_x_.erase(px);
+    watch_target(old_id, false);
+    Conn* c = conn_by_id(p.conn_id);
+    pending_replace_ = p.rep;
+    dispatch_event(ev, p.kind, &p.in, c);
+    if (too_late && c)
+      cancel_reject(*c, p.in, '2', 0, "too late: the order is already done", std::to_string(old_id), '4');
+    if (p.kind == MsgKind::Replace && type != EventType::Replaced) drop_replacement(p, c);
+    return true;
+  }
+
+  PendingReplace pending_replace_;
 
   Args args_;
   std::vector<std::unique_ptr<xv1::Exchange::Stub>> stubs_;
@@ -962,7 +1252,21 @@ class Gateway {
   std::vector<grpc::ClientContext*> reader_ctx_;
   std::mutex q_mu_;
   std::condition_variable q_cv_;
-  std::deque<std::array<int64_t, 3>> q_;
+  std::deque<xv1::Event> q_;               // maker fills and watched events, in stream order
+  std::unordered_set<OrderId> watch_;      // new orders whose drop-copy events we keep
+  // Poll thread only: new orders whose Submit ran out of its deadline.
+  struct Pending {
+    size_t shard = 0;
+    bool seen = false;  // the drop copy has delivered one of its events
+  };
+  std::unordered_map<OrderId, Pending> pending_;
+  uint64_t ambiguous_submits_ = 0, pending_resolved_ = 0, pending_dropped_ = 0, pending_refusals_ = 0;
+  std::unordered_set<OrderId> watch_x_;  // under q_mu_: resting orders a cancel/replace is aimed at
+  // Poll thread only: by the order a timed-out cancel/replace acts on (PendingX above).
+  std::unordered_map<OrderId, PendingX> pending_x_;
+  std::unordered_map<OrderId, OrderId> rep_by_new_;  // replacement id -> the order it replaces
+  uint64_t ambiguous_cancels_ = 0, ambiguous_replaces_ = 0, pending_x_resolved_ = 0, pending_x_too_late_ = 0,
+           pending_x_refusals_ = 0;
   size_t subscribed_ = 0;
   int wake_fd_ = -1;
   std::atomic<bool> stop_readers_{false};

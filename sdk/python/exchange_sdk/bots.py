@@ -21,6 +21,8 @@ import threading
 import time
 from dataclasses import dataclass, field
 
+import grpc
+
 from exchange_sdk.book import L2Book
 from exchange_sdk.client import (
     ACCEPTED,
@@ -36,6 +38,7 @@ from exchange_sdk.client import (
     ExchangeClient,
     Heartbeat,
 )
+from exchange_sdk.wire import R_DUPLICATE
 
 
 @dataclass(slots=True)
@@ -67,11 +70,15 @@ class Account:
     _closed: dict[int, tuple[int, int]] = field(default_factory=dict, repr=False)
     _successor: dict[int, int] = field(default_factory=dict, repr=False)  # replaced -> new id
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
+    # New orders whose Submit failed with the outcome unknown (a deadline): order_id ->
+    # when. They stay open; the drop copy's Accepted or Rejected settles them.
+    _pending: dict[int, float] = field(default_factory=dict, repr=False)
     fills: int = 0
     volume: int = 0
     sent: int = 0
     rejects: int = 0
     accepted: int = 0  # New orders the venue accepted (a Replace is REPLACED, not this)
+    unresolved: int = 0  # pending orders no drop-copy event settled in time
 
     def apply(self, e: Event) -> bool:
         """Apply one event; returns False if it was a duplicate (seen via both paths).
@@ -86,11 +93,20 @@ class Account:
             if key in self.seen:
                 return False
             self.seen.add(key)
+            self._pending.pop(e.id1, None)
+            if e.type == TRADE:
+                self._pending.pop(e.id2, None)
             if e.type == ACCEPTED:
                 self.accepted += 1
             elif e.type == REJECTED:
                 self.rejects += 1
-                self._close(e.id1)
+                # A reject names the message's order_id: a New's id, a cancel's target
+                # (UnknownOrder: not resting, so closing it is right) or a replace's NEW
+                # id, never the order it would replace, which stays open.
+                # A DuplicateOrder for an id this account holds open rejects a retry,
+                # not the order: the first attempt placed it and it is still resting.
+                if not (e.aux == R_DUPLICATE and e.id1 in self.open_orders):
+                    self._close(e.id1)
             elif e.type == TRADE:
                 for oid in (e.id1, e.id2):
                     o = self.open_orders.get(oid)
@@ -122,6 +138,31 @@ class Account:
                         e.id2, o.symbol, o.side, e.price, e.qty, o.filled
                     )
             return True
+
+    def mark_pending(self, oid: int, now: float) -> None:
+        with self._lock:
+            if oid in self.open_orders:
+                self._pending[oid] = now
+
+    def pending_ids(self) -> list[int]:
+        with self._lock:
+            return list(self._pending)
+
+    def is_pending(self, oid: int) -> bool:
+        with self._lock:
+            return oid in self._pending
+
+    def expire_pending(self, now: float, after: float) -> int:
+        """Close pending orders that no event has settled within `after` seconds: the
+        shard never saw them. Should one arrive after all, its fills still count (a
+        closed order keeps its symbol and side). Returns how many expired."""
+        with self._lock:
+            old = [oid for oid, t in self._pending.items() if now - t > after]
+            for oid in old:
+                del self._pending[oid]
+                self._close(oid)
+            self.unresolved += len(old)
+            return len(old)
 
     def _close(self, oid: int) -> None:
         o = self.open_orders.pop(oid, None)
@@ -159,6 +200,8 @@ class Context:
         self._rate_limit = rate_limit
         self._window: list[float] = []
         self.log: list[str] = []
+        # How long a New with an unknown outcome stays open waiting for the drop copy.
+        self.pending_expiry_s = 3 * getattr(client, "timeout", 2.0)
 
     # -- market view -----------------------------------------------------
     def book(self, symbol: int) -> L2Book:
@@ -214,7 +257,14 @@ class Context:
         self.state.open_orders[oid] = OpenOrder(oid, symbol, side, price, qty)
         try:
             events = self.client.new(symbol, side, qty, price, tif, order_id=oid)
-        except Exception as ex:  # noqa: BLE001  shard down: treat as reject
+        except grpc.RpcError as ex:
+            # Outcome unknown: a deadline (or a replica-group retry that ended on one)
+            # may have been applied. Keep the order; the drop copy settles it, and
+            # expire_pending closes it if nothing does.
+            self.state.mark_pending(oid, self.now)
+            self.log.append(f"send outcome unknown ({ex.code().name}): pending {oid}")
+            return []
+        except Exception as ex:  # noqa: BLE001  never reached the venue
             self.state.open_orders.pop(oid, None)
             self.log.append(f"send failed: {ex}")
             return []
@@ -230,7 +280,9 @@ class Context:
 
     def cancel(self, order_id: int) -> list[Event]:
         o = self.state.open_orders.get(order_id)
-        if o is None or not self._allow():
+        # Not for a pending order: a cancel that beat the late New to the shard would
+        # come back UnknownOrder and close an order the shard then accepts.
+        if o is None or self.state.is_pending(order_id) or not self._allow():
             return []
         self.state.sent += 1
         try:
@@ -244,7 +296,7 @@ class Context:
 
     def replace(self, order_id: int, qty: int, price: int) -> list[Event]:
         o = self.state.open_orders.get(order_id)
-        if o is None or not self._allow():
+        if o is None or self.state.is_pending(order_id) or not self._allow():  # as cancel
             return []
         self.state.sent += 1
         try:
@@ -495,6 +547,7 @@ class BotRunner:
         nxt = time.monotonic()
         while not self._stop.is_set():
             ctx.now = time.monotonic()
+            ctx.state.expire_pending(ctx.now, ctx.pending_expiry_s)
             try:
                 bot.on_tick(ctx)
             except Exception as ex:  # noqa: BLE001
@@ -582,6 +635,7 @@ class BotRunner:
                     "sent": st.sent,
                     "rejects": st.rejects,
                     "accepted": st.accepted,
+                    "pending_unresolved": st.unresolved + len(st.pending_ids()),
                     "open_orders": len(st.open_orders),
                     "log": ctx.log[-5:],
                 }

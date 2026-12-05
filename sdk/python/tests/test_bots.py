@@ -2,9 +2,17 @@
 
 import threading
 
+import grpc
+
 from exchange_sdk.book import L2Book
-from exchange_sdk.bots import Account, Context, MarketMaker, Momentum, NoiseTrader
-from exchange_sdk.client import ACCEPTED, BUY, CANCELLED, SELL, TRADE, Event
+from exchange_sdk.bots import Account, Context, MarketMaker, Momentum, NoiseTrader, OpenOrder
+from exchange_sdk.client import ACCEPTED, BUY, CANCELLED, REJECTED, SELL, TRADE, Event
+from exchange_sdk.wire import (
+    R_BAD_REPLACE_QTY,
+    R_DUPLICATE,
+    R_OUT_OF_BAND,
+    R_UNKNOWN_ORDER,
+)
 
 
 class FakeClient:
@@ -178,3 +186,157 @@ def test_rate_limit_blocks_excess_sends():
     ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=5)
     sent = [bool(ctx.buy(0, 1, 10)) for _ in range(8)]
     assert sent == [True] * 5 + [False] * 3
+
+
+# -- a send whose outcome is unknown (ladder run 47419440161, account 1018: three
+# Submits hit DEADLINE_EXCEEDED, the shard applied them, and two fills on them were
+# ignored because the bot had dropped the orders: self 0 fills, log 2) ------------
+
+
+class DeadlineExceeded(grpc.RpcError):
+    def code(self):
+        return grpc.StatusCode.DEADLINE_EXCEEDED
+
+
+class TimingOutClient(FakeClient):
+    """Every new order times out; the shard may still apply it."""
+
+    def new(self, symbol, side, qty, price=0, tif=0, order_id=None):
+        self.calls.append(("new", symbol, side, qty, price, tif))
+        raise DeadlineExceeded()
+
+
+class DuplicateOnRetryClient(FakeClient):
+    """The client's own retry after a deadline: the first attempt landed, so the
+    retry of the same id is rejected as a duplicate."""
+
+    def new(self, symbol, side, qty, price=0, tif=0, order_id=None):
+        self.calls.append(("new", symbol, side, qty, price, tif))
+        return [self._ev(REJECTED, aux=R_DUPLICATE, symbol=symbol, id1=order_id)]
+
+
+def drop_copy(c, t, **kw):
+    """An event as the drop copy delivers it: the venue's own sequence number."""
+    return c._ev(t, **kw)
+
+
+def test_a_send_that_times_out_stays_open_and_the_drop_copy_resolves_it():
+    c = TimingOutClient(21)
+    ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    assert ctx.buy(0, 3, 100) == []
+    (oid,) = ctx.open_orders
+    assert ctx.state.pending_ids() == [oid]
+    ctx.state.apply(drop_copy(c, ACCEPTED, id1=oid, price=100, qty=3))
+    assert ctx.state.pending_ids() == []
+    ctx.state.apply(drop_copy(c, TRADE, aux=SELL, id1=oid, id2=999, price=100, qty=2))
+    assert ctx.state.fills == 1 and ctx.position(0) == 2
+    assert ctx.open_orders[oid].remaining == 1
+    assert ctx.state.rejects == 0
+
+
+def test_a_retry_rejected_as_duplicate_keeps_the_first_attempts_order():
+    c = DuplicateOnRetryClient(22)
+    ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    ctx.sell(0, 2, 105)
+    (oid,) = ctx.open_orders  # the order the first attempt placed is still ours
+    ctx.state.apply(drop_copy(c, TRADE, aux=BUY, id1=oid, id2=998, price=105, qty=2))
+    assert ctx.state.fills == 1 and ctx.position(0) == -2
+    assert ctx.open_orders == {}  # filled
+
+
+def test_a_timed_out_send_the_shard_never_saw_expires_and_late_fills_still_count():
+    c = TimingOutClient(23)
+    ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    ctx.now = 50.0
+    ctx.buy(0, 1, 100)
+    (oid,) = ctx.open_orders
+    ctx.state.expire_pending(50.0 + ctx.pending_expiry_s - 0.1, ctx.pending_expiry_s)
+    assert oid in ctx.open_orders  # not yet
+    ctx.state.expire_pending(50.0 + ctx.pending_expiry_s + 0.1, ctx.pending_expiry_s)
+    assert ctx.open_orders == {} and ctx.state.unresolved == 1
+    # Should it arrive after all, its fill is still this account's.
+    ctx.state.apply(drop_copy(c, TRADE, aux=SELL, id1=oid, id2=997, price=100, qty=1))
+    assert ctx.state.fills == 1 and ctx.position(0) == 1
+
+
+def test_a_send_that_fails_before_reaching_the_venue_is_dropped():
+    class BadSymbol(FakeClient):
+        def new(self, *a, **kw):
+            raise ValueError("symbol out of range")
+
+    ctx = Context(BadSymbol(24), {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    assert ctx.buy(0, 1, 100) == []
+    assert ctx.open_orders == {} and ctx.state.pending_ids() == []
+
+
+def test_a_cancel_or_replace_of_a_pending_order_waits_for_the_drop_copy():
+    """A cancel that reached the shard before the timed-out New would come back
+    UnknownOrder and make the bot forget an order the shard then accepts. So the
+    bot does not send one: the order stays open and pending until its Accepted."""
+
+    class UnknownOnCancel(TimingOutClient):
+        def cancel(self, symbol, order_id):
+            self.calls.append(("cancel", symbol, order_id))
+            return [self._ev(REJECTED, aux=R_UNKNOWN_ORDER, symbol=symbol, id1=order_id)]
+
+        def replace(self, symbol, orig, qty, price, order_id=None):
+            self.calls.append(("replace", symbol, orig, qty, price))
+            # As the engine does: a replace's reject carries its NEW id in id1.
+            new_id = self.next_id() if order_id is None else order_id
+            return [self._ev(REJECTED, aux=R_UNKNOWN_ORDER, symbol=symbol, id1=new_id)]
+
+    c = UnknownOnCancel(25)
+    ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+    ctx.buy(0, 2, 100)
+    (oid,) = ctx.open_orders
+    assert ctx.cancel(oid) == [] and ctx.replace(oid, 3, 101) == []
+    ctx.cancel_all()
+    assert [k for k, *_ in c.calls] == ["new"]  # nothing sent for a pending order
+    assert oid in ctx.open_orders and ctx.state.pending_ids() == [oid]
+    ctx.state.apply(drop_copy(c, ACCEPTED, id1=oid, price=100, qty=2))
+    assert ctx.state.pending_ids() == []
+    ctx.cancel(oid)  # settled: now it goes out
+    assert [k for k, *_ in c.calls] == ["new", "cancel"]
+
+
+class RejectingReplaceClient(FakeClient):
+    """A venue that rejects every replace the way the engine does (order_book.h
+    replace(): every reject names the message's order_id, the replacement's NEW id)."""
+
+    def __init__(self, account, aux):
+        super().__init__(account)
+        self.aux = aux
+
+    def replace(self, symbol, orig, qty, price, order_id=None):
+        self.calls.append(("replace", symbol, orig, qty, price))
+        new_id = self.next_id() if order_id is None else order_id
+        return [self._ev(REJECTED, aux=self.aux, symbol=symbol, id1=new_id)]
+
+
+def test_a_rejected_replace_leaves_the_original_order_open():
+    """The engine rejects a replace under the replacement's new id, which the bot
+    never registered, so closing id1 on a reject never forgets the live order."""
+    for aux in (R_BAD_REPLACE_QTY, R_OUT_OF_BAND, R_UNKNOWN_ORDER):
+        c = RejectingReplaceClient(26, aux)
+        ctx = Context(c, {0: L2Book(0)}, threading.Lock(), 1, rate_limit=0)
+        ctx.buy(0, 2, 100)
+        (oid,) = ctx.open_orders
+        (ev,) = ctx.replace(oid, 1, 101)
+        assert ev.type == REJECTED and ev.id1 != oid, ev
+        assert list(ctx.open_orders) == [oid], (aux, ctx.open_orders)
+        assert ctx.open_orders[oid].price == 100 and ctx.open_orders[oid].qty == 2
+        assert ctx.state.rejects == 1
+        ctx.cancel(oid)  # still cancellable
+        assert ctx.open_orders == {}
+
+
+def test_a_reject_closes_only_an_order_the_venue_does_not_hold():
+    """Which reject closes what. An UnknownOrder cancel names an order that is not
+    resting (filled or already cancelled): closing it is right. A DuplicateOrder
+    naming an order still open rejects a retry, not the order (PR 12)."""
+    a = Account(27)
+    c = FakeClient(27)
+    a.open_orders = {k: OpenOrder(k, 0, BUY, 100, 1) for k in (5, 6)}  # as Context.send
+    a.apply(drop_copy(c, REJECTED, aux=R_DUPLICATE, id1=6))  # a retry of 6
+    a.apply(drop_copy(c, REJECTED, aux=R_UNKNOWN_ORDER, id1=5))  # cancel of a gone 5
+    assert list(a.open_orders) == [6] and a.rejects == 2
