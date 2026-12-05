@@ -74,7 +74,7 @@ Args parse(int argc, char** argv) {
     else if (s == "--symbols")
       a.symbols = static_cast<size_t>(std::atol(next().c_str()));
     else if (s == "--id-history")
-      (void)next();
+      a.book_cfg.id_history = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--max-order-qty")
       a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
     else if (s == "--max-notional")
@@ -92,6 +92,7 @@ Args parse(int argc, char** argv) {
   }
   if (a.input.empty() || a.repeat < 1) usage();
   if (a.book != "fast" && a.book != "map") usage();
+  if (a.book_cfg.id_history == 0 || a.book_cfg.id_history > IdHistory::kMaxN) usage();
   return a;
 }
 
