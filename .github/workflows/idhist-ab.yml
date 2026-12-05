@@ -1,0 +1,66 @@
+name: idhist-ab
+# Temporary: replay throughput with and without the order id history (DESIGN.md 14),
+# both builds on one runner, runs interleaved. Lives only on claude/idhist-bench-ab.
+on:
+  push:
+    branches: [claude/idhist-bench-ab]
+  workflow_dispatch:
+
+jobs:
+  ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        runner: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
+      - name: Build base (main) and head (this change)
+        run: |
+          git worktree add /tmp/base "$BASE_SHA"
+          git worktree add /tmp/head "$HEAD_SHA"
+          for t in base head; do
+            cmake -S /tmp/$t -B /tmp/$t/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_TESTS=OFF
+            cmake --build /tmp/$t/build --target replay
+          done
+        env:
+          BASE_SHA: d6ebebd
+          HEAD_SHA: 4b65accd218f647c64d75a1dc62955772dd8a16f
+      - uses: astral-sh/setup-uv@v5
+      - name: Flow
+        working-directory: tools
+        run: uv sync --frozen && uv run gen-flow /tmp/flow_1m.bin -n 1000000 -k 4 -s 1
+      - name: Interleaved runs
+        run: |
+          mkdir -p /tmp/ab
+          uptime | tee /tmp/ab/load_before.txt
+          for i in $(seq 1 12); do
+            for t in base head; do
+              for book in fast map; do
+                /tmp/$t/build/src/replay/replay /tmp/flow_1m.bin --book $book --warmup 1 --repeat 1 \
+                  --json /tmp/ab/$t-$book-$i.json 2>>/tmp/ab/stderr.txt
+              done
+            done
+          done
+          uptime | tee /tmp/ab/load_after.txt
+          for t in base head; do /tmp/$t/build/src/replay/replay /tmp/flow_1m.bin --out /tmp/ab/events-$t.bin >/dev/null 2>&1; done
+          sha256sum /tmp/ab/events-*.bin | tee /tmp/ab/events.sha256; rm /tmp/ab/events-*.bin
+          nproc > /tmp/ab/nproc.txt; uname -a > /tmp/ab/uname.txt
+          cat /proc/cpuinfo | grep "model name" | head -1 > /tmp/ab/cpu.txt
+          python3 - <<'EOF'
+          import glob, json, statistics as st
+          for book in ("fast", "map"):
+              r = {t: [json.load(open(f))["runs"][0]["msgs_per_sec"] for f in sorted(glob.glob(f"/tmp/ab/{t}-{book}-*.json"))] for t in ("base", "head")}
+              b, h = st.median(r["base"]), st.median(r["head"])
+              print(f"{book}: base median {b:,.0f} msgs/s, head median {h:,.0f} msgs/s, head/base {h/b:.3f}")
+              print(f"  base {sorted(r['base'])}\n  head {sorted(r['head'])}")
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: idhist-ab-${{ matrix.runner }}
+          path: /tmp/ab
