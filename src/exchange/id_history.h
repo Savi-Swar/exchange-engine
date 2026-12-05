@@ -20,6 +20,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#if defined(__x86_64__) && defined(__SSE2__)
+#include <immintrin.h>
+#endif
 #include <memory>
 #include <new>
 #include <stdexcept>
@@ -88,7 +91,13 @@ class IdHistory {
     }
     Gen& g = cur();
     if (g.count == 0) g.first_seq = seq;
-    (void)seq;  // VARIANT noring: no ring write (diagnostic, wrong for late ids)
+#if defined(__x86_64__) && defined(__SSE2__)
+    // VARIANT nt: non-temporal stores, so the ring does not displace the book's cache lines.
+    _mm_stream_si64(reinterpret_cast<long long*>(&g.ring[g.count].id), static_cast<long long>(id));
+    _mm_stream_si64(reinterpret_cast<long long*>(&g.ring[g.count].seq), static_cast<long long>(seq));
+#else
+    g.ring[g.count] = Entry{id, seq};
+#endif
     if (fence) g.fence[g.count / 64] |= uint64_t{1} << (g.count % 64);
     ++g.count;
     raise_mark(id);
