@@ -711,98 +711,154 @@ non-blocking sockets and a shared pre-framed byte string per update (one
 
 ### 14.2 Id history in the book
 
-Every `OrderBook` remembers the ids it has accepted: a New that is Accepted and a
-Replace's new id. It also remembers every id fenced by a status query (14.3),
-with one flag bit saying which.
+Every `OrderBook` remembers the ids it has accepted (a New that is Accepted, a
+Replace's new id) and the ids fenced by a status query (14.3), each with the
+shard sequence number at which it was remembered.
 
-- **Retention rule.** An id is remembered until N newer ids have been remembered
-  on its symbol. N is `BookConfig::id_history`, default 2^20 = 1,048,576. The
-  store is a FIFO ring of ids plus an open-addressing set, 16 bytes per slot,
-  about 16 MiB per symbol at the default.
-- **What that buys.** At the 200-bot ladder's rate (about 1,400 msgs/s over 8
-  symbols, about 175 per symbol per second) an id is remembered for about 100
-  minutes. The gateway's retry and status window is seconds.
-- **Per symbol, not per session or account.** The shard has no sessions, and ids
-  are already unique per symbol. Per account would let memory grow with the
-  number of accounts. The cost: one account flooding a symbol shortens everyone's
-  window on it. The gateway throttle (1,000 msgs/s per session) bounds that: at
-  N = 2^20 one flooding session still leaves about 17 minutes.
+- **Store.** A FIFO ring of N slots, each (id, seq), 16 bytes; an
+  open-addressing set of 2N slots at 50% load, 8 bytes each; and a separate
+  bitset, one bit per ring slot, marking fenced ids (ids are
+  `(account << 48) | n`, so no bit of the id itself is free). At N the store is
+  32N + N/8 bytes.
+- **Default N = 2^18 = 262,144:** 8 MiB per symbol, allocated zeroed with
+  `calloc` so pages a book never touches cost nothing. Tests, fuzzers and
+  benches that build many small books pay only for the ids they use, and
+  `--symbols K` reserves, not commits, K x 8 MiB. `BookConfig::id_history`
+  sets N.
+- **Retention rule.** An id is remembered until N newer ids have been
+  remembered on its symbol. At the 200-bot ladder's rate (about 175 messages
+  per symbol per second) that is about 25 minutes. Several flooding sessions
+  can cut it to seconds; 14.3 makes that cost an "unknown" answer, never a
+  wrong one.
+- **Per symbol.** The shard has no sessions, and ids are unique per symbol.
+  Per account would let memory grow with the number of accounts.
 
 **Duplicate check.** A New or Replace whose id is in the history is
 `Rejected(DuplicateOrder)`, as a resting duplicate is today. This changes a
-matching rule, so `tools/exchange_tools/refbook.py` changes the same way and the
-differential tests cover it. `fixtures/flow_20k.bin` reuses none of its 15,642
-New and Replace ids (checked), so its event hash must not move; if it does, the
-PR says why.
+matching rule, so `tools/exchange_tools/refbook.py` changes the same way.
+`fixtures/flow_20k.bin` reuses none of its 15,642 New and Replace ids (checked
+by me and by the verifier), so the duplicate rule cannot move its event hash.
+Other tests reuse an id after a fill or cancel on purpose; the full ctest,
+the determinism gate and the refbook differential run before any claim that
+nothing else moved, and each test that changes is named in the PR.
+
+**State image.** `save_book` writes the ring (ids, seqs, fence bits; at most
+4 MiB per symbol at the default) and `load_book` rebuilds the set from it, so a
+snapshot install does not carry the table. `tests/state_image_test.cpp` gets a
+case. The history enters the determinism hash through the events it changes.
 
 ### 14.3 Status query
 
 `MsgKind::Status = 3` (proto `OrderRequest.Kind.STATUS = 3`, appended). A
-`Message{kind=Status, symbol, order_id}` goes through the same path as orders: it
-is logged in `input.bin` and, on a replicated shard, goes through Raft. So it is
-ordered against the original Submit. The engine answers with
-`EventType::Status = 5` (appended after `Replaced = 4`): id1 = the id, aux =
-state, qty = remaining, price = limit price.
+`Message{kind=Status, symbol, order_id, account}` goes through the same path as
+orders: logged in `input.bin` and, on a replicated shard, committed through
+Raft before it is applied. The answer is the event its application produces,
+never a leader-local read, so it is ordered against the original Submit.
+**Status is a write:** it can insert into the history.
+
+The engine answers `EventType::Status = 5` (appended after `Replaced = 4`):
+id1 = the id, aux = state, qty = remaining, price = limit price, id2 = the
+oldest retained seq (below).
 
 | State | Meaning |
 |---|---|
 | `Resting` | on the book; qty and price are its remaining and limit |
-| `Done` | in the history as accepted, no longer resting (filled, cancelled, replaced away, IOC) |
-| `Fenced` | never accepted. The query inserts the id into the history as fenced, so the original, if it ever arrives, is `DuplicateOrder`. "Never reached the shard" becomes final. |
+| `Done` | in the history as accepted, no longer resting: filled, cancelled, replaced away or IOC. The history does not keep which (14.6). |
+| `Fenced` | not in the history. The query inserts the id as fenced, so the original, if it ever arrives, is `DuplicateOrder`. |
 
-A second query of a fenced id answers `Fenced` again, so queries are idempotent
-and safe to retry on a timeout. The Status event is in the event log (replay
-reproduces it) and in the caller's Submit response. `route_executions` gives it
-no owner, so it is not on the drop copy; market data ignores it.
+**What `Fenced` proves.** "Not in the history" means either "never accepted"
+or "accepted and evicted". The answer carries in id2 the seq of the oldest
+id still in the ring (0 while the ring has never wrapped). The gateway records
+the shard's seq when it sends an order (the last seq its drop copy has seen
+from that shard). An order accepted after that send has a larger seq. So if
+the oldest retained seq is at or before the send seq, nothing that order could
+have produced was evicted, and `Fenced` means "never reached the shard". If it
+is after, the gateway reports the outcome as unknown, not as a reject.
 
-**State image.** The history (ring order and flags) is added to
-`save_book`/`load_book`, so a snapshot install or a restart restores it, and
-`tests/state_image_test.cpp` gets a case. It enters the determinism hash through
-the events it changes.
+A second query of a fenced id answers `Fenced` again (the bit is kept), so
+queries are idempotent and safe to retry. Each Status that fences uses a
+history slot, so a Status flood evicts like a New flood; 14.3 turns that into
+"unknown" answers, not wrong ones. The Status event is in the event log
+(replay reproduces it) and in the caller's Submit response. `route_executions`
+gives it no owner, so it is not on the drop copy; market data ignores it.
+
+**Trust model.** Ids are predictable, and the shard does not authenticate, so
+any gRPC client can pre-fence another account's next ids and turn its New into
+a `DuplicateOrder`. That is the trust model the shard already has (any client
+can cancel any order today): the gateways are the trust boundary, and the
+shard's gRPC port is not for untrusted clients. The FIX gateway only queries
+ids it allocated itself.
 
 ### 14.4 Gateway use
 
 - **PendingNew unresolved after 2x `--submit-deadline-ms`** (a sweep in the poll
   loop): Status on its id.
-  - `Fenced`: ExecutionReport Rejected (150=8, 39=8), "did not reach the shard".
-    The ClOrdID stays used.
-  - `Resting`: ExecutionReport New with LeavesQty from the answer. If part of it
-    filled, Text says fills were missed (see limits).
-  - `Done`: the drop copy lost its events (a stream gap). ExecutionReport with the
-    order closed and Text saying so; `pending_lost` in the stats.
-- **Pending replace**: Status on the new id. `Fenced` means the replace can never
-  apply: OrderCancelReject 102=0 and drop the replacement. `Resting` or `Done`
-  means it applied; with a drop-copy gap the gateway reports Replaced without the
-  trades.
+  - `Fenced`, and the oldest retained seq is at or before the send seq:
+    ExecutionReport Rejected (150=8, 39=8), "did not reach the shard". The
+    ClOrdID stays used.
+  - `Fenced` otherwise: the order stays pending; the exit stats count it
+    under `pending_unknown`.
+  - `Resting`: ExecutionReport New with LeavesQty from the answer. If part of
+    it filled, Text says fills were missed (14.6).
+  - `Done`: the drop copy lost the order's events (a stream gap). The gateway
+    reports from the events it does hold. Without them it says "closed, reason
+    unknown" in Text (status 39=4 is not claimed) and counts `pending_lost`.
+- **Pending replace**: Status on the new id. A sound `Fenced` means the replace
+  can never apply: OrderCancelReject 102=0, drop the replacement. `Resting` or
+  `Done` means it applied; with a drop-copy gap the gateway reports Replaced
+  without the trades.
 - **Pending cancel**: a cancel carries no id of its own, so it cannot be fenced.
-  The gateway re-sends the cancel (idempotent: a second cancel of a gone order is
-  an UnknownOrder reject), then queries the target. `Done` means Cancelled;
-  `Resting` means re-send again, up to 3 times, then reject.
+  The gateway re-sends the cancel (a second cancel of a gone order is an
+  UnknownOrder reject, kept internal and never forwarded as 35=9), then queries
+  the target.
+  - `Resting`: re-send again, up to 3 times.
+  - `Done`: if the gateway holds the order's Cancelled, Cancelled. If it holds
+    a fill that closed the order, too late (102=0). Otherwise "closed, reason
+    unknown" in Text: a filled order is never reported Cancelled.
+  - After 3 tries: OrderCancelReject whose Text says the outcome is unknown,
+    since the order may yet be cancelled.
 - **OrderStatusRequest (35=H)** from a client: ExecutionReport 150=I with the
-  gateway's own record. If the order is pending, the gateway first runs the query
-  above, so a client can force the resolution.
+  gateway's own record. If the order is pending, the gateway first runs the
+  query above, so a client can force the resolution.
 
-### 14.5 Tests
+### 14.5 Tests and readers to update
 
 - **Engine, both level containers.** A New reusing a filled, cancelled, IOC or
   replaced-away id is `DuplicateOrder`; an id evicted after N newer ids is
-  accepted again (small N). Status returns `Resting`, `Done` and `Fenced`, and a
-  fenced id's late New is `DuplicateOrder`.
+  accepted again (small N). Status returns `Resting`, `Done` and `Fenced`; a
+  fenced id's late New is `DuplicateOrder`; the oldest-retained seq is 0 before
+  the ring wraps and moves with it after.
 - **Refbook differential.** The same rules across random flows with id reuse.
-- **State image.** The history round-trips; a restored replica rejects the same
-  duplicates.
-- **Gateway.** The shard test hook drops (not delays) a New: after the sweep the
-  client gets one Rejected and the shard log has no Accepted. A hook that delays
-  past the sweep: `Fenced` first, then the late original is `DuplicateOrder` in
-  the log, and the client saw exactly one outcome. 35=H on a pending order
-  resolves it.
+- **State image.** The ring round-trips, the set is rebuilt, and a restored
+  replica rejects the same duplicates.
+- **Gateway.** The shard test hook drops (not delays) a New: after the sweep
+  the client gets one Rejected and the shard log has no Accepted. A hook that
+  delays past the sweep: `Fenced` first, then the late original is
+  `DuplicateOrder` in the log, and the client saw exactly one outcome. A tiny
+  N with a flood between send and query: the answer is unknown, not Rejected.
+  A pending cancel whose order filled during a drop-copy gap is never reported
+  Cancelled. 35=H on a pending order resolves it.
+- **Full runs.** ctest, the determinism gate and the refbook differential, with
+  any changed expectation named.
+- **Readers of the new kind and event type.** Each must pass a Status message or
+  event through or ignore it, never fail on it: `src/exchange/event_sink.h`,
+  `market_data.h` (and the UDP encoder), `risk.h`, `src/replay/main.cpp`,
+  `src/server/server_main.cpp` (`route_executions`), `fix_gateway_main.cpp`,
+  `loadgen_main.cpp`, `sdk/cpp/examples/mm_bot.cpp`,
+  `sdk/python/exchange_sdk/wire.py`, `chaos.py`, `leaderboard.py`,
+  `tools/exchange_tools/wire.py`, `refbook.py`, and the tests that decode
+  events (`test_exec_stream.py`, `test_refbook.py`, `test_risk.py`).
 
 ### 14.6 Limits
 
-- **Retention is a count, not a time.** Past N newer ids on its symbol, an old id
-  can be reused. `id_history` is a flag.
-- **Fills missed in a drop-copy gap.** `Resting` and `Done` tell the gateway that
-  fills were missed, not which ones; Text says so. Not replaying the gap is an
-  existing limit (`drop_copy_reconnects`).
-- **Memory.** 16 MiB per symbol at the default N, allocated up front so the hot
-  path never grows it.
+- **Retention is a count.** Past N newer ids on its symbol, an old id can be
+  reused, and a query about it answers "unknown" rather than a verdict.
+- **`Done` does not say how.** Keeping a terminal reason would cost a probe of
+  the history on every fill, cancel and replace on the hot path. Without
+  it the gateway relies on the drop-copy events it holds and otherwise says
+  "reason unknown". If that proves too vague in practice, the reason bits are
+  the next change, measured first.
+- **Fills missed in a drop-copy gap.** `Resting` and `Done` tell the gateway
+  that fills were missed, not which ones; Text says so. Not replaying the gap is
+  an existing limit (`drop_copy_reconnects`).
+- **No authentication on the shard** (14.3, trust model).
