@@ -24,8 +24,11 @@
 #include "exchange/shard_meta.h"
 
 #ifdef __APPLE__
+#include <libproc.h>
 #include <pthread.h>
 #include <sys/qos.h>
+#include <sys/resource.h>
+#include <unistd.h>
 #endif
 
 using namespace exchange;
@@ -48,6 +51,7 @@ struct Args {
   uint32_t shard = 0;
   uint32_t shards = 1;
   bool shard_given = false, shards_given = false, symbols_given = false;
+  BookConfig book_cfg;  // --id-history N: ids remembered per book (DESIGN.md 14.2)
   RiskLimits risk;  // same flags as exchange_server, so a risk-enabled shard's log replays identically
 };
 
@@ -55,8 +59,8 @@ struct Args {
   std::fprintf(stderr,
                "usage: replay <input.bin> [--out events.bin] [--book fast|map] [--repeat N] "
                "[--warmup N] [--latency] [--json out.json] [--symbols N] [--shard I --shards N] "
-               "[--max-order-qty Q] "
-               "[--max-notional N] [--max-position P] [--max-open-orders K]\n");
+               "[--id-history N (1..2^30)] [--max-order-qty Q] [--max-notional N] "
+               "[--max-position P] [--max-open-orders K]\n");
   std::exit(2);
 }
 
@@ -124,6 +128,8 @@ Args parse(int argc, char** argv) {
       a.shard = static_cast<uint32_t>(std::atoi(next().c_str())), a.shard_given = true;
     else if (s == "--shards")
       a.shards = static_cast<uint32_t>(std::atoi(next().c_str())), a.shards_given = true;
+    else if (s == "--id-history")
+      a.book_cfg.id_history = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--max-order-qty")
       a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
     else if (s == "--max-notional")
@@ -142,6 +148,7 @@ Args parse(int argc, char** argv) {
   if (a.input.empty() || a.repeat < 1) usage();
   if (a.book != "fast" && a.book != "map") usage();
   if (a.shards == 0 || a.shard >= a.shards) usage();
+  if (a.book_cfg.id_history == 0 || a.book_cfg.id_history > IdHistory::kMaxN) usage();
   apply_shard_meta(a);
   return a;
 }
@@ -195,6 +202,7 @@ struct RunResult {
   double seconds = 0;
   size_t events = 0;
   size_t trades = 0;
+  double pcore_frac = -1;  // share of the run's user CPU time on performance cores; -1 = unknown
   LatencyHistogram hist;
 };
 
@@ -213,18 +221,39 @@ void drive(const std::vector<Message>& msgs, bool latency, RunResult& r, Apply&&
   }
 }
 
+// User CPU time of this process, total and on performance cores (Apple
+// Silicon; same unit for both). Lets a run show which kind of core it ran on:
+// QOS_CLASS_USER_INTERACTIVE asks for a P-core but does not guarantee one.
+struct CoreTime {
+  uint64_t user = 0;
+  uint64_t user_p = 0;
+  bool ok = false;
+};
+
+CoreTime core_time() {
+  CoreTime t;
+#ifdef __APPLE__
+  rusage_info_v6 ri{};
+  if (proc_pid_rusage(getpid(), RUSAGE_INFO_V6, reinterpret_cast<rusage_info_t*>(&ri)) == 0)
+    t = {ri.ri_user_time, ri.ri_user_ptime, true};
+#endif
+  return t;
+}
+
 template <class Eng>
 RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latency,
-                   EventSink& sink, const RiskLimits& risk, uint32_t shard, uint32_t shards) {
+                   EventSink& sink, const RiskLimits& risk, const BookConfig& cfg,
+                   uint32_t shard, uint32_t shards) {
   // The risk wrapper is always in the path (as in the server) so measured
   // latency includes its per-message cost; with all limits 0 it only tracks.
-  RiskEngine<Eng> eng(symbols, risk);
+  RiskEngine<Eng> eng(symbols, risk, cfg);
   // Fresh sink per run (sequence numbers restart at 1), with the event buffer
   // pre-touched so first-touch page faults are not timed.
   sink = EventSink{};
   sink.events.assign(msgs.size() * 2, Event{});
   sink.clear();
   RunResult r;
+  CoreTime c0 = core_time();
   auto start = Clock::now();
   if (shards > 1) {
     drive(msgs, latency, r, [&](const Message& m) {
@@ -237,6 +266,9 @@ RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latenc
     drive(msgs, latency, r, [&](const Message& m) { eng.apply(m, sink); });
   }
   auto end = Clock::now();
+  CoreTime c1 = core_time();
+  if (c0.ok && c1.ok && c1.user > c0.user)
+    r.pcore_frac = static_cast<double>(c1.user_p - c0.user_p) / static_cast<double>(c1.user - c0.user);
   r.seconds = std::chrono::duration<double>(end - start).count();
   r.events = sink.events.size();
   for (const Event& e : sink.events) r.trades += e.type == EventType::Trade;
@@ -270,35 +302,41 @@ int main(int argc, char** argv) {
   json += "  \"timer_overhead_ns\": " + std::to_string(overhead) + ",\n";
   json += "  \"clock_resolution_ns\": " + std::to_string(resolution) + ",\n";
   json += "  \"warmup_runs\": " + std::to_string(a.warmup) + ",\n";
+#ifdef __APPLE__
+  json += "  \"qos\": \"user_interactive\",\n";
+#else
+  json += "  \"qos\": \"none\",\n";
+#endif
   json += "  \"runs\": [\n";
 
   EventSink sink;
   for (int i = 0; i < a.warmup; ++i) {
     if (a.book == "fast")
-      run_once<FastEngine>(msgs, symbols, false, sink, a.risk, a.shard, a.shards);
+      run_once<FastEngine>(msgs, symbols, false, sink, a.risk, a.book_cfg, a.shard, a.shards);
     else
-      run_once<MapEngine>(msgs, symbols, false, sink, a.risk, a.shard, a.shards);
+      run_once<MapEngine>(msgs, symbols, false, sink, a.risk, a.book_cfg, a.shard, a.shards);
   }
   for (int rep = 0; rep < a.repeat; ++rep) {
-    RunResult r = a.book == "fast"
-                      ? run_once<FastEngine>(msgs, symbols, a.latency, sink, a.risk, a.shard, a.shards)
-                      : run_once<MapEngine>(msgs, symbols, a.latency, sink, a.risk, a.shard, a.shards);
+    RunResult r =
+        a.book == "fast"
+            ? run_once<FastEngine>(msgs, symbols, a.latency, sink, a.risk, a.book_cfg, a.shard, a.shards)
+            : run_once<MapEngine>(msgs, symbols, a.latency, sink, a.risk, a.book_cfg, a.shard, a.shards);
     double mps = static_cast<double>(msgs.size()) / r.seconds;
     char buf[512];
     std::snprintf(buf, sizeof buf,
                   "    {\"run\": %d, \"seconds\": %.6f, \"msgs_per_sec\": %.0f, \"events\": %zu, "
                   "\"trades\": %zu, \"p50_ns\": %llu, \"p90_ns\": %llu, \"p99_ns\": %llu, "
-                  "\"p999_ns\": %llu, \"max_ns\": %llu, \"mean_ns\": %.1f}%s\n",
+                  "\"p999_ns\": %llu, \"max_ns\": %llu, \"mean_ns\": %.1f, \"pcore_frac\": %.3f}%s\n",
                   rep, r.seconds, mps, r.events, r.trades,
                   static_cast<unsigned long long>(r.hist.percentile(50)),
                   static_cast<unsigned long long>(r.hist.percentile(90)),
                   static_cast<unsigned long long>(r.hist.percentile(99)),
                   static_cast<unsigned long long>(r.hist.percentile(99.9)),
-                  static_cast<unsigned long long>(r.hist.max()), r.hist.mean(),
+                  static_cast<unsigned long long>(r.hist.max()), r.hist.mean(), r.pcore_frac,
                   rep + 1 < a.repeat ? "," : "");
     json += buf;
-    std::fprintf(stderr, "run %d: %zu msgs in %.3f s = %.0f msgs/s, %zu events, %zu trades", rep,
-                 msgs.size(), r.seconds, mps, r.events, r.trades);
+    std::fprintf(stderr, "run %d: %zu msgs in %.3f s = %.0f msgs/s, %zu events, %zu trades, P-core %.2f",
+                 rep, msgs.size(), r.seconds, mps, r.events, r.trades, r.pcore_frac);
     if (a.latency)
       std::fprintf(stderr, ", p50 %llu p99 %llu p99.9 %llu max %llu ns",
                    static_cast<unsigned long long>(r.hist.percentile(50)),

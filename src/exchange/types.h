@@ -28,12 +28,14 @@ constexpr Side opposite(Side s) { return s == Side::Buy ? Side::Sell : Side::Buy
 
 enum class TimeInForce : uint8_t { GTC = 0, IOC = 1 };
 
-enum class MsgKind : uint8_t { New = 0, Cancel = 1, Replace = 2 };
+// Status (DESIGN.md 14.3) asks the shard about order_id; it is ordered and
+// replicated like an order, and it can fence an id the book never accepted.
+enum class MsgKind : uint8_t { New = 0, Cancel = 1, Replace = 2, Status = 3 };
 
 enum class RejectReason : uint8_t {
   None = 0,
   UnknownOrder = 1,    // cancel/replace of an id that is not resting
-  DuplicateOrder = 2,  // new/replace with an id that is already resting
+  DuplicateOrder = 2,  // new/replace with id 0 or an id in the book's id history
   BadQty = 3,          // qty <= 0
   BadPrice = 4,        // price < 0, or replace to a non-positive price
   PriceOutOfBand = 5,  // limit price outside the book's configured band
@@ -71,6 +73,15 @@ enum class EventType : uint8_t {
   Trade = 2,      // id1 = maker (resting) id, id2 = taker id, price, qty, aux = aggressor Side
   Cancelled = 3,  // id1 = order_id, qty = remaining cancelled, aux = CancelReason
   Replaced = 4,   // id1 = orig id, id2 = new id, price = new price, qty = new total qty
+  Status = 5,     // id1 = order_id, aux = OrderState, qty = remaining, price = limit,
+                  // id2 = oldest retained seq of the id history (0 before it is full)
+};
+
+// The answer to a Status message (DESIGN.md 14.3).
+enum class OrderState : uint8_t {
+  Resting = 0,  // on the book; qty and price are its remaining and limit
+  Done = 1,     // accepted once, no longer resting
+  Fenced = 2,   // never accepted while remembered; now fenced, so a late New is DuplicateOrder
 };
 
 // Outbound event, 48 bytes. The event log is the sequence of these.
@@ -87,11 +98,30 @@ struct Event {
 };
 static_assert(sizeof(Event) == 48);
 
+// Id history sizing (DESIGN.md 14.2). A client's retry of an id, or a gateway's
+// Status for it, must reach the book while the id is still remembered.
+// The window is a contract, not a measurement: the FIX gateway's Status sender
+// (DESIGN.md 14.4, the next PR) is to ask 2 x its submit deadline (2 s) after an
+// order went pending, and that Status may take one more deadline: 6 s. The gateway
+// must keep its deadline within this window. The rate: the competition ladder's
+// busiest rung (bench/results/ladder-rates-47419440161.json: 1,000 New/s over all
+// 8 symbols, a 10-minute average) doubled and taken as if it hit one symbol:
+// 2,000 New/s. An id is kept for at least N newer ids, so N must be at least
+// 2,000 x 6 = 12,000; the default doubles that and rounds up to 2^15.
+inline constexpr uint64_t kRetryWindowMs = 6000;
+inline constexpr uint64_t kPeakNewRatePerSymbol = 2000;
+// The smallest N that keeps an id for window_ms at `rate` new ids/s on one symbol.
+constexpr size_t min_id_history(uint64_t rate, uint64_t window_ms) {
+  return static_cast<size_t>((rate * window_ms + 999) / 1000);
+}
+
 // Per-book configuration. Limit prices must lie in [min_price, max_price].
 struct BookConfig {
   Price min_price = 1;
   Price max_price = 1 << 16;
   size_t initial_orders = 1 << 16;
+  size_t id_history = size_t{1} << 15;  // ids remembered per book (sizing above)
 };
+static_assert(BookConfig{}.id_history >= 2 * min_id_history(kPeakNewRatePerSymbol, kRetryWindowMs));
 
 }  // namespace exchange

@@ -159,7 +159,7 @@ which the replay tool already verifies.
 |---|---|---|
 | `Price` | `int64_t` ticks | tick size is per-symbol config; 0 means "market" |
 | `Qty` | `int64_t` | lots |
-| `OrderId` | `uint64_t` | client-assigned, unique per symbol, 0 reserved; the engine rejects duplicates. This keeps the input file self-contained (a cancel names the id its client chose) and matches FIX ClOrdID / LOBSTER order ids. |
+| `OrderId` | `uint64_t` | client-assigned, unique per symbol, 0 reserved; the engine rejects duplicates (from PR 1, any id it remembers, not only resting ones: section 14). This keeps the input file self-contained (a cancel names the id its client chose) and matches FIX ClOrdID / LOBSTER order ids. |
 | `SymbolId` | `uint32_t` | dense index into the shard's book table |
 | `Side` | `enum : uint8_t { Buy, Sell }` | |
 | `TimeInForce` | `enum : uint8_t { GTC, IOC }` | FOK is quarter 2 |
@@ -261,7 +261,7 @@ measurement is repeated and the spread is reported.
 | In-process throughput | Replay the whole file through one book in one thread, time the loop with `steady_clock`, divide. | orders/s, median of N runs, with min and max |
 | In-process latency | Per message, `steady_clock` before and after `book.apply()`; store nanoseconds in an HDR-style histogram (log-linear buckets). The timer overhead is measured separately with an empty apply and subtracted from nothing, only reported. | p50, p90, p99, p99.9, max in ns |
 | gRPC end to end | Load generator sends unary `SubmitOrder` at a fixed rate from a separate process on the same machine, records client-observed round trip per request into the same histogram. | p50, p99 in µs at a stated offered rate, per shard count |
-| Noise floor | The in-process benchmark is run 10 times back to back with the same input; the spread of the medians (max minus min, and the coefficient of variation) is the noise floor. Any improvement smaller than the noise floor is reported as "no measurable change". | spread in orders/s and in ns at p99 |
+| Noise floor | The in-process benchmark is run 10 times back to back with the same input, in each of 11 separate processes (`bench --invocations 11`, since 2026-12-05: on the M4 a single process of either build sometimes ran about 20% slow for all its runs); the headline is the median of the process medians and the noise floor their spread (max minus min). Every timed run records the share of its CPU time on performance cores (macOS `proc_pid_rusage`). Any improvement smaller than the noise floor is reported as "no measurable change". | spread in orders/s and in ns at p99 |
 
 Every table in the README includes: the commit hash, the input file and its
 size, the machine line above, the number of repetitions, and the noise floor.
@@ -836,3 +836,279 @@ subscribers at p99 under 2 ms is the roadmap metric and waits for a quiet
 machine; the design choice that matters for it is one writer thread with
 non-blocking sockets and a shared pre-framed byte string per update (one
 `frame_text` per update, appended to every subscriber's buffer).
+
+## 14. Order id history and the status query (design; PR 1)
+
+### 14.1 Problem
+
+1. The engine's `DuplicateOrder` check looks only at resting ids (`ids_`). An id
+   whose order filled, was cancelled, was replaced away or was an IOC can be
+   entered again. So no client can safely retry a timed-out New with the same
+   id: if the first attempt filled, the retry is a second order.
+2. A FIX gateway with a PendingNew the drop copy never settled
+   (`pending_unresolved`) cannot learn whether the shard ever saw the order. The
+   same holds for a cancel or replace stuck pending (`pending_x_unresolved`).
+   "The shard does not know this id" is not a final answer while the original
+   message can still arrive.
+
+### 14.2 Id history in the book
+
+Every `OrderBook` remembers the ids it has accepted (a New that is Accepted, a
+Replace's new id) and the ids fenced by a status query (14.3), each with the
+shard sequence number at which it was remembered.
+
+**Which sequence number.** It is the seq of the event that remembered the id
+(the Accepted, Replaced or Status event). That is the engine's one per-shard
+event counter, the same seq every event carries on the drop copy. So the seq a
+gateway records from its drop copy and the seq in the history are the same
+counter. It is state-machine state: every replica applies the same entries and
+gets the same seqs. A snapshot image stores it (`state_io.h` already writes the
+event seq), so an installed snapshot continues it, and a leader change does not
+touch it. An unreplicated shard restarted without its state starts the counter
+and an empty history together. A gateway that sees its drop copy's seq go
+backwards treats that as such a restart: for orders sent before it, `Fenced`
+proves nothing and the outcome stays unknown.
+
+- **Store, as built** (`src/exchange/id_history.h`). Two generations, each an
+  append-only ring of N (id, seq) slots (16 bytes), a fence bitset (one bit
+  per slot; ids are `(account << 48) | n`, so no bit of the id itself is free)
+  and an open-addressing index of at least 2N slots (a power of two, 8 bytes
+  each: ring position plus one, 0 = empty, and 32 bits of the id's hash, so a
+  probe compares the hash before it reads the ring). Ids append to the current
+  generation; when it is full the older one is dropped whole (count reset, its
+  index and fence bits cleared with one `memset` each) and becomes the current
+  one. Nothing is ever deleted from an index.
+- **The common case does no hash work.** A first design (one FIFO ring, one
+  index probed and updated on every New and Replace) cost 25 to 37% of replay
+  throughput on Actions, and still 25% at N = 1,024, so the cost was the fixed
+  per-message work, not cache misses. Clients issue ids in increasing order per
+  prefix (`id >> 48`: an SDK account, a FIX gateway, gen-flow's 0), so the
+  store keeps a watermark per prefix (1,024 slots, linear probe, at most 16
+  probes, plus a cache of the last slot hit): an id above its prefix's
+  watermark was never remembered, and the check is one compare. Only an id at
+  or below the watermark, or a Status, needs an exact answer; then each
+  generation's index is built from its ring up to the current count (with
+  prefetch) and probed. A prefix that finds no watermark slot sets an overflow
+  flag, after which every lookup goes to the index: slower, never wrong.
+- Id 0 is reserved (`types.h`), and New and Replace reject it
+  (`DuplicateOrder`), so it never enters the history. A Status on id 0
+  answers `Fenced` without inserting anything.
+- **Default N = 2^15 = 32,768, sized from correctness, not throughput.** A
+  retried New, or a gateway's Status for an order whose Submit timed out, must
+  reach the book while its id is still remembered. The window is a contract
+  with the gateway, not a measurement: 14.4's Status sender (the next PR; the
+  gateway at this point ignores Status events) asks 2 x `--submit-deadline-ms`
+  (2 s) after the order went pending, and the Status itself may take one more
+  deadline, so 6 s (`kRetryWindowMs`); that PR checks its deadline against it.
+  The rate is the competition ladder's busiest rung
+  (`bench/results/ladder-rates-47419440161.json`: 50 bots, 1,746 messages/s of
+  which 1,000 were News, over all 8 symbols, a 10-minute average), doubled and
+  taken as if it all hit one symbol: 2,000 New/s (`kPeakNewRatePerSymbol`). An
+  id is kept for at least N newer ids, so N must be at least 2,000 x 6 = 12,000;
+  the default doubles that and rounds up to a power of two. `types.h` holds the
+  arithmetic and a `static_assert` that the default covers it twice;
+  `tools/tests/test_refbook.py` pins the C++ default to `wire.ID_HISTORY`.
+- **Startup refuses a history that is too short.** `exchange_server` takes
+  `--retry-window-ms` (default 6,000) and `--peak-new-rate` (per symbol,
+  default 2,000) and refuses, with the size that would do, any `--id-history`
+  below rate x window. A deployment with faster clients or a longer gateway
+  deadline states them, and the server sizes against them; the server cannot
+  measure the rate itself without a clock in the state machine.
+- **Memory at the default:** two rings of 512 KiB, two indexes of 512 KiB, 8 KiB
+  of fence bits and 16 KiB of watermarks per symbol (about 2 MiB), all from
+  `calloc`, so pages a book never touches cost nothing: the rings commit as ids
+  arrive, an index only if a lookup ever needs it. `BookConfig::id_history`
+  sets N; `exchange_server --id-history N` and `replay --id-history N` pass it
+  (every replica of a shard, and the replay of its log, must use the same N).
+- **Retention rule.** An id is remembered until at least N and at most 2N - 1
+  newer ids have been remembered on its symbol (its generation is dropped when
+  the generation after the next one starts). At the design rate that is at
+  least 16 s; at the 200-bot ladder's average (about 175 messages per symbol
+  per second) about 3 minutes. Flooding sessions faster than the declared rate
+  can cut it below the retry window; 14.3 makes that cost an "unknown" answer,
+  never a wrong one.
+- **Per symbol.** The shard has no sessions, and ids are unique per symbol.
+  Per account would let memory grow with the number of accounts.
+- **Measured cost.** On x86 Actions runners (AMD EPYC, one CPU, 12 shuffled
+  rounds, paired against main built in the same job, with main against a
+  second build of itself as the noise floor) the history at the default N
+  runs at 0.79 to 0.82 of main on the fast book and 0.88 to 0.91 on the map
+  book with ids in order, and 0.68 to 0.71 / 0.79 to 0.80 with 8% of ids late
+  (`bench/results/idhist-ab-actions-20261205.json`, run 47563810271). On the
+  M4 README slot it costs about 4% on the fast book and 3% on the map book
+  (0.961 and 0.966 over 20 interleaved rounds, main against itself 1.000;
+  `bench/results/ab-idhist-m4-20261205T2117Z.json`). Diagnostic builds put
+  about 5 points in the ring append and about 10 in the per-New bookkeeping
+  (watermark compare and raise, counters); the runners expose no perf
+  counters, so that split comes from the variants, not instruction counts.
+  `OrderBook::status` is `[[gnu::cold, gnu::noinline]]`: inlined into
+  `apply()` it cost about 7 points on the order path.
+- **Negative results.** Ten variants meant to make it cheaper, each paired
+  against main on two runners; none closed the gap, so none is here:
+  prefaulted rings, `mmap` rings and 2 MiB huge-page rings (within noise of
+  `calloc` and of each other); a ring without seqs (8-byte slots), alone and
+  prefaulted (no better); non-temporal stores for the ring (worse in order and
+  with late ids); an inline fast path with the slow paths out of line (noise);
+  letting the watermark also skip the resting-id lookup (proven correct first,
+  by a load fuzz with probes around every mark and a mutant that does not
+  raise marks on load, caught on both books, but no faster); a smaller N
+  (2^16, 2^14, 2^12: no change outside noise, and N is sized by the retry
+  window anyway); and a per-prefix window of the last 4,096 late ids (late ids
+  cheaper, 8% late on the fast book 0.72 to 0.82 against 0.62 to 0.69, but 3
+  to 4 points worse in order; late ids are rare in every flow we generate, so
+  it is measured and parked on `claude/idhist-window`).
+
+**Duplicate check.** A New or Replace whose id is in the history is
+`Rejected(DuplicateOrder)`, as a resting duplicate is today. This changes a
+matching rule, so `tools/exchange_tools/refbook.py` changes the same way.
+`fixtures/flow_20k.bin` reuses none of its 15,642 New and Replace ids (checked
+by me and by the verifier), so the duplicate rule cannot move its event hash.
+Other tests reuse an id after a fill or cancel on purpose; the full ctest,
+the determinism gate and the refbook differential run before any claim that
+nothing else moved, and each test that changes is named in the PR.
+
+**State image.** `save_book` writes N, then the history oldest first (the
+older and current generation counts, a dropped flag, then id, seq and fence bit per id;
+at most 17 bytes x (2N - 1), about 1.1 MiB per symbol at the default), keeping generation boundaries so a
+restored book evicts at the same points; `load_book` checks the shape (one
+partial generation and nothing dropped, or a full older one and a non-empty
+current one), strictly increasing seqs and unique non-zero ids, and refuses a
+history saved with any other N (it would evict at other points: a silent
+divergence between replicas). N is 1 to 2^30 (index slots hold ring positions
+as uint32); `replay` and `exchange_server` refuse anything else. Indexes are rebuilt lazily, so a snapshot install does
+not carry them. The image magic moves to `EEXIMAG2`: an image without the
+history is refused, never read as an empty one. `tests/state_image_test.cpp`
+gets a case. The history enters the determinism hash through the events it
+changes.
+
+### 14.3 Status query
+
+`MsgKind::Status = 3` (proto `OrderRequest.Kind.STATUS = 3`, appended). A
+`Message{kind=Status, symbol, order_id, account}` goes through the same path as
+orders: logged in `input.bin` and, on a replicated shard, committed through
+Raft before it is applied. The answer is the event its application produces,
+never a leader-local read, so it is ordered against the original Submit.
+**Status is a write:** it can insert into the history.
+
+The engine answers `EventType::Status = 5` (appended after `Replaced = 4`):
+id1 = the id, aux = state, qty = remaining, price = limit price, id2 = the
+oldest retained seq (below).
+
+| State | Meaning |
+|---|---|
+| `Resting` | on the book; qty and price are its remaining and limit |
+| `Done` | in the history as accepted, no longer resting: filled, cancelled, replaced away or IOC. The history does not keep which (14.6). |
+| `Fenced` | not in the history. The query inserts the id as fenced, so the original, if it ever arrives, is `DuplicateOrder`. |
+
+**What `Fenced` proves.** "Not in the history" means either "never accepted"
+or "accepted and evicted". The answer carries in id2 the seq of the oldest
+id still remembered once a generation has been dropped (0 before that: nothing
+has been evicted). Every id remembered at or after that seq is still there,
+because a drop removes the oldest generation whole. The gateway records
+the shard's seq when it sends an order (the last seq its drop copy has seen
+from that shard). An order accepted after that send has a larger seq. So if
+the oldest retained seq is at or before the send seq, nothing that order could
+have produced was evicted, and `Fenced` means "no accepted order for this id". That is either an order
+that never reached the shard, or one the shard rejected (risk, validation,
+bad quantity): only an Accepted New or a Replace's new id enters the history.
+Either way the order is not live and never will be. If it is after, the gateway
+reports the outcome as unknown, not as a reject.
+
+A second query of a fenced id answers `Fenced` again (the bit is kept), so
+queries are idempotent and safe to retry. Each Status that fences uses a
+history slot, so a Status flood evicts like a New flood; the oldest-retained-seq
+rule above ("What `Fenced` proves") turns that into "unknown" answers, not wrong
+ones. The Status event is in the event log
+(replay reproduces it) and in the caller's Submit response. `route_executions`
+gives it no owner, so it is not on the drop copy; market data ignores it.
+
+**Trust model.** Ids are predictable, and the shard does not authenticate, so
+any gRPC client can pre-fence another account's next ids and turn its New into
+a `DuplicateOrder`. That is the trust model the shard already has (any client
+can cancel any order today): the gateways are the trust boundary, and the
+shard's gRPC port is not for untrusted clients. The FIX gateway only queries
+ids it allocated itself.
+
+### 14.4 Gateway use
+
+- **PendingNew unresolved after 2x `--submit-deadline-ms`** (a sweep in the poll
+  loop): Status on its id.
+  - `Fenced`, and the oldest retained seq is at or before the send seq:
+    ExecutionReport Rejected (150=8, 39=8), Text "no accepted order for this
+    id". The ClOrdID stays used. (If the shard did reject it and the drop copy
+    lost the reject, Rejected is still the right outcome; only the reason is
+    lost.)
+  - `Fenced` otherwise: the order stays pending; the exit stats count it
+    under `pending_unknown`.
+  - `Resting`: ExecutionReport New with LeavesQty from the answer. If part of
+    it filled, Text says fills were missed (14.6).
+  - `Done`: the drop copy lost the order's events (a stream gap). The gateway
+    reports from the events it does hold. Without them it says "closed, reason
+    unknown" in Text (status 39=4 is not claimed) and counts `pending_lost`.
+- **Pending replace**: Status on the new id. A sound `Fenced` means no
+  accepted replacement under that id (never arrived, or the engine rejected the
+  replace), and the replace can never apply: OrderCancelReject 102=0, drop the replacement. `Resting` or
+  `Done` means it applied; with a drop-copy gap the gateway reports Replaced
+  without the trades.
+- **Pending cancel**: a cancel carries no id of its own, so it cannot be fenced.
+  The gateway re-sends the cancel (a second cancel of a gone order is an
+  UnknownOrder reject, kept internal and never forwarded as 35=9), then queries
+  the target.
+  - `Resting`: re-send the cancel and query again, one `--submit-deadline-ms`
+    apart, up to 3 tries in all. The tries start after the 2x deadline sweep
+    fires and are not counted inside it, so a cancel is unresolved for at most
+    about 5x the deadline before the reject below.
+  - `Done`: if the gateway holds the order's Cancelled, Cancelled. If it holds
+    a fill that closed the order, too late (102=0). Otherwise "closed, reason
+    unknown" in Text: a filled order is never reported Cancelled.
+  - After 3 tries: OrderCancelReject whose Text says the outcome is unknown,
+    since the order may yet be cancelled.
+- **OrderStatusRequest (35=H)** from a client: ExecutionReport 150=I with the
+  gateway's own record. If the order is pending, the gateway first runs the
+  query above, so a client can force the resolution.
+
+### 14.5 Tests and readers to update
+
+- **Engine, both level containers.** A New reusing a filled, cancelled, IOC or
+  replaced-away id is `DuplicateOrder`; an id evicted after N newer ids is
+  accepted again (small N). Status returns `Resting`, `Done` and `Fenced`; a
+  fenced id's late New is `DuplicateOrder`; the oldest-retained seq is 0 until
+  a generation is dropped and moves with each drop after.
+- **Refbook differential.** The same rules across random flows with id reuse.
+- **State image.** The history round-trips with its generation boundaries, and
+  a restored replica rejects the same duplicates.
+- **Gateway.** The shard test hook drops (not delays) a New: after the sweep
+  the client gets one Rejected and the shard log has no Accepted. A hook that
+  delays past the sweep: `Fenced` first, then the late original is
+  `DuplicateOrder` in the log, and the client saw exactly one outcome. A tiny
+  N with a flood between send and query: the answer is unknown, not Rejected.
+  A pending cancel whose order filled during a drop-copy gap is never reported
+  Cancelled. 35=H on a pending order resolves it.
+- **Full runs.** ctest, the determinism gate and the refbook differential, with
+  any changed expectation named.
+- **Readers of the new kind and event type.** Each must pass a Status message or
+  event through or ignore it, never fail on it: `src/exchange/event_sink.h`,
+  `market_data.h` (and the UDP encoder), `risk.h`, `src/replay/main.cpp`,
+  `src/server/server_main.cpp` (`route_executions`), `fix_gateway_main.cpp`,
+  `loadgen_main.cpp`, `sdk/cpp/examples/mm_bot.cpp`,
+  `sdk/python/exchange_sdk/wire.py`, `chaos.py`, `leaderboard.py`,
+  `tools/exchange_tools/wire.py`, `refbook.py`, and the tests that decode
+  events (`test_exec_stream.py`, `test_refbook.py`, `test_risk.py`).
+
+### 14.6 Limits
+
+- **Retention is a count.** Past N to 2N - 1 newer ids on its symbol, an old id
+  can be reused, and a query about it answers "unknown" rather than a verdict.
+- **Ids out of order cost a lookup.** A client that issues ids below its own
+  watermark (reusing old ids, or counting down) pays an index build and probe
+  per message; more than 1,024 prefixes on one symbol makes every client pay
+  it. The answers stay exact.
+- **`Done` does not say how.** Keeping a terminal reason would cost a probe of
+  the history on every fill, cancel and replace on the hot path. Without
+  it the gateway relies on the drop-copy events it holds and otherwise says
+  "reason unknown". If that proves too vague in practice, the reason bits are
+  the next change, measured first.
+- **Fills missed in a drop-copy gap.** `Resting` and `Done` tell the gateway
+  that fills were missed, not which ones; Text says so. Not replaying the gap is
+  an existing limit (`drop_copy_reconnects`).
+- **No authentication on the shard** (14.3, trust model).

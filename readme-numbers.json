@@ -346,6 +346,96 @@
    "file": "bench/results/e2e-2026-12-04T022105+0000.json",
    "path": "summary.response_p99_ns",
    "scale": 1e-09
+  },
+  {
+   "context": "costs about 4% on the fast book",
+   "number": "4",
+   "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+   "path": "bench_invocations.cost_fast_pct"
+  },
+  {
+   "context": "and 3% on the map",
+   "number": "3",
+   "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+   "path": "bench_invocations.cost_map_pct"
+  },
+  {
+   "context": "in the same slot, 20 interleaved rounds",
+   "number": "20",
+   "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+   "path": "paired_ab.rounds"
+  },
+  {
+   "context": "this commit at 0.961 (fast)",
+   "number": "0.961",
+   "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+   "path": "paired_ab.head_vs_main_fast"
+  },
+  {
+   "context": "and 0.966 (map)",
+   "number": "0.966",
+   "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+   "path": "paired_ab.head_vs_main_map"
+  },
+  {
+   "context": "main against itself at 1.000",
+   "number": "1.000",
+   "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+   "path": "paired_ab.main_again_vs_main_fast"
+  },
+  {
+   "context": "in a second slot agree at 0.952",
+   "number": "0.952",
+   "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+   "path": "pcore_slot.head_vs_main_fast"
+  },
+  {
+   "context": "agree at 0.952 and 0.963",
+   "number": "0.963",
+   "file": "bench/results/ab-idhist-m4-20261205T2117Z.json",
+   "path": "pcore_slot.head_vs_main_map"
+  },
+  {
+   "context": "the median of 11 replay processes",
+   "number": "11",
+   "file": "bench/results/2026-12-05T215246+0000.json",
+   "path": "invocations"
+  },
+  {
+   "context": "history costs 10 to 21%",
+   "number": "10",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.min"
+  },
+  {
+   "context": "costs 10 to 21% (paired",
+   "number": "21",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.max"
+  },
+  {
+   "context": "ids in order: 18%",
+   "number": "18",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.runners.1.fast"
+  },
+  {
+   "context": "and 21% on the fast book",
+   "number": "21",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.runners.2.fast"
+  },
+  {
+   "context": "fast book, 10% and",
+   "number": "10",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.runners.1.map"
+  },
+  {
+   "context": "10% and 12% on the map",
+   "number": "12",
+   "file": "bench/results/idhist-ab-actions-20261205.json",
+   "path": "final_run_cost_pct.runners.2.map"
   }
  ],
  "literal": [
@@ -588,6 +678,36 @@
    "context": "maximum 139.6 ms, 24 of 50 under 100 ms",
    "number": "100",
    "reason": "the roadmap's failover target, used as the threshold"
+  },
+  {
+   "context": "(DESIGN.md section 14.2: a New",
+   "number": "14.2",
+   "reason": "DESIGN.md section number"
+  },
+  {
+   "context": "DESIGN.md section 14.2 lists them",
+   "number": "14.2",
+   "reason": "DESIGN.md section number"
+  },
+  {
+   "context": "12 alternating bench invocations",
+   "number": "12",
+   "reason": "count of the invocations listed under pcore_slot.invocations in the ab-idhist-m4 JSON (6 per build)"
+  },
+  {
+   "context": "ran about 20% slower for all ten",
+   "number": "20",
+   "reason": "rounded gap between the slow invocations (fast book about 17M msgs/s, two_speed_runs in the ab-idhist-m4 JSON) and the usual 21M"
+  },
+  {
+   "context": "Actions run 47563810271",
+   "number": "47563810271",
+   "reason": "GitHub Actions run id"
+  },
+  {
+   "context": "so the 4% here is",
+   "number": "4",
+   "reason": "repeats the M4 cost declared above (bench_invocations.cost_fast_pct)"
   }
  ],
  "site_literal": [

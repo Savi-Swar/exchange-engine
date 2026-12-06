@@ -12,11 +12,15 @@ MSG = struct.Struct("<BBBBIQQIIqq")
 EVT = struct.Struct("<BBHIQQQqq")
 assert MSG.size == 48 and EVT.size == 48
 
-NEW, CANCEL, REPLACE = 0, 1, 2
+NEW, CANCEL, REPLACE, STATUS = 0, 1, 2, 3
 BUY, SELL = 0, 1
 GTC, IOC = 0, 1
 
-ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED = 0, 1, 2, 3, 4
+ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED, STATUS_EVENT = 0, 1, 2, 3, 4, 5
+# OrderState, the aux of a Status event (DESIGN.md 14.3)
+S_RESTING, S_DONE, S_FENCED = 0, 1, 2
+# Ids each book remembers by default (BookConfig::id_history)
+ID_HISTORY = 1 << 15
 
 # RejectReason
 R_UNKNOWN_ORDER, R_DUPLICATE, R_BAD_QTY, R_BAD_PRICE, R_OUT_OF_BAND, R_BAD_REPLACE_QTY = (

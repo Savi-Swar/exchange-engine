@@ -19,7 +19,7 @@ cd tools && uv sync && uv run ruff check . && uv run ruff format . && uv run pyt
 # generate synthetic flow, replay it, benchmark it
 cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4 -s 1
 ./build/src/replay/replay bench/flow_1m.bin --latency --repeat 3
-cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m.bin --repeat 10 --update-readme ../README.md
+cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m.bin --repeat 10 --invocations 11 --update-readme ../README.md   # median of 11 processes; each run records its P-core share
 # determinism gate exactly as CI runs it
 ./build/src/replay/replay fixtures/flow_20k.bin --out /tmp/e.bin >/dev/null && echo "$(cat fixtures/flow_20k.events.sha256)  /tmp/e.bin" | shasum -a 256 -c -
 # gRPC server + load generator (needs brew install grpc protobuf)
@@ -140,7 +140,13 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   A new order whose `Submit` times out (`--submit-deadline-ms`) gets PendingNew
   (150=A) and its outcome from the drop copy (`watch_`/`pending_`); never turn
   that back into a reject, and never retry with the same engine id (the
-  engine's duplicate check covers resting orders only). A timed-out cancel or
+  engine remembers only the last N to 2N - 1 accepted or fenced ids per
+  symbol, `--id-history`, default 2^15, DESIGN.md 14.2; a Status query is how to
+  settle one). `exchange_server` refuses an `--id-history` below
+  `--peak-new-rate` x `--retry-window-ms` (defaults 2,000/s and 6 s, the FIX
+  gateway's 3 x `--submit-deadline-ms`); raise both together with the gateway's deadline.
+  Its duplicate check is free only while each id prefix (`id >> 48`) issues
+  increasing ids; an id below its prefix's high-water mark costs a hash lookup. A timed-out cancel or
   replace is PendingCancel/PendingReplace (150=6/E), resolved from the drop
   copy through `watch_x_`/`pending_x_` with a stored copy of the request; a
   second cancel/replace of that order meanwhile gets 102=3.

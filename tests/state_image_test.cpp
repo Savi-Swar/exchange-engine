@@ -80,7 +80,8 @@ struct Shard {
   MarketDataBuilder md;
   EventSink sink;
   std::string events;  // every event and md update, as bytes
-  explicit Shard(size_t symbols, RiskLimits l) : risk(symbols, l), md(symbols) {}
+  explicit Shard(size_t symbols, RiskLimits l, const BookConfig& cfg = BookConfig{})
+      : risk(symbols, l, cfg), md(symbols) {}
 
   void apply(const Message& m) {
     sink.clear();
@@ -106,14 +107,15 @@ struct Shard {
 };
 
 template <class Eng>
-void check_cuts(const std::vector<Message>& flow, size_t symbols, RiskLimits limits) {
+void check_cuts(const std::vector<Message>& flow, size_t symbols, RiskLimits limits,
+                const BookConfig& cfg = BookConfig{}) {
   ASSERT_FALSE(flow.empty());
   for (size_t cut : {size_t{0}, size_t{1}, flow.size() / 7, flow.size() / 2, flow.size() - 1}) {
     SCOPED_TRACE("cut at " + std::to_string(cut));
-    Shard<Eng> a(symbols, limits);
+    Shard<Eng> a(symbols, limits, cfg);
     for (size_t i = 0; i < cut; ++i) a.apply(flow[i]);
     const std::string image = a.save();
-    Shard<Eng> b(symbols, limits);
+    Shard<Eng> b(symbols, limits, cfg);
     ASSERT_TRUE(b.load(image));
     EXPECT_EQ(b.save(), image);  // the image is canonical: load then save is the identity
     // What a new market data subscriber sees right after the restore (the
@@ -138,12 +140,60 @@ void check_cuts(const std::vector<Message>& flow, size_t symbols, RiskLimits lim
 
 constexpr RiskLimits kLimits{25, 0, 60, 8};  // qty, notional (off), position, open orders
 
+// random_flow with ids reused on purpose and Status queries mixed in, for the
+// id history (DESIGN.md 14): every fourth New takes an id seen up to 60 ids
+// earlier, and one message in ten becomes a Status on a recent or fresh id.
+std::vector<Message> reuse_flow(uint64_t seed, size_t n) {
+  std::vector<Message> v = random_flow(seed, n);
+  std::vector<OrderId> seen[4];
+  uint64_t r = seed + 77;
+  for (Message& m : v) {
+    r = r * 6364136223846793005ull + 1442695040888963407ull;
+    const uint64_t k = r >> 33;
+    auto& s = seen[m.symbol];
+    if (k % 10 == 0) {
+      m.kind = MsgKind::Status;
+      m.order_id = s.empty() || k % 3 == 0 ? 100000 + k % 5000 : s[s.size() - 1 - k % std::min<size_t>(s.size(), 60)];
+      continue;
+    }
+    if (m.kind == MsgKind::New && k % 4 == 1 && !s.empty())
+      m.order_id = s[s.size() - 1 - k % std::min<size_t>(s.size(), 60)];
+    if (m.kind == MsgKind::New || m.kind == MsgKind::Replace) s.push_back(m.order_id);
+  }
+  return v;
+}
+
 TEST(StateImage, RandomFlowFastBook) {
   for (uint64_t seed = 1; seed <= 5; ++seed) check_cuts<FastEngine>(random_flow(seed, 4000), 4, kLimits);
 }
 
 TEST(StateImage, RandomFlowMapBook) {
   for (uint64_t seed = 1; seed <= 3; ++seed) check_cuts<MapEngine>(random_flow(seed, 4000), 4, kLimits);
+}
+
+// The ring round-trips (ids, seqs, fence bits), the index is rebuilt, and a
+// restored book rejects the same duplicates and answers the same Status: cuts
+// fall before and after the small histories wrap.
+TEST(StateImage, IdHistoryRoundTripsBeforeAndAfterTheRingWraps) {
+  for (size_t n : {size_t{1}, size_t{7}, size_t{64}, size_t{1} << 18}) {
+    SCOPED_TRACE("id_history " + std::to_string(n));
+    BookConfig cfg;
+    cfg.id_history = n;
+    for (uint64_t seed = 1; seed <= 3; ++seed) {
+      check_cuts<FastEngine>(reuse_flow(seed, 3000), 4, kLimits, cfg);
+      check_cuts<MapEngine>(reuse_flow(seed, 3000), 4, kLimits, cfg);
+    }
+  }
+}
+
+TEST(StateImage, IdHistoryRefusesAnImageForASmallerRing) {
+  BookConfig big, small;
+  big.id_history = 64;
+  small.id_history = 8;
+  Shard<FastEngine> a(4, kLimits, big);
+  for (const Message& m : reuse_flow(4, 2000)) a.apply(m);
+  Shard<FastEngine> b(4, kLimits, small);
+  EXPECT_FALSE(b.load(a.save()));
 }
 
 TEST(StateImage, FixtureFlowWithoutRiskLimits) {

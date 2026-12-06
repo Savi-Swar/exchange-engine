@@ -923,6 +923,8 @@ class Gateway {
           if (oit != orders_.end()) orders_.erase(oit);
           break;
         }
+        case EventType::Status:  // the answer to a query, read where it was sent
+          break;
       }
     }
   }

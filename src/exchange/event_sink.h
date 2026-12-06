@@ -58,6 +58,12 @@ class EventSink {
     push(Event{EventType::Replaced, 0, 0, sym, 0, orig, now, price, qty});
   }
 
+  void status(SymbolId sym, OrderId id, OrderState st, Price price, Qty remaining,
+              SeqNo oldest_retained) {
+    push(Event{EventType::Status, static_cast<uint8_t>(st), 0, sym, 0, id, oldest_retained, price,
+               remaining});
+  }
+
   void clear() { events.clear(); }
 
  private:

@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0e\x65xchange.proto\x12\x0b\x65xchange.v1\"\xee\x02\n\x0cOrderRequest\x12,\n\x04kind\x18\x01 \x01(\x0e\x32\x1e.exchange.v1.OrderRequest.Kind\x12,\n\x04side\x18\x02 \x01(\x0e\x32\x1e.exchange.v1.OrderRequest.Side\x12*\n\x03tif\x18\x03 \x01(\x0e\x32\x1d.exchange.v1.OrderRequest.Tif\x12\x0e\n\x06symbol\x18\x04 \x01(\r\x12\x10\n\x08order_id\x18\x05 \x01(\x04\x12\x15\n\rorig_order_id\x18\x06 \x01(\x04\x12\x0f\n\x07\x61\x63\x63ount\x18\x07 \x01(\r\x12\r\n\x05price\x18\x08 \x01(\x03\x12\x0b\n\x03qty\x18\t \x01(\x03\x12\x12\n\nclient_tag\x18\n \x01(\x04\"(\n\x04Kind\x12\x07\n\x03NEW\x10\x00\x12\n\n\x06\x43\x41NCEL\x10\x01\x12\x0b\n\x07REPLACE\x10\x02\"\x19\n\x04Side\x12\x07\n\x03\x42UY\x10\x00\x12\x08\n\x04SELL\x10\x01\"\x17\n\x03Tif\x12\x07\n\x03GTC\x10\x00\x12\x07\n\x03IOC\x10\x01\"u\n\x05\x45vent\x12\x0c\n\x04type\x18\x01 \x01(\r\x12\x0b\n\x03\x61ux\x18\x02 \x01(\r\x12\x0e\n\x06symbol\x18\x03 \x01(\r\x12\x0b\n\x03seq\x18\x04 \x01(\x04\x12\x0b\n\x03id1\x18\x05 \x01(\x04\x12\x0b\n\x03id2\x18\x06 \x01(\x04\x12\r\n\x05price\x18\x07 \x01(\x03\x12\x0b\n\x03qty\x18\x08 \x01(\x03\"G\n\rOrderResponse\x12\"\n\x06\x65vents\x18\x01 \x03(\x0b\x32\x12.exchange.v1.Event\x12\x12\n\nclient_tag\x18\x02 \x01(\x04\"\r\n\x0bInfoRequest\"\xc4\x02\n\x0cInfoResponse\x12\r\n\x05shard\x18\x01 \x01(\r\x12\x0e\n\x06shards\x18\x02 \x01(\r\x12\x0f\n\x07symbols\x18\x03 \x01(\r\x12\x10\n\x08messages\x18\x04 \x01(\x04\x12\x0e\n\x06\x65vents\x18\x05 \x01(\x04\x12\x10\n\x08last_seq\x18\x06 \x01(\x04\x12\x0f\n\x07replica\x18\x07 \x01(\r\x12\x0c\n\x04role\x18\x08 \x01(\t\x12\x0e\n\x06leader\x18\t \x01(\t\x12\x0c\n\x04term\x18\n \x01(\x04\x12\x14\n\x0c\x63ommit_index\x18\x0b \x01(\x04\x12\x16\n\x0esnapshot_index\x18\x0c \x01(\x04\x12\x17\n\x0fsnapshots_taken\x18\r \x01(\x04\x12\x1b\n\x13snapshots_installed\x18\x0e \x01(\x04\x12\x17\n\x0fsnapshot_max_us\x18\x0f \x01(\x04\x12\x16\n\x0esnapshot_bytes\x18\x10 \x01(\x04\"3\n\x11MarketDataRequest\x12\x0f\n\x07symbols\x18\x01 \x03(\r\x12\r\n\x05\x64\x65pth\x18\x02 \x01(\r\"g\n\x10MarketDataUpdate\x12\x0c\n\x04type\x18\x01 \x01(\r\x12\x0c\n\x04side\x18\x02 \x01(\r\x12\x0e\n\x06symbol\x18\x03 \x01(\r\x12\x0b\n\x03seq\x18\x04 \x01(\x04\x12\r\n\x05price\x18\x05 \x01(\x03\x12\x0b\n\x03qty\x18\x06 \x01(\x03\"P\n\x0fMarketDataBatch\x12.\n\x07updates\x18\x01 \x03(\x0b\x32\x1d.exchange.v1.MarketDataUpdate\x12\r\n\x05\x66lags\x18\x02 \x01(\r\"$\n\x10\x45xecutionRequest\x12\x10\n\x08\x61\x63\x63ounts\x18\x01 \x03(\r\"C\n\x0e\x45xecutionBatch\x12\"\n\x06\x65vents\x18\x01 \x03(\x0b\x32\x12.exchange.v1.Event\x12\r\n\x05\x66lags\x18\x02 \x01(\r\"9\n\tRaftEntry\x12\x0c\n\x04term\x18\x01 \x01(\x04\x12\r\n\x05index\x18\x02 \x01(\x04\x12\x0f\n\x07payload\x18\x03 \x01(\x0c\"\xa8\x02\n\x0bRaftMessage\x12\x0c\n\x04type\x18\x01 \x01(\r\x12\x0c\n\x04\x66rom\x18\x02 \x01(\r\x12\n\n\x02to\x18\x03 \x01(\r\x12\x0c\n\x04term\x18\x04 \x01(\x04\x12\x16\n\x0elast_log_index\x18\x05 \x01(\x04\x12\x15\n\rlast_log_term\x18\x06 \x01(\x04\x12\n\n\x02ok\x18\x07 \x01(\x08\x12\x16\n\x0eprev_log_index\x18\x08 \x01(\x04\x12\x15\n\rprev_log_term\x18\t \x01(\x04\x12\x15\n\rleader_commit\x18\n \x01(\x04\x12\'\n\x07\x65ntries\x18\x0b \x03(\x0b\x32\x16.exchange.v1.RaftEntry\x12\x13\n\x0bmatch_index\x18\x0c \x01(\x04\x12\x12\n\nhint_index\x18\r \x01(\x04\x12\x10\n\x08snapshot\x18\x0e \x01(\x0c\"\t\n\x07RaftAck2\xff\x02\n\x08\x45xchange\x12?\n\x06Submit\x12\x19.exchange.v1.OrderRequest\x1a\x1a.exchange.v1.OrderResponse\x12I\n\x0cSubmitStream\x12\x19.exchange.v1.OrderRequest\x1a\x1a.exchange.v1.OrderResponse(\x01\x30\x01\x12;\n\x04Info\x12\x18.exchange.v1.InfoRequest\x1a\x19.exchange.v1.InfoResponse\x12U\n\x13SubscribeMarketData\x12\x1e.exchange.v1.MarketDataRequest\x1a\x1c.exchange.v1.MarketDataBatch0\x01\x12S\n\x13SubscribeExecutions\x12\x1d.exchange.v1.ExecutionRequest\x1a\x1b.exchange.v1.ExecutionBatch0\x01\x32>\n\x04Raft\x12\x36\n\x04Step\x12\x18.exchange.v1.RaftMessage\x1a\x14.exchange.v1.RaftAckb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0e\x65xchange.proto\x12\x0b\x65xchange.v1\"\xfa\x02\n\x0cOrderRequest\x12,\n\x04kind\x18\x01 \x01(\x0e\x32\x1e.exchange.v1.OrderRequest.Kind\x12,\n\x04side\x18\x02 \x01(\x0e\x32\x1e.exchange.v1.OrderRequest.Side\x12*\n\x03tif\x18\x03 \x01(\x0e\x32\x1d.exchange.v1.OrderRequest.Tif\x12\x0e\n\x06symbol\x18\x04 \x01(\r\x12\x10\n\x08order_id\x18\x05 \x01(\x04\x12\x15\n\rorig_order_id\x18\x06 \x01(\x04\x12\x0f\n\x07\x61\x63\x63ount\x18\x07 \x01(\r\x12\r\n\x05price\x18\x08 \x01(\x03\x12\x0b\n\x03qty\x18\t \x01(\x03\x12\x12\n\nclient_tag\x18\n \x01(\x04\"4\n\x04Kind\x12\x07\n\x03NEW\x10\x00\x12\n\n\x06\x43\x41NCEL\x10\x01\x12\x0b\n\x07REPLACE\x10\x02\x12\n\n\x06STATUS\x10\x03\"\x19\n\x04Side\x12\x07\n\x03\x42UY\x10\x00\x12\x08\n\x04SELL\x10\x01\"\x17\n\x03Tif\x12\x07\n\x03GTC\x10\x00\x12\x07\n\x03IOC\x10\x01\"u\n\x05\x45vent\x12\x0c\n\x04type\x18\x01 \x01(\r\x12\x0b\n\x03\x61ux\x18\x02 \x01(\r\x12\x0e\n\x06symbol\x18\x03 \x01(\r\x12\x0b\n\x03seq\x18\x04 \x01(\x04\x12\x0b\n\x03id1\x18\x05 \x01(\x04\x12\x0b\n\x03id2\x18\x06 \x01(\x04\x12\r\n\x05price\x18\x07 \x01(\x03\x12\x0b\n\x03qty\x18\x08 \x01(\x03\"G\n\rOrderResponse\x12\"\n\x06\x65vents\x18\x01 \x03(\x0b\x32\x12.exchange.v1.Event\x12\x12\n\nclient_tag\x18\x02 \x01(\x04\"\r\n\x0bInfoRequest\"\xc4\x02\n\x0cInfoResponse\x12\r\n\x05shard\x18\x01 \x01(\r\x12\x0e\n\x06shards\x18\x02 \x01(\r\x12\x0f\n\x07symbols\x18\x03 \x01(\r\x12\x10\n\x08messages\x18\x04 \x01(\x04\x12\x0e\n\x06\x65vents\x18\x05 \x01(\x04\x12\x10\n\x08last_seq\x18\x06 \x01(\x04\x12\x0f\n\x07replica\x18\x07 \x01(\r\x12\x0c\n\x04role\x18\x08 \x01(\t\x12\x0e\n\x06leader\x18\t \x01(\t\x12\x0c\n\x04term\x18\n \x01(\x04\x12\x14\n\x0c\x63ommit_index\x18\x0b \x01(\x04\x12\x16\n\x0esnapshot_index\x18\x0c \x01(\x04\x12\x17\n\x0fsnapshots_taken\x18\r \x01(\x04\x12\x1b\n\x13snapshots_installed\x18\x0e \x01(\x04\x12\x17\n\x0fsnapshot_max_us\x18\x0f \x01(\x04\x12\x16\n\x0esnapshot_bytes\x18\x10 \x01(\x04\"3\n\x11MarketDataRequest\x12\x0f\n\x07symbols\x18\x01 \x03(\r\x12\r\n\x05\x64\x65pth\x18\x02 \x01(\r\"g\n\x10MarketDataUpdate\x12\x0c\n\x04type\x18\x01 \x01(\r\x12\x0c\n\x04side\x18\x02 \x01(\r\x12\x0e\n\x06symbol\x18\x03 \x01(\r\x12\x0b\n\x03seq\x18\x04 \x01(\x04\x12\r\n\x05price\x18\x05 \x01(\x03\x12\x0b\n\x03qty\x18\x06 \x01(\x03\"P\n\x0fMarketDataBatch\x12.\n\x07updates\x18\x01 \x03(\x0b\x32\x1d.exchange.v1.MarketDataUpdate\x12\r\n\x05\x66lags\x18\x02 \x01(\r\"$\n\x10\x45xecutionRequest\x12\x10\n\x08\x61\x63\x63ounts\x18\x01 \x03(\r\"C\n\x0e\x45xecutionBatch\x12\"\n\x06\x65vents\x18\x01 \x03(\x0b\x32\x12.exchange.v1.Event\x12\r\n\x05\x66lags\x18\x02 \x01(\r\"9\n\tRaftEntry\x12\x0c\n\x04term\x18\x01 \x01(\x04\x12\r\n\x05index\x18\x02 \x01(\x04\x12\x0f\n\x07payload\x18\x03 \x01(\x0c\"\xa8\x02\n\x0bRaftMessage\x12\x0c\n\x04type\x18\x01 \x01(\r\x12\x0c\n\x04\x66rom\x18\x02 \x01(\r\x12\n\n\x02to\x18\x03 \x01(\r\x12\x0c\n\x04term\x18\x04 \x01(\x04\x12\x16\n\x0elast_log_index\x18\x05 \x01(\x04\x12\x15\n\rlast_log_term\x18\x06 \x01(\x04\x12\n\n\x02ok\x18\x07 \x01(\x08\x12\x16\n\x0eprev_log_index\x18\x08 \x01(\x04\x12\x15\n\rprev_log_term\x18\t \x01(\x04\x12\x15\n\rleader_commit\x18\n \x01(\x04\x12\'\n\x07\x65ntries\x18\x0b \x03(\x0b\x32\x16.exchange.v1.RaftEntry\x12\x13\n\x0bmatch_index\x18\x0c \x01(\x04\x12\x12\n\nhint_index\x18\r \x01(\x04\x12\x10\n\x08snapshot\x18\x0e \x01(\x0c\"\t\n\x07RaftAck2\xff\x02\n\x08\x45xchange\x12?\n\x06Submit\x12\x19.exchange.v1.OrderRequest\x1a\x1a.exchange.v1.OrderResponse\x12I\n\x0cSubmitStream\x12\x19.exchange.v1.OrderRequest\x1a\x1a.exchange.v1.OrderResponse(\x01\x30\x01\x12;\n\x04Info\x12\x18.exchange.v1.InfoRequest\x1a\x19.exchange.v1.InfoResponse\x12U\n\x13SubscribeMarketData\x12\x1e.exchange.v1.MarketDataRequest\x1a\x1c.exchange.v1.MarketDataBatch0\x01\x12S\n\x13SubscribeExecutions\x12\x1d.exchange.v1.ExecutionRequest\x1a\x1b.exchange.v1.ExecutionBatch0\x01\x32>\n\x04Raft\x12\x36\n\x04Step\x12\x18.exchange.v1.RaftMessage\x1a\x14.exchange.v1.RaftAckb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,39 +32,39 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'exchange_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
   _globals['_ORDERREQUEST']._serialized_start=32
-  _globals['_ORDERREQUEST']._serialized_end=398
+  _globals['_ORDERREQUEST']._serialized_end=410
   _globals['_ORDERREQUEST_KIND']._serialized_start=306
-  _globals['_ORDERREQUEST_KIND']._serialized_end=346
-  _globals['_ORDERREQUEST_SIDE']._serialized_start=348
-  _globals['_ORDERREQUEST_SIDE']._serialized_end=373
-  _globals['_ORDERREQUEST_TIF']._serialized_start=375
-  _globals['_ORDERREQUEST_TIF']._serialized_end=398
-  _globals['_EVENT']._serialized_start=400
-  _globals['_EVENT']._serialized_end=517
-  _globals['_ORDERRESPONSE']._serialized_start=519
-  _globals['_ORDERRESPONSE']._serialized_end=590
-  _globals['_INFOREQUEST']._serialized_start=592
-  _globals['_INFOREQUEST']._serialized_end=605
-  _globals['_INFORESPONSE']._serialized_start=608
-  _globals['_INFORESPONSE']._serialized_end=932
-  _globals['_MARKETDATAREQUEST']._serialized_start=934
-  _globals['_MARKETDATAREQUEST']._serialized_end=985
-  _globals['_MARKETDATAUPDATE']._serialized_start=987
-  _globals['_MARKETDATAUPDATE']._serialized_end=1090
-  _globals['_MARKETDATABATCH']._serialized_start=1092
-  _globals['_MARKETDATABATCH']._serialized_end=1172
-  _globals['_EXECUTIONREQUEST']._serialized_start=1174
-  _globals['_EXECUTIONREQUEST']._serialized_end=1210
-  _globals['_EXECUTIONBATCH']._serialized_start=1212
-  _globals['_EXECUTIONBATCH']._serialized_end=1279
-  _globals['_RAFTENTRY']._serialized_start=1281
-  _globals['_RAFTENTRY']._serialized_end=1338
-  _globals['_RAFTMESSAGE']._serialized_start=1341
-  _globals['_RAFTMESSAGE']._serialized_end=1637
-  _globals['_RAFTACK']._serialized_start=1639
-  _globals['_RAFTACK']._serialized_end=1648
-  _globals['_EXCHANGE']._serialized_start=1651
-  _globals['_EXCHANGE']._serialized_end=2034
-  _globals['_RAFT']._serialized_start=2036
-  _globals['_RAFT']._serialized_end=2098
+  _globals['_ORDERREQUEST_KIND']._serialized_end=358
+  _globals['_ORDERREQUEST_SIDE']._serialized_start=360
+  _globals['_ORDERREQUEST_SIDE']._serialized_end=385
+  _globals['_ORDERREQUEST_TIF']._serialized_start=387
+  _globals['_ORDERREQUEST_TIF']._serialized_end=410
+  _globals['_EVENT']._serialized_start=412
+  _globals['_EVENT']._serialized_end=529
+  _globals['_ORDERRESPONSE']._serialized_start=531
+  _globals['_ORDERRESPONSE']._serialized_end=602
+  _globals['_INFOREQUEST']._serialized_start=604
+  _globals['_INFOREQUEST']._serialized_end=617
+  _globals['_INFORESPONSE']._serialized_start=620
+  _globals['_INFORESPONSE']._serialized_end=944
+  _globals['_MARKETDATAREQUEST']._serialized_start=946
+  _globals['_MARKETDATAREQUEST']._serialized_end=997
+  _globals['_MARKETDATAUPDATE']._serialized_start=999
+  _globals['_MARKETDATAUPDATE']._serialized_end=1102
+  _globals['_MARKETDATABATCH']._serialized_start=1104
+  _globals['_MARKETDATABATCH']._serialized_end=1184
+  _globals['_EXECUTIONREQUEST']._serialized_start=1186
+  _globals['_EXECUTIONREQUEST']._serialized_end=1222
+  _globals['_EXECUTIONBATCH']._serialized_start=1224
+  _globals['_EXECUTIONBATCH']._serialized_end=1291
+  _globals['_RAFTENTRY']._serialized_start=1293
+  _globals['_RAFTENTRY']._serialized_end=1350
+  _globals['_RAFTMESSAGE']._serialized_start=1353
+  _globals['_RAFTMESSAGE']._serialized_end=1649
+  _globals['_RAFTACK']._serialized_start=1651
+  _globals['_RAFTACK']._serialized_end=1660
+  _globals['_EXCHANGE']._serialized_start=1663
+  _globals['_EXCHANGE']._serialized_end=2046
+  _globals['_RAFT']._serialized_start=2048
+  _globals['_RAFT']._serialized_end=2110
 # @@protoc_insertion_point(module_scope)

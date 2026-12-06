@@ -134,6 +134,16 @@ class Client {
     return submit(r);
   }
 
+  // Status (DESIGN.md 14.3): one Status event, aux = OrderState. Ordered like an
+  // order; an id the shard never accepted is fenced, so its late New is rejected.
+  std::vector<Event> status(SymbolId symbol, OrderId id) {
+    xv1::OrderRequest r;
+    r.set_kind(xv1::OrderRequest::STATUS);
+    r.set_symbol(symbol);
+    r.set_order_id(id);
+    return submit(r);
+  }
+
   std::vector<Event> submit(const xv1::OrderRequest& r) {
     xv1::OrderResponse resp;
     grpc::ClientContext ctx;
