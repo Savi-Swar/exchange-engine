@@ -356,7 +356,8 @@ bots in compiled hosts, `compete-week --host-impl cpp`;
 incidents; 200 bots run, 40 incidents, all FIX-side (the Python FIX participants
 and the FIX gateway), while all 144 bots in compiled hosts reconciled with the log.
 On the runner a compiled host of 8 bots peaked at 44.3 MB RSS, against 46.3 MB for one
-Python bot process (the 200 rung's sizing probes).
+Python bot process (the 200 rung's sizing probes). Both are peak RSS from 3 s
+start-up probes, not steady state. The full 7-day week has not been run yet.
 
 Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
 
@@ -435,6 +436,17 @@ all three as partial), so no replica holds the whole log; the checker stitches
 the history from all replicas' segments (15 on one replica, 13 and 9 on the
 others), found no gaps, and the stitched log replays to identical events.
 A CI-sized version (3 kills) runs on every push.
+
+Chaos soaks on GitHub Actions (workflow `soaks`): leader and follower SIGKILLs,
+SIGSTOP pauses, network partitions and disk stalls against 3 replicas, with the
+checks above. The segments run on separate runners, so hours of fault injection
+add up across runners rather than one cluster's wall time. Status:
+
+| soak | status |
+|---|---|
+| `chaos48`: 48 h of faults as 10 segments of 4.8 h, on commit `c27cddb` | FAILED: segment 8 made about 2.56M client calls and 1 order was accepted twice. `c27cddb` predates the order id history (#13): a retried New whose first copy had already filled was accepted again. `History.ANewReusingAFilledCancelledIocOrReplacedAwayIdIsDuplicate` and `test_duplicate_resend.py` show current code rejects it. The segment's own order id was not recorded. A fresh chaos48 on current main is pending. |
+| `soak24`: 24 h of steady load at 2,000 orders/s | not yet run (queued) |
+| `kills1000`: the 1,000-kill run, repeated on Actions | not yet run (queued) |
 
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
