@@ -225,6 +225,9 @@ def order_for(k: int, symbols: int) -> tuple[int, int, int]:
 # client retries a call for CLIENT_TIMEOUT_S, so every retry must land inside the
 # window, or a duplicate accept would be the harness breaking the contract rather
 # than the engine.
+# raft::Config's election timeout in ticks (src/raft/raft.h), recorded with each
+# run; a test checks the two agree.
+ELECTION_TIMEOUT_TICKS = (10, 17)
 RETRY_WINDOW_S = 6.0
 CLIENT_TIMEOUT_S = 5.0
 
@@ -750,7 +753,7 @@ def run(
         "kills": kills,
         "tick_ms": tick_ms,
         "fsync": fsync,
-        "election_timeout_ms": [tick_ms * 10, tick_ms * 20],
+        "election_timeout_ms": [tick_ms * t for t in ELECTION_TIMEOUT_TICKS],
         "failover_definition": "kill to first success of a call started after the kill",
         "election_definition": (
             "kill to the first Info in which a live replica reports itself leader of a newer term"

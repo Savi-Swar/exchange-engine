@@ -80,7 +80,11 @@ enum class Role : uint8_t { Follower, Candidate, Leader };
 
 struct Config {
   uint32_t election_timeout_min = 10;  // ticks
-  uint32_t election_timeout_max = 20;
+  // 10 to 17 ticks: with the server's 5 ms tick, 50 to 85 ms. The maximum bounds
+  // a clean election after a leader crash (the minimum, which sets how long a
+  // silent leader still counts as alive, stays at 50 ms). It was 20 (100 ms) until
+  // bench/predictions/2026-12-06-failover-tail.md.
+  uint32_t election_timeout_max = 17;
   uint32_t heartbeat_interval = 3;
   size_t max_entries_per_append = 64;
   // A timed-out follower first asks for pre-votes and only bumps its term
@@ -88,6 +92,15 @@ struct Config {
   // a leader, so a node that was partitioned or restarted cannot depose a
   // healthy leader by arriving with an inflated term.
   bool pre_vote = true;
+  // Two followers that time out within a round trip of each other both pass
+  // pre-vote, both become candidates of the same term, vote for themselves and
+  // split; the next round waits a whole election timeout again. With this on, a
+  // node still pre-voting that is asked for a pre-vote by a peer campaigning for
+  // the same term lets exactly one of them go on: the one with the more
+  // up-to-date log, and on equal logs the higher id. It grants and drops its own
+  // pre-vote, or refuses and asks again at once. Pre-vote changes no term, vote or log,
+  // so this affects only who stands, never what a real vote decides.
+  bool pre_vote_yield = true;
   // Timeouts follow this node's own loop (DESIGN.md section 9, timing): with g
   // the current pass (advance()) or the second-widest of the last 32, whichever
   // is larger, in ticks, the drawn election timeout is scaled by
@@ -208,6 +221,7 @@ class Node {
   uint32_t observed_gap() const;
   uint32_t alive_window() const;
   uint32_t ticks_since_heartbeat_ = 0;
+  bool reasked_this_tick_ = false;  // pre_vote_yield: asked again this tick
   size_t votes_ = 0;
   std::vector<NodeId> voters_;
   bool pre_voting_ = false;  // follower collecting pre-votes for term + 1

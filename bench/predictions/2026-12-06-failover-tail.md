@@ -53,6 +53,39 @@ hint naming a replica that just failed without answering is not followed for
 - p99 and max barely move (p99 above 100 ms, max above 150 ms): split votes
   are untouched, so **every failover under 100 ms is not met by stage 1**.
 
-## Stage 2: the election tail
+## Stage 2: the election tail (written before its Actions run)
 
-Written separately, after a simulator study and before its Actions run.
+Two changes on top of stage 1 (DESIGN.md, "Failover tail"): `pre_vote_yield`,
+so two survivors campaigning at once cannot both stand, and the election
+timeout's maximum lowered from 100 to 85 ms (minimum unchanged at 50 ms).
+
+Simulator first (`bench/results/raft-election-study-20261206.json`, 5 seeds x
+1,000 crashes, 5 ms node ticks at their own phases). At 0.1 to 0.2 ms one-way
+delay it shows no split votes at all, so it does not reproduce the Actions
+runs; at 0.5 to 2 ms it does (333 extra elections, max 322 ms, close to the
+real runs' shape), and there:
+
+| change | extra elections | p50 / p90 / p99 / max (ms) | under 100 ms |
+|---|---|---|---|
+| neither (stage 1 alone) | 333 | 65.6 / 92.2 / 167.8 / 322.4 | 4,607 of 4,948 |
+| 85 ms maximum only | 454 | 61.2 / 83.0 / 155.1 / 262.9 | 4,548 of 4,954 |
+| yield only | 0 | 65.1 / 87.0 / 100.9 / 108.4 | 4,885 of 4,948 |
+| both | 0 | 60.6 / 77.0 / 87.4 / 94.9 | 4,954 of 4,954 |
+
+So the maximum alone does not help (split votes dominate), and yield alone
+leaves single elections up to the 100 ms timeout. A first version of yield
+made the tail worse (4,501 of 4,958 under 100 ms at 80 ms): a node whose own
+pre-vote had failed earlier still counted as campaigning and refused a peer.
+It now refuses only a peer behind it and then asks again, at most once per
+tick.
+
+Prediction for 3 x 1,000 kills on Actions with stages 1 and 2:
+
+- Extra elections: 0 to 2 per 1,000 (from 11 to 26).
+- p50 60 to 68 ms, p90 78 to 88 ms, p99 88 to 100 ms. The client adds a few
+  ms over the simulator (its next retry, a real round trip).
+- Max: 95 to 130 ms. Under 100 ms: 990 to 1,000 of 1,000. Whether every one
+  of 1,000 is under 100 ms is not settled by the simulator: a runner that
+  stalls a replica's loop stretches its timeout (the adaptive timeout), and
+  the simulator has no stalls. Any failover over 100 ms will be traced to its
+  cause in the result.

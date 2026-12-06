@@ -35,6 +35,10 @@ struct Params {
   std::vector<int> zone;
   uint32_t cross_min = 0;
   uint32_t cross_max = 0;
+  // Each node's Raft clock ticks once every node_period simulator ticks, at its
+  // own phase (a server's loop ticks every --raft-tick-ms on its own schedule,
+  // while messages are handled as they arrive). 1: every node ticks every tick.
+  uint32_t node_period = 1;
 };
 
 class Sim {
@@ -52,6 +56,8 @@ class Sim {
       installed_.push_back(0);
       restored_from_.push_back(0);
       group_.push_back(0);
+      // Spread phases without drawing from rng_, so period 1 replays as before.
+      phase_.push_back(static_cast<uint32_t>((p.seed * 2654435761ULL + i * 40503ULL) % p.node_period));
     }
   }
 
@@ -109,7 +115,7 @@ class Sim {
     for (size_t t = 0; t < ticks; ++t) {
       ++tick_;
       for (size_t i = 0; i < nodes_.size(); ++i)
-        if (alive_[i]) nodes_[i]->tick();
+        if (alive_[i] && (tick_ + phase_[i]) % p_.node_period == 0) nodes_[i]->tick();
       drain();
       deliver();
       drain();
@@ -281,6 +287,7 @@ class Sim {
 
   Params p_;
   uint64_t rng_;
+  std::vector<uint32_t> phase_;
   uint64_t tick_ = 0;
   std::vector<std::unique_ptr<raft::Node>> nodes_;
   std::vector<bool> alive_;
