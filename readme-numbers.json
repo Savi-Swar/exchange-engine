@@ -436,6 +436,18 @@
    "number": "12",
    "file": "bench/results/idhist-ab-actions-20261205.json",
    "path": "final_run_cost_pct.runners.2.map"
+  },
+  {
+   "context": "put it at 1.000 (fast)",
+   "number": "1.000",
+   "file": "bench/results/ab-idhist-rebase-20261205.json",
+   "path": "median_ratio.fast"
+  },
+  {
+   "context": "and 0.996 (map) of it",
+   "number": "0.996",
+   "file": "bench/results/ab-idhist-rebase-20261205.json",
+   "path": "median_ratio.map"
   }
  ],
  "literal": [

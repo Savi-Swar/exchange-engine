@@ -1,0 +1,33 @@
+{
+  "kind": "relative_ab",
+  "what": "replay after the rebase of PR 13 onto PR 21 (timed loop routed through drive()) against the replay the README table was measured with",
+  "a": {
+    "commit": "e7cdf6a",
+    "note": "PR 13 head before the rebase; same replay code as 17faa8b"
+  },
+  "b": {
+    "commit": "5f75b0a",
+    "note": "PR 13 head after the rebase; squash-merged as bdbed57"
+  },
+  "method": "12 interleaved rounds, alternating order, 10 runs per process, median ratio b/a per book; GUARDED_NO_BG=1, no bench lock held",
+  "median_ratio": {
+    "fast": 1.0,
+    "map": 0.996
+  },
+  "round_ratio_range": [
+    0.84,
+    1.26
+  ],
+  "pcore_frac": "about 1.0 in every run",
+  "machine": {
+    "cpu": "Apple M4",
+    "load_avg_1m_range": [
+      2.2,
+      3.9
+    ],
+    "contention": "another session's rustc at 100% CPU"
+  },
+  "quiet_machine": false,
+  "conclusion": "no detectable change; not a proof within the +-1.5% noise floor",
+  "source": "reported by the PR 13 verifier session on 2026-12-05; per-round values were not kept"
+}
