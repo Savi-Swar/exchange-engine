@@ -241,6 +241,18 @@ jobs:
             path: "soak-${{ matrix.segment }}.json",
             retention-days: 90,
           }
+      # A failed check keeps the logs (soak.py) and prints where the counts part;
+      # the logs themselves go up too, briefly, as the evidence behind that printout.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: "soak-logs-${{ github.run_id }}-${{ matrix.segment }}"
+          path: |
+            /mnt/soak/logs/shard*/input.bin
+            /mnt/soak/logs/shard*/events.bin
+            /mnt/soak/logs/loadgen.*
+          retention-days: 3
+          if-no-files-found: ignore
       - name: Step timings (measured margin under the job timeout)
         if: always()
         run: |
