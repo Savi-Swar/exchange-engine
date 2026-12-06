@@ -58,6 +58,7 @@
 #include "exchange.grpc.pb.h"
 #include "exchange/types.h"
 #include "fix/fix_message.h"
+#include "server/channel_args.h"
 #include "fix/fix_session.h"
 
 using namespace exchange;
@@ -276,7 +277,7 @@ class Gateway {
  public:
   explicit Gateway(Args a) : args_(std::move(a)) {
     for (auto& t : args_.targets) {
-      grpc::ChannelArguments ca;
+      grpc::ChannelArguments ca = exchange::net::client_channel_args();  // a restarted shard: back within 0.5 s
       ca.SetInt(GRPC_ARG_KEEPALIVE_TIME_MS, 10'000);
       stubs_.push_back(xv1::Exchange::NewStub(grpc::CreateCustomChannel(t, grpc::InsecureChannelCredentials(), ca)));
     }
@@ -1258,6 +1259,7 @@ class Gateway {
 }  // namespace
 
 int main(int argc, char** argv) {
+  exchange::net::poll_client_channels_often();  // before gRPC initializes
   Args a = parse_args(argc, argv);
   signal(SIGINT, on_signal);
   signal(SIGTERM, on_signal);

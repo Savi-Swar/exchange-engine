@@ -51,6 +51,7 @@
 #include <vector>
 
 #include "exchange.grpc.pb.h"
+#include "server/channel_args.h"
 
 namespace xv1 = exchange::v1;
 
@@ -304,7 +305,10 @@ class Gateway {
   // gRPC reader: one shard's stream in, books updated, JSON lines queued.
   void reader(const std::string& target) {
     while (!stop_.load()) {
-      auto chan = grpc::CreateChannel(target, grpc::InsecureChannelCredentials());
+      // Capped backoff: a new channel shares the old one's subchannel (and its backoff),
+      // so without the cap a restarted shard's feed could stay down for many seconds.
+      auto chan = grpc::CreateCustomChannel(target, grpc::InsecureChannelCredentials(),
+                                            exchange::net::client_channel_args());
       auto stub = xv1::Exchange::NewStub(chan);
       grpc::ClientContext ctx;
       xv1::MarketDataRequest req;
@@ -557,6 +561,7 @@ void on_signal(int) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  exchange::net::poll_client_channels_often();  // before gRPC initializes
   Args a = parse(argc, argv);
   Gateway g(a);
   g_gateway = &g;

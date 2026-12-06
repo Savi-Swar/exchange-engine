@@ -720,6 +720,36 @@
    "context": "so the 4% here is",
    "number": "4",
    "reason": "repeats the M4 cost declared above (bench_invocations.cost_fast_pct)"
+  },
+  {
+   "context": "Tested with gRPC 1.51 on Linux",
+   "number": "1.51",
+   "reason": "gRPC version tested (Ubuntu 24.04 package)"
+  },
+  {
+   "context": "Ubuntu 24.04's packages",
+   "number": "24.04",
+   "reason": "Ubuntu release name"
+  },
+  {
+   "context": "gRPC 1.85 on macOS",
+   "number": "1.85",
+   "reason": "gRPC version tested (Homebrew)"
+  },
+  {
+   "context": "every\n5 s by default",
+   "number": "5",
+   "reason": "gRPC default backup poll interval (GRPC_CLIENT_CHANNEL_BACKUP_POLL_INTERVAL_MS), documented default"
+  },
+  {
+   "context": "sets it to 50 ms",
+   "number": "50",
+   "reason": "kBackupPollIntervalMs in src/server/channel_args.h"
+  },
+  {
+   "context": "gRPC as old\nas 1.51 notices",
+   "number": "1.51",
+   "reason": "gRPC version tested (Ubuntu 24.04 package)"
   }
  ],
  "site_literal": [

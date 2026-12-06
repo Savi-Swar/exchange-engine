@@ -25,6 +25,7 @@
 
 #include "exchange.grpc.pb.h"
 #include "exchange/types.h"
+#include "server/channel_args.h"
 
 namespace exchange_sdk {
 
@@ -91,7 +92,10 @@ class Client {
     if (targets.empty()) throw std::invalid_argument("need at least one target");
     if (account == 0 || account >= 0xFF00) throw std::invalid_argument("account must be in 1..65279");
     for (auto& t : targets) {
-      channels_.push_back(grpc::CreateChannel(t, grpc::InsecureChannelCredentials()));
+      // Capped reconnect backoff (server/channel_args.h): a restarted shard is reachable
+      // again within 0.5 s of coming back.
+      channels_.push_back(
+          grpc::CreateCustomChannel(t, grpc::InsecureChannelCredentials(), exchange::net::client_channel_args()));
       stubs_.push_back(xv1::Exchange::NewStub(channels_.back()));
     }
   }

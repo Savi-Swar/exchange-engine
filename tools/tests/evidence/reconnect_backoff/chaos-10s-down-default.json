@@ -1,0 +1,121 @@
+{
+ "failover_ms": {
+  "n": 5,
+  "min": 70.2,
+  "median": 99.7,
+  "p90": 100.2,
+  "max": 198.4
+ },
+ "election_ms": {
+  "n": 5,
+  "missing": 0,
+  "median": 59.2,
+  "p90": 71.7,
+  "max": 187.3,
+  "first": 54.8,
+  "last": 59.2
+ },
+ "restart_ready_ms": {
+  "n": 5,
+  "missing": 0,
+  "median": 135.4,
+  "p90": 139.8,
+  "max": 140.8,
+  "first": 116.6,
+  "last": 140.8
+ },
+ "client_reachable_ms": {
+  "n": 5,
+  "missing": 0,
+  "median": 5880.0,
+  "p90": 6708.5,
+  "max": 6799.3,
+  "first": 6708.5,
+  "last": 5805.7
+ },
+ "client_backoff_ms": {
+  "n": 5,
+  "missing": 0,
+  "median": 5754.7,
+  "p90": 6591.9,
+  "max": 6659.5,
+  "first": 6591.9,
+  "last": 5664.9
+ },
+ "rejoin_ms": {
+  "n": 5,
+  "missing": 0,
+  "median": 12.3,
+  "p90": 15.1,
+  "max": 131.7,
+  "first": 0.3,
+  "last": 0.3
+ },
+ "client_channel_options": {},
+ "check": {
+  "applied_messages": 353915,
+  "acknowledged": 176989,
+  "lost_acknowledged": 0,
+  "retried_duplicate_rejects": 1,
+  "duplicate_accepts": 0,
+  "inputs_prefix_consistent": true,
+  "inputs_identical_across_replicas": true,
+  "lagging_replicas": [],
+  "events_identical_across_replicas": true,
+  "history_gaps": {
+   "inputs": [],
+   "events": []
+  },
+  "segments_per_replica": [
+   2,
+   2,
+   2
+  ],
+  "partial_history_replicas": [
+   0,
+   1,
+   2
+  ],
+  "logs_replay_identically": true
+ },
+ "mode": "default",
+ "restart_after_s": 10.0,
+ "kills": 5,
+ "per_kill": [
+  {
+   "failover_ms": 70.2,
+   "election_ms": 54.8,
+   "restart_ready_ms": 116.6,
+   "client_reachable_ms": 6708.5,
+   "rejoin_ms": 0.3
+  },
+  {
+   "failover_ms": 198.4,
+   "election_ms": 187.3,
+   "restart_ready_ms": 139.8,
+   "client_reachable_ms": 6799.3,
+   "rejoin_ms": 15.1
+  },
+  {
+   "failover_ms": 100.2,
+   "election_ms": 55.0,
+   "restart_ready_ms": 135.4,
+   "client_reachable_ms": 211.2,
+   "rejoin_ms": 131.7
+  },
+  {
+   "failover_ms": 99.7,
+   "election_ms": 71.7,
+   "restart_ready_ms": 125.3,
+   "client_reachable_ms": 5880.0,
+   "rejoin_ms": 12.3
+  },
+  {
+   "failover_ms": 77.9,
+   "election_ms": 59.2,
+   "restart_ready_ms": 140.8,
+   "client_reachable_ms": 5805.7,
+   "rejoin_ms": 0.3
+  }
+ ]
+}
