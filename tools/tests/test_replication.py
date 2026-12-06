@@ -35,13 +35,21 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+# A channel whose connects failed while its replica was down waits out gRPC's
+# reconnect backoff (1 s, x1.6 per attempt, to 120 s) before it tries again: after
+# 25 s down it answered 13.7 s after the restarted replica was listening, past
+# wait_converged's 15 s under a loaded machine. A client that follows failovers
+# caps the backoff; so do the tests.
+RECONNECT = [("grpc.initial_reconnect_backoff_ms", 100), ("grpc.max_reconnect_backoff_ms", 1000)]
+
+
 class Cluster:
     def __init__(self, root: Path, n: int = 3, extra: list[str] | None = None):
         self.root, self.n, self.extra = root, n, extra or []
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
         self.procs: list[subprocess.Popen | None] = [None] * n
-        self.stubs = [rpc.ExchangeStub(grpc.insecure_channel(a)) for a in self.addrs]
+        self.stubs = [rpc.ExchangeStub(grpc.insecure_channel(a, RECONNECT)) for a in self.addrs]
 
     def start(self, i: int) -> None:
         d = self.root / f"r{i}"
@@ -120,6 +128,14 @@ class Cluster:
             f = self.root / f"r{i}" / "stderr.log"
             tail = f.read_text(errors="replace").splitlines()[-4:] if f.exists() else []
             out.append(f"r{i}: exit {rc}; stderr tail {tail}")
+            # The same Info over a new channel: answers here and not above means the
+            # test's own channel is the one not reconnecting (backoff), not the replica.
+            try:
+                with grpc.insecure_channel(self.addrs[i]) as ch:
+                    x = rpc.ExchangeStub(ch).Info(pb.InfoRequest(), timeout=2.0)
+                out.append(f"r{i}: new channel: {x.role} commit {x.commit_index}")
+            except grpc.RpcError as e:
+                out.append(f"r{i}: new channel: {e.code().name}")
         return "\n".join(out)
 
     def logs(self, name: str) -> list[bytes]:
