@@ -12,6 +12,7 @@ import signal
 import socket
 import struct
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -41,6 +42,7 @@ def free_port() -> int:
 # wait_converged's 15 s under a loaded machine. A client that follows failovers
 # caps the backoff; so do the tests.
 RECONNECT = [("grpc.initial_reconnect_backoff_ms", 100), ("grpc.max_reconnect_backoff_ms", 1000)]
+RECORD = 48  # bytes per input message and per event in input.bin / events.bin
 FRESH = [("grpc.use_local_subchannel_pool", 1)]
 
 
@@ -143,6 +145,54 @@ class Cluster:
 
     def logs(self, name: str) -> list[bytes]:
         return [(self.root / f"r{i}" / name).read_bytes() for i in range(self.n)]
+
+    def committed_logs_agree(self, timeout: float = 10.0) -> None:
+        """Live replicas agree byte for byte on every log record all of them applied.
+
+        Once commit indexes agree, the records every replica has applied (the least
+        Info.messages and Info.events among them) must be on disk in each replica's
+        input.bin and events.bin, identical across replicas. A replica that applied
+        more may hold more. A server flushes its logs every 200 ms from a sleeping
+        loop, so a file may trail what its replica applied: that is waited for, up to
+        `timeout`, and a stuck flush fails as such, never as a divergence. Any
+        difference inside the common applied range is a divergence of the replicated
+        log and fails naming the first differing record."""
+        end = time.time() + timeout
+        while True:
+            infos = [self.info(i) for i in range(self.n)]
+            if all(x is not None for x in infos) and len({x.commit_index for x in infos}) == 1:
+                break
+            if time.time() > end:
+                st = [None if x is None else x.commit_index for x in infos]
+                raise AssertionError(f"commit indexes never agreed: {st}")
+            time.sleep(0.02)
+        for name, field in (("input.bin", "messages"), ("events.bin", "events")):
+            applied = [getattr(x, field) for x in infos]
+            common = min(applied)
+            n = common * RECORD
+            paths = [self.root / f"r{i}" / name for i in range(self.n)]
+            while True:
+                on_disk = [p.stat().st_size // RECORD if p.exists() else 0 for p in paths]
+                if min(on_disk) >= common:
+                    break
+                if time.time() > end:
+                    st = [
+                        f"r{i}: {d} on disk of {a} applied"
+                        for i, (d, a) in enumerate(zip(on_disk, applied, strict=True))
+                    ]
+                    raise AssertionError(f"{name} flush stuck: {st}")
+                time.sleep(0.02)
+            heads = [b[:n] for b in self.logs(name)]
+            if len(set(heads)) == 1:
+                continue
+            off = next(
+                o for o in range(0, n, RECORD) if len({h[o : o + RECORD] for h in heads}) != 1
+            )
+            recs = [f"r{i}: {h[off : off + RECORD].hex()}" for i, h in enumerate(heads)]
+            raise AssertionError(
+                f"{name} DIVERGES at record {off // RECORD} of {common} applied by all "
+                f"(applied {applied}, on disk {on_disk}):\n" + "\n".join(recs)
+            )
 
 
 def submit(stub, k: int):
@@ -255,6 +305,63 @@ def call_following_leader(c: Cluster, req, timeout: float = 5.0):
         return ev
 
 
+def test_the_committed_log_check_finds_a_divergence(tmp_path):
+    """committed_logs_agree is the safety check on live replicas: one byte changed in
+    one replica's applied range must fail it, naming the record."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        c.committed_logs_agree()
+        f = tmp_path / "r1" / "input.bin"
+        with f.open("r+b") as fh:  # flip a byte of record 3
+            fh.seek(3 * RECORD + 9)
+            b = fh.read(1)
+            fh.seek(3 * RECORD + 9)
+            fh.write(bytes([b[0] ^ 0xFF]))
+        with pytest.raises(AssertionError, match="input.bin DIVERGES at record 3"):
+            c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
+def test_the_committed_log_check_waits_for_a_trailing_file(tmp_path):
+    """A replica's log file that trails what it applied (not yet flushed) is waited
+    for, not reported: here one file is cut back two records and restored 0.5 s later."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        c.committed_logs_agree()
+        f = tmp_path / "r2" / "input.bin"
+        full = f.read_bytes()
+        f.write_bytes(full[: len(full) - 2 * RECORD])
+        # left trailing, it fails as a stuck flush naming the counts, not as a divergence
+        with pytest.raises(AssertionError, match=r"input\.bin flush stuck: .*r2: \d+ on disk"):
+            c.committed_logs_agree(timeout=0.3)
+
+        def restore() -> None:
+            time.sleep(0.5)
+            f.write_bytes(full)
+
+        t = threading.Thread(target=restore)
+        t.start()
+        t0 = time.time()
+        c.committed_logs_agree()
+        t.join()
+        assert time.time() - t0 >= 0.4  # it did wait
+    finally:
+        c.stop()
+
+
 def test_replicated_shard_survives_leader_kill(tmp_path):
     c = Cluster(tmp_path)
     for i in range(3):
@@ -282,7 +389,7 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
             assert ev is None or ev[0].type == ACCEPTED, ev
             acked.append(k)
         c.wait_converged()
-        assert len(set(c.logs("input.bin"))) == 1 and len(set(c.logs("events.bin"))) == 1
+        c.committed_logs_agree()  # live replicas: compare what all have applied
         leader = c.leader()  # the replica to kill is whichever leads now
 
         c.kill(leader)
