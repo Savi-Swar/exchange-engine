@@ -69,12 +69,13 @@ DUP_CAP = 20  # ids listed per shard; the count covers the rest
 POS_CAP = 5  # positions listed per id
 
 
-def routed_per_shard(flow: Path, shards: int, symbols: int) -> list[int]:
-    """Messages of one pass of the flow that each shard serves (symbol % shards)."""
+def routed_per_shard(flow: Path, shards: int) -> list[int]:
+    """Messages of one pass of the flow that loadgen sends each shard: every
+    message goes to targets[symbol % shards], and a shard logs a symbol past
+    --symbols too (after rejecting it as UnknownSymbol), so none is filtered."""
     n = [0] * shards
     for rec in MSG.iter_unpack(flow.read_bytes()):
-        if rec[4] < symbols:
-            n[rec[4] % shards] += 1
+        n[rec[4] % shards] += 1
     return n
 
 
@@ -131,12 +132,12 @@ def duplicate_ids(inp: Path) -> dict:
 
 
 def mismatch(
-    root: Path, flow: Path, shards: int, symbols: int, loops: int, lg_res: dict, logs: list[dict]
+    root: Path, flow: Path, shards: int, loops: int, lg_res: dict, logs: list[dict]
 ) -> dict:
     """Where the answered and logged counts part: per shard, the logged count
     against what the flow sends it (exact only when every loop completed), and
     the ids it logged as new twice."""
-    per_pass = routed_per_shard(flow, shards, symbols)
+    per_pass = routed_per_shard(flow, shards)
     complete = lg_res["messages"] == sum(per_pass) * loops
     out = []
     for i, x in enumerate(logs):
@@ -303,8 +304,10 @@ def main(argv: list[str] | None = None) -> int:
     c = d["check"]
     good = c["client_ok"] == c["logged"] and c["client_errors"] == 0 and c["reproduced"] == a.shards
     if not good:
-        d["mismatch"] = mismatch(root, a.input, a.shards, a.symbols, loops, lg_res, logs)
         d["logs_kept_at"] = str(root)
+        if a.out:  # written before the scan, so a failure there cannot lose the result
+            a.out.write_text(json.dumps(d, indent=1))
+        d["mismatch"] = mismatch(root, a.input, a.shards, loops, lg_res, logs)
         for line in describe_mismatch(d["mismatch"]):
             print(line, flush=True)
     if a.out:

@@ -1,3 +1,5 @@
+import json
+
 from exchange_sdk.wire import CANCEL, NEW, REPLACE, Message
 
 from exchange_tools.soak import describe_mismatch, duplicate_ids, last_progress, markdown, mismatch
@@ -99,7 +101,7 @@ def test_mismatch_places_the_difference_per_shard(tmp_path):
         (tmp_path / f"shard{i}" / "input.bin").write_bytes(body)
     logs = [{"messages": 5}, {"messages": 2}]
     lg = {"messages": 8, "errors": 0}  # 2 loops of 4, of which shards 0/1 serve 3 and 1 each
-    m = mismatch(tmp_path, flow, 2, 3, 2, lg, logs)
+    m = mismatch(tmp_path, flow, 2, 2, lg, logs)
     assert m["all_loops_completed"]
     s0, s1 = m["shards"]
     assert (s0["sent"], s0["logged_minus_sent"], s0["duplicates"]["total"]) == (6, -1, 1)
@@ -113,7 +115,7 @@ def test_mismatch_places_the_difference_per_shard(tmp_path):
     assert "  order 101 at input positions [2, 4]" in text
     assert "a dropped order cannot be named" in text
 
-    partial = mismatch(tmp_path, flow, 2, 3, 2, {"messages": 7, "errors": 1}, logs)
+    partial = mismatch(tmp_path, flow, 2, 2, {"messages": 7, "errors": 1}, logs)
     assert not partial["all_loops_completed"]
     assert partial["shards"][0]["sent"] is None
     assert "unavailable (loadgen did not complete every loop)" in "\n".join(
@@ -160,3 +162,90 @@ def test_duplicate_ids_peak_memory_stays_near_9_bytes_per_message(tmp_path):
         {"order_id": 33, "positions": [32, n - 8]},
     ]
     assert peak < 12 * n, f"{peak / n:.1f} bytes per message"
+
+
+def fake_soak(tmp_path, monkeypatch, *, replay_ok: bool):
+    """main() against a fake venue: a 2-shard flow over symbols 0..5 run with
+    --symbols 4 (4 and 5 are past the range; the server logs them anyway), a
+    loadgen script that answers every message, shards whose input logs hold
+    exactly what loadgen routed them, and a replay check that passes or not.
+    --rate 1 for 0.36 s makes it one loop of the flow."""
+    from exchange_tools import soak
+
+    flow = tmp_path / "flow.bin"
+    specs = [(NEW, sym, 100 + sym) for sym in range(6)] + [(CANCEL, 5, 105)]
+    flow.write_bytes(msgs(*specs))
+    build = tmp_path / "build"
+    lg = build / "src" / "server" / "loadgen"
+    lg.parent.mkdir(parents=True)
+    lg.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, sys\n"
+        "out = sys.argv[sys.argv.index('--json') + 1]\n"
+        "loops = int(sys.argv[sys.argv.index('--loops') + 1])\n"
+        f"json.dump({{'messages': {len(specs)} * loops, 'errors': 0}}, open(out, 'w'))\n"
+    )
+    lg.chmod(0o755)
+    root = tmp_path / "root"
+
+    def start(server, shards, symbols, base_port, logroot, book, echo):
+        for i in range(shards):
+            d = logroot / f"shard{i}"
+            d.mkdir(parents=True)
+            (d / "input.bin").write_bytes(msgs(*[m for m in specs if m[1] % shards == i]))
+        return []
+
+    def check(replay, logroot, shards, symbols):
+        return [
+            {
+                "shard": i,
+                "messages": (logroot / f"shard{i}" / "input.bin").stat().st_size // 48,
+                "reproduced": replay_ok or i != 0,
+            }
+            for i in range(shards)
+        ]
+
+    monkeypatch.setattr(soak, "start_shards", start)
+    monkeypatch.setattr(soak, "stop_shards", lambda procs: None)
+    monkeypatch.setattr(soak, "check_logs", check)
+    monkeypatch.setattr(soak.tempfile, "mkdtemp", lambda prefix: str(root.mkdir() or root))
+    out = tmp_path / "out.json"
+    rc = soak.main(
+        [
+            "--build",
+            str(build),
+            "--input",
+            str(flow),
+            "--shards",
+            "2",
+            "--symbols",
+            "4",
+            "--rate",
+            "1",
+            "--hours",
+            "0.0001",
+            "--out",
+            str(out),
+        ]
+    )
+    return rc, root, json.loads(out.read_text())
+
+
+def test_main_deletes_the_logs_of_a_clean_run(tmp_path, monkeypatch):
+    rc, root, d = fake_soak(tmp_path, monkeypatch, replay_ok=True)
+    assert rc == 0 and not root.exists()
+    assert "mismatch" not in d and "logs_kept_at" not in d
+
+
+def test_main_keeps_the_logs_and_places_a_failure(tmp_path, monkeypatch, capsys):
+    rc, root, d = fake_soak(tmp_path, monkeypatch, replay_ok=False)
+    assert rc == 1 and (root / "shard0" / "input.bin").exists()
+    assert d["logs_kept_at"] == str(root)
+    m = d["mismatch"]
+    # symbols 4 and 5 are past --symbols 4 but are sent and logged: counts stay exact
+    assert m["all_loops_completed"]
+    assert [(s["sent"], s["logged"], s["logged_minus_sent"]) for s in m["shards"]] == [
+        (3, 3, 0),
+        (4, 4, 0),
+    ]
+    assert "MISMATCH shard 1: logged 4, sent 4 (logged - sent +0)" in capsys.readouterr().out
