@@ -1,9 +1,10 @@
 // sdk_bot_host: several competition bots in one compiled process, the C++
 // twin of `python -m exchange_sdk.botproc --kind host` (sdk/python).
 //
-//   sdk_bot_host --targets h:p,h:p --symbols 8 --seconds 630 --day 0 \
-//       --group '[{"kind": "mm", "account": 1001, "seed": 10010}, ...]' \
+//   sdk_bot_host --targets h:p,h:p --symbols 8 --seconds 630 --day 0
+//       --group '[{"kind": "mm", "account": 1001, "seed": 10010}, ...]'
 //       --md grpc|ws --ws ws://127.0.0.1:8080/ --rate-limit 1000 --tick-ms 50 --out DIR
+//   (one command line; no trailing backslashes here, GCC reads them as -Wcomment)
 //
 // Same participant, same report: the strategies, Account bookkeeping and book
 // are ports of the Python ones (exchange_sdk/bot_core.h); each member writes

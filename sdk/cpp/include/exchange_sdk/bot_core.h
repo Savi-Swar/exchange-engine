@@ -402,9 +402,10 @@ class OrderCtx : public Ctx {
   void log(std::string s) {
     std::lock_guard<std::mutex> lk(log_mu_);
     logs_.push_back(std::move(s));
-    if (logs_.size() > 5) logs_.erase(logs_.begin());
+    if (logs_.size() > 5) logs_.pop_front();
   }
-  std::vector<std::string> last_logs() {
+  // A deque, not a vector: see CLAUDE.md (vector<string> vs gtest under ASan).
+  std::deque<std::string> last_logs() {
     std::lock_guard<std::mutex> lk(log_mu_);
     return logs_;
   }
@@ -434,7 +435,7 @@ class OrderCtx : public Ctx {
   int rate_limit_;
   std::deque<double> window_;
   std::mutex log_mu_;
-  std::vector<std::string> logs_;
+  std::deque<std::string> logs_;
 };
 
 // Python's random.Random calls used by the strategies, over mt19937_64.
@@ -452,7 +453,7 @@ class Rng {
 // -- strategies (bots.py, strategies.py) -------------------------------------------
 class Bot {
  public:
-  Bot(std::string name, AccountId account, uint64_t seed) : name(std::move(name)), account(account), rng(seed) {}
+  Bot(std::string kind, AccountId acct, uint64_t seed) : name(std::move(kind)), account(acct), rng(seed) {}
   virtual ~Bot() = default;
   virtual void on_tick(Ctx& ctx) = 0;
   virtual void on_stop(Ctx& ctx) { ctx.cancel_all(); }

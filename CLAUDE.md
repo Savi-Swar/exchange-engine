@@ -251,5 +251,10 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   kill (`chaos.failover_ms`). Runs recorded before that (no `failover_definition`
   key) include old-leader acks of ~0.1 ms; the site drops those with a note.
   `extra_elections.between_kills` counts terms no kill explains (pre-vote's job).
+- `exchange_tests` links Homebrew's gtest, which is not built with ASan. A
+  `std::vector<std::string>` instantiated in code the tests compile makes the macOS
+  ASan build abort in gtest's JSON test listing (container-overflow: our
+  instrumented `__vallocate` poisons, gtest's uninstrumented copy fills). Use
+  another container there (bot_core.h logs are a deque); Linux libstdc++ is unaffected.
 - `--warmup` runs in `replay` use a fresh EventSink; sequence numbers must start
   at 1 in every measured run or the determinism hashes drift.

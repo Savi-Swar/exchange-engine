@@ -59,8 +59,8 @@ struct Call {
 // fill_every = k, every k-th New trades in full at its price at once.
 class FakeCtx final : public OrderCtx {
  public:
-  explicit FakeCtx(AccountId a, int rate_limit = 0, Venue mode = Venue::Accept, int fill_every = 0)
-      : OrderCtx(a, 0, rate_limit), mode(mode), fill_every(fill_every) {}
+  explicit FakeCtx(AccountId a, int rate_limit = 0, Venue venue = Venue::Accept, int fills = 0)
+      : OrderCtx(a, 0, rate_limit), mode(venue), fill_every(fills) {}
 
   L2Book book(SymbolId s) override {
     auto it = books.find(s);
