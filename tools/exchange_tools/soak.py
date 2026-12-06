@@ -38,6 +38,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import numpy as np
 from exchange_sdk.machine import machine_state
 from exchange_sdk.wire import MSG, NEW, REPLACE
 
@@ -77,24 +78,54 @@ def routed_per_shard(flow: Path, shards: int, symbols: int) -> list[int]:
     return n
 
 
+# kind and order_id of a 48-byte Message (wire.MSG: "<BBBBIQQIIqq")
+_KIND_ID = np.dtype(
+    {"names": ["kind", "id"], "formats": ["u1", "<u8"], "offsets": [0, 8], "itemsize": MSG.size}
+)
+CHUNK = 1 << 16  # messages read at a time (3 MB)
+
+
+def _chunks(inp: Path):
+    """(position of the first message, structured kind/id view) per chunk of inp."""
+    pos = 0
+    with open(inp, "rb") as f:
+        while buf := f.read(CHUNK * MSG.size):
+            a = np.frombuffer(buf, dtype=_KIND_ID, count=len(buf) // MSG.size)
+            yield pos, a
+            pos += len(a)
+
+
 def duplicate_ids(inp: Path) -> dict:
     """Order ids a shard's input log enters as new (a New, or a Replace's new id)
-    more than once: up to DUP_CAP of them with their first POS_CAP positions."""
-    seen: set[int] = set()
-    dups: set[int] = set()
-    with open(inp, "rb") as f:
-        for rec in MSG.iter_unpack(f.read()):
-            if rec[0] in (NEW, REPLACE):
-                (dups if rec[5] in seen else seen).add(rec[5])
-    del seen
-    pos: dict[int, list[int]] = {k: [] for k in sorted(dups)[:DUP_CAP]}
+    more than once: up to DUP_CAP of them with their first POS_CAP positions.
+
+    Pass 1 streams the file into one uint64 array of entered ids (8 bytes per
+    message at most, sized from the file), sorts it in place and takes adjacent
+    equal values; pass 2 streams again for positions, only if pass 1 found any.
+    Peak memory stays near 9 bytes per message, so a day's shard log fits."""
+    ids = np.empty(inp.stat().st_size // MSG.size, dtype=np.uint64)
+    n = 0
+    for _, a in _chunks(inp):
+        new = a["id"][(a["kind"] == NEW) | (a["kind"] == REPLACE)]
+        ids[n : n + len(new)] = new
+        n += len(new)
+    ids = ids[:n]
+    ids.sort()
+    same = ids[1:] == ids[:-1]
+    rep = ids[1:][same]  # sorted; an id entered k times appears k - 1 times
+    del ids, same
+    dups = rep[np.concatenate(([True], rep[1:] != rep[:-1]))] if len(rep) else rep
+    pos: dict[int, list[int]] = {int(k): [] for k in dups[:DUP_CAP]}
     if pos:
-        with open(inp, "rb") as f:
-            for i, rec in enumerate(MSG.iter_unpack(f.read())):
-                if rec[0] in (NEW, REPLACE) and rec[5] in pos and len(pos[rec[5]]) < POS_CAP:
-                    pos[rec[5]].append(i)
+        want = np.fromiter(pos, dtype=np.uint64)
+        for first, a in _chunks(inp):
+            entered = (a["kind"] == NEW) | (a["kind"] == REPLACE)
+            for i in np.flatnonzero(entered & np.isin(a["id"], want)):
+                k = int(a["id"][i])
+                if len(pos[k]) < POS_CAP:
+                    pos[k].append(first + int(i))
     return {
-        "total": len(dups),
+        "total": int(len(dups)),
         "ids": [{"order_id": k, "positions": v} for k, v in pos.items()],
     }
 

@@ -61,7 +61,7 @@ def msgs(*specs) -> bytes:
 
 def test_duplicate_ids_counts_only_ids_entered_as_new(tmp_path):
     inp = tmp_path / "input.bin"
-    # 7 is entered twice (positions 0 and 3); 8's cancel and 9's replace-away reuse
+    # 7 is entered three times (positions 0, 3 and 7); 8's cancel and 9's replace-away reuse
     # ids without entering them again; 10 enters as a Replace's new id and again as a New.
     inp.write_bytes(
         msgs(
@@ -72,11 +72,15 @@ def test_duplicate_ids_counts_only_ids_entered_as_new(tmp_path):
             (NEW, 0, 9),
             (REPLACE, 0, 10, 9),
             (NEW, 0, 10),
+            (NEW, 0, 7),  # 7 a third time: still one duplicate id, three positions
         )
     )
     d = duplicate_ids(inp)
     assert d["total"] == 2
-    assert d["ids"] == [{"order_id": 7, "positions": [0, 3]}, {"order_id": 10, "positions": [5, 6]}]
+    assert d["ids"] == [
+        {"order_id": 7, "positions": [0, 3, 7]},
+        {"order_id": 10, "positions": [5, 6]},
+    ]
     clean = tmp_path / "clean.bin"
     clean.write_bytes(msgs((NEW, 0, 1), (CANCEL, 0, 1), (NEW, 1, 2)))
     assert duplicate_ids(clean) == {"total": 0, "ids": []}
@@ -115,3 +119,44 @@ def test_mismatch_places_the_difference_per_shard(tmp_path):
     assert "unavailable (loadgen did not complete every loop)" in "\n".join(
         describe_mismatch(partial)
     )
+
+
+def test_duplicate_ids_peak_memory_stays_near_9_bytes_per_message(tmp_path):
+    """A day's shard log is ~10M+ messages: the scan must not hold Python objects per
+    message. 3M synthetic messages (News, with a cancel every 4th and 3 ids entered
+    twice), peak traced allocation under 12 bytes per message."""
+    import tracemalloc
+
+    import numpy as np
+    from exchange_sdk.wire import MSG
+
+    n, chunk = 3_000_000, 500_000
+    dt = np.dtype(
+        {"names": ["kind", "id"], "formats": ["u1", "<u8"], "offsets": [0, 8], "itemsize": MSG.size}
+    )
+    inp = tmp_path / "input.bin"
+    with open(inp, "wb") as f:
+        for lo in range(0, n, chunk):
+            a = np.zeros(chunk, dtype=dt)
+            k = np.arange(lo, lo + chunk, dtype=np.uint64)
+            a["id"] = k + 1
+            a["kind"][k % 4 == 3] = CANCEL  # cancels name an id without entering it
+            f.write(a.tobytes())
+            del a, k
+    with open(inp, "r+b") as f:  # ids 11, 22 and 33 entered again, near the end
+        for j, oid in enumerate((11, 22, 33)):
+            f.seek((n - 10 + j) * MSG.size)
+            f.write(Message(NEW, order_id=oid, qty=1).pack())
+    tracemalloc.start()
+    try:
+        d = duplicate_ids(inp)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert d["total"] == 3
+    assert d["ids"] == [
+        {"order_id": 11, "positions": [10, n - 10]},
+        {"order_id": 22, "positions": [21, n - 9]},
+        {"order_id": 33, "positions": [32, n - 8]},
+    ]
+    assert peak < 12 * n, f"{peak / n:.1f} bytes per message"
