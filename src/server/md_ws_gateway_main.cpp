@@ -305,8 +305,9 @@ class Gateway {
   // gRPC reader: one shard's stream in, books updated, JSON lines queued.
   void reader(const std::string& target) {
     while (!stop_.load()) {
-      // Capped backoff: a new channel shares the old one's subchannel (and its backoff),
-      // so without the cap a restarted shard's feed could stay down for many seconds.
+      // A new channel on every resubscribe, so a restarted shard is reached within the
+      // test's bound even with gRPC's default backoff (tools/tests/evidence/
+      // reconnect_backoff.md). The cap is kept for consistency with the other clients.
       auto chan = grpc::CreateCustomChannel(target, grpc::InsecureChannelCredentials(),
                                             exchange::net::client_channel_args());
       auto stub = xv1::Exchange::NewStub(chan);
