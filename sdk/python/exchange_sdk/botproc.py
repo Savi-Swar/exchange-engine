@@ -238,6 +238,8 @@ class FixTrader:
             self.rejects += 1
         if m.get(39) in (b"2", b"4", b"8", b"C"):
             self.open.pop(cl, None)
+            # a cancel's report names the cancel in 11 and the order it closed in 41
+            self.open.pop((m.get(41) or b"").decode(), None)
 
     def _pump(self, wait: float) -> None:
         from exchange_sdk.fix import FixTimeout
@@ -368,7 +370,7 @@ def run_badfix(host: str, port: int, account: int, seconds: float) -> dict:
                 b"5": "logout",
                 b"j": "business_reject",
                 b"8": "exec_report",
-            }.get(m.get(35), f"msg:{m.get(35)}")
+            }.get(m.get(35), f"msg:{(m.get(35) or b'').decode()}")
         except FixTimeout:
             return "ignored"
         except (ConnectionError, OSError):
