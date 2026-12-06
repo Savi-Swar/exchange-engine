@@ -16,15 +16,33 @@
 // The minimum connect timeout (GRPC_ARG_MIN_RECONNECT_BACKOFF_MS, 20 s by
 // default) bounds one attempt against a peer that drops SYNs (a pod IP that no
 // longer exists); 1 s is plenty inside one cluster.
+//
+// The cap alone is not enough on gRPC before the EventEngine (Ubuntu 24.04 ships
+// 1.51; CI and the Docker image use it). There a synchronous client whose RPCs fail
+// fast has nothing polling its channel between calls, so a connect attempt's
+// outcome is noticed only by the client channel's backup poller, every 5 s by
+// default: a shard restarted under the FIX gateway stayed unreachable 3.6 to 4.7 s
+// with the cap in place (each attempt ran into the 1 s connect timeout unnoticed).
+// Polling every 50 ms brought it to 0.2 to 0.6 s. The interval is read once, when
+// gRPC initializes, so it is set before the first channel (and first thing in each
+// venue main); an explicit GRPC_CLIENT_CHANNEL_BACKUP_POLL_INTERVAL_MS wins.
+// Newer gRPC (Homebrew's 1.85, recent grpcio) was never affected.
 #pragma once
 
 #include <grpcpp/support/channel_arguments.h>
+
+#include <cstdlib>
 
 namespace exchange::net {
 
 constexpr int kInitialReconnectBackoffMs = 100;
 constexpr int kMaxReconnectBackoffMs = 500;
 constexpr int kMinConnectTimeoutMs = 1000;
+constexpr const char* kBackupPollIntervalMs = "50";
+
+inline void poll_client_channels_often() {
+  setenv("GRPC_CLIENT_CHANNEL_BACKUP_POLL_INTERVAL_MS", kBackupPollIntervalMs, /*overwrite=*/0);
+}
 
 inline void cap_reconnect_backoff(grpc::ChannelArguments& ca) {
   ca.SetInt(GRPC_ARG_INITIAL_RECONNECT_BACKOFF_MS, kInitialReconnectBackoffMs);
@@ -33,6 +51,7 @@ inline void cap_reconnect_backoff(grpc::ChannelArguments& ca) {
 }
 
 inline grpc::ChannelArguments client_channel_args() {
+  poll_client_channels_often();
   grpc::ChannelArguments ca;
   cap_reconnect_backoff(ca);
   return ca;

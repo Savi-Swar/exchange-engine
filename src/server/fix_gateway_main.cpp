@@ -1259,6 +1259,7 @@ class Gateway {
 }  // namespace
 
 int main(int argc, char** argv) {
+  exchange::net::poll_client_channels_often();  // before gRPC initializes
   Args a = parse_args(argc, argv);
   signal(SIGINT, on_signal);
   signal(SIGTERM, on_signal);

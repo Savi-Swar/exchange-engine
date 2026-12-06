@@ -442,6 +442,7 @@ void on_signal(int) { g_stop.store(true); }
 }  // namespace
 
 int main(int argc, char** argv) {
+  exchange::net::poll_client_channels_often();  // before gRPC initializes
   Args a = parse(argc, argv);
   Service service(a);
   for (uint32_t k = 0; k < static_cast<uint32_t>(std::max(0, a.local_bidders)); ++k)

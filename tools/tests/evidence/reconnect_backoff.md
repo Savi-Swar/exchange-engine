@@ -84,6 +84,26 @@ still waiting, the client's failover includes that wait. The plausible path was 
 in these 5 kills, because the client also tries the other live replica. With the cap,
 the wait is at most ~0.5 s plus jitter.
 
+## gRPC 1.51 (Linux CI): the cap needs the backup poller too
+
+CI failed the FIX gateway test at 4.70 s (run 47618484217). CI builds against
+Ubuntu 24.04's gRPC 1.51.1, the Mac against Homebrew's 1.85.4. Reproduced in the
+`exchange-engine:ci-build` image (gRPC 1.51.1, arm64) with the test's steps driven
+from the Mac: 3664 and 3642 ms. A `GRPC_TRACE=subchannel,pick_first` log showed the
+cap applied ("backing off for -870 ms": the 500 ms had long passed) but most connect
+attempts ending in "tcp handshaker shutdown" exactly 1 s after they started (the 1 s
+connect timeout), even after the shard was back, and the only attempts that saw a
+result 5 s apart. In 1.51 a synchronous client whose calls fail fast has nothing
+polling its channel, so a connect's outcome is noticed only by the client channel's
+backup poller, every 5 s by default.
+
+With `GRPC_CLIENT_CHANNEL_BACKUP_POLL_INTERVAL_MS=50` set for the gateway: 580, 180,
+449 ms. `channel_args.h` now sets it (unless already set) before gRPC initializes;
+rebuilt in the container without the variable: 123, 1, 336, 295 ms. On the Mac
+(1.85.4) after the change: FIX gateway 294 ms, SDK 221 ms, websocket gateway 281 ms.
+`scripts/ci-local.sh` runs the Python suites against the Mac build, which is why it
+passed there.
+
 ## Background QoS distorts failover numbers
 
 The first runs went through `taskpolicy -b`, and the replicas inherit macOS background
