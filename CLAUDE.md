@@ -41,6 +41,16 @@ cd tools && uv run pytest -q tests/test_fix_cert.py       # 26 session + order s
 cd sdk/python && uv sync && uv run pytest -q                 # book, leaderboard, bots vs fake venue
 cd sdk/python && uv run compete --build ../../build --shards 2 --symbols 4 --bots 12 --seconds 30 --html ../../site/leaderboard.html
 ./build/sdk/cpp/sdk_mm_bot --targets 127.0.0.1:50051 --account 42 --symbol 0 --seconds 10
+./build/sdk/cpp/sdk_bot_host --targets 127.0.0.1:50051 --symbols 4 --seconds 10 --group '[{"kind":"mm","account":1001,"seed":1}]' --out /tmp/bh   # compiled bot host
+./build/sdk/cpp/sdk_bot_host --targets 127.0.0.1:50051 --symbols 4 --seconds 10 --md ws --ws ws://127.0.0.1:8080/ --fix 127.0.0.1:9878 --group '[{"kind":"fix","account":1101,"seed":1},{"kind":"badfix","account":1102,"seed":2}]' --out /tmp/bh   # compiled FIX bots
+cd tools && uv run pytest -q tests/test_cpp_fix_bots.py   # compiled FIX bots reconcile with the shard log; badfix == Python's
+# simulated competition: one process per bot over gRPC + FIX + websocket, adversarial clients,
+# replay + per-bot reconciliation; the full week runs on Actions only (one job per day), never locally
+cd sdk/python && uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --target 20000 --out /tmp/cw.json
+cd sdk/python && uv run compete-merge --days 7 --target 100000000 --out week.json day-*.json
+gh workflow run compete-week -f days=7     # or label a PR `compete-week`; artifacts: day-N, compete-week
+# every local build/test goes through the gate: refuses under another session's HARD lock or at 1-min load >= 6
+scripts/lock-gate.sh cmake --build build -j2
 # replicated shard: 3 replicas of shard 0 (Raft over gRPC), then the chaos harness
 for i in 0 1 2; do ./build/src/server/exchange_server --port 5008$((i+1)) --shard 0 --shards 1 --symbols 2 --log-dir /tmp/r$i --replicas 127.0.0.1:50081,127.0.0.1:50082,127.0.0.1:50083 --replica-id $i & done
 cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/results/chaos-$(date -u +%Y%m%dT%H%M%SZ).json
@@ -97,6 +107,17 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
    framework (`Bot`/`Context`/`BotRunner`), the log-derived leaderboard and the
    `compete` harness. `tools/` depends on it (editable) for `wire` and `fixclient`.
    `sdk/cpp/include/exchange_sdk/client.h` is the C++ equivalent (header-only).
+   `bot_core.h` beside it is the network-free port of the bot framework (L2Book,
+   Account, OrderCtx, the five hostable strategies, ws frame parser; tested in
+   `tests/bot_core_test.cpp` without gRPC); `sdk/cpp/examples/bot_host.cpp`
+   (`sdk_bot_host`) runs a group of them for `compete-week --host-impl cpp`.
+   `fix_client.h` is the C++ FIX initiator (FixWire framing/sequence layer over
+   `src/fix/fix_message.h`, FixClient on a socket) and `fix_bot.h` the port of
+   botproc's FixTrader (tested in `tests/fix_bot_test.cpp`); the host runs kinds
+   `fix` and `badfix` with `--fix host:port`, each on its own session.
+   Change a bot rule in `bots.py`/`botproc.py` and `bot_core.h`/`fix_bot.h` together.
+   compete-week records each day's CPU per process (`days[].cpu`: every venue
+   process over the day, each host, single bots by kind, and the hot spot).
 8. `src/server/replica.h` (`RaftHost`) runs `raft::Node` inside the server when
    `--replicas` is given: one loop thread owns the node, one sender thread per
    peer (unary `Raft.Step`, AppendEntries coalesced), append-only `raft.log` +
@@ -248,5 +269,10 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   recorded before the failover definition (no `failover_definition` key) include
   old-leader acks of ~0.1 ms; the site drops those with a note.
   `extra_elections.between_kills` counts terms no kill explains (pre-vote's job).
+- `exchange_tests` links Homebrew's gtest, which is not built with ASan. A
+  `std::vector<std::string>` instantiated in code the tests compile makes the macOS
+  ASan build abort in gtest's JSON test listing (container-overflow: our
+  instrumented `__vallocate` poisons, gtest's uninstrumented copy fills). Use
+  another container there (bot_core.h logs are a deque); Linux libstdc++ is unaffected.
 - `--warmup` runs in `replay` use a fresh EventSink; sequence numbers must start
   at 1 in every measured run or the determinism hashes drift.

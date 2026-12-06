@@ -131,10 +131,16 @@ jobs:
           EXCHANGE_BUILD: ${{ github.workspace }}/build
         run: |
           uv sync --frozen
-          uv run pytest -q --basetemp="$RUNNER_TEMP/pytest" tests/test_fix_cert.py tests/test_fix_gateway_shutdown.py tests/test_fix_gateway_fill_order.py tests/test_fix_gateway_fairness.py tests/test_fix_gateway_throttle.py tests/test_fix_gateway_ambiguous.py tests/test_exec_stream.py tests/test_replication.py tests/test_duplicate_resend.py tests/test_risk.py tests/test_md_ws.py tests/test_loadgen.py tests/test_reconnect_backoff.py
+          uv run pytest -q --basetemp="$RUNNER_TEMP/pytest" tests/test_fix_cert.py tests/test_fix_gateway_shutdown.py tests/test_fix_gateway_fill_order.py tests/test_fix_gateway_fairness.py tests/test_fix_gateway_throttle.py tests/test_fix_gateway_ambiguous.py tests/test_fix_trader_late_gateway.py tests/test_exec_stream.py tests/test_replication.py tests/test_duplicate_resend.py tests/test_risk.py tests/test_md_ws.py tests/test_loadgen.py tests/test_reconnect_backoff.py tests/test_cpp_fix_bots.py
           cd ../sdk/python && uv sync --frozen
           uv run compete --build ../../build --shards 2 --symbols 4 --bots 6 --seconds 5 --logs /tmp/compete-logs --out /tmp/compete.json
           python3 -c "import json; d=json.load(open('/tmp/compete.json')); print(json.dumps(d['diagnostics'])); assert d['logs_replayed_identically'] and not d['md_dropped'] and d['trades'] > 0 and not d['self_report_mismatches'] and not d['fill_mismatches'] and d['drop_copy_ready'] and d['drop_copy_drained'], d"
+          # simulated competition: one short day, every kind of participant (12 processes),
+          # gRPC + FIX + websocket, adversarial clients; exits 1 on any incident
+          uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --day-seconds 90 --target 20000 --out /tmp/cw-day0.json
+          uv run compete-merge --days 1 --target 20000 --out /tmp/cw-week.json /tmp/cw-day0.json
+          # the same day with the strategy bots in compiled hosts (build/sdk/cpp/sdk_bot_host)
+          uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --day-seconds 90 --target 20000 --host-impl cpp --out /tmp/cw-day0-cpp.json
       - name: Keep the replica dirs (logs, raft.log, stderr) of a failed replication test
         if: failure()
         uses: actions/upload-artifact@v4

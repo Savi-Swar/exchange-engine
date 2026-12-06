@@ -1,0 +1,158 @@
+{
+ "what": "compete-diag ladder (day 0 at 50/100/200 bots, 600 s each) with compiled bot hosts",
+ "source": "GitHub Actions run 47611799804 (compete-week, PR 25 head c44c6a4), artifacts day-0-{50,100,200}bots; top-level fields copied unchanged, the rest counted from the per-account JSON in dbg/",
+ "compare_to": "bench/results/ladder-rates-47419440161.json (Python hosts; its 200 rung ran 169 bots)",
+ "rungs": {
+  "50_bots": {
+   "utc": "2026-12-06T05:22:06+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "commit": "c44c6a4",
+   "week_wall_s": 602.2,
+   "messages": 994624,
+   "new_orders": 565284,
+   "trades": 115588,
+   "load_avg_1m_before": 2.6,
+   "load_avg_1m_after": 25.4,
+   "incident_free": true,
+   "config": {
+    "symbols": 8,
+    "day_seconds": 600.0,
+    "rate_limit": 1000
+   },
+   "sizing": {
+    "requested": 50,
+    "running": 50,
+    "fit": 465,
+    "cpu_fit_at_75pct": 178,
+    "per_bot_rss_mb": 17.0,
+    "probe_peak_rss_mb": 46.5,
+    "cpp_host_probe": {
+     "group": 8,
+     "peak_rss_mb": 44.4,
+     "cpu_fraction": 0.028,
+     "error": null,
+     "hosted_share": 0.72
+    },
+    "host_impl": "cpp",
+    "group_size": 8
+   },
+   "messages_per_s": 1652,
+   "bots_requested": 50,
+   "bots_run": 50,
+   "cpp_hosted_bots": {
+    "bots": 36,
+    "ready": 36,
+    "drained": 36,
+    "drop_copy_dropped": 0,
+    "md_dropped": 0
+   },
+   "incidents_total": 0,
+   "reconcile_mismatches_by_kind": {},
+   "other_incidents": {}
+  },
+  "100_bots": {
+   "utc": "2026-12-06T05:21:53+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "commit": "c44c6a4",
+   "week_wall_s": 603.6,
+   "messages": 1484983,
+   "new_orders": 878463,
+   "trades": 233118,
+   "load_avg_1m_before": 1.8,
+   "load_avg_1m_after": 49.8,
+   "incident_free": true,
+   "config": {
+    "symbols": 8,
+    "day_seconds": 600.0,
+    "rate_limit": 1000
+   },
+   "sizing": {
+    "requested": 100,
+    "running": 100,
+    "fit": 466,
+    "cpu_fit_at_75pct": 214,
+    "per_bot_rss_mb": 17.0,
+    "probe_peak_rss_mb": 46.4,
+    "cpp_host_probe": {
+     "group": 8,
+     "peak_rss_mb": 44.5,
+     "cpu_fraction": 0.02,
+     "error": null,
+     "hosted_share": 0.72
+    },
+    "host_impl": "cpp",
+    "group_size": 8
+   },
+   "messages_per_s": 2460,
+   "bots_requested": 100,
+   "bots_run": 100,
+   "cpp_hosted_bots": {
+    "bots": 72,
+    "ready": 72,
+    "drained": 72,
+    "drop_copy_dropped": 0,
+    "md_dropped": 0
+   },
+   "incidents_total": 0,
+   "reconcile_mismatches_by_kind": {},
+   "other_incidents": {}
+  },
+  "200_bots": {
+   "utc": "2026-12-06T05:21:57+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "commit": "c44c6a4",
+   "week_wall_s": 604.4,
+   "messages": 1010315,
+   "new_orders": 638562,
+   "trades": 229555,
+   "load_avg_1m_before": 1.9,
+   "load_avg_1m_after": 84.3,
+   "incident_free": false,
+   "config": {
+    "symbols": 8,
+    "day_seconds": 600.0,
+    "rate_limit": 1000
+   },
+   "sizing": {
+    "requested": 200,
+    "running": 200,
+    "fit": 475,
+    "cpu_fit_at_75pct": 210,
+    "per_bot_rss_mb": 17.0,
+    "probe_peak_rss_mb": 46.3,
+    "cpp_host_probe": {
+     "group": 8,
+     "peak_rss_mb": 44.3,
+     "cpu_fraction": 0.022,
+     "error": null,
+     "hosted_share": 0.72
+    },
+    "host_impl": "cpp",
+    "group_size": 8
+   },
+   "messages_per_s": 1672,
+   "bots_requested": 200,
+   "bots_run": 200,
+   "cpp_hosted_bots": {
+    "bots": 144,
+    "ready": 144,
+    "drained": 144,
+    "drop_copy_dropped": 0,
+    "md_dropped": 0
+   },
+   "incidents_total": 40,
+   "reconcile_mismatches_by_kind": {
+    "fix/python": 10
+   },
+   "other_incidents": {
+    "badfix": 8,
+    "FIX gateway did not serve a clean session after malformed ones": 8,
+    "fix": 13,
+    "FIX gateway rpc_errors": 1
+   }
+  }
+ }
+}

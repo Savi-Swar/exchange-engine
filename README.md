@@ -330,6 +330,35 @@ against the log-derived number, and each bot's fill count against the log
 exactly (the first version of the bot runner lost fills; DESIGN.md section 8).
 A short version runs in CI on every push and fails on any disagreement.
 
+Simulated competition week ([DESIGN.md section 8](DESIGN.md#8-drop-copy-sdks-and-the-competition-harness-as-built)):
+
+```bash
+cd sdk/python && uv run compete-week --build ../../build --bots 200 --days 7 --out week.json
+```
+
+`compete-week` runs every participant as its own process against the real front
+ends: gRPC traders (market makers, noise, momentum, mean reversion, cross-symbol
+arbitrage), FIX traders through the FIX gateway, websocket feed readers, and
+adversarial clients (an order flooder, clients that vanish mid-session, malformed
+FIX, websocket consumers that never read). After each day it replays every shard
+log, reconciles each bot's own count of accepted orders and fills with the log,
+and counts any difference, crash or straggler as an incident. The number of
+processes is sized to free memory and the result says how. The full week runs on
+GitHub Actions (workflow `compete-week`, one job per simulated day, merged by
+`compete-merge`); a short day with one participant of every kind runs in CI on
+every push. The harness has already found one gateway defect: fills on resting
+FIX orders hit by gRPC clients were never reported to the FIX session (fixed with
+a drop-copy reader in the gateway; DESIGN.md section 7).
+
+Capacity ladder on GitHub Actions (one day per rung, 600 s, 4 vCPU runner, strategy
+bots in compiled hosts, `compete-week --host-impl cpp`;
+`bench/results/ladder-cpphost-47611799804.json`): 50 and 100 bots run with no
+incidents; 200 bots run, 40 incidents, all FIX-side (the Python FIX participants
+and the FIX gateway), while all 144 bots in compiled hosts reconciled with the log.
+On the runner a compiled host of 8 bots peaked at 44.3 MB RSS, against 46.3 MB for one
+Python bot process (the 200 rung's sizing probes). Both are peak RSS from 3 s
+start-up probes, not steady state. The full 7-day week has not been run yet.
+
 Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
 
 ```bash
@@ -407,6 +436,18 @@ all three as partial), so no replica holds the whole log; the checker stitches
 the history from all replicas' segments (15 on one replica, 13 and 9 on the
 others), found no gaps, and the stitched log replays to identical events.
 A CI-sized version (3 kills) runs on every push.
+
+Chaos soaks on GitHub Actions (workflow `soaks`): leader and follower SIGKILLs,
+SIGSTOP pauses, network partitions and disk stalls against 3 replicas, with the
+checks above. The segments run on separate runners, so hours of fault injection
+add up across runners rather than one cluster's wall time. Status:
+
+| soak | status |
+|---|---|
+| `chaos48`: 48 h of faults as 10 segments of 4.8 h, on commit `c27cddb` | FAILED: segment 8 made about 2.56M client calls and 1 order was accepted twice. `c27cddb` predates the order id history (#13): a retried New whose first copy had already filled was accepted again. `History.ANewReusingAFilledCancelledIocOrReplacedAwayIdIsDuplicate` and `test_duplicate_resend.py` show current code rejects it. The segment's own order id was not recorded. Result: `bench/results/soaks-chaos48-47559915624.json` (from the job logs). |
+| `soak24`: 24 h of steady load at 2,000 orders/s, on commit `94f502b` | running (Actions run `47667912661`). Limit: an order logged twice is named by id, but a dropped one is only counted (loadgen records how many sends were answered, not which). |
+| `chaos48` again, on commit `0e0aaa3` (with the order id history and the anomaly printer) | running (Actions run `47665219474`) |
+| `kills1000`: the 1,000-kill run, repeated on Actions, on commit `0e0aaa3` | running (Actions run `47665221722`) |
 
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 

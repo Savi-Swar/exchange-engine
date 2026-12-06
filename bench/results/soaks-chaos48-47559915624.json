@@ -1,0 +1,149 @@
+{
+ "_source": "Transcribed from GitHub Actions job logs, not the uploaded artifact: the merged result as chaos-soak-merge printed it (soaks run 47559915624, job chaos-merge 146123811320), which omits the per-segment 'jobs' list the artifact chaos-soak-48h also holds; and segment 8's summary as its job printed it (job 145798625488).",
+ "run_id": 47559915624,
+ "commit": "c27cddbdeeb7d4004f7277b56f30af28f92f19d3",
+ "_commit_note": "the run's head SHA from the Actions API; 'commits' is empty because the chaos_soak at c27cddb did not record EXCHANGE_COMMIT in its segment results",
+ "verdict": "FAILED",
+ "cause": "1 duplicate accept in segment 8. c27cddb predates the order id history (#13): it rejected a reused id only while the order rested, so a retried New whose first copy had already filled was accepted again. Current code rejects it (History.ANewReusingAFilledCancelledIocOrReplacedAwayIdIsDuplicate, tools/tests/test_duplicate_resend.py). The segment's own order id was not recorded: this harness version printed counts only.",
+ "segments": 10,
+ "hours": 48.01,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "faults": [
+  "disk",
+  "kill_follower",
+  "kill_leader",
+  "partition",
+  "pause"
+ ],
+ "faults_skipped": {},
+ "fault_count": 25940,
+ "by_fault": {
+  "kill_leader": {
+   "count": 5162,
+   "on_leader": 5162
+  },
+  "kill_follower": {
+   "count": 5204,
+   "on_leader": 0
+  },
+  "pause": {
+   "count": 5212,
+   "on_leader": 1701
+  },
+  "partition": {
+   "count": 5183,
+   "on_leader": 1733
+  },
+  "disk": {
+   "count": 5179,
+   "on_leader": 1663
+  }
+ },
+ "availability": {
+  "windows": 172836,
+  "windows_down": 58,
+  "availability": 0.999664,
+  "calls": 30465178,
+  "calls_ok": 30465176,
+  "call_success_ratio": 1.0,
+  "outages": 187,
+  "outage_s_total": 236.533,
+  "outage_s_longest": 5.554
+ },
+ "acknowledged": 15232911,
+ "lost_acknowledged": 0,
+ "duplicate_accepts": 1,
+ "logs_identical_and_replay": true,
+ "incidents": [
+  "segment 8: acknowledged order lost or accepted twice"
+ ],
+ "incident_free": false,
+ "commits": [],
+ "segment_8_summary": {
+  "wall_s": 17283.2,
+  "fault_count": 2594,
+  "faults": {
+   "used": [
+    "kill_leader",
+    "kill_follower",
+    "pause",
+    "partition",
+    "disk"
+   ],
+   "skipped": {}
+  },
+  "availability": {
+   "window_s": 1.0,
+   "slo_s": 1.0,
+   "windows": 17283,
+   "windows_down": 18,
+   "availability": 0.998959,
+   "calls": 2556762,
+   "calls_ok": 2556760,
+   "call_success_ratio": 0.999999,
+   "outages": 42,
+   "outage_s_total": 60.019,
+   "outage_s_longest": 5.554,
+   "outages_longest_10": [
+    {
+     "at_s": 16145.1,
+     "s": 5.554
+    },
+    {
+     "at_s": 16205.3,
+     "s": 5.516
+    },
+    {
+     "at_s": 12285.2,
+     "s": 3.953
+    },
+    {
+     "at_s": 5990.0,
+     "s": 2.12
+    },
+    {
+     "at_s": 14485.6,
+     "s": 1.478
+    },
+    {
+     "at_s": 8444.2,
+     "s": 1.421
+    },
+    {
+     "at_s": 16557.8,
+     "s": 1.354
+    },
+    {
+     "at_s": 14387.2,
+     "s": 1.343
+    },
+    {
+     "at_s": 2406.6,
+     "s": 1.321
+    },
+    {
+     "at_s": 14535.5,
+     "s": 1.272
+    }
+   ]
+  },
+  "incidents": [
+   "acknowledged order lost or accepted twice"
+  ],
+  "check": {
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 1
+  }
+ }
+}

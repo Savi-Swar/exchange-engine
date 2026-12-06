@@ -448,9 +448,138 @@
    "number": "0.996",
    "file": "bench/results/ab-idhist-rebase-20261205.json",
    "path": "median_ratio.map"
+  },
+  {
+   "context": "one day per rung, 600 s",
+   "number": "600",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.config.day_seconds"
+  },
+  {
+   "context": "600 s, 4 vCPU runner",
+   "number": "4",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.cpus"
+  },
+  {
+   "context": "50 and 100 bots run with no",
+   "number": "50",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.50_bots.bots_run"
+  },
+  {
+   "context": "50 and 100 bots run with no",
+   "number": "100",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.100_bots.bots_run"
+  },
+  {
+   "context": "incidents; 200 bots run",
+   "number": "200",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.bots_run"
+  },
+  {
+   "context": "200 bots run, 40 incidents",
+   "number": "40",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.incidents_total"
+  },
+  {
+   "context": "while all 144 bots in compiled hosts",
+   "number": "144",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.cpp_hosted_bots.bots"
+  },
+  {
+   "context": "a compiled host of 8 bots peaked",
+   "number": "8",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.sizing.cpp_host_probe.group"
+  },
+  {
+   "context": "peaked at 44.3 MB RSS",
+   "number": "44.3",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.sizing.cpp_host_probe.peak_rss_mb"
+  },
+  {
+   "context": "against 46.3 MB for one",
+   "number": "46.3",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.sizing.probe_peak_rss_mb"
+  },
+  {
+   "context": "(the 200 rung's sizing probes)",
+   "number": "200",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.bots_run"
+  },
+  {
+   "context": "client calls and 1 order was accepted twice",
+   "number": "1",
+   "file": "bench/results/soaks-chaos48-47559915624.json",
+   "path": "duplicate_accepts"
+  },
+  {
+   "context": "made about 2.56M client calls",
+   "number": "2.56",
+   "file": "bench/results/soaks-chaos48-47559915624.json",
+   "path": "segment_8_summary.availability.calls",
+   "scale": 0.000001
   }
  ],
  "literal": [
+  {
+   "context": "FAILED: segment 8 made about",
+   "number": "8",
+   "reason": "segment index in soaks run 47559915624, a label"
+  },
+  {
+   "context": "RSS from 3 s",
+   "number": "3",
+   "reason": "sizing probe duration in seconds (compete_week.py, the probe participant runs for 3 s), configuration"
+  },
+  {
+   "context": "The full 7-day week",
+   "number": "7",
+   "reason": "days in the planned competition week, a plan, not a measurement"
+  },
+  {
+   "context": "disk stalls against 3 replicas",
+   "number": "3",
+   "reason": "replicas per chaos soak group, configuration"
+  },
+  {
+   "context": "48 h of faults as 10 segments",
+   "number": "48",
+   "reason": "chaos48 total fault-injection hours, soaks.yml configuration"
+  },
+  {
+   "context": "48 h of faults as 10 segments",
+   "number": "10",
+   "reason": "chaos48 segments, soaks.yml chaos_segments default"
+  },
+  {
+   "context": "10 segments of 4.8 h",
+   "number": "4.8",
+   "reason": "hours per chaos48 segment, soaks.yml chaos_hours default"
+  },
+  {
+   "context": "24 h of steady load",
+   "number": "24",
+   "reason": "soak24 total hours, soaks.yml configuration"
+  },
+  {
+   "context": "steady load at 2,000 orders/s",
+   "number": "2,000",
+   "reason": "soak24 offered rate, soaks.yml --rate 2000"
+  },
+  {
+   "context": "the 1,000-kill run, repeated",
+   "number": "1,000",
+   "reason": "kills per kills1000 run, soaks.yml configuration"
+  },
   {
    "context": "within the retry window (6 s,",
    "number": "6",
@@ -569,6 +698,16 @@
   {
    "context": "DESIGN.md section 8)",
    "number": "8",
+   "reason": "section reference"
+  },
+  {
+   "context": "[DESIGN.md section 8]",
+   "number": "8",
+   "reason": "section reference"
+  },
+  {
+   "context": "DESIGN.md section 7)",
+   "number": "7",
    "reason": "section reference"
   },
   {

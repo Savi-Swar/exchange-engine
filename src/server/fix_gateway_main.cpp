@@ -312,12 +312,14 @@ class Gateway {
                  args_.comp_id.c_str(), args_.port, stubs_.size(), args_.symbols);
     std::fflush(stderr);
 
+    int64_t window_start = now_ms(), loop_max_ms = 0, busy_ms = 0;
     while (!g_stop) {
       std::vector<pollfd> pfds;
       pfds.push_back({lfd, POLLIN, 0});
       pfds.push_back({pipefd[0], POLLIN, 0});
       for (auto& c : conns_) pfds.push_back({c->fd, static_cast<short>(POLLIN | (c->wbuf.empty() ? 0 : POLLOUT)), 0});
       int n = poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 100);
+      const int64_t work_t0 = now_ms();  // one pass of work after poll returns
       int64_t now = now_ms();
       if (n > 0) {
         if (pfds[0].revents & POLLIN) accept_one(lfd, now);
@@ -336,6 +338,29 @@ class Gateway {
       for (auto& c : conns_) {
         c->session->on_timer(now);
         pump(*c);
+      }
+      // Every 10 s: one line of load and stall counters on stderr, for long runs.
+      loop_max_ms = std::max(loop_max_ms, now_ms() - work_t0);
+      busy_ms += now_ms() - work_t0;  // the loop's share of the window spent working, not polling
+      if (now_ms() - window_start >= 10'000) {
+        std::fprintf(stderr,
+                     "fix_gateway stats: sessions %zu orders %llu exec_reports %llu drop_copy_fills %llu "
+                     "sync_waits %llu sync_wait_ms_total %llu sync_wait_ms_max %lld sync_timeouts %llu "
+                     "loop_max_ms %lld busy_ms %lld window_ms %lld submits %llu submit_us_total %llu "
+                     "submit_us_max %lld\n",
+                     conns_.size(), static_cast<unsigned long long>(orders_total_),
+                     static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(drop_copy_fills_),
+                     static_cast<unsigned long long>(sync_waits_), static_cast<unsigned long long>(sync_wait_ms_total_),
+                     static_cast<long long>(sync_wait_ms_max_), static_cast<unsigned long long>(drop_copy_sync_timeouts_),
+                     static_cast<long long>(loop_max_ms), static_cast<long long>(busy_ms),
+                     static_cast<long long>(now_ms() - window_start), static_cast<unsigned long long>(submits_),
+                     static_cast<unsigned long long>(submit_us_total_), static_cast<long long>(submit_us_max_));
+        std::fflush(stderr);
+        window_start = now_ms();
+        loop_max_ms = 0;
+        busy_ms = 0;
+        sync_wait_ms_max_ = 0;
+        submit_us_max_ = 0;
       }
       std::erase_if(conns_, [&](const std::unique_ptr<Conn>& c) {
         if (!c->session->should_disconnect() && !c->closing) return false;
@@ -611,7 +636,14 @@ class Gateway {
     req.set_qty(m.qty);
     grpc::ClientContext ctx;
     ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::milliseconds(args_.submit_deadline_ms));
+    // Blocking, inside the poll loop: every session's orders wait for this round trip.
+    const auto s0 = std::chrono::steady_clock::now();
     grpc::Status st = stubs_[m.symbol % stubs_.size()]->Submit(&ctx, req, &resp);
+    const auto us =
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - s0).count();
+    ++submits_;
+    submit_us_total_ += static_cast<uint64_t>(us);
+    submit_us_max_ = std::max<int64_t>(submit_us_max_, us);
     if (!st.ok()) {
       ++rpc_errors_;
       std::fprintf(stderr, "Submit to shard %zu failed: %s\n", m.symbol % stubs_.size(), st.error_message().c_str());
@@ -947,6 +979,7 @@ class Gateway {
       need = std::max<uint64_t>(need, ev.seq());
     }
     if (need == 0) return;
+    const int64_t w0 = now_ms();
     {
       std::unique_lock<std::mutex> lk(q_mu_);
       size_drop_copy_state();
@@ -956,6 +989,10 @@ class Gateway {
                      [&] { return last_seq_[shard] >= need || !stream_up_[shard]; });
       if (last_seq_[shard] < need) ++drop_copy_sync_timeouts_;  // down or slow: a fill may go unreported
     }
+    const int64_t waited = now_ms() - w0;
+    ++sync_waits_;
+    sync_wait_ms_total_ += static_cast<uint64_t>(waited);
+    sync_wait_ms_max_ = std::max(sync_wait_ms_max_, waited);
     drain_drop_copy();
   }
 
@@ -1254,6 +1291,10 @@ class Gateway {
   std::vector<uint64_t> last_seq_;  // per shard: highest event seq the drop copy has delivered
   std::vector<char> stream_up_;     // per shard: the current subscription has delivered a batch
   uint64_t drop_copy_sync_timeouts_ = 0;
+  uint64_t sync_waits_ = 0, sync_wait_ms_total_ = 0;
+  int64_t sync_wait_ms_max_ = 0;  // per 10 s stats window
+  uint64_t submits_ = 0, submit_us_total_ = 0;  // blocking Submit round trips, cumulative
+  int64_t submit_us_max_ = 0;                   // per 10 s stats window
 };
 
 }  // namespace

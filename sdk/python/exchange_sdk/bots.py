@@ -25,6 +25,7 @@ import grpc
 
 from exchange_sdk.book import L2Book
 from exchange_sdk.client import (
+    ACCEPTED,
     BUY,
     CANCELLED,
     GTC,
@@ -76,6 +77,7 @@ class Account:
     volume: int = 0
     sent: int = 0
     rejects: int = 0
+    accepted: int = 0  # New orders the venue accepted (a Replace is REPLACED, not this)
     unresolved: int = 0  # pending orders no drop-copy event settled in time
 
     def apply(self, e: Event) -> bool:
@@ -94,7 +96,9 @@ class Account:
             self._pending.pop(e.id1, None)
             if e.type == TRADE:
                 self._pending.pop(e.id2, None)
-            if e.type == REJECTED:
+            if e.type == ACCEPTED:
+                self.accepted += 1
+            elif e.type == REJECTED:
                 self.rejects += 1
                 # A reject names the message's order_id: a New's id, a cancel's target
                 # (UnknownOrder: not resting, so closing it is right) or a replace's NEW
@@ -231,6 +235,10 @@ class Context:
         return self.state.pnl(self.marks())
 
     # -- actions ---------------------------------------------------------
+    def disable_rate_limit(self) -> None:
+        """For adversarial bots that model a client ignoring the courtesy limit."""
+        self._rate_limit = 0
+
     def _allow(self) -> bool:
         if not self._rate_limit:
             return True
@@ -452,8 +460,20 @@ class BotRunner:
     """Runs bots against a venue. One market data thread per shard feeds shared books; one
     drop-copy thread per bot delivers resting fills; one thread per bot runs its ticks."""
 
-    def __init__(self, targets: list[str], symbols: int, rate_limit: int = 200):
+    def __init__(
+        self,
+        targets: list[str],
+        symbols: int,
+        rate_limit: int = 200,
+        md_ws: str | None = None,
+        id_base: int = 0,
+    ):
+        """`md_ws` (ws://host:port/) takes market data from md_ws_gateway instead of
+        each shard's gRPC stream."""
         self.targets, self.symbols, self.rate_limit = list(targets), symbols, rate_limit
+        self.md_ws = md_ws
+        self.id_base = id_base
+        self.ws_stats: dict = {}
         self.bots: list[Bot] = []
         self.books: dict[int, L2Book] = {s: L2Book(s) for s in range(symbols)}
         self.books_lock = threading.Lock()
@@ -543,20 +563,37 @@ class BotRunner:
         except Exception as ex:  # noqa: BLE001
             ctx.log.append(f"on_stop raised: {ex!r}")
 
+    def stop(self) -> None:
+        """End `run` early (from a signal handler or another thread)."""
+        self._stop.set()
+
     def run(self, seconds: float) -> dict:
         holders: list = []
-        feed_client = ExchangeClient(self.targets, account=0xFEFF)
         threads = []
-        for shard in range(len(self.targets)):
-            h: list = []
-            holders.append(h)
-            t = threading.Thread(target=self._md_thread, args=(shard, feed_client, h), daemon=True)
+        if self.md_ws:
+            from exchange_sdk import wsfeed
+
+            t = threading.Thread(
+                target=wsfeed.run,
+                args=(self.md_ws, self.books, self.books_lock, self._stop, self.ws_stats),
+                daemon=True,
+            )
             t.start()
             threads.append(t)
+        else:
+            feed_client = ExchangeClient(self.targets, account=0xFEFF)
+            for shard in range(len(self.targets)):
+                h: list = []
+                holders.append(h)
+                t = threading.Thread(
+                    target=self._md_thread, args=(shard, feed_client, h), daemon=True
+                )
+                t.start()
+                threads.append(t)
         time.sleep(0.3)  # snapshots in
         bot_threads = []
         for bot in self.bots:
-            client = ExchangeClient(self.targets, account=bot.account)
+            client = ExchangeClient(self.targets, account=bot.account, id_base=self.id_base)
             ctx = Context(client, self.books, self.books_lock, self.symbols, self.rate_limit)
             self.contexts[bot.account] = ctx
             h = []
@@ -597,6 +634,7 @@ class BotRunner:
                     "volume": st.volume,
                     "sent": st.sent,
                     "rejects": st.rejects,
+                    "accepted": st.accepted,
                     "pending_unresolved": st.unresolved + len(st.pending_ids()),
                     "open_orders": len(st.open_orders),
                     "log": ctx.log[-5:],
@@ -606,7 +644,8 @@ class BotRunner:
             "drop_copy_ready": self.drop_copy_ready,
             "drop_copy_drained": self.drop_copy_drained,
             "bots": rows,
-            "md_updates": self.md_updates,
-            "md_dropped": self.md_dropped,
+            "md_updates": self.ws_stats.get("ws_frames", 0) if self.md_ws else self.md_updates,
+            "md_dropped": bool(self.ws_stats.get("ws_error")) if self.md_ws else self.md_dropped,
+            "md_source": "ws" if self.md_ws else "grpc",
             "marks": marks,
         }
