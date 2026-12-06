@@ -270,7 +270,11 @@ Generate flow and replay it:
 ./build/src/replay/replay bench/flow_1m.bin --latency --repeat 3 --out /tmp/events.bin
 ```
 
-gRPC shards and the load generator (needs gRPC and protobuf; `brew install grpc protobuf`):
+gRPC shards and the load generator (needs gRPC and protobuf; `brew install grpc protobuf`).
+Tested with gRPC 1.51 on Linux (Ubuntu 24.04's packages, used by CI, the Docker image and
+the Linux suites in `scripts/ci-local.sh`) and gRPC 1.85 on macOS (Homebrew). gRPC as old
+as 1.51 notices a restarted shard only when the client channel's backup poller runs, every
+5 s by default, so `src/server/channel_args.h` sets it to 50 ms:
 
 ```bash
 cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON && cmake --build build

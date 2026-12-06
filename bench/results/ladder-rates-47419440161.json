@@ -1,6 +1,6 @@
 {
  "what": "New-order rate of the competition ladder, the input that sizes the default id history (DESIGN.md 14.2)",
- "source": "GitHub Actions run 47419440161 (compete-week, day 0 ladder, PR 7 head 55d859b), artifacts day-0-{50,100,200}bots/*.json; top-level fields copied unchanged",
+ "source": "GitHub Actions run 47419440161 (compete-week, day 0 ladder, PR 7 head 55d859b), artifacts day-0-{50,100,200}bots/*.json; top-level fields copied unchanged; bots_requested, bots_run, fit_memory, cpu_fit_at_75pct and probe_peak_rss_mb from each artifact's sizing block (added 2026-12-06)",
  "rungs": {
   "50_bots": {
    "utc": "2026-12-04T20:43:43+00:00",
@@ -20,7 +20,12 @@
     "rate_limit": 1000
    },
    "messages_per_s": 1746,
-   "new_orders_per_s_all_symbols": 1000
+   "new_orders_per_s_all_symbols": 1000,
+   "bots_requested": 50,
+   "bots_run": 50,
+   "fit_memory": 169,
+   "cpu_fit_at_75pct": 53,
+   "probe_peak_rss_mb": 46.8
   },
   "100_bots": {
    "utc": "2026-12-04T20:42:36+00:00",
@@ -40,7 +45,12 @@
     "rate_limit": 1000
    },
    "messages_per_s": 1506,
-   "new_orders_per_s_all_symbols": 930
+   "new_orders_per_s_all_symbols": 930,
+   "bots_requested": 100,
+   "bots_run": 100,
+   "fit_memory": 168,
+   "cpu_fit_at_75pct": 58,
+   "probe_peak_rss_mb": 47.1
   },
   "200_bots": {
    "utc": "2026-12-04T20:42:39+00:00",
@@ -60,11 +70,17 @@
     "rate_limit": 1000
    },
    "messages_per_s": 1422,
-   "new_orders_per_s_all_symbols": 893
+   "new_orders_per_s_all_symbols": 893,
+   "bots_requested": 200,
+   "bots_run": 169,
+   "fit_memory": 169,
+   "cpu_fit_at_75pct": 68,
+   "probe_peak_rss_mb": 46.8
   }
  },
  "design_rate": {
   "new_orders_per_s_one_symbol": 2000,
   "why": "the busiest rung's New rate over all 8 symbols (1,000/s, a 10-minute average) doubled and taken as if it all hit one symbol"
- }
+ },
+ "note": "Rungs are named by bots requested. The 200 rung ran 169: compete-week's memory rule (free memory over 1.25 x one Python bot's 46.8 MB peak RSS) capped it. CPU fit (cpu_fit_at_75pct), recorded but not enforced, was 68."
 }

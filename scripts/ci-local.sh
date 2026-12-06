@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Run the CI jobs' equivalents locally before pushing to main.
 #   1. build-test on Linux GCC with -Werror inside Docker (the compiler CI uses;
-#      macOS/Clang passing locally says nothing about GCC's warnings).
+#      macOS/Clang passing locally says nothing about GCC's warnings), then the
+#      grpc-build job's Python suites and compete smoke against that Linux build
+#      (Ubuntu's gRPC 1.51 behaves differently from Homebrew's; see
+#      tools/tests/evidence/reconnect_backoff.md).
 #   2. The runtime image build (the grpc-build job's last step).
 #   3. The local Release build's full ctest, the determinism gate and the Python suites.
 #   4. The grpc-build job's smokes: end-to-end log determinism, bot competition, chaos.
@@ -31,6 +34,27 @@ if [ "$docker" = 1 ]; then
       tail -40 /tmp/ci-local-docker.log; echo "Linux build FAILED"; exit 1; }
   echo "== Linux ctest"
   docker run --rm exchange-engine:ci-build ctest --test-dir build --output-on-failure -j"$CMAKE_BUILD_PARALLEL_LEVEL" | tail -3
+  echo "== Linux gRPC Python suites (grpc-build job's pytest list + compete smoke, in Docker)"
+  docker build --target pytest \
+    --build-arg EXCHANGE_WERROR=ON --build-arg EXCHANGE_BUILD_TESTS=ON \
+    --build-arg JOBS="$CMAKE_BUILD_PARALLEL_LEVEL" \
+    -t exchange-engine:ci-pytest . >>/tmp/ci-local-docker.log 2>&1 || {
+      tail -40 /tmp/ci-local-docker.log; echo "Linux pytest image FAILED"; exit 1; }
+  # the same list CI runs, read from the workflow so the two cannot drift apart
+  suites=$(sed -n 's/^ *uv run pytest -q \(tests\/test_fix_cert\.py .*\)$/\1/p' .github/workflows/ci.yml)
+  [ -n "$suites" ] || { echo "grpc-build pytest list not found in ci.yml"; exit 1; }
+  docker run --rm -e EXCHANGE_BUILD=/src/build -e SUITES="$suites" exchange-engine:ci-pytest bash -c '
+    set -euo pipefail
+    echo "gRPC $(dpkg-query -W -f="\${Version}" "libgrpc++1.51t64") on $(. /etc/os-release; echo "$PRETTY_NAME")"
+    cd /src/tools
+    # shellcheck disable=SC2086
+    uv run --frozen pytest -q -p no:cacheprovider $SUITES >/tmp/py.log 2>&1 || { tail -60 /tmp/py.log; exit 1; }
+    tail -1 /tmp/py.log
+    cd /src/sdk/python
+    uv run --frozen compete --build /src/build --shards 2 --symbols 4 --bots 6 --seconds 5 --out /tmp/compete.json >/tmp/compete.log 2>&1 \
+      || { tail -40 /tmp/compete.log; exit 1; }
+    python3 -c "import json; d=json.load(open(\"/tmp/compete.json\")); assert d[\"logs_replayed_identically\"] and not d[\"md_dropped\"] and d[\"trades\"] > 0 and not d[\"self_report_mismatches\"] and not d[\"fill_mismatches\"] and d[\"drop_copy_ready\"] and d[\"drop_copy_drained\"], d; print(\"compete ok (Linux)\")"
+  '
   echo "== runtime image"
   docker build -q -t exchange-engine:ci . >/dev/null
 fi

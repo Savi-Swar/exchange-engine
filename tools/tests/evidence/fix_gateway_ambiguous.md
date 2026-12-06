@@ -6,7 +6,8 @@ The 1-minute load average after each run was 3.0 to 3.3.
 
 ## Found by
 
-The 100- and 200-bot ladder days (Actions run 47416057004) logged FIX bots whose own
+The ladder days that requested 100 and 200 bots (Actions run 47416057004; the
+200 rung ran 169, capped by memory) logged FIX bots whose own
 counts fell short of the shard log by 5 to 8 accepted orders. The gateway's stderr had
 `Submit to shard 0 failed: Deadline Exceeded` for each. The shard had applied those
 orders after the gateway's 2 s deadline, and the gateway had told the client they were

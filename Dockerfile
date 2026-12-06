@@ -22,6 +22,20 @@ RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     && if [ "${EXCHANGE_BUILD_TESTS}" = "ON" ]; then cmake --build build -j${JOBS}; \
        else cmake --build build -j${JOBS} --target exchange_server replay; fi
 
+
+# scripts/ci-local.sh only: the grpc-build job's Python suites against this Linux
+# build, so the gRPC Ubuntu ships (1.51) is exercised before a push, not only the
+# Mac's Homebrew gRPC. Python 3.12 is Ubuntu 24.04's own.
+FROM build AS pytest
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    python3 python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
+ENV UV_PYTHON=python3 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
+COPY sdk/python sdk/python
+COPY tools tools
+RUN cd tools && uv sync --frozen && cd ../sdk/python && uv sync --frozen
+
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     libgrpc++1.51t64 libprotobuf32t64 \

@@ -48,6 +48,25 @@ __all__ = [
     "RouteError",
 ]
 
+# Reconnect backoff for every channel to the venue (src/server/channel_args.h has the
+# same numbers for the C++ clients). gRPC's default starts at 1 s and grows x1.6 per
+# failed attempt up to 120 s, so after a peer was down for 30 s its next attempt can
+# come ~17 s after the peer is back, and a new channel to the same address shares that
+# state. Capped at 500 ms, a restarted replica or shard is reachable within 0.5 s of
+# answering. The minimum connect timeout (default 20 s) bounds an attempt against a
+# peer that drops SYNs.
+CHANNEL_OPTIONS = [
+    ("grpc.initial_reconnect_backoff_ms", 100),
+    ("grpc.max_reconnect_backoff_ms", 500),
+    ("grpc.min_reconnect_backoff_ms", 1000),
+]
+
+
+def channel(address: str, options: list[tuple[str, int]] | None = None) -> grpc.Channel:
+    """An insecure channel to a venue process with the capped reconnect backoff."""
+    return grpc.insecure_channel(address, CHANNEL_OPTIONS + list(options or []))
+
+
 REJECT_TEXT = {
     1: "unknown order",
     2: "duplicate order id",
@@ -118,7 +137,7 @@ class ExchangeClient:
         self.timeout = timeout
         # Per shard: the replica addresses, their channels/stubs, and the index we believe leads.
         self._replicas: list[list[str]] = [t.split("|") for t in self.targets]
-        self._chans = [[grpc.insecure_channel(a) for a in reps] for reps in self._replicas]
+        self._chans = [[channel(a) for a in reps] for reps in self._replicas]
         self._shard_stubs = [[rpc.ExchangeStub(ch) for ch in chs] for chs in self._chans]
         self._leader = [0] * len(self.targets)
         self._stubs = [stubs[0] for stubs in self._shard_stubs]  # current leader stub per shard

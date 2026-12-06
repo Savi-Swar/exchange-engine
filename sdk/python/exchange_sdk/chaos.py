@@ -6,8 +6,11 @@ applied twice, and every replica's log is byte-identical.
         --out ../../bench/results/chaos-<ts>.json
 
 Per failure the harness records the client-observed failover time: from SIGKILL
-of the leader to the first successful Submit on the new leader. The killed
-replica is restarted after `--restart-after` seconds and must catch up. At the
+of the leader to the first successful Submit on the new leader, and the election
+as Info shows it. The killed replica is restarted after `--restart-after` seconds
+and must catch up; the harness times when it answers a new channel and when it
+answers the client's own channel to it, which failed while it was down (the
+difference is the client's reconnect backoff). At the
 end the acknowledged order ids (what the client was told succeeded) are checked
 against the input log of every replica: all present (no lost acknowledged
 orders), each exactly once (no duplicate application), identical order and
@@ -34,7 +37,8 @@ from pathlib import Path
 
 import grpc
 
-from exchange_sdk.client import BUY, SELL, ExchangeClient
+from exchange_sdk import client as sdk_client
+from exchange_sdk.client import BUY, SELL, ExchangeClient, channel
 from exchange_sdk.machine import machine_state
 from exchange_sdk.pb import exchange_pb2 as pb
 from exchange_sdk.pb import exchange_pb2_grpc as rpc
@@ -75,7 +79,7 @@ class Group:
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
         self.procs: list[subprocess.Popen | None] = [None] * n
-        self.stubs = [rpc.ExchangeStub(grpc.insecure_channel(a)) for a in self.addrs]
+        self.stubs = [rpc.ExchangeStub(channel(a)) for a in self.addrs]
 
     def start(self, i: int) -> None:
         d = self.root / f"r{i}"
@@ -434,6 +438,35 @@ def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: i
     }
 
 
+def reachable_ms(
+    g: Group, client: ExchangeClient, i: int, t0: float, timeout: float = 60.0
+) -> tuple[float | None, float | None]:
+    """After restarting replica i at t0: when a new channel first gets an Info answer
+    (the process is up and serving), and when the client's own channel to it does.
+    The client's channel is the one that failed while the replica was down, so the
+    gap between the two is the client's reconnect backoff: what a recovered replica
+    costs a client before it can be used, beyond the restart itself."""
+    fresh = up = None
+    client_stub = client._shard_stubs[0][i]
+    req = pb.InfoRequest()
+    while time.monotonic() - t0 < timeout and (fresh is None or up is None):
+        if fresh is None:
+            # A local subchannel pool: no backoff state shared with any other channel.
+            opts = [("grpc.use_local_subchannel_pool", 1)]
+            with (
+                grpc.insecure_channel(g.addrs[i], opts) as ch,
+                contextlib.suppress(grpc.RpcError),
+            ):
+                rpc.ExchangeStub(ch).Info(req, timeout=0.2)
+                fresh = round(1000 * (time.monotonic() - t0), 1)
+        if up is None:
+            with contextlib.suppress(grpc.RpcError):
+                client_stub.Info(req, timeout=0.2)
+                up = round(1000 * (time.monotonic() - t0), 1)
+        time.sleep(0.005)
+    return fresh, up
+
+
 def rejoin_ms(g: Group, i: int, leader: int | None, timeout: float = 120.0) -> float | None:
     """Time from restarting replica i until its commit index reaches the leader's
     commit index at the moment of the restart. The next kill waits for this, so a
@@ -489,16 +522,26 @@ def run(
             break
         term_before = g.info(leader).term
         n_before = len(sub.ends)
+        live = [i for i in range(replicas) if i != leader]
         t_kill = time.monotonic()
         g.kill(leader)
-        # Wait for the first success of a call that started after the kill.
-        fo_ms = None
-        while fo_ms is None and time.monotonic() - t_kill <= 10:
+        # Wait for the first success of a call that started after the kill (the client
+        # has recovered), and for a live replica to report itself leader of a newer
+        # term (the election, as Info shows it: an upper bound by one Info round trip).
+        fo_ms = election_ms = None
+        while (fo_ms is None or election_ms is None) and time.monotonic() - t_kill <= 10:
             n = len(sub.ends)
-            fo_ms = failover_ms(
-                sub.starts[n_before:n], sub.ends[n_before:n], sub.oks[n_before:n], t_kill
-            )
             if fo_ms is None:
+                fo_ms = failover_ms(
+                    sub.starts[n_before:n], sub.ends[n_before:n], sub.oks[n_before:n], t_kill
+                )
+            if election_ms is None:
+                for i in live:
+                    x = g.info(i, timeout=0.2)
+                    if x is not None and x.role == "leader" and x.term > term_before:
+                        election_ms = round(1000 * (time.monotonic() - t_kill), 1)
+                        break
+            if fo_ms is None or election_ms is None:
                 time.sleep(0.001)
         new_leader = g.leader()
         failovers.append(
@@ -509,11 +552,16 @@ def run(
                 "term_before": term_before,
                 "term_after": g.info(new_leader).term if new_leader is not None else None,
                 "failover_ms": fo_ms,
+                "election_ms": election_ms,
                 "rss_mb": g.rss_mb(),
             }
         )
         time.sleep(restart_after)
+        t_restart = time.monotonic()
         g.start(leader)
+        ready, reach = reachable_ms(g, client, leader, t_restart)
+        failovers[-1]["restart_ready_ms"] = ready
+        failovers[-1]["client_reachable_ms"] = reach
         failovers[-1]["rejoin_ms"] = rejoin_ms(g, leader, new_leader) if wait_rejoin else None
         time.sleep(gap)
     time.sleep(1.0)
@@ -552,6 +600,26 @@ def run(
         "fsync": fsync,
         "election_timeout_ms": [tick_ms * 10, tick_ms * 20],
         "failover_definition": "kill to first success of a call started after the kill",
+        "election_definition": (
+            "kill to the first Info in which a live replica reports itself leader of a newer term"
+        ),
+        "election_ms": summary([f.get("election_ms") for f in failovers]),
+        "client_reachable_definition": (
+            "restart of the killed replica to the first Info answered over the client's own "
+            "channel to it (the channel that failed while it was down); restart_ready_ms is "
+            "the same over a new channel, so the difference is the client's reconnect backoff"
+        ),
+        "restart_ready_ms": summary([f.get("restart_ready_ms") for f in failovers]),
+        "client_reachable_ms": summary([f.get("client_reachable_ms") for f in failovers]),
+        "client_backoff_ms": summary(
+            [
+                f["client_reachable_ms"] - f["restart_ready_ms"]
+                for f in failovers
+                if f.get("client_reachable_ms") is not None
+                and f.get("restart_ready_ms") is not None
+            ]
+        ),
+        "client_channel_options": dict(sdk_client.CHANNEL_OPTIONS),
         "next_kill_waits_for_rejoin": wait_rejoin,
         "rejoin_ms": summary([f.get("rejoin_ms") for f in failovers]),
         "extra_elections": extra_elections(failovers),
