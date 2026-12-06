@@ -234,9 +234,19 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   ahead). BotRunner waits on drop-copy heartbeats, not sleeps: one per stream
   before trading (subscribed), two after the bots stop (drained). compete's
   `fill_mismatches` must be empty; CI asserts it.
+- Every gRPC client of the venue caps its reconnect backoff (100 ms initial, 500 ms
+  max): `src/server/channel_args.h` for C++, `exchange_sdk.client.CHANNEL_OPTIONS`/
+  `channel()` for Python. gRPC's default (1 s x1.6 up to 120 s, shared by every
+  channel to the address) left a restarted shard or replica unreachable for 5 to 7 s
+  after 10 s down (tools/tests/evidence/reconnect_backoff.md). A new client channel
+  uses these args; replica-to-replica channels keep their own (replica.h).
+- Never measure failover under `taskpolicy -b`: replicas inherit background QoS and
+  the 5 ms Raft ticks get coalesced (failover median ~1 s instead of ~80 ms).
 - Chaos failover = SIGKILL to the first success of a call that STARTED after the
-  kill (`chaos.failover_ms`). Runs recorded before that (no `failover_definition`
-  key) include old-leader acks of ~0.1 ms; the site drops those with a note.
+  kill (`chaos.failover_ms`). Each kill also records `election_ms` and, after the
+  restart, `client_backoff_ms` (the client's own channel vs a new one). Runs
+  recorded before the failover definition (no `failover_definition` key) include
+  old-leader acks of ~0.1 ms; the site drops those with a note.
   `extra_elections.between_kills` counts terms no kill explains (pre-vote's job).
 - `--warmup` runs in `replay` use a fresh EventSink; sequence numbers must start
   at 1 in every measured run or the determinism hashes drift.

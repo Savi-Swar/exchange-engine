@@ -43,6 +43,7 @@
 #include "auction.grpc.pb.h"
 #include "auction/auction.h"
 #include "auction/call_outcome.h"
+#include "server/channel_args.h"
 
 namespace av1 = auction::v1;
 using Clock = std::chrono::steady_clock;
@@ -243,7 +244,9 @@ class Service final : public av1::Auction::Service {
       b->p = 0.5 + 0.02 * static_cast<double>(k % 25);
       b->rng = Rng{args_.seed * 1'000'003ULL + k};
     } else {
-      auto channel = grpc::CreateChannel(address, grpc::InsecureChannelCredentials());
+      // Capped backoff: a restarted bidder is back within 0.5 s, not up to 120 s.
+      auto channel = grpc::CreateCustomChannel(address, grpc::InsecureChannelCredentials(),
+                                               exchange::net::client_channel_args());
       channel->GetState(true);  // start connecting now, not inside the first auction's tmax
       b->stub = av1::Bidder::NewStub(channel);
     }
