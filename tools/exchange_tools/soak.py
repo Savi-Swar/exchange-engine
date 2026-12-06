@@ -15,8 +15,14 @@ and the client's cumulative counters. At the end:
 - determinism: every shard's input log, replayed, reproduces its event log
   byte for byte.
 
-The logs are deleted after the check unless --keep-logs (a day at 2,000
-orders/s is about 30 GB).
+On a mismatch the result says where (`mismatch`, printed too): each shard's
+logged count against what the flow routes to it over the completed loops, and
+every order id a shard logged as new more than once, with its positions in
+that shard's input log. A dropped order cannot be named: loadgen does not
+record which ids it was answered for, only how many.
+
+The logs are deleted after a clean check unless --keep-logs (a day at 2,000
+orders/s is about 30 GB); a failed check keeps them.
 """
 
 from __future__ import annotations
@@ -32,7 +38,9 @@ import tempfile
 import time
 from pathlib import Path
 
+import numpy as np
 from exchange_sdk.machine import machine_state
+from exchange_sdk.wire import MSG, NEW, REPLACE
 
 from exchange_tools.bench import git_commit, machine_info, sha256
 from exchange_tools.e2e import check_logs, start_shards, stop_shards
@@ -55,6 +63,120 @@ def last_progress(log: Path) -> dict | None:
         return None
     s, sent, acc, rej, err = (int(x) for x in hits[-1])
     return {"elapsed_s": s, "sent": sent, "accepted": acc, "rejects": rej, "errors": err}
+
+
+DUP_CAP = 20  # ids listed per shard; the count covers the rest
+POS_CAP = 5  # positions listed per id
+
+
+def routed_per_shard(flow: Path, shards: int) -> list[int]:
+    """Messages of one pass of the flow that loadgen sends each shard: every
+    message goes to targets[symbol % shards], and a shard logs a symbol past
+    --symbols too (after rejecting it as UnknownSymbol), so none is filtered."""
+    n = [0] * shards
+    for rec in MSG.iter_unpack(flow.read_bytes()):
+        n[rec[4] % shards] += 1
+    return n
+
+
+# kind and order_id of a 48-byte Message (wire.MSG: "<BBBBIQQIIqq")
+_KIND_ID = np.dtype(
+    {"names": ["kind", "id"], "formats": ["u1", "<u8"], "offsets": [0, 8], "itemsize": MSG.size}
+)
+CHUNK = 1 << 16  # messages read at a time (3 MB)
+
+
+def _chunks(inp: Path):
+    """(position of the first message, structured kind/id view) per chunk of inp."""
+    pos = 0
+    with open(inp, "rb") as f:
+        while buf := f.read(CHUNK * MSG.size):
+            a = np.frombuffer(buf, dtype=_KIND_ID, count=len(buf) // MSG.size)
+            yield pos, a
+            pos += len(a)
+
+
+def duplicate_ids(inp: Path) -> dict:
+    """Order ids a shard's input log enters as new (a New, or a Replace's new id)
+    more than once: up to DUP_CAP of them with their first POS_CAP positions.
+
+    Pass 1 streams the file into one uint64 array of entered ids (8 bytes per
+    message at most, sized from the file), sorts it in place and takes adjacent
+    equal values; pass 2 streams again for positions, only if pass 1 found any.
+    Peak memory stays near 9 bytes per message, so a day's shard log fits."""
+    ids = np.empty(inp.stat().st_size // MSG.size, dtype=np.uint64)
+    n = 0
+    for _, a in _chunks(inp):
+        new = a["id"][(a["kind"] == NEW) | (a["kind"] == REPLACE)]
+        ids[n : n + len(new)] = new
+        n += len(new)
+    ids = ids[:n]
+    ids.sort()
+    same = ids[1:] == ids[:-1]
+    rep = ids[1:][same]  # sorted; an id entered k times appears k - 1 times
+    del ids, same
+    dups = rep[np.concatenate(([True], rep[1:] != rep[:-1]))] if len(rep) else rep
+    pos: dict[int, list[int]] = {int(k): [] for k in dups[:DUP_CAP]}
+    if pos:
+        want = np.fromiter(pos, dtype=np.uint64)
+        for first, a in _chunks(inp):
+            entered = (a["kind"] == NEW) | (a["kind"] == REPLACE)
+            for i in np.flatnonzero(entered & np.isin(a["id"], want)):
+                k = int(a["id"][i])
+                if len(pos[k]) < POS_CAP:
+                    pos[k].append(first + int(i))
+    return {
+        "total": int(len(dups)),
+        "ids": [{"order_id": k, "positions": v} for k, v in pos.items()],
+    }
+
+
+def mismatch(
+    root: Path, flow: Path, shards: int, loops: int, lg_res: dict, logs: list[dict]
+) -> dict:
+    """Where the answered and logged counts part: per shard, the logged count
+    against what the flow sends it (exact only when every loop completed), and
+    the ids it logged as new twice."""
+    per_pass = routed_per_shard(flow, shards)
+    complete = lg_res["messages"] == sum(per_pass) * loops
+    out = []
+    for i, x in enumerate(logs):
+        sent = per_pass[i] * loops if complete else None
+        out.append(
+            {
+                "shard": i,
+                "sent": sent,
+                "logged": x["messages"],
+                "logged_minus_sent": None if sent is None else x["messages"] - sent,
+                "duplicates": duplicate_ids(root / f"shard{i}" / "input.bin"),
+            }
+        )
+    return {"all_loops_completed": complete, "client_errors": lg_res["errors"], "shards": out}
+
+
+def describe_mismatch(m: dict) -> list[str]:
+    lines = [
+        f"MISMATCH client errors {m['client_errors']}; per-shard counts "
+        + (
+            "exact (every loop completed)"
+            if m["all_loops_completed"]
+            else "unavailable (loadgen did not complete every loop)"
+        )
+    ]
+    for s in m["shards"]:
+        lines.append(
+            f"MISMATCH shard {s['shard']}: logged {s['logged']:,}, sent "
+            + (
+                "?"
+                if s["sent"] is None
+                else f"{s['sent']:,} (logged - sent {s['logged_minus_sent']:+,})"
+            )
+            + f", ids logged as new more than once: {s['duplicates']['total']}"
+        )
+        for d in s["duplicates"]["ids"]:
+            lines.append(f"  order {d['order_id']} at input positions {d['positions']}")
+    lines.append("MISMATCH a dropped order cannot be named (loadgen records counts, not ids)")
+    return lines
 
 
 def markdown(d: dict) -> str:
@@ -179,14 +301,21 @@ def main(argv: list[str] | None = None) -> int:
             "reproduced": sum(1 for x in logs if x["reproduced"]),
         },
     }
+    c = d["check"]
+    good = c["client_ok"] == c["logged"] and c["client_errors"] == 0 and c["reproduced"] == a.shards
+    if not good:
+        d["logs_kept_at"] = str(root)
+        if a.out:  # written before the scan, so a failure there cannot lose the result
+            a.out.write_text(json.dumps(d, indent=1))
+        d["mismatch"] = mismatch(root, a.input, a.shards, loops, lg_res, logs)
+        for line in describe_mismatch(d["mismatch"]):
+            print(line, flush=True)
     if a.out:
         a.out.write_text(json.dumps(d, indent=1))
     d["_file"] = a.out.name if a.out else "soak"
     print(markdown(d))
-    if not a.keep_logs and not a.logs:
+    if good and not a.keep_logs and not a.logs:
         shutil.rmtree(root, ignore_errors=True)
-    c = d["check"]
-    good = c["client_ok"] == c["logged"] and c["client_errors"] == 0 and c["reproduced"] == a.shards
     return 0 if good else 1
 
 
