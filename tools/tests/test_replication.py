@@ -261,6 +261,8 @@ class Cluster:
         spans = [(base, base + len(b) // RECORD) for base, b in segs]
         if len(set(spans)) == 1:
             return "same"
+        if max(b for b, _ in spans) >= min(e for _, e in spans):
+            return f"no record all replicas hold; [base, end) records per replica {spans}"
         return f"agree where they overlap; [base, end) records per replica {spans}"
 
     def committed_raft_logs_agree(self, commits: list[int]) -> None:
@@ -748,28 +750,39 @@ def test_explain_places_each_log_segment_at_its_base(tmp_path):
     not a divergence, and a changed record inside the overlap is."""
     recs = [bytes([k]) * RECORD for k in range(1, 11)]
 
-    def lay(bases: list[int], flip: tuple[int, int] | None = None) -> None:
-        for i, base in enumerate(bases):
+    def lay(spans: list[tuple[int, int, int]], flip: tuple[int, str, int] | None = None) -> str:
+        """spans: per replica (input base, events base, end); flip: (replica, file, record)."""
+        for i, (bi, be, end) in enumerate(spans):
             d = tmp_path / f"r{i}"
             d.mkdir(exist_ok=True)
-            seg = list(recs[base:])
-            if flip and flip[0] == i:
-                seg[flip[1] - base] = b"\xff" * RECORD
-            for name in ("input.bin", "events.bin"):
+            for name, base in (("input.bin", bi), ("events.bin", be)):
+                seg = list(recs[base:end])
+                if flip and flip[:2] == (i, name):
+                    seg[flip[2] - base] = b"\xff" * RECORD
                 (d / name).write_bytes(b"".join(seg))
-            if base:
-                (d / "logs.base").write_bytes(struct.pack("<QQ", base, base))
+            if bi or be:
+                (d / "logs.base").write_bytes(struct.pack("<QQ", bi, be))
             elif (d / "logs.base").exists():
                 (d / "logs.base").unlink()
+        return Cluster(tmp_path).explain([0, 0, 0])
 
-    c = Cluster(tmp_path)
-    lay([0, 0, 0])
-    assert "input.bin: same" in c.explain([0, 0, 0])
-    lay([0, 8, 2])
-    out = c.explain([0, 0, 0])
+    full = (0, 0, 10)
+    assert "input.bin: same" in lay([full] * 3)
+    out = lay([full, (8, 8, 10), (2, 2, 10)])
     assert "input.bin: agree where they overlap" in out and "DIVERGES" not in out
-    lay([0, 8, 2], flip=(2, 5))
-    assert "events.bin: DIVERGES at record 5" in c.explain([0, 0, 0])
+    assert "events.bin: DIVERGES at record 5" in lay(
+        [full, (8, 8, 10), (2, 2, 10)], flip=(2, "events.bin", 5)
+    )
+    # each file is placed at its own base: input at logs.base[0], events at [1]
+    out = lay([full, (8, 5, 10), full], flip=(1, "events.bin", 6))
+    assert "events.bin: DIVERGES at record 6" in out and "input.bin: agree" in out
+    # a replica one record behind (the flush race's shape) is no divergence
+    out = lay([full, (0, 0, 9), full])
+    assert "input.bin: agree where they overlap" in out and "DIVERGES" not in out
+    # the last record is compared
+    assert "input.bin: DIVERGES at record 9" in lay([full, full, full], flip=(2, "input.bin", 9))
+    # segments with no record in common say so
+    assert "input.bin: no record all replicas hold" in lay([(0, 0, 3), (5, 5, 10), full])
 
 
 def test_raft_entries_stops_at_a_bad_checksum(tmp_path):
