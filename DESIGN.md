@@ -929,8 +929,8 @@ proves nothing and the outcome stays unknown.
 - **Retention rule.** An id is remembered until at least N and at most 2N - 1
   newer ids have been remembered on its symbol (its generation is dropped when
   the generation after the next one starts). At the design rate that is at
-  least 16 s; at the 200-bot ladder's average (about 175 messages per symbol
-  per second) about 3 minutes. Flooding sessions faster than the declared rate
+  least 16 s; at the average of the ladder rung that requested 200 bots (it ran
+  169: the memory cap; about 175 messages per symbol per second) about 3 minutes. Flooding sessions faster than the declared rate
   can cut it below the retry window; 14.3 makes that cost an "unknown" answer,
   never a wrong one.
 - **Per symbol.** The shard has no sessions, and ids are unique per symbol.
