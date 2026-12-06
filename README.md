@@ -346,6 +346,12 @@ every push. The harness has already found one gateway defect: fills on resting
 FIX orders hit by gRPC clients were never reported to the FIX session (fixed with
 a drop-copy reader in the gateway; DESIGN.md section 7).
 
+Capacity ladder on GitHub Actions (one day per rung, 600 s, 4 vCPU runner, strategy
+bots in compiled hosts, `compete-week --host-impl cpp`;
+`bench/results/ladder-cpphost-47611799804.json`): 50 and 100 bots run with no
+incidents; 200 bots run, 40 incidents, all FIX-side (the Python FIX participants
+and the FIX gateway), while all 144 bots in compiled hosts reconciled with the log.
+
 Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
 
 ```bash

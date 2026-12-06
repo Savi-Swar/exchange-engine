@@ -448,6 +448,48 @@
    "number": "0.996",
    "file": "bench/results/ab-idhist-rebase-20261205.json",
    "path": "median_ratio.map"
+  },
+  {
+   "context": "one day per rung, 600 s",
+   "number": "600",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.config.day_seconds"
+  },
+  {
+   "context": "600 s, 4 vCPU runner",
+   "number": "4",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.cpus"
+  },
+  {
+   "context": "50 and 100 bots run with no",
+   "number": "50",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.50_bots.bots_run"
+  },
+  {
+   "context": "50 and 100 bots run with no",
+   "number": "100",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.100_bots.bots_run"
+  },
+  {
+   "context": "incidents; 200 bots run",
+   "number": "200",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.bots_run"
+  },
+  {
+   "context": "200 bots run, 40 incidents",
+   "number": "40",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.incidents_total"
+  },
+  {
+   "context": "while all 144 bots in compiled hosts",
+   "number": "144",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.cpp_hosted_bots.bots"
   }
  ],
  "literal": [

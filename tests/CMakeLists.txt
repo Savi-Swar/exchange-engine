@@ -12,8 +12,11 @@ add_executable(exchange_tests
   market_data_test.cpp
   md_udp_test.cpp
   fix_test.cpp
-  auction_test.cpp)
+  auction_test.cpp
+  bot_core_test.cpp)
 target_link_libraries(exchange_tests PRIVATE exchange auction raft GTest::gtest_main)
+# bot_core.h is the C++ SDK's network-free part: no gRPC needed to test it.
+target_include_directories(exchange_tests PRIVATE ${PROJECT_SOURCE_DIR}/sdk/cpp/include)
 target_compile_definitions(exchange_tests PRIVATE EXCHANGE_FIXTURES="${PROJECT_SOURCE_DIR}/fixtures")
 # -Wconversion fires inside gtest's own headers on some toolchains; keep ours strict.
 target_compile_options(exchange_tests PRIVATE -Wno-sign-conversion -Wno-conversion)

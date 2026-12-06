@@ -335,6 +335,38 @@ def run(a) -> dict:
             str(out),
         ]
 
+    def host_cmd(
+        md: str, spec: list[dict], day: int, seconds: float, out: Path, est_day: float = 0
+    ) -> list[str]:
+        """One process for a group of hostable bots: botproc's host or the compiled one."""
+        if a.host_impl == "python":
+            return bot_cmd(
+                {"kind": "host", "account": 0, "seed": 0, "md": md}, day, seconds, out, est_day
+            ) + ["--group", json.dumps(spec)]
+        return [
+            str(Path(a.build) / "sdk" / "cpp" / "sdk_bot_host"),
+            "--targets",
+            targets,
+            "--symbols",
+            str(a.symbols),
+            "--seconds",
+            str(seconds),
+            "--day",
+            str(day),
+            "--md",
+            md,
+            "--ws",
+            ws_url,
+            "--rate-limit",
+            str(a.rate_limit),
+            "--tick-ms",
+            str(a.tick_ms),
+            "--group",
+            json.dumps(spec),
+            "--out",
+            str(out),
+        ]
+
     # How many fit: one probe market maker's peak RSS against the memory floor.
     probe_out = logroot / "probe.json"
     subprocess.run(
@@ -349,11 +381,38 @@ def run(a) -> dict:
     # CPU is recorded, not enforced yet: a bot's share of a core at this tick, and how
     # many such bots the runner's cores could carry at 75% busy.
     probe_cpu = (probe.get("cpu_s") or 0) / max(probe.get("wall_s") or 3, 0.1)
+    # Per-bot cost. Python hosts: every bot costs one probe bot (the rule the ladder
+    # ran under). Compiled hosts: the hostable share of the population costs a cpp
+    # host's peak RSS and CPU over its group (measured with a full group of market
+    # makers), the rest (FIX, flood, vanish, badfix, slowws) one Python probe bot each.
+    bot_rss, bot_cpu, cpp_probe = probe_rss, probe_cpu, None
+    if a.host_impl == "cpp":
+        g = max(1, a.group_size)
+        cdir = logroot / "probe-cpp"
+        cdir.mkdir(exist_ok=True)
+        spec = [{"kind": "mm", "account": ACCOUNT_BASE - 2 - i, "seed": i} for i in range(g)]
+        subprocess.run(
+            host_cmd("grpc", spec, 0, 3, cdir), timeout=60, check=False, stdout=subprocess.DEVNULL
+        )
+        f = cdir / f"{ACCOUNT_BASE - 2}.json"
+        c = json.loads(f.read_text()) if f.exists() else {}
+        c_rss = c.get("peak_rss_mb") or probe_rss * g
+        c_cpu = (c.get("host_cpu_s") or 0) / max(c.get("wall_s") or 3, 0.1)
+        hosted_frac = sum(MIX[k] for k in HOSTABLE) / sum(MIX.values()) if g > 1 else 0.0
+        bot_rss = hosted_frac * c_rss / g + (1 - hosted_frac) * probe_rss
+        bot_cpu = hosted_frac * c_cpu / g + (1 - hosted_frac) * probe_cpu
+        cpp_probe = {
+            "group": g,
+            "peak_rss_mb": c_rss,
+            "cpu_fraction": round(c_cpu, 3),
+            "error": c.get("error"),
+            "hosted_share": round(hosted_frac, 3),
+        }
     cores = os.cpu_count() or 1
     free = mem_free_pct()
     total = total_mem_mb()
     headroom_mb = (free - a.mem_floor) / 100 * total if free is not None else 0
-    fit = max(1, int(headroom_mb / (probe_rss * 1.25)))  # 25% margin: bots grow as books fill
+    fit = max(1, int(headroom_mb / (bot_rss * 1.25)))  # 25% margin: bots grow as books fill
     n = min(a.bots, fit)
     pop = population(n, a.seed)
     sizing = {
@@ -363,11 +422,14 @@ def run(a) -> dict:
         "probe_peak_rss_mb": probe_rss,
         "probe_cpu_fraction": round(probe_cpu, 3),
         "cores": cores,
-        "cpu_fit_at_75pct": int(cores * 0.75 / probe_cpu) if probe_cpu > 0 else None,
+        "cpu_fit_at_75pct": int(cores * 0.75 / bot_cpu) if bot_cpu > 0 else None,
+        "host_impl": a.host_impl,
+        "cpp_host_probe": cpp_probe,
+        "per_bot_rss_mb": round(bot_rss, 1),
         "mem_free_pct_before": free,
         "mem_floor_pct": a.mem_floor,
         "total_mem_mb": round(total),
-        "rule": "running = min(requested, (free% - floor%) x total / (1.25 x probe peak RSS))",
+        "rule": "running = min(requested, (free% - floor%) x total / (1.25 x per-bot RSS))",
         "group_size": a.group_size,
         "tick_ms": a.tick_ms,
     }
@@ -401,14 +463,7 @@ def run(a) -> dict:
                     for p in grp
                 ]
                 pr = subprocess.Popen(
-                    bot_cmd(
-                        {"kind": "host", "account": 0, "seed": 0, "md": md},
-                        day,
-                        a.day_seconds + 30,
-                        ddir,
-                        est_day,
-                    )
-                    + ["--group", json.dumps(spec)],
+                    host_cmd(md, spec, day, a.day_seconds + 30, ddir, est_day),
                     stdout=subprocess.DEVNULL,
                     stderr=(ddir / f"host-{md}-{k // a.group_size}.err").open("w"),
                 )
@@ -727,6 +782,12 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=8,
         help="gRPC strategy bots per process (shared feed, own drop copy); 1 = one each",
+    )
+    ap.add_argument(
+        "--host-impl",
+        choices=("python", "cpp"),
+        default="python",
+        help="what runs a group of strategy bots: botproc, or build/sdk/cpp/sdk_bot_host",
     )
     # A FIX bot sends at most one order and one cancel per fixed-period tick, so at the
     # default 50 ms tick it stays at or under 40 msgs/s, far under the gateway's limit;

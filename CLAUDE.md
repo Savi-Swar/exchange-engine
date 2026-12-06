@@ -41,6 +41,7 @@ cd tools && uv run pytest -q tests/test_fix_cert.py       # 26 session + order s
 cd sdk/python && uv sync && uv run pytest -q                 # book, leaderboard, bots vs fake venue
 cd sdk/python && uv run compete --build ../../build --shards 2 --symbols 4 --bots 12 --seconds 30 --html ../../site/leaderboard.html
 ./build/sdk/cpp/sdk_mm_bot --targets 127.0.0.1:50051 --account 42 --symbol 0 --seconds 10
+./build/sdk/cpp/sdk_bot_host --targets 127.0.0.1:50051 --symbols 4 --seconds 10 --group '[{"kind":"mm","account":1001,"seed":1}]' --out /tmp/bh   # compiled bot host
 # simulated competition: one process per bot over gRPC + FIX + websocket, adversarial clients,
 # replay + per-bot reconciliation; the full week runs on Actions only (one job per day), never locally
 cd sdk/python && uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --target 20000 --out /tmp/cw.json
@@ -104,6 +105,11 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
    framework (`Bot`/`Context`/`BotRunner`), the log-derived leaderboard and the
    `compete` harness. `tools/` depends on it (editable) for `wire` and `fixclient`.
    `sdk/cpp/include/exchange_sdk/client.h` is the C++ equivalent (header-only).
+   `bot_core.h` beside it is the network-free port of the bot framework (L2Book,
+   Account, OrderCtx, the five hostable strategies, ws frame parser; tested in
+   `tests/bot_core_test.cpp` without gRPC); `sdk/cpp/examples/bot_host.cpp`
+   (`sdk_bot_host`) runs a group of them for `compete-week --host-impl cpp`.
+   Change a bot rule in `bots.py` and `bot_core.h` together.
 8. `src/server/replica.h` (`RaftHost`) runs `raft::Node` inside the server when
    `--replicas` is given: one loop thread owns the node, one sender thread per
    peer (unary `Raft.Step`, AppendEntries coalesced), append-only `raft.log` +
@@ -245,5 +251,10 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
   kill (`chaos.failover_ms`). Runs recorded before that (no `failover_definition`
   key) include old-leader acks of ~0.1 ms; the site drops those with a note.
   `extra_elections.between_kills` counts terms no kill explains (pre-vote's job).
+- `exchange_tests` links Homebrew's gtest, which is not built with ASan. A
+  `std::vector<std::string>` instantiated in code the tests compile makes the macOS
+  ASan build abort in gtest's JSON test listing (container-overflow: our
+  instrumented `__vallocate` poisons, gtest's uninstrumented copy fills). Use
+  another container there (bot_core.h logs are a deque); Linux libstdc++ is unaffected.
 - `--warmup` runs in `replay` use a fresh EventSink; sequence numbers must start
   at 1 in every measured run or the determinism hashes drift.
