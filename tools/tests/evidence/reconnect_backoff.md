@@ -101,8 +101,10 @@ With `GRPC_CLIENT_CHANNEL_BACKUP_POLL_INTERVAL_MS=50` set for the gateway: 580, 
 449 ms. `channel_args.h` now sets it (unless already set) before gRPC initializes;
 rebuilt in the container without the variable: 123, 1, 336, 295 ms. On the Mac
 (1.85.4) after the change: FIX gateway 294 ms, SDK 221 ms, websocket gateway 281 ms.
-`scripts/ci-local.sh` runs the Python suites against the Mac build, which is why it
-passed there.
+`scripts/ci-local.sh` ran the Python suites only against the Mac build, which is why it
+passed there. It now also runs the grpc-build job's suite list and the compete smoke in
+the `pytest` stage of the Dockerfile, against the Linux build and gRPC 1.51, before
+every push.
 
 ## Background QoS distorts failover numbers
 
