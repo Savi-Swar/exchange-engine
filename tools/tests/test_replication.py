@@ -194,6 +194,60 @@ class Cluster:
                 f"(applied {applied}, on disk {on_disk}):\n" + "\n".join(recs)
             )
 
+    def committed_raft_logs_agree(self, commits: list[int]) -> None:
+        """Every raft.log holds the same entries up to the least of `commits` (commit
+        indexes read from the replicas before they were stopped). Past that, logs may
+        differ: an entry only some replicas hold, or a deposed leader's uncommitted
+        entry where a later leader wrote another, is legal Raft until it is truncated."""
+        upto = min(commits)
+        logs = [raft_entries(self.root / f"r{i}" / "raft.log") for i in range(self.n)]
+
+        def tails(at: int) -> str:
+            out = []
+            for i, (base, e) in enumerate(logs):
+                lo = max(at - 2, base + 1)
+                rows = [
+                    f"({x}, term {e[x - base - 1][0]}, {e[x - base - 1][1][:24].hex()})"
+                    for x in range(lo, min(base + len(e), at + 3) + 1)
+                ]
+                out.append(f"r{i} (base {base}, last {base + len(e)}): " + " ".join(rows))
+            return "\n".join(out)
+
+        for idx in range(max(base for base, _ in logs) + 1, upto + 1):
+            got = []
+            for i, (base, e) in enumerate(logs):
+                if idx - base > len(e):
+                    raise AssertionError(
+                        f"raft.log r{i} lacks committed entry {idx} (commits {commits}):\n"
+                        + tails(idx)
+                    )
+                got.append(e[idx - base - 1])
+            if len(set(got)) != 1:
+                raise AssertionError(
+                    f"raft.log DIVERGES at committed index {idx} (commits {commits}):\n"
+                    + tails(idx)
+                )
+
+
+def raft_entries(path: Path) -> tuple[int, list[tuple[int, bytes]]]:
+    """raft.log as (base index, [(term, payload)]): records are term u64, len u32,
+    crc u32, payload; a first record of term 0 and 16 bytes is the base header
+    (index, term of the last entry a snapshot covers). Entry j has index base + j + 1.
+    A torn tail is ignored."""
+    b = path.read_bytes()
+    out, o = [], 0
+    while o + 16 <= len(b):
+        term, n, _ = struct.unpack_from("<QII", b, o)
+        if o + 16 + n > len(b):
+            break
+        out.append((term, b[o + 16 : o + 16 + n]))
+        o += 16 + n
+    base = 0
+    if out and out[0][0] == 0 and len(out[0][1]) == 16:
+        base = struct.unpack_from("<Q", out[0][1])[0]
+        out = out[1:]
+    return base, out
+
 
 def submit(stub, k: int):
     return stub.Submit(
@@ -362,6 +416,37 @@ def test_the_committed_log_check_waits_for_a_trailing_file(tmp_path):
         c.stop()
 
 
+def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
+    """An entry past the commit index on one replica passes; one byte changed in a
+    committed entry fails, naming its index."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        commits = [c.info(i).commit_index for i in range(3)]
+        c.stop()
+        c.committed_raft_logs_agree(commits)
+        f = tmp_path / "r1" / "raft.log"
+        with f.open("ab") as out:  # an uncommitted no-op of a later term
+            out.write(struct.pack("<QII", 99, 0, 0))
+        c.committed_raft_logs_agree(commits)
+        b = bytearray(f.read_bytes())
+        base, e = raft_entries(f)
+        at = sum(16 + len(p) for _, p in e[:3]) + (32 if base else 0) + 16 + 5
+        b[at] ^= 0x01  # a payload byte of index base + 4
+        f.write_bytes(bytes(b))
+        with pytest.raises(
+            AssertionError, match=f"raft.log DIVERGES at committed index {base + 4} "
+        ):
+            c.committed_raft_logs_agree(commits)
+    finally:
+        c.stop()
+
+
 def test_replicated_shard_survives_leader_kill(tmp_path):
     c = Cluster(tmp_path)
     for i in range(3):
@@ -377,7 +462,8 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
             with pytest.raises(grpc.RpcError) as ei:
                 submit(c.stubs[follower], 1)
             assert ei.value.code() == grpc.StatusCode.UNAVAILABLE
-            hint = dict(ei.value.trailing_metadata()).get("leader")
+            # '' = the follower has not heard from a leader yet: same as no hint
+            hint = dict(ei.value.trailing_metadata()).get("leader") or None
             if hint is None:
                 time.sleep(0.05)
         assert hint == c.addrs[leader]
@@ -502,10 +588,13 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
         for k in range(200, 220):
             submit_following_leader(c, k)
         c.wait_converged()
+        commits = [c.info(i).commit_index for i in range(3)]
         c.stop()
         assert len(set(c.logs("input.bin"))) == 1, "input logs differ across replicas"
         assert len(set(c.logs("events.bin"))) == 1, "event logs differ across replicas"
-        assert len(set(c.logs("raft.log"))) == 1, "raft logs differ across replicas"
+        # Not the whole files: an election while the replicas shut down can leave an
+        # entry (a new leader's no-op) on some of them only. Committed entries must match.
+        c.committed_raft_logs_agree(commits)
     finally:
         c.stop()
 
