@@ -490,6 +490,30 @@
    "number": "144",
    "file": "bench/results/ladder-cpphost-47611799804.json",
    "path": "rungs.200_bots.cpp_hosted_bots.bots"
+  },
+  {
+   "context": "a compiled host of 8 bots peaked",
+   "number": "8",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.sizing.cpp_host_probe.group"
+  },
+  {
+   "context": "peaked at 44.3 MB RSS",
+   "number": "44.3",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.sizing.cpp_host_probe.peak_rss_mb"
+  },
+  {
+   "context": "against 46.3 MB for one",
+   "number": "46.3",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.sizing.probe_peak_rss_mb"
+  },
+  {
+   "context": "(the 200 rung's sizing probes)",
+   "number": "200",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.bots_run"
   }
  ],
  "literal": [
