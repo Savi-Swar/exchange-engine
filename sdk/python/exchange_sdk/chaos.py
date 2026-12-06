@@ -219,11 +219,19 @@ def order_for(k: int, symbols: int) -> tuple[int, int, int]:
     return sym, side, price
 
 
+# Calls that retried inside the SDK or failed, kept per order id for the anomaly
+# report; past this many ids the rest are counted, not kept.
+ATTEMPT_CAP = 100_000
+
+
 class Submitter(threading.Thread):
     """Keeps submitting orders through the SDK, cancelling its own order from
     CANCEL_LAG acknowledgements back; records acknowledged ids and failures. Every
     call (new or cancel) counts for failover timing: either one succeeding means
-    the group has a leader again."""
+    the group has a leader again. It allocates each order id itself, so a call
+    that retried inside the SDK or failed is recorded under its id in `attempts`
+    (kind, start, end, SDK retries, outcome): what the anomaly report prints for
+    an id the logs show lost or accepted twice."""
 
     def __init__(self, client: ExchangeClient, symbols: int):
         super().__init__(daemon=True)
@@ -237,6 +245,9 @@ class Submitter(threading.Thread):
         self.ends: list[float] = []
         self.oks: list[bool] = []
         self.stop = threading.Event()
+        self.attempts: dict[int, list[tuple[str, float, float, int, str]]] = {}
+        self.attempts_dropped = 0
+        self._last_error = ""
         self._k = 0
         self._resting: deque[tuple[int, int]] = deque()  # (symbol, id), oldest first
 
@@ -244,23 +255,46 @@ class Submitter(threading.Thread):
         while not self.stop.is_set():
             if len(self._resting) > CANCEL_LAG:
                 sym, oid = self._resting[0]
-                if self._call(lambda s=sym, o=oid: self.client.cancel(s, o)) is not None:
+                if self._tracked("cancel", oid, lambda s=sym, o=oid: self.client.cancel(s, o)):
                     self._resting.popleft()  # cancelled, or already filled (rejected)
                     self.cancels += 1
                 continue
             self._k += 1
             sym, side, price = order_for(self._k, self.symbols)
-            evs = self._call(lambda s=sym, sd=side, p=price: self.client.new(s, sd, 1, p))
+            oid = self.client.next_id()
+            evs = self._tracked(
+                "new",
+                oid,
+                lambda s=sym, sd=side, p=price, o=oid: self.client.new(s, sd, 1, p, order_id=o),
+            )
             if evs:
                 self.acked.append(evs[0].id1)
                 self._resting.append((sym, evs[0].id1))
+
+    def _tracked(self, kind: str, oid: int, fn) -> list | None:
+        """_call, and if the SDK retried it or it failed, a record under oid."""
+        r0, t0 = self.client.retries, time.monotonic()
+        evs = self._call(fn)
+        retries = self.client.retries - r0
+        if retries or evs is None:
+            if oid in self.attempts or len(self.attempts) < ATTEMPT_CAP:
+                if evs is None:
+                    outcome = self._last_error or "no events"
+                else:
+                    outcome = ",".join(f"{EVENT_NAMES.get(e.type, e.type)}/{e.aux}" for e in evs)
+                rec = (kind, t0, time.monotonic(), retries, outcome)
+                self.attempts.setdefault(oid, []).append(rec)
+            else:
+                self.attempts_dropped += 1
+        return evs
 
     def _call(self, fn) -> list | None:
         """One SDK call; its events, or None if it failed."""
         t0 = time.monotonic()
         try:
             evs = fn()
-        except grpc.RpcError:
+        except grpc.RpcError as e:
+            self._last_error = e.code().name
             self.failed += 1
             self._record(t0, False)
             return None
@@ -300,6 +334,10 @@ def log_base(d: Path) -> tuple[int, int]:
 
 
 REC = 48  # bytes per input message and per event (wire.MSG / wire.EVT)
+EVENT_NAMES = {0: "ACCEPTED", 1: "REJECTED", 2: "TRADE", 3: "CANCELLED", 4: "REPLACED", 5: "STATUS"}
+MSG_NAMES = {0: "NEW", 1: "CANCEL", 2: "REPLACE", 3: "STATUS"}
+ANOMALY_CAP = 20  # ids described in full per run; the counts cover the rest
+TRACE_CAP = 12  # input records and events listed per id
 
 
 def segments(d: Path) -> list[tuple[int, int, bytes, bytes]]:
@@ -388,7 +426,11 @@ def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: i
             accepted[id1] = accepted.get(id1, 0) + 1
         elif etype == REJECTED and aux == R_DUPLICATE:
             dup_rejects += 1
-    dup_accepts = sum(1 for v in accepted.values() if v > 1)
+    dup_ids = [k for k, v in accepted.items() if v > 1]
+    dup_accepts = len(dup_ids)
+    anomalies = [("duplicate_accept", k) for k in dup_ids] + [
+        ("lost_acknowledged", k) for k in lost
+    ]
     replayed = None
     if replay is not None and replay.is_file() and not in_gaps:
         # The stitched history from message 0 must reproduce the stitched events.
@@ -421,7 +463,92 @@ def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: i
         "segments_per_replica": [len(s) for s in segs],
         "partial_history_replicas": [i for i in range(n) if log_base(root / f"r{i}") != (0, 0)],
         "logs_replay_identically": replayed,
+        "anomalies": trace_ids(ref, ref_events, anomalies[:ANOMALY_CAP]),
+        "anomalies_not_traced": max(0, len(anomalies) - ANOMALY_CAP),
     }
+
+
+def trace_ids(ref: bytes, ref_events: bytes, which: list[tuple[str, int]]) -> list[dict]:
+    """For each (anomaly, order id): the stitched history's input records that name
+    the id (order_id or orig_order_id; index = position in the history) and the
+    events that name it (id1 or id2), each list capped at TRACE_CAP."""
+    if not which:
+        return []
+    ids = {k for _, k in which}
+    ins: dict[int, list[dict]] = {k: [] for k in ids}
+    evs: dict[int, list[dict]] = {k: [] for k in ids}
+    for i, m in enumerate(iter_messages(ref)):
+        for k in {m.order_id, m.orig_order_id} & ids:
+            ins[k].append(
+                {
+                    "index": i,
+                    "kind": MSG_NAMES.get(m.kind, m.kind),
+                    "symbol": m.symbol,
+                    "account": m.account,
+                }
+            )
+    for etype, aux, _res, sym, seq, id1, id2, _px, _qty in iter_events(ref_events):
+        for k in {id1, id2} & ids:
+            evs[k].append(
+                {"seq": seq, "type": EVENT_NAMES.get(etype, etype), "aux": aux, "symbol": sym}
+            )
+    out = []
+    for what, k in which:
+        accepted = [e["seq"] for e in evs[k] if e["type"] == "ACCEPTED"]
+        symbol = ins[k][0]["symbol"] if ins[k] else None
+        out.append(
+            {
+                "anomaly": what,
+                "order_id": k,
+                "symbol": symbol,
+                "accepted_seqs": accepted,
+                "inputs": ins[k][:TRACE_CAP],
+                "inputs_total": len(ins[k]),
+                "events": evs[k][:TRACE_CAP],
+                "events_total": len(evs[k]),
+            }
+        )
+    return out
+
+
+def describe_anomalies(
+    check: dict, attempts: dict, faults: list[tuple[float, str]], t_start: float
+) -> list[str]:
+    """Lines for the job log: per traced id, what the logs hold and what the client
+    did with it (times in seconds from the run's start), with the two faults
+    (seconds from the start, label) nearest its first attempt."""
+    lines = []
+    for a in check.get("anomalies", []):
+        k = a["order_id"]
+        lines.append(
+            f"ANOMALY {a['anomaly']} order {k} (account {k >> 48}, n {k & ((1 << 48) - 1)}) "
+            f"symbol {a['symbol']} ACCEPTED at seq {a['accepted_seqs']}"
+        )
+        for m in a["inputs"]:
+            lines.append(
+                f"  input #{m['index']}: {m['kind']} symbol {m['symbol']} account {m['account']}"
+            )
+        if a["inputs_total"] > len(a["inputs"]):
+            lines.append(f"  ... {a['inputs_total'] - len(a['inputs'])} more input records")
+        for e in a["events"]:
+            lines.append(f"  event seq {e['seq']}: {e['type']} aux {e['aux']}")
+        if a["events_total"] > len(a["events"]):
+            lines.append(f"  ... {a['events_total'] - len(a['events'])} more events")
+        tries = attempts.get(k, [])
+        if not tries:
+            lines.append("  client: no SDK retry or failure recorded for this id")
+        for kind, t0, t1, retries, outcome in tries:
+            lines.append(
+                f"  client {kind}: {t0 - t_start:.3f}-{t1 - t_start:.3f} s, "
+                f"{retries} SDK retries, {outcome}"
+            )
+        if tries:
+            first = tries[0][1] - t_start
+            for t, label in sorted(faults, key=lambda f: abs(f[0] - first))[:2]:
+                lines.append(f"  {label} at {t:.3f} s")
+    if check.get("anomalies_not_traced"):
+        lines.append(f"ANOMALY {check['anomalies_not_traced']} more ids not traced")
+    return lines
 
 
 def reachable_ms(
@@ -535,6 +662,7 @@ def run(
                 "kill": k,
                 "killed": leader,
                 "new_leader": new_leader,
+                "t_kill_s": round(t_kill - t_start, 3),
                 "term_before": term_before,
                 "term_after": g.info(new_leader).term if new_leader is not None else None,
                 "failover_ms": fo_ms,
@@ -570,6 +698,21 @@ def run(
     load_after = load_avg()
     machine_after = machine_state()
     check = verify(root, replicas, sub.acked, build / "src" / "replay" / "replay", symbols)
+    for a in check["anomalies"]:
+        a["client_attempts"] = [
+            [kind, round(t0 - t_start, 3), round(t1 - t_start, 3), r, out]
+            for kind, t0, t1, r, out in sub.attempts.get(a["order_id"], [])
+        ]
+    kills = [
+        (
+            f["t_kill_s"],
+            f"kill {f['kill']} of replica {f['killed']} (failover {f['failover_ms']} ms)",
+        )
+        for f in failovers
+        if "t_kill_s" in f
+    ]
+    for line in describe_anomalies(check, sub.attempts, kills, t_start):
+        print(line, flush=True)
     disk = disk_mb(root, replicas)
     fos = [f["failover_ms"] for f in failovers if f.get("failover_ms") is not None]
     return {
@@ -618,6 +761,8 @@ def run(
         "client_failed_calls": sub.failed,
         "sdk_retries": client.retries,
         "sdk_redirects": client.redirects,
+        "ids_with_retried_or_failed_calls": len(sub.attempts),
+        "attempts_not_kept": sub.attempts_dropped,
         "failover_ms": {
             "n": len(fos),
             "min": round(min(fos), 1) if fos else None,

@@ -5,8 +5,8 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
-from exchange_sdk.chaos import stitch, verify
-from exchange_sdk.wire import ACCEPTED, NEW, Message, pack_event
+from exchange_sdk.chaos import describe_anomalies, stitch, verify
+from exchange_sdk.wire import ACCEPTED, CANCEL, NEW, TRADE, Message, pack_event
 
 N = 12  # messages in the whole history, one Accepted event each
 
@@ -85,3 +85,53 @@ def test_a_lagging_replica_is_reported_not_hidden(tmp_path):
     c = verify(tmp_path, 3, [], None, 1)
     assert c["lagging_replicas"] == [2]
     assert c["inputs_prefix_consistent"] and not c["inputs_identical_across_replicas"]
+
+
+def test_a_duplicate_accept_is_traced_and_printed(tmp_path):
+    # Order 105 is sent twice (a retried New) and accepted twice, at seq 6 and 14,
+    # with a trade on it between; order 200 was acknowledged but is in no log.
+    dup = 100 + 5
+    ins = msgs(0, N) + Message(NEW, symbol=1, order_id=dup, account=1, qty=1).pack()
+    ins += Message(CANCEL, symbol=1, order_id=dup).pack()
+    ev = evs(0, N) + pack_event(TRADE, 0, 1, 13, 999, dup, 10, 1)
+    ev += pack_event(ACCEPTED, 0, 1, 14, dup, 0, 10, 1)
+    for i in range(3):
+        d = tmp_path / f"r{i}"
+        d.mkdir()
+        (d / "input.bin").write_bytes(ins)
+        (d / "events.bin").write_bytes(ev)
+    c = verify(tmp_path, 3, [100 + k for k in range(N)] + [200], None, 1)
+    assert c["duplicate_accepts"] == 1 and c["lost_acknowledged"] == 1
+    a, lost = c["anomalies"]
+    assert (a["anomaly"], a["order_id"], a["accepted_seqs"]) == ("duplicate_accept", dup, [6, 14])
+    want = [(5, "NEW"), (N, "NEW"), (N + 1, "CANCEL")]
+    assert [(m["index"], m["kind"]) for m in a["inputs"]] == want
+    assert [e["type"] for e in a["events"]] == ["ACCEPTED", "TRADE", "ACCEPTED"]
+    assert (lost["anomaly"], lost["order_id"], lost["inputs"]) == ("lost_acknowledged", 200, [])
+
+    t_start = 1000.0
+    attempts = {dup: [("new", 1001.5, 1006.5, 7, "ACCEPTED/0")]}
+    faults = [
+        (0.4, "kill 0 of replica 2 (failover 80.0 ms)"),
+        (1.6, "kill 1 of replica 0 (failover 95.5 ms)"),
+        (9.0, "kill 2 of replica 1 (failover 70.0 ms)"),
+    ]
+    text = "\n".join(describe_anomalies(c, attempts, faults, t_start))
+    assert f"ANOMALY duplicate_accept order {dup} (account 0, n {dup}) symbol 0" in text
+    assert "ACCEPTED at seq [6, 14]" in text
+    assert f"input #{N}: NEW symbol 1 account 1" in text
+    assert "event seq 13: TRADE aux 0" in text
+    assert "client new: 1.500-6.500 s, 7 SDK retries, ACCEPTED/0" in text
+    assert "kill 1 of replica 0 (failover 95.5 ms) at 1.600 s" in text  # nearest first
+    assert "kill 2 " not in text  # only the two nearest
+    assert "ANOMALY lost_acknowledged order 200" in text
+    assert "no SDK retry or failure recorded" in text
+
+
+def test_a_clean_run_traces_nothing(tmp_path):
+    replica(tmp_path, 0, (0, N))
+    replica(tmp_path, 1, (0, N))
+    replica(tmp_path, 2, (0, N))
+    c = verify(tmp_path, 3, [100 + k for k in range(N)], None, 1)
+    assert c["anomalies"] == [] and c["anomalies_not_traced"] == 0
+    assert describe_anomalies(c, {}, [], 0.0) == []

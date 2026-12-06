@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import defaultdict
 from types import SimpleNamespace
 
+import grpc
+
 from exchange_sdk.chaos import CANCEL_LAG, Submitter, order_for
 from exchange_sdk.wire import BUY, SELL
 
@@ -49,16 +51,19 @@ class FakeClient:
     """Acknowledges every new order with a fresh id; records cancels."""
 
     def __init__(self, sub_ref: list, stop_after: int):
-        self.next_id, self.cancelled, self.sub_ref, self.stop_after = 0, [], sub_ref, stop_after
-        self.max_resting = 0
+        self.n, self.cancelled, self.sub_ref, self.stop_after = 0, [], sub_ref, stop_after
+        self.max_resting, self.retries = 0, 0
 
-    def new(self, sym, side, qty, px):
-        self.next_id += 1
+    def next_id(self) -> int:
+        self.n += 1
+        return self.n
+
+    def new(self, sym, side, qty, px, order_id):
         sub = self.sub_ref[0]
         self.max_resting = max(self.max_resting, len(sub._resting))
-        if self.next_id >= self.stop_after:
+        if order_id >= self.stop_after:
             sub.stop.set()
-        return [SimpleNamespace(id1=self.next_id)]
+        return [SimpleNamespace(id1=order_id, type=0, aux=0)]
 
     def cancel(self, sym, oid):
         self.cancelled.append(oid)
@@ -75,3 +80,33 @@ def test_submitter_cancels_its_oldest_order_and_stays_bounded():
     assert client.max_resting <= CANCEL_LAG + 1
     assert client.cancelled == list(range(1, len(client.cancelled) + 1))  # oldest first
     assert sub.cancels == len(client.cancelled) >= 1000 - CANCEL_LAG - 1
+
+
+class FlakyClient(FakeClient):
+    """Order 3's new retries twice inside the SDK, then is accepted; order 5's new
+    fails outright. Everything else goes through first time."""
+
+    def new(self, sym, side, qty, px, order_id):
+        if order_id == 3:
+            self.retries += 2
+        if order_id == 5:
+            raise FakeRpcError()
+        return super().new(sym, side, qty, px, order_id)
+
+
+class FakeRpcError(grpc.RpcError):
+    def code(self):
+        return grpc.StatusCode.DEADLINE_EXCEEDED
+
+
+def test_submitter_records_calls_that_retried_or_failed_under_their_id():
+    ref: list = []
+    client = FlakyClient(ref, stop_after=10)
+    sub = Submitter(client, 2)
+    ref.append(sub)
+    sub.run()
+    assert sorted(sub.attempts) == [3, 5]
+    (kind, t0, t1, retries, outcome) = sub.attempts[3][0]
+    assert (kind, retries, outcome) == ("new", 2, "ACCEPTED/0") and t0 <= t1
+    assert [(a[0], a[3], a[4]) for a in sub.attempts[5]] == [("new", 0, "DEADLINE_EXCEEDED")]
+    assert 5 not in sub.acked and 3 in sub.acked
