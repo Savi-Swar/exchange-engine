@@ -42,6 +42,7 @@
 
 #include "auction.grpc.pb.h"
 #include "auction/auction.h"
+#include "auction/call_outcome.h"
 
 namespace av1 = auction::v1;
 using Clock = std::chrono::steady_clock;
@@ -298,28 +299,24 @@ class Service final : public av1::Auction::Service {
     }
     // 2. Wait for all answers or the deadline (gRPC fails the calls at the
     //    deadline itself; the small grace covers its delivery of that status).
-    //    The wait can end later than asked (a loaded host, or timer coalescing
-    //    under background QoS), so being done does not make a call on time: an
-    //    answer that arrived after the deadline is a timeout, whenever we look.
+    //    The wait can end later than asked, so each call is judged by when it
+    //    arrived, not by whether it is done now (call_outcome.h).
     {
       std::unique_lock<std::mutex> lk(fo->mu);
       fo->cv.wait_until(lk, deadline + std::chrono::milliseconds(5), [&] { return fo->pending == 0; });
       for (auto& cp : fo->calls) {
         Call& c = *cp;
         BidderConn& b = *c.bidder;
-        const bool late = c.done && c.status.ok() && c.arrived > deadline;
-        if (!c.done || late) {
-          if (!c.done) c.ctx.TryCancel();
+        if (!c.done) c.ctx.TryCancel();
+        const auto outcome =
+            auction::classify_call(c.done, c.status.ok(),
+                                   c.status.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED, c.arrived, deadline);
+        if (outcome == auction::CallOutcome::TimedOut) {
           ++timed_out;
           b.timeouts.fetch_add(1, std::memory_order_relaxed);
           b.failure(t0, args_.breaker_failures, args_.breaker_ms);
-        } else if (!c.status.ok()) {
-          if (c.status.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED) {
-            ++timed_out;
-            b.timeouts.fetch_add(1, std::memory_order_relaxed);
-          } else {
-            b.errors.fetch_add(1, std::memory_order_relaxed);
-          }
+        } else if (outcome == auction::CallOutcome::Failed) {
+          b.errors.fetch_add(1, std::memory_order_relaxed);
           b.failure(t0, args_.breaker_failures, args_.breaker_ms);
         } else {
           b.success();
