@@ -22,7 +22,10 @@ target_compile_definitions(exchange_tests PRIVATE EXCHANGE_FIXTURES="${PROJECT_S
 # -Wconversion fires inside gtest's own headers on some toolchains; keep ours strict.
 target_compile_options(exchange_tests PRIVATE -Wno-sign-conversion -Wno-conversion)
 include(GoogleTest)
-gtest_discover_tests(exchange_tests)
+# A hung test fails in 5 minutes instead of ctest's default 1500 s. The slowest test
+# under ASan+UBSan on CI takes about 30 s (Raft.ChaosKeepsSafetyInvariants, run 47661419385);
+# 300 s leaves room for throttled local runs (taskpolicy -b).
+gtest_discover_tests(exchange_tests PROPERTIES TIMEOUT 300)
 
 # Cross-zone failover study on the simulator (deterministic; writes JSON).
 add_executable(raft_zone_study raft_zone_study.cpp)

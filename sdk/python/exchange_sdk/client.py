@@ -67,6 +67,27 @@ def channel(address: str, options: list[tuple[str, int]] | None = None) -> grpc.
     return grpc.insecure_channel(address, CHANNEL_OPTIONS + list(options or []))
 
 
+# Retries while a replica group has no leader. The first comes 1 ms after a
+# refusal and each later one 5% later than the one before, up to 50 ms apart, so
+# the client sees a new leader within about 5% of the time it has been waiting
+# (the old schedule, 2 ms x attempt, put whole 15 to 30 ms rungs between tries
+# near a 50 to 100 ms election). A replica that failed without answering (no
+# "leader" metadata: its process is gone) is not tried again for DOWN_FOR_S even
+# if a survivor's hint names it: survivors name the dead leader until they hear
+# from the new one.
+RETRY_FIRST_S = 0.001
+RETRY_GROWTH = 1.05
+RETRY_MAX_S = 0.05
+DOWN_FOR_S = 0.25
+
+
+def retry_delay(attempt: int) -> float:
+    """Sleep before retry number attempt + 1 (attempt counts from 0)."""
+    if attempt > 200:  # 1.05**80 already passes the cap; avoid float overflow
+        return RETRY_MAX_S
+    return min(RETRY_MAX_S, RETRY_FIRST_S * RETRY_GROWTH**attempt)
+
+
 REJECT_TEXT = {
     1: "unknown order",
     2: "duplicate order id",
@@ -163,6 +184,7 @@ class ExchangeClient:
         reps = self._replicas[shard]
         deadline = time.monotonic() + self.timeout
         attempt = 0
+        down: dict[int, float] = {}  # replica -> when it last failed without answering
         while True:
             idx = self._leader[shard]
             stub = self._shard_stubs[shard][idx]
@@ -176,19 +198,29 @@ class ExchangeClient:
                     raise
                 if time.monotonic() >= deadline:
                     raise
-                hint = ""
+                now = time.monotonic()
+                hint = None  # None: no answer from the replica (refused, reset)
                 if code == grpc.StatusCode.UNAVAILABLE:
                     with contextlib.suppress(Exception):
-                        hint = dict(e.trailing_metadata()).get("leader", "")
-                if hint in reps and reps.index(hint) != idx:
+                        hint = dict(e.trailing_metadata() or ()).get("leader")
+                    if hint is None:
+                        down[idx] = now
+                    else:
+                        down.pop(idx, None)
+
+                def up(i: int, now: float = now) -> bool:
+                    return now - down.get(i, -DOWN_FOR_S) >= DOWN_FOR_S
+
+                if hint in reps and reps.index(hint) != idx and up(reps.index(hint)):
                     self._leader[shard] = reps.index(hint)
                     self.redirects += 1
                 else:
-                    self._leader[shard] = (idx + 1) % len(reps)
+                    order = [(idx + k) % len(reps) for k in range(1, len(reps) + 1)]
+                    self._leader[shard] = next((i for i in order if up(i)), order[0])
                 self._stubs[shard] = self._shard_stubs[shard][self._leader[shard]]
                 self.retries += 1
+                time.sleep(retry_delay(attempt))
                 attempt += 1
-                time.sleep(min(0.05, 0.002 * attempt))
 
     def new(
         self,
