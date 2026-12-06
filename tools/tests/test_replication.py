@@ -783,6 +783,8 @@ def test_explain_places_each_log_segment_at_its_base(tmp_path):
     assert "input.bin: DIVERGES at record 9" in lay([full, full, full], flip=(2, "input.bin", 9))
     # segments with no record in common say so
     assert "input.bin: no record all replicas hold" in lay([(0, 0, 3), (5, 5, 10), full])
+    # adjacent segments: one ends where the next begins, so no record is shared
+    assert "input.bin: no record all replicas hold" in lay([(0, 0, 5), (5, 5, 10), full])
 
 
 def test_raft_entries_stops_at_a_bad_checksum(tmp_path):
