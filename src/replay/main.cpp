@@ -50,7 +50,7 @@ struct Args {
   // when present (flags must then agree with it), else from --shard/--shards.
   uint32_t shard = 0;
   uint32_t shards = 1;
-  bool shard_given = false, shards_given = false, symbols_given = false;
+  bool shard_given = false, shards_given = false, symbols_given = false, id_history_given = false;
   BookConfig book_cfg;  // --id-history N: ids remembered per book (DESIGN.md 14.2)
   RiskLimits risk;  // same flags as exchange_server, so a risk-enabled shard's log replays identically
 };
@@ -64,8 +64,9 @@ struct Args {
   std::exit(2);
 }
 
-// shard.meta beside the input (written by exchange_server) fixes the layout;
-// any flag that contradicts it is refused rather than silently overridden.
+// shard.meta beside the input (written by exchange_server) fixes the layout and
+// the id history N; any flag that contradicts it is refused rather than
+// silently overridden.
 void apply_shard_meta(Args& a) {
   const auto slash = a.input.find_last_of('/');
   const std::string dir = slash == std::string::npos ? "." : a.input.substr(0, slash);
@@ -93,15 +94,26 @@ void apply_shard_meta(Args& a) {
     }
     return;
   }
+  // id_history 0: a version 1 meta that did not record N; take the flag or default.
+  const bool n_recorded = meta->id_history != 0;
   if ((a.shard_given && a.shard != meta->shard) || (a.shards_given && a.shards != meta->shards) ||
-      (a.symbols_given && a.symbols != meta->symbols)) {
-    std::fprintf(stderr, "%s says the log is %s; the flags say shard %u of %u, %zu symbols\n",
-                 path.c_str(), meta->describe().c_str(), a.shard, a.shards, a.symbols);
+      (a.symbols_given && a.symbols != meta->symbols) ||
+      (n_recorded && a.id_history_given && a.book_cfg.id_history != meta->id_history)) {
+    std::fprintf(stderr,
+                 "%s says the log is %s; the flags say shard %u of %u, %zu symbols, id history %zu\n",
+                 path.c_str(), meta->describe().c_str(), a.shard, a.shards, a.symbols,
+                 a.book_cfg.id_history);
+    std::exit(2);
+  }
+  if (n_recorded && meta->id_history > IdHistory::kMaxN) {
+    std::fprintf(stderr, "%s: id_history %llu is above the largest N (2^30)\n", path.c_str(),
+                 static_cast<unsigned long long>(meta->id_history));
     std::exit(2);
   }
   a.shard = meta->shard;
   a.shards = meta->shards;
   a.symbols = static_cast<size_t>(meta->symbols);
+  if (n_recorded) a.book_cfg.id_history = static_cast<size_t>(meta->id_history);
 }
 
 Args parse(int argc, char** argv) {
@@ -129,7 +141,7 @@ Args parse(int argc, char** argv) {
     else if (s == "--shards")
       a.shards = static_cast<uint32_t>(std::atoi(next().c_str())), a.shards_given = true;
     else if (s == "--id-history")
-      a.book_cfg.id_history = std::strtoull(next().c_str(), nullptr, 10);
+      a.book_cfg.id_history = std::strtoull(next().c_str(), nullptr, 10), a.id_history_given = true;
     else if (s == "--max-order-qty")
       a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
     else if (s == "--max-notional")

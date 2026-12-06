@@ -69,7 +69,9 @@ against, and the noise floor from repeated runs.
   **As built in December:** gRPC handler threads serialize on one mutex around
   the engine; the admitted input sequence and the event log are appended to
   files, and `replay input.bin` must reproduce `events.bin` byte for byte (the
-  e2e runner checks this after every run). The planned single-producer rings
+  e2e runner checks this after every run). That holds under the shard layout
+  and id history N the log was written with: the server records them in
+  `<log-dir>/shard.meta` and `replay` reads them from there (section 4). The planned single-producer rings
   between completion-queue threads and a dedicated matching thread are deferred
   until measurement shows the mutex, not gRPC itself, is the latency floor.
 - A small gateway process routes by `hash(symbol) % shards`. In quarter 1 the
@@ -200,7 +202,11 @@ output sequence. That gives one test that catches most bugs:
 
 1. **Replay equality.** `replay <input.bin>` writes `trades.bin`. Running it
    twice, or on two machines, or on two builds with different optimisation
-   levels, produces byte-identical output. CI runs this on every push with a
+   levels, produces byte-identical output. A shard server's log reproduces its
+   `events.bin` only under the configuration it was written with: the shard,
+   the shard count, the symbol count and the id history N. The server writes
+   them to `shard.meta` beside the log, and `replay` takes them from there,
+   refusing flags that contradict it and a bare server log with no meta. CI runs this on every push with a
    checked-in 20,000-message fixture (`fixtures/flow_20k.bin`, both level
    containers) and compares SHA-256 against a committed
    value.

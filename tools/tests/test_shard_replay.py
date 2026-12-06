@@ -8,6 +8,8 @@ run 47574195996). Two servers on one port is how such orders arrive: gRPC sets
 SO_REUSEPORT on Linux, so the second server shared the port and took some of
 the other shard's connections. The server now writes its layout to
 <log-dir>/shard.meta and replay reads it, so the log cannot be replayed wrongly.
+The meta also records the id history N (--id-history): a book forgets an order
+id after N newer ones, so a log replays identically only under the same N.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import os
 import socket
 import subprocess
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -38,14 +41,30 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def start(port: int, logdir: Path, shard: int, shards: int) -> subprocess.Popen:
+_started: list[subprocess.Popen] = []
+
+
+@pytest.fixture(autouse=True)
+def _reap() -> Iterator[None]:
+    """Kill any server a test started and did not stop (an assert failed midway)."""
+    yield
+    while _started:
+        p = _started.pop()
+        if p.poll() is None:
+            p.kill()
+            p.wait(timeout=10)
+
+
+def start(port: int, logdir: Path, shard: int, shards: int, *extra: str) -> subprocess.Popen:
     logdir.mkdir(parents=True, exist_ok=True)
     err = (logdir / "server.err").open("wb")
     p = subprocess.Popen(
         [str(SERVER), "--port", str(port), "--shard", str(shard), "--shards", str(shards),
-         "--symbols", "4", "--log-dir", str(logdir)],
+         "--symbols", "4", "--log-dir", str(logdir), *extra],
         stderr=err,
     )  # fmt: skip
+    err.close()  # the child holds its own descriptor
+    _started.append(p)
     end = time.time() + 10
     while time.time() < end and p.poll() is None:
         if b"listening on" in (logdir / "server.err").read_bytes():
@@ -98,7 +117,9 @@ def test_a_foreign_symbol_replays_under_the_logged_layout(tmp_path: Path) -> Non
         (wire.REJECTED, unknown, 3),
         (wire.REJECTED, unknown, 5),
     ]
-    assert (d / "shard.meta").read_text() == "exchange-shard-meta 1\nshard 0\nshards 2\nsymbols 4\n"
+    assert (d / "shard.meta").read_text() == (
+        f"exchange-shard-meta 2\nshard 0\nshards 2\nsymbols 4\nid_history {wire.ID_HISTORY}\n"
+    )
     assert replay(d / "input.bin") == live  # layout read from shard.meta
     assert replay(d / "input.bin", "--shard", "0", "--shards", "2", "--symbols", "4") == live
     for flags in (["--shard", "1", "--shards", "2"], ["--shards", "3"], ["--symbols", "8"]):
@@ -134,6 +155,14 @@ def test_a_log_dir_written_under_another_layout_is_refused(tmp_path: Path) -> No
     other = start(free_port(), d, shard=1, shards=2)
     assert other.wait(timeout=10) == 2
     assert b"holds logs of shard 0 of 2, 4 symbols" in (d / "server.err").read_bytes()
+    n = start(free_port(), d, 0, 2, "--id-history", str(2 * wire.ID_HISTORY))  # another N
+    assert n.wait(timeout=10) == 2
+    assert b"this server is shard 0 of 2, 4 symbols, id history" in (d / "server.err").read_bytes()
+    # A version 1 meta did not record N: appending under any N could not be replayed as one log.
+    (d / "shard.meta").write_text("exchange-shard-meta 1\nshard 0\nshards 2\nsymbols 4\n")
+    v1 = start(free_port(), d, shard=0, shards=2)
+    assert v1.wait(timeout=10) == 2
+    assert b"id history not recorded" in (d / "server.err").read_bytes()
     (d / "shard.meta").write_text("not a meta file\n")
     broken = start(free_port(), d, shard=0, shards=2)
     assert broken.wait(timeout=10) == 2
@@ -144,9 +173,76 @@ def test_replay_refuses_a_shard_outside_the_count_or_a_broken_meta(tmp_path: Pat
     for flags in (["--shard", "2", "--shards", "2"], ["--shards", "0"]):
         r = subprocess.run([str(REPLAY), str(tmp_path / "input.bin"), *flags], capture_output=True)
         assert r.returncode == 2, flags
-    (tmp_path / "shard.meta").write_text("exchange-shard-meta 1\nshard 2\nshards 2\nsymbols 4\n")
+    for bad in (
+        "exchange-shard-meta 1\nshard 2\nshards 2\nsymbols 4\n",  # shard outside the count
+        "exchange-shard-meta 2\nshard 0\nshards 2\nsymbols 4\n",  # version 2 without N
+        "exchange-shard-meta 2\nshard 0\nshards 2\nsymbols 4\nid_history 0\n",
+        "exchange-shard-meta 1\nshard 0\nshards 2\nsymbols 4\nid_history 8\n",  # N in a v1 file
+        "exchange-shard-meta 3\nshard 0\nshards 2\nsymbols 4\nid_history 8\n",
+    ):
+        (tmp_path / "shard.meta").write_text(bad)
+        r = subprocess.run([str(REPLAY), str(tmp_path / "input.bin")], capture_output=True)
+        assert r.returncode == 2 and b"not a valid shard meta file" in r.stderr, bad
+    (tmp_path / "shard.meta").write_text(
+        "exchange-shard-meta 2\nshard 0\nshards 2\nsymbols 4\nid_history 1073741825\n"
+    )
     r = subprocess.run([str(REPLAY), str(tmp_path / "input.bin")], capture_output=True)
-    assert r.returncode == 2 and b"not a valid shard meta file" in r.stderr
+    assert r.returncode == 2 and b"above the largest N" in r.stderr
+    # A version 1 meta (written before N was recorded) still replays, with N from the flag.
+    (tmp_path / "shard.meta").write_text("exchange-shard-meta 1\nshard 0\nshards 2\nsymbols 4\n")
+    r = subprocess.run(
+        [str(REPLAY), str(tmp_path / "input.bin"), "--id-history", "8"], capture_output=True
+    )
+    assert r.returncode == 0, r.stderr
+
+
+def test_replay_refuses_an_id_history_outside_its_bounds(tmp_path: Path) -> None:
+    flow = tmp_path / "flow.bin"  # a generated flow: no meta, so only the flag sets N
+    flow.write_bytes(b"")
+    for n in ("0", "1073741825"):  # 1..2^30, as the server
+        r = subprocess.run([str(REPLAY), str(flow), "--id-history", n], capture_output=True)
+        assert r.returncode == 2 and b"usage" in r.stderr, n
+    r = subprocess.run([str(REPLAY), str(flow), "--id-history", "8"], capture_output=True)
+    assert r.returncode == 0, r.stderr
+
+
+def test_a_log_replays_under_the_id_history_it_was_written_with(tmp_path: Path) -> None:
+    import grpc
+
+    # N = 2 (allowed by a 1 id/s rate over a 1 s window): ids 1-2 fill one
+    # generation, 3-4 the next, and 5 drops the first, so the last id 1 is new
+    # again. Under the default N it is still a duplicate.
+    port, d = free_port(), tmp_path / "n2"
+    n2 = ("--id-history", "2", "--peak-new-rate", "1", "--retry-window-ms", "1000")
+    s = start(port, d, 0, 1, *n2)
+    try:
+        assert s.poll() is None, (d / "server.err").read_text()
+        with grpc.insecure_channel(f"127.0.0.1:{port}") as ch:
+            stub = rpc.ExchangeStub(ch)
+            for oid in (1, 2, 3, 4, 1, 5, 1):
+                stub.Submit(
+                    pb.OrderRequest(
+                        kind=pb.OrderRequest.NEW, symbol=0, order_id=oid, account=7,
+                        side=pb.OrderRequest.SELL, tif=pb.OrderRequest.IOC, price=101, qty=1,
+                    ),
+                    timeout=5,
+                )  # fmt: skip
+    finally:
+        stop(s)
+    live = events(d / "events.bin")
+    assert [t for t, _, _ in live].count(wire.REJECTED) == 1  # only the first repeat of id 1
+    assert "id_history 2\n" in (d / "shard.meta").read_text()
+    assert replay(d / "input.bin") == live  # N read from shard.meta
+    assert replay(d / "input.bin", "--id-history", "2") == live
+    r = subprocess.run(
+        [str(REPLAY), str(d / "input.bin"), "--id-history", "3"], capture_output=True
+    )
+    assert r.returncode == 2 and b"shard.meta says" in r.stderr
+    # Without the meta, the default N remembers id 1 and the replay diverges.
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    (bare / "flow.bin").write_bytes((d / "input.bin").read_bytes())
+    assert replay(bare / "flow.bin", "--symbols", "4") != live
 
 
 def test_a_second_server_on_a_taken_port_exits(tmp_path: Path) -> None:
