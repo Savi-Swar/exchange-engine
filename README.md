@@ -445,7 +445,7 @@ add up across runners rather than one cluster's wall time. Status:
 | soak | status |
 |---|---|
 | `chaos48`: 48 h of faults as 10 segments of 4.8 h, on commit `c27cddb` | FAILED: segment 8 made about 2.56M client calls and 1 order was accepted twice. `c27cddb` predates the order id history (#13): a retried New whose first copy had already filled was accepted again. `History.ANewReusingAFilledCancelledIocOrReplacedAwayIdIsDuplicate` and `test_duplicate_resend.py` show current code rejects it. The segment's own order id was not recorded. Result: `bench/results/soaks-chaos48-47559915624.json` (from the job logs). |
-| `soak24`: 24 h of steady load at 2,000 orders/s | not yet run. Limit: an order logged twice is named by id, but a dropped one is only counted (loadgen records how many sends were answered, not which). |
+| `soak24`: 24 h of steady load at 2,000 orders/s, on commit `94f502b` | running (Actions run `47667912661`). Limit: an order logged twice is named by id, but a dropped one is only counted (loadgen records how many sends were answered, not which). |
 | `chaos48` again, on commit `0e0aaa3` (with the order id history and the anomaly printer) | running (Actions run `47665219474`) |
 | `kills1000`: the 1,000-kill run, repeated on Actions, on commit `0e0aaa3` | running (Actions run `47665221722`) |
 
