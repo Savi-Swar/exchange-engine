@@ -229,7 +229,7 @@ RETRY_WINDOW_S = 6.0
 CLIENT_TIMEOUT_S = 5.0
 
 
-def check_retry_contract(timeout_s: float = CLIENT_TIMEOUT_S) -> None:
+def check_retry_contract(timeout_s: float) -> None:
     if not timeout_s < RETRY_WINDOW_S:
         raise SystemExit(
             f"client timeout {timeout_s} s is not inside the engine's {RETRY_WINDOW_S} s "
@@ -534,7 +534,9 @@ def describe_anomalies(
 ) -> list[str]:
     """Lines for the job log: per traced id, what the logs hold and what the client
     did with it (times in seconds from the run's start), with the two faults
-    (seconds from the start, label) nearest its first attempt."""
+    (seconds from the start, label) nearest the start of its first recorded call.
+    Only calls that retried or failed are recorded, so for an id whose New went
+    through cleanly that call is a later cancel, and the printout names it."""
     lines = []
     for a in check.get("anomalies", []):
         k = a["order_id"]
@@ -562,8 +564,10 @@ def describe_anomalies(
             )
         if tries:
             first = tries[0][1] - t_start
-            for t, label in sorted(faults, key=lambda f: abs(f[0] - first))[:2]:
-                lines.append(f"  {label} at {t:.3f} s")
+            near = sorted(faults, key=lambda f: abs(f[0] - first))[:2]
+            anchor = f"nearest the first recorded call, {tries[0][0]}"
+            for t, label in near:
+                lines.append(f"  {label} at {t:.3f} s ({anchor})")
     if check.get("anomalies_not_traced"):
         lines.append(f"ANOMALY {check['anomalies_not_traced']} more ids not traced")
     return lines
@@ -632,7 +636,7 @@ def run(
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
         raise SystemExit(f"missing {server}; build with -DEXCHANGE_BUILD_GRPC=ON")
-    check_retry_contract()
+    check_retry_contract(CLIENT_TIMEOUT_S)
     t_start = time.monotonic()
     g = Group(server, replicas, symbols, root, tick_ms, fsync, snapshot_every)
     g.start_all()
