@@ -9,10 +9,13 @@
 #   kills1000 - the 1,000-kill chaos run, repeated (correctness at scale; failover
 #              timings for the README stay on the Mac).
 #
-# Segments run on separate runners (at most 3 chaos, 1 soak and 1 kill job at a
-# time, with 3 competition days: 8 runners for this repo), so "48 h" is 48 h of
-# fault injection in total, not one cluster for 48 h of wall time; the result
-# says so. Run: Actions -> soaks -> Run workflow, or label a pull request `soaks`.
+# Segments run on separate runners (at most `chaos_parallel` chaos (default 3), 1
+# soak and 1 kill job at a time, with 3 competition days: 8 runners for this repo),
+# so "48 h" is 48 h of fault injection in total, not one cluster for 48 h of wall
+# time; the result says so. Run: Actions -> soaks -> Run workflow, or label a pull
+# request `soaks`. Dispatches with different `suites` are separate concurrency
+# groups, so one suite per dispatch runs them side by side without one cancelling
+# another's pending run (chaos_parallel 2 + 1 + 1 keeps them to 4 runners).
 name: soaks
 
 on:
@@ -28,11 +31,12 @@ on:
       soak_segments: { default: "5" }
       soak_hours: { description: "hours per soak segment", default: "4.8" }
       kills_runs: { default: "3" }
+      chaos_parallel: { description: "chaos segments at a time", default: "3" }
   pull_request:
     types: [labeled]
 
 concurrency:
-  group: soaks-${{ github.ref }}-${{ github.event.label.name || 'dispatch' }}
+  group: soaks-${{ github.ref }}-${{ github.event.label.name || inputs.suites || 'dispatch' }}
   cancel-in-progress: false
 
 env:
@@ -85,7 +89,8 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 3  # runners are shared across every repo of the account: this repo's matrices together use at most 8
+      # runners are shared across every repo of the account: this repo's matrices together use at most 8
+      max-parallel: ${{ fromJSON(inputs.chaos_parallel || '3') }}
       matrix:
         segment: ${{ fromJSON(needs.plan.outputs.chaos) }}
     steps:
@@ -287,6 +292,11 @@ jobs:
           sudo mkdir -p /mnt/kills && sudo chown "$USER" /mnt/kills
           uv run chaos --build ../../build --kills 1000 --logs /mnt/kills \
             --out "$GITHUB_WORKSPACE/chaos-kills1000-${{ matrix.run }}.json"
+      - name: Record the commit in the result
+        if: always()
+        run: |
+          f="$GITHUB_WORKSPACE/chaos-kills1000-${{ matrix.run }}.json"
+          [ -f "$f" ] && python3 -c 'import json, os, sys; p = sys.argv[1]; d = json.load(open(p)); d["commit"] = os.environ["HEAD_SHA"]; json.dump(d, open(p, "w"), indent=1)' "$f" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
