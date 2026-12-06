@@ -6,3 +6,8 @@ target_link_libraries(exchange_sdk INTERFACE exchange exchange_proto Threads::Th
 
 add_executable(sdk_mm_bot examples/mm_bot.cpp)
 target_link_libraries(sdk_mm_bot PRIVATE exchange_sdk)
+
+# Compiled bot host: runs a group of strategy bots in one process for compete-week
+# (sdk/python/exchange_sdk/compete_week.py --host-impl cpp).
+add_executable(sdk_bot_host examples/bot_host.cpp)
+target_link_libraries(sdk_bot_host PRIVATE exchange_sdk)

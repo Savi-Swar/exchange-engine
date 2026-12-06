@@ -78,6 +78,9 @@ if [ "$smoke" = 1 ]; then
   (cd sdk/python \
     && uv run compete --build ../../build --shards 2 --symbols 4 --bots 6 --seconds 5 --out "$tmp/compete.json" >/dev/null \
     && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['logs_replayed_identically'] and not d['md_dropped'] and d['trades'] > 0 and not d['self_report_mismatches'] and not d['fill_mismatches'] and d['drop_copy_ready'] and d['drop_copy_drained'], d; print('compete ok')" "$tmp/compete.json" \
+    && uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --day-seconds 90 --target 20000 --out "$tmp/cw.json" >/dev/null \
+    && uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --day-seconds 90 --target 20000 --host-impl cpp --out "$tmp/cw-cpp.json" >/dev/null \
+    && echo "compete-week ok (python and cpp hosts)" \
     && uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --out "$tmp/chaos.json" >/dev/null \
     && python3 -c "import json,sys; c=json.load(open(sys.argv[1]))['check']; assert c['lost_acknowledged'] == 0 and c['duplicate_accepts'] == 0 and c['logs_replay_identically'], c; print('chaos ok')" "$tmp/chaos.json")
 fi
