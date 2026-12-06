@@ -291,6 +291,34 @@ TYPED_TEST(History, AnIdIsForgottenWithItsGenerationThenAcceptedAgain) {
   this->expect_duplicate(msg(MsgKind::New, 5, Side::Buy, 90, 5));
 }
 
+// The retry window (types.h) rests on the floor of the history at its default
+// size: N newer ids at the declared peak rate take longer than the window. In one
+// timeline of 2N ids, id N (the last of its generation, the worst case) is still a
+// duplicate after N newer ids and id 1 (the first, the best case) after 2N - 1;
+// one more id forgets both, and each is then accepted as a new order.
+TYPED_TEST(History, AtTheDefaultSizeAnIdIsKeptForNToTwoNMinusOneNewerIds) {
+  const OrderId n = BookConfig{}.id_history;
+  ASSERT_GE(n, min_id_history(kPeakNewRatePerSymbol, kRetryWindowMs));
+  TypeParam big(0, BookConfig{});
+  EventSink s;
+  auto send = [&](OrderId id) {
+    s.clear();
+    big.apply(msg(MsgKind::New, id, Side::Buy, 90, 5, 1, TimeInForce::IOC), s);
+    return s.events.at(0);
+  };
+  auto duplicate = [](const Event& e) {
+    return e.type == EventType::Rejected &&
+           e.aux == static_cast<uint8_t>(RejectReason::DuplicateOrder);
+  };
+  for (OrderId id = 1; id <= 2 * n; ++id) ASSERT_EQ(send(id).type, EventType::Accepted) << id;
+  EXPECT_TRUE(duplicate(send(n)));  // N newer ids
+  EXPECT_TRUE(duplicate(send(1)));  // 2N - 1 newer ids
+  ASSERT_EQ(send(2 * n + 1).type, EventType::Accepted);  // drops ids 1..N
+  EXPECT_EQ(send(n).type, EventType::Accepted);          // N + 1 newer ids: forgotten
+  EXPECT_EQ(send(1).type, EventType::Accepted);          // 2N newer ids: forgotten
+  EXPECT_TRUE(duplicate(send(n + 1)));                   // the next generation is kept
+}
+
 TYPED_TEST(History, ARestingIdStaysADuplicateAfterItLeavesTheHistory) {
   this->apply(msg(MsgKind::New, 1, Side::Buy, 90, 5));  // rests
   for (OrderId id = 2; id <= 9; ++id) this->apply(msg(MsgKind::New, id, Side::Buy, 80, 1, 1, TimeInForce::IOC));
