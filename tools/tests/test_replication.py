@@ -41,6 +41,7 @@ def free_port() -> int:
 # wait_converged's 15 s under a loaded machine. A client that follows failovers
 # caps the backoff; so do the tests.
 RECONNECT = [("grpc.initial_reconnect_backoff_ms", 100), ("grpc.max_reconnect_backoff_ms", 1000)]
+FRESH = [("grpc.use_local_subchannel_pool", 1)]
 
 
 class Cluster:
@@ -130,8 +131,10 @@ class Cluster:
             out.append(f"r{i}: exit {rc}; stderr tail {tail}")
             # The same Info over a new channel: answers here and not above means the
             # test's own channel is the one not reconnecting (backoff), not the replica.
+            # Its own subchannel pool: by default gRPC shares subchannels between
+            # channels with the same target and arguments, backoff state included.
             try:
-                with grpc.insecure_channel(self.addrs[i]) as ch:
+                with grpc.insecure_channel(self.addrs[i], FRESH) as ch:
                     x = rpc.ExchangeStub(ch).Info(pb.InfoRequest(), timeout=2.0)
                 out.append(f"r{i}: new channel: {x.role} commit {x.commit_index}")
             except grpc.RpcError as e:
