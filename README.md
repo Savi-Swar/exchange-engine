@@ -78,6 +78,12 @@ section 14.2 lists them. The table takes the median of 11 replay processes
 rather than one: in the first slot, single processes of either build sometimes
 ran about 20% slower for all ten of their runs, cause not confirmed, and every
 run now records whether it ran on a performance core.
+The table was measured with the replay of `17faa8b` (`e17e4bc` plus that
+probe), before the id history was rebased onto the shard-layout fix, which
+moved replay's timed loop into a shared helper. A relative A/B of the rebased
+replay against that one, on a loaded machine, put it at 1.000 (fast) and 0.996
+(map) of it (`bench/results/ab-idhist-rebase-20261205.json`): no change it can
+detect, though not a proof within the noise floor.
 
 <!-- bench:start -->
 Measured 2026-12-05 at commit `e17e4bc` on Apple M4 (10 cores, 16 GB), macOS-27.2.1-arm64-arm-64bit. Release build (`-O3`), single thread, one shard. 1-minute load average at start: 2.1.

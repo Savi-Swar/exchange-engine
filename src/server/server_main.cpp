@@ -870,13 +870,14 @@ int serve(const Args& a) {
 
 }  // namespace
 
-// The log dir records the layout its logs were written under (shard_meta.h).
-// A dir written under another layout is refused: appending would leave a log
-// that no single replay reproduces.
+// The log dir records the layout and id history its logs were written under
+// (shard_meta.h). A dir written under another one, or by a server that did not
+// record N, is refused: appending would leave a log that no single replay
+// reproduces.
 void check_log_dir_layout(const Args& a) {
   if (a.log_dir.empty()) return;
   const std::string path = a.log_dir + "/" + exchange::kShardMetaFile;
-  const exchange::ShardMeta want{a.shard, a.shards, a.symbols};
+  const exchange::ShardMeta want{a.shard, a.shards, a.symbols, a.book_cfg.id_history};
   std::string err;
   if (auto have = exchange::read_shard_meta(path, err)) {
     if (*have == want) return;
