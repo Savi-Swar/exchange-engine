@@ -190,6 +190,8 @@ struct Venue {
   std::atomic<uint64_t> md_updates{0};
   std::atomic<bool> md_dropped{false};
   std::atomic<bool> stopping{false};
+  std::atomic<bool> trading{false};  // bot threads running: a drop-copy gap may now lose events
+  std::atomic<uint64_t> md_reconnects{0}, exec_reconnects{0};
 
   size_t shard_of(SymbolId s) const { return s % stubs.size(); }
 
@@ -277,24 +279,71 @@ class HostCtx final : public OrderCtx {
 };
 
 // -- market data: gRPC stream per shard -----------------------------------------
-void md_grpc_thread(Venue& v, size_t shard, grpc::ClientContext* ctx) {
-  xv1::MarketDataRequest req;  // no symbols = every symbol on the shard
-  req.set_depth(10);
-  auto reader = v.stubs[shard]->SubscribeMarketData(ctx, req);
-  xv1::MarketDataBatch b;
-  while (reader->Read(&b)) {
-    {
+// One server stream's current context, so the main thread can cancel whichever
+// attempt is running. A stream that ends is resubscribed until the host stops:
+// at start 13 hosts and the Python bots all connect at once, and a stream whose
+// first connect failed used to end at once and never come back (ladder run
+// 47609339330, 100 bots: one host lost shard 1's feed and drop copy).
+struct StreamSlot {
+  std::mutex mu;
+  grpc::ClientContext* cur = nullptr;
+  bool cancelled = false;
+
+  // Registers ctx as the running attempt; false once the host is stopping.
+  bool begin(grpc::ClientContext* ctx) {
+    std::lock_guard<std::mutex> lk(mu);
+    if (cancelled) return false;
+    ctx->set_wait_for_ready(true);  // wait for the channel to connect, do not fail fast
+    cur = ctx;
+    return true;
+  }
+  void end() {
+    std::lock_guard<std::mutex> lk(mu);
+    cur = nullptr;
+  }
+  void cancel() {
+    std::lock_guard<std::mutex> lk(mu);
+    cancelled = true;
+    if (cur) cur->TryCancel();
+  }
+};
+
+void retry_pause(const Venue& v, int attempt) {
+  const auto pause = std::chrono::milliseconds(std::min(1000, 50 * attempt));
+  const auto until = Clock::now() + pause;
+  while (!v.stopping && Clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+}
+
+void md_grpc_thread(Venue& v, size_t shard, StreamSlot& slot) {
+  for (int attempt = 1; !v.stopping; ++attempt) {
+    grpc::ClientContext ctx;
+    if (!slot.begin(&ctx)) return;
+    xv1::MarketDataRequest req;  // no symbols = every symbol on the shard
+    req.set_depth(10);
+    auto reader = v.stubs[shard]->SubscribeMarketData(&ctx, req);
+    xv1::MarketDataBatch b;
+    bool first = true;
+    while (reader->Read(&b)) {
       std::lock_guard<std::mutex> lk(v.books_mu);
+      if (first && attempt > 1) {  // a resubscription starts with a fresh snapshot
+        for (auto& bk : v.books)
+          if (bk.symbol % v.stubs.size() == shard) bk = L2Book{bk.symbol, {}, {}, bk.last_trade_px, 0, bk.updates};
+      }
+      first = false;
       for (const auto& u : b.updates()) {
         if (u.symbol() < v.books.size())
           v.books[u.symbol()].apply(u.type(), u.side(), u.price(), u.qty(), u.seq());
       }
+      v.md_updates += static_cast<uint64_t>(b.updates_size());
+      if (b.flags() & 1) v.md_dropped = true;
     }
-    v.md_updates += static_cast<uint64_t>(b.updates_size());
-  }
-  if (!v.stopping) {
-    v.md_dropped = true;
-    std::fprintf(stderr, "market data stream for shard %zu ended\n", shard);
+    const grpc::Status st = reader->Finish();
+    slot.end();
+    if (v.stopping) return;
+    ++v.md_reconnects;
+    std::fprintf(stderr, "market data stream for shard %zu ended (%d %s); resubscribing\n", shard,
+                 static_cast<int>(st.error_code()), st.error_message().c_str());
+    retry_pause(v, attempt);
   }
 }
 
@@ -478,39 +527,49 @@ struct DropCopy {
   }
 };
 
-void exec_thread(Venue& v, size_t shard, grpc::ClientContext* ctx, const std::vector<AccountId>& accounts,
+void exec_thread(Venue& v, size_t shard, StreamSlot& slot, const std::vector<AccountId>& accounts,
                  const std::map<AccountId, HostCtx*>& by_account, DropCopy& dc) {
-  xv1::ExecutionRequest req;
-  for (AccountId a : accounts) req.add_accounts(a);
-  auto reader = v.stubs[shard]->SubscribeExecutions(ctx, req);
-  xv1::ExecutionBatch b;
-  while (reader->Read(&b)) {
-    if (b.events_size() == 0) {
-      std::lock_guard<std::mutex> lk(dc.mu);
-      dc.beats[shard].push_back(now_s());
-      dc.cv.notify_all();
-      continue;
-    }
-    for (const auto& pe : b.events()) {
-      const Event e = from_proto(pe);
-      // The event's ids name the accounts it touches: id1 always, id2 for a
-      // trade's taker or a replace's new id (same account as id1 then).
-      const AccountId a1 = account_of(e.id1);
-      auto it = by_account.find(a1);
-      if (it != by_account.end()) it->second->state.apply(e);
-      if (e.type == EventType::Trade) {
-        const AccountId a2 = account_of(e.id2);
-        if (a2 != a1) {
-          auto it2 = by_account.find(a2);
-          if (it2 != by_account.end()) it2->second->state.apply(e);
+  for (int attempt = 1; !v.stopping; ++attempt) {
+    grpc::ClientContext ctx;
+    if (!slot.begin(&ctx)) return;
+    xv1::ExecutionRequest req;
+    for (AccountId a : accounts) req.add_accounts(a);
+    auto reader = v.stubs[shard]->SubscribeExecutions(&ctx, req);
+    xv1::ExecutionBatch b;
+    while (reader->Read(&b)) {
+      if (b.events_size() == 0) {
+        std::lock_guard<std::mutex> lk(dc.mu);
+        dc.beats[shard].push_back(now_s());
+        dc.cv.notify_all();
+        continue;
+      }
+      for (const auto& pe : b.events()) {
+        const Event e = from_proto(pe);
+        // The event's ids name the accounts it touches: id1 always, id2 for a
+        // trade's taker or a replace's new id (same account as id1 then).
+        const AccountId a1 = account_of(e.id1);
+        auto it = by_account.find(a1);
+        if (it != by_account.end()) it->second->state.apply(e);
+        if (e.type == EventType::Trade) {
+          const AccountId a2 = account_of(e.id2);
+          if (a2 != a1) {
+            auto it2 = by_account.find(a2);
+            if (it2 != by_account.end()) it2->second->state.apply(e);
+          }
         }
       }
+      if (b.flags() & 1) dc.dropped = true;
     }
-    if (b.flags() & 1) dc.dropped = true;
-  }
-  if (!v.stopping) {
-    dc.dropped = true;
-    std::fprintf(stderr, "drop copy for shard %zu ended\n", shard);
+    const grpc::Status st = reader->Finish();
+    slot.end();
+    if (v.stopping) return;
+    // No resume point in the protocol: once bots trade, a gap may have lost events.
+    if (v.trading) dc.dropped = true;
+    ++v.exec_reconnects;
+    std::fprintf(stderr, "drop copy for shard %zu ended (%d %s)%s; resubscribing\n", shard,
+                 static_cast<int>(st.error_code()), st.error_message().c_str(),
+                 v.trading ? " while trading" : " before trading");
+    retry_pause(v, attempt);
   }
 }
 
@@ -617,7 +676,7 @@ int main(int argc, char** argv) {
     }
 
     // Feeds first, then a moment for snapshots (as BotRunner does).
-    std::vector<std::unique_ptr<grpc::ClientContext>> stream_ctx;
+    std::vector<std::unique_ptr<StreamSlot>> slots;
     std::vector<std::thread> feed_threads;
     std::atomic<uint64_t> ws_frames{0};
     std::thread ws_thread;
@@ -625,8 +684,8 @@ int main(int argc, char** argv) {
       ws_thread = std::thread(md_ws_thread, std::ref(v), a.ws, std::ref(ws_frames));
     } else {
       for (size_t s = 0; s < v.stubs.size(); ++s) {
-        stream_ctx.push_back(std::make_unique<grpc::ClientContext>());
-        feed_threads.emplace_back(md_grpc_thread, std::ref(v), s, stream_ctx.back().get());
+        slots.push_back(std::make_unique<StreamSlot>());
+        feed_threads.emplace_back(md_grpc_thread, std::ref(v), s, std::ref(*slots.back()));
       }
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
@@ -634,15 +693,17 @@ int main(int argc, char** argv) {
     DropCopy dc;
     dc.beats.resize(v.stubs.size());
     for (size_t s = 0; s < v.stubs.size(); ++s) {
-      stream_ctx.push_back(std::make_unique<grpc::ClientContext>());
-      feed_threads.emplace_back(exec_thread, std::ref(v), s, stream_ctx.back().get(), std::cref(accounts),
+      slots.push_back(std::make_unique<StreamSlot>());
+      feed_threads.emplace_back(exec_thread, std::ref(v), s, std::ref(*slots.back()), std::cref(accounts),
                                 std::cref(by_account), std::ref(dc));
     }
     // Every drop-copy subscription registered before any order (a heartbeat proves it).
-    const bool ready = dc.wait_beats(1, 0.0, 5.0);
+    // 15 s: under a loaded start a stream may need a few connect attempts.
+    const bool ready = dc.wait_beats(1, 0.0, 15.0);
 
     std::atomic<bool> stop{false};
     std::vector<std::thread> bot_threads;
+    v.trading = true;
     for (size_t i = 0; i < bots.size(); ++i)
       bot_threads.emplace_back(bot_thread, std::ref(*bots[i]), std::ref(*ctxs[i]), std::ref(stop));
     const auto end = Clock::now() + std::chrono::duration<double>(a.seconds);
@@ -653,7 +714,7 @@ int main(int argc, char** argv) {
     // each stream has drained it (two heartbeats after this point).
     const bool drained = dc.wait_beats(2, now_s(), 5.0);
     v.stopping = true;
-    for (auto& c : stream_ctx) c->TryCancel();
+    for (auto& sl : slots) sl->cancel();
     for (auto& t : feed_threads) t.join();
     if (ws_thread.joinable()) ws_thread.join();
 
@@ -664,7 +725,9 @@ int main(int argc, char** argv) {
         ",\"drop_copy_drained\":" + (drained ? "true" : "false") +
         ",\"md_updates\":" + std::to_string(a.md == "ws" ? ws_frames.load() : v.md_updates.load()) +
         ",\"md_dropped\":" + (v.md_dropped ? "true" : "false") + ",\"vanished\":false,\"ran_s\":" + fmt1(ran) +
-        ",\"host_bots\":" + std::to_string(group.size()) + ",\"drop_copy_dropped\":" + (dc.dropped ? "true" : "false");
+        ",\"host_bots\":" + std::to_string(group.size()) + ",\"drop_copy_dropped\":" + (dc.dropped ? "true" : "false") +
+        ",\"md_reconnects\":" + std::to_string(v.md_reconnects.load()) +
+        ",\"drop_copy_reconnects\":" + std::to_string(v.exec_reconnects.load());
     for (size_t i = 0; i < group.size(); ++i) {
       HostCtx& c = *ctxs[i];
       const auto k = c.state.counters();
