@@ -355,6 +355,8 @@ bots in compiled hosts, `compete-week --host-impl cpp`;
 `bench/results/ladder-cpphost-47611799804.json`): 50 and 100 bots run with no
 incidents; 200 bots run, 40 incidents, all FIX-side (the Python FIX participants
 and the FIX gateway), while all 144 bots in compiled hosts reconciled with the log.
+On the runner a compiled host of 8 bots peaked at 44.3 MB RSS, against 46.3 MB for one
+Python bot process (the 200 rung's sizing probes).
 
 Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
 

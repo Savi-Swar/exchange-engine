@@ -230,6 +230,33 @@ TEST(BotOrderCtx, TimedOutSendTheShardNeverSawExpiresAndLateFillsStillCount) {
   EXPECT_EQ(c.position(0), 1);
 }
 
+TEST(BotOrderCtx, ATimedOutOrdersOwnTradeAsTheAggressorSettlesIt) {
+  // A timed-out order that crossed on arrival may first be seen in a Trade, where it
+  // is id2 (the aggressor), not id1. That Trade settles it as an Accepted would: it
+  // is no longer pending, so expiry does not close it and count it unresolved.
+  FakeCtx c(26, 0, Venue::TimeOut);
+  c.now = 10.0;
+  c.buy(0, 3, 100);
+  const OrderId oid = only_open(c);
+  ASSERT_TRUE(c.state.is_pending(oid));
+  c.state.apply(c.drop_copy(EventType::Trade, static_cast<uint8_t>(Side::Buy), 996, oid, 100, 1));
+  EXPECT_FALSE(c.state.is_pending(oid));
+  EXPECT_EQ(c.state.expire_pending(10.0 + 3600, OrderCtx::kPendingExpiryS), 0u);
+  EXPECT_EQ(c.state.counters().unresolved, 0u);
+  EXPECT_EQ(c.position(0), 1);
+}
+
+TEST(BotOrderCtx, PendingOrdersExpireAfterThreeSubmitBudgets) {
+  // The host's Submit budget is 2 s (bot_host.cpp); an order no event settled within
+  // three of them was never seen by the shard. Same bound as the Python bots
+  // (3 x the client timeout), so the two hosts reconcile alike.
+  EXPECT_DOUBLE_EQ(OrderCtx::kPendingExpiryS, 6.0);
+  FakeCtx c(27, 0, Venue::TimeOut);
+  c.now = 50.0;
+  c.buy(0, 1, 100);
+  EXPECT_EQ(c.state.expire_pending(56.5, OrderCtx::kPendingExpiryS), 1u);
+}
+
 TEST(BotOrderCtx, SendThatFailsBeforeReachingTheVenueIsDropped) {
   FakeCtx c(24, 0, Venue::NeverReached);
   EXPECT_TRUE(c.buy(0, 1, 100).empty());
