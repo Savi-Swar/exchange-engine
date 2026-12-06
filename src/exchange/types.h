@@ -13,6 +13,14 @@ using Qty = int64_t;        // lots
 using OrderId = uint64_t;   // client-assigned, unique per symbol; 0 is reserved
 using SeqNo = uint64_t;     // position in the shard's output sequence
 using SymbolId = uint32_t;  // dense index into a shard's book table
+
+// The symbols shard `shard` of `shards` serves: symbol % shards == shard, below
+// the configured count. exchange_server rejects any other symbol with
+// UnknownSymbol before its engine sees it (and logs both), so `replay` of a
+// shard's log must apply the same rule (--shard/--shards) to reproduce it.
+constexpr bool shard_owns(SymbolId symbol, uint32_t shard, uint32_t shards, size_t symbols) {
+  return symbol < symbols && symbol % shards == shard;
+}
 using AccountId = uint32_t; // used for self-trade prevention
 
 enum class Side : uint8_t { Buy = 0, Sell = 1 };
