@@ -884,7 +884,8 @@ def main(argv: list[str] | None = None) -> int:
         "--group-size",
         type=int,
         default=8,
-        help="gRPC strategy bots per process (shared feed, own drop copy); 1 = one each",
+        help="bots per host process (gRPC strategy bots; with --host-impl cpp also FIX "
+        "bots, in groups of their own); 1 = one process each",
     )
     ap.add_argument(
         "--host-impl",
