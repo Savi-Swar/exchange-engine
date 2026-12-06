@@ -514,23 +514,26 @@
    "number": "200",
    "file": "bench/results/ladder-cpphost-47611799804.json",
    "path": "rungs.200_bots.bots_run"
-  }
- ],
- "literal": [
+  },
   {
    "context": "client calls and 1 order was accepted twice",
    "number": "1",
-   "reason": "segment 8's check.duplicate_accepts in the job log of soaks run 47559915624 (job 145798625488); becomes a measured entry when the merged chaos48 JSON is committed"
-  },
-  {
-   "context": "FAILED: segment 8 made about",
-   "number": "8",
-   "reason": "segment index in soaks run 47559915624, a label"
+   "file": "bench/results/soaks-chaos48-47559915624.json",
+   "path": "duplicate_accepts"
   },
   {
    "context": "made about 2.56M client calls",
    "number": "2.56",
-   "reason": "segment 8's calls (2,556,762) in the job log of soaks run 47559915624 (job 145798625488); becomes a measured entry when the merged chaos48 JSON is committed"
+   "file": "bench/results/soaks-chaos48-47559915624.json",
+   "path": "segment_8_summary.availability.calls",
+   "scale": 0.000001
+  }
+ ],
+ "literal": [
+  {
+   "context": "FAILED: segment 8 made about",
+   "number": "8",
+   "reason": "segment index in soaks run 47559915624, a label"
   },
   {
    "context": "RSS from 3 s",
