@@ -38,6 +38,8 @@
     "group_size": 8
    },
    "messages_per_s": 1652,
+   "bots_requested": 50,
+   "bots_run": 50,
    "cpp_hosted_bots": {
     "bots": 36,
     "ready": 36,
@@ -84,6 +86,8 @@
     "group_size": 8
    },
    "messages_per_s": 2460,
+   "bots_requested": 100,
+   "bots_run": 100,
    "cpp_hosted_bots": {
     "bots": 72,
     "ready": 72,
@@ -130,6 +134,8 @@
     "group_size": 8
    },
    "messages_per_s": 1672,
+   "bots_requested": 200,
+   "bots_run": 200,
    "cpp_hosted_bots": {
     "bots": 144,
     "ready": 144,
