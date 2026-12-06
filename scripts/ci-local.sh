@@ -41,7 +41,7 @@ if [ "$docker" = 1 ]; then
     -t exchange-engine:ci-pytest . >>/tmp/ci-local-docker.log 2>&1 || {
       tail -40 /tmp/ci-local-docker.log; echo "Linux pytest image FAILED"; exit 1; }
   # the same list CI runs, read from the workflow so the two cannot drift apart
-  suites=$(sed -n 's/^ *uv run pytest -q \(tests\/test_fix_cert\.py .*\)$/\1/p' .github/workflows/ci.yml)
+  suites=$(sed -n 's/^ *uv run pytest -q \(--basetemp="[^"]*" \)\{0,1\}\(tests\/test_fix_cert\.py .*\)$/\2/p' .github/workflows/ci.yml)
   [ -n "$suites" ] || { echo "grpc-build pytest list not found in ci.yml"; exit 1; }
   docker run --rm -e EXCHANGE_BUILD=/src/build -e SUITES="$suites" exchange-engine:ci-pytest bash -c '
     set -euo pipefail
