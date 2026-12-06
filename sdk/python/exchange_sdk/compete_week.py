@@ -47,7 +47,7 @@ import grpc
 
 from exchange_sdk.botproc import HOSTABLE
 from exchange_sdk.client import ExchangeClient
-from exchange_sdk.compete import free_port, load_avg, wait_port
+from exchange_sdk.compete import free_ports, load_avg, wait_port
 from exchange_sdk.leaderboard import compute, render_html
 from exchange_sdk.machine import machine_state
 from exchange_sdk.wire import EVT, MSG
@@ -222,7 +222,8 @@ def run(a) -> dict:
     machine_before = machine_state()
     load_before = load_avg()
 
-    ports = [free_port() for _ in range(a.shards)]
+    # Shards, then the FIX and websocket gateways: all chosen at once so no two collide.
+    *ports, fp, wp = free_ports(a.shards + 2)
     shards = []
     for i in range(a.shards):
         d = logroot / f"shard{i}"
@@ -249,7 +250,6 @@ def run(a) -> dict:
     for p in ports:
         wait_port(p)
     targets = ",".join(f"127.0.0.1:{p}" for p in ports)
-    fp, wp = free_port(), free_port()
     fix_out = (logroot / "fix_gateway.out").open("w")
     gws = [
         subprocess.Popen(
