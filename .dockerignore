@@ -1,0 +1,10 @@
+# Build context: sources only. Host builds, virtualenvs (macOS binaries) and
+# generated or large files never go into an image.
+.git
+build*/
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+site/
+bench/*.bin
