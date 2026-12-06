@@ -452,6 +452,16 @@
  ],
  "literal": [
   {
+   "context": "within the retry window (6 s,",
+   "number": "6",
+   "reason": "contract constant kRetryWindowMs in src/exchange/types.h (DESIGN.md 14.2), not a measurement"
+  },
+  {
+   "context": "sized for 2,000 New/s per symbol",
+   "number": "2,000",
+   "reason": "contract constant kPeakNewRatePerSymbol in src/exchange/types.h (DESIGN.md 14.2), not a measurement"
+  },
+  {
    "context": "Quarter 1 (Dec 2026 to Feb 2027)",
    "number": "1",
    "reason": "roadmap quarter label"
