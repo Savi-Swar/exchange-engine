@@ -172,6 +172,7 @@ struct Call {
   grpc::Status status;
   BidderConn* bidder = nullptr;
   bool done = false;
+  Clock::time_point arrived{};  // when the callback ran; an OK answer after the deadline is late
 };
 
 struct FanOut {
@@ -289,6 +290,7 @@ class Service final : public av1::Auction::Service {
       b.stub->async()->Bid(&c->ctx, &c->req, &c->resp, [fo, c](grpc::Status s) {
         std::lock_guard<std::mutex> lk(fo->mu);
         c->status = std::move(s);
+        c->arrived = Clock::now();
         c->done = true;
         --fo->pending;
         fo->cv.notify_all();
@@ -296,14 +298,18 @@ class Service final : public av1::Auction::Service {
     }
     // 2. Wait for all answers or the deadline (gRPC fails the calls at the
     //    deadline itself; the small grace covers its delivery of that status).
+    //    The wait can end later than asked (a loaded host, or timer coalescing
+    //    under background QoS), so being done does not make a call on time: an
+    //    answer that arrived after the deadline is a timeout, whenever we look.
     {
       std::unique_lock<std::mutex> lk(fo->mu);
       fo->cv.wait_until(lk, deadline + std::chrono::milliseconds(5), [&] { return fo->pending == 0; });
       for (auto& cp : fo->calls) {
         Call& c = *cp;
         BidderConn& b = *c.bidder;
-        if (!c.done) {
-          c.ctx.TryCancel();
+        const bool late = c.done && c.status.ok() && c.arrived > deadline;
+        if (!c.done || late) {
+          if (!c.done) c.ctx.TryCancel();
           ++timed_out;
           b.timeouts.fetch_add(1, std::memory_order_relaxed);
           b.failure(t0, args_.breaker_failures, args_.breaker_ms);
