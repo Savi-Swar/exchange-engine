@@ -164,7 +164,7 @@ class Cluster:
                 break
             if time.time() > end:
                 st = [None if x is None else x.commit_index for x in infos]
-                raise AssertionError(f"commit indexes never agreed: {st}")
+                raise AssertionError(f"commit indexes never agreed: {st}\n{self.explain()}")
             time.sleep(0.02)
         for name, field in (("input.bin", "messages"), ("events.bin", "events")):
             applied = [getattr(x, field) for x in infos]
@@ -180,7 +180,7 @@ class Cluster:
                         f"r{i}: {d} on disk of {a} applied"
                         for i, (d, a) in enumerate(zip(on_disk, applied, strict=True))
                     ]
-                    raise AssertionError(f"{name} flush stuck: {st}")
+                    raise AssertionError(f"{name} flush stuck: {st}\n{self.explain()}")
                 time.sleep(0.02)
             heads = [b[:n] for b in self.logs(name)]
             if len(set(heads)) == 1:
@@ -191,8 +191,85 @@ class Cluster:
             recs = [f"r{i}: {h[off : off + RECORD].hex()}" for i, h in enumerate(heads)]
             raise AssertionError(
                 f"{name} DIVERGES at record {off // RECORD} of {common} applied by all "
-                f"(applied {applied}, on disk {on_disk}):\n" + "\n".join(recs)
+                f"(applied {applied}, on disk {on_disk}):\n"
+                + "\n".join(recs)
+                + "\n"
+                + self.explain()
             )
+
+    def explain(self, commits: list[int] | None = None, n: int = 6) -> str:
+        """What a log-compare failure needs to be read from CI output alone: each
+        replica's commit index (`commits`, read before a stop, else asked live), its
+        input/event record counts and the last `n` raft.log entries (index, term,
+        payload head), then raft.log classified against the least commit index:
+        identical, a tail only some replicas hold, a CONFLICT past it (legal: an
+        uncommitted entry a later leader replaced) or a CONFLICT at or below it
+        (UNSAFE), and input.bin/events.bin as same, prefix or diverging."""
+        if commits is None:
+            infos = [self.info(i) for i in range(self.n)]
+            commits = [None if x is None else x.commit_index for x in infos]
+        out = [f"commit indexes {commits}"]
+        logs = []
+        for i in range(self.n):
+            d = self.root / f"r{i}"
+            sizes = [
+                (d / f).stat().st_size // RECORD if (d / f).exists() else None
+                for f in ("input.bin", "events.bin")
+            ]
+            base, e = raft_entries(d / "raft.log") if (d / "raft.log").exists() else (0, [])
+            logs.append((base, e))
+            last = [
+                f"({base + j + 1}, t{t}, {pl[:24].hex() or 'no-op'})"
+                for j, (t, pl) in list(enumerate(e))[-n:]
+            ]
+            out.append(
+                f"r{i}: input {sizes[0]} events {sizes[1]} records; raft.log base {base} "
+                f"last {base + len(e)}: " + " ".join(last)
+            )
+        lo = max(b for b, _ in logs) + 1
+        hi = min(b + len(e) for b, e in logs)
+        top = max(b + len(e) for b, e in logs)
+        idx = lo  # first index where the replicas holding it disagree
+        while idx <= top and len({e[idx - b - 1] for b, e in logs if idx - b <= len(e)}) <= 1:
+            idx += 1
+        known = [x for x in commits if x is not None]
+        m = min(known) if known else None
+        if idx <= top and m is not None and idx <= m:
+            kind = f"CONFLICT at index {idx}, at or below commit {m}: UNSAFE"
+        elif idx <= top:
+            kind = f"CONFLICT at index {idx}, past commit {m}: uncommitted, legal"
+        elif m is not None and hi < m:
+            kind = f"a replica ends at {hi}, below commit {m}: UNSAFE (committed entries lost)"
+        elif hi == top:
+            kind = "identical"
+        else:
+            kind = f"tail only some hold (past index {hi})"
+        out.append(f"raft.log from index {lo}: {kind}")
+        for i in range(self.n):
+            err = self.root / f"r{i}" / "stderr.log"
+            lines = err.read_text(errors="replace").splitlines()[-5:] if err.exists() else []
+            out += [f"r{i} stderr: {x}" for x in lines]
+        for name in ("input.bin", "events.bin"):
+            blobs = [
+                (self.root / f"r{i}" / name).read_bytes()
+                if (self.root / f"r{i}" / name).exists()
+                else b""
+                for i in range(self.n)
+            ]
+            longest = max(blobs, key=len)
+            if all(b == longest for b in blobs):
+                out.append(f"{name}: same")
+                continue
+            if all(longest.startswith(b) for b in blobs):
+                out.append(f"{name}: prefixes of the longest {[len(b) // RECORD for b in blobs]}")
+                continue
+            off = next(
+                o
+                for o in range(0, len(longest), RECORD)
+                if len({b[o : o + RECORD] for b in blobs if len(b) > o}) > 1
+            )
+            out.append(f"{name}: DIVERGES at record {off // RECORD}")
+        return "\n".join(out)
 
     def committed_raft_logs_agree(self, commits: list[int]) -> None:
         """Every raft.log holds the same entries up to the least of `commits` (commit
@@ -220,12 +297,16 @@ class Cluster:
                     raise AssertionError(
                         f"raft.log r{i} lacks committed entry {idx} (commits {commits}):\n"
                         + tails(idx)
+                        + "\n"
+                        + self.explain(commits)
                     )
                 got.append(e[idx - base - 1])
             if len(set(got)) != 1:
                 raise AssertionError(
                     f"raft.log DIVERGES at committed index {idx} (commits {commits}):\n"
                     + tails(idx)
+                    + "\n"
+                    + self.explain(commits)
                 )
 
 
@@ -377,8 +458,10 @@ def test_the_committed_log_check_finds_a_divergence(tmp_path):
             b = fh.read(1)
             fh.seek(3 * RECORD + 9)
             fh.write(bytes([b[0] ^ 0xFF]))
-        with pytest.raises(AssertionError, match="input.bin DIVERGES at record 3"):
+        with pytest.raises(AssertionError, match="input.bin DIVERGES at record 3") as ei:
             c.committed_logs_agree()
+        assert "input.bin: DIVERGES at record 3" in str(ei.value)  # the explain() part
+        assert "raft.log from index 1: identical" in str(ei.value)
     finally:
         c.stop()
 
@@ -430,10 +513,16 @@ def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
         commits = [c.info(i).commit_index for i in range(3)]
         c.stop()
         c.committed_raft_logs_agree(commits)
+        assert ": identical\n" in c.explain(commits)
         f = tmp_path / "r1" / "raft.log"
         with f.open("ab") as out:  # an uncommitted no-op of a later term
             out.write(struct.pack("<QII", 99, 0, 0))
         c.committed_raft_logs_agree(commits)
+        assert ": tail only some hold" in c.explain(commits)
+        with (tmp_path / "r0" / "raft.log").open("ab") as out:  # another, same index
+            out.write(struct.pack("<QII", 98, 0, 0))
+        c.committed_raft_logs_agree(commits)
+        assert f"past commit {min(commits)}: uncommitted, legal" in c.explain(commits)
         b = bytearray(f.read_bytes())
         base, e = raft_entries(f)
         at = sum(16 + len(p) for _, p in e[:3]) + (32 if base else 0) + 16 + 5
@@ -441,8 +530,10 @@ def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
         f.write_bytes(bytes(b))
         with pytest.raises(
             AssertionError, match=f"raft.log DIVERGES at committed index {base + 4} "
-        ):
+        ) as ei:
             c.committed_raft_logs_agree(commits)
+        assert f"CONFLICT at index {base + 4}, at or below commit" in str(ei.value)
+        assert "UNSAFE" in str(ei.value)
     finally:
         c.stop()
 
@@ -496,11 +587,12 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
             submit_following_leader(c, k2)
             acked.append(k2)
         c.wait_converged()
+        commits = [c.info(i).commit_index for i in range(3)]
         c.stop()
         inputs = c.logs("input.bin")
         events = c.logs("events.bin")
-        assert len(set(inputs)) == 1, "input logs differ across replicas"
-        assert len(set(events)) == 1, "event logs differ across replicas"
+        assert len(set(inputs)) == 1, "input logs differ across replicas\n" + c.explain(commits)
+        assert len(set(events)) == 1, "event logs differ across replicas\n" + c.explain(commits)
         ids = [
             int.from_bytes(inputs[0][o + 8 : o + 16], "little")
             for o in range(0, len(inputs[0]), 48)
@@ -590,8 +682,8 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
         c.wait_converged()
         commits = [c.info(i).commit_index for i in range(3)]
         c.stop()
-        assert len(set(c.logs("input.bin"))) == 1, "input logs differ across replicas"
-        assert len(set(c.logs("events.bin"))) == 1, "event logs differ across replicas"
+        assert len(set(c.logs("input.bin"))) == 1, "input logs differ\n" + c.explain(commits)
+        assert len(set(c.logs("events.bin"))) == 1, "event logs differ\n" + c.explain(commits)
         # Not the whole files: an election while the replicas shut down can leave an
         # entry (a new leader's no-op) on some of them only. Committed entries must match.
         c.committed_raft_logs_agree(commits)
@@ -683,14 +775,14 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     bases = [log_base(tmp_path / f"r{i}") for i in range(3)]
     assert bases[follower] != (0, 0)
     full = [i for i in range(3) if bases[i] == (0, 0)]
-    assert len(full) == 2 and inputs[full[0]] == inputs[full[1]]
-    assert events[full[0]] == events[full[1]]
+    assert len(full) == 2 and inputs[full[0]] == inputs[full[1]], c.explain()
+    assert events[full[0]] == events[full[1]], c.explain()
     ref_in, ref_ev = inputs[full[0]], events[full[0]]
     cancelled = accepted_counts(ref_ev, CANCELLED)
     assert all(cancelled.get(k) == 1 for k in range(1, 41)), cancelled
     bm, be = bases[follower]
-    assert ref_in[bm * 48 :] == inputs[follower]
-    assert ref_ev[be * 48 :] == events[follower]
+    assert ref_in[bm * 48 :] == inputs[follower], c.explain()
+    assert ref_ev[be * 48 :] == events[follower], c.explain()
     # With --keep-history the history it had before the install is kept, not
     # truncated: the segment from 0 (its first) sits under its own base and
     # matches the others there.
@@ -721,8 +813,8 @@ def test_snapshots_compact_install_and_restore(tmp_path):
         assert all(c.info(i).snapshot_index > 0 for i in range(3))
     finally:
         c.stop()
-    assert c.logs("input.bin") == inputs
-    assert c.logs("events.bin") == events
+    assert c.logs("input.bin") == inputs, c.explain()
+    assert c.logs("events.bin") == events, c.explain()
 
 
 def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path):
