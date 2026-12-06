@@ -66,6 +66,8 @@ MIX = {
     "slowws": 0.04,
 }
 TRADING = ("mm", "noise", "momo", "meanrev", "arb", "fix", "flood", "vanish")
+# FIX kinds the compiled host runs (sdk_bot_host --fix); botproc runs each in its own process.
+CPP_FIX_HOSTABLE = ("fix", "badfix")
 ACCOUNT_BASE = 1000
 
 
@@ -168,6 +170,82 @@ def rss_mb(pids: list[int]) -> float:
         ["ps", "-o", "rss=", "-p", ",".join(map(str, pids))], capture_output=True, text=True
     ).stdout
     return round(sum(int(x) for x in out.split()) / 1024, 1)
+
+
+def parse_cputime(t: str) -> float:
+    """ps's cumulative CPU time, `[[dd-]hh:]mm:ss[.ff]`, in seconds."""
+    t = t.strip()
+    days = 0
+    if "-" in t:
+        d, t = t.split("-", 1)
+        days = int(d)
+    secs = 0.0
+    for part in t.split(":"):
+        secs = secs * 60 + float(part)
+    return round(days * 86400 + secs, 2)
+
+
+def proc_cpu_s(pid: int) -> float | None:
+    """User + system CPU seconds a live process has used so far, or None if it is gone."""
+    try:  # Linux: /proc/<pid>/stat fields 14 and 15 (after the parenthesised name)
+        f = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return round((int(f[11]) + int(f[12])) / os.sysconf("SC_CLK_TCK"), 2)
+    except (OSError, IndexError, ValueError):
+        pass
+    out = subprocess.run(
+        ["ps", "-o", "time=", "-p", str(pid)], capture_output=True, text=True, check=False
+    ).stdout.strip()
+    return parse_cputime(out) if out else None
+
+
+def cpu_summary(
+    venue_before: dict[str, float | None],
+    venue_after: dict[str, float | None],
+    hosts: dict[str, float],
+    singles: list[tuple[str, float]],
+    wall: float,
+) -> dict:
+    """Where a day's CPU went, per process: each venue process (its CPU over the day),
+    each bot host (its whole life) and the single-bot processes by kind. `cores` is
+    CPU seconds over the day's wall time; `hot_spot` is the busiest single process."""
+    w = max(wall, 1e-9)
+
+    def entry(cpu: float) -> dict:
+        return {"cpu_s": round(cpu, 2), "cores": round(cpu / w, 3)}
+
+    venue = {}
+    for name, after in venue_after.items():
+        before = venue_before.get(name)
+        if after is not None and before is not None:
+            venue[name] = entry(after - before)
+    by_kind: dict[str, dict] = {}
+    for kind, cpu in singles:
+        k = by_kind.setdefault(kind, {"procs": 0, "cpu_s": 0.0, "max_cpu_s": 0.0})
+        k["procs"] += 1
+        k["cpu_s"] += cpu
+        k["max_cpu_s"] = max(k["max_cpu_s"], cpu)
+    for k in by_kind.values():
+        k["cores"] = round(k["cpu_s"] / w, 3)
+        k["cpu_s"] = round(k["cpu_s"], 2)
+        k["max_cpu_s"] = round(k["max_cpu_s"], 2)
+    procs = {n: v["cpu_s"] for n, v in venue.items()} | dict(hosts)
+    procs |= {f"{kind} (busiest single)": k["max_cpu_s"] for kind, k in by_kind.items()}
+    hot = max(procs, key=lambda n: procs[n]) if procs else None
+    groups: dict[str, float] = {}
+    for name, cpu in hosts.items():  # host-<md>-<k>: totals per host group kind
+        g = name.split("-")[1] if name.count("-") >= 2 else name
+        groups[g] = groups.get(g, 0.0) + cpu
+    return {
+        "wall_s": round(wall, 1),
+        "venue": venue,
+        "venue_cores": round(sum(v["cpu_s"] for v in venue.values()) / w, 3),
+        "hosts": {n: entry(c) for n, c in sorted(hosts.items())},
+        "host_groups_cores": {g: round(c / w, 3) for g, c in sorted(groups.items())},
+        "singles_by_kind": dict(sorted(by_kind.items())),
+        "hot_spot": hot,
+        "hot_spot_cores": round(procs[hot] / w, 3) if hot else None,
+        "machine_cores": os.cpu_count(),
+    }
 
 
 def reconcile(
@@ -361,11 +439,17 @@ def run(a) -> dict:
             str(a.rate_limit),
             "--tick-ms",
             str(a.tick_ms),
+            "--fix",
+            f"127.0.0.1:{fp}",
             "--group",
             json.dumps(spec),
             "--out",
             str(out),
         ]
+
+    # Kinds a host runs: botproc's host takes the gRPC strategy kinds; the compiled host
+    # also runs the FIX trader and the malformed-FIX client (fix_bot.h, bot_host.cpp).
+    hostable = HOSTABLE + CPP_FIX_HOSTABLE if a.host_impl == "cpp" else HOSTABLE
 
     # How many fit: one probe market maker's peak RSS against the memory floor.
     probe_out = logroot / "probe.json"
@@ -398,7 +482,7 @@ def run(a) -> dict:
         c = json.loads(f.read_text()) if f.exists() else {}
         c_rss = c.get("peak_rss_mb") or probe_rss * g
         c_cpu = (c.get("host_cpu_s") or 0) / max(c.get("wall_s") or 3, 0.1)
-        hosted_frac = sum(MIX[k] for k in HOSTABLE) / sum(MIX.values()) if g > 1 else 0.0
+        hosted_frac = sum(MIX[k] for k in hostable) / sum(MIX.values()) if g > 1 else 0.0
         bot_rss = hosted_frac * c_rss / g + (1 - hosted_frac) * probe_rss
         bot_cpu = hosted_frac * c_cpu / g + (1 - hosted_frac) * probe_cpu
         cpp_probe = {
@@ -449,13 +533,19 @@ def run(a) -> dict:
         ddir.mkdir(exist_ok=True)
         procs = []
         t0 = time.monotonic()
-        # Hostable kinds share processes, `group_size` bots each, grouped by feed source;
-        # every other kind gets its own process. Each member still writes its own result.
-        hosted = [p for p in pop if a.group_size > 1 and p["kind"] in HOSTABLE]
+        # Hostable kinds share processes, `group_size` bots each, grouped by feed source
+        # (FIX kinds in groups of their own, on the websocket feed); every other kind
+        # gets its own process. Each member still writes its own result.
+        hosted = [p for p in pop if a.group_size > 1 and p["kind"] in hostable]
         singles = [p for p in pop if p not in hosted]
         launches = 0
-        for md in ("grpc", "ws"):
-            members = [p for p in hosted if p["md"] == md]
+        host_of: dict[int, str] = {}  # account -> host label, for per-process CPU
+        venue_cpu0 = {name: proc_cpu_s(pr.pid) for name, pr in venue}
+        for md in ("grpc", "ws", "fix"):
+            if md == "fix":
+                members = [p for p in hosted if p["kind"] in CPP_FIX_HOSTABLE]
+            else:
+                members = [p for p in hosted if p["md"] == md and p["kind"] not in CPP_FIX_HOSTABLE]
             for k in range(0, len(members), a.group_size):
                 grp = members[k : k + a.group_size]
                 spec = [
@@ -463,10 +553,14 @@ def run(a) -> dict:
                     for p in grp
                 ]
                 pr = subprocess.Popen(
-                    host_cmd(md, spec, day, a.day_seconds + 30, ddir, est_day),
+                    host_cmd(
+                        "ws" if md == "fix" else md, spec, day, a.day_seconds + 30, ddir, est_day
+                    ),
                     stdout=subprocess.DEVNULL,
                     stderr=(ddir / f"host-{md}-{k // a.group_size}.err").open("w"),
                 )
+                for p in grp:
+                    host_of[p["account"]] = f"host-{md}-{k // a.group_size}"
                 procs += [(p, ddir / f"{p['account']}.json", pr) for p in grp]
                 launches += 1
         for p in singles:
@@ -555,10 +649,13 @@ def run(a) -> dict:
                     f"day {day}: {p['kind']} {p['account']} hung past the day and was killed"
                 )
         wall = time.monotonic() - t0
+        venue_cpu1 = {name: proc_cpu_s(pr.pid) for name, pr in venue}
         est_day = wall
         info = [feed.info(shard=s, timeout=30) for s in range(a.shards)]
         marks.append([(x["messages"], x["events"]) for x in info])
         crashed = 0
+        host_cpu: dict[str, float] = {}
+        single_cpu: list[tuple[str, float]] = []
         for p, out, pr in procs:
             if not out.exists():
                 crashed += 1
@@ -567,6 +664,11 @@ def run(a) -> dict:
                 )
                 continue
             r = json.loads(out.read_text())
+            if p["account"] in host_of:  # every member reports its host's CPU; keep the latest
+                lbl = host_of[p["account"]]
+                host_cpu[lbl] = max(host_cpu.get(lbl, 0.0), r.get("host_cpu_s") or 0.0)
+            elif r.get("cpu_s") is not None:
+                single_cpu.append((p["kind"], r["cpu_s"]))
             if r.get("error"):
                 incidents.append(f"day {day}: {p['kind']} {p['account']} raised {r['error']}")
             if p["kind"] == "badfix":
@@ -616,6 +718,7 @@ def run(a) -> dict:
                 "ended_by": ended_by,
                 "monitor": mon,
                 "processes": launches,
+                "cpu": cpu_summary(venue_cpu0, venue_cpu1, host_cpu, single_cpu, wall),
             }
         )
         print(
