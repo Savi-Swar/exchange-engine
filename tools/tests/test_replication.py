@@ -342,11 +342,12 @@ def classify_raft_logs(
 
     At each index, the replicas whose commit index reaches it have committed it. It is
     UNSAFE if one of them does not hold it, if they hold different entries, or if
-    fewer than a majority hold the committed entry (a replica compacted past the
-    index counts as holding it). A difference at an index some replica holds but has
-    not committed is legal Raft (a stale entry a later leader replaced, which is
-    truncated when that replica catches up). Returns (first index compared, label,
-    index the label is about, unsafe). A commit of None is unknown and counts as 0."""
+    fewer than a majority hold the committed entry. A difference at an index some
+    replica holds but has not committed is legal Raft (a stale entry a later leader
+    replaced, which is truncated when that replica catches up). Returns (first index
+    compared, label, index the label is about, unsafe). A commit of None is unknown
+    and counts as 0. Indexes at or below the highest base (compacted on some replica)
+    are not compared."""
     lo = max(b for b, _ in logs) + 1
     ends = [b + len(e) for b, e in logs]
     known = [c for c in commits if c is not None]
@@ -377,7 +378,7 @@ def classify_raft_logs(
         names = ", ".join(f"r{i}" for i in com)
         if com:
             v = held[com[0]]
-            have = sum(held.get(i) == v or b >= idx for i, (b, _) in enumerate(logs))
+            have = sum(held.get(i) == v for i in range(len(logs)))
             if have < need:
                 return (
                     lo,
@@ -675,6 +676,27 @@ RAFT_CASES = [
         [5, 9, 9],
         True,
         "r1 lacks committed entry 8 (its commit 9, its log ends at 7)",
+    ),
+    (
+        "a committed index past every log's end",
+        [(0, _E[:10])] * 3,
+        [12, 12, 12],
+        True,
+        "r0 lacks committed entry 11 (its commit 12, its log ends at 10)",
+    ),
+    (
+        "a conflict at the first index compared",
+        [(0, [(1, b"x")] + _E[1:10]), (0, _E[:10]), (0, _E[:10])],
+        [10, 10, 10],
+        True,
+        "DIVERGES at committed index 1:",
+    ),
+    (
+        "an unknown commit counts as none",
+        [(0, _E[:10] + [(2, b"A")]), (0, _E[:11]), (0, _E[:11])],
+        [None, 10, 10],
+        False,
+        "CONFLICT at index 11 (r0 t2, r1 t1, r2 t1), committed by no replica",
     ),
     ("a compacted replica", [(0, _E), (0, _E), (5, _E[5:])], [12, 12, 12], False, "identical"),
     (
