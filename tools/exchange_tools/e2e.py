@@ -83,7 +83,21 @@ def check_logs(replay: Path, logroot: Path, shards: int, symbols: int) -> list[d
         d = logroot / f"shard{i}"
         inp, ev, rep = d / "input.bin", d / "events.bin", d / "replayed.bin"
         subprocess.run(
-            [str(replay), str(inp), "--symbols", str(symbols), "--out", str(rep), "--warmup", "0"],
+            # --shard/--shards: the server rejects symbols it does not serve; replay must too
+            [
+                str(replay),
+                str(inp),
+                "--symbols",
+                str(symbols),
+                "--shard",
+                str(i),
+                "--shards",
+                str(shards),
+                "--out",
+                str(rep),
+                "--warmup",
+                "0",
+            ],
             check=True,
             capture_output=True,
         )

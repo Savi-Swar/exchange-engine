@@ -25,7 +25,8 @@ SERVER = BUILD / "src" / "server" / "exchange_server"
 
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
 
-ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED = 0, 1, 2, 3, 4
+ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED, STATUS = 0, 1, 2, 3, 4, 5
+RESTING, DONE, FENCED = 0, 1, 2
 
 
 def free_port() -> int:
@@ -137,3 +138,70 @@ def test_replace_keeps_ownership_and_all_accounts_filter(shard):
     finally:
         a9.close()
         everyone.close()
+
+
+def test_status_answers_the_caller_only_and_fences_a_late_new(shard):
+    """DESIGN.md 14.3: Status goes through the shard like an order; the answer is
+    in the caller's Submit response and never on the drop copy."""
+    everyone = Sub(shard, [])
+    try:
+        submit(shard, kind=0, side=0, symbol=0, order_id=5001, account=11, price=40, qty=3)
+        (ev,) = submit(shard, kind=3, symbol=0, order_id=5001)
+        assert (ev.type, ev.aux, ev.qty, ev.price) == (STATUS, RESTING, 3, 40)
+        submit(shard, kind=1, symbol=0, order_id=5001)
+        assert submit(shard, kind=3, symbol=0, order_id=5001)[0].aux == DONE
+        (ev,) = submit(shard, kind=3, symbol=0, order_id=5002)
+        assert (ev.type, ev.aux, ev.id2) == (STATUS, FENCED, 0)
+        # The fenced id's late original is a duplicate (reason 2), and so is a reused one.
+        for oid in (5002, 5001):
+            (rej,) = submit(
+                shard, kind=0, side=0, symbol=0, order_id=oid, account=11, price=40, qty=1
+            )
+            assert (rej.type, rej.aux) == (REJECTED, 2)
+        got = everyone.events(8, timeout=1.0)
+        assert STATUS not in [e.type for e in got]
+        assert [e.type for e in got] == [ACCEPTED, CANCELLED, REJECTED, REJECTED]
+    finally:
+        everyone.close()
+
+
+def _start(args: list[str], tmp_path: Path) -> subprocess.Popen:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    return subprocess.Popen(
+        [str(SERVER), "--port", str(free_port()), "--log-dir", str(tmp_path), *args],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def test_startup_refuses_a_history_shorter_than_the_retry_window(tmp_path):
+    """DESIGN.md 14.2: an --id-history that would forget an id before a retry of it
+    could arrive (N < peak New rate x retry window) is refused at startup, with
+    the size that would do. The same N starts once the declared rate allows it."""
+    p = _start(["--id-history", "11999"], tmp_path)  # defaults: 2,000/s x 6 s = 12,000
+    _, err = p.communicate(timeout=10)
+    assert p.returncode == 2, err
+    assert "--id-history 11999" in err and "use --id-history >= 12000" in err, err
+    # Bounds on the inputs (a day, 1e9/s), and a window no N up to 2^30 can cover.
+    for bad in (
+        ["--retry-window-ms", "0"],
+        ["--retry-window-ms", "86400001"],
+        ["--peak-new-rate", "0"],
+        ["--peak-new-rate", "1000000001"],
+    ):
+        q = _start(bad, tmp_path)
+        q.communicate(timeout=10)
+        assert q.returncode == 2, bad
+    q = _start(["--peak-new-rate", "1000000000", "--retry-window-ms", "86400000"], tmp_path)
+    _, err = q.communicate(timeout=10)
+    assert q.returncode == 2 and "no history size covers that window" in err, err
+    p = _start(["--id-history", "12000"], tmp_path / "a")  # exactly the minimum
+    p2 = _start(["--id-history", "11999", "--peak-new-rate", "1000"], tmp_path / "b")
+    try:
+        time.sleep(1.0)
+        assert p.poll() is None and p2.poll() is None, (p.returncode, p2.returncode)
+    finally:
+        for q in (p, p2):
+            q.terminate()
+            q.wait(timeout=10)

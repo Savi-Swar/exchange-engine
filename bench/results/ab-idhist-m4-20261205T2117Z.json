@@ -1,0 +1,635 @@
+{
+ "what": "replay throughput on the M4: main 0de6766 (no id history) vs PR 13 head e17e4bc (id history, default N = 2^15), in one HARD bench slot",
+ "bench_lock": "exchange-engine 2026-12-05T21:17:24Z HARD, released 21:24Z; battery 100% on AC (charged)",
+ "input": "bench/flow_1m_4sym.bin: gen-flow -n 1000000 -k 4 -s 1, sha256 prefix 9febd6dc6935ac19; every run's event log sha256 prefix bc404ce9c6a5",
+ "paired_ab": {
+  "method": "replay flow_1m_4sym.bin --warmup 1 --repeat 3, median of the 3 per round; 20 rounds, builds in a seeded shuffled order per round, both books; no taskpolicy, bench lock HARD; main_again is a copy of main's binary (A/A noise floor)",
+  "rounds": 20,
+  "head_vs_main_fast": 0.961,
+  "head_vs_main_map": 0.966,
+  "main_again_vs_main_fast": 1.0,
+  "main_again_vs_main_map": 1.001,
+  "medians_msgs_per_s": {
+   "main_0de6766_fast_median": 21345049.5,
+   "head_e17e4bc_fast_median": 20430200.5,
+   "main_again_fast_median": 21269899.5,
+   "main_0de6766_map_median": 15874308.5,
+   "head_e17e4bc_map_median": 15379867.5,
+   "main_again_map_median": 15878946.5
+  },
+  "per_round": [
+   {
+    "round": 1,
+    "order": [
+     "head_e17e4bc",
+     "main_again",
+     "main_0de6766"
+    ],
+    "head_e17e4bc_fast": 21320408,
+    "head_e17e4bc_map": 15557221,
+    "main_again_fast": 21898450,
+    "main_again_map": 15961055,
+    "main_0de6766_fast": 21381227,
+    "main_0de6766_map": 16141062
+   },
+   {
+    "round": 2,
+    "order": [
+     "head_e17e4bc",
+     "main_again",
+     "main_0de6766"
+    ],
+    "head_e17e4bc_fast": 21215301,
+    "head_e17e4bc_map": 15715158,
+    "main_again_fast": 21798345,
+    "main_again_map": 16169423,
+    "main_0de6766_fast": 21183860,
+    "main_0de6766_map": 15895177
+   },
+   {
+    "round": 3,
+    "order": [
+     "head_e17e4bc",
+     "main_again",
+     "main_0de6766"
+    ],
+    "head_e17e4bc_fast": 20914067,
+    "head_e17e4bc_map": 15737839,
+    "main_again_fast": 21281860,
+    "main_again_map": 16035278,
+    "main_0de6766_fast": 21345287,
+    "main_0de6766_map": 15983196
+   },
+   {
+    "round": 4,
+    "order": [
+     "main_again",
+     "head_e17e4bc",
+     "main_0de6766"
+    ],
+    "main_again_fast": 21863340,
+    "main_again_map": 16224263,
+    "head_e17e4bc_fast": 20528857,
+    "head_e17e4bc_map": 13650868,
+    "main_0de6766_fast": 21710831,
+    "main_0de6766_map": 15642404
+   },
+   {
+    "round": 5,
+    "order": [
+     "main_0de6766",
+     "head_e17e4bc",
+     "main_again"
+    ],
+    "main_0de6766_fast": 21291526,
+    "main_0de6766_map": 16222453,
+    "head_e17e4bc_fast": 20432348,
+    "head_e17e4bc_map": 15583454,
+    "main_again_fast": 21360333,
+    "main_again_map": 15872869
+   },
+   {
+    "round": 6,
+    "order": [
+     "head_e17e4bc",
+     "main_0de6766",
+     "main_again"
+    ],
+    "head_e17e4bc_fast": 20885947,
+    "head_e17e4bc_map": 15336914,
+    "main_0de6766_fast": 21393597,
+    "main_0de6766_map": 16236007,
+    "main_again_fast": 21130741,
+    "main_again_map": 16280944
+   },
+   {
+    "round": 7,
+    "order": [
+     "main_again",
+     "main_0de6766",
+     "head_e17e4bc"
+    ],
+    "main_again_fast": 21311699,
+    "main_again_map": 16251530,
+    "main_0de6766_fast": 21344812,
+    "main_0de6766_map": 16173030,
+    "head_e17e4bc_fast": 20554826,
+    "head_e17e4bc_map": 15630862
+   },
+   {
+    "round": 8,
+    "order": [
+     "main_again",
+     "head_e17e4bc",
+     "main_0de6766"
+    ],
+    "main_again_fast": 19292202,
+    "main_again_map": 13066230,
+    "head_e17e4bc_fast": 20294644,
+    "head_e17e4bc_map": 15587655,
+    "main_0de6766_fast": 21544295,
+    "main_0de6766_map": 15815621
+   },
+   {
+    "round": 9,
+    "order": [
+     "main_0de6766",
+     "main_again",
+     "head_e17e4bc"
+    ],
+    "main_0de6766_fast": 20884566,
+    "main_0de6766_map": 14744958,
+    "main_again_fast": 16547228,
+    "main_again_map": 13123625,
+    "head_e17e4bc_fast": 19987841,
+    "head_e17e4bc_map": 15463698
+   },
+   {
+    "round": 10,
+    "order": [
+     "head_e17e4bc",
+     "main_0de6766",
+     "main_again"
+    ],
+    "head_e17e4bc_fast": 20361277,
+    "head_e17e4bc_map": 15504817,
+    "main_0de6766_fast": 20944748,
+    "main_0de6766_map": 16229375,
+    "main_again_fast": 20989112,
+    "main_again_map": 15893682
+   },
+   {
+    "round": 11,
+    "order": [
+     "main_0de6766",
+     "main_again",
+     "head_e17e4bc"
+    ],
+    "main_0de6766_fast": 21643811,
+    "main_0de6766_map": 16153643,
+    "main_again_fast": 21458978,
+    "main_again_map": 15724908,
+    "head_e17e4bc_fast": 20428053,
+    "head_e17e4bc_map": 15196038
+   },
+   {
+    "round": 12,
+    "order": [
+     "main_0de6766",
+     "main_again",
+     "head_e17e4bc"
+    ],
+    "main_0de6766_fast": 20953178,
+    "main_0de6766_map": 15948168,
+    "main_again_fast": 21023328,
+    "main_again_map": 15673633,
+    "head_e17e4bc_fast": 20179548,
+    "head_e17e4bc_map": 15410072
+   },
+   {
+    "round": 13,
+    "order": [
+     "main_0de6766",
+     "main_again",
+     "head_e17e4bc"
+    ],
+    "main_0de6766_fast": 20472034,
+    "main_0de6766_map": 12906078,
+    "main_again_fast": 16837781,
+    "main_again_map": 15922827,
+    "head_e17e4bc_fast": 20037671,
+    "head_e17e4bc_map": 15237747
+   },
+   {
+    "round": 14,
+    "order": [
+     "head_e17e4bc",
+     "main_again",
+     "main_0de6766"
+    ],
+    "head_e17e4bc_fast": 20689156,
+    "head_e17e4bc_map": 15033139,
+    "main_again_fast": 20776073,
+    "main_again_map": 15821679,
+    "main_0de6766_fast": 21566617,
+    "main_0de6766_map": 15732805
+   },
+   {
+    "round": 15,
+    "order": [
+     "head_e17e4bc",
+     "main_again",
+     "main_0de6766"
+    ],
+    "head_e17e4bc_fast": 20012458,
+    "head_e17e4bc_map": 15317083,
+    "main_again_fast": 21257939,
+    "main_again_map": 15871578,
+    "main_0de6766_fast": 21023107,
+    "main_0de6766_map": 15853440
+   },
+   {
+    "round": 16,
+    "order": [
+     "main_0de6766",
+     "main_again",
+     "head_e17e4bc"
+    ],
+    "main_0de6766_fast": 21540834,
+    "main_0de6766_map": 15580945,
+    "main_again_fast": 21228606,
+    "main_again_map": 15947140,
+    "head_e17e4bc_fast": 20497176,
+    "head_e17e4bc_map": 15165858
+   },
+   {
+    "round": 17,
+    "order": [
+     "main_0de6766",
+     "head_e17e4bc",
+     "main_again"
+    ],
+    "main_0de6766_fast": 21442854,
+    "main_0de6766_map": 15483621,
+    "head_e17e4bc_fast": 20302473,
+    "head_e17e4bc_map": 15368075,
+    "main_again_fast": 21459151,
+    "main_again_map": 15885024
+   },
+   {
+    "round": 18,
+    "order": [
+     "head_e17e4bc",
+     "main_again",
+     "main_0de6766"
+    ],
+    "head_e17e4bc_fast": 20221339,
+    "head_e17e4bc_map": 14879892,
+    "main_again_fast": 21404625,
+    "main_again_map": 15601831,
+    "main_0de6766_fast": 21520553,
+    "main_0de6766_map": 15576435
+   },
+   {
+    "round": 19,
+    "order": [
+     "head_e17e4bc",
+     "main_0de6766",
+     "main_again"
+    ],
+    "head_e17e4bc_fast": 20646866,
+    "head_e17e4bc_map": 15304122,
+    "main_0de6766_fast": 20772297,
+    "main_0de6766_map": 15933071,
+    "main_again_fast": 21042941,
+    "main_again_map": 15857672
+   },
+   {
+    "round": 20,
+    "order": [
+     "head_e17e4bc",
+     "main_0de6766",
+     "main_again"
+    ],
+    "head_e17e4bc_fast": 20133738,
+    "head_e17e4bc_map": 15391660,
+    "main_0de6766_fast": 20932070,
+    "main_0de6766_map": 15659275,
+    "main_again_fast": 21412493,
+    "main_again_map": 15651749
+   }
+  ],
+  "before": {
+   "utc": "2026-12-05T21:18:41+00:00",
+   "uptime": "16:18  up 2 days, 3 hrs, 1 user, load averages: 1.99 3.14 3.98",
+   "battery": "-InternalBattery-0 (id=23724131)\t100%; charged; 0:00 remaining present: true",
+   "memory_free_pct": "System-wide memory free percentage: 78%",
+   "swap": "total = 5120.00M  used = 3783.00M  free = 1337.00M  (encrypted)",
+   "top10_cpu": [
+    "%CPU    RSS COMM",
+    " 23.3 424320 /Users/savi/Library/Application Support/Claude/claude-code/2.1.334/0a42002829ef/claude.app/Contents/MacOS/claude",
+    "  3.3 419712 /Applications/Claude.app/Contents/MacOS/Claude",
+    "  2.8 1007248 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)",
+    "  2.4   9280 /usr/libexec/rapportd",
+    "  1.5  24864 /usr/libexec/sharingd",
+    "  0.8  41312 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN",
+    "  0.6  19968 /usr/libexec/locationd",
+    "  0.6  16704 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared",
+    "  0.6  17232 /usr/sbin/bluetoothd",
+    "  0.5  20928 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds"
+   ]
+  },
+  "after": {
+   "utc": "2026-12-05T21:19:11+00:00",
+   "uptime": "16:19  up 2 days,  3:01, 1 user, load averages: 1.86 3.00 3.90",
+   "battery": "-InternalBattery-0 (id=23724131)\t100%; charged; 0:00 remaining present: true",
+   "memory_free_pct": "System-wide memory free percentage: 78%",
+   "swap": "total = 5120.00M  used = 3783.00M  free = 1337.00M  (encrypted)",
+   "top10_cpu": [
+    "%CPU    RSS COMM",
+    "  0.6  19088 /Users/savi/.local/share/uv/python/cpython-3.12-macos-aarch64-none/bin/python3.12",
+    "  0.4  15520 /usr/libexec/searchpartyd",
+    "  0.4   4016 /usr/sbin/notifyd",
+    "  0.4  17392 /usr/sbin/bluetoothd",
+    "  0.2  19984 /usr/libexec/locationd",
+    "  0.1  31040 /usr/libexec/logd",
+    "  0.1  35584 /System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+    "  0.1  13952 /usr/libexec/dasd",
+    "  0.1  20912 /sbin/launchd",
+    "  0.1  10576 /usr/libexec/trustd"
+   ]
+  }
+ },
+ "first_pass_10_rounds": {
+  "head_vs_main_fast": 0.978,
+  "head_vs_main_map": 0.968,
+  "before": {
+   "utc": "2026-12-05T21:18:20+00:00",
+   "uptime": "16:18  up 2 days, 3 hrs, 1 user, load averages: 2.12 3.26 4.04",
+   "battery": "-InternalBattery-0 (id=23724131)\t100%; charged; 0:00 remaining present: true",
+   "memory_free_pct": "System-wide memory free percentage: 78%",
+   "swap": "total = 5120.00M  used = 3783.00M  free = 1337.00M  (encrypted)",
+   "top10_cpu": [
+    "%CPU    RSS COMM",
+    " 15.6 404192 /Users/savi/Library/Application Support/Claude/claude-code/2.1.334/0a42002829ef/claude.app/Contents/MacOS/claude",
+    "  7.7  15088 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared",
+    "  1.3  20976 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds",
+    "  1.3 422288 /Applications/Claude.app/Contents/MacOS/Claude",
+    "  1.0  20960 /sbin/launchd",
+    "  0.9 444224 /Users/savi/Library/Application Support/Claude/claude-code/2.1.334/0a42002829ef/claude.app/Contents/MacOS/claude",
+    "  0.7 1007232 /Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)",
+    "  0.6  66944 /System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support/mds_stores",
+    "  0.5   7824 /usr/libexec/opendirectoryd",
+    "  0.5  41312 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN"
+   ]
+  }
+ },
+ "bench_invocations": {
+  "method": "uv run bench --no-latency (10 back-to-back runs per book, median), 6 per build, alternating head/main, order flipped each pair",
+  "head": [
+   {
+    "fast": 20680141.5,
+    "map": 15331103.5,
+    "utc": "2026-12-05T21:22:37+00:00"
+   },
+   {
+    "fast": 20313300.0,
+    "map": 15162352.5,
+    "utc": "2026-12-05T21:22:44+00:00"
+   },
+   {
+    "fast": 20565456.0,
+    "map": 15348910.0,
+    "utc": "2026-12-05T21:22:46+00:00"
+   },
+   {
+    "fast": 20162069.5,
+    "map": 15114737.0,
+    "utc": "2026-12-05T21:22:53+00:00"
+   },
+   {
+    "fast": 20684397.5,
+    "map": 15054030.5,
+    "utc": "2026-12-05T21:22:55+00:00"
+   },
+   {
+    "fast": 20282767.0,
+    "map": 15174134.0,
+    "utc": "2026-12-05T21:23:02+00:00"
+   }
+  ],
+  "main": [
+   {
+    "fast": 21353361.5,
+    "map": 15993029.5,
+    "utc": "2026-12-05T21:22:39+00:00"
+   },
+   {
+    "fast": 21195026.0,
+    "map": 15582339.5,
+    "utc": "2026-12-05T21:22:42+00:00"
+   },
+   {
+    "fast": 21344475.5,
+    "map": 15783630.5,
+    "utc": "2026-12-05T21:22:48+00:00"
+   },
+   {
+    "fast": 21108423.5,
+    "map": 15654939.0,
+    "utc": "2026-12-05T21:22:51+00:00"
+   },
+   {
+    "fast": 21378485.0,
+    "map": 15577078.0,
+    "utc": "2026-12-05T21:22:57+00:00"
+   },
+   {
+    "fast": 20660721.5,
+    "map": 15666540.0,
+    "utc": "2026-12-05T21:22:59+00:00"
+   }
+  ],
+  "head_fast_range": [
+   20162069.5,
+   20684397.5
+  ],
+  "main_fast_range": [
+   20660721.5,
+   21378485.0
+  ],
+  "head_map_range": [
+   15054030.5,
+   15348910.0
+  ],
+  "main_map_range": [
+   15577078.0,
+   15993029.5
+  ],
+  "cost_fast_pct": 3.9,
+  "cost_map_pct": 3.1
+ },
+ "two_speed_runs": {
+  "observed": "some single bench invocations of either build ran every one of their 10 runs about 20% slower (fast book ~17M instead of ~21M msgs/s); the paired A/B and the 12 invocations above were not affected. Not tied to the build; macOS duetexpertd was busy during some slow runs but not all. Cause not found.",
+  "main_slow_invocation": {
+   "fast": 17401393.0,
+   "map": 15934913.0,
+   "utc": "2026-12-05T21:21:44+00:00"
+  },
+  "head_designated_readme_run": {
+   "fast": 16882000.0,
+   "map": 13423482.0,
+   "utc": "2026-12-05T21:23:33+00:00"
+  },
+  "readme_run_gate": "no foreign process above 20% CPU right before and right after the run (checked, passed)",
+  "superseded_by": "pcore_slot: the README now quotes the median of 11 invocations, not one designated run; the 21:23:33 run's JSON was not kept"
+ },
+ "pcore_slot": {
+  "why": "control's hypothesis: the slow mode is the bench thread on an efficiency core. replay already asked for QOS_CLASS_USER_INTERACTIVE; this slot adds a probe: replay reports each timed run's share of user CPU time on performance cores (proc_pid_rusage RUSAGE_INFO_V6, ri_user_ptime / ri_user_time) and bench records it",
+  "bench_lock": "exchange-engine 2026-12-05T21:51:01Z HARD, released 21:53Z; waited 60 s for load <= 2.5 and no process above 20% CPU",
+  "builds": {
+   "head": "PR 13 working tree on e17e4bc plus the probe",
+   "main": "0de6766 plus the same probe (local, uncommitted)"
+  },
+  "method": "12 full bench invocations (latency on, as the slow ones were), alternating head/main, order flipped each pair; then the README run on head: bench --invocations 11",
+  "before": {
+   "utc": "2026-12-05T21:52:00Z",
+   "uptime": "16:52  up 2 days,  3:33, 1 user, load averages: 2.33 4.01 4.22",
+   "battery": "-InternalBattery-0 (id=23724131)\t100%; charged; 0:00 remaining present: true",
+   "top10_cpu": [
+    " %CPU    RSS COMM",
+    "  9.1 499392 /Users/savi/Library/Application Support/Claude/claude-code/2.1.334/0a42002829ef/claude.app/Contents/MacOS/claude",
+    "  8.7  39568 /System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow",
+    "  6.5  19488 /usr/libexec/syspolicyd",
+    "  4.1   8640 /usr/libexec/trustd",
+    "  3.1 454976 /Users/savi/Library/Application Support/Claude/claude-code/2.1.334/0a42002829ef/claude.app/Contents/MacOS/claude",
+    "  2.1  27616 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+    "  2.0  31760 /Applications/Docker.app/Contents/MacOS/com.docker.backend",
+    "  1.8   4864 ugrep",
+    "  1.7  41296 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN",
+    "  1.4 363824 /Users/savi/Library/Application Support/Claude/claude-code/2.1.334/0a42002829ef/claude.app/Contents/MacOS/claude"
+   ]
+  },
+  "after": {
+   "utc": "2026-12-05T21:53:04Z",
+   "uptime": "16:53  up 2 days,  3:34, 1 user, load averages: 2.10 3.60 4.05",
+   "battery": "-InternalBattery-0 (id=23724131)\t100%; charged; 0:00 remaining present: true",
+   "top10_cpu": [
+    " %CPU    RSS COMM",
+    "  0.5  86320 /Applications/Grok Bot.app/Contents/Frameworks/Grok Bot Helper.app/Contents/MacOS/Grok Bot Helper",
+    "  0.4 185808 /Applications/Grok Bot.app/Contents/MacOS/Grok Bot",
+    "  0.3  17552 /usr/sbin/bluetoothd",
+    "  0.2  41296 /System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/com.apple.DriverKit-AppleBCMWLAN",
+    "  0.2 511136 /Users/savi/Library/Application Support/Claude/claude-code/2.1.334/0a42002829ef/claude.app/Contents/MacOS/claude",
+    "  0.1   1952 /usr/libexec/clocksyncd",
+    "  0.1  11296 /usr/libexec/rapportd",
+    "  0.1  38800 /System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter",
+    "  0.1  29184 /usr/libexec/sharingd",
+    "  0.1   8544 /usr/sbin/mDNSResponder"
+   ]
+  },
+  "invocations": {
+   "head": [
+    {
+     "utc": "2026-12-05T21:52:00+00:00",
+     "load_avg_1m": 2.3,
+     "fast": 20821250.0,
+     "map": 15780778.5,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:12+00:00",
+     "load_avg_1m": 2.2,
+     "fast": 20932206.5,
+     "map": 15726712.5,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:16+00:00",
+     "load_avg_1m": 2.2,
+     "fast": 20764335.5,
+     "map": 15881765.5,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:27+00:00",
+     "load_avg_1m": 2.1,
+     "fast": 20827236.5,
+     "map": 15500005.0,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:31+00:00",
+     "load_avg_1m": 2.1,
+     "fast": 20914515.5,
+     "map": 15357901.5,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:42+00:00",
+     "load_avg_1m": 2.1,
+     "fast": 20298542.0,
+     "map": 15612572.5,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    }
+   ],
+   "main": [
+    {
+     "utc": "2026-12-05T21:52:04+00:00",
+     "load_avg_1m": 2.3,
+     "fast": 21864148.0,
+     "map": 16423577.5,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:08+00:00",
+     "load_avg_1m": 2.2,
+     "fast": 21901525.0,
+     "map": 16489766.0,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:19+00:00",
+     "load_avg_1m": 2.1,
+     "fast": 21653622.5,
+     "map": 16436406.0,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:23+00:00",
+     "load_avg_1m": 2.1,
+     "fast": 22091556.0,
+     "map": 16123668.0,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:35+00:00",
+     "load_avg_1m": 2.1,
+     "fast": 21879173.5,
+     "map": 16086254.5,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    },
+    {
+     "utc": "2026-12-05T21:52:39+00:00",
+     "load_avg_1m": 2.1,
+     "fast": 21274527.0,
+     "map": 16071137.5,
+     "pcore_frac_min": 1.0,
+     "qos": "user_interactive"
+    }
+   ]
+  },
+  "median_of_invocations": {
+   "head": {
+    "fast": 20824243.25,
+    "map": 15669642.5
+   },
+   "main": {
+    "fast": 21871660.75,
+    "map": 16273622.75
+   }
+  },
+  "head_vs_main_fast": 0.952,
+  "head_vs_main_map": 0.963,
+  "pcore_frac_min_all_runs": 1.0,
+  "slow_invocations": 0,
+  "readme_run": {
+   "file": "bench/results/2026-12-05T215246+0000.json",
+   "fast_median": 20363675.0,
+   "map_median": 15358442.0,
+   "pcore_frac_min": 1.0
+  },
+  "finding": "no slow invocation in 12 + 11, and every timed run spent 100% of its user time on performance cores. The earlier slow mode did not recur, so its cause stays unconfirmed (the probe did not exist then). One 3-run check outside the slot, started from a shell the harness had moved to the background, did 2.0M msgs/s with a P-core share of 0.00: the user-interactive hint does not keep a run on performance cores in every context."
+ }
+}

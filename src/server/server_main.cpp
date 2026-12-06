@@ -30,6 +30,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
+#include <new>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -43,6 +44,7 @@
 #include "exchange/market_data.h"
 #include "exchange/md_udp.h"
 #include "exchange/risk.h"
+#include "exchange/shard_meta.h"
 #include "replica.h"
 
 using namespace exchange;
@@ -64,6 +66,13 @@ struct Args {
   // RejectReason 8..11 and are in the event log, so `replay` needs the same
   // flags to reproduce a risk-enabled shard's log.
   RiskLimits risk;
+  // Ids each book remembers for the duplicate check and Status (DESIGN.md 14.2).
+  // Part of the state machine: every replica of a shard must use the same value.
+  BookConfig book_cfg;
+  // What the history must cover: a client's retry window and the peak New rate on
+  // one symbol. Startup refuses an --id-history that keeps an id for less.
+  uint64_t retry_window_ms = exchange::kRetryWindowMs;
+  uint64_t peak_new_rate = exchange::kPeakNewRatePerSymbol;
   // Replicated mode: this process is replica `replica_id` of the group `replicas`
   // (host:port list, index = Raft node id). Submit goes through Raft; every
   // replica applies the committed sequence and writes identical logs.
@@ -81,7 +90,8 @@ struct Args {
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
-               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT]\n"
+               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N (1..2^30)]\n"
+               "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync] "
                "[--snapshot-every N] [--keep-history]]\n");
   std::exit(2);
@@ -138,11 +148,44 @@ Args parse(int argc, char** argv) {
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
       a.keep_history = true;
+    else if (s == "--id-history")
+      a.book_cfg.id_history = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--retry-window-ms")
+      a.retry_window_ms = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--peak-new-rate")
+      a.peak_new_rate = std::strtoull(next().c_str(), nullptr, 10);
     else
       usage();
   }
-  if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0) usage();
+  // Bounded so rate x window cannot overflow: a day, and 1e9 ids/s.
+  if (a.retry_window_ms == 0 || a.retry_window_ms > 86'400'000 || a.peak_new_rate == 0 ||
+      a.peak_new_rate > 1'000'000'000)
+    usage();
+  if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.book_cfg.id_history == 0 ||
+      a.book_cfg.id_history > exchange::IdHistory::kMaxN)
+    usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
+  const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
+  if (need > exchange::IdHistory::kMaxN) {
+    std::fprintf(stderr,
+                 "exchange_server: --peak-new-rate %llu/s over --retry-window-ms %llu needs %zu ids, more than the "
+                 "largest --id-history (2^30): no history size covers that window\n",
+                 static_cast<unsigned long long>(a.peak_new_rate), static_cast<unsigned long long>(a.retry_window_ms),
+                 need);
+    std::exit(2);
+  }
+  if (a.book_cfg.id_history < need) {
+    // An id would be forgotten before a retry of it could arrive: a late retry is
+    // accepted as a new order, and a Status for it cannot say whether it ran.
+    std::fprintf(stderr,
+                 "exchange_server: --id-history %zu keeps an id for at least %zu newer ids, %.2f s at "
+                 "--peak-new-rate %llu/s, shorter than --retry-window-ms %llu; use --id-history >= %zu\n",
+                 a.book_cfg.id_history, a.book_cfg.id_history,
+                 static_cast<double>(a.book_cfg.id_history) / static_cast<double>(a.peak_new_rate),
+                 static_cast<unsigned long long>(a.peak_new_rate), static_cast<unsigned long long>(a.retry_window_ms),
+                 need);
+    std::exit(2);
+  }
   return a;
 }
 
@@ -295,7 +338,7 @@ template <class Eng>
 class Service final : public xv1::Exchange::Service {
  public:
   Service(const Args& a)
-      : args_(a), engine_(a.symbols, a.risk), logs_(a.log_dir, a.keep_history), md_(a.symbols), own_(a.symbols) {
+      : args_(a), engine_(a.symbols, a.risk, a.book_cfg), logs_(a.log_dir, a.keep_history), md_(a.symbols), own_(a.symbols) {
     // A replica may restore a snapshot before its first entry; it opens its logs then.
     if (!a.replicated()) logs_.open_at(0, 0);
     if (!a.md_udp.empty()) {
@@ -337,7 +380,7 @@ class Service final : public xv1::Exchange::Service {
   // ---- Raft snapshots: the whole state machine as one image ----
   // Taken on the Raft loop thread after an entry is applied, so it is exactly
   // the state after that entry. Holds the engine mutex while it serializes.
-  static constexpr uint64_t kImageMagic = 0x3147414D49584545ull;  // "EEXIMAG1"
+  static constexpr uint64_t kImageMagic = 0x3247414D49584545ull;  // "EEXIMAG2": books carry id history
 
   std::string snapshot() {
     std::lock_guard<std::mutex> g(mu_);
@@ -376,7 +419,7 @@ class Service final : public xv1::Exchange::Service {
     if (r.get<uint64_t>() != kImageMagic || r.get<uint32_t>() != args_.shard ||
         r.get<uint32_t>() != args_.shards || r.get<uint32_t>() != args_.symbols)
       return false;
-    RiskEngine<Eng> engine(args_.symbols, args_.risk);
+    RiskEngine<Eng> engine(args_.symbols, args_.risk, args_.book_cfg);
     MarketDataBuilder md(args_.symbols);
     if (!engine.load(r) || !md.load(r)) return false;
     const SeqNo seq = r.get<SeqNo>();
@@ -606,7 +649,7 @@ class Service final : public xv1::Exchange::Service {
   // Under mu_: match, log, feed, drop copy. Leaves the events in sink_.
   void apply_locked(const Message& m) {
     sink_.clear();
-    if (m.symbol % args_.shards != args_.shard || m.symbol >= args_.symbols) {
+    if (!shard_owns(m.symbol, args_.shard, args_.shards, args_.symbols)) {
       sink_.rejected(m.symbol, m.order_id, RejectReason::UnknownSymbol);
     } else {
       engine_.apply(m, sink_);
@@ -690,6 +733,8 @@ class Service final : public xv1::Exchange::Service {
           }
           break;
         }
+        case EventType::Status:  // no owner: the answer goes only to the caller
+          break;
       }
     }
     std::lock_guard<std::mutex> g(exec_subs_mu_);
@@ -781,6 +826,10 @@ int serve(const Args& a) {
   grpc::ServerBuilder b;
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
   b.AddListeningPort(addr, grpc::InsecureServerCredentials());
+  // No SO_REUSEPORT (gRPC sets it by default on Linux): a second server on a
+  // taken port must fail here, not share the port and receive another shard's
+  // connections (whose orders it would reject as UnknownSymbol).
+  b.AddChannelArgument(GRPC_ARG_ALLOW_REUSEPORT, 0);
   b.RegisterService(&service);
   if (raft_service) b.RegisterService(raft_service.get());
   b.SetMaxReceiveMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
@@ -821,7 +870,41 @@ int serve(const Args& a) {
 
 }  // namespace
 
+// The log dir records the layout and id history its logs were written under
+// (shard_meta.h). A dir written under another one, or by a server that did not
+// record N, is refused: appending would leave a log that no single replay
+// reproduces.
+void check_log_dir_layout(const Args& a) {
+  if (a.log_dir.empty()) return;
+  const std::string path = a.log_dir + "/" + exchange::kShardMetaFile;
+  const exchange::ShardMeta want{a.shard, a.shards, a.symbols, a.book_cfg.id_history};
+  std::string err;
+  if (auto have = exchange::read_shard_meta(path, err)) {
+    if (*have == want) return;
+    std::fprintf(stderr, "%s holds logs of %s; this server is %s. Use another --log-dir.\n",
+                 a.log_dir.c_str(), have->describe().c_str(), want.describe().c_str());
+    std::exit(2);
+  }
+  if (!err.empty()) {
+    std::fprintf(stderr, "%s\n", err.c_str());
+    std::exit(2);
+  }
+  if (!exchange::write_shard_meta(path, want)) {
+    std::perror(path.c_str());
+    std::exit(1);
+  }
+}
+
 int main(int argc, char** argv) {
   Args a = parse(argc, argv);
-  return a.book == "map" ? serve<MapEngine>(a) : serve<FastEngine>(a);
+  check_log_dir_layout(a);
+  try {
+    return a.book == "map" ? serve<MapEngine>(a) : serve<FastEngine>(a);
+  } catch (const std::bad_alloc&) {
+    // Each book reserves its id history up front (DESIGN.md 14.2: about 64 bytes per id of N
+    // per symbol, committed only as used); a large --id-history times --symbols can exceed it.
+    std::fprintf(stderr, "exchange_server: out of memory (--id-history %zu, --symbols %u)\n",
+                 a.book_cfg.id_history, a.symbols);
+    return 1;
+  }
 }

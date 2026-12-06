@@ -30,6 +30,11 @@ class RefBook:
         self.symbol = symbol
         self.sink = sink
         self.orders: dict[int, Order] = {}
+        # Id history (DESIGN.md 14.2): two generations of at most N ids each,
+        # id -> (seq, fenced). When the current one is full, the older is dropped.
+        self.older: dict[int, tuple[int, bool]] = {}
+        self.current: dict[int, tuple[int, bool]] = {}
+        self.dropped = False
         self.levels: tuple[dict[int, list[int]], dict[int, list[int]]] = ({}, {})
 
     # -- events --
@@ -38,6 +43,25 @@ class RefBook:
 
     def _reject(self, oid: int, reason: int) -> None:
         self._emit(w.REJECTED, reason, oid, 0, 0, 0)
+
+    # -- id history --
+    def _known(self, oid: int) -> tuple[int, bool] | None:
+        return self.current.get(oid) or self.older.get(oid)
+
+    def _duplicate(self, oid: int) -> bool:
+        return oid == 0 or oid in self.orders or self._known(oid) is not None
+
+    def _remember(self, oid: int, fenced: bool) -> None:
+        if len(self.current) == self.sink.id_history:
+            self.dropped = self.dropped or bool(self.older)
+            self.older, self.current = self.current, {}
+        self.current[oid] = (self.sink.seq + 1, fenced)  # the seq of the event about to go out
+
+    def _oldest_retained(self) -> int:
+        # 0 until a generation has been dropped, then the older generation's first seq.
+        if not self.dropped:
+            return 0
+        return next(iter(self.older.values()))[0]
 
     # -- helpers --
     @staticmethod
@@ -94,9 +118,27 @@ class RefBook:
             self._cancel(m)
         elif m.kind == w.REPLACE:
             self._replace(m)
+        elif m.kind == w.STATUS:
+            self._status(m)
+
+    def _status_event(self, oid: int, state: int, price: int = 0, qty: int = 0) -> None:
+        self._emit(w.STATUS_EVENT, state, oid, self._oldest_retained(), price, qty)
+
+    def _status(self, m: Message) -> None:
+        oid = m.order_id
+        if oid == 0:
+            return self._status_event(oid, w.S_FENCED)
+        o = self.orders.get(oid)
+        if o is not None:
+            return self._status_event(oid, w.S_RESTING, o.price, o.remaining)
+        known = self._known(oid)
+        if known is not None:
+            return self._status_event(oid, w.S_FENCED if known[1] else w.S_DONE)
+        self._remember(oid, True)
+        return self._status_event(oid, w.S_FENCED)
 
     def _new(self, m: Message) -> None:
-        if m.order_id == 0 or m.order_id in self.orders:
+        if self._duplicate(m.order_id):
             return self._reject(m.order_id, w.R_DUPLICATE)
         if m.qty <= 0:
             return self._reject(m.order_id, w.R_BAD_QTY)
@@ -104,6 +146,7 @@ class RefBook:
             return self._reject(m.order_id, w.R_BAD_PRICE)
         if m.price != 0 and not self.in_band(m.price):
             return self._reject(m.order_id, w.R_OUT_OF_BAND)
+        self._remember(m.order_id, False)
         self._emit(w.ACCEPTED, 0, m.order_id, 0, m.price, m.qty)
         remaining = self._match(m.side, m.price, m.qty, m.account, m.order_id)
         if remaining == 0:
@@ -128,7 +171,7 @@ class RefBook:
         o = self.orders.get(m.orig_order_id)
         if o is None:
             return self._reject(m.order_id, w.R_UNKNOWN_ORDER)
-        if m.order_id == 0 or m.order_id in self.orders:
+        if self._duplicate(m.order_id):
             return self._reject(m.order_id, w.R_DUPLICATE)
         if m.price <= 0:
             return self._reject(m.order_id, w.R_BAD_PRICE)
@@ -144,9 +187,11 @@ class RefBook:
             o.id = m.order_id
             o.remaining = new_remaining
             self.orders[o.id] = o
+            self._remember(m.order_id, False)
             self._emit(w.REPLACED, 0, m.orig_order_id, m.order_id, m.price, m.qty)
             return None
         self._remove(o)
+        self._remember(m.order_id, False)
         self._emit(w.REPLACED, 0, m.orig_order_id, m.order_id, m.price, m.qty)
         remaining = self._match(o.side, m.price, new_remaining, o.account, m.order_id)
         if remaining == 0:
@@ -165,7 +210,8 @@ class RefBook:
 
 
 class RefEngine:
-    def __init__(self, symbols: int) -> None:
+    def __init__(self, symbols: int, id_history: int = w.ID_HISTORY) -> None:
+        self.id_history = id_history
         self.books = [RefBook(i, self) for i in range(symbols)]
         self.seq = 0
         self.out: list[bytes] = []
@@ -183,10 +229,10 @@ class RefEngine:
         self.books[m.symbol].apply(m)
 
 
-def run(msgs: list[Message], symbols: int = 0) -> bytes:
+def run(msgs: list[Message], symbols: int = 0, id_history: int = w.ID_HISTORY) -> bytes:
     if symbols == 0:
         symbols = max((m.symbol for m in msgs), default=0) + 1
-    eng = RefEngine(symbols)
+    eng = RefEngine(symbols, id_history)
     for m in msgs:
         eng.apply(m)
     return b"".join(eng.out)
@@ -197,10 +243,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("input")
     ap.add_argument("--out", required=True)
     ap.add_argument("--symbols", type=int, default=0)
+    ap.add_argument("--id-history", type=int, default=w.ID_HISTORY)
     a = ap.parse_args(argv)
     with open(a.input, "rb") as f:
         msgs = list(w.iter_messages(f.read()))
-    out = run(msgs, a.symbols)
+    out = run(msgs, a.symbols, a.id_history)
     with open(a.out, "wb") as f:
         f.write(out)
     print(f"{len(msgs)} messages -> {len(out) // w.EVT.size} events", file=sys.stderr)

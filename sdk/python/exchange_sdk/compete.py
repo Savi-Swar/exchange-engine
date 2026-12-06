@@ -23,6 +23,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from exchange_sdk import wire
 from exchange_sdk.bots import BotRunner, MarketMaker, Momentum, NoiseTrader
 from exchange_sdk.leaderboard import compute, render_html, render_markdown
 
@@ -38,10 +39,33 @@ def wait_port(port: int, timeout: float = 10.0) -> None:
     raise SystemExit(f"port {port} not ready")
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+def free_ports(n: int) -> list[int]:
+    """n distinct free ports: every socket stays bound until all are chosen, so the
+    kernel cannot hand out the same port twice."""
+    socks = []
+    try:
+        for _ in range(n):
+            s = socket.socket()
+            s.bind(("127.0.0.1", 0))
+            socks.append(s)
+        return [s.getsockname()[1] for s in socks]
+    finally:
+        for s in socks:
+            s.close()
+
+
+def wait_listening(proc: subprocess.Popen, err: Path, port: int, timeout: float = 10.0) -> None:
+    """Until this server says it is listening. A connect to its port is not proof:
+    another process may hold the port, and then this server exits instead."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if proc.poll() is not None:
+            raise SystemExit(f"server for port {port} exited {proc.returncode}: {err.read_text()}")
+        if "listening on" in err.read_text(errors="replace"):
+            wait_port(port)
+            return
+        time.sleep(0.05)
+    raise SystemExit(f"server for port {port} not listening after {timeout} s")
 
 
 def load_avg() -> float | None:
@@ -79,7 +103,7 @@ def run(
     replay = build / "src" / "replay" / "replay"
     if not server.is_file():
         raise SystemExit(f"missing {server}; build with -DEXCHANGE_BUILD_GRPC=ON")
-    ports = [free_port() for _ in range(shards)]
+    ports = free_ports(shards)
     procs = []
     for i in range(shards):
         d = logroot / f"shard{i}"
@@ -99,11 +123,11 @@ def run(
                     "--log-dir",
                     str(d),
                 ],
-                stderr=subprocess.DEVNULL,
+                stderr=(d / "server.err").open("wb"),
             )
         )
-    for p in ports:
-        wait_port(p)
+    for i, (p, port) in enumerate(zip(procs, ports, strict=True)):
+        wait_listening(p, logroot / f"shard{i}" / "server.err", port)
     load_before = load_avg()
     targets = [f"127.0.0.1:{p}" for p in ports]
     runner = BotRunner(targets, symbols, rate_limit=rate_limit)
@@ -114,22 +138,31 @@ def run(
     result = runner.run(seconds)
     elapsed = time.monotonic() - t0
     load_after = load_avg()
+    # A server that died during the run (or never bound its port) is the first
+    # suspect when the logs do not replay: record it rather than infer it.
+    alive_at_end = [p.poll() is None for p in procs]
     for p in procs:
-        p.send_signal(signal.SIGTERM)
+        if p.poll() is None:
+            p.send_signal(signal.SIGTERM)
     for p in procs:
         p.wait(timeout=10)
     logs = [logroot / f"shard{i}" for i in range(shards)]
     board = compute(logs)
     replayed = None
+    mismatch: list[dict] = []
     if replay.is_file():
         replayed = True
-        for d in logs:
+        for i, d in enumerate(logs):
             subprocess.run(
                 [
                     str(replay),
                     str(d / "input.bin"),
                     "--symbols",
                     str(symbols),
+                    "--shard",
+                    str(i),
+                    "--shards",
+                    str(shards),
                     "--out",
                     str(d / "re.bin"),
                 ],
@@ -138,6 +171,7 @@ def run(
             )
             if (d / "re.bin").read_bytes() != (d / "events.bin").read_bytes():
                 replayed = False
+                mismatch.append(first_difference(d))
     names = {b.account: f"{b.name}-{b.account}" for b in pop}
     total_sent = sum(r["sent"] for r in result["bots"])
     return {
@@ -164,9 +198,60 @@ def run(
         # Exact: any difference is a lost or double-counted event, not rounding.
         "fill_mismatches": fill_mismatches(result["bots"], board["rows"]),
         "logs_replayed_identically": replayed,
+        "diagnostics": {
+            "ports": ports,
+            "servers_alive_at_end": alive_at_end,
+            "server_exit_codes": [p.returncode for p in procs],
+            "server_stderr_tail": [tail(d / "server.err") for d in logs],
+            "reject_reasons": [reject_reasons(d / "events.bin") for d in logs],
+            "replay_mismatch": mismatch,
+        },
         "names": names,
         "leaderboard": board,
         "bots_self_report": result["bots"],
+    }
+
+
+def tail(path: Path, n: int = 400) -> str:
+    try:
+        return path.read_bytes()[-n:].decode(errors="replace")
+    except OSError as e:
+        return f"<{e}>"
+
+
+def reject_reasons(events: Path) -> dict[str, int]:
+    """RejectReason name -> count in one shard's event log."""
+    names = {v: k for k, v in vars(wire).items() if k.startswith("R_") and isinstance(v, int)}
+    out: dict[str, int] = {}
+    if not events.is_file():
+        return {"<no events.bin>": 1}
+    for e in wire.iter_events(events.read_bytes()):
+        if e[0] == wire.REJECTED:
+            k = names.get(e[1], str(e[1]))
+            out[k] = out.get(k, 0) + 1
+    return out
+
+
+def first_difference(d: Path) -> dict:
+    """Where the live event log and its replay first part, with both events."""
+    live = (d / "events.bin").read_bytes()
+    re = (d / "re.bin").read_bytes()
+    n = wire.EVT.size
+    i = 0
+    while i * n < min(len(live), len(re)) and live[i * n : (i + 1) * n] == re[i * n : (i + 1) * n]:
+        i += 1
+
+    def ev(b: bytes) -> list[int] | None:
+        return list(wire.EVT.unpack(b[i * n : (i + 1) * n])) if len(b) >= (i + 1) * n else None
+
+    return {
+        "shard_dir": d.name,
+        "live_events": len(live) // n,
+        "replay_events": len(re) // n,
+        "input_messages": (d / "input.bin").stat().st_size // wire.MSG.size,
+        "first_diff_index": i,
+        "live": ev(live),
+        "replay": ev(re),
     }
 
 

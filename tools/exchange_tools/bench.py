@@ -110,13 +110,46 @@ def summarize(raw: dict) -> dict:
         "warmup_runs": raw.get("warmup_runs", 0),
         "latency_sampled": raw["latency_sampled"],
         "mean_ns_from_throughput": 1e9 / med,
+        "qos": raw.get("qos", "unknown"),
     }
+    # Share of each run's user CPU time on performance cores (Apple Silicon;
+    # -1 where the OS does not report it). A run on an efficiency core is slow
+    # for a reason that has nothing to do with the code.
+    pc = [r["pcore_frac"] for r in runs if r.get("pcore_frac", -1) >= 0]
+    if pc:
+        s["pcore_frac_min"] = min(pc)
+        s["pcore_frac_median"] = statistics.median(pc)
     if raw["latency_sampled"]:
         for k in ("p50_ns", "p90_ns", "p99_ns", "p999_ns", "max_ns", "mean_ns"):
             vals = [r[k] for r in runs]
             s[k + "_median"] = statistics.median(vals)
             s[k + "_min"] = min(vals)
             s[k + "_max"] = max(vals)
+    return s
+
+
+def combine(invs: list[dict]) -> dict:
+    """One book's summary over several replay processes: the headline is the median of
+    their medians and the noise floor the spread of those medians. One process: as is."""
+    if len(invs) == 1:
+        return invs[0]
+    meds = [s["msgs_per_sec_median"] for s in invs]
+    med = statistics.median(meds)
+    s = dict(invs[0])
+    s.update(
+        msgs_per_sec_median=med,
+        msgs_per_sec_min=min(meds),
+        msgs_per_sec_max=max(meds),
+        msgs_per_sec_spread_pct=(max(meds) - min(meds)) / med * 100,
+        msgs_per_sec_cv_pct=statistics.pstdev(meds) / statistics.mean(meds) * 100,
+        mean_ns_from_throughput=1e9 / med,
+        invocation_medians=meds,
+    )
+    pc = [x["pcore_frac_min"] for x in invs if "pcore_frac_min" in x]
+    if pc:
+        s["pcore_frac_min"] = min(pc)
+        s["pcore_frac_median"] = statistics.median(x["pcore_frac_median"] for x in invs)
+        s["invocation_pcore_frac_min"] = pc
     return s
 
 
@@ -141,14 +174,33 @@ def markdown(result: dict) -> str:
                 "treat these as a lower bound and rerun on an idle machine**)"
             )
         cond += "."
+    k = result.get("invocations", 1)
+    if k > 1:
+        how = (
+            f"Each throughput is the median over {k} separate replay processes, run one after "
+            f"another with the books alternating, of each process's median of {result['repeat']} "
+            "back-to-back runs; the noise floor is half the spread (max minus min) of those "
+            f"{k} medians as ± a percentage of the median, with the slowest and fastest process "
+            "in brackets."
+        )
+    else:
+        how = (
+            f"Each number is the median of {result['repeat']} back-to-back runs; "
+            "the noise floor is half the spread (max minus min) of those runs as ± a "
+            "percentage of the median, with the slowest and fastest run in brackets."
+        )
+    pcs = [s["pcore_frac_min"] for s in result["books"].values() if "pcore_frac_min" in s]
+    if pcs:
+        how += (
+            " Every timed run reported the share of its CPU time spent on performance "
+            f"cores; the lowest was {min(pcs):.0%}."
+        )
     lines = [
         f"Measured {result['timestamp_utc'][:10]} at commit `{result['commit']}` on {hw}. "
         f"Release build (`-O3`), single thread, one shard.{cond}",
         "",
         f"Input: `{inp['name']}`, {inp['messages']:,} messages over {inp['symbols']} symbol(s), "
-        f"**{inp['kind']}**. Each number is the median of {result['repeat']} back-to-back runs; "
-        "the noise floor is half the spread (max minus min) of those runs as ± a "
-        "percentage of the median, with the slowest and fastest run in brackets.",
+        f"**{inp['kind']}**. {how}",
         "",
         "| Book | Throughput (msgs/s) | Noise floor | mean | p50 | p99 | p99.9 | max "
         "| Trades/run | Replay identical |",
@@ -215,6 +267,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--input", required=True, type=Path)
     ap.add_argument("--kind", default="synthetic Poisson flow (tools/exchange_tools/gen_flow.py)")
     ap.add_argument("--repeat", type=int, default=10)
+    ap.add_argument(
+        "--invocations",
+        type=int,
+        default=1,
+        help="separate replay processes per book for throughput (median of their medians)",
+    )
     ap.add_argument("--book", choices=["fast", "map", "both"], default="both")
     ap.add_argument("--no-latency", action="store_true")
     ap.add_argument(
@@ -232,6 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         "commit": git_commit(repo),
         "machine": machine_info(),
         "repeat": a.repeat,
+        "invocations": a.invocations,
         "input": {
             "name": a.input.name,
             "bytes": a.input.stat().st_size,
@@ -244,11 +303,15 @@ def main(argv: list[str] | None = None) -> int:
     }
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
+        per_book: dict[str, list[dict]] = {b: [] for b in books}
+        for i in range(a.invocations):
+            for book in books:
+                print(f"[{book}] throughput x{a.repeat} ({i + 1}/{a.invocations})", file=sys.stderr)
+                thr = run_replay(a.replay, a.input, book, a.repeat, False, tmp)
+                per_book[book].append(summarize(thr))
+                result["input"]["symbols"] = thr["symbols"]
         for book in books:
-            print(f"[{book}] throughput x{a.repeat}", file=sys.stderr)
-            thr = run_replay(a.replay, a.input, book, a.repeat, False, tmp)
-            s = summarize(thr)
-            result["input"]["symbols"] = thr["symbols"]
+            s = combine(per_book[book])
             if not a.no_latency:
                 print(f"[{book}] latency x{a.repeat}", file=sys.stderr)
                 lat = summarize(run_replay(a.replay, a.input, book, a.repeat, True, tmp))

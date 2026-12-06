@@ -1,6 +1,9 @@
 #include "auction/auction.h"
+#include "auction/call_outcome.h"
 
 #include <gtest/gtest.h>
+
+#include <chrono>
 
 using namespace auction;
 
@@ -160,3 +163,23 @@ TEST(Auction, Deterministic) {
 }
 
 }  // namespace
+
+// RunAuction judges a bidder call by when its answer arrived, not by whether it
+// is done when the (possibly late) wait ends: an OK answer after the deadline
+// is a timeout. Fixed time points stand in for the clock.
+TEST(CallOutcome, AnOkAnswerAfterTheDeadlineIsATimeout) {
+  using auction::CallOutcome;
+  using auction::classify_call;
+  using TP = std::chrono::steady_clock::time_point;
+  const TP deadline = TP{} + std::chrono::milliseconds(30);
+  const TP early = TP{} + std::chrono::milliseconds(12);
+  const TP late = TP{} + std::chrono::milliseconds(80);  // the always-late bidder of test_auction_service
+  EXPECT_EQ(classify_call(true, true, false, early, deadline), CallOutcome::Answered);
+  EXPECT_EQ(classify_call(true, true, false, deadline, deadline), CallOutcome::Answered);
+  EXPECT_EQ(classify_call(true, true, false, deadline + std::chrono::nanoseconds(1), deadline),
+            CallOutcome::TimedOut);
+  EXPECT_EQ(classify_call(true, true, false, late, deadline), CallOutcome::TimedOut);
+  EXPECT_EQ(classify_call(false, false, false, TP{}, deadline), CallOutcome::TimedOut);
+  EXPECT_EQ(classify_call(true, false, true, early, deadline), CallOutcome::TimedOut);
+  EXPECT_EQ(classify_call(true, false, false, early, deadline), CallOutcome::Failed);
+}

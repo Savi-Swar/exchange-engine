@@ -42,6 +42,7 @@
 
 #include "auction.grpc.pb.h"
 #include "auction/auction.h"
+#include "auction/call_outcome.h"
 
 namespace av1 = auction::v1;
 using Clock = std::chrono::steady_clock;
@@ -172,6 +173,7 @@ struct Call {
   grpc::Status status;
   BidderConn* bidder = nullptr;
   bool done = false;
+  Clock::time_point arrived{};  // when the callback ran; an OK answer after the deadline is late
 };
 
 struct FanOut {
@@ -289,6 +291,7 @@ class Service final : public av1::Auction::Service {
       b.stub->async()->Bid(&c->ctx, &c->req, &c->resp, [fo, c](grpc::Status s) {
         std::lock_guard<std::mutex> lk(fo->mu);
         c->status = std::move(s);
+        c->arrived = Clock::now();
         c->done = true;
         --fo->pending;
         fo->cv.notify_all();
@@ -296,24 +299,24 @@ class Service final : public av1::Auction::Service {
     }
     // 2. Wait for all answers or the deadline (gRPC fails the calls at the
     //    deadline itself; the small grace covers its delivery of that status).
+    //    The wait can end later than asked, so each call is judged by when it
+    //    arrived, not by whether it is done now (call_outcome.h).
     {
       std::unique_lock<std::mutex> lk(fo->mu);
       fo->cv.wait_until(lk, deadline + std::chrono::milliseconds(5), [&] { return fo->pending == 0; });
       for (auto& cp : fo->calls) {
         Call& c = *cp;
         BidderConn& b = *c.bidder;
-        if (!c.done) {
-          c.ctx.TryCancel();
+        if (!c.done) c.ctx.TryCancel();
+        const auto outcome =
+            auction::classify_call(c.done, c.status.ok(),
+                                   c.status.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED, c.arrived, deadline);
+        if (outcome == auction::CallOutcome::TimedOut) {
           ++timed_out;
           b.timeouts.fetch_add(1, std::memory_order_relaxed);
           b.failure(t0, args_.breaker_failures, args_.breaker_ms);
-        } else if (!c.status.ok()) {
-          if (c.status.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED) {
-            ++timed_out;
-            b.timeouts.fetch_add(1, std::memory_order_relaxed);
-          } else {
-            b.errors.fetch_add(1, std::memory_order_relaxed);
-          }
+        } else if (outcome == auction::CallOutcome::Failed) {
+          b.errors.fetch_add(1, std::memory_order_relaxed);
           b.failure(t0, args_.breaker_failures, args_.breaker_ms);
         } else {
           b.success();

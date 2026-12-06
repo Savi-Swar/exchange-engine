@@ -1,0 +1,70 @@
+{
+ "what": "New-order rate of the competition ladder, the input that sizes the default id history (DESIGN.md 14.2)",
+ "source": "GitHub Actions run 47419440161 (compete-week, day 0 ladder, PR 7 head 55d859b), artifacts day-0-{50,100,200}bots/*.json; top-level fields copied unchanged",
+ "rungs": {
+  "50_bots": {
+   "utc": "2026-12-04T20:43:43+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "commit": "55d859b",
+   "week_wall_s": 603.4,
+   "messages": 1053361,
+   "new_orders": 603661,
+   "trades": 116610,
+   "load_avg_1m_before": 2.1,
+   "load_avg_1m_after": 55.2,
+   "incident_free": true,
+   "config": {
+    "symbols": 8,
+    "day_seconds": 600.0,
+    "rate_limit": 1000
+   },
+   "messages_per_s": 1746,
+   "new_orders_per_s_all_symbols": 1000
+  },
+  "100_bots": {
+   "utc": "2026-12-04T20:42:36+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "commit": "55d859b",
+   "week_wall_s": 603.2,
+   "messages": 908436,
+   "new_orders": 561006,
+   "trades": 182368,
+   "load_avg_1m_before": 1.4,
+   "load_avg_1m_after": 83.0,
+   "incident_free": false,
+   "config": {
+    "symbols": 8,
+    "day_seconds": 600.0,
+    "rate_limit": 1000
+   },
+   "messages_per_s": 1506,
+   "new_orders_per_s_all_symbols": 930
+  },
+  "200_bots": {
+   "utc": "2026-12-04T20:42:39+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "commit": "55d859b",
+   "week_wall_s": 605.0,
+   "messages": 860250,
+   "new_orders": 540528,
+   "trades": 171552,
+   "load_avg_1m_before": 1.9,
+   "load_avg_1m_after": 161.8,
+   "incident_free": false,
+   "config": {
+    "symbols": 8,
+    "day_seconds": 600.0,
+    "rate_limit": 1000
+   },
+   "messages_per_s": 1422,
+   "new_orders_per_s_all_symbols": 893
+  }
+ },
+ "design_rate": {
+  "new_orders_per_s_one_symbol": 2000,
+  "why": "the busiest rung's New rate over all 8 symbols (1,000/s, a 10-minute average) doubled and taken as if it all hit one symbol"
+ }
+}
