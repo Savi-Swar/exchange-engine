@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
+from pathlib import Path
 from types import SimpleNamespace
 
 import grpc
+import pytest
 
-from exchange_sdk.chaos import CANCEL_LAG, Submitter, order_for
+from exchange_sdk.chaos import (
+    CANCEL_LAG,
+    CLIENT_TIMEOUT_S,
+    RETRY_WINDOW_S,
+    Submitter,
+    check_retry_contract,
+    order_for,
+)
 from exchange_sdk.wire import BUY, SELL
 
 
@@ -110,3 +120,13 @@ def test_submitter_records_calls_that_retried_or_failed_under_their_id():
     assert (kind, retries, outcome) == ("new", 2, "ACCEPTED/0") and t0 <= t1
     assert [(a[0], a[3], a[4]) for a in sub.attempts[5]] == [("new", 0, "DEADLINE_EXCEEDED")]
     assert 5 not in sub.acked and 3 in sub.acked
+
+
+def test_the_client_retries_inside_the_engines_retry_window():
+    types_h = Path(__file__).resolve().parents[3] / "src" / "exchange" / "types.h"
+    ms = re.search(r"kRetryWindowMs = (\d+);", types_h.read_text())
+    assert ms and int(ms.group(1)) == RETRY_WINDOW_S * 1000
+    assert CLIENT_TIMEOUT_S < RETRY_WINDOW_S
+    check_retry_contract()
+    with pytest.raises(SystemExit, match="retry window"):
+        check_retry_contract(RETRY_WINDOW_S)

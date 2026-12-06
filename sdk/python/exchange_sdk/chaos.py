@@ -219,6 +219,24 @@ def order_for(k: int, symbols: int) -> tuple[int, int, int]:
     return sym, side, price
 
 
+# The engine's retry window (kRetryWindowMs in src/exchange/types.h; a test keeps
+# the two equal). A New is deduplicated only while its id is remembered, which the
+# id history guarantees for this long at the declared peak rate. The harness's
+# client retries a call for CLIENT_TIMEOUT_S, so every retry must land inside the
+# window, or a duplicate accept would be the harness breaking the contract rather
+# than the engine.
+RETRY_WINDOW_S = 6.0
+CLIENT_TIMEOUT_S = 5.0
+
+
+def check_retry_contract(timeout_s: float = CLIENT_TIMEOUT_S) -> None:
+    if not timeout_s < RETRY_WINDOW_S:
+        raise SystemExit(
+            f"client timeout {timeout_s} s is not inside the engine's {RETRY_WINDOW_S} s "
+            "retry window: a late retry could be accepted as a new order"
+        )
+
+
 # Calls that retried inside the SDK or failed, kept per order id for the anomaly
 # report; past this many ids the rest are counted, not kept.
 ATTEMPT_CAP = 100_000
@@ -614,6 +632,7 @@ def run(
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
         raise SystemExit(f"missing {server}; build with -DEXCHANGE_BUILD_GRPC=ON")
+    check_retry_contract()
     t_start = time.monotonic()
     g = Group(server, replicas, symbols, root, tick_ms, fsync, snapshot_every)
     g.start_all()
@@ -621,7 +640,7 @@ def run(
     if first is None:
         g.stop_all()
         raise SystemExit("no leader elected")
-    client = ExchangeClient(["|".join(g.addrs)], account=1, timeout=5.0)
+    client = ExchangeClient(["|".join(g.addrs)], account=1, timeout=CLIENT_TIMEOUT_S)
     sub = Submitter(client, symbols)
     load_before = load_avg()
     machine_before = machine_state()
