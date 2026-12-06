@@ -156,7 +156,10 @@ class Cluster:
         loop, so a file may trail what its replica applied: that is waited for, up to
         `timeout`, and a stuck flush fails as such, never as a divergence. Any
         difference inside the common applied range is a divergence of the replicated
-        log and fails naming the first differing record."""
+        log and fails naming the first differing record. Info.messages and
+        Info.events count records from the first, so this holds only while no
+        replica has compacted its logs (no snapshot installed or taken); use it in
+        tests that take none."""
         end = time.time() + timeout
         while True:
             infos = [self.info(i) for i in range(self.n)]
@@ -226,24 +229,7 @@ class Cluster:
                 f"r{i}: input {sizes[0]} events {sizes[1]} records; raft.log base {base} "
                 f"last {base + len(e)}: " + " ".join(last)
             )
-        lo = max(b for b, _ in logs) + 1
-        hi = min(b + len(e) for b, e in logs)
-        top = max(b + len(e) for b, e in logs)
-        idx = lo  # first index where the replicas holding it disagree
-        while idx <= top and len({e[idx - b - 1] for b, e in logs if idx - b <= len(e)}) <= 1:
-            idx += 1
-        known = [x for x in commits if x is not None]
-        m = min(known) if known else None
-        if idx <= top and m is not None and idx <= m:
-            kind = f"CONFLICT at index {idx}, at or below commit {m}: UNSAFE"
-        elif idx <= top:
-            kind = f"CONFLICT at index {idx}, past commit {m}: uncommitted, legal"
-        elif m is not None and hi < m:
-            kind = f"a replica ends at {hi}, below commit {m}: UNSAFE (committed entries lost)"
-        elif hi == top:
-            kind = "identical"
-        else:
-            kind = f"tail only some hold (past index {hi})"
+        lo, kind, _, _ = classify_raft_logs(logs, commits)
         out.append(f"raft.log from index {lo}: {kind}")
         for i in range(self.n):
             err = self.root / f"r{i}" / "stderr.log"
@@ -272,12 +258,15 @@ class Cluster:
         return "\n".join(out)
 
     def committed_raft_logs_agree(self, commits: list[int]) -> None:
-        """Every raft.log holds the same entries up to the least of `commits` (commit
-        indexes read from the replicas before they were stopped). Past that, logs may
-        differ: an entry only some replicas hold, or a deposed leader's uncommitted
-        entry where a later leader wrote another, is legal Raft until it is truncated."""
-        upto = min(commits)
+        """No replica's raft.log contradicts a committed entry (`commits`: commit
+        indexes read from the replicas before they were stopped). Past a replica's own
+        commit index its log may differ: an entry only some replicas hold, or a stale
+        entry a later leader replaced elsewhere, is legal Raft until it is truncated.
+        See classify_raft_logs for the rule."""
         logs = [raft_entries(self.root / f"r{i}" / "raft.log") for i in range(self.n)]
+        _, kind, at, unsafe = classify_raft_logs(logs, commits)
+        if not unsafe:
+            return
 
         def tails(at: int) -> str:
             out = []
@@ -290,44 +279,126 @@ class Cluster:
                 out.append(f"r{i} (base {base}, last {base + len(e)}): " + " ".join(rows))
             return "\n".join(out)
 
-        for idx in range(max(base for base, _ in logs) + 1, upto + 1):
-            got = []
-            for i, (base, e) in enumerate(logs):
-                if idx - base > len(e):
-                    raise AssertionError(
-                        f"raft.log r{i} lacks committed entry {idx} (commits {commits}):\n"
-                        + tails(idx)
-                        + "\n"
-                        + self.explain(commits)
-                    )
-                got.append(e[idx - base - 1])
-            if len(set(got)) != 1:
-                raise AssertionError(
-                    f"raft.log DIVERGES at committed index {idx} (commits {commits}):\n"
-                    + tails(idx)
-                    + "\n"
-                    + self.explain(commits)
-                )
+        raise AssertionError(
+            f"raft.log {kind} (commits {commits}):\n" + tails(at) + "\n" + self.explain(commits)
+        )
+
+
+def _crc32c_table() -> list[int]:
+    t = []
+    for i in range(256):
+        c = i
+        for _ in range(8):
+            c = (c >> 1) ^ 0x82F63B78 if c & 1 else c >> 1
+        t.append(c)
+    return t
+
+
+_CRC32C = _crc32c_table()
+
+
+def crc32c(data: bytes, crc: int = 0) -> int:
+    """CRC32C (Castagnoli), chained like raft::crc32c in src/raft/raft_log.h."""
+    crc ^= 0xFFFFFFFF
+    for b in data:
+        crc = _CRC32C[(crc ^ b) & 0xFF] ^ (crc >> 8)
+    return crc ^ 0xFFFFFFFF
+
+
+def raft_record(term: int, payload: bytes) -> bytes:
+    """One raft.log record as raft::append_entry writes it."""
+    head = struct.pack("<QI", term, len(payload))
+    return head + struct.pack("<I", crc32c(payload, crc32c(head))) + payload
 
 
 def raft_entries(path: Path) -> tuple[int, list[tuple[int, bytes]]]:
-    """raft.log as (base index, [(term, payload)]): records are term u64, len u32,
-    crc u32, payload; a first record of term 0 and 16 bytes is the base header
-    (index, term of the last entry a snapshot covers). Entry j has index base + j + 1.
-    A torn tail is ignored."""
+    """raft.log as (base index, [(term, payload)]), read the way raft::read_log reads
+    it: records are term u64, len u32, crc32c u32, payload; reading stops at a short
+    record or a bad checksum (the server truncates a torn tail and refuses a corrupt
+    middle). A first record of term 0 and 16 bytes is the base header (index, term
+    of the last entry a snapshot covers). Entry j has index base + j + 1."""
     b = path.read_bytes()
     out, o = [], 0
     while o + 16 <= len(b):
-        term, n, _ = struct.unpack_from("<QII", b, o)
+        term, n, crc = struct.unpack_from("<QII", b, o)
         if o + 16 + n > len(b):
             break
-        out.append((term, b[o + 16 : o + 16 + n]))
+        payload = b[o + 16 : o + 16 + n]
+        if crc != crc32c(payload, crc32c(b[o : o + 12])):
+            break
+        out.append((term, payload))
         o += 16 + n
     base = 0
     if out and out[0][0] == 0 and len(out[0][1]) == 16:
         base = struct.unpack_from("<Q", out[0][1])[0]
         out = out[1:]
     return base, out
+
+
+def classify_raft_logs(
+    logs: list[tuple[int, list[tuple[int, bytes]]]], commits: list[int | None]
+) -> tuple[int, str, int, bool]:
+    """Classify replicas' raft logs against each replica's own commit index.
+
+    At each index, the replicas whose commit index reaches it have committed it. It is
+    UNSAFE if one of them does not hold it, if they hold different entries, or if
+    fewer than a majority hold the committed entry (a replica compacted past the
+    index counts as holding it). A difference at an index some replica holds but has
+    not committed is legal Raft (a stale entry a later leader replaced, which is
+    truncated when that replica catches up). Returns (first index compared, label,
+    index the label is about, unsafe). A commit of None is unknown and counts as 0."""
+    lo = max(b for b, _ in logs) + 1
+    ends = [b + len(e) for b, e in logs]
+    known = [c for c in commits if c is not None]
+    top = max(ends + known)
+    need = len(logs) // 2 + 1
+    legal = None
+    for idx in range(lo, top + 1):
+        held = {i: e[idx - b - 1] for i, (b, e) in enumerate(logs) if b < idx <= b + len(e)}
+        com = [i for i, c in enumerate(commits) if c is not None and c >= idx]
+        for i in com:
+            if i not in held:
+                return (
+                    lo,
+                    f"r{i} lacks committed entry {idx} (its commit {commits[i]}, its log ends "
+                    f"at {ends[i]}): UNSAFE (committed entry lost)",
+                    idx,
+                    True,
+                )
+        who = ", ".join(f"r{i} t{held[i][0]}" for i in sorted(held))
+        if len({held[i] for i in com}) > 1:
+            return (
+                lo,
+                f"DIVERGES at committed index {idx}: replicas that committed it hold "
+                f"different entries ({who}): UNSAFE",
+                idx,
+                True,
+            )
+        names = ", ".join(f"r{i}" for i in com)
+        if com:
+            v = held[com[0]]
+            have = sum(held.get(i) == v or b >= idx for i, (b, _) in enumerate(logs))
+            if have < need:
+                return (
+                    lo,
+                    f"DIVERGES at committed index {idx}: committed by "
+                    f"{names} but held by {have} of {len(logs)}: UNSAFE",
+                    idx,
+                    True,
+                )
+        if legal is None and len(set(held.values())) > 1:
+            by = names or "no replica"
+            legal = (
+                idx,
+                f"CONFLICT at index {idx} ({who}), committed by {by}; the differing "
+                "entries are uncommitted on their replicas: legal",
+            )
+    if legal:
+        return lo, legal[1], legal[0], False
+    hi = min(ends)
+    if hi == max(ends):
+        return lo, "identical", hi, False
+    return lo, f"tail only some hold (past index {hi})", hi, False
 
 
 def submit(stub, k: int):
@@ -516,26 +587,142 @@ def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
         assert ": identical\n" in c.explain(commits)
         f = tmp_path / "r1" / "raft.log"
         with f.open("ab") as out:  # an uncommitted no-op of a later term
-            out.write(struct.pack("<QII", 99, 0, 0))
+            out.write(raft_record(99, b""))
         c.committed_raft_logs_agree(commits)
         assert ": tail only some hold" in c.explain(commits)
         with (tmp_path / "r0" / "raft.log").open("ab") as out:  # another, same index
-            out.write(struct.pack("<QII", 98, 0, 0))
+            out.write(raft_record(98, b""))
         c.committed_raft_logs_agree(commits)
-        assert f"past commit {min(commits)}: uncommitted, legal" in c.explain(commits)
-        b = bytearray(f.read_bytes())
+        assert "committed by no replica; the differing entries are uncommitted" in c.explain(
+            commits
+        )
         base, e = raft_entries(f)
-        at = sum(16 + len(p) for _, p in e[:3]) + (32 if base else 0) + 16 + 5
-        b[at] ^= 0x01  # a payload byte of index base + 4
-        f.write_bytes(bytes(b))
-        with pytest.raises(
-            AssertionError, match=f"raft.log DIVERGES at committed index {base + 4} "
-        ) as ei:
+        assert base == 0  # no snapshot in this test
+        good = f.read_bytes()
+        # a committed entry rewritten with a valid checksum: a divergence
+        t4, p4 = e[3]
+        e[3] = (t4, p4[:5] + bytes([p4[5] ^ 0x01]) + p4[6:])
+        f.write_bytes(b"".join(raft_record(t, p) for t, p in e))
+        with pytest.raises(AssertionError, match="raft.log DIVERGES at committed index 4: ") as ei:
             c.committed_raft_logs_agree(commits)
-        assert f"CONFLICT at index {base + 4}, at or below commit" in str(ei.value)
+        assert "replicas that committed it hold different entries" in str(ei.value)
         assert "UNSAFE" in str(ei.value)
+        # the same byte flipped in place fails its checksum: the reader stops there, as
+        # the server's does, and the committed entries after it are missing
+        b = bytearray(good)
+        b[sum(16 + len(p) for _, p in e[:3]) + 16 + 5] ^= 0x01
+        f.write_bytes(bytes(b))
+        with pytest.raises(AssertionError, match="raft.log r1 lacks committed entry 4 "):
+            c.committed_raft_logs_agree(commits)
     finally:
         c.stop()
+
+
+def _entries(n: int) -> list[tuple[int, bytes]]:
+    return [(1, b"e%02d" % i) for i in range(1, n + 1)]
+
+
+_E = _entries(12)
+
+# (case, [(base, entries)] per replica, commits, unsafe, text the label must contain)
+RAFT_CASES = [
+    ("identical", [(0, _E[:10])] * 3, [10, 10, 10], False, "identical"),
+    (
+        "a tail only one holds",
+        [(0, _E[:10]), (0, _E[:11]), (0, _E[:10])],
+        [10, 10, 10],
+        False,
+        "tail only some hold (past index 10)",
+    ),
+    (
+        "a conflict past every commit",
+        [(0, _E[:10] + [(2, b"A")]), (0, _E[:10] + [(3, b"B")]), (0, _E[:10])],
+        [10, 10, 10],
+        False,
+        "CONFLICT at index 11 (r0 t2, r1 t3), committed by no replica",
+    ),
+    (
+        "a conflict at the commit index",
+        [(0, _E[:10]), (0, _E[:9] + [(1, b"zz")]), (0, _E[:10])],
+        [10, 10, 10],
+        True,
+        "DIVERGES at committed index 10: replicas that committed it",
+    ),
+    (
+        "two replicas committed an index and differ while the third lags",
+        [(0, _E[:10] + [(2, b"X")]), (0, _E[:10] + [(2, b"Y")]), (0, _E[:10] + [(2, b"Z")])],
+        [10, 11, 11],
+        True,
+        "DIVERGES at committed index 11: replicas that committed it",
+    ),
+    (
+        "a stale entry on a replica that has not committed its index",
+        [(0, _E[:10] + [(1, b"old")]), (0, _E[:11]), (0, _E[:11])],
+        [10, 11, 11],
+        False,
+        "committed by r1, r2; the differing entries are uncommitted on their replicas: legal",
+    ),
+    (
+        "a committed entry held by a minority",
+        [(0, _E[:10] + [(2, b"Y")]), (0, _E[:10] + [(3, b"Z")]), (0, _E[:10] + [(3, b"Z")])],
+        [11, 10, 10],
+        True,
+        "DIVERGES at committed index 11: committed by r0 but held by 1 of 3",
+    ),
+    (
+        "a log that ends below its own commit",
+        [(0, _E[:10]), (0, _E[:7]), (0, _E[:10])],
+        [5, 9, 9],
+        True,
+        "r1 lacks committed entry 8 (its commit 9, its log ends at 7)",
+    ),
+    ("a compacted replica", [(0, _E), (0, _E), (5, _E[5:])], [12, 12, 12], False, "identical"),
+    (
+        "a conflict after a compacted base",
+        [(0, _E), (0, _E[:8] + [(1, b"bad")] + _E[9:]), (5, _E[5:])],
+        [12, 12, 12],
+        True,
+        "DIVERGES at committed index 9",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("logs", "commits", "unsafe", "label"),
+    [c[1:] for c in RAFT_CASES],
+    ids=[c[0] for c in RAFT_CASES],
+)
+def test_raft_log_classification(tmp_path, logs, commits, unsafe, label):
+    """Server-free: raft.log files written as the server writes them (with a base
+    header after compaction), read back by raft_entries, labelled by explain() and
+    judged by committed_raft_logs_agree against each replica's own commit index."""
+    for i, (base, entries) in enumerate(logs):
+        d = tmp_path / f"r{i}"
+        d.mkdir()
+        head = raft_record(0, struct.pack("<QQ", base, 1)) if base else b""
+        (d / "raft.log").write_bytes(head + b"".join(raft_record(t, p) for t, p in entries))
+    for i, (base, entries) in enumerate(logs):
+        assert raft_entries(tmp_path / f"r{i}" / "raft.log") == (base, entries)
+    c = Cluster(tmp_path)
+    assert label in c.explain(commits)
+    assert ("UNSAFE" in c.explain(commits)) == unsafe
+    if unsafe:
+        with pytest.raises(AssertionError, match="UNSAFE"):
+            c.committed_raft_logs_agree(commits)
+    else:
+        c.committed_raft_logs_agree(commits)
+
+
+def test_raft_entries_stops_at_a_bad_checksum(tmp_path):
+    """A full-length record whose checksum fails ends the log, as in raft::read_log."""
+    f = tmp_path / "raft.log"
+    good = b"".join(raft_record(t, p) for t, p in _E[:4])
+    f.write_bytes(good + struct.pack("<QII", 2, 4, 0) + b"junk")
+    assert raft_entries(f) == (0, _E[:4])
+    bad = bytearray(good)
+    bad[16 + 2] ^= 0x01  # a payload byte of the first entry
+    f.write_bytes(bytes(bad))
+    assert raft_entries(f) == (0, [])
 
 
 def test_replicated_shard_survives_leader_kill(tmp_path):
