@@ -235,27 +235,33 @@ class Cluster:
             err = self.root / f"r{i}" / "stderr.log"
             lines = err.read_text(errors="replace").splitlines()[-5:] if err.exists() else []
             out += [f"r{i} stderr: {x}" for x in lines]
-        for name in ("input.bin", "events.bin"):
-            blobs = [
-                (self.root / f"r{i}" / name).read_bytes()
-                if (self.root / f"r{i}" / name).exists()
-                else b""
-                for i in range(self.n)
-            ]
-            longest = max(blobs, key=len)
-            if all(b == longest for b in blobs):
-                out.append(f"{name}: same")
-                continue
-            if all(longest.startswith(b) for b in blobs):
-                out.append(f"{name}: prefixes of the longest {[len(b) // RECORD for b in blobs]}")
-                continue
-            off = next(
-                o
-                for o in range(0, len(longest), RECORD)
-                if len({b[o : o + RECORD] for b in blobs if len(b) > o}) > 1
-            )
-            out.append(f"{name}: DIVERGES at record {off // RECORD}")
+        for k, name in enumerate(("input.bin", "events.bin")):
+            out.append(f"{name}: " + self._segments_agree(name, k))
         return "\n".join(out)
+
+    def _segments_agree(self, name: str, which: int) -> str:
+        """input.bin (which=0) or events.bin (1) across replicas, each placed at its
+        logs.base (a replica that installed a leader's image starts a new segment
+        there): same, a difference in record counts only, or DIVERGES at the first
+        absolute record where two replicas holding it differ."""
+        segs = []
+        for i in range(self.n):
+            d = self.root / f"r{i}"
+            b = (d / name).read_bytes() if (d / name).exists() else b""
+            segs.append((log_base(d)[which], b[: len(b) // RECORD * RECORD]))
+        top = max(base + len(b) // RECORD for base, b in segs)
+        for r in range(min(base for base, _ in segs), top):
+            held = {
+                b[(r - base) * RECORD : (r - base + 1) * RECORD]
+                for base, b in segs
+                if base <= r < base + len(b) // RECORD
+            }
+            if len(held) > 1:
+                return f"DIVERGES at record {r}"
+        spans = [(base, base + len(b) // RECORD) for base, b in segs]
+        if len(set(spans)) == 1:
+            return "same"
+        return f"agree where they overlap; [base, end) records per replica {spans}"
 
     def committed_raft_logs_agree(self, commits: list[int]) -> None:
         """No replica's raft.log contradicts a committed entry (`commits`: commit
@@ -735,6 +741,37 @@ def test_raft_log_classification(tmp_path, logs, commits, unsafe, label):
         c.committed_raft_logs_agree(commits)
 
 
+def test_explain_places_each_log_segment_at_its_base(tmp_path):
+    """Server-free: a replica that installed an image holds input/event segments that
+    start at logs.base. explain() compares them at their absolute record numbers,
+    so the shape of stress run 47633860218's iteration 62 (two suffix segments) is
+    not a divergence, and a changed record inside the overlap is."""
+    recs = [bytes([k]) * RECORD for k in range(1, 11)]
+
+    def lay(bases: list[int], flip: tuple[int, int] | None = None) -> None:
+        for i, base in enumerate(bases):
+            d = tmp_path / f"r{i}"
+            d.mkdir(exist_ok=True)
+            seg = list(recs[base:])
+            if flip and flip[0] == i:
+                seg[flip[1] - base] = b"\xff" * RECORD
+            for name in ("input.bin", "events.bin"):
+                (d / name).write_bytes(b"".join(seg))
+            if base:
+                (d / "logs.base").write_bytes(struct.pack("<QQ", base, base))
+            elif (d / "logs.base").exists():
+                (d / "logs.base").unlink()
+
+    c = Cluster(tmp_path)
+    lay([0, 0, 0])
+    assert "input.bin: same" in c.explain([0, 0, 0])
+    lay([0, 8, 2])
+    out = c.explain([0, 0, 0])
+    assert "input.bin: agree where they overlap" in out and "DIVERGES" not in out
+    lay([0, 8, 2], flip=(2, 5))
+    assert "events.bin: DIVERGES at record 5" in c.explain([0, 0, 0])
+
+
 def test_raft_entries_stops_at_a_bad_checksum(tmp_path):
     """A full-length record whose checksum fails ends the log, as in raft::read_log."""
     f = tmp_path / "raft.log"
@@ -983,15 +1020,19 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     inputs, events = c.logs("input.bin"), c.logs("events.bin")
     bases = [log_base(tmp_path / f"r{i}") for i in range(3)]
     assert bases[follower] != (0, 0)
+    # A replica that never installed an image holds the full logs; every other one's
+    # segment must match them from its own base. Not only the killed follower may
+    # install one: under load a lagging live follower can be sent an image too
+    # (stress run 47633860218, whole-module iteration 62: r2, never restarted).
     full = [i for i in range(3) if bases[i] == (0, 0)]
-    assert len(full) == 2 and inputs[full[0]] == inputs[full[1]], c.explain()
-    assert events[full[0]] == events[full[1]], c.explain()
+    assert full, c.explain()
     ref_in, ref_ev = inputs[full[0]], events[full[0]]
+    for i in range(3):
+        assert ref_in[bases[i][0] * 48 :] == inputs[i], c.explain()
+        assert ref_ev[bases[i][1] * 48 :] == events[i], c.explain()
     cancelled = accepted_counts(ref_ev, CANCELLED)
     assert all(cancelled.get(k) == 1 for k in range(1, 41)), cancelled
     bm, be = bases[follower]
-    assert ref_in[bm * 48 :] == inputs[follower], c.explain()
-    assert ref_ev[be * 48 :] == events[follower], c.explain()
     # With --keep-history the history it had before the install is kept, not
     # truncated: the segment from 0 (its first) sits under its own base and
     # matches the others there.
