@@ -634,6 +634,8 @@ void send_fix(fixc::FixClient& c, const FixOrder& o) {
 }
 
 // Noise-style trading over FIX for the day; the JSON up to (not including) "error".
+constexpr int kFixDrainS = 10;  // within the 30 s compete-week allows past --seconds
+
 std::string run_fix_trader(const Member& m, const Args& a, Venue& v, const std::atomic<bool>& stop,
                            const std::atomic<uint64_t>& ws_frames) {
   const auto [host, port] = host_port(a.fix);
@@ -663,7 +665,14 @@ std::string run_fix_trader(const Member& m, const Args& a, Venue& v, const std::
     if (-left > period.count()) nxt = Clock::now();
   }
   for (const auto& o : t.cancel_all()) send_fix(c, o);
-  try {  // every report for what was sent, then a quiet second
+  // Every report for what was sent: wait for each in-flight order and each resting
+  // order's cancel, then a quiet second for stragglers. A loaded gateway answers
+  // seconds late, so a quiet second alone ended sessions with reports still queued
+  // (accepted short of the shard log by exactly the orders still in flight).
+  const auto drain_end = Clock::now() + std::chrono::seconds(kFixDrainS);
+  try {
+    while ((t.inflight_count() > 0 || t.open_count() > 0) && Clock::now() < drain_end)
+      t.handle(c.recv(std::max(0.01, std::chrono::duration<double>(drain_end - Clock::now()).count())));
     for (;;) t.handle(c.recv(1.0));
   } catch (const fixc::FixTimeout&) {
   }

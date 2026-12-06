@@ -76,6 +76,7 @@ GRPC_KINDS = ("mm", "noise", "momo", "meanrev", "arb", "flood", "vanish")
 # without cleanup and flooders are meant to hog their own process, so they stay alone.
 HOSTABLE = ("mm", "noise", "momo", "meanrev", "arb")
 KINDS = (*GRPC_KINDS, "fix", "badfix", "slowws", "host")
+FIX_DRAIN_S = 10.0  # end-of-session wait for reports; compete-week allows 30 s past --seconds
 
 
 def cpu_s() -> float:
@@ -265,6 +266,17 @@ class FixTrader:
         except FixTimeout:
             pass
 
+    def _drain_until_settled(self, limit: float) -> None:
+        """Read until nothing is in flight or resting, or `limit` seconds pass."""
+        from exchange_sdk.fix import FixTimeout
+
+        end = time.monotonic() + limit
+        try:
+            while (self.inflight or self.open) and (left := end - time.monotonic()) > 0:
+                self._handle(self.c.recv(max(0.01, left)))
+        except FixTimeout:
+            pass
+
     def tick(self, books: dict[int, L2Book], lock: threading.Lock) -> None:
         if len(self.inflight) >= self.max_inflight:
             self.inflight_skips += 1
@@ -325,7 +337,11 @@ class FixTrader:
         for cl, (s, side) in list(self.open.items()):
             self.c.cancel(self._id(), cl, s, side)
             self.sent += 1
-        self._drain(1.0)  # every report for what was sent, then a quiet second
+        # Every report for what was sent: wait for each in-flight order and each resting
+        # order's cancel, then a quiet second for stragglers. A loaded gateway answers
+        # seconds late, so a quiet second alone ended sessions with reports still queued.
+        self._drain_until_settled(FIX_DRAIN_S)
+        self._drain(1.0)
         self.c.logout()
         self.c.close()
         stop.set()
