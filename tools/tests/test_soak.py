@@ -1,4 +1,6 @@
-from exchange_tools.soak import last_progress, markdown
+from exchange_sdk.wire import CANCEL, NEW, REPLACE, Message
+
+from exchange_tools.soak import describe_mismatch, duplicate_ids, last_progress, markdown, mismatch
 
 
 def result(logged: int = 172_800_000) -> dict:
@@ -47,3 +49,69 @@ def test_last_progress_reads_the_newest_line(tmp_path):
         "rejects": 2000,
         "errors": 1,
     }
+
+
+def msgs(*specs) -> bytes:
+    """(kind, symbol, order_id[, orig]) per message."""
+    return b"".join(
+        Message(k, symbol=sym, order_id=oid, orig_order_id=(rest[0] if rest else 0), qty=1).pack()
+        for k, sym, oid, *rest in specs
+    )
+
+
+def test_duplicate_ids_counts_only_ids_entered_as_new(tmp_path):
+    inp = tmp_path / "input.bin"
+    # 7 is entered twice (positions 0 and 3); 8's cancel and 9's replace-away reuse
+    # ids without entering them again; 10 enters as a Replace's new id and again as a New.
+    inp.write_bytes(
+        msgs(
+            (NEW, 0, 7),
+            (NEW, 0, 8),
+            (CANCEL, 0, 8),
+            (NEW, 0, 7),
+            (NEW, 0, 9),
+            (REPLACE, 0, 10, 9),
+            (NEW, 0, 10),
+        )
+    )
+    d = duplicate_ids(inp)
+    assert d["total"] == 2
+    assert d["ids"] == [{"order_id": 7, "positions": [0, 3]}, {"order_id": 10, "positions": [5, 6]}]
+    clean = tmp_path / "clean.bin"
+    clean.write_bytes(msgs((NEW, 0, 1), (CANCEL, 0, 1), (NEW, 1, 2)))
+    assert duplicate_ids(clean) == {"total": 0, "ids": []}
+
+
+def test_mismatch_places_the_difference_per_shard(tmp_path):
+    flow = tmp_path / "flow.bin"
+    flow.write_bytes(msgs((NEW, 0, 1), (NEW, 1, 2), (NEW, 2, 3), (CANCEL, 0, 1)))  # shard 0: 2
+    for i, body in enumerate(
+        [
+            msgs((NEW, 0, 1), (CANCEL, 0, 1), (NEW, 0, 101), (CANCEL, 0, 101), (NEW, 0, 101)),
+            msgs((NEW, 1, 2), (NEW, 1, 102)),
+        ]
+    ):
+        (tmp_path / f"shard{i}").mkdir()
+        (tmp_path / f"shard{i}" / "input.bin").write_bytes(body)
+    logs = [{"messages": 5}, {"messages": 2}]
+    lg = {"messages": 8, "errors": 0}  # 2 loops of 4, of which shards 0/1 serve 3 and 1 each
+    m = mismatch(tmp_path, flow, 2, 3, 2, lg, logs)
+    assert m["all_loops_completed"]
+    s0, s1 = m["shards"]
+    assert (s0["sent"], s0["logged_minus_sent"], s0["duplicates"]["total"]) == (6, -1, 1)
+    assert s0["duplicates"]["ids"] == [{"order_id": 101, "positions": [2, 4]}]
+    assert (s1["sent"], s1["logged_minus_sent"], s1["duplicates"]["total"]) == (2, 0, 0)
+    text = "\n".join(describe_mismatch(m))
+    assert (
+        "MISMATCH shard 0: logged 5, sent 6 (logged - sent -1), ids logged as new more than once: 1"
+        in text
+    )
+    assert "  order 101 at input positions [2, 4]" in text
+    assert "a dropped order cannot be named" in text
+
+    partial = mismatch(tmp_path, flow, 2, 3, 2, {"messages": 7, "errors": 1}, logs)
+    assert not partial["all_loops_completed"]
+    assert partial["shards"][0]["sent"] is None
+    assert "unavailable (loadgen did not complete every loop)" in "\n".join(
+        describe_mismatch(partial)
+    )
