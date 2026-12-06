@@ -12,6 +12,7 @@ import signal
 import socket
 import struct
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -41,6 +42,7 @@ def free_port() -> int:
 # wait_converged's 15 s under a loaded machine. A client that follows failovers
 # caps the backoff; so do the tests.
 RECONNECT = [("grpc.initial_reconnect_backoff_ms", 100), ("grpc.max_reconnect_backoff_ms", 1000)]
+RECORD = 48  # bytes per input message and per event in input.bin / events.bin
 FRESH = [("grpc.use_local_subchannel_pool", 1)]
 
 
@@ -143,6 +145,269 @@ class Cluster:
 
     def logs(self, name: str) -> list[bytes]:
         return [(self.root / f"r{i}" / name).read_bytes() for i in range(self.n)]
+
+    def committed_logs_agree(self, timeout: float = 10.0) -> None:
+        """Live replicas agree byte for byte on every log record all of them applied.
+
+        Once commit indexes agree, the records every replica has applied (the least
+        Info.messages and Info.events among them) must be on disk in each replica's
+        input.bin and events.bin, identical across replicas. A replica that applied
+        more may hold more. A server flushes its logs every 200 ms from a sleeping
+        loop, so a file may trail what its replica applied: that is waited for, up to
+        `timeout`, and a stuck flush fails as such, never as a divergence. Any
+        difference inside the common applied range is a divergence of the replicated
+        log and fails naming the first differing record. Info.messages and
+        Info.events count records from the first, so this holds only while no
+        replica has compacted its logs (no snapshot installed or taken); use it in
+        tests that take none."""
+        end = time.time() + timeout
+        while True:
+            infos = [self.info(i) for i in range(self.n)]
+            if all(x is not None for x in infos) and len({x.commit_index for x in infos}) == 1:
+                break
+            if time.time() > end:
+                st = [None if x is None else x.commit_index for x in infos]
+                raise AssertionError(f"commit indexes never agreed: {st}\n{self.explain()}")
+            time.sleep(0.02)
+        for name, field in (("input.bin", "messages"), ("events.bin", "events")):
+            applied = [getattr(x, field) for x in infos]
+            common = min(applied)
+            n = common * RECORD
+            paths = [self.root / f"r{i}" / name for i in range(self.n)]
+            while True:
+                on_disk = [p.stat().st_size // RECORD if p.exists() else 0 for p in paths]
+                if min(on_disk) >= common:
+                    break
+                if time.time() > end:
+                    st = [
+                        f"r{i}: {d} on disk of {a} applied"
+                        for i, (d, a) in enumerate(zip(on_disk, applied, strict=True))
+                    ]
+                    raise AssertionError(f"{name} flush stuck: {st}\n{self.explain()}")
+                time.sleep(0.02)
+            heads = [b[:n] for b in self.logs(name)]
+            if len(set(heads)) == 1:
+                continue
+            off = next(
+                o for o in range(0, n, RECORD) if len({h[o : o + RECORD] for h in heads}) != 1
+            )
+            recs = [f"r{i}: {h[off : off + RECORD].hex()}" for i, h in enumerate(heads)]
+            raise AssertionError(
+                f"{name} DIVERGES at record {off // RECORD} of {common} applied by all "
+                f"(applied {applied}, on disk {on_disk}):\n"
+                + "\n".join(recs)
+                + "\n"
+                + self.explain()
+            )
+
+    def explain(self, commits: list[int] | None = None, n: int = 6) -> str:
+        """What a log-compare failure needs to be read from CI output alone: each
+        replica's commit index (`commits`, read before a stop, else asked live), its
+        input/event record counts and the last `n` raft.log entries (index, term,
+        payload head), then raft.log classified against the least commit index:
+        identical, a tail only some replicas hold, a CONFLICT past it (legal: an
+        uncommitted entry a later leader replaced) or a CONFLICT at or below it
+        (UNSAFE), and input.bin/events.bin as same, prefix or diverging."""
+        if commits is None:
+            infos = [self.info(i) for i in range(self.n)]
+            commits = [None if x is None else x.commit_index for x in infos]
+        out = [f"commit indexes {commits}"]
+        logs = []
+        for i in range(self.n):
+            d = self.root / f"r{i}"
+            sizes = [
+                (d / f).stat().st_size // RECORD if (d / f).exists() else None
+                for f in ("input.bin", "events.bin")
+            ]
+            base, e = raft_entries(d / "raft.log") if (d / "raft.log").exists() else (0, [])
+            logs.append((base, e))
+            last = [
+                f"({base + j + 1}, t{t}, {pl[:24].hex() or 'no-op'})"
+                for j, (t, pl) in list(enumerate(e))[-n:]
+            ]
+            out.append(
+                f"r{i}: input {sizes[0]} events {sizes[1]} records; raft.log base {base} "
+                f"last {base + len(e)}: " + " ".join(last)
+            )
+        lo, kind, _, _ = classify_raft_logs(logs, commits)
+        out.append(f"raft.log from index {lo}: {kind}")
+        for i in range(self.n):
+            err = self.root / f"r{i}" / "stderr.log"
+            lines = err.read_text(errors="replace").splitlines()[-5:] if err.exists() else []
+            out += [f"r{i} stderr: {x}" for x in lines]
+        for k, name in enumerate(("input.bin", "events.bin")):
+            out.append(f"{name}: " + self._segments_agree(name, k))
+        return "\n".join(out)
+
+    def _segments_agree(self, name: str, which: int) -> str:
+        """input.bin (which=0) or events.bin (1) across replicas, each placed at its
+        logs.base (a replica that installed a leader's image starts a new segment
+        there): same, a difference in record counts only, or DIVERGES at the first
+        absolute record where two replicas holding it differ."""
+        segs = []
+        for i in range(self.n):
+            d = self.root / f"r{i}"
+            b = (d / name).read_bytes() if (d / name).exists() else b""
+            segs.append((log_base(d)[which], b[: len(b) // RECORD * RECORD]))
+        top = max(base + len(b) // RECORD for base, b in segs)
+        for r in range(min(base for base, _ in segs), top):
+            held = {
+                b[(r - base) * RECORD : (r - base + 1) * RECORD]
+                for base, b in segs
+                if base <= r < base + len(b) // RECORD
+            }
+            if len(held) > 1:
+                return f"DIVERGES at record {r}"
+        spans = [(base, base + len(b) // RECORD) for base, b in segs]
+        if len(set(spans)) == 1:
+            return "same"
+        if max(b for b, _ in spans) >= min(e for _, e in spans):
+            return f"no record all replicas hold; [base, end) records per replica {spans}"
+        return f"agree where they overlap; [base, end) records per replica {spans}"
+
+    def committed_raft_logs_agree(self, commits: list[int]) -> None:
+        """No replica's raft.log contradicts a committed entry (`commits`: commit
+        indexes read from the replicas before they were stopped). Past a replica's own
+        commit index its log may differ: an entry only some replicas hold, or a stale
+        entry a later leader replaced elsewhere, is legal Raft until it is truncated.
+        See classify_raft_logs for the rule."""
+        logs = [raft_entries(self.root / f"r{i}" / "raft.log") for i in range(self.n)]
+        _, kind, at, unsafe = classify_raft_logs(logs, commits)
+        if not unsafe:
+            return
+
+        def tails(at: int) -> str:
+            out = []
+            for i, (base, e) in enumerate(logs):
+                lo = max(at - 2, base + 1)
+                rows = [
+                    f"({x}, term {e[x - base - 1][0]}, {e[x - base - 1][1][:24].hex()})"
+                    for x in range(lo, min(base + len(e), at + 3) + 1)
+                ]
+                out.append(f"r{i} (base {base}, last {base + len(e)}): " + " ".join(rows))
+            return "\n".join(out)
+
+        raise AssertionError(
+            f"raft.log {kind} (commits {commits}):\n" + tails(at) + "\n" + self.explain(commits)
+        )
+
+
+def _crc32c_table() -> list[int]:
+    t = []
+    for i in range(256):
+        c = i
+        for _ in range(8):
+            c = (c >> 1) ^ 0x82F63B78 if c & 1 else c >> 1
+        t.append(c)
+    return t
+
+
+_CRC32C = _crc32c_table()
+
+
+def crc32c(data: bytes, crc: int = 0) -> int:
+    """CRC32C (Castagnoli), chained like raft::crc32c in src/raft/raft_log.h."""
+    crc ^= 0xFFFFFFFF
+    for b in data:
+        crc = _CRC32C[(crc ^ b) & 0xFF] ^ (crc >> 8)
+    return crc ^ 0xFFFFFFFF
+
+
+def raft_record(term: int, payload: bytes) -> bytes:
+    """One raft.log record as raft::append_entry writes it."""
+    head = struct.pack("<QI", term, len(payload))
+    return head + struct.pack("<I", crc32c(payload, crc32c(head))) + payload
+
+
+def raft_entries(path: Path) -> tuple[int, list[tuple[int, bytes]]]:
+    """raft.log as (base index, [(term, payload)]), read the way raft::read_log reads
+    it: records are term u64, len u32, crc32c u32, payload; reading stops at a short
+    record or a bad checksum (the server truncates a torn tail and refuses a corrupt
+    middle). A first record of term 0 and 16 bytes is the base header (index, term
+    of the last entry a snapshot covers). Entry j has index base + j + 1."""
+    b = path.read_bytes()
+    out, o = [], 0
+    while o + 16 <= len(b):
+        term, n, crc = struct.unpack_from("<QII", b, o)
+        if o + 16 + n > len(b):
+            break
+        payload = b[o + 16 : o + 16 + n]
+        if crc != crc32c(payload, crc32c(b[o : o + 12])):
+            break
+        out.append((term, payload))
+        o += 16 + n
+    base = 0
+    if out and out[0][0] == 0 and len(out[0][1]) == 16:
+        base = struct.unpack_from("<Q", out[0][1])[0]
+        out = out[1:]
+    return base, out
+
+
+def classify_raft_logs(
+    logs: list[tuple[int, list[tuple[int, bytes]]]], commits: list[int | None]
+) -> tuple[int, str, int, bool]:
+    """Classify replicas' raft logs against each replica's own commit index.
+
+    At each index, the replicas whose commit index reaches it have committed it. It is
+    UNSAFE if one of them does not hold it, if they hold different entries, or if
+    fewer than a majority hold the committed entry. A difference at an index some
+    replica holds but has not committed is legal Raft (a stale entry a later leader
+    replaced, which is truncated when that replica catches up). Returns (first index
+    compared, label, index the label is about, unsafe). A commit of None is unknown
+    and counts as 0. Indexes at or below the highest base (compacted on some replica)
+    are not compared."""
+    lo = max(b for b, _ in logs) + 1
+    ends = [b + len(e) for b, e in logs]
+    known = [c for c in commits if c is not None]
+    top = max(ends + known)
+    need = len(logs) // 2 + 1
+    legal = None
+    for idx in range(lo, top + 1):
+        held = {i: e[idx - b - 1] for i, (b, e) in enumerate(logs) if b < idx <= b + len(e)}
+        com = [i for i, c in enumerate(commits) if c is not None and c >= idx]
+        for i in com:
+            if i not in held:
+                return (
+                    lo,
+                    f"r{i} lacks committed entry {idx} (its commit {commits[i]}, its log ends "
+                    f"at {ends[i]}): UNSAFE (committed entry lost)",
+                    idx,
+                    True,
+                )
+        who = ", ".join(f"r{i} t{held[i][0]}" for i in sorted(held))
+        if len({held[i] for i in com}) > 1:
+            return (
+                lo,
+                f"DIVERGES at committed index {idx}: replicas that committed it hold "
+                f"different entries ({who}): UNSAFE",
+                idx,
+                True,
+            )
+        names = ", ".join(f"r{i}" for i in com)
+        if com:
+            v = held[com[0]]
+            have = sum(held.get(i) == v for i in range(len(logs)))
+            if have < need:
+                return (
+                    lo,
+                    f"DIVERGES at committed index {idx}: committed by "
+                    f"{names} but held by {have} of {len(logs)}: UNSAFE",
+                    idx,
+                    True,
+                )
+        if legal is None and len(set(held.values())) > 1:
+            by = names or "no replica"
+            legal = (
+                idx,
+                f"CONFLICT at index {idx} ({who}), committed by {by}; the differing "
+                "entries are uncommitted on their replicas: legal",
+            )
+    if legal:
+        return lo, legal[1], legal[0], False
+    hi = min(ends)
+    if hi == max(ends):
+        return lo, "identical", hi, False
+    return lo, f"tail only some hold (past index {hi})", hi, False
 
 
 def submit(stub, k: int):
@@ -255,6 +520,285 @@ def call_following_leader(c: Cluster, req, timeout: float = 5.0):
         return ev
 
 
+def test_the_committed_log_check_finds_a_divergence(tmp_path):
+    """committed_logs_agree is the safety check on live replicas: one byte changed in
+    one replica's applied range must fail it, naming the record."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        c.committed_logs_agree()
+        f = tmp_path / "r1" / "input.bin"
+        with f.open("r+b") as fh:  # flip a byte of record 3
+            fh.seek(3 * RECORD + 9)
+            b = fh.read(1)
+            fh.seek(3 * RECORD + 9)
+            fh.write(bytes([b[0] ^ 0xFF]))
+        with pytest.raises(AssertionError, match="input.bin DIVERGES at record 3") as ei:
+            c.committed_logs_agree()
+        assert "input.bin: DIVERGES at record 3" in str(ei.value)  # the explain() part
+        assert "raft.log from index 1: identical" in str(ei.value)
+    finally:
+        c.stop()
+
+
+def test_the_committed_log_check_waits_for_a_trailing_file(tmp_path):
+    """A replica's log file that trails what it applied (not yet flushed) is waited
+    for, not reported: here one file is cut back two records and restored 0.5 s later."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        c.committed_logs_agree()
+        f = tmp_path / "r2" / "input.bin"
+        full = f.read_bytes()
+        f.write_bytes(full[: len(full) - 2 * RECORD])
+        # left trailing, it fails as a stuck flush naming the counts, not as a divergence
+        with pytest.raises(AssertionError, match=r"input\.bin flush stuck: .*r2: \d+ on disk"):
+            c.committed_logs_agree(timeout=0.3)
+
+        def restore() -> None:
+            time.sleep(0.5)
+            f.write_bytes(full)
+
+        t = threading.Thread(target=restore)
+        t.start()
+        t0 = time.time()
+        c.committed_logs_agree()
+        t.join()
+        assert time.time() - t0 >= 0.4  # it did wait
+    finally:
+        c.stop()
+
+
+def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
+    """An entry past the commit index on one replica passes; one byte changed in a
+    committed entry fails, naming its index."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        commits = [c.info(i).commit_index for i in range(3)]
+        c.stop()
+        c.committed_raft_logs_agree(commits)
+        assert ": identical\n" in c.explain(commits)
+        f = tmp_path / "r1" / "raft.log"
+        with f.open("ab") as out:  # an uncommitted no-op of a later term
+            out.write(raft_record(99, b""))
+        c.committed_raft_logs_agree(commits)
+        assert ": tail only some hold" in c.explain(commits)
+        with (tmp_path / "r0" / "raft.log").open("ab") as out:  # another, same index
+            out.write(raft_record(98, b""))
+        c.committed_raft_logs_agree(commits)
+        assert "committed by no replica; the differing entries are uncommitted" in c.explain(
+            commits
+        )
+        base, e = raft_entries(f)
+        assert base == 0  # no snapshot in this test
+        good = f.read_bytes()
+        # a committed entry rewritten with a valid checksum: a divergence
+        t4, p4 = e[3]
+        e[3] = (t4, p4[:5] + bytes([p4[5] ^ 0x01]) + p4[6:])
+        f.write_bytes(b"".join(raft_record(t, p) for t, p in e))
+        with pytest.raises(AssertionError, match="raft.log DIVERGES at committed index 4: ") as ei:
+            c.committed_raft_logs_agree(commits)
+        assert "replicas that committed it hold different entries" in str(ei.value)
+        assert "UNSAFE" in str(ei.value)
+        # the same byte flipped in place fails its checksum: the reader stops there, as
+        # the server's does, and the committed entries after it are missing
+        b = bytearray(good)
+        b[sum(16 + len(p) for _, p in e[:3]) + 16 + 5] ^= 0x01
+        f.write_bytes(bytes(b))
+        with pytest.raises(AssertionError, match="raft.log r1 lacks committed entry 4 "):
+            c.committed_raft_logs_agree(commits)
+    finally:
+        c.stop()
+
+
+def _entries(n: int) -> list[tuple[int, bytes]]:
+    return [(1, b"e%02d" % i) for i in range(1, n + 1)]
+
+
+_E = _entries(12)
+
+# (case, [(base, entries)] per replica, commits, unsafe, text the label must contain)
+RAFT_CASES = [
+    ("identical", [(0, _E[:10])] * 3, [10, 10, 10], False, "identical"),
+    (
+        "a tail only one holds",
+        [(0, _E[:10]), (0, _E[:11]), (0, _E[:10])],
+        [10, 10, 10],
+        False,
+        "tail only some hold (past index 10)",
+    ),
+    (
+        "a conflict past every commit",
+        [(0, _E[:10] + [(2, b"A")]), (0, _E[:10] + [(3, b"B")]), (0, _E[:10])],
+        [10, 10, 10],
+        False,
+        "CONFLICT at index 11 (r0 t2, r1 t3), committed by no replica",
+    ),
+    (
+        "a conflict at the commit index",
+        [(0, _E[:10]), (0, _E[:9] + [(1, b"zz")]), (0, _E[:10])],
+        [10, 10, 10],
+        True,
+        "DIVERGES at committed index 10: replicas that committed it",
+    ),
+    (
+        "two replicas committed an index and differ while the third lags",
+        [(0, _E[:10] + [(2, b"X")]), (0, _E[:10] + [(2, b"Y")]), (0, _E[:10] + [(2, b"Z")])],
+        [10, 11, 11],
+        True,
+        "DIVERGES at committed index 11: replicas that committed it",
+    ),
+    (
+        "a stale entry on a replica that has not committed its index",
+        [(0, _E[:10] + [(1, b"old")]), (0, _E[:11]), (0, _E[:11])],
+        [10, 11, 11],
+        False,
+        "committed by r1, r2; the differing entries are uncommitted on their replicas: legal",
+    ),
+    (
+        "a committed entry held by a minority",
+        [(0, _E[:10] + [(2, b"Y")]), (0, _E[:10] + [(3, b"Z")]), (0, _E[:10] + [(3, b"Z")])],
+        [11, 10, 10],
+        True,
+        "DIVERGES at committed index 11: committed by r0 but held by 1 of 3",
+    ),
+    (
+        "a log that ends below its own commit",
+        [(0, _E[:10]), (0, _E[:7]), (0, _E[:10])],
+        [5, 9, 9],
+        True,
+        "r1 lacks committed entry 8 (its commit 9, its log ends at 7)",
+    ),
+    (
+        "a committed index past every log's end",
+        [(0, _E[:10])] * 3,
+        [12, 12, 12],
+        True,
+        "r0 lacks committed entry 11 (its commit 12, its log ends at 10)",
+    ),
+    (
+        "a conflict at the first index compared",
+        [(0, [(1, b"x")] + _E[1:10]), (0, _E[:10]), (0, _E[:10])],
+        [10, 10, 10],
+        True,
+        "DIVERGES at committed index 1:",
+    ),
+    (
+        "an unknown commit counts as none",
+        [(0, _E[:10] + [(2, b"A")]), (0, _E[:11]), (0, _E[:11])],
+        [None, 10, 10],
+        False,
+        "CONFLICT at index 11 (r0 t2, r1 t1, r2 t1), committed by no replica",
+    ),
+    ("a compacted replica", [(0, _E), (0, _E), (5, _E[5:])], [12, 12, 12], False, "identical"),
+    (
+        "a conflict after a compacted base",
+        [(0, _E), (0, _E[:8] + [(1, b"bad")] + _E[9:]), (5, _E[5:])],
+        [12, 12, 12],
+        True,
+        "DIVERGES at committed index 9",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("logs", "commits", "unsafe", "label"),
+    [c[1:] for c in RAFT_CASES],
+    ids=[c[0] for c in RAFT_CASES],
+)
+def test_raft_log_classification(tmp_path, logs, commits, unsafe, label):
+    """Server-free: raft.log files written as the server writes them (with a base
+    header after compaction), read back by raft_entries, labelled by explain() and
+    judged by committed_raft_logs_agree against each replica's own commit index."""
+    for i, (base, entries) in enumerate(logs):
+        d = tmp_path / f"r{i}"
+        d.mkdir()
+        head = raft_record(0, struct.pack("<QQ", base, 1)) if base else b""
+        (d / "raft.log").write_bytes(head + b"".join(raft_record(t, p) for t, p in entries))
+    for i, (base, entries) in enumerate(logs):
+        assert raft_entries(tmp_path / f"r{i}" / "raft.log") == (base, entries)
+    c = Cluster(tmp_path)
+    assert label in c.explain(commits)
+    assert ("UNSAFE" in c.explain(commits)) == unsafe
+    if unsafe:
+        with pytest.raises(AssertionError, match="UNSAFE"):
+            c.committed_raft_logs_agree(commits)
+    else:
+        c.committed_raft_logs_agree(commits)
+
+
+def test_explain_places_each_log_segment_at_its_base(tmp_path):
+    """Server-free: a replica that installed an image holds input/event segments that
+    start at logs.base. explain() compares them at their absolute record numbers,
+    so the shape of stress run 47633860218's iteration 62 (two suffix segments) is
+    not a divergence, and a changed record inside the overlap is."""
+    recs = [bytes([k]) * RECORD for k in range(1, 11)]
+
+    def lay(spans: list[tuple[int, int, int]], flip: tuple[int, str, int] | None = None) -> str:
+        """spans: per replica (input base, events base, end); flip: (replica, file, record)."""
+        for i, (bi, be, end) in enumerate(spans):
+            d = tmp_path / f"r{i}"
+            d.mkdir(exist_ok=True)
+            for name, base in (("input.bin", bi), ("events.bin", be)):
+                seg = list(recs[base:end])
+                if flip and flip[:2] == (i, name):
+                    seg[flip[2] - base] = b"\xff" * RECORD
+                (d / name).write_bytes(b"".join(seg))
+            if bi or be:
+                (d / "logs.base").write_bytes(struct.pack("<QQ", bi, be))
+            elif (d / "logs.base").exists():
+                (d / "logs.base").unlink()
+        return Cluster(tmp_path).explain([0, 0, 0])
+
+    full = (0, 0, 10)
+    assert "input.bin: same" in lay([full] * 3)
+    out = lay([full, (8, 8, 10), (2, 2, 10)])
+    assert "input.bin: agree where they overlap" in out and "DIVERGES" not in out
+    assert "events.bin: DIVERGES at record 5" in lay(
+        [full, (8, 8, 10), (2, 2, 10)], flip=(2, "events.bin", 5)
+    )
+    # each file is placed at its own base: input at logs.base[0], events at [1]
+    out = lay([full, (8, 5, 10), full], flip=(1, "events.bin", 6))
+    assert "events.bin: DIVERGES at record 6" in out and "input.bin: agree" in out
+    # a replica one record behind (the flush race's shape) is no divergence
+    out = lay([full, (0, 0, 9), full])
+    assert "input.bin: agree where they overlap" in out and "DIVERGES" not in out
+    # the last record is compared
+    assert "input.bin: DIVERGES at record 9" in lay([full, full, full], flip=(2, "input.bin", 9))
+    # segments with no record in common say so
+    assert "input.bin: no record all replicas hold" in lay([(0, 0, 3), (5, 5, 10), full])
+    # adjacent segments: one ends where the next begins, so no record is shared
+    assert "input.bin: no record all replicas hold" in lay([(0, 0, 5), (5, 5, 10), full])
+
+
+def test_raft_entries_stops_at_a_bad_checksum(tmp_path):
+    """A full-length record whose checksum fails ends the log, as in raft::read_log."""
+    f = tmp_path / "raft.log"
+    good = b"".join(raft_record(t, p) for t, p in _E[:4])
+    f.write_bytes(good + struct.pack("<QII", 2, 4, 0) + b"junk")
+    assert raft_entries(f) == (0, _E[:4])
+    bad = bytearray(good)
+    bad[16 + 2] ^= 0x01  # a payload byte of the first entry
+    f.write_bytes(bytes(bad))
+    assert raft_entries(f) == (0, [])
+
+
 def test_replicated_shard_survives_leader_kill(tmp_path):
     c = Cluster(tmp_path)
     for i in range(3):
@@ -270,7 +814,8 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
             with pytest.raises(grpc.RpcError) as ei:
                 submit(c.stubs[follower], 1)
             assert ei.value.code() == grpc.StatusCode.UNAVAILABLE
-            hint = dict(ei.value.trailing_metadata()).get("leader")
+            # '' = the follower has not heard from a leader yet: same as no hint
+            hint = dict(ei.value.trailing_metadata()).get("leader") or None
             if hint is None:
                 time.sleep(0.05)
         assert hint == c.addrs[leader]
@@ -282,7 +827,7 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
             assert ev is None or ev[0].type == ACCEPTED, ev
             acked.append(k)
         c.wait_converged()
-        assert len(set(c.logs("input.bin"))) == 1 and len(set(c.logs("events.bin"))) == 1
+        c.committed_logs_agree()  # live replicas: compare what all have applied
         leader = c.leader()  # the replica to kill is whichever leads now
 
         c.kill(leader)
@@ -303,11 +848,12 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
             submit_following_leader(c, k2)
             acked.append(k2)
         c.wait_converged()
+        commits = [c.info(i).commit_index for i in range(3)]
         c.stop()
         inputs = c.logs("input.bin")
         events = c.logs("events.bin")
-        assert len(set(inputs)) == 1, "input logs differ across replicas"
-        assert len(set(events)) == 1, "event logs differ across replicas"
+        assert len(set(inputs)) == 1, "input logs differ across replicas\n" + c.explain(commits)
+        assert len(set(events)) == 1, "event logs differ across replicas\n" + c.explain(commits)
         ids = [
             int.from_bytes(inputs[0][o + 8 : o + 16], "little")
             for o in range(0, len(inputs[0]), 48)
@@ -395,10 +941,13 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
         for k in range(200, 220):
             submit_following_leader(c, k)
         c.wait_converged()
+        commits = [c.info(i).commit_index for i in range(3)]
         c.stop()
-        assert len(set(c.logs("input.bin"))) == 1, "input logs differ across replicas"
-        assert len(set(c.logs("events.bin"))) == 1, "event logs differ across replicas"
-        assert len(set(c.logs("raft.log"))) == 1, "raft logs differ across replicas"
+        assert len(set(c.logs("input.bin"))) == 1, "input logs differ\n" + c.explain(commits)
+        assert len(set(c.logs("events.bin"))) == 1, "event logs differ\n" + c.explain(commits)
+        # Not the whole files: an election while the replicas shut down can leave an
+        # entry (a new leader's no-op) on some of them only. Committed entries must match.
+        c.committed_raft_logs_agree(commits)
     finally:
         c.stop()
 
@@ -486,15 +1035,19 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     inputs, events = c.logs("input.bin"), c.logs("events.bin")
     bases = [log_base(tmp_path / f"r{i}") for i in range(3)]
     assert bases[follower] != (0, 0)
+    # A replica that never installed an image holds the full logs; every other one's
+    # segment must match them from its own base. Not only the killed follower may
+    # install one: under load a lagging live follower can be sent an image too
+    # (stress run 47633860218, whole-module iteration 62: r2, never restarted).
     full = [i for i in range(3) if bases[i] == (0, 0)]
-    assert len(full) == 2 and inputs[full[0]] == inputs[full[1]]
-    assert events[full[0]] == events[full[1]]
+    assert full, c.explain()
     ref_in, ref_ev = inputs[full[0]], events[full[0]]
+    for i in range(3):
+        assert ref_in[bases[i][0] * 48 :] == inputs[i], c.explain()
+        assert ref_ev[bases[i][1] * 48 :] == events[i], c.explain()
     cancelled = accepted_counts(ref_ev, CANCELLED)
     assert all(cancelled.get(k) == 1 for k in range(1, 41)), cancelled
     bm, be = bases[follower]
-    assert ref_in[bm * 48 :] == inputs[follower]
-    assert ref_ev[be * 48 :] == events[follower]
     # With --keep-history the history it had before the install is kept, not
     # truncated: the segment from 0 (its first) sits under its own base and
     # matches the others there.
@@ -525,8 +1078,8 @@ def test_snapshots_compact_install_and_restore(tmp_path):
         assert all(c.info(i).snapshot_index > 0 for i in range(3))
     finally:
         c.stop()
-    assert c.logs("input.bin") == inputs
-    assert c.logs("events.bin") == events
+    assert c.logs("input.bin") == inputs, c.explain()
+    assert c.logs("events.bin") == events, c.explain()
 
 
 def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path):

@@ -93,6 +93,18 @@ def test_segments_pool_windows_and_any_incident_fails_the_soak():
         and m["incidents"] == ["segment 1: x"]
         and m["lost_acknowledged"] == 1
     )
+    assert m["anomalies"] == []  # segments from before the tracer have no anomalies key
+
+
+def test_merged_result_keeps_each_segments_traced_ids():
+    a, b = seg(0, 10, 0), seg(1, 10, 0, incidents=["x"])
+    traced = {"anomaly": "duplicate_accept", "order_id": 7, "accepted_seqs": [3, 9]}
+    b["check"]["anomalies"] = [traced]
+    a["check"]["anomalies"] = []
+    m = merge_segments([b, a])
+    assert m["anomalies"] == [
+        {"segment": 1, "anomaly": "duplicate_accept", "order_id": 7, "accepted_seqs": [3, 9]}
+    ]
 
 
 class _Info:

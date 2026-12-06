@@ -462,6 +462,9 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   copy and pre-trade risk limits exist (see the sections above); the server snapshots its book and drops replaced log segments, risk limits are per process
   rather than per account over the wire, and a non-replicated pod restart starts
   with an empty book.
+- Duplicate protection covers retries that arrive within the retry window (6 s,
+  sized for 2,000 New/s per symbol). A New re-sent later than that, or after a
+  flood beyond the declared rate, can be accepted as a new order.
 - Pacing is probabilistic admission, so an advertiser whose daily budget is
   worth only a handful of impressions cannot be paced to 1%; bid shading is not
   implemented.

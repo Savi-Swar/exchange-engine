@@ -2,10 +2,23 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
+from pathlib import Path
 from types import SimpleNamespace
 
-from exchange_sdk.chaos import CANCEL_LAG, Submitter, order_for
+import grpc
+import pytest
+
+from exchange_sdk import chaos
+from exchange_sdk.chaos import (
+    CANCEL_LAG,
+    CLIENT_TIMEOUT_S,
+    RETRY_WINDOW_S,
+    Submitter,
+    check_retry_contract,
+    order_for,
+)
 from exchange_sdk.wire import BUY, SELL
 
 
@@ -49,20 +62,23 @@ class FakeClient:
     """Acknowledges every new order with a fresh id; records cancels."""
 
     def __init__(self, sub_ref: list, stop_after: int):
-        self.next_id, self.cancelled, self.sub_ref, self.stop_after = 0, [], sub_ref, stop_after
-        self.max_resting = 0
+        self.n, self.cancelled, self.sub_ref, self.stop_after = 0, [], sub_ref, stop_after
+        self.max_resting, self.retries = 0, 0
 
-    def new(self, sym, side, qty, px):
-        self.next_id += 1
+    def next_id(self) -> int:
+        self.n += 1
+        return self.n
+
+    def new(self, sym, side, qty, px, order_id):
         sub = self.sub_ref[0]
         self.max_resting = max(self.max_resting, len(sub._resting))
-        if self.next_id >= self.stop_after:
+        if order_id >= self.stop_after:
             sub.stop.set()
-        return [SimpleNamespace(id1=self.next_id)]
+        return [SimpleNamespace(id1=order_id, type=0, aux=0)]
 
     def cancel(self, sym, oid):
         self.cancelled.append(oid)
-        return [SimpleNamespace(id1=oid)]
+        return [SimpleNamespace(id1=oid, type=3, aux=0)]  # Cancelled
 
 
 def test_submitter_cancels_its_oldest_order_and_stays_bounded():
@@ -75,3 +91,110 @@ def test_submitter_cancels_its_oldest_order_and_stays_bounded():
     assert client.max_resting <= CANCEL_LAG + 1
     assert client.cancelled == list(range(1, len(client.cancelled) + 1))  # oldest first
     assert sub.cancels == len(client.cancelled) >= 1000 - CANCEL_LAG - 1
+
+
+class FlakyClient(FakeClient):
+    """Order 3's new retries twice inside the SDK, then is accepted, and its cancel
+    retries once; order 5's new fails outright. Everything else goes through first
+    time."""
+
+    def cancel(self, sym, oid):
+        if oid == 3:
+            self.retries += 1
+        return super().cancel(sym, oid)
+
+    def new(self, sym, side, qty, px, order_id):
+        if order_id == 3:
+            self.retries += 2
+        if order_id == 5:
+            raise FakeRpcError()
+        return super().new(sym, side, qty, px, order_id)
+
+
+class FakeRpcError(grpc.RpcError):
+    def code(self):
+        return grpc.StatusCode.DEADLINE_EXCEEDED
+
+
+def test_submitter_records_calls_that_retried_or_failed_under_their_id():
+    ref: list = []
+    client = FlakyClient(ref, stop_after=100)
+    sub = Submitter(client, 2)
+    ref.append(sub)
+    sub.run()
+    assert sorted(sub.attempts) == [3, 5]
+    (kind, t0, t1, retries, outcome) = sub.attempts[3][0]
+    assert (kind, retries, outcome) == ("new", 2, "ACCEPTED/0") and t0 <= t1
+    assert [(a[0], a[3]) for a in sub.attempts[3]] == [("new", 2), ("cancel", 1)]
+    assert sub.attempts[3][1][1] >= t1  # the cancel came after the new
+    assert [(a[0], a[3], a[4]) for a in sub.attempts[5]] == [("new", 0, "DEADLINE_EXCEEDED")]
+    assert 5 not in sub.acked and 3 in sub.acked
+
+
+def test_the_client_retries_inside_the_engines_retry_window():
+    types_h = Path(__file__).resolve().parents[3] / "src" / "exchange" / "types.h"
+    ms = re.search(r"kRetryWindowMs = (\d+);", types_h.read_text())
+    assert ms and int(ms.group(1)) == RETRY_WINDOW_S * 1000
+    assert CLIENT_TIMEOUT_S < RETRY_WINDOW_S
+    check_retry_contract(CLIENT_TIMEOUT_S)
+    with pytest.raises(SystemExit, match="retry window"):
+        check_retry_contract(RETRY_WINDOW_S)
+
+
+class Stop(Exception):
+    pass
+
+
+def fake_venue(tmp_path, monkeypatch):
+    """A build dir with a server file, a Group that elects replica 0 at once, and an
+    ExchangeClient that records its timeout and stops run() there."""
+    server = tmp_path / "src" / "server" / "exchange_server"
+    server.parent.mkdir(parents=True)
+    server.write_text("")
+    groups, timeouts = [], []
+
+    class FakeGroup:
+        addrs = ["127.0.0.1:1"]
+
+        def __init__(self, *a, **k):
+            groups.append(self)
+
+        def start_all(self):
+            pass
+
+        def leader(self, timeout=5.0):
+            return 0
+
+        def stop_all(self):
+            pass
+
+    def fake_client(addrs, account, timeout):
+        timeouts.append(timeout)
+        raise Stop
+
+    monkeypatch.setattr(chaos, "Group", FakeGroup)
+    monkeypatch.setattr(chaos, "ExchangeClient", fake_client)
+    return groups, timeouts
+
+
+def run_once(tmp_path):
+    return chaos.run(tmp_path, 3, 1, 0.0, 0.0, 2, tmp_path / "logs", 5, False)
+
+
+def test_run_gives_its_client_the_contract_timeout(tmp_path, monkeypatch):
+    groups, timeouts = fake_venue(tmp_path, monkeypatch)
+    with pytest.raises(Stop):
+        run_once(tmp_path)
+    assert timeouts == [CLIENT_TIMEOUT_S]
+    monkeypatch.setattr(chaos, "CLIENT_TIMEOUT_S", 4.5)
+    with pytest.raises(Stop):
+        run_once(tmp_path)
+    assert timeouts[-1] == 4.5  # the constant, not a literal
+
+
+def test_run_refuses_a_timeout_outside_the_window_before_starting_replicas(tmp_path, monkeypatch):
+    groups, timeouts = fake_venue(tmp_path, monkeypatch)
+    monkeypatch.setattr(chaos, "CLIENT_TIMEOUT_S", RETRY_WINDOW_S + 3)
+    with pytest.raises(SystemExit, match="retry window"):
+        run_once(tmp_path)
+    assert groups == [] and timeouts == []

@@ -44,8 +44,11 @@ from pathlib import Path
 
 from exchange_sdk.chaos import (
     CANCEL_LAG,
+    CLIENT_TIMEOUT_S,
     Group,
     Submitter,
+    check_retry_contract,
+    describe_anomalies,
     disk_mb,
     failover_ms,
     load_avg,
@@ -231,6 +234,7 @@ def available_faults(wanted: list[str], users: list[str] | None, root: Path, n: 
 
 
 def run(a: argparse.Namespace) -> dict:
+    check_retry_contract(CLIENT_TIMEOUT_S)
     build = Path(a.build).resolve()
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
@@ -254,7 +258,7 @@ def run(a: argparse.Namespace) -> dict:
     if g.leader(timeout=10) is None:
         g.stop_all()
         raise SystemExit("no leader elected")
-    client = ExchangeClient(["|".join(g.addrs)], account=1, timeout=5.0)
+    client = ExchangeClient(["|".join(g.addrs)], account=1, timeout=CLIENT_TIMEOUT_S)
     sub = Submitter(client, a.symbols, rate=a.rate)
     machine_before, load_before = machine_state(), load_avg()
     t0 = time.monotonic()
@@ -340,6 +344,18 @@ def run(a: argparse.Namespace) -> dict:
     g.stop_all()
     machine_after, load_after = machine_state(), load_avg()
     check = verify(root, a.replicas, sub.acked, build / "src" / "replay" / "replay", a.symbols)
+    for an in check["anomalies"]:
+        an["client_attempts"] = [
+            [kind, round(s0 - t0, 3), round(s1 - t0, 3), r, out]
+            for kind, s0, s1, r, out in sub.attempts.get(an["order_id"], [])
+        ]
+    timeline = [
+        (e["at_s"], f"fault {e['n']}: {e['fault']} on r{e['target']} (held {e.get('hold_s')} s)")
+        for e in events
+        if "at_s" in e
+    ]
+    for line in describe_anomalies(check, sub.attempts, timeline, t0):
+        print(line, flush=True)
     avail_client = availability(sub.starts, sub.ends, sub.oks, t0, t_end)
     if check["lost_acknowledged"] or check["duplicate_accepts"]:
         incidents.append("acknowledged order lost or accepted twice")
@@ -399,6 +415,8 @@ def run(a: argparse.Namespace) -> dict:
             "failed_calls": sub.failed,
             "sdk_retries": client.retries,
             "sdk_redirects": client.redirects,
+            "ids_with_retried_or_failed_calls": len(sub.attempts),
+            "attempts_not_kept": sub.attempts_dropped,
         },
         "availability": avail_client,
         "convergence_definition": CONVERGENCE_DEFINITION,
@@ -453,6 +471,12 @@ def merge_segments(segs: list[dict]) -> dict:
         "acknowledged": sum(c["acknowledged"] for c in chk),
         "lost_acknowledged": sum(c["lost_acknowledged"] for c in chk),
         "duplicate_accepts": sum(c["duplicate_accepts"] for c in chk),
+        # each segment's traced ids (chaos.verify), labelled with the segment
+        "anomalies": [
+            {"segment": d["config"]["segment"], **an}
+            for d in segs
+            for an in d["check"].get("anomalies", [])
+        ],
         "logs_identical_and_replay": all(
             c["events_identical_across_replicas"] and c["logs_replay_identically"] for c in chk
         ),
