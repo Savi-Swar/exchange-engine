@@ -4,6 +4,7 @@
 //   sdk_bot_host --targets h:p,h:p --symbols 8 --seconds 630 --day 0
 //       --group '[{"kind": "mm", "account": 1001, "seed": 10010}, ...]'
 //       --md grpc|ws --ws ws://127.0.0.1:8080/ --rate-limit 1000 --tick-ms 50 --out DIR
+//       [--fix 127.0.0.1:9878]
 //   (one command line; no trailing backslashes here, GCC reads them as -Wcomment)
 //
 // Same participant, same report: the strategies, Account bookkeeping and book
@@ -25,6 +26,14 @@
 // Start and end are gated on drop-copy heartbeats (empty batches): trading
 // starts once every shard's stream has delivered one, and the results are
 // read once each has delivered two after the last bot stopped.
+//
+// FIX members (kinds `fix` and `badfix`, which need --fix host:port) are ports of
+// botproc.py's FixTrader and run_badfix: each runs on its own thread over its own
+// FIX session (exchange_sdk/fix_client.h, CompID A<account>), and a `fix` trader
+// reads the group's websocket books, so a group with one needs --md ws. They
+// write botproc's FIX result shapes. A group may mix them with gRPC kinds; the
+// drop copy carries only the gRPC members' accounts (FIX fills come back as
+// ExecutionReports).
 //
 // SIGTERM ends the day early: every bot cancels its orders and reports.
 #include <arpa/inet.h>
@@ -57,6 +66,8 @@
 #include "exchange.grpc.pb.h"
 #include "exchange_sdk/bot_core.h"
 #include "exchange_sdk/client.h"
+#include "exchange_sdk/fix_bot.h"
+#include "exchange_sdk/fix_client.h"
 
 using namespace exchange_sdk;
 using namespace exchange_sdk::bots;
@@ -78,6 +89,7 @@ struct Args {
   int tick_ms = 0;
   std::string md = "grpc";
   std::string ws;
+  std::string fix;  // host:port of fix_gateway, for fix and badfix members
   std::string group;
   std::string out;
 };
@@ -85,7 +97,7 @@ struct Args {
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: sdk_bot_host --targets h:p[,h:p...] --group JSON --out DIR [--symbols N] [--seconds S] "
-               "[--day D] [--rate-limit R] [--tick-ms T] [--md grpc|ws] [--ws ws://host:port/]\n");
+               "[--day D] [--rate-limit R] [--tick-ms T] [--md grpc|ws] [--ws ws://host:port/] [--fix host:port]\n");
   std::exit(2);
 }
 
@@ -125,6 +137,8 @@ Args parse(int argc, char** argv) {
       a.md = next();
     else if (k == "--ws")
       a.ws = next();
+    else if (k == "--fix")
+      a.fix = next();
     else if (k == "--group")
       a.group = next();
     else if (k == "--out")
@@ -601,6 +615,202 @@ void bot_thread(Bot& bot, HostCtx& ctx, std::atomic<bool>& stop) {
   }
 }
 
+// -- FIX members (botproc.py FixTrader.run and run_badfix) -------------------------
+namespace fixc = exchange_sdk::fix;
+
+bool is_fix_kind(const std::string& k) { return k == "fix" || k == "badfix"; }
+
+std::pair<std::string, int> host_port(const std::string& hp) {
+  const size_t c = hp.rfind(':');
+  if (c == std::string::npos) throw std::invalid_argument("--fix wants host:port, got " + hp);
+  return {hp.substr(0, c), std::atoi(hp.c_str() + c + 1)};
+}
+
+void send_fix(fixc::FixClient& c, const FixOrder& o) {
+  if (o.kind == FixOrder::New)
+    c.new_order(o.cl, o.symbol, o.side, o.qty, o.price, o.tif);
+  else
+    c.cancel(o.cl, o.orig, o.symbol, o.side);
+}
+
+// Noise-style trading over FIX for the day; the JSON up to (not including) "error".
+constexpr int kFixDrainS = 10;  // within the 30 s compete-week allows past --seconds
+
+std::string run_fix_trader(const Member& m, const Args& a, Venue& v, const std::atomic<bool>& stop,
+                           const std::atomic<uint64_t>& ws_frames) {
+  const auto [host, port] = host_port(a.fix);
+  fixc::FixClient c("A" + std::to_string(m.account));
+  c.connect(host, port, 5.0);
+  FixTrader t(m.account, a.symbols, m.seed, "d" + std::to_string(a.day) + "f");
+  auto pump = [&](double wait) {
+    try {
+      for (;;) {
+        t.handle(c.recv(wait));
+        wait = 0.0005;
+      }
+    } catch (const fixc::FixTimeout&) {
+    }
+  };
+  c.logon(/*reset=*/true);
+  // Fixed-period ticks: at most one order and one cancel per tick, however fast the
+  // replies come back; a tick that fell more than a period behind does not burst.
+  const auto period = std::chrono::duration<double>((a.tick_ms ? a.tick_ms : 50) / 1000.0);
+  const auto end = Clock::now() + std::chrono::duration<double>(a.seconds);
+  auto nxt = Clock::now();
+  while (Clock::now() < end && !stop) {
+    for (const auto& o : t.tick([&](SymbolId s) { return v.book(s); })) send_fix(c, o);
+    nxt += std::chrono::duration_cast<Clock::duration>(period);
+    double left = 0;
+    while ((left = std::chrono::duration<double>(nxt - Clock::now()).count()) > 0) pump(left);
+    if (-left > period.count()) nxt = Clock::now();
+  }
+  for (const auto& o : t.cancel_all()) send_fix(c, o);
+  // Every report for what was sent: wait for each in-flight order and each resting
+  // order's cancel, then a quiet second for stragglers. A loaded gateway answers
+  // seconds late, so a quiet second alone ended sessions with reports still queued
+  // (accepted short of the shard log by exactly the orders still in flight).
+  const auto drain_end = Clock::now() + std::chrono::seconds(kFixDrainS);
+  try {
+    while ((t.inflight_count() > 0 || t.open_count() > 0) && Clock::now() < drain_end)
+      t.handle(c.recv(std::max(0.01, std::chrono::duration<double>(drain_end - Clock::now()).count())));
+    for (;;) t.handle(c.recv(1.0));
+  } catch (const fixc::FixTimeout&) {
+  }
+  c.logout();
+  c.close();
+  return "{\"front\":\"fix\",\"md\":\"ws\",\"row\":" + t.row_json() +
+         ",\"md_updates\":" + std::to_string(ws_frames.load()) + ",\"md_dropped\":" + (v.md_dropped ? "true" : "false") +
+         ",\"inflight_at_end\":" + std::to_string(t.inflight_count());
+}
+
+// Malformed FIX, each case on its own connection; the outcome is what the gateway did.
+std::string run_badfix(const Member& m, const Args& a) {
+  const auto [host, port] = host_port(a.fix);
+  const std::string comp = "A" + std::to_string(m.account);
+  std::vector<std::pair<std::string, std::string>> cases;
+  auto outcome = [](fixc::FixClient& c, double wait) -> std::string {
+    try {
+      const auto r = c.recv(wait);
+      const std::string_view ty = r.type();
+      if (ty == "3") return "reject";
+      if (ty == "5") return "logout";
+      if (ty == "j") return "business_reject";
+      if (ty == "8") return "exec_report";
+      return "msg:" + std::string(ty);
+    } catch (const fixc::FixTimeout&) {
+      return "ignored";
+    } catch (const fixc::FixClosed&) {
+      return "closed";
+    }
+  };
+  {  // 1. garbage before logon
+    fixc::FixClient c(comp);
+    c.connect(host, port, 3.0);
+    std::random_device rd;
+    std::string junk(256, '\0');
+    for (auto& ch : junk) ch = static_cast<char>(rd() & 0xff);
+    std::string res;
+    try {
+      c.send_raw(junk);
+      pollfd pf{c.fd(), POLLIN, 0};
+      char b = 0;
+      if (::poll(&pf, 1, 2000) <= 0)
+        res = "ignored";
+      else
+        res = ::recv(c.fd(), &b, 1, 0) > 0 ? "answered" : "closed";
+    } catch (const fixc::FixClosed&) {
+      res = "closed";
+    }
+    cases.emplace_back("garbage_before_logon", res);
+  }
+  {  // 2. bad checksum after logon, then a valid order on the same session
+    fixc::FixClient c(comp);
+    c.connect(host, port, 3.0);
+    c.logon(true);
+    exchange::fix::Message bad;
+    const std::pair<int, std::string> body[] = {{35, "D"},   {49, comp},  {56, "EXCHANGE"}, {34, std::to_string(c.wire.seq)},
+                                                {11, "x1"},  {55, "SYM0"}, {54, "1"},       {38, "1"},
+                                                {40, "2"},   {44, "1"},    {59, "1"}};
+    for (const auto& [tg, val] : body) bad.set(tg, val);
+    std::string raw = bad.encode();
+    raw.replace(raw.size() - 4, 4, "999\x01");
+    c.send_raw(raw);
+    cases.emplace_back("bad_checksum", outcome(c, 1.0));
+    std::string res;
+    try {
+      c.new_order("x2", "SYM0", '1', 1, 1, '3');
+      res = outcome(c, 1.5);
+    } catch (const fixc::FixClosed&) {
+      res = "closed";
+    }
+    cases.emplace_back("valid_after_bad_checksum", res);
+  }
+  {  // 3. missing required tag (no Symbol)
+    fixc::FixClient c(comp);
+    c.connect(host, port, 3.0);
+    c.logon(true);
+    c.send("D", {{11, "x3"}, {54, "1"}, {38, "1"}, {40, "2"}, {44, "1"}, {59, "1"}});
+    cases.emplace_back("missing_symbol", outcome(c, 1.5));
+  }
+  {  // 4. sequence number too low without PossDupFlag
+    fixc::FixClient c(comp);
+    c.connect(host, port, 3.0);
+    c.logon(true);
+    c.send("0", {}, /*seq_override=*/1);
+    cases.emplace_back("seq_too_low", outcome(c, 1.5));
+  }
+  {  // 5. oversized message (1 MB of a text field)
+    fixc::FixClient c(comp);
+    c.connect(host, port, 3.0);
+    c.logon(true);
+    std::string res;
+    try {
+      c.send("D", {{11, "x5"}, {55, "SYM0"}, {54, "1"}, {38, "1"}, {40, "2"}, {44, "1"}, {59, "1"},
+                   {58, std::string(size_t{1} << 20, 'x')}});
+      res = outcome(c, 1.5);
+    } catch (const fixc::FixClosed&) {
+      res = "closed";
+    }
+    cases.emplace_back("oversized", res);
+  }
+  // The gateway still serves a clean session afterwards.
+  std::this_thread::sleep_for(std::chrono::duration<double>(std::min(1.0, a.seconds)));
+  bool healthy = false;
+  {
+    fixc::FixClient c(comp);
+    c.connect(host, port, 3.0);
+    try {
+      c.logon(true);
+      c.new_order("ok1", "SYM0", '1', 1, 1, '3');
+      healthy = outcome(c, 1.5) == "exec_report";
+      c.logout();
+    } catch (const fixc::FixTimeout&) {
+      healthy = false;
+    } catch (const fixc::FixClosed&) {
+      healthy = false;
+    }
+  }
+  std::string cj = "{";
+  for (const auto& [k, val] : cases) cj += (cj.size() > 1 ? ",\"" : "\"") + k + "\":\"" + json_escape(val) + "\"";
+  cj += "}";
+  return "{\"front\":\"fix\",\"md\":null,\"cases\":" + cj + ",\"healthy_after\":" + (healthy ? "true" : "false") +
+         ",\"row\":null";
+}
+
+// One FIX member's thread: its result body, or the error it raised.
+void fix_member_thread(const Member& m, const Args& a, Venue& v, const std::atomic<bool>& stop,
+                       const std::atomic<uint64_t>& ws_frames, std::string& out) {
+  try {
+    out = (m.kind == "fix" ? run_fix_trader(m, a, v, stop, ws_frames) : run_badfix(m, a)) + ",\"error\":null";
+  } catch (const fixc::FixTimeout& ex) {
+    out = "{\"row\":null,\"error\":\"" + json_escape(std::string("FixTimeout('") + ex.what() + "')") + "\"";
+  } catch (const fixc::FixClosed& ex) {
+    out = "{\"row\":null,\"error\":\"" + json_escape(std::string("ConnectionError('") + ex.what() + "')") + "\"";
+  } catch (const std::exception& ex) {
+    out = "{\"row\":null,\"error\":\"" + json_escape(ex.what()) + "\"";
+  }
+}
+
 double cpu_s() {
   rusage r{};
   getrusage(RUSAGE_SELF, &r);
@@ -663,11 +873,18 @@ int main(int argc, char** argv) {
     }
     for (uint32_t s = 0; s < a.symbols; ++s) v.books.push_back(L2Book{s, {}, {}, {}, 0, 0});
 
+    // gRPC strategy bots share the drop copy; FIX members each have their own session.
+    std::vector<Member> grpc_members, fix_members;
+    for (const auto& m : group) (is_fix_kind(m.kind) ? fix_members : grpc_members).push_back(m);
+    if (!fix_members.empty() && a.fix.empty()) throw std::invalid_argument("fix and badfix members need --fix host:port");
+    for (const auto& m : fix_members)
+      if (m.kind == "fix" && a.md != "ws") throw std::invalid_argument("fix members read the websocket feed: --md ws");
+
     std::vector<std::unique_ptr<Bot>> bots;
     std::vector<std::unique_ptr<HostCtx>> ctxs;
     std::map<AccountId, HostCtx*> by_account;
     std::vector<AccountId> accounts;
-    for (const auto& m : group) {
+    for (const auto& m : grpc_members) {
       bots.push_back(make_bot(m.kind, m.account, a.symbols, m.seed));
       if (a.tick_ms) bots.back()->tick_ms = a.tick_ms;
       ctxs.push_back(std::make_unique<HostCtx>(v, m.account, a.day << 40, a.rate_limit));
@@ -691,28 +908,35 @@ int main(int argc, char** argv) {
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
     DropCopy dc;
-    dc.beats.resize(v.stubs.size());
-    for (size_t s = 0; s < v.stubs.size(); ++s) {
-      slots.push_back(std::make_unique<StreamSlot>());
-      feed_threads.emplace_back(exec_thread, std::ref(v), s, std::ref(*slots.back()), std::cref(accounts),
-                                std::cref(by_account), std::ref(dc));
+    const bool any_grpc = !grpc_members.empty();
+    if (any_grpc) {
+      dc.beats.resize(v.stubs.size());
+      for (size_t s = 0; s < v.stubs.size(); ++s) {
+        slots.push_back(std::make_unique<StreamSlot>());
+        feed_threads.emplace_back(exec_thread, std::ref(v), s, std::ref(*slots.back()), std::cref(accounts),
+                                  std::cref(by_account), std::ref(dc));
+      }
     }
     // Every drop-copy subscription registered before any order (a heartbeat proves it).
     // 15 s: under a loaded start a stream may need a few connect attempts.
-    const bool ready = dc.wait_beats(1, 0.0, 15.0);
+    const bool ready = any_grpc ? dc.wait_beats(1, 0.0, 15.0) : true;
 
     std::atomic<bool> stop{false};
     std::vector<std::thread> bot_threads;
     v.trading = true;
     for (size_t i = 0; i < bots.size(); ++i)
       bot_threads.emplace_back(bot_thread, std::ref(*bots[i]), std::ref(*ctxs[i]), std::ref(stop));
+    std::vector<std::string> fix_results(fix_members.size());
+    for (size_t i = 0; i < fix_members.size(); ++i)
+      bot_threads.emplace_back(fix_member_thread, std::cref(fix_members[i]), std::cref(a), std::ref(v), std::cref(stop),
+                               std::cref(ws_frames), std::ref(fix_results[i]));
     const auto end = Clock::now() + std::chrono::duration<double>(a.seconds);
     while (Clock::now() < end && !g_term) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     stop = true;
     for (auto& t : bot_threads) t.join();
     // Every Submit has returned, so every event is queued server-side; wait until
     // each stream has drained it (two heartbeats after this point).
-    const bool drained = dc.wait_beats(2, now_s(), 5.0);
+    const bool drained = any_grpc ? dc.wait_beats(2, now_s(), 5.0) : true;
     v.stopping = true;
     for (auto& sl : slots) sl->cancel();
     for (auto& t : feed_threads) t.join();
@@ -728,7 +952,7 @@ int main(int argc, char** argv) {
         ",\"host_bots\":" + std::to_string(group.size()) + ",\"drop_copy_dropped\":" + (dc.dropped ? "true" : "false") +
         ",\"md_reconnects\":" + std::to_string(v.md_reconnects.load()) +
         ",\"drop_copy_reconnects\":" + std::to_string(v.exec_reconnects.load());
-    for (size_t i = 0; i < group.size(); ++i) {
+    for (size_t i = 0; i < grpc_members.size(); ++i) {
       HostCtx& c = *ctxs[i];
       const auto k = c.state.counters();
       std::string pos = "{";
@@ -745,14 +969,19 @@ int main(int argc, char** argv) {
         first = false;
       }
       logs += "]";
-      const std::string row = "{\"account\":" + std::to_string(group[i].account) + ",\"name\":\"" + bots[i]->name +
+      const std::string row = "{\"account\":" + std::to_string(grpc_members[i].account) + ",\"name\":\"" + bots[i]->name +
                               "\",\"pnl\":" + fmt2(c.state.pnl(marks)) + ",\"position\":" + pos +
                               ",\"fills\":" + std::to_string(k.fills) + ",\"volume\":" + std::to_string(k.volume) +
                               ",\"sent\":" + std::to_string(k.sent) + ",\"rejects\":" + std::to_string(k.rejects) +
                               ",\"accepted\":" + std::to_string(k.accepted) + ",\"pending_unresolved\":" +
                               std::to_string(k.unresolved + c.state.pending_count()) +
                               ",\"open_orders\":" + std::to_string(c.state.open_count()) + ",\"log\":" + logs + "}";
-      write_member(group[i], shared + ",\"row\":" + row + ",\"error\":null" + host_tail(group[i]));
+      write_member(grpc_members[i], shared + ",\"row\":" + row + ",\"error\":null" + host_tail(grpc_members[i]));
+    }
+    for (size_t i = 0; i < fix_members.size(); ++i) {
+      std::string r = fix_results[i];
+      r.insert(1, "\"host_bots\":" + std::to_string(group.size()) + ",\"ran_s\":" + fmt1(ran) + ",");
+      write_member(fix_members[i], r + host_tail(fix_members[i]));
     }
   } catch (const std::exception& ex) {
     // Every member reports the host's failure, as botproc does.
