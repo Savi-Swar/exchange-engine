@@ -6,11 +6,13 @@ the same range outbound connections draw their local port from. In the gap a
 connection to some other port (a readiness probe, a gRPC client, a peer of a
 restarted replica) can be given it, and the server then fails with "Address
 already in use"; a probe to that very port can even connect to itself. That is
-what fix_gateway hit in CI run 47817884062.
+the inferred cause of fix_gateway's failure in CI run 47817884062 (consistent
+with its log, which does not print the port).
 
 free_port() picks below the ephemeral range instead, where the kernel never
 assigns a local port, checks the port is free by binding it, and never hands
-out the same port twice in one process.
+out the same port twice in one process. On a host with no room below the range
+it falls back to os_assigned_port(), which keeps the old race.
 """
 
 from __future__ import annotations
