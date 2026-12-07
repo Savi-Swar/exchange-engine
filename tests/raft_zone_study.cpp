@@ -178,7 +178,7 @@ std::string run_server_timing(const ServerTiming& st, int failures, bool& ok) {
     p.cfg.heartbeat_interval = 3;
     p.cfg.pre_vote_yield = st.yield;
     raftsim::Sim s(p);
-    uint64_t r = static_cast<uint64_t>(seed) * 0x9e3779b97f4a7c15ULL;
+    uint64_t r = p.seed * UINT64_C(0x9e3779b97f4a7c15);  // UINT64_C: ULL is a different type from uint64_t on Linux
     auto rnd = [&r] {
       r ^= r << 13;
       r ^= r >> 7;
