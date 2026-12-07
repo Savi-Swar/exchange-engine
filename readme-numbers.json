@@ -540,13 +540,13 @@
    "path": "hours"
   },
   {
-   "context": "faults over 10 segments, 26,701 faults",
+   "context": "summed over 10 parallel segments, 26,701",
    "number": "10",
    "file": "bench/results/soaks-chaos48-47665219474.json",
    "path": "segments"
   },
   {
-   "context": "over 10 segments, 26,701 faults",
+   "context": "10 parallel segments, 26,701 faults",
    "number": "26,701",
    "file": "bench/results/soaks-chaos48-47665219474.json",
    "path": "fault_count"
@@ -580,6 +580,12 @@
    "number": "6.552",
    "file": "bench/results/soaks-chaos48-47665219474.json",
    "path": "availability.outage_s_longest"
+  },
+  {
+   "context": "(configured; the job printed 4.9 h)",
+   "number": "4.9",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "segments_detail.0.hours_printed"
   },
   {
    "context": "174,000,000 orders sent and answered",
