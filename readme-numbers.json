@@ -516,6 +516,108 @@
    "path": "rungs.200_bots.bots_run"
   },
   {
+   "context": "passed: 48.02 h of faults",
+   "number": "48.02",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "hours"
+  },
+  {
+   "context": "faults over 10 segments, 26,701 faults",
+   "number": "10",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "segments"
+  },
+  {
+   "context": "over 10 segments, 26,701 faults",
+   "number": "26,701",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "fault_count"
+  },
+  {
+   "context": "(5,320 of them leader kills)",
+   "number": "5,320",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "by_fault.kill_leader.count"
+  },
+  {
+   "context": "leader kills); 0 acknowledged orders lost",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "lost_acknowledged"
+  },
+  {
+   "context": "orders lost, 0 accepted twice, replica logs identical",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "duplicate_accepts"
+  },
+  {
+   "context": "availability 0.999809, longest outage",
+   "number": "0.999809",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "availability.availability"
+  },
+  {
+   "context": "longest outage 6.552 s",
+   "number": "6.552",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "availability.outage_s_longest"
+  },
+  {
+   "context": "174,000,000 orders sent and answered",
+   "number": "174,000,000",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "orders_sent_and_answered"
+  },
+  {
+   "context": "answered and 174,000,000 in the shards' input logs",
+   "number": "174,000,000",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "orders_in_input_logs"
+  },
+  {
+   "context": "input logs, 0 client errors",
+   "number": "0",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "client_errors"
+  },
+  {
+   "context": "all 15 shard logs reproduced",
+   "number": "15",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "shard_logs_reproduced"
+  },
+  {
+   "context": "1,973 to 1,983 orders/s achieved",
+   "number": "1,973",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "achieved_rate_min"
+  },
+  {
+   "context": "1,973 to 1,983 orders/s achieved",
+   "number": "1,983",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "achieved_rate_max"
+  },
+  {
+   "context": "from about 140 MB to 917",
+   "number": "140",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "rss_mb_max_shard_first_max"
+  },
+  {
+   "context": "140 MB to 917 to 929 MB",
+   "number": "917",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "rss_mb_max_shard_last_min"
+  },
+  {
+   "context": "140 MB to 917 to 929 MB",
+   "number": "929",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "rss_mb_max_shard_last_max"
+  },
+  {
    "context": "client calls and 1 order was accepted twice",
    "number": "1",
    "file": "bench/results/soaks-chaos48-47559915624.json",
@@ -609,6 +711,16 @@
    "context": "disk stalls against 3 replicas",
    "number": "3",
    "reason": "replicas per chaos soak group, configuration"
+  },
+  {
+   "context": "passed, as 5 segments of 4.8 h",
+   "number": "5",
+   "reason": "soak24 segments, soaks.yml configuration"
+  },
+  {
+   "context": "passed, as 5 segments of 4.8 h",
+   "number": "4.8",
+   "reason": "hours per soak24 segment, soaks.yml --hours 4.8"
   },
   {
    "context": "48 h of faults as 10 segments",

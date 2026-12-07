@@ -1,0 +1,71 @@
+{
+ "_source": "Transcribed from GitHub Actions job logs, not the uploaded artifact: the merged result as chaos-soak-merge printed it (soaks run 47665219474, job chaos-merge 146741799625), which omits the per-segment 'jobs' list the artifact chaos-soak-48h also holds.",
+ "run_id": 47665219474,
+ "commit": "0e0aaa3085176b34d05cd0afa1fe4c4f2852dd3f",
+ "_commit_note": "the run's head SHA from the Actions API; 'commits' is empty because chaos_soak at 0e0aaa3 does not record EXCHANGE_COMMIT in its segment results",
+ "verdict": "PASSED",
+ "segments": 10,
+ "hours": 48.02,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "faults": [
+  "disk",
+  "kill_follower",
+  "kill_leader",
+  "partition",
+  "pause"
+ ],
+ "faults_skipped": {},
+ "fault_count": 26701,
+ "by_fault": {
+  "kill_leader": {
+   "count": 5320,
+   "on_leader": 5320
+  },
+  "kill_follower": {
+   "count": 5363,
+   "on_leader": 0
+  },
+  "pause": {
+   "count": 5357,
+   "on_leader": 1729
+  },
+  "partition": {
+   "count": 5336,
+   "on_leader": 1741
+  },
+  "disk": {
+   "count": 5325,
+   "on_leader": 1772
+  }
+ },
+ "availability": {
+  "windows": 172853,
+  "windows_down": 33,
+  "availability": 0.999809,
+  "calls": 31657761,
+  "calls_ok": 31657760,
+  "call_success_ratio": 1.0,
+  "outages": 88,
+  "outage_s_total": 118.296,
+  "outage_s_longest": 6.552
+ },
+ "acknowledged": 15829201,
+ "lost_acknowledged": 0,
+ "duplicate_accepts": 0,
+ "anomalies": [],
+ "logs_identical_and_replay": true,
+ "incidents": [],
+ "incident_free": true,
+ "commits": []
+}
