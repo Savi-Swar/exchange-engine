@@ -14,7 +14,7 @@ from pathlib import Path
 
 import grpc
 import pytest
-from ports import free_port
+from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import auction_pb2 as pb
 from exchange_tools.pb import auction_pb2_grpc as rpc

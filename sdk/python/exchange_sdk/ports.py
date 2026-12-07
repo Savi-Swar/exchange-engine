@@ -1,15 +1,16 @@
-"""Ports for the servers the tests start.
+"""Ports for local servers that tests, chaos runs, competitions and benchmarks start.
 
-The old helper bound port 0, read the port the OS chose and closed the socket,
-and the server bound it later. That port comes from the kernel's ephemeral
-range, the same range outbound connections draw their local port from: in the
-gap, a test's own connection (wait_port's probes, a gRPC client, a restarted
-shard's peers) could be given it, and the server then failed with "Address
-already in use" (fix_gateway in CI run 47817884062).
+Binding port 0, reading the port the OS chose, closing the socket and letting
+the server bind it later hands out a port from the kernel's ephemeral range,
+the same range outbound connections draw their local port from. In the gap a
+connection to some other port (a readiness probe, a gRPC client, a peer of a
+restarted replica) can be given it, and the server then fails with "Address
+already in use"; a probe to that very port can even connect to itself. That is
+what fix_gateway hit in CI run 47817884062.
 
 free_port() picks below the ephemeral range instead, where the kernel never
 assigns a local port, checks the port is free by binding it, and never hands
-out the same port twice in one test process.
+out the same port twice in one process.
 """
 
 from __future__ import annotations

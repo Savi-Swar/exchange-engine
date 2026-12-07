@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 import pytest
-from ports import free_port
+from exchange_sdk.ports import free_port
 
 from exchange_tools.fixclient import FixClient, FixTimeout, fields
 

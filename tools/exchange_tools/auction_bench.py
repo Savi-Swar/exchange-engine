@@ -31,17 +31,12 @@ import time
 from pathlib import Path
 
 from exchange_sdk.machine import machine_state
+from exchange_sdk.ports import free_port
 
 from exchange_tools.bench import git_commit, machine_info
 
 REPO = Path(__file__).resolve().parents[2]
 SEED = 7
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def wait_port(port: int, timeout: float = 10.0) -> None:

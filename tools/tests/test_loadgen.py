@@ -21,7 +21,7 @@ from pathlib import Path
 
 import grpc
 import pytest
-from ports import free_port
+from exchange_sdk.ports import free_port
 
 from exchange_tools import wire as w
 from exchange_tools.gen_flow import write

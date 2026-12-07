@@ -21,7 +21,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from ports import free_port
+from exchange_sdk.ports import free_port
 
 from exchange_tools import wire
 from exchange_tools.pb import exchange_pb2 as pb
