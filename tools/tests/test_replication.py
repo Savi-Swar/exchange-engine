@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import signal
-import socket
 import struct
 import subprocess
 import threading
@@ -18,6 +17,7 @@ from pathlib import Path
 
 import grpc
 import pytest
+from ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
@@ -28,12 +28,6 @@ SERVER = BUILD / "src" / "server" / "exchange_server"
 REPLAY = BUILD / "src" / "replay" / "replay"
 
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 # A channel whose connects failed while its replica was down waits out gRPC's

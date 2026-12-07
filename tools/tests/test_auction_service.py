@@ -8,13 +8,13 @@ Skipped unless the gRPC build exists.
 from __future__ import annotations
 
 import os
-import socket
 import subprocess
 import time
 from pathlib import Path
 
 import grpc
 import pytest
+from ports import free_port
 
 from exchange_tools.pb import auction_pb2 as pb
 from exchange_tools.pb import auction_pb2_grpc as rpc
@@ -28,12 +28,6 @@ pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not fou
 
 TMAX_MS = 30
 TINY_BUDGET = 3_000_000  # about three wins at ~1 unit (1e6 micros) each
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 class Venue:
