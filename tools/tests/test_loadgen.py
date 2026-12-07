@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import os
-import socket
 import subprocess
 import threading
 import time
@@ -22,6 +21,7 @@ from pathlib import Path
 
 import grpc
 import pytest
+from exchange_sdk.ports import free_port
 
 from exchange_tools import wire as w
 from exchange_tools.gen_flow import write
@@ -56,12 +56,6 @@ class SlowVenue(rpc.ExchangeServicer):
         return pb.OrderResponse(
             events=[pb.Event(type=0, symbol=request.symbol, id1=request.order_id)]
         )
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 @pytest.fixture(scope="module")

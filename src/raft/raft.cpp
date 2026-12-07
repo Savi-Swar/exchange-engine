@@ -106,6 +106,7 @@ void Node::become_follower(Term t, std::optional<NodeId> leader) {
 
 void Node::start_pre_vote() {
   // Nothing here is persisted: the term, vote and log stay as they are.
+  ++counters_.pre_vote_rounds;
   pre_voting_ = true;
   leader_.reset();
   votes_ = 1;
@@ -160,11 +161,13 @@ void Node::become_leader() {
 }
 
 void Node::tick() {
+  reasked_this_tick_ = false;
   if (role_ == Role::Leader) {
     if (++ticks_since_heartbeat_ >= cfg_.heartbeat_interval) broadcast_heartbeat();
     return;
   }
-  if (++ticks_since_heard_ >= effective_timeout()) {
+  if (const uint32_t timeout = effective_timeout(); ++ticks_since_heard_ >= timeout) {
+    counters_.last_fired_timeout = timeout;
     // A candidate whose election failed goes back through pre-vote too, so a
     // candidate cut off mid-election cannot keep inflating its term.
     if (cfg_.pre_vote) {
@@ -242,6 +245,32 @@ void Node::handle_vote_request(const Message& m, bool pre) {
         role_ == Role::Leader ||
         (leader_.has_value() && ticks_since_heard_ < alive_window());
     r.ok = m.term > ps_.current_term && up_to_date && !leader_alive;
+    if (leader_alive && m.term > ps_.current_term && up_to_date) ++counters_.pre_votes_refused_leader_alive;
+    if (pre_voting_ && cfg_.pre_vote_yield && m.term == ps_.current_term + 1) {
+      // Both of us are campaigning for the same term: exactly one goes on.
+      const bool theirs_ahead =
+          m.last_log_term > last_log_term() ||
+          (m.last_log_term == last_log_term() &&
+           (m.last_log_index > last_log_index() || (m.last_log_index == last_log_index() && m.from > id_)));
+      if (theirs_ahead) {
+        if (r.ok) {
+          pre_voting_ = false;
+          votes_ = 0;
+          voters_.clear();
+          reset_election_timer();
+        }
+      } else {
+        // Refuse, and ask again now: the peer is campaigning, so it no longer
+        // counts a leader alive, and our own pre-vote may be one it refused
+        // earlier (pre_voting_ outlives a round that failed). At most once per
+        // tick, so no exchange of pre-votes can outrun the timers.
+        r.ok = false;
+        if (!reasked_this_tick_) {
+          reasked_this_tick_ = true;
+          start_pre_vote();
+        }
+      }
+    }
     if (r.ok) r.term = m.term;  // echo the proposed term so the sender can match it
   } else {
     const bool can_vote = !ps_.voted_for.has_value() || *ps_.voted_for == m.from;

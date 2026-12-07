@@ -1,0 +1,87 @@
+{
+ "_source": "summary of soaks-kills1000-47753044131-0.json to -2.json (computed from them); median, p90 and max are the chaos tool's failover_ms; p99 is statistics.quantiles(failovers, n=100)[98] over each run's 1,000 kill lines; by_late_ticks groups the kills by the larger of the two survivors' dropped_ticks over the failover (kill_detail)",
+ "run_id": 47753044131,
+ "commit": "48ec449be45140a2bb0cea2140752b3a20caf885",
+ "change": "the stage 2 code plus election tracing (raft::Node::ElectionCounters in Info; chaos kill_detail); counters only, no behaviour change",
+ "runs": 3,
+ "kills_per_run": [
+  1000,
+  1000,
+  1000
+ ],
+ "fsync": [
+  false,
+  false,
+  false
+ ],
+ "acknowledged": [
+  2027161,
+  1230786,
+  1665588
+ ],
+ "lost_acknowledged_total": 0,
+ "duplicate_accepts_total": 0,
+ "failover_median_ms_per_run": [
+  65.9,
+  65.8,
+  65.5
+ ],
+ "failover_p90_ms_per_run": [
+  80.7,
+  82.9,
+  81.4
+ ],
+ "failover_p99_ms_per_run": [
+  93.9,
+  92.1,
+  91.8
+ ],
+ "failover_max_ms_per_run": [
+  322.6,
+  101.7,
+  111.7
+ ],
+ "under_100ms_per_run": [
+  997,
+  999,
+  998
+ ],
+ "under_100ms_total": 2994,
+ "extra_elections_within_failovers": [
+  2,
+  0,
+  1
+ ],
+ "extra_elections_between_kills": [
+  0,
+  0,
+  0
+ ],
+ "kills_traced": 3000,
+ "by_late_ticks": {
+  "none": {
+   "kills": 2986,
+   "failover_median_ms": 65.7,
+   "failover_max_ms": 96.6,
+   "over_100ms": 0
+  },
+  "1_to_5": {
+   "kills": 9,
+   "failover_median_ms": 82.5,
+   "failover_max_ms": 100.2,
+   "over_100ms": 1
+  },
+  "6_or_more": {
+   "kills": 5,
+   "failover_median_ms": 111.7,
+   "failover_max_ms": 322.6,
+   "over_100ms": 5
+  }
+ },
+ "with_a_refusal_because_the_leader_counted_alive": {
+  "kills": 320,
+  "failover_median_ms": 71.8,
+  "failover_max_ms": 100.2,
+  "over_100ms": 1
+ }
+}

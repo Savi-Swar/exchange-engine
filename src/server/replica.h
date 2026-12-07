@@ -194,6 +194,13 @@ class RaftHost {
   uint64_t snapshots_installed() const { return snapshots_installed_; }
   uint64_t snapshot_max_us() const { return snapshot_max_us_; }
   uint64_t snapshot_bytes() const { return snapshot_bytes_; }
+  // Election diagnostics (raft::Node::ElectionCounters), plus the timeout in
+  // force now and the ticks this host's loop fed late (raft::HostClock).
+  uint64_t pre_vote_rounds() const { return pre_vote_rounds_; }
+  uint64_t pre_votes_refused_leader_alive() const { return pre_votes_refused_leader_alive_; }
+  uint32_t last_fired_timeout() const { return last_fired_timeout_; }
+  uint32_t effective_timeout() const { return effective_timeout_; }
+  uint64_t dropped_ticks() const { return dropped_ticks_; }
 
  private:
   struct Outcome {
@@ -314,6 +321,12 @@ class RaftHost {
         snapshot_term_ = node_->term();
         snapshot_commit_ = node_->commit_index();
         snapshot_leader_ = node_->leader();
+        const auto& ec = node_->election_counters();
+        pre_vote_rounds_ = ec.pre_vote_rounds;
+        pre_votes_refused_leader_alive_ = ec.pre_votes_refused_leader_alive;
+        last_fired_timeout_ = ec.last_fired_timeout;
+        effective_timeout_ = node_->effective_timeout();
+        dropped_ticks_ = clock.dropped_ticks();
         if (snapshot_leader_ != last_leader) {
           if (snapshot_leader_) ++leader_changes_;
           last_leader = snapshot_leader_;
@@ -548,6 +561,8 @@ class RaftHost {
   std::atomic<uint64_t> applied_{0}, leader_changes_{0}, send_failures_{0}, rewrites_{0}, coalesced_{0};
   std::atomic<raft::Index> snapshot_index_{0};
   std::atomic<uint64_t> snapshots_taken_{0}, snapshots_installed_{0}, snapshot_max_us_{0}, snapshot_bytes_{0};
+  std::atomic<uint64_t> pre_vote_rounds_{0}, pre_votes_refused_leader_alive_{0}, dropped_ticks_{0};
+  std::atomic<uint32_t> last_fired_timeout_{0}, effective_timeout_{0};
   std::vector<std::chrono::steady_clock::time_point> last_image_sent_;  // loop thread only
   raft::Index restored_own_index_ = 0;       // the image loaded from disk at start (not "installed")
   raft::Index persisted_snapshot_index_ = 0;

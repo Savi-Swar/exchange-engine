@@ -15,13 +15,13 @@ id after N newer ones, so a log replays identically only under the same N.
 from __future__ import annotations
 
 import os
-import socket
 import subprocess
 import time
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from exchange_sdk.ports import free_port
 
 from exchange_tools import wire
 from exchange_tools.pb import exchange_pb2 as pb
@@ -33,12 +33,6 @@ SERVER = BUILD / "src" / "server" / "exchange_server"
 REPLAY = BUILD / "src" / "replay" / "replay"
 
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 _started: list[subprocess.Popen] = []

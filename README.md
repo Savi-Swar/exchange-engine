@@ -1,32 +1,44 @@
 # exchange-engine
 
-A sharded matching engine and ad-auction core, written in C++20, exposed over
-gRPC, deployable on Kubernetes. Deterministic: the same input file produces a
-byte-identical trade log every run, and CI checks it.
+A sharded order-matching engine in C++20, served over gRPC, replicated with
+Raft and deployable on Kubernetes. Deterministic: the same input file produces
+a byte-identical trade log every run, and CI checks it.
 
 ## Problem
 
-Exchanges and ad exchanges are the same shape of system: an ordered stream of
-requests, a state machine that must be fast and provably correct, and a service
-boundary that must not undo the speed. This project builds that shape from the
-order book up and measures each layer separately: the matching core in
-process, then gRPC on top, then shards on Kubernetes.
+An exchange turns an ordered stream of orders into trades. The state machine
+in the middle has to be fast, has to give the same answer every time it is
+replayed, and must not lose or double an order it acknowledged when a server
+dies. This project builds that from the order book up and measures each layer
+on its own: the matching core in process, gRPC on top, Raft replication under
+leader kills, and shards on Kubernetes.
 
-## Planned result
+## Headline results
 
-Quarter 1 (Dec 2026 to Feb 2027) targets, on one Apple M4 shard:
-
-| Metric | Target |
+| | Result |
 |---|---|
-| In-process throughput | 1M orders/s |
-| In-process latency | median < 1 µs, p99 < 10 µs |
-| gRPC end to end, 3 shards | p99 < 1 ms at 50k orders/s per shard |
-| Replay | byte-identical trade log |
-| 24-hour soak | zero dropped or duplicated orders |
-| Pod kill | recovers under 5 s |
+| Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
+| Replay | byte-identical trade log, checked in CI on every push |
+| 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
+| Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 
-Measured numbers replace this table as they land. Design, data model, and
-benchmark methodology are in [DESIGN.md](DESIGN.md).
+Each number comes from committed JSON in `bench/results/`, shown in full under
+[Results](#results) with its machine, load and commit. [Limits](#limits) says
+what they do not cover.
+
+## Quickstart
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
+ctest --test-dir build                                    # unit tests
+(cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4)
+./build/src/replay/replay bench/flow_1m.bin --repeat 3 --out /tmp/a.bin
+./build/src/replay/replay bench/flow_1m.bin --out /tmp/b.bin && cmp /tmp/a.bin /tmp/b.bin && echo identical
+```
+
+The full set (gRPC shards, replication, chaos runs, market data, FIX) is under
+[How to run](#how-to-run). Design, data model and benchmark method are in
+[DESIGN.md](DESIGN.md).
 
 ## Results
 
@@ -410,6 +422,34 @@ before it started, but it started with 6.6 GB of swap in use, probably left over
 and iCloud sync (`cloudd`) reached 77% CPU right after the gate passed; the JSON
 records both.
 
+### Failover tail
+
+Three changes shortened the tail on GitHub's runners, each predicted before it
+ran (`bench/predictions/2026-12-06-failover-tail.md`; DESIGN.md, "Failover
+tail"). Every row is 3 runs of 1,000 leader kills with fsync off, one run per
+4-core runner, ranges over the three runs. The commits are the runs' heads on
+measurement branches; their Raft and retry code is this repository's at each
+step:
+
+| code | failover median (ms) | max (ms) | under 100 ms, of each 1,000 | extra elections during a failover, of each 1,000 |
+|---|---|---|---|---|
+| before, `0e0aaa3` | 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |
+| SDK retry without the ladder, `fe81f94` | 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |
+| plus pre-vote yield and an 85 ms maximum, `45c320a` | 65.8 to 67.0 | 95.2 to 145.9 | 998 to 1,000 | none |
+| plus election tracing, `48ec449` | 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |
+
+No run lost an acknowledged order or accepted one twice. The last row's runs
+record, per kill, what each surviving replica did (`kill_detail`). In the 2,986 kills
+where neither survivor's loop ran late, every failover was under 100 ms (the
+slowest 96.6 ms). The 5 kills in which a survivor's loop fell 6 or more ticks
+(30 ms) behind were all over 100 ms, up to 322.6 ms; the sixth slow one, at
+100.2 ms, had a pre-vote refused because the other survivor still counted the old
+leader alive. The stalls are most likely the runner's: three replicas, the
+client and the checker share 4 cores. After a stall the adaptive timeout
+stretches the election timeout on purpose, so that a follower that was
+descheduled does not depose a live leader; removing it would trade this tail
+for false elections.
+
 Two earlier 1,000-kill attempts did not finish, and both used an order flow with
 a harness bug: it took both the symbol and the side from the same counter, so one
 symbol only ever got buys and the other only sells, nothing crossed, and every
@@ -463,6 +503,26 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   copy and pre-trade risk limits exist (see the sections above); the server snapshots its book and drops replaced log segments, risk limits are per process
   rather than per account over the wire, and a non-replicated pod restart starts
   with an empty book.
+- Raft runs with fsync off unless `--raft-fsync`. With it off, a replica's log
+  reaches the OS page cache but not the disk before the replica acknowledges, so
+  a machine crash or power loss (not a process kill: the page cache survives
+  that) can lose entries it acknowledged, and on restart it can still vote. A
+  committed entry can then be lost. The 1,000-kill runs (the one in this README
+  and the `kills1000` runs on Actions) had fsync off; the 50-kill runs had it on. The `chaos48`
+  fault-injection soak (10 segments of 4.8 h on separate 3-replica runners,
+  not one 48-hour cluster) is configured with fsync on; its runs are in the
+  soak table above. Its first run, on an older commit
+  before the order id history, found 1 duplicate accept in segment 8 over
+  48 hours of summed load. The run did not record that order's id, so the
+  cause is inferred from the code history, not observed: most likely a
+  retried order whose first copy had already filled, which current code
+  rejects (`test_duplicate_resend.py`). The run on `0e0aaa3`, with the order
+  id history, passed: 0 acknowledged orders lost and 0 accepted twice over
+  48.02 hours of faults.
+- Failover is not under 100 ms every time. On Actions the current code put
+  2,994 of 3,000 kills under 100 ms; each of the others coincided with a
+  stall in a surviving replica's loop or a refused pre-vote (see Failover
+  tail). All of those runs had fsync off.
 - Duplicate protection covers retries that arrive within the retry window (6 s,
   sized for 2,000 New/s per symbol). A New re-sent later than that, or after a
   flood beyond the declared rate, can be accepted as a new order.
@@ -473,6 +533,23 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   preemption, and all numbers carry the load average at the time of the run.
 - `steady_clock` on Apple Silicon ticks every 41 ns (24 MHz), so the in-process
   p50 of 42 ns is one clock tick and cannot be resolved below it.
+
+## History: the first targets
+
+Quarter 1 (Dec 2026 to Feb 2027) targets, on one Apple M4 shard:
+
+| Metric | Target |
+|---|---|
+| In-process throughput | 1M orders/s |
+| In-process latency | median < 1 µs, p99 < 10 µs |
+| gRPC end to end, 3 shards | p99 < 1 ms at 50k orders/s per shard |
+| Replay | byte-identical trade log |
+| 24-hour soak | zero dropped or duplicated orders |
+| Pod kill | recovers under 5 s |
+
+The plan the project started from, kept for the record: the measured numbers
+are in [Results](#results).
+
 
 ## License
 

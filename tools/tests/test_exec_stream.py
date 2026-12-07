@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import queue
-import socket
 import subprocess
 import threading
 import time
@@ -15,6 +14,7 @@ from pathlib import Path
 
 import grpc
 import pytest
+from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
@@ -27,12 +27,6 @@ pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not fou
 
 ACCEPTED, REJECTED, TRADE, CANCELLED, REPLACED, STATUS = 0, 1, 2, 3, 4, 5
 RESTING, DONE, FENCED = 0, 1, 2
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 @pytest.fixture(scope="module")

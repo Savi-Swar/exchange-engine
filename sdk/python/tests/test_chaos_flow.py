@@ -198,3 +198,39 @@ def test_run_refuses_a_timeout_outside_the_window_before_starting_replicas(tmp_p
     with pytest.raises(SystemExit, match="retry window"):
         run_once(tmp_path)
     assert groups == [] and timeouts == []
+
+
+def test_the_recorded_election_timeout_is_rafts_default():
+    from exchange_sdk.chaos import ELECTION_TIMEOUT_TICKS
+
+    raft_h = Path(__file__).resolve().parents[3] / "src" / "raft" / "raft.h"
+    text = raft_h.read_text()
+    lo = int(re.search(r"election_timeout_min = (\d+);", text).group(1))
+    hi = int(re.search(r"election_timeout_max = (\d+);", text).group(1))
+    assert (lo, hi) == ELECTION_TIMEOUT_TICKS
+
+
+def test_an_election_trace_is_the_change_in_a_survivors_counters():
+    from exchange_sdk.chaos import election_counters, election_trace
+
+    def info(rounds, refused, dropped, eff, fired):
+        return SimpleNamespace(
+            pre_vote_rounds=rounds,
+            pre_votes_refused_leader_alive=refused,
+            dropped_ticks=dropped,
+            effective_timeout_ticks=eff,
+            last_fired_timeout_ticks=fired,
+        )
+
+    before = election_counters(info(10, 3, 7, 17, 15))
+    after = election_counters(info(12, 4, 11, 20, 28))
+    assert election_trace(before, after) == {
+        "pre_vote_rounds": 2,
+        "refused_leader_alive": 1,
+        "dropped_ticks": 4,
+        "timeout_ticks_at_kill": 17,
+        "fired_timeout_ticks": 28,
+    }
+    assert election_counters(None) is None
+    assert election_trace(before, None) is None
+    assert election_trace(None, after) is None
