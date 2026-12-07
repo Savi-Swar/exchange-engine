@@ -490,6 +490,11 @@ class Service final : public xv1::Exchange::Service {
       r->set_snapshots_installed(host_->snapshots_installed());
       r->set_snapshot_max_us(host_->snapshot_max_us());
       r->set_snapshot_bytes(host_->snapshot_bytes());
+      r->set_pre_vote_rounds(host_->pre_vote_rounds());
+      r->set_pre_votes_refused_leader_alive(host_->pre_votes_refused_leader_alive());
+      r->set_last_fired_timeout_ticks(host_->last_fired_timeout());
+      r->set_effective_timeout_ticks(host_->effective_timeout());
+      r->set_dropped_ticks(host_->dropped_ticks());
     } else {
       r->set_role("standalone");
     }
