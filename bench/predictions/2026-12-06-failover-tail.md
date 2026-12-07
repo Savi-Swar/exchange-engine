@@ -182,8 +182,8 @@ a pre-vote refused because the other survivor still counted the old leader
 alive, and then a second round. 320 kills had such a refusal; their median
 was 71.8 ms, so the refusal usually costs a few ms, not a timeout.
 
-So the remaining tail on these runners is loop stalls: three replicas, the
-client and the checker share 4 cores. The adaptive timeout stretches after a
+So the remaining tail on these runners is loop stalls, most likely from
+contention: three replicas, the client and the checker share 4 cores. The adaptive timeout stretches after a
 stall by design (a descheduled follower must not depose a live leader), so
 the code cannot remove this tail without bringing back false elections.
 Every failover under 100 ms is met whenever no replica stalls, and is not

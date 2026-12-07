@@ -398,7 +398,9 @@ records both.
 Three changes shortened the tail on GitHub's runners, each predicted before it
 ran (`bench/predictions/2026-12-06-failover-tail.md`; DESIGN.md, "Failover
 tail"). Every row is 3 runs of 1,000 leader kills with fsync off, one run per
-4-core runner, ranges over the three runs:
+4-core runner, ranges over the three runs. The commits are the runs' heads on
+measurement branches; their Raft and retry code is this repository's at each
+step:
 
 | code | failover median (ms) | max (ms) | under 100 ms, of each 1,000 | extra elections, of each 1,000 |
 |---|---|---|---|---|
@@ -407,13 +409,13 @@ tail"). Every row is 3 runs of 1,000 leader kills with fsync off, one run per
 | plus pre-vote yield and an 85 ms maximum, `45c320a` | 65.8 to 67.0 | 95.2 to 145.9 | 998 to 1,000 | none |
 | plus election tracing, `48ec449` | 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |
 
-No run lost an acknowledged order or accepted one twice. The last row records,
-per kill, what each surviving replica did (`kill_detail`). In the 2,986 kills
+No run lost an acknowledged order or accepted one twice. The last row's runs
+record, per kill, what each surviving replica did (`kill_detail`). In the 2,986 kills
 where neither survivor's loop ran late, every failover was under 100 ms (the
 slowest 96.6 ms). The 5 kills in which a survivor's loop fell 6 or more ticks
-(30 ms) behind were all over 100 ms, up to 322.6 ms; the sixth, at 100.2 ms,
-had a pre-vote refused because the other survivor still counted the old
-leader alive. The stalls come from the runner, where three replicas, the
+(30 ms) behind were all over 100 ms, up to 322.6 ms; the sixth slow one, at
+100.2 ms, had a pre-vote refused because the other survivor still counted the old
+leader alive. The stalls are most likely the runner's: three replicas, the
 client and the checker share 4 cores. After a stall the adaptive timeout
 stretches the election timeout on purpose, so that a follower that was
 descheduled does not depose a live leader; removing it would trade this tail

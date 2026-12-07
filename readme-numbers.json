@@ -769,13 +769,13 @@
    "path": "by_late_ticks.6_or_more.kills"
   },
   {
-   "context": "were all over 100 ms, up to 322.6 ms; the sixth, at 100.2 ms",
+   "context": "were all over 100 ms, up to 322.6 ms; the sixth slow one, at 100.2 ms",
    "number": "322.6",
    "file": "bench/results/soaks-kills1000-47753044131.json",
    "path": "by_late_ticks.6_or_more.failover_max_ms"
   },
   {
-   "context": "were all over 100 ms, up to 322.6 ms; the sixth, at 100.2 ms",
+   "context": "were all over 100 ms, up to 322.6 ms; the sixth slow one, at 100.2 ms",
    "number": "100.2",
    "file": "bench/results/soaks-kills1000-47753044131.json",
    "path": "with_a_refusal_because_the_leader_counted_alive.failover_max_ms"
