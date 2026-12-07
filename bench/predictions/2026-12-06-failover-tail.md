@@ -89,3 +89,25 @@ Prediction for 3 x 1,000 kills on Actions with stages 1 and 2:
   stalls a replica's loop stretches its timeout (the adaptive timeout), and
   the simulator has no stalls. Any failover over 100 ms will be traced to its
   cause in the result.
+
+## Stage 1 result (Actions run 47704141903, commit fe81f94, fsync off)
+
+Results: `bench/results/soaks-kills1000-47704141903.json` and its three run
+files, rebuilt from the job logs.
+
+| run | failover p50 / p90 / p99 / max (ms) | under 100 ms | extra elections |
+|---|---|---|---|
+| 0 | 71.3 / 93.9 / 143.3 / 271.7 | 942 | 23 |
+| 1 | 70.4 / 94.0 / 110.5 / 194.0 | 953 | 8 |
+| 2 | 72.1 / 95.6 / 125.6 / 200.9 | 944 | 10 (+2 between kills) |
+
+0 acknowledged orders lost and 0 accepted twice in all three runs.
+
+Against the prediction: p50 (66 to 72) met, with run 2 at 72.1 just over;
+p90 (88 to 96) met; p99 over 100 and max over 150 met, as predicted. Under
+100 ms was **missed**: 942 to 953, not 960 to 990. The retry ladder is gone
+(no clusters at 62, 79, 97, 118 ms), but 113 of the 161 remaining misses sit at
+100 to 110 ms, single elections that drew a timeout near the 100 ms
+maximum. The prediction counted on the SDK alone to move those under 100;
+it cannot, since the leader does not exist yet. That is what the 85 ms
+maximum in stage 2 is for.

@@ -1,0 +1,4188 @@
+{
+ "_source": "rebuilt from the job log of Actions run 47704141903, job 146254732518 (kills (0)): the result the chaos tool printed; the workflow adds the commit after printing, so it is set here from the run's head",
+ "run_id": 47704141903,
+ "commit": "fe81f94a871c427c5fc1893de2fb1057cc587145",
+ "utc": "2026-12-06T22:02:23+00:00",
+ "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+ "load_avg_1m_before": 1.2,
+ "load_avg_1m_after": 2.1,
+ "machine_before": {
+  "load_avg": [
+   1.16,
+   0.43,
+   0.16
+  ],
+  "heavy_processes": []
+ },
+ "machine_after": {
+  "load_avg": [
+   2.07,
+   2.54,
+   2.36
+  ],
+  "heavy_processes": []
+ },
+ "wall_s": 1976.7,
+ "replicas": 3,
+ "kills": [
+  [
+   1.149,
+   "kill 0 of replica 2 (failover 65.4 ms)"
+  ],
+  [
+   3.079,
+   "kill 1 of replica 1 (failover 77.2 ms)"
+  ],
+  [
+   5.097,
+   "kill 2 of replica 2 (failover 73.7 ms)"
+  ],
+  [
+   7.056,
+   "kill 3 of replica 1 (failover 97.3 ms)"
+  ],
+  [
+   8.977,
+   "kill 4 of replica 2 (failover 139.7 ms)"
+  ],
+  [
+   11.03,
+   "kill 5 of replica 1 (failover 60.3 ms)"
+  ],
+  [
+   12.836,
+   "kill 6 of replica 2 (failover 87.9 ms)"
+  ],
+  [
+   14.621,
+   "kill 7 of replica 0 (failover 86.6 ms)"
+  ],
+  [
+   16.394,
+   "kill 8 of replica 1 (failover 61.9 ms)"
+  ],
+  [
+   18.411,
+   "kill 9 of replica 2 (failover 62.8 ms)"
+  ],
+  [
+   20.178,
+   "kill 10 of replica 0 (failover 59.2 ms)"
+  ],
+  [
+   22.156,
+   "kill 11 of replica 2 (failover 57.8 ms)"
+  ],
+  [
+   24.148,
+   "kill 12 of replica 1 (failover 71.3 ms)"
+  ],
+  [
+   26.112,
+   "kill 13 of replica 2 (failover 66.2 ms)"
+  ],
+  [
+   28.083,
+   "kill 14 of replica 1 (failover 50.9 ms)"
+  ],
+  [
+   29.938,
+   "kill 15 of replica 0 (failover 62.3 ms)"
+  ],
+  [
+   31.916,
+   "kill 16 of replica 1 (failover 72.9 ms)"
+  ],
+  [
+   33.856,
+   "kill 17 of replica 0 (failover 102.8 ms)"
+  ],
+  [
+   35.9,
+   "kill 18 of replica 2 (failover 65.8 ms)"
+  ],
+  [
+   37.923,
+   "kill 19 of replica 1 (failover 78.7 ms)"
+  ],
+  [
+   39.854,
+   "kill 20 of replica 2 (failover 108.5 ms)"
+  ],
+  [
+   41.851,
+   "kill 21 of replica 0 (failover 110.1 ms)"
+  ],
+  [
+   43.737,
+   "kill 22 of replica 1 (failover 63.3 ms)"
+  ],
+  [
+   45.815,
+   "kill 23 of replica 2 (failover 92.6 ms)"
+  ],
+  [
+   47.674,
+   "kill 24 of replica 1 (failover 98.8 ms)"
+  ],
+  [
+   49.716,
+   "kill 25 of replica 2 (failover 80.1 ms)"
+  ],
+  [
+   51.713,
+   "kill 26 of replica 0 (failover 77.7 ms)"
+  ],
+  [
+   53.65,
+   "kill 27 of replica 1 (failover 48.4 ms)"
+  ],
+  [
+   55.694,
+   "kill 28 of replica 2 (failover 58.3 ms)"
+  ],
+  [
+   57.733,
+   "kill 29 of replica 1 (failover 56.0 ms)"
+  ],
+  [
+   59.791,
+   "kill 30 of replica 2 (failover 59.5 ms)"
+  ],
+  [
+   61.799,
+   "kill 31 of replica 1 (failover 143.1 ms)"
+  ],
+  [
+   63.922,
+   "kill 32 of replica 0 (failover 54.9 ms)"
+  ],
+  [
+   65.988,
+   "kill 33 of replica 1 (failover 103.2 ms)"
+  ],
+  [
+   68.055,
+   "kill 34 of replica 0 (failover 59.3 ms)"
+  ],
+  [
+   70.07,
+   "kill 35 of replica 2 (failover 59.3 ms)"
+  ],
+  [
+   71.995,
+   "kill 36 of replica 1 (failover 58.8 ms)"
+  ],
+  [
+   73.987,
+   "kill 37 of replica 0 (failover 66.8 ms)"
+  ],
+  [
+   75.773,
+   "kill 38 of replica 2 (failover 71.4 ms)"
+  ],
+  [
+   77.573,
+   "kill 39 of replica 0 (failover 73.8 ms)"
+  ],
+  [
+   79.518,
+   "kill 40 of replica 2 (failover 91.5 ms)"
+  ],
+  [
+   81.623,
+   "kill 41 of replica 1 (failover 74.7 ms)"
+  ],
+  [
+   83.516,
+   "kill 42 of replica 0 (failover 78.3 ms)"
+  ],
+  [
+   85.545,
+   "kill 43 of replica 1 (failover 99.1 ms)"
+  ],
+  [
+   87.51,
+   "kill 44 of replica 2 (failover 58.3 ms)"
+  ],
+  [
+   89.272,
+   "kill 45 of replica 1 (failover 86.4 ms)"
+  ],
+  [
+   91.255,
+   "kill 46 of replica 2 (failover 60.8 ms)"
+  ],
+  [
+   93.021,
+   "kill 47 of replica 0 (failover 73.0 ms)"
+  ],
+  [
+   95.018,
+   "kill 48 of replica 2 (failover 69.8 ms)"
+  ],
+  [
+   96.964,
+   "kill 49 of replica 0 (failover 108.0 ms)"
+  ],
+  [
+   99.097,
+   "kill 50 of replica 1 (failover 51.4 ms)"
+  ],
+  [
+   101.013,
+   "kill 51 of replica 0 (failover 68.9 ms)"
+  ],
+  [
+   103.023,
+   "kill 52 of replica 1 (failover 73.9 ms)"
+  ],
+  [
+   105.045,
+   "kill 53 of replica 0 (failover 92.0 ms)"
+  ],
+  [
+   107.021,
+   "kill 54 of replica 2 (failover 58.3 ms)"
+  ],
+  [
+   109.108,
+   "kill 55 of replica 1 (failover 66.1 ms)"
+  ],
+  [
+   110.857,
+   "kill 56 of replica 0 (failover 62.2 ms)"
+  ],
+  [
+   112.937,
+   "kill 57 of replica 1 (failover 61.8 ms)"
+  ],
+  [
+   115.011,
+   "kill 58 of replica 2 (failover 69.6 ms)"
+  ],
+  [
+   117.006,
+   "kill 59 of replica 0 (failover 87.6 ms)"
+  ],
+  [
+   119.029,
+   "kill 60 of replica 1 (failover 57.7 ms)"
+  ],
+  [
+   120.955,
+   "kill 61 of replica 0 (failover 74.0 ms)"
+  ],
+  [
+   122.908,
+   "kill 62 of replica 2 (failover 61.5 ms)"
+  ],
+  [
+   124.859,
+   "kill 63 of replica 0 (failover 79.2 ms)"
+  ],
+  [
+   126.833,
+   "kill 64 of replica 1 (failover 67.9 ms)"
+  ],
+  [
+   128.911,
+   "kill 65 of replica 2 (failover 92.9 ms)"
+  ],
+  [
+   131.018,
+   "kill 66 of replica 1 (failover 54.9 ms)"
+  ],
+  [
+   132.937,
+   "kill 67 of replica 2 (failover 74.7 ms)"
+  ],
+  [
+   134.924,
+   "kill 68 of replica 1 (failover 74.1 ms)"
+  ],
+  [
+   136.714,
+   "kill 69 of replica 0 (failover 83.7 ms)"
+  ],
+  [
+   138.825,
+   "kill 70 of replica 2 (failover 70.0 ms)"
+  ],
+  [
+   140.885,
+   "kill 71 of replica 0 (failover 70.8 ms)"
+  ],
+  [
+   142.723,
+   "kill 72 of replica 1 (failover 52.1 ms)"
+  ],
+  [
+   144.665,
+   "kill 73 of replica 0 (failover 92.9 ms)"
+  ],
+  [
+   146.706,
+   "kill 74 of replica 2 (failover 59.1 ms)"
+  ],
+  [
+   148.708,
+   "kill 75 of replica 1 (failover 74.8 ms)"
+  ],
+  [
+   150.506,
+   "kill 76 of replica 0 (failover 69.5 ms)"
+  ],
+  [
+   152.247,
+   "kill 77 of replica 1 (failover 72.3 ms)"
+  ],
+  [
+   154.164,
+   "kill 78 of replica 0 (failover 69.5 ms)"
+  ],
+  [
+   155.879,
+   "kill 79 of replica 1 (failover 68.2 ms)"
+  ],
+  [
+   157.908,
+   "kill 80 of replica 2 (failover 65.8 ms)"
+  ],
+  [
+   159.829,
+   "kill 81 of replica 1 (failover 87.2 ms)"
+  ],
+  [
+   161.553,
+   "kill 82 of replica 2 (failover 73.1 ms)"
+  ],
+  [
+   163.518,
+   "kill 83 of replica 1 (failover 82.2 ms)"
+  ],
+  [
+   165.258,
+   "kill 84 of replica 0 (failover 62.4 ms)"
+  ],
+  [
+   167.292,
+   "kill 85 of replica 1 (failover 78.0 ms)"
+  ],
+  [
+   169.18,
+   "kill 86 of replica 2 (failover 55.2 ms)"
+  ],
+  [
+   171.185,
+   "kill 87 of replica 0 (failover 87.0 ms)"
+  ],
+  [
+   173.134,
+   "kill 88 of replica 1 (failover 77.7 ms)"
+  ],
+  [
+   175.159,
+   "kill 89 of replica 2 (failover 52.5 ms)"
+  ],
+  [
+   177.142,
+   "kill 90 of replica 1 (failover 58.5 ms)"
+  ],
+  [
+   179.153,
+   "kill 91 of replica 0 (failover 83.2 ms)"
+  ],
+  [
+   181.087,
+   "kill 92 of replica 2 (failover 103.8 ms)"
+  ],
+  [
+   183.191,
+   "kill 93 of replica 1 (failover 73.3 ms)"
+  ],
+  [
+   185.202,
+   "kill 94 of replica 0 (failover 102.7 ms)"
+  ],
+  [
+   187.199,
+   "kill 95 of replica 2 (failover 70.7 ms)"
+  ],
+  [
+   189.016,
+   "kill 96 of replica 0 (failover 63.3 ms)"
+  ],
+  [
+   190.78,
+   "kill 97 of replica 1 (failover 60.7 ms)"
+  ],
+  [
+   192.81,
+   "kill 98 of replica 2 (failover 64.1 ms)"
+  ],
+  [
+   194.786,
+   "kill 99 of replica 0 (failover 93.5 ms)"
+  ],
+  [
+   196.816,
+   "kill 100 of replica 2 (failover 74.8 ms)"
+  ],
+  [
+   198.924,
+   "kill 101 of replica 1 (failover 66.4 ms)"
+  ],
+  [
+   200.97,
+   "kill 102 of replica 0 (failover 70.6 ms)"
+  ],
+  [
+   203.037,
+   "kill 103 of replica 1 (failover 70.2 ms)"
+  ],
+  [
+   205.068,
+   "kill 104 of replica 2 (failover 143.3 ms)"
+  ],
+  [
+   207.245,
+   "kill 105 of replica 1 (failover 75.6 ms)"
+  ],
+  [
+   209.321,
+   "kill 106 of replica 0 (failover 92.9 ms)"
+  ],
+  [
+   211.451,
+   "kill 107 of replica 2 (failover 82.6 ms)"
+  ],
+  [
+   213.513,
+   "kill 108 of replica 1 (failover 94.2 ms)"
+  ],
+  [
+   215.428,
+   "kill 109 of replica 0 (failover 63.2 ms)"
+  ],
+  [
+   217.556,
+   "kill 110 of replica 1 (failover 78.3 ms)"
+  ],
+  [
+   219.69,
+   "kill 111 of replica 2 (failover 71.1 ms)"
+  ],
+  [
+   221.68,
+   "kill 112 of replica 0 (failover 63.2 ms)"
+  ],
+  [
+   223.64,
+   "kill 113 of replica 1 (failover 58.8 ms)"
+  ],
+  [
+   225.358,
+   "kill 114 of replica 0 (failover 91.5 ms)"
+  ],
+  [
+   227.126,
+   "kill 115 of replica 2 (failover 88.3 ms)"
+  ],
+  [
+   229.076,
+   "kill 116 of replica 0 (failover 73.5 ms)"
+  ],
+  [
+   230.826,
+   "kill 117 of replica 2 (failover 65.6 ms)"
+  ],
+  [
+   232.82,
+   "kill 118 of replica 1 (failover 78.4 ms)"
+  ],
+  [
+   234.907,
+   "kill 119 of replica 2 (failover 62.6 ms)"
+  ],
+  [
+   236.962,
+   "kill 120 of replica 0 (failover 73.3 ms)"
+  ],
+  [
+   239.043,
+   "kill 121 of replica 2 (failover 70.1 ms)"
+  ],
+  [
+   241.038,
+   "kill 122 of replica 0 (failover 81.8 ms)"
+  ],
+  [
+   243.162,
+   "kill 123 of replica 2 (failover 129.1 ms)"
+  ],
+  [
+   245.067,
+   "kill 124 of replica 1 (failover 78.3 ms)"
+  ],
+  [
+   247.014,
+   "kill 125 of replica 2 (failover 73.7 ms)"
+  ],
+  [
+   248.819,
+   "kill 126 of replica 1 (failover 61.1 ms)"
+  ],
+  [
+   250.778,
+   "kill 127 of replica 2 (failover 70.9 ms)"
+  ],
+  [
+   252.785,
+   "kill 128 of replica 0 (failover 58.7 ms)"
+  ],
+  [
+   254.547,
+   "kill 129 of replica 2 (failover 61.9 ms)"
+  ],
+  [
+   256.449,
+   "kill 130 of replica 0 (failover 82.6 ms)"
+  ],
+  [
+   258.457,
+   "kill 131 of replica 2 (failover 88.7 ms)"
+  ],
+  [
+   260.466,
+   "kill 132 of replica 0 (failover 91.6 ms)"
+  ],
+  [
+   262.48,
+   "kill 133 of replica 2 (failover 63.0 ms)"
+  ],
+  [
+   264.572,
+   "kill 134 of replica 0 (failover 57.6 ms)"
+  ],
+  [
+   266.457,
+   "kill 135 of replica 1 (failover 59.2 ms)"
+  ],
+  [
+   268.552,
+   "kill 136 of replica 0 (failover 73.8 ms)"
+  ],
+  [
+   270.582,
+   "kill 137 of replica 2 (failover 78.8 ms)"
+  ],
+  [
+   272.688,
+   "kill 138 of replica 0 (failover 74.4 ms)"
+  ],
+  [
+   274.626,
+   "kill 139 of replica 2 (failover 79.2 ms)"
+  ],
+  [
+   276.516,
+   "kill 140 of replica 0 (failover 74.4 ms)"
+  ],
+  [
+   278.364,
+   "kill 141 of replica 2 (failover 84.5 ms)"
+  ],
+  [
+   280.363,
+   "kill 142 of replica 1 (failover 74.2 ms)"
+  ],
+  [
+   282.415,
+   "kill 143 of replica 0 (failover 56.0 ms)"
+  ],
+  [
+   284.451,
+   "kill 144 of replica 1 (failover 62.2 ms)"
+  ],
+  [
+   286.471,
+   "kill 145 of replica 2 (failover 55.1 ms)"
+  ],
+  [
+   288.512,
+   "kill 146 of replica 0 (failover 93.1 ms)"
+  ],
+  [
+   290.685,
+   "kill 147 of replica 2 (failover 56.1 ms)"
+  ],
+  [
+   292.67,
+   "kill 148 of replica 0 (failover 52.4 ms)"
+  ],
+  [
+   294.679,
+   "kill 149 of replica 2 (failover 66.4 ms)"
+  ],
+  [
+   296.421,
+   "kill 150 of replica 1 (failover 87.4 ms)"
+  ],
+  [
+   298.141,
+   "kill 151 of replica 2 (failover 82.5 ms)"
+  ],
+  [
+   300.114,
+   "kill 152 of replica 1 (failover 55.1 ms)"
+  ],
+  [
+   302.149,
+   "kill 153 of replica 2 (failover 102.2 ms)"
+  ],
+  [
+   304.226,
+   "kill 154 of replica 1 (failover 73.4 ms)"
+  ],
+  [
+   306.236,
+   "kill 155 of replica 0 (failover 71.1 ms)"
+  ],
+  [
+   308.211,
+   "kill 156 of replica 1 (failover 81.7 ms)"
+  ],
+  [
+   310.29,
+   "kill 157 of replica 0 (failover 51.9 ms)"
+  ],
+  [
+   312.27,
+   "kill 158 of replica 2 (failover 69.6 ms)"
+  ],
+  [
+   314.047,
+   "kill 159 of replica 0 (failover 82.7 ms)"
+  ],
+  [
+   316.111,
+   "kill 160 of replica 2 (failover 70.6 ms)"
+  ],
+  [
+   318.127,
+   "kill 161 of replica 0 (failover 58.3 ms)"
+  ],
+  [
+   320.147,
+   "kill 162 of replica 2 (failover 61.8 ms)"
+  ],
+  [
+   322.186,
+   "kill 163 of replica 0 (failover 78.5 ms)"
+  ],
+  [
+   324.15,
+   "kill 164 of replica 1 (failover 57.6 ms)"
+  ],
+  [
+   326.236,
+   "kill 165 of replica 0 (failover 55.1 ms)"
+  ],
+  [
+   328.243,
+   "kill 166 of replica 1 (failover 61.8 ms)"
+  ],
+  [
+   330.187,
+   "kill 167 of replica 2 (failover 58.8 ms)"
+  ],
+  [
+   332.099,
+   "kill 168 of replica 1 (failover 62.3 ms)"
+  ],
+  [
+   333.9,
+   "kill 169 of replica 2 (failover 58.7 ms)"
+  ],
+  [
+   335.888,
+   "kill 170 of replica 1 (failover 66.3 ms)"
+  ],
+  [
+   337.89,
+   "kill 171 of replica 0 (failover 54.0 ms)"
+  ],
+  [
+   339.902,
+   "kill 172 of replica 1 (failover 86.5 ms)"
+  ],
+  [
+   341.999,
+   "kill 173 of replica 2 (failover 97.3 ms)"
+  ],
+  [
+   344.123,
+   "kill 174 of replica 0 (failover 66.8 ms)"
+  ],
+  [
+   345.914,
+   "kill 175 of replica 2 (failover 57.3 ms)"
+  ],
+  [
+   347.876,
+   "kill 176 of replica 1 (failover 66.2 ms)"
+  ],
+  [
+   349.689,
+   "kill 177 of replica 0 (failover 76.3 ms)"
+  ],
+  [
+   351.604,
+   "kill 178 of replica 2 (failover 79.8 ms)"
+  ],
+  [
+   353.542,
+   "kill 179 of replica 0 (failover 74.8 ms)"
+  ],
+  [
+   355.497,
+   "kill 180 of replica 2 (failover 55.6 ms)"
+  ],
+  [
+   357.331,
+   "kill 181 of replica 0 (failover 65.0 ms)"
+  ],
+  [
+   359.336,
+   "kill 182 of replica 2 (failover 98.1 ms)"
+  ],
+  [
+   361.372,
+   "kill 183 of replica 0 (failover 59.0 ms)"
+  ],
+  [
+   363.369,
+   "kill 184 of replica 2 (failover 55.3 ms)"
+  ],
+  [
+   365.426,
+   "kill 185 of replica 0 (failover 74.6 ms)"
+  ],
+  [
+   367.407,
+   "kill 186 of replica 2 (failover 55.7 ms)"
+  ],
+  [
+   369.451,
+   "kill 187 of replica 0 (failover 116.3 ms)"
+  ],
+  [
+   371.475,
+   "kill 188 of replica 2 (failover 87.1 ms)"
+  ],
+  [
+   373.439,
+   "kill 189 of replica 0 (failover 133.9 ms)"
+  ],
+  [
+   375.592,
+   "kill 190 of replica 1 (failover 69.8 ms)"
+  ],
+  [
+   377.279,
+   "kill 191 of replica 2 (failover 78.1 ms)"
+  ],
+  [
+   379.012,
+   "kill 192 of replica 0 (failover 61.9 ms)"
+  ],
+  [
+   381.041,
+   "kill 193 of replica 1 (failover 87.0 ms)"
+  ],
+  [
+   383.105,
+   "kill 194 of replica 2 (failover 57.3 ms)"
+  ],
+  [
+   385.205,
+   "kill 195 of replica 1 (failover 82.7 ms)"
+  ],
+  [
+   386.996,
+   "kill 196 of replica 0 (failover 81.6 ms)"
+  ],
+  [
+   388.993,
+   "kill 197 of replica 2 (failover 88.0 ms)"
+  ],
+  [
+   390.969,
+   "kill 198 of replica 0 (failover 69.5 ms)"
+  ],
+  [
+   392.929,
+   "kill 199 of replica 1 (failover 65.7 ms)"
+  ],
+  [
+   394.913,
+   "kill 200 of replica 0 (failover 65.7 ms)"
+  ],
+  [
+   396.924,
+   "kill 201 of replica 2 (failover 69.9 ms)"
+  ],
+  [
+   398.894,
+   "kill 202 of replica 0 (failover 77.5 ms)"
+  ],
+  [
+   400.712,
+   "kill 203 of replica 1 (failover 91.8 ms)"
+  ],
+  [
+   402.8,
+   "kill 204 of replica 0 (failover 61.8 ms)"
+  ],
+  [
+   404.772,
+   "kill 205 of replica 1 (failover 67.2 ms)"
+  ],
+  [
+   406.733,
+   "kill 206 of replica 0 (failover 91.6 ms)"
+  ],
+  [
+   408.708,
+   "kill 207 of replica 2 (failover 55.4 ms)"
+  ],
+  [
+   410.659,
+   "kill 208 of replica 0 (failover 83.3 ms)"
+  ],
+  [
+   412.691,
+   "kill 209 of replica 2 (failover 51.5 ms)"
+  ],
+  [
+   414.728,
+   "kill 210 of replica 1 (failover 83.7 ms)"
+  ],
+  [
+   416.817,
+   "kill 211 of replica 0 (failover 102.8 ms)"
+  ],
+  [
+   418.628,
+   "kill 212 of replica 2 (failover 62.0 ms)"
+  ],
+  [
+   420.633,
+   "kill 213 of replica 0 (failover 69.2 ms)"
+  ],
+  [
+   422.592,
+   "kill 214 of replica 1 (failover 58.0 ms)"
+  ],
+  [
+   424.689,
+   "kill 215 of replica 0 (failover 61.7 ms)"
+  ],
+  [
+   426.68,
+   "kill 216 of replica 1 (failover 63.0 ms)"
+  ],
+  [
+   428.698,
+   "kill 217 of replica 2 (failover 85.6 ms)"
+  ],
+  [
+   430.785,
+   "kill 218 of replica 1 (failover 77.9 ms)"
+  ],
+  [
+   432.796,
+   "kill 219 of replica 2 (failover 87.7 ms)"
+  ],
+  [
+   434.823,
+   "kill 220 of replica 0 (failover 62.9 ms)"
+  ],
+  [
+   436.756,
+   "kill 221 of replica 1 (failover 78.9 ms)"
+  ],
+  [
+   438.787,
+   "kill 222 of replica 2 (failover 65.3 ms)"
+  ],
+  [
+   440.702,
+   "kill 223 of replica 1 (failover 88.0 ms)"
+  ],
+  [
+   442.487,
+   "kill 224 of replica 2 (failover 55.1 ms)"
+  ],
+  [
+   444.156,
+   "kill 225 of replica 0 (failover 58.0 ms)"
+  ],
+  [
+   446.078,
+   "kill 226 of replica 2 (failover 91.8 ms)"
+  ],
+  [
+   447.894,
+   "kill 227 of replica 1 (failover 56.1 ms)"
+  ],
+  [
+   449.782,
+   "kill 228 of replica 0 (failover 65.5 ms)"
+  ],
+  [
+   451.724,
+   "kill 229 of replica 2 (failover 73.4 ms)"
+  ],
+  [
+   453.654,
+   "kill 230 of replica 1 (failover 60.4 ms)"
+  ],
+  [
+   455.7,
+   "kill 231 of replica 2 (failover 191.7 ms)"
+  ],
+  [
+   457.921,
+   "kill 232 of replica 1 (failover 58.0 ms)"
+  ],
+  [
+   459.867,
+   "kill 233 of replica 0 (failover 57.5 ms)"
+  ],
+  [
+   461.807,
+   "kill 234 of replica 2 (failover 74.2 ms)"
+  ],
+  [
+   463.748,
+   "kill 235 of replica 1 (failover 65.7 ms)"
+  ],
+  [
+   465.823,
+   "kill 236 of replica 0 (failover 87.2 ms)"
+  ],
+  [
+   467.819,
+   "kill 237 of replica 1 (failover 87.9 ms)"
+  ],
+  [
+   469.642,
+   "kill 238 of replica 2 (failover 62.7 ms)"
+  ],
+  [
+   471.562,
+   "kill 239 of replica 0 (failover 72.5 ms)"
+  ],
+  [
+   473.602,
+   "kill 240 of replica 2 (failover 59.1 ms)"
+  ],
+  [
+   475.671,
+   "kill 241 of replica 1 (failover 58.2 ms)"
+  ],
+  [
+   477.696,
+   "kill 242 of replica 0 (failover 66.1 ms)"
+  ],
+  [
+   479.773,
+   "kill 243 of replica 2 (failover 55.4 ms)"
+  ],
+  [
+   481.771,
+   "kill 244 of replica 0 (failover 53.8 ms)"
+  ],
+  [
+   483.56,
+   "kill 245 of replica 1 (failover 92.4 ms)"
+  ],
+  [
+   485.645,
+   "kill 246 of replica 0 (failover 93.3 ms)"
+  ],
+  [
+   487.613,
+   "kill 247 of replica 2 (failover 56.1 ms)"
+  ],
+  [
+   489.691,
+   "kill 248 of replica 0 (failover 88.4 ms)"
+  ],
+  [
+   491.558,
+   "kill 249 of replica 1 (failover 65.5 ms)"
+  ],
+  [
+   493.451,
+   "kill 250 of replica 0 (failover 55.4 ms)"
+  ],
+  [
+   495.465,
+   "kill 251 of replica 1 (failover 103.3 ms)"
+  ],
+  [
+   497.603,
+   "kill 252 of replica 0 (failover 77.9 ms)"
+  ],
+  [
+   499.595,
+   "kill 253 of replica 1 (failover 62.5 ms)"
+  ],
+  [
+   501.699,
+   "kill 254 of replica 2 (failover 74.6 ms)"
+  ],
+  [
+   503.749,
+   "kill 255 of replica 1 (failover 79.7 ms)"
+  ],
+  [
+   505.689,
+   "kill 256 of replica 2 (failover 62.1 ms)"
+  ],
+  [
+   507.774,
+   "kill 257 of replica 0 (failover 78.7 ms)"
+  ],
+  [
+   509.747,
+   "kill 258 of replica 1 (failover 83.5 ms)"
+  ],
+  [
+   511.8,
+   "kill 259 of replica 0 (failover 271.7 ms)"
+  ],
+  [
+   514.041,
+   "kill 260 of replica 1 (failover 110.5 ms)"
+  ],
+  [
+   515.968,
+   "kill 261 of replica 2 (failover 67.4 ms)"
+  ],
+  [
+   517.938,
+   "kill 262 of replica 1 (failover 72.6 ms)"
+  ],
+  [
+   519.732,
+   "kill 263 of replica 0 (failover 78.3 ms)"
+  ],
+  [
+   521.559,
+   "kill 264 of replica 1 (failover 77.4 ms)"
+  ],
+  [
+   523.29,
+   "kill 265 of replica 2 (failover 57.4 ms)"
+  ],
+  [
+   525.128,
+   "kill 266 of replica 1 (failover 58.1 ms)"
+  ],
+  [
+   526.858,
+   "kill 267 of replica 0 (failover 77.4 ms)"
+  ],
+  [
+   528.838,
+   "kill 268 of replica 1 (failover 86.8 ms)"
+  ],
+  [
+   530.602,
+   "kill 269 of replica 2 (failover 65.4 ms)"
+  ],
+  [
+   532.518,
+   "kill 270 of replica 1 (failover 65.1 ms)"
+  ],
+  [
+   534.512,
+   "kill 271 of replica 0 (failover 78.9 ms)"
+  ],
+  [
+   536.574,
+   "kill 272 of replica 1 (failover 63.8 ms)"
+  ],
+  [
+   538.674,
+   "kill 273 of replica 0 (failover 74.2 ms)"
+  ],
+  [
+   540.668,
+   "kill 274 of replica 2 (failover 82.2 ms)"
+  ],
+  [
+   542.618,
+   "kill 275 of replica 1 (failover 54.3 ms)"
+  ],
+  [
+   544.526,
+   "kill 276 of replica 2 (failover 62.7 ms)"
+  ],
+  [
+   546.325,
+   "kill 277 of replica 0 (failover 92.0 ms)"
+  ],
+  [
+   548.091,
+   "kill 278 of replica 2 (failover 116.1 ms)"
+  ],
+  [
+   550.059,
+   "kill 279 of replica 1 (failover 58.8 ms)"
+  ],
+  [
+   552.086,
+   "kill 280 of replica 0 (failover 88.0 ms)"
+  ],
+  [
+   554.117,
+   "kill 281 of replica 1 (failover 78.6 ms)"
+  ],
+  [
+   556.164,
+   "kill 282 of replica 2 (failover 103.9 ms)"
+  ],
+  [
+   558.286,
+   "kill 283 of replica 1 (failover 78.5 ms)"
+  ],
+  [
+   560.318,
+   "kill 284 of replica 2 (failover 55.0 ms)"
+  ],
+  [
+   562.297,
+   "kill 285 of replica 0 (failover 97.4 ms)"
+  ],
+  [
+   564.406,
+   "kill 286 of replica 1 (failover 92.5 ms)"
+  ],
+  [
+   566.271,
+   "kill 287 of replica 0 (failover 88.3 ms)"
+  ],
+  [
+   568.281,
+   "kill 288 of replica 1 (failover 55.0 ms)"
+  ],
+  [
+   570.24,
+   "kill 289 of replica 2 (failover 64.8 ms)"
+  ],
+  [
+   572.19,
+   "kill 290 of replica 0 (failover 59.1 ms)"
+  ],
+  [
+   574.195,
+   "kill 291 of replica 2 (failover 65.4 ms)"
+  ],
+  [
+   576.11,
+   "kill 292 of replica 1 (failover 109.8 ms)"
+  ],
+  [
+   578.212,
+   "kill 293 of replica 2 (failover 55.7 ms)"
+  ],
+  [
+   580.189,
+   "kill 294 of replica 0 (failover 93.3 ms)"
+  ],
+  [
+   582.221,
+   "kill 295 of replica 2 (failover 116.3 ms)"
+  ],
+  [
+   584.16,
+   "kill 296 of replica 1 (failover 57.8 ms)"
+  ],
+  [
+   586.186,
+   "kill 297 of replica 0 (failover 59.2 ms)"
+  ],
+  [
+   588.118,
+   "kill 298 of replica 2 (failover 65.9 ms)"
+  ],
+  [
+   590.054,
+   "kill 299 of replica 1 (failover 61.6 ms)"
+  ],
+  [
+   591.823,
+   "kill 300 of replica 2 (failover 55.0 ms)"
+  ],
+  [
+   593.864,
+   "kill 301 of replica 0 (failover 72.9 ms)"
+  ],
+  [
+   595.802,
+   "kill 302 of replica 2 (failover 86.8 ms)"
+  ],
+  [
+   597.808,
+   "kill 303 of replica 0 (failover 69.1 ms)"
+  ],
+  [
+   599.731,
+   "kill 304 of replica 1 (failover 102.5 ms)"
+  ],
+  [
+   601.531,
+   "kill 305 of replica 0 (failover 73.1 ms)"
+  ],
+  [
+   603.274,
+   "kill 306 of replica 2 (failover 58.0 ms)"
+  ],
+  [
+   605.241,
+   "kill 307 of replica 1 (failover 65.9 ms)"
+  ],
+  [
+   607.342,
+   "kill 308 of replica 0 (failover 69.9 ms)"
+  ],
+  [
+   609.31,
+   "kill 309 of replica 1 (failover 102.7 ms)"
+  ],
+  [
+   611.311,
+   "kill 310 of replica 0 (failover 82.6 ms)"
+  ],
+  [
+   613.267,
+   "kill 311 of replica 2 (failover 63.2 ms)"
+  ],
+  [
+   615.335,
+   "kill 312 of replica 0 (failover 91.1 ms)"
+  ],
+  [
+   617.288,
+   "kill 313 of replica 2 (failover 77.5 ms)"
+  ],
+  [
+   619.112,
+   "kill 314 of replica 0 (failover 98.5 ms)"
+  ],
+  [
+   621.21,
+   "kill 315 of replica 1 (failover 65.6 ms)"
+  ],
+  [
+   623.211,
+   "kill 316 of replica 0 (failover 66.0 ms)"
+  ],
+  [
+   625.215,
+   "kill 317 of replica 2 (failover 60.7 ms)"
+  ],
+  [
+   627.001,
+   "kill 318 of replica 1 (failover 73.4 ms)"
+  ],
+  [
+   629.037,
+   "kill 319 of replica 0 (failover 61.6 ms)"
+  ],
+  [
+   630.85,
+   "kill 320 of replica 1 (failover 77.5 ms)"
+  ],
+  [
+   632.613,
+   "kill 321 of replica 2 (failover 62.6 ms)"
+  ],
+  [
+   634.643,
+   "kill 322 of replica 0 (failover 70.6 ms)"
+  ],
+  [
+   636.781,
+   "kill 323 of replica 1 (failover 78.5 ms)"
+  ],
+  [
+   638.733,
+   "kill 324 of replica 2 (failover 74.1 ms)"
+  ],
+  [
+   640.803,
+   "kill 325 of replica 1 (failover 63.0 ms)"
+  ],
+  [
+   642.81,
+   "kill 326 of replica 2 (failover 87.9 ms)"
+  ],
+  [
+   644.855,
+   "kill 327 of replica 0 (failover 66.6 ms)"
+  ],
+  [
+   646.778,
+   "kill 328 of replica 2 (failover 88.3 ms)"
+  ],
+  [
+   648.633,
+   "kill 329 of replica 0 (failover 98.9 ms)"
+  ],
+  [
+   650.622,
+   "kill 330 of replica 1 (failover 69.5 ms)"
+  ],
+  [
+   652.685,
+   "kill 331 of replica 2 (failover 55.6 ms)"
+  ],
+  [
+   654.708,
+   "kill 332 of replica 0 (failover 63.4 ms)"
+  ],
+  [
+   656.832,
+   "kill 333 of replica 1 (failover 74.8 ms)"
+  ],
+  [
+   658.908,
+   "kill 334 of replica 0 (failover 85.1 ms)"
+  ],
+  [
+   660.867,
+   "kill 335 of replica 1 (failover 63.7 ms)"
+  ],
+  [
+   662.823,
+   "kill 336 of replica 2 (failover 79.9 ms)"
+  ],
+  [
+   664.579,
+   "kill 337 of replica 0 (failover 178.0 ms)"
+  ],
+  [
+   666.753,
+   "kill 338 of replica 2 (failover 58.1 ms)"
+  ],
+  [
+   668.735,
+   "kill 339 of replica 1 (failover 58.0 ms)"
+  ],
+  [
+   670.707,
+   "kill 340 of replica 0 (failover 92.0 ms)"
+  ],
+  [
+   672.746,
+   "kill 341 of replica 2 (failover 104.0 ms)"
+  ],
+  [
+   674.475,
+   "kill 342 of replica 1 (failover 57.8 ms)"
+  ],
+  [
+   676.406,
+   "kill 343 of replica 0 (failover 93.9 ms)"
+  ],
+  [
+   678.194,
+   "kill 344 of replica 2 (failover 82.5 ms)"
+  ],
+  [
+   680.008,
+   "kill 345 of replica 1 (failover 62.8 ms)"
+  ],
+  [
+   682.064,
+   "kill 346 of replica 2 (failover 62.9 ms)"
+  ],
+  [
+   684.109,
+   "kill 347 of replica 0 (failover 74.6 ms)"
+  ],
+  [
+   686.084,
+   "kill 348 of replica 2 (failover 54.5 ms)"
+  ],
+  [
+   688.098,
+   "kill 349 of replica 0 (failover 59.3 ms)"
+  ],
+  [
+   690.036,
+   "kill 350 of replica 2 (failover 54.7 ms)"
+  ],
+  [
+   691.817,
+   "kill 351 of replica 0 (failover 74.7 ms)"
+  ],
+  [
+   693.809,
+   "kill 352 of replica 2 (failover 87.8 ms)"
+  ],
+  [
+   695.743,
+   "kill 353 of replica 0 (failover 66.4 ms)"
+  ],
+  [
+   697.752,
+   "kill 354 of replica 2 (failover 61.4 ms)"
+  ],
+  [
+   699.683,
+   "kill 355 of replica 0 (failover 70.5 ms)"
+  ],
+  [
+   701.654,
+   "kill 356 of replica 1 (failover 94.1 ms)"
+  ],
+  [
+   703.644,
+   "kill 357 of replica 0 (failover 66.5 ms)"
+  ],
+  [
+   705.672,
+   "kill 358 of replica 2 (failover 55.2 ms)"
+  ],
+  [
+   707.753,
+   "kill 359 of replica 0 (failover 67.2 ms)"
+  ],
+  [
+   709.707,
+   "kill 360 of replica 2 (failover 58.7 ms)"
+  ],
+  [
+   711.784,
+   "kill 361 of replica 1 (failover 74.3 ms)"
+  ],
+  [
+   713.696,
+   "kill 362 of replica 0 (failover 98.3 ms)"
+  ],
+  [
+   715.863,
+   "kill 363 of replica 1 (failover 70.2 ms)"
+  ],
+  [
+   717.833,
+   "kill 364 of replica 2 (failover 88.6 ms)"
+  ],
+  [
+   719.902,
+   "kill 365 of replica 0 (failover 66.2 ms)"
+  ],
+  [
+   721.725,
+   "kill 366 of replica 2 (failover 49.5 ms)"
+  ],
+  [
+   723.566,
+   "kill 367 of replica 0 (failover 65.8 ms)"
+  ],
+  [
+   725.556,
+   "kill 368 of replica 2 (failover 52.7 ms)"
+  ],
+  [
+   727.621,
+   "kill 369 of replica 1 (failover 59.0 ms)"
+  ],
+  [
+   729.714,
+   "kill 370 of replica 0 (failover 71.4 ms)"
+  ],
+  [
+   731.774,
+   "kill 371 of replica 1 (failover 83.3 ms)"
+  ],
+  [
+   733.8,
+   "kill 372 of replica 0 (failover 82.3 ms)"
+  ],
+  [
+   735.847,
+   "kill 373 of replica 2 (failover 74.3 ms)"
+  ],
+  [
+   737.887,
+   "kill 374 of replica 1 (failover 62.9 ms)"
+  ],
+  [
+   739.9,
+   "kill 375 of replica 2 (failover 78.1 ms)"
+  ],
+  [
+   741.649,
+   "kill 376 of replica 0 (failover 64.4 ms)"
+  ],
+  [
+   743.661,
+   "kill 377 of replica 2 (failover 50.2 ms)"
+  ],
+  [
+   745.64,
+   "kill 378 of replica 1 (failover 81.4 ms)"
+  ],
+  [
+   747.766,
+   "kill 379 of replica 0 (failover 50.5 ms)"
+  ],
+  [
+   749.526,
+   "kill 380 of replica 2 (failover 73.4 ms)"
+  ],
+  [
+   751.36,
+   "kill 381 of replica 1 (failover 51.0 ms)"
+  ],
+  [
+   753.141,
+   "kill 382 of replica 0 (failover 102.4 ms)"
+  ],
+  [
+   754.922,
+   "kill 383 of replica 2 (failover 78.2 ms)"
+  ],
+  [
+   756.697,
+   "kill 384 of replica 0 (failover 57.7 ms)"
+  ],
+  [
+   758.753,
+   "kill 385 of replica 2 (failover 96.6 ms)"
+  ],
+  [
+   760.721,
+   "kill 386 of replica 0 (failover 55.1 ms)"
+  ],
+  [
+   762.459,
+   "kill 387 of replica 1 (failover 66.3 ms)"
+  ],
+  [
+   764.497,
+   "kill 388 of replica 0 (failover 93.2 ms)"
+  ],
+  [
+   766.539,
+   "kill 389 of replica 2 (failover 101.9 ms)"
+  ],
+  [
+   768.594,
+   "kill 390 of replica 1 (failover 69.6 ms)"
+  ],
+  [
+   770.631,
+   "kill 391 of replica 2 (failover 78.0 ms)"
+  ],
+  [
+   772.536,
+   "kill 392 of replica 0 (failover 70.3 ms)"
+  ],
+  [
+   774.557,
+   "kill 393 of replica 1 (failover 103.4 ms)"
+  ],
+  [
+   776.535,
+   "kill 394 of replica 0 (failover 150.2 ms)"
+  ],
+  [
+   778.554,
+   "kill 395 of replica 1 (failover 73.9 ms)"
+  ],
+  [
+   780.489,
+   "kill 396 of replica 0 (failover 54.9 ms)"
+  ],
+  [
+   782.363,
+   "kill 397 of replica 1 (failover 55.4 ms)"
+  ],
+  [
+   784.319,
+   "kill 398 of replica 2 (failover 57.3 ms)"
+  ],
+  [
+   786.28,
+   "kill 399 of replica 1 (failover 62.8 ms)"
+  ],
+  [
+   788.108,
+   "kill 400 of replica 2 (failover 65.8 ms)"
+  ],
+  [
+   790.127,
+   "kill 401 of replica 1 (failover 61.6 ms)"
+  ],
+  [
+   792.169,
+   "kill 402 of replica 2 (failover 73.3 ms)"
+  ],
+  [
+   794.1,
+   "kill 403 of replica 1 (failover 74.6 ms)"
+  ],
+  [
+   795.959,
+   "kill 404 of replica 0 (failover 83.4 ms)"
+  ],
+  [
+   798.074,
+   "kill 405 of replica 2 (failover 82.9 ms)"
+  ],
+  [
+   799.919,
+   "kill 406 of replica 1 (failover 65.3 ms)"
+  ],
+  [
+   801.942,
+   "kill 407 of replica 0 (failover 69.6 ms)"
+  ],
+  [
+   803.919,
+   "kill 408 of replica 1 (failover 58.4 ms)"
+  ],
+  [
+   805.879,
+   "kill 409 of replica 0 (failover 70.6 ms)"
+  ],
+  [
+   807.919,
+   "kill 410 of replica 1 (failover 55.5 ms)"
+  ],
+  [
+   809.607,
+   "kill 411 of replica 2 (failover 67.1 ms)"
+  ],
+  [
+   811.519,
+   "kill 412 of replica 1 (failover 58.2 ms)"
+  ],
+  [
+   813.559,
+   "kill 413 of replica 0 (failover 52.6 ms)"
+  ],
+  [
+   815.317,
+   "kill 414 of replica 2 (failover 64.3 ms)"
+  ],
+  [
+   817.063,
+   "kill 415 of replica 1 (failover 108.5 ms)"
+  ],
+  [
+   819.138,
+   "kill 416 of replica 2 (failover 82.2 ms)"
+  ],
+  [
+   821.102,
+   "kill 417 of replica 1 (failover 54.2 ms)"
+  ],
+  [
+   823.111,
+   "kill 418 of replica 2 (failover 58.1 ms)"
+  ],
+  [
+   825.083,
+   "kill 419 of replica 1 (failover 82.9 ms)"
+  ],
+  [
+   827.156,
+   "kill 420 of replica 0 (failover 74.1 ms)"
+  ],
+  [
+   829.024,
+   "kill 421 of replica 2 (failover 73.9 ms)"
+  ],
+  [
+   830.896,
+   "kill 422 of replica 1 (failover 65.5 ms)"
+  ],
+  [
+   832.993,
+   "kill 423 of replica 0 (failover 73.9 ms)"
+  ],
+  [
+   835.009,
+   "kill 424 of replica 2 (failover 148.4 ms)"
+  ],
+  [
+   837.067,
+   "kill 425 of replica 0 (failover 75.3 ms)"
+  ],
+  [
+   839.073,
+   "kill 426 of replica 2 (failover 58.8 ms)"
+  ],
+  [
+   841.068,
+   "kill 427 of replica 1 (failover 61.0 ms)"
+  ],
+  [
+   842.844,
+   "kill 428 of replica 2 (failover 93.0 ms)"
+  ],
+  [
+   844.76,
+   "kill 429 of replica 1 (failover 74.7 ms)"
+  ],
+  [
+   846.745,
+   "kill 430 of replica 0 (failover 73.6 ms)"
+  ],
+  [
+   848.766,
+   "kill 431 of replica 2 (failover 55.6 ms)"
+  ],
+  [
+   850.679,
+   "kill 432 of replica 0 (failover 98.0 ms)"
+  ],
+  [
+   852.752,
+   "kill 433 of replica 1 (failover 69.9 ms)"
+  ],
+  [
+   854.685,
+   "kill 434 of replica 2 (failover 65.2 ms)"
+  ],
+  [
+   856.662,
+   "kill 435 of replica 1 (failover 93.4 ms)"
+  ],
+  [
+   858.597,
+   "kill 436 of replica 0 (failover 87.8 ms)"
+  ],
+  [
+   860.606,
+   "kill 437 of replica 1 (failover 78.5 ms)"
+  ],
+  [
+   862.67,
+   "kill 438 of replica 2 (failover 97.7 ms)"
+  ],
+  [
+   864.71,
+   "kill 439 of replica 0 (failover 83.4 ms)"
+  ],
+  [
+   866.737,
+   "kill 440 of replica 2 (failover 81.8 ms)"
+  ],
+  [
+   868.717,
+   "kill 441 of replica 1 (failover 70.8 ms)"
+  ],
+  [
+   870.738,
+   "kill 442 of replica 2 (failover 79.4 ms)"
+  ],
+  [
+   872.666,
+   "kill 443 of replica 0 (failover 74.5 ms)"
+  ],
+  [
+   874.743,
+   "kill 444 of replica 2 (failover 158.7 ms)"
+  ],
+  [
+   876.825,
+   "kill 445 of replica 1 (failover 55.4 ms)"
+  ],
+  [
+   878.745,
+   "kill 446 of replica 2 (failover 78.0 ms)"
+  ],
+  [
+   880.715,
+   "kill 447 of replica 0 (failover 58.3 ms)"
+  ],
+  [
+   882.795,
+   "kill 448 of replica 2 (failover 84.9 ms)"
+  ],
+  [
+   884.797,
+   "kill 449 of replica 1 (failover 55.6 ms)"
+  ],
+  [
+   886.686,
+   "kill 450 of replica 2 (failover 102.6 ms)"
+  ],
+  [
+   888.748,
+   "kill 451 of replica 1 (failover 57.5 ms)"
+  ],
+  [
+   890.718,
+   "kill 452 of replica 0 (failover 77.5 ms)"
+  ],
+  [
+   892.645,
+   "kill 453 of replica 1 (failover 83.0 ms)"
+  ],
+  [
+   894.602,
+   "kill 454 of replica 0 (failover 77.6 ms)"
+  ],
+  [
+   896.705,
+   "kill 455 of replica 1 (failover 53.6 ms)"
+  ],
+  [
+   898.679,
+   "kill 456 of replica 2 (failover 92.6 ms)"
+  ],
+  [
+   900.519,
+   "kill 457 of replica 1 (failover 78.2 ms)"
+  ],
+  [
+   902.52,
+   "kill 458 of replica 2 (failover 65.9 ms)"
+  ],
+  [
+   904.527,
+   "kill 459 of replica 1 (failover 65.3 ms)"
+  ],
+  [
+   906.485,
+   "kill 460 of replica 0 (failover 58.1 ms)"
+  ],
+  [
+   908.457,
+   "kill 461 of replica 2 (failover 59.2 ms)"
+  ],
+  [
+   910.451,
+   "kill 462 of replica 1 (failover 78.7 ms)"
+  ],
+  [
+   912.217,
+   "kill 463 of replica 2 (failover 78.4 ms)"
+  ],
+  [
+   914.058,
+   "kill 464 of replica 0 (failover 98.8 ms)"
+  ],
+  [
+   915.878,
+   "kill 465 of replica 1 (failover 75.4 ms)"
+  ],
+  [
+   917.653,
+   "kill 466 of replica 0 (failover 62.5 ms)"
+  ],
+  [
+   919.547,
+   "kill 467 of replica 1 (failover 69.9 ms)"
+  ],
+  [
+   921.499,
+   "kill 468 of replica 2 (failover 83.5 ms)"
+  ],
+  [
+   923.514,
+   "kill 469 of replica 1 (failover 69.3 ms)"
+  ],
+  [
+   925.42,
+   "kill 470 of replica 2 (failover 59.0 ms)"
+  ],
+  [
+   927.485,
+   "kill 471 of replica 1 (failover 65.5 ms)"
+  ],
+  [
+   929.493,
+   "kill 472 of replica 0 (failover 103.4 ms)"
+  ],
+  [
+   931.49,
+   "kill 473 of replica 2 (failover 61.6 ms)"
+  ],
+  [
+   933.525,
+   "kill 474 of replica 0 (failover 66.3 ms)"
+  ],
+  [
+   935.522,
+   "kill 475 of replica 2 (failover 70.3 ms)"
+  ],
+  [
+   937.321,
+   "kill 476 of replica 0 (failover 70.5 ms)"
+  ],
+  [
+   939.314,
+   "kill 477 of replica 1 (failover 74.2 ms)"
+  ],
+  [
+   941.152,
+   "kill 478 of replica 0 (failover 65.5 ms)"
+  ],
+  [
+   943.174,
+   "kill 479 of replica 2 (failover 63.4 ms)"
+  ],
+  [
+   945.227,
+   "kill 480 of replica 0 (failover 84.9 ms)"
+  ],
+  [
+   947.376,
+   "kill 481 of replica 2 (failover 56.0 ms)"
+  ],
+  [
+   949.444,
+   "kill 482 of replica 0 (failover 63.1 ms)"
+  ],
+  [
+   951.476,
+   "kill 483 of replica 1 (failover 92.2 ms)"
+  ],
+  [
+   953.502,
+   "kill 484 of replica 0 (failover 65.7 ms)"
+  ],
+  [
+   955.254,
+   "kill 485 of replica 2 (failover 67.1 ms)"
+  ],
+  [
+   957.228,
+   "kill 486 of replica 1 (failover 77.9 ms)"
+  ],
+  [
+   959.262,
+   "kill 487 of replica 2 (failover 91.3 ms)"
+  ],
+  [
+   961.148,
+   "kill 488 of replica 1 (failover 73.8 ms)"
+  ],
+  [
+   963.12,
+   "kill 489 of replica 0 (failover 91.1 ms)"
+  ],
+  [
+   964.856,
+   "kill 490 of replica 2 (failover 57.6 ms)"
+  ],
+  [
+   966.741,
+   "kill 491 of replica 1 (failover 108.0 ms)"
+  ],
+  [
+   968.858,
+   "kill 492 of replica 2 (failover 57.6 ms)"
+  ],
+  [
+   970.792,
+   "kill 493 of replica 1 (failover 55.2 ms)"
+  ],
+  [
+   972.768,
+   "kill 494 of replica 2 (failover 61.2 ms)"
+  ],
+  [
+   974.536,
+   "kill 495 of replica 0 (failover 58.9 ms)"
+  ],
+  [
+   976.583,
+   "kill 496 of replica 2 (failover 67.0 ms)"
+  ],
+  [
+   978.544,
+   "kill 497 of replica 1 (failover 64.7 ms)"
+  ],
+  [
+   980.319,
+   "kill 498 of replica 0 (failover 62.4 ms)"
+  ],
+  [
+   982.105,
+   "kill 499 of replica 1 (failover 65.9 ms)"
+  ],
+  [
+   984.165,
+   "kill 500 of replica 0 (failover 60.5 ms)"
+  ],
+  [
+   985.911,
+   "kill 501 of replica 2 (failover 83.9 ms)"
+  ],
+  [
+   987.694,
+   "kill 502 of replica 1 (failover 69.7 ms)"
+  ],
+  [
+   989.637,
+   "kill 503 of replica 2 (failover 69.5 ms)"
+  ],
+  [
+   991.435,
+   "kill 504 of replica 0 (failover 107.9 ms)"
+  ],
+  [
+   993.284,
+   "kill 505 of replica 1 (failover 66.2 ms)"
+  ],
+  [
+   995.224,
+   "kill 506 of replica 0 (failover 67.1 ms)"
+  ],
+  [
+   997.055,
+   "kill 507 of replica 2 (failover 92.5 ms)"
+  ],
+  [
+   999.133,
+   "kill 508 of replica 1 (failover 65.7 ms)"
+  ],
+  [
+   1001.057,
+   "kill 509 of replica 0 (failover 73.8 ms)"
+  ],
+  [
+   1003.065,
+   "kill 510 of replica 2 (failover 66.4 ms)"
+  ],
+  [
+   1005.057,
+   "kill 511 of replica 1 (failover 99.0 ms)"
+  ],
+  [
+   1007.052,
+   "kill 512 of replica 2 (failover 57.8 ms)"
+  ],
+  [
+   1009.085,
+   "kill 513 of replica 1 (failover 69.8 ms)"
+  ],
+  [
+   1011.123,
+   "kill 514 of replica 2 (failover 83.3 ms)"
+  ],
+  [
+   1013.083,
+   "kill 515 of replica 1 (failover 62.2 ms)"
+  ],
+  [
+   1015.132,
+   "kill 516 of replica 2 (failover 69.9 ms)"
+  ],
+  [
+   1017.221,
+   "kill 517 of replica 0 (failover 89.3 ms)"
+  ],
+  [
+   1019.15,
+   "kill 518 of replica 1 (failover 110.0 ms)"
+  ],
+  [
+   1021.132,
+   "kill 519 of replica 2 (failover 74.4 ms)"
+  ],
+  [
+   1023.221,
+   "kill 520 of replica 1 (failover 58.5 ms)"
+  ],
+  [
+   1025.223,
+   "kill 521 of replica 0 (failover 70.0 ms)"
+  ],
+  [
+   1027.148,
+   "kill 522 of replica 1 (failover 70.9 ms)"
+  ],
+  [
+   1029.19,
+   "kill 523 of replica 2 (failover 70.4 ms)"
+  ],
+  [
+   1031.254,
+   "kill 524 of replica 0 (failover 59.2 ms)"
+  ],
+  [
+   1033.241,
+   "kill 525 of replica 2 (failover 72.8 ms)"
+  ],
+  [
+   1035.198,
+   "kill 526 of replica 1 (failover 83.0 ms)"
+  ],
+  [
+   1036.952,
+   "kill 527 of replica 0 (failover 97.7 ms)"
+  ],
+  [
+   1038.942,
+   "kill 528 of replica 1 (failover 78.2 ms)"
+  ],
+  [
+   1040.788,
+   "kill 529 of replica 2 (failover 62.0 ms)"
+  ],
+  [
+   1042.662,
+   "kill 530 of replica 0 (failover 61.2 ms)"
+  ],
+  [
+   1044.637,
+   "kill 531 of replica 1 (failover 86.0 ms)"
+  ],
+  [
+   1046.59,
+   "kill 532 of replica 2 (failover 68.9 ms)"
+  ],
+  [
+   1048.678,
+   "kill 533 of replica 0 (failover 86.7 ms)"
+  ],
+  [
+   1050.496,
+   "kill 534 of replica 1 (failover 73.9 ms)"
+  ],
+  [
+   1052.25,
+   "kill 535 of replica 0 (failover 115.0 ms)"
+  ],
+  [
+   1054.3,
+   "kill 536 of replica 2 (failover 86.9 ms)"
+  ],
+  [
+   1056.444,
+   "kill 537 of replica 0 (failover 103.2 ms)"
+  ],
+  [
+   1058.552,
+   "kill 538 of replica 2 (failover 69.6 ms)"
+  ],
+  [
+   1060.637,
+   "kill 539 of replica 0 (failover 61.6 ms)"
+  ],
+  [
+   1062.597,
+   "kill 540 of replica 1 (failover 82.5 ms)"
+  ],
+  [
+   1064.605,
+   "kill 541 of replica 0 (failover 97.5 ms)"
+  ],
+  [
+   1066.735,
+   "kill 542 of replica 1 (failover 50.6 ms)"
+  ],
+  [
+   1068.785,
+   "kill 543 of replica 0 (failover 97.4 ms)"
+  ],
+  [
+   1070.762,
+   "kill 544 of replica 1 (failover 66.1 ms)"
+  ],
+  [
+   1072.772,
+   "kill 545 of replica 0 (failover 58.6 ms)"
+  ],
+  [
+   1074.82,
+   "kill 546 of replica 2 (failover 62.5 ms)"
+  ],
+  [
+   1076.746,
+   "kill 547 of replica 0 (failover 81.8 ms)"
+  ],
+  [
+   1078.74,
+   "kill 548 of replica 2 (failover 62.6 ms)"
+  ],
+  [
+   1080.733,
+   "kill 549 of replica 0 (failover 82.6 ms)"
+  ],
+  [
+   1082.775,
+   "kill 550 of replica 2 (failover 84.1 ms)"
+  ],
+  [
+   1084.899,
+   "kill 551 of replica 1 (failover 58.0 ms)"
+  ],
+  [
+   1086.899,
+   "kill 552 of replica 0 (failover 74.7 ms)"
+  ],
+  [
+   1088.974,
+   "kill 553 of replica 2 (failover 74.8 ms)"
+  ],
+  [
+   1091.055,
+   "kill 554 of replica 1 (failover 67.0 ms)"
+  ],
+  [
+   1093.157,
+   "kill 555 of replica 0 (failover 70.8 ms)"
+  ],
+  [
+   1095.176,
+   "kill 556 of replica 1 (failover 79.3 ms)"
+  ],
+  [
+   1097.157,
+   "kill 557 of replica 2 (failover 83.9 ms)"
+  ],
+  [
+   1099.251,
+   "kill 558 of replica 1 (failover 85.4 ms)"
+  ],
+  [
+   1101.31,
+   "kill 559 of replica 0 (failover 74.3 ms)"
+  ],
+  [
+   1103.096,
+   "kill 560 of replica 2 (failover 93.7 ms)"
+  ],
+  [
+   1105.194,
+   "kill 561 of replica 1 (failover 88.4 ms)"
+  ],
+  [
+   1107.112,
+   "kill 562 of replica 2 (failover 103.3 ms)"
+  ],
+  [
+   1109.214,
+   "kill 563 of replica 1 (failover 57.4 ms)"
+  ],
+  [
+   1111.185,
+   "kill 564 of replica 0 (failover 74.0 ms)"
+  ],
+  [
+   1113.256,
+   "kill 565 of replica 2 (failover 102.1 ms)"
+  ],
+  [
+   1115.104,
+   "kill 566 of replica 1 (failover 62.8 ms)"
+  ],
+  [
+   1117.091,
+   "kill 567 of replica 2 (failover 61.5 ms)"
+  ],
+  [
+   1119.066,
+   "kill 568 of replica 0 (failover 82.3 ms)"
+  ],
+  [
+   1121.047,
+   "kill 569 of replica 2 (failover 78.3 ms)"
+  ],
+  [
+   1122.993,
+   "kill 570 of replica 0 (failover 59.0 ms)"
+  ],
+  [
+   1124.998,
+   "kill 571 of replica 2 (failover 58.3 ms)"
+  ],
+  [
+   1126.724,
+   "kill 572 of replica 1 (failover 70.3 ms)"
+  ],
+  [
+   1128.832,
+   "kill 573 of replica 2 (failover 62.2 ms)"
+  ],
+  [
+   1130.581,
+   "kill 574 of replica 0 (failover 90.7 ms)"
+  ],
+  [
+   1132.623,
+   "kill 575 of replica 2 (failover 88.3 ms)"
+  ],
+  [
+   1134.417,
+   "kill 576 of replica 0 (failover 78.1 ms)"
+  ],
+  [
+   1136.516,
+   "kill 577 of replica 1 (failover 83.4 ms)"
+  ],
+  [
+   1138.458,
+   "kill 578 of replica 0 (failover 70.6 ms)"
+  ],
+  [
+   1140.439,
+   "kill 579 of replica 1 (failover 83.6 ms)"
+  ],
+  [
+   1142.223,
+   "kill 580 of replica 0 (failover 66.3 ms)"
+  ],
+  [
+   1144.193,
+   "kill 581 of replica 2 (failover 158.7 ms)"
+  ],
+  [
+   1146.253,
+   "kill 582 of replica 1 (failover 69.0 ms)"
+  ],
+  [
+   1148.238,
+   "kill 583 of replica 0 (failover 83.8 ms)"
+  ],
+  [
+   1150.245,
+   "kill 584 of replica 2 (failover 120.7 ms)"
+  ],
+  [
+   1152.267,
+   "kill 585 of replica 0 (failover 83.9 ms)"
+  ],
+  [
+   1154.294,
+   "kill 586 of replica 2 (failover 66.8 ms)"
+  ],
+  [
+   1156.117,
+   "kill 587 of replica 1 (failover 66.9 ms)"
+  ],
+  [
+   1158.056,
+   "kill 588 of replica 0 (failover 54.3 ms)"
+  ],
+  [
+   1160.022,
+   "kill 589 of replica 1 (failover 69.5 ms)"
+  ],
+  [
+   1162.052,
+   "kill 590 of replica 2 (failover 52.3 ms)"
+  ],
+  [
+   1164.121,
+   "kill 591 of replica 1 (failover 73.4 ms)"
+  ],
+  [
+   1165.946,
+   "kill 592 of replica 2 (failover 59.8 ms)"
+  ],
+  [
+   1167.903,
+   "kill 593 of replica 1 (failover 59.1 ms)"
+  ],
+  [
+   1169.79,
+   "kill 594 of replica 0 (failover 69.7 ms)"
+  ],
+  [
+   1171.724,
+   "kill 595 of replica 1 (failover 59.7 ms)"
+  ],
+  [
+   1173.701,
+   "kill 596 of replica 0 (failover 74.8 ms)"
+  ],
+  [
+   1175.726,
+   "kill 597 of replica 2 (failover 55.0 ms)"
+  ],
+  [
+   1177.762,
+   "kill 598 of replica 0 (failover 61.2 ms)"
+  ],
+  [
+   1179.524,
+   "kill 599 of replica 1 (failover 75.2 ms)"
+  ],
+  [
+   1181.484,
+   "kill 600 of replica 0 (failover 92.0 ms)"
+  ],
+  [
+   1183.51,
+   "kill 601 of replica 2 (failover 73.8 ms)"
+  ],
+  [
+   1185.486,
+   "kill 602 of replica 1 (failover 50.3 ms)"
+  ],
+  [
+   1187.466,
+   "kill 603 of replica 0 (failover 103.9 ms)"
+  ],
+  [
+   1189.447,
+   "kill 604 of replica 2 (failover 73.3 ms)"
+  ],
+  [
+   1191.493,
+   "kill 605 of replica 1 (failover 65.6 ms)"
+  ],
+  [
+   1193.305,
+   "kill 606 of replica 0 (failover 127.4 ms)"
+  ],
+  [
+   1195.123,
+   "kill 607 of replica 2 (failover 74.0 ms)"
+  ],
+  [
+   1197.212,
+   "kill 608 of replica 1 (failover 74.7 ms)"
+  ],
+  [
+   1198.984,
+   "kill 609 of replica 0 (failover 80.8 ms)"
+  ],
+  [
+   1200.963,
+   "kill 610 of replica 2 (failover 77.7 ms)"
+  ],
+  [
+   1202.666,
+   "kill 611 of replica 0 (failover 83.0 ms)"
+  ],
+  [
+   1204.755,
+   "kill 612 of replica 2 (failover 92.4 ms)"
+  ],
+  [
+   1206.784,
+   "kill 613 of replica 1 (failover 57.3 ms)"
+  ],
+  [
+   1208.76,
+   "kill 614 of replica 0 (failover 62.2 ms)"
+  ],
+  [
+   1210.542,
+   "kill 615 of replica 1 (failover 93.2 ms)"
+  ],
+  [
+   1212.509,
+   "kill 616 of replica 0 (failover 97.8 ms)"
+  ],
+  [
+   1214.344,
+   "kill 617 of replica 1 (failover 83.3 ms)"
+  ],
+  [
+   1216.329,
+   "kill 618 of replica 0 (failover 55.7 ms)"
+  ],
+  [
+   1218.294,
+   "kill 619 of replica 1 (failover 55.7 ms)"
+  ],
+  [
+   1220.339,
+   "kill 620 of replica 2 (failover 98.4 ms)"
+  ],
+  [
+   1222.173,
+   "kill 621 of replica 0 (failover 74.0 ms)"
+  ],
+  [
+   1224.138,
+   "kill 622 of replica 2 (failover 61.8 ms)"
+  ],
+  [
+   1226.121,
+   "kill 623 of replica 1 (failover 63.0 ms)"
+  ],
+  [
+   1228.178,
+   "kill 624 of replica 2 (failover 58.1 ms)"
+  ],
+  [
+   1230.264,
+   "kill 625 of replica 1 (failover 67.4 ms)"
+  ],
+  [
+   1232.301,
+   "kill 626 of replica 0 (failover 73.9 ms)"
+  ],
+  [
+   1234.322,
+   "kill 627 of replica 2 (failover 83.8 ms)"
+  ],
+  [
+   1236.298,
+   "kill 628 of replica 1 (failover 59.5 ms)"
+  ],
+  [
+   1238.258,
+   "kill 629 of replica 0 (failover 93.8 ms)"
+  ],
+  [
+   1240.122,
+   "kill 630 of replica 2 (failover 70.1 ms)"
+  ],
+  [
+   1242.147,
+   "kill 631 of replica 0 (failover 74.6 ms)"
+  ],
+  [
+   1244.112,
+   "kill 632 of replica 2 (failover 98.5 ms)"
+  ],
+  [
+   1246.156,
+   "kill 633 of replica 0 (failover 89.3 ms)"
+  ],
+  [
+   1248.308,
+   "kill 634 of replica 1 (failover 74.7 ms)"
+  ],
+  [
+   1250.395,
+   "kill 635 of replica 0 (failover 83.8 ms)"
+  ],
+  [
+   1252.155,
+   "kill 636 of replica 2 (failover 69.2 ms)"
+  ],
+  [
+   1253.894,
+   "kill 637 of replica 0 (failover 61.8 ms)"
+  ],
+  [
+   1255.612,
+   "kill 638 of replica 1 (failover 73.6 ms)"
+  ],
+  [
+   1257.67,
+   "kill 639 of replica 0 (failover 61.5 ms)"
+  ],
+  [
+   1259.356,
+   "kill 640 of replica 1 (failover 69.8 ms)"
+  ],
+  [
+   1261.398,
+   "kill 641 of replica 2 (failover 66.2 ms)"
+  ],
+  [
+   1263.136,
+   "kill 642 of replica 1 (failover 62.1 ms)"
+  ],
+  [
+   1265.122,
+   "kill 643 of replica 2 (failover 78.4 ms)"
+  ],
+  [
+   1267.168,
+   "kill 644 of replica 0 (failover 65.3 ms)"
+  ],
+  [
+   1269.206,
+   "kill 645 of replica 2 (failover 66.1 ms)"
+  ],
+  [
+   1271.239,
+   "kill 646 of replica 1 (failover 51.7 ms)"
+  ],
+  [
+   1273.205,
+   "kill 647 of replica 0 (failover 83.7 ms)"
+  ],
+  [
+   1275.235,
+   "kill 648 of replica 2 (failover 65.8 ms)"
+  ],
+  [
+   1277.263,
+   "kill 649 of replica 1 (failover 82.6 ms)"
+  ],
+  [
+   1279.277,
+   "kill 650 of replica 0 (failover 167.1 ms)"
+  ],
+  [
+   1281.15,
+   "kill 651 of replica 1 (failover 98.1 ms)"
+  ],
+  [
+   1283.122,
+   "kill 652 of replica 2 (failover 59.0 ms)"
+  ],
+  [
+   1285.081,
+   "kill 653 of replica 1 (failover 66.8 ms)"
+  ],
+  [
+   1287.084,
+   "kill 654 of replica 0 (failover 83.5 ms)"
+  ],
+  [
+   1289.068,
+   "kill 655 of replica 2 (failover 83.3 ms)"
+  ],
+  [
+   1290.914,
+   "kill 656 of replica 1 (failover 88.1 ms)"
+  ],
+  [
+   1292.898,
+   "kill 657 of replica 2 (failover 55.1 ms)"
+  ],
+  [
+   1294.843,
+   "kill 658 of replica 0 (failover 51.7 ms)"
+  ],
+  [
+   1296.801,
+   "kill 659 of replica 2 (failover 78.4 ms)"
+  ],
+  [
+   1298.716,
+   "kill 660 of replica 0 (failover 88.8 ms)"
+  ],
+  [
+   1300.723,
+   "kill 661 of replica 1 (failover 73.7 ms)"
+  ],
+  [
+   1302.703,
+   "kill 662 of replica 0 (failover 99.2 ms)"
+  ],
+  [
+   1304.808,
+   "kill 663 of replica 1 (failover 57.9 ms)"
+  ],
+  [
+   1306.853,
+   "kill 664 of replica 0 (failover 63.3 ms)"
+  ],
+  [
+   1308.799,
+   "kill 665 of replica 1 (failover 59.1 ms)"
+  ],
+  [
+   1310.798,
+   "kill 666 of replica 0 (failover 93.7 ms)"
+  ],
+  [
+   1312.882,
+   "kill 667 of replica 2 (failover 69.8 ms)"
+  ],
+  [
+   1315.001,
+   "kill 668 of replica 0 (failover 105.6 ms)"
+  ],
+  [
+   1317.062,
+   "kill 669 of replica 2 (failover 79.7 ms)"
+  ],
+  [
+   1319.133,
+   "kill 670 of replica 0 (failover 98.1 ms)"
+  ],
+  [
+   1321.107,
+   "kill 671 of replica 1 (failover 52.7 ms)"
+  ],
+  [
+   1323.066,
+   "kill 672 of replica 0 (failover 78.7 ms)"
+  ],
+  [
+   1325.079,
+   "kill 673 of replica 1 (failover 77.0 ms)"
+  ],
+  [
+   1327.074,
+   "kill 674 of replica 2 (failover 58.6 ms)"
+  ],
+  [
+   1328.835,
+   "kill 675 of replica 1 (failover 66.8 ms)"
+  ],
+  [
+   1330.794,
+   "kill 676 of replica 0 (failover 68.8 ms)"
+  ],
+  [
+   1332.625,
+   "kill 677 of replica 1 (failover 65.8 ms)"
+  ],
+  [
+   1334.68,
+   "kill 678 of replica 0 (failover 83.2 ms)"
+  ],
+  [
+   1336.72,
+   "kill 679 of replica 2 (failover 103.5 ms)"
+  ],
+  [
+   1338.813,
+   "kill 680 of replica 1 (failover 87.6 ms)"
+  ],
+  [
+   1340.83,
+   "kill 681 of replica 2 (failover 55.0 ms)"
+  ],
+  [
+   1342.764,
+   "kill 682 of replica 0 (failover 62.2 ms)"
+  ],
+  [
+   1344.799,
+   "kill 683 of replica 1 (failover 61.9 ms)"
+  ],
+  [
+   1346.775,
+   "kill 684 of replica 2 (failover 57.8 ms)"
+  ],
+  [
+   1348.789,
+   "kill 685 of replica 1 (failover 64.8 ms)"
+  ],
+  [
+   1350.58,
+   "kill 686 of replica 0 (failover 61.8 ms)"
+  ],
+  [
+   1352.343,
+   "kill 687 of replica 1 (failover 73.1 ms)"
+  ],
+  [
+   1354.422,
+   "kill 688 of replica 0 (failover 87.2 ms)"
+  ],
+  [
+   1356.472,
+   "kill 689 of replica 1 (failover 91.7 ms)"
+  ],
+  [
+   1358.489,
+   "kill 690 of replica 0 (failover 66.5 ms)"
+  ],
+  [
+   1360.572,
+   "kill 691 of replica 2 (failover 54.8 ms)"
+  ],
+  [
+   1362.637,
+   "kill 692 of replica 0 (failover 58.6 ms)"
+  ],
+  [
+   1364.644,
+   "kill 693 of replica 2 (failover 83.8 ms)"
+  ],
+  [
+   1366.663,
+   "kill 694 of replica 1 (failover 83.3 ms)"
+  ],
+  [
+   1368.652,
+   "kill 695 of replica 0 (failover 83.0 ms)"
+  ],
+  [
+   1370.747,
+   "kill 696 of replica 2 (failover 88.0 ms)"
+  ],
+  [
+   1372.909,
+   "kill 697 of replica 0 (failover 55.5 ms)"
+  ],
+  [
+   1374.951,
+   "kill 698 of replica 1 (failover 66.0 ms)"
+  ],
+  [
+   1377.01,
+   "kill 699 of replica 0 (failover 98.5 ms)"
+  ],
+  [
+   1379.05,
+   "kill 700 of replica 1 (failover 67.5 ms)"
+  ],
+  [
+   1381.081,
+   "kill 701 of replica 0 (failover 55.7 ms)"
+  ],
+  [
+   1383.031,
+   "kill 702 of replica 1 (failover 93.6 ms)"
+  ],
+  [
+   1385.059,
+   "kill 703 of replica 0 (failover 63.3 ms)"
+  ],
+  [
+   1387.087,
+   "kill 704 of replica 1 (failover 92.4 ms)"
+  ],
+  [
+   1389.103,
+   "kill 705 of replica 0 (failover 55.1 ms)"
+  ],
+  [
+   1391.041,
+   "kill 706 of replica 1 (failover 84.1 ms)"
+  ],
+  [
+   1392.937,
+   "kill 707 of replica 0 (failover 74.8 ms)"
+  ],
+  [
+   1394.936,
+   "kill 708 of replica 2 (failover 97.4 ms)"
+  ],
+  [
+   1396.9,
+   "kill 709 of replica 0 (failover 59.1 ms)"
+  ],
+  [
+   1398.882,
+   "kill 710 of replica 2 (failover 64.4 ms)"
+  ],
+  [
+   1400.616,
+   "kill 711 of replica 1 (failover 93.8 ms)"
+  ],
+  [
+   1402.607,
+   "kill 712 of replica 0 (failover 69.2 ms)"
+  ],
+  [
+   1404.394,
+   "kill 713 of replica 1 (failover 57.4 ms)"
+  ],
+  [
+   1406.261,
+   "kill 714 of replica 0 (failover 53.4 ms)"
+  ],
+  [
+   1408.275,
+   "kill 715 of replica 1 (failover 61.8 ms)"
+  ],
+  [
+   1410.198,
+   "kill 716 of replica 2 (failover 97.7 ms)"
+  ],
+  [
+   1412.009,
+   "kill 717 of replica 0 (failover 51.8 ms)"
+  ],
+  [
+   1414.074,
+   "kill 718 of replica 2 (failover 98.0 ms)"
+  ],
+  [
+   1416.046,
+   "kill 719 of replica 0 (failover 78.8 ms)"
+  ],
+  [
+   1418.102,
+   "kill 720 of replica 1 (failover 78.4 ms)"
+  ],
+  [
+   1420.105,
+   "kill 721 of replica 2 (failover 79.0 ms)"
+  ],
+  [
+   1422.116,
+   "kill 722 of replica 0 (failover 84.0 ms)"
+  ],
+  [
+   1424.067,
+   "kill 723 of replica 2 (failover 83.2 ms)"
+  ],
+  [
+   1425.909,
+   "kill 724 of replica 1 (failover 103.2 ms)"
+  ],
+  [
+   1427.91,
+   "kill 725 of replica 0 (failover 74.2 ms)"
+  ],
+  [
+   1429.904,
+   "kill 726 of replica 2 (failover 83.3 ms)"
+  ],
+  [
+   1431.701,
+   "kill 727 of replica 1 (failover 69.4 ms)"
+  ],
+  [
+   1433.654,
+   "kill 728 of replica 2 (failover 62.1 ms)"
+  ],
+  [
+   1435.583,
+   "kill 729 of replica 0 (failover 59.5 ms)"
+  ],
+  [
+   1437.632,
+   "kill 730 of replica 2 (failover 73.2 ms)"
+  ],
+  [
+   1439.679,
+   "kill 731 of replica 1 (failover 82.1 ms)"
+  ],
+  [
+   1441.655,
+   "kill 732 of replica 0 (failover 79.1 ms)"
+  ],
+  [
+   1443.587,
+   "kill 733 of replica 1 (failover 55.8 ms)"
+  ],
+  [
+   1445.643,
+   "kill 734 of replica 2 (failover 83.0 ms)"
+  ],
+  [
+   1447.683,
+   "kill 735 of replica 1 (failover 82.7 ms)"
+  ],
+  [
+   1449.815,
+   "kill 736 of replica 0 (failover 75.1 ms)"
+  ],
+  [
+   1451.854,
+   "kill 737 of replica 2 (failover 77.2 ms)"
+  ],
+  [
+   1453.734,
+   "kill 738 of replica 0 (failover 83.2 ms)"
+  ],
+  [
+   1455.704,
+   "kill 739 of replica 2 (failover 98.2 ms)"
+  ],
+  [
+   1457.53,
+   "kill 740 of replica 0 (failover 63.0 ms)"
+  ],
+  [
+   1459.422,
+   "kill 741 of replica 1 (failover 87.2 ms)"
+  ],
+  [
+   1461.484,
+   "kill 742 of replica 2 (failover 74.8 ms)"
+  ],
+  [
+   1463.582,
+   "kill 743 of replica 1 (failover 63.2 ms)"
+  ],
+  [
+   1465.62,
+   "kill 744 of replica 2 (failover 52.2 ms)"
+  ],
+  [
+   1467.601,
+   "kill 745 of replica 1 (failover 78.0 ms)"
+  ],
+  [
+   1469.359,
+   "kill 746 of replica 2 (failover 78.1 ms)"
+  ],
+  [
+   1471.124,
+   "kill 747 of replica 0 (failover 94.5 ms)"
+  ],
+  [
+   1473.075,
+   "kill 748 of replica 2 (failover 52.0 ms)"
+  ],
+  [
+   1474.835,
+   "kill 749 of replica 1 (failover 60.9 ms)"
+  ],
+  [
+   1476.784,
+   "kill 750 of replica 2 (failover 73.4 ms)"
+  ],
+  [
+   1478.871,
+   "kill 751 of replica 1 (failover 74.0 ms)"
+  ],
+  [
+   1480.99,
+   "kill 752 of replica 0 (failover 88.0 ms)"
+  ],
+  [
+   1483.016,
+   "kill 753 of replica 1 (failover 77.6 ms)"
+  ],
+  [
+   1485.039,
+   "kill 754 of replica 2 (failover 97.1 ms)"
+  ],
+  [
+   1487.03,
+   "kill 755 of replica 0 (failover 55.0 ms)"
+  ],
+  [
+   1489.132,
+   "kill 756 of replica 1 (failover 54.3 ms)"
+  ],
+  [
+   1491.042,
+   "kill 757 of replica 2 (failover 93.5 ms)"
+  ],
+  [
+   1492.816,
+   "kill 758 of replica 1 (failover 62.2 ms)"
+  ],
+  [
+   1494.747,
+   "kill 759 of replica 2 (failover 69.9 ms)"
+  ],
+  [
+   1496.791,
+   "kill 760 of replica 0 (failover 58.4 ms)"
+  ],
+  [
+   1498.544,
+   "kill 761 of replica 2 (failover 86.8 ms)"
+  ],
+  [
+   1500.515,
+   "kill 762 of replica 0 (failover 59.1 ms)"
+  ],
+  [
+   1502.622,
+   "kill 763 of replica 2 (failover 87.7 ms)"
+  ],
+  [
+   1504.599,
+   "kill 764 of replica 0 (failover 74.7 ms)"
+  ],
+  [
+   1506.573,
+   "kill 765 of replica 2 (failover 56.9 ms)"
+  ],
+  [
+   1508.575,
+   "kill 766 of replica 1 (failover 93.1 ms)"
+  ],
+  [
+   1510.422,
+   "kill 767 of replica 0 (failover 87.6 ms)"
+  ],
+  [
+   1512.53,
+   "kill 768 of replica 1 (failover 74.6 ms)"
+  ],
+  [
+   1514.505,
+   "kill 769 of replica 0 (failover 74.6 ms)"
+  ],
+  [
+   1516.474,
+   "kill 770 of replica 2 (failover 78.6 ms)"
+  ],
+  [
+   1518.431,
+   "kill 771 of replica 0 (failover 87.8 ms)"
+  ],
+  [
+   1520.53,
+   "kill 772 of replica 1 (failover 51.7 ms)"
+  ],
+  [
+   1522.498,
+   "kill 773 of replica 0 (failover 79.5 ms)"
+  ],
+  [
+   1524.451,
+   "kill 774 of replica 1 (failover 88.3 ms)"
+  ],
+  [
+   1526.388,
+   "kill 775 of replica 2 (failover 65.5 ms)"
+  ],
+  [
+   1528.233,
+   "kill 776 of replica 1 (failover 76.2 ms)"
+  ],
+  [
+   1530.246,
+   "kill 777 of replica 0 (failover 82.7 ms)"
+  ],
+  [
+   1532.191,
+   "kill 778 of replica 2 (failover 97.8 ms)"
+  ],
+  [
+   1534.248,
+   "kill 779 of replica 0 (failover 55.0 ms)"
+  ],
+  [
+   1536.255,
+   "kill 780 of replica 1 (failover 79.5 ms)"
+  ],
+  [
+   1538.32,
+   "kill 781 of replica 2 (failover 83.6 ms)"
+  ],
+  [
+   1540.278,
+   "kill 782 of replica 1 (failover 93.6 ms)"
+  ],
+  [
+   1542.327,
+   "kill 783 of replica 0 (failover 55.8 ms)"
+  ],
+  [
+   1544.247,
+   "kill 784 of replica 1 (failover 83.1 ms)"
+  ],
+  [
+   1545.963,
+   "kill 785 of replica 0 (failover 60.9 ms)"
+  ],
+  [
+   1547.661,
+   "kill 786 of replica 1 (failover 87.4 ms)"
+  ],
+  [
+   1549.771,
+   "kill 787 of replica 2 (failover 66.4 ms)"
+  ],
+  [
+   1551.793,
+   "kill 788 of replica 1 (failover 88.3 ms)"
+  ],
+  [
+   1553.823,
+   "kill 789 of replica 2 (failover 60.5 ms)"
+  ],
+  [
+   1555.792,
+   "kill 790 of replica 0 (failover 61.3 ms)"
+  ],
+  [
+   1557.746,
+   "kill 791 of replica 1 (failover 58.0 ms)"
+  ],
+  [
+   1559.777,
+   "kill 792 of replica 0 (failover 69.1 ms)"
+  ],
+  [
+   1561.718,
+   "kill 793 of replica 1 (failover 79.4 ms)"
+  ],
+  [
+   1563.811,
+   "kill 794 of replica 2 (failover 54.7 ms)"
+  ],
+  [
+   1565.824,
+   "kill 795 of replica 0 (failover 91.9 ms)"
+  ],
+  [
+   1567.918,
+   "kill 796 of replica 2 (failover 70.1 ms)"
+  ],
+  [
+   1570.018,
+   "kill 797 of replica 0 (failover 87.2 ms)"
+  ],
+  [
+   1572.114,
+   "kill 798 of replica 1 (failover 91.8 ms)"
+  ],
+  [
+   1574.112,
+   "kill 799 of replica 0 (failover 51.9 ms)"
+  ],
+  [
+   1576.141,
+   "kill 800 of replica 2 (failover 61.6 ms)"
+  ],
+  [
+   1578.049,
+   "kill 801 of replica 0 (failover 78.9 ms)"
+  ],
+  [
+   1579.984,
+   "kill 802 of replica 1 (failover 55.6 ms)"
+  ],
+  [
+   1581.872,
+   "kill 803 of replica 2 (failover 69.3 ms)"
+  ],
+  [
+   1583.91,
+   "kill 804 of replica 0 (failover 69.2 ms)"
+  ],
+  [
+   1585.883,
+   "kill 805 of replica 1 (failover 104.2 ms)"
+  ],
+  [
+   1587.691,
+   "kill 806 of replica 0 (failover 65.8 ms)"
+  ],
+  [
+   1589.771,
+   "kill 807 of replica 1 (failover 63.2 ms)"
+  ],
+  [
+   1591.738,
+   "kill 808 of replica 2 (failover 55.5 ms)"
+  ],
+  [
+   1593.543,
+   "kill 809 of replica 0 (failover 75.0 ms)"
+  ],
+  [
+   1595.448,
+   "kill 810 of replica 2 (failover 62.4 ms)"
+  ],
+  [
+   1597.473,
+   "kill 811 of replica 0 (failover 74.3 ms)"
+  ],
+  [
+   1599.59,
+   "kill 812 of replica 2 (failover 83.6 ms)"
+  ],
+  [
+   1601.642,
+   "kill 813 of replica 1 (failover 58.1 ms)"
+  ],
+  [
+   1603.616,
+   "kill 814 of replica 0 (failover 61.9 ms)"
+  ],
+  [
+   1605.44,
+   "kill 815 of replica 1 (failover 70.2 ms)"
+  ],
+  [
+   1607.254,
+   "kill 816 of replica 2 (failover 71.0 ms)"
+  ],
+  [
+   1609.242,
+   "kill 817 of replica 0 (failover 67.0 ms)"
+  ],
+  [
+   1611.322,
+   "kill 818 of replica 2 (failover 77.5 ms)"
+  ],
+  [
+   1613.385,
+   "kill 819 of replica 0 (failover 58.7 ms)"
+  ],
+  [
+   1615.365,
+   "kill 820 of replica 2 (failover 61.2 ms)"
+  ],
+  [
+   1617.102,
+   "kill 821 of replica 0 (failover 62.3 ms)"
+  ],
+  [
+   1618.86,
+   "kill 822 of replica 1 (failover 72.0 ms)"
+  ],
+  [
+   1620.627,
+   "kill 823 of replica 2 (failover 91.9 ms)"
+  ],
+  [
+   1622.679,
+   "kill 824 of replica 1 (failover 58.5 ms)"
+  ],
+  [
+   1624.57,
+   "kill 825 of replica 0 (failover 69.8 ms)"
+  ],
+  [
+   1626.51,
+   "kill 826 of replica 1 (failover 76.9 ms)"
+  ],
+  [
+   1628.585,
+   "kill 827 of replica 2 (failover 102.1 ms)"
+  ],
+  [
+   1630.371,
+   "kill 828 of replica 1 (failover 87.9 ms)"
+  ],
+  [
+   1632.379,
+   "kill 829 of replica 2 (failover 92.6 ms)"
+  ],
+  [
+   1634.428,
+   "kill 830 of replica 1 (failover 78.6 ms)"
+  ],
+  [
+   1636.348,
+   "kill 831 of replica 2 (failover 82.5 ms)"
+  ],
+  [
+   1638.285,
+   "kill 832 of replica 1 (failover 77.4 ms)"
+  ],
+  [
+   1640.22,
+   "kill 833 of replica 2 (failover 103.4 ms)"
+  ],
+  [
+   1642.27,
+   "kill 834 of replica 1 (failover 53.9 ms)"
+  ],
+  [
+   1644.238,
+   "kill 835 of replica 2 (failover 73.4 ms)"
+  ],
+  [
+   1646.249,
+   "kill 836 of replica 1 (failover 74.0 ms)"
+  ],
+  [
+   1648.053,
+   "kill 837 of replica 0 (failover 97.5 ms)"
+  ],
+  [
+   1650.155,
+   "kill 838 of replica 1 (failover 57.8 ms)"
+  ],
+  [
+   1652.154,
+   "kill 839 of replica 0 (failover 51.2 ms)"
+  ],
+  [
+   1654.092,
+   "kill 840 of replica 2 (failover 70.7 ms)"
+  ],
+  [
+   1655.911,
+   "kill 841 of replica 0 (failover 79.0 ms)"
+  ],
+  [
+   1657.72,
+   "kill 842 of replica 1 (failover 74.7 ms)"
+  ],
+  [
+   1659.799,
+   "kill 843 of replica 0 (failover 93.4 ms)"
+  ],
+  [
+   1661.763,
+   "kill 844 of replica 2 (failover 78.1 ms)"
+  ],
+  [
+   1663.853,
+   "kill 845 of replica 0 (failover 97.3 ms)"
+  ],
+  [
+   1665.865,
+   "kill 846 of replica 1 (failover 83.2 ms)"
+  ],
+  [
+   1667.969,
+   "kill 847 of replica 0 (failover 55.8 ms)"
+  ],
+  [
+   1670.055,
+   "kill 848 of replica 1 (failover 98.3 ms)"
+  ],
+  [
+   1672.106,
+   "kill 849 of replica 2 (failover 70.3 ms)"
+  ],
+  [
+   1674.0,
+   "kill 850 of replica 0 (failover 62.0 ms)"
+  ],
+  [
+   1675.992,
+   "kill 851 of replica 1 (failover 62.5 ms)"
+  ],
+  [
+   1678.004,
+   "kill 852 of replica 2 (failover 88.8 ms)"
+  ],
+  [
+   1680.001,
+   "kill 853 of replica 0 (failover 69.5 ms)"
+  ],
+  [
+   1681.863,
+   "kill 854 of replica 1 (failover 55.6 ms)"
+  ],
+  [
+   1683.847,
+   "kill 855 of replica 2 (failover 56.5 ms)"
+  ],
+  [
+   1685.948,
+   "kill 856 of replica 0 (failover 62.2 ms)"
+  ],
+  [
+   1687.907,
+   "kill 857 of replica 1 (failover 55.2 ms)"
+  ],
+  [
+   1689.827,
+   "kill 858 of replica 2 (failover 82.9 ms)"
+  ],
+  [
+   1691.799,
+   "kill 859 of replica 1 (failover 50.5 ms)"
+  ],
+  [
+   1693.489,
+   "kill 860 of replica 0 (failover 55.1 ms)"
+  ],
+  [
+   1695.44,
+   "kill 861 of replica 1 (failover 82.8 ms)"
+  ],
+  [
+   1697.504,
+   "kill 862 of replica 0 (failover 82.0 ms)"
+  ],
+  [
+   1699.623,
+   "kill 863 of replica 2 (failover 81.7 ms)"
+  ],
+  [
+   1701.38,
+   "kill 864 of replica 1 (failover 57.9 ms)"
+  ],
+  [
+   1703.304,
+   "kill 865 of replica 0 (failover 61.2 ms)"
+  ],
+  [
+   1705.256,
+   "kill 866 of replica 1 (failover 77.8 ms)"
+  ],
+  [
+   1707.202,
+   "kill 867 of replica 2 (failover 66.2 ms)"
+  ],
+  [
+   1709.162,
+   "kill 868 of replica 1 (failover 65.2 ms)"
+  ],
+  [
+   1710.987,
+   "kill 869 of replica 0 (failover 87.1 ms)"
+  ],
+  [
+   1712.964,
+   "kill 870 of replica 1 (failover 69.7 ms)"
+  ],
+  [
+   1714.99,
+   "kill 871 of replica 2 (failover 73.9 ms)"
+  ],
+  [
+   1716.86,
+   "kill 872 of replica 1 (failover 73.7 ms)"
+  ],
+  [
+   1718.825,
+   "kill 873 of replica 0 (failover 52.2 ms)"
+  ],
+  [
+   1720.775,
+   "kill 874 of replica 2 (failover 78.6 ms)"
+  ],
+  [
+   1722.576,
+   "kill 875 of replica 0 (failover 51.4 ms)"
+  ],
+  [
+   1724.387,
+   "kill 876 of replica 2 (failover 97.7 ms)"
+  ],
+  [
+   1726.183,
+   "kill 877 of replica 0 (failover 87.4 ms)"
+  ],
+  [
+   1728.241,
+   "kill 878 of replica 1 (failover 97.7 ms)"
+  ],
+  [
+   1730.207,
+   "kill 879 of replica 2 (failover 62.5 ms)"
+  ],
+  [
+   1732.128,
+   "kill 880 of replica 0 (failover 88.2 ms)"
+  ],
+  [
+   1734.275,
+   "kill 881 of replica 1 (failover 74.1 ms)"
+  ],
+  [
+   1736.027,
+   "kill 882 of replica 0 (failover 109.6 ms)"
+  ],
+  [
+   1738.017,
+   "kill 883 of replica 1 (failover 51.9 ms)"
+  ],
+  [
+   1740.032,
+   "kill 884 of replica 0 (failover 88.7 ms)"
+  ],
+  [
+   1741.959,
+   "kill 885 of replica 1 (failover 87.5 ms)"
+  ],
+  [
+   1743.992,
+   "kill 886 of replica 2 (failover 65.8 ms)"
+  ],
+  [
+   1745.97,
+   "kill 887 of replica 1 (failover 58.4 ms)"
+  ],
+  [
+   1748.061,
+   "kill 888 of replica 0 (failover 62.3 ms)"
+  ],
+  [
+   1750.086,
+   "kill 889 of replica 1 (failover 62.8 ms)"
+  ],
+  [
+   1752.093,
+   "kill 890 of replica 2 (failover 52.4 ms)"
+  ],
+  [
+   1754.073,
+   "kill 891 of replica 1 (failover 72.7 ms)"
+  ],
+  [
+   1756.2,
+   "kill 892 of replica 0 (failover 109.9 ms)"
+  ],
+  [
+   1758.106,
+   "kill 893 of replica 1 (failover 63.2 ms)"
+  ],
+  [
+   1760.078,
+   "kill 894 of replica 2 (failover 74.6 ms)"
+  ],
+  [
+   1762.122,
+   "kill 895 of replica 1 (failover 67.5 ms)"
+  ],
+  [
+   1763.888,
+   "kill 896 of replica 0 (failover 61.7 ms)"
+  ],
+  [
+   1765.93,
+   "kill 897 of replica 2 (failover 53.9 ms)"
+  ],
+  [
+   1767.986,
+   "kill 898 of replica 0 (failover 108.6 ms)"
+  ],
+  [
+   1770.097,
+   "kill 899 of replica 1 (failover 74.0 ms)"
+  ],
+  [
+   1772.163,
+   "kill 900 of replica 0 (failover 82.9 ms)"
+  ],
+  [
+   1774.16,
+   "kill 901 of replica 2 (failover 81.8 ms)"
+  ],
+  [
+   1775.975,
+   "kill 902 of replica 1 (failover 72.8 ms)"
+  ],
+  [
+   1777.967,
+   "kill 903 of replica 0 (failover 82.8 ms)"
+  ],
+  [
+   1779.807,
+   "kill 904 of replica 2 (failover 69.2 ms)"
+  ],
+  [
+   1781.743,
+   "kill 905 of replica 0 (failover 57.8 ms)"
+  ],
+  [
+   1783.751,
+   "kill 906 of replica 2 (failover 97.4 ms)"
+  ],
+  [
+   1785.825,
+   "kill 907 of replica 0 (failover 58.2 ms)"
+  ],
+  [
+   1787.911,
+   "kill 908 of replica 2 (failover 91.4 ms)"
+  ],
+  [
+   1789.933,
+   "kill 909 of replica 1 (failover 65.3 ms)"
+  ],
+  [
+   1791.899,
+   "kill 910 of replica 0 (failover 74.3 ms)"
+  ],
+  [
+   1793.991,
+   "kill 911 of replica 2 (failover 70.4 ms)"
+  ],
+  [
+   1796.079,
+   "kill 912 of replica 0 (failover 66.2 ms)"
+  ],
+  [
+   1797.96,
+   "kill 913 of replica 2 (failover 62.7 ms)"
+  ],
+  [
+   1799.938,
+   "kill 914 of replica 0 (failover 83.2 ms)"
+  ],
+  [
+   1801.874,
+   "kill 915 of replica 2 (failover 58.4 ms)"
+  ],
+  [
+   1803.897,
+   "kill 916 of replica 1 (failover 54.4 ms)"
+  ],
+  [
+   1805.962,
+   "kill 917 of replica 2 (failover 81.6 ms)"
+  ],
+  [
+   1807.998,
+   "kill 918 of replica 1 (failover 87.1 ms)"
+  ],
+  [
+   1809.906,
+   "kill 919 of replica 2 (failover 79.3 ms)"
+  ],
+  [
+   1811.956,
+   "kill 920 of replica 0 (failover 73.7 ms)"
+  ],
+  [
+   1813.914,
+   "kill 921 of replica 2 (failover 84.5 ms)"
+  ],
+  [
+   1815.959,
+   "kill 922 of replica 1 (failover 61.5 ms)"
+  ],
+  [
+   1817.884,
+   "kill 923 of replica 2 (failover 98.4 ms)"
+  ],
+  [
+   1820.02,
+   "kill 924 of replica 0 (failover 73.7 ms)"
+  ],
+  [
+   1821.938,
+   "kill 925 of replica 2 (failover 93.6 ms)"
+  ],
+  [
+   1824.005,
+   "kill 926 of replica 1 (failover 88.7 ms)"
+  ],
+  [
+   1826.119,
+   "kill 927 of replica 2 (failover 65.2 ms)"
+  ],
+  [
+   1828.107,
+   "kill 928 of replica 1 (failover 73.4 ms)"
+  ],
+  [
+   1830.051,
+   "kill 929 of replica 0 (failover 66.2 ms)"
+  ],
+  [
+   1832.07,
+   "kill 930 of replica 2 (failover 92.5 ms)"
+  ],
+  [
+   1834.037,
+   "kill 931 of replica 1 (failover 65.1 ms)"
+  ],
+  [
+   1836.048,
+   "kill 932 of replica 0 (failover 71.3 ms)"
+  ],
+  [
+   1838.017,
+   "kill 933 of replica 1 (failover 72.8 ms)"
+  ],
+  [
+   1839.781,
+   "kill 934 of replica 0 (failover 65.3 ms)"
+  ],
+  [
+   1841.526,
+   "kill 935 of replica 2 (failover 52.1 ms)"
+  ],
+  [
+   1843.258,
+   "kill 936 of replica 1 (failover 69.4 ms)"
+  ],
+  [
+   1845.22,
+   "kill 937 of replica 2 (failover 73.7 ms)"
+  ],
+  [
+   1847.182,
+   "kill 938 of replica 1 (failover 74.5 ms)"
+  ],
+  [
+   1849.118,
+   "kill 939 of replica 0 (failover 92.4 ms)"
+  ],
+  [
+   1851.058,
+   "kill 940 of replica 2 (failover 61.4 ms)"
+  ],
+  [
+   1852.819,
+   "kill 941 of replica 0 (failover 65.7 ms)"
+  ],
+  [
+   1854.634,
+   "kill 942 of replica 2 (failover 65.3 ms)"
+  ],
+  [
+   1856.418,
+   "kill 943 of replica 1 (failover 83.1 ms)"
+  ],
+  [
+   1858.42,
+   "kill 944 of replica 0 (failover 68.3 ms)"
+  ],
+  [
+   1860.401,
+   "kill 945 of replica 1 (failover 92.5 ms)"
+  ],
+  [
+   1862.365,
+   "kill 946 of replica 0 (failover 69.5 ms)"
+  ],
+  [
+   1864.427,
+   "kill 947 of replica 1 (failover 66.4 ms)"
+  ],
+  [
+   1866.467,
+   "kill 948 of replica 0 (failover 78.9 ms)"
+  ],
+  [
+   1868.443,
+   "kill 949 of replica 1 (failover 92.3 ms)"
+  ],
+  [
+   1870.497,
+   "kill 950 of replica 0 (failover 82.4 ms)"
+  ],
+  [
+   1872.608,
+   "kill 951 of replica 2 (failover 65.8 ms)"
+  ],
+  [
+   1874.595,
+   "kill 952 of replica 1 (failover 54.2 ms)"
+  ],
+  [
+   1876.4,
+   "kill 953 of replica 2 (failover 59.9 ms)"
+  ],
+  [
+   1878.426,
+   "kill 954 of replica 0 (failover 65.9 ms)"
+  ],
+  [
+   1880.423,
+   "kill 955 of replica 2 (failover 65.4 ms)"
+  ],
+  [
+   1882.181,
+   "kill 956 of replica 1 (failover 61.4 ms)"
+  ],
+  [
+   1884.273,
+   "kill 957 of replica 2 (failover 92.2 ms)"
+  ],
+  [
+   1886.294,
+   "kill 958 of replica 0 (failover 87.1 ms)"
+  ],
+  [
+   1888.324,
+   "kill 959 of replica 1 (failover 73.6 ms)"
+  ],
+  [
+   1890.365,
+   "kill 960 of replica 0 (failover 151.2 ms)"
+  ],
+  [
+   1892.47,
+   "kill 961 of replica 1 (failover 62.3 ms)"
+  ],
+  [
+   1894.269,
+   "kill 962 of replica 2 (failover 75.1 ms)"
+  ],
+  [
+   1896.301,
+   "kill 963 of replica 1 (failover 65.8 ms)"
+  ],
+  [
+   1898.379,
+   "kill 964 of replica 0 (failover 61.7 ms)"
+  ],
+  [
+   1900.431,
+   "kill 965 of replica 1 (failover 54.5 ms)"
+  ],
+  [
+   1902.43,
+   "kill 966 of replica 2 (failover 55.2 ms)"
+  ],
+  [
+   1904.363,
+   "kill 967 of replica 0 (failover 70.4 ms)"
+  ],
+  [
+   1906.351,
+   "kill 968 of replica 1 (failover 61.8 ms)"
+  ],
+  [
+   1908.41,
+   "kill 969 of replica 2 (failover 63.7 ms)"
+  ],
+  [
+   1910.473,
+   "kill 970 of replica 0 (failover 98.5 ms)"
+  ],
+  [
+   1912.234,
+   "kill 971 of replica 1 (failover 63.5 ms)"
+  ],
+  [
+   1914.009,
+   "kill 972 of replica 2 (failover 96.7 ms)"
+  ],
+  [
+   1916.041,
+   "kill 973 of replica 0 (failover 58.6 ms)"
+  ],
+  [
+   1918.049,
+   "kill 974 of replica 2 (failover 61.5 ms)"
+  ],
+  [
+   1920.082,
+   "kill 975 of replica 0 (failover 57.6 ms)"
+  ],
+  [
+   1922.077,
+   "kill 976 of replica 2 (failover 87.9 ms)"
+  ],
+  [
+   1924.058,
+   "kill 977 of replica 0 (failover 69.8 ms)"
+  ],
+  [
+   1926.153,
+   "kill 978 of replica 1 (failover 58.6 ms)"
+  ],
+  [
+   1928.197,
+   "kill 979 of replica 0 (failover 57.8 ms)"
+  ],
+  [
+   1930.295,
+   "kill 980 of replica 2 (failover 61.6 ms)"
+  ],
+  [
+   1932.304,
+   "kill 981 of replica 0 (failover 77.4 ms)"
+  ],
+  [
+   1934.265,
+   "kill 982 of replica 1 (failover 70.3 ms)"
+  ],
+  [
+   1936.271,
+   "kill 983 of replica 2 (failover 62.6 ms)"
+  ],
+  [
+   1938.387,
+   "kill 984 of replica 0 (failover 87.0 ms)"
+  ],
+  [
+   1940.436,
+   "kill 985 of replica 1 (failover 59.6 ms)"
+  ],
+  [
+   1942.186,
+   "kill 986 of replica 0 (failover 55.0 ms)"
+  ],
+  [
+   1944.218,
+   "kill 987 of replica 1 (failover 62.7 ms)"
+  ],
+  [
+   1946.325,
+   "kill 988 of replica 2 (failover 82.9 ms)"
+  ],
+  [
+   1948.344,
+   "kill 989 of replica 1 (failover 88.2 ms)"
+  ],
+  [
+   1950.28,
+   "kill 990 of replica 2 (failover 54.4 ms)"
+  ],
+  [
+   1952.365,
+   "kill 991 of replica 0 (failover 55.0 ms)"
+  ],
+  [
+   1954.352,
+   "kill 992 of replica 1 (failover 66.9 ms)"
+  ],
+  [
+   1956.415,
+   "kill 993 of replica 0 (failover 74.3 ms)"
+  ],
+  [
+   1958.452,
+   "kill 994 of replica 2 (failover 65.6 ms)"
+  ],
+  [
+   1960.55,
+   "kill 995 of replica 1 (failover 93.4 ms)"
+  ],
+  [
+   1962.524,
+   "kill 996 of replica 0 (failover 83.2 ms)"
+  ],
+  [
+   1964.635,
+   "kill 997 of replica 2 (failover 71.4 ms)"
+  ],
+  [
+   1966.643,
+   "kill 998 of replica 0 (failover 83.4 ms)"
+  ],
+  [
+   1968.641,
+   "kill 999 of replica 2 (failover 70.4 ms)"
+  ]
+ ],
+ "tick_ms": 5,
+ "fsync": false,
+ "election_timeout_ms": [
+  50,
+  100
+ ],
+ "failover_definition": "kill to first success of a call started after the kill",
+ "election_definition": "kill to the first Info in which a live replica reports itself leader of a newer term",
+ "election_ms": {
+  "n": 1000,
+  "missing": 0,
+  "median": 67.2,
+  "p90": 89.2,
+  "max": 251.4,
+  "first": 60.7,
+  "last": 62.2
+ },
+ "client_reachable_definition": "restart of the killed replica to the first Info answered over the client's own channel to it (the channel that failed while it was down); restart_ready_ms is the same over a new channel, so the difference is the client's reconnect backoff",
+ "restart_ready_ms": {
+  "n": 1000,
+  "missing": 0,
+  "median": 44.7,
+  "p90": 62.3,
+  "max": 71.1,
+  "first": 20.9,
+  "last": 57.2
+ },
+ "client_reachable_ms": {
+  "n": 1000,
+  "missing": 0,
+  "median": 388.3,
+  "p90": 483.4,
+  "max": 547.7,
+  "first": 342.8,
+  "last": 442.5
+ },
+ "client_backoff_ms": {
+  "n": 1000,
+  "missing": 0,
+  "median": 342.6,
+  "p90": 438.0,
+  "max": 490.1,
+  "first": 321.90000000000003,
+  "last": 385.3
+ },
+ "client_channel_options": {
+  "grpc.initial_reconnect_backoff_ms": 100,
+  "grpc.max_reconnect_backoff_ms": 500,
+  "grpc.min_reconnect_backoff_ms": 1000
+ },
+ "next_kill_waits_for_rejoin": true,
+ "rejoin_ms": {
+  "n": 1000,
+  "missing": 0,
+  "median": 11.2,
+  "p90": 128.8,
+  "max": 347.7,
+  "first": 0.7,
+  "last": 11.2
+ },
+ "extra_elections": {
+  "between_kills": 0,
+  "within_failovers": 23
+ },
+ "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols (order_for); each acknowledged order cancelled 64 acknowledgements later",
+ "client_ok": 1343948,
+ "client_cancels": 1343883,
+ "client_failed_calls": 0,
+ "sdk_retries": 27760,
+ "sdk_redirects": 474,
+ "ids_with_retried_or_failed_calls": 1001,
+ "attempts_not_kept": 0,
+ "failover_ms": {
+  "n": 1000,
+  "min": 48.4,
+  "median": 71.3,
+  "p90": 93.9,
+  "max": 271.7
+ },
+ "converged_after_run": true,
+ "catchup_s": 0.022,
+ "snapshot_every": null,
+ "snapshots": [
+  {
+   "snapshot_index": 2600001,
+   "taken": 0,
+   "installed": 0,
+   "max_us": 0,
+   "bytes": 2037341
+  },
+  {
+   "snapshot_index": 2600001,
+   "taken": 0,
+   "installed": 0,
+   "max_us": 0,
+   "bytes": 2037341
+  },
+  {
+   "snapshot_index": 2600001,
+   "taken": 0,
+   "installed": 0,
+   "max_us": 0,
+   "bytes": 2037341
+  }
+ ],
+ "replica_rss_mb": {
+  "max_at_any_kill": 64.3,
+  "peak_per_replica": [
+   64.3,
+   60.0,
+   62.0
+  ],
+  "at_end": [
+   56.4,
+   55.0,
+   56.0
+  ]
+ },
+ "replica_disk_mb": {
+  "per_replica_without_kept_history": [
+   54.5,
+   18.5,
+   186.4
+  ],
+  "kept_history_per_replica": [
+   215.7,
+   275.9,
+   107.9
+  ],
+  "total": 858.9
+ },
+ "check": {
+  "applied_messages": 2688102,
+  "acknowledged": 1343948,
+  "lost_acknowledged": 0,
+  "retried_duplicate_rejects": 123,
+  "duplicate_accepts": 0,
+  "inputs_prefix_consistent": true,
+  "inputs_identical_across_replicas": true,
+  "lagging_replicas": [],
+  "events_identical_across_replicas": true,
+  "history_gaps": {
+   "inputs": [],
+   "events": []
+  },
+  "segments_per_replica": [
+   8,
+   4,
+   4
+  ],
+  "partial_history_replicas": [
+   0,
+   1,
+   2
+  ],
+  "logs_replay_identically": true,
+  "anomalies": [],
+  "anomalies_not_traced": 0
+ }
+}
