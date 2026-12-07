@@ -1160,12 +1160,12 @@
    "reason": "nproc printed by each kills job on GitHub's ubuntu-latest runner (job logs of runs 47665221722, 47704141903, 47741018582, 47753044131), not in the result JSON"
   },
   {
-   "context": "| under 100 ms, of each 1,000 | extra elections, of each 1,000 |",
+   "context": "| under 100 ms, of each 1,000 | extra elections during a failover, of each 1,000 |",
    "number": "100",
    "reason": "the roadmap's failover target, not a measurement"
   },
   {
-   "context": "| under 100 ms, of each 1,000 | extra elections, of each 1,000 |",
+   "context": "| under 100 ms, of each 1,000 | extra elections during a failover, of each 1,000 |",
    "number": "1,000",
    "reason": "kills per run (--kills 1000 in soaks.yml)"
   },

@@ -402,7 +402,7 @@ tail"). Every row is 3 runs of 1,000 leader kills with fsync off, one run per
 measurement branches; their Raft and retry code is this repository's at each
 step:
 
-| code | failover median (ms) | max (ms) | under 100 ms, of each 1,000 | extra elections, of each 1,000 |
+| code | failover median (ms) | max (ms) | under 100 ms, of each 1,000 | extra elections during a failover, of each 1,000 |
 |---|---|---|---|---|
 | before, `0e0aaa3` | 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |
 | SDK retry without the ladder, `fe81f94` | 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |
