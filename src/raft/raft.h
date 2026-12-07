@@ -153,6 +153,17 @@ class Node {
   void advance(uint32_t ticks);
   // The election timeout in force now, in ticks (for tests and metrics).
   uint32_t effective_timeout() const;
+  // Election diagnostics, cumulative since start; they change no behaviour.
+  // A host reports them so a slow failover can be traced to its cause: a
+  // pre-vote round that failed (each round started counts), a refusal because
+  // a leader still counted alive, or a timeout the adaptive rule stretched
+  // (the effective timeout in force when this node's timer last fired).
+  struct ElectionCounters {
+    uint64_t pre_vote_rounds = 0;
+    uint64_t pre_votes_refused_leader_alive = 0;
+    uint32_t last_fired_timeout = 0;  // ticks
+  };
+  const ElectionCounters& election_counters() const { return counters_; }
   // Leader only (otherwise a no-op): heartbeat now, as if heartbeat_interval
   // ticks had passed. For hosts that drop missed ticks (raft/host_clock.h).
   void heartbeat_now() {
@@ -225,6 +236,7 @@ class Node {
   size_t votes_ = 0;
   std::vector<NodeId> voters_;
   bool pre_voting_ = false;  // follower collecting pre-votes for term + 1
+  ElectionCounters counters_;
   std::optional<Snapshot> pending_snapshot_;
 
   // Leader state, indexed like peers_.

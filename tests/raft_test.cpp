@@ -491,6 +491,24 @@ TEST(Raft, YieldAppliesOnlyToAPreVoteForTheNextTerm) {
   EXPECT_FALSE(out[0].ok);
 }
 
+TEST(Raft, ElectionCountersRecordRoundsRefusalsAndTheTimeoutThatFired) {
+  raft::Node n = pre_voting_node(1, false);  // its timer fired once
+  const auto& c = n.election_counters();
+  EXPECT_EQ(c.pre_vote_rounds, 1u);
+  EXPECT_GE(c.last_fired_timeout, raft::Config{}.election_timeout_min);
+  EXPECT_LE(c.last_fired_timeout, raft::Config{}.election_timeout_max);
+  // A heartbeat makes the leader alive again: a campaigning peer is refused, and counted.
+  raft::Message hb;
+  hb.type = raft::MsgType::AppendEntries;
+  hb.from = 0;
+  hb.to = 1;
+  hb.term = 3;
+  n.handle(hb);
+  n.handle(pre_vote(2, 1, 0));
+  EXPECT_EQ(c.pre_votes_refused_leader_alive, 1u);
+  EXPECT_EQ(c.pre_vote_rounds, 1u);
+}
+
 TEST(Raft, WithoutYieldBothPreVotingNodesGrantEachOther) {
   raft::Node lo = pre_voting_node(1, false, false);
   raft::Node hi = pre_voting_node(2, false, false);
