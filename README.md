@@ -19,7 +19,7 @@ leader kills, and shards on Kubernetes.
 |---|---|
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
 | Replay | byte-identical trade log, checked in CI on every push |
-| 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the retry window |
+| 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
 | Failover, kill to the next accepted order | median 95.6 ms, p90 135.7 ms (load 7.0 at start; see Results): the target of every failover under 100 ms is not met |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
@@ -444,8 +444,10 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   not one 48-hour cluster) is configured with fsync on; it lives on a branch
   and its results are not on main yet. Its first run, on an older commit
   before the order id history, found 1 duplicate accept in segment 8 over
-  48 hours of summed load; current code rejects that case
-  (`test_duplicate_resend.py`), and a fresh run on current code has not
+  48 hours of summed load. The run did not record that order's id, so the
+  cause is inferred from the code history, not observed: most likely a
+  retried order whose first copy had already filled, which current code
+  rejects (`test_duplicate_resend.py`). A fresh run on current code has not
   finished yet.
 - Failover is not under 100 ms every time. The 1,000-kill run's median is
   95.6 ms and its p90 135.7 ms; split votes and the election timeout's spread

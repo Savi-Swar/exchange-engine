@@ -543,6 +543,11 @@
  ],
  "literal": [
   {
+   "context": "none accepted twice within the 6 s retry window",
+   "number": "6",
+   "reason": "contract constant kRetryWindowMs in src/exchange/types.h (DESIGN.md 14.2), not a measurement"
+  },
+  {
    "context": "within the retry window (6 s,",
    "number": "6",
    "reason": "contract constant kRetryWindowMs in src/exchange/types.h (DESIGN.md 14.2), not a measurement"
