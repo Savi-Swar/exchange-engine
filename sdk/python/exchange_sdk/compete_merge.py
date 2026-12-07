@@ -40,12 +40,14 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
 
     incidents: list[str] = [f"day {d}: no result" for d in missing]
     incidents += [f"day {d}: more than one result" for d in dupes]
+    counted_twice: list[str] = []
     totals: dict[int, dict] = defaultdict(lambda: {k: 0 for k in ROW_SUMS} | {"days": 0})
     winners, mismatches, adversarial = [], [], defaultdict(list)
     replay_ok, drop_copy, rpc_errors, reconciled = True, 0, 0, 0
     for j in jobs:
         d = _day(j)
         incidents += [f"day {d}: {i}" for i in j.get("incidents", [])]
+        counted_twice += [f"day {d}: {i}" for i in j.get("counted_twice_before", [])]
         chk = j.get("check", {})
         if not chk.get("logs_replay_identically", False):
             replay_ok = False
@@ -122,6 +124,8 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
         },
         "adversarial": dict(adversarial),
         "incidents": incidents,
+        "counted_twice_before": counted_twice,
+        "incidents_old_counting": len(incidents) + len(counted_twice),
         "incident_free": not incidents and replay_ok and not mismatches and not missing,
         "daily_winners": winners,
         "leaderboard": _rank([{"account": a, **t} for a, t in totals.items()]),

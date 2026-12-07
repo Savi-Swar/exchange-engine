@@ -521,6 +521,8 @@ def run(a) -> dict:
     days = []
     self_rows: dict[int, dict] = {}
     incidents: list[str] = []
+    # Lines the counting before 2026-12-07 also made incidents (see badfix_health_incidents).
+    counted_twice: list[str] = []
     adversarial: dict = {"badfix": [], "slowws": [], "flood": []}
     vanished: set[int] = set()
     marks = []
@@ -675,10 +677,9 @@ def run(a) -> dict:
                 adversarial["badfix"].append(
                     {"day": day, **{k: r.get(k) for k in ("cases", "healthy_after")}}
                 )
-                if not r.get("healthy_after"):
-                    incidents.append(
-                        f"day {day}: FIX gateway did not serve a clean session after malformed ones"
-                    )
+                inc, twice = badfix_health_incidents(day, r)
+                incidents += inc
+                counted_twice += twice
             elif p["kind"] == "slowws":
                 adversarial["slowws"].append(
                     {"day": day, "conns": r.get("slow_conns"), "closed": r.get("closed_by_gateway")}
@@ -844,6 +845,10 @@ def run(a) -> dict:
         "adversarial": adversarial,
         "incidents": incidents,
         "incident_free": not incidents,
+        # The same day counted the old way: these lines were incidents too, each a
+        # second count of a failure already in `incidents`.
+        "counted_twice_before": counted_twice,
+        "incidents_old_counting": len(incidents) + len(counted_twice),
         "leaderboard": [
             {
                 **{
@@ -860,6 +865,22 @@ def run(a) -> dict:
     if not a.keep_logs and a.logroot is None:
         shutil.rmtree(logroot, ignore_errors=True)
     return result
+
+
+def badfix_health_incidents(day: int, r: dict) -> tuple[list[str], list[str]]:
+    """Incidents for a badfix participant's health check, and lines counted twice.
+
+    A badfix that raised before its health check (no `healthy_after` in its
+    result) is already an incident through its error; until 2026-12-07 the harness
+    also reported "did not serve a clean session" for it, counting one failure
+    twice. That line now goes to the second list, so a result can report both
+    counts. A check that ran and failed is still an incident."""
+    line = f"day {day}: FIX gateway did not serve a clean session after malformed ones"
+    if r.get("healthy_after"):
+        return [], []
+    if "healthy_after" not in r and r.get("error"):
+        return [], [line]
+    return [line], []
 
 
 def main(argv: list[str] | None = None) -> int:

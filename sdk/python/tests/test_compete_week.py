@@ -85,3 +85,16 @@ def test_cpu_summary_names_the_busiest_process_per_day():
         "cores": 0.7,
     }
     assert s["hot_spot"] == "fix_gateway" and s["hot_spot_cores"] == 2.4
+
+
+def test_a_badfix_that_died_before_its_health_check_is_one_incident_not_two():
+    from exchange_sdk.compete_week import badfix_health_incidents
+
+    line = "day 3: FIX gateway did not serve a clean session after malformed ones"
+    # Raised before the health check: its error is the incident; this line was a second count.
+    assert badfix_health_incidents(3, {"row": None, "error": "FixTimeout()"}) == ([], [line])
+    # The health check ran and failed: still an incident.
+    assert badfix_health_incidents(3, {"cases": {}, "healthy_after": False}) == ([line], [])
+    assert badfix_health_incidents(3, {"cases": {}, "healthy_after": True}) == ([], [])
+    # No result fields and no error: never drop it silently.
+    assert badfix_health_incidents(3, {}) == ([line], [])
