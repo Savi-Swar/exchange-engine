@@ -1,0 +1,240 @@
+{
+ "what": "Raft simulator, timed like the server: crash of the leader to the first entry committed on the new leader, with a client that knows the new leader at once",
+ "tool": "build/tests/raft_zone_study --server-timing --seeds 5 --timeout-max T [--no-yield] --delay-ticks MIN MAX",
+ "model": "3 replicas, one zone; simulator tick 0.1 ms; each node's Raft clock ticks every 5 ms at its own phase; messages handled on arrival; heartbeat 15 ms; each crash at a random point of the heartbeat cycle; 1,000 crashes per seed, seeds 1-5 pooled",
+ "commit": "the commit that adds this file (run on its tree before committing)",
+ "runs": [
+  {
+   "mode": "server_timing",
+   "tick_ms": 0.1,
+   "node_tick_ms": 5,
+   "delay_ms": [
+    0.1,
+    0.2
+   ],
+   "election_timeout_ms": [
+    50,
+    100
+   ],
+   "heartbeat_ms": 15,
+   "pre_vote_yield": false,
+   "seeds": 5,
+   "failures_per_seed": 1000,
+   "failover_ms": {
+    "n": 4951,
+    "p50": 59.3,
+    "p90": 81.3,
+    "p99": 94.4,
+    "max": 100.7
+   },
+   "failover_under_100ms": 4944,
+   "extra_elections": 0,
+   "stuck": 0,
+   "violations": 0,
+   "converged": true
+  },
+  {
+   "mode": "server_timing",
+   "tick_ms": 0.1,
+   "node_tick_ms": 5,
+   "delay_ms": [
+    0.1,
+    0.2
+   ],
+   "election_timeout_ms": [
+    50,
+    100
+   ],
+   "heartbeat_ms": 15,
+   "pre_vote_yield": true,
+   "seeds": 5,
+   "failures_per_seed": 1000,
+   "failover_ms": {
+    "n": 4951,
+    "p50": 59.3,
+    "p90": 80.3,
+    "p99": 93.3,
+    "max": 100.5
+   },
+   "failover_under_100ms": 4948,
+   "extra_elections": 0,
+   "stuck": 0,
+   "violations": 0,
+   "converged": true
+  },
+  {
+   "mode": "server_timing",
+   "tick_ms": 0.1,
+   "node_tick_ms": 5,
+   "delay_ms": [
+    0.1,
+    0.2
+   ],
+   "election_timeout_ms": [
+    50,
+    85
+   ],
+   "heartbeat_ms": 15,
+   "pre_vote_yield": false,
+   "seeds": 5,
+   "failures_per_seed": 1000,
+   "failover_ms": {
+    "n": 4955,
+    "p50": 55.2,
+    "p90": 71.7,
+    "p99": 80.7,
+    "max": 85.9
+   },
+   "failover_under_100ms": 4955,
+   "extra_elections": 0,
+   "stuck": 0,
+   "violations": 0,
+   "converged": true
+  },
+  {
+   "mode": "server_timing",
+   "tick_ms": 0.1,
+   "node_tick_ms": 5,
+   "delay_ms": [
+    0.1,
+    0.2
+   ],
+   "election_timeout_ms": [
+    50,
+    85
+   ],
+   "heartbeat_ms": 15,
+   "pre_vote_yield": true,
+   "seeds": 5,
+   "failures_per_seed": 1000,
+   "failover_ms": {
+    "n": 4955,
+    "p50": 55.1,
+    "p90": 71.3,
+    "p99": 81.5,
+    "max": 86.1
+   },
+   "failover_under_100ms": 4955,
+   "extra_elections": 0,
+   "stuck": 0,
+   "violations": 0,
+   "converged": true
+  },
+  {
+   "mode": "server_timing",
+   "tick_ms": 0.1,
+   "node_tick_ms": 5,
+   "delay_ms": [
+    0.5,
+    2.0
+   ],
+   "election_timeout_ms": [
+    50,
+    100
+   ],
+   "heartbeat_ms": 15,
+   "pre_vote_yield": false,
+   "seeds": 5,
+   "failures_per_seed": 1000,
+   "failover_ms": {
+    "n": 4948,
+    "p50": 65.6,
+    "p90": 92.2,
+    "p99": 167.8,
+    "max": 322.4
+   },
+   "failover_under_100ms": 4607,
+   "extra_elections": 333,
+   "stuck": 0,
+   "violations": 0,
+   "converged": true
+  },
+  {
+   "mode": "server_timing",
+   "tick_ms": 0.1,
+   "node_tick_ms": 5,
+   "delay_ms": [
+    0.5,
+    2.0
+   ],
+   "election_timeout_ms": [
+    50,
+    100
+   ],
+   "heartbeat_ms": 15,
+   "pre_vote_yield": true,
+   "seeds": 5,
+   "failures_per_seed": 1000,
+   "failover_ms": {
+    "n": 4948,
+    "p50": 65.1,
+    "p90": 87.0,
+    "p99": 100.9,
+    "max": 108.4
+   },
+   "failover_under_100ms": 4885,
+   "extra_elections": 0,
+   "stuck": 0,
+   "violations": 0,
+   "converged": true
+  },
+  {
+   "mode": "server_timing",
+   "tick_ms": 0.1,
+   "node_tick_ms": 5,
+   "delay_ms": [
+    0.5,
+    2.0
+   ],
+   "election_timeout_ms": [
+    50,
+    85
+   ],
+   "heartbeat_ms": 15,
+   "pre_vote_yield": false,
+   "seeds": 5,
+   "failures_per_seed": 1000,
+   "failover_ms": {
+    "n": 4954,
+    "p50": 61.2,
+    "p90": 83.0,
+    "p99": 155.1,
+    "max": 262.9
+   },
+   "failover_under_100ms": 4548,
+   "extra_elections": 454,
+   "stuck": 0,
+   "violations": 0,
+   "converged": true
+  },
+  {
+   "mode": "server_timing",
+   "tick_ms": 0.1,
+   "node_tick_ms": 5,
+   "delay_ms": [
+    0.5,
+    2.0
+   ],
+   "election_timeout_ms": [
+    50,
+    85
+   ],
+   "heartbeat_ms": 15,
+   "pre_vote_yield": true,
+   "seeds": 5,
+   "failures_per_seed": 1000,
+   "failover_ms": {
+    "n": 4954,
+    "p50": 60.6,
+    "p90": 77.0,
+    "p99": 87.4,
+    "max": 94.9
+   },
+   "failover_under_100ms": 4954,
+   "extra_elections": 0,
+   "stuck": 0,
+   "violations": 0,
+   "converged": true
+  }
+ ]
+}

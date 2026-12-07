@@ -556,7 +556,7 @@ replica, so feeds can be read from followers.
 
 - **Host, not core.** `src/server/replica.h` wraps the pure `raft::Node`
   (section 2.5) with threads and I/O: one loop thread owns the node (ticks every
-  `--raft-tick-ms`, default 5 ms, so elections fire after 50 to 100 ms of
+  `--raft-tick-ms`, default 5 ms, so elections fire after 50 to 85 ms of
   silence), one sender thread per peer makes unary `Raft.Step` calls with a
   100 ms deadline, and the gRPC handler threads only enqueue. The core is still
   tested only in the deterministic simulator; the host is tested by the chaos
@@ -569,6 +569,39 @@ replica, so feeds can be read from followers.
   drains its queue and keeps only the newest AppendEntries (plus every vote and
   response). Before this a restarted replica stayed 4,000 entries behind for
   seconds; after it, replicas converge within the harness's post-run wait.
+- **Failover tail** (2026-12-06; prediction and data in
+  `bench/predictions/2026-12-06-failover-tail.md`). Three 1,000-kill runs on
+  Actions put the client-observed failover on a ladder (62, 79, 97, 118,
+  140 ms ...) with a median of 97 ms while the election itself took 67. Three
+  causes, three changes:
+  1. *Client retries.* The SDK slept 2 ms x attempt, so retry k came after
+     k(k+1) ms; survivors keep naming the dead leader until they hear from the
+     new one, and the client followed that hint back. Now retries start 1 ms
+     apart and grow 5% each (cap 50 ms), and a replica that failed without
+     answering (no `leader` metadata) is skipped for 250 ms.
+  2. *Split votes.* Two survivors whose timers fire within a message round
+     trip both pass pre-vote, both stand in the same term and split, and the
+     next round waits a whole timeout (12 to 26 kills in 1,000; all the
+     longest failovers). With `pre_vote_yield` a node that is still pre-voting
+     and is asked by a peer campaigning for the same term lets exactly one go
+     on, ordered by (last log term, last log index, id): the other grants and
+     drops its own round, or refuses and asks again at once (its own round may
+     be one the peer refused while it still counted the leader alive).
+     Pre-vote changes no term, vote or log, so real votes are decided as
+     before. `Raft.APreVotingNode*`, `Raft.AMoreUpToDateLogGoesOnWhateverTheIds`
+     and `Raft.PreVoteYieldRemovesSplitVotesAfterALeaderCrash` (with the
+     simulator's invariant checks) cover it.
+  3. *The timeout's maximum.* A clean election ends near the smaller of the two
+     survivors' timeouts, so the maximum bounds it: 100 ms became 85 ms. The
+     minimum, which also sets how long a silent leader counts as alive, stays
+     at 50 ms, so a slow heartbeat is no more likely to cause an election.
+
+  `raft_zone_study --server-timing` (5 ms node ticks at their own phases, 0.5
+  to 2 ms one-way delay, 5 seeds x 1,000 crashes, crash to first commit with a
+  client that knows the leader at once): without yield 333 extra elections,
+  p99 168 ms, max 322 ms; with yield 0, p99 101 ms, max 108 ms; with yield and
+  the 85 ms maximum 0, p99 87 ms, max 95 ms. Process kills on Actions are the
+  test of record; their results are in the README.
 - **Client semantics.** Submit on the leader blocks until the entry commits and
   is applied; the reply is the events. Followers answer `UNAVAILABLE` with
   trailing metadata `leader`; the SDK follows the hint. A leadership change does

@@ -198,3 +198,13 @@ def test_run_refuses_a_timeout_outside_the_window_before_starting_replicas(tmp_p
     with pytest.raises(SystemExit, match="retry window"):
         run_once(tmp_path)
     assert groups == [] and timeouts == []
+
+
+def test_the_recorded_election_timeout_is_rafts_default():
+    from exchange_sdk.chaos import ELECTION_TIMEOUT_TICKS
+
+    raft_h = Path(__file__).resolve().parents[3] / "src" / "raft" / "raft.h"
+    text = raft_h.read_text()
+    lo = int(re.search(r"election_timeout_min = (\d+);", text).group(1))
+    hi = int(re.search(r"election_timeout_max = (\d+);", text).group(1))
+    assert (lo, hi) == ELECTION_TIMEOUT_TICKS
