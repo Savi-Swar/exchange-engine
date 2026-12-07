@@ -111,3 +111,37 @@ p90 (88 to 96) met; p99 over 100 and max over 150 met, as predicted. Under
 maximum. The prediction counted on the SDK alone to move those under 100;
 it cannot, since the leader does not exist yet. That is what the 85 ms
 maximum in stage 2 is for.
+
+## Stage 2 result (Actions run 47741018582, commit 45c320a, fsync off)
+
+45c320a is PR 7's branch merged with this branch at b86b392: `src/raft` and
+the SDK retry loop are byte-identical to this branch's. Results:
+`bench/results/soaks-kills1000-47741018582.json` and its three run files,
+rebuilt from the job logs.
+
+| run | failover p50 / p90 / p99 / max (ms) | under 100 ms | election max (ms) | extra elections |
+|---|---|---|---|---|
+| 0 | 66.5 / 84.0 / 90.8 / 145.9 | 998 | 144.2 | 0 (+1 between kills) |
+| 1 | 67.0 / 81.0 / 90.8 / 95.2 | 1,000 | 87.7 | 0 |
+| 2 | 65.8 / 80.6 / 90.9 / 95.7 | 1,000 | 86.3 | 0 |
+
+0 acknowledged orders lost and 0 accepted twice in all three runs.
+
+Against the prediction: extra elections (0 to 2) met, 0 in every run; p50
+(60 to 68), p90 (78 to 88) and p99 (88 to 100) met in all three runs; under
+100 ms (990 to 1,000) met, 2,998 of 3,000. Max (95 to 130) **missed in run
+0**: two failovers took 122.9 and 145.9 ms, and that run's longest election
+took 144.2 ms with no extra term, longer than the 85 ms maximum allows for a
+single election. So every failover under 100 ms is still not met, by 2 of
+3,000.
+
+The result cannot say why. It records per kill only the failover, and the
+job keeps no replica logs. Two mechanisms fit an election with no extra term
+that outlasts the maximum: a pre-vote round that failed because the other
+survivor still counted the old leader alive (pre-vote does not change the
+term, so the count misses it), and a stall in a replica's loop that made the
+adaptive rule stretch the timeout. Commit 172d473 records, per kill and per
+survivor, the pre-vote rounds, the refusals, the ticks fed late and the
+timeout in force at the kill and when the timer fired. Actions run
+47753044131 repeats the 3 x 1,000 kills with that tracing on this branch's
+code.
