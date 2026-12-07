@@ -684,6 +684,102 @@
    "path": "rss_mb_max_shard_last_max"
   },
   {
+   "context": "793,681 messages per pass), so each of the 10 passes",
+   "number": "793,681",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "messages_per_pass"
+  },
+  {
+   "context": "each of the 10 passes starts",
+   "number": "10",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "passes"
+  },
+  {
+   "context": "memory went from 139.9 MB to 165.1 MB",
+   "number": "139.9",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "memory.rss_mb_first_max"
+  },
+  {
+   "context": "memory went from 139.9 MB to 165.1 MB",
+   "number": "165.1",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "memory.rss_mb_last_max"
+  },
+  {
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "number": "3",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "shards"
+  },
+  {
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "number": "1.0",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "memory.second_half_growth_mb_per_shard.0"
+  },
+  {
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "number": "0.2",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "memory.second_half_growth_mb_per_shard.1"
+  },
+  {
+   "context": "the 3 shards grew by 1.0, 0.2 and 0.9 MB",
+   "number": "0.9",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "memory.second_half_growth_mb_per_shard.2"
+  },
+  {
+   "context": "against a noise floor of 0.6 MB",
+   "number": "0.6",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "memory.noise_floor_mb"
+  },
+  {
+   "context": "0.56 bytes per message summed over the shards, against 67.0",
+   "number": "0.56",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "memory.second_half_bytes_per_message_sum"
+  },
+  {
+   "context": "0.56 bytes per message summed over the shards, against 67.0",
+   "number": "67.0",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "memory.unbounded_run_bytes_per_message"
+  },
+  {
+   "context": "7,936,810 orders sent and answered and 7,936,810",
+   "number": "7,936,810",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "check.orders_sent_and_answered"
+  },
+  {
+   "context": "answered and 7,936,810 in the shards' input logs, 0 client errors",
+   "number": "7,936,810",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "check.orders_in_input_logs"
+  },
+  {
+   "context": "answered and 7,936,810 in the shards' input logs, 0 client errors",
+   "number": "0",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "check.client_errors"
+  },
+  {
+   "context": "all 3 shard logs reproduced by replay, 1,962",
+   "number": "3",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "check.shard_logs_reproduced"
+  },
+  {
+   "context": "all 3 shard logs reproduced by replay, 1,962",
+   "number": "1,962",
+   "file": "bench/results/soaks-soak1h-flatten-47890088050.json",
+   "path": "check.achieved_rate"
+  },
+  {
    "context": "client calls and 1 order was accepted twice",
    "number": "1",
    "file": "bench/results/soaks-chaos48-47559915624.json",
@@ -1101,6 +1197,16 @@
   }
  ],
  "literal": [
+  {
+   "context": "1 h of steady load at 2,000",
+   "number": "1",
+   "reason": "soak1h-flatten configured length, soaks.yml dispatch input hours=1"
+  },
+  {
+   "context": "the 24 h run on this flow has not run yet",
+   "number": "24",
+   "reason": "the configured soak24 length, a plan, not a result"
+  },
   {
    "context": "FAILED: segment 8 made about",
    "number": "8",
