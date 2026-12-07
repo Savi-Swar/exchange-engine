@@ -448,6 +448,49 @@ TEST(Raft, AMoreUpToDateLogGoesOnWhateverTheIds) {
   EXPECT_EQ(n.role(), raft::Role::Candidate);
 }
 
+TEST(Raft, APreVotingNodeThatHearsALeaderRefusesWithoutAskingAgain) {
+  // A heartbeat ends the node's own round, so the yield does not apply: it
+  // refuses the campaigning peer because its leader is alive, and sends nothing else.
+  raft::Node n = pre_voting_node(1, false);
+  raft::Message hb;
+  hb.type = raft::MsgType::AppendEntries;
+  hb.from = 0;
+  hb.to = 1;
+  hb.term = 3;
+  n.handle(hb);
+  (void)n.take_outbound();
+  n.handle(pre_vote(2, 1, 0));
+  auto out = n.take_outbound();
+  ASSERT_EQ(out.size(), 1u);
+  EXPECT_EQ(out[0].type, raft::MsgType::PreVoteResp);
+  EXPECT_FALSE(out[0].ok);
+  EXPECT_EQ(n.role(), raft::Role::Follower);
+  EXPECT_EQ(n.term(), 3u);
+}
+
+TEST(Raft, YieldAppliesOnlyToAPreVoteForTheNextTerm) {
+  // A pre-vote two terms ahead is granted by the usual rule, and the node's own
+  // round for term 4 goes on.
+  raft::Node ahead = pre_voting_node(1, false);
+  raft::Message m = pre_vote(2, 1, 0);
+  m.term = 5;
+  ahead.handle(m);
+  auto out = ahead.take_outbound();
+  ASSERT_EQ(out.size(), 1u);
+  EXPECT_TRUE(out[0].ok);
+  ahead.handle(pre_vote_grant(2, 1));
+  EXPECT_EQ(ahead.role(), raft::Role::Candidate);
+  EXPECT_EQ(ahead.term(), 4u);
+  // A pre-vote for the current term is refused, with no re-ask.
+  raft::Node stale = pre_voting_node(2, false);
+  m = pre_vote(1, 2, 0);
+  m.term = 3;
+  stale.handle(m);
+  out = stale.take_outbound();
+  ASSERT_EQ(out.size(), 1u);
+  EXPECT_FALSE(out[0].ok);
+}
+
 TEST(Raft, WithoutYieldBothPreVotingNodesGrantEachOther) {
   raft::Node lo = pre_voting_node(1, false, false);
   raft::Node hi = pre_voting_node(2, false, false);

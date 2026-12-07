@@ -558,8 +558,16 @@ replica, so feeds can be read from followers.
      drops its own round, or refuses and asks again at once (its own round may
      be one the peer refused while it still counted the leader alive).
      Pre-vote changes no term, vote or log, so real votes are decided as
-     before. `Raft.APreVotingNode*`, `Raft.AMoreUpToDateLogGoesOnWhateverTheIds`
-     and `Raft.PreVoteYieldRemovesSplitVotesAfterALeaderCrash` (with the
+     before. Asking again restarts the node's own round, so with 5 replicas it
+     would drop grants already collected and cost a round trip; only 3
+     replicas are measured. Over a one-way link (A's messages reach B, B's
+     never reach A) the yield adds no way to block an election: it only
+     refuses a peer that is behind, every refusal comes with a fresh round of
+     the refuser's own, and the outcome rests on the third replica's answers,
+     as it does without the yield. `Raft.APreVotingNode*`,
+     `Raft.AMoreUpToDateLogGoesOnWhateverTheIds`,
+     `Raft.YieldAppliesOnlyToAPreVoteForTheNextTerm` and
+     `Raft.PreVoteYieldRemovesSplitVotesAfterALeaderCrash` (with the
      simulator's invariant checks) cover it.
   3. *The timeout's maximum.* A clean election ends near the smaller of the two
      survivors' timeouts, so the maximum bounds it: 100 ms became 85 ms. The

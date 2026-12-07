@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,7 @@ struct Params {
 class Sim {
  public:
   explicit Sim(Params p) : p_(p), rng_(p.seed * 7919 + 17) {
+    if (p.node_period == 0) throw std::invalid_argument("raftsim: node_period must be at least 1");
     std::vector<raft::NodeId> ids;
     for (size_t i = 0; i < p.nodes; ++i) ids.push_back(static_cast<raft::NodeId>(i));
     for (size_t i = 0; i < p.nodes; ++i) {
