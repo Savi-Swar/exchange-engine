@@ -47,20 +47,37 @@ def ephemeral_range() -> tuple[int, int]:
     return 32768, 65535
 
 
-def free_port() -> int:
-    """A port below the ephemeral range that nothing listens on now."""
-    lo, _ = ephemeral_range()
-    if lo <= LOWEST + 1000:
-        raise RuntimeError(f"ephemeral range starts at {lo}: no room below it for test ports")
-    for _ in range(1000):
-        port = _rng.randrange(LOWEST, lo)
-        if port in _given:
-            continue
+def os_assigned_port() -> int:
+    """The old way: a port the OS picks from the ephemeral range, released at once.
+    Open to the race above; used only when there is no room below the range."""
+    for _ in range(100):
         with socket.socket() as s:
-            try:
-                s.bind(("0.0.0.0", port))
-            except OSError:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        if port not in _given:
+            _given.add(port)
+            return port
+    raise RuntimeError("the OS kept assigning ports already handed out")
+
+
+def free_port() -> int:
+    """A port below the ephemeral range that nothing listens on now.
+
+    A host that widens the ephemeral range (1024-65535 or 10000-65535 is common on
+    busy servers and some container hosts) leaves no room below it; then, and if
+    no free port turns up below it, this falls back to os_assigned_port(), which
+    works as before #41 but keeps that race."""
+    lo, _ = ephemeral_range()
+    if lo > LOWEST + 1000:
+        for _ in range(1000):
+            port = _rng.randrange(LOWEST, lo)
+            if port in _given:
                 continue
-        _given.add(port)
-        return port
-    raise RuntimeError(f"no free port found in [{LOWEST}, {lo})")
+            with socket.socket() as s:
+                try:
+                    s.bind(("0.0.0.0", port))
+                except OSError:
+                    continue
+            _given.add(port)
+            return port
+    return os_assigned_port()
