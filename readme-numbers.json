@@ -713,12 +713,17 @@
    "reason": "replicas per chaos soak group, configuration"
   },
   {
-   "context": "passed, as 5 segments of 4.8 h",
+   "context": "(largest shard) per 4.8 h segment",
+   "number": "4.8",
+   "reason": "hours per soak24 segment, soaks.yml --hours 4.8"
+  },
+  {
+   "context": "Correctness, as 5 segments of 4.8 h",
    "number": "5",
    "reason": "soak24 segments, soaks.yml configuration"
   },
   {
-   "context": "passed, as 5 segments of 4.8 h",
+   "context": "Correctness, as 5 segments of 4.8 h",
    "number": "4.8",
    "reason": "hours per soak24 segment, soaks.yml --hours 4.8"
   },
