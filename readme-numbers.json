@@ -881,6 +881,21 @@
   "context": "(10 segments of 4.8 h on separate 3-replica runners",
   "number": "3",
   "reason": "replicas per chaos48 segment in soaks.yml (configuration), not a measurement"
+ },
+ {
+  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+  "number": "1",
+  "reason": "duplicate_accepts of the first chaos48 run (Actions run 47559915624), committed on the claude/simulated-competition branch as bench/results/soaks-chaos48-47559915624.json, not yet on main"
+ },
+ {
+  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+  "number": "8",
+  "reason": "the segment of that run with the duplicate accept (same file, segment_8_summary), not yet on main"
+ },
+ {
+  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+  "number": "48",
+  "reason": "the suite's summed hours (10 x 4.8), not a measurement"
  }
  ],
  "site_literal": [

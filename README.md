@@ -442,7 +442,11 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   and the `kills1000` runs on Actions) had fsync off; the 50-kill runs had it on. The `chaos48`
   fault-injection soak (10 segments of 4.8 h on separate 3-replica runners,
   not one 48-hour cluster) is configured with fsync on; it lives on a branch
-  and its results are not on main yet.
+  and its results are not on main yet. Its first run, on an older commit
+  before the order id history, found 1 duplicate accept in segment 8 over
+  48 hours of summed load; current code rejects that case
+  (`test_duplicate_resend.py`), and a fresh run on current code has not
+  finished yet.
 - Failover is not under 100 ms every time. The 1,000-kill run's median is
   95.6 ms and its p90 135.7 ms; split votes and the election timeout's spread
   set the tail (see the chaos section above).
