@@ -1,0 +1,217 @@
+# Simulated competition week: 200 bot processes trade over the real gRPC, FIX and
+# websocket front ends, one matrix job per simulated day (each under the 6 h job
+# cap, all days in parallel), then a merge job builds the week: totals, weekly
+# leaderboard, daily winners, every incident, and the runner each day ran on.
+# Each day is a fresh venue (books start empty) with the same population.
+#
+# Run it: Actions -> compete-week -> Run workflow, or add the label `compete-week`
+# to a pull request (defaults). Commit the merged week-*.json to bench/results/.
+name: compete-week
+
+on:
+  workflow_dispatch:
+    inputs:
+      days: { description: "simulated days (one job each)", default: "7" }
+      bots: { description: "participants (processes) per day", default: "200" }
+      target: { description: "messages for the week", default: "100000000" }
+      day_seconds:
+        { description: "cap on one day's wall time (s)", default: "18000" }
+      tick_ms: { description: "bot decision interval (ms)", default: "50" }
+      seed: { description: "population seed", default: "1" }
+      host_impl:
+        { description: "strategy bot hosts: cpp (sdk_bot_host) or python (botproc)", default: "cpp" }
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: compete-week-${{ github.ref }}-${{ github.event.label.name || 'dispatch' }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    # label compete-week: the full week (defaults); compete-diag: one 600 s day at full size
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'compete-week' || github.event.label.name == 'compete-diag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      days: ${{ steps.p.outputs.days }}
+      jobs: ${{ steps.p.outputs.jobs }}
+      diag: ${{ steps.p.outputs.diag }}
+      n: ${{ steps.p.outputs.n }}
+      bots: ${{ steps.p.outputs.bots }}
+      target: ${{ steps.p.outputs.target }}
+      per_day: ${{ steps.p.outputs.per_day }}
+      day_seconds: ${{ steps.p.outputs.day_seconds }}
+      tick_ms: ${{ steps.p.outputs.tick_ms }}
+      seed: ${{ steps.p.outputs.seed }}
+      host_impl: ${{ steps.p.outputs.host_impl }}
+      commit: ${{ steps.p.outputs.commit }}
+    steps:
+      - id: p
+        env:
+          DAYS: ${{ inputs.days || (github.event.label.name == 'compete-diag' && '1') || '7' }}
+          BOTS: ${{ inputs.bots || '200' }}
+          TARGET: ${{ inputs.target || '100000000' }}
+          DAY_SECONDS: ${{ inputs.day_seconds || (github.event.label.name == 'compete-diag' && '600') || '18000' }}
+          TICK_MS: ${{ inputs.tick_ms || '50' }}
+          SEED: ${{ inputs.seed || '1' }}
+          HOST_IMPL: ${{ inputs.host_impl || 'cpp' }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          DIAG: ${{ github.event.label.name == 'compete-diag' && '1' || '0' }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+          d = int(os.environ["DAYS"]); t = int(os.environ["TARGET"])
+          print("days=" + json.dumps(list(range(d))))
+          # one matrix entry per job: the week is one job per day at BOTS; the diag
+          # ladder is day 0 at 50, 100 and 200 bots (capacity vs gateway, same commit)
+          diag = os.environ["DIAG"] == "1"
+          jobs = ([{"day": 0, "bots": b, "name": f"day-0-{b}bots"} for b in (50, 100, 200)] if diag
+                  else [{"day": i, "bots": int(os.environ["BOTS"]), "name": f"day-{i}"} for i in range(d)])
+          print("jobs=" + json.dumps(jobs))
+          print(f"diag={int(diag)}")
+          print(f"n={d}")
+          print(f"per_day={-(-t // d)}")
+          for k in ("BOTS", "TARGET", "DAY_SECONDS", "TICK_MS", "SEED"):
+              print(f"{k.lower()}={int(os.environ[k])}")
+          print("commit=" + os.environ["HEAD"][:7])
+          if os.environ["HOST_IMPL"] not in ("cpp", "python"):
+              raise SystemExit(f"host_impl {os.environ['HOST_IMPL']!r}: cpp or python")
+          print("host_impl=" + os.environ["HOST_IMPL"])
+          # a day's wall-time cap plus setup (apt, build ~10 min) and the after-day
+          # checks (replay, reconcile, daily boards; ~35 min allowed) must fit the job
+          margin_s, job_s = 45 * 60, 350 * 60
+          if int(os.environ["DAY_SECONDS"]) + margin_s > job_s:
+              raise SystemExit(f"day_seconds {os.environ['DAY_SECONDS']} + {margin_s} s margin > {job_s} s job timeout")
+          EOF
+          cat "$GITHUB_OUTPUT"
+
+  day:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8  # BENCH-PROTOCOL: every matrix caps at 8 so PR and main CI keep free runners
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake gdb
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Build the venue (shards, FIX gateway, websocket gateway, replay) and the bot host
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server fix_gateway md_ws_gateway replay sdk_bot_host
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: sdk/python/uv.lock
+      - name: Machine
+        run: nproc; free -m; df -h .; uptime
+      - name: Setup done (apt, build, mounts)
+        run: echo "T_SETUP=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Run-queue samplers (vmstat, /proc/loadavg every 5 s)
+        run: |
+          mkdir -p /tmp/compete
+          nohup vmstat -t 5 > /tmp/compete/vmstat.out 2>&1 &
+          nohup bash -c 'while true; do echo "$(date -u +%H:%M:%S) $(cat /proc/loadavg)"; sleep 5; done' > /tmp/compete/loadavg.out 2>&1 &
+      - name: ${{ matrix.name }}
+        working-directory: sdk/python
+        env:
+          EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          uv sync --frozen
+          uv run compete-week --build ../../build --shards 3 --symbols 8 \
+            --bots ${{ matrix.bots }} --days 1 --day-index ${{ matrix.day }} --stack-dumps \
+            --day-messages ${{ needs.plan.outputs.per_day }} --day-seconds ${{ needs.plan.outputs.day_seconds }} \
+            --tick-ms ${{ needs.plan.outputs.tick_ms }} --seed ${{ needs.plan.outputs.seed }} \
+            --host-impl ${{ needs.plan.outputs.host_impl }} \
+            --target ${{ needs.plan.outputs.per_day }} --logroot /tmp/compete \
+            --out "$GITHUB_WORKSPACE/${{ matrix.name }}.json"
+      - name: Gateway and failure output
+        if: always()
+        run: |
+          mkdir -p dbg
+          cp /tmp/compete/*.out dbg/ 2>/dev/null || true
+          # gateway/shard stderr (periodic stats, errors) and non-empty bot stderr, tails only
+          for f in /tmp/compete/*.err; do [ -f "$f" ] && tail -c 300000 "$f" > "dbg/$(basename "$f")"; done
+          find /tmp/compete -path '*/day*' -name '*.err' -size +0 | head -50 | while read -r f; do tail -c 20000 "$f" > "dbg/bot-$(basename "$f")"; done
+          find /tmp/compete -name '*.json' -size -2M -exec cp {} dbg/ \; 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            dbg/
+          retention-days: 30
+      - name: Step timings (measured margin under the job timeout)
+        if: always()
+        run: |
+          python3 - <<'EOF' | tee "timings-${{ github.job }}-${{ strategy.job-index }}.json" >> "$GITHUB_STEP_SUMMARY"
+          import json, os, time
+          t0, ts, now = int(os.environ["T0"]), int(os.environ.get("T_SETUP") or 0), int(time.time())
+          d = {"job": os.environ["GITHUB_JOB"], "index": ${{ strategy.job-index }},
+               "setup_s": ts - t0 if ts else None, "run_and_checks_s": now - ts if ts else None,
+               "total_s": now - t0, "job_timeout_s": 350 * 60}
+          d["margin_s"] = d["job_timeout_s"] - d["total_s"]
+          print(json.dumps(d))
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "timings-${{ github.job }}-${{ strategy.job-index }}", path: "timings-*.json", retention-days: 90 }
+
+  merge:
+    needs: [plan, day]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.diag != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: day-*
+          path: days
+      - uses: astral-sh/setup-uv@v5
+      - name: Merge the days into the week
+        working-directory: sdk/python
+        run: |
+          uv sync --frozen
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          files=$(find "$GITHUB_WORKSPACE/days" -name 'day-*.json' | sort)
+          uv run compete-merge --days ${{ needs.plan.outputs.n }} --target ${{ needs.plan.outputs.target }} \
+            --out "$GITHUB_WORKSPACE/compete-week-$stamp.json" $files
+      - name: Summary
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import glob, json
+          for f in glob.glob("compete-week-*.json"):
+              w = json.load(open(f))
+              print(f"### {f}\n")
+              print(f"messages {w['messages']:,} of {w['target_messages']:,} (met: {w['target_met']}), "
+                    f"trades {w['trades']:,}, incident free: {w['incident_free']}\n")
+              print("| day | messages | wall s | ended by |\n|---|---|---|---|")
+              for d in w["days"]:
+                  print(f"| {d['day']} | {d['messages']:,} | {d['wall_s']} | {d['ended_by']} |")
+              print("\n| rank | account | kind | P&L | fills |\n|---|---|---|---|---|")
+              for r in w["leaderboard"][:10]:
+                  print(f"| {r['rank']} | {r['account']} | {r['kind']} | {r['pnl']} | {r['fills']} |")
+              for i in w["incidents"][:50]:
+                  print(f"- {i}")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compete-week
+          path: compete-week-*.json
+          retention-days: 90

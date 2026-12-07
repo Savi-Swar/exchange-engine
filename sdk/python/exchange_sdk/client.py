@@ -144,7 +144,11 @@ class RouteError(ValueError):
 
 
 class ExchangeClient:
-    def __init__(self, targets: Iterable[str], account: int, timeout: float = 2.0):
+    def __init__(
+        self, targets: Iterable[str], account: int, timeout: float = 2.0, id_base: int = 0
+    ):
+        """`id_base` starts the order-id counter elsewhere, so a later process for the
+        same account (the next competition day) never reuses an earlier one's ids."""
         self.targets = list(targets)
         if not self.targets:
             raise RouteError("need at least one shard target")
@@ -158,7 +162,9 @@ class ExchangeClient:
         self._shard_stubs = [[rpc.ExchangeStub(ch) for ch in chs] for chs in self._chans]
         self._leader = [0] * len(self.targets)
         self._stubs = [stubs[0] for stubs in self._shard_stubs]  # current leader stub per shard
-        self._next = 0
+        if not 0 <= id_base < 1 << 48:
+            raise ValueError("id_base must fit in 48 bits")
+        self._next = id_base
         self._lock = threading.Lock()
         self.redirects = 0
         self.retries = 0
@@ -261,8 +267,8 @@ class ExchangeClient:
         )
 
     # -- info ------------------------------------------------------------
-    def info(self, shard: int = 0) -> dict:
-        r = self._stubs[shard].Info(pb.InfoRequest(), timeout=self.timeout)
+    def info(self, shard: int = 0, timeout: float | None = None) -> dict:
+        r = self._stubs[shard].Info(pb.InfoRequest(), timeout=timeout or self.timeout)
         return {
             "shard": r.shard,
             "shards": r.shards,

@@ -1,0 +1,154 @@
+"""Merge one-day competition jobs into one week.
+
+The competition week runs on GitHub Actions as a matrix, one job per simulated
+day (``compete-week --days 1 --day-index d``). Each job is its own trading day on a
+fresh venue: books start empty, the same population of bots (same accounts,
+strategies and seeds) trades again, and the job checks its own day (logs replay
+identically, every bot's own count of accepted orders and fills matches the log).
+This module adds the days up: totals, a weekly leaderboard that sums each
+account's P&L over the days, each day's winner, every incident, and the machine
+each day ran on.
+
+    compete-merge --days 7 --target 100000000 --out week.json day-*.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import defaultdict
+from pathlib import Path
+
+ROW_SUMS = ("pnl", "orders", "accepted", "rejected", "fills", "volume")
+
+
+def _day(job: dict) -> int:
+    return int(job["config"]["day_index"])
+
+
+def _rank(rows: list[dict]) -> list[dict]:
+    rows = sorted(rows, key=lambda r: (-r["pnl"], r["account"]))
+    return [{"rank": i + 1, **r} for i, r in enumerate(rows)]
+
+
+def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
+    jobs = sorted(jobs, key=_day)
+    got = [_day(j) for j in jobs]
+    want = range(days) if days is not None else range(min(got), max(got) + 1)
+    missing = [d for d in want if d not in got]
+    dupes = sorted({d for d in got if got.count(d) > 1})
+
+    incidents: list[str] = [f"day {d}: no result" for d in missing]
+    incidents += [f"day {d}: more than one result" for d in dupes]
+    totals: dict[int, dict] = defaultdict(lambda: {k: 0 for k in ROW_SUMS} | {"days": 0})
+    winners, mismatches, adversarial = [], [], defaultdict(list)
+    replay_ok, drop_copy, rpc_errors, reconciled = True, 0, 0, 0
+    for j in jobs:
+        d = _day(j)
+        incidents += [f"day {d}: {i}" for i in j.get("incidents", [])]
+        chk = j.get("check", {})
+        if not chk.get("logs_replay_identically", False):
+            replay_ok = False
+            if not any("replay" in i for i in j.get("incidents", [])):
+                incidents.append(f"day {d}: logs did not replay identically")
+        for m in chk.get("mismatches", []):
+            mismatches.append({"day": d, **m})
+        if chk.get("mismatches") and not j.get("incidents"):
+            incidents.append(f"day {d}: {len(chk['mismatches'])} accounts did not reconcile")
+        reconciled += chk.get("reconciled_accounts", 0)
+        gw = chk.get("fix_gateway", {}) or {}
+        drop_copy += gw.get("drop_copy_fills", 0)
+        rpc_errors += gw.get("rpc_errors", 0)
+        for kind, items in j.get("adversarial", {}).items():
+            adversarial[kind] += [{"day": d, **i} if "day" not in i else i for i in items]
+        board = j.get("leaderboard", [])
+        if board:
+            best = min(board, key=lambda r: (-r["pnl"], r["account"]))
+            winners.append({"day": d, **{k: best[k] for k in ("account", "kind", "pnl")}})
+        for r in board:
+            t = totals[r["account"]]
+            for k in ROW_SUMS:
+                t[k] += r.get(k, 0)
+            t["days"] += 1
+            t["kind"] = r.get("kind")
+
+    messages = sum(j.get("messages", 0) for j in jobs)
+    pops = {json.dumps(j.get("population"), sort_keys=True) for j in jobs}
+    if len(pops) > 1:
+        incidents.append("days ran different populations")
+    commits = sorted({j.get("commit") for j in jobs if j.get("commit")})
+    return {
+        "days_expected": len(want),
+        "missing_days": missing,
+        "commits": commits,
+        "population": jobs[0].get("population") if jobs else {},
+        "config": jobs[0].get("config", {}) | {"days": len(want)} if jobs else {},
+        "messages": messages,
+        "new_orders": sum(j.get("new_orders", 0) for j in jobs),
+        "trades": sum(j.get("trades", 0) for j in jobs),
+        "target_messages": target,
+        "target_met": messages >= target,
+        "days": [
+            dd | {"job_wall_s": j.get("week_wall_s")} for j in jobs for dd in j.get("days", [])
+        ],
+        "jobs": [
+            {
+                "day": _day(j),
+                **{
+                    k: j.get(k)
+                    for k in (
+                        "utc",
+                        "platform",
+                        "cpus",
+                        "commit",
+                        "sizing",
+                        "machine_before",
+                        "machine_after",
+                        "load_avg_1m_before",
+                        "load_avg_1m_after",
+                        "week_wall_s",
+                        "runner",
+                    )
+                },
+            }
+            for j in jobs
+        ],
+        "check": {
+            "logs_replay_identically": replay_ok,
+            "reconciled_account_days": reconciled,
+            "mismatches": mismatches,
+            "drop_copy_fills": drop_copy,
+            "fix_gateway_rpc_errors": rpc_errors,
+        },
+        "adversarial": dict(adversarial),
+        "incidents": incidents,
+        "incident_free": not incidents and replay_ok and not mismatches and not missing,
+        "daily_winners": winners,
+        "leaderboard": _rank([{"account": a, **t} for a, t in totals.items()]),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("jobs", nargs="+", type=Path, help="one-day results from compete-week")
+    ap.add_argument("--days", type=int, default=None, help="days expected (default: the range)")
+    ap.add_argument("--target", type=int, default=100_000_000)
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    week = merge([json.loads(p.read_text()) for p in a.jobs], a.target, a.days)
+    a.out.write_text(json.dumps(week, indent=1))
+    print(
+        json.dumps(
+            {
+                k: week[k]
+                for k in ("messages", "trades", "target_met", "incident_free", "missing_days")
+            }
+            | {"incidents": week["incidents"][:20]},
+            indent=1,
+        )
+    )
+    return 0 if week["incident_free"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

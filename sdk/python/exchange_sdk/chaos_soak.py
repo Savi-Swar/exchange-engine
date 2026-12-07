@@ -1,0 +1,547 @@
+"""Chaos soak: a replicated shard under steady client load and continuous faults for
+hours, with availability measured from the client.
+
+    sudo .venv/bin/chaos-soak --build /opt/xbuild --hours 5.3 --seed 3 \
+        --faults kill_leader,kill_follower,pause,partition,disk --out soak.json
+
+One fault at a time, back to back: pick a fault and a replica (seeded), inject it,
+hold it, heal it, wait until every replica's commit index has caught up with the
+leader's, wait 1 to 5 s, repeat. The faults:
+
+- kill_leader / kill_follower: SIGKILL, restart after `--restart-after` s.
+- pause: SIGSTOP for 0.5 to 8 s, then SIGCONT (a process that is alive but not
+  running: a long GC pause, a VM steal, a partition that heals with stale state).
+- partition: the replica is cut off from every other process for 0.5 to 8 s by
+  the kernel (iptables: drop packets to its port, and every packet its own OS user
+  sends). Linux, root; each replica runs as its own user (`--users`).
+- disk: the replica's log filesystem is frozen (`fsfreeze`) for 0.5 to 8 s, so its
+  writes block where they are. Linux, root; each replica's log dir must be its own
+  mount (the workflow makes a loop-device ext4 per replica).
+
+Availability is what the client saw: the run is cut into 1 s windows, and a window
+is up if a call that started in it succeeded within 1 s. Also: the share of calls
+that succeeded, and every outage (time between successful completions above 1 s).
+At the end the logs are checked exactly as in `chaos`: no acknowledged order lost,
+none accepted twice, identical logs across replicas, the stitched history replays
+to identical events.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import json
+import os
+import platform
+import random
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from exchange_sdk.chaos import (
+    CANCEL_LAG,
+    CLIENT_TIMEOUT_S,
+    Group,
+    Submitter,
+    check_retry_contract,
+    describe_anomalies,
+    disk_mb,
+    failover_ms,
+    load_avg,
+    snapshot_stats,
+    summary,
+    verify,
+)
+from exchange_sdk.client import ExchangeClient
+from exchange_sdk.machine import machine_state
+
+ALL_FAULTS = ("kill_leader", "kill_follower", "pause", "partition", "disk")
+ROOT_FAULTS = {"partition", "disk"}
+
+
+def availability(
+    starts: list[float],
+    ends: list[float],
+    oks: list[bool],
+    t0: float,
+    t1: float,
+    window: float = 1.0,
+    slo: float = 1.0,
+) -> dict:
+    """Client-side availability over [t0, t1): a `window`-second window is up if a call
+    that started in it succeeded within `slo` seconds. Outages are the gaps between
+    consecutive successful completions longer than `slo` (plus the start and end of
+    the run)."""
+    n = max(1, int((t1 - t0) // window))
+    up = [False] * n
+    done = []
+    for s, e, k in zip(starts, ends, oks, strict=True):
+        if not k:
+            continue
+        done.append(e)
+        if t0 <= s < t0 + n * window and e - s <= slo:
+            up[int((s - t0) // window)] = True
+    done.sort()
+    marks = [t0, *[d for d in done if t0 <= d <= t1], t1]
+    gaps = [(a, b - a) for a, b in zip(marks, marks[1:], strict=False) if b - a > slo]
+    calls = len(oks)
+    return {
+        "window_s": window,
+        "slo_s": slo,
+        "windows": n,
+        "windows_down": n - sum(up),
+        "availability": round(sum(up) / n, 6),
+        "calls": calls,
+        "calls_ok": sum(oks),
+        "call_success_ratio": round(sum(oks) / calls, 6) if calls else None,
+        "outages": len(gaps),
+        "outage_s_total": round(sum(g for _a, g in gaps), 3),
+        "outage_s_longest": round(max((g for _a, g in gaps), default=0.0), 3),
+        "outages_longest_10": [
+            {"at_s": round(a - t0, 1), "s": round(g, 3)}
+            for a, g in sorted(gaps, key=lambda x: -x[1])[:10]
+        ],
+    }
+
+
+def plan(faults: list[str], seed: int, n: int, replicas: int) -> list[tuple[str, int, float]]:
+    """The first n (fault, replica index or -1 for 'the current leader/a follower',
+    hold seconds) choices for a seed, so a run's fault sequence is reproducible."""
+    rng = random.Random(seed)
+    out = []
+    for _ in range(n):
+        f = rng.choice(faults)
+        who = -1 if f.startswith("kill_") else rng.randrange(replicas)
+        out.append((f, who, round(rng.uniform(0.5, 8.0), 2)))
+    return out
+
+
+class Nemesis:
+    """Injects and heals faults on a Group. Everything it changes it undoes in heal_all."""
+
+    def __init__(self, g: Group, root: Path):
+        self.g, self.root = g, root
+        self.rules: list[list[str]] = []
+        self.frozen: set[int] = set()
+        self.stopped: set[int] = set()
+
+    def _ipt(self, op: str, rule: list[str]) -> None:
+        subprocess.run(["iptables", "-w", op, *rule], check=True, capture_output=True)
+
+    def partition(self, i: int) -> None:
+        rules = [
+            ["INPUT", "-p", "tcp", "--dport", str(self.g.ports[i]), "-j", "DROP"],
+            ["OUTPUT", "-m", "owner", "--uid-owner", self.g.users[i], "-j", "DROP"],
+        ]
+        for r in rules:
+            self._ipt("-I", r)
+            self.rules.append(r)
+
+    def heal_partition(self) -> None:
+        while self.rules:
+            with contextlib.suppress(subprocess.CalledProcessError):
+                self._ipt("-D", self.rules.pop())
+
+    def freeze(self, i: int) -> None:
+        subprocess.run(["fsfreeze", "-f", str(self.root / f"r{i}")], check=True)
+        self.frozen.add(i)
+
+    def thaw(self, i: int) -> None:
+        subprocess.run(["fsfreeze", "-u", str(self.root / f"r{i}")], check=False)
+        self.frozen.discard(i)
+
+    def pause(self, i: int) -> None:
+        p = self.g.procs[i]
+        if p is not None:
+            os.kill(p.pid, signal.SIGSTOP)
+            self.stopped.add(i)
+
+    def resume(self, i: int) -> None:
+        p = self.g.procs[i]
+        if p is not None:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(p.pid, signal.SIGCONT)
+        self.stopped.discard(i)
+
+    def heal_all(self) -> None:
+        self.heal_partition()
+        for i in list(self.frozen):
+            self.thaw(i)
+        for i in list(self.stopped):
+            self.resume(i)
+
+
+CONVERGENCE_DEFINITION = (
+    "after each fault heals: seconds until every replica's commit index reaches the highest "
+    "commit index reported by any replica up to the first poll that every replica answered "
+    "(caught up to where the cluster was when the fault healed, not 'live now'; the client "
+    "keeps writing meanwhile); after the run, with no load: seconds until all commit indexes "
+    "are equal"
+)
+
+
+def converge(g: Group, timeout: float, equal: bool = False) -> float | None:
+    """Seconds until every replica has caught up (None: not in time).
+
+    Under load (the soak keeps writing during and after each fault) a follower learns
+    each commit index one append later, so all replicas report the same index at one
+    instant only by luck: run 47389302140 counted 38-69% of faults as "no convergence"
+    on some runners while every log matched and nothing acknowledged was lost. So the
+    target is fixed once: the highest commit index any replica reported up to and
+    including the first poll that every replica answered (a restarted or resumed leader
+    may answer late, and it is the one that knows the real index), and every replica
+    must reach it. With `equal` (the end of the run, no load), the indexes must be the
+    same.
+    """
+    t0 = time.monotonic()
+    target = -1
+    fixed = False
+    while time.monotonic() - t0 < timeout:
+        infos = [g.info(i) for i in range(g.n)]
+        seen = [x.commit_index for x in infos if x is not None]
+        if not fixed and seen:
+            target = max(target, *seen)
+        if len(seen) == g.n:
+            fixed = True
+            if equal and len(set(seen)) == 1:
+                return round(time.monotonic() - t0, 3)
+            if not equal and min(seen) >= target:
+                return round(time.monotonic() - t0, 3)
+        time.sleep(0.05)
+    return None
+
+
+def available_faults(wanted: list[str], users: list[str] | None, root: Path, n: int) -> dict:
+    """Which of the wanted faults this host can inject, and why not for the rest."""
+    why: dict[str, str] = {}
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    for f in wanted:
+        if f not in ROOT_FAULTS:
+            continue
+        if platform.system() != "Linux" or not is_root:
+            why[f] = "needs Linux and root"
+        elif f == "partition" and (not users or not shutil.which("iptables")):
+            why[f] = "needs --users and iptables"
+        elif f == "disk" and not shutil.which("fsfreeze"):
+            why[f] = "needs fsfreeze"
+        elif f == "disk" and not all(os.path.ismount(root / f"r{i}") for i in range(n)):
+            why[f] = "each replica log dir must be its own mount"
+    return {"used": [f for f in wanted if f not in why], "skipped": why}
+
+
+def run(a: argparse.Namespace) -> dict:
+    check_retry_contract(CLIENT_TIMEOUT_S)
+    build = Path(a.build).resolve()
+    server = build / "src" / "server" / "exchange_server"
+    if not server.is_file():
+        raise SystemExit(f"missing {server}")
+    root = Path(a.logs) if a.logs else Path(tempfile.mkdtemp(prefix="chaos-soak-"))
+    users = a.users.split(",") if a.users else None
+    wanted = [f for f in a.faults.split(",") if f]
+    for f in wanted:
+        if f not in ALL_FAULTS:
+            raise SystemExit(f"unknown fault {f}; choose from {ALL_FAULTS}")
+    avail = available_faults(wanted, users, root, a.replicas)
+    if a.require_all and avail["skipped"]:
+        raise SystemExit(f"faults not available here: {avail['skipped']}")
+    faults = avail["used"]
+    if not faults:
+        raise SystemExit("no fault can run here")
+
+    g = Group(server, a.replicas, a.symbols, root, a.tick_ms, a.fsync, a.snapshot_every, users)
+    nem = Nemesis(g, root)
+    g.start_all()
+    if g.leader(timeout=10) is None:
+        g.stop_all()
+        raise SystemExit("no leader elected")
+    client = ExchangeClient(["|".join(g.addrs)], account=1, timeout=CLIENT_TIMEOUT_S)
+    sub = Submitter(client, a.symbols, rate=a.rate)
+    machine_before, load_before = machine_state(), load_avg()
+    t0 = time.monotonic()
+    sub.start()
+    time.sleep(2.0)
+    deadline = t0 + a.hours * 3600
+    rng = random.Random(a.seed)
+    events: list[dict] = []
+    incidents: list[str] = []
+    sched = plan(faults, a.seed, 1_000_000, a.replicas)
+    k = 0
+    try:
+        while time.monotonic() < deadline:
+            fault, who, hold = sched[k]
+            k += 1
+            leader = g.leader(timeout=15)
+            if leader is None:
+                incidents.append(f"fault {k}: no leader for 15 s before injecting")
+                events.append({"n": k, "fault": "none", "error": "no leader"})
+                time.sleep(1.0)
+                continue
+            term_before = g.info(leader).term if g.info(leader) else None
+            if fault == "kill_follower":
+                target = rng.choice([i for i in range(a.replicas) if i != leader])
+            elif fault == "kill_leader":
+                target = leader
+            else:
+                target = who
+            ev = {
+                "n": k,
+                "fault": fault,
+                "target": target,
+                "target_was_leader": target == leader,
+                "at_s": round(time.monotonic() - t0, 2),
+                "term_before": term_before,
+            }
+            n_before = len(sub.ends)
+            t_f = time.monotonic()
+            if fault.startswith("kill_"):
+                g.kill(target)
+                time.sleep(a.restart_after)
+                ev["hold_s"] = a.restart_after
+                g.start(target)
+            else:
+                ev["hold_s"] = hold
+                if fault == "pause":
+                    nem.pause(target)
+                elif fault == "partition":
+                    nem.partition(target)
+                else:
+                    nem.freeze(target)
+                time.sleep(hold)
+                nem.heal_all()
+            n = len(sub.ends)
+            if target == leader:
+                # first success of a call that started after the fault (None: none during the hold)
+                ev["first_success_ms"] = failover_ms(
+                    sub.starts[n_before:n], sub.ends[n_before:n], sub.oks[n_before:n], t_f
+                )
+            ev["catchup_s"] = converge(g, a.converge_timeout)
+            if ev["catchup_s"] is None:
+                incidents.append(f"fault {k} ({fault} on r{target}): no convergence in time")
+            nl = g.leader(timeout=5)
+            ev["leader_after"] = nl
+            ev["term_after"] = g.info(nl).term if nl is not None and g.info(nl) else None
+            events.append(ev)
+            for i, p in enumerate(g.procs):
+                if p is not None and p.poll() is not None:
+                    incidents.append(f"fault {k}: replica {i} exited {p.returncode}")
+                    g.procs[i] = None
+                    g.start(i)
+            time.sleep(rng.uniform(1.0, 5.0))
+    finally:
+        nem.heal_all()
+    t_end = time.monotonic()
+    time.sleep(1.0)
+    sub.stop.set()
+    sub.join(timeout=15)
+    conv = converge(g, 60, equal=True)
+    snapshots = [snapshot_stats(g.info(i)) for i in range(a.replicas)]
+    rss_end = g.rss_mb()
+    time.sleep(0.3)
+    g.stop_all()
+    machine_after, load_after = machine_state(), load_avg()
+    check = verify(root, a.replicas, sub.acked, build / "src" / "replay" / "replay", a.symbols)
+    for an in check["anomalies"]:
+        an["client_attempts"] = [
+            [kind, round(s0 - t0, 3), round(s1 - t0, 3), r, out]
+            for kind, s0, s1, r, out in sub.attempts.get(an["order_id"], [])
+        ]
+    timeline = [
+        (e["at_s"], f"fault {e['n']}: {e['fault']} on r{e['target']} (held {e.get('hold_s')} s)")
+        for e in events
+        if "at_s" in e
+    ]
+    for line in describe_anomalies(check, sub.attempts, timeline, t0):
+        print(line, flush=True)
+    avail_client = availability(sub.starts, sub.ends, sub.oks, t0, t_end)
+    if check["lost_acknowledged"] or check["duplicate_accepts"]:
+        incidents.append("acknowledged order lost or accepted twice")
+    if not check["events_identical_across_replicas"] or check["logs_replay_identically"] is False:
+        incidents.append("replica logs differ or do not replay")
+    if check["history_gaps"]["inputs"] or check["history_gaps"]["events"]:
+        incidents.append("history gap")
+    if conv is None:
+        incidents.append("replicas did not converge after the run")
+    by_fault: dict[str, dict] = {}
+    for f in faults:
+        es = [e for e in events if e.get("fault") == f]
+        fs = [e["first_success_ms"] for e in es if e.get("first_success_ms") is not None]
+        by_fault[f] = {
+            "count": len(es),
+            "on_leader": sum(1 for e in es if e.get("target_was_leader")),
+            "catchup_s": summary([e.get("catchup_s") for e in es]),
+            "first_success_ms_when_on_leader": summary(fs) if fs else {"n": 0},
+        }
+    return {
+        "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+        "platform": platform.platform(),
+        "cpus": os.cpu_count(),
+        "commit": os.environ.get("EXCHANGE_COMMIT") or os.environ.get("GITHUB_SHA", "")[:7] or None,
+        "runner": {k: os.environ.get(k) for k in ("RUNNER_NAME", "ImageOS", "ImageVersion")}
+        if os.environ.get("GITHUB_ACTIONS")
+        else None,
+        "load_avg_1m_before": load_before,
+        "load_avg_1m_after": load_after,
+        "machine_before": machine_before,
+        "machine_after": machine_after,
+        "config": {
+            "hours": a.hours,
+            "seed": a.seed,
+            "segment": a.segment,
+            "replicas": a.replicas,
+            "symbols": a.symbols,
+            "tick_ms": a.tick_ms,
+            "election_timeout_ms": [a.tick_ms * 10, a.tick_ms * 20],
+            "fsync": a.fsync,
+            "rate": a.rate,
+            "restart_after": a.restart_after,
+            "snapshot_every": a.snapshot_every,
+            "faults_wanted": wanted,
+            "flow": (
+                f"limit orders of qty 1 at 96..104 on both sides of {a.symbols} symbols; "
+                f"each acknowledged order cancelled {CANCEL_LAG} acknowledgements later"
+            ),
+        },
+        "faults": avail,
+        "wall_s": round(t_end - t0, 1),
+        "fault_count": len(events),
+        "by_fault": by_fault,
+        "client": {
+            "acknowledged": len(sub.acked),
+            "cancels": sub.cancels,
+            "failed_calls": sub.failed,
+            "sdk_retries": client.retries,
+            "sdk_redirects": client.redirects,
+            "ids_with_retried_or_failed_calls": len(sub.attempts),
+            "attempts_not_kept": sub.attempts_dropped,
+        },
+        "availability": avail_client,
+        "convergence_definition": CONVERGENCE_DEFINITION,
+        "converged_after_run_s": conv,
+        "snapshots": snapshots,
+        "replica_rss_mb_at_end": rss_end,
+        "replica_disk_mb": disk_mb(root, a.replicas),
+        "check": check,
+        "incidents": incidents,
+        "incident_free": not incidents,
+        "events": events,
+    }
+
+
+def merge_segments(segs: list[dict]) -> dict:
+    """Combine segments of one long soak run as parallel jobs (each its own replica
+    group): hours and faults add up, availability is pooled over all windows, any
+    segment's incident is the soak's."""
+    segs = sorted(segs, key=lambda d: d["config"]["segment"])
+    av = [d["availability"] for d in segs]
+    windows = sum(x["windows"] for x in av)
+    down = sum(x["windows_down"] for x in av)
+    calls = sum(x["calls"] for x in av)
+    by: dict[str, dict] = {}
+    for d in segs:
+        for f, v in d["by_fault"].items():
+            b = by.setdefault(f, {"count": 0, "on_leader": 0})
+            b["count"] += v["count"]
+            b["on_leader"] += v["on_leader"]
+    chk = [d["check"] for d in segs]
+    return {
+        "segments": len(segs),
+        "hours": round(sum(d["wall_s"] for d in segs) / 3600, 2),
+        "seeds": [d["config"]["seed"] for d in segs],
+        "faults": sorted({f for d in segs for f in d["faults"]["used"]}),
+        "faults_skipped": {k: v for d in segs for k, v in d["faults"]["skipped"].items()},
+        "fault_count": sum(d["fault_count"] for d in segs),
+        "by_fault": by,
+        "availability": {
+            "windows": windows,
+            "windows_down": down,
+            "availability": round(1 - down / windows, 6) if windows else None,
+            "calls": calls,
+            "calls_ok": sum(x["calls_ok"] for x in av),
+            "call_success_ratio": round(sum(x["calls_ok"] for x in av) / calls, 6)
+            if calls
+            else None,
+            "outages": sum(x["outages"] for x in av),
+            "outage_s_total": round(sum(x["outage_s_total"] for x in av), 3),
+            "outage_s_longest": max((x["outage_s_longest"] for x in av), default=0.0),
+        },
+        "acknowledged": sum(c["acknowledged"] for c in chk),
+        "lost_acknowledged": sum(c["lost_acknowledged"] for c in chk),
+        "duplicate_accepts": sum(c["duplicate_accepts"] for c in chk),
+        # each segment's traced ids (chaos.verify), labelled with the segment
+        "anomalies": [
+            {"segment": d["config"]["segment"], **an}
+            for d in segs
+            for an in d["check"].get("anomalies", [])
+        ],
+        "logs_identical_and_replay": all(
+            c["events_identical_across_replicas"] and c["logs_replay_identically"] for c in chk
+        ),
+        "incidents": [
+            f"segment {d['config']['segment']}: {i}" for d in segs for i in d["incidents"]
+        ],
+        "incident_free": all(d["incident_free"] for d in segs),
+        "commits": sorted({d.get("commit") for d in segs if d.get("commit")}),
+        "jobs": [
+            {
+                "segment": d["config"]["segment"],
+                **{k: d.get(k) for k in ("utc", "platform", "cpus", "runner", "wall_s")},
+                "machine_before": d.get("machine_before"),
+            }
+            for d in segs
+        ],
+    }
+
+
+def merge_main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="merge chaos-soak segments")
+    ap.add_argument("segments", nargs="+", type=Path)
+    ap.add_argument("--expect", type=int, default=None, help="segments expected")
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    m = merge_segments([json.loads(p.read_text()) for p in a.segments])
+    if a.expect is not None and m["segments"] != a.expect:
+        m["incidents"].append(f"{m['segments']} of {a.expect} segments reported")
+        m["incident_free"] = False
+    a.out.write_text(json.dumps(m, indent=1))
+    print(json.dumps({k: v for k, v in m.items() if k != "jobs"}, indent=1))
+    return 0 if m["incident_free"] else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--build", default="../../build")
+    ap.add_argument("--hours", type=float, default=1.0)
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--segment", type=int, default=0, help="which part of a longer soak this is")
+    ap.add_argument("--faults", default="kill_leader,kill_follower,pause")
+    ap.add_argument("--require-all", action="store_true", help="fail if any fault is unavailable")
+    ap.add_argument("--replicas", type=int, default=3)
+    ap.add_argument("--symbols", type=int, default=2)
+    ap.add_argument("--tick-ms", type=int, default=5)
+    ap.add_argument("--fsync", action="store_true")
+    ap.add_argument("--rate", type=float, default=200.0, help="client calls per second at most")
+    ap.add_argument("--restart-after", type=float, default=0.5)
+    ap.add_argument("--snapshot-every", type=int, default=None)
+    ap.add_argument("--converge-timeout", type=float, default=60.0)
+    ap.add_argument("--users", default=None, help="one OS user per replica (partition fault)")
+    ap.add_argument("--logs", default=None, help="log root; r0, r1, ... under it")
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    res = run(a)
+    a.out.write_text(json.dumps(res, indent=1))
+    print(
+        json.dumps(
+            {k: res[k] for k in ("wall_s", "fault_count", "faults", "availability", "incidents")}
+            | {"check": {k: res["check"][k] for k in ("lost_acknowledged", "duplicate_accepts")}},
+            indent=1,
+        )
+    )
+    return 0 if res["incident_free"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

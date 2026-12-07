@@ -342,6 +342,35 @@ against the log-derived number, and each bot's fill count against the log
 exactly (the first version of the bot runner lost fills; DESIGN.md section 8).
 A short version runs in CI on every push and fails on any disagreement.
 
+Simulated competition week ([DESIGN.md section 8](DESIGN.md#8-drop-copy-sdks-and-the-competition-harness-as-built)):
+
+```bash
+cd sdk/python && uv run compete-week --build ../../build --bots 200 --days 7 --out week.json
+```
+
+`compete-week` runs every participant as its own process against the real front
+ends: gRPC traders (market makers, noise, momentum, mean reversion, cross-symbol
+arbitrage), FIX traders through the FIX gateway, websocket feed readers, and
+adversarial clients (an order flooder, clients that vanish mid-session, malformed
+FIX, websocket consumers that never read). After each day it replays every shard
+log, reconciles each bot's own count of accepted orders and fills with the log,
+and counts any difference, crash or straggler as an incident. The number of
+processes is sized to free memory and the result says how. The full week runs on
+GitHub Actions (workflow `compete-week`, one job per simulated day, merged by
+`compete-merge`); a short day with one participant of every kind runs in CI on
+every push. The harness has already found one gateway defect: fills on resting
+FIX orders hit by gRPC clients were never reported to the FIX session (fixed with
+a drop-copy reader in the gateway; DESIGN.md section 7).
+
+Capacity ladder on GitHub Actions (one day per rung, 600 s, 4 vCPU runner, strategy
+bots in compiled hosts, `compete-week --host-impl cpp`;
+`bench/results/ladder-cpphost-47611799804.json`): 50 and 100 bots run with no
+incidents; 200 bots run, 40 incidents, all FIX-side (the Python FIX participants
+and the FIX gateway), while all 144 bots in compiled hosts reconciled with the log.
+On the runner a compiled host of 8 bots peaked at 44.3 MB RSS, against 46.3 MB for one
+Python bot process (the 200 rung's sizing probes). Both are peak RSS from 3 s
+start-up probes, not steady state. The full 7-day week has not been run yet.
+
 Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
 
 ```bash
@@ -448,6 +477,18 @@ the history from all replicas' segments (15 on one replica, 13 and 9 on the
 others), found no gaps, and the stitched log replays to identical events.
 A CI-sized version (3 kills) runs on every push.
 
+Chaos soaks on GitHub Actions (workflow `soaks`): leader and follower SIGKILLs,
+SIGSTOP pauses, network partitions and disk stalls against 3 replicas, with the
+checks above. The segments run on separate runners, so hours of fault injection
+add up across runners rather than one cluster's wall time. Status:
+
+| soak | status |
+|---|---|
+| `chaos48`: 48 h of faults as 10 segments of 4.8 h, on commit `c27cddb` | FAILED: segment 8 made about 2.56M client calls and 1 order was accepted twice. `c27cddb` predates the order id history (#13): a retried New whose first copy had already filled was accepted again. `History.ANewReusingAFilledCancelledIocOrReplacedAwayIdIsDuplicate` and `test_duplicate_resend.py` show current code rejects it. The segment's own order id was not recorded. Result: `bench/results/soaks-chaos48-47559915624.json` (from the job logs). |
+| `soak24`: 24 h of steady load at 2,000 orders/s, on commit `94f502b` | correctness passed, memory grows: shard resident memory rose roughly linearly in every segment, from about 140 MB to 917 to 929 MB (largest shard) per 4.8 h segment, cause not established. Each segment starts a fresh cluster, so whether it levels off is not measured. Correctness, as 5 segments of 4.8 h: 174,000,000 orders sent and answered and 174,000,000 in the shards' input logs, 0 client errors, all 15 shard logs reproduced by replay, 1,973 to 1,983 orders/s achieved. Limit: the check compares totals, so a dropped and a duplicated order in one segment would cancel; an order logged twice is named by id only after a mismatch, and a dropped one is only counted (loadgen records how many sends were answered, not which). Result: `bench/results/soaks-soak24-47667912661.json` (from the job logs). |
+| `chaos48` again, on commit `0e0aaa3` (with the order id history and the anomaly printer) | passed: 48.02 h of faults over 10 segments, 26,701 faults (5,320 of them leader kills); 0 acknowledged orders lost, 0 accepted twice, replica logs identical and replaying; availability 0.999809, longest outage 6.552 s. Result: `bench/results/soaks-chaos48-47665219474.json` (from the job logs). |
+| `kills1000`: the 1,000-kill run, repeated on Actions, on commit `0e0aaa3` | done, fsync off: over the 3 runs, 0 acknowledged orders lost and 0 accepted twice; failover median 96.6 to 97.7 ms, maximum 219.7 to 474.9 ms, 678 to 702 of each 1,000 under 100 ms. Results: `bench/results/soaks-kills1000-47665221722.json` (summary) and its three runs `-0` to `-2`, rebuilt from the job logs. |
+
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
 ## Limits
@@ -469,14 +510,15 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   committed entry can then be lost. The 1,000-kill runs (the one in this README
   and the `kills1000` runs on Actions) had fsync off; the 50-kill runs had it on. The `chaos48`
   fault-injection soak (10 segments of 4.8 h on separate 3-replica runners,
-  not one 48-hour cluster) is configured with fsync on; it lives on a branch
-  and its results are not on main yet. Its first run, on an older commit
+  not one 48-hour cluster) is configured with fsync on; its runs are in the
+  soak table above. Its first run, on an older commit
   before the order id history, found 1 duplicate accept in segment 8 over
   48 hours of summed load. The run did not record that order's id, so the
   cause is inferred from the code history, not observed: most likely a
   retried order whose first copy had already filled, which current code
-  rejects (`test_duplicate_resend.py`). A fresh run on current code has not
-  finished yet.
+  rejects (`test_duplicate_resend.py`). The run on `0e0aaa3`, with the order
+  id history, passed: 0 acknowledged orders lost and 0 accepted twice over
+  48.02 hours of faults.
 - Failover is not under 100 ms every time. On Actions the current code put
   2,994 of 3,000 kills under 100 ms; each of the others coincided with a
   stall in a surviving replica's loop or a refused pre-vote (see Failover

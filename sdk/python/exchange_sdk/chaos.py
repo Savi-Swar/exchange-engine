@@ -63,8 +63,12 @@ class Group:
         tick_ms: int,
         fsync: bool,
         snapshot_every: int | None = None,
+        users: list[str] | None = None,
     ):
         self.server, self.n, self.symbols, self.root = server, n, symbols, root
+        # chaos-soak runs each replica as its own OS user so a firewall rule can
+        # match everything one replica sends (iptables owner match); needs root
+        self.users = users
         self.tick_ms, self.fsync, self.snapshot_every = tick_ms, fsync, snapshot_every
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
@@ -100,8 +104,9 @@ class Group:
         cmd.append("--keep-history")
         if self.snapshot_every is not None:
             cmd += ["--snapshot-every", str(self.snapshot_every)]
+        user = self.users[i] if self.users else None
         with open(d / "stderr.log", "ab") as err:
-            self.procs[i] = subprocess.Popen(cmd, stderr=err)
+            self.procs[i] = subprocess.Popen(cmd, stderr=err, user=user)
 
     def rss_mb(self) -> list[float | None]:
         """Resident memory of each live replica (ps), None for a stopped one."""
@@ -280,9 +285,10 @@ class Submitter(threading.Thread):
     (kind, start, end, SDK retries, outcome): what the anomaly report prints for
     an id the logs show lost or accepted twice."""
 
-    def __init__(self, client: ExchangeClient, symbols: int):
+    def __init__(self, client: ExchangeClient, symbols: int, rate: float | None = None):
         super().__init__(daemon=True)
         self.client, self.symbols = client, symbols
+        self.rate = rate  # calls per second at most (None: as fast as calls return)
         self.acked: list[int] = []
         self.failed = 0
         self.cancels = 0
@@ -299,7 +305,15 @@ class Submitter(threading.Thread):
         self._resting: deque[tuple[int, int]] = deque()  # (symbol, id), oldest first
 
     def run(self) -> None:
+        next_t = time.monotonic()
         while not self.stop.is_set():
+            if self.rate:
+                next_t += 1.0 / self.rate
+                delay = next_t - time.monotonic()
+                if delay > 0:
+                    time.sleep(delay)
+                else:
+                    next_t = time.monotonic()  # behind (an outage): do not burst to catch up
             if len(self._resting) > CANCEL_LAG:
                 sym, oid = self._resting[0]
                 if self._tracked("cancel", oid, lambda s=sym, o=oid: self.client.cancel(s, o)):

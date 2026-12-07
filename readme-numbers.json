@@ -449,61 +449,320 @@
    "file": "bench/results/ab-idhist-rebase-20261205.json",
    "path": "median_ratio.map"
   },
+  {
+   "context": "one day per rung, 600 s",
+   "number": "600",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.config.day_seconds"
+  },
+  {
+   "context": "600 s, 4 vCPU runner",
+   "number": "4",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.cpus"
+  },
+  {
+   "context": "50 and 100 bots run with no",
+   "number": "50",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.50_bots.bots_run"
+  },
+  {
+   "context": "50 and 100 bots run with no",
+   "number": "100",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.100_bots.bots_run"
+  },
+  {
+   "context": "incidents; 200 bots run",
+   "number": "200",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.bots_run"
+  },
+  {
+   "context": "200 bots run, 40 incidents",
+   "number": "40",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.incidents_total"
+  },
+  {
+   "context": "while all 144 bots in compiled hosts",
+   "number": "144",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.cpp_hosted_bots.bots"
+  },
+  {
+   "context": "a compiled host of 8 bots peaked",
+   "number": "8",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.sizing.cpp_host_probe.group"
+  },
+  {
+   "context": "peaked at 44.3 MB RSS",
+   "number": "44.3",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.sizing.cpp_host_probe.peak_rss_mb"
+  },
+  {
+   "context": "against 46.3 MB for one",
+   "number": "46.3",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.sizing.probe_peak_rss_mb"
+  },
+  {
+   "context": "(the 200 rung's sizing probes)",
+   "number": "200",
+   "file": "bench/results/ladder-cpphost-47611799804.json",
+   "path": "rungs.200_bots.bots_run"
+  },
+  {
+   "context": "passed: 0 acknowledged orders lost and 0",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "lost_acknowledged"
+  },
+  {
+   "context": "lost and 0 accepted twice over 48.02 hours",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "duplicate_accepts"
+  },
+  {
+   "context": "twice over 48.02 hours of faults",
+   "number": "48.02",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "hours"
+  },
+  {
+   "context": "passed: 48.02 h of faults",
+   "number": "48.02",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "hours"
+  },
+  {
+   "context": "faults over 10 segments, 26,701 faults",
+   "number": "10",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "segments"
+  },
+  {
+   "context": "over 10 segments, 26,701 faults",
+   "number": "26,701",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "fault_count"
+  },
+  {
+   "context": "(5,320 of them leader kills)",
+   "number": "5,320",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "by_fault.kill_leader.count"
+  },
+  {
+   "context": "leader kills); 0 acknowledged orders lost",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "lost_acknowledged"
+  },
+  {
+   "context": "orders lost, 0 accepted twice, replica logs identical",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "duplicate_accepts"
+  },
+  {
+   "context": "availability 0.999809, longest outage",
+   "number": "0.999809",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "availability.availability"
+  },
+  {
+   "context": "longest outage 6.552 s",
+   "number": "6.552",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "availability.outage_s_longest"
+  },
+  {
+   "context": "174,000,000 orders sent and answered",
+   "number": "174,000,000",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "orders_sent_and_answered"
+  },
+  {
+   "context": "answered and 174,000,000 in the shards' input logs",
+   "number": "174,000,000",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "orders_in_input_logs"
+  },
+  {
+   "context": "input logs, 0 client errors",
+   "number": "0",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "client_errors"
+  },
+  {
+   "context": "all 15 shard logs reproduced",
+   "number": "15",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "shard_logs_reproduced"
+  },
+  {
+   "context": "1,973 to 1,983 orders/s achieved",
+   "number": "1,973",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "achieved_rate_min"
+  },
+  {
+   "context": "1,973 to 1,983 orders/s achieved",
+   "number": "1,983",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "achieved_rate_max"
+  },
+  {
+   "context": "from about 140 MB to 917",
+   "number": "140",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "rss_mb_max_shard_first_max"
+  },
+  {
+   "context": "140 MB to 917 to 929 MB",
+   "number": "917",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "rss_mb_max_shard_last_min"
+  },
+  {
+   "context": "140 MB to 917 to 929 MB",
+   "number": "929",
+   "file": "bench/results/soaks-soak24-47667912661.json",
+   "path": "rss_mb_max_shard_last_max"
+  },
+  {
+   "context": "client calls and 1 order was accepted twice",
+   "number": "1",
+   "file": "bench/results/soaks-chaos48-47559915624.json",
+   "path": "duplicate_accepts"
+  },
+  {
+   "context": "made about 2.56M client calls",
+   "number": "2.56",
+   "file": "bench/results/soaks-chaos48-47559915624.json",
+   "path": "segment_8_summary.availability.calls",
+   "scale": 0.000001
+  },
  {
-  "context": "Apple M4, 1M synthetic messages",
-  "number": "1",
-  "file": "bench/results/2026-12-05T215246+0000.json",
-  "path": "input.messages",
-  "scale": 1e-06
- },
- {
-  "context": "**20,363,675 messages/s**, p99 208 ns",
-  "number": "20,363,675",
-  "file": "bench/results/2026-12-05T215246+0000.json",
-  "path": "books.fast.msgs_per_sec_median"
- },
- {
-  "context": "**20,363,675 messages/s**, p99 208 ns",
-  "number": "208",
-  "file": "bench/results/2026-12-05T215246+0000.json",
-  "path": "books.fast.p99_ns_median"
- },
- {
-  "context": "| 1,000 leader kills, 3 Raft replicas",
-  "number": "1,000",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "kills"
- },
- {
-  "context": "| 1,000 leader kills, 3 Raft replicas",
+  "context": "over the 3 runs, 0 acknowledged orders lost and 0 accepted twice",
   "number": "3",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "replicas"
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "runs"
  },
  {
-  "context": "**0 of 4,068,021** acknowledged",
+  "context": "over the 3 runs, 0 acknowledged orders lost",
   "number": "0",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "check.lost_acknowledged"
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "lost_acknowledged_total"
  },
  {
-  "context": "**0 of 4,068,021** acknowledged",
-  "number": "4,068,021",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "check.acknowledged"
+  "context": "lost and 0 accepted twice",
+  "number": "0",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "duplicate_accepts_total"
  },
  {
-  "context": "The 1,000-kill runs (the one in this README",
+  "context": "failover median 96.6 to 97.7 ms",
+  "number": "96.6",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "failover_median_ms.min"
+ },
+ {
+  "context": "failover median 96.6 to 97.7 ms",
+  "number": "97.7",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "failover_median_ms.max"
+ },
+ {
+  "context": "maximum 219.7 to 474.9 ms",
+  "number": "219.7",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "failover_max_ms.min"
+ },
+ {
+  "context": "maximum 219.7 to 474.9 ms",
+  "number": "474.9",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "failover_max_ms.max"
+ },
+ {
+  "context": "678 to 702 of each 1,000 under 100 ms",
+  "number": "678",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "under_100ms.min"
+ },
+ {
+  "context": "678 to 702 of each 1,000 under 100 ms",
+  "number": "702",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "under_100ms.max"
+ },
+ {
+  "context": "678 to 702 of each 1,000 under 100 ms",
   "number": "1,000",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "kills"
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "kills_per_run.0"
  },
- {
-  "context": "the 50-kill runs had it on",
-  "number": "50",
-  "file": "bench/results/chaos-20261204T145025Z-fsync.json",
-  "path": "kills"
- },
+  {
+   "context": "Apple M4, 1M synthetic messages",
+   "number": "1",
+   "file": "bench/results/2026-12-05T215246+0000.json",
+   "path": "input.messages",
+   "scale": 1e-06
+  },
+  {
+   "context": "**20,363,675 messages/s**, p99 208 ns",
+   "number": "20,363,675",
+   "file": "bench/results/2026-12-05T215246+0000.json",
+   "path": "books.fast.msgs_per_sec_median"
+  },
+  {
+   "context": "**20,363,675 messages/s**, p99 208 ns",
+   "number": "208",
+   "file": "bench/results/2026-12-05T215246+0000.json",
+   "path": "books.fast.p99_ns_median"
+  },
+  {
+   "context": "| 1,000 leader kills, 3 Raft replicas",
+   "number": "1,000",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "kills"
+  },
+  {
+   "context": "| 1,000 leader kills, 3 Raft replicas",
+   "number": "3",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "replicas"
+  },
+  {
+   "context": "**0 of 4,068,021** acknowledged",
+   "number": "0",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "check.lost_acknowledged"
+  },
+  {
+   "context": "**0 of 4,068,021** acknowledged",
+   "number": "4,068,021",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "check.acknowledged"
+  },
+  {
+   "context": "The 1,000-kill runs (the one in this README",
+   "number": "1,000",
+   "file": "bench/results/chaos-20261204T153020Z.json",
+   "path": "kills"
+  },
+  {
+   "context": "the 50-kill runs had it on",
+   "number": "50",
+   "file": "bench/results/chaos-20261204T145025Z-fsync.json",
+   "path": "kills"
+  },
   {
    "context": "Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off)",
    "number": "3",
@@ -795,9 +1054,69 @@
  ],
  "literal": [
   {
-   "context": "none accepted twice within the 6 s retry window",
-   "number": "6",
-   "reason": "contract constant kRetryWindowMs in src/exchange/types.h (DESIGN.md 14.2), not a measurement"
+   "context": "FAILED: segment 8 made about",
+   "number": "8",
+   "reason": "segment index in soaks run 47559915624, a label"
+  },
+  {
+   "context": "RSS from 3 s",
+   "number": "3",
+   "reason": "sizing probe duration in seconds (compete_week.py, the probe participant runs for 3 s), configuration"
+  },
+  {
+   "context": "The full 7-day week",
+   "number": "7",
+   "reason": "days in the planned competition week, a plan, not a measurement"
+  },
+  {
+   "context": "disk stalls against 3 replicas",
+   "number": "3",
+   "reason": "replicas per chaos soak group, configuration"
+  },
+  {
+   "context": "(largest shard) per 4.8 h segment",
+   "number": "4.8",
+   "reason": "hours per soak24 segment, soaks.yml --hours 4.8"
+  },
+  {
+   "context": "Correctness, as 5 segments of 4.8 h",
+   "number": "5",
+   "reason": "soak24 segments, soaks.yml configuration"
+  },
+  {
+   "context": "Correctness, as 5 segments of 4.8 h",
+   "number": "4.8",
+   "reason": "hours per soak24 segment, soaks.yml --hours 4.8"
+  },
+  {
+   "context": "48 h of faults as 10 segments",
+   "number": "48",
+   "reason": "chaos48 total fault-injection hours, soaks.yml configuration"
+  },
+  {
+   "context": "48 h of faults as 10 segments",
+   "number": "10",
+   "reason": "chaos48 segments, soaks.yml chaos_segments default"
+  },
+  {
+   "context": "10 segments of 4.8 h",
+   "number": "4.8",
+   "reason": "hours per chaos48 segment, soaks.yml chaos_hours default"
+  },
+  {
+   "context": "24 h of steady load",
+   "number": "24",
+   "reason": "soak24 total hours, soaks.yml configuration"
+  },
+  {
+   "context": "steady load at 2,000 orders/s",
+   "number": "2,000",
+   "reason": "soak24 offered rate, soaks.yml --rate 2000"
+  },
+  {
+   "context": "the 1,000-kill run, repeated",
+   "number": "1,000",
+   "reason": "kills per kills1000 run, soaks.yml configuration"
   },
   {
    "context": "within the retry window (6 s,",
@@ -917,6 +1236,16 @@
   {
    "context": "DESIGN.md section 8)",
    "number": "8",
+   "reason": "section reference"
+  },
+  {
+   "context": "[DESIGN.md section 8]",
+   "number": "8",
+   "reason": "section reference"
+  },
+  {
+   "context": "DESIGN.md section 7)",
+   "number": "7",
    "reason": "section reference"
   },
   {
@@ -1110,45 +1439,55 @@
    "reason": "gRPC version tested (Ubuntu 24.04 package)"
   },
  {
-  "context": "Failover is not under 100 ms every time",
+  "context": "of each 1,000 under 100 ms",
   "number": "100",
   "reason": "roadmap target (every failover under 100 ms), not a measurement"
  },
- {
-  "context": "(10 segments of 4.8 h on separate 3-replica runners",
-  "number": "10",
-  "reason": "chaos48 suite configuration in soaks.yml on the claude/simulated-competition branch (segments), not a measurement"
- },
- {
-  "context": "(10 segments of 4.8 h on separate 3-replica runners",
-  "number": "4.8",
-  "reason": "chaos48 suite configuration in soaks.yml (hours per segment), not a measurement"
- },
- {
-  "context": "on separate 3-replica runners, not one 48-hour cluster",
-  "number": "48",
-  "reason": "the suite's name and its summed hours (10 x 4.8), not a measurement"
- },
- {
-  "context": "(10 segments of 4.8 h on separate 3-replica runners",
-  "number": "3",
-  "reason": "replicas per chaos48 segment in soaks.yml (configuration), not a measurement"
- },
- {
-  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
-  "number": "1",
-  "reason": "duplicate_accepts of the first chaos48 run (Actions run 47559915624), committed on the claude/simulated-competition branch as bench/results/soaks-chaos48-47559915624.json, not yet on main"
- },
- {
-  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
-  "number": "8",
-  "reason": "the segment of that run with the duplicate accept (same file, segment_8_summary), not yet on main"
- },
- {
-  "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
-  "number": "48",
-  "reason": "the suite's summed hours (10 x 4.8), not a measurement"
- },
+  {
+   "context": "none accepted twice within the 6 s retry window",
+   "number": "6",
+   "reason": "contract constant kRetryWindowMs in src/exchange/types.h (DESIGN.md 14.2), not a measurement"
+  },
+  {
+   "context": "Failover is not under 100 ms every time",
+   "number": "100",
+   "reason": "roadmap target (every failover under 100 ms), not a measurement"
+  },
+  {
+   "context": "(10 segments of 4.8 h on separate 3-replica runners",
+   "number": "10",
+   "reason": "chaos48 suite configuration in soaks.yml on the claude/simulated-competition branch (segments), not a measurement"
+  },
+  {
+   "context": "(10 segments of 4.8 h on separate 3-replica runners",
+   "number": "4.8",
+   "reason": "chaos48 suite configuration in soaks.yml (hours per segment), not a measurement"
+  },
+  {
+   "context": "on separate 3-replica runners, not one 48-hour cluster",
+   "number": "48",
+   "reason": "the suite's name and its summed hours (10 x 4.8), not a measurement"
+  },
+  {
+   "context": "(10 segments of 4.8 h on separate 3-replica runners",
+   "number": "3",
+   "reason": "replicas per chaos48 segment in soaks.yml (configuration), not a measurement"
+  },
+  {
+   "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+   "number": "1",
+   "reason": "duplicate_accepts of the first chaos48 run (Actions run 47559915624), committed on the claude/simulated-competition branch as bench/results/soaks-chaos48-47559915624.json, not yet on main"
+  },
+  {
+   "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+   "number": "8",
+   "reason": "the segment of that run with the duplicate accept (same file, segment_8_summary), not yet on main"
+  },
+  {
+   "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
+   "number": "48",
+   "reason": "the suite's summed hours (10 x 4.8), not a measurement"
+  },
   {
    "context": "2,994 of 3,000 under 100 ms, including",
    "number": "100",

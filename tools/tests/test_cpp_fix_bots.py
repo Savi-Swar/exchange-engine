@@ -1,0 +1,125 @@
+"""The compiled FIX participants (sdk_bot_host kinds `fix` and `badfix`) against a real
+venue: a shard, the FIX gateway and the websocket gateway.
+
+The C++ FixTrader (sdk/cpp/include/exchange_sdk/fix_bot.h) is a port of botproc.py's;
+compete-week reconciles each trader's own accepted and fill counts against the shard
+log, exactly, so this runs that reconciliation on a short session. The C++ badfix must
+see the gateway do what the Python one sees, case for case.
+
+Skipped unless the gRPC build exists (set EXCHANGE_BUILD or build into ./build).
+"""
+
+from __future__ import annotations
+
+import json
+import signal
+import subprocess
+
+import pytest
+from exchange_sdk.botproc import run_badfix
+from exchange_sdk.compete import free_ports
+from exchange_sdk.compete_week import reconcile
+from exchange_sdk.leaderboard import compute
+from test_fix_gateway_shutdown import BUILD, GATEWAY, SERVER, shard, wait_port
+
+HOST = BUILD / "sdk" / "cpp" / "sdk_bot_host"
+WSGW = BUILD / "src" / "server" / "md_ws_gateway"
+
+pytestmark = pytest.mark.skipif(
+    not all(p.is_file() for p in (SERVER, GATEWAY, HOST, WSGW)),
+    reason="gRPC build with sdk_bot_host not found (cmake -DEXCHANGE_BUILD_GRPC=ON)",
+)
+
+TRADERS = [1101, 1102, 1103]
+BADFIX = 1110
+
+
+def stop(p: subprocess.Popen) -> None:
+    p.send_signal(signal.SIGTERM)
+    try:
+        p.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+
+
+def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_path):
+    sp, gp, wp = free_ports(3)
+    logdir = tmp_path / "s0"
+    srv = shard(sp, logdir)  # one shard, two symbols
+    target = f"127.0.0.1:{sp}"
+    gw = subprocess.Popen(
+        [str(GATEWAY), "--port", str(gp), "--targets", target, "--symbols", "2"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    ws = subprocess.Popen(
+        [str(WSGW), "--port", str(wp), "--targets", target, "--symbols", "2"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    out = tmp_path / "host"
+    out.mkdir()
+    group = [{"kind": "fix", "account": a, "seed": a} for a in TRADERS]
+    group.append({"kind": "badfix", "account": BADFIX, "seed": 1})
+    try:
+        wait_port(gp)
+        wait_port(wp)
+        r = subprocess.run(
+            [
+                str(HOST),
+                "--targets",
+                target,
+                "--symbols",
+                "2",
+                "--seconds",
+                "6",
+                "--day",
+                "0",
+                "--md",
+                "ws",
+                "--ws",
+                f"ws://127.0.0.1:{wp}/",
+                "--fix",
+                f"127.0.0.1:{gp}",
+                "--tick-ms",
+                "20",
+                "--group",
+                json.dumps(group),
+                "--out",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        assert r.returncode == 0, r.stderr
+        res = {g["account"]: json.loads((out / f"{g['account']}.json").read_text()) for g in group}
+        py_bad = run_badfix("127.0.0.1", gp, BADFIX + 1, 1.0)
+    finally:
+        stop(gw)
+        stop(ws)
+        stop(srv)
+
+    rows = {}
+    for a in TRADERS:
+        t = res[a]
+        assert t["error"] is None, t
+        assert (t["front"], t["md"], t["kind"], t["host_impl"]) == ("fix", "ws", "fix", "cpp")
+        assert t["md_updates"] > 0 and not t["md_dropped"]
+        row = t["row"]
+        assert row["throttled"] == 0 and row["open_orders"] == 0, row  # all cancelled at the close
+        assert t["inflight_at_end"] == 0, t  # every request answered before logout
+        rows[a] = {"accepted": row["accepted"], "fills": row["fills"]}
+    assert sum(r["fills"] for r in rows.values()) > 0, rows  # the traders crossed each other
+    assert all(r["accepted"] > 0 for r in rows.values()), rows
+
+    log_rows = {r["account"]: r for r in compute([logdir])["rows"]}
+    assert reconcile(rows, log_rows, vanished=set()) == [], (rows, log_rows)
+
+    bad = res[BADFIX]
+    assert bad["error"] is None and bad["row"] is None and bad["md"] is None, bad
+    assert bad["healthy_after"] and py_bad["healthy_after"]
+    assert bad["cases"] == py_bad["cases"], (bad["cases"], py_bad["cases"])
+    assert len(bad["cases"]) == 6
