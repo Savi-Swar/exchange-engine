@@ -448,7 +448,92 @@
    "number": "0.996",
    "file": "bench/results/ab-idhist-rebase-20261205.json",
    "path": "median_ratio.map"
-  }
+  },
+ {
+  "context": "Apple M4, 1M synthetic messages",
+  "number": "1",
+  "file": "bench/results/2026-12-05T215246+0000.json",
+  "path": "input.messages",
+  "scale": 1e-06
+ },
+ {
+  "context": "**20,363,675 messages/s**, p99 208 ns",
+  "number": "20,363,675",
+  "file": "bench/results/2026-12-05T215246+0000.json",
+  "path": "books.fast.msgs_per_sec_median"
+ },
+ {
+  "context": "**20,363,675 messages/s**, p99 208 ns",
+  "number": "208",
+  "file": "bench/results/2026-12-05T215246+0000.json",
+  "path": "books.fast.p99_ns_median"
+ },
+ {
+  "context": "| 1,000 leader kills, 3 Raft replicas",
+  "number": "1,000",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "kills"
+ },
+ {
+  "context": "| 1,000 leader kills, 3 Raft replicas",
+  "number": "3",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "replicas"
+ },
+ {
+  "context": "**0 of 4,068,021** acknowledged",
+  "number": "0",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "check.lost_acknowledged"
+ },
+ {
+  "context": "**0 of 4,068,021** acknowledged",
+  "number": "4,068,021",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "check.acknowledged"
+ },
+ {
+  "context": "median 95.6 ms, p90 135.7 ms: the target",
+  "number": "95.6",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "failover_ms.median"
+ },
+ {
+  "context": "median 95.6 ms, p90 135.7 ms: the target",
+  "number": "135.7",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "failover_ms.p90"
+ },
+ {
+  "context": "The 1,000-kill runs (the one in this README",
+  "number": "1,000",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "kills"
+ },
+ {
+  "context": "the 50-kill runs with fsync on",
+  "number": "50",
+  "file": "bench/results/chaos-20261204T145025Z-fsync.json",
+  "path": "kills"
+ },
+ {
+  "context": "The 1,000-kill run's median is 95.6 ms and its p90 135.7 ms",
+  "number": "1,000",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "kills"
+ },
+ {
+  "context": "The 1,000-kill run's median is 95.6 ms and its p90 135.7 ms",
+  "number": "95.6",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "failover_ms.median"
+ },
+ {
+  "context": "The 1,000-kill run's median is 95.6 ms and its p90 135.7 ms",
+  "number": "135.7",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "failover_ms.p90"
+ }
  ],
  "literal": [
   {
@@ -760,7 +845,22 @@
    "context": "gRPC as old\nas 1.51 notices",
    "number": "1.51",
    "reason": "gRPC version tested (Ubuntu 24.04 package)"
-  }
+  },
+ {
+  "context": "every failover under 100 ms is not met",
+  "number": "100",
+  "reason": "roadmap target (every failover under 100 ms), not a measurement"
+ },
+ {
+  "context": "and the 48-hour soak had it on",
+  "number": "48",
+  "reason": "the chaos48 suite's declared length (10 segments of 4.8 h in soaks.yml), not a measurement"
+ },
+ {
+  "context": "Failover is not under 100 ms every time",
+  "number": "100",
+  "reason": "roadmap target (every failover under 100 ms), not a measurement"
+ }
  ],
  "site_literal": [
   {

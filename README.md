@@ -1,32 +1,44 @@
 # exchange-engine
 
-A sharded matching engine and ad-auction core, written in C++20, exposed over
-gRPC, deployable on Kubernetes. Deterministic: the same input file produces a
-byte-identical trade log every run, and CI checks it.
+A sharded order-matching engine in C++20, served over gRPC, replicated with
+Raft and deployable on Kubernetes. Deterministic: the same input file produces
+a byte-identical trade log every run, and CI checks it.
 
 ## Problem
 
-Exchanges and ad exchanges are the same shape of system: an ordered stream of
-requests, a state machine that must be fast and provably correct, and a service
-boundary that must not undo the speed. This project builds that shape from the
-order book up and measures each layer separately: the matching core in
-process, then gRPC on top, then shards on Kubernetes.
+An exchange turns an ordered stream of orders into trades. The state machine
+in the middle has to be fast, has to give the same answer every time it is
+replayed, and must not lose or double an order it acknowledged when a server
+dies. This project builds that from the order book up and measures each layer
+on its own: the matching core in process, gRPC on top, Raft replication under
+leader kills, and shards on Kubernetes.
 
-## Planned result
+## Headline results
 
-Quarter 1 (Dec 2026 to Feb 2027) targets, on one Apple M4 shard:
-
-| Metric | Target |
+| | Result |
 |---|---|
-| In-process throughput | 1M orders/s |
-| In-process latency | median < 1 µs, p99 < 10 µs |
-| gRPC end to end, 3 shards | p99 < 1 ms at 50k orders/s per shard |
-| Replay | byte-identical trade log |
-| 24-hour soak | zero dropped or duplicated orders |
-| Pod kill | recovers under 5 s |
+| Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
+| Replay | byte-identical trade log, checked in CI on every push |
+| 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice |
+| Failover, kill to the next accepted order | median 95.6 ms, p90 135.7 ms: the target of every failover under 100 ms is not met |
 
-Measured numbers replace this table as they land. Design, data model, and
-benchmark methodology are in [DESIGN.md](DESIGN.md).
+Each number comes from committed JSON in `bench/results/`, shown in full under
+[Results](#results) with its machine, load and commit. [Limits](#limits) says
+what they do not cover.
+
+## Quickstart
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build
+ctest --test-dir build                                    # unit tests
+(cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4)
+./build/src/replay/replay bench/flow_1m.bin --repeat 3 --out /tmp/a.bin
+./build/src/replay/replay bench/flow_1m.bin --out /tmp/b.bin && cmp /tmp/a.bin /tmp/b.bin && echo identical
+```
+
+The full set (gRPC shards, replication, chaos runs, market data, FIX) is under
+[How to run](#how-to-run). Design, data model and benchmark method are in
+[DESIGN.md](DESIGN.md).
 
 ## Results
 
@@ -422,6 +434,16 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   copy and pre-trade risk limits exist (see the sections above); the server snapshots its book and drops replaced log segments, risk limits are per process
   rather than per account over the wire, and a non-replicated pod restart starts
   with an empty book.
+- Raft runs with fsync off unless `--raft-fsync`. With it off, a replica's log
+  reaches the OS page cache but not the disk before the replica acknowledges, so
+  a machine crash or power loss (not a process kill: the page cache survives
+  that) can lose entries it acknowledged, and on restart it can still vote. A
+  committed entry can then be lost. The 1,000-kill runs (the one in this README
+  and the `kills1000` runs on Actions) had fsync off; the 50-kill runs with fsync
+  on and the 48-hour `chaos48` soak had it on.
+- Failover is not under 100 ms every time. The 1,000-kill run's median is
+  95.6 ms and its p90 135.7 ms; split votes and the election timeout's spread
+  set the tail (see the chaos section above).
 - Duplicate protection covers retries that arrive within the retry window (6 s,
   sized for 2,000 New/s per symbol). A New re-sent later than that, or after a
   flood beyond the declared rate, can be accepted as a new order.
@@ -432,6 +454,23 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   preemption, and all numbers carry the load average at the time of the run.
 - `steady_clock` on Apple Silicon ticks every 41 ns (24 MHz), so the in-process
   p50 of 42 ns is one clock tick and cannot be resolved below it.
+
+## History: the first targets
+
+Quarter 1 (Dec 2026 to Feb 2027) targets, on one Apple M4 shard:
+
+| Metric | Target |
+|---|---|
+| In-process throughput | 1M orders/s |
+| In-process latency | median < 1 µs, p99 < 10 µs |
+| gRPC end to end, 3 shards | p99 < 1 ms at 50k orders/s per shard |
+| Replay | byte-identical trade log |
+| 24-hour soak | zero dropped or duplicated orders |
+| Pod kill | recovers under 5 s |
+
+The plan the project started from, kept for the record: the measured numbers
+are in [Results](#results).
+
 
 ## License
 
