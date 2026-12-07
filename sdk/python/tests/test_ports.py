@@ -1,7 +1,5 @@
 import socket
 
-import pytest
-
 from exchange_sdk import ports
 from exchange_sdk.ports import LOWEST, ephemeral_range, free_port
 
@@ -56,10 +54,14 @@ def test_a_port_in_use_is_skipped(monkeypatch):
         assert free_port() == spare
 
 
-def test_no_room_below_the_range_is_an_error(monkeypatch):
+def test_no_room_below_the_range_falls_back_to_an_os_assigned_port(monkeypatch):
     monkeypatch.setattr(ports, "ephemeral_range", lambda: (LOWEST + 10, 65535))
-    with pytest.raises(RuntimeError):
-        free_port()
+    monkeypatch.setattr(ports, "_rng", FixedRng([]))  # must not draw below the range
+    p = free_port()
+    assert p not in range(LOWEST, LOWEST + 10)
+    with socket.socket() as s:
+        s.bind(("0.0.0.0", p))
+    assert free_port() != p  # the fallback also never repeats a port
 
 
 def test_an_outbound_connection_never_takes_a_free_port():
