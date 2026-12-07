@@ -229,7 +229,10 @@ jobs:
           uv sync --frozen
           nproc; free -m; df -h / /mnt; uptime
           sudo mkdir -p /mnt/soak && sudo chown "$USER" /mnt/soak
-          uv run gen-flow /mnt/soak/flow_600k_24sym.bin -n 600000 -k 24 -s $(( ${{ matrix.segment }} + 1 ))
+          # --flatten: the flow ends by cancelling whatever still rests, so each looped
+          # pass starts from an empty book and memory measures steady state, not a
+          # book that keeps every pass's leftovers (bench/results/soak24-memory-attribution-20261207.md)
+          uv run gen-flow /mnt/soak/flow_600k_24sym.bin -n 600000 -k 24 -s $(( ${{ matrix.segment }} + 1 )) --flatten
           uv run soak --build ../build --input /mnt/soak/flow_600k_24sym.bin --shards 3 --symbols 24 \
             --rate 2000 --hours ${{ needs.plan.outputs.soak_hours }} --logs /mnt/soak/logs \
             --out "$GITHUB_WORKSPACE/soak-${{ matrix.segment }}.json"
