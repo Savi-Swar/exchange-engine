@@ -18,7 +18,7 @@ from pathlib import Path
 import grpc
 import pytest
 import websockets
-from ports import free_port
+from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc

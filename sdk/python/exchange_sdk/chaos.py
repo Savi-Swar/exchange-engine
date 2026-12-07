@@ -26,7 +26,6 @@ import json
 import os
 import platform
 import signal
-import socket
 import statistics
 import struct
 import subprocess
@@ -42,13 +41,8 @@ from exchange_sdk.client import BUY, SELL, ExchangeClient, channel
 from exchange_sdk.machine import machine_state
 from exchange_sdk.pb import exchange_pb2 as pb
 from exchange_sdk.pb import exchange_pb2_grpc as rpc
+from exchange_sdk.ports import free_port
 from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter_messages
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def load_avg() -> float | None:

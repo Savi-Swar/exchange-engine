@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 import pytest
-from ports import free_port
+from exchange_sdk.ports import free_port
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))

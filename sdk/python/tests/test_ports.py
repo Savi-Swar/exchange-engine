@@ -1,0 +1,76 @@
+import socket
+
+import pytest
+
+from exchange_sdk import ports
+from exchange_sdk.ports import LOWEST, ephemeral_range, free_port
+
+
+class FixedRng:
+    """Returns the given ports in order, then raises (the test drew too many)."""
+
+    def __init__(self, picks):
+        self.picks = list(picks)
+
+    def randrange(self, lo, hi):
+        assert self.picks, "free_port drew more ports than the test expected"
+        return self.picks.pop(0)
+
+
+def test_free_ports_are_unprivileged_below_the_ephemeral_range_and_distinct():
+    lo, hi = ephemeral_range()
+    assert 1024 <= LOWEST < lo <= hi
+    picked = [free_port() for _ in range(50)]
+    assert len(set(picked)) == len(picked)
+    assert all(LOWEST <= p < lo for p in picked)
+
+
+def test_a_free_port_can_be_bound():
+    p = free_port()
+    with socket.socket() as s:
+        s.bind(("0.0.0.0", p))
+        s.listen()
+
+
+def test_a_port_already_given_out_is_skipped(monkeypatch):
+    first = free_port()
+    second = first + 1 if first + 1 < ephemeral_range()[0] else first - 1
+    monkeypatch.setattr(ports, "_rng", FixedRng([first, second]))
+    assert free_port() == second
+
+
+def test_a_port_in_use_is_skipped(monkeypatch):
+    lo, _ = ephemeral_range()
+    with socket.socket() as busy:
+        for p in range(LOWEST + 500, lo):  # a port of our own below the range
+            try:
+                busy.bind(("0.0.0.0", p))
+                break
+            except OSError:
+                continue
+        busy.listen()
+        taken = busy.getsockname()[1]
+        spare = taken + 1
+        monkeypatch.setattr(ports, "_given", set())
+        monkeypatch.setattr(ports, "_rng", FixedRng([taken, spare]))
+        assert free_port() == spare
+
+
+def test_no_room_below_the_range_is_an_error(monkeypatch):
+    monkeypatch.setattr(ports, "ephemeral_range", lambda: (LOWEST + 10, 65535))
+    with pytest.raises(RuntimeError):
+        free_port()
+
+
+def test_an_outbound_connection_never_takes_a_free_port():
+    # Outbound local ports come from the ephemeral range, which free_port avoids.
+    lo, _ = ephemeral_range()
+    with socket.socket() as srv:
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(64)
+        target = srv.getsockname()
+        local_ports = []
+        for _ in range(20):
+            with socket.create_connection(target) as c:
+                local_ports.append(c.getsockname()[1])
+    assert all(p >= lo for p in local_ports)

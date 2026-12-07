@@ -26,6 +26,7 @@ from pathlib import Path
 from exchange_sdk import wire
 from exchange_sdk.bots import BotRunner, MarketMaker, Momentum, NoiseTrader
 from exchange_sdk.leaderboard import compute, render_html, render_markdown
+from exchange_sdk.ports import free_port
 
 
 def wait_port(port: int, timeout: float = 10.0) -> None:
@@ -40,18 +41,8 @@ def wait_port(port: int, timeout: float = 10.0) -> None:
 
 
 def free_ports(n: int) -> list[int]:
-    """n distinct free ports: every socket stays bound until all are chosen, so the
-    kernel cannot hand out the same port twice."""
-    socks = []
-    try:
-        for _ in range(n):
-            s = socket.socket()
-            s.bind(("127.0.0.1", 0))
-            socks.append(s)
-        return [s.getsockname()[1] for s in socks]
-    finally:
-        for s in socks:
-            s.close()
+    """n distinct free ports below the ephemeral range (exchange_sdk.ports)."""
+    return [free_port() for _ in range(n)]
 
 
 def wait_listening(proc: subprocess.Popen, err: Path, port: int, timeout: float = 10.0) -> None:
