@@ -73,6 +73,12 @@ message InfoResponse {
   uint64 snapshots_installed = 14;  // state images received from a leader since start
   uint64 snapshot_max_us = 15;      // longest time spent serializing one image (engine paused)
   uint64 snapshot_bytes = 16;       // size of the last image taken or installed
+  // Election diagnostics, cumulative since start (raft::Node::ElectionCounters).
+  uint64 pre_vote_rounds = 17;                 // pre-vote rounds this replica started
+  uint64 pre_votes_refused_leader_alive = 18;  // pre-votes it refused because a leader counted alive
+  uint32 last_fired_timeout_ticks = 19;        // election timeout in force when its timer last fired
+  uint32 effective_timeout_ticks = 20;         // election timeout in force now (adaptive rule)
+  uint64 dropped_ticks = 21;                   // ticks its loop fed late, in passes of more than one tick
 }
 
 message MarketDataRequest {

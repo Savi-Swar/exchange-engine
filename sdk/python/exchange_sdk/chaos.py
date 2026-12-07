@@ -193,6 +193,38 @@ def summary(xs: list[float | None]) -> dict:
     }
 
 
+def election_counters(x) -> dict | None:
+    """A replica's election diagnostics from its Info (raft::Node::ElectionCounters,
+    the timeout in force, and the ticks its loop fed late), or None if it did not
+    answer."""
+    if x is None:
+        return None
+    return {
+        "pre_vote_rounds": x.pre_vote_rounds,
+        "refused_leader_alive": x.pre_votes_refused_leader_alive,
+        "dropped_ticks": x.dropped_ticks,
+        "effective_timeout_ticks": x.effective_timeout_ticks,
+        "last_fired_timeout_ticks": x.last_fired_timeout_ticks,
+    }
+
+
+def election_trace(before: dict | None, after: dict | None) -> dict | None:
+    """What one survivor did between just before a kill and just after the new
+    leader appeared: pre-vote rounds it started, pre-votes it refused because the
+    old leader still counted alive, ticks its loop fed late (a stall), the
+    timeout in force at the kill, and the timeout in force when its timer last
+    fired (the adaptive rule stretches both after a stall)."""
+    if before is None or after is None:
+        return None
+    return {
+        "pre_vote_rounds": after["pre_vote_rounds"] - before["pre_vote_rounds"],
+        "refused_leader_alive": after["refused_leader_alive"] - before["refused_leader_alive"],
+        "dropped_ticks": after["dropped_ticks"] - before["dropped_ticks"],
+        "timeout_ticks_at_kill": before["effective_timeout_ticks"],
+        "fired_timeout_ticks": after["last_fired_timeout_ticks"],
+    }
+
+
 def extra_elections(failovers: list[dict]) -> dict:
     """Terms that a kill does not explain. One kill should cost exactly one election
     (term + 1). Growth between kills comes from restarted replicas campaigning (what
@@ -230,6 +262,9 @@ def order_for(k: int, symbols: int) -> tuple[int, int, int]:
 # client retries a call for CLIENT_TIMEOUT_S, so every retry must land inside the
 # window, or a duplicate accept would be the harness breaking the contract rather
 # than the engine.
+# raft::Config's election timeout in ticks (src/raft/raft.h), recorded with each
+# run; a test checks the two agree.
+ELECTION_TIMEOUT_TICKS = (10, 17)
 RETRY_WINDOW_S = 6.0
 CLIENT_TIMEOUT_S = 5.0
 
@@ -673,6 +708,7 @@ def run(
         term_before = g.info(leader).term
         n_before = len(sub.ends)
         live = [i for i in range(replicas) if i != leader]
+        counters_before = {i: election_counters(g.info(i, timeout=0.2)) for i in live}
         t_kill = time.monotonic()
         g.kill(leader)
         # Wait for the first success of a call that started after the kill (the client
@@ -693,6 +729,10 @@ def run(
                         break
             if fo_ms is None or election_ms is None:
                 time.sleep(0.001)
+        traces = {
+            str(i): election_trace(counters_before[i], election_counters(g.info(i, timeout=0.2)))
+            for i in live
+        }
         new_leader = g.leader()
         failovers.append(
             {
@@ -704,6 +744,7 @@ def run(
                 "term_after": g.info(new_leader).term if new_leader is not None else None,
                 "failover_ms": fo_ms,
                 "election_ms": election_ms,
+                "survivors": traces,
                 "rss_mb": g.rss_mb(),
             }
         )
@@ -762,9 +803,21 @@ def run(
         "wall_s": round(time.monotonic() - t_start, 1),
         "replicas": replicas,
         "kills": kills,
+        "kill_detail_definition": (
+            "per kill: failover and election ms, and per survivor what it did from just "
+            "before the kill to just after the election (chaos.election_trace)"
+        ),
+        "kill_detail": [
+            {
+                k: f.get(k)
+                for k in ("kill", "killed", "new_leader", "failover_ms", "election_ms", "survivors")
+            }
+            for f in failovers
+            if "t_kill_s" in f
+        ],
         "tick_ms": tick_ms,
         "fsync": fsync,
-        "election_timeout_ms": [tick_ms * 10, tick_ms * 20],
+        "election_timeout_ms": [tick_ms * t for t in ELECTION_TIMEOUT_TICKS],
         "failover_definition": "kill to first success of a call started after the kill",
         "election_definition": (
             "kill to the first Info in which a live replica reports itself leader of a newer term"

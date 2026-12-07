@@ -86,7 +86,7 @@ class InfoRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class InfoResponse(_message.Message):
-    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index", "snapshot_index", "snapshots_taken", "snapshots_installed", "snapshot_max_us", "snapshot_bytes")
+    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index", "snapshot_index", "snapshots_taken", "snapshots_installed", "snapshot_max_us", "snapshot_bytes", "pre_vote_rounds", "pre_votes_refused_leader_alive", "last_fired_timeout_ticks", "effective_timeout_ticks", "dropped_ticks")
     SHARD_FIELD_NUMBER: _ClassVar[int]
     SHARDS_FIELD_NUMBER: _ClassVar[int]
     SYMBOLS_FIELD_NUMBER: _ClassVar[int]
@@ -103,6 +103,11 @@ class InfoResponse(_message.Message):
     SNAPSHOTS_INSTALLED_FIELD_NUMBER: _ClassVar[int]
     SNAPSHOT_MAX_US_FIELD_NUMBER: _ClassVar[int]
     SNAPSHOT_BYTES_FIELD_NUMBER: _ClassVar[int]
+    PRE_VOTE_ROUNDS_FIELD_NUMBER: _ClassVar[int]
+    PRE_VOTES_REFUSED_LEADER_ALIVE_FIELD_NUMBER: _ClassVar[int]
+    LAST_FIRED_TIMEOUT_TICKS_FIELD_NUMBER: _ClassVar[int]
+    EFFECTIVE_TIMEOUT_TICKS_FIELD_NUMBER: _ClassVar[int]
+    DROPPED_TICKS_FIELD_NUMBER: _ClassVar[int]
     shard: int
     shards: int
     symbols: int
@@ -119,7 +124,12 @@ class InfoResponse(_message.Message):
     snapshots_installed: int
     snapshot_max_us: int
     snapshot_bytes: int
-    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ..., snapshot_index: _Optional[int] = ..., snapshots_taken: _Optional[int] = ..., snapshots_installed: _Optional[int] = ..., snapshot_max_us: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ...) -> None: ...
+    pre_vote_rounds: int
+    pre_votes_refused_leader_alive: int
+    last_fired_timeout_ticks: int
+    effective_timeout_ticks: int
+    dropped_ticks: int
+    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ..., snapshot_index: _Optional[int] = ..., snapshots_taken: _Optional[int] = ..., snapshots_installed: _Optional[int] = ..., snapshot_max_us: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ..., pre_vote_rounds: _Optional[int] = ..., pre_votes_refused_leader_alive: _Optional[int] = ..., last_fired_timeout_ticks: _Optional[int] = ..., effective_timeout_ticks: _Optional[int] = ..., dropped_ticks: _Optional[int] = ...) -> None: ...
 
 class MarketDataRequest(_message.Message):
     __slots__ = ("symbols", "depth")

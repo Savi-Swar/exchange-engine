@@ -349,6 +349,221 @@ TEST(Raft, FollowerThatHearsALeaderRejectsPreVote) {
 }
 
 
+// Two followers that time out within a round trip of each other (pre_vote_yield).
+// A node that heard leader 0 in term 3 (optionally with one entry), then ticks
+// until it starts its own pre-vote for term 4.
+raft::Node pre_voting_node(raft::NodeId id, bool with_entry, bool yield = true) {
+  raft::Config cfg;
+  cfg.pre_vote_yield = yield;
+  raft::Node n(id, {0, 1, 2}, cfg, 11 + id);
+  raft::Message hb;
+  hb.type = raft::MsgType::AppendEntries;
+  hb.from = 0;
+  hb.to = id;
+  hb.term = 3;
+  if (with_entry) hb.entries.push_back(raft::Entry{3, 1, "x"});
+  n.handle(hb);
+  (void)n.take_outbound();
+  std::vector<raft::Message> out;
+  for (uint32_t t = 0; t <= cfg.election_timeout_max + 1 && out.empty(); ++t) {
+    n.tick();
+    out = n.take_outbound();
+  }
+  EXPECT_FALSE(out.empty());
+  EXPECT_EQ(out.front().type, raft::MsgType::PreVote);
+  return n;
+}
+
+raft::Message pre_vote(raft::NodeId from, raft::NodeId to, raft::Index last_index) {
+  raft::Message m;
+  m.type = raft::MsgType::PreVote;
+  m.from = from;
+  m.to = to;
+  m.term = 4;
+  m.last_log_index = last_index;
+  m.last_log_term = last_index ? 3 : 0;
+  return m;
+}
+
+raft::Message pre_vote_grant(raft::NodeId from, raft::NodeId to) {
+  raft::Message m;
+  m.type = raft::MsgType::PreVoteResp;
+  m.from = from;
+  m.to = to;
+  m.term = 4;
+  m.ok = true;
+  return m;
+}
+
+TEST(Raft, APreVotingNodeYieldsToAHigherIdPeerWithAnEqualLog) {
+  raft::Node n = pre_voting_node(1, false);
+  n.handle(pre_vote(2, 1, 0));
+  auto out = n.take_outbound();
+  ASSERT_EQ(out.size(), 1u);
+  EXPECT_EQ(out[0].type, raft::MsgType::PreVoteResp);
+  EXPECT_TRUE(out[0].ok);
+  // Its own round is dropped: a late grant from node 2 does not make it stand.
+  n.handle(pre_vote_grant(2, 1));
+  EXPECT_EQ(n.role(), raft::Role::Follower);
+  EXPECT_EQ(n.term(), 3u);
+}
+
+TEST(Raft, APreVotingNodeAheadRefusesAndAsksAgain) {
+  raft::Node n = pre_voting_node(2, false);
+  n.handle(pre_vote(1, 2, 0));
+  auto out = n.take_outbound();
+  ASSERT_EQ(out.size(), 3u);  // a fresh PreVote to 0 and 1, then the refusal
+  EXPECT_EQ(out[0].type, raft::MsgType::PreVote);
+  EXPECT_EQ(out[1].type, raft::MsgType::PreVote);
+  EXPECT_EQ(out[2].type, raft::MsgType::PreVoteResp);
+  EXPECT_FALSE(out[2].ok);
+  n.handle(pre_vote_grant(1, 2));  // node 1 yields and grants: node 2 stands
+  EXPECT_EQ(n.role(), raft::Role::Candidate);
+  EXPECT_EQ(n.term(), 4u);
+}
+
+TEST(Raft, APreVotingNodeAsksAgainAtMostOncePerTick) {
+  raft::Node n = pre_voting_node(2, false);
+  n.handle(pre_vote(1, 2, 0));
+  EXPECT_EQ(n.take_outbound().size(), 3u);  // asked again
+  n.handle(pre_vote(1, 2, 0));
+  auto out = n.take_outbound();
+  ASSERT_EQ(out.size(), 1u);  // only the refusal: once per tick
+  EXPECT_FALSE(out[0].ok);
+  n.tick();
+  (void)n.take_outbound();
+  n.handle(pre_vote(1, 2, 0));
+  EXPECT_EQ(n.take_outbound().size(), 3u);  // a new tick may ask again
+}
+
+TEST(Raft, AMoreUpToDateLogGoesOnWhateverTheIds) {
+  raft::Node n = pre_voting_node(1, true);  // holds entry 1 of term 3
+  n.handle(pre_vote(2, 1, 0));             // node 2 has nothing
+  auto out = n.take_outbound();
+  ASSERT_EQ(out.size(), 3u);  // refuses and asks again, though node 2's id is higher
+  EXPECT_EQ(out[0].type, raft::MsgType::PreVote);
+  EXPECT_EQ(out.back().type, raft::MsgType::PreVoteResp);
+  EXPECT_FALSE(out.back().ok);
+  n.handle(pre_vote_grant(2, 1));
+  EXPECT_EQ(n.role(), raft::Role::Candidate);
+}
+
+TEST(Raft, APreVotingNodeThatHearsALeaderRefusesWithoutAskingAgain) {
+  // A heartbeat ends the node's own round, so the yield does not apply: it
+  // refuses the campaigning peer because its leader is alive, and sends nothing else.
+  raft::Node n = pre_voting_node(1, false);
+  raft::Message hb;
+  hb.type = raft::MsgType::AppendEntries;
+  hb.from = 0;
+  hb.to = 1;
+  hb.term = 3;
+  n.handle(hb);
+  (void)n.take_outbound();
+  n.handle(pre_vote(2, 1, 0));
+  auto out = n.take_outbound();
+  ASSERT_EQ(out.size(), 1u);
+  EXPECT_EQ(out[0].type, raft::MsgType::PreVoteResp);
+  EXPECT_FALSE(out[0].ok);
+  EXPECT_EQ(n.role(), raft::Role::Follower);
+  EXPECT_EQ(n.term(), 3u);
+}
+
+TEST(Raft, YieldAppliesOnlyToAPreVoteForTheNextTerm) {
+  // A pre-vote two terms ahead is granted by the usual rule, and the node's own
+  // round for term 4 goes on.
+  raft::Node ahead = pre_voting_node(1, false);
+  raft::Message m = pre_vote(2, 1, 0);
+  m.term = 5;
+  ahead.handle(m);
+  auto out = ahead.take_outbound();
+  ASSERT_EQ(out.size(), 1u);
+  EXPECT_TRUE(out[0].ok);
+  ahead.handle(pre_vote_grant(2, 1));
+  EXPECT_EQ(ahead.role(), raft::Role::Candidate);
+  EXPECT_EQ(ahead.term(), 4u);
+  // A pre-vote for the current term is refused, with no re-ask.
+  raft::Node stale = pre_voting_node(2, false);
+  m = pre_vote(1, 2, 0);
+  m.term = 3;
+  stale.handle(m);
+  out = stale.take_outbound();
+  ASSERT_EQ(out.size(), 1u);
+  EXPECT_FALSE(out[0].ok);
+}
+
+TEST(Raft, ElectionCountersRecordRoundsRefusalsAndTheTimeoutThatFired) {
+  raft::Node n = pre_voting_node(1, false);  // its timer fired once
+  const auto& c = n.election_counters();
+  EXPECT_EQ(c.pre_vote_rounds, 1u);
+  EXPECT_GE(c.last_fired_timeout, raft::Config{}.election_timeout_min);
+  EXPECT_LE(c.last_fired_timeout, raft::Config{}.election_timeout_max);
+  // A heartbeat makes the leader alive again: a campaigning peer is refused, and counted.
+  raft::Message hb;
+  hb.type = raft::MsgType::AppendEntries;
+  hb.from = 0;
+  hb.to = 1;
+  hb.term = 3;
+  n.handle(hb);
+  n.handle(pre_vote(2, 1, 0));
+  EXPECT_EQ(c.pre_votes_refused_leader_alive, 1u);
+  EXPECT_EQ(c.pre_vote_rounds, 1u);
+}
+
+TEST(Raft, WithoutYieldBothPreVotingNodesGrantEachOther) {
+  raft::Node lo = pre_voting_node(1, false, false);
+  raft::Node hi = pre_voting_node(2, false, false);
+  lo.handle(pre_vote(2, 1, 0));
+  hi.handle(pre_vote(1, 2, 0));
+  EXPECT_TRUE(lo.take_outbound().back().ok);
+  EXPECT_TRUE(hi.take_outbound().back().ok);
+  lo.handle(pre_vote_grant(2, 1));
+  hi.handle(pre_vote_grant(1, 2));
+  EXPECT_EQ(lo.role(), raft::Role::Candidate);  // both stand in term 4: a split vote
+  EXPECT_EQ(hi.role(), raft::Role::Candidate);
+}
+
+// Timed like the server (5 ms node ticks at their own phases, 0.5 to 2 ms one-way
+// delay, 0.1 ms simulator ticks): leader crashes, counting elections beyond the
+// one each failover needs. Split votes are common without yield, absent with it,
+// and the safety invariants hold either way.
+int extra_elections_over_crashes(bool yield, int crashes) {
+  Params p;
+  p.nodes = 3;
+  p.seed = 5;
+  p.min_delay = 5;
+  p.max_delay = 20;
+  p.node_period = 50;
+  p.cfg.pre_vote_yield = yield;
+  Sim s(p);
+  s.settle(20000);
+  int extra = 0;
+  for (int c = 0; c < crashes; ++c) {
+    s.step(static_cast<size_t>((c * 37) % 150));
+    const int old = s.leader();
+    if (old < 0) {
+      s.settle(20000);
+      continue;
+    }
+    const raft::Term before = s.node(static_cast<size_t>(old)).term();
+    s.crash(static_cast<size_t>(old));
+    int ld = -1;
+    for (int t = 0; t < 20000 && ld < 0; ++t) {
+      s.step();
+      ld = s.leader();
+    }
+    if (ld >= 0) extra += static_cast<int>(s.node(static_cast<size_t>(ld)).term() - before) - 1;
+    s.restart(static_cast<size_t>(old));
+    s.settle(20000);
+  }
+  EXPECT_EQ(s.violations(), 0u) << s.first_violation();
+  return extra;
+}
+
+TEST(Raft, PreVoteYieldRemovesSplitVotesAfterALeaderCrash) {
+  EXPECT_GT(extra_elections_over_crashes(false, 300), 5);
+  EXPECT_EQ(extra_elections_over_crashes(true, 300), 0);
+}
+
 // Snapshots (log compaction, Raft paper section 7).
 TEST(Raft, LaggingFollowerCatchesUpThroughInstallSnapshot) {
   Params p;

@@ -1,8 +1,17 @@
 import json
 
+import pytest
 from exchange_sdk.wire import CANCEL, NEW, REPLACE, Message
 
-from exchange_tools.soak import describe_mismatch, duplicate_ids, last_progress, markdown, mismatch
+from exchange_tools.soak import (
+    DUP_CAP,
+    POS_CAP,
+    describe_mismatch,
+    duplicate_ids,
+    last_progress,
+    markdown,
+    mismatch,
+)
 
 
 def result(logged: int = 172_800_000) -> dict:
@@ -249,3 +258,31 @@ def test_main_keeps_the_logs_and_places_a_failure(tmp_path, monkeypatch, capsys)
         (4, 4, 0),
     ]
     assert "MISMATCH shard 1: logged 4, sent 4 (logged - sent +0)" in capsys.readouterr().out
+
+
+def test_duplicate_ids_lists_the_first_pos_cap_positions_and_counts_past_dup_cap(tmp_path):
+    inp = tmp_path / "input.bin"
+    # id 7 entered POS_CAP + 1 times; then DUP_CAP more ids entered twice each
+    specs = [(NEW, 0, 7)] * (POS_CAP + 1)
+    specs += [(NEW, 0, 1000 + i) for i in range(DUP_CAP)] * 2
+    inp.write_bytes(msgs(*specs))
+    d = duplicate_ids(inp)
+    assert d["total"] == DUP_CAP + 1
+    assert len(d["ids"]) == DUP_CAP
+    assert d["ids"][0] == {"order_id": 7, "positions": list(range(POS_CAP))}
+
+
+def test_main_writes_the_result_before_the_mismatch_scan(tmp_path, monkeypatch):
+    """A failure inside the scan must not lose the run's result or where its logs are."""
+    from exchange_tools import soak
+
+    def boom(*args, **kwargs):
+        raise MemoryError("scan")
+
+    monkeypatch.setattr(soak, "mismatch", boom)
+    with pytest.raises(MemoryError):
+        fake_soak(tmp_path, monkeypatch, replay_ok=False)
+    d = json.loads((tmp_path / "out.json").read_text())
+    root = tmp_path / "root"
+    assert d["logs_kept_at"] == str(root) and (root / "shard0" / "input.bin").exists()
+    assert d["check"]["reproduced"] == 1 and "mismatch" not in d
