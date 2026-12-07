@@ -493,13 +493,13 @@
   "path": "check.acknowledged"
  },
  {
-  "context": "median 95.6 ms, p90 135.7 ms: the target",
+  "context": "median 95.6 ms, p90 135.7 ms (load 7.0 at start",
   "number": "95.6",
   "file": "bench/results/chaos-20261204T153020Z.json",
   "path": "failover_ms.median"
  },
  {
-  "context": "median 95.6 ms, p90 135.7 ms: the target",
+  "context": "median 95.6 ms, p90 135.7 ms (load 7.0 at start",
   "number": "135.7",
   "file": "bench/results/chaos-20261204T153020Z.json",
   "path": "failover_ms.p90"
@@ -511,7 +511,7 @@
   "path": "kills"
  },
  {
-  "context": "the 50-kill runs with fsync on",
+  "context": "the 50-kill runs had it on",
   "number": "50",
   "file": "bench/results/chaos-20261204T145025Z-fsync.json",
   "path": "kills"
@@ -533,6 +533,12 @@
   "number": "135.7",
   "file": "bench/results/chaos-20261204T153020Z.json",
   "path": "failover_ms.p90"
+ },
+ {
+  "context": "(load 7.0 at start; see Results)",
+  "number": "7.0",
+  "file": "bench/results/chaos-20261204T153020Z.json",
+  "path": "load_avg_1m_before"
  }
  ],
  "literal": [
@@ -852,14 +858,29 @@
   "reason": "roadmap target (every failover under 100 ms), not a measurement"
  },
  {
-  "context": "and the 48-hour soak had it on",
-  "number": "48",
-  "reason": "the chaos48 suite's declared length (10 segments of 4.8 h in soaks.yml), not a measurement"
- },
- {
   "context": "Failover is not under 100 ms every time",
   "number": "100",
   "reason": "roadmap target (every failover under 100 ms), not a measurement"
+ },
+ {
+  "context": "(10 segments of 4.8 h on separate 3-replica runners",
+  "number": "10",
+  "reason": "chaos48 suite configuration in soaks.yml on the claude/simulated-competition branch (segments), not a measurement"
+ },
+ {
+  "context": "(10 segments of 4.8 h on separate 3-replica runners",
+  "number": "4.8",
+  "reason": "chaos48 suite configuration in soaks.yml (hours per segment), not a measurement"
+ },
+ {
+  "context": "on separate 3-replica runners, not one 48-hour cluster",
+  "number": "48",
+  "reason": "the suite's name and its summed hours (10 x 4.8), not a measurement"
+ },
+ {
+  "context": "(10 segments of 4.8 h on separate 3-replica runners",
+  "number": "3",
+  "reason": "replicas per chaos48 segment in soaks.yml (configuration), not a measurement"
  }
  ],
  "site_literal": [

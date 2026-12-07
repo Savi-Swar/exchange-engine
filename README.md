@@ -19,8 +19,8 @@ leader kills, and shards on Kubernetes.
 |---|---|
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
 | Replay | byte-identical trade log, checked in CI on every push |
-| 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice |
-| Failover, kill to the next accepted order | median 95.6 ms, p90 135.7 ms: the target of every failover under 100 ms is not met |
+| 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the retry window |
+| Failover, kill to the next accepted order | median 95.6 ms, p90 135.7 ms (load 7.0 at start; see Results): the target of every failover under 100 ms is not met |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
 [Results](#results) with its machine, load and commit. [Limits](#limits) says
@@ -439,8 +439,10 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   a machine crash or power loss (not a process kill: the page cache survives
   that) can lose entries it acknowledged, and on restart it can still vote. A
   committed entry can then be lost. The 1,000-kill runs (the one in this README
-  and the `kills1000` runs on Actions) had fsync off; the 50-kill runs with fsync
-  on and the 48-hour `chaos48` soak had it on.
+  and the `kills1000` runs on Actions) had fsync off; the 50-kill runs had it on. The `chaos48`
+  fault-injection soak (10 segments of 4.8 h on separate 3-replica runners,
+  not one 48-hour cluster) is configured with fsync on; it lives on a branch
+  and its results are not on main yet.
 - Failover is not under 100 ms every time. The 1,000-kill run's median is
   95.6 ms and its p90 135.7 ms; split votes and the election timeout's spread
   set the tail (see the chaos section above).
