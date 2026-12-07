@@ -1,0 +1,178 @@
+{
+ "_what": "Why soak24 (run 47667912661, commit 94f502b) shard memory grew: the resting book, which the looped flow never empties. Write-up: bench/results/soak24-memory-attribution-20261207.md",
+ "soak24_growth": {
+  "source": "job logs of run 47667912661, first to last timeline sample with client counters, summed over the 3 shards' RSS (Linux)",
+  "segments": [
+   {
+    "segment": 0,
+    "job_id": 146140047551,
+    "rss_sum_growth_mb": 2273.5,
+    "sent": 33636830,
+    "accepted": 24567463,
+    "bytes_per_sent": 67.6,
+    "bytes_per_accepted": 92.5
+   },
+   {
+    "segment": 1,
+    "job_id": 146140047498,
+    "rss_sum_growth_mb": 2250.7,
+    "sent": 33566716,
+    "accepted": 24505061,
+    "bytes_per_sent": 67.1,
+    "bytes_per_accepted": 91.8
+   },
+   {
+    "segment": 2,
+    "job_id": 146140047508,
+    "rss_sum_growth_mb": 2239.8,
+    "sent": 33649092,
+    "accepted": 24557971,
+    "bytes_per_sent": 66.6,
+    "bytes_per_accepted": 91.2
+   },
+   {
+    "segment": 3,
+    "job_id": 146140047496,
+    "rss_sum_growth_mb": 2242.5,
+    "sent": 33656054,
+    "accepted": 24547078,
+    "bytes_per_sent": 66.6,
+    "bytes_per_accepted": 91.4
+   },
+   {
+    "segment": 4,
+    "job_id": 146140047575,
+    "rss_sum_growth_mb": 2257.9,
+    "sent": 33618870,
+    "accepted": 24547396,
+    "bytes_per_sent": 67.2,
+    "bytes_per_accepted": 92.0
+   }
+  ],
+  "bytes_per_sent_min": 66.6,
+  "bytes_per_sent_max": 67.6,
+  "bytes_per_sent_mean": 67.0
+ },
+ "flow_per_pass": {
+  "source": "reference book (exchange_tools.refbook) applying the soak's flow (gen-flow -n 600000 -k 24 -s 1) 10 times with loadgen's per-pass id shift",
+  "messages_per_pass": 600000,
+  "rows": [
+   {
+    "pass": 1,
+    "messages": 600000,
+    "resting": 193681,
+    "levels": 1793,
+    "id_history": 468196
+   },
+   {
+    "pass": 2,
+    "messages": 1200000,
+    "resting": 383634,
+    "levels": 1793,
+    "id_history": 935865
+   },
+   {
+    "pass": 3,
+    "messages": 1800000,
+    "resting": 573457,
+    "levels": 1793,
+    "id_history": 1403531
+   },
+   {
+    "pass": 4,
+    "messages": 2400000,
+    "resting": 763261,
+    "levels": 1793,
+    "id_history": 1084765
+   },
+   {
+    "pass": 5,
+    "messages": 3000000,
+    "resting": 953088,
+    "levels": 1793,
+    "id_history": 1519663
+   },
+   {
+    "pass": 6,
+    "messages": 3600000,
+    "resting": 1142948,
+    "levels": 1793,
+    "id_history": 1233665
+   },
+   {
+    "pass": 7,
+    "messages": 4200000,
+    "resting": 1332811,
+    "levels": 1793,
+    "id_history": 914899
+   },
+   {
+    "pass": 8,
+    "messages": 4800000,
+    "resting": 1522779,
+    "levels": 1793,
+    "id_history": 1382565
+   },
+   {
+    "pass": 9,
+    "messages": 5400000,
+    "resting": 1712584,
+    "levels": 1793,
+    "id_history": 1063799
+   },
+   {
+    "pass": 10,
+    "messages": 6000000,
+    "resting": 1902509,
+    "levels": 1793,
+    "id_history": 1498697
+   }
+  ],
+  "resting_per_message": 0.316,
+  "levels_flat": true,
+  "id_history_min": 468196,
+  "id_history_max": 1519663,
+  "id_history_bound": 1572864,
+  "_id_history_bound": "24 books x 2 generations x N = 32,768 (BookConfig default), the most the reference history can hold"
+ },
+ "bytes_per_resting_order": 212,
+ "heap_diff": {
+  "source": "macOS heap -s on shard 0 of a local 3-shard soak (8,000 orders/s offered, commit 1f23338) at 60 s and 230 s; logs and replay checks passed",
+  "nodes_48B": [
+   53142,
+   200585
+  ],
+  "nodes_64B": [
+   52489,
+   199912
+  ],
+  "added_48B": 147443,
+  "added_64B": 147423,
+  "malloced_bytes": [
+   262846704,
+   281554656
+  ],
+  "attribution": "48 B = unordered_map<OrderId, Own> node (server_main.cpp own_), 64 B = unordered_map<OrderId, Live> node (market_data.h live_); both erased when the order leaves the book"
+ },
+ "duplicate_maps_bytes_per_resting_order": [128, 144],
+ "_duplicate_maps": "own_ node plus bucket (56 to 64) plus live_ node plus bucket (72 to 80): per-order copies of fields the book Order already holds",
+ "per_resting_order_budget_bytes": {
+  "order_pool_slot": 48,
+  "id_map_slot": [
+   32,
+   64
+  ],
+  "own_node_plus_bucket": [
+   56,
+   64
+  ],
+  "live_node_plus_bucket": [
+   72,
+   80
+  ],
+  "total": [
+   208,
+   256
+  ]
+ }
+}

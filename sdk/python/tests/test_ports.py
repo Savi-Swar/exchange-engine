@@ -1,7 +1,7 @@
 import socket
 
 from exchange_sdk import ports
-from exchange_sdk.ports import LOWEST, ephemeral_range, free_port
+from exchange_sdk.ports import LOWEST, ephemeral_range, free_port, os_assigned_port
 
 
 class FixedRng:
@@ -62,6 +62,38 @@ def test_no_room_below_the_range_falls_back_to_an_os_assigned_port(monkeypatch):
     with socket.socket() as s:
         s.bind(("0.0.0.0", p))
     assert free_port() != p  # the fallback also never repeats a port
+
+
+class ScriptedOs:
+    """Stands in for the socket module: bind-0 "assigns" the scripted ports in turn."""
+
+    def __init__(self, ports_in_order):
+        self.left = list(ports_in_order)
+
+    def socket(self):
+        os_ = self
+
+        class Sock:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def bind(self, addr):
+                self.port = os_.left.pop(0)
+
+            def getsockname(self):
+                return ("127.0.0.1", self.port)
+
+        return Sock()
+
+
+def test_the_fallback_skips_ports_already_given_and_records_its_own(monkeypatch):
+    monkeypatch.setattr(ports, "_given", {41000})
+    monkeypatch.setattr(ports, "socket", ScriptedOs([41000, 41001, 41001, 41002]))
+    assert os_assigned_port() == 41001  # 41000 was given out already
+    assert os_assigned_port() == 41002  # and 41001 now is
 
 
 def test_an_outbound_connection_never_takes_a_free_port():
