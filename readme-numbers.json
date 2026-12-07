@@ -588,6 +588,48 @@
    "path": "segments_detail.0.hours_printed"
   },
   {
+   "context": "the book gains 0.316 resting orders per message",
+   "number": "0.316",
+   "file": "bench/results/soak24-memory-attribution-20261207.json",
+   "path": "flow_per_pass.resting_per_message"
+  },
+  {
+   "context": "and each costs about 212 bytes (Linux RSS",
+   "number": "212",
+   "file": "bench/results/soak24-memory-attribution-20261207.json",
+   "path": "bytes_per_resting_order"
+  },
+  {
+   "context": "(at most 1,519,663 of 1,572,864 entries)",
+   "number": "1,519,663",
+   "file": "bench/results/soak24-memory-attribution-20261207.json",
+   "path": "flow_per_pass.id_history_max"
+  },
+  {
+   "context": "(at most 1,519,663 of 1,572,864 entries)",
+   "number": "1,572,864",
+   "file": "bench/results/soak24-memory-attribution-20261207.json",
+   "path": "flow_per_pass.id_history_bound"
+  },
+  {
+   "context": "Each resting order costs about 212 bytes of shard memory",
+   "number": "212",
+   "file": "bench/results/soak24-memory-attribution-20261207.json",
+   "path": "bytes_per_resting_order"
+  },
+  {
+   "context": "shard memory, 128 to 144 of them",
+   "number": "128",
+   "file": "bench/results/soak24-memory-attribution-20261207.json",
+   "path": "duplicate_maps_bytes_per_resting_order.0"
+  },
+  {
+   "context": "shard memory, 128 to 144 of them",
+   "number": "144",
+   "file": "bench/results/soak24-memory-attribution-20261207.json",
+   "path": "duplicate_maps_bytes_per_resting_order.1"
+  },
+  {
    "context": "174,000,000 orders sent and answered",
    "number": "174,000,000",
    "file": "bench/results/soaks-soak24-47667912661.json",
