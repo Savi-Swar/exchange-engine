@@ -527,7 +527,67 @@
    "file": "bench/results/soaks-chaos48-47559915624.json",
    "path": "segment_8_summary.availability.calls",
    "scale": 0.000001
-  }
+  },
+ {
+  "context": "over the 3 runs, 0 acknowledged orders lost and 0 accepted twice",
+  "number": "3",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "runs"
+ },
+ {
+  "context": "over the 3 runs, 0 acknowledged orders lost",
+  "number": "0",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "lost_acknowledged_total"
+ },
+ {
+  "context": "lost and 0 accepted twice",
+  "number": "0",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "duplicate_accepts_total"
+ },
+ {
+  "context": "failover median 96.6 to 97.7 ms",
+  "number": "96.6",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "failover_median_ms.min"
+ },
+ {
+  "context": "failover median 96.6 to 97.7 ms",
+  "number": "97.7",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "failover_median_ms.max"
+ },
+ {
+  "context": "maximum 219.7 to 474.9 ms",
+  "number": "219.7",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "failover_max_ms.min"
+ },
+ {
+  "context": "maximum 219.7 to 474.9 ms",
+  "number": "474.9",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "failover_max_ms.max"
+ },
+ {
+  "context": "678 to 702 of each 1,000 under 100 ms",
+  "number": "678",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "under_100ms.min"
+ },
+ {
+  "context": "678 to 702 of each 1,000 under 100 ms",
+  "number": "702",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "under_100ms.max"
+ },
+ {
+  "context": "678 to 702 of each 1,000 under 100 ms",
+  "number": "1,000",
+  "file": "bench/results/soaks-kills1000-47665221722.json",
+  "path": "kills_per_run.0"
+ }
  ],
  "literal": [
   {
@@ -899,7 +959,12 @@
    "context": "gRPC as old\nas 1.51 notices",
    "number": "1.51",
    "reason": "gRPC version tested (Ubuntu 24.04 package)"
-  }
+  },
+ {
+  "context": "of each 1,000 under 100 ms",
+  "number": "100",
+  "reason": "roadmap target (every failover under 100 ms), not a measurement"
+ }
  ],
  "site_literal": [
   {
