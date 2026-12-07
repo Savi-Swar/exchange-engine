@@ -493,18 +493,6 @@
   "path": "check.acknowledged"
  },
  {
-  "context": "median 95.6 ms, p90 135.7 ms (load 7.0 at start",
-  "number": "95.6",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "failover_ms.median"
- },
- {
-  "context": "median 95.6 ms, p90 135.7 ms (load 7.0 at start",
-  "number": "135.7",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "failover_ms.p90"
- },
- {
   "context": "The 1,000-kill runs (the one in this README",
   "number": "1,000",
   "file": "bench/results/chaos-20261204T153020Z.json",
@@ -516,30 +504,294 @@
   "file": "bench/results/chaos-20261204T145025Z-fsync.json",
   "path": "kills"
  },
- {
-  "context": "The 1,000-kill run's median is 95.6 ms and its p90 135.7 ms",
-  "number": "1,000",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "kills"
- },
- {
-  "context": "The 1,000-kill run's median is 95.6 ms and its p90 135.7 ms",
-  "number": "95.6",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "failover_ms.median"
- },
- {
-  "context": "The 1,000-kill run's median is 95.6 ms and its p90 135.7 ms",
-  "number": "135.7",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "failover_ms.p90"
- },
- {
-  "context": "(load 7.0 at start; see Results)",
-  "number": "7.0",
-  "file": "bench/results/chaos-20261204T153020Z.json",
-  "path": "load_avg_1m_before"
- }
+  {
+   "context": "Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off)",
+   "number": "3",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "runs"
+  },
+  {
+   "context": "Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off)",
+   "number": "1,000",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "kills_per_run.0"
+  },
+  {
+   "context": "median 65.5 to 65.9 ms, p99",
+   "number": "65.5",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "failover_median_ms_per_run.2"
+  },
+  {
+   "context": "median 65.5 to 65.9 ms, p99",
+   "number": "65.9",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "failover_median_ms_per_run.0"
+  },
+  {
+   "context": "p99 91.8 to 93.9 ms; 2,994",
+   "number": "91.8",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "failover_p99_ms_per_run.2"
+  },
+  {
+   "context": "p99 91.8 to 93.9 ms; 2,994",
+   "number": "93.9",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "failover_p99_ms_per_run.0"
+  },
+  {
+   "context": "ms; 2,994 of 3,000 under 100 ms, including",
+   "number": "2,994",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "under_100ms_total"
+  },
+  {
+   "context": "ms; 2,994 of 3,000 under 100 ms, including",
+   "number": "3,000",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "kills_traced"
+  },
+  {
+   "context": "including all 2,986 in which no replica's loop stalled",
+   "number": "2,986",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "by_late_ticks.none.kills"
+  },
+  {
+   "context": "tail\"). Every row is 3 runs of 1,000 leader kills",
+   "number": "3",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "runs"
+  },
+  {
+   "context": "tail\"). Every row is 3 runs of 1,000 leader kills",
+   "number": "1,000",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "kills_per_run.0"
+  },
+  {
+   "context": "| 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |",
+   "number": "96.6",
+   "file": "bench/results/soaks-kills1000-47665221722.json",
+   "path": "failover_median_ms.min"
+  },
+  {
+   "context": "| 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |",
+   "number": "97.7",
+   "file": "bench/results/soaks-kills1000-47665221722.json",
+   "path": "failover_median_ms.max"
+  },
+  {
+   "context": "| 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |",
+   "number": "219.7",
+   "file": "bench/results/soaks-kills1000-47665221722.json",
+   "path": "failover_max_ms.min"
+  },
+  {
+   "context": "| 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |",
+   "number": "474.9",
+   "file": "bench/results/soaks-kills1000-47665221722.json",
+   "path": "failover_max_ms.max"
+  },
+  {
+   "context": "| 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |",
+   "number": "678",
+   "file": "bench/results/soaks-kills1000-47665221722.json",
+   "path": "under_100ms.min"
+  },
+  {
+   "context": "| 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |",
+   "number": "702",
+   "file": "bench/results/soaks-kills1000-47665221722.json",
+   "path": "under_100ms.max"
+  },
+  {
+   "context": "| 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |",
+   "number": "11",
+   "file": "bench/results/soaks-kills1000-47665221722.json",
+   "path": "extra_elections_within_failovers.2"
+  },
+  {
+   "context": "| 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |",
+   "number": "26",
+   "file": "bench/results/soaks-kills1000-47665221722.json",
+   "path": "extra_elections_within_failovers.1"
+  },
+  {
+   "context": "| 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |",
+   "number": "70.4",
+   "file": "bench/results/soaks-kills1000-47704141903.json",
+   "path": "failover_median_ms_per_run.1"
+  },
+  {
+   "context": "| 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |",
+   "number": "72.1",
+   "file": "bench/results/soaks-kills1000-47704141903.json",
+   "path": "failover_median_ms_per_run.2"
+  },
+  {
+   "context": "| 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |",
+   "number": "194.0",
+   "file": "bench/results/soaks-kills1000-47704141903.json",
+   "path": "failover_max_ms_per_run.1"
+  },
+  {
+   "context": "| 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |",
+   "number": "271.7",
+   "file": "bench/results/soaks-kills1000-47704141903.json",
+   "path": "failover_max_ms_per_run.0"
+  },
+  {
+   "context": "| 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |",
+   "number": "942",
+   "file": "bench/results/soaks-kills1000-47704141903.json",
+   "path": "under_100ms_per_run.0"
+  },
+  {
+   "context": "| 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |",
+   "number": "953",
+   "file": "bench/results/soaks-kills1000-47704141903.json",
+   "path": "under_100ms_per_run.1"
+  },
+  {
+   "context": "| 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |",
+   "number": "8",
+   "file": "bench/results/soaks-kills1000-47704141903.json",
+   "path": "extra_elections_within_failovers.1"
+  },
+  {
+   "context": "| 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |",
+   "number": "23",
+   "file": "bench/results/soaks-kills1000-47704141903.json",
+   "path": "extra_elections_within_failovers.0"
+  },
+  {
+   "context": "| 65.8 to 67.0 | 95.2 to 145.9 | 998 to 1,000 | none |",
+   "number": "65.8",
+   "file": "bench/results/soaks-kills1000-47741018582.json",
+   "path": "failover_median_ms_per_run.2"
+  },
+  {
+   "context": "| 65.8 to 67.0 | 95.2 to 145.9 | 998 to 1,000 | none |",
+   "number": "67.0",
+   "file": "bench/results/soaks-kills1000-47741018582.json",
+   "path": "failover_median_ms_per_run.1"
+  },
+  {
+   "context": "| 65.8 to 67.0 | 95.2 to 145.9 | 998 to 1,000 | none |",
+   "number": "95.2",
+   "file": "bench/results/soaks-kills1000-47741018582.json",
+   "path": "failover_max_ms_per_run.1"
+  },
+  {
+   "context": "| 65.8 to 67.0 | 95.2 to 145.9 | 998 to 1,000 | none |",
+   "number": "145.9",
+   "file": "bench/results/soaks-kills1000-47741018582.json",
+   "path": "failover_max_ms_per_run.0"
+  },
+  {
+   "context": "| 65.8 to 67.0 | 95.2 to 145.9 | 998 to 1,000 | none |",
+   "number": "998",
+   "file": "bench/results/soaks-kills1000-47741018582.json",
+   "path": "under_100ms_per_run.0"
+  },
+  {
+   "context": "| 65.8 to 67.0 | 95.2 to 145.9 | 998 to 1,000 | none |",
+   "number": "1,000",
+   "file": "bench/results/soaks-kills1000-47741018582.json",
+   "path": "under_100ms_per_run.1"
+  },
+  {
+   "context": "| 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |",
+   "number": "65.5",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "failover_median_ms_per_run.2"
+  },
+  {
+   "context": "| 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |",
+   "number": "65.9",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "failover_median_ms_per_run.0"
+  },
+  {
+   "context": "| 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |",
+   "number": "101.7",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "failover_max_ms_per_run.1"
+  },
+  {
+   "context": "| 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |",
+   "number": "322.6",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "failover_max_ms_per_run.0"
+  },
+  {
+   "context": "| 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |",
+   "number": "997",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "under_100ms_per_run.0"
+  },
+  {
+   "context": "| 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |",
+   "number": "999",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "under_100ms_per_run.1"
+  },
+  {
+   "context": "| 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |",
+   "number": "0",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "extra_elections_within_failovers.1"
+  },
+  {
+   "context": "| 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |",
+   "number": "2",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "extra_elections_within_failovers.0"
+  },
+  {
+   "context": "In the 2,986 kills where neither survivor's loop ran late",
+   "number": "2,986",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "by_late_ticks.none.kills"
+  },
+  {
+   "context": "every failover was under 100 ms (the slowest 96.6 ms)",
+   "number": "96.6",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "by_late_ticks.none.failover_max_ms"
+  },
+  {
+   "context": "The 5 kills in which a survivor's loop fell 6 or more ticks",
+   "number": "5",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "by_late_ticks.6_or_more.kills"
+  },
+  {
+   "context": "were all over 100 ms, up to 322.6 ms; the sixth, at 100.2 ms",
+   "number": "322.6",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "by_late_ticks.6_or_more.failover_max_ms"
+  },
+  {
+   "context": "were all over 100 ms, up to 322.6 ms; the sixth, at 100.2 ms",
+   "number": "100.2",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "with_a_refusal_because_the_leader_counted_alive.failover_max_ms"
+  },
+  {
+   "context": "On Actions the current code put 2,994 of 3,000 kills",
+   "number": "2,994",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "under_100ms_total"
+  },
+  {
+   "context": "On Actions the current code put 2,994 of 3,000 kills",
+   "number": "3,000",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "kills_traced"
+  }
  ],
  "literal": [
   {
@@ -858,11 +1110,6 @@
    "reason": "gRPC version tested (Ubuntu 24.04 package)"
   },
  {
-  "context": "every failover under 100 ms is not met",
-  "number": "100",
-  "reason": "roadmap target (every failover under 100 ms), not a measurement"
- },
- {
   "context": "Failover is not under 100 ms every time",
   "number": "100",
   "reason": "roadmap target (every failover under 100 ms), not a measurement"
@@ -901,7 +1148,62 @@
   "context": "found 1 duplicate accept in segment 8 over 48 hours of summed load",
   "number": "48",
   "reason": "the suite's summed hours (10 x 4.8), not a measurement"
- }
+ },
+  {
+   "context": "2,994 of 3,000 under 100 ms, including",
+   "number": "100",
+   "reason": "the roadmap's failover target, not a measurement"
+  },
+  {
+   "context": "one run per 4-core runner",
+   "number": "4",
+   "reason": "nproc printed by each kills job on GitHub's ubuntu-latest runner (job logs of runs 47665221722, 47704141903, 47741018582, 47753044131), not in the result JSON"
+  },
+  {
+   "context": "| under 100 ms, of each 1,000 | extra elections, of each 1,000 |",
+   "number": "100",
+   "reason": "the roadmap's failover target, not a measurement"
+  },
+  {
+   "context": "| under 100 ms, of each 1,000 | extra elections, of each 1,000 |",
+   "number": "1,000",
+   "reason": "kills per run (--kills 1000 in soaks.yml)"
+  },
+  {
+   "context": "plus pre-vote yield and an 85 ms maximum",
+   "number": "85",
+   "reason": "election_timeout_max = 17 ticks of 5 ms in src/raft/raft.h, a setting"
+  },
+  {
+   "context": "every failover was under 100 ms (the slowest",
+   "number": "100",
+   "reason": "the roadmap's failover target, not a measurement"
+  },
+  {
+   "context": "loop fell 6 or more ticks (30 ms) behind",
+   "number": "6",
+   "reason": "the threshold the summary groups by (by_late_ticks.6_or_more), a choice"
+  },
+  {
+   "context": "loop fell 6 or more ticks (30 ms) behind",
+   "number": "30",
+   "reason": "6 ticks of 5 ms (tick_ms in the result), arithmetic"
+  },
+  {
+   "context": "behind were all over 100 ms, up to",
+   "number": "100",
+   "reason": "the roadmap's failover target, not a measurement"
+  },
+  {
+   "context": "share 4 cores. After a stall",
+   "number": "4",
+   "reason": "nproc printed by each kills job on GitHub's ubuntu-latest runner (job logs), not in the result JSON"
+  },
+  {
+   "context": "of 3,000 kills under 100 ms; each of the others",
+   "number": "100",
+   "reason": "the roadmap's failover target, not a measurement"
+  }
  ],
  "site_literal": [
   {

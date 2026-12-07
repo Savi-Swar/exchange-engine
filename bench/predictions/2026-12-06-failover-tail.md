@@ -145,3 +145,46 @@ survivor, the pre-vote rounds, the refusals, the ticks fed late and the
 timeout in force at the kill and when the timer fired. Actions run
 47753044131 repeats the 3 x 1,000 kills with that tracing on this branch's
 code.
+
+## Traced run (Actions run 47753044131, commit 48ec449, fsync off)
+
+48ec449 is PR 7's branch merged with this branch at 172d473: the stage 2 code
+plus the election counters, which change no behaviour. Results:
+`bench/results/soaks-kills1000-47753044131.json` and its three run files,
+rebuilt from the job logs.
+
+| run | failover p50 / p90 / p99 / max (ms) | under 100 ms | extra elections |
+|---|---|---|---|
+| 0 | 65.9 / 80.7 / 93.9 / 322.6 | 997 | 2 |
+| 1 | 65.8 / 82.9 / 92.1 / 101.7 | 999 | 0 |
+| 2 | 65.5 / 81.4 / 91.8 / 111.7 | 998 | 1 |
+
+0 lost and 0 accepted twice. The body of the distribution matches stage 2;
+this run had more slow failovers (6 of 3,000 against 2), so the tail varies
+from run to run more than the body does.
+
+What the traces say, grouping kills by the larger number of ticks either
+survivor's loop fed late during the failover (`by_late_ticks` in the
+summary):
+
+| late ticks | kills | median (ms) | max (ms) | over 100 ms |
+|---|---|---|---|---|
+| 0 | 2,986 | 65.7 | 96.6 | 0 |
+| 1 to 5 | 9 | 82.5 | 100.2 | 1 |
+| 6 or more | 5 | 111.7 | 322.6 | 5 |
+
+Every failover in which neither survivor's loop ran late was under 100 ms.
+Every one with a stall of 6 ticks (30 ms) or more was over. The slowest,
+322.6 ms, had a survivor whose loop fed 39 ticks (195 ms) late during the
+failover; its stretched timeout fired at 26 ticks, and the two survivors
+started 3 and 4 pre-vote rounds. The one slow failover without such a stall (100.2 ms) had
+a pre-vote refused because the other survivor still counted the old leader
+alive, and then a second round. 320 kills had such a refusal; their median
+was 71.8 ms, so the refusal usually costs a few ms, not a timeout.
+
+So the remaining tail on these runners is loop stalls: three replicas, the
+client and the checker share 4 cores. The adaptive timeout stretches after a
+stall by design (a descheduled follower must not depose a live leader), so
+the code cannot remove this tail without bringing back false elections.
+Every failover under 100 ms is met whenever no replica stalls, and is not
+met on a shared 4-core runner, where 6 in 3,000 kills hit a stall.

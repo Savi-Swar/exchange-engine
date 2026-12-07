@@ -20,7 +20,7 @@ leader kills, and shards on Kubernetes.
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
 | Replay | byte-identical trade log, checked in CI on every push |
 | 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
-| Failover, kill to the next accepted order | median 95.6 ms, p90 135.7 ms (load 7.0 at start; see Results): the target of every failover under 100 ms is not met |
+| Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
 [Results](#results) with its machine, load and commit. [Limits](#limits) says
@@ -393,6 +393,32 @@ before it started, but it started with 6.6 GB of swap in use, probably left over
 and iCloud sync (`cloudd`) reached 77% CPU right after the gate passed; the JSON
 records both.
 
+### Failover tail
+
+Three changes shortened the tail on GitHub's runners, each predicted before it
+ran (`bench/predictions/2026-12-06-failover-tail.md`; DESIGN.md, "Failover
+tail"). Every row is 3 runs of 1,000 leader kills with fsync off, one run per
+4-core runner, ranges over the three runs:
+
+| code | failover median (ms) | max (ms) | under 100 ms, of each 1,000 | extra elections, of each 1,000 |
+|---|---|---|---|---|
+| before, `0e0aaa3` | 96.6 to 97.7 | 219.7 to 474.9 | 678 to 702 | 11 to 26 |
+| SDK retry without the ladder, `fe81f94` | 70.4 to 72.1 | 194.0 to 271.7 | 942 to 953 | 8 to 23 |
+| plus pre-vote yield and an 85 ms maximum, `45c320a` | 65.8 to 67.0 | 95.2 to 145.9 | 998 to 1,000 | none |
+| plus election tracing, `48ec449` | 65.5 to 65.9 | 101.7 to 322.6 | 997 to 999 | 0 to 2 |
+
+No run lost an acknowledged order or accepted one twice. The last row records,
+per kill, what each surviving replica did (`kill_detail`). In the 2,986 kills
+where neither survivor's loop ran late, every failover was under 100 ms (the
+slowest 96.6 ms). The 5 kills in which a survivor's loop fell 6 or more ticks
+(30 ms) behind were all over 100 ms, up to 322.6 ms; the sixth, at 100.2 ms,
+had a pre-vote refused because the other survivor still counted the old
+leader alive. The stalls come from the runner, where three replicas, the
+client and the checker share 4 cores. After a stall the adaptive timeout
+stretches the election timeout on purpose, so that a follower that was
+descheduled does not depose a live leader; removing it would trade this tail
+for false elections.
+
 Two earlier 1,000-kill attempts did not finish, and both used an order flow with
 a harness bug: it took both the symbol and the side from the same counter, so one
 symbol only ever got buys and the other only sells, nothing crossed, and every
@@ -449,9 +475,10 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   retried order whose first copy had already filled, which current code
   rejects (`test_duplicate_resend.py`). A fresh run on current code has not
   finished yet.
-- Failover is not under 100 ms every time. The 1,000-kill run's median is
-  95.6 ms and its p90 135.7 ms; split votes and the election timeout's spread
-  set the tail (see the chaos section above).
+- Failover is not under 100 ms every time. On Actions the current code put
+  2,994 of 3,000 kills under 100 ms; each of the others coincided with a
+  stall in a surviving replica's loop or a refused pre-vote (see Failover
+  tail). All of those runs had fsync off.
 - Duplicate protection covers retries that arrive within the retry window (6 s,
   sized for 2,000 New/s per symbol). A New re-sent later than that, or after a
   flood beyond the declared rate, can be accepted as a new order.
