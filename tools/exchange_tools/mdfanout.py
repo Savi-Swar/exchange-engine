@@ -350,9 +350,7 @@ def main(argv: list[str] | None = None) -> int:
         "runs": runs,
         "summary": summarize(runs),
     }
-    d["highest_rate_meeting_target"] = highest_rate_meeting_target(
-        d["summary"], TARGET_SUBSCRIBERS
-    )
+    d["highest_rate_meeting_target"] = highest_rate_meeting_target(d["summary"], TARGET_SUBSCRIBERS)
     for k in ("GITHUB_RUN_ID", "GITHUB_SHA", "RUNNER_NAME"):
         if os.environ.get(k):
             d.setdefault("ci", {})[k.lower()] = os.environ[k]
