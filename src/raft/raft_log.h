@@ -25,6 +25,7 @@
 // written to a temp file and renamed into place.
 #pragma once
 
+#include <fcntl.h>
 #include <unistd.h>
 
 #include <array>
@@ -127,10 +128,33 @@ inline std::string base_payload(Index base_index, Term base_term) {
   return p;
 }
 
+// Everything written to `f` so far reached the kernel. A failed fwrite leaves
+// only the stream's error flag behind, and a later fflush with nothing left to
+// write succeeds, so both are checked.
+inline bool flush_ok(FILE* f) { return std::fflush(f) == 0 && std::ferror(f) == 0; }
+
 inline bool sync_and_close(FILE* f, bool fsync_it) {
-  bool ok = std::fflush(f) == 0;
+  bool ok = flush_ok(f);
   if (fsync_it) ok = ::fsync(fileno(f)) == 0 && ok;
   return std::fclose(f) == 0 && ok;
+}
+
+// fsyncs the directory that holds `path`. A rename is durable only once its
+// directory is: without this a power loss can bring the old file back under a
+// name whose new contents were already acknowledged.
+inline bool sync_dir_of(const std::string& path) {
+  const size_t slash = path.find_last_of('/');
+  std::string dir = ".";
+  if (slash != std::string::npos) dir = slash == 0 ? "/" : path.substr(0, slash);
+  const int fd = ::open(dir.c_str(), O_RDONLY);
+  if (fd < 0) return false;
+  const bool ok = ::fsync(fd) == 0;
+  return ::close(fd) == 0 && ok;
+}
+
+// Moves a finished temporary file over `path`; with fsync_it, durably.
+inline bool replace_file(const std::string& tmp, const std::string& path, bool fsync_it) {
+  return std::rename(tmp.c_str(), path.c_str()) == 0 && (!fsync_it || sync_dir_of(path));
 }
 
 // Replaces the log file: header (if base_index > 0) then `entries`.
@@ -141,7 +165,7 @@ inline bool write_log(const std::string& path, Index base_index, Term base_term,
   if (!f) return false;
   if (base_index > 0) append_entry(f, 0, base_payload(base_index, base_term));
   for (const Entry& e : entries) append_entry(f, e.term, e.payload);
-  return sync_and_close(f, fsync_it) && std::rename(tmp.c_str(), path.c_str()) == 0;
+  return sync_and_close(f, fsync_it) && replace_file(tmp, path, fsync_it);
 }
 
 constexpr uint64_t kSnapMagic = 0x31504E5354464152ull;  // "RAFTSNP1"
@@ -160,7 +184,7 @@ inline bool write_snapshot(const std::string& path, const Snapshot& s, bool fsyn
   std::fwrite(&len, sizeof len, 1, f);
   std::fwrite(&crc, sizeof crc, 1, f);
   if (len) std::fwrite(s.data.data(), 1, s.data.size(), f);
-  return sync_and_close(f, fsync_it) && std::rename(tmp.c_str(), path.c_str()) == 0;
+  return sync_and_close(f, fsync_it) && replace_file(tmp, path, fsync_it);
 }
 
 struct LoadedSnapshot {

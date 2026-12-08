@@ -90,6 +90,17 @@ jobs:
           want=$(cat fixtures/flow_20k.events.sha256)
           ./build/src/replay/replay fixtures/flow_20k.bin --book fast --out /tmp/events.bin >/dev/null
           echo "$want  /tmp/events.bin" | sha256sum -c -
+      # The Raft loop and the thread that fsyncs its log (raft::LogSyncer), run
+      # against each other with a hook in place of the fsync. The gRPC host that
+      # uses them is not built here: under TSan the uninstrumented gRPC library
+      # drowns every report.
+      - name: ThreadSanitizer on the log syncer
+        run: |
+          sudo sysctl vm.mmap_rnd_bits=28 || true
+          cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
+          cmake --build build-tsan --target exchange_tests
+          TSAN_OPTIONS=halt_on_error=1 ./build-tsan/tests/exchange_tests --gtest_filter='LogSyncer*:SyncLedger*'
 
   grpc-build:
     runs-on: ubuntu-latest

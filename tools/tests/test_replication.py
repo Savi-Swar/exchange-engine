@@ -41,8 +41,9 @@ FRESH = [("grpc.use_local_subchannel_pool", 1)]
 
 
 class Cluster:
-    def __init__(self, root: Path, n: int = 3, extra: list[str] | None = None):
+    def __init__(self, root: Path, n: int = 3, extra: list[str] | None = None, env=None):
         self.root, self.n, self.extra = root, n, extra or []
+        self.env = env  # replica index -> extra environment for that replica
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
         self.procs: list[subprocess.Popen | None] = [None] * n
@@ -71,6 +72,7 @@ class Cluster:
                 *self.extra,
             ],
             stderr=(d / "stderr.log").open("ab"),  # kept for failure messages (tail)
+            env={**os.environ, **self.env(i)} if self.env else None,
         )
 
     def info(self, i: int):
@@ -404,10 +406,10 @@ def classify_raft_logs(
     return lo, f"tail only some hold (past index {hi})", hi, False
 
 
-def submit(stub, k: int):
+def submit(stub, k: int, timeout: float = 1.0):
     return stub.Submit(
         pb.OrderRequest(kind=0, side=k % 2, symbol=k % 2, order_id=k, account=1, price=100, qty=1),
-        timeout=1.0,
+        timeout=timeout,
     ).events
 
 
@@ -981,7 +983,18 @@ def log_base(d: Path) -> tuple[int, int]:
     return struct.unpack("<QQ", p.read_bytes()[:16]) if p.is_file() else (0, 0)
 
 
-def test_snapshots_compact_install_and_restore(tmp_path):
+# The snapshot tests run with the log fsynced by another thread too
+# (--raft-fsync-async): a compaction and an installed image both replace
+# raft.log, which is where the host has to forget what it knew about syncs of the
+# old file (raft::SyncLedger). Nothing here cuts the power, so these show that the
+# path runs and converges, not that it is durable.
+FSYNC_MODES = pytest.mark.parametrize(
+    "fsync", [[], ["--raft-fsync-async"]], ids=["no-fsync", "fsync-off-loop"]
+)
+
+
+@FSYNC_MODES
+def test_snapshots_compact_install_and_restore(tmp_path, fsync):
     """--snapshot-every 40: every replica compacts its Raft log into a state image.
     A follower that is down while the leader compacts past it gets the image
     (InstallSnapshot), restores the books from it, and from then on applies the
@@ -989,7 +1002,7 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     matches the leader's logs at that offset. A full restart then restores every
     replica from its own image and replays only the entries after it, keeping the
     log files byte for byte."""
-    c = Cluster(tmp_path, extra=["--snapshot-every", "40", "--keep-history"])
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40", "--keep-history", *fsync])
     for i in range(3):
         c.start(i)
     try:
@@ -1076,11 +1089,12 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     assert c.logs("events.bin") == events, c.explain()
 
 
-def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path):
+@FSYNC_MODES
+def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fsync):
     """Without --keep-history a follower that installs the leader's image keeps
     only the segment after it, so disk stays bounded the way memory does; that
     segment still matches the full-history replicas at its base."""
-    c = Cluster(tmp_path, extra=["--snapshot-every", "40"])
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40", *fsync])
     for i in range(3):
         c.start(i)
     try:
@@ -1106,3 +1120,137 @@ def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path):
     ref_ev = (tmp_path / f"r{full}" / "events.bin").read_bytes()
     assert ref_in[bm * 48 :] == (fd / "input.bin").read_bytes()
     assert ref_ev[be * 48 :] == (fd / "events.bin").read_bytes()
+
+
+# -- fsync off the Raft loop (--raft-fsync-async) ---------------------------------
+
+
+def fsync_cluster(tmp_path: Path, flag: str) -> Cluster:
+    """Three replicas that fsync their Raft log, each with a file the test writes a
+    number of milliseconds into to slow that replica's disk (replica.h,
+    EXCHANGE_TEST_FSYNC_DELAY_FILE): every fsync of appended entries then takes that
+    much longer."""
+    return Cluster(
+        tmp_path,
+        extra=[flag],
+        env=lambda i: {"EXCHANGE_TEST_FSYNC_DELAY_FILE": str(tmp_path / f"fsync-delay-{i}")},
+    )
+
+
+def slow_disk(c: Cluster, i: int, ms: int) -> None:
+    f = c.root / f"fsync-delay-{i}"
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(str(ms))
+    tmp.replace(f)  # the replica never reads half a number
+
+
+def answered(c: Cluster, timeout: float = 10.0) -> list:
+    """Every replica's Info, waited for: one 0.3 s Info can time out on a loaded machine."""
+    end = time.time() + timeout
+    while True:
+        infos = [c.info(i) for i in range(c.n)]
+        if all(x is not None for x in infos):
+            return infos
+        if time.time() > end:
+            raise AssertionError(f"a replica does not answer Info\n{c.diagnose()}")
+        time.sleep(0.02)
+
+
+SLOW_MS = 400  # several election timeouts (50 to 85 ms)
+
+
+def test_a_leader_with_a_slow_disk_keeps_its_seat_with_fsync_off_the_loop(tmp_path):
+    """--raft-fsync-async: the leader's loop writes an entry and sends it at once; a
+    second thread syncs. So while the leader's fsync takes 400 ms its heartbeats keep
+    their schedule, nobody campaigns, and orders commit through the two followers'
+    disks without waiting for the leader's."""
+    c = fsync_cluster(tmp_path, "--raft-fsync-async")
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        leader = c.leader()
+        term = answered(c)[leader].term
+        slow_disk(c, leader, SLOW_MS)
+        t = time.monotonic()
+        for k in range(11, 31):
+            ev = submit(c.stubs[leader], k, timeout=5.0)  # the leader itself answers every one
+            assert ev[0].type == ACCEPTED, ev
+        took = time.monotonic() - t
+        infos = answered(c)
+        seen = [(x.role, x.term) for x in infos]
+        assert infos[leader].role == "leader" and {x.term for x in infos} == {term}, seen
+        # 20 orders, each written while the leader's last 400 ms fsync was still
+        # running: waiting for that disk would take 8 s
+        assert took < 20 * SLOW_MS / 1000 / 2, took
+        slow_disk(c, leader, 0)
+        c.wait_converged()
+        c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
+def test_a_leader_with_a_slow_disk_loses_its_seat_with_fsync_on_the_loop(tmp_path):
+    """The stall the flag above removes, so that test cannot pass by the hook doing
+    nothing: with --raft-fsync the loop itself waits for the disk before anything
+    leaves, the leader is silent for 400 ms, and the followers elect one of
+    themselves. Orders still all commit (the client follows the leader)."""
+    c = fsync_cluster(tmp_path, "--raft-fsync")
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        leader = c.leader()
+        term = answered(c)[leader].term
+        slow_disk(c, leader, SLOW_MS)
+        moved = False
+        for k in range(11, 41):
+            submit_following_leader(c, k, timeout=10.0)
+            if max(x.term for x in answered(c)) > term:
+                moved = True
+                break
+        assert moved, f"30 orders through a leader with a {SLOW_MS} ms fsync and no election"
+        slow_disk(c, leader, 0)
+        c.wait_converged()
+    finally:
+        c.stop()
+
+
+def test_with_fsync_off_the_loop_an_order_still_waits_for_two_disks(tmp_path):
+    """An entry is committed once two of the three replicas have it on disk, the
+    leader's own disk counting like any other. With two slow disks, whichever two,
+    an order takes at least one slow fsync; a follower that acknowledged what it
+    had only written, or a leader that counted itself before its own fsync
+    returned, would answer at once."""
+    c = fsync_cluster(tmp_path, "--raft-fsync-async")
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 11):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        leader = c.leader()
+        f1, f2 = [(leader + d) % 3 for d in (1, 2)]
+        floor = 0.75 * SLOW_MS / 1000
+        for slow, k in (((f1, f2), 11), ((leader, f2), 12), ((leader, f1), 13)):
+            for i in range(3):
+                slow_disk(c, i, SLOW_MS if i in slow else 0)
+            time.sleep(0.05)  # an fsync already past its read of the file is a fast one
+            t = time.monotonic()
+            ev = submit(c.stubs[leader], k, timeout=10.0)
+            took = time.monotonic() - t
+            assert ev[0].type == ACCEPTED, ev
+            assert took >= floor, f"slow disks {slow}: answered in {took:.3f} s"
+        for i in range(3):
+            slow_disk(c, i, 0)
+        c.wait_converged()
+        c.committed_logs_agree()
+    finally:
+        c.stop()
