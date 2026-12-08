@@ -48,6 +48,7 @@ import grpc
 from exchange_sdk.botproc import HOSTABLE
 from exchange_sdk.client import ExchangeClient
 from exchange_sdk.compete import free_ports, load_avg, wait_port
+from exchange_sdk.compete_merge import exit_status
 from exchange_sdk.leaderboard import compute, render_html
 from exchange_sdk.machine import machine_state
 from exchange_sdk.wire import EVT, MSG
@@ -1048,6 +1049,12 @@ def main(argv: list[str] | None = None) -> int:
         help="gdb every venue process 60 s into each day and at the first 20 s of Info silence",
     )
     ap.add_argument("--keep-logs", action="store_true")
+    ap.add_argument(
+        "--incidents-ok",
+        action="store_true",
+        help="exit 0 once the result is written, incidents or not (a diagnostic run: the "
+        "incidents are what it measures; they are in the result and in a warning line)",
+    )
     ap.add_argument("--html", default=None)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
@@ -1060,7 +1067,7 @@ def main(argv: list[str] | None = None) -> int:
             indent=1,
         )
     )
-    return 0 if res["incident_free"] else 1
+    return exit_status(res["incident_free"], len(res["incidents"]), a.incidents_ok)
 
 
 if __name__ == "__main__":

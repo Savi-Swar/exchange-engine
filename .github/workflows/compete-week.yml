@@ -24,6 +24,7 @@ on:
         { description: "think time per kind (kind=ms,...); a kind left out uses tick_ms; empty = these defaults", default: "mm=100,noise=100,vanish=100,fix=150,flood=200" }
       flood_burst: { description: "flooder orders per tick (0 = 200)", default: "5" }
       badfix_delay_s: { description: "badfix bots wait this long before their malformed cases (s)", default: "0" }
+      incidents_fail: { description: "a day with incidents fails the run; false for a diagnostic run (incidents are recorded and warned about, the run stays green)", default: "true" }
       seed: { description: "population seed", default: "1" }
       host_impl:
         { description: "strategy bot hosts: cpp (sdk_bot_host) or python (botproc)", default: "cpp" }
@@ -56,6 +57,7 @@ jobs:
       think_ms: ${{ steps.p.outputs.think_ms }}
       flood_burst: ${{ steps.p.outputs.flood_burst }}
       badfix_delay_s: ${{ steps.p.outputs.badfix_delay_s }}
+      incidents_ok: ${{ steps.p.outputs.incidents_ok }}
       commit: ${{ steps.p.outputs.commit }}
     steps:
       - id: p
@@ -70,6 +72,7 @@ jobs:
           THINK_MS: ${{ inputs.think_ms || 'mm=100,noise=100,vanish=100,fix=150,flood=200' }}
           FLOOD_BURST: ${{ inputs.flood_burst || '5' }}
           BADFIX_DELAY_S: ${{ inputs.badfix_delay_s || '0' }}
+          INCIDENTS_FAIL: ${{ inputs.incidents_fail || 'true' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DIAG: ${{ github.event.label.name == 'compete-diag' && '1' || '0' }}
           AB: ${{ github.event.label.name == 'compete-ab' && '1' || '0' }}
@@ -100,6 +103,9 @@ jobs:
           print("think_ms=" + os.environ["THINK_MS"])
           print(f"flood_burst={int(os.environ['FLOOD_BURST'])}")
           print(f"badfix_delay_s={float(os.environ['BADFIX_DELAY_S'])}")
+          if os.environ["INCIDENTS_FAIL"] not in ("true", "false"):
+              raise SystemExit(f"incidents_fail {os.environ['INCIDENTS_FAIL']!r}: true or false")
+          print("incidents_ok=" + ("" if os.environ["INCIDENTS_FAIL"] == "true" else "--incidents-ok"))
           # a day's wall-time cap plus setup (apt, build ~10 min) and the after-day
           # checks (replay, reconcile, daily boards; ~35 min allowed) must fit the job
           margin_s, job_s = 45 * 60, 350 * 60
@@ -177,7 +183,7 @@ jobs:
             --host-impl ${{ needs.plan.outputs.host_impl }} \
             --think-ms "$THINK_MS" --flood-burst ${{ needs.plan.outputs.flood_burst }} \
             --think-reason "$THINK_REASON" \
-            --badfix-delay-s ${{ needs.plan.outputs.badfix_delay_s }} \
+            --badfix-delay-s ${{ needs.plan.outputs.badfix_delay_s }} ${{ needs.plan.outputs.incidents_ok }} \
             --target ${{ needs.plan.outputs.per_day }} --logroot /tmp/compete \
             --out "$GITHUB_WORKSPACE/${{ matrix.name }}.json"
       - name: base vs PR FIX gateway, alternating (compete-ab)
@@ -266,7 +272,7 @@ jobs:
           uv sync --frozen
           stamp=$(date -u +%Y%m%dT%H%M%SZ)
           files=$(find "$GITHUB_WORKSPACE/days" -name 'day-*.json' | sort)
-          uv run compete-merge --days ${{ needs.plan.outputs.n }} --target ${{ needs.plan.outputs.target }} \
+          uv run compete-merge --days ${{ needs.plan.outputs.n }} --target ${{ needs.plan.outputs.target }} ${{ needs.plan.outputs.incidents_ok }} \
             --out "$GITHUB_WORKSPACE/compete-week-$stamp.json" $files
       - name: Summary
         if: always()

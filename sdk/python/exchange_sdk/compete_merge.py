@@ -132,12 +132,30 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
     }
 
 
+def exit_status(incident_free: bool, incidents: int, incidents_ok: bool) -> int:
+    """0 for an incident-free run. With --incidents-ok also 0 otherwise, after a
+    GitHub warning line, so a diagnostic run is read from its result and a red run
+    means only that the harness did not finish."""
+    if incident_free:
+        return 0
+    if not incidents_ok:
+        return 1
+    print(f"::warning::{incidents} incidents; --incidents-ok keeps the run green")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("jobs", nargs="+", type=Path, help="one-day results from compete-week")
     ap.add_argument("--days", type=int, default=None, help="days expected (default: the range)")
     ap.add_argument("--target", type=int, default=100_000_000)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument(
+        "--incidents-ok",
+        action="store_true",
+        help="exit 0 once the result is written, incidents or not (a diagnostic run: the "
+        "incidents are what it measures; they are in the result and in a warning line)",
+    )
     a = ap.parse_args(argv)
     week = merge([json.loads(p.read_text()) for p in a.jobs], a.target, a.days)
     a.out.write_text(json.dumps(week, indent=1))
@@ -151,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
             indent=1,
         )
     )
-    return 0 if week["incident_free"] else 1
+    return exit_status(week["incident_free"], len(week["incidents"]), a.incidents_ok)
 
 
 if __name__ == "__main__":

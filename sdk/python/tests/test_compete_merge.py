@@ -91,3 +91,13 @@ def test_the_week_reports_the_old_double_counting_beside_the_corrected_count():
         "day 0: FIX gateway did not serve a clean session after malformed ones"
     ]
     assert w["incidents_old_counting"] == 2 and not w["incident_free"]
+
+
+def test_incidents_fail_the_run_unless_it_is_a_diagnostic_one(capsys):
+    from exchange_sdk.compete_merge import exit_status
+
+    assert exit_status(True, 0, False) == 0 and exit_status(True, 0, True) == 0
+    assert exit_status(False, 8, False) == 1
+    assert capsys.readouterr().out == ""
+    assert exit_status(False, 8, True) == 0
+    assert capsys.readouterr().out.startswith("::warning::8 incidents; ")
