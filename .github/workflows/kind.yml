@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name != 'push' && '[{"rep": 0, "settle": 5}]' || (endsWith(github.ref_name, '-settle40') && '[{"rep": 0, "settle": 40}]' || '[{"rep": 0, "settle": 5}, {"rep": 1, "settle": 5}]')) }}
+        include: ${{ fromJSON(github.event_name != 'push' && '[{"rep":0, "settle":5}]' || (endsWith(github.ref_name, '-settle40') && '[{"rep":0, "settle":40}]' || '[{"rep":0, "settle":5}, {"rep":1, "settle":5}]')) }}
     env:
       REP: ${{ matrix.rep }}
       SETTLE: ${{ matrix.settle }}
