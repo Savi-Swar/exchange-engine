@@ -1295,7 +1295,8 @@ a call past it. `getaddrinfo` blocks and is not clipped to the deadline: a host
 name that resolves slowly can overrun it (numeric addresses never wait on it). A
 reply's body buffer is sized from its 4-byte header (up to 256 MiB) before the
 body arrives, as in storage's reference transport, so a peer can make the
-client allocate that much. The live runs used storage-engine 410babf, whose request decoder
+client allocate that much. `connect_timeout` has no test: it needs an address
+that swallows SYNs, which a test cannot count on. The live runs used storage-engine 410babf, whose request decoder
 allocates from a count read off the wire (fix in progress there), so they show
 conformance, not robustness of the cluster against malformed input.
 
@@ -1306,7 +1307,10 @@ decodes random and corrupted frames (meaningful under ASan).
 `tests/rkv_client_test.cpp` runs the retry rules against in-process fake
 servers: seq kept across a lost reply and across `Timeout`, hint following,
 backoff sequence and cap, deadline with a dead address and with a silent server,
-`Error`/`WrongShard`/`Frozen` not retried, stale replies skipped, Hello.
+`Error`/`WrongShard`/`Frozen` not retried, stale replies skipped, Hello,
+`rpc_timeout` per attempt, a `Timeout` reply moving to the next replica, a
+backoff clipped to the deadline, a non-response frame dropping the connection,
+new hints on every reply, and an oversized request taking no seq.
 The live half is `.github/workflows/rkv.yml` (label `rkv` on a PR, or dispatch):
 storage-engine's kit runs its seven cases against a real three-node cluster
 through the C++ driver, then the negative control must fail `retry`. The
