@@ -217,6 +217,11 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 - Never push to main without `scripts/ci-local.sh` passing: macOS/Clang passing
   says nothing about GCC (`-Wsign-conversion` on `uint64_t` vs `unsigned long
   long`, `-Wformat-truncation`) or the Docker build context. Iterate on a branch.
+- gRPC market data streams share one `MdLog` (`src/exchange/md_log.h`); a stream
+  more than `--md-queue-max` entries behind (default 4,096, every symbol's entries
+  count) or following a restored state ends with flags = 1.
+  `EXCHANGE_TEST_MD_STALL_FILE` names a file whose presence holds every stream
+  before its next read (test only; `tools/tests/test_md_stream.py`).
 - md_ws_gateway's poll loop builds its pollfd array before accepting; only the
   connections that were polled are read that iteration (a freshly accepted
   connection has no pollfd yet). Websocket tests must use a second account for
