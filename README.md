@@ -192,11 +192,41 @@ Validated on Docker Desktop + kind: the StatefulSet of shard pods with gRPC
 readiness probes comes up, the load generator on the host reaches every shard
 through NodePorts, and a deleted pod is replaced (`k8s/podkill.sh` times it by
 waiting for a new pod uid; a plain `kubectl wait` can return while the old pod
-is still terminating). Timings are not recorded yet. The restarted shard starts with an empty book, so
+is still terminating). Measured on kind on one 4-vCPU GitHub Actions runner, not GKE
+(`bench/results/podkill-kind-48079425233.json`): 30 kills of a shard pod were
+replaced and Ready in a median 2.74 s and at most 7.11 s, so the roadmap target
+of every pod kill under 5 s was missed by 1 of 30 kills (the first). The restarted shard starts with an empty book, so
 cancels for its old orders are rejected afterwards: expected until persistence
 and replication land. kind on macOS routes through the Docker Desktop VM, so
 latency through it is not a performance number; the end-to-end
 table above is measured against shard processes on the host.
+
+The replicated shard on the three-zone kind cluster
+(`bench/results/zoneloss-kind-48079425233.json`, also kind on one 4-vCPU GitHub
+Actions runner, not GKE) placed one replica in each zone. Losing the leader's
+zone (cordon its node, delete its replica, the k8s/README step) 5 times while a
+client outside the zones sent 100 calls/s, new orders and cancels about half
+each: the two survivors elected a leader in 5 of 5 cycles, and the replacement
+stayed Pending in 5 of 5 cycles until
+the uncordon (the scheduler cites the cordon and the replica's volume, which is
+pinned to that node), then was Ready a median 1.6 s after it. The client's longest
+stretch without a successful call while the zone was down was between 61 and 90 ms in
+three cycles and 1.9 s and 8.1 s in the other two. 1 of 13,352 calls failed
+after the client's 5 s retry budget, and that is not a per-request failure
+rate: the client is closed-loop (one call at a time, no catching up), so in a
+silence it stops sending. It made 1,271 calls in the window with the longest
+silence against 1,816 to 2,048 in the others, and an open-loop client at the
+same rate would have had hundreds of calls waiting or failing there. The five
+cycles are not independent either: each later one deleted the leader 5.6 to 5.9 s
+after the previous replacement was Ready, so one of the two survivors had only
+just come back, and both long silences happened in that state. The JSON also
+records a gap from the delete to the first success; its clock starts before the
+delete is issued, so it measures one client interval and is not a failover
+time. At the end the replica replaced in the last cycle still reported a commit
+index of 0 and no leader several seconds after it was Ready. The run sampled it
+once, so it cannot tell slow from never, and why is open. One machine runs
+every zone, so this shows placement, replacement time and zone-loss handling,
+not cross-zone latency.
 
 ### Budget pacing (7-day simulation)
 

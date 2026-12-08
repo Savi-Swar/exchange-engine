@@ -23,6 +23,10 @@ uint64_t Node::rng() {
 void Node::restore(PersistentState s) {
   ps_ = std::move(s);
   dirty_ = false;
+  durable_index_ = last_log_index();  // it came from disk
+  matched_ = 0;
+  matched_term_ = 0;
+  acked_ = 0;
   role_ = Role::Follower;
   leader_.reset();
   // Everything in the snapshot was committed and applied before it was taken.
@@ -351,6 +355,7 @@ void Node::handle(const Message& m) {
       }
       // Append new entries, truncating any conflict.
       Index idx = m.prev_log_index;
+      bool truncated = false;
       for (const Entry& e : m.entries) {
         ++idx;
         if (idx <= base) continue;  // already in our snapshot
@@ -358,6 +363,8 @@ void Node::handle(const Message& m) {
           if (entry(idx).term == e.term) continue;
           ps_.log.resize(idx - base - 1);
           dirty_ = true;
+          truncated = true;
+          durable_index_ = std::min(durable_index_, idx - 1);  // what the disk holds past here is stale
         }
         ps_.log.push_back(e);
         dirty_ = true;
@@ -366,7 +373,23 @@ void Node::handle(const Message& m) {
       if (m.leader_commit > commit_index_)
         commit_index_ = std::min<Index>(m.leader_commit, std::max(last_new, commit_index_));
       r.ok = true;
-      r.match_index = last_new;
+      if (!cfg_.durable_acks) {
+        r.match_index = last_new;
+      } else {
+        // Everything up to last_new matches this leader's log. So does what an
+        // earlier AppendEntries of the same term confirmed beyond it (a reordered
+        // or repeated message), unless this one truncated the log.
+        if (matched_term_ != ps_.current_term || truncated) {
+          matched_ = last_new;
+          acked_ = 0;
+        } else {
+          matched_ = std::max(matched_, last_new);
+        }
+        matched_term_ = ps_.current_term;
+        r.match_index = std::min(matched_, durable_index_);
+        r.hint_index = matched_;
+        acked_ = std::max(acked_, r.match_index);
+      }
       out_.push_back(std::move(r));
       break;
     }
@@ -380,7 +403,8 @@ void Node::handle(const Message& m) {
       size_t k = static_cast<size_t>(it - peers_.begin());
       if (m.ok) {
         if (m.match_index > match_index_[k]) match_index_[k] = m.match_index;
-        next_index_[k] = std::max(next_index_[k], m.match_index + 1);
+        // hint_index: what the follower holds beyond what it has made durable.
+        next_index_[k] = std::max(next_index_[k], std::max(m.match_index, m.hint_index) + 1);
         advance_commit();
         if (next_index_[k] <= last_log_index()) send_append(m.from, false);
       } else {
@@ -397,7 +421,7 @@ void Node::advance_commit() {
   // Highest N > commit_index with a quorum of match_index >= N and log[N].term == current.
   for (Index n = last_log_index(); n > commit_index_; --n) {
     if (term_at(n) != ps_.current_term) break;  // only commit current-term entries by counting
-    size_t count = 1;  // self
+    size_t count = durable_index() >= n ? 1 : 0;  // self, once n is on our own disk
     for (Index mi : match_index_)
       if (mi >= n) ++count;
     if (count >= quorum()) {
@@ -405,6 +429,31 @@ void Node::advance_commit() {
       break;
     }
   }
+}
+
+void Node::set_durable(Index i) {
+  i = std::min(i, last_log_index());
+  if (i <= durable_index_) return;
+  durable_index_ = i;
+  if (!cfg_.durable_acks) return;
+  if (role_ == Role::Leader) {
+    advance_commit();
+    return;
+  }
+  // Tell the leader what the disk now holds of the entries it sent.
+  if (role_ != Role::Follower || !leader_ || matched_term_ != ps_.current_term) return;
+  const Index upto = std::min(matched_, durable_index_);
+  if (upto <= acked_) return;
+  Message r;
+  r.type = MsgType::AppendEntriesResp;
+  r.from = id_;
+  r.to = *leader_;
+  r.term = ps_.current_term;
+  r.ok = true;
+  r.match_index = upto;
+  r.hint_index = matched_;
+  acked_ = upto;
+  out_.push_back(std::move(r));
 }
 
 std::vector<Entry> Node::take_committed() {
@@ -434,6 +483,8 @@ void Node::install_snapshot(const Message& m) {
   r.ok = true;
   r.match_index = idx;
   if (idx <= commit_index_) {  // nothing new: we already hold everything it covers
+    // Not capped at the durable index, unlike an AppendEntries ack: everything
+    // up to commit_index_ is on a quorum of disks already, so this adds no commit.
     r.match_index = std::max(idx, std::min(commit_index_, last_log_index()));
     out_.push_back(std::move(r));
     return;
@@ -448,6 +499,12 @@ void Node::install_snapshot(const Message& m) {
   ps_.snapshot_term = m.prev_log_term;
   ps_.snapshot = m.snapshot;
   dirty_ = true;
+  // The host writes a snapshot and the log after it synchronously, before this
+  // answer leaves; the image itself matches the leader up to idx.
+  durable_index_ = std::max(std::min(durable_index_, last_log_index()), idx);
+  matched_ = idx;
+  matched_term_ = ps_.current_term;
+  acked_ = idx;
   commit_index_ = idx;
   last_applied_ = idx;
   pending_snapshot_ = Snapshot{idx, m.prev_log_term, m.snapshot};
@@ -466,6 +523,7 @@ void Node::compact(Index upto, std::string data) {
   ps_.snapshot_term = t;
   ps_.snapshot = std::move(data);
   dirty_ = true;
+  durable_index_ = std::max(durable_index_, upto);  // the host writes the image synchronously
 }
 
 }  // namespace raft

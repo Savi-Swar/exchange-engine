@@ -635,7 +635,56 @@ replica, so feeds can be read from followers.
 - **Persistence.** `raft.log` is append-only (term, length, CRC32C, payload per entry)
   and `raft.meta` holds the term and vote; a conflict-truncation rewrites the
   log file. `fsync` is off unless `--raft-fsync`, which is stated next to every
-  number. A crash mid-append leaves a torn last record; recovery
+  number. With `--raft-fsync` the loop syncs before anything leaves the node,
+  so a leader is silent for as long as its fsync takes. `--raft-fsync-async`
+  (`raft::Config::durable_acks`) keeps the write on the loop and moves the
+  fsync of appended entries to a second thread: a follower acknowledges only
+  what its disk holds (and names what it has merely written, so the leader
+  keeps sending), a leader counts itself toward a commit only up to its own
+  durable index, and heartbeats no longer wait for a disk. An entry is still
+  committed only once a majority of disks hold it, the leader's among them or
+  not. The term, the vote, a snapshot and a rewritten log are synced by the
+  loop as before. Each of those is a temporary file renamed into place, and
+  with fsync on the directory is synced after the rename (it was not before
+  2026-12-08, so a power loss could have brought back the old file, or an
+  un-made vote). A failed write or fsync of any of them aborts the replica,
+  and so does a failed append: the stream's error flag is checked after the
+  flush (`raft::flush_ok`), because a failed `fwrite` followed by a flush with
+  nothing left to write looks like success, and the fsync after it would then
+  be acknowledged over a file that lacks the entries (unchecked before
+  2026-12-08). The second thread is `raft::LogSyncer` (`raft/log_syncer.h`)
+  and its bookkeeping `raft::SyncLedger` (`raft/sync_ledger.h`): which file
+  the log is, how far it is written, how far a returned fsync covers. When the
+  loop replaces the file it starts a new generation and forgets both marks,
+  and an fsync that began on the old file counts for nothing if it succeeds.
+  If it fails the replica aborts all the same: the syncer may have opened the
+  path after the new file was renamed into place, so the failure can belong to
+  the current file, and the kernel reports a lost write only once. Opening
+  `raft.log` for append is checked too, at start and after a rewrite: without
+  the file `persist()` used to return early and the replica went on
+  acknowledging entries it had not written (both fixed 2026-12-08, after the
+  first version of this mode). Neither class
+  touches a file or gRPC (the host passes the fsync in as a hook), so both
+  have unit tests in the plain build, and CI runs the loop and the syncer
+  against each other under ThreadSanitizer. The gRPC host is not built under
+  ThreadSanitizer: the uninstrumented gRPC library produced thousands of
+  reports in generated protobuf code and nothing readable. What stays
+  untested is that the host calls `replaced()` when it rewrites the log: the
+  snapshot tests of `test_replication.py` run with `--raft-fsync-async` and
+  show that a replaced file converges, but a mutant that drops the call passes
+  them (verify-mutants run 48088962395), and no test can show that the missed
+  call loses an entry, since that takes a power cut.
+  No test cuts the power: the simulator models a power loss, and the real
+  replicas have only been stopped with SIGKILL, which loses nothing the
+  kernel already holds. On macOS `fsync` does not flush the
+  drive's cache (`F_FULLFSYNC` is not used), so the power-loss claim is for
+  Linux. `RaftDurable.*` and the chaos simulator with lagging disks
+  cover the rule. The chaos passes do not reach every history the rule exists
+  for (seven mutants of it survived them), so what a follower may acknowledge
+  after a change of leader, after an installed snapshot, after a truncation
+  and after a restart is also scripted message by message. The simulator
+  keeps its own model of the host's syncs and does not share the host's code; `test_replication.py` slows one replica's fsync while the
+  group runs (`EXCHANGE_TEST_FSYNC_DELAY_FILE`). A crash mid-append leaves a torn last record; recovery
   (`src/raft/raft_log.h`) drops it and truncates the file to the last complete
   record before appending again. The first version dropped it without
   truncating, so later records landed behind the torn bytes and the next
