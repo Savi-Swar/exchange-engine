@@ -16,7 +16,11 @@
 // Orders cycle through four kinds at the touch (buy 100, sell 101, sell 100,
 // buy 101; two accounts) so each produces a level update and every other one a
 // trade, and the book stays small. Completeness: every subscriber must receive
-// the same updates; a subscriber the server drops as too slow is counted.
+// every update its orders caused. The expected count comes from the Submit
+// responses alone (each Trade event is one level change and one trade tick; an
+// order whose remainder rests is one more level change), so a feed that loses
+// the same update for every subscriber still fails; a subscriber the server
+// drops as too slow is counted too.
 #include <grpcpp/grpcpp.h>
 
 #include <algorithm>
@@ -28,6 +32,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <memory>
+#include <sys/resource.h>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -141,6 +146,13 @@ class Subscriber : public grpc::ClientReadReactor<xv1::MarketDataBatch> {
   grpc::Status status_;
 };
 
+double cpu_s_self() {
+  rusage r{};
+  getrusage(RUSAGE_SELF, &r);
+  return static_cast<double>(r.ru_utime.tv_sec + r.ru_stime.tv_sec) +
+         static_cast<double>(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6;
+}
+
 double load_avg_1m() {
   double l[3] = {0, 0, 0};
   return getloadavg(l, 3) > 0 ? l[0] : -1;
@@ -181,7 +193,9 @@ int main(int argc, char** argv) {
   std::unordered_map<uint64_t, int64_t> sent_at;
   const auto n = static_cast<uint64_t>(a.rate * a.seconds);
   uint64_t errors = 0;
+  uint64_t expected = 0;  // level + trade updates each subscriber must receive
   exchange::LatencyHistogram rtt;
+  const double cpu0 = cpu_s_self();
   const auto start = Clock::now();
   for (uint64_t k = 0; k < n; ++k) {
     const auto intended = start + std::chrono::nanoseconds(static_cast<int64_t>(1e9 * static_cast<double>(k) / a.rate));
@@ -207,9 +221,19 @@ int main(int argc, char** argv) {
       continue;
     }
     rtt.record(static_cast<uint64_t>(now_ns() - t0));
-    for (const auto& e : resp.events()) sent_at[e.seq()] = t_intended;
+    int64_t accepted = 0, traded = 0;
+    for (const auto& e : resp.events()) {
+      sent_at[e.seq()] = t_intended;
+      if (e.type() == 0) accepted += static_cast<int64_t>(e.qty());  // Accepted
+      if (e.type() == 2) {                                            // Trade: level change + tick
+        traded += static_cast<int64_t>(e.qty());
+        expected += 2;
+      }
+    }
+    if (accepted > traded) ++expected;  // the remainder rests: one level change
   }
   const double drive_s = std::chrono::duration<double>(Clock::now() - start).count();
+  const double client_cpu_s = cpu_s_self() - cpu0;
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));  // let the streams drain
   for (auto& s : subs) s->cancel();
   for (auto& s : subs) s->wait();
@@ -250,6 +274,10 @@ int main(int argc, char** argv) {
   std::printf("  order send to subscriber receive: p50 %.1f p99 %.1f p99.9 %.1f max %.1f us over %llu deliveries\n",
               us(lat.percentile(50)), us(lat.percentile(99)), us(lat.percentile(99.9)), us(lat.max()),
               static_cast<unsigned long long>(lat.count()));
+  const bool complete = !dropped && min_updates == expected && max_updates == expected;
+  std::printf("  updates per subscriber: expected %llu, received %zu..%zu (%s); client CPU %.2f s over %.2f s drive\n",
+              static_cast<unsigned long long>(expected), min_updates, max_updates, complete ? "complete" : "INCOMPLETE",
+              client_cpu_s, drive_s);
   std::printf("  first to last subscriber per update: p50 %.1f p99 %.1f max %.1f us; per subscriber %zu..%zu "
               "updates, %zu dropped, %llu unmatched\n",
               us(skew.percentile(50)), us(skew.percentile(99)), us(skew.max()), min_updates, max_updates, dropped,
@@ -264,9 +292,11 @@ int main(int argc, char** argv) {
       << "}, \"skew_us\": {\"p50\": " << us(skew.percentile(50)) << ", \"p99\": " << us(skew.percentile(99))
       << ", \"max\": " << us(skew.max()) << "}, \"order_rtt_us\": {\"p50\": " << us(rtt.percentile(50))
       << ", \"p99\": " << us(rtt.percentile(99)) << "}, \"min_updates_per_subscriber\": " << min_updates
-      << ", \"max_updates_per_subscriber\": " << max_updates << ", \"dropped_subscribers\": " << dropped
+      << ", \"max_updates_per_subscriber\": " << max_updates
+      << ", \"expected_updates_per_subscriber\": " << expected
+      << ", \"complete\": " << (complete ? "true" : "false") << ", \"client_cpu_s\": " << client_cpu_s << ", \"dropped_subscribers\": " << dropped
       << ", \"unmatched_updates\": " << unmatched << ", \"load_avg_1m_before\": " << load_before
       << ", \"load_avg_1m_after\": " << load_after << "}\n";
   }
-  return (errors || dropped || min_updates != max_updates) ? 1 : 0;
+  return (errors || !complete) ? 1 : 0;
 }

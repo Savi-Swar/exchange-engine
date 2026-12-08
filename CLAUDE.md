@@ -60,6 +60,8 @@ cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/r
 ./build/tests/raft_zone_study --failures 1000 --json bench/results/zones-sim-$(date -u +%Y%m%dT%H%M%SZ).json
 # market data fan-out: N gRPC subscribers, latency from intended send to receipt (roadmap: 1,000 at p99 < 2 ms)
 ./build/src/server/md_fanout --target 127.0.0.1:50051 --subscribers 1000 --channels 10 --rate 1000 --seconds 20 --json bench/results/mdfanout-$(date -u +%Y%m%dT%H%M%SZ).json
+cd tools && uv run mdfanout --build ../build --subscribers 100,1000 --rate 1000 --repeat 3 --out /tmp/mdf.json   # repeats, expected-update check, server/client/machine CPU (Linux)
+gh workflow run fanout -f base_ref=<sha>   # fan-out on one Actions runner, never the Mac; or label a PR `fanout` (this head) / `fanout-ab` (PR base vs head, alternating)
 # soak: hours of steady load, then dropped/duplicated count and replay of every shard log
 cd tools && uv run soak --input ../bench/flow_600k_24sym.bin --shards 3 --rate 2000 --hours 24 --out ../bench/results/soak-$(date -u +%Y%m%dT%H%M%SZ).json
 # every quiet-machine measurement in one go (hold ~/Projects/.bench-lock): scripts/bench-slot.sh
@@ -76,6 +78,10 @@ scripts/gen-py-stubs.sh
 cd tools && uv run pytest -q tests/test_auction_service.py                          # timeouts, breaker, pacing cap, replay
 # README numbers: generated blocks must match committed JSON, every other number declared
 cd tools && uv run readme-check            # --update rewrites the pacing and chaos blocks from bench/results
+# soak summaries (bench/results/soaks-kills1000-<run>.json, soaks-chaos-ab-<run>.json): recompute from the run
+# files committed beside them and compare; --write rewrites the summary
+python3 scripts/summarize_soaks.py kills 48072445941
+cd sdk/python && uv run python ../../scripts/summarize_soaks.py ab 48079182533
 # results site (GitHub Pages, built by .github/workflows/pages.yml from bench/results/*.json)
 cd tools && uv run site-build --results ../bench/results --out ../site && open ../site/index.html
 # before every push: every CI job's equivalent (Linux GCC build+tests in Docker, image, local ctest,
@@ -255,6 +261,14 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
   last record is truncated on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.
+- `--raft-fsync-async` (`raft::Config::durable_acks`): the loop writes appended
+  entries, a second thread fsyncs them (`RaftHost::syncer`), and only durable
+  entries are acknowledged or counted by the leader for itself. `set_durable()`
+  is called at the start of a pass only, while the log is what the last
+  `persist()` wrote; a rewrite of `raft.log` bumps `sync_gen_` so a sync of the
+  old file counts for nothing. Anything new that truncates the log must lower
+  `durable_index_` too. `EXCHANGE_TEST_FSYNC_DELAY_FILE` names a file holding the
+  milliseconds each such fsync sleeps first (test only; read at every fsync).
 - Raft pre-vote is on (`raft::Config::pre_vote`): a restarted or partitioned
   replica does not bump the term, so tests may assert term stability. `PreVote`/
   `PreVoteResp` are appended to `MsgType` because the wire carries the raw

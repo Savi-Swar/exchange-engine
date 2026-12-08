@@ -1,0 +1,115 @@
+{
+ "_source": "compete-week run 48055683838 (workflow_dispatch on claude/compete-think-times, head cdab5d0: days=1, bots=200, day_seconds=600, defaults otherwise), artifacts day-0 (day-0.json, dbg/fix_gateway.err stats lines one per 10 s, dbg/loadavg.out every 5 s, dbg/vmstat.out) and compete-week. Compared with compete-ab-47990492943.json, same workflow and runner size, 50 ms ticks for every kind.",
+ "run_id": 48055683838,
+ "head": "cdab5d0",
+ "runner_cpus": 4,
+ "bots": 200,
+ "day_seconds": 600,
+ "think_ms": {
+  "mm": 100,
+  "noise": 100,
+  "vanish": 100,
+  "fix": 150,
+  "flood": 200
+ },
+ "flood_burst": 5,
+ "tick_ms_other_kinds": 50,
+ "messages": 820626,
+ "wall_s": 603.3,
+ "msgs_per_s": 1360,
+ "week_needs_msgs_per_s": 794,
+ "incidents": 8,
+ "incidents_by_kind": {
+  "day N: FIX gateway did not serve a clean session after malformed ones": 8
+ },
+ "reconcile_mismatches": 0,
+ "logs_replay_identically": true,
+ "fix_rpc_errors": 0,
+ "badfix": {
+  "bots": 8,
+  "ran_cases": 8,
+  "healthy_after_true": 0
+ },
+ "gateway_submits": 143893,
+ "gateway_submit_s_total": 222.9,
+ "gateway_submit_busy_fraction": 0.37,
+ "gateway_stats_windows": 61,
+ "gateway_busy_pct_first_windows": [
+  15,
+  100,
+  75,
+  63
+ ],
+ "gateway_busy_pct_per_10s_window": {
+  "p50": 35,
+  "p90": 73,
+  "max": 100
+ },
+ "gateway_loop_max_ms_per_10s_window": {
+  "p50": 55,
+  "p90": 79,
+  "max": 494
+ },
+ "gateway_submit_ms_max_per_10s_window": {
+  "p50": 12,
+  "p90": 37,
+  "max": 408
+ },
+ "load_1m_during": {
+  "samples": 120,
+  "min": 1.39,
+  "median": 36.76,
+  "max": 58.84
+ },
+ "load_1m_before": 1.6,
+ "ab_for_comparison": {
+  "1_base": {
+   "messages": 1092871,
+   "load_1m_median": 75.3,
+   "load_1m_max": 99.93,
+   "gateway_loop_max_ms_per_10s_window": {
+    "p50": 1586,
+    "p90": 4222,
+    "max": 10552
+   },
+   "badfix_healthy_after_true": 0
+  },
+  "2_pr": {
+   "messages": 1175017,
+   "load_1m_median": 75.2,
+   "load_1m_max": 113.75,
+   "gateway_loop_max_ms_per_10s_window": {
+    "p50": 129,
+    "p90": 328,
+    "max": 6090
+   },
+   "badfix_healthy_after_true": 0
+  },
+  "3_base": {
+   "messages": 1237384,
+   "load_1m_median": 73.1,
+   "load_1m_max": 100.97,
+   "gateway_loop_max_ms_per_10s_window": {
+    "p50": 1244,
+    "p90": 3051,
+    "max": 6269
+   },
+   "badfix_healthy_after_true": 0
+  },
+  "4_pr": {
+   "messages": 1215208,
+   "load_1m_median": 75.9,
+   "load_1m_max": 101.12,
+   "gateway_loop_max_ms_per_10s_window": {
+    "p50": 124,
+    "p90": 235,
+    "max": 5455
+   },
+   "badfix_healthy_after_true": 0
+  }
+ },
+ "_percentiles": "nearest rank by floor index over the 10 s stats windows: sorted xs, p = xs[min(n - 1, int(q * n))]",
+ "_load": "1-min load from dbg/loadavg.out between 12:04:06 (first reading with the bots launched, 1,101 tasks) and 12:14:06 (last reading of the 603 s day)",
+ "_badfix_timing": "All badfix sessions' gateway log lines (bad checksum, seq too low) fall in the first 10 s stats window, which was 15% busy; the oversized case and the final health check (about 3 s later, 1.5 s answer deadline) fall at or after the boundary with window 2, which was 100% busy while 200 processes launched (vmstat run queue 90 to 122, idle 0 to 1% at 12:04:06 to 12:04:21). After that the gateway was 35% busy at the median window. On an idle machine the same gateway passes the health check (tools/tests/test_cpp_fix_bots.py asserts healthy_after); the 100-bot ladder day (run 47611799804, old gateway) had 4 of 4 healthy.",
+ "_reading": "Per-kind think times halve the offered load and keep the week's rate: 1,360 messages/s against the 794/s the week needs, 1-min load median 36.76 against 73.1 to 75.9 in the A/B, and the FIX gateway spends 37% of the day in Submit (the A/B runs did not record that fraction, so there is no before figure). Worst gateway loop per 10 s window falls to p50 55 ms, p90 79 ms. Reconcile is clean (0 mismatches, 0 FIX rpc_errors). The 8 remaining incidents are the badfix health check: an order on a fresh clean session gets no execution report within 1.5 s, in all 8 bots. Their timing points at the launch burst rather than steady-state load, but that is inferred, not shown: the bots do not timestamp their cases."
+}
