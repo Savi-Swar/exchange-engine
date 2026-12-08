@@ -1274,19 +1274,24 @@ What it covers:
   payload`, a length of 0 or above 256 MiB refused), Hello, the requests Put,
   Delete, Get and Scan with the optional session trailer, and response bodies 0
   to 7 and 9. Decoding is total: truncated or malformed input is an error, a
-  count larger than the bytes left is refused before anything is allocated, and
-  trailing bytes are an error.
+  count larger than the bytes left is refused, a count reserves at most 1,024
+  elements up front (an empty `Kvs` pair is 2 bytes on the wire and 48 in
+  memory), and trailing bytes are an error.
 - **Client** (`client.h`): blocking, one shard, one connection, one request in
   flight. Optional Hello with the expected cluster id. `NotLeader` with a hint:
-  move there at once (after a full round of hints without an answer it backs off,
-  so two stale nodes cannot ping-pong). No hint, a connection error, or
-  `Timeout`: next replica after a backoff of 10 ms doubling to 200 ms. Every
-  socket wait and backoff is clipped to the caller's deadline. Every Put and
+  move there at once. After more hints in a row than the configured list holds
+  it backs off, counted against the configured list (hints never grow it), so
+  stale nodes cannot ping-pong and a node naming new addresses cannot hold it in
+  a connect loop; at most 8 hinted addresses are remembered, oldest forgotten
+  first. No hint, a connection error, or `Timeout`: next replica after a backoff
+  of 10 ms doubling to 200 ms. Every socket wait and backoff is clipped to the
+  caller's deadline (name resolution is not; see below). Every Put and
   Delete carries the session trailer (random 64-bit session, seq 1, 2, 3, ...),
   and a retry keeps its seq, so a write whose reply was lost is applied once.
   `Error` is returned as rejected at once. `WrongShard` and `Frozen` are decoded
   and returned as their own error kinds, not followed. A request whose frame
-  would exceed 256 MiB is refused before anything is sent (`TooLarge`).
+  would exceed 256 MiB is refused before anything is sent (`TooLarge`) and
+  takes no seq.
 - **Driver** (`rkv_client_driver`): the conformance kit's JSON-lines contract,
   including `RKV_DRIVER_BREAK=no-session` for the negative control.
 
@@ -1299,7 +1304,12 @@ replica, as the pinned doc (storage-engine 410babf) says; the reference client
 asks the same replica again and storage-engine PR 64 corrects the doc, so the
 rule changes with the re-pin to it. The deadline is checked when a socket wait
 times out, so a peer that keeps sending frames with other request ids can hold
-a call past it. The live runs used storage-engine 410babf, whose request decoder
+a call past it. `getaddrinfo` blocks and is not clipped to the deadline: a host
+name that resolves slowly can overrun it (numeric addresses never wait on it). A
+reply's body buffer is sized from its 4-byte header (up to 256 MiB) before the
+body arrives, as in storage's reference transport, so a peer can make the
+client allocate that much. `connect_timeout` has no test: it needs an address
+that swallows SYNs, which a test cannot count on. The live runs used storage-engine 410babf, whose request decoder
 allocates from a count read off the wire (fix in progress there), so they show
 conformance, not robustness of the cluster against malformed input.
 
@@ -1310,7 +1320,10 @@ decodes random and corrupted frames (meaningful under ASan).
 `tests/rkv_client_test.cpp` runs the retry rules against in-process fake
 servers: seq kept across a lost reply and across `Timeout`, hint following,
 backoff sequence and cap, deadline with a dead address and with a silent server,
-`Error`/`WrongShard`/`Frozen` not retried, stale replies skipped, Hello.
+`Error`/`WrongShard`/`Frozen` not retried, stale replies skipped, Hello,
+`rpc_timeout` per attempt, a `Timeout` reply moving to the next replica, a
+backoff clipped to the deadline, a non-response frame dropping the connection,
+new hints on every reply, and an oversized request taking no seq.
 The live half is `.github/workflows/rkv.yml` (label `rkv` on a PR, or dispatch):
 storage-engine's kit runs its seven cases against a real three-node cluster
 through the C++ driver, then the negative control must fail `retry`. The
