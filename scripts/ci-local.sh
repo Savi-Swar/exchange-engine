@@ -122,6 +122,6 @@ if [ "$asan" = 1 ]; then
     -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer" >/dev/null
   cmake --build build-tsan --target exchange_tests >/dev/null
   TSAN_OPTIONS=halt_on_error=1 ./build-tsan/tests/exchange_tests \
-    --gtest_filter='LogSyncer*:SyncLedger*' --gtest_brief=1
+    --gtest_filter='LogSyncer*:SyncLedger*:FileLogStore*' --gtest_brief=1
 fi
 echo "== all CI equivalents passed"
