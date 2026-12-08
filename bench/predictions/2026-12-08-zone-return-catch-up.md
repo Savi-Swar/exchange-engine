@@ -172,3 +172,42 @@ idle, so nothing fails on it and nothing re-resolves it however long it waits
 Refuted if the baseline at 40 s settle shows no silence above 1 s in 10 cycles
 (then the 5 s spacing mattered and my idle-channel reading is wrong or
 incomplete), or the fix at either settle shows a silence above 3 s.
+
+## Addendum 3 (2026-12-08, after the first fix run, before the revised fix runs)
+
+Result of the first fix (run 48098889917, settle 5, two jobs of 10 cycles, kind
+on one Actions runner): silences fixed (longest 56 to 130 ms, 0 failed calls),
+catch-up worse. Median 5.832 s and 5.943 s after Ready, min 3.049 s, max
+8.107 s. The addendum 1 prediction (median at most 0.6 s) is refuted, and the
+addendum 2 prediction of the same median at 40 s settle goes with it.
+
+Cause, from the leader's c-ares trace in all 20 cycles: while the victim is
+Pending its name does not resolve, and every lookup fails. gRPC 1.51.1 then
+waits before the next lookup with a backoff that starts at 1 s and grows by 1.6
+(compile-time constants in dns_resolver_ares.cc, not channel args). With the
+1 s connect timeout and 1 s minimum between lookups the leader looked up the
+victim every second at first, so all 20 cycles show 6 failures during the hold.
+The last failure came 15.9 to 19.1 s after the delete, and the next lookup was
+due 7 to 12 s later: 2.8 to 8.0 s after Ready. Catch-up followed the first good
+lookup by 0.07 to 0.29 s in every cycle. The baseline's slow cycles were the
+same thing or the 30 s minimum between lookups (first good lookup at about
++30.1 s after the delete in 8 cycles; 4 to 6 failures in 4 cycles).
+
+Revised fix: keep the five peer channel args, and while Steps to a peer fail,
+call grpc::experimental::ChannelResetConnectionBackoff on that peer's channel at
+most once a second (from that peer's sender thread). In 1.51.1 this cancels the
+resolver's backoff timer and resets the backoff (polling_resolver.cc
+ResetBackoffLocked); the next failed connect then asks for a lookup and it runs
+at once, subject only to the 1 s minimum. So lookups stay about 1 to 2 s apart
+through the hold instead of growing.
+
+Predicted, settle 5, two jobs of 10 cycles:
+
+- Catch-up after Ready: median at most 1.5 s in each job, max at most 3 s.
+- Leader trace: at most 2.5 s between consecutive failed lookups of the victim
+  during the hold, and the first good lookup within 2 s after Ready.
+- Silences as with the first fix: none above 400 ms, 0 failed calls.
+
+Refuted if either job's median is above 2 s or any cycle is above 4 s, or the
+trace shows a gap above 3 s between failed lookups (then the reset does not
+reach the resolver the way I read the source).
