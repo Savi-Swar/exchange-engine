@@ -4,6 +4,10 @@
 # control: the same driver with RKV_DRIVER_BREAK=no-session must fail `retry`,
 # and for the right reason. A correctness gate: any missed case fails the job.
 #
+# Second job, replication-on-rkv: the replication tests with each replica's Raft
+# state in the rkv cluster (exchange_server --store, rkv::RkvLogStore), through
+# scripts/rkv-replication-live.sh.
+#
 # Run it: Actions -> rkv -> Run workflow, or add the label `rkv` to a pull
 # request (it then also runs on every push to that PR).
 #
@@ -84,3 +88,40 @@ jobs:
             ${{ runner.temp }}/rkv-conformance.json
             ${{ runner.temp }}/rkv-negative.json
           if-no-files-found: warn
+
+  replication-on-rkv:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'rkv') ||
+      (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'rkv'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the gRPC server and replay
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake \
+            libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server replay
+      # Builds rkv at the pinned commit and starts the 3-node cluster the tests use.
+      - uses: Savi-Swar/storage-engine/.github/actions/rkv-cluster@410babf8fff6dcb0c0967515d2fe69b1bcbaf843
+        with:
+          ref: 410babf8fff6dcb0c0967515d2fe69b1bcbaf843
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/uv.lock
+      - name: Replication tests on rkv
+        env:
+          EXCHANGE_BUILD: ${{ github.workspace }}/build
+        run: scripts/rkv-replication-live.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rkv-replication-dirs
+          path: ${{ runner.temp }}/rkv-replication
+          retention-days: 14
+          if-no-files-found: ignore

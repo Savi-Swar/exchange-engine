@@ -22,8 +22,10 @@ def test_workflow_pins_the_vendored_commit():
     wf = WORKFLOW.read_text()
     uses = re.findall(r"uses: Savi-Swar/storage-engine/\.github/actions/rkv-cluster@(\S+)", wf)
     refs = re.findall(r"^\s+ref: (\S+)$", wf, re.M)
-    assert uses == [source_commit()], uses
-    assert refs == [source_commit()], "the action's ref input must pin the same commit"
+    assert uses and set(uses) == {source_commit()}, uses
+    assert len(refs) == len(uses) and set(refs) == {source_commit()}, (
+        "each use of the action pins the same commit in its ref input"
+    )
 
 
 def test_vendored_vectors_unchanged():

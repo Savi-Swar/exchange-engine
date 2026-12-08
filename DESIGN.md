@@ -1305,3 +1305,36 @@ storage-engine's kit runs its seven cases against a real three-node cluster
 through the C++ driver, then the negative control must fail `retry`. The
 storage-engine commit is pinned in the workflow and in `fixtures/rkv/SOURCE`;
 `tools/tests/test_rkv_pin.py` keeps the two equal.
+
+### 15.1 RkvLogStore: a replica's Raft state in rkv (as built)
+
+`rkv::RkvLogStore` (`src/rkv/rkv_log_store.h`) is a `raft::LogStore` that keeps
+the term and vote, the snapshot and the log in an rkv cluster through the client
+above: `exchange_server ... --store rkv://h:p,h:p/<ns>[?cluster=N]`. The log dir
+still holds input.bin and events.bin; raft.log, raft.meta and raft.snap are not
+written. Keys are ASCII under `x/<ns>/<shard>/r<replica>/`: `meta`,
+`log/<index, 16 hex>`, `snap` (manifest: index, term, length, chunk count,
+crc32c) and `snapc/<index>/<part, 8 hex>` (chunks of at most 512 KiB).
+
+Crash safety comes from request order, since each rkv request is atomic but a
+method sends several: appends ascend; a replaced log first loses its stale tail
+top down, then the entries the snapshot covers ascending, then gets the new
+entries ascending (never an overwrite in place); a snapshot is chunks, then the
+manifest, then the old chunks deleted. `tests/rkv_log_store_test.cpp` loads a
+fresh store after every prefix of the requests of an append, a conflict replace,
+a compaction and a conflicting installed snapshot, and checks the state is one
+the node had. `load()` repairs what a crash explains (chunks of no snapshot,
+covered entries, and a log that a saved installed snapshot replaces at its own
+index with another term, dropped as Raft's InstallSnapshot drops it) and exits 3
+on damage (a gap, a missing chunk, a bad crc, a malformed value).
+
+Limits. Every write is synchronous (`trailing_durability()` is false) and the
+Raft loop is silent while a request is in flight, so an rkv Put slower than the
+election timeout (50 ms) costs a leader its seat: the fault `--raft-fsync-async`
+removed for files. Unavailable is retried forever (a hung disk); every other
+error, including a request over the 256 MiB frame limit, aborts. No fencing: two
+processes with the same shard and replica id write the same keys. One rkv shard
+only (no WrongShard routing). The live job (`replication-on-rkv` in
+`.github/workflows/rkv.yml`, script `scripts/rkv-replication-live.sh`) runs
+`tools/tests/test_replication.py` against a 3-node rkv cluster at the pinned
+storage-engine commit; tests about the file format skip themselves there.

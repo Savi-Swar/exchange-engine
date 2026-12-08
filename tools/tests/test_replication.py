@@ -13,6 +13,7 @@ import struct
 import subprocess
 import threading
 import time
+import uuid
 from pathlib import Path
 
 import grpc
@@ -28,6 +29,18 @@ SERVER = BUILD / "src" / "server" / "exchange_server"
 REPLAY = BUILD / "src" / "replay" / "replay"
 
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
+
+# EXCHANGE_TEST_STORE=rkv://host:port,host:port[?cluster=N]: every Cluster keeps
+# its Raft state in that rkv cluster (exchange_server --store), under a fresh
+# namespace per Cluster. Tests about the file format (they read or damage
+# raft.log/raft.snap bytes, or need --raft-fsync*) are skipped then.
+STORE = os.environ.get("EXCHANGE_TEST_STORE", "")
+FILE_ONLY = pytest.mark.skipif(bool(STORE), reason="file backend only")
+
+
+def store_url(ns: str) -> str:
+    head, _, query = STORE.partition("?")
+    return f"{head.rstrip('/')}/{ns}" + (f"?{query}" if query else "")
 
 
 # A channel whose connects failed while its replica was down waits out gRPC's
@@ -48,6 +61,7 @@ class Cluster:
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
         self.procs: list[subprocess.Popen | None] = [None] * n
         self.stubs = [rpc.ExchangeStub(grpc.insecure_channel(a, RECONNECT)) for a in self.addrs]
+        self.store = ["--store", store_url(f"t{uuid.uuid4().hex[:16]}")] if STORE else []
 
     def start(self, i: int) -> None:
         d = self.root / f"r{i}"
@@ -70,6 +84,7 @@ class Cluster:
                 "--replica-id",
                 str(i),
                 *self.extra,
+                *self.store,
             ],
             stderr=(d / "stderr.log").open("ab"),  # kept for failure messages (tail)
             env={**os.environ, **self.env(i)} if self.env else None,
@@ -516,6 +531,7 @@ def call_following_leader(c: Cluster, req, timeout: float = 5.0):
         return ev
 
 
+@FILE_ONLY
 def test_the_committed_log_check_finds_a_divergence(tmp_path):
     """committed_logs_agree is the safety check on live replicas: one byte changed in
     one replica's applied range must fail it, naming the record."""
@@ -575,6 +591,7 @@ def test_the_committed_log_check_waits_for_a_trailing_file(tmp_path):
         c.stop()
 
 
+@FILE_ONLY
 def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
     """An entry past the commit index on one replica passes; one byte changed in a
     committed entry fails, naming its index."""
@@ -713,6 +730,7 @@ RAFT_CASES = [
 ]
 
 
+@FILE_ONLY
 @pytest.mark.parametrize(
     ("logs", "commits", "unsafe", "label"),
     [c[1:] for c in RAFT_CASES],
@@ -783,6 +801,7 @@ def test_explain_places_each_log_segment_at_its_base(tmp_path):
     assert "input.bin: no record all replicas hold" in lay([(0, 0, 5), (5, 5, 10), full])
 
 
+@FILE_ONLY
 def test_raft_entries_stops_at_a_bad_checksum(tmp_path):
     """A full-length record whose checksum fails ends the log, as in raft::read_log."""
     f = tmp_path / "raft.log"
@@ -911,6 +930,7 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
         c.stop()
 
 
+@FILE_ONLY
 def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
     """A crash mid-append leaves a torn last record in raft.log. Recovery must drop it
     and cut it off the file; appending behind it loses everything written after the
@@ -948,6 +968,7 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
         c.stop()
 
 
+@FILE_ONLY
 def test_corrupt_raft_log_refuses_to_start(tmp_path):
     """A record failing its checksum with good records after it is corruption, not a torn
     write: the replica exits (code 3) instead of dropping entries a quorum may have
@@ -979,6 +1000,7 @@ def test_corrupt_raft_log_refuses_to_start(tmp_path):
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root can open a read-only file for append")
+@FILE_ONLY
 def test_a_raft_log_that_cannot_be_opened_for_append_stops_the_replica(tmp_path):
     """Without the file nothing is appended, and the replica used to run on and acknowledge
     entries that were in no log. It aborts on start instead."""
@@ -1006,7 +1028,11 @@ def log_base(d: Path) -> tuple[int, int]:
 # old file (raft::SyncLedger). Nothing here cuts the power, so these show that the
 # path runs and converges, not that it is durable.
 FSYNC_MODES = pytest.mark.parametrize(
-    "fsync", [[], ["--raft-fsync-async"]], ids=["no-fsync", "fsync-off-loop"]
+    "fsync",
+    [
+        pytest.param([], id="no-fsync"),
+        pytest.param(["--raft-fsync-async"], id="fsync-off-loop", marks=FILE_ONLY),
+    ],
 )
 
 
@@ -1176,6 +1202,7 @@ def answered(c: Cluster, timeout: float = 10.0) -> list:
 SLOW_MS = 400  # several election timeouts (50 to 85 ms)
 
 
+@FILE_ONLY
 def test_a_leader_with_a_slow_disk_keeps_its_seat_with_fsync_off_the_loop(tmp_path):
     """--raft-fsync-async: the leader's loop writes an entry and sends it at once; a
     second thread syncs. So while the leader's fsync takes 400 ms its heartbeats keep
@@ -1210,6 +1237,7 @@ def test_a_leader_with_a_slow_disk_keeps_its_seat_with_fsync_off_the_loop(tmp_pa
         c.stop()
 
 
+@FILE_ONLY
 def test_a_leader_with_a_slow_disk_loses_its_seat_with_fsync_on_the_loop(tmp_path):
     """The stall the flag above removes, so that test cannot pass by the hook doing
     nothing: with --raft-fsync the loop itself waits for the disk before anything
@@ -1239,6 +1267,7 @@ def test_a_leader_with_a_slow_disk_loses_its_seat_with_fsync_on_the_loop(tmp_pat
         c.stop()
 
 
+@FILE_ONLY
 def test_with_fsync_off_the_loop_an_order_still_waits_for_two_disks(tmp_path):
     """An entry is committed once two of the three replicas have it on disk, the
     leader's own disk counting like any other. With two slow disks, whichever two,
