@@ -47,6 +47,8 @@ cd tools && uv run pytest -q tests/test_cpp_fix_bots.py   # compiled FIX bots re
 # simulated competition: one process per bot over gRPC + FIX + websocket, adversarial clients,
 # replay + per-bot reconciliation; the full week runs on Actions only (one job per day), never locally
 cd sdk/python && uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --target 20000 --out /tmp/cw.json
+#   --think-ms mm=100,noise=100,vanish=100,fix=150,flood=200 --flood-burst 5: per-kind think times (each group
+#   member's "tick_ms"; kinds without one use --tick-ms), recorded in config.think_ms; the workflow's defaults
 cd sdk/python && uv run compete-merge --days 7 --target 100000000 --out week.json day-*.json
 gh workflow run compete-week -f days=7     # or label a PR `compete-week`; artifacts: day-N, compete-week
 # every local build/test goes through the gate: refuses under another session's HARD lock or at 1-min load >= 6
@@ -58,6 +60,8 @@ cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/r
 ./build/tests/raft_zone_study --failures 1000 --json bench/results/zones-sim-$(date -u +%Y%m%dT%H%M%SZ).json
 # market data fan-out: N gRPC subscribers, latency from intended send to receipt (roadmap: 1,000 at p99 < 2 ms)
 ./build/src/server/md_fanout --target 127.0.0.1:50051 --subscribers 1000 --channels 10 --rate 1000 --seconds 20 --json bench/results/mdfanout-$(date -u +%Y%m%dT%H%M%SZ).json
+cd tools && uv run mdfanout --build ../build --subscribers 100,1000 --rate 1000 --repeat 3 --out /tmp/mdf.json   # repeats, expected-update check, server/client/machine CPU (Linux)
+gh workflow run fanout -f base_ref=<sha>   # fan-out on one Actions runner, never the Mac; or label a PR `fanout` (this head) / `fanout-ab` (PR base vs head, alternating)
 # soak: hours of steady load, then dropped/duplicated count and replay of every shard log
 cd tools && uv run soak --input ../bench/flow_600k_24sym.bin --shards 3 --rate 2000 --hours 24 --out ../bench/results/soak-$(date -u +%Y%m%dT%H%M%SZ).json
 # every quiet-machine measurement in one go (hold ~/Projects/.bench-lock): scripts/bench-slot.sh
@@ -250,6 +254,14 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
   last record is truncated on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.
+- `--raft-fsync-async` (`raft::Config::durable_acks`): the loop writes appended
+  entries, a second thread fsyncs them (`RaftHost::syncer`), and only durable
+  entries are acknowledged or counted by the leader for itself. `set_durable()`
+  is called at the start of a pass only, while the log is what the last
+  `persist()` wrote; a rewrite of `raft.log` bumps `sync_gen_` so a sync of the
+  old file counts for nothing. Anything new that truncates the log must lower
+  `durable_index_` too. `EXCHANGE_TEST_FSYNC_DELAY_FILE` names a file holding the
+  milliseconds each such fsync sleeps first (test only; read at every fsync).
 - Raft pre-vote is on (`raft::Config::pre_vote`): a restarted or partitioned
   replica does not bump the term, so tests may assert term stability. `PreVote`/
   `PreVoteResp` are appended to `MsgType` because the wire carries the raw

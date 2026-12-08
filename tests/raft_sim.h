@@ -40,6 +40,12 @@ struct Params {
   // own phase (a server's loop ticks every --raft-tick-ms on its own schedule,
   // while messages are handled as they arrive). 1: every node ticks every tick.
   uint32_t node_period = 1;
+  // With cfg.durable_acks: a node's appended entries reach its disk this many
+  // ticks at most after they are written (drawn per sync, at least 1), and a
+  // crash loses whatever had not (a power loss, stricter than a killed process).
+  // The term, the vote, a snapshot and a rewritten log are written at once, as
+  // the server's host does. Sim::set_sync_lag overrides it per node.
+  uint32_t sync_lag_max = 1;
 };
 
 class Sim {
@@ -52,6 +58,12 @@ class Sim {
       nodes_.push_back(std::make_unique<raft::Node>(ids[i], ids, p.cfg, p.seed + i * 1000));
       alive_.push_back(true);
       disk_.emplace_back();
+      synced_.emplace_back();
+      sync_due_.push_back(0);
+      sync_target_.push_back(0);
+      sync_image_.emplace_back();
+      sync_lag_.push_back(p.sync_lag_max);
+      written_.emplace_back();
       applied_.emplace_back();
       applied_index_.emplace_back();
       applied_last_index_.push_back(0);
@@ -86,14 +98,29 @@ class Sim {
 
   void crash(size_t i) {
     alive_[i] = false;
+    sync_due_[i] = 0;  // an fsync in flight never returns
     // In-flight messages to a crashed node are dropped on delivery.
   }
+  // durable_acks: how long node i's fsyncs take from now on, in ticks at most
+  // (kStalled: they never return, a disk that accepts writes and syncs nothing).
+  static constexpr uint32_t kStalled = UINT32_MAX;
+  void set_sync_lag(size_t i, uint32_t ticks) { sync_lag_[i] = ticks; }
   void restart(size_t i) {
     std::vector<raft::NodeId> ids;
     for (size_t k = 0; k < nodes_.size(); ++k) ids.push_back(static_cast<raft::NodeId>(k));
     nodes_[i] = std::make_unique<raft::Node>(static_cast<raft::NodeId>(i), ids, p_.cfg,
                                              p_.seed + i * 1000 + tick_);
+    if (p_.cfg.durable_acks) {  // what had been synced, under the latest term and vote
+      raft::PersistentState s = synced_[i];
+      s.current_term = disk_[i].current_term;
+      s.voted_for = disk_[i].voted_for;
+      disk_[i] = std::move(s);
+    }
     nodes_[i]->restore(disk_[i]);
+    synced_[i] = disk_[i];
+    sync_due_[i] = 0;
+    written_[i] = Written{disk_[i].snapshot_index, disk_[i].log.size(),
+                          disk_[i].log.empty() ? 0 : disk_[i].log.back().term};
     restored_from_[i] = disk_[i].snapshot_index;
     alive_[i] = true;
     // The node re-applies from index 1 (no snapshots yet); drain() checks that
@@ -196,6 +223,38 @@ class Sim {
         disk_[i] = nodes_[i]->persistent();
         nodes_[i]->clear_dirty();
       }
+      if (p_.cfg.durable_acks) sync(i);
+    }
+  }
+
+  // The host's durability, as server/replica.h does it: appended entries are
+  // written at once and synced later; a new snapshot or a log that is no longer
+  // an extension of what was written is rewritten and synced on the spot.
+  void sync(size_t i) {
+    raft::Node& n = *nodes_[i];
+    const raft::PersistentState& ps = n.persistent();
+    // The host's append-only test (RaftHost::persist): same snapshot, and the
+    // last entry written is still in place (same index and term: same entry
+    // and same log before it).
+    Written& w = written_[i];
+    const bool extends = ps.snapshot_index == w.snapshot_index && ps.log.size() >= w.entries &&
+                         (w.entries == 0 || ps.log[w.entries - 1].term == w.last_term);
+    w = Written{ps.snapshot_index, ps.log.size(), ps.log.empty() ? 0 : ps.log.back().term};
+    if (!extends) {
+      synced_[i] = ps;
+      sync_due_[i] = 0;
+      n.set_durable(n.last_log_index());
+      return;
+    }
+    if (sync_due_[i] != 0 && tick_ >= sync_due_[i]) {  // the fsync in flight returned
+      synced_[i] = std::move(sync_image_[i]);
+      sync_due_[i] = 0;
+      n.set_durable(sync_target_[i]);
+    }
+    if (sync_due_[i] == 0 && sync_lag_[i] != kStalled && n.last_log_index() > n.durable_index()) {
+      sync_image_[i] = ps;  // what is written when the fsync starts
+      sync_target_[i] = n.last_log_index();
+      sync_due_[i] = tick_ + 1 + (sync_lag_[i] > 1 ? rnd() % sync_lag_[i] : 0);
     }
   }
 
@@ -294,6 +353,20 @@ class Sim {
   std::vector<std::unique_ptr<raft::Node>> nodes_;
   std::vector<bool> alive_;
   std::vector<raft::PersistentState> disk_;
+  // durable_acks: what node i's disk holds after its last completed sync, the
+  // fsync in flight (0 = none; when it returns, up to which index, the bytes it covers),
+  // and how long its fsyncs take.
+  std::vector<raft::PersistentState> synced_;
+  std::vector<uint64_t> sync_due_;
+  std::vector<raft::Index> sync_target_;
+  std::vector<raft::PersistentState> sync_image_;
+  std::vector<uint32_t> sync_lag_;
+  struct Written {
+    raft::Index snapshot_index = 0;
+    size_t entries = 0;
+    raft::Term last_term = 0;
+  };
+  std::vector<Written> written_;
   std::vector<std::vector<std::string>> applied_;
   std::vector<std::vector<raft::Index>> applied_index_;
   std::vector<raft::Index> applied_last_index_;

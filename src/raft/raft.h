@@ -63,8 +63,11 @@ struct Message {
   Index leader_commit = 0;
   std::vector<Entry> entries;
   // AppendEntriesResp
-  Index match_index = 0;  // on success: last index now replicated
-  Index hint_index = 0;   // on failure: follower's suggested next_index
+  Index match_index = 0;  // on success: last index now replicated (and durable, see durable_acks)
+  // On failure: the follower's suggested next_index. On success: the last index
+  // it holds that matches the leader's log, durable or not (0 from a node that
+  // does not say), so the leader sends what follows without waiting for the disk.
+  Index hint_index = 0;
   // InstallSnapshot
   std::string snapshot;
 };
@@ -109,6 +112,15 @@ struct Config {
   // the minimum timeout nothing changes.
   bool adaptive_timeout = true;
   uint32_t adaptive_cap = 200;
+  // The host makes appended entries durable (fsync) off its loop and reports how
+  // far with set_durable(). Until then a follower's acknowledgement stops at its
+  // durable index, and a leader does not count itself toward a commit beyond its
+  // own; nothing else waits, so heartbeats keep their schedule while a disk is
+  // slow and a leader with a slow disk commits through its followers (Ongaro's
+  // thesis, 10.2.1). The host still persists the term, the vote, a snapshot and
+  // a rewritten log before anything leaves it. Off: every entry counts as
+  // durable as soon as it is in the log (the host persists before it sends).
+  bool durable_acks = false;
 };
 
 // What must survive a crash. The host persists this when persist_dirty() is
@@ -133,6 +145,13 @@ class Node {
   const PersistentState& persistent() const { return ps_; }
   bool persist_dirty() const { return dirty_; }
   void clear_dirty() { dirty_ = false; }
+  // durable_acks: every entry up to `i` is on stable storage (an fsync that
+  // started after they were written has returned, or the host just wrote the
+  // whole log synchronously). Never moves backwards except when a conflict
+  // truncates the log below it. A follower then acknowledges what this
+  // uncovered; a leader re-counts its commit.
+  void set_durable(Index i);
+  Index durable_index() const { return cfg_.durable_acks ? durable_index_ : last_log_index(); }
 
   NodeId id() const { return id_; }
   Role role() const { return role_; }
@@ -220,6 +239,13 @@ class Node {
 
   PersistentState ps_;
   bool dirty_ = false;
+  // durable_acks. matched_: the last index known to match the leader of
+  // matched_term_ (what its AppendEntries confirmed); acked_: the match_index
+  // last sent to it.
+  Index durable_index_ = 0;
+  Index matched_ = 0;
+  Term matched_term_ = 0;
+  Index acked_ = 0;
 
   Role role_ = Role::Follower;
   std::optional<NodeId> leader_;

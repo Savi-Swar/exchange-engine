@@ -39,17 +39,20 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 
 from exchange_sdk.chaos import (
     CANCEL_LAG,
     CLIENT_TIMEOUT_S,
+    ELECTION_TIMEOUT_TICKS,
     Group,
     Submitter,
     check_retry_contract,
     describe_anomalies,
     disk_mb,
+    election_counters,
     failover_ms,
     load_avg,
     snapshot_stats,
@@ -105,7 +108,177 @@ def availability(
             {"at_s": round(a - t0, 1), "s": round(g, 3)}
             for a, g in sorted(gaps, key=lambda x: -x[1])[:10]
         ],
+        "gaps": [(a - t0, g) for a, g in gaps],
     }
+
+
+def latency_summary(ms: list[float]) -> dict:
+    """Nearest-rank summary of latencies in ms, with counts over 10 ms and over 50 ms
+    (50 ms is the shortest election timeout at the default 5 ms tick)."""
+    v = sorted(ms)
+    n = len(v)
+    if not v:
+        return {"n": 0}
+    return {
+        "n": n,
+        "p50_ms": round(v[n // 2], 3),
+        "p99_ms": round(v[min(n - 1, int(0.99 * n))], 3),
+        "max_ms": round(v[-1], 3),
+        "over_10ms": sum(x > 10 for x in v),
+        "over_50ms": sum(x > 50 for x in v),
+    }
+
+
+def fsync_latencies(d: Path, n: int = 200, size: int = 4096) -> list[float]:
+    """Milliseconds each of n writes of `size` bytes plus fsync took on a file in d."""
+    f = d / ".fsync-probe"
+    buf = b"\0" * size
+    out = []
+    fd = os.open(f, os.O_WRONLY | os.O_CREAT, 0o600)
+    try:
+        for _ in range(n):
+            t = time.perf_counter()
+            os.pwrite(fd, buf, 0)
+            os.fsync(fd)
+            out.append((time.perf_counter() - t) * 1000)
+    finally:
+        os.close(fd)
+        with contextlib.suppress(OSError):
+            f.unlink()
+    return out
+
+
+class DiskProbe(threading.Thread):
+    """Times one 4 KB write plus fsync on a file in `d` every `interval` s for the whole
+    run: what an fsync costs on this machine's disk while the replicas run. `d` should
+    be on the disk the replicas' logs end up on but outside any filesystem a disk fault
+    freezes. Samples are (seconds since t0, ms)."""
+
+    def __init__(self, d: Path, t0: float, interval: float = 0.1):
+        super().__init__(daemon=True)
+        self.d, self.t0, self.interval = d, t0, interval
+        self.samples: list[tuple[float, float]] = []
+        self.halt = threading.Event()
+
+    def run(self) -> None:
+        f = self.d / f".fsync-probe-{os.getpid()}"
+        buf = b"\0" * 4096
+        fd = os.open(f, os.O_WRONLY | os.O_CREAT, 0o600)
+        try:
+            while not self.halt.is_set():
+                t = time.monotonic()
+                os.pwrite(fd, buf, 0)
+                os.fsync(fd)
+                self.samples.append((t - self.t0, (time.monotonic() - t) * 1000))
+                self.halt.wait(self.interval)
+        finally:
+            os.close(fd)
+            with contextlib.suppress(OSError):
+                f.unlink()
+
+    def result(self) -> dict:
+        ms = [m for _t, m in self.samples]
+        slow = [(t, m) for t, m in self.samples if m > 50]
+        return {
+            "dir": str(self.d),
+            "interval_s": self.interval,
+            **latency_summary(ms),
+            "over_50ms_samples": [{"at_s": round(t, 2), "ms": round(m, 1)} for t, m in slow[:2000]],
+        }
+
+
+def counter_delta(
+    before: list[dict | None], after: list[dict | None], key: str
+) -> list[int | None]:
+    """Per replica, how much a since-start counter grew between two Info samples. A
+    replica that restarted in between starts again from 0, so its new value is the
+    growth; None where either sample is missing. A replica that restarted and then
+    counted past its old value cannot be told from one that never restarted, and its
+    growth comes out too small by the old value: Info carries nothing that marks a
+    restart. The quiet periods this is used for inject none."""
+    out: list[int | None] = []
+    for b, a in zip(before, after, strict=True):
+        if b is None or a is None:
+            out.append(None)
+        else:
+            out.append(a[key] - b[key] if a[key] >= b[key] else a[key])
+    return out
+
+
+LOOP_LATE_TICKS = 6  # a loop 6 ticks behind (30 ms at the default tick) counts as stalled
+
+
+def quiet_summary(events: list[dict], slow_fsync_at: list[float]) -> dict:
+    """What happened between faults (after one fault's replicas caught up, before the
+    next was injected), where nothing was injected: how many of those periods had an
+    election (the term moved), and how they line up with a replica's loop running
+    late and with slow fsyncs on the probe."""
+    qs = [e["quiet_before"] for e in events if e.get("quiet_before")]
+
+    def late(q: dict) -> bool:
+        return any(x is not None and x >= LOOP_LATE_TICKS for x in q["dropped_ticks"])
+
+    def leader_late(q: dict) -> bool:
+        i = q.get("leader")
+        x = q["dropped_ticks"][i] if i is not None else None
+        return x is not None and x >= LOOP_LATE_TICKS
+
+    def slow(q: dict) -> bool:
+        return any(q["from_s"] <= t <= q["to_s"] for t in slow_fsync_at)
+
+    el = [q for q in qs if (q.get("term_delta") or 0) > 0]
+    no = [q for q in qs if q.get("term_delta") == 0]
+    return {
+        "definition": (
+            "quiet period = from a fault's replicas having caught up to the next fault's "
+            f"injection; loop late = a replica's loop fed {LOOP_LATE_TICKS} or more ticks "
+            "late in total over the period; slow fsync = a probe sample over 50 ms inside it"
+        ),
+        "periods": len(qs),
+        "seconds": round(sum(q["to_s"] - q["from_s"] for q in qs), 1),
+        "elections": sum(q.get("term_delta") or 0 for q in qs),
+        "periods_with_election": len(el),
+        "with_election": {
+            "loop_late": sum(late(q) for q in el),
+            "leader_loop_late": sum(leader_late(q) for q in el),
+            "slow_fsync": sum(slow(q) for q in el),
+            "neither": sum(not late(q) and not slow(q) for q in el),
+        },
+        "without_election": {
+            "periods": len(no),
+            "loop_late": sum(late(q) for q in no),
+            "leader_loop_late": sum(leader_late(q) for q in no),
+            "slow_fsync": sum(slow(q) for q in no),
+        },
+        "dropped_ticks_by_replica": [
+            sum(q["dropped_ticks"][i] or 0 for q in qs)
+            for i in range(len(qs[0]["dropped_ticks"]) if qs else 0)
+        ],
+    }
+
+
+def attribute_outages(gaps: list[tuple[float, float]], events: list[dict]) -> list[dict]:
+    """Each outage (start in seconds since t0, length) with the fault it began in: the
+    fault whose injection-to-caught-up span contains its start, else 'quiet' and the
+    last fault before it."""
+    spans = [e for e in events if "at_s" in e and "end_s" in e]
+    out = []
+    for a, g in gaps:
+        inside = [e for e in spans if e["at_s"] <= a <= e["end_s"]]
+        before = [e for e in spans if e["end_s"] < a]
+        e = inside[0] if inside else (before[-1] if before else None)
+        out.append(
+            {
+                "at_s": round(a, 2),
+                "s": round(g, 3),
+                "during": e["fault"] if inside else "quiet",
+                "fault_n": e["n"] if e else None,
+                "last_fault": e["fault"] if e else None,
+                "target_was_leader": e.get("target_was_leader") if e else None,
+                "s_after_fault_start": round(a - e["at_s"], 2) if e else None,
+            }
+        )
+    return out
 
 
 def plan(faults: list[str], seed: int, n: int, replicas: int) -> list[tuple[str, int, float]]:
@@ -252,8 +425,14 @@ def run(a: argparse.Namespace) -> dict:
     if not faults:
         raise SystemExit("no fault can run here")
 
-    g = Group(server, a.replicas, a.symbols, root, a.tick_ms, a.fsync, a.snapshot_every, users)
+    fsync = "async" if a.fsync_async else a.fsync
+    g = Group(server, a.replicas, a.symbols, root, a.tick_ms, fsync, a.snapshot_every, users)
     nem = Nemesis(g, root)
+    # What an fsync costs in each replica's log directory before anything runs.
+    fsync_before = []
+    for i in range(a.replicas):
+        (root / f"r{i}").mkdir(parents=True, exist_ok=True)
+        fsync_before.append(latency_summary(fsync_latencies(root / f"r{i}")))
     g.start_all()
     if g.leader(timeout=10) is None:
         g.stop_all()
@@ -262,9 +441,24 @@ def run(a: argparse.Namespace) -> dict:
     sub = Submitter(client, a.symbols, rate=a.rate)
     machine_before, load_before = machine_state(), load_avg()
     t0 = time.monotonic()
+    probe = DiskProbe(Path(a.probe_dir), t0) if a.probe_dir else None
+    if probe:
+        probe.start()
     sub.start()
     time.sleep(2.0)
     deadline = t0 + a.hours * 3600
+
+    def sample() -> tuple[float, list[dict | None], int | None]:
+        infos = [g.info(i) for i in range(a.replicas)]
+        terms = [x.term for x in infos if x is not None]
+        return (
+            time.monotonic() - t0,
+            [election_counters(x) for x in infos],
+            max(terms) if terms else None,
+        )
+
+    after_prev: tuple[float, list[dict | None], int | None] | None = None
+    leader_prev: int | None = None
     rng = random.Random(a.seed)
     events: list[dict] = []
     incidents: list[str] = []
@@ -281,6 +475,20 @@ def run(a: argparse.Namespace) -> dict:
                 time.sleep(1.0)
                 continue
             term_before = g.info(leader).term if g.info(leader) else None
+            quiet = None
+            if after_prev is not None:
+                now_s, counters, term_now = sample()
+                was_s, was, term_was = after_prev
+                quiet = {
+                    "from_s": round(was_s, 2),
+                    "to_s": round(now_s, 2),
+                    "leader": leader_prev,
+                    "term_delta": term_now - term_was
+                    if term_now is not None and term_was is not None
+                    else None,
+                    "dropped_ticks": counter_delta(was, counters, "dropped_ticks"),
+                    "pre_vote_rounds": counter_delta(was, counters, "pre_vote_rounds"),
+                }
             if fault == "kill_follower":
                 target = rng.choice([i for i in range(a.replicas) if i != leader])
             elif fault == "kill_leader":
@@ -294,6 +502,7 @@ def run(a: argparse.Namespace) -> dict:
                 "target_was_leader": target == leader,
                 "at_s": round(time.monotonic() - t0, 2),
                 "term_before": term_before,
+                "quiet_before": quiet,
             }
             n_before = len(sub.ends)
             t_f = time.monotonic()
@@ -324,6 +533,8 @@ def run(a: argparse.Namespace) -> dict:
             nl = g.leader(timeout=5)
             ev["leader_after"] = nl
             ev["term_after"] = g.info(nl).term if nl is not None and g.info(nl) else None
+            after_prev, leader_prev = sample(), nl
+            ev["end_s"] = round(after_prev[0], 2)
             events.append(ev)
             for i, p in enumerate(g.procs):
                 if p is not None and p.poll() is not None:
@@ -334,6 +545,9 @@ def run(a: argparse.Namespace) -> dict:
     finally:
         nem.heal_all()
     t_end = time.monotonic()
+    if probe:
+        probe.halt.set()
+        probe.join(timeout=30)
     time.sleep(1.0)
     sub.stop.set()
     sub.join(timeout=15)
@@ -357,6 +571,11 @@ def run(a: argparse.Namespace) -> dict:
     for line in describe_anomalies(check, sub.attempts, timeline, t0):
         print(line, flush=True)
     avail_client = availability(sub.starts, sub.ends, sub.oks, t0, t_end)
+    avail_client["outages_attributed"] = attribute_outages(avail_client.pop("gaps"), events)
+    probe_res = probe.result() if probe else None
+    # every slow sample, not only the 2,000 the result lists
+    quiet_res = quiet_summary(events, [t for t, m in probe.samples if m > 50] if probe else [])
+    fsync_after = [latency_summary(fsync_latencies(root / f"r{i}")) for i in range(a.replicas)]
     if check["lost_acknowledged"] or check["duplicate_accepts"]:
         incidents.append("acknowledged order lost or accepted twice")
     if not check["events_identical_across_replicas"] or check["logs_replay_identically"] is False:
@@ -394,8 +613,8 @@ def run(a: argparse.Namespace) -> dict:
             "replicas": a.replicas,
             "symbols": a.symbols,
             "tick_ms": a.tick_ms,
-            "election_timeout_ms": [a.tick_ms * 10, a.tick_ms * 20],
-            "fsync": a.fsync,
+            "election_timeout_ms": [a.tick_ms * t for t in ELECTION_TIMEOUT_TICKS],
+            "fsync": fsync,
             "rate": a.rate,
             "restart_after": a.restart_after,
             "snapshot_every": a.snapshot_every,
@@ -419,6 +638,15 @@ def run(a: argparse.Namespace) -> dict:
             "attempts_not_kept": sub.attempts_dropped,
         },
         "availability": avail_client,
+        "quiet": quiet_res,
+        "fsync_probe": {
+            "what": "200 writes of 4 KB plus fsync in each replica's log directory, "
+            "before the replicas start and after they stop; during the run, one every "
+            "0.1 s in --probe-dir",
+            "replica_dirs_before": fsync_before,
+            "replica_dirs_after": fsync_after,
+            "during": probe_res,
+        },
         "convergence_definition": CONVERGENCE_DEFINITION,
         "converged_after_run_s": conv,
         "snapshots": snapshots,
@@ -447,6 +675,13 @@ def merge_segments(segs: list[dict]) -> dict:
             b["count"] += v["count"]
             b["on_leader"] += v["on_leader"]
     chk = [d["check"] for d in segs]
+    causes: dict[str, dict] = {}
+    for d in segs:
+        for o in d["availability"].get("outages_attributed", []):
+            c = causes.setdefault(o["during"], {"outages": 0, "s_total": 0.0, "s_longest": 0.0})
+            c["outages"] += 1
+            c["s_total"] = round(c["s_total"] + o["s"], 3)
+            c["s_longest"] = max(c["s_longest"], o["s"])
     return {
         "segments": len(segs),
         "hours": round(sum(d["wall_s"] for d in segs) / 3600, 2),
@@ -468,6 +703,28 @@ def merge_segments(segs: list[dict]) -> dict:
             "outage_s_total": round(sum(x["outage_s_total"] for x in av), 3),
             "outage_s_longest": max((x["outage_s_longest"] for x in av), default=0.0),
         },
+        # where the downtime is: per segment (each its own runner), and by what the
+        # outage began in (a fault, or a quiet period between faults)
+        "outages_by_cause": causes,
+        "by_segment": [
+            {
+                "segment": d["config"]["segment"],
+                **{
+                    k: d["availability"][k]
+                    for k in ("windows", "windows_down", "outages", "outage_s_longest")
+                },
+                "quiet": {k: v for k, v in (d.get("quiet") or {}).items() if k != "definition"},
+                "fsync_during": {
+                    k: v
+                    for k, v in ((d.get("fsync_probe") or {}).get("during") or {}).items()
+                    if k not in ("over_50ms_samples", "dir")
+                },
+                "fsync_replica_dirs_before": (d.get("fsync_probe") or {}).get(
+                    "replica_dirs_before"
+                ),
+            }
+            for d in segs
+        ],
         "acknowledged": sum(c["acknowledged"] for c in chk),
         "lost_acknowledged": sum(c["lost_acknowledged"] for c in chk),
         "duplicate_accepts": sum(c["duplicate_accepts"] for c in chk),
@@ -494,6 +751,87 @@ def merge_segments(segs: list[dict]) -> dict:
             for d in segs
         ],
     }
+
+
+def ab_summary(segs: list[dict]) -> dict:
+    """fsync on the Raft loop ("sync") against off it ("async"), from the two halves
+    each runner ran (soaks.yml, chaos_fsync: ab): per runner and mode, the client's
+    availability, the elections nobody injected, and what an fsync cost on that
+    runner's disk meanwhile; then the totals per mode and on how many runners async
+    had fewer of those elections. Runners differ far more than the modes can, so only
+    the two halves of one runner are compared. A half that ran without fsync is
+    neither mode: its runner is left out and listed."""
+
+    def mode(d: dict) -> str:
+        f = d["config"]["fsync"]  # True: on the loop; "async": off it; False: no fsync at all
+        return "async" if f == "async" else "sync" if f is True else "none"
+
+    def row(d: dict) -> dict:
+        av, q = d["availability"], d.get("quiet") or {}
+        pr = (d.get("fsync_probe") or {}).get("during") or {}
+        hours = (q.get("seconds") or 0) / 3600
+        return {
+            "commit": d.get("commit"),
+            "windows": av["windows"],
+            "windows_down": av["windows_down"],
+            "outages": av["outages"],
+            "outage_s_longest": av["outage_s_longest"],
+            "quiet_hours": round(hours, 3),
+            "quiet_elections": q.get("elections"),
+            "quiet_elections_per_hour": round(q["elections"] / hours, 1) if hours else None,
+            "dropped_ticks": sum(q.get("dropped_ticks_by_replica") or []),
+            "fsync_probe": {k: pr.get(k) for k in ("n", "p50_ms", "p99_ms", "max_ms", "over_50ms")},
+            "incidents": len(d.get("incidents") or []),
+        }
+
+    runners: dict[int, dict[str, dict]] = {}
+    for d in segs:
+        runners.setdefault(d["config"]["segment"], {})[mode(d)] = row(d)
+    pairs = {k: v for k, v in sorted(runners.items()) if set(v) == {"sync", "async"}}
+
+    def total(m: str) -> dict:
+        rows = [v[m] for v in pairs.values()]
+        w, down = sum(r["windows"] for r in rows), sum(r["windows_down"] for r in rows)
+        return {
+            "windows": w,
+            "windows_down": down,
+            "availability": round(1 - down / w, 6) if w else None,
+            "outages": sum(r["outages"] for r in rows),
+            "outage_s_longest": max((r["outage_s_longest"] for r in rows), default=0.0),
+            "quiet_hours": round(sum(r["quiet_hours"] for r in rows), 3),
+            "quiet_elections": sum(r["quiet_elections"] or 0 for r in rows),
+            "runners_with_a_quiet_election": sum(1 for r in rows if r["quiet_elections"]),
+            "runners_with_a_down_window": sum(1 for r in rows if r["windows_down"]),
+        }
+
+    diff = [
+        (v["sync"]["quiet_elections"] or 0) - (v["async"]["quiet_elections"] or 0)
+        for v in pairs.values()
+    ]
+    return {
+        "runners": len(pairs),
+        "unpaired_segments": sorted(set(runners) - set(pairs)),
+        "segments_with_a_half_without_fsync": sorted(k for k, v in runners.items() if "none" in v),
+        "sync": total("sync"),
+        "async": total("async"),
+        "quiet_elections_by_runner": {
+            "async_fewer": sum(d > 0 for d in diff),
+            "equal": sum(d == 0 for d in diff),
+            "async_more": sum(d < 0 for d in diff),
+        },
+        "by_runner": [{"segment": k, **v} for k, v in pairs.items()],
+    }
+
+
+def ab_main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="compare the sync and async halves of a chaos A/B")
+    ap.add_argument("segments", nargs="+", type=Path)
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    m = ab_summary([json.loads(p.read_text()) for p in a.segments])
+    a.out.write_text(json.dumps(m, indent=1))
+    print(json.dumps({k: v for k, v in m.items() if k != "by_runner"}, indent=1))
+    return 0
 
 
 def merge_main(argv: list[str] | None = None) -> int:
@@ -523,12 +861,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--symbols", type=int, default=2)
     ap.add_argument("--tick-ms", type=int, default=5)
     ap.add_argument("--fsync", action="store_true")
+    ap.add_argument(
+        "--fsync-async", action="store_true", help="fsync off the Raft loop (--raft-fsync-async)"
+    )
     ap.add_argument("--rate", type=float, default=200.0, help="client calls per second at most")
     ap.add_argument("--restart-after", type=float, default=0.5)
     ap.add_argument("--snapshot-every", type=int, default=None)
     ap.add_argument("--converge-timeout", type=float, default=60.0)
     ap.add_argument("--users", default=None, help="one OS user per replica (partition fault)")
     ap.add_argument("--logs", default=None, help="log root; r0, r1, ... under it")
+    ap.add_argument(
+        "--probe-dir",
+        default=None,
+        help="time an fsync here every 0.1 s during the run (the logs' disk, outside "
+        "any filesystem the disk fault freezes)",
+    )
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     res = run(a)

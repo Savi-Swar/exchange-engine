@@ -8,7 +8,8 @@
 #   2. The runtime image build (the grpc-build job's last step).
 #   3. The local Release build's full ctest, the determinism gate and the Python suites.
 #   4. The grpc-build job's smokes: end-to-end log determinism, bot competition, chaos.
-#   5. The debug-build job: ASan+UBSan build, ctest, determinism gate (build-asan/).
+#   5. The debug-build job: ASan+UBSan build, ctest, determinism gate (build-asan/),
+#      then the log syncer's tests under ThreadSanitizer (build-tsan/).
 # Usage: scripts/ci-local.sh [--no-docker] [--no-python] [--no-smoke] [--no-asan]
 # Honors CMAKE_BUILD_PARALLEL_LEVEL (default 2: daytime quiet mode).
 set -euo pipefail
@@ -116,5 +117,11 @@ if [ "$asan" = 1 ]; then
   cmake --build build-asan >/dev/null
   ctest --test-dir build-asan -j"$CMAKE_BUILD_PARALLEL_LEVEL" 2>&1 | tail -1
   BUILD=build-asan gate fast
+  echo "== ThreadSanitizer on the log syncer (build-tsan/)"
+  cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+    -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer" >/dev/null
+  cmake --build build-tsan --target exchange_tests >/dev/null
+  TSAN_OPTIONS=halt_on_error=1 ./build-tsan/tests/exchange_tests \
+    --gtest_filter='LogSyncer*:SyncLedger*' --gtest_brief=1
 fi
 echo "== all CI equivalents passed"

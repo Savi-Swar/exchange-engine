@@ -12,6 +12,7 @@ Skipped unless the gRPC build exists (set EXCHANGE_BUILD or build into ./build).
 from __future__ import annotations
 
 import json
+import os
 import signal
 import subprocess
 
@@ -30,8 +31,10 @@ pytestmark = pytest.mark.skipif(
     reason="gRPC build with sdk_bot_host not found (cmake -DEXCHANGE_BUILD_GRPC=ON)",
 )
 
-TRADERS = [1101, 1102, 1103]
+TRADERS = [1101, 1102, 1103, 1104]
+SLOW, SLOW_TICK_MS = 1104, 300  # its own think time (group "tick_ms") against the host's 20 ms
 BADFIX = 1110
+BADFIX_DELAY_S = 1.0  # the host's badfix waits this long; the Python one below half as long
 
 
 def stop(p: subprocess.Popen) -> None:
@@ -61,6 +64,7 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
     out = tmp_path / "host"
     out.mkdir()
     group = [{"kind": "fix", "account": a, "seed": a} for a in TRADERS]
+    group[TRADERS.index(SLOW)]["tick_ms"] = SLOW_TICK_MS
     group.append({"kind": "badfix", "account": BADFIX, "seed": 1})
     try:
         wait_port(gp)
@@ -84,6 +88,8 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
                 f"127.0.0.1:{gp}",
                 "--tick-ms",
                 "20",
+                "--badfix-delay-s",
+                str(BADFIX_DELAY_S),
                 "--group",
                 json.dumps(group),
                 "--out",
@@ -96,7 +102,7 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
         )
         assert r.returncode == 0, r.stderr
         res = {g["account"]: json.loads((out / f"{g['account']}.json").read_text()) for g in group}
-        py_bad = run_badfix("127.0.0.1", gp, BADFIX + 1, 1.0)
+        py_bad = run_badfix("127.0.0.1", gp, BADFIX + 1, 1.0, delay_s=BADFIX_DELAY_S / 2)
     finally:
         stop(gw)
         stop(ws)
@@ -112,6 +118,16 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
         assert row["throttled"] == 0 and row["open_orders"] == 0, row  # all cancelled at the close
         assert t["inflight_at_end"] == 0, t  # every request answered before logout
         rows[a] = {"accepted": row["accepted"], "fills": row["fills"]}
+    # A member's own think time wins over the host's --tick-ms. Ticks are counted, so
+    # the check does not lean on how many orders a tick sent: the slow member cannot
+    # tick more often than its period on any machine (and sends at most an order and
+    # a cancel per tick), and the others only have to beat that budget, which holds
+    # until the machine cannot run 4 ticks a second.
+    ticks = {a: res[a]["ticks"] for a in TRADERS}
+    budget = 6000 // SLOW_TICK_MS + 2
+    assert res[SLOW]["tick_ms"] == SLOW_TICK_MS and 0 < ticks[SLOW] <= budget, ticks
+    assert res[SLOW]["row"]["sent"] <= 2 * ticks[SLOW], res[SLOW]["row"]
+    assert min(v for a, v in ticks.items() if a != SLOW) > budget, ticks
     assert sum(r["fills"] for r in rows.values()) > 0, rows  # the traders crossed each other
     assert all(r["accepted"] > 0 for r in rows.values()), rows
 
@@ -123,3 +139,67 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
     assert bad["healthy_after"] and py_bad["healthy_after"]
     assert bad["cases"] == py_bad["cases"], (bad["cases"], py_bad["cases"])
     assert len(bad["cases"]) == 6
+    # Each says when its cases started and how long the clean session's order took.
+    assert bad["badfix_delay_s"] == BADFIX_DELAY_S and bad["cases_at_s"] >= BADFIX_DELAY_S, bad
+    assert py_bad["badfix_delay_s"] == BADFIX_DELAY_S / 2, py_bad
+    # no upper bound on when: a loaded machine is late
+    assert py_bad["cases_at_s"] >= BADFIX_DELAY_S / 2, py_bad
+    for b in (bad, py_bad):
+        # healthy_after was asserted above, and healthy means answered within 1.5 s
+        assert isinstance(b["health_ms"], int) and 0 <= b["health_ms"] <= 1500, b
+
+
+SLOW_SUBMIT_MS = 2000  # every gateway Submit takes this long: past the 1.5 s deadline
+
+
+def test_a_health_answer_after_the_deadline_is_unhealthy_with_its_time_in_both_hosts(tmp_path):
+    """The clean session's order is answered, but late. Both badfix implementations
+    wait for it (up to 10 s), report how long it took and count it unhealthy."""
+    sp, gp = free_ports(2)
+    srv = shard(sp, tmp_path / "s0")
+    target = f"127.0.0.1:{sp}"
+    gw = subprocess.Popen(
+        [str(GATEWAY), "--port", str(gp), "--targets", target, "--symbols", "2"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=os.environ | {"FIX_GATEWAY_TEST_SUBMIT_DELAY_MS": str(SLOW_SUBMIT_MS)},
+    )
+    out = tmp_path / "host"
+    out.mkdir()
+    try:
+        wait_port(gp)
+        r = subprocess.run(
+            [
+                str(HOST),
+                "--targets",
+                target,
+                "--symbols",
+                "2",
+                "--seconds",
+                "2",
+                "--day",
+                "0",
+                "--md",
+                "grpc",
+                "--fix",
+                f"127.0.0.1:{gp}",
+                "--group",
+                json.dumps([{"kind": "badfix", "account": BADFIX, "seed": 1}]),
+                "--out",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        assert r.returncode == 0, r.stderr
+        cpp = json.loads((out / f"{BADFIX}.json").read_text())
+        py = run_badfix("127.0.0.1", gp, BADFIX + 1, 2.0)
+    finally:
+        stop(gw)
+        stop(srv)
+    for b in (cpp, py):
+        assert b.get("error") is None, b
+        assert b["healthy_after"] is False, b
+        assert isinstance(b["health_ms"], int) and SLOW_SUBMIT_MS <= b["health_ms"] < 10_000, b
