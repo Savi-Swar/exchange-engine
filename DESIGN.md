@@ -656,7 +656,14 @@ replica, so feeds can be read from followers.
   and its bookkeeping `raft::SyncLedger` (`raft/sync_ledger.h`): which file
   the log is, how far it is written, how far a returned fsync covers. When the
   loop replaces the file it starts a new generation and forgets both marks,
-  and an fsync that began on the old file counts for nothing. Neither class
+  and an fsync that began on the old file counts for nothing if it succeeds.
+  If it fails the replica aborts all the same: the syncer may have opened the
+  path after the new file was renamed into place, so the failure can belong to
+  the current file, and the kernel reports a lost write only once. Opening
+  `raft.log` for append is checked too, at start and after a rewrite: without
+  the file `persist()` used to return early and the replica went on
+  acknowledging entries it had not written (both fixed 2026-12-08, after the
+  first version of this mode). Neither class
   touches a file or gRPC (the host passes the fsync in as a hook), so both
   have unit tests in the plain build, and CI runs the loop and the syncer
   against each other under ThreadSanitizer. The gRPC host is not built under

@@ -978,6 +978,23 @@ def test_corrupt_raft_log_refuses_to_start(tmp_path):
         c.stop()
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can open a read-only file for append")
+def test_a_raft_log_that_cannot_be_opened_for_append_stops_the_replica(tmp_path):
+    """Without the file nothing is appended, and the replica used to run on and acknowledge
+    entries that were in no log. It aborts on start instead."""
+    c = Cluster(tmp_path, extra=["--raft-fsync"])
+    d = tmp_path / "r0"
+    d.mkdir()
+    (d / "raft.log").touch(mode=0o444)
+    c.start(0)
+    try:
+        assert c.procs[0].wait(timeout=10) == -signal.SIGABRT
+        c.procs[0] = None
+        assert b"open raft.log for append" in (d / "stderr.log").read_bytes()
+    finally:
+        c.stop()
+
+
 def log_base(d: Path) -> tuple[int, int]:
     p = d / "logs.base"
     return struct.unpack("<QQ", p.read_bytes()[:16]) if p.is_file() else (0, 0)
