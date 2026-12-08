@@ -489,8 +489,9 @@ them guessed that more than 6 of the 3,000 would exceed 100 ms
 (`bench/predictions/2026-12-08-fsync-off-loop.md`); none did. No survivor's
 loop fell 6 ticks behind in any of these kills, where the last row's runs
 had 5 such kills, its 5 slowest. So the two sets differ in how often the
-runners stalled, and these runs give no sign that fsync lengthens a failover
-on a disk that is not slow.
+runners stalled, and these runs give no sign that fsync lengthens a failover.
+They ran on three runners whose fsync times were not measured (the kills job
+has no disk probe), so they say nothing about a slow disk.
 
 Two earlier 1,000-kill attempts did not finish, and both used an order flow with
 a harness bug: it took both the symbol and the side from the same counter, so one
@@ -531,7 +532,7 @@ add up across runners rather than one cluster's wall time. Status:
 | `soak1h-flatten`: 1 h of steady load at 2,000 orders/s on a bounded book, on commit `28d46de` (configured; the job printed 1.1 h, with samples to 3,600 s) | passed; memory grows about 120 times slower than in `soak24`, and a slow residual growth is not excluded. The flow now ends with a cancel for every order still resting (`gen-flow --flatten`, 793,681 messages per pass), so each of the 10 passes starts from an empty book. Largest-shard resident memory went from 139.9 MB to 165.1 MB, nearly all of it in the first half hour. From 1,800 s to 3,600 s the 3 shards grew by 1.0, 0.2 and 0.9 MB: 0.56 bytes per message summed over the shards, against 67.0 for `soak24`. Two of the three grew by more than the largest spread between the shards at one sample in that window (0.6 MB), so the run does not show memory flat; the 24 h run on this flow, not run yet, will settle it. 7,936,810 orders sent and answered and 7,936,810 in the shards' input logs, 0 client errors, all 3 shard logs reproduced by replay, 1,962 orders/s achieved. Result: `bench/results/soaks-soak1h-flatten-47890088050.json` (from the job logs). |
 | `chaos48` again, on commit `0e0aaa3` (with the order id history and the anomaly printer) | passed: 48.02 h of faults summed over 10 parallel segments, 26,701 faults (5,320 of them leader kills); 0 acknowledged orders lost, 0 accepted twice, replica logs identical and replaying; availability 0.999809, longest outage 6.552 s. Result: `bench/results/soaks-chaos48-47665219474.json` (from the job logs). |
 | `kills1000`: the 1,000-kill run, repeated on Actions, on commit `0e0aaa3` | done, fsync off: over the 3 runs, 0 acknowledged orders lost and 0 accepted twice; failover median 96.6 to 97.7 ms, maximum 219.7 to 474.9 ms, 678 to 702 of each 1,000 under 100 ms. Results: `bench/results/soaks-kills1000-47665221722.json` (summary) and its three runs `-0` to `-2`, rebuilt from the job logs. |
-| `chaos-ab`: fsync on the Raft loop against fsync off it (`--raft-fsync-async` then, plain `--raft-fsync` now), on commit `58303b5`: 10 runners, each with 0.4 h of faults each way in one job | with fsync on the loop, 758 elections that no fault caused, on 5 of the 10 runners, and 2 down windows in 14,430; with fsync off the loop, on the same runners, 0 such elections and 0 down windows in 14,441. One runner had 701 of the 758. Its disk probe took over 50 ms for 622 fsyncs in that half and for 683 in its other half, which had no election, so the disk was as slow both times. 0 acknowledged orders lost and 0 accepted twice in the 20 halves; the two halves of a runner acknowledged at most 1.24% apart. Predicted before the run (`bench/predictions/2026-12-08-fsync-off-loop.md`, with what the prediction got wrong). Limits: one runner carries most of the effect, and 14,441 windows with none down bound availability above 99.979% and no higher, so the long soak's availability has not been re-measured with fsync off the loop. Result: `bench/results/soaks-chaos-ab-48079182533.json`. |
+| `chaos-ab`: fsync on the Raft loop against fsync off it (`--raft-fsync-async` then, plain `--raft-fsync` now), on commit `58303b5`: 10 runners, each with 0.4 h of faults each way in one job | with fsync on the loop, 758 elections that no fault caused, on 5 of the 10 runners, and 2 down windows in 14,430; with fsync off the loop, on the same runners, 0 such elections and 0 down windows in 14,441. One runner had 701 of the 758. Its disk probe took over 50 ms for 622 fsyncs in that half and for 683 in its other half, which had no election, so the disk was as slow both times. 0 acknowledged orders lost and 0 accepted twice in the 20 halves; the two halves of a runner acknowledged at most 1.24% apart. Predicted before the run (`bench/predictions/2026-12-08-fsync-off-loop.md`, with what the prediction got wrong). Limits: one runner carries most of the effect. 14,441 windows with none down would bound availability above 99.979% at 95% if windows were independent; they are not (down windows cluster by runner), so the real bound is lower, and the windows alone do not separate the two modes: the result rests on the elections. The long soak's availability has not been re-measured with fsync off the loop. Result: `bench/results/soaks-chaos-ab-48079182533.json`. |
 
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
@@ -565,9 +566,9 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   48.02 hours of faults. Its availability was 0.999809, short of four nines:
   two of its ten runners elected new leaders thousands of times with no fault
   (`bench/results/chaos48-election-churn-47665219474.json`). An A/B on 10
-  runners reproduced such elections, nearly all of them on a runner with a
-  slow disk, and none happened with the leader's fsync off the Raft loop
-  (soak table). `--raft-fsync` has synced off the loop since then;
+  runners reproduced such elections, most of them (701 of 758) on a runner
+  with a slow disk, and none happened with the leader's fsync off the Raft
+  loop (soak table). `--raft-fsync` has synced off the loop since then;
   `--raft-fsync-on-loop` is the old behaviour. The long soak has not been
   repeated with fsync off the loop.
 - Failover is not under 100 ms every time. On Actions the current code put

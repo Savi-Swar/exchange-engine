@@ -9,6 +9,8 @@
         bench/results/soaks-chaos-ab-RUN_ID/chaos-soak-<segment>-<sync|async>.json
         (the halves of a `chaos_fsync=ab` run) -> soaks-chaos-ab-RUN_ID.json.
         Needs exchange_sdk for chaos-soak-ab's own summary, hence the uv run.
+        The quiet-period counts are sums of each half's own `quiet` block: this
+        checks the sums, not how the run classified each period.
 
 Without --write the result is compared with the committed summary: exit 0 when
 every computed key is equal, 1 with the differing keys otherwise. The keys a
