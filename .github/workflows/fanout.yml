@@ -2,7 +2,7 @@
 # (tools/exchange_tools/mdfanout.py driving src/server/md_fanout_main.cpp), several
 # repeats on the same machine so the result carries its own noise floor.
 #
-#   fanout     - this commit's server, subscribers 100 and 1,000, `repeat` times.
+#   fanout     - this commit's server, subscribers 1 (control: the order path), 100 and 1,000, `repeat` times.
 #   fanout-ab  - before/after: the base commit's server and this commit's server,
 #                alternating (base, change, base, change, ...) on one runner, both
 #                driven by this commit's md_fanout so the client is identical.
@@ -17,7 +17,7 @@ name: fanout
 on:
   workflow_dispatch:
     inputs:
-      subscribers: { default: "100,1000" }
+      subscribers: { default: "1,100,1000" }
       rate: { description: "orders per second", default: "1000" }
       seconds: { default: "20" }
       repeat: { default: "3" }
@@ -62,11 +62,11 @@ jobs:
           cmake --build build-base --target exchange_server
       - uses: astral-sh/setup-uv@v5
         with: { enable-cache: true, cache-dependency-glob: tools/uv.lock }
-      - name: Fan-out (${{ inputs.subscribers || '100,1000' }} subscribers x ${{ inputs.repeat || '3' }} repeats)
+      - name: Fan-out (${{ inputs.subscribers || '1,100,1000' }} subscribers x ${{ inputs.repeat || '3' }} repeats)
         working-directory: tools
         env:
           EXCHANGE_COMMIT: ${{ env.HEAD_SHA }}
-          SUBS: ${{ inputs.subscribers || '100,1000' }}
+          SUBS: ${{ inputs.subscribers || '1,100,1000' }}
           RATE: ${{ inputs.rate || '1000' }}
           SECS: ${{ inputs.seconds || '20' }}
           REPEAT: ${{ inputs.repeat || '3' }}
