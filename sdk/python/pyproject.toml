@@ -17,6 +17,7 @@ compete-week = "exchange_sdk.compete_week:main"
 compete-merge = "exchange_sdk.compete_merge:main"
 chaos-soak = "exchange_sdk.chaos_soak:main"
 chaos-soak-merge = "exchange_sdk.chaos_soak:merge_main"
+chaos-soak-ab = "exchange_sdk.chaos_soak:ab_main"
 leaderboard = "exchange_sdk.leaderboard:main"
 chaos = "exchange_sdk.chaos:main"
 

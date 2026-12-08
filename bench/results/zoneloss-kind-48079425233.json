@@ -1,0 +1,383 @@
+{
+ "utc": "2026-12-08T14:23:55+00:00",
+ "what": "kind zones cluster: zone loss of the Raft leader's zone, k8s/README.md step",
+ "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+ "nodes_zones": {
+  "zones-control-plane": "",
+  "zones-worker": "zone-a",
+  "zones-worker2": "zone-b",
+  "zones-worker3": "zone-c"
+ },
+ "placement": {
+  "shard0-0": "zones-worker2",
+  "shard0-1": "zones-worker3",
+  "shard0-2": "zones-worker"
+ },
+ "one_replica_per_zone": true,
+ "pods_wide": "NAME       READY   STATUS    RESTARTS   AGE   IP           NODE            NOMINATED NODE   READINESS GATES\nshard0-0   1/1     Running   0          13s   10.244.1.3   zones-worker2   <none>           <none>\nshard0-1   1/1     Running   0          13s   10.244.3.3   zones-worker3   <none>           <none>\nshard0-2   1/1     Running   0          13s   10.244.4.3   zones-worker    <none>           <none>\n",
+ "nodes_wide": "NAME                  STATUS   ROLES           AGE   VERSION   ZONE\nzones-control-plane   Ready    control-plane   51s   v1.37.0   \nzones-worker          Ready    <none>          36s   v1.37.0   zone-a\nzones-worker2         Ready    <none>          36s   v1.37.0   zone-b\nzones-worker3         Ready    <none>          36s   v1.37.0   zone-c\n",
+ "cycles_planned": 5,
+ "hold_s": 20.0,
+ "client_pod": "zclient",
+ "client_node": "zones-control-plane",
+ "t_client_ready": 1796739837.1289213,
+ "t_client_stop": 1796739981.2790043,
+ "client": {
+  "acked": 6708,
+  "failed": 1,
+  "sdk_retries": 441,
+  "sdk_redirects": 2,
+  "rate": 100.0,
+  "symbols": 4,
+  "client_timeout_s": 5.0,
+  "calls": 13352,
+  "ok": 13351
+ },
+ "final_infos": [
+  {
+   "role": "leader",
+   "term": 6,
+   "leader": "shard0-0.shard0:50051",
+   "messages": 13352,
+   "last_seq": 20052,
+   "commit_index": 13358
+  },
+  {
+   "role": "follower",
+   "term": 6,
+   "leader": "",
+   "messages": 0,
+   "last_seq": 0,
+   "commit_index": 0
+  },
+  {
+   "role": "follower",
+   "term": 6,
+   "leader": "shard0-0.shard0:50051",
+   "messages": 13352,
+   "last_seq": 20052,
+   "commit_index": 13358
+  }
+ ],
+ "final_replicas_agree": false,
+ "cycles": [
+  {
+   "cycle": 0,
+   "leader_before": 0,
+   "term_before": 1,
+   "victim": "shard0-0",
+   "node": "zones-worker2",
+   "zone": "zone-b",
+   "t_cordon": 1796739842.492946,
+   "t_delete": 1796739842.719288,
+   "leader_during": 2,
+   "infos_during": [
+    null,
+    {
+     "role": "follower",
+     "term": 2,
+     "leader": "shard0-2.shard0:50051",
+     "messages": 1625,
+     "last_seq": 2454,
+     "commit_index": 1627
+    },
+    {
+     "role": "leader",
+     "term": 2,
+     "leader": "shard0-2.shard0:50051",
+     "messages": 1627,
+     "last_seq": 2457,
+     "commit_index": 1629
+    }
+   ],
+   "replacement_created": true,
+   "replacement_created_after_s": 1.22,
+   "replacement_stayed_pending": true,
+   "replacement_sched_reason": "Unschedulable",
+   "replacement_sched_message": "0/4 nodes are available: 1 node(s) had untolerated taint(s), 1 node(s) were unschedulable, 2 node(s) didn't match PersistentVolume's node affinity. preemption: 0/4 nodes are available: 4 Preemption is not helpful for scheduling.",
+   "pending_samples": 34,
+   "survivors_have_leader": true,
+   "held_s": 20.14,
+   "t_uncordon": 1796739862.8638778,
+   "ready_after_uncordon_s": 1.571,
+   "replacement_node": "zones-worker2",
+   "replacement_same_uid_as_pending": true,
+   "all_three_answer_after_ready_s": 0.23,
+   "client_gap_ms": 10.5,
+   "longest_silence_ms": 90.2,
+   "calls_while_zone_down": {
+    "calls": 1986,
+    "ok": 1986,
+    "failed": 0
+   }
+  },
+  {
+   "cycle": 1,
+   "leader_before": 2,
+   "term_before": 2,
+   "victim": "shard0-2",
+   "node": "zones-worker",
+   "zone": "zone-a",
+   "t_cordon": 1796739870.133769,
+   "t_delete": 1796739870.1883621,
+   "leader_during": 0,
+   "infos_during": [
+    {
+     "role": "leader",
+     "term": 3,
+     "leader": "shard0-0.shard0:50051",
+     "messages": 4350,
+     "last_seq": 6545,
+     "commit_index": 4353
+    },
+    {
+     "role": "follower",
+     "term": 3,
+     "leader": "shard0-0.shard0:50051",
+     "messages": 4351,
+     "last_seq": 6546,
+     "commit_index": 4354
+    },
+    null
+   ],
+   "replacement_created": true,
+   "replacement_created_after_s": 1.23,
+   "replacement_stayed_pending": true,
+   "replacement_sched_reason": "Unschedulable",
+   "replacement_sched_message": "0/4 nodes are available: 1 node(s) had untolerated taint(s), 1 node(s) were unschedulable, 2 node(s) didn't match PersistentVolume's node affinity. preemption: 0/4 nodes are available: 4 Preemption is not helpful for scheduling.",
+   "pending_samples": 35,
+   "survivors_have_leader": true,
+   "held_s": 20.6,
+   "t_uncordon": 1796739890.7924569,
+   "ready_after_uncordon_s": 1.594,
+   "replacement_node": "zones-worker",
+   "replacement_same_uid_as_pending": true,
+   "all_three_answer_after_ready_s": 0.22,
+   "client_gap_ms": 11.4,
+   "longest_silence_ms": 82.6,
+   "calls_while_zone_down": {
+    "calls": 2048,
+    "ok": 2048,
+    "failed": 0
+   }
+  },
+  {
+   "cycle": 2,
+   "leader_before": 0,
+   "term_before": 3,
+   "victim": "shard0-0",
+   "node": "zones-worker2",
+   "zone": "zone-b",
+   "t_cordon": 1796739898.126996,
+   "t_delete": 1796739898.228391,
+   "leader_during": 2,
+   "infos_during": [
+    null,
+    {
+     "role": "follower",
+     "term": 4,
+     "leader": "shard0-2.shard0:50051",
+     "messages": 6343,
+     "last_seq": 9526,
+     "commit_index": 6347
+    },
+    {
+     "role": "leader",
+     "term": 4,
+     "leader": "shard0-2.shard0:50051",
+     "messages": 6344,
+     "last_seq": 9527,
+     "commit_index": 6348
+    }
+   ],
+   "replacement_created": true,
+   "replacement_created_after_s": 1.97,
+   "replacement_stayed_pending": true,
+   "replacement_sched_reason": "Unschedulable",
+   "replacement_sched_message": "0/4 nodes are available: 1 node(s) had untolerated taint(s), 1 node(s) were unschedulable, 2 node(s) didn't match PersistentVolume's node affinity. preemption: 0/4 nodes are available: 4 Preemption is not helpful for scheduling.",
+   "pending_samples": 34,
+   "survivors_have_leader": true,
+   "held_s": 20.81,
+   "t_uncordon": 1796739919.0334797,
+   "ready_after_uncordon_s": 1.785,
+   "replacement_node": "zones-worker2",
+   "replacement_same_uid_as_pending": true,
+   "all_three_answer_after_ready_s": 0.22,
+   "client_gap_ms": 6.7,
+   "longest_silence_ms": 8125.9,
+   "calls_while_zone_down": {
+    "calls": 1271,
+    "ok": 1270,
+    "failed": 1
+   }
+  },
+  {
+   "cycle": 3,
+   "leader_before": 2,
+   "term_before": 4,
+   "victim": "shard0-2",
+   "node": "zones-worker",
+   "zone": "zone-a",
+   "t_cordon": 1796739926.404518,
+   "t_delete": 1796739926.459693,
+   "leader_during": 1,
+   "infos_during": [
+    {
+     "role": "follower",
+     "term": 5,
+     "leader": "shard0-1.shard0:50051",
+     "messages": 8953,
+     "last_seq": 13449,
+     "commit_index": 8958
+    },
+    {
+     "role": "leader",
+     "term": 5,
+     "leader": "shard0-1.shard0:50051",
+     "messages": 8956,
+     "last_seq": 13454,
+     "commit_index": 8961
+    },
+    null
+   ],
+   "replacement_created": true,
+   "replacement_created_after_s": 1.21,
+   "replacement_stayed_pending": true,
+   "replacement_sched_reason": "Unschedulable",
+   "replacement_sched_message": "0/4 nodes are available: 1 node(s) had untolerated taint(s), 1 node(s) were unschedulable, 2 node(s) didn't match PersistentVolume's node affinity. preemption: 0/4 nodes are available: 4 Preemption is not helpful for scheduling.",
+   "pending_samples": 34,
+   "survivors_have_leader": true,
+   "held_s": 20.07,
+   "t_uncordon": 1796739946.5283027,
+   "ready_after_uncordon_s": 1.571,
+   "replacement_node": "zones-worker",
+   "replacement_same_uid_as_pending": true,
+   "all_three_answer_after_ready_s": 0.4,
+   "client_gap_ms": 4.0,
+   "longest_silence_ms": 1935.2,
+   "calls_while_zone_down": {
+    "calls": 1816,
+    "ok": 1816,
+    "failed": 0
+   }
+  },
+  {
+   "cycle": 4,
+   "leader_before": 1,
+   "term_before": 5,
+   "victim": "shard0-1",
+   "node": "zones-worker3",
+   "zone": "zone-c",
+   "t_cordon": 1796739953.9147027,
+   "t_delete": 1796739953.966563,
+   "leader_during": 0,
+   "infos_during": [
+    {
+     "role": "leader",
+     "term": 6,
+     "leader": "shard0-0.shard0:50051",
+     "messages": 11685,
+     "last_seq": 17544,
+     "commit_index": 11691
+    },
+    null,
+    {
+     "role": "follower",
+     "term": 6,
+     "leader": "shard0-0.shard0:50051",
+     "messages": 11686,
+     "last_seq": 17549,
+     "commit_index": 11692
+    }
+   ],
+   "replacement_created": true,
+   "replacement_created_after_s": 1.23,
+   "replacement_stayed_pending": true,
+   "replacement_sched_reason": "Unschedulable",
+   "replacement_sched_message": "0/4 nodes are available: 1 node(s) had untolerated taint(s), 1 node(s) were unschedulable, 2 node(s) didn't match PersistentVolume's node affinity. preemption: 0/4 nodes are available: 4 Preemption is not helpful for scheduling.",
+   "pending_samples": 34,
+   "survivors_have_leader": true,
+   "held_s": 20.23,
+   "t_uncordon": 1796739974.1942065,
+   "ready_after_uncordon_s": 1.599,
+   "replacement_node": "zones-worker3",
+   "replacement_same_uid_as_pending": true,
+   "all_three_answer_after_ready_s": 0.22,
+   "client_gap_ms": 5.2,
+   "longest_silence_ms": 61.2,
+   "calls_while_zone_down": {
+    "calls": 2019,
+    "ok": 2019,
+    "failed": 0
+   }
+  }
+ ],
+ "summary": {
+  "client_gap_ms": {
+   "n": 5,
+   "missing": 0,
+   "median": 6.7,
+   "max": 11.4,
+   "min": 4.0
+  },
+  "ready_after_uncordon_s": {
+   "n": 5,
+   "missing": 0,
+   "median": 1.594,
+   "max": 1.785,
+   "min": 1.571
+  },
+  "replacement_stayed_pending": 5,
+  "survivors_had_leader": 5,
+  "cycles": 5
+ },
+ "runner": {
+  "where": "kind on one GitHub Actions runner (ubuntu-latest), not GKE",
+  "nproc": 4,
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+  "kernel": "7.0.0-1020-azure",
+  "runner_os_image": "ubuntu26",
+  "runner_image_version": "20261129.15.1",
+  "kind_version": "kind v0.33.0 go1.26.7 linux/amd64",
+  "kind_preinstalled": true,
+  "kubectl_preinstalled": true,
+  "kubernetes": {
+   "clientVersion": {
+    "major": "1",
+    "minor": "37",
+    "gitVersion": "v1.37.3",
+    "gitCommit": "f81a9c5f95912fd97b7c8aa4966301aeae84a253",
+    "gitTreeState": "clean",
+    "buildDate": "2026-11-25T10:43:39Z",
+    "goVersion": "go1.26.11",
+    "compiler": "gc",
+    "platform": "linux/amd64"
+   },
+   "kustomizeVersion": "v5.8.1",
+   "serverVersion": {
+    "major": "1",
+    "minor": "37",
+    "emulationMajor": "1",
+    "emulationMinor": "37",
+    "minCompatibilityMajor": "1",
+    "minCompatibilityMinor": "36",
+    "gitVersion": "v1.37.0",
+    "gitCommit": "f54c212e3a2f75d674b717a9b29052b20b60aefc",
+    "gitTreeState": "clean",
+    "buildDate": "2026-08-26T10:44:25Z",
+    "goVersion": "go1.26.6",
+    "compiler": "gc",
+    "platform": "linux/amd64"
+   }
+  },
+  "docker_server": "29.4.2",
+  "load_avg": [
+   0.95,
+   1.44,
+   0.81
+  ],
+  "github_run_id": "48079425233",
+  "github_run_attempt": "1",
+  "commit": "35e63afbaa1b3d9bcb5f2ff2695e1f3421eacdd8"
+ }
+}

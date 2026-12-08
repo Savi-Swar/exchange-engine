@@ -1354,6 +1354,146 @@
    "number": "0.7",
    "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
    "path": "runs.1.cpu.client_cores"
+  },
+  {
+   "context": "Measured on kind on one 4-vCPU GitHub Actions runner",
+   "number": "4",
+   "file": "bench/results/podkill-kind-48079425233.json",
+   "path": "runner.nproc"
+  },
+  {
+   "context": "also kind on one 4-vCPU GitHub Actions runner",
+   "number": "4",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "runner.nproc"
+  },
+  {
+   "context": "30 kills of a shard pod",
+   "number": "30",
+   "file": "bench/results/podkill-kind-48079425233.json",
+   "path": "kills"
+  },
+  {
+   "context": "in a median 2.74 s and at most",
+   "number": "2.74",
+   "file": "bench/results/podkill-kind-48079425233.json",
+   "path": "median_s"
+  },
+  {
+   "context": "and at most 7.11 s, so the roadmap target",
+   "number": "7.11",
+   "file": "bench/results/podkill-kind-48079425233.json",
+   "path": "max_s"
+  },
+  {
+   "context": "missed by 1 of 30 kills",
+   "number": "1",
+   "file": "bench/results/podkill-kind-48079425233.json",
+   "path": "kills_over_target"
+  },
+  {
+   "context": "missed by 1 of 30 kills",
+   "number": "30",
+   "file": "bench/results/podkill-kind-48079425233.json",
+   "path": "kills"
+  },
+  {
+   "context": "the k8s/README step) 5 times",
+   "number": "5",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "summary.cycles"
+  },
+  {
+   "context": "sent 100 calls/s",
+   "number": "100",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "client.rate"
+  },
+  {
+   "context": "leader in 5 of 5 cycles",
+   "number": "5",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "summary.survivors_had_leader"
+  },
+  {
+   "context": "stayed Pending in 5 of 5 cycles",
+   "number": "5",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "summary.replacement_stayed_pending"
+  },
+  {
+   "context": "Ready a median 1.6 s after it",
+   "number": "1.6",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "summary.ready_after_uncordon_s.median"
+  },
+  {
+   "context": "between 61 and 90 ms",
+   "number": "61",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "cycles.4.longest_silence_ms"
+  },
+  {
+   "context": "between 61 and 90 ms",
+   "number": "90",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "cycles.0.longest_silence_ms"
+  },
+  {
+   "context": "1.9 s and 8.1 s in the other two",
+   "number": "1.9",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "cycles.3.longest_silence_ms",
+   "scale": 0.001
+  },
+  {
+   "context": "1.9 s and 8.1 s in the other two",
+   "number": "8.1",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "cycles.2.longest_silence_ms",
+   "scale": 0.001
+  },
+  {
+   "context": "1 of 13,352 calls failed",
+   "number": "1",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "client.failed"
+  },
+  {
+   "context": "1 of 13,352 calls failed",
+   "number": "13,352",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "client.calls"
+  },
+  {
+   "context": "after the client's 5 s retry budget",
+   "number": "5",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "client.client_timeout_s"
+  },
+  {
+   "context": "It made 1,271 calls in the window",
+   "number": "1,271",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "cycles.2.calls_while_zone_down.calls"
+  },
+  {
+   "context": "against 1,816 to 2,048 in the others",
+   "number": "1,816",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "cycles.3.calls_while_zone_down.calls"
+  },
+  {
+   "context": "against 1,816 to 2,048 in the others",
+   "number": "2,048",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "cycles.1.calls_while_zone_down.calls"
+  },
+  {
+   "context": "a commit index of 0 and no leader",
+   "number": "0",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "final_infos.1.commit_index"
   }
  ],
  "literal": [
@@ -1866,6 +2006,21 @@
    "context": "the roadmap target (1,000 subscribers at p99 under 2 ms)",
    "number": "2",
    "reason": "the roadmap's fan-out target, not a measurement"
+  },
+  {
+   "context": "of every pod kill under 5 s",
+   "number": "5",
+   "reason": "roadmap target for pod-kill recovery, not a measurement"
+  },
+  {
+   "context": "deleted the leader 5.6 to 5.9 s",
+   "number": "5.6",
+   "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s"
+  },
+  {
+   "context": "deleted the leader 5.6 to 5.9 s",
+   "number": "5.9",
+   "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s"
   }
  ],
  "site_literal": [
