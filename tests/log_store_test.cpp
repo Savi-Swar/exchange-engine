@@ -437,6 +437,54 @@ TEST(FileLogStore, ALogWithTheSnapshotsTermAtItsIndexLoadsFromTheNextEntry) {
   expect_log(ps.log, 6, 8, [](raft::Index) { return 1u; });
 }
 
+// A matching log whose entries after the snapshot carry a later term: the term
+// at the snapshot's index decides, not the terms after it. The follower may
+// have acknowledged those entries, so dropping them would lose what a leader
+// counted.
+TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteKeepsALaterTermSuffix) {
+  const auto o = in_fresh_dir("logstore_install_stop_later_term");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    std::vector<raft::Entry> log = entries(1, 1, 5);
+    add(log, 2, 6, 8);
+    s.append(log, 0, 8);
+    s.save_snapshot(5, 1, "leader image at 5");
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 5u);
+  expect_log(ps.log, 6, 8, [](raft::Index) { return 2u; });
+  expect_restores_at_the_snapshot(ps);
+}
+
+// A log that ends below the snapshot's index (a follower far behind): nothing
+// follows the snapshot, and the log is rewritten at its index.
+TEST(FileLogStore, ALogThatEndsBelowTheSnapshotLoadsTheSnapshotAlone) {
+  const raft::Snapshot snap{5, 2, "image at 5"};
+  const auto o = with_files("logstore_ends_below", &snap, 0, 0, entries(1, 1, 3));
+  {
+    raft::FileLogStore s(o);
+    const raft::PersistentState ps = s.load();
+    EXPECT_EQ(ps.snapshot_index, 5u);
+    EXPECT_TRUE(ps.log.empty());
+  }
+  const raft::LoadedLog rewritten = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(rewritten.base_index, 5u);
+  EXPECT_EQ(rewritten.base_term, 2u);
+}
+
+// A log based at the snapshot's index with another term: the index is committed,
+// so it has one term, and no stop between two writes leaves this. Refused.
+TEST(FileLogStoreDeathTest, ALogBasedAtTheSnapshotIndexWithAnotherTermIsRefused) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  const raft::Snapshot snap{5, 2, "image at 5"};
+  const auto o = with_files("logstore_refuse_base_term", &snap, 5, 1, entries(1, 6, 8));
+  raft::FileLogStore s(o);
+  EXPECT_EXIT((void)s.load(), ::testing::ExitedWithCode(3),
+              "raft.log \\(base 5\\) does not continue raft.snap \\(index 5\\)");
+}
+
 // The log starts above the snapshot, so the entries between them are in neither
 // file. The logs here hold no entry after their base: with entries the gap also
 // shows in the first index, and this is the case only the base tells.
