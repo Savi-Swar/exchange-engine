@@ -537,7 +537,10 @@ last day it stops the gateways, replays every shard log with the same risk flags
 and reconciles every bot's own counts (accepted orders, fills) with the log;
 vanished bots only have to be at or below the log, since they die before
 reporting. An incident is any of: a replay difference, a reconciliation
-mismatch, a bot or shard crash, a straggler, a FIX gateway RPC error. The
+mismatch, a bot or shard crash, a straggler, a FIX gateway RPC error, a
+malformed-FIX case left without an answer within its wait (a close is the answer
+to garbage and to a bad checksum; `check.badfix_unanswered` counts the rest), a
+clean FIX session not served within 1.5 s after the malformed ones. The
 leaderboard is the log-derived one above, plus a top 10 per day from log
 prefixes (`Info` marks the log position at each day boundary).
 

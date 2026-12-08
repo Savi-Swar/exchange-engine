@@ -396,6 +396,22 @@ def seconds_arg(text: str) -> float:
 
 HEALTH_DEADLINE_S = 1.5  # the clean session's order must be answered within this
 HEALTH_WAIT_S = 10.0  # how long it waits, to time a late answer
+UNANSWERED = "ignored"  # a case's outcome when nothing came back within its wait
+
+
+def unanswered_cases(cases: dict[str, str]) -> list[str]:
+    """The malformed-FIX cases the gateway left unanswered, in the order they ran.
+
+    Every case owes an answer within its wait: garbage before a logon and a bad
+    checksum make the gateway close the connection (fix_message.h parse() is
+    Malformed, fix_session.h on_bytes() disconnects), so the order sent after the
+    bad checksum also meets a closed socket; a NewOrderSingle without a Symbol gets
+    a rejecting execution report; a MsgSeqNum too low without PossDupFlag gets a
+    Logout; the 1 MB order is read and answered like any order. "closed" is an
+    answer. Only a wait that ended with nothing (UNANSWERED) is not, whichever case
+    it was. The compiled host (bot_host.cpp run_badfix) writes the same outcome
+    strings, so compete-week counts both implementations with this function."""
+    return [name for name, got in cases.items() if got == UNANSWERED]
 
 
 def run_badfix(host: str, port: int, account: int, seconds: float, delay_s: float = 0.0) -> dict:
@@ -421,7 +437,7 @@ def run_badfix(host: str, port: int, account: int, seconds: float, delay_s: floa
                 b"8": "exec_report",
             }.get(m.get(35), f"msg:{(m.get(35) or b'').decode()}")
         except FixTimeout:
-            return "ignored"
+            return UNANSWERED
         except (ConnectionError, OSError):
             return "closed"
 
@@ -434,7 +450,7 @@ def run_badfix(host: str, port: int, account: int, seconds: float, delay_s: floa
     try:
         cases["garbage_before_logon"] = "closed" if s.recv(1) == b"" else "answered"
     except TimeoutError:
-        cases["garbage_before_logon"] = "ignored"
+        cases["garbage_before_logon"] = UNANSWERED
     except OSError:
         cases["garbage_before_logon"] = "closed"
     s.close()

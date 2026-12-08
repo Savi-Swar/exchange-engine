@@ -17,8 +17,9 @@ not from what bots report, and the run counts as incident-free only if:
 every trading bot's own count of accepted orders and fills equals the log's for
 its account (a bot that vanished may have fills after it left, so only <= for
 its fills); every shard log replays to identical events; the gateways had no RPC
-errors; no participant process crashed or hung; and a clean FIX session still
-works after the malformed ones.
+errors; no participant process crashed or hung; the FIX gateway answered every
+malformed-FIX case within its wait (closing the session counts as an answer);
+and a clean FIX session still works after the malformed ones.
 
 How many processes fit is measured, not assumed: one probe process's peak RSS,
 the free memory, and `--mem-floor` (the bench protocol keeps 30% free) give the
@@ -45,7 +46,7 @@ from pathlib import Path
 
 import grpc
 
-from exchange_sdk.botproc import HOSTABLE, seconds_arg
+from exchange_sdk.botproc import HOSTABLE, seconds_arg, unanswered_cases
 from exchange_sdk.client import ExchangeClient
 from exchange_sdk.compete import free_ports, load_avg, wait_port
 from exchange_sdk.compete_merge import exit_status
@@ -781,16 +782,8 @@ def run(a) -> dict:
             if r.get("error"):
                 incidents.append(f"day {day}: {p['kind']} {p['account']} raised {r['error']}")
             if p["kind"] == "badfix":
-                adversarial["badfix"].append(
-                    {
-                        "day": day,
-                        **{
-                            k: r.get(k)
-                            for k in ("cases", "healthy_after", "cases_at_s", "health_ms")
-                        },
-                    }
-                )
-                inc, twice = badfix_health_incidents(day, r)
+                entry, inc, twice = badfix_day(day, r)
+                adversarial["badfix"].append(entry)
                 incidents += inc
                 counted_twice += twice
             elif p["kind"] == "slowws":
@@ -931,6 +924,9 @@ def run(a) -> dict:
             "mismatches": mismatches,
             "fix_gateway": gw_stats,
             "harness_failures": harness,
+            # malformed-FIX cases the gateway owed an answer and did not give within
+            # the wait, over every badfix participant (adversarial.badfix[].unanswered)
+            "badfix_unanswered": unanswered_total(adversarial["badfix"]),
         },
         "adversarial": adversarial,
         "incidents": incidents,
@@ -1011,6 +1007,41 @@ def badfix_health_incidents(day: int, r: dict) -> tuple[list[str], list[str]]:
     if "healthy_after" not in r and r.get("error"):
         return [], [line]
     return [line], []
+
+
+def badfix_day(day: int, r: dict) -> tuple[dict, list[str], list[str]]:
+    """A badfix participant's day: its `adversarial.badfix` entry, its incidents (the
+    health check's, then the unanswered cases'), and the lines counted twice before."""
+    unanswered, missed = badfix_unanswered(day, r)
+    entry = {
+        "day": day,
+        **{k: r.get(k) for k in ("cases", "healthy_after", "cases_at_s", "health_ms")},
+        "unanswered": unanswered,
+    }
+    health, twice = badfix_health_incidents(day, r)
+    return entry, health + missed, twice
+
+
+def unanswered_total(badfix: list[dict]) -> int:
+    """`check.badfix_unanswered`: the unanswered cases over every badfix entry."""
+    return sum(len(b.get("unanswered") or []) for b in badfix)
+
+
+def badfix_unanswered(day: int, r: dict) -> tuple[list[str], list[str]]:
+    """The cases a badfix participant's gateway left unanswered, and its incident line.
+
+    A case with no answer within its wait is a failure of its own, apart from the
+    health check (which asks whether a clean session is served afterwards): until
+    2026-12-08 botproc recorded it as the outcome "ignored" and nothing counted it.
+    A participant that raised before its cases has none, and its error is already
+    an incident."""
+    names = unanswered_cases(r.get("cases") or {})
+    if not names:
+        return [], []
+    return names, [
+        f"day {day}: FIX gateway left {len(names)} malformed-FIX cases unanswered "
+        f"within the wait ({', '.join(names)})"
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:

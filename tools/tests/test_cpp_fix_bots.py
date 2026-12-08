@@ -17,7 +17,7 @@ import signal
 import subprocess
 
 import pytest
-from exchange_sdk.botproc import run_badfix
+from exchange_sdk.botproc import run_badfix, unanswered_cases
 from exchange_sdk.compete import free_ports
 from exchange_sdk.compete_week import reconcile
 from exchange_sdk.leaderboard import compute
@@ -139,6 +139,8 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
     assert bad["healthy_after"] and py_bad["healthy_after"]
     assert bad["cases"] == py_bad["cases"], (bad["cases"], py_bad["cases"])
     assert len(bad["cases"]) == 6
+    # on an unloaded gateway every case is answered within its wait
+    assert unanswered_cases(bad["cases"]) == [], bad["cases"]
     # Each says when its cases started and how long the clean session's order took.
     assert bad["badfix_delay_s"] == BADFIX_DELAY_S and bad["cases_at_s"] >= BADFIX_DELAY_S, bad
     assert py_bad["badfix_delay_s"] == BADFIX_DELAY_S / 2, py_bad
@@ -221,3 +223,10 @@ def test_a_health_answer_after_the_deadline_is_unhealthy_with_its_time_in_both_h
         # never read.
         assert b["cases"]["bad_checksum"] == "closed", b["cases"]
         assert b["cases"]["valid_after_bad_checksum"] == "closed", b["cases"]
+        # The 1 MB order is a valid order: its answer waits for the 2 s Submit, past the
+        # case's 1.5 s wait, so it is the one unanswered case. The order without a
+        # Symbol is rejected before any Submit, and the low MsgSeqNum gets a Logout.
+        # compete-week counts the compiled host's cases with the same function.
+        assert unanswered_cases(b["cases"]) == ["oversized"], b["cases"]
+        assert b["cases"]["missing_symbol"] == "exec_report", b["cases"]
+        assert b["cases"]["seq_too_low"] == "logout", b["cases"]

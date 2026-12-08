@@ -206,3 +206,26 @@ def test_main_exits_1_with_incidents_and_0_with_incidents_ok(tmp_path, capsys):
     assert main([*argv, "--incidents-ok"]) == 0
     assert "::warning::1 incidents; " in capsys.readouterr().out
     assert main([*_jobs(tmp_path, replay=False), "--incidents-ok"]) == 1
+
+
+def test_the_week_sums_each_days_unanswered_badfix_cases():
+    def unanswered(day, n):
+        j = job(
+            day, 10, [row(1, 1)], incidents=[f"FIX gateway left {n} cases unanswered"] * (n > 0)
+        )
+        j["check"]["badfix_unanswered"] = n
+        j["adversarial"]["badfix"] = [{"day": day, "unanswered": ["oversized"] * n}]
+        return j
+
+    w = merge([unanswered(0, 3), unanswered(1, 0), unanswered(2, 1)], target=1)
+    assert w["check"]["badfix_unanswered"] == 4 and not w["incident_free"]
+    assert [b["unanswered"] for b in w["adversarial"]["badfix"]] == [
+        ["oversized"] * 3,
+        [],
+        ["oversized"],
+    ]
+    clean = merge([unanswered(0, 0), unanswered(1, 0)], target=1)
+    assert clean["check"]["badfix_unanswered"] == 0 and clean["incident_free"]
+    # A day recorded before the count existed adds nothing.
+    old = job(3, 10, [row(1, 1)])
+    assert merge([unanswered(0, 2), old], target=1)["check"]["badfix_unanswered"] == 2
