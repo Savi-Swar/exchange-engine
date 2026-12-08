@@ -5517,7 +5517,7 @@
    "scale": 0.001
   },
   {
-   "context": "wait for the lock at most 0.02% of their time",
+   "context": "the median share of time its producers wait for the lock is at most 0.02%",
    "number": "0.02",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.15.lock_wait.share_of_producer_time.median",
@@ -5643,6 +5643,84 @@
    "number": "8",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.15.producers"
+  },
+  {
+   "context": "in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to 8 producers against the mutex's 9.7 to 36.9 µs",
+   "number": "2.4",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.9.rtt_ns.p99.median",
+   "scale": 0.001
+  },
+  {
+   "context": "in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to 8 producers against the mutex's 9.7 to 36.9 µs",
+   "number": "3.2",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.7.rtt_ns.p99.median",
+   "scale": 0.001
+  },
+  {
+   "context": "in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to 8 producers against the mutex's 9.7 to 36.9 µs",
+   "number": "2",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.9.producers"
+  },
+  {
+   "context": "in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to 8 producers against the mutex's 9.7 to 36.9 µs",
+   "number": "8",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.7.producers"
+  },
+  {
+   "context": "in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to 8 producers against the mutex's 9.7 to 36.9 µs",
+   "number": "9.7",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.1.rtt_ns.p99.median",
+   "scale": 0.001
+  },
+  {
+   "context": "in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to 8 producers against the mutex's 9.7 to 36.9 µs",
+   "number": "36.9",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.3.rtt_ns.p99.median",
+   "scale": 0.001
+  },
+  {
+   "context": "at 1,000,000 orders/s with 2 producers its response p99 is 11.3 µs against the mutex's 16.4 µs",
+   "number": "1,000,000",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.25.rate"
+  },
+  {
+   "context": "at 1,000,000 orders/s with 2 producers its response p99 is 11.3 µs against the mutex's 16.4 µs",
+   "number": "2",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.25.producers"
+  },
+  {
+   "context": "at 1,000,000 orders/s with 2 producers its response p99 is 11.3 µs against the mutex's 16.4 µs",
+   "number": "11.3",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.29.response_ns.p99.median",
+   "scale": 0.001
+  },
+  {
+   "context": "at 1,000,000 orders/s with 2 producers its response p99 is 11.3 µs against the mutex's 16.4 µs",
+   "number": "16.4",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.25.response_ns.p99.median",
+   "scale": 0.001
+  },
+  {
+   "context": "(300,000 orders per run at 100,000 orders/s, not the whole flow file)",
+   "number": "300,000",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.12.count"
+  },
+  {
+   "context": "(300,000 orders per run at 100,000 orders/s, not the whole flow file)",
+   "number": "100,000",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.12.rate"
   }
  ],
  "literal": [
@@ -6210,6 +6288,16 @@
    "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
    "number": "95",
    "reason": "the confidence level of the rule of three, a convention, not a measurement"
+  },
+  {
+   "context": "The ring pads its indices to 64-byte cache lines",
+   "number": "64",
+   "reason": "kCacheLine in src/exchange/handoff.h, the x86 line size"
+  },
+  {
+   "context": "on Apple Silicon (128-byte lines)",
+   "number": "128",
+   "reason": "Apple Silicon's cache line size in bytes, a hardware fact"
   }
  ],
  "site_literal": [

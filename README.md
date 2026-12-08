@@ -296,8 +296,8 @@ What it shows:
   producers, with an RTT p99 near 3 µs. Busy-spinning breaks down with more
   threads than cores: at 8 producers its RTT p99.9 is 1,966 µs.
 - At 100,000 orders/s the mutex's response p99 is 4.9 to 6.4 µs at every
-  producer count, and its producers wait for the lock at most 0.02% of their
-  time. The ring is no better there, and worse at 4 and 8 producers: 16.4 and
+  producer count, and the median share of time its producers wait for the lock
+  is at most 0.02%. The ring is no better there, and worse at 4 and 8 producers: 16.4 and
   32.8 µs with spin then yield, 130 and 805 ms with busy-spin, whose producers
   spin through their idle time and starve the matching thread.
 - At 1,000,000 orders/s every mutex cell keeps up (response p99 102 µs at 8
@@ -306,18 +306,25 @@ What it shows:
 
 So the ring is not worth building into the server now. At a rate gRPC can feed,
 the mutex handoff costs single-digit microseconds at p99, against the 442 µs
-gRPC p99 of the echo server at 50,000 msgs/s offered in the section above; the
-ring wins only when producers saturate the engine in a closed loop, far beyond
-what the gRPC front end delivers to one shard, and it keeps a core busy
-waiting (2.0 cores busy with one producer against 1.0 for the mutex).
+gRPC p99 of the echo server at 50,000 msgs/s offered in the section above. The
+ring wins where producers contend for the engine: in the closed loop its RTT p99
+is 2.4 to 3.2 µs at 2 to 8 producers against the mutex's 9.7 to 36.9 µs, and at
+1,000,000 orders/s with 2 producers its response p99 is 11.3 µs against the
+mutex's 16.4 µs. Those loads are far beyond what the gRPC front end delivers to
+one shard, and the ring keeps a core busy waiting (2.0 cores busy with one
+producer against 1.0 for the mutex).
 
 Limits of this measurement: one runner and one CPU model; the bench's critical
 section is smaller than the server's (no log append, market data or execution
 routing under the lock), which flatters the mutex at high contention; no
 blocking (futex) wait for the ring was measured; and the open-loop cells were
-capped at exactly their run length, so ring cells with 4 and 8 producers at
+capped at exactly their run length (300,000 orders per run at 100,000
+orders/s, not the whole flow file), so ring cells with 4 and 8 producers at
 100,000 orders/s lost their last orders to the cap (`complete` is false in the
-JSON) and their response tails are lower bounds.
+JSON) and their response tails are lower bounds. The ring pads its indices to
+64-byte cache lines, as on these x86 runners; on Apple Silicon (128-byte lines)
+head and tail would share a line, so these ring numbers do not carry over to a
+Mac run unchanged.
 
 ### Kubernetes (kind, local)
 
@@ -687,8 +694,9 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   and will have burstier arrivals and deeper books.
 - One matching thread per shard behind a mutex, not the planned lock-free ring;
   gRPC handler threads serialize on it. Measured in process (Handoff: ring vs
-  mutex, above), the ring beats the mutex only when several producers saturate
-  the engine in a closed loop; at 100,000 orders/s the mutex's response p99 stays
+  mutex, above), the ring beats the mutex only where several producers contend
+  for the engine, at loads far beyond what gRPC feeds one shard; at 100,000
+  orders/s the mutex's response p99 stays
   in single-digit microseconds with up to 8 producers. The ring waits until the
   gRPC layer stops dominating end-to-end latency.
 - Replication, market data (UDP, gRPC stream, websocket gateway), FIX, drop

@@ -77,9 +77,10 @@ against, and the noise floor from repeated runs.
   `handoff_bench`; README "Handoff: ring vs mutex",
   `bench/results/handoff-20261208T173550Z-48118228291.json`, one 4-vCPU Actions
   runner). With one producer the mutex is faster (2.89 against 0.84 million
-  orders/s); the ring wins only when several producers saturate the engine in a
-  closed loop (1.89 against 1.21 million orders/s at 8 producers, spin then
-  yield); at 100,000 orders/s the mutex's response p99 is 4.9 to 6.4 µs with 1
+  orders/s); the ring wins only where several producers contend for the engine,
+  at loads gRPC does not deliver (closed loop: 1.89 against 1.21 million orders/s
+  at 8 producers, spin then yield; 1,000,000 orders/s with 2 producers: response
+  p99 11.3 against 16.4 µs); at 100,000 orders/s the mutex's response p99 is 4.9 to 6.4 µs with 1
   to 8 producers, against a gRPC p99 of 442 µs. The mutex is not the latency
   floor, so the ring stays out of the server until the front end can deliver
   orders fast enough to saturate it.
