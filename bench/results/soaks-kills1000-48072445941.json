@@ -1,5 +1,5 @@
 {
- "_source": "summary of soaks-kills1000-48072445941-0.json to -2.json (the run's artifacts, unchanged; computed from them); median, p90 and max are the chaos tool's failover_ms; p99 is statistics.quantiles(failovers, n=100)[98] over each run's 1,000 kills; by_late_ticks groups the kills by the larger of the two survivors' dropped_ticks over the failover (kill_detail)",
+ "_source": "summary of soaks-kills1000-48072445941-0.json to -2.json (the run's artifacts, unchanged), computed by scripts/summarize_soaks.py kills 48072445941; median, p90 and max are the chaos tool's failover_ms; p99 is statistics.quantiles(failovers, n=100)[98] over each run's 1,000 kills; by_late_ticks groups the kills by the larger of the two survivors' dropped_ticks over the failover (kill_detail)",
  "run_id": 48072445941,
  "commit": "e40da1f3aa2c5b7ca2fca7806078b4a0e51d0acc",
  "change": "the Raft, replica and SDK code of run 47753044131 (src differs from 48ec449 only in fix_gateway_main.cpp) with --raft-fsync: fsync on the Raft loop, each log on the runner's /mnt directly (no loop device); soaks input kills_fsync=true",

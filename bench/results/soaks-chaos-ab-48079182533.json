@@ -1,5 +1,5 @@
 {
- "_source": "soaks run 48079182533 (chaos_fsync=ab, 10 segments of 0.8 h: each runner ran 0.4 h with --raft-fsync and 0.4 h with --raft-fsync-async, same seed, even segments sync first). The 20 halves are in soaks-chaos-ab-48079182533/ (the run's artifacts, unchanged). Everything down to quiet_elections_by_runner is the output of chaos-soak-ab over them; the keys after it are computed from the halves' check, quiet and config sections by the script that wrote this file. The halves record no commit (the job checks out without history): it is the run's head.",
+ "_source": "soaks run 48079182533 (chaos_fsync=ab, 10 segments of 0.8 h: each runner ran 0.4 h with --raft-fsync and 0.4 h with --raft-fsync-async, same seed, even segments sync first). The 20 halves are in soaks-chaos-ab-48079182533/ (the run's artifacts, unchanged). Computed from them by scripts/summarize_soaks.py ab 48079182533: the keys down to by_runner are chaos-soak-ab's own summary, the rest come from the halves' check, quiet and config sections. The halves record no commit (the job checks out without history): the commit here is the run's head.",
  "run_id": 48079182533,
  "commit": "58303b55cb0e7a1e9a0aa692599239c0a9613659",
  "runners": 10,
