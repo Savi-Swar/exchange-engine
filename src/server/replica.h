@@ -54,6 +54,7 @@
 #include "raft/host_clock.h"
 #include "raft/raft.h"
 #include "raft/raft_log.h"
+#include "raft/sync_ledger.h"
 
 namespace exchange {
 
@@ -258,12 +259,12 @@ class RaftHost {
       // An fsync returned: acknowledge and count what it covers. Before this
       // pass's messages are handled, while the log is still exactly what the last
       // persist() wrote: a conflict handled below may replace entries the sync
-      // covered (persist() then starts a new file and sync_done_ starts again).
+      // covered (persist() then starts a new file and the ledger starts again).
       if (sync_ready_.exchange(false)) {
         raft::Index done;
         {
           std::lock_guard<std::mutex> g(sync_mu_);
-          done = sync_done_;
+          done = ledger_.done();
         }
         node_->set_durable(done);
       }
@@ -383,31 +384,31 @@ class RaftHost {
 
   // durable_acks: syncs raft.log whenever the loop has written past the last
   // sync, on its own descriptor, and tells the loop how far the file is durable.
-  // sync_gen_ changes when the loop replaces the file (a rewrite, which it syncs
-  // itself); a sync of the old file then counts for nothing.
+  // The bookkeeping is raft::SyncLedger (raft/sync_ledger.h): when the loop
+  // replaces the file (a rewrite, which it syncs itself), a sync of the old file
+  // counts for nothing.
   void syncer() {
     int fd = -1;
     uint64_t fd_gen = 0;
     std::unique_lock<std::mutex> lk(sync_mu_);
     while (running_) {
-      sync_cv_.wait(lk, [&] { return !running_ || sync_want_ > sync_done_; });
+      sync_cv_.wait(lk, [&] { return !running_ || ledger_.pending(); });
       if (!running_) break;
-      const uint64_t gen = sync_gen_;
-      const raft::Index want = sync_want_;
+      const raft::SyncLedger::Ticket ticket = ledger_.begin();
       lk.unlock();
-      if (fd < 0 || fd_gen != gen) {
+      if (fd < 0 || fd_gen != ticket.gen) {
         if (fd >= 0) ::close(fd);
         fd = ::open(log_path().c_str(), O_WRONLY);
-        fd_gen = gen;
+        fd_gen = ticket.gen;
       }
       const bool ok = fd >= 0 && sync_fd(fd);
       lk.lock();
-      if (gen != sync_gen_) continue;  // the file was replaced meanwhile
-      if (!ok) {  // the kernel may have dropped the dirty pages: nothing after this can be trusted
+      const raft::SyncLedger::Result res = ledger_.finish(ticket, ok);
+      if (res == raft::SyncLedger::Result::Stale) continue;  // the file was replaced meanwhile
+      if (res == raft::SyncLedger::Result::Failed) {  // nothing after this can be trusted
         std::perror("fsync raft.log");
         std::abort();
       }
-      sync_done_ = std::max(sync_done_, want);
       lk.unlock();
       {
         std::lock_guard<std::mutex> g(mu_);
@@ -608,9 +609,8 @@ class RaftHost {
                      (persisted_entries_ == 0 || ps.log[persisted_entries_ - 1].term == persisted_last_term_);
     if (!prefix_ok) {  // conflict truncated our log, or it was compacted: rewrite it whole
       {
-        std::lock_guard<std::mutex> g(sync_mu_);  // a sync of the old file in flight no longer counts
-        ++sync_gen_;
-        sync_want_ = sync_done_ = 0;
+        std::lock_guard<std::mutex> g(sync_mu_);  // nothing known about the old file counts any more
+        ledger_.replaced();
       }
       if (log_file_) std::fclose(log_file_);
       log_file_ = nullptr;
@@ -629,11 +629,16 @@ class RaftHost {
     for (size_t i = persisted_entries_; i < ps.log.size(); ++i)
       raft::append_entry(log_file_, ps.log[i].term, ps.log[i].payload);
     if (ps.log.size() != persisted_entries_) {
-      std::fflush(log_file_);
+      // A write that failed must not be acknowledged: the fsync after it would
+      // succeed over a file that lacks the entries.
+      if (!raft::flush_ok(log_file_)) {
+        std::perror("append raft.log");
+        std::abort();
+      }
       if (cfg_.raft.durable_acks) {  // written; the syncer makes it durable
         {
           std::lock_guard<std::mutex> g(sync_mu_);
-          sync_want_ = ps.snapshot_index + ps.log.size();
+          ledger_.wrote(ps.snapshot_index + ps.log.size());
         }
         sync_cv_.notify_one();
       } else if (cfg_.fsync && !sync_fd(fileno(log_file_))) {
@@ -658,9 +663,7 @@ class RaftHost {
   std::thread syncer_;
   std::mutex sync_mu_;
   std::condition_variable sync_cv_;
-  uint64_t sync_gen_ = 1;        // which raft.log file; under sync_mu_
-  raft::Index sync_want_ = 0;    // last index written to it; under sync_mu_
-  raft::Index sync_done_ = 0;    // last index a returned fsync of it covers; under sync_mu_
+  raft::SyncLedger ledger_;  // which raft.log file, how far written, how far synced; under sync_mu_
   std::atomic<bool> sync_ready_{false};
   std::string fsync_delay_file_;  // EXCHANGE_TEST_FSYNC_DELAY_FILE
   std::atomic<bool> running_{false};

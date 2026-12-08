@@ -2,6 +2,7 @@
 // leave a torn last record; recovery must drop it AND cut it off the file, or the
 // next appends land behind garbage and are lost on the restart after that.
 #include "raft/raft_log.h"
+#include "raft/sync_ledger.h"
 
 #include <gtest/gtest.h>
 
@@ -172,6 +173,89 @@ TEST(RaftLog, ADurableReplaceSyncsTheDirectoryAndReportsFailure) {
   EXPECT_FALSE(raft::replace_file(path + ".absent", path, true));
   EXPECT_FALSE(raft::write_log("/no/such/directory/raft.log", 0, 0, tail, true));
   EXPECT_EQ(raft::read_log(path).entries.size(), 2u);  // a failed replace leaves the file alone
+}
+
+// A failed fwrite leaves only the stream's error flag: the flush after it has
+// nothing to write and succeeds. An append that was not checked this way was
+// acknowledged once the fsync returned (the verifier's finding on PR 53).
+TEST(RaftLog, AFailedWriteIsSeenByTheFlushCheck) {
+  auto path = tmp_log("raftlog_flush.bin");
+  append(path, 1, "a");
+  FILE* good = std::fopen(path.c_str(), "ab");
+  ASSERT_NE(good, nullptr);
+  raft::append_entry(good, 1, "b");
+  EXPECT_TRUE(raft::flush_ok(good));
+  EXPECT_TRUE(raft::sync_and_close(good, false));
+
+  FILE* bad = std::fopen(path.c_str(), "rb");  // every write to it fails
+  ASSERT_NE(bad, nullptr);
+  raft::append_entry(bad, 1, "c");
+  EXPECT_FALSE(raft::flush_ok(bad));
+  EXPECT_FALSE(raft::sync_and_close(bad, false));
+  EXPECT_EQ(raft::read_log(path).entries.size(), 2u);
+}
+
+// -- raft::SyncLedger: the host's bookkeeping for fsync on another thread ------
+
+TEST(SyncLedger, ASyncCountsForWhatWasWrittenWhenItBegan) {
+  raft::SyncLedger l;
+  EXPECT_FALSE(l.pending());
+  l.wrote(10);
+  EXPECT_TRUE(l.pending());
+  const auto t = l.begin();
+  l.wrote(15);  // appended while the fsync runs: not covered by it
+  EXPECT_EQ(l.finish(t, true), raft::SyncLedger::Result::Counted);
+  EXPECT_EQ(l.done(), 10u);
+  EXPECT_TRUE(l.pending());
+  EXPECT_EQ(l.finish(l.begin(), true), raft::SyncLedger::Result::Counted);
+  EXPECT_EQ(l.done(), 15u);
+  EXPECT_FALSE(l.pending());
+}
+
+TEST(SyncLedger, AnEarlierSyncThatReturnsLaterTakesNothingBack) {
+  raft::SyncLedger l;
+  l.wrote(10);
+  const auto first = l.begin();
+  l.wrote(20);
+  const auto second = l.begin();
+  EXPECT_EQ(l.finish(second, true), raft::SyncLedger::Result::Counted);
+  EXPECT_EQ(l.finish(first, true), raft::SyncLedger::Result::Counted);
+  EXPECT_EQ(l.done(), 20u);
+}
+
+// The log is truncated to 50 and rewritten, then grows to 60. A mark of 100
+// from the old file would report 51..60 durable with no sync behind them.
+TEST(SyncLedger, AReplacedFileForgetsWhatWasSyncedOfTheOldOne) {
+  raft::SyncLedger l;
+  l.wrote(100);
+  ASSERT_EQ(l.finish(l.begin(), true), raft::SyncLedger::Result::Counted);
+  ASSERT_EQ(l.done(), 100u);
+  const auto old_gen = l.gen();
+  l.replaced();
+  EXPECT_NE(l.gen(), old_gen);
+  EXPECT_EQ(l.done(), 0u);
+  EXPECT_FALSE(l.pending());  // the loop synced the new file itself
+  l.wrote(60);
+  EXPECT_EQ(l.done(), 0u);
+  EXPECT_TRUE(l.pending());
+  EXPECT_EQ(l.finish(l.begin(), true), raft::SyncLedger::Result::Counted);
+  EXPECT_EQ(l.done(), 60u);
+}
+
+// An fsync of the old file that returns after the replace says nothing about
+// the new one, whether it succeeded or failed.
+TEST(SyncLedger, ASyncOfAReplacedFileCountsForNothing) {
+  raft::SyncLedger l;
+  l.wrote(100);
+  const auto old_file = l.begin();
+  l.replaced();
+  l.wrote(60);
+  EXPECT_EQ(l.finish(old_file, true), raft::SyncLedger::Result::Stale);
+  EXPECT_EQ(l.done(), 0u);
+  EXPECT_EQ(l.finish(old_file, false), raft::SyncLedger::Result::Stale);
+  const auto current = l.begin();
+  EXPECT_EQ(l.finish(current, false), raft::SyncLedger::Result::Failed);
+  EXPECT_EQ(l.done(), 0u);  // a failed sync covers nothing
 }
 
 TEST(RaftLog, Crc32cKnownAnswer) {

@@ -228,6 +228,160 @@ TEST(RaftDurable, AWholeClusterPowerLossKeepsWhatWasApplied) {
   }
 }
 
+// -- durable_acks: what one follower may acknowledge, message by message --------
+//
+// The chaos passes do not reach these histories (the verifier's seven mutants of
+// the rules below all survived them, run 48081754934), so each is scripted: one
+// real Node, and AppendEntries written by hand as a leader would send them.
+
+raft::Message append_from(raft::NodeId leader, raft::Term term, raft::Index prev, raft::Term prev_term,
+                          std::vector<raft::Entry> entries) {
+  raft::Message m;
+  m.type = raft::MsgType::AppendEntries;
+  m.from = leader;
+  m.to = 0;
+  m.term = term;
+  m.prev_log_index = prev;
+  m.prev_log_term = prev_term;
+  m.entries = std::move(entries);
+  return m;
+}
+
+std::vector<raft::Entry> entries_of(raft::Term term, raft::Index first, raft::Index last) {
+  std::vector<raft::Entry> v;
+  for (raft::Index i = first; i <= last; ++i) v.push_back({term, i, "t" + std::to_string(term)});
+  return v;
+}
+
+// The node's answers to AppendEntries (and to InstallSnapshot, which is answered
+// the same way) since the last call.
+std::vector<raft::Message> acks(raft::Node& n) {
+  std::vector<raft::Message> v;
+  for (raft::Message& m : n.take_outbound())
+    if (m.type == raft::MsgType::AppendEntriesResp) v.push_back(std::move(m));
+  return v;
+}
+
+raft::Node durable_follower() {
+  raft::Config cfg;
+  cfg.durable_acks = true;
+  return raft::Node(0, {0, 1, 2}, cfg, 7);
+}
+
+// What an earlier leader confirmed says nothing about the next leader's log. The
+// follower holds 1..5 of term 1, all on disk and all acknowledged to node 1. Node
+// 2 wins term 2 with a log that shares only 1..3, and its first AppendEntries
+// carries 2..3: nothing conflicts, so nothing is truncated, and 4..5 are still
+// the old leader's.
+TEST(RaftDurable, AFollowerAcknowledgesANewLeaderOnlyWhatThatLeaderSent) {
+  raft::Node f = durable_follower();
+  f.handle(append_from(1, 1, 0, 0, entries_of(1, 1, 5)));
+  f.set_durable(5);
+  auto first = acks(f);
+  ASSERT_FALSE(first.empty());
+  EXPECT_EQ(first.back().match_index, 5u);
+
+  f.handle(append_from(2, 2, 1, 1, entries_of(1, 2, 3)));
+  auto a = acks(f);
+  ASSERT_EQ(a.size(), 1u);
+  EXPECT_TRUE(a[0].ok);
+  EXPECT_EQ(a[0].to, 2u);
+  EXPECT_EQ(a[0].match_index, 3u);  // not 5
+  EXPECT_EQ(a[0].hint_index, 3u);
+  EXPECT_EQ(f.last_log_index(), 5u);  // the stale tail is still there, unconfirmed
+}
+
+// An fsync that returns after the term changed acknowledges nothing: the entries
+// it covers were confirmed by the old leader, and the new one has so far only
+// been refused.
+TEST(RaftDurable, AnFsyncThatReturnsUnderANewLeaderAcknowledgesNothingOfTheOldOnes) {
+  raft::Node f = durable_follower();
+  f.handle(append_from(1, 1, 0, 0, entries_of(1, 1, 5)));
+  f.set_durable(2);
+  auto first = acks(f);
+  ASSERT_FALSE(first.empty());
+  EXPECT_EQ(first.back().match_index, 2u);
+
+  f.handle(append_from(2, 2, 9, 2, {}));  // the new leader is further on: refused
+  auto refused = acks(f);
+  ASSERT_EQ(refused.size(), 1u);
+  EXPECT_FALSE(refused[0].ok);
+  EXPECT_EQ(f.term(), 2u);
+
+  f.set_durable(5);  // the sync started in term 1 returns
+  EXPECT_EQ(f.durable_index(), 5u);
+  EXPECT_TRUE(acks(f).empty());
+}
+
+// The entries kept after an installed snapshot agree with the leader at the
+// snapshot's last entry and nowhere else. The follower holds 1..10 of term 1,
+// four of them on disk; node 2 of term 2 installs a snapshot at 5. When the old
+// sync returns, 6..10 are on disk and still not this leader's.
+TEST(RaftDurable, AfterAnInstalledSnapshotOnlyTheSnapshotIsAcknowledged) {
+  raft::Node f = durable_follower();
+  f.handle(append_from(1, 1, 0, 0, entries_of(1, 1, 10)));
+  f.set_durable(4);
+  (void)acks(f);
+
+  raft::Message snap;
+  snap.type = raft::MsgType::InstallSnapshot;
+  snap.from = 2;
+  snap.to = 0;
+  snap.term = 2;
+  snap.prev_log_index = 5;
+  snap.prev_log_term = 1;
+  snap.snapshot = "image of 1..5";
+  snap.leader_commit = 5;
+  f.handle(snap);
+  auto a = acks(f);
+  ASSERT_EQ(a.size(), 1u);
+  EXPECT_TRUE(a[0].ok);
+  EXPECT_EQ(a[0].match_index, 5u);
+  EXPECT_EQ(f.last_log_index(), 10u);  // the tail is kept
+
+  f.set_durable(10);
+  for (const raft::Message& m : acks(f)) EXPECT_LE(m.match_index, 5u) << "acknowledged the unchecked tail";
+}
+
+// A truncation takes the durable index back with it: what the disk holds past
+// the conflict is the old entry, and the new one in its place is not synced yet.
+TEST(RaftDurable, ATruncationTakesTheDurableIndexBackWithIt) {
+  raft::Node f = durable_follower();
+  f.handle(append_from(1, 1, 0, 0, entries_of(1, 1, 5)));
+  f.set_durable(5);
+  (void)acks(f);
+
+  f.handle(append_from(2, 2, 2, 1, entries_of(2, 3, 3)));  // 3 of term 2 replaces 3..5 of term 1
+  EXPECT_EQ(f.last_log_index(), 3u);
+  EXPECT_EQ(f.durable_index(), 2u);
+  auto a = acks(f);
+  ASSERT_EQ(a.size(), 1u);
+  EXPECT_EQ(a[0].match_index, 2u);  // the new 3 is held (hint) and not yet on disk
+  EXPECT_EQ(a[0].hint_index, 3u);
+
+  f.set_durable(3);
+  auto b = acks(f);
+  ASSERT_EQ(b.size(), 1u);
+  EXPECT_EQ(b[0].match_index, 3u);
+}
+
+// What a node restores came from its disk, so it counts as durable at once: a
+// restarted follower acknowledges a leader's check of its log without waiting
+// for a sync it has no reason to start.
+TEST(RaftDurable, ARestoredLogIsDurable) {
+  raft::Node f = durable_follower();
+  raft::PersistentState ps;
+  ps.current_term = 1;
+  ps.log = entries_of(1, 1, 5);
+  f.restore(ps);
+  EXPECT_EQ(f.durable_index(), 5u);
+  f.handle(append_from(1, 1, 5, 1, {}));
+  auto a = acks(f);
+  ASSERT_EQ(a.size(), 1u);
+  EXPECT_TRUE(a[0].ok);
+  EXPECT_EQ(a[0].match_index, 5u);
+}
+
 // Random chaos: crashes, restarts, partitions, loss. Safety must hold at
 // every tick; after the chaos stops the cluster must converge.
 // Run twice: plain logs, and with every node compacting its log into a snapshot

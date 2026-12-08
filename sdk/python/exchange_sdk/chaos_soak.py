@@ -192,7 +192,10 @@ def counter_delta(
 ) -> list[int | None]:
     """Per replica, how much a since-start counter grew between two Info samples. A
     replica that restarted in between starts again from 0, so its new value is the
-    growth; None where either sample is missing."""
+    growth; None where either sample is missing. A replica that restarted and then
+    counted past its old value cannot be told from one that never restarted, and its
+    growth comes out too small by the old value: Info carries nothing that marks a
+    restart. The quiet periods this is used for inject none."""
     out: list[int | None] = []
     for b, a in zip(before, after, strict=True):
         if b is None or a is None:
@@ -756,10 +759,12 @@ def ab_summary(segs: list[dict]) -> dict:
     availability, the elections nobody injected, and what an fsync cost on that
     runner's disk meanwhile; then the totals per mode and on how many runners async
     had fewer of those elections. Runners differ far more than the modes can, so only
-    the two halves of one runner are compared."""
+    the two halves of one runner are compared. A half that ran without fsync is
+    neither mode: its runner is left out and listed."""
 
     def mode(d: dict) -> str:
-        return "async" if d["config"]["fsync"] == "async" else "sync"
+        f = d["config"]["fsync"]  # True: on the loop; "async": off it; False: no fsync at all
+        return "async" if f == "async" else "sync" if f is True else "none"
 
     def row(d: dict) -> dict:
         av, q = d["availability"], d.get("quiet") or {}
@@ -806,6 +811,7 @@ def ab_summary(segs: list[dict]) -> dict:
     return {
         "runners": len(pairs),
         "unpaired_segments": sorted(set(runners) - set(pairs)),
+        "segments_with_a_half_without_fsync": sorted(k for k, v in runners.items() if "none" in v),
         "sync": total("sync"),
         "async": total("async"),
         "quiet_elections_by_runner": {

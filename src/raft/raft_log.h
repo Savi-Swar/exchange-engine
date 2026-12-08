@@ -128,8 +128,13 @@ inline std::string base_payload(Index base_index, Term base_term) {
   return p;
 }
 
+// Everything written to `f` so far reached the kernel. A failed fwrite leaves
+// only the stream's error flag behind, and a later fflush with nothing left to
+// write succeeds, so both are checked.
+inline bool flush_ok(FILE* f) { return std::fflush(f) == 0 && std::ferror(f) == 0; }
+
 inline bool sync_and_close(FILE* f, bool fsync_it) {
-  bool ok = std::fflush(f) == 0;
+  bool ok = flush_ok(f);
   if (fsync_it) ok = ::fsync(fileno(f)) == 0 && ok;
   return std::fclose(f) == 0 && ok;
 }

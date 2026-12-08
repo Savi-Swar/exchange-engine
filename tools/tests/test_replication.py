@@ -983,7 +983,18 @@ def log_base(d: Path) -> tuple[int, int]:
     return struct.unpack("<QQ", p.read_bytes()[:16]) if p.is_file() else (0, 0)
 
 
-def test_snapshots_compact_install_and_restore(tmp_path):
+# The snapshot tests run with the log fsynced by another thread too
+# (--raft-fsync-async): a compaction and an installed image both replace
+# raft.log, which is where the host has to forget what it knew about syncs of the
+# old file (raft::SyncLedger). Nothing here cuts the power, so these show that the
+# path runs and converges, not that it is durable.
+FSYNC_MODES = pytest.mark.parametrize(
+    "fsync", [[], ["--raft-fsync-async"]], ids=["no-fsync", "fsync-off-loop"]
+)
+
+
+@FSYNC_MODES
+def test_snapshots_compact_install_and_restore(tmp_path, fsync):
     """--snapshot-every 40: every replica compacts its Raft log into a state image.
     A follower that is down while the leader compacts past it gets the image
     (InstallSnapshot), restores the books from it, and from then on applies the
@@ -991,7 +1002,7 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     matches the leader's logs at that offset. A full restart then restores every
     replica from its own image and replays only the entries after it, keeping the
     log files byte for byte."""
-    c = Cluster(tmp_path, extra=["--snapshot-every", "40", "--keep-history"])
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40", "--keep-history", *fsync])
     for i in range(3):
         c.start(i)
     try:
@@ -1078,11 +1089,12 @@ def test_snapshots_compact_install_and_restore(tmp_path):
     assert c.logs("events.bin") == events, c.explain()
 
 
-def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path):
+@FSYNC_MODES
+def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fsync):
     """Without --keep-history a follower that installs the leader's image keeps
     only the segment after it, so disk stays bounded the way memory does; that
     segment still matches the full-history replicas at its base."""
-    c = Cluster(tmp_path, extra=["--snapshot-every", "40"])
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40", *fsync])
     for i in range(3):
         c.start(i)
     try:

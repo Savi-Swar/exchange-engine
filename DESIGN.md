@@ -640,13 +640,30 @@ replica, so feeds can be read from followers.
   loop as before. Each of those is a temporary file renamed into place, and
   with fsync on the directory is synced after the rename (it was not before
   2026-12-08, so a power loss could have brought back the old file, or an
-  un-made vote). A failed write or fsync of any of them aborts the replica.
+  un-made vote). A failed write or fsync of any of them aborts the replica,
+  and so does a failed append: the stream's error flag is checked after the
+  flush (`raft::flush_ok`), because a failed `fwrite` followed by a flush with
+  nothing left to write looks like success, and the fsync after it would then
+  be acknowledged over a file that lacks the entries (unchecked before
+  2026-12-08). The second thread's bookkeeping is `raft::SyncLedger`
+  (`raft/sync_ledger.h`): which file the log is, how far it is written, how
+  far a returned fsync covers. When the loop replaces the file it starts a new
+  generation and forgets both marks, and an fsync that began on the old file
+  counts for nothing. Those two rules have unit tests; that the host calls
+  them at the right moments does not: the snapshot tests of
+  `test_replication.py` run with `--raft-fsync-async` and show that a replaced
+  file converges, and no test can show that a missed call lost an entry, since
+  that takes a power cut.
   No test cuts the power: the simulator models a power loss, and the real
   replicas have only been stopped with SIGKILL, which loses nothing the
   kernel already holds. On macOS `fsync` does not flush the
   drive's cache (`F_FULLFSYNC` is not used), so the power-loss claim is for
   Linux. `RaftDurable.*` and the chaos simulator with lagging disks
-  cover the rule; `test_replication.py` slows one replica's fsync while the
+  cover the rule. The chaos passes do not reach every history the rule exists
+  for (seven mutants of it survived them), so what a follower may acknowledge
+  after a change of leader, after an installed snapshot, after a truncation
+  and after a restart is also scripted message by message. The simulator
+  keeps its own model of the host's syncs and does not share the host's code; `test_replication.py` slows one replica's fsync while the
   group runs (`EXCHANGE_TEST_FSYNC_DELAY_FILE`). A crash mid-append leaves a torn last record; recovery
   (`src/raft/raft_log.h`) drops it and truncates the file to the last complete
   record before appending again. The first version dropped it without

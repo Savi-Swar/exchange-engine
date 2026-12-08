@@ -383,9 +383,12 @@ def test_an_ab_compares_the_two_halves_of_each_runner_only():
             _half(1, "async", 0, 0),
             _half(1, True, 0, 0),  # a quiet runner: no difference to see
             _half(2, True, 5, 100),  # only one half arrived: left out
+            _half(3, False, 7, 50),  # a half without fsync is not the sync mode
+            _half(3, "async", 0, 0),
         ]
     )
-    assert m["runners"] == 2 and m["unpaired_segments"] == [2]
+    assert m["runners"] == 2 and m["unpaired_segments"] == [2, 3]
+    assert m["segments_with_a_half_without_fsync"] == [3]
     assert m["sync"]["windows"] == m["async"]["windows"] == 3600
     assert m["sync"]["windows_down"] == 9 and m["async"]["windows_down"] == 0
     assert m["sync"]["availability"] == 0.9975 and m["async"]["availability"] == 1.0
