@@ -1502,25 +1502,25 @@
    "path": "repeats"
   },
   {
-   "context": "at offered rates of 10, 100, 300 and 1,000 orders/s",
+   "context": "at 10 orders/s, 100 orders/s, 300 orders/s and 1,000 orders/s",
    "number": "10",
    "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
    "path": "offered_rates.0"
   },
   {
-   "context": "at offered rates of 10, 100, 300 and 1,000 orders/s",
+   "context": "at 10 orders/s, 100 orders/s, 300 orders/s and 1,000 orders/s",
    "number": "100",
    "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
    "path": "offered_rates.1"
   },
   {
-   "context": "at offered rates of 10, 100, 300 and 1,000 orders/s",
+   "context": "at 10 orders/s, 100 orders/s, 300 orders/s and 1,000 orders/s",
    "number": "300",
    "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
    "path": "offered_rates.2"
   },
   {
-   "context": "at offered rates of 10, 100, 300 and 1,000 orders/s",
+   "context": "at 10 orders/s, 100 orders/s, 300 orders/s and 1,000 orders/s",
    "number": "1,000",
    "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
    "path": "offered_rates.3"

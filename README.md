@@ -349,7 +349,8 @@ at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber proce
 Result: `bench/results/mdfanout-gha-48081522418-20261208T142911Z.json`.
 
 Before and after one change on one runner, base and change alternating, 3 repeats each,
-at offered rates of 10, 100, 300 and 1,000 orders/s. The change is `MdLog`
+at 10 orders/s, 100 orders/s, 300 orders/s
+and 1,000 orders/s. The change is `MdLog`
 (`src/exchange/md_log.h`): the engine appends each message's updates once to a shared
 log instead of once per subscriber, and a stream that wakes late writes everything it
 missed as one batch. No offered rate meets the target at 1,000 subscribers with either
