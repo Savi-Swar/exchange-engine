@@ -11,6 +11,7 @@ add_executable(exchange_tests
   state_image_test.cpp
   market_data_test.cpp
   md_udp_test.cpp
+  md_log_test.cpp
   fix_test.cpp
   auction_test.cpp
   bot_core_test.cpp
