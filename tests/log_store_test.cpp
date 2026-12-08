@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "raft/file_log_store.h"
+#include "raft/raft.h"
 #include "raft/raft_log.h"
 
 namespace {
@@ -372,11 +373,22 @@ TEST(FileLogStore, ALogWithAnotherTermAtTheSnapshotIndexIsDroppedForTheSnapshot)
   EXPECT_TRUE(rewritten.entries.empty());
 }
 
-// The same state made by the store itself: a follower's log of term 1, then a
-// leader's snapshot of term 2 at index 5 saved, and the process stops before
-// replace_log. The next load starts from the snapshot alone.
-TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteLoads) {
-  const auto o = in_fresh_dir("logstore_install_stop");
+// A node restored from what load() returned: its commit index and last applied
+// start at the snapshot's index, never below it.
+void expect_restores_at_the_snapshot(const raft::PersistentState& ps) {
+  raft::Node n(1, {0, 2}, raft::Config{}, 7);
+  n.restore(ps);
+  EXPECT_EQ(n.commit_index(), ps.snapshot_index);
+  EXPECT_EQ(n.last_applied(), ps.snapshot_index);
+}
+
+// The crash window of an installed snapshot, made by the store itself: a
+// follower's log of term 1 to index 8, then a leader's snapshot at index 5
+// saved, and the process stops before replace_log. Raft's InstallSnapshot rule
+// decides what the next load keeps: the entries after the snapshot when the log
+// has the snapshot's term at its index, nothing when that term differs.
+TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteDropsADivergedLog) {
+  const auto o = in_fresh_dir("logstore_install_stop_diverged");
   {
     raft::FileLogStore s(o);
     (void)s.load();
@@ -388,9 +400,29 @@ TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteLoads) {
   EXPECT_EQ(ps.snapshot_index, 5u);
   EXPECT_EQ(ps.snapshot_term, 2u);
   EXPECT_TRUE(ps.log.empty());
+  expect_restores_at_the_snapshot(ps);
   s.append(entries(2, 6, 7), 0, 7);  // the store goes on from the snapshot
   raft::FileLogStore again(o);
   expect_log(again.load().log, 6, 7, [](raft::Index) { return 2u; });
+}
+
+TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteKeepsAMatchingSuffix) {
+  const auto o = in_fresh_dir("logstore_install_stop_matching");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.append(entries(1, 1, 8), 0, 8);
+    s.save_snapshot(5, 1, "leader image at 5");
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 5u);
+  EXPECT_EQ(ps.snapshot_term, 1u);
+  expect_log(ps.log, 6, 8, [](raft::Index) { return 1u; });
+  expect_restores_at_the_snapshot(ps);
+  const raft::LoadedLog rewritten = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(rewritten.base_index, 5u);  // the covered entries are gone from the file too
+  EXPECT_EQ(rewritten.entries.size(), 3u);
 }
 
 // The same files with the snapshot's own term at that index keep the entries
