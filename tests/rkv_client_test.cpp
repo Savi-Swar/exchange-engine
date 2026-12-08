@@ -258,7 +258,7 @@ TEST(RkvClient, ConnectionErrorMovesToTheNextReplica) {
   FakeServer b([&](const Message& m) { return reply(m, rkv::Ok{}); });
   std::deque<std::chrono::milliseconds> backoffs;
   rkv::Client c(opts({dead_addr(), b.addr()}, &backoffs));
-  ASSERT_TRUE(c.get(kKey, in(2s)).ok());
+  ASSERT_TRUE(c.put(kKey, kVal, in(2s)).ok());
   EXPECT_EQ(backoffs, (std::deque<std::chrono::milliseconds>{10ms}));
 }
 
@@ -403,7 +403,7 @@ TEST(RkvClient, HelloChecksTheClusterId) {
   }
   {
     rkv::Client c(opts({ours.addr()}));  // cluster 0: no Hello
-    ASSERT_TRUE(c.get(kKey, in(2s)).ok());
+    ASSERT_TRUE(c.put(kKey, kVal, in(2s)).ok());
     EXPECT_TRUE(std::holds_alternative<rkv::Request>(ours.received().back()));
   }
 }
