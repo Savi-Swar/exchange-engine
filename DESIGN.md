@@ -664,16 +664,29 @@ replica, so feeds can be read from followers.
   the file `persist()` used to return early and the replica went on
   acknowledging entries it had not written (both fixed 2026-12-08, after the
   first version of this mode). Neither class
-  touches a file or gRPC (the host passes the fsync in as a hook), so both
+  touches a file or gRPC (the fsync is passed in as a hook), so both
   have unit tests in the plain build, and CI runs the loop and the syncer
   against each other under ThreadSanitizer. The gRPC host is not built under
   ThreadSanitizer: the uninstrumented gRPC library produced thousands of
-  reports in generated protobuf code and nothing readable. What stays
-  untested is that the host calls `replaced()` when it rewrites the log: the
-  snapshot tests of `test_replication.py` run with `--raft-fsync-async` and
-  show that a replaced file converges, but a mutant that drops the call passes
-  them (verify-mutants run 48088962395), and no test can show that the missed
-  call loses an entry, since that takes a power cut.
+  reports in generated protobuf code and nothing readable.
+  The files themselves sit behind `raft::LogStore` (`raft/log_store.h`):
+  `RaftHost::persist()` works out what changed since its last pass (term or
+  vote, a new snapshot, a log that no longer continues what is stored, new
+  entries) and calls one method for each, and `raft::FileLogStore`
+  (`raft/file_log_store.h`) is the three files, the syncer and every abort
+  above. The split exists so that a replica can keep the same state somewhere
+  else (an rkv cluster, storage-engine's replicated key-value server) and so
+  that the store has tests without
+  gRPC: `tests/log_store_test.cpp` checks that what was handed to one store is
+  what the next one loads (meta, a replaced log, a snapshot with its tail, a
+  crash between the snapshot and the log), and, with the fsync replaced by one
+  that waits, that an fsync of the old file returning after `replace_log()`
+  leaves the durable index at what a sync of the new file covered. Before the
+  split that last rule had no test: a host that did not tell the syncer about
+  a rewrite passed every replication test (verify-mutants runs 48088962395 and
+  48090688944). Those tests still cannot show an entry lost to the missed
+  call, since that takes a power cut; the unit test shows the wrong durable
+  index that would cause it.
   No test cuts the power: the simulator models a power loss, and the real
   replicas have only been stopped with SIGKILL, which loses nothing the
   kernel already holds. On macOS `fsync` does not flush the
