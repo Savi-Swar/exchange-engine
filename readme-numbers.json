@@ -1494,6 +1494,246 @@
    "number": "0",
    "file": "bench/results/zoneloss-kind-48079425233.json",
    "path": "final_infos.1.commit_index"
+  },
+  {
+   "context": "base and change alternating, 3 repeats each",
+   "number": "3",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "repeats"
+  },
+  {
+   "context": "at offered rates of 10, 100, 300 and 1,000 orders/s",
+   "number": "10",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "offered_rates.0"
+  },
+  {
+   "context": "at offered rates of 10, 100, 300 and 1,000 orders/s",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "at offered rates of 10, 100, 300 and 1,000 orders/s",
+   "number": "300",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "offered_rates.2"
+  },
+  {
+   "context": "at offered rates of 10, 100, 300 and 1,000 orders/s",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "offered_rates.3"
+  },
+  {
+   "context": "No offered rate meets the target at 1,000 subscribers with either server",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.22.subscribers"
+  },
+  {
+   "context": "At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 19.9 to 21.0 ms",
+   "number": "10",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.4.offered_rate"
+  },
+  {
+   "context": "At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 19.9 to 21.0 ms",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.4.subscribers"
+  },
+  {
+   "context": "At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 19.9 to 21.0 ms",
+   "number": "19.9",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.4.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 19.9 to 21.0 ms",
+   "number": "21.0",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.4.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "before and 14.2 to 14.7 ms after",
+   "number": "14.2",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.5.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "before and 14.2 to 14.7 ms after",
+   "number": "14.7",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.5.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "one update written to 1,000 streams on this runner",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.5.subscribers"
+  },
+  {
+   "context": "At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s",
+   "number": "300",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.16.offered_rate"
+  },
+  {
+   "context": "At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.16.subscribers"
+  },
+  {
+   "context": "At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s",
+   "number": "30",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.16.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s",
+   "number": "77",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.16.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "to 2.3 to 3.1 s with every update delivered",
+   "number": "2.3",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.17.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "to 2.3 to 3.1 s with every update delivered",
+   "number": "3.1",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.17.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "at 1,000 orders/s it fell from 43 to 133 s with 2,362 streams dropped",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.22.offered_rate"
+  },
+  {
+   "context": "at 1,000 orders/s it fell from 43 to 133 s with 2,362 streams dropped",
+   "number": "43",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.22.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "at 1,000 orders/s it fell from 43 to 133 s with 2,362 streams dropped",
+   "number": "133",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.22.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "at 1,000 orders/s it fell from 43 to 133 s with 2,362 streams dropped",
+   "number": "2,362",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.22.dropped_subscribers"
+  },
+  {
+   "context": "to 14.5 to 15.0 s with none dropped",
+   "number": "14.5",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.23.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "to 14.5 to 15.0 s with none dropped",
+   "number": "15.0",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.23.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "At 100 subscribers the change meets the target at 100 and 300 orders/s",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.9.subscribers"
+  },
+  {
+   "context": "At 100 subscribers the change meets the target at 100 and 300 orders/s",
+   "number": "300",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.15.offered_rate"
+  },
+  {
+   "context": "(p99 1.8 to 1.9 and 1.7 to 1.8 ms)",
+   "number": "1.8",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.9.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "(p99 1.8 to 1.9 and 1.7 to 1.8 ms)",
+   "number": "1.9",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.9.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "(p99 1.8 to 1.9 and 1.7 to 1.8 ms)",
+   "number": "1.7",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.15.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "and the base only at 300 orders/s, one histogram bucket under it",
+   "number": "300",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.14.offered_rate"
+  },
+  {
+   "context": "and neither meets it at 10 orders/s (p99 2.4 to 2.9 ms)",
+   "number": "10",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.2.offered_rate"
+  },
+  {
+   "context": "and neither meets it at 10 orders/s (p99 2.4 to 2.9 ms)",
+   "number": "2.4",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.3.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "and neither meets it at 10 orders/s (p99 2.4 to 2.9 ms)",
+   "number": "2.9",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.2.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "With 1 subscriber both meet it at every rate (p99 at most 0.6 ms)",
+   "number": "1",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.0.subscribers"
+  },
+  {
+   "context": "With 1 subscriber both meet it at every rate (p99 at most 0.6 ms)",
+   "number": "0.6",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.1.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "the sender keeps the offered 1,000 orders/s",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
+   "path": "summary.18.offered_rate"
   }
  ],
  "literal": [
@@ -2021,6 +2261,11 @@
    "context": "deleted the leader 5.6 to 5.9 s",
    "number": "5.9",
    "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s"
+  },
+  {
+   "context": "still undelivered 1 s after the last order",
+   "number": "1",
+   "reason": "md_fanout's fixed drain: it waits 1 s after its last order, then cancels every stream (src/server/md_fanout_main.cpp)"
   }
  ],
  "site_literal": [

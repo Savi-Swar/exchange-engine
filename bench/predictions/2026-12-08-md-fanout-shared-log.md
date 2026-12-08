@@ -132,3 +132,55 @@ should show only where the runner is overloaded (100 orders/s and up at 1,000
 subscribers): fewer drops, lower p99. At 10 orders/s the two should be within
 noise. Falsified if any 1,000-subscriber row meets 2 ms, or if the change is
 worse than base in any overloaded row.
+
+## Outcome (written after `fanout-ab` run 48103898727; everything above is unchanged)
+
+Base `ba956a7`, change `57254fb`, one 4-vCPU runner, 3 repeats per row, base and
+change back to back in every cell. Result:
+`bench/results/mdfanout-gha-48103898727-20261208T161833Z.json`.
+
+Original prediction (before any run):
+
+- 100 subscribers at 1,000 orders/s under 1 ms: **refuted** (base p99 11.8 to 12.9 s,
+  change 7.5 s; the order sender's backlog, already refuted by the baseline).
+- 1,000 subscribers at 1,000 orders/s, base far above 2 ms: **held** (43 to 133 s,
+  2,362 streams dropped).
+- Change: order round trip p99 below 1 ms at 1,000 subscribers: **refuted** (11.5 to
+  13.1 ms at 1,000 orders/s, 14.2 to 15.2 ms at 10). Removing the per-subscriber
+  copies under the engine lock was not enough: the Submit response still waits behind
+  the 1,000 stream wake-ups and writes on 4 vCPU (inferred from the round trip
+  tracking the fan-out p99, not measured per step).
+- Change p99 at least 2x lower than base at 1,000 subscribers: **held** at 100, 300
+  and 1,000 orders/s (base's best repeat over change's worst: 3.8x, 9.7x and 2.9x); at
+  10 orders/s it is 1.4x (19.9 to 21.0 ms vs 14.2 to 14.7 ms).
+- Under 2 ms not expected on a saturated runner: **held**.
+
+Addendum (after the baseline):
+
+- 1,000 subscribers, change drops at most a third of base's streams: **held** (0 vs
+  2,362 at 1,000 orders/s).
+- 100 subscribers at 1,000 orders/s, change lower but still seconds: **held** (7.5 s vs
+  11.8 to 12.9 s).
+- 1-subscriber control, round trip p50 well under 1 ms and p99 under 2 ms: **held**
+  (p50 0.16 to 0.44 ms, p99 at most 0.56 ms; the sender keeps every offered rate).
+
+Rate ladder:
+
+| subscribers | orders/s | predicted | measured p99 base / change | verdict |
+|---:|---:|---|---|---|
+| 1 | all | meets, under 1 ms | at most 0.59 / 0.62 ms | held |
+| 100 | 10 | 0.5 to 2 ms, likely meets | 2.6 to 2.9 / 2.4 ms, neither meets | refuted |
+| 100 | 100 | 1 to 3 ms, borderline | 2.1 / 1.8 to 1.9 ms (change meets) | held |
+| 100 | 300 | 2 to 20 / 2 to 10 ms, neither meets | 1.97 / 1.7 to 1.8 ms, both meet | refuted |
+| 100 | 1,000 | seconds / lower | 11.8 to 12.9 s / 7.5 s | held |
+| 1,000 | 10 | 5 to 20 ms, within ~2 ms of each other | 19.9 to 21.0 / 14.2 to 14.7 ms | miss held; "within noise" refuted |
+| 1,000 | 100 | seconds, may drop / 10 ms to 1 s | 2.8 to 12.3 s, no drops / 143 to 738 ms | held |
+| 1,000 | 300 | seconds, dropped / 100 ms to seconds | 30 to 77 s, 0 dropped but incomplete / 2.3 to 3.1 s | base "dropped" refuted (updates undelivered, not dropped); change held |
+| 1,000 | 1,000 | measured / lower, still seconds | 43 to 133 s / 14.5 to 15.0 s | held |
+
+Headline, no offered rate meets the target at 1,000 subscribers with either server:
+**held**. "The change matters only where the runner is overloaded": **refuted** at 10
+orders/s, where its p99 is lower in every repeat (its p50 is about 1 ms higher). Not
+falsified: the change is better than base in every overloaded row. Low rates at 100
+subscribers were slower than predicted and slower than 100 to 300 orders/s (round
+trip p50 2.0 ms at 10/s vs 1.5 ms at 300/s); idle-wake cost is a guess, not measured.

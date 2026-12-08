@@ -348,6 +348,24 @@ backlog, not fan-out alone. The runner was saturated: in every repeat
 at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7).
 Result: `bench/results/mdfanout-gha-48081522418-20261208T142911Z.json`.
 
+Before and after one change on one runner, base and change alternating, 3 repeats each,
+at offered rates of 10, 100, 300 and 1,000 orders/s. The change is `MdLog`
+(`src/exchange/md_log.h`): the engine appends each message's updates once to a shared
+log instead of once per subscriber, and a stream that wakes late writes everything it
+missed as one batch. No offered rate meets the target at 1,000 subscribers with either
+server. At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 19.9 to 21.0 ms
+before and 14.2 to 14.7 ms after: one update written to 1,000 streams on this runner
+already takes longer than the target. Where the runner is overloaded the change keeps every
+update flowing. At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s, with updates
+still undelivered 1 s after the last order, to 2.3 to 3.1 s with every update delivered;
+at 1,000 orders/s it fell from 43 to 133 s with 2,362 streams dropped to 14.5 to 15.0 s
+with none dropped. At 100 subscribers the change meets the target at 100 and 300 orders/s
+(p99 1.8 to 1.9 and 1.7 to 1.8 ms) and the base only at 300 orders/s, one histogram bucket
+under it, and neither meets it at 10 orders/s (p99 2.4 to 2.9 ms). With 1 subscriber both
+meet it at every rate (p99 at most 0.6 ms) and the sender keeps the offered 1,000 orders/s,
+so its backlog in the rows above comes from the fan-out load on the shared runner.
+Result: `bench/results/mdfanout-gha-48103898727-20261208T161833Z.json`.
+
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
 ```bash
