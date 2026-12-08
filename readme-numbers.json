@@ -1224,6 +1224,136 @@
    "number": "3,000",
    "file": "bench/results/soaks-kills1000-47753044131.json",
    "path": "kills_traced"
+  },
+  {
+   "context": "On one 4-vCPU GitHub Actions runner",
+   "number": "4",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runner.nproc"
+  },
+  {
+   "context": "1,000 orders/s offered for 20 s, 3 repeats on the same runner",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "offered_rate"
+  },
+  {
+   "context": "1,000 orders/s offered for 20 s, 3 repeats on the same runner",
+   "number": "20",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "seconds"
+  },
+  {
+   "context": "1,000 orders/s offered for 20 s, 3 repeats on the same runner",
+   "number": "3",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "repeats"
+  },
+  {
+   "context": "100 subscribers each received all 30,000 updates",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "summary.0.subscribers"
+  },
+  {
+   "context": "100 subscribers each received all 30,000 updates",
+   "number": "30,000",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "summary.0.min_updates_per_subscriber.0"
+  },
+  {
+   "context": "at p99 12.3 to 12.9 s across repeats",
+   "number": "12.3",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "summary.0.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "at p99 12.3 to 12.9 s across repeats",
+   "number": "12.9",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "summary.0.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "summary.1.subscribers"
+  },
+  {
+   "context": "With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats",
+   "number": "2,387",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "summary.1.dropped_subscribers"
+  },
+  {
+   "context": "With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats",
+   "number": "3",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "summary.1.repeats"
+  },
+  {
+   "context": "and p99 was 56 to 129 s",
+   "number": "56",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "summary.1.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "and p99 was 56 to 129 s",
+   "number": "129",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "summary.1.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "already fell behind at 100 subscribers (20 s of orders took 33 s to send)",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.0.subscribers"
+  },
+  {
+   "context": "already fell behind at 100 subscribers (20 s of orders took 33 s to send)",
+   "number": "20",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "seconds"
+  },
+  {
+   "context": "already fell behind at 100 subscribers (20 s of orders took 33 s to send)",
+   "number": "33",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.0.drive_s"
+  },
+  {
+   "context": "at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7)",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.1.subscribers"
+  },
+  {
+   "context": "at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7)",
+   "number": "3.99",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.1.cpu.machine_cores"
+  },
+  {
+   "context": "at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7)",
+   "number": "4",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.1.cpu.cores"
+  },
+  {
+   "context": "at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7)",
+   "number": "3.2",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.1.cpu.server_cores"
+  },
+  {
+   "context": "at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7)",
+   "number": "0.7",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.1.cpu.client_cores"
   }
  ],
  "literal": [
@@ -1726,6 +1856,16 @@
    "context": "of 3,000 kills under 100 ms; each of the others",
    "number": "100",
    "reason": "the roadmap's failover target, not a measurement"
+  },
+  {
+   "context": "the roadmap target (1,000 subscribers at p99 under 2 ms)",
+   "number": "1,000",
+   "reason": "the roadmap's fan-out target, not a measurement"
+  },
+  {
+   "context": "the roadmap target (1,000 subscribers at p99 under 2 ms)",
+   "number": "2",
+   "reason": "the roadmap's fan-out target, not a measurement"
   }
  ],
  "site_literal": [

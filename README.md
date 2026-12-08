@@ -304,8 +304,19 @@ cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5       # gRPC: sn
 
 The feed is derived from the event stream outside the matching core, so the
 shard log still replays byte-identically with market data enabled. `mdsub`
-reports gaps and reorders on the UDP feed; fan-out numbers are not measured
-yet.
+reports gaps and reorders on the UDP feed.
+
+gRPC fan-out misses the roadmap target (1,000 subscribers at p99 under 2 ms) by
+far. On one 4-vCPU GitHub Actions runner holding the shard, the order sender and
+every subscriber (`uv run mdfanout`, `.github/workflows/fanout.yml`), with
+1,000 orders/s offered for 20 s, 3 repeats on the same runner:
+100 subscribers each received all 30,000 updates, at p99 12.3 to 12.9 s across repeats.
+With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats
+as too slow, and p99 was 56 to 129 s. Latency counts from each order's intended send
+time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so most of it is
+backlog, not fan-out alone. The runner was saturated: in every repeat
+at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7).
+Result: `bench/results/mdfanout-gha-48081522418-20261208T142911Z.json`.
 
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
