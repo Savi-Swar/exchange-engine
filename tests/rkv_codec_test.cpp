@@ -156,7 +156,8 @@ TEST(RkvCodec, GoldenFramesEncodeAndDecode) {
       sessions += q->session.has_value();
     }
   }
-  EXPECT_EQ(bodies.size(), std::variant_size_v<rkv::ResponseBody>) << "every body 0..7, 9 has a vector";
+  EXPECT_EQ(bodies.size(), std::variant_size_v<rkv::ResponseBody>)
+      << "every body 0..7, 9 has a vector";
   EXPECT_EQ(kinds.size(), std::variant_size_v<rkv::RequestKind>);
   EXPECT_EQ(sessions, 3);
 }
@@ -238,9 +239,9 @@ TEST(RkvCodec, MalformedPayloadsAreRefused) {
   EXPECT_FALSE(resp({1, 0, 0}));  // Ok with a trailing byte
 
   auto req = [](Bytes payload) { return rkv::decode_request(payload); };
-  EXPECT_FALSE(req({1, 5}));                    // Chaos: admin kind
-  EXPECT_FALSE(req({1, 0}));                    // unknown kind
-  EXPECT_FALSE(req({1, 1, 1, 'a', 1, 'b', 7}));  // session trailer with one varint
+  EXPECT_FALSE(req({1, 5}));                           // Chaos: admin kind
+  EXPECT_FALSE(req({1, 0}));                           // unknown kind
+  EXPECT_FALSE(req({1, 1, 1, 'a', 1, 'b', 7}));        // session trailer with one varint
   EXPECT_FALSE(req({1, 1, 1, 'a', 1, 'b', 7, 1, 0}));  // trailer then garbage
   auto ok = req({1, 1, 1, 'a', 1, 'b', 7, 1});
   ASSERT_TRUE(ok);
@@ -258,7 +259,8 @@ TEST(RkvCodec, RandomInputNeverOverreads) {
   std::mt19937_64 rng(42);
   const Value doc = load_vectors();
   std::vector<Bytes> seeds;
-  for (const Value& fr : doc.get("frames")->items) seeds.push_back(unhex(fr.get("frame_hex")->text));
+  for (const Value& fr : doc.get("frames")->items)
+    seeds.push_back(unhex(fr.get("frame_hex")->text));
   int decoded = 0;
   for (int i = 0; i < 20000; ++i) {
     Bytes b;
@@ -314,6 +316,33 @@ TEST(RkvCodec, SessionOnlyWhenSet) {
   EXPECT_EQ(b.value->size(), a.value->size() + 2);
 }
 
+// A Kvs count reserves at most kMaxReserve pairs up front: 1,025 empty pairs
+// (2 bytes each on the wire, about 48 in memory) decode in full, and the vector
+// shows it grew past a 1,024 reserve rather than reserving the count. Without
+// the cap, 256 MiB of zero bytes would reserve 128M pairs (about 6 GB).
+TEST(RkvCodec, KvsCountReservesAtMostTheCap) {
+  const std::size_t n = rkv::kMaxReserve + 1;
+  Bytes p;
+  rkv::put_varint(p, 7);  // id
+  p.push_back(3);         // Kvs
+  rkv::put_varint(p, n);
+  p.resize(p.size() + 2 * n, 0);
+  auto r = rkv::decode_response(p);
+  ASSERT_TRUE(r) << r.error;
+  const auto& kvs = std::get<rkv::Kvs>(r.value->body).kvs;
+  EXPECT_EQ(kvs.size(), n);
+  EXPECT_NE(kvs.capacity(), n) << "the count was reserved in full";
+  // A count past the payload is still refused before any reserve.
+  Bytes q;
+  rkv::put_varint(q, 7);
+  q.push_back(3);
+  rkv::put_varint(q, std::uint64_t{1} << 40);
+  q.resize(q.size() + 64, 0);
+  auto bad = rkv::decode_response(q);
+  ASSERT_FALSE(bad);
+  EXPECT_NE(bad.error.find("count exceeds the payload"), std::string::npos) << bad.error;
+}
+
 TEST(RkvJson, ParsesWhatTheDriverAndVectorsUse) {
   auto v = rkv::json::parse(
       R"({"op":"scan","start":"61","end":null,"limit":5,"big":18446744073709551615,"s":"a\"\\\u00e9\ud83d\ude00","arr":[[],{},true,false,-1.5e3]})");
@@ -332,9 +361,9 @@ TEST(RkvJson, ParsesWhatTheDriverAndVectorsUse) {
 }
 
 TEST(RkvJson, RefusesMalformedInput) {
-  for (const char* bad : {"", "{", "{\"a\"", "{\"a\":}", "[1,]", "[1 2]", "\"abc", "\"\\x\"",
-                          "\"\\u12\"", "\"\\ud800\"", "nul", "01x", "-", "1.", "1e", "{} {}",
-                          "{\"a\":1,}", "\"\x01\""}) {
+  for (const char* bad :
+       {"", "{", "{\"a\"", "{\"a\":}", "[1,]", "[1 2]", "\"abc", "\"\\x\"", "\"\\u12\"",
+        "\"\\ud800\"", "nul", "01x", "-", "1.", "1e", "{} {}", "{\"a\":1,}", "\"\x01\""}) {
     EXPECT_FALSE(rkv::json::parse(bad)) << bad;
   }
   EXPECT_FALSE(rkv::json::parse(std::string(100, '[') + std::string(100, ']')));
