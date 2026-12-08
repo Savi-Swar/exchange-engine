@@ -1,14 +1,22 @@
 // raft.log on disk: append-only (term u64, len u32, payload) records. A crash can
 // leave a torn last record; recovery must drop it AND cut it off the file, or the
 // next appends land behind garbage and are lost on the restart after that.
+#include "raft/log_syncer.h"
 #include "raft/raft_log.h"
 #include "raft/sync_ledger.h"
 
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
+#include <future>
+#include <mutex>
+#include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -256,6 +264,114 @@ TEST(SyncLedger, ASyncOfAReplacedFileCountsForNothing) {
   const auto current = l.begin();
   EXPECT_EQ(l.finish(current, false), raft::SyncLedger::Result::Failed);
   EXPECT_EQ(l.done(), 0u);  // a failed sync covers nothing
+}
+
+// -- raft::LogSyncer: the loop and the syncer thread against each other ---------
+//
+// The host's fsync is replaced by a hook that waits, so these run in the plain
+// build and under ThreadSanitizer (CI's debug-build job, build-tsan/).
+
+bool eventually(const std::function<bool()>& ok) {
+  const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (!ok()) {
+    if (std::chrono::steady_clock::now() > end) return false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  return true;
+}
+
+// What the hooks saw, from the syncer thread.
+struct Seen {
+  std::mutex mu;
+  std::vector<uint64_t> gens;  // under mu
+  std::atomic<int> calls{0}, counted{0}, failed{0};
+  void sync_called(uint64_t gen) {
+    std::lock_guard<std::mutex> g(mu);
+    gens.push_back(gen);
+  }
+  raft::LogSyncer::Hooks hooks(std::function<bool(int call)> result) {
+    return {[this, result = std::move(result)](uint64_t gen) {
+              sync_called(gen);
+              return result(calls.fetch_add(1));
+            },
+            [this] { ++counted; }, [this] { ++failed; }};
+  }
+};
+
+// The fsync of the first file is in flight when the loop replaces the file. It
+// returns afterwards, successfully: it must tell the host nothing, and the new
+// file's entries become durable only by a sync of the new file.
+TEST(LogSyncer, ASyncInFlightWhenTheFileIsReplacedCountsForNothing) {
+  for (bool old_sync_ok : {true, false}) {  // a failure of the old file is no failure either
+    SCOPED_TRACE(old_sync_ok ? "the old file's sync succeeds" : "the old file's sync fails");
+    Seen seen;
+    std::promise<void> release;
+    std::shared_future<void> released = release.get_future().share();
+    raft::LogSyncer s(seen.hooks([&, released](int call) {
+      if (call != 0) return true;
+      released.wait();
+      return old_sync_ok;
+    }));
+    s.start();
+    s.wrote(100);
+    ASSERT_TRUE(eventually([&] { return seen.calls.load() == 1; }));
+    s.replaced();
+    s.wrote(60);
+    EXPECT_EQ(s.done(), 0u);
+    release.set_value();
+    ASSERT_TRUE(eventually([&] { return s.done() == 60; }));
+    s.stop();
+    EXPECT_EQ(seen.gens, (std::vector<uint64_t>{1, 2}));  // the second sync reopened the file
+    EXPECT_EQ(seen.counted.load(), 1);
+    EXPECT_EQ(seen.failed.load(), 0);
+  }
+}
+
+TEST(LogSyncer, AFailedSyncOfTheCurrentFileStopsTheSyncer) {
+  Seen seen;
+  raft::LogSyncer s(seen.hooks([](int) { return false; }));
+  s.start();
+  s.wrote(10);
+  ASSERT_TRUE(eventually([&] { return seen.failed.load() == 1; }));
+  s.wrote(20);  // nothing is synced after a failure
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  s.stop();
+  EXPECT_EQ(seen.calls.load(), 1);
+  EXPECT_EQ(seen.counted.load(), 0);
+  EXPECT_EQ(s.done(), 0u);
+}
+
+// The loop appends, truncates and replaces at random while the syncer runs. At
+// every step what the syncer reports durable is at most what the loop has
+// written to the file that exists now: a mark from a replaced file would be
+// above it. Under ThreadSanitizer this is also the race check for the pair.
+TEST(LogSyncer, WhatIsReportedDurableWasWrittenToTheCurrentFile) {
+  Seen seen;
+  raft::LogSyncer s(seen.hooks([](int) {
+    std::this_thread::yield();
+    return true;
+  }));
+  s.start();
+  std::mt19937_64 rng(7);
+  uint64_t last = 0;     // the log's last index
+  uint64_t written = 0;  // how far the current file was appended to (0 right after a replace)
+  for (int i = 0; i < 20000; ++i) {
+    if (rng() % 40 == 0) {  // a conflict: the log is cut back and the file rewritten
+      last = last == 0 ? 0 : rng() % (last + 1);
+      s.replaced();
+      written = 0;
+    } else {
+      last += 1 + rng() % 3;
+      s.wrote(last);
+      written = last;
+    }
+    ASSERT_LE(s.done(), written) << "step " << i;
+  }
+  s.wrote(++last);
+  ASSERT_TRUE(eventually([&] { return s.done() == last; }));
+  s.stop();
+  EXPECT_EQ(seen.failed.load(), 0);
+  EXPECT_GT(seen.counted.load(), 0);
 }
 
 TEST(RaftLog, Crc32cKnownAnswer) {

@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -54,7 +55,7 @@
 #include "raft/host_clock.h"
 #include "raft/raft.h"
 #include "raft/raft_log.h"
-#include "raft/sync_ledger.h"
+#include "raft/log_syncer.h"
 
 namespace exchange {
 
@@ -94,6 +95,12 @@ class RaftHost {
     uint64_t seed = 0x9E3779B97F4A7C15ull ^ (static_cast<uint64_t>(cfg_.id) << 32) ^
                     static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     cfg_.raft.durable_acks = cfg_.fsync && cfg_.fsync_async && !cfg_.dir.empty();
+    if (cfg_.raft.durable_acks)
+      syncer_ = std::make_unique<raft::LogSyncer>(raft::LogSyncer::Hooks{
+          [this](uint64_t gen) { return sync_log_file(gen); },
+          [this] { sync_counted(); },
+          [this] { sync_failed(); },
+      });
     // Test only, a slow disk: each fsync of appended entries first sleeps the
     // milliseconds this file holds at that moment (missing or empty: none), so a
     // test can slow one replica's disk while the group runs.
@@ -122,7 +129,7 @@ class RaftHost {
   void start() {
     running_ = true;
     loop_ = std::thread([this] { loop(); });
-    if (cfg_.raft.durable_acks) syncer_ = std::thread([this] { syncer(); });
+    if (syncer_) syncer_->start();
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i)
       if (i != cfg_.id) senders_.emplace_back([this, i] { sender(i); });
   }
@@ -132,9 +139,9 @@ class RaftHost {
     cv_.notify_all();
     for (auto& q : peer_queues_) q->cv.notify_all();
     if (loop_.joinable()) loop_.join();
-    { std::lock_guard<std::mutex> g(sync_mu_); }  // the syncer is waiting or will see running_
-    sync_cv_.notify_all();
-    if (syncer_.joinable()) syncer_.join();
+    if (syncer_) syncer_->stop();  // waits for an fsync in flight
+    if (sync_file_fd_ >= 0) ::close(sync_file_fd_);
+    sync_file_fd_ = -1;
     for (auto& t : senders_)
       if (t.joinable()) t.join();
     senders_.clear();
@@ -259,15 +266,8 @@ class RaftHost {
       // An fsync returned: acknowledge and count what it covers. Before this
       // pass's messages are handled, while the log is still exactly what the last
       // persist() wrote: a conflict handled below may replace entries the sync
-      // covered (persist() then starts a new file and the ledger starts again).
-      if (sync_ready_.exchange(false)) {
-        raft::Index done;
-        {
-          std::lock_guard<std::mutex> g(sync_mu_);
-          done = ledger_.done();
-        }
-        node_->set_durable(done);
-      }
+      // covered (persist() then starts a new file and the syncer starts again).
+      if (sync_ready_.exchange(false)) node_->set_durable(syncer_->done());
       auto now = Clock::now();
       clock.pass(*node_, inbound, now);
       for (auto& p : proposals) {
@@ -382,42 +382,31 @@ class RaftHost {
     return ::fsync(fd) == 0;
   }
 
-  // durable_acks: syncs raft.log whenever the loop has written past the last
-  // sync, on its own descriptor, and tells the loop how far the file is durable.
-  // The bookkeeping is raft::SyncLedger (raft/sync_ledger.h): when the loop
-  // replaces the file (a rewrite, which it syncs itself), a sync of the old file
-  // counts for nothing.
-  void syncer() {
-    int fd = -1;
-    uint64_t fd_gen = 0;
-    std::unique_lock<std::mutex> lk(sync_mu_);
-    while (running_) {
-      sync_cv_.wait(lk, [&] { return !running_ || ledger_.pending(); });
-      if (!running_) break;
-      const raft::SyncLedger::Ticket ticket = ledger_.begin();
-      lk.unlock();
-      if (fd < 0 || fd_gen != ticket.gen) {
-        if (fd >= 0) ::close(fd);
-        fd = ::open(log_path().c_str(), O_WRONLY);
-        fd_gen = ticket.gen;
-      }
-      const bool ok = fd >= 0 && sync_fd(fd);
-      lk.lock();
-      const raft::SyncLedger::Result res = ledger_.finish(ticket, ok);
-      if (res == raft::SyncLedger::Result::Stale) continue;  // the file was replaced meanwhile
-      if (res == raft::SyncLedger::Result::Failed) {  // nothing after this can be trusted
-        std::perror("fsync raft.log");
-        std::abort();
-      }
-      lk.unlock();
-      {
-        std::lock_guard<std::mutex> g(mu_);
-        sync_ready_ = true;
-      }
-      cv_.notify_one();
-      lk.lock();
+  // durable_acks: raft::LogSyncer (raft/log_syncer.h) runs these on its own
+  // thread whenever the loop has written past the last sync. The descriptor is
+  // the syncer's own, and a new generation means the loop replaced the file (a
+  // rewrite, which it syncs itself), so the path is opened again.
+  bool sync_log_file(uint64_t gen) {
+    if (sync_file_fd_ < 0 || sync_file_gen_ != gen) {
+      if (sync_file_fd_ >= 0) ::close(sync_file_fd_);
+      sync_file_fd_ = ::open(log_path().c_str(), O_WRONLY);
+      sync_file_gen_ = gen;
     }
-    if (fd >= 0) ::close(fd);
+    const bool ok = sync_file_fd_ >= 0 && sync_fd(sync_file_fd_);
+    if (!ok) sync_errno_ = errno;
+    return ok;
+  }
+  void sync_counted() {  // wake the loop: it acknowledges and counts what the sync covers
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      sync_ready_ = true;
+    }
+    cv_.notify_one();
+  }
+  [[noreturn]] void sync_failed() {  // the kernel may have dropped the dirty pages
+    errno = sync_errno_;
+    std::perror("fsync raft.log");
+    std::abort();
   }
 
   void sender(uint32_t peer) {
@@ -608,10 +597,7 @@ class RaftHost {
     bool prefix_ok = ps.log.size() >= persisted_entries_ &&
                      (persisted_entries_ == 0 || ps.log[persisted_entries_ - 1].term == persisted_last_term_);
     if (!prefix_ok) {  // conflict truncated our log, or it was compacted: rewrite it whole
-      {
-        std::lock_guard<std::mutex> g(sync_mu_);  // nothing known about the old file counts any more
-        ledger_.replaced();
-      }
+      if (syncer_) syncer_->replaced();  // nothing known about the old file counts any more
       if (log_file_) std::fclose(log_file_);
       log_file_ = nullptr;
       if (!raft::write_log(log_path(), ps.snapshot_index, ps.snapshot_term, ps.log, cfg_.fsync)) {
@@ -635,14 +621,10 @@ class RaftHost {
         std::perror("append raft.log");
         std::abort();
       }
-      if (cfg_.raft.durable_acks) {  // written; the syncer makes it durable
-        {
-          std::lock_guard<std::mutex> g(sync_mu_);
-          ledger_.wrote(ps.snapshot_index + ps.log.size());
-        }
-        sync_cv_.notify_one();
+      if (syncer_) {  // written; the syncer makes it durable
+        syncer_->wrote(ps.snapshot_index + ps.log.size());
       } else if (cfg_.fsync && !sync_fd(fileno(log_file_))) {
-        std::perror("fsync raft.log");  // as in syncer(): nothing after this can be trusted
+        std::perror("fsync raft.log");  // as in sync_failed(): nothing after this can be trusted
         std::abort();
       }
       persisted_entries_ = ps.log.size();
@@ -659,11 +641,11 @@ class RaftHost {
   std::vector<std::unique_ptr<PeerQueue>> peer_queues_;
   std::thread loop_;
   std::vector<std::thread> senders_;
-  // durable_acks (fsync_async): see syncer().
-  std::thread syncer_;
-  std::mutex sync_mu_;
-  std::condition_variable sync_cv_;
-  raft::SyncLedger ledger_;  // which raft.log file, how far written, how far synced; under sync_mu_
+  // durable_acks (fsync_async): see sync_log_file().
+  std::unique_ptr<raft::LogSyncer> syncer_;  // set exactly when cfg_.raft.durable_acks
+  int sync_file_fd_ = -1;       // the syncer thread's descriptor of raft.log
+  uint64_t sync_file_gen_ = 0;  // and the file generation it was opened for
+  int sync_errno_ = 0;          // of the last failed sync; syncer thread only
   std::atomic<bool> sync_ready_{false};
   std::string fsync_delay_file_;  // EXCHANGE_TEST_FSYNC_DELAY_FILE
   std::atomic<bool> running_{false};

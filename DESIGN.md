@@ -645,15 +645,21 @@ replica, so feeds can be read from followers.
   flush (`raft::flush_ok`), because a failed `fwrite` followed by a flush with
   nothing left to write looks like success, and the fsync after it would then
   be acknowledged over a file that lacks the entries (unchecked before
-  2026-12-08). The second thread's bookkeeping is `raft::SyncLedger`
-  (`raft/sync_ledger.h`): which file the log is, how far it is written, how
-  far a returned fsync covers. When the loop replaces the file it starts a new
-  generation and forgets both marks, and an fsync that began on the old file
-  counts for nothing. Those two rules have unit tests; that the host calls
-  them at the right moments does not: the snapshot tests of
-  `test_replication.py` run with `--raft-fsync-async` and show that a replaced
-  file converges, and no test can show that a missed call lost an entry, since
-  that takes a power cut.
+  2026-12-08). The second thread is `raft::LogSyncer` (`raft/log_syncer.h`)
+  and its bookkeeping `raft::SyncLedger` (`raft/sync_ledger.h`): which file
+  the log is, how far it is written, how far a returned fsync covers. When the
+  loop replaces the file it starts a new generation and forgets both marks,
+  and an fsync that began on the old file counts for nothing. Neither class
+  touches a file or gRPC (the host passes the fsync in as a hook), so both
+  have unit tests in the plain build, and CI runs the loop and the syncer
+  against each other under ThreadSanitizer. The gRPC host is not built under
+  ThreadSanitizer: the uninstrumented gRPC library produced thousands of
+  reports in generated protobuf code and nothing readable. What stays
+  untested is that the host calls `replaced()` when it rewrites the log: the
+  snapshot tests of `test_replication.py` run with `--raft-fsync-async` and
+  show that a replaced file converges, but a mutant that drops the call passes
+  them (verify-mutants run 48088962395), and no test can show that the missed
+  call loses an entry, since that takes a power cut.
   No test cuts the power: the simulator models a power loss, and the real
   replicas have only been stopped with SIGKILL, which loses nothing the
   kernel already holds. On macOS `fsync` does not flush the
