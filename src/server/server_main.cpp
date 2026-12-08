@@ -96,12 +96,15 @@ struct Args {
 };
 
 [[noreturn]] void usage() {
-  std::fprintf(stderr,
-               "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
-               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N (1..2^30)]\n"
-               "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
-               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync | --raft-fsync-on-loop] "
-               "[--snapshot-every N] [--keep-history]]\n");
+  std::fprintf(
+      stderr,
+      "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] "
+      "[--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
+      "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N (1..2^30)]\n"
+      "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
+      "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync | "
+      "--raft-fsync-on-loop] "
+      "[--snapshot-every N] [--keep-history]]\n");
   std::exit(2);
 }
 
@@ -178,7 +181,9 @@ Args parse(int argc, char** argv) {
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
   if (a.raft_fsync_on_loop && a.raft_fsync_async_named) {
-    std::fprintf(stderr, "exchange_server: --raft-fsync-async (off the loop) and --raft-fsync-on-loop contradict\n");
+    std::fprintf(
+        stderr,
+        "exchange_server: --raft-fsync-async (off the loop) and --raft-fsync-on-loop contradict\n");
     std::exit(2);
   }
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
