@@ -1,0 +1,170 @@
+{
+ "_source": "compete-week run 47990492943 (label compete-ab on PR 48, head d868d93), artifact ab-200bots: ab-*.json, dbg/ab-order.txt, dbg/ab-*/fix_gateway.err stats lines (one per 10 s). Base gateway = main at 7b68c5b (fix_gateway identical to d202976).",
+ "run_id": 47990492943,
+ "pr_head": "d868d93",
+ "base": "7b68c5b",
+ "runner_cpus": 4,
+ "bots": 200,
+ "day_seconds": 600,
+ "order": "base, pr, base, pr on one runner; rest of the venue from the PR build",
+ "runs": [
+  {
+   "run": 1,
+   "gateway": "base",
+   "messages": 1092871,
+   "wall_s": 605.2,
+   "incidents": 9,
+   "incidents_by_kind": {
+    "day N: badfix N raised FixTimeout('no FIX message within timeout')": 8,
+    "FIX gateway rpc_errors N": 1
+   },
+   "incidents_old_counting": 17,
+   "fix_logon_timeouts": 0,
+   "badfix": {
+    "bots": 8,
+    "died_before_cases": 8,
+    "ran_cases": 0,
+    "healthy_after_true": 0
+   },
+   "gateway_stats_windows": 56,
+   "gateway_loop_max_ms_per_10s_window": {
+    "p50": 1586,
+    "p90": 4222,
+    "max": 10552
+   },
+   "gateway_submit_ms_max_per_10s_window": {
+    "p50": 33,
+    "p90": 95,
+    "max": 6109
+   },
+   "load_1m_at_start": 1.89,
+   "load_1m_at_end": 68.85,
+   "compete_week_exit": "1 (incidents)",
+   "load_1m_during": {
+    "samples": 119,
+    "min": 1.6,
+    "median": 75.3,
+    "max": 99.93
+   }
+  },
+  {
+   "run": 2,
+   "gateway": "pr",
+   "messages": 1175017,
+   "wall_s": 605.1,
+   "incidents": 9,
+   "incidents_by_kind": {
+    "day N: FIX gateway did not serve a clean session after malformed ones": 8,
+    "FIX gateway rpc_errors N": 1
+   },
+   "incidents_old_counting": 9,
+   "fix_logon_timeouts": 0,
+   "badfix": {
+    "bots": 8,
+    "died_before_cases": 0,
+    "ran_cases": 8,
+    "healthy_after_true": 0
+   },
+   "gateway_stats_windows": 60,
+   "gateway_loop_max_ms_per_10s_window": {
+    "p50": 129,
+    "p90": 328,
+    "max": 6090
+   },
+   "gateway_submit_ms_max_per_10s_window": {
+    "p50": 29,
+    "p90": 100,
+    "max": 5919
+   },
+   "load_1m_at_start": 68.85,
+   "load_1m_at_end": 70.96,
+   "compete_week_exit": "1 (incidents)",
+   "load_1m_during": {
+    "samples": 120,
+    "min": 61.71,
+    "median": 75.2,
+    "max": 113.75
+   }
+  },
+  {
+   "run": 3,
+   "gateway": "base",
+   "messages": 1237384,
+   "wall_s": 605.0,
+   "incidents": 9,
+   "incidents_by_kind": {
+    "day N: badfix N raised FixTimeout('no FIX message within timeout')": 8,
+    "FIX gateway rpc_errors N": 1
+   },
+   "incidents_old_counting": 17,
+   "fix_logon_timeouts": 0,
+   "badfix": {
+    "bots": 8,
+    "died_before_cases": 8,
+    "ran_cases": 0,
+    "healthy_after_true": 0
+   },
+   "gateway_stats_windows": 57,
+   "gateway_loop_max_ms_per_10s_window": {
+    "p50": 1244,
+    "p90": 3051,
+    "max": 6269
+   },
+   "gateway_submit_ms_max_per_10s_window": {
+    "p50": 25,
+    "p90": 72,
+    "max": 3102
+   },
+   "load_1m_at_start": 70.96,
+   "load_1m_at_end": 60.75,
+   "compete_week_exit": "1 (incidents)",
+   "load_1m_during": {
+    "samples": 120,
+    "min": 60.27,
+    "median": 73.1,
+    "max": 100.97
+   }
+  },
+  {
+   "run": 4,
+   "gateway": "pr",
+   "messages": 1215208,
+   "wall_s": 603.8,
+   "incidents": 8,
+   "incidents_by_kind": {
+    "day N: FIX gateway did not serve a clean session after malformed ones": 8
+   },
+   "incidents_old_counting": 8,
+   "fix_logon_timeouts": 0,
+   "badfix": {
+    "bots": 8,
+    "died_before_cases": 0,
+    "ran_cases": 8,
+    "healthy_after_true": 0
+   },
+   "gateway_stats_windows": 60,
+   "gateway_loop_max_ms_per_10s_window": {
+    "p50": 124,
+    "p90": 235,
+    "max": 5455
+   },
+   "gateway_submit_ms_max_per_10s_window": {
+    "p50": 31,
+    "p90": 69,
+    "max": 5235
+   },
+   "load_1m_at_start": 60.75,
+   "load_1m_at_end": 64.9,
+   "compete_week_exit": "1 (incidents)",
+   "load_1m_during": {
+    "samples": 120,
+    "min": 51.41,
+    "median": 75.9,
+    "max": 101.12
+   }
+  }
+ ],
+ "_reading": "The PR gateway fixes logons, not throughput: on base every badfix bot's first clean logon (3 s timeout) timed out; with the PR all 8 ran every case. Its last check, an order on a fresh clean session answered within 3 s, still fails: Submit still blocks the poll thread and the runner is starved (1-min load median 73.1 to 75.9 per run, peaks up to 113.75, on 4 vCPU), so round-robin spreads the same queue rather than shortening it. The 13 fix-bot logon timeouts of ladder run 47611799804 did not occur on base in these 600 s days either.",
+ "_percentiles": "nearest rank by floor index over the 10 s stats windows: sorted xs, p = xs[min(n - 1, int(q * n))]",
+ "_load": "1-min load from dbg/loadavg.out (every 5 s) between each run's start and end in dbg/ab-order.txt; load_1m_at_start/at_end are the single readings in ab-order.txt"
+}

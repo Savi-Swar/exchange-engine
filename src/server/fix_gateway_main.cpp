@@ -94,13 +94,17 @@ struct Args {
   // Deadline on each Submit to a shard. A Submit that runs out of it may still have
   // been applied (a slow shard, or a replicated entry committed after the deadline).
   int64_t submit_deadline_ms = 2000;
+  // Work per poll pass before the loop goes back to poll(): reads stop once a pass has
+  // spent this long (Submits included), and the next pass starts where it stopped.
+  // Bounds how long a new connection waits to be accepted and logged on. 0 = no cap.
+  int64_t pass_budget_ms = 50;
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: fix_gateway --port P --targets h:p[,h:p...] --symbols N [--comp-id ID] "
                "[--gateway-id G] [--max-msg-rate PER_S (0 = off)] [--msg-burst N] [--max-cancel-rate PER_S (0 = off)] "
-               "[--cancel-burst N] [--max-out-bytes B] [--submit-deadline-ms MS]\n");
+               "[--cancel-burst N] [--max-out-bytes B] [--submit-deadline-ms MS] [--pass-budget-ms MS (0 = off)]\n");
   std::exit(2);
 }
 
@@ -152,6 +156,8 @@ Args parse_args(int argc, char** argv) {
       a.cancel_burst = limit_arg("--cancel-burst", next());
     else if (s == "--submit-deadline-ms")
       a.submit_deadline_ms = static_cast<int64_t>(limit_arg("--submit-deadline-ms", next()));
+    else if (s == "--pass-budget-ms")
+      a.pass_budget_ms = static_cast<int64_t>(limit_arg("--pass-budget-ms", next()));
     else if (s == "--max-out-bytes")
       a.max_out_bytes = static_cast<size_t>(limit_arg("--max-out-bytes", next()));
     else
@@ -328,11 +334,34 @@ class Gateway {
           while (read(pipefd[0], buf, sizeof buf) > 0) {
           }
         }
+        for (size_t i = 2; i < pfds.size(); ++i)
+          if (pfds[i].revents & POLLOUT) flush(*conns_[i - 2]);
+        // Sessions not yet logged on first: a Logon costs no Submit, and its client is
+        // waiting on a timeout (at the 200-bot rung, late-starting bots timed out on
+        // logon). Then the others, starting where the last pass stopped, until
+        // --pass-budget-ms of work: what is left stays readable (level-triggered) and is
+        // read next pass, after poll() has looked at the listener again. A connection
+        // accepted in this pass has no pollfd yet and is read next pass.
         for (size_t i = 2; i < pfds.size(); ++i) {
           Conn* c = conns_[i - 2].get();
-          if (pfds[i].revents & (POLLIN | POLLHUP | POLLERR)) read_from(*c, now);
-          if (pfds[i].revents & POLLOUT) flush(*c);
+          if (!c->session->logged_on() && (pfds[i].revents & (POLLIN | POLLHUP | POLLERR))) {
+            read_from(*c, now);
+            pfds[i].revents = 0;
+          }
         }
+        const size_t m = pfds.size() - 2;
+        size_t next_start = m ? (rr_start_ + 1) % m : 0;
+        for (size_t k = 0; k < m; ++k) {
+          const size_t j = (rr_start_ + k) % m;
+          if (!(pfds[j + 2].revents & (POLLIN | POLLHUP | POLLERR))) continue;
+          if (args_.pass_budget_ms > 0 && now_ms() - work_t0 >= args_.pass_budget_ms) {
+            ++budget_cutoffs_;
+            next_start = j;  // this one goes first next pass
+            break;
+          }
+          read_from(*conns_[j], now);
+        }
+        rr_start_ = next_start;
       }
       drain_drop_copy();
       for (auto& c : conns_) {
@@ -347,14 +376,15 @@ class Gateway {
                      "fix_gateway stats: sessions %zu orders %llu exec_reports %llu drop_copy_fills %llu "
                      "sync_waits %llu sync_wait_ms_total %llu sync_wait_ms_max %lld sync_timeouts %llu "
                      "loop_max_ms %lld busy_ms %lld window_ms %lld submits %llu submit_us_total %llu "
-                     "submit_us_max %lld\n",
+                     "submit_us_max %lld budget_cutoffs %llu\n",
                      conns_.size(), static_cast<unsigned long long>(orders_total_),
                      static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(drop_copy_fills_),
                      static_cast<unsigned long long>(sync_waits_), static_cast<unsigned long long>(sync_wait_ms_total_),
                      static_cast<long long>(sync_wait_ms_max_), static_cast<unsigned long long>(drop_copy_sync_timeouts_),
                      static_cast<long long>(loop_max_ms), static_cast<long long>(busy_ms),
                      static_cast<long long>(now_ms() - window_start), static_cast<unsigned long long>(submits_),
-                     static_cast<unsigned long long>(submit_us_total_), static_cast<long long>(submit_us_max_));
+                     static_cast<unsigned long long>(submit_us_total_), static_cast<long long>(submit_us_max_),
+                     static_cast<unsigned long long>(budget_cutoffs_));
         std::fflush(stderr);
         window_start = now_ms();
         loop_max_ms = 0;
@@ -387,7 +417,7 @@ class Gateway {
                 "\"ambiguous_submits\": %llu, \"pending_resolved\": %llu, \"pending_unresolved\": %llu, "
                 "\"pending_dropped\": %llu, \"pending_refusals\": %llu, \"ambiguous_cancels\": %llu, \"ambiguous_replaces\": %llu, "
                 "\"pending_x_resolved\": %llu, \"pending_x_too_late\": %llu, \"pending_x_unresolved\": %llu, "
-                "\"pending_x_refusals\": %llu}\n",
+                "\"pending_x_refusals\": %llu, \"budget_cutoffs\": %llu, \"submits\": %llu, \"submit_us_total\": %llu}\n",
                 static_cast<unsigned long long>(sessions_total_), static_cast<unsigned long long>(orders_total_),
                 static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(cancel_rejects_),
                 static_cast<unsigned long long>(rpc_errors_), static_cast<unsigned long long>(drop_copy_fills_),
@@ -406,7 +436,9 @@ class Gateway {
                 static_cast<unsigned long long>(pending_x_resolved_),
                 static_cast<unsigned long long>(pending_x_too_late_),
                 static_cast<unsigned long long>(pending_x_.size()),
-                static_cast<unsigned long long>(pending_x_refusals_));
+                static_cast<unsigned long long>(pending_x_refusals_),
+                static_cast<unsigned long long>(budget_cutoffs_), static_cast<unsigned long long>(submits_),
+                static_cast<unsigned long long>(submit_us_total_));
     return 0;
   }
 
@@ -638,6 +670,12 @@ class Gateway {
     ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::milliseconds(args_.submit_deadline_ms));
     // Blocking, inside the poll loop: every session's orders wait for this round trip.
     const auto s0 = std::chrono::steady_clock::now();
+    // Test hook: every Submit takes this much longer, as on a starved machine.
+    static const long test_delay_ms = [] {
+      const char* d = std::getenv("FIX_GATEWAY_TEST_SUBMIT_DELAY_MS");
+      return d ? std::atol(d) : 0L;
+    }();
+    if (test_delay_ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(test_delay_ms));
     grpc::Status st = stubs_[m.symbol % stubs_.size()]->Submit(&ctx, req, &resp);
     const auto us =
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - s0).count();
@@ -1295,6 +1333,8 @@ class Gateway {
   int64_t sync_wait_ms_max_ = 0;  // per 10 s stats window
   uint64_t submits_ = 0, submit_us_total_ = 0;  // blocking Submit round trips, cumulative
   int64_t submit_us_max_ = 0;                   // per 10 s stats window
+  size_t rr_start_ = 0;         // the connection that reads first in the next pass
+  uint64_t budget_cutoffs_ = 0;  // passes that stopped reading at --pass-budget-ms
 };
 
 }  // namespace
