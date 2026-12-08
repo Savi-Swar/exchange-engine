@@ -269,6 +269,32 @@ def cpu_summary(
     }
 
 
+# A day whose median 1-min load passes this multiple of the CPU count ran with as many
+# threads waiting as running, or more: its latencies are the runner's queue, not the
+# venue's. Recorded as data (days[].load_1m.over_limit), not as an incident.
+LOAD_LIMIT_X = 2.0
+
+
+def load_summary(samples: list[float], cores: int, limit_x: float = LOAD_LIMIT_X) -> dict:
+    """The 1-min load sampled through a day: median, p90 and max beside the CPU count,
+    and whether the median passed `limit_x` x cores. The median, because the 1-min
+    average lags and the first minute carries every participant's start-up."""
+    xs = sorted(samples)
+    pick = (lambda q: xs[min(len(xs) - 1, int(q * len(xs)))]) if xs else (lambda q: None)
+    limit = limit_x * cores
+    return {
+        "cores": cores,
+        "samples": len(xs),
+        "median": pick(0.5),
+        "p90": pick(0.9),
+        "max": xs[-1] if xs else None,
+        "limit_x": limit_x,
+        "limit": limit,
+        "over_limit": bool(xs) and pick(0.5) > limit,
+        "share_over_limit": round(sum(x > limit for x in xs) / len(xs), 3) if xs else None,
+    }
+
+
 def reconcile(
     self_rows: dict[int, dict], log_rows: dict[int, dict], vanished: set[int]
 ) -> list[dict]:
@@ -696,6 +722,7 @@ def run(a) -> dict:
                 time.sleep(0.2)  # stagger interpreter start-up
         mem_min, rss_max = 100, 0.0
         mon = {"info_misses": 0, "info_max_ms": 0.0, "load_1m_max": 0.0, "longest_silence_s": 0.0}
+        load_samples: list[float] = []  # 1-min load, once per monitor pass (about 1 s)
         last_ok = [time.monotonic()]
 
         def venue_messages(mon: dict = mon, last_ok: list = last_ok) -> int | None:
@@ -733,7 +760,8 @@ def run(a) -> dict:
             rss_max = max(
                 rss_max, rss_mb(list({pr.pid for _, _, pr in procs if pr.poll() is None}))
             )
-            mon["load_1m_max"] = max(mon["load_1m_max"], round(os.getloadavg()[0], 2))
+            load_samples.append(round(os.getloadavg()[0], 2))
+            mon["load_1m_max"] = max(mon["load_1m_max"], load_samples[-1])
             if not dumped["t60"] and time.monotonic() - t0 >= 60:
                 dumped["t60"] = True
                 stack_dumps(f"day{day}-t60")
@@ -826,6 +854,7 @@ def run(a) -> dict:
                 "monitor": mon,
                 "processes": launches,
                 "cpu": cpu_summary(venue_cpu0, venue_cpu1, host_cpu, single_cpu, wall),
+                "load_1m": load_summary(load_samples, cores),
             }
         )
         print(
@@ -907,6 +936,9 @@ def run(a) -> dict:
         "machine_after": machine_after,
         "load_avg_1m_before": load_before,
         "load_avg_1m_after": load_after,
+        # Days whose median 1-min load passed LOAD_LIMIT_X x cores (days[].load_1m): data,
+        # not an incident; their latencies and unanswered cases were measured queued.
+        "load_over_limit_days": [d["day"] for d in days if d["load_1m"]["over_limit"]],
         "config": day_config(a, think, per_day),
         "sizing": sizing,
         "population": {k: sum(1 for p in pop if p["kind"] == k) for k in MIX},

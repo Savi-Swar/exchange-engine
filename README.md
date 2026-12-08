@@ -612,6 +612,16 @@ On the runner a compiled host of 8 bots peaked at 44.3 MB RSS, against 46.3 MB f
 Python bot process (the 200 rung's sizing probes). Both are peak RSS from 3 s
 start-up probes, not steady state. The full 7-day week has not been run yet.
 
+Load sizing (one 600 s day of 200 bots on a 4 vCPU runner, run `48120332314`,
+`bench/results/week-day-48120332314.json`): with think times tripled and the load recorded through the
+day, the day had no incidents and no unanswered malformed-FIX case, and it
+carried 301,205 messages, 499 messages/s. The cost is the week's size: at 499
+messages/s, seven days of the workflow's 18,000 s make about 63M messages,
+short of the 100M target, which needs about 794 messages/s. The target is
+unchanged and not met. The runner was still over the load limit too: the
+one-minute load average had a median of 8.53 against a limit of 8 (twice the
+CPU count), so the day is recorded as `over_limit`.
+
 Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
 
 ```bash

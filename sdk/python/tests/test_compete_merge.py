@@ -261,3 +261,13 @@ def test_an_unanswered_case_is_an_incident_a_diagnostic_run_may_measure(capsys):
     assert not w["incident_free"] and hard_failures(w) == []
     assert exit_status(w, False) == 1 and exit_status(w, True) == 0
     capsys.readouterr()
+
+
+def test_the_week_lists_every_day_run_over_the_load_limit():
+    a, b, old = job(0, 10, [row(1, 1)]), job(1, 10, [row(1, 1)]), job(2, 10, [row(1, 1)])
+    a["load_over_limit_days"], b["load_over_limit_days"] = [0], []
+    w = merge([b, old, a], target=1)
+    assert w["load_over_limit_days"] == [0] and w["incident_free"]  # data, not an incident
+    assert [j["load_over_limit_days"] for j in w["jobs"]] == [[0], [], None]
+    b["load_over_limit_days"] = [1]
+    assert merge([a, b], target=1)["load_over_limit_days"] == [0, 1]

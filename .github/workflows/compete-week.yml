@@ -21,7 +21,7 @@ on:
         { description: "cap on one day's wall time (s)", default: "18000" }
       tick_ms: { description: "bot decision interval (ms), kinds without a think time", default: "50" }
       think_ms:
-        { description: "think time per kind (kind=ms,...); a kind left out uses tick_ms; empty = these defaults", default: "mm=100,noise=100,vanish=100,fix=150,flood=200" }
+        { description: "think time per kind (kind=ms,...); a kind left out uses tick_ms; empty = these defaults", default: "mm=300,noise=300,vanish=300,fix=450,flood=600" }
       flood_burst: { description: "flooder orders per tick (0 = 200)", default: "5" }
       badfix_delay_s: { description: "badfix bots wait this long before their malformed cases (s)", default: "0" }
       incidents_fail: { description: "a day with incidents fails the run; false for a diagnostic run (incidents are recorded and warned about, the run stays green unless a day is missing, a log does not replay, an account does not reconcile or a process crashed, hung or did not stop)", default: "true" }
@@ -76,7 +76,7 @@ jobs:
           TICK_MS: ${{ inputs.tick_ms || '50' }}
           SEED: ${{ inputs.seed || '1' }}
           HOST_IMPL: ${{ inputs.host_impl || 'cpp' }}
-          THINK_MS: ${{ inputs.think_ms || 'mm=100,noise=100,vanish=100,fix=150,flood=200' }}
+          THINK_MS: ${{ inputs.think_ms || 'mm=300,noise=300,vanish=300,fix=450,flood=600' }}
           FLOOD_BURST: ${{ inputs.flood_burst || '5' }}
           BADFIX_DELAY_S: ${{ inputs.badfix_delay_s || '0' }}
           INCIDENTS_FAIL: ${{ inputs.incidents_fail || (github.event.label.name == 'compete-diag' && 'false') || 'true' }}
@@ -144,10 +144,11 @@ jobs:
           EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
           THINK_MS: ${{ needs.plan.outputs.think_ms }}
           THINK_REASON: >-
-            Sized to a 4-vCPU runner (bench/results/compete-ab-47990492943.json): at 50 ms ticks 200 bots offered 1,806 to 2,045 venue messages/s over its four 600 s days
-            and the runner ran at a 1-min load median of 73 to 76.
-            The week needs about 794/s (100M over 7 x 18,000 s). The default think times (a dispatch may override them; config.think_ms records what ran) roughly halve the offered rate: mm, noise and vanish 100 ms,
-            FIX traders 150 ms, flooders 5 orders every 200 ms.
+            Sized so the 1-min load of a 4-vCPU runner stays near its CPU count. Two points on 4 vCPU, 200 bots: 1,806 to 2,045 venue messages/s at 50 ms ticks
+            ran at a 1-min load median of 73 to 76 (bench/results/compete-ab-47990492943.json), and 1,360/s at think times of 100/150/200 ms at a median of 36.8
+            (bench/results/compete-diag-48055683838.json), where the FIX gateway's round trip reached about 1.1 s. Load grew about as the square of the rate, so a load
+            near 4 needs about 475/s: these defaults (a dispatch may override them; config.think_ms records what ran) are three times those, mm, noise and vanish 300 ms,
+            FIX traders 450 ms, flooders 5 orders every 600 ms. The cost: about a third of the messages, short of the 794/s the 100M week needs over 7 x 18,000 s.
         run: |
           uv sync --frozen
           uv run compete-week --build ../../build --shards 3 --symbols 8 \
@@ -167,10 +168,11 @@ jobs:
           EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
           THINK_MS: ${{ needs.plan.outputs.think_ms }}
           THINK_REASON: >-
-            Sized to a 4-vCPU runner (bench/results/compete-ab-47990492943.json): at 50 ms ticks 200 bots offered 1,806 to 2,045 venue messages/s over its four 600 s days
-            and the runner ran at a 1-min load median of 73 to 76.
-            The week needs about 794/s (100M over 7 x 18,000 s). The default think times (a dispatch may override them; config.think_ms records what ran) roughly halve the offered rate: mm, noise and vanish 100 ms,
-            FIX traders 150 ms, flooders 5 orders every 200 ms.
+            Sized so the 1-min load of a 4-vCPU runner stays near its CPU count. Two points on 4 vCPU, 200 bots: 1,806 to 2,045 venue messages/s at 50 ms ticks
+            ran at a 1-min load median of 73 to 76 (bench/results/compete-ab-47990492943.json), and 1,360/s at think times of 100/150/200 ms at a median of 36.8
+            (bench/results/compete-diag-48055683838.json), where the FIX gateway's round trip reached about 1.1 s. Load grew about as the square of the rate, so a load
+            near 4 needs about 475/s: these defaults (a dispatch may override them; config.think_ms records what ran) are three times those, mm, noise and vanish 300 ms,
+            FIX traders 450 ms, flooders 5 orders every 600 ms. The cost: about a third of the messages, short of the 794/s the 100M week needs over 7 x 18,000 s.
         run: |
           uv sync --frozen
           mkdir -p "$GITHUB_WORKSPACE/dbg"
