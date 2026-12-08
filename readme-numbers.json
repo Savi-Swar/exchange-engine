@@ -6298,6 +6298,123 @@
    "number": "8",
    "file": "bench/results/week-day-48120332314.json",
    "path": "days.0.load_1m.limit"
+  },
+  {
+   "context": "the same day carried 302,853 messages, 502 messages/s",
+   "number": "302,853",
+   "file": "bench/results/week-day-48157683130.json",
+   "path": "messages"
+  },
+  {
+   "context": "the same day carried 302,853 messages, 502 messages/s",
+   "number": "502",
+   "file": "bench/results/week-day-48157683130.json",
+   "path": "days.0.msgs_per_s"
+  },
+  {
+   "context": "one-minute load median was 10.36, over the limit again",
+   "number": "10.36",
+   "file": "bench/results/week-day-48157683130.json",
+   "path": "days.0.load_1m.median"
+  },
+  {
+   "context": "the 3 shards used 0.31 cores between them for all their work",
+   "number": "3",
+   "file": "bench/results/week-day-48157683130.json",
+   "path": "config.shards"
+  },
+  {
+   "context": "At a fixed 300 orders/s on one shard",
+   "number": "300",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.0.offered_rate"
+  },
+  {
+   "context": "from 0.27 cores at 25 to 1.61 at 200",
+   "number": "0.27",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.0.cpu.server_cores"
+  },
+  {
+   "context": "from 0.27 cores at 25 to 1.61 at 200",
+   "number": "25",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.0.subscribers"
+  },
+  {
+   "context": "from 0.27 cores at 25 to 1.61 at 200",
+   "number": "1.61",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.cpu.server_cores"
+  },
+  {
+   "context": "from 0.27 cores at 25 to 1.61 at 200",
+   "number": "200",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.subscribers"
+  },
+  {
+   "context": "about 18 µs per delivered update",
+   "number": "18",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.cpu.server_cores",
+   "scale": 11.110833333333334
+  },
+  {
+   "context": "the load stayed near its starting 2.08 at 25 and 50 subscribers",
+   "number": "2.08",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.0.load_avg_1m_before"
+  },
+  {
+   "context": "the load stayed near its starting 2.08 at 25 and 50 subscribers",
+   "number": "25",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.0.subscribers"
+  },
+  {
+   "context": "the load stayed near its starting 2.08 at 25 and 50 subscribers",
+   "number": "50",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.1.subscribers"
+  },
+  {
+   "context": "(11,251 and 22,501 updates/s)",
+   "number": "11,251",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.0.deliveries",
+   "scale": 0.016667444480742435
+  },
+  {
+   "context": "(11,251 and 22,501 updates/s)",
+   "number": "22,501",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.1.deliveries",
+   "scale": 0.016667416700418186
+  },
+  {
+   "context": "The load reached 19 to 27 at 200 subscribers with 2 cores busy",
+   "number": "19",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.load_avg_1m_after"
+  },
+  {
+   "context": "The load reached 19 to 27 at 200 subscribers with 2 cores busy",
+   "number": "27",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.11.load_avg_1m_after"
+  },
+  {
+   "context": "The load reached 19 to 27 at 200 subscribers with 2 cores busy",
+   "number": "200",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.subscribers"
+  },
+  {
+   "context": "The load reached 19 to 27 at 200 subscribers with 2 cores busy",
+   "number": "2",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.cpu.machine_cores"
   }
  ],
  "literal": [
@@ -7020,6 +7137,36 @@
    "context": "seven days of the workflow's 18,000 s",
    "number": "18,000",
    "reason": "the compete-week workflow's default day_seconds (.github/workflows/compete-week.yml); 63M and 794/s are computed from it"
+  },
+  {
+   "context": "the 3 shards used 0.31 cores between them for all their work",
+   "number": "0.31",
+   "reason": "sum of the three shards' cores in days.0.cpu.venue of bench/results/week-day-48157683130.json (0.117 + 0.116 + 0.081)"
+  },
+  {
+   "context": "out of the 1.24 cores the harness measured per process",
+   "number": "1.24",
+   "reason": "sum of venue_cores, host_groups_cores and singles_by_kind cores in days.0.cpu of bench/results/week-day-48157683130.json (0.412 + 0.467 + 0.361)"
+  },
+  {
+   "context": "a compete day has 17 to 24 market-data streams per shard",
+   "number": "17",
+   "reason": "from compete_week.py, bots.py and bot_host.cpp: per shard, 12 gRPC-feed hosts + the websocket gateway's reader + 4 flood bots (BotRunner opens one stream per shard without md_ws)"
+  },
+  {
+   "context": "a compete day has 17 to 24 market-data streams per shard",
+   "number": "24",
+   "reason": "17 plus the 7 vanish bots on the gRPC feed, each alive only 40 to 160 s of the day; badfix runs in the FIX hosts on the websocket feed"
+  },
+  {
+   "context": "an estimated 8,500 to 24,000 updates/s",
+   "number": "8,500",
+   "reason": "502 messages/s x 1 update x 17 streams (8,534), rounded; bench/predictions/2026-12-08-compete-fanout-load.md"
+  },
+  {
+   "context": "an estimated 8,500 to 24,000 updates/s",
+   "number": "24,000",
+   "reason": "502 messages/s x 2 updates x 24 streams (24,096), rounded; bench/predictions/2026-12-08-compete-fanout-load.md"
   }
  ],
  "site_literal": [
