@@ -166,9 +166,21 @@
   ],
   "second_half_growth_mb_max": 1.0,
   "second_half_bytes_per_message_sum": 0.56,
-  "noise_floor_mb": 0.6,
-  "_noise_floor": "largest spread between the 3 shards' RSS at one sample in the second half: the shards run the same kind of work, so a change smaller than this is not distinguishable from sampling noise",
   "unbounded_run_bytes_per_message": 67.0,
-  "_unbounded_run": "soak24 run 47667912661 (unflattened flow), soak24-memory-attribution-20261207.json"
- }
+  "_unbounded_run": "soak24 run 47667912661 (unflattened flow), soak24-memory-attribution-20261207.json",
+  "between_shard_spread_mb_by_sample": {
+   "0": 0.1,
+   "600": 0.2,
+   "1200": 0.9,
+   "1800": 0.6,
+   "2400": 0.6,
+   "3000": 0.5,
+   "3600": 0.4
+  },
+  "between_shard_spread_mb_max_1800_3600": 0.6,
+  "_between_shard_spread": "largest spread between the 3 shards' RSS at one sample from 1,800 s to 3,600 s. It is a between-shard spread, not a measure of one shard's drift over time, and it depends on the window (0.9 MB at 1,200 s); two of the three shards grew by more than it.",
+  "unbounded_over_bounded_bytes_per_message": 119.6
+ },
+ "hours_printed": 1.1,
+ "_hours_printed": "the job's summary printed 1.1 hours: 10 whole passes at 2,000 orders/s take about 3,970 s; the 10-minute samples stop at 3,600 s"
 }

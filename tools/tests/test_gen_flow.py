@@ -68,3 +68,16 @@ def test_flatten_leaves_every_book_empty_after_each_looped_pass():
             eng.apply(m)
         resting.append(sum(len(b.orders) for b in eng.books))
     assert 0 < resting[0] < resting[1]
+
+
+def test_the_flatten_flag_reaches_the_generator(tmp_path):
+    from exchange_tools.gen_flow import Message, main
+
+    plain, flat = tmp_path / "plain.bin", tmp_path / "flat.bin"
+    args = ["-n", "2000", "-k", "2", "-s", "3"]
+    assert main([str(plain), *args]) == 0
+    assert main([str(flat), *args, "--flatten"]) == 0
+    expected = generate(2000, 2, 3, flatten=True)
+    assert plain.stat().st_size == 2000 * Message.SIZE
+    assert flat.stat().st_size == len(expected) * Message.SIZE > plain.stat().st_size
+    assert flat.read_bytes() == b"".join(m.pack() for m in expected)
