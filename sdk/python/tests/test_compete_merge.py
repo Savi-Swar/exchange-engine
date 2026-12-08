@@ -1,5 +1,7 @@
 """Merging one-day matrix jobs into a competition week."""
 
+import json
+
 from exchange_sdk.compete_merge import merge
 
 
@@ -91,3 +93,57 @@ def test_the_week_reports_the_old_double_counting_beside_the_corrected_count():
         "day 0: FIX gateway did not serve a clean session after malformed ones"
     ]
     assert w["incidents_old_counting"] == 2 and not w["incident_free"]
+
+
+def test_incidents_fail_the_run_unless_it_is_a_diagnostic_one(capsys):
+    from exchange_sdk.compete_merge import exit_status
+
+    clean = merge([job(0, 10, [row(1, 1)])], target=1)
+    assert exit_status(clean, False) == 0 and exit_status(clean, True) == 0
+    bad = merge([job(0, 10, [row(1, 1)], incidents=["a", "b"])], target=1)
+    assert exit_status(bad, False) == 1
+    assert capsys.readouterr().out == ""
+    assert exit_status(bad, True) == 0
+    assert capsys.readouterr().out.startswith("::warning::2 incidents; ")
+
+
+def test_a_diagnostic_run_still_fails_on_a_missing_day_a_replay_or_a_reconcile_difference(capsys):
+    from exchange_sdk.compete_merge import exit_status, hard_failures
+
+    rows = [row(1, 1)]
+    missing = merge([job(0, 10, rows), job(2, 10, rows)], target=1, days=3)
+    replay = merge([job(0, 10, rows, replay=False)], target=1)
+    recon = merge([job(0, 10, rows, mismatches=[{"account": 1}])], target=1)
+    for week, what in (
+        (missing, "1 days without a result"),
+        (replay, "logs did not replay identically"),
+        (recon, "1 accounts did not reconcile"),
+    ):
+        assert hard_failures(week) == [what]
+        assert exit_status(week, True) == 1
+        assert capsys.readouterr().out == f"::error::--incidents-ok does not cover: {what}\n"
+    # a day's own result (compete-week) has the same check block and no missing_days
+    day = job(0, 10, rows, incidents=["x"], replay=False) | {"incident_free": False}
+    assert exit_status(day, True) == 1
+    assert hard_failures(job(0, 10, rows, incidents=["x"])) == []
+
+
+def _jobs(tmp_path, **kw):
+    p = tmp_path / "day0.json"
+    p.write_text(json.dumps(job(0, 10, [row(1, 1)], **kw)))
+    return [str(p), "--target", "1", "--out", str(tmp_path / "week.json")]
+
+
+def test_main_exits_1_with_incidents_and_0_with_incidents_ok(tmp_path, capsys):
+    from exchange_sdk.compete_merge import main
+
+    assert main(_jobs(tmp_path)) == 0
+    argv = _jobs(tmp_path, incidents=["badfix 7 unhealthy"])
+    assert main(argv) == 1
+    assert json.loads((tmp_path / "week.json").read_text())["incidents"] == [
+        "day 0: badfix 7 unhealthy"
+    ]
+    capsys.readouterr()
+    assert main([*argv, "--incidents-ok"]) == 0
+    assert "::warning::1 incidents; " in capsys.readouterr().out
+    assert main([*_jobs(tmp_path, replay=False), "--incidents-ok"]) == 1

@@ -370,6 +370,10 @@ TEST(LogSyncer, AFailedSyncOfTheCurrentFileStopsTheSyncer) {
   s.start();    // and a second start() does not bring the thread back
   std::this_thread::sleep_for(std::chrono::milliseconds(20));
   s.stop();
+  s.start();  // nor does a start() after a stop()
+  s.wrote(30);
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  s.stop();
   EXPECT_EQ(seen.calls.load(), 1);
   EXPECT_EQ(seen.counted.load(), 0);
   EXPECT_EQ(s.done(), 0u);
