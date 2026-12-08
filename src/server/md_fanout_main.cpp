@@ -22,6 +22,7 @@
 // the same update for every subscriber still fails; a subscriber the server
 // drops as too slow is counted too.
 #include <grpcpp/grpcpp.h>
+#include <sys/resource.h>
 
 #include <algorithm>
 #include <atomic>
@@ -31,8 +32,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iomanip>
 #include <memory>
-#include <sys/resource.h>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -232,7 +233,14 @@ int main(int argc, char** argv) {
     }
     if (accepted > traded) ++expected;  // the remainder rests: one level change
   }
-  const double drive_s = std::chrono::duration<double>(Clock::now() - start).count();
+  const auto drive_end = Clock::now();
+  const double drive_s = std::chrono::duration<double>(drive_end - start).count();
+  // The drive on CLOCK_MONOTONIC (steady_clock on Linux), so mdfanout's CPU sampler,
+  // which stamps its samples with time.monotonic(), can average over exactly this.
+  auto mono_s = [](Clock::time_point t) {
+    return std::chrono::duration<double>(t.time_since_epoch()).count();
+  };
+  const double drive_t0 = mono_s(start), drive_t1 = mono_s(drive_end);
   const double client_cpu_s = cpu_s_self() - cpu0;
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));  // let the streams drain
   for (auto& s : subs) s->cancel();
@@ -284,17 +292,23 @@ int main(int argc, char** argv) {
               static_cast<unsigned long long>(unmatched));
   if (!a.json.empty()) {
     std::ofstream j(a.json);
-    j << "{\"subscribers\": " << a.subscribers << ", \"channels\": " << a.channels << ", \"offered_rate\": " << a.rate
-      << ", \"orders\": " << n << ", \"drive_s\": " << drive_s << ", \"subscribe_s\": " << subscribe_s
-      << ", \"errors\": " << errors << ", \"deliveries\": " << lat.count()
-      << ", \"latency_us\": {\"p50\": " << us(lat.percentile(50)) << ", \"p99\": " << us(lat.percentile(99))
-      << ", \"p999\": " << us(lat.percentile(99.9)) << ", \"max\": " << us(lat.max())
-      << "}, \"skew_us\": {\"p50\": " << us(skew.percentile(50)) << ", \"p99\": " << us(skew.percentile(99))
-      << ", \"max\": " << us(skew.max()) << "}, \"order_rtt_us\": {\"p50\": " << us(rtt.percentile(50))
-      << ", \"p99\": " << us(rtt.percentile(99)) << "}, \"min_updates_per_subscriber\": " << min_updates
+    j << "{\"subscribers\": " << a.subscribers << ", \"channels\": " << a.channels
+      << ", \"offered_rate\": " << a.rate << ", \"orders\": " << n << ", \"drive_s\": " << drive_s
+      << ", \"drive_t0_mono_s\": " << std::fixed << std::setprecision(6) << drive_t0
+      << ", \"drive_t1_mono_s\": " << drive_t1 << std::defaultfloat << std::setprecision(6)
+      << ", \"subscribe_s\": " << subscribe_s << ", \"errors\": " << errors
+      << ", \"deliveries\": " << lat.count()
+      << ", \"latency_us\": {\"p50\": " << us(lat.percentile(50))
+      << ", \"p99\": " << us(lat.percentile(99)) << ", \"p999\": " << us(lat.percentile(99.9))
+      << ", \"max\": " << us(lat.max()) << "}, \"skew_us\": {\"p50\": " << us(skew.percentile(50))
+      << ", \"p99\": " << us(skew.percentile(99)) << ", \"max\": " << us(skew.max())
+      << "}, \"order_rtt_us\": {\"p50\": " << us(rtt.percentile(50))
+      << ", \"p99\": " << us(rtt.percentile(99))
+      << "}, \"min_updates_per_subscriber\": " << min_updates
       << ", \"max_updates_per_subscriber\": " << max_updates
       << ", \"expected_updates_per_subscriber\": " << expected
-      << ", \"complete\": " << (complete ? "true" : "false") << ", \"client_cpu_s\": " << client_cpu_s << ", \"dropped_subscribers\": " << dropped
+      << ", \"complete\": " << (complete ? "true" : "false")
+      << ", \"client_cpu_s\": " << client_cpu_s << ", \"dropped_subscribers\": " << dropped
       << ", \"unmatched_updates\": " << unmatched << ", \"load_avg_1m_before\": " << load_before
       << ", \"load_avg_1m_after\": " << load_after << "}\n";
   }

@@ -11,8 +11,8 @@
 //   {"op":"scan","start":"61","end":null,"limit":5} -> {"ok":true,"kvs":[["61","31"],...]}
 //   failure -> {"ok":false,"error":"rejected"|"unavailable"|"bad_request","message":"..."}
 // The contract has two failure kinds: WrongShard and Frozen (not routed by this
-// client) and TooLarge (a frame over 256 MiB, refused before sending) report "rejected", WrongCluster reports "unavailable", as the
-// reference driver does for its WrongCluster.
+// client) and TooLarge (a frame over 256 MiB, refused before sending) report "rejected",
+// WrongCluster reports "unavailable", as the reference driver does for its WrongCluster.
 //
 // RKV_DRIVER_BREAK=no-session sends writes without the session trailer: the
 // kit's negative control, which must fail its `retry` case.
@@ -158,7 +158,8 @@ int main(int argc, char** argv) {
       std::size_t pos = 0;
       while (pos <= s.size()) {
         const auto comma = s.find(',', pos);
-        const auto part = s.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+        const auto part =
+            s.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
         if (!part.empty()) opts.addrs.push_back(part);
         if (comma == std::string::npos) break;
         pos = comma + 1;
@@ -175,7 +176,8 @@ int main(int argc, char** argv) {
     }
   }
   if (!have_addrs) usage("--addrs is required");
-  if (const char* brk = std::getenv("RKV_DRIVER_BREAK"); brk && std::strcmp(brk, "no-session") == 0) {
+  if (const char* brk = std::getenv("RKV_DRIVER_BREAK");
+      brk && std::strcmp(brk, "no-session") == 0) {
     opts.session_trailer = false;
   }
   rkv::Client client(std::move(opts));
