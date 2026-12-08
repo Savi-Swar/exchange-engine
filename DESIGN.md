@@ -72,8 +72,17 @@ against, and the noise floor from repeated runs.
   e2e runner checks this after every run). That holds under the shard layout
   and id history N the log was written with: the server records them in
   `<log-dir>/shard.meta` and `replay` reads them from there (section 4). The planned single-producer rings
-  between completion-queue threads and a dedicated matching thread are deferred
-  until measurement shows the mutex, not gRPC itself, is the latency floor.
+  between completion-queue threads and a dedicated matching thread were measured
+  against the mutex in process on 2026-12-08 (`src/exchange/handoff.h`,
+  `handoff_bench`; README "Handoff: ring vs mutex",
+  `bench/results/handoff-20261208T173550Z-48118228291.json`, one 4-vCPU Actions
+  runner). With one producer the mutex is faster (2.89 against 0.84 million
+  orders/s); the ring wins only when several producers saturate the engine in a
+  closed loop (1.89 against 1.21 million orders/s at 8 producers, spin then
+  yield); at 100,000 orders/s the mutex's response p99 is 4.9 to 6.4 µs with 1
+  to 8 producers, against a gRPC p99 of 442 µs. The mutex is not the latency
+  floor, so the ring stays out of the server until the front end can deliver
+  orders fast enough to saturate it.
 - A small gateway process routes by `hash(symbol) % shards`. In quarter 1 the
   load generator can also address shards directly, which is what the
   per-shard numbers use.
