@@ -8,17 +8,24 @@
 # them to bench/results/. A missed target (pod kill under 5 s) is recorded in
 # the JSON and keeps the job green; only a harness failure turns it red.
 #
-# Run: Actions -> kind -> Run workflow, or label a pull request `kind`.
+# Run: Actions -> kind -> Run workflow, or label a pull request `kind`, or push a
+# branch named claude/kind-run-* (no PR needed; CI does not run on such a push):
+# that runs the zones part only, twice on two runners (matrix `rep`), so the two
+# results give a noise floor. The replicas run with gRPC resolver and subchannel
+# tracing (GRPC_TRACE below); their full logs are the `kind-logs-<rep>` artifact,
+# and the lines about each cycle's victim are in the zoneloss JSON.
 name: kind
 
 on:
   workflow_dispatch:
     inputs:
       kills: { description: "pod kills (podkill.sh)", default: "30" }
-      cycles: { description: "zone-loss cycles", default: "5" }
+      cycles: { description: "zone-loss cycles", default: "10" }
       hold: { description: "seconds each zone stays down", default: "20" }
   pull_request:
     types: [labeled]
+  push:
+    branches: ["claude/kind-run-**"]
 
 concurrency:
   group: kind-${{ github.ref }}
@@ -27,16 +34,27 @@ concurrency:
 env:
   HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   KILLS: ${{ inputs.kills || '30' }}
-  CYCLES: ${{ inputs.cycles || '5' }}
+  CYCLES: ${{ inputs.cycles || '10' }}
   HOLD: ${{ inputs.hold || '20' }}
   # installed only if the runner image has no kind (recorded either way)
   KIND_PIN: v0.30.0
+  # gRPC tracing on the replicas: DNS resolution and connection attempts of the
+  # peer channels (names from grpc doc/environment_variables.md; the run also
+  # prints the image's own list_tracers)
+  REPLICA_GRPC_TRACE: cares_resolver,dns_resolver,client_channel,subchannel,pick_first
 
 jobs:
   kind:
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'kind'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.label.name == 'kind'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        rep: ${{ fromJSON(github.event_name == 'push' && '[0, 1]' || '[0]') }}
+    env:
+      REP: ${{ matrix.rep }}
+      PODKILL: ${{ github.event_name != 'push' }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.HEAD_SHA }}" }
@@ -64,6 +82,17 @@ jobs:
         run: |
           docker build --build-arg JOBS="$(nproc)" -t exchange-engine:dev .
           docker build -f k8s/zone-client.Dockerfile -t zone-client:dev .
+      - name: gRPC in the image (version, DNS and connect-timeout channel args, tracers)
+        run: |
+          mkdir -p out
+          f="out/grpc-image-${GITHUB_RUN_ID}-r${REP}.txt"
+          docker build --build-arg JOBS="$(nproc)" --target build -t exchange-build:dev .
+          docker run --rm --entrypoint sh exchange-build:dev -c \
+            "dpkg -s libgrpc++-dev | grep -E '^(Package|Version)'; grep -rn 'DNS_MIN_TIME_BETWEEN_RESOLUTIONS\|MIN_RECONNECT_BACKOFF_MS\|DNS_ENABLE_SRV\|GRPC_ARG_DNS' /usr/include/grpc/ || true" > "$f"
+          echo "--- GRPC_TRACE=list_tracers" >> "$f"
+          docker run -d --name lt -e GRPC_TRACE=list_tracers -e GRPC_VERBOSITY=DEBUG exchange-engine:dev >/dev/null
+          sleep 3; docker logs lt >> "$f" 2>&1 || true; docker rm -f lt >/dev/null
+          cat "$f"
       - uses: astral-sh/setup-uv@v5
         with: { enable-cache: true, cache-dependency-glob: sdk/python/uv.lock }
       - name: Runner facts helper
@@ -97,6 +126,7 @@ jobs:
           EOF
           mkdir -p out
       - name: Shard cluster (k8s/exchange.yaml)
+        if: env.PODKILL == 'true'
         run: |
           set -eux
           kind create cluster --name exchange --config k8s/kind-config.yaml --wait 120s
@@ -105,6 +135,7 @@ jobs:
           kubectl rollout status statefulset/exchange --timeout=180s
           kubectl get pods -o wide
       - name: Pod kill x ${{ env.KILLS }} (exchange-1)
+        if: env.PODKILL == 'true'
         timeout-minutes: 30
         run: |
           set -eux
@@ -128,19 +159,31 @@ jobs:
           kind create cluster --name zones --config k8s/kind-zones.yaml --wait 120s
           kind load docker-image exchange-engine:dev --name zones
           kind load docker-image zone-client:dev --name zones
-          kubectl apply -f k8s/replicated.yaml -f k8s/zone-client.yaml
+          # the replicas with gRPC tracing (env added to a copy of the manifest)
+          python3 - <<'EOF'
+          import os
+          t = open("k8s/replicated.yaml").read()
+          line = "          image: exchange-engine:dev\n"
+          assert t.count(line) == 1
+          env = ('          env: [{name: GRPC_TRACE, value: "%s"}, {name: GRPC_VERBOSITY, value: DEBUG}]\n'
+                 % os.environ["REPLICA_GRPC_TRACE"])
+          open("/tmp/replicated.yaml", "w").write(t.replace(line, line + env))
+          EOF
+          kubectl apply -f /tmp/replicated.yaml -f k8s/zone-client.yaml
           kubectl rollout status statefulset/shard0 --timeout=240s
           kubectl wait --for=condition=Ready pod/zclient --timeout=120s
           kubectl get pods -o wide
           kubectl get nodes -L topology.kubernetes.io/zone
       - name: Zone loss x ${{ env.CYCLES }} with a client submitting
-        timeout-minutes: 40
+        timeout-minutes: 75
         working-directory: sdk/python
         run: |
           set -eux
           uv sync --frozen
-          f="$GITHUB_WORKSPACE/out/zoneloss-kind-${GITHUB_RUN_ID}.json"
-          uv run python -m exchange_sdk.zoneloss run --cycles "$CYCLES" --hold "$HOLD" --out "$f"
+          f="$GITHUB_WORKSPACE/out/zoneloss-kind-${GITHUB_RUN_ID}-r${REP}.json"
+          uv run python -m exchange_sdk.zoneloss run --cycles "$CYCLES" --hold "$HOLD" \
+            --logs-dir "$GITHUB_WORKSPACE/logs" \
+            --replica-env "GRPC_TRACE=$REPLICA_GRPC_TRACE GRPC_VERBOSITY=DEBUG" --out "$f"
           python3 /tmp/facts.py "$f"
       - name: Debug on failure
         if: failure()
@@ -150,9 +193,12 @@ jobs:
           for p in shard0-0 shard0-1 shard0-2 zclient; do kubectl logs "$p" --tail=80 || true; done
       - uses: actions/upload-artifact@v4
         if: always()
+        with: { name: "kind-logs-${{ matrix.rep }}", path: logs/, retention-days: 14, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
           {
-            name: kind,
+            name: "kind-${{ matrix.rep }}",
             path: out/,
             retention-days: 90,
             if-no-files-found: warn,
@@ -164,6 +210,6 @@ jobs:
           import glob, json
           for p in sorted(glob.glob("out/*.json")):
               d = json.load(open(p))
-              keys = ("kills", "median_s", "max_s", "max_under_target", "summary", "one_replica_per_zone", "final_replicas_agree")
+              keys = ("kills", "median_s", "max_s", "max_under_target", "summary", "one_replica_per_zone", "final_replicas_agree", "final_check")
               print(f"### {p}\n```\n" + json.dumps({k: d[k] for k in keys if k in d}, indent=1) + "\n```")
           EOF
