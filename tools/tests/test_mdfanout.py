@@ -148,6 +148,7 @@ def _samples() -> list[dict]:
         inside = 10.0 < mono <= 14.0
         out.append(
             {
+                "mono_start": mono - 1.0,
                 "mono": mono,
                 "server_cores": 3.0 if inside else 0.1,
                 "client_cores": 1.0 if inside else 0.0,
@@ -222,3 +223,93 @@ def test_sampler_counts_iowait_as_idle():
     s.observe(10.0, {"server": None, "client": None}, _stat(1000, 5000, 300))
     s.observe(11.0, {"server": None, "client": None}, _stat(1000, 5000, 700))
     assert s.samples[-1]["machine_cores"] == 0.0
+
+
+def test_cpu_window_drops_samples_that_began_before_the_drive_or_end_after_it():
+    from exchange_tools.mdfanout import Sampler
+
+    # Snapshots every 0.5 s from 9.7; the drive is [10.0, 12.0]. Before it the server
+    # alone is busy (subscribers connecting) while the machine counter has barely
+    # moved, the mix that put machine_cores below server + client in a sample that
+    # straddled the drive start.
+    s = Sampler(1, 2, hz=100, cores=4, start=False)
+    user = idle = srv = 0
+    for i in range(6):
+        now = 9.7 + 0.5 * i
+        s.observe(now, {"server": _pid(srv), "client": None}, _stat(user, idle))
+        if now < 10.0:
+            srv, idle = srv + 150, idle + 200  # server 3 cores, machine idle
+        else:
+            srv, user, idle = srv + 50, user + 50, idle + 150  # server 1 core, machine 1 core
+    w = s.summary({"drive_s": 2.0, "drive_t0_mono_s": 10.0, "drive_t1_mono_s": 12.0})
+    # (9.7, 10.2] began before the drive, (11.7, 12.2] ends after it: three samples left
+    assert w["samples"] == 3
+    assert w["server_cores"] == 1.0 and w["machine_cores"] == 1.0
+    assert w["machine_cores"] >= w["server_cores"]
+
+
+def test_variant_order_alternates_by_repeat():
+    from exchange_tools.mdfanout import variant_order
+
+    v = [("base", "b"), ("change", "c")]
+    names = [[n for n, _ in variant_order(v, rep)] for rep in range(4)]
+    assert names == [["base", "change"], ["change", "base"]] * 2
+    assert [n for n, _ in variant_order([("only", "x")], 1)] == ["only"]
+
+
+def test_main_alternates_variants_within_each_cell_and_records_the_order(tmp_path, monkeypatch):
+    from exchange_tools import mdfanout
+
+    calls = []
+
+    def fake_run_one(server, fanout, n, rate, a):
+        calls.append((server.name, n, rate))
+        return {**_run("?", n, 1000.0, rate=rate), "skew_us": {"p99": 1.0}}, ""
+
+    monkeypatch.setattr(mdfanout, "run_one", fake_run_one)
+    monkeypatch.setattr(mdfanout, "machine_info", lambda: {"cores": 4, "state": {}})
+    monkeypatch.setattr(mdfanout, "git_commit", lambda _: "abcdef0")
+    out = tmp_path / "ab.json"
+    rc = mdfanout.main(
+        [
+            "--server",
+            "base=/x/base",
+            "--server",
+            "change=/x/change",
+            "--subscribers",
+            "10,100",
+            "--repeat",
+            "3",
+            "--out",
+            str(out),
+        ]
+    )
+    assert rc == 0
+    # every cell runs both variants back to back; repeat 1 runs change first
+    assert calls == [
+        ("base", 10, 1000),
+        ("change", 10, 1000),
+        ("base", 100, 1000),
+        ("change", 100, 1000),
+        ("change", 10, 1000),
+        ("base", 10, 1000),
+        ("change", 100, 1000),
+        ("base", 100, 1000),
+        ("base", 10, 1000),
+        ("change", 10, 1000),
+        ("base", 100, 1000),
+        ("change", 100, 1000),
+    ]
+    import json
+
+    d = json.loads(out.read_text())
+    assert d["variant_order"] == [["base", "change"], ["change", "base"], ["base", "change"]]
+    got = [(r["repeat"], r["variant"], r["position"]) for r in d["runs"] if r["subscribers"] == 10]
+    assert got == [
+        (0, "base", 0),
+        (0, "change", 1),
+        (1, "change", 0),
+        (1, "base", 1),
+        (2, "base", 0),
+        (2, "change", 1),
+    ]
