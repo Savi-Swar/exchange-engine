@@ -340,12 +340,22 @@ gRPC fan-out misses the roadmap target (1,000 subscribers at p99 under 2 ms) by
 far. On one 4-vCPU GitHub Actions runner holding the shard, the order sender and
 every subscriber (`uv run mdfanout`, `.github/workflows/fanout.yml`), with
 1,000 orders/s offered for 20 s, 3 repeats on the same runner:
-100 subscribers each received all 30,000 updates, at p99 12.3 to 12.9 s across repeats.
+100 subscribers each received all 30,000 updates, at p99 12.3 to 12.9 s across repeats
+(a percentile is reported as the lower edge of its histogram bucket, and these two
+values are adjacent buckets, so the spread across repeats is one bucket).
 With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats
 as too slow, and p99 was 56 to 129 s. Latency counts from each order's intended send
-time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so most of it is
-backlog, not fan-out alone. The runner was saturated: in every repeat
+time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so those
+latencies are the sender's backlog: at 100 subscribers the largest, 13.09 s, is how late
+the sender finished. With an order round trip of 1.64 ms at p50 one synchronous sender
+tops out near 610 orders/s; it reached 599 to 609 orders/s at 100 subscribers and 136 to
+269 orders/s at 1,000, never the rate offered. The figure the backlog does not touch, the
+spread between the first and the last subscriber to receive the same update, already
+misses the target at 100 subscribers: p99 2.9 to 3.0 ms. The runner was saturated: over
+the last 20 s of each drive, in every repeat
 at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7).
+Both result files here took CPU over that tail window, not the whole drive; mdfanout now
+averages over the drive itself, from start and end stamps md_fanout writes.
 Result: `bench/results/mdfanout-gha-48081522418-20261208T142911Z.json`.
 
 Before and after one change on one runner, base and change alternating, 3 repeats each,

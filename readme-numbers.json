@@ -1932,6 +1932,64 @@
    "number": "758",
    "file": "bench/results/soaks-chaos-ab-48079182533.json",
    "path": "sync.quiet_elections"
+  },
+  {
+   "context": "at 100 subscribers the largest, 13.09 s, is how late",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.0.subscribers"
+  },
+  {
+   "context": "at 100 subscribers the largest, 13.09 s, is how late",
+   "number": "13.09",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.0.latency_us.max",
+   "scale": 1e-06
+  },
+  {
+   "context": "With an order round trip of 1.64 ms at p50 one synchronous sender tops out near 610 orders/s",
+   "number": "1.64",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.0.order_rtt_us.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.0.subscribers"
+  },
+  {
+   "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.1.subscribers"
+  },
+  {
+   "context": "already misses the target at 100 subscribers: p99 2.9 to 3.0 ms",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.0.subscribers"
+  },
+  {
+   "context": "already misses the target at 100 subscribers: p99 2.9 to 3.0 ms",
+   "number": "2.9",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.2.skew_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "already misses the target at 100 subscribers: p99 2.9 to 3.0 ms",
+   "number": "3.0",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.0.skew_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "over the last 20 s of each drive",
+   "number": "20",
+   "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
+   "path": "runs.1.cpu.window_s"
   }
  ],
  "literal": [
@@ -2504,6 +2562,31 @@
    "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
    "number": "95",
    "reason": "the confidence level of the rule of three, a convention, not a measurement"
+  },
+  {
+   "context": "With an order round trip of 1.64 ms at p50 one synchronous sender tops out near 610 orders/s",
+   "number": "610",
+   "reason": "derived: 1 s / runs.0.order_rtt_us.p50 (1,638.4 µs) = 610 synchronous round trips per second"
+  },
+  {
+   "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+   "number": "599",
+   "reason": "derived from bench/results/mdfanout-gha-48081522418-20261208T142911Z.json, not one field: runs.N.orders / runs.N.drive_s for the 100-subscriber runs gives 604.5, 608.6 and 598.6"
+  },
+  {
+   "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+   "number": "609",
+   "reason": "derived from bench/results/mdfanout-gha-48081522418-20261208T142911Z.json, not one field: runs.N.orders / runs.N.drive_s for the 100-subscriber runs gives 604.5, 608.6 and 598.6"
+  },
+  {
+   "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+   "number": "136",
+   "reason": "derived from bench/results/mdfanout-gha-48081522418-20261208T142911Z.json, not one field: runs.N.orders / runs.N.drive_s for the 1,000-subscriber runs gives 269.0, 135.6 and 141.2"
+  },
+  {
+   "context": "it reached 599 to 609 orders/s at 100 subscribers and 136 to 269 orders/s at 1,000",
+   "number": "269",
+   "reason": "derived from bench/results/mdfanout-gha-48081522418-20261208T142911Z.json, not one field: runs.N.orders / runs.N.drive_s for the 1,000-subscriber runs gives 269.0, 135.6 and 141.2"
   }
  ],
  "site_literal": [

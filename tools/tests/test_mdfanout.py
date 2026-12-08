@@ -121,3 +121,104 @@ def test_dropped_stream_fails_the_row_even_if_marked_complete():
     r = _run("x", 1000, 100.0)
     r["dropped_subscribers"] = 1
     assert not summarize([r])[0]["meets_target"]
+
+
+def test_pid_stat_fields_counted_from_the_last_paren():
+    from exchange_tools.mdfanout import parse_proc_pid_stat
+
+    # comm with spaces and a ')' inside; utime 300, stime 45, threads 977
+    rest = "S 1 2 3 4 5 6 7 8 9 10 300 45 0 0 20 0 977 0 12345"
+    assert parse_proc_pid_stat("4242 (md fan) out) " + rest) == (345, 977)
+
+
+def test_iowait_counts_as_idle():
+    from exchange_tools.mdfanout import parse_proc_stat
+
+    # user nice system idle iowait irq softirq steal
+    text = "cpu  100 0 50 400 200 5 5 0\ncpu0 1 2 3 4 5\n"
+    busy, total = parse_proc_stat(text)
+    assert total == 760 and busy == 760 - 400 - 200
+
+
+def _samples() -> list[dict]:
+    # 1 s apart; the drive is (10, 14]: server busy there, idle before and after
+    out = []
+    for i in range(20):
+        mono = 5.0 + i
+        inside = 10.0 < mono <= 14.0
+        out.append(
+            {
+                "mono": mono,
+                "server_cores": 3.0 if inside else 0.1,
+                "client_cores": 1.0 if inside else 0.0,
+                "machine_cores": 4.0 if inside else 0.2,
+                "server_threads": 900 if inside else 10,
+            }
+        )
+    return out
+
+
+def test_cpu_window_is_exactly_the_drive():
+    from exchange_tools.mdfanout import cpu_window
+
+    w = cpu_window(_samples(), 10.0, 14.0, 4)
+    assert w["samples"] == 4 and w["window_s"] == 4.0 and w["cores"] == 4
+    assert w["server_cores"] == 3.0 and w["machine_cores"] == 4.0 and w["client_cores"] == 1.0
+    assert w["server_threads_max"] == 900
+
+
+def test_cpu_window_with_no_samples_is_none_not_everything():
+    from exchange_tools.mdfanout import cpu_window
+
+    assert cpu_window(_samples(), 100.0, 110.0, 4) is None
+
+
+def test_summary_uses_the_drive_stamps_over_the_tail_window():
+    from exchange_tools.mdfanout import Sampler
+
+    s = Sampler.__new__(Sampler)  # no thread: feed samples directly
+    s.samples, s._cores = _samples(), 4
+    w = s.summary({"drive_s": 4.0, "drive_t0_mono_s": 10.0, "drive_t1_mono_s": 14.0})
+    assert w["window"] == "drive" and w["server_cores"] == 3.0
+    # without stamps: drive_s before the last sample's 1 s drain, here (19, 23]: idle tail
+    w = s.summary({"drive_s": 4.0})
+    assert w["window"] == "drive_s before the drain" and w["server_cores"] == 0.1
+
+
+def _stat(user: int, idle: int, iowait: int = 0) -> str:
+    # /proc/stat's first line: user nice system idle iowait irq softirq steal
+    return f"cpu  {user} 0 0 {idle} {iowait} 0 0 0\ncpu0 0 0 0 0 0\n"
+
+
+def _pid(ticks: int) -> str:
+    # /proc/<pid>/stat: utime = ticks, stime 0, 7 threads
+    return f"99 (srv) S 1 2 3 4 5 6 7 8 9 10 {ticks} 0 0 0 20 0 7 0 1"
+
+
+def test_sampler_cpu_is_the_drive_not_the_idle_tail_or_the_whole_run():
+    from exchange_tools.mdfanout import Sampler
+
+    # 4 cores, 100 ticks/s, a snapshot every 1 s for 60 s. The drive is the first
+    # 40 s with the machine and the server fully busy; the last 20 s are idle.
+    s = Sampler(1, 2, hz=100, cores=4, start=False)
+    user = idle = srv = 0
+    for i in range(61):
+        s.observe(1000.0 + i, {"server": _pid(srv), "client": None}, _stat(user, idle))
+        if i < 40:
+            user, srv = user + 400, srv + 400
+        else:
+            idle += 400
+    w = s.summary({"drive_s": 40.0, "drive_t0_mono_s": 1000.0, "drive_t1_mono_s": 1040.0})
+    assert w["samples"] == 40 and w["window_s"] == 40.0
+    # the whole run would average 4 * 40 / 60 = 2.667; the last 20 s alone, 0
+    assert w["machine_cores"] == 4.0 and w["server_cores"] == 4.0
+
+
+def test_sampler_counts_iowait_as_idle():
+    from exchange_tools.mdfanout import Sampler
+
+    # between the two snapshots only iowait moves: no core was busy
+    s = Sampler(1, 2, hz=100, cores=4, start=False)
+    s.observe(10.0, {"server": None, "client": None}, _stat(1000, 5000, 300))
+    s.observe(11.0, {"server": None, "client": None}, _stat(1000, 5000, 700))
+    assert s.samples[-1]["machine_cores"] == 0.0

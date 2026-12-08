@@ -49,85 +49,144 @@ def fmt_us(x: float) -> str:
     return f"{x:,.0f} µs" if x >= 100 else f"{x:.1f} µs"
 
 
-def _proc_cpu_ticks(pid: int) -> tuple[int, int] | None:
-    """(utime + stime ticks, threads) of a process from /proc/<pid>/stat."""
-    try:
-        s = Path(f"/proc/{pid}/stat").read_text()
-    except OSError:
-        return None
-    f = s[s.rindex(")") + 2 :].split()  # fields from 3 (state) on
+def parse_proc_pid_stat(text: str) -> tuple[int, int]:
+    """(utime + stime ticks, threads) from the text of /proc/<pid>/stat.
+
+    The command name (field 2) is in parentheses and may itself contain spaces
+    and parentheses, so fields are counted from the last ')'.
+    """
+    f = text[text.rindex(")") + 2 :].split()  # fields from 3 (state) on
     return int(f[11]) + int(f[12]), int(f[17])
 
 
-def _machine_ticks() -> tuple[int, int] | None:
-    """(busy, total) jiffies over all CPUs from /proc/stat."""
-    try:
-        first = Path("/proc/stat").read_text().splitlines()[0].split()[1:]
-    except OSError:
-        return None
-    v = [int(x) for x in first]
+def parse_proc_stat(text: str) -> tuple[int, int]:
+    """(busy, total) jiffies over all CPUs from the text of /proc/stat.
+
+    idle and iowait both count as not busy: a CPU waiting on I/O is free to run
+    the server or a subscriber, which is what "cores busy" is meant to show.
+    """
+    v = [int(x) for x in text.splitlines()[0].split()[1:]]
     idle = v[3] + (v[4] if len(v) > 4 else 0)
     return sum(v) - idle, sum(v)
+
+
+def cpu_window(samples: list[dict], start: float, end: float, cores: int) -> dict | None:
+    """Mean and max cores over the samples whose interval ends in (start, end].
+
+    `start`/`end` are on the samples' clock (`mono`, CLOCK_MONOTONIC seconds, the
+    clock md_fanout stamps its drive with). None when no sample falls inside, so
+    a wrong window shows up instead of quietly averaging something else.
+    """
+    win = [s for s in samples if start < s["mono"] <= end]
+    if not win:
+        return None
+    out: dict = {"samples": len(win), "window_s": round(end - start, 3)}
+    for k in ("server_cores", "client_cores", "machine_cores"):
+        v = [s[k] for s in win if k in s]
+        if v:
+            out[k] = round(sum(v) / len(v), 3)
+            out[k + "_max"] = round(max(v), 3)
+    th = [s["server_threads"] for s in win if "server_threads" in s]
+    if th:
+        out["server_threads_max"] = max(th)
+    out["cores"] = cores
+    return out
 
 
 class Sampler:
     """Every `period` s: cores used by the server, the subscriber process and the machine."""
 
-    def __init__(self, server_pid: int, client_pid: int, period: float = 0.5):
+    def __init__(
+        self,
+        server_pid: int,
+        client_pid: int,
+        period: float = 0.5,
+        *,
+        hz: int | None = None,
+        cores: int | None = None,
+        start: bool = True,
+    ):
         self.pids = {"server": server_pid, "client": client_pid}
         self.period = period
         self.samples: list[dict] = []
         self._stop = threading.Event()
-        self._hz = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
-        self._cores = os.cpu_count() or 1
+        if hz is None:
+            hz = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+        self._hz = hz
+        self._cores = cores or os.cpu_count() or 1
+        self._t0: float | None = None
+        self._prev: tuple | None = None
         self._t = threading.Thread(target=self._run, daemon=True)
-        self.enabled = sys.platform.startswith("linux")
+        self.enabled = start and sys.platform.startswith("linux")
         if self.enabled:
             self._t.start()
 
     def _run(self) -> None:
-        t0 = time.monotonic()
-        prev = None
         while not self._stop.is_set():
-            now = time.monotonic()
-            cur = {k: _proc_cpu_ticks(p) for k, p in self.pids.items()}
-            mach = _machine_ticks()
-            if prev is not None:
-                pt, pcur, pmach = prev
-                dt_s = now - pt
-                s: dict = {"t": round(now - t0, 2)}
-                for k in self.pids:
-                    if cur[k] and pcur[k]:
-                        s[f"{k}_cores"] = round((cur[k][0] - pcur[k][0]) / self._hz / dt_s, 3)
-                        s[f"{k}_threads"] = cur[k][1]
-                if mach and pmach and mach[1] > pmach[1]:
-                    busy = (mach[0] - pmach[0]) / (mach[1] - pmach[1])
-                    s["machine_cores"] = round(busy * self._cores, 3)
-                self.samples.append(s)
-            prev = (now, cur, mach)
+            pid_stats: dict[str, str | None] = {}
+            for k, pid in self.pids.items():
+                try:
+                    pid_stats[k] = Path(f"/proc/{pid}/stat").read_text()
+                except OSError:
+                    pid_stats[k] = None
+            try:
+                proc_stat: str | None = Path("/proc/stat").read_text()
+            except OSError:
+                proc_stat = None
+            self.observe(time.monotonic(), pid_stats, proc_stat)
             self._stop.wait(self.period)
+
+    def observe(self, now: float, pid_stats: dict[str, str | None], proc_stat: str | None) -> None:
+        """Take one snapshot: the text of /proc/<pid>/stat per process and of /proc/stat.
+
+        From the second snapshot on, appends a sample of cores used since the
+        previous one, stamped `mono` = `now` (the end of its interval).
+        """
+        cur = {k: parse_proc_pid_stat(v) if v else None for k, v in pid_stats.items()}
+        mach = parse_proc_stat(proc_stat) if proc_stat else None
+        if self._t0 is None:
+            self._t0 = now
+        if self._prev is not None:
+            pt, pcur, pmach = self._prev
+            dt_s = now - pt
+            s: dict = {"t": round(now - self._t0, 2), "mono": now}
+            for k in cur:
+                if cur[k] and pcur.get(k):
+                    s[f"{k}_cores"] = round((cur[k][0] - pcur[k][0]) / self._hz / dt_s, 3)
+                    s[f"{k}_threads"] = cur[k][1]
+            if mach and pmach and mach[1] > pmach[1]:
+                busy = (mach[0] - pmach[0]) / (mach[1] - pmach[1])
+                s["machine_cores"] = round(busy * self._cores, 3)
+            self.samples.append(s)
+        self._prev = (now, cur, mach)
 
     def stop(self) -> None:
         self._stop.set()
         if self.enabled:
             self._t.join(timeout=5)
 
-    def summary(self, seconds: float) -> dict | None:
-        """Mean over the drive window: the `seconds` before md_fanout's 1 s drain."""
+    def summary(self, run: dict) -> dict | None:
+        """CPU over the order drive of `run` (md_fanout's JSON).
+
+        The window is the drive itself, from md_fanout's monotonic stamps. Runs
+        recorded before those stamps (2026-12-08, run 48081522418) used the last
+        `seconds` before the drain instead, which for a drive longer than
+        `seconds` is only its tail; without stamps this falls back to a window of
+        the run's whole `drive_s` ending 1 s before the last sample.
+        """
         if not self.samples:
             return None
-        end = self.samples[-1]["t"] - 1.0
-        win = [s for s in self.samples if end - seconds <= s["t"] <= end] or self.samples
-        out: dict = {"samples": len(win), "window_s": seconds}
-        for k in ("server_cores", "client_cores", "machine_cores"):
-            v = [s[k] for s in win if k in s]
-            if v:
-                out[k] = round(sum(v) / len(v), 3)
-                out[k + "_max"] = round(max(v), 3)
-        th = [s["server_threads"] for s in win if "server_threads" in s]
-        if th:
-            out["server_threads_max"] = max(th)
-        out["cores"] = self._cores
+        if "drive_t0_mono_s" in run and "drive_t1_mono_s" in run:
+            out = cpu_window(
+                self.samples, run["drive_t0_mono_s"], run["drive_t1_mono_s"], self._cores
+            )
+            if out:
+                out["window"] = "drive"
+            return out
+        end = self.samples[-1]["mono"] - 1.0
+        out = cpu_window(self.samples, end - run["drive_s"], end, self._cores)
+        if out:
+            out["window"] = "drive_s before the drain"
         return out
 
 
@@ -289,7 +348,7 @@ def run_one(
         return None, text
     r = json.loads((root / "out.json").read_text())
     r["exit_code"] = p.returncode
-    r["cpu"] = sampler.summary(a.seconds)
+    r["cpu"] = sampler.summary(r)
     return r, text
 
 
