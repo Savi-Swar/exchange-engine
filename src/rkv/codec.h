@@ -150,6 +150,10 @@ using Message = std::variant<Hello, Request, Response>;
 // ---- payloads (no frame header) ---------------------------------------------
 
 Bytes encode_payload(const Hello& h);
+// Bytes a varint takes, and the length field of a request's frame (tag + payload)
+// computed without encoding it.
+std::size_t varint_len(std::uint64_t v);
+std::size_t request_frame_len(const Request& r);
 Bytes encode_payload(const Request& r);
 Bytes encode_payload(const Response& r);
 

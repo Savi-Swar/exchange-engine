@@ -25,6 +25,7 @@ const char* error_kind_name(ErrorKind k) {
     case ErrorKind::WrongCluster: return "wrong_cluster";
     case ErrorKind::WrongShard: return "wrong_shard";
     case ErrorKind::Frozen: return "frozen";
+    case ErrorKind::TooLarge: return "too_large";
   }
   return "unknown";
 }
@@ -295,6 +296,15 @@ Outcome<ResponseBody> Client::call(RequestKind kind, Clock::time_point deadline)
   if (std::holds_alternative<Put>(kind) || std::holds_alternative<Delete>(kind)) {
     ++seq_;  // one number per write, kept by every retry below
     if (opts_.session_trailer) session = Session{session_id_, seq_};
+  }
+  // A frame over the limit would fail every attempt: refuse it before sending.
+  // The id is counted at its widest, so no later attempt can cross the limit.
+  if (const std::size_t len = request_frame_len(Request{~std::uint64_t{0}, kind, session});
+      len > opts_.max_frame) {
+    return O{ClientError{ErrorKind::TooLarge,
+                         "request frame of " + std::to_string(len) + " bytes exceeds the limit of " +
+                             std::to_string(opts_.max_frame) + " bytes",
+                         {}}};
   }
   auto backoff = opts_.backoff_initial;
   std::size_t hops = 0;

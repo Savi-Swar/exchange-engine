@@ -151,6 +151,7 @@ TEST(RkvCodec, GoldenFramesEncodeAndDecode) {
     EXPECT_TRUE(*dec.value == m);
     if (auto* s = std::get_if<rkv::Response>(&m)) bodies.insert(s->body.index());
     if (auto* q = std::get_if<rkv::Request>(&m)) {
+      EXPECT_EQ(rkv::request_frame_len(*q), want.size() - 4) << "length without encoding";
       kinds.insert(q->kind.index());
       sessions += q->session.has_value();
     }
@@ -283,6 +284,25 @@ TEST(RkvCodec, RandomInputNeverOverreads) {
     decoded += static_cast<bool>(rkv::decode(rkv::ByteSpan(exact.get(), b.size())));
   }
   EXPECT_GT(decoded, 0);
+}
+
+TEST(RkvCodec, FrameLengthWithoutEncoding) {
+  for (std::uint64_t v : {0ULL, 127ULL, 128ULL, 16383ULL, 16384ULL, ~0ULL}) {
+    Bytes b;
+    rkv::put_varint(b, v);
+    EXPECT_EQ(rkv::varint_len(v), b.size()) << v;
+  }
+  const rkv::Request rs[] = {
+      {~0ULL, rkv::Put{Bytes(200, 'k'), Bytes(20000, 'v')}, rkv::Session{~0ULL, 300}},
+      {5, rkv::Delete{Bytes(129, 'k')}, rkv::Session{1, 1}},
+      {5, rkv::Get{Bytes{}}, std::nullopt},
+      {5, rkv::Scan{Bytes(3, 'a'), Bytes(130, 'z'), 1ULL << 40}, std::nullopt},
+  };
+  for (const auto& r : rs) {
+    auto f = rkv::encode(r);
+    ASSERT_TRUE(f);
+    EXPECT_EQ(rkv::request_frame_len(r), f.value->size() - 4);
+  }
 }
 
 TEST(RkvCodec, SessionOnlyWhenSet) {
