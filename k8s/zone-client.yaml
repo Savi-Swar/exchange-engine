@@ -1,0 +1,20 @@
+# The zone-loss client (k8s/zone-client.Dockerfile) on the control-plane node, so
+# losing any of the three zones never takes the client with it. It reaches the
+# replicas by their headless-service names (shard0-N.shard0:50051), the same
+# names the replicas return as leader hints.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: zclient
+  labels: {app: zclient}
+spec:
+  nodeSelector: {node-role.kubernetes.io/control-plane: ""}
+  tolerations:
+    - {key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: client
+      image: zone-client:dev
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests: {cpu: 250m, memory: 128Mi}
