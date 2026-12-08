@@ -113,14 +113,27 @@ class FileLogStore : public LogStore {
       }
     }
     // The log starts at or below the snapshot (it is rewritten only after the
-    // snapshot is in place). Entries the snapshot covers are dropped; the one at
-    // its index, if still there, must carry its term.
+    // snapshot is in place). Entries the snapshot covers are dropped. If the entry
+    // at its index carries another term, the snapshot was installed from a leader
+    // over a log that had diverged, and the process stopped before the log was
+    // rewritten: as Raft's InstallSnapshot rule says, the whole log goes, the
+    // entries after that index too (they continue the other history).
     const Index si = snap.snapshot ? snap.snapshot->index : 0;
     const Term st = snap.snapshot ? snap.snapshot->term : 0;
-    bool consistent = loaded.base_index <= si && (loaded.base_index != si || loaded.base_term == st);
+    const bool consistent =
+        loaded.base_index <= si && (loaded.base_index != si || loaded.base_term == st);
+    bool diverged = false;
     for (auto& e : loaded.entries) {
-      if (e.index == si && e.term != st) consistent = false;
+      if (e.index == si && e.term != st) diverged = true;
       if (e.index > si) ps.log.push_back(std::move(e));
+    }
+    if (consistent && diverged) {
+      std::fprintf(
+          stderr,
+          "replica %u: raft.log has another term at raft.snap's index %llu (an "
+          "installed snapshot, then a stop before the log was rewritten); dropping the log\n",
+          o_.replica, static_cast<unsigned long long>(si));
+      ps.log.clear();
     }
     if (!consistent || (!ps.log.empty() && ps.log.front().index != si + 1)) {
       std::fprintf(stderr, "replica %u: raft.log (base %llu) does not continue raft.snap (index %llu); "
