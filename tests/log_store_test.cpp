@@ -336,10 +336,10 @@ TEST(FileLogStore, WithoutFsyncNothingTrailsEvenWhenTheAsyncOptionIsSet) {
   expect_log(s.load().log, 1, 4, [](raft::Index) { return 1u; });
 }
 
-// What load() refuses: files a crash does not explain. Each case is two files
-// written by hand, and the store must end the process with code 3 and not start
-// on them. The death tests re-run the binary ("threadsafe"), so they are safe
-// under the sanitizers and beside the syncer threads of the tests above.
+// load() on files written by hand: what a crash explains it repairs, the rest it
+// refuses by ending the process with code 3. The death tests re-run the binary
+// ("threadsafe"), so they are safe under the sanitizers and beside the syncer
+// threads of the tests above.
 raft::FileLogStore::Options with_files(const char* name, const raft::Snapshot* snap,
                                        raft::Index base, raft::Term base_term,
                                        const std::vector<raft::Entry>& log) {
@@ -351,19 +351,51 @@ raft::FileLogStore::Options with_files(const char* name, const raft::Snapshot* s
   return o;
 }
 
-// The entry at the snapshot's index was written in another term: the log is a
-// different history from the one the snapshot was taken of.
-TEST(FileLogStoreDeathTest, ALogWithAnotherTermAtTheSnapshotIndexIsRefused) {
-  GTEST_FLAG_SET(death_test_style, "threadsafe");
+// The entry at the snapshot's index was written in another term: the snapshot
+// was installed from a leader over a log that had diverged, and the process
+// stopped before the log was rewritten. Raft drops the whole log then, the
+// entries after the snapshot too; refusing to start would keep the replica down.
+TEST(FileLogStore, ALogWithAnotherTermAtTheSnapshotIndexIsDroppedForTheSnapshot) {
   const raft::Snapshot snap{5, 2, "image at 5"};
-  const auto o = with_files("logstore_refuse_term", &snap, 0, 0, entries(1, 1, 8));
-  raft::FileLogStore s(o);
-  EXPECT_EXIT((void)s.load(), ::testing::ExitedWithCode(3),
-              "raft.log \\(base 0\\) does not continue raft.snap \\(index 5\\)");
+  const auto o = with_files("logstore_drop_term", &snap, 0, 0, entries(1, 1, 8));
+  {
+    raft::FileLogStore s(o);
+    const raft::PersistentState ps = s.load();
+    EXPECT_EQ(ps.snapshot_index, 5u);
+    EXPECT_EQ(ps.snapshot_term, 2u);
+    EXPECT_EQ(ps.snapshot, "image at 5");
+    EXPECT_TRUE(ps.log.empty());
+  }
+  const raft::LoadedLog rewritten = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(rewritten.base_index, 5u);
+  EXPECT_EQ(rewritten.base_term, 2u);
+  EXPECT_TRUE(rewritten.entries.empty());
 }
 
-// The same files with the snapshot's own term at that index load: the refusal
-// above is about the term, not about a log that starts below its snapshot.
+// The same state made by the store itself: a follower's log of term 1, then a
+// leader's snapshot of term 2 at index 5 saved, and the process stops before
+// replace_log. The next load starts from the snapshot alone.
+TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteLoads) {
+  const auto o = in_fresh_dir("logstore_install_stop");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.append(entries(1, 1, 8), 0, 8);
+    s.save_snapshot(5, 2, "leader image at 5");
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 5u);
+  EXPECT_EQ(ps.snapshot_term, 2u);
+  EXPECT_TRUE(ps.log.empty());
+  s.append(entries(2, 6, 7), 0, 7);  // the store goes on from the snapshot
+  raft::FileLogStore again(o);
+  expect_log(again.load().log, 6, 7, [](raft::Index) { return 2u; });
+}
+
+// The same files with the snapshot's own term at that index keep the entries
+// after it: the drop above is about the term, not about a log that starts below
+// its snapshot.
 TEST(FileLogStore, ALogWithTheSnapshotsTermAtItsIndexLoadsFromTheNextEntry) {
   const raft::Snapshot snap{5, 1, "image at 5"};
   const auto o = with_files("logstore_accept_term", &snap, 0, 0, entries(1, 1, 8));
