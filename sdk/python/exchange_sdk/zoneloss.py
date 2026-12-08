@@ -150,9 +150,12 @@ def election_from_watch(
                 if x and x[0] == "leader" and x[1] > term_before:
                     leader_at, leader_idx = rel, i
                     break
-        if leader_idx is not None and known_at is None:
-            if all(row[i] and row[i][2] == addrs[leader_idx] for i in survivors):
-                known_at = rel
+        if (
+            leader_idx is not None
+            and known_at is None
+            and all(row[i] and row[i][2] == addrs[leader_idx] for i in survivors)
+        ):
+            known_at = rel
     gaps = [b[0] - a[0] for a, b in zip(samples, samples[1:], strict=False)]
     return {
         "samples": len(samples),
