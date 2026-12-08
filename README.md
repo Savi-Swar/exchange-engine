@@ -622,6 +622,19 @@ unchanged and not met. The runner was still over the load limit too: the
 one-minute load average had a median of 8.53 against a limit of 8 (twice the
 CPU count), so the day is recorded as `over_limit`.
 
+On main (`ed46244`, run `48157683130`, `bench/results/week-day-48157683130.json`)
+the same day carried 302,853 messages, 502 messages/s, with no incidents, and its
+one-minute load median was 10.36, over the limit again. Market-data fan-out is not
+what loads it: the 3 shards used 0.31 cores between them for all their work, out of
+the 1.24 cores the harness measured per process. At a fixed 300 orders/s on one shard
+(run `48158018505`, `bench/results/mdfanout-gha-48158018505-20261208T204917Z.json`),
+server CPU grew in proportion to subscribers, from 0.27 cores at 25 to 1.61 at 200,
+about 27 µs per delivered update, while a compete day has 13 to 33 market-data
+streams per shard. That run's one-minute load reached 19 to 27 at 200 subscribers
+with 2 cores busy, so on these runners the load average does not measure busy CPU.
+Splitting the population across runners comes before cutting fan-out (prediction,
+results and limits: `bench/predictions/2026-12-08-compete-fanout-load.md`).
+
 Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
 
 ```bash

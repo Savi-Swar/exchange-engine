@@ -6298,6 +6298,91 @@
    "number": "8",
    "file": "bench/results/week-day-48120332314.json",
    "path": "days.0.load_1m.limit"
+  },
+  {
+   "context": "the same day carried 302,853 messages, 502 messages/s",
+   "number": "302,853",
+   "file": "bench/results/week-day-48157683130.json",
+   "path": "messages"
+  },
+  {
+   "context": "the same day carried 302,853 messages, 502 messages/s",
+   "number": "502",
+   "file": "bench/results/week-day-48157683130.json",
+   "path": "days.0.msgs_per_s"
+  },
+  {
+   "context": "one-minute load median was 10.36, over the limit again",
+   "number": "10.36",
+   "file": "bench/results/week-day-48157683130.json",
+   "path": "days.0.load_1m.median"
+  },
+  {
+   "context": "the 3 shards used 0.31 cores between them for all their work",
+   "number": "3",
+   "file": "bench/results/week-day-48157683130.json",
+   "path": "config.shards"
+  },
+  {
+   "context": "At a fixed 300 orders/s on one shard",
+   "number": "300",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.0.offered_rate"
+  },
+  {
+   "context": "from 0.27 cores at 25 to 1.61 at 200",
+   "number": "0.27",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.0.cpu.server_cores"
+  },
+  {
+   "context": "from 0.27 cores at 25 to 1.61 at 200",
+   "number": "25",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.0.subscribers"
+  },
+  {
+   "context": "from 0.27 cores at 25 to 1.61 at 200",
+   "number": "1.61",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.cpu.server_cores"
+  },
+  {
+   "context": "from 0.27 cores at 25 to 1.61 at 200",
+   "number": "200",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.subscribers"
+  },
+  {
+   "context": "about 27 µs per delivered update",
+   "number": "27",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.cpu.server_cores",
+   "scale": 16.666666666666668
+  },
+  {
+   "context": "load reached 19 to 27 at 200 subscribers with 2 cores busy",
+   "number": "19",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.load_avg_1m_after"
+  },
+  {
+   "context": "load reached 19 to 27 at 200 subscribers with 2 cores busy",
+   "number": "27",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.11.load_avg_1m_after"
+  },
+  {
+   "context": "load reached 19 to 27 at 200 subscribers with 2 cores busy",
+   "number": "200",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.subscribers"
+  },
+  {
+   "context": "load reached 19 to 27 at 200 subscribers with 2 cores busy",
+   "number": "2",
+   "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
+   "path": "runs.3.cpu.machine_cores"
   }
  ],
  "literal": [
@@ -7020,6 +7105,26 @@
    "context": "seven days of the workflow's 18,000 s",
    "number": "18,000",
    "reason": "the compete-week workflow's default day_seconds (.github/workflows/compete-week.yml); 63M and 794/s are computed from it"
+  },
+  {
+   "context": "the 3 shards used 0.31 cores between them for all their work",
+   "number": "0.31",
+   "reason": "sum of the three shards' cores in days.0.cpu.venue of bench/results/week-day-48157683130.json (0.117 + 0.116 + 0.081)"
+  },
+  {
+   "context": "out of the 1.24 cores the harness measured per process",
+   "number": "1.24",
+   "reason": "sum of venue_cores, host_groups_cores and singles_by_kind cores in days.0.cpu of bench/results/week-day-48157683130.json (0.412 + 0.467 + 0.361)"
+  },
+  {
+   "context": "a compete day has 13 to 33 market-data streams per shard",
+   "number": "13",
+   "reason": "read from compete_week.py and bot_host.cpp: 12 gRPC-feed hosts (one stream per shard each) plus the websocket gateway's stream"
+  },
+  {
+   "context": "a compete day has 13 to 33 market-data streams per shard",
+   "number": "33",
+   "reason": "13 plus at most 20 Python singles on the gRPC feed (4 flood, 8 badfix, up to 8 vanish); an upper bound from the code"
   }
  ],
  "site_literal": [
