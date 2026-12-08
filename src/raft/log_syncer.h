@@ -39,11 +39,12 @@ class LogSyncer {
   LogSyncer(const LogSyncer&) = delete;
   LogSyncer& operator=(const LogSyncer&) = delete;
 
-  // After a failed sync the thread has ended and start() does not bring it
-  // back: a syncer that failed stays stopped.
+  // After a failed sync the thread has ended and nothing brings it back, not
+  // start() and not stop() followed by start(): a syncer that failed stays
+  // stopped.
   void start() {
     std::lock_guard<std::mutex> g(mu_);
-    if (running_) return;
+    if (running_ || failed_) return;
     running_ = true;
     thread_ = std::thread([this] { run(); });
   }
@@ -89,6 +90,7 @@ class LogSyncer {
       lk.lock();
       const SyncLedger::Result res = ledger_.finish(ticket, ok);
       if (res == SyncLedger::Result::Stale) continue;  // synced, but the file was replaced meanwhile
+      if (res == SyncLedger::Result::Failed) failed_ = true;
       lk.unlock();
       if (res == SyncLedger::Result::Failed) {
         hooks_.failed();
@@ -104,6 +106,7 @@ class LogSyncer {
   std::condition_variable cv_;
   SyncLedger ledger_;     // under mu_
   bool running_ = false;  // under mu_
+  bool failed_ = false;   // under mu_; a sync failed, for good
   std::thread thread_;
 };
 
