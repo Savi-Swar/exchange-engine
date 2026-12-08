@@ -38,6 +38,7 @@ LEVEL, TRADE, SNAPSHOT, HEARTBEAT = 0, 1, 2, 3
 def venue(tmp_path_factory):
     root = tmp_path_factory.mktemp("mdstall")
     stall = root / "stall"
+    (root / "s0").mkdir()  # the server does not create its log dir
     port = free_port()
     p = subprocess.Popen(
         [
@@ -56,10 +57,15 @@ def venue(tmp_path_factory):
             str(root / "s0"),
         ],
         env={**os.environ, "EXCHANGE_TEST_MD_STALL_FILE": str(stall)},
-        stderr=subprocess.DEVNULL,
+        stderr=(root / "stderr.log").open("wb"),
     )
     chan = grpc.insecure_channel(f"127.0.0.1:{port}")
-    grpc.channel_ready_future(chan).result(timeout=10)
+    try:
+        grpc.channel_ready_future(chan).result(timeout=10)
+    except grpc.FutureTimeoutError:
+        p.kill()
+        log = (root / "stderr.log").read_text()[-2000:]
+        raise AssertionError(f"server did not start: {log}") from None
     yield rpc.ExchangeStub(chan), stall
     stall.unlink(missing_ok=True)
     p.terminate()
