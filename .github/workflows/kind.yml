@@ -1,0 +1,169 @@
+# Kubernetes on kind, on one GitHub Actions runner (not GKE): pod-kill recovery
+# of a shard pod, then the replicated shard on a three-"zone" kind cluster and
+# the k8s/README zone-loss step with a client submitting orders throughout.
+#
+# Every "zone" is a container on the same runner, so this records placement,
+# replacement time and zone-loss handling, not cross-zone latency. Results:
+# artifact `kind` (podkill-kind-<run>.json, zoneloss-kind-<run>.json); commit
+# them to bench/results/. A missed target (pod kill under 5 s) is recorded in
+# the JSON and keeps the job green; only a harness failure turns it red.
+#
+# Run: Actions -> kind -> Run workflow, or label a pull request `kind`.
+name: kind
+
+on:
+  workflow_dispatch:
+    inputs:
+      kills: { description: "pod kills (podkill.sh)", default: "30" }
+      cycles: { description: "zone-loss cycles", default: "5" }
+      hold: { description: "seconds each zone stays down", default: "20" }
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: kind-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  KILLS: ${{ inputs.kills || '30' }}
+  CYCLES: ${{ inputs.cycles || '5' }}
+  HOLD: ${{ inputs.hold || '20' }}
+  # installed only if the runner image has no kind (recorded either way)
+  KIND_PIN: v0.30.0
+
+jobs:
+  kind:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'kind'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.HEAD_SHA }}" }
+      - name: Tools on the runner (check, install kind only if missing)
+        run: |
+          set -eux
+          echo "KIND_PREINSTALLED=$(command -v kind >/dev/null && echo true || echo false)" >> "$GITHUB_ENV"
+          echo "KUBECTL_PREINSTALLED=$(command -v kubectl >/dev/null && echo true || echo false)" >> "$GITHUB_ENV"
+          if ! command -v kind >/dev/null; then
+            curl -fsSLo kind "https://kind.sigs.k8s.io/dl/${KIND_PIN}/kind-linux-amd64"
+            curl -fsSLo kind.sha256 "https://github.com/kubernetes-sigs/kind/releases/download/${KIND_PIN}/kind-linux-amd64.sha256sum"
+            echo "$(cut -d' ' -f1 kind.sha256)  kind" | sha256sum -c -
+            sudo install -m 0755 kind /usr/local/bin/kind && rm kind kind.sha256
+          fi
+          if ! command -v kubectl >/dev/null; then
+            v=$(curl -fsSL https://dl.k8s.io/release/stable.txt)
+            curl -fsSLo kubectl "https://dl.k8s.io/release/$v/bin/linux/amd64/kubectl"
+            curl -fsSLo kubectl.sha256 "https://dl.k8s.io/release/$v/bin/linux/amd64/kubectl.sha256"
+            echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c -
+            sudo install -m 0755 kubectl /usr/local/bin/kubectl && rm kubectl kubectl.sha256
+          fi
+          kind version; kubectl version --client; docker version --format '{{.Server.Version}}'
+          nproc; free -m; uname -a; uptime
+      - name: Build images
+        run: |
+          docker build --build-arg JOBS="$(nproc)" -t exchange-engine:dev .
+          docker build -f k8s/zone-client.Dockerfile -t zone-client:dev .
+      - uses: astral-sh/setup-uv@v5
+        with: { enable-cache: true, cache-dependency-glob: sdk/python/uv.lock }
+      - name: Runner facts helper
+        run: |
+          cat > /tmp/facts.py <<'EOF'
+          # Adds the runner's facts to a result JSON: python3 /tmp/facts.py file.json
+          import json, os, platform, subprocess, sys
+          def sh(*c):
+              r = subprocess.run(c, capture_output=True, text=True)
+              return r.stdout.strip() if r.returncode == 0 else None
+          p = sys.argv[1]
+          d = json.load(open(p))
+          kv = sh("kubectl", "version", "-o", "json")
+          d["runner"] = {
+              "where": "kind on one GitHub Actions runner (ubuntu-latest), not GKE",
+              "nproc": os.cpu_count(),
+              "platform": platform.platform(),
+              "kernel": platform.release(),
+              "runner_os_image": os.environ.get("ImageOS"), "runner_image_version": os.environ.get("ImageVersion"),
+              "kind_version": sh("kind", "version"),
+              "kind_preinstalled": os.environ.get("KIND_PREINSTALLED") == "true",
+              "kubectl_preinstalled": os.environ.get("KUBECTL_PREINSTALLED") == "true",
+              "kubernetes": json.loads(kv) if kv else None,
+              "docker_server": sh("docker", "version", "--format", "{{.Server.Version}}"),
+              "load_avg": [round(x, 2) for x in os.getloadavg()],
+              "github_run_id": os.environ.get("GITHUB_RUN_ID"),
+              "github_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              "commit": os.environ.get("HEAD_SHA"),
+          }
+          json.dump(d, open(p, "w"), indent=1)
+          EOF
+          mkdir -p out
+      - name: Shard cluster (k8s/exchange.yaml)
+        run: |
+          set -eux
+          kind create cluster --name exchange --config k8s/kind-config.yaml --wait 120s
+          kind load docker-image exchange-engine:dev --name exchange
+          kubectl apply -f k8s/exchange.yaml -f k8s/nodeports.yaml
+          kubectl rollout status statefulset/exchange --timeout=180s
+          kubectl get pods -o wide
+      - name: Pod kill x ${{ env.KILLS }} (exchange-1)
+        timeout-minutes: 30
+        run: |
+          set -eux
+          f="out/podkill-kind-${GITHUB_RUN_ID}.json"
+          k8s/podkill.sh exchange-1 "$KILLS" "$f"
+          python3 - "$f" <<'EOF'
+          import json, sys
+          p = sys.argv[1]; d = json.load(open(p))
+          d["target_s"] = 5.0
+          d["max_under_target"] = d["max_s"] < 5.0
+          d["median_under_target"] = d["median_s"] < 5.0
+          d["kills_over_target"] = sum(1 for t in d["seconds"] if t >= 5.0)
+          d["definition"] = "kubectl delete pod (5 s grace) to a pod with a new uid Ready (k8s/podkill.sh)"
+          json.dump(d, open(p, "w"), indent=1)
+          EOF
+          python3 /tmp/facts.py "$f"
+          kind delete cluster --name exchange
+      - name: Zones cluster (k8s/kind-zones.yaml + k8s/replicated.yaml)
+        run: |
+          set -eux
+          kind create cluster --name zones --config k8s/kind-zones.yaml --wait 120s
+          kind load docker-image exchange-engine:dev --name zones
+          kind load docker-image zone-client:dev --name zones
+          kubectl apply -f k8s/replicated.yaml -f k8s/zone-client.yaml
+          kubectl rollout status statefulset/shard0 --timeout=240s
+          kubectl wait --for=condition=Ready pod/zclient --timeout=120s
+          kubectl get pods -o wide
+          kubectl get nodes -L topology.kubernetes.io/zone
+      - name: Zone loss x ${{ env.CYCLES }} with a client submitting
+        timeout-minutes: 40
+        working-directory: sdk/python
+        run: |
+          set -eux
+          uv sync --frozen
+          f="$GITHUB_WORKSPACE/out/zoneloss-kind-${GITHUB_RUN_ID}.json"
+          uv run python -m exchange_sdk.zoneloss run --cycles "$CYCLES" --hold "$HOLD" --out "$f"
+          python3 /tmp/facts.py "$f"
+      - name: Debug on failure
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl get events --sort-by=.lastTimestamp | tail -60 || true
+          for p in shard0-0 shard0-1 shard0-2 zclient; do kubectl logs "$p" --tail=80 || true; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: kind,
+            path: out/,
+            retention-days: 90,
+            if-no-files-found: warn,
+          }
+      - name: Summary
+        if: always()
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import glob, json
+          for p in sorted(glob.glob("out/*.json")):
+              d = json.load(open(p))
+              keys = ("kills", "median_s", "max_s", "max_under_target", "summary", "one_replica_per_zone", "final_replicas_agree")
+              print(f"### {p}\n```\n" + json.dumps({k: d[k] for k in keys if k in d}, indent=1) + "\n```")
+          EOF
