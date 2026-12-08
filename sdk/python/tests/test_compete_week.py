@@ -421,3 +421,28 @@ def test_kill_hung_kills_a_process_still_running_after_the_close(tmp_path):
         "day 3: fix 1101 hung past the day and was killed",
     ]
     assert hung.poll() is not None and host.poll() is not None
+
+
+def test_load_summary_flags_a_day_whose_median_load_passes_the_limit():
+    from exchange_sdk.compete_week import LOAD_LIMIT_X, load_summary
+
+    assert LOAD_LIMIT_X == 2.0
+    # diag run 48094703273: a start-up minute, then the day queued at 10x the cores
+    busy = [1.6, 3.0, 30.0, 40.0, 45.0, 46.0, 47.0, 50.0, 51.0, 67.9]
+    s = load_summary(busy, cores=4)
+    assert (s["cores"], s["samples"], s["median"], s["p90"], s["max"]) == (4, 10, 46.0, 67.9, 67.9)
+    assert s["limit"] == 8.0 and s["over_limit"] is True and s["share_over_limit"] == 0.8
+    # A start-up spike alone does not flag the day; the median does.
+    calm = [30.0, 6.0, 5.0, 4.5, 4.0, 4.0, 3.5]
+    s = load_summary(calm, cores=4)
+    assert s["median"] == 4.5 and s["max"] == 30.0 and s["over_limit"] is False
+    assert s["share_over_limit"] == round(1 / 7, 3)
+    # exactly at the limit is not over it
+    assert load_summary([8.0, 8.0, 8.0], cores=4)["over_limit"] is False
+    assert load_summary([8.1, 8.1, 8.1], cores=4)["over_limit"] is True
+    assert load_summary([9.0], cores=4, limit_x=3.0)["over_limit"] is False
+    # the limit is per CPU: 10 is over it on 4 cores and under it on 8
+    assert load_summary([10.0], cores=8)["limit"] == 16.0
+    assert load_summary([10.0], cores=8)["over_limit"] is False
+    empty = load_summary([], cores=4)
+    assert empty["over_limit"] is False and empty["median"] is None and empty["samples"] == 0
