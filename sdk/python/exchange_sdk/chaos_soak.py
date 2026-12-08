@@ -568,9 +568,8 @@ def run(a: argparse.Namespace) -> dict:
     avail_client = availability(sub.starts, sub.ends, sub.oks, t0, t_end)
     avail_client["outages_attributed"] = attribute_outages(avail_client.pop("gaps"), events)
     probe_res = probe.result() if probe else None
-    quiet_res = quiet_summary(
-        events, [x["at_s"] for x in probe_res["over_50ms_samples"]] if probe_res else []
-    )
+    # every slow sample, not only the 2,000 the result lists
+    quiet_res = quiet_summary(events, [t for t, m in probe.samples if m > 50] if probe else [])
     fsync_after = [latency_summary(fsync_latencies(root / f"r{i}")) for i in range(a.replicas)]
     if check["lost_acknowledged"] or check["duplicate_accepts"]:
         incidents.append("acknowledged order lost or accepted twice")
