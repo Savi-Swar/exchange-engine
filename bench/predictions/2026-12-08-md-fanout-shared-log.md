@@ -59,3 +59,42 @@ still derived outside the matching core, so the shard log is unchanged.
 
 Falsified if: base at 1,000 meets the target (then the change is not needed and
 is dropped), or the change does not improve p99 by at least 2x on the same runner.
+
+## Addendum after the baseline run, before the before/after run
+
+Written 2026-12-08 after `fanout` run 48081522418 (base server, commit
+`4ac4c2a`) and before any run of the change. What the baseline showed that the
+text above did not predict:
+
+- **100 subscribers already misses, by seconds:** p99 12.3 to 12.9 s, complete.
+  The order sender's round trip was 1.6 ms at p50 (above the 1 ms gap
+  between orders), so 20 s of orders took 33 s to send and the backlog
+  is most of the latency. The prediction above said 100 would be under 1 ms. That is
+  falsified.
+- **The subscriber process is a bottleneck of its own:** at 100 subscribers it
+  used about 0.95 core (max 1.0) for about 2M received batches, about 15 µs of
+  CPU per batch, and the order sender shares that process. The server used about
+  2.5 cores for those 2M stream writes, about 40 µs per write including the
+  per-stream thread handoffs (inferred: server CPU divided by writes).
+- **1,000 subscribers:** 3.99 of 4 cores busy, 2,387 of 3,000 subscriber
+  streams dropped, p99 56 to 129 s, as predicted in direction.
+
+Revised expectation for the change (same runner, base and change alternating):
+
+- Steady-state per-message cost is unchanged when a stream keeps up, so any
+  gain comes from (a) less work under the engine lock per order and (b)
+  coalescing: a stream that wakes late writes several orders' updates in one
+  message, so both the server's writes and the client's reads per update fall
+  exactly when the machine is overloaded.
+- 1,000 subscribers, change: fewer streams dropped than base (prediction: at
+  most a third of base's), and p99 at least 2x lower than base on the same
+  runner. Still far above 2 ms: at 1,000 orders/s every order must reach
+  every subscriber, about 1M stream messages per second with no coalescing,
+  which at the measured ~40 µs server and ~15 µs client per message is tens of
+  cores. Under 2 ms is not expected on a 4-vCPU runner holding both sides.
+- 100 subscribers, change: p99 lower than base, but still seconds if the order
+  sender keeps falling behind.
+- 1 subscriber (control, new in this run): the order path with almost no
+  fan-out. Prediction: order round trip p50 well under 1 ms and p99 under 2 ms
+  for both variants. If it is not, the runner cannot sustain 1,000 synchronous
+  orders/s at all, and that is the first limit.
