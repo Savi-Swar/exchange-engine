@@ -1717,14 +1717,14 @@
    "scale": 0.001
   },
   {
-   "context": "With 1 subscriber both meet it at every rate (p99 at most 0.6 ms)",
+   "context": "With 1 subscriber both meet it at every rate (p99 at most 0.62 ms)",
    "number": "1",
    "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
    "path": "summary.0.subscribers"
   },
   {
-   "context": "With 1 subscriber both meet it at every rate (p99 at most 0.6 ms)",
-   "number": "0.6",
+   "context": "With 1 subscriber both meet it at every rate (p99 at most 0.62 ms)",
+   "number": "0.62",
    "file": "bench/results/mdfanout-gha-48103898727-20261208T161833Z.json",
    "path": "summary.1.p99_us.1",
    "scale": 0.001
@@ -1934,16 +1934,16 @@
    "path": "sync.quiet_elections"
   },
   {
-   "context": "at 100 subscribers the largest, 13.09 s, is how late",
+   "context": "at 100 subscribers the largest, 13.41 s, is how late",
    "number": "100",
    "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
-   "path": "runs.0.subscribers"
+   "path": "runs.4.subscribers"
   },
   {
-   "context": "at 100 subscribers the largest, 13.09 s, is how late",
-   "number": "13.09",
+   "context": "at 100 subscribers the largest, 13.41 s, is how late",
+   "number": "13.41",
    "file": "bench/results/mdfanout-gha-48081522418-20261208T142911Z.json",
-   "path": "runs.0.latency_us.max",
+   "path": "runs.4.latency_us.max",
    "scale": 1e-06
   },
   {

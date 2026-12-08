@@ -62,7 +62,10 @@ struct Args {
   std::string book = "fast";
   bool echo = false;  // reference mode: no matching, just echo the tag
   std::string md_udp;  // host:port (unicast or multicast group) for the UDP feed
-  size_t md_queue_max = 4096;  // batches buffered per gRPC subscriber before drop
+  // Market data: entries (one per message, any symbol) the shared MdLog keeps, so
+  // how far a gRPC stream may fall behind before it is dropped. Executions: batches
+  // queued per SubscribeExecutions subscriber before drop.
+  size_t md_queue_max = 4096;
   // Pre-trade risk limits applied to every account (0 = off). Rejects carry
   // RejectReason 8..11 and are in the event log, so `replay` needs the same
   // flags to reproduce a risk-enabled shard's log.
@@ -491,7 +494,8 @@ class Service final : public xv1::Exchange::Service {
   // One thread per stream (sync API) reading the shared MdLog from its own cursor:
   // the engine appends each message's updates once, and a stream that wakes late
   // writes everything it missed as one batch. Falling more than --md-queue-max
-  // entries behind (or a state restore) ends the stream with the dropped flag.
+  // entries behind, counting every symbol's entries and not only the requested
+  // ones (or a state restore), ends the stream with the dropped flag.
   grpc::Status SubscribeMarketData(grpc::ServerContext* ctx, const xv1::MarketDataRequest* req,
                                    grpc::ServerWriter<xv1::MarketDataBatch>* writer) override {
     std::vector<bool> wants(args_.symbols, req->symbols_size() == 0);

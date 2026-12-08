@@ -6,8 +6,10 @@
 // keeps its own cursor and takes everything after it in one read, so a stream
 // that wakes late writes one coalesced batch instead of one per message. The log
 // keeps the last `capacity` entries; a reader whose cursor fell out of that
-// window has lost updates (the old per-subscriber queue overflowing at the same
-// depth) and is told so, as is every reader after reset() (state restore).
+// window has lost updates and is told so, as is every reader after reset() (state
+// restore). The window counts every symbol's entries, so a reader that asked for
+// a few symbols is dropped by traffic on the others too; only for a reader of
+// every symbol is it the old per-subscriber queue overflowing at the same depth.
 //
 // Market data stays outside the matching core: nothing here touches the engine
 // or its log, only the updates MarketDataBuilder derived from its events.
