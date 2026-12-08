@@ -186,6 +186,149 @@ the replicated path, where every order also waits for a Raft commit. The
 synchronous unary client is concurrency-bound (one request in flight per symbol
 thread).
 
+### Handoff: ring vs mutex (in process, no gRPC)
+
+The server hands each order to the engine under one mutex: a gRPC handler
+thread takes the lock, matches, copies the events out and unlocks (DESIGN.md,
+gRPC front end). The planned alternative is one single-producer ring per
+producer thread into a dedicated matching thread, and one ring back
+(`src/exchange/handoff.h`), with the ring's waiters busy-spinning ("spin") or
+spinning briefly then yielding the core ("spin then yield"). `handoff_bench`
+measures the two handoffs alone, with no gRPC. Producer i owns the symbols with
+symbol % N == i and submits its slice of the flow in file order (gen-flow,
+1,000,000 messages over 8 symbols); every run checked each symbol's events
+against a direct replay, and all matched.
+
+Run `bench/results/handoff-20261208T173550Z-48118228291.json`, commit `aceaf59`,
+on one GitHub-hosted runner with 4 vCPUs (`Intel Xeon 6975P-C`, SMT on, shared
+with other tenants, no pinning), load average 3.2 at the start of the matrix and
+4.2 at the end (the bench's own threads). Each cell ran 5 times with the repeats
+interleaved, capped at 3 s; cells show the median and, in brackets, the lowest
+and highest of the repeats. A difference inside both spreads is no difference.
+The prediction was committed before the run:
+`bench/predictions/2026-12-08-ring-vs-mutex.md` (its Results section says which
+parts held).
+
+Closed loop: each producer sends its next order when the previous answer is
+back, so these latencies hide queueing. The window rows keep that many orders
+in flight per producer, the shape of an asynchronous completion-queue thread.
+
+| handoff | producers | M orders/s | RTT p50 µs | RTT p99 µs | RTT p99.9 µs | RTT max µs |
+|---|---|---|---|---|---|---|
+| mutex (today) | 1 | 2.89 (2.84 to 3.05) | 0.22 | 1.4 (1.3 to 1.5) | 2.7 | 67 |
+| mutex (today) | 2 | 1.44 (1.38 to 1.77) | 0.43 | 9.7 (8.7 to 11.3) | 17.4 | 251 |
+| mutex (today) | 4 | 1.13 (1.12 to 1.17) | 1.60 | 19.5 (18.4 to 19.5) | 30.7 | 827 |
+| mutex (today) | 8 | 1.21 (1.19 to 1.26) | 1.66 | 36.9 (36.9 to 38.9) | 90.1 | 4,137 |
+| ring, spin | 1 | 0.84 (0.83 to 0.88) | 1.02 | 2.4 (2.3 to 2.4) | 9.7 | 126 |
+| ring, spin | 2 | 1.43 (1.40 to 1.48) | 0.99 | 2.6 (2.6 to 2.6) | 9.7 | 435 |
+| ring, spin | 4 | 1.41 (1.33 to 1.88) | 1.34 | 3.1 (2.7 to 3.2) | 11.8 | 6,014 |
+| ring, spin | 8 | 0.90 (0.80 to 1.24) | 1.41 | 3.2 (3.1 to 3.2) | 1,966.1 | 15,011 |
+| ring, spin then yield | 1 | 0.84 (0.82 to 0.88) | 1.02 | 2.3 (2.3 to 2.4) | 9.2 | 291 |
+| ring, spin then yield | 2 | 1.47 (1.45 to 1.49) | 0.99 | 2.4 (2.4 to 2.6) | 9.7 | 272 |
+| ring, spin then yield | 4 | 1.72 (1.68 to 1.90) | 1.41 | 3.2 (2.9 to 3.2) | 11.8 | 3,059 |
+| ring, spin then yield | 8 | 1.89 (1.78 to 1.95) | 1.28 | 2.9 (2.8 to 3.1) | 14.3 | 6,023 |
+| ring, spin then yield, window 8 | 1 | 2.35 (2.25 to 2.61) | 2.82 | 5.4 (4.6 to 5.6) | 13.3 | 165 |
+| ring, spin then yield, window 8 | 2 | 2.44 (2.14 to 2.55) | 3.20 | 19.5 (18.4 to 21.5) | 28.7 | 414 |
+| ring, spin then yield, window 8 | 4 | 2.24 (2.05 to 2.29) | 3.58 | 49.2 (47.1 to 55.3) | 61.4 | 3,002 |
+| ring, spin then yield, window 8 | 8 | 2.31 (2.06 to 2.55) | 3.46 | 86.0 (73.7 to 98.3) | 2,883.6 | 4,041 |
+
+Open loop: message i of the file is due at start + i / rate, whichever producer
+owns it, and the response time runs from that due time, so it includes waiting
+behind a producer that fell behind. At a rate the gRPC front end carries:
+
+| handoff | producers | achieved M orders/s | response p50 µs | response p99 µs | response p99.9 µs | response max µs |
+|---|---|---|---|---|---|---|
+| mutex (today) | 1 | 0.100 (0.100 to 0.100) | 0.40 | 5.9 (1.8 to 7.2) | 8.2 | 275 |
+| mutex (today) | 2 | 0.100 (0.100 to 0.100) | 0.50 | 6.4 (2.9 to 7.9) | 9.7 | 611 |
+| mutex (today) | 4 | 0.100 (0.100 to 0.100) | 0.61 | 4.9 (4.1 to 5.4) | 294.9 | 1,738 |
+| mutex (today) | 8 | 0.100 (0.100 to 0.100) | 1.28 | 5.6 (4.9 to 7.7) | 376.8 | 4,103 |
+| ring, spin | 1 | 0.100 (0.100 to 0.100) | 1.02 | 6.7 (3.7 to 9.2) | 9.7 | 351 |
+| ring, spin | 2 | 0.100 (0.100 to 0.100) | 1.02 | 4.4 (3.6 to 7.4) | 11.8 | 643 |
+| ring, spin | 4 | 0.100 (0.099 to 0.100) | 1.28 | 130,023.4 (2,883.6 to 243,269.6) | 167,772.2 | 182,081 |
+| ring, spin | 8 | 0.099 (0.097 to 0.099) | 3,801.09 | 805,306.4 (503,316.5 to 973,078.5) | 1,006,633.0 | 1,046,767 |
+| ring, spin then yield | 1 | 0.100 (0.100 to 0.100) | 1.28 | 5.6 (3.6 to 7.4) | 8.7 | 143 |
+| ring, spin then yield | 2 | 0.100 (0.100 to 0.100) | 1.15 | 7.4 (6.1 to 8.7) | 10.8 | 445 |
+| ring, spin then yield | 4 | 0.100 (0.100 to 0.100) | 1.66 | 16.4 (15.9 to 17.4) | 139.3 | 1,700 |
+| ring, spin then yield | 8 | 0.100 (0.100 to 0.100) | 3.46 | 32.8 (30.7 to 32.8) | 409.6 | 1,905 |
+
+At ten times that rate:
+
+| handoff | producers | achieved M orders/s | response p50 µs | response p99 µs | response p99.9 µs | response max µs |
+|---|---|---|---|---|---|---|
+| mutex (today) | 1 | 1.000 (1.000 to 1.000) | 0.27 | 4.0 (3.7 to 4.4) | 36.9 | 135 |
+| mutex (today) | 2 | 1.000 (1.000 to 1.000) | 0.43 | 16.4 (15.4 to 18.4) | 131.1 | 331 |
+| mutex (today) | 4 | 1.000 (1.000 to 1.000) | 0.70 | 38.9 (30.7 to 61.4) | 852.0 | 1,770 |
+| mutex (today) | 8 | 1.000 (1.000 to 1.000) | 12.29 | 102.4 (90.1 to 475.1) | 950.3 | 1,884 |
+| ring, spin | 1 | 0.855 (0.848 to 0.871) | 71,303.17 | 159,383.6 (142,606.3 to 176,160.8) | 167,772.2 | 169,475 |
+| ring, spin | 2 | 1.000 (1.000 to 1.000) | 1.09 | 11.3 (10.2 to 11.3) | 98.3 | 306 |
+| ring, spin | 4 | 0.973 (0.908 to 0.999) | 851.97 | 150,994.9 (44,040.2 to 335,544.3) | 150,994.9 | 159,939 |
+| ring, spin | 8 | 0.804 (0.693 to 0.878) | 159,383.55 | 1,006,633.0 (570,425.3 to 1,073,741.8) | 1,006,633.0 | 1,040,374 |
+| ring, spin then yield | 1 | 0.839 (0.816 to 0.904) | 88,080.38 | 184,549.4 (100,663.3 to 218,103.8) | 184,549.4 | 192,358 |
+| ring, spin then yield | 2 | 1.000 (1.000 to 1.000) | 1.09 | 11.3 (8.7 to 426.0) | 655.4 | 953 |
+| ring, spin then yield | 4 | 0.976 (0.968 to 0.997) | 1.60 | 109,051.9 (79,691.8 to 134,217.7) | 121,634.8 | 127,526 |
+| ring, spin then yield | 8 | 0.981 (0.970 to 0.994) | 34.82 | 301,989.9 (268,435.5 to 419,430.4) | 335,544.3 | 357,850 |
+
+Time the mutex's producers spent waiting for the lock:
+
+| load | producers | share of producer time waiting for the lock, % | orders that found the lock taken, % | lock wait p99 µs |
+|---|---|---|---|---|
+| closed loop | 1 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
+| closed loop | 2 | 48.4 (48.1 to 49.2) | 23.1 (19.7 to 25.7) | 8.2 (7.7 to 9.7) |
+| closed loop | 4 | 66.1 (64.9 to 66.3) | 48.6 (47.9 to 50.2) | 17.4 (17.4 to 18.4) |
+| closed loop | 8 | 65.4 (64.6 to 67.4) | 39.3 (38.1 to 40.4) | 32.8 (32.8 to 36.9) |
+| 100,000/s | 1 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
+| 100,000/s | 2 | 0.0 (0.0 to 0.1) | 0.0 (0.0 to 0.1) | 0.0 (0.0 to 0.0) |
+| 100,000/s | 4 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
+| 100,000/s | 8 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.1) | 0.0 (0.0 to 0.0) |
+| 1,000,000/s | 1 | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) | 0.0 (0.0 to 0.0) |
+| 1,000,000/s | 2 | 7.4 (6.7 to 7.9) | 5.2 (5.1 to 5.3) | 3.8 (3.8 to 4.0) |
+| 1,000,000/s | 4 | 18.0 (15.4 to 20.8) | 20.3 (18.4 to 22.1) | 9.2 (8.7 to 10.2) |
+| 1,000,000/s | 8 | 34.8 (33.9 to 49.7) | 39.1 (38.3 to 46.7) | 26.6 (26.6 to 32.8) |
+
+What it shows:
+
+- With one producer the mutex is the faster handoff. An uncontended lock costs
+  less than moving a request and its answer between two cores: 2.89 against
+  0.84 million orders/s, RTT p50 0.22 µs against 1.02 µs.
+- Saturated, the mutex stops scaling: from 2 to 8 producers it delivers 1.13 to
+  1.44 million orders/s, and producers spend 48 to 66% of their time waiting for
+  the lock. The spin-then-yield ring keeps rising, to 1.89 million at 8
+  producers, with an RTT p99 near 3 µs. Busy-spinning breaks down with more
+  threads than cores: at 8 producers its RTT p99.9 is 1,966 µs.
+- At 100,000 orders/s the mutex's response p99 is 4.9 to 6.4 µs at every
+  producer count, and the median share of time its producers wait for the lock
+  is at most 0.02%. The ring is no better there, and worse at 4 and 8 producers: 16.4 and
+  32.8 µs with spin then yield, 130 and 805 ms with busy-spin, whose producers
+  spin through their idle time and starve the matching thread.
+- At 1,000,000 orders/s every mutex cell keeps up (response p99 102 µs at 8
+  producers). A ring with one synchronous producer cannot: its round trip caps
+  it below that rate, so its queue grows (response p99 159 ms).
+
+So the ring is not worth building into the server now. At a rate gRPC can feed,
+the mutex handoff costs single-digit microseconds at p99, against the 442 µs
+gRPC p99 of the echo server at 50,000 msgs/s offered in the section above. The
+ring wins in two places: in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to
+8 producers against the mutex's 9.7 to 36.9 µs, and at 1,000,000 orders/s with 2
+producers its response p99 is 11.3 µs against the mutex's 16.4 µs. At 1,000,000
+orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and
+302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs), likely
+because five or more busy threads share 4 vCPUs; no cell isolates that cause.
+Those loads are far beyond what the gRPC front end delivers to
+one shard, and the ring keeps a core busy waiting (2.0 cores busy with one
+producer against 1.0 for the mutex).
+
+Limits of this measurement: one runner and one CPU model; the bench's critical
+section is smaller than the server's (no log append, market data or execution
+routing under the lock), which flatters the mutex at high contention; no
+blocking (futex) wait for the ring was measured; and the open-loop cells were
+capped at exactly their run length (300,000 orders per run at 100,000
+orders/s, not the whole flow file), so ring cells with 4 and 8 producers at
+100,000 orders/s lost their last orders to the cap (`complete` is false in the
+JSON) and their response tails are lower bounds. The ring pads its indices to
+64-byte cache lines, as on these x86 runners; on Apple Silicon (128-byte lines)
+head and tail would share a line, so these ring numbers do not carry over to a
+Mac run unchanged.
+
 ### Kubernetes (kind, local)
 
 Validated on Docker Desktop + kind: the StatefulSet of shard pods with gRPC
@@ -224,7 +367,35 @@ records a gap from the delete to the first success; its clock starts before the
 delete is issued, so it measures one client interval and is not a failover
 time. At the end the replica replaced in the last cycle still reported a commit
 index of 0 and no leader several seconds after it was Ready. The run sampled it
-once, so it cannot tell slow from never, and why is open. One machine runs
+once, so it could not tell slow from never. Later runs, again kind on one Actions
+runner (`bench/results/zoneloss-kind-*-r*.json` with the run ids in the names),
+polled every replica until all commit indexes agreed, and every returning replica
+caught up. With the code unchanged it took a median 0.524 s and 2.26 s after Ready
+in two jobs of 10 cycles at 5 s settle (the harness default then; those two
+files predate its settle_s field), up to 8.5 s, and a median 8.46 s in a job at
+40 s settle. The cause was the leader's gRPC channel to the returning replica: while
+the pod was Pending its name did not resolve, and gRPC 1.51 looks a name up at most
+every 30 s and waits 1 s growing 1.6 times after a failed lookup (no channel
+argument sets that wait), so the leader learned the new address seconds after Ready.
+Bounding lookups and connects at 1 s ended the long election stalls but left
+catch-up at a median 5.8 s and 5.9 s. The fix that stands has each replica replace a
+peer's channel, and with it the resolver, after 1 s of failed sends to that peer:
+catch-up was then a median 0.514 s and 0.482 s (max 0.702 s) at 5 s settle and 0.446
+s (max 0.454 s) at 40 s settle, and the survivors had a new leader a median 0.17 s
+and 0.21 s after the delete returned. Those catch-up figures are the probe's
+resolution, not a duration: its first poll lands 0.19 to 0.45 s after Ready and it
+polls every 0.25 s, and all 30 cycles after the fix had caught up by the second
+poll, so they are upper bounds. The baseline job with a median of 0.524 s sat at
+that floor too (6 of its 10 cycles on the second poll); the fix shows in the tail
+(8.5 s to 0.702 s) and in the other two medians (2.26 and 8.46 s to 0.482 and 0.446
+s). At 5 s settle the client still went 1.2 to 2.8 s without a success in 4 of 20
+cycles. All 4 came when the new leader had itself been replaced one cycle earlier,
+as did 3 more cycles whose longest silence was 63 ms, 85 ms and 628 ms; every other cycle
+stayed under 205 ms. At 40 s settle no such stretch passed 145 ms with
+or without the fix, and why the short spacing matters is open. The renewal has a
+limit of its own: a peer whose name lookup plus connect takes longer than 1 s is
+never reached, because each renewal discards the attempt in progress. These runs
+are of the branch before it took the LogStore change from main. One machine runs
 every zone, so this shows placement, replacement time and zone-loss handling,
 not cross-zone latency.
 
@@ -340,13 +511,42 @@ gRPC fan-out misses the roadmap target (1,000 subscribers at p99 under 2 ms) by
 far. On one 4-vCPU GitHub Actions runner holding the shard, the order sender and
 every subscriber (`uv run mdfanout`, `.github/workflows/fanout.yml`), with
 1,000 orders/s offered for 20 s, 3 repeats on the same runner:
-100 subscribers each received all 30,000 updates, at p99 12.3 to 12.9 s across repeats.
+100 subscribers each received all 30,000 updates, at p99 12.3 to 12.9 s across repeats
+(a percentile is reported as the lower edge of its histogram bucket, and these two
+values are adjacent buckets, so the spread across repeats is one bucket).
 With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats
 as too slow, and p99 was 56 to 129 s. Latency counts from each order's intended send
-time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so most of it is
-backlog, not fan-out alone. The runner was saturated: in every repeat
+time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so those
+latencies are the sender's backlog: at 100 subscribers the largest, 13.41 s, is how late
+the sender finished. With an order round trip of 1.64 ms at p50 one synchronous sender
+tops out near 610 orders/s; it reached 599 to 609 orders/s at 100 subscribers and 136 to
+269 orders/s at 1,000, never the rate offered. The figure the backlog does not touch, the
+spread between the first and the last subscriber to receive the same update, already
+misses the target at 100 subscribers: p99 2.9 to 3.0 ms. The runner was saturated: over
+the last 20 s of each drive, in every repeat
 at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7).
+Both result files here took CPU over that tail window, not the whole drive; mdfanout now
+averages over the drive itself, from start and end stamps md_fanout writes.
 Result: `bench/results/mdfanout-gha-48081522418-20261208T142911Z.json`.
+
+Before and after one change on one runner, base and change alternating, 3 repeats each,
+at 10 orders/s, 100 orders/s, 300 orders/s
+and 1,000 orders/s. The change is `MdLog`
+(`src/exchange/md_log.h`): the engine appends each message's updates once to a shared
+log instead of once per subscriber, and a stream that wakes late writes everything it
+missed as one batch. No offered rate meets the target at 1,000 subscribers with either
+server. At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 19.9 to 21.0 ms
+before and 14.2 to 14.7 ms after: one update written to 1,000 streams on this runner
+already takes longer than the target. Where the runner is overloaded the change keeps every
+update flowing. At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s, with updates
+still undelivered 1 s after the last order in two of the three repeats, to 2.3 to 3.1 s with every update delivered;
+at 1,000 orders/s it fell from 43 to 133 s with 2,362 streams dropped to 14.5 to 15.0 s
+with none dropped. At 100 subscribers the change meets the target at 100 and 300 orders/s
+(p99 1.8 to 1.9 and 1.7 to 1.8 ms) and the base only at 300 orders/s, one histogram bucket
+under it, and neither meets it at 10 orders/s (p99 2.4 to 2.9 ms). With 1 subscriber both
+meet it at every rate (p99 at most 0.62 ms) and the sender keeps the offered 1,000 orders/s,
+so its backlog in the rows above comes from the fan-out load on the shared runner.
+Result: `bench/results/mdfanout-gha-48103898727-20261208T161833Z.json`.
 
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
@@ -553,8 +753,12 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   cancels). Real L3 flow (LOBSTER sample or a crypto capture) is the next input
   and will have burstier arrivals and deeper books.
 - One matching thread per shard behind a mutex, not the planned lock-free ring;
-  gRPC handler threads serialize on it. Fine for the quarter-1 numbers, and the
-  ring only matters once the gRPC layer stops dominating end-to-end latency.
+  gRPC handler threads serialize on it. Measured in process (Handoff: ring vs
+  mutex, above), the ring beats the mutex only where several producers contend
+  for the engine, at loads far beyond what gRPC feeds one shard; at 100,000
+  orders/s the mutex's response p99 stays
+  in single-digit microseconds with up to 8 producers. The ring waits until the
+  gRPC layer stops dominating end-to-end latency.
 - Replication, market data (UDP, gRPC stream, websocket gateway), FIX, drop
   copy and pre-trade risk limits exist (see the sections above); the server snapshots its book and drops replaced log segments, risk limits are per process
   rather than per account over the wire, and a non-replicated pod restart starts
@@ -592,6 +796,14 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   fields the book's own order record already holds. Folding them into the book
   is the next memory change; it touches the hot path, so it needs its own
   benchmark. See `bench/results/soak24-memory-attribution-20261207.md`.
+- The market-data fan-out keeps one log for every gRPC subscriber (`MdLog`), so
+  a subscriber's drop window (`--md-queue-max` entries) counts every symbol's
+  updates: a slow subscriber of one quiet symbol is dropped by traffic on symbols
+  it did not ask for, and its stream wakes on every append. Before the change
+  only a subscriber of every symbol behaved that way. Every message with updates
+  also copies them into the log and wakes the stream threads under the engine
+  lock, even with no subscriber; that cost is not measured on its own (the rows
+  with one subscriber above are the nearest evidence).
 - Duplicate protection covers retries that arrive within the retry window (6 s,
   sized for 2,000 New/s per symbol). A New re-sent later than that, or after a
   flood beyond the declared rate, can be accepted as a new order.

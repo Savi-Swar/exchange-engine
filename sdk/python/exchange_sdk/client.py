@@ -24,7 +24,7 @@ from __future__ import annotations
 import contextlib
 import threading
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 import grpc
@@ -168,6 +168,9 @@ class ExchangeClient:
         self._lock = threading.Lock()
         self.redirects = 0
         self.retries = 0
+        # Called as on_error(replica_address, status_name) for every failed attempt,
+        # retried or not (the zone-loss harness reads its silences from these).
+        self.on_error: Callable[[str, str], None] | None = None
 
     # -- ids -------------------------------------------------------------
     def next_id(self) -> int:
@@ -194,6 +197,8 @@ class ExchangeClient:
                 return [Event.from_proto(e) for e in resp.events]
             except grpc.RpcError as e:
                 code = e.code()
+                if self.on_error is not None:
+                    self.on_error(reps[idx], code.name)
                 if len(reps) == 1 and code != grpc.StatusCode.UNAVAILABLE:
                     raise
                 if time.monotonic() >= deadline:

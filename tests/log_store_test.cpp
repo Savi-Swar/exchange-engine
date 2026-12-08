@@ -2,6 +2,7 @@
 // process loads, and with fsync off the caller's thread the store reports
 // durable only what a sync of the current file covered.
 #include <gtest/gtest.h>
+#include <sys/stat.h>
 
 #include <atomic>
 #include <chrono>
@@ -9,11 +10,13 @@
 #include <filesystem>
 #include <functional>
 #include <future>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "raft/file_log_store.h"
+#include "raft/raft.h"
 #include "raft/raft_log.h"
 
 namespace {
@@ -255,6 +258,247 @@ TEST(FileLogStore, ASyncOfTheOldFileCountsForNothingInAReplacedLog) {
   s.stop();
   EXPECT_EQ(s.durable_index(), 61u);
   EXPECT_EQ(syncs.load(), 2);
+}
+
+ino_t inode_of_fd(int fd) {
+  struct stat st{};
+  return ::fstat(fd, &st) == 0 ? st.st_ino : 0;
+}
+
+ino_t inode_of_path(const std::string& path) {
+  struct stat st{};
+  return ::stat(path.c_str(), &st) == 0 ? st.st_ino : 0;
+}
+
+// A rewrite puts another file at raft.log (a temp file renamed into place). The
+// syncer must open that one: an fsync of the descriptor it had returns true and
+// makes nothing in the new file durable, while the store would report the new
+// file's entries as durable.
+TEST(FileLogStore, AfterAReplaceTheSyncerSyncsTheFileNowAtThePath) {
+  auto o = in_fresh_dir("logstore_async_inode");
+  o.fsync = o.fsync_async = true;
+  std::mutex mu;
+  std::vector<ino_t> synced;
+  o.sync_appended = [&](int fd) {
+    {
+      std::lock_guard<std::mutex> g(mu);
+      synced.push_back(inode_of_fd(fd));
+    }
+    return ::fsync(fd) == 0;
+  };
+  raft::FileLogStore s(o);
+  (void)s.load();
+  s.start([] {});
+  std::vector<raft::Entry> log = entries(1, 1, 3);
+  s.append(log, 0, 3);
+  ASSERT_TRUE(soon([&] { return s.durable_index() == 3; }));
+  const ino_t before = inode_of_path(s.log_path());
+  ASSERT_NE(before, 0u);
+  log.resize(2);
+  add(log, 2, 3, 4);
+  s.replace_log(0, 0, log);
+  const ino_t after = inode_of_path(s.log_path());
+  ASSERT_NE(after, 0u);
+  ASSERT_NE(before, after);
+  add(log, 2, 5, 5);
+  s.append(log, 4, 5);
+  ASSERT_TRUE(soon([&] { return s.durable_index() == 5; }));
+  s.stop();
+  std::lock_guard<std::mutex> g(mu);
+  ASSERT_GE(synced.size(), 2u);
+  EXPECT_EQ(synced.front(), before);
+  EXPECT_EQ(synced.back(), after);
+}
+
+// Asking for fsync off the caller's thread without fsync asks for nothing: no
+// syncer, nothing trails, and the host keeps counting an entry as durable when
+// append() returns.
+TEST(FileLogStore, WithoutFsyncNothingTrailsEvenWhenTheAsyncOptionIsSet) {
+  auto o = in_fresh_dir("logstore_async_without_fsync");
+  o.fsync = false;
+  o.fsync_async = true;
+  std::atomic<int> syncs{0}, told{0};
+  o.sync_appended = [&](int fd) {
+    ++syncs;
+    return ::fsync(fd) == 0;
+  };
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    EXPECT_FALSE(s.trailing_durability());
+    s.start([&] { ++told; });
+    s.append(entries(1, 1, 4), 0, 4);
+    EXPECT_EQ(s.durable_index(), 0u);
+    s.stop();
+  }
+  EXPECT_EQ(syncs.load(), 0);
+  EXPECT_EQ(told.load(), 0);
+  raft::FileLogStore s(o);
+  expect_log(s.load().log, 1, 4, [](raft::Index) { return 1u; });
+}
+
+// load() on files written by hand: what a crash explains it repairs, the rest it
+// refuses by ending the process with code 3. The death tests re-run the binary
+// ("threadsafe"), so they are safe under the sanitizers and beside the syncer
+// threads of the tests above.
+raft::FileLogStore::Options with_files(const char* name, const raft::Snapshot* snap,
+                                       raft::Index base, raft::Term base_term,
+                                       const std::vector<raft::Entry>& log) {
+  auto o = in_fresh_dir(name);
+  if (snap && !raft::write_snapshot(o.dir + "/raft.snap", *snap, false))
+    ADD_FAILURE() << "raft.snap";
+  if (!raft::write_log(o.dir + "/raft.log", base, base_term, log, false))
+    ADD_FAILURE() << "raft.log";
+  return o;
+}
+
+// The entry at the snapshot's index was written in another term: the snapshot
+// was installed from a leader over a log that had diverged, and the process
+// stopped before the log was rewritten. Raft drops the whole log then, the
+// entries after the snapshot too; refusing to start would keep the replica down.
+TEST(FileLogStore, ALogWithAnotherTermAtTheSnapshotIndexIsDroppedForTheSnapshot) {
+  const raft::Snapshot snap{5, 2, "image at 5"};
+  const auto o = with_files("logstore_drop_term", &snap, 0, 0, entries(1, 1, 8));
+  {
+    raft::FileLogStore s(o);
+    const raft::PersistentState ps = s.load();
+    EXPECT_EQ(ps.snapshot_index, 5u);
+    EXPECT_EQ(ps.snapshot_term, 2u);
+    EXPECT_EQ(ps.snapshot, "image at 5");
+    EXPECT_TRUE(ps.log.empty());
+  }
+  const raft::LoadedLog rewritten = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(rewritten.base_index, 5u);
+  EXPECT_EQ(rewritten.base_term, 2u);
+  EXPECT_TRUE(rewritten.entries.empty());
+}
+
+// A node restored from what load() returned: its commit index and last applied
+// start at the snapshot's index, never below it.
+void expect_restores_at_the_snapshot(const raft::PersistentState& ps) {
+  raft::Node n(1, {0, 2}, raft::Config{}, 7);
+  n.restore(ps);
+  EXPECT_EQ(n.commit_index(), ps.snapshot_index);
+  EXPECT_EQ(n.last_applied(), ps.snapshot_index);
+}
+
+// The crash window of an installed snapshot, made by the store itself: a
+// follower's log of term 1 to index 8, then a leader's snapshot at index 5
+// saved, and the process stops before replace_log. Raft's InstallSnapshot rule
+// decides what the next load keeps: the entries after the snapshot when the log
+// has the snapshot's term at its index, nothing when that term differs.
+TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteDropsADivergedLog) {
+  const auto o = in_fresh_dir("logstore_install_stop_diverged");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.append(entries(1, 1, 8), 0, 8);
+    s.save_snapshot(5, 2, "leader image at 5");
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 5u);
+  EXPECT_EQ(ps.snapshot_term, 2u);
+  EXPECT_TRUE(ps.log.empty());
+  expect_restores_at_the_snapshot(ps);
+  s.append(entries(2, 6, 7), 0, 7);  // the store goes on from the snapshot
+  raft::FileLogStore again(o);
+  expect_log(again.load().log, 6, 7, [](raft::Index) { return 2u; });
+}
+
+TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteKeepsAMatchingSuffix) {
+  const auto o = in_fresh_dir("logstore_install_stop_matching");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.append(entries(1, 1, 8), 0, 8);
+    s.save_snapshot(5, 1, "leader image at 5");
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 5u);
+  EXPECT_EQ(ps.snapshot_term, 1u);
+  expect_log(ps.log, 6, 8, [](raft::Index) { return 1u; });
+  expect_restores_at_the_snapshot(ps);
+  const raft::LoadedLog rewritten = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(rewritten.base_index, 5u);  // the covered entries are gone from the file too
+  EXPECT_EQ(rewritten.entries.size(), 3u);
+}
+
+// The same files with the snapshot's own term at that index keep the entries
+// after it: the drop above is about the term, not about a log that starts below
+// its snapshot.
+TEST(FileLogStore, ALogWithTheSnapshotsTermAtItsIndexLoadsFromTheNextEntry) {
+  const raft::Snapshot snap{5, 1, "image at 5"};
+  const auto o = with_files("logstore_accept_term", &snap, 0, 0, entries(1, 1, 8));
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 5u);
+  expect_log(ps.log, 6, 8, [](raft::Index) { return 1u; });
+}
+
+// A matching log whose entries after the snapshot carry a later term: the term
+// at the snapshot's index decides, not the terms after it. The follower may
+// have acknowledged those entries, so dropping them would lose what a leader
+// counted.
+TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteKeepsALaterTermSuffix) {
+  const auto o = in_fresh_dir("logstore_install_stop_later_term");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    std::vector<raft::Entry> log = entries(1, 1, 5);
+    add(log, 2, 6, 8);
+    s.append(log, 0, 8);
+    s.save_snapshot(5, 1, "leader image at 5");
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 5u);
+  expect_log(ps.log, 6, 8, [](raft::Index) { return 2u; });
+  expect_restores_at_the_snapshot(ps);
+}
+
+// A log that ends below the snapshot's index (a follower far behind): nothing
+// follows the snapshot, and the log is rewritten at its index.
+TEST(FileLogStore, ALogThatEndsBelowTheSnapshotLoadsTheSnapshotAlone) {
+  const raft::Snapshot snap{5, 2, "image at 5"};
+  const auto o = with_files("logstore_ends_below", &snap, 0, 0, entries(1, 1, 3));
+  {
+    raft::FileLogStore s(o);
+    const raft::PersistentState ps = s.load();
+    EXPECT_EQ(ps.snapshot_index, 5u);
+    EXPECT_TRUE(ps.log.empty());
+  }
+  const raft::LoadedLog rewritten = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(rewritten.base_index, 5u);
+  EXPECT_EQ(rewritten.base_term, 2u);
+}
+
+// A log based at the snapshot's index with another term: the index is committed,
+// so it has one term, and no stop between two writes leaves this. Refused.
+TEST(FileLogStoreDeathTest, ALogBasedAtTheSnapshotIndexWithAnotherTermIsRefused) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  const raft::Snapshot snap{5, 2, "image at 5"};
+  const auto o = with_files("logstore_refuse_base_term", &snap, 5, 1, entries(1, 6, 8));
+  raft::FileLogStore s(o);
+  EXPECT_EXIT((void)s.load(), ::testing::ExitedWithCode(3),
+              "raft.log \\(base 5\\) does not continue raft.snap \\(index 5\\)");
+}
+
+// The log starts above the snapshot, so the entries between them are in neither
+// file. The logs here hold no entry after their base: with entries the gap also
+// shows in the first index, and this is the case only the base tells.
+TEST(FileLogStoreDeathTest, ALogThatStartsAboveItsSnapshotIsRefused) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  const raft::Snapshot snap{5, 1, "image at 5"};
+  const auto above = with_files("logstore_refuse_gap", &snap, 7, 1, {});
+  raft::FileLogStore s(above);
+  EXPECT_EXIT((void)s.load(), ::testing::ExitedWithCode(3),
+              "raft.log \\(base 7\\) does not continue raft.snap \\(index 5\\)");
+  const auto no_snapshot = with_files("logstore_refuse_gap_no_snapshot", nullptr, 3, 1, {});
+  raft::FileLogStore t(no_snapshot);
+  EXPECT_EXIT((void)t.load(), ::testing::ExitedWithCode(3),
+              "raft.log \\(base 3\\) does not continue raft.snap \\(index 0\\)");
 }
 
 }  // namespace

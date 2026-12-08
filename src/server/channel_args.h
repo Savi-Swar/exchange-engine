@@ -1,8 +1,8 @@
 // Reconnect backoff for every gRPC client of the venue: the FIX and websocket
 // gateways' channels to the shards, the C++ SDK client, and the auction
-// exchange's channels to its bidders. (Replica-to-replica channels set their own,
-// tighter values in replica.h.) The Python SDK uses the same numbers
-// (exchange_sdk/client.py CHANNEL_OPTIONS).
+// exchange's channels to its bidders. (Replica-to-replica channels use
+// peer_channel_args() below, with tighter values.) The Python SDK uses the same
+// numbers (exchange_sdk/client.py CHANNEL_OPTIONS).
 //
 // gRPC's default backoff starts at 1 s and grows x1.6 per failed attempt (with
 // jitter) up to 120 s. A client whose peer was down for 30 s therefore makes its
@@ -54,6 +54,43 @@ inline grpc::ChannelArguments client_channel_args() {
   poll_client_channels_often();
   grpc::ChannelArguments ca;
   cap_reconnect_backoff(ca);
+  return ca;
+}
+
+// Raft peer channels (replica.h). Replicas address each other by name
+// (shard0-N.shard0 on Kubernetes) and a replaced pod comes back with a new IP.
+// A channel keeps the address it last resolved until a connect attempt fails;
+// gRPC's defaults let an attempt to an IP that no longer exists run 20 s (the
+// minimum connect timeout) and re-resolve a name at most every 30 s
+// (grpc.dns_min_time_between_resolutions_ms). On kind, a leader whose channel
+// resolved the old pod's IP during a zone loss sent the returning replica
+// nothing until the next resolution, up to 8.5 s after the replica was Ready; and
+// a survivor whose channel to the other survivor still held that peer's IP from
+// before an earlier replacement stalled the election (client saw no success for up
+// to 10.8 s). bench/predictions/2026-12-08-zone-return-catch-up.md has the trace.
+// Both bounds at 1 s. The two arguments exist in gRPC 1.51 (Ubuntu 24.04, the
+// image) and 1.85 (Homebrew).
+constexpr int kPeerKeepaliveTimeMs = 1000;
+constexpr int kPeerInitialReconnectBackoffMs = 50;
+constexpr int kPeerMaxReconnectBackoffMs = 200;
+constexpr int kPeerMinConnectTimeoutMs = 1000;
+constexpr int kPeerMinTimeBetweenResolutionsMs = 1000;
+// A lookup that fails (the name does not resolve while the pod is Pending) puts
+// the resolver in a backoff of 1 s growing by 1.6, fixed at compile time in
+// gRPC 1.51 (no channel argument, and ChannelResetConnectionBackoff resets only
+// the subchannels). With the bounds above a leader failed 6 lookups during a
+// 20 s hold and its next lookup came 2.8 to 8 s after the pod was Ready. So
+// replica.h replaces a peer's channel (new resolver, no backoff) once Steps to it
+// have failed this long without a success, at most this often.
+constexpr int kPeerChannelRenewMs = 1000;
+
+inline grpc::ChannelArguments peer_channel_args() {
+  grpc::ChannelArguments ca;
+  ca.SetInt(GRPC_ARG_KEEPALIVE_TIME_MS, kPeerKeepaliveTimeMs);
+  ca.SetInt(GRPC_ARG_INITIAL_RECONNECT_BACKOFF_MS, kPeerInitialReconnectBackoffMs);
+  ca.SetInt(GRPC_ARG_MAX_RECONNECT_BACKOFF_MS, kPeerMaxReconnectBackoffMs);
+  ca.SetInt(GRPC_ARG_MIN_RECONNECT_BACKOFF_MS, kPeerMinConnectTimeoutMs);
+  ca.SetInt(GRPC_ARG_DNS_MIN_TIME_BETWEEN_RESOLUTIONS_MS, kPeerMinTimeBetweenResolutionsMs);
   return ca;
 }
 

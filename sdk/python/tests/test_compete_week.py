@@ -108,6 +108,66 @@ def test_a_badfix_that_died_before_its_health_check_is_one_incident_not_two():
     assert badfix_health_incidents(3, {}) == ([line], [])
 
 
+# What the gateway answered in the two diagnostic days of 2026-12-08 (runs 48094686850
+# and 48094703273): every case answered, and the three that log on first left waiting.
+ANSWERED = {
+    "garbage_before_logon": "closed",
+    "bad_checksum": "closed",
+    "valid_after_bad_checksum": "closed",
+    "missing_symbol": "exec_report",
+    "seq_too_low": "logout",
+    "oversized": "exec_report",
+}
+LEFT_WAITING = ANSWERED | {k: "ignored" for k in ("missing_symbol", "seq_too_low", "oversized")}
+
+
+def test_only_a_case_with_no_answer_in_its_wait_is_unanswered():
+    from exchange_sdk.botproc import UNANSWERED, unanswered_cases
+
+    assert UNANSWERED == "ignored"  # the outcome string both hosts write, kept for old results
+    assert unanswered_cases(ANSWERED) == []
+    assert unanswered_cases(LEFT_WAITING) == ["missing_symbol", "seq_too_low", "oversized"]
+    # A close is the answer to garbage and to a bad checksum; a close where a reply was
+    # due is an answer too (a wrong one is not this count's business).
+    assert unanswered_cases(ANSWERED | {"missing_symbol": "closed"}) == []
+    # Any case can be unanswered, the ones that expect a close included.
+    assert unanswered_cases(ANSWERED | {"bad_checksum": "ignored"}) == ["bad_checksum"]
+    assert unanswered_cases({}) == []
+
+
+def test_a_day_with_an_unanswered_case_fails_on_a_line_of_its_own():
+    from exchange_sdk.compete_week import badfix_day, unanswered_total
+
+    ok = {"cases": ANSWERED, "healthy_after": True, "cases_at_s": 60.0, "health_ms": 1100}
+    entry, inc, twice = badfix_day(2, ok)
+    assert entry["unanswered"] == [] and inc == [] and twice == []
+    assert entry["cases"] == ANSWERED and entry["health_ms"] == 1100 and entry["day"] == 2
+
+    late = ok | {"cases": LEFT_WAITING}
+    entry, inc, twice = badfix_day(2, late)
+    assert entry["unanswered"] == ["missing_symbol", "seq_too_low", "oversized"]
+    assert inc == [
+        "day 2: FIX gateway left 3 malformed-FIX cases unanswered within the wait "
+        "(missing_symbol, seq_too_low, oversized)"
+    ]
+    assert twice == []
+    # Both failures at once are two lines, the health check's first, told apart by text.
+    entry, inc, _ = badfix_day(2, late | {"healthy_after": False, "health_ms": 2070})
+    assert inc == [
+        "day 2: FIX gateway did not serve a clean session after malformed ones",
+        "day 2: FIX gateway left 3 malformed-FIX cases unanswered within the wait "
+        "(missing_symbol, seq_too_low, oversized)",
+    ]
+    # A participant that raised before its cases: its error is the incident.
+    entry, inc, twice = badfix_day(2, {"row": None, "error": "FixTimeout()"})
+    assert entry["unanswered"] == [] and entry["cases"] is None and inc == [] and len(twice) == 1
+
+    one = badfix_day(2, ok | {"cases": ANSWERED | {"bad_checksum": "ignored"}})[0]
+    assert unanswered_total([badfix_day(2, late)[0], badfix_day(2, ok)[0], one]) == 4
+    assert unanswered_total([]) == 0
+    assert unanswered_total([{"day": 0, "cases": LEFT_WAITING}]) == 0  # counted per entry only
+
+
 def test_think_times_parse_per_kind_and_fall_back_to_the_tick():
     from exchange_sdk.compete_week import parse_think, think_ms
 
