@@ -122,7 +122,9 @@ TEST(RkvLogStore, LogAndSnapshotRoundTrip) {
   {
     rkv::RkvLogStore st(options(s));
     st.load();
-    st.append(log, 0, 5);
+    // As the host calls it: log[from..] is new and log.back() has index `last`.
+    const std::vector<raft::Entry> head(log.begin(), log.begin() + 5);
+    st.append(head, 0, 5);
     st.append(log, 5, 10);
   }
   auto ps = load_fresh(s);
