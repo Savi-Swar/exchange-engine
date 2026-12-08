@@ -80,6 +80,7 @@ struct Args {
   uint32_t replica_id = 0;
   int raft_tick_ms = 5;
   bool raft_fsync = false;
+  bool raft_fsync_async = false;  // --raft-fsync-async: fsync off the Raft loop (implies --raft-fsync)
   uint64_t snapshot_every = 100000;  // Raft log entries between state images (0 = never)
   // Keep the log segment a snapshot install replaces (audit and chaos runs);
   // off by default, so disk stays bounded like memory.
@@ -92,7 +93,7 @@ struct Args {
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N (1..2^30)]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
-               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync] "
+               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync | --raft-fsync-async] "
                "[--snapshot-every N] [--keep-history]]\n");
   std::exit(2);
 }
@@ -144,6 +145,8 @@ Args parse(int argc, char** argv) {
       a.raft_tick_ms = std::atoi(next().c_str());
     else if (s == "--raft-fsync")
       a.raft_fsync = true;
+    else if (s == "--raft-fsync-async")
+      a.raft_fsync = a.raft_fsync_async = true;
     else if (s == "--snapshot-every")
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
@@ -818,6 +821,7 @@ int serve(const Args& a) {
     rc.tick_ms = a.raft_tick_ms;
     rc.dir = a.log_dir;
     rc.fsync = a.raft_fsync;
+    rc.fsync_async = a.raft_fsync_async;
     rc.snapshot_every = a.snapshot_every;
     host = std::make_unique<RaftHost>(
         rc, [&service](const Message& m, std::vector<Event>& out) { service.apply_committed(m, out); },

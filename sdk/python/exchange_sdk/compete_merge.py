@@ -132,12 +132,51 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
     }
 
 
+def hard_failures(res: dict) -> list[str]:
+    """What --incidents-ok never covers, in a day's result or a merged week's: a day
+    with no result, a log that did not replay identically, an account that did not
+    reconcile. The first means the harness did not finish and the other two that the
+    venue is wrong, and no diagnostic run asks about those."""
+    chk = res.get("check", {})
+    out = []
+    if res.get("missing_days"):
+        out.append(f"{len(res['missing_days'])} days without a result")
+    if not chk.get("logs_replay_identically", False):
+        out.append("logs did not replay identically")
+    if chk.get("mismatches"):
+        out.append(f"{len(chk['mismatches'])} accounts did not reconcile")
+    return out
+
+
+def exit_status(res: dict, incidents_ok: bool) -> int:
+    """0 for an incident-free result (a day's or a week's), else 1. With
+    --incidents-ok the incidents themselves exit 0 after a GitHub warning line, so a
+    diagnostic run is read from its result; a hard failure (see above) still exits 1."""
+    if res["incident_free"]:
+        return 0
+    if not incidents_ok:
+        return 1
+    hard = hard_failures(res)
+    if hard:
+        print("::error::--incidents-ok does not cover: " + "; ".join(hard))
+        return 1
+    print(f"::warning::{len(res['incidents'])} incidents; --incidents-ok keeps the run green")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("jobs", nargs="+", type=Path, help="one-day results from compete-week")
     ap.add_argument("--days", type=int, default=None, help="days expected (default: the range)")
     ap.add_argument("--target", type=int, default=100_000_000)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument(
+        "--incidents-ok",
+        action="store_true",
+        help="exit 0 with incidents (a diagnostic run: they are what it measures, and they "
+        "are in the result and in a warning line); a missing day, a replay difference or "
+        "an account that does not reconcile still exits 1",
+    )
     a = ap.parse_args(argv)
     week = merge([json.loads(p.read_text()) for p in a.jobs], a.target, a.days)
     a.out.write_text(json.dumps(week, indent=1))
@@ -151,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
             indent=1,
         )
     )
-    return 0 if week["incident_free"] else 1
+    return exit_status(week, a.incidents_ok)
 
 
 if __name__ == "__main__":

@@ -61,7 +61,7 @@ class Group:
         symbols: int,
         root: Path,
         tick_ms: int,
-        fsync: bool,
+        fsync: bool | str,  # True: --raft-fsync; "async": --raft-fsync-async
         snapshot_every: int | None = None,
         users: list[str] | None = None,
     ):
@@ -98,7 +98,7 @@ class Group:
             str(self.tick_ms),
         ]
         if self.fsync:
-            cmd.append("--raft-fsync")
+            cmd.append("--raft-fsync-async" if self.fsync == "async" else "--raft-fsync")
         # The checker needs every replica's whole history, including the segment a
         # snapshot install replaces (off by default in the server).
         cmd.append("--keep-history")
@@ -897,6 +897,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tick-ms", type=int, default=5)
     ap.add_argument("--fsync", action="store_true")
     ap.add_argument(
+        "--fsync-async", action="store_true", help="fsync off the Raft loop (--raft-fsync-async)"
+    )
+    ap.add_argument(
         "--snapshot-every",
         type=int,
         default=None,
@@ -922,7 +925,7 @@ def main(argv: list[str] | None = None) -> int:
         a.symbols,
         root,
         a.tick_ms,
-        a.fsync,
+        "async" if a.fsync_async else a.fsync,
         not a.no_wait_rejoin,
         a.snapshot_every,
     )
