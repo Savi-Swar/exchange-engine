@@ -94,6 +94,25 @@ def commit() -> str | None:
     return None
 
 
+def parse_think(spec: str) -> dict[str, int]:
+    """`--think-ms mm=100,fix=150`: a decision interval per bot kind, in ms."""
+    out: dict[str, int] = {}
+    for part in filter(None, (x.strip() for x in spec.split(","))):
+        kind, _, ms = part.partition("=")
+        if kind not in TRADING or not ms.isdigit() or int(ms) <= 0:
+            raise ValueError(f"--think-ms: {part!r} is not <trading kind>=<ms > 0>")
+        out[kind] = int(ms)
+    return out
+
+
+def think_ms(kind: str, think: dict[str, int], tick_ms: int) -> int:
+    """A kind's think time: its --think-ms entry, else --tick-ms. A flooder without an
+    entry keeps its own tick (0 = the bot's default), as before --think-ms existed."""
+    if kind in think:
+        return think[kind]
+    return 0 if kind == "flood" else tick_ms
+
+
 def population(n: int, seed: int, mix: dict[str, float] = MIX) -> list[dict]:
     """n participants: kind counts proportional to `mix` (largest remainder), at least
     one of each kind when n allows, shuffled deterministically by `seed`."""
@@ -286,6 +305,9 @@ def prefix_board(logs: list[Path], marks: list[tuple[int, int]], tmp: Path) -> d
 
 
 def run(a) -> dict:
+    think = parse_think(getattr(a, "think_ms", "") or "")
+    a.flood_burst = getattr(a, "flood_burst", 0)
+    a.think_reason = getattr(a, "think_reason", "")
     build = Path(a.build)
     server = build / "src" / "server" / "exchange_server"
     fixgw = build / "src" / "server" / "fix_gateway"
@@ -406,7 +428,9 @@ def run(a) -> dict:
             "--rate-limit",
             str(a.rate_limit),
             "--tick-ms",
-            str(a.tick_ms),
+            str(think_ms(p["kind"], think, a.tick_ms)),
+            "--flood-burst",
+            str(a.flood_burst),
             "--vanish-after",
             str(round(est_day, 1)),
             "--out",
@@ -516,6 +540,7 @@ def run(a) -> dict:
         "rule": "running = min(requested, (free% - floor%) x total / (1.25 x per-bot RSS))",
         "group_size": a.group_size,
         "tick_ms": a.tick_ms,
+        "think_ms": think,
     }
 
     days = []
@@ -551,7 +576,12 @@ def run(a) -> dict:
             for k in range(0, len(members), a.group_size):
                 grp = members[k : k + a.group_size]
                 spec = [
-                    {"kind": p["kind"], "account": p["account"], "seed": p["seed"] * 10 + day}
+                    {
+                        "kind": p["kind"],
+                        "account": p["account"],
+                        "seed": p["seed"] * 10 + day,
+                        "tick_ms": think_ms(p["kind"], think, a.tick_ms),
+                    }
                     for p in grp
                 ]
                 pr = subprocess.Popen(
@@ -818,6 +848,9 @@ def run(a) -> dict:
             "day_index": a.day_index,
             "rate_limit": a.rate_limit,
             "tick_ms": a.tick_ms,
+            "think_ms": think,
+            "think_ms_reason": a.think_reason or None,
+            "flood_burst": a.flood_burst or None,
             "fix_gateway_limits": {
                 "max_msg_rate": a.fix_max_msg_rate,
                 "msg_burst": a.fix_msg_burst,
@@ -900,7 +933,20 @@ def main(argv: list[str] | None = None) -> int:
         default=0,
         help="a day closes at this many (default target/days)",
     )
-    ap.add_argument("--tick-ms", type=int, default=50, help="bot decision interval (not flood)")
+    ap.add_argument(
+        "--tick-ms", type=int, default=50, help="bot decision interval (kinds without --think-ms)"
+    )
+    ap.add_argument(
+        "--think-ms",
+        default="",
+        help="think time per kind, kind=ms,... (e.g. mm=100,fix=150); recorded in the JSON",
+    )
+    ap.add_argument(
+        "--think-reason", default="", help="why these think times (recorded in the JSON)"
+    )
+    ap.add_argument(
+        "--flood-burst", type=int, default=0, help="flooder orders per tick (0 = its default 200)"
+    )
     ap.add_argument(
         "--group-size",
         type=int,

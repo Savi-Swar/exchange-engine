@@ -1,7 +1,10 @@
 """Pure parts of the simulated competition: who takes part, and the reconciliation."""
 
+import json
 import os
 from collections import Counter
+
+import pytest
 
 from exchange_sdk.compete_week import (
     MIX,
@@ -98,3 +101,83 @@ def test_a_badfix_that_died_before_its_health_check_is_one_incident_not_two():
     assert badfix_health_incidents(3, {"cases": {}, "healthy_after": True}) == ([], [])
     # No result fields and no error: never drop it silently.
     assert badfix_health_incidents(3, {}) == ([line], [])
+
+
+def test_think_times_parse_per_kind_and_fall_back_to_the_tick():
+    from exchange_sdk.compete_week import parse_think, think_ms
+
+    think = parse_think("mm=100, fix=150,flood=200")
+    assert think == {"mm": 100, "fix": 150, "flood": 200}
+    assert think_ms("mm", think, 50) == 100
+    assert think_ms("noise", think, 50) == 50  # no entry: --tick-ms
+    assert think_ms("flood", {}, 50) == 0  # a flooder without an entry keeps its own tick
+    assert parse_think("") == {}
+    for bad in ("mm", "mm=0", "mm=-5", "mm=x", "badfix=100", "probe=10"):
+        with pytest.raises(ValueError):
+            parse_think(bad)
+
+
+def test_the_python_host_gives_each_member_its_own_think_time(monkeypatch):
+    import argparse
+
+    from exchange_sdk import botproc
+
+    added = []
+
+    class Runner:
+        def __init__(self, *args, **kw):
+            pass
+
+        def add(self, bot):
+            added.append(bot)
+
+        def stop(self):
+            pass
+
+        def run(self, seconds):
+            raise RuntimeError("built")  # the bots are built; nothing to run
+
+    monkeypatch.setattr(botproc, "BotRunner", Runner)
+    monkeypatch.setattr(botproc, "_stop_hooks", [])
+    group = [
+        {"kind": "mm", "account": 1001, "seed": 1, "tick_ms": 120},
+        {"kind": "noise", "account": 1002, "seed": 2},
+    ]
+    a = argparse.Namespace(
+        group=json.dumps(group), md="grpc", ws="", targets="127.0.0.1:1", symbols=2,
+        rate_limit=100, day=0, tick_ms=70, seconds=1,
+    )  # fmt: skip
+    with pytest.raises(RuntimeError, match="built"):
+        botproc.run_host(a)
+    assert [b.tick_ms for b in added] == [120, 70]
+
+
+def test_flood_burst_and_tick_reach_the_flooder(monkeypatch):
+    import argparse
+
+    from exchange_sdk import botproc
+
+    built = []
+
+    class Runner:
+        def __init__(self, *args, **kw):
+            pass
+
+        def add(self, bot):
+            built.append(bot)
+
+        def stop(self):
+            pass
+
+        def run(self, seconds):
+            raise RuntimeError("built")
+
+    monkeypatch.setattr(botproc, "BotRunner", Runner)
+    monkeypatch.setattr(botproc, "_stop_hooks", [])
+    a = argparse.Namespace(
+        kind="flood", account=1201, symbols=2, seed=1, md="grpc", ws="", targets="127.0.0.1:1",
+        rate_limit=100, day=0, tick_ms=200, flood_burst=5, seconds=1, vanish_after=0,
+    )  # fmt: skip
+    with pytest.raises(RuntimeError, match="built"):
+        botproc.run_grpc(a)
+    assert (built[0].tick_ms, built[0].burst) == (200, 5)

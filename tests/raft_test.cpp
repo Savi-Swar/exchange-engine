@@ -893,4 +893,53 @@ TEST(Raft, CompactKeepsTermsAndRefusesUnappliedEntries) {
   EXPECT_EQ(c[0].index, last + 1);
 }
 
+// A follower's entries after an installed snapshot are its own until an
+// AppendEntries has checked them. Node 0 led term 1, wrote 4 and 5 to itself
+// alone and stopped; the others committed their own 4 and 5 in term 2 and
+// compacted at 3. Node 0's first AppendEntries of term 3 is rejected with a hint
+// below the leader's snapshot, so the leader sends the snapshot, with its commit
+// index of 5. (Found by the verifier's probe on main ea7be0f, run 48083711262:
+// node 0 applied its own 4 and 5.)
+TEST(Raft, AnInstalledSnapshotDoesNotCommitTheEntriesKeptAfterIt) {
+  raft::Node f(0, {0, 1, 2}, raft::Config{}, 7);
+  raft::PersistentState fs;
+  fs.current_term = 1;
+  fs.voted_for = 0;
+  for (raft::Index i = 1; i <= 5; ++i) fs.log.push_back({1, i, "old" + std::to_string(i)});
+  f.restore(fs);
+
+  raft::Message snap;
+  snap.type = raft::MsgType::InstallSnapshot;
+  snap.from = 1;
+  snap.to = 0;
+  snap.term = 3;
+  snap.prev_log_index = 3;
+  snap.prev_log_term = 1;
+  snap.snapshot = "image of 1..3";
+  snap.leader_commit = 5;
+  f.handle(snap);
+  auto image = f.take_snapshot();
+  ASSERT_TRUE(image.has_value());
+  EXPECT_EQ(image->index, 3u);
+  EXPECT_EQ(f.last_log_index(), 5u);  // the tail is kept: the log agrees at 3
+  EXPECT_EQ(f.commit_index(), 3u);
+  EXPECT_TRUE(f.take_committed().empty());
+
+  raft::Message app;
+  app.type = raft::MsgType::AppendEntries;
+  app.from = 1;
+  app.to = 0;
+  app.term = 3;
+  app.prev_log_index = 3;
+  app.prev_log_term = 1;
+  app.entries = {{2, 4, ""}, {2, 5, "new5"}};
+  app.leader_commit = 5;
+  f.handle(app);
+  EXPECT_EQ(f.commit_index(), 5u);
+  auto applied = f.take_committed();
+  ASSERT_EQ(applied.size(), 2u);
+  EXPECT_EQ(applied[0].term, 2u);
+  EXPECT_EQ(applied[1].payload, "new5");
+}
+
 }  // namespace

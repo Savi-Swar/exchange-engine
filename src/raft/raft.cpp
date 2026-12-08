@@ -508,7 +508,10 @@ void Node::install_snapshot(const Message& m) {
   commit_index_ = idx;
   last_applied_ = idx;
   pending_snapshot_ = Snapshot{idx, m.prev_log_term, m.snapshot};
-  if (m.leader_commit > commit_index_) commit_index_ = std::min(m.leader_commit, last_log_index());
+  // The commit index stops at the snapshot, whatever the leader's is. The tail
+  // kept above agrees with the leader at idx and nowhere else that anyone has
+  // checked: it can hold entries of an old term that reached nobody. The next
+  // AppendEntries checks it, replaces what differs and moves the commit index.
   out_.push_back(std::move(r));
 }
 

@@ -129,8 +129,15 @@ an entry that was compacted away sends `InstallSnapshot` (the snapshot plus its
 index and term, answered with an ordinary `AppendEntriesResp`). The follower
 keeps any entries after the snapshot only if its log has the snapshot's last
 entry with the same term, otherwise it discards the whole log; either way its
-commit and applied indexes jump to the snapshot, and the host collects the
-snapshot with `take_snapshot()` before any further committed entries. After a
+commit and applied indexes jump to the snapshot and no further, and the host
+collects the snapshot with `take_snapshot()` before any further committed
+entries. The kept entries are not committed by the snapshot message, even when
+the leader's commit index is past them: they agree with the leader at the
+snapshot's last entry only, and can be an old term's entries that reached no
+one. The next `AppendEntries` checks them and moves the commit index. (Until
+2026-12-08 the snapshot message committed them up to the leader's commit
+index, so a restarted node could apply entries no quorum ever held; a directed
+test now holds that history.) After a
 restart `restore()` hands the host its own snapshot the same way and replays
 only the entries after it. The simulator snapshots its toy state machine (the
 applied list) and checks that a snapshot reproduces exactly what the node had
