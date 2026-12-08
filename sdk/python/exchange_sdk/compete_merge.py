@@ -167,14 +167,18 @@ def hard_failures(res: dict) -> list[str]:
 def exit_status(res: dict, incidents_ok: bool) -> int:
     """0 for an incident-free result (a day's or a week's), else 1. With
     --incidents-ok the incidents themselves exit 0 after a GitHub warning line, so a
-    diagnostic run is read from its result; a hard failure (see above) still exits 1."""
+    diagnostic run is read from its result. A hard failure (see above) exits 1 with
+    or without the flag, and whatever `incident_free` says: the harness lines reach
+    `incidents` only because each call site adds them to both lists, and a result
+    that lost that pairing must not pass."""
+    hard = hard_failures(res)
+    if hard:
+        covers = "--incidents-ok does not cover: " if incidents_ok else "hard failures: "
+        print("::error::" + covers + "; ".join(hard))
+        return 1
     if res["incident_free"]:
         return 0
     if not incidents_ok:
-        return 1
-    hard = hard_failures(res)
-    if hard:
-        print("::error::--incidents-ok does not cover: " + "; ".join(hard))
         return 1
     print(f"::warning::{len(res['incidents'])} incidents; --incidents-ok keeps the run green")
     return 0

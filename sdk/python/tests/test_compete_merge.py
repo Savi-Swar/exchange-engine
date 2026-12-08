@@ -131,6 +131,22 @@ def test_a_diagnostic_run_still_fails_on_a_missing_day_a_replay_or_a_reconcile_d
     assert hard_failures(job(0, 10, rows, incidents=["x"])) == []
 
 
+def test_a_harness_failure_fails_a_result_that_calls_itself_incident_free(capsys):
+    """The harness lines are in `incidents` too only because every call site adds them
+    to both lists. A result where one did not (incident_free still true) must fail."""
+    from exchange_sdk.compete_merge import exit_status
+
+    line = "day 0: shard 1 exited -11"
+    day = job(0, 10, [row(1, 1)]) | {"incident_free": True}
+    day["check"]["harness_failures"] = [line]
+    assert day["incidents"] == []
+    want = f"1 harness failures (first: {line})"
+    assert exit_status(day, True) == 1
+    assert capsys.readouterr().out == f"::error::--incidents-ok does not cover: {want}\n"
+    assert exit_status(day, False) == 1
+    assert capsys.readouterr().out == f"::error::hard failures: {want}\n"
+
+
 HARNESS_LINES = [
     "shard 1 exited -11",
     "FIX gateway did not stop within 10 s and was killed",
