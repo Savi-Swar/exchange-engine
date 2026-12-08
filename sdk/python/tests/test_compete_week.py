@@ -436,26 +436,71 @@ def test_kill_hung_kills_a_process_still_running_after_the_close(tmp_path):
     assert hung.poll() is not None and host.poll() is not None
 
 
-def test_load_summary_flags_a_day_whose_median_load_passes_the_limit():
-    from exchange_sdk.compete_week import LOAD_LIMIT_X, load_summary
+def test_load_summary_is_data_only_and_never_gates_a_day():
+    from exchange_sdk.compete_week import load_summary
 
-    assert LOAD_LIMIT_X == 2.0
-    # diag run 48094703273: a start-up minute, then the day queued at 10x the cores
-    busy = [1.6, 3.0, 30.0, 40.0, 45.0, 46.0, 47.0, 50.0, 51.0, 67.9]
-    s = load_summary(busy, cores=4)
+    s = load_summary([1.6, 3.0, 30.0, 40.0, 45.0, 46.0, 47.0, 50.0, 51.0, 67.9], cores=4)
     assert (s["cores"], s["samples"], s["median"], s["p90"], s["max"]) == (4, 10, 46.0, 67.9, 67.9)
-    assert s["limit"] == 8.0 and s["over_limit"] is True and s["share_over_limit"] == 0.8
-    # A start-up spike alone does not flag the day; the median does.
-    calm = [30.0, 6.0, 5.0, 4.5, 4.0, 4.0, 3.5]
-    s = load_summary(calm, cores=4)
-    assert s["median"] == 4.5 and s["max"] == 30.0 and s["over_limit"] is False
-    assert s["share_over_limit"] == round(1 / 7, 3)
-    # exactly at the limit is not over it
-    assert load_summary([8.0, 8.0, 8.0], cores=4)["over_limit"] is False
-    assert load_summary([8.1, 8.1, 8.1], cores=4)["over_limit"] is True
-    assert load_summary([9.0], cores=4, limit_x=3.0)["over_limit"] is False
-    # the limit is per CPU: 10 is over it on 4 cores and under it on 8
-    assert load_summary([10.0], cores=8)["limit"] == 16.0
-    assert load_summary([10.0], cores=8)["over_limit"] is False
+    assert "over_limit" not in s and "limit" not in s
     empty = load_summary([], cores=4)
+    assert empty["median"] is None and empty["samples"] == 0
+
+
+# /proc/stat aggregate lines: user nice system idle iowait irq softirq steal guest guest_nice
+STAT0 = "cpu  100 0 50 800 50 0 0 0 0 0\ncpu0 25 0 12 200 12 0 0 0 0 0\nintr 1 2 3\n"
+
+
+def stat(user=100, system=50, idle=800, iowait=50, steal=0, guest=0):
+    return f"cpu  {user} 0 {system} {idle} {iowait} 0 0 {steal} {guest} 0\nintr 1\n"
+
+
+def test_proc_stat_jiffies_counts_idle_and_iowait_as_free_and_steal_as_busy():
+    from exchange_sdk.compete_week import proc_stat_jiffies
+
+    assert proc_stat_jiffies(STAT0) == (150, 1000)  # the per-cpu line is not read
+    assert proc_stat_jiffies(stat(steal=40)) == (190, 1040)  # a stolen CPU is not ours
+    # guest time is already inside user: counting it again would overstate busy
+    assert proc_stat_jiffies(stat(guest=30)) == (150, 1000)
+    assert proc_stat_jiffies("intr 1 2 3\n") is None
+    assert proc_stat_jiffies("") is None
+
+
+def test_busy_cores_is_the_busy_share_of_the_interval_times_the_cpu_count():
+    from exchange_sdk.compete_week import busy_cores, proc_stat_jiffies
+
+    a = proc_stat_jiffies(stat())
+    # 300 more busy jiffies and 100 more idle in 400: 3 of 4 cores busy
+    b = proc_stat_jiffies(stat(user=300, system=150, idle=900))
+    assert busy_cores(a, b, 4) == 3.0
+    # only iowait moves: nothing busy
+    assert busy_cores(a, proc_stat_jiffies(stat(iowait=450)), 4) == 0.0
+    # no interval, or no /proc/stat (macOS): no sample
+    assert busy_cores(a, a, 4) is None
+    assert busy_cores(None, a, 4) is None and busy_cores(a, None, 4) is None
+
+
+def test_cpu_busy_summary_flags_a_day_whose_median_busy_cores_pass_the_limit():
+    from exchange_sdk.compete_week import CPU_BUSY_LIMIT_SHARE, cpu_busy_summary
+
+    assert CPU_BUSY_LIMIT_SHARE == 0.9
+    # a start-up spike, then a saturated day
+    busy = [1.0, 2.0, 3.7, 3.8, 3.8, 3.9, 3.9, 4.0, 4.0, 4.0]
+    s = cpu_busy_summary(busy, cores=4)
+    assert (s["cores"], s["samples"], s["median"], s["p90"], s["max"]) == (4, 10, 3.9, 4.0, 4.0)
+    assert s["source"] == "/proc/stat" and s["limit_share"] == 0.9 and s["limit"] == 3.6
+    assert s["over_limit"] is True and s["share_over_limit"] == 0.8
+    # item 3's day (run 48157683130): load median 10.36, about 1.2 cores busy: not over
+    calm = [4.0, 1.3, 1.2, 1.2, 1.1, 1.2, 1.3]
+    s = cpu_busy_summary(calm, cores=4)
+    assert s["median"] == 1.2 and s["max"] == 4.0 and s["over_limit"] is False
+    assert s["share_over_limit"] == round(1 / 7, 3)
+    # exactly at the limit is not over it; the limit scales with the CPU count
+    assert cpu_busy_summary([3.6, 3.6, 3.6], cores=4)["over_limit"] is False
+    assert cpu_busy_summary([3.61, 3.61, 3.61], cores=4)["over_limit"] is True
+    assert cpu_busy_summary([3.7], cores=8)["limit"] == 7.2
+    assert cpu_busy_summary([3.7], cores=8)["over_limit"] is False
+    assert cpu_busy_summary([3.7], cores=4, limit_share=0.95)["over_limit"] is False
+    # no samples (no /proc/stat): not over, and says so
+    empty = cpu_busy_summary([], cores=4)
     assert empty["over_limit"] is False and empty["median"] is None and empty["samples"] == 0
+    assert empty["source"] is None
