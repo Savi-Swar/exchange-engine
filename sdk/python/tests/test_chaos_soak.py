@@ -246,23 +246,26 @@ def test_quiet_periods_line_elections_up_with_late_loops_and_slow_fsyncs():
         _quiet(40, 45, 0, 0, [late - 1, None, 0]),  # no election; 5 ticks is not late
         _quiet(50, 52, 0, 0, [late, 0, 0]),  # no election although the leader was late
         _quiet(60, 61, None, None, [0, 0, 0]),  # a replica did not answer: term unknown
+        # the leader is not replica 0 in these two: its own entry is the one that counts
+        _quiet(70, 72, 2, 1, [0, 0, late]),  # election, the leader (replica 2) late
+        _quiet(80, 81, 1, 0, [late, 0, 0]),  # no election; a follower late, the leader not
     ]
     q = quiet_summary(events, slow_fsync_at=[21.5, 99.0])
-    assert (q["periods"], q["seconds"], q["elections"]) == (6, 14.0, 4)
-    assert q["periods_with_election"] == 3
+    assert (q["periods"], q["seconds"], q["elections"]) == (8, 17.0, 5)
+    assert q["periods_with_election"] == 4
     assert q["with_election"] == {
-        "loop_late": 2,
-        "leader_loop_late": 1,
+        "loop_late": 3,
+        "leader_loop_late": 2,
         "slow_fsync": 1,
         "neither": 1,
     }
     assert q["without_election"] == {
-        "periods": 2,
-        "loop_late": 1,
+        "periods": 3,
+        "loop_late": 2,
         "leader_loop_late": 1,
         "slow_fsync": 0,
     }
-    assert q["dropped_ticks_by_replica"] == [3 * late - 1, 0, late]
+    assert q["dropped_ticks_by_replica"] == [4 * late - 1, 0, 2 * late]
     assert quiet_summary([], [])["periods"] == 0
 
 
