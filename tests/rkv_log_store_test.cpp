@@ -309,7 +309,7 @@ void every_crash_point(const std::function<void(rkv::RkvLogStore&)>& setup,
   ASSERT_GE(ms.size() - mark, want_requests_at_least);
   for (std::size_t n = 0; n <= ms.size() - mark; ++n) {
     rkv_test::Kv kv = kv0;
-    for (std::size_t i = 0; i < n; ++i) rkv_test::apply(kv, ms[mark + i]);
+    for (std::size_t i = 0; i < n; ++i) rkv_test::apply_mutation(kv, ms[mark + i]);
     KvServer t;
     t.set_kv(kv);
     rkv::RkvLogStore st(options(t));

@@ -28,7 +28,7 @@ struct Mutation {
 
 using Kv = std::map<rkv::Bytes, rkv::Bytes>;
 
-inline void apply(Kv& kv, const Mutation& m) {
+inline void apply_mutation(Kv& kv, const Mutation& m) {
   if (m.put) {
     kv[m.key] = m.value;
   } else {
@@ -120,14 +120,14 @@ class KvServer {
     if (const auto* p = std::get_if<rkv::Put>(&q.kind)) {
       if (reserved(p->key)) return rkv::Error{"key contains 00 00"};
       Mutation m{true, p->key, p->value};
-      apply(kv_, m);
+      apply_mutation(kv_, m);
       applied_.push_back(std::move(m));
       return rkv::Ok{};
     }
     if (const auto* d = std::get_if<rkv::Delete>(&q.kind)) {
       if (reserved(d->key)) return rkv::Error{"key contains 00 00"};
       Mutation m{false, d->key, {}};
-      apply(kv_, m);
+      apply_mutation(kv_, m);
       applied_.push_back(std::move(m));
       return rkv::Ok{};
     }
