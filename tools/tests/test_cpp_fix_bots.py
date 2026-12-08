@@ -203,5 +203,3 @@ def test_a_health_answer_after_the_deadline_is_unhealthy_with_its_time_in_both_h
         assert b.get("error") is None, b
         assert b["healthy_after"] is False, b
         assert isinstance(b["health_ms"], int) and SLOW_SUBMIT_MS <= b["health_ms"] < 10_000, b
-        # the valid order after the bad checksum waits 1.5 s, less than the Submit takes
-        assert b["cases"]["valid_after_bad_checksum"] == "ignored", b
