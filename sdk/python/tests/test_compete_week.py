@@ -332,10 +332,23 @@ def test_stop_processes_reports_a_bad_exit_and_kills_what_ignores_sigterm():
     by_term = subprocess.Popen(["sleep", "30"])  # dies by the SIGTERM itself: also clean
     bad = _ready(["sh", "-c", "trap 'exit 3' TERM; echo ready; while :; do sleep 0.1; done"])
     stuck = _ready(["sh", "-c", "trap '' TERM; echo ready; exec sleep 30"])
+    # a crash during the day: dead of a signal that is not the SIGTERM, before the stop
+    crashed = _ready(["sh", "-c", "echo ready; kill -SEGV $$"])
+    assert crashed.wait(timeout=10) == -signal.SIGSEGV
     t0 = time.monotonic()
-    named = [("clean", clean), ("by_term", by_term), ("shard 1", bad), ("stuck", stuck)]
+    named = [
+        ("clean", clean),
+        ("by_term", by_term),
+        ("shard 1", bad),
+        ("shard 2", crashed),
+        ("stuck", stuck),
+    ]
     lines = stop_processes(named, 1)
-    assert lines == ["shard 1 exited 3", "stuck did not stop within 1 s and was killed"]
+    assert lines == [
+        "shard 1 exited 3",
+        f"shard 2 exited {-signal.SIGSEGV}",
+        "stuck did not stop within 1 s and was killed",
+    ]
     assert clean.returncode == 0 and by_term.returncode == -signal.SIGTERM
     assert stuck.returncode == -signal.SIGKILL
     assert time.monotonic() - t0 < 10
