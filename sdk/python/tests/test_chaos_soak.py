@@ -174,3 +174,179 @@ def test_a_leader_answering_late_still_sets_the_target():
     # caught up when it answers.
     assert converge(_StaticGroup([500, 100, 100], late=0), timeout=0.3) is None
     assert converge(_StaticGroup([500, 500, 500], late=0), timeout=0.3) is not None
+
+
+def test_latency_summary_counts_the_slow_ones_and_uses_nearest_rank():
+    from exchange_sdk.chaos_soak import latency_summary
+
+    assert latency_summary([]) == {"n": 0}
+    s = latency_summary([1.0] * 97 + [20.0, 60.0, 80.0])
+    assert (s["n"], s["p50_ms"], s["p99_ms"], s["max_ms"]) == (100, 1.0, 80.0, 80.0)
+    assert (s["over_10ms"], s["over_50ms"]) == (3, 2)
+
+
+def test_fsync_latencies_times_n_writes_and_leaves_no_file(tmp_path: Path):
+    from exchange_sdk.chaos_soak import fsync_latencies
+
+    ms = fsync_latencies(tmp_path, n=5)
+    assert len(ms) == 5 and all(m > 0 for m in ms)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_disk_probe_samples_until_halted_and_reports_slow_ones(tmp_path: Path):
+    import time
+
+    from exchange_sdk.chaos_soak import DiskProbe
+
+    p = DiskProbe(tmp_path, time.monotonic(), interval=0.001)
+    p.start()
+    deadline = time.monotonic() + 10
+    while len(p.samples) < 5 and time.monotonic() < deadline:
+        time.sleep(0.005)
+    p.halt.set()
+    p.join(timeout=10)
+    assert not p.is_alive() and len(p.samples) >= 5
+    assert list(tmp_path.iterdir()) == []  # its file is removed
+    p.samples = [(0.5, 1.0), (1.5, 75.0), (2.5, 2.0)]
+    r = p.result()
+    assert (r["n"], r["over_50ms"], r["max_ms"]) == (3, 1, 75.0)
+    assert r["over_50ms_samples"] == [{"at_s": 1.5, "ms": 75.0}]
+
+
+def test_a_counter_delta_treats_a_smaller_value_as_a_restart():
+    from exchange_sdk.chaos_soak import counter_delta
+
+    before = [{"dropped_ticks": 10}, {"dropped_ticks": 50}, None, {"dropped_ticks": 3}]
+    after = [{"dropped_ticks": 17}, {"dropped_ticks": 4}, {"dropped_ticks": 1}, None]
+    assert counter_delta(before, after, "dropped_ticks") == [7, 4, None, None]
+
+
+def _quiet(from_s, to_s, leader, term_delta, dropped):
+    return {
+        "quiet_before": {
+            "from_s": from_s,
+            "to_s": to_s,
+            "leader": leader,
+            "term_delta": term_delta,
+            "dropped_ticks": dropped,
+            "pre_vote_rounds": [0, 0, 0],
+        }
+    }
+
+
+def test_quiet_periods_line_elections_up_with_late_loops_and_slow_fsyncs():
+    from exchange_sdk.chaos_soak import LOOP_LATE_TICKS, quiet_summary
+
+    late = LOOP_LATE_TICKS
+    events = [
+        {"n": 1},  # the first fault has no quiet period before it
+        _quiet(10, 12, 0, 2, [late, 0, 0]),  # election, the leader's loop late
+        _quiet(20, 23, 1, 1, [0, 0, late]),  # election, a follower's loop late, slow fsync
+        _quiet(30, 31, 2, 1, [0, 0, 0]),  # election, nothing seen
+        _quiet(40, 45, 0, 0, [late - 1, None, 0]),  # no election; 5 ticks is not late
+        _quiet(50, 52, 0, 0, [late, 0, 0]),  # no election although the leader was late
+        _quiet(60, 61, None, None, [0, 0, 0]),  # a replica did not answer: term unknown
+    ]
+    q = quiet_summary(events, slow_fsync_at=[21.5, 99.0])
+    assert (q["periods"], q["seconds"], q["elections"]) == (6, 14.0, 4)
+    assert q["periods_with_election"] == 3
+    assert q["with_election"] == {
+        "loop_late": 2,
+        "leader_loop_late": 1,
+        "slow_fsync": 1,
+        "neither": 1,
+    }
+    assert q["without_election"] == {
+        "periods": 2,
+        "loop_late": 1,
+        "leader_loop_late": 1,
+        "slow_fsync": 0,
+    }
+    assert q["dropped_ticks_by_replica"] == [3 * late - 1, 0, late]
+    assert quiet_summary([], [])["periods"] == 0
+
+
+def test_outages_are_attributed_to_the_fault_they_began_in_or_to_quiet():
+    from exchange_sdk.chaos_soak import attribute_outages
+
+    events = [
+        {"n": 1, "fault": "disk", "target_was_leader": True, "at_s": 10.0, "end_s": 15.0},
+        {"n": 2, "fault": "none", "error": "no leader"},  # no span: skipped
+        {"n": 3, "fault": "pause", "target_was_leader": False, "at_s": 20.0, "end_s": 22.0},
+    ]
+    out = attribute_outages([(5.0, 1.2), (12.0, 4.5), (17.0, 2.0), (22.0, 1.1)], events)
+    assert [(o["during"], o["fault_n"], o["last_fault"]) for o in out] == [
+        ("quiet", None, None),
+        ("disk", 1, "disk"),
+        ("quiet", 1, "disk"),
+        ("pause", 3, "pause"),
+    ]
+    assert out[1]["s_after_fault_start"] == 2.0 and out[1]["target_was_leader"] is True
+    assert out[2]["s_after_fault_start"] == 7.0
+
+
+def test_availability_lists_every_gap_for_attribution():
+    a = availability([0.1, 3.0], [0.2, 3.1], [True, True], 0.0, 4.0)
+    assert [(round(s, 1), round(g, 1)) for s, g in a["gaps"]] == [(0.2, 2.9)]
+
+
+def test_merge_reports_downtime_by_segment_and_by_cause():
+    def seg(i, down, attributed, quiet):
+        return {
+            "config": {"segment": i, "seed": i + 1},
+            "wall_s": 3600.0,
+            "faults": {"used": ["pause"], "skipped": {}},
+            "fault_count": 10,
+            "by_fault": {"pause": {"count": 10, "on_leader": 3}},
+            "availability": {
+                "windows": 3600,
+                "windows_down": down,
+                "calls": 100,
+                "calls_ok": 100,
+                "outages": len(attributed),
+                "outage_s_total": sum(o["s"] for o in attributed),
+                "outage_s_longest": max((o["s"] for o in attributed), default=0.0),
+                "outages_attributed": attributed,
+            },
+            "quiet": quiet,
+            "fsync_probe": {
+                "replica_dirs_before": [{"n": 200, "max_ms": 3.0}],
+                "during": {"dir": "/mnt", "n": 9, "max_ms": 70.0, "over_50ms_samples": [1]},
+            },
+            "check": {
+                "acknowledged": 50,
+                "lost_acknowledged": 0,
+                "duplicate_accepts": 0,
+                "events_identical_across_replicas": True,
+                "logs_replay_identically": True,
+            },
+            "incidents": [],
+            "incident_free": True,
+        }
+
+    m = merge_segments(
+        [
+            seg(0, 0, [], {"definition": "x", "elections": 0}),
+            seg(
+                1,
+                4,
+                [
+                    {"during": "quiet", "s": 2.5},
+                    {"during": "disk", "s": 4.0},
+                    {"during": "quiet", "s": 1.5},
+                ],
+                {"definition": "x", "elections": 900},
+            ),
+        ]
+    )
+    assert m["outages_by_cause"] == {
+        "quiet": {"outages": 2, "s_total": 4.0, "s_longest": 2.5},
+        "disk": {"outages": 1, "s_total": 4.0, "s_longest": 4.0},
+    }
+    rows = m["by_segment"]
+    assert [(r["segment"], r["windows_down"], r["quiet"]) for r in rows] == [
+        (0, 0, {"elections": 0}),
+        (1, 4, {"elections": 900}),
+    ]
+    assert rows[1]["fsync_during"] == {"n": 9, "max_ms": 70.0}
+    assert rows[1]["fsync_replica_dirs_before"] == [{"n": 200, "max_ms": 3.0}]

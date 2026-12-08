@@ -7,7 +7,8 @@
 #   soak24   - the 24 h steady-load soak: 5 segments x 4.8 h of 3 shards at
 #              2,000 orders/s; dropped/duplicated and replay per segment.
 #   kills1000 - the 1,000-kill chaos run, repeated (correctness at scale; failover
-#              timings for the README stay on the Mac).
+#              timings for the README stay on the Mac). `kills_fsync: true` runs it
+#              with --raft-fsync.
 #
 # Segments run on separate runners (at most `chaos_parallel` chaos (default 3), 1
 # soak and 1 kill job at a time, with 3 competition days: 8 runners for this repo),
@@ -31,6 +32,7 @@ on:
       soak_segments: { default: "5" }
       soak_hours: { description: "hours per soak segment", default: "4.8" }
       kills_runs: { default: "3" }
+      kills_fsync: { description: "kills1000 with --fsync (true/false)", default: "false" }
       chaos_parallel: { description: "chaos segments at a time", default: "3" }
   pull_request:
     types: [labeled]
@@ -136,7 +138,7 @@ jobs:
             --hours ${{ needs.plan.outputs.chaos_hours }} --seed $(( ${{ matrix.segment }} + 1 )) \
             --segment ${{ matrix.segment }} \
             --faults kill_leader,kill_follower,pause,partition,disk --require-all \
-            --users chaos0,chaos1,chaos2 --logs /srv/chaos --fsync \
+            --users chaos0,chaos1,chaos2 --logs /srv/chaos --fsync --probe-dir /mnt \
             --out "$GITHUB_WORKSPACE/chaos-soak-${{ matrix.segment }}.json"
       - name: Collect
         if: always()
@@ -301,11 +303,13 @@ jobs:
         run: echo "T_SETUP=$(date +%s)" >> "$GITHUB_ENV"
       - name: 1,000 leader kills, run ${{ matrix.run }}
         working-directory: sdk/python
+        env:
+          KILLS_FSYNC: ${{ inputs.kills_fsync == 'true' && '--fsync' || '' }}
         run: |
           uv sync --frozen
           nproc; free -m; uptime
           sudo mkdir -p /mnt/kills && sudo chown "$USER" /mnt/kills
-          uv run chaos --build ../../build --kills 1000 --logs /mnt/kills \
+          uv run chaos --build ../../build --kills 1000 --logs /mnt/kills $KILLS_FSYNC \
             --out "$GITHUB_WORKSPACE/chaos-kills1000-${{ matrix.run }}.json"
       - name: Record the commit in the result
         if: always()
