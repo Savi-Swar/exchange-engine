@@ -211,3 +211,34 @@ Predicted, settle 5, two jobs of 10 cycles:
 Refuted if either job's median is above 2 s or any cycle is above 4 s, or the
 trace shows a gap above 3 s between failed lookups (then the reset does not
 reach the resolver the way I read the source).
+
+## Addendum 4 (2026-12-08, after the revised fix run, before the next runs)
+
+Result of the backoff reset (run 48105790799, settle 5, two jobs of 10 cycles,
+kind on one Actions runner): no change. Catch-up median 6.581 s and 5.766 s after
+Ready, max 8.817 s; the leader again failed 6 lookups of the victim during the
+hold in all 20 cycles with growing gaps, and its first good lookup came 3.0 to
+8.6 s after Ready. Addendum 3 is refuted, by its own test (gaps above 3 s between
+failed lookups). Silences stayed short (longest 423.6 ms, 0 failed calls).
+
+Why: my reading of the source stopped one call short. In gRPC 1.51.1
+ChannelResetConnectionBackoff reaches the client channel's reset_connect_backoff
+op, which resets only the load-balancing policy (the subchannels' connect backoff,
+client_channel.cc); it never calls the resolver's ResetBackoffLocked. No public
+API resets the resolver's backoff.
+
+Next fix: replace the peer's channel. When Steps to a peer have failed without a
+success for at least 1 s, the sender thread builds a new channel and stub for it
+(at most once a second). A new channel has a new resolver with no backoff and no
+last-lookup time, so it looks the name up on its first call. A single failure on
+a live peer does not trigger it (the failures must span 1 s).
+
+Predicted, settle 5, two jobs of 10 cycles:
+
+- Catch-up after Ready: median at most 1.5 s in each job, max at most 3 s.
+- Leader trace: lookups of the victim at most about 1.5 s apart through the hold
+  (each new channel looks up once), and the first good lookup within 2 s after
+  Ready.
+- Silences as before: none above 1 s, 0 failed calls; election within 0.5 s.
+
+Refuted if either job's median is above 2 s or any cycle above 4 s.
