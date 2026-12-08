@@ -245,3 +245,19 @@ def test_the_week_sums_each_days_unanswered_badfix_cases():
     # A day recorded before the count existed adds nothing.
     old = job(3, 10, [row(1, 1)])
     assert merge([unanswered(0, 2), old], target=1)["check"]["badfix_unanswered"] == 2
+
+
+def test_an_unanswered_case_is_an_incident_a_diagnostic_run_may_measure(capsys):
+    # A gateway too loaded to answer in time is what a diagnostic day measures, like a
+    # late health check; it is not a harness that failed to finish or a venue that is wrong.
+    from exchange_sdk.compete_merge import exit_status, hard_failures
+    from exchange_sdk.compete_week import badfix_day
+
+    cases = {"missing_symbol": "ignored", "seq_too_low": "logout"}
+    _, lines, _ = badfix_day(0, {"cases": cases, "healthy_after": True})
+    j = job(0, 10, [row(1, 1)], incidents=lines)
+    j["check"]["badfix_unanswered"] = 1
+    w = merge([j], target=1)
+    assert not w["incident_free"] and hard_failures(w) == []
+    assert exit_status(w, False) == 1 and exit_status(w, True) == 0
+    capsys.readouterr()
