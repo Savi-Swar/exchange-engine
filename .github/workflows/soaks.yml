@@ -32,7 +32,10 @@ on:
       soak_segments: { default: "5" }
       soak_hours: { description: "hours per soak segment", default: "4.8" }
       kills_runs: { default: "3" }
-      kills_fsync: { description: "kills1000 with --fsync (true/false)", default: "false" }
+      kills_fsync: { description: "kills1000 with --fsync (true/false/async)", default: "false" }
+      chaos_fsync:
+        description: "chaos48 fsync: sync (on the Raft loop), async (off it), or ab (each segment runs half its hours each way on its one runner; even segments sync first, odd ones async first)"
+        default: "sync"
       chaos_parallel: { description: "chaos segments at a time", default: "3" }
   pull_request:
     types: [labeled]
@@ -132,14 +135,36 @@ jobs:
         working-directory: sdk/python
         env:
           EXCHANGE_COMMIT: ${{ env.HEAD_SHA }}
+          CHAOS_FSYNC: ${{ inputs.chaos_fsync || 'sync' }}
         run: |
           uv sync --frozen
-          sudo -E env "PATH=$PATH" .venv/bin/chaos-soak --build /opt/xbuild \
-            --hours ${{ needs.plan.outputs.chaos_hours }} --seed $(( ${{ matrix.segment }} + 1 )) \
-            --segment ${{ matrix.segment }} \
-            --faults kill_leader,kill_follower,pause,partition,disk --require-all \
-            --users chaos0,chaos1,chaos2 --logs /srv/chaos --fsync --probe-dir /mnt \
-            --out "$GITHUB_WORKSPACE/chaos-soak-${{ matrix.segment }}.json"
+          seg=${{ matrix.segment }}
+          hours=${{ needs.plan.outputs.chaos_hours }}
+          case "$CHAOS_FSYNC" in
+            sync|async) modes=$CHAOS_FSYNC ;;
+            ab)
+              # both ways on this one runner (runners differ more than the modes might)
+              hours=$(python3 -c "print($hours / 2)")
+              if [ $(( seg % 2 )) = 0 ]; then modes="sync async"; else modes="async sync"; fi ;;
+            *) echo "chaos_fsync must be sync, async or ab"; exit 2 ;;
+          esac
+          for mode in $modes; do
+            flag=--fsync; out=chaos-soak-$seg.json
+            [ "$mode" = async ] && flag=--fsync-async
+            [ "$CHAOS_FSYNC" = ab ] && out=chaos-soak-$seg-$mode.json
+            # a replica's files from the first half must not be the second half's start
+            for i in 0 1 2; do sudo find /srv/chaos/r$i -mindepth 1 -maxdepth 1 ! -name lost+found -exec rm -rf {} +; done
+            sudo -E env "PATH=$PATH" .venv/bin/chaos-soak --build /opt/xbuild \
+              --hours $hours --seed $(( seg + 1 )) \
+              --segment $seg \
+              --faults kill_leader,kill_follower,pause,partition,disk --require-all \
+              --users chaos0,chaos1,chaos2 --logs /srv/chaos $flag --probe-dir /mnt \
+              --out "$GITHUB_WORKSPACE/$out"
+            if [ "$CHAOS_FSYNC" = ab ]; then
+              mkdir -p "$GITHUB_WORKSPACE/dbg-$mode"
+              for i in 0 1 2; do sudo tail -c 200000 /srv/chaos/r$i/stderr.log > "$GITHUB_WORKSPACE/dbg-$mode/r$i.stderr.log" 2>/dev/null || true; done
+            fi
+          done
       - name: Collect
         if: always()
         run: |
@@ -151,8 +176,8 @@ jobs:
         with:
           name: chaos-soak-${{ matrix.segment }}
           path: |
-            chaos-soak-${{ matrix.segment }}.json
-            dbg/
+            chaos-soak-${{ matrix.segment }}*.json
+            dbg*/
           retention-days: 30
       - name: Step timings (measured margin under the job timeout)
         if: always()
@@ -172,7 +197,8 @@ jobs:
 
   chaos-merge:
     needs: [plan, chaos]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.chaos != '[]'
+    # an A/B's halves are compared per runner (chaos-soak-ab), not merged into one run
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.chaos != '[]' && inputs.chaos_fsync != 'ab'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -304,7 +330,7 @@ jobs:
       - name: 1,000 leader kills, run ${{ matrix.run }}
         working-directory: sdk/python
         env:
-          KILLS_FSYNC: ${{ inputs.kills_fsync == 'true' && '--fsync' || '' }}
+          KILLS_FSYNC: ${{ inputs.kills_fsync == 'true' && '--fsync' || inputs.kills_fsync == 'async' && '--fsync-async' || '' }}
         run: |
           uv sync --frozen
           nproc; free -m; uptime

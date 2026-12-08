@@ -139,6 +139,91 @@ TEST(Raft, ConvergesUnderMessageLoss) {
   EXPECT_EQ(s.violations(), 0u) << s.first_violation();
 }
 
+// durable_acks: an entry commits once a quorum of DISKS holds it, whoever's they
+// are. Nothing commits while fewer than a quorum have synced it; a leader whose
+// own disk syncs nothing still commits through its two followers.
+TEST(RaftDurable, CommitNeedsAQuorumOfDisksNotTheLeaders) {
+  Params p;
+  p.nodes = 3;
+  p.cfg.durable_acks = true;
+  Sim s(p);
+  s.step(100);
+  const int l = s.leader();
+  ASSERT_GE(l, 0);
+  const size_t f1 = static_cast<size_t>((l + 1) % 3), f2 = static_cast<size_t>((l + 2) % 3);
+  for (size_t i = 0; i < 3; ++i) s.set_sync_lag(i, Sim::kStalled);
+  for (int i = 0; i < 20; ++i) ASSERT_TRUE(s.propose(pay(i)));
+  s.step(200);
+  ASSERT_EQ(s.leader(), l) << "heartbeats do not wait for a disk";
+  for (size_t i = 0; i < 3; ++i) EXPECT_EQ(s.applied(i).size(), 0u) << "node " << i;  // on no disk yet
+  s.set_sync_lag(f1, 1);
+  s.step(200);
+  for (size_t i = 0; i < 3; ++i) EXPECT_EQ(s.applied(i).size(), 0u) << "node " << i;  // on one disk of three
+  s.set_sync_lag(f2, 1);  // the leader's own disk still syncs nothing
+  s.step(200);
+  ASSERT_EQ(s.leader(), l);
+  for (size_t i = 0; i < 3; ++i) EXPECT_EQ(s.applied(i).size(), 20u) << "node " << i;
+  EXPECT_LT(s.node(static_cast<size_t>(l)).durable_index(), s.node(static_cast<size_t>(l)).last_log_index());
+  EXPECT_EQ(s.violations(), 0u) << s.first_violation();
+}
+
+// durable_acks: the leader counts itself as soon as its own disk holds the entry.
+TEST(RaftDurable, TheLeadersDiskAndOneFollowersCommit) {
+  Params p;
+  p.nodes = 3;
+  p.cfg.durable_acks = true;
+  Sim s(p);
+  s.step(100);
+  const int l = s.leader();
+  ASSERT_GE(l, 0);
+  const size_t f1 = static_cast<size_t>((l + 1) % 3), f2 = static_cast<size_t>((l + 2) % 3);
+  s.set_sync_lag(f1, Sim::kStalled);
+  s.set_sync_lag(f2, Sim::kStalled);
+  s.set_sync_lag(static_cast<size_t>(l), 1);
+  for (int i = 0; i < 20; ++i) ASSERT_TRUE(s.propose(pay(i)));
+  s.step(200);
+  EXPECT_EQ(s.applied(static_cast<size_t>(l)).size(), 0u);  // its own disk only: one of three
+  s.set_sync_lag(f1, 3);
+  s.step(200);
+  for (size_t i = 0; i < 3; ++i) EXPECT_EQ(s.applied(i).size(), 20u) << "node " << i;
+  EXPECT_EQ(s.violations(), 0u) << s.first_violation();
+}
+
+// durable_acks: a power loss on every node at once keeps everything that was
+// acknowledged (applied by the leader) and may lose the rest. Without the rule
+// (acknowledging what is only written) the applied entries would be gone.
+TEST(RaftDurable, AWholeClusterPowerLossKeepsWhatWasApplied) {
+  for (uint64_t seed = 1; seed <= 20; ++seed) {
+    Params p;
+    p.nodes = 3;
+    p.seed = seed;
+    p.cfg.durable_acks = true;
+    p.sync_lag_max = 12;
+    Sim s(p);
+    s.step(100);
+    ASSERT_GE(s.leader(), 0);
+    int proposed = 0;
+    for (int t = 0; t < 150 + static_cast<int>(seed) * 7; ++t) {
+      if (s.propose(pay(proposed))) ++proposed;
+      s.step();
+    }
+    size_t applied = 0;
+    for (size_t i = 0; i < 3; ++i) applied = std::max(applied, s.applied(i).size());
+    ASSERT_GT(applied, 20u) << "seed " << seed;
+    ASSERT_LT(applied, static_cast<size_t>(proposed)) << "seed " << seed << ": cut mid-stream";
+    for (size_t i = 0; i < 3; ++i) s.crash(i);
+    for (size_t i = 0; i < 3; ++i) s.restart(i);
+    s.settle(2000);
+    ASSERT_GE(s.leader(), 0) << "seed " << seed;
+    ASSERT_TRUE(s.propose("after"));
+    s.settle(2000);
+    EXPECT_EQ(s.violations(), 0u) << "seed " << seed << ": " << s.first_violation();
+    const auto& a = s.longest_applied();
+    ASSERT_GE(a.size(), applied + 1) << "seed " << seed;
+    for (size_t k = 0; k < applied; ++k) EXPECT_EQ(a[k], pay(static_cast<int>(k))) << "seed " << seed;
+  }
+}
+
 // Random chaos: crashes, restarts, partitions, loss. Safety must hold at
 // every tick; after the chaos stops the cluster must converge.
 // Run twice: plain logs, and with every node compacting its log into a snapshot
@@ -146,14 +231,19 @@ TEST(Raft, ConvergesUnderMessageLoss) {
 // catch up through InstallSnapshot while the chaos runs).
 TEST(Raft, ChaosKeepsSafetyInvariants) {
   size_t installs = 0;  // over all seeds of the snapshot pass
+  // And a third time with durable_acks: entries reach a node's disk up to 8 ticks
+  // after they are written, and a crash is a power loss that drops the rest.
+  for (bool durable : {false, true})
   for (size_t snapshot_every : {size_t{0}, size_t{40}})
   for (uint64_t seed = 1; seed <= 12; ++seed) {
-    SCOPED_TRACE("snapshot_every " + std::to_string(snapshot_every));
+    SCOPED_TRACE("snapshot_every " + std::to_string(snapshot_every) + (durable ? ", durable_acks" : ""));
     Params p;
     p.nodes = 5;
     p.seed = seed;
     p.max_delay = 4;
     p.snapshot_every = snapshot_every;
+    p.cfg.durable_acks = durable;
+    p.sync_lag_max = 8;
     Sim s(p);
     uint64_t r = seed * 1234567;
     auto rnd = [&] {

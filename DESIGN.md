@@ -628,7 +628,18 @@ replica, so feeds can be read from followers.
 - **Persistence.** `raft.log` is append-only (term, length, CRC32C, payload per entry)
   and `raft.meta` holds the term and vote; a conflict-truncation rewrites the
   log file. `fsync` is off unless `--raft-fsync`, which is stated next to every
-  number. A crash mid-append leaves a torn last record; recovery
+  number. With `--raft-fsync` the loop syncs before anything leaves the node,
+  so a leader is silent for as long as its fsync takes. `--raft-fsync-async`
+  (`raft::Config::durable_acks`) keeps the write on the loop and moves the
+  fsync of appended entries to a second thread: a follower acknowledges only
+  what its disk holds (and names what it has merely written, so the leader
+  keeps sending), a leader counts itself toward a commit only up to its own
+  durable index, and heartbeats no longer wait for a disk. An entry is still
+  committed only once a majority of disks hold it, the leader's among them or
+  not. The term, the vote, a snapshot and a rewritten log are synced by the
+  loop as before. `RaftDurable.*` and the chaos simulator with lagging disks
+  cover the rule; `test_replication.py` slows one replica's fsync while the
+  group runs (`EXCHANGE_TEST_FSYNC_DELAY_FILE`). A crash mid-append leaves a torn last record; recovery
   (`src/raft/raft_log.h`) drops it and truncates the file to the last complete
   record before appending again. The first version dropped it without
   truncating, so later records landed behind the torn bytes and the next

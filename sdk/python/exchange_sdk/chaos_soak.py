@@ -421,7 +421,8 @@ def run(a: argparse.Namespace) -> dict:
     if not faults:
         raise SystemExit("no fault can run here")
 
-    g = Group(server, a.replicas, a.symbols, root, a.tick_ms, a.fsync, a.snapshot_every, users)
+    fsync = "async" if a.fsync_async else a.fsync
+    g = Group(server, a.replicas, a.symbols, root, a.tick_ms, fsync, a.snapshot_every, users)
     nem = Nemesis(g, root)
     # What an fsync costs in each replica's log directory before anything runs.
     fsync_before = []
@@ -609,7 +610,7 @@ def run(a: argparse.Namespace) -> dict:
             "symbols": a.symbols,
             "tick_ms": a.tick_ms,
             "election_timeout_ms": [a.tick_ms * 10, a.tick_ms * 20],
-            "fsync": a.fsync,
+            "fsync": fsync,
             "rate": a.rate,
             "restart_after": a.restart_after,
             "snapshot_every": a.snapshot_every,
@@ -748,6 +749,81 @@ def merge_segments(segs: list[dict]) -> dict:
     }
 
 
+def ab_summary(segs: list[dict]) -> dict:
+    """fsync on the Raft loop ("sync") against off it ("async"), from the two halves
+    each runner ran (soaks.yml, chaos_fsync: ab): per runner and mode, the client's
+    availability, the elections nobody injected, and what an fsync cost on that
+    runner's disk meanwhile; then the totals per mode and on how many runners async
+    had fewer of those elections. Runners differ far more than the modes can, so only
+    the two halves of one runner are compared."""
+
+    def mode(d: dict) -> str:
+        return "async" if d["config"]["fsync"] == "async" else "sync"
+
+    def row(d: dict) -> dict:
+        av, q = d["availability"], d.get("quiet") or {}
+        pr = (d.get("fsync_probe") or {}).get("during") or {}
+        hours = (q.get("seconds") or 0) / 3600
+        return {
+            "commit": d.get("commit"),
+            "windows": av["windows"],
+            "windows_down": av["windows_down"],
+            "outages": av["outages"],
+            "outage_s_longest": av["outage_s_longest"],
+            "quiet_hours": round(hours, 3),
+            "quiet_elections": q.get("elections"),
+            "quiet_elections_per_hour": round(q["elections"] / hours, 1) if hours else None,
+            "dropped_ticks": sum(q.get("dropped_ticks_by_replica") or []),
+            "fsync_probe": {k: pr.get(k) for k in ("n", "p50_ms", "p99_ms", "max_ms", "over_50ms")},
+            "incidents": len(d.get("incidents") or []),
+        }
+
+    runners: dict[int, dict[str, dict]] = {}
+    for d in segs:
+        runners.setdefault(d["config"]["segment"], {})[mode(d)] = row(d)
+    pairs = {k: v for k, v in sorted(runners.items()) if set(v) == {"sync", "async"}}
+
+    def total(m: str) -> dict:
+        rows = [v[m] for v in pairs.values()]
+        w, down = sum(r["windows"] for r in rows), sum(r["windows_down"] for r in rows)
+        return {
+            "windows": w,
+            "windows_down": down,
+            "availability": round(1 - down / w, 6) if w else None,
+            "outages": sum(r["outages"] for r in rows),
+            "outage_s_longest": max((r["outage_s_longest"] for r in rows), default=0.0),
+            "quiet_hours": round(sum(r["quiet_hours"] for r in rows), 3),
+            "quiet_elections": sum(r["quiet_elections"] or 0 for r in rows),
+            "runners_with_a_quiet_election": sum(1 for r in rows if r["quiet_elections"]),
+            "runners_with_a_down_window": sum(1 for r in rows if r["windows_down"]),
+        }
+
+    diff = [(v["sync"]["quiet_elections"] or 0) - (v["async"]["quiet_elections"] or 0) for v in pairs.values()]
+    return {
+        "runners": len(pairs),
+        "unpaired_segments": sorted(set(runners) - set(pairs)),
+        "sync": total("sync"),
+        "async": total("async"),
+        "quiet_elections_by_runner": {
+            "async_fewer": sum(d > 0 for d in diff),
+            "equal": sum(d == 0 for d in diff),
+            "async_more": sum(d < 0 for d in diff),
+        },
+        "by_runner": [{"segment": k, **v} for k, v in pairs.items()],
+    }
+
+
+def ab_main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="compare the sync and async halves of a chaos A/B")
+    ap.add_argument("segments", nargs="+", type=Path)
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    m = ab_summary([json.loads(p.read_text()) for p in a.segments])
+    a.out.write_text(json.dumps(m, indent=1))
+    print(json.dumps({k: v for k, v in m.items() if k != "by_runner"}, indent=1))
+    return 0
+
+
 def merge_main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="merge chaos-soak segments")
     ap.add_argument("segments", nargs="+", type=Path)
@@ -775,6 +851,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--symbols", type=int, default=2)
     ap.add_argument("--tick-ms", type=int, default=5)
     ap.add_argument("--fsync", action="store_true")
+    ap.add_argument(
+        "--fsync-async", action="store_true", help="fsync off the Raft loop (--raft-fsync-async)"
+    )
     ap.add_argument("--rate", type=float, default=200.0, help="client calls per second at most")
     ap.add_argument("--restart-after", type=float, default=0.5)
     ap.add_argument("--snapshot-every", type=int, default=None)

@@ -34,8 +34,10 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <fcntl.h>
 #include <functional>
 #include <future>
 #include <map>
@@ -63,6 +65,12 @@ struct ReplicaConfig {
   int tick_ms = 5;
   std::string dir;  // where raft.log / raft.meta live ("" = memory only)
   bool fsync = false;
+  // With fsync: appended entries are written by the loop and synced by a second
+  // thread; acknowledgements and the leader's own count wait for the sync
+  // (raft::Config::durable_acks), heartbeats and everything else do not. The
+  // term, the vote, a snapshot and a rewritten log are still synced by the loop
+  // before anything leaves.
+  bool fsync_async = false;
   uint64_t snapshot_every = 0;  // applied entries between snapshots (0 = never compact)
   raft::Config raft;
 };
@@ -84,6 +92,11 @@ class RaftHost {
       if (i != cfg_.id) peers.push_back(i);
     uint64_t seed = 0x9E3779B97F4A7C15ull ^ (static_cast<uint64_t>(cfg_.id) << 32) ^
                     static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+    cfg_.raft.durable_acks = cfg_.fsync && cfg_.fsync_async && !cfg_.dir.empty();
+    // Test only, a slow disk: each fsync of appended entries first sleeps the
+    // milliseconds this file holds at that moment (missing or empty: none), so a
+    // test can slow one replica's disk while the group runs.
+    if (const char* f = std::getenv("EXCHANGE_TEST_FSYNC_DELAY_FILE")) fsync_delay_file_ = f;
     node_ = std::make_unique<raft::Node>(cfg_.id, peers, cfg_.raft, seed);
     load_persistent();
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i) {
@@ -108,6 +121,7 @@ class RaftHost {
   void start() {
     running_ = true;
     loop_ = std::thread([this] { loop(); });
+    if (cfg_.raft.durable_acks) syncer_ = std::thread([this] { syncer(); });
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i)
       if (i != cfg_.id) senders_.emplace_back([this, i] { sender(i); });
   }
@@ -117,6 +131,9 @@ class RaftHost {
     cv_.notify_all();
     for (auto& q : peer_queues_) q->cv.notify_all();
     if (loop_.joinable()) loop_.join();
+    { std::lock_guard<std::mutex> g(sync_mu_); }  // the syncer is waiting or will see running_
+    sync_cv_.notify_all();
+    if (syncer_.joinable()) syncer_.join();
     for (auto& t : senders_)
       if (t.joinable()) t.join();
     senders_.clear();
@@ -232,9 +249,23 @@ class RaftHost {
     while (running_) {
       {
         std::unique_lock<std::mutex> lk(mu_);
-        cv_.wait_until(lk, clock.next_tick(), [&] { return !inbound_.empty() || !proposals_.empty() || !running_; });
+        cv_.wait_until(lk, clock.next_tick(), [&] {
+          return !inbound_.empty() || !proposals_.empty() || !running_ || sync_ready_;
+        });
         inbound.swap(inbound_);
         proposals.swap(proposals_);
+      }
+      // An fsync returned: acknowledge and count what it covers. Before this
+      // pass's messages are handled, while the log is still exactly what the last
+      // persist() wrote: a conflict handled below may replace entries the sync
+      // covered (persist() then starts a new file and sync_done_ starts again).
+      if (sync_ready_.exchange(false)) {
+        raft::Index done;
+        {
+          std::lock_guard<std::mutex> g(sync_mu_);
+          done = sync_done_;
+        }
+        node_->set_durable(done);
       }
       auto now = Clock::now();
       clock.pass(*node_, inbound, now);
@@ -335,6 +366,57 @@ class RaftHost {
     }
     for (auto& [idx, p] : pending_) p->promise.set_value(Outcome{});
     pending_.clear();
+  }
+
+  // One fsync of appended entries (the test delay stands in for a slow disk).
+  bool sync_fd(int fd) {
+    if (!fsync_delay_file_.empty()) {
+      int ms = 0;
+      if (FILE* f = std::fopen(fsync_delay_file_.c_str(), "r")) {
+        if (std::fscanf(f, "%d", &ms) != 1) ms = 0;
+        std::fclose(f);
+      }
+      if (ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+    }
+    return ::fsync(fd) == 0;
+  }
+
+  // durable_acks: syncs raft.log whenever the loop has written past the last
+  // sync, on its own descriptor, and tells the loop how far the file is durable.
+  // sync_gen_ changes when the loop replaces the file (a rewrite, which it syncs
+  // itself); a sync of the old file then counts for nothing.
+  void syncer() {
+    int fd = -1;
+    uint64_t fd_gen = 0;
+    std::unique_lock<std::mutex> lk(sync_mu_);
+    while (running_) {
+      sync_cv_.wait(lk, [&] { return !running_ || sync_want_ > sync_done_; });
+      if (!running_) break;
+      const uint64_t gen = sync_gen_;
+      const raft::Index want = sync_want_;
+      lk.unlock();
+      if (fd < 0 || fd_gen != gen) {
+        if (fd >= 0) ::close(fd);
+        fd = ::open(log_path().c_str(), O_WRONLY);
+        fd_gen = gen;
+      }
+      const bool ok = fd >= 0 && sync_fd(fd);
+      lk.lock();
+      if (gen != sync_gen_) continue;  // the file was replaced meanwhile
+      if (!ok) {  // the kernel may have dropped the dirty pages: nothing after this can be trusted
+        std::perror("fsync raft.log");
+        std::abort();
+      }
+      sync_done_ = std::max(sync_done_, want);
+      lk.unlock();
+      {
+        std::lock_guard<std::mutex> g(mu_);
+        sync_ready_ = true;
+      }
+      cv_.notify_one();
+      lk.lock();
+    }
+    if (fd >= 0) ::close(fd);
   }
 
   void sender(uint32_t peer) {
@@ -480,6 +562,10 @@ class RaftHost {
       node_->restore(std::move(ps));
     }
     log_file_ = std::fopen(log_path().c_str(), "ab");
+    // What was just read may have been written and not synced when the process
+    // was killed; restore() counts every entry of it as durable, and the first
+    // acknowledgement may cover it.
+    if (cfg_.fsync && log_file_) fsync(fileno(log_file_));
   }
 
   void persist() {
@@ -514,6 +600,11 @@ class RaftHost {
     bool prefix_ok = ps.log.size() >= persisted_entries_ &&
                      (persisted_entries_ == 0 || ps.log[persisted_entries_ - 1].term == persisted_last_term_);
     if (!prefix_ok) {  // conflict truncated our log, or it was compacted: rewrite it whole
+      {
+        std::lock_guard<std::mutex> g(sync_mu_);  // a sync of the old file in flight no longer counts
+        ++sync_gen_;
+        sync_want_ = sync_done_ = 0;
+      }
       if (log_file_) std::fclose(log_file_);
       log_file_ = nullptr;
       if (!raft::write_log(log_path(), ps.snapshot_index, ps.snapshot_term, ps.log, cfg_.fsync)) {
@@ -524,6 +615,7 @@ class RaftHost {
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
       ++rewrites_;
+      node_->set_durable(node_->last_log_index());  // written and synced just now
       return;
     }
     if (!log_file_) return;
@@ -531,7 +623,15 @@ class RaftHost {
       raft::append_entry(log_file_, ps.log[i].term, ps.log[i].payload);
     if (ps.log.size() != persisted_entries_) {
       std::fflush(log_file_);
-      if (cfg_.fsync) fsync(fileno(log_file_));
+      if (cfg_.raft.durable_acks) {  // written; the syncer makes it durable
+        {
+          std::lock_guard<std::mutex> g(sync_mu_);
+          sync_want_ = ps.snapshot_index + ps.log.size();
+        }
+        sync_cv_.notify_one();
+      } else if (cfg_.fsync) {
+        sync_fd(fileno(log_file_));
+      }
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.back().term;
     }
@@ -546,6 +646,15 @@ class RaftHost {
   std::vector<std::unique_ptr<PeerQueue>> peer_queues_;
   std::thread loop_;
   std::vector<std::thread> senders_;
+  // durable_acks (fsync_async): see syncer().
+  std::thread syncer_;
+  std::mutex sync_mu_;
+  std::condition_variable sync_cv_;
+  uint64_t sync_gen_ = 1;        // which raft.log file; under sync_mu_
+  raft::Index sync_want_ = 0;    // last index written to it; under sync_mu_
+  raft::Index sync_done_ = 0;    // last index a returned fsync of it covers; under sync_mu_
+  std::atomic<bool> sync_ready_{false};
+  std::string fsync_delay_file_;  // EXCHANGE_TEST_FSYNC_DELAY_FILE
   std::atomic<bool> running_{false};
 
   std::mutex mu_;

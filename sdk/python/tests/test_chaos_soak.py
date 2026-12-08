@@ -350,3 +350,42 @@ def test_merge_reports_downtime_by_segment_and_by_cause():
     ]
     assert rows[1]["fsync_during"] == {"n": 9, "max_ms": 70.0}
     assert rows[1]["fsync_replica_dirs_before"] == [{"n": 200, "max_ms": 3.0}]
+
+
+def _half(segment, fsync, down, elections, quiet_s=1800.0):
+    return {
+        "commit": "abc",
+        "config": {"segment": segment, "fsync": fsync},
+        "availability": {
+            "windows": 1800,
+            "windows_down": down,
+            "outages": down,
+            "outage_s_longest": 2.5 if down else 0.0,
+        },
+        "quiet": {"seconds": quiet_s, "elections": elections, "dropped_ticks_by_replica": [1, 2, 3]},
+        "fsync_probe": {"during": {"n": 10, "p50_ms": 1.0, "p99_ms": 60.0, "max_ms": 90.0, "over_50ms": 2}},
+        "incidents": [],
+    }
+
+
+def test_an_ab_compares_the_two_halves_of_each_runner_only():
+    from exchange_sdk.chaos_soak import ab_summary
+
+    m = ab_summary(
+        [
+            _half(0, True, 9, 300),  # a churning runner: sync
+            _half(0, "async", 0, 0),  # the same runner: async
+            _half(1, "async", 0, 0),
+            _half(1, True, 0, 0),  # a quiet runner: no difference to see
+            _half(2, True, 5, 100),  # only one half arrived: left out
+        ]
+    )
+    assert m["runners"] == 2 and m["unpaired_segments"] == [2]
+    assert m["sync"]["windows"] == m["async"]["windows"] == 3600
+    assert m["sync"]["windows_down"] == 9 and m["async"]["windows_down"] == 0
+    assert m["sync"]["availability"] == 0.9975 and m["async"]["availability"] == 1.0
+    assert m["sync"]["quiet_elections"] == 300 and m["sync"]["runners_with_a_quiet_election"] == 1
+    assert m["quiet_elections_by_runner"] == {"async_fewer": 1, "equal": 1, "async_more": 0}
+    r0 = m["by_runner"][0]
+    assert r0["segment"] == 0 and r0["sync"]["quiet_elections_per_hour"] == 600.0
+    assert r0["sync"]["dropped_ticks"] == 6 and r0["async"]["fsync_probe"]["over_50ms"] == 2
