@@ -85,12 +85,3 @@ target_link_libraries(md_ws_gateway PRIVATE exchange exchange_proto Threads::Thr
 # Market-data fan-out benchmark: N gRPC subscribers, order send to every receipt.
 add_executable(md_fanout md_fanout_main.cpp)
 target_link_libraries(md_fanout PRIVATE exchange exchange_proto Threads::Threads)
-
-# Raft peer channel arguments (channel_args.h): the one gRPC-linked unit test.
-if(EXCHANGE_BUILD_TESTS)
-  add_executable(peer_channel_args_test ${CMAKE_SOURCE_DIR}/tests/peer_channel_args_test.cpp)
-  target_link_libraries(peer_channel_args_test PRIVATE exchange gRPC::grpc++ GTest::gtest_main)
-  target_compile_options(peer_channel_args_test PRIVATE -Wno-sign-conversion -Wno-conversion)
-  include(GoogleTest)
-  gtest_discover_tests(peer_channel_args_test PROPERTIES TIMEOUT 60)
-endif()

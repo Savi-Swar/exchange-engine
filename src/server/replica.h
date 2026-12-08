@@ -56,7 +56,6 @@
 #include "raft/raft.h"
 #include "raft/raft_log.h"
 #include "raft/log_syncer.h"
-#include "server/channel_args.h"
 
 namespace exchange {
 
@@ -113,8 +112,13 @@ class RaftHost {
         stubs_.push_back(nullptr);
         continue;
       }
-      stubs_.emplace_back();
-      renew_channel(i);
+      grpc::ChannelArguments ca;
+      ca.SetInt(GRPC_ARG_KEEPALIVE_TIME_MS, 1000);
+      ca.SetInt(GRPC_ARG_INITIAL_RECONNECT_BACKOFF_MS, 50);
+      ca.SetInt(GRPC_ARG_MAX_RECONNECT_BACKOFF_MS, 200);
+      ca.SetMaxSendMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
+      stubs_.push_back(xv1::Raft::NewStub(
+          grpc::CreateCustomChannel(cfg_.replicas[i], grpc::InsecureChannelCredentials(), ca)));
     }
     for (size_t i = 0; i < cfg_.replicas.size(); ++i) peer_queues_.push_back(std::make_unique<PeerQueue>());
     last_image_sent_.resize(cfg_.replicas.size());
@@ -405,22 +409,7 @@ class RaftHost {
     std::abort();
   }
 
-  // The peer's channel and stub; replaced only from the constructor and that
-  // peer's sender thread.
-  void renew_channel(uint32_t peer) {
-    grpc::ChannelArguments ca = net::peer_channel_args();  // channel_args.h: why each value
-    ca.SetMaxSendMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
-    stubs_[peer] = xv1::Raft::NewStub(
-        grpc::CreateCustomChannel(cfg_.replicas[peer], grpc::InsecureChannelCredentials(), ca));
-  }
-
   void sender(uint32_t peer) {
-    // channel_args.h kPeerChannelRenewMs: after that long without a success, a new
-    // channel (and with it a resolver with no backoff), at most that often.
-    using Clock = std::chrono::steady_clock;
-    const auto renew_after = std::chrono::milliseconds(net::kPeerChannelRenewMs);
-    std::optional<Clock::time_point> failing_since;
-    auto last_renew = Clock::now();
     auto& pq = *peer_queues_[peer];
     while (running_) {
       std::deque<raft::Message> raw;
@@ -476,17 +465,7 @@ class RaftHost {
         ctx.set_wait_for_ready(false);
         xv1::RaftAck ack;
         grpc::Status st = stubs_[peer]->Step(&ctx, pm, &ack);
-        if (st.ok()) {
-          failing_since.reset();
-        } else {
-          ++send_failures_;
-          auto now = Clock::now();
-          if (!failing_since) failing_since = now;
-          if (now - *failing_since >= renew_after && now - last_renew >= renew_after) {
-            renew_channel(peer);
-            last_renew = now;
-          }
-        }
+        if (!st.ok()) ++send_failures_;
       }
     }
   }
