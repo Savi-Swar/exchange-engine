@@ -1,0 +1,86 @@
+# rkv client conformance: storage-engine's live kit (scripts/rkv_conformance.py,
+# seven cases against a real 3-node rkv cluster) driven through this repo's C++
+# client (src/rkv/, build/src/rkv/rkv_client_driver), plus the kit's negative
+# control: the same driver with RKV_DRIVER_BREAK=no-session must fail `retry`,
+# and for the right reason. A correctness gate: any missed case fails the job.
+#
+# Run it: Actions -> rkv -> Run workflow, or add the label `rkv` to a pull
+# request (it then also runs on every push to that PR).
+#
+# storage-engine is pinned to one commit in three places that must agree: the
+# action's `uses:` ref, its `ref:` input (the commit it builds rkv from; the
+# input defaults to main otherwise), and fixtures/rkv/SOURCE (the commit the
+# vendored golden vectors come from). tools/tests/test_rkv_pin.py checks that;
+# the "vendored vectors" step checks the vectors byte for byte.
+name: rkv
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize]
+
+concurrency:
+  group: rkv-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'rkv') ||
+      (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'rkv'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the C++ driver (GCC, -Werror)
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target rkv_client_driver
+      # Builds rkv at the pinned commit into .rkv/storage-engine and starts a
+      # cluster on 24100.. that this job does not use: the kit starts its own.
+      - uses: Savi-Swar/storage-engine/.github/actions/rkv-cluster@410babf8fff6dcb0c0967515d2fe69b1bcbaf843
+        with:
+          ref: 410babf8fff6dcb0c0967515d2fe69b1bcbaf843
+      - name: Vendored vectors match the pinned commit
+        run: cmp fixtures/rkv/protocol-vectors.json .rkv/storage-engine/docs/protocol-vectors.json
+      - name: Live kit, seven cases, C++ driver
+        run: |
+          python3 -I .rkv/storage-engine/scripts/rkv_conformance.py \
+            --driver "$GITHUB_WORKSPACE/build/src/rkv/rkv_client_driver" \
+            --rkv "$RKV" --port 26100 --json "$RUNNER_TEMP/rkv-conformance.json"
+          python3 -I - "$RUNNER_TEMP/rkv-conformance.json" <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1]))["results"]
+          want = {"basic", "scan", "redirect", "crash", "rejected", "unavailable", "retry"}
+          got = {x["case"] for x in r if x["ok"]}
+          assert got == want and len(r) == 7, r
+          print("all seven cases pass:", sorted(got))
+          PY
+      # Mirrors scripts/rkv-conformance-ci.sh in storage-engine, which runs its
+      # negative control only on its own driver path.
+      - name: Negative control (no session trailer must fail `retry`)
+        run: |
+          out="$RUNNER_TEMP/rkv-negative.json"
+          if RKV_DRIVER_BREAK=no-session python3 -I .rkv/storage-engine/scripts/rkv_conformance.py \
+              --driver "$GITHUB_WORKSPACE/build/src/rkv/rkv_client_driver" \
+              --rkv "$RKV" --port 26600 --only retry --json "$out"; then
+            echo "FAIL: the kit passed the C++ driver with puts sent without a session"
+            exit 1
+          fi
+          grep -q "applied again" "$out" || { echo "negative control failed for another reason:"; cat "$out"; exit 1; }
+          echo "negative control caught: retry fails without the session trailer"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rkv-conformance
+          path: |
+            ${{ runner.temp }}/rkv-conformance.json
+            ${{ runner.temp }}/rkv-negative.json
+          if-no-files-found: warn
