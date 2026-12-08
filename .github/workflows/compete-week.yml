@@ -21,8 +21,9 @@ on:
         { description: "cap on one day's wall time (s)", default: "18000" }
       tick_ms: { description: "bot decision interval (ms), kinds without a think time", default: "50" }
       think_ms:
-        { description: "think time per kind (kind=ms,...); empty = tick_ms for all", default: "mm=100,noise=100,vanish=100,fix=150,flood=200" }
+        { description: "think time per kind (kind=ms,...); a kind left out uses tick_ms; empty = these defaults", default: "mm=100,noise=100,vanish=100,fix=150,flood=200" }
       flood_burst: { description: "flooder orders per tick (0 = 200)", default: "5" }
+      badfix_delay_s: { description: "badfix bots wait this long before their malformed cases (s)", default: "0" }
       seed: { description: "population seed", default: "1" }
       host_impl:
         { description: "strategy bot hosts: cpp (sdk_bot_host) or python (botproc)", default: "cpp" }
@@ -54,6 +55,7 @@ jobs:
       host_impl: ${{ steps.p.outputs.host_impl }}
       think_ms: ${{ steps.p.outputs.think_ms }}
       flood_burst: ${{ steps.p.outputs.flood_burst }}
+      badfix_delay_s: ${{ steps.p.outputs.badfix_delay_s }}
       commit: ${{ steps.p.outputs.commit }}
     steps:
       - id: p
@@ -67,12 +69,13 @@ jobs:
           HOST_IMPL: ${{ inputs.host_impl || 'cpp' }}
           THINK_MS: ${{ inputs.think_ms || 'mm=100,noise=100,vanish=100,fix=150,flood=200' }}
           FLOOD_BURST: ${{ inputs.flood_burst || '5' }}
+          BADFIX_DELAY_S: ${{ inputs.badfix_delay_s || '0' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DIAG: ${{ github.event.label.name == 'compete-diag' && '1' || '0' }}
           AB: ${{ github.event.label.name == 'compete-ab' && '1' || '0' }}
         run: |
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
-          import json, os
+          import json, os, re
           d = int(os.environ["DAYS"]); t = int(os.environ["TARGET"])
           print("days=" + json.dumps(list(range(d))))
           # one matrix entry per job: the week is one job per day at BOTS; the diag
@@ -92,8 +95,11 @@ jobs:
           if os.environ["HOST_IMPL"] not in ("cpp", "python"):
               raise SystemExit(f"host_impl {os.environ['HOST_IMPL']!r}: cpp or python")
           print("host_impl=" + os.environ["HOST_IMPL"])
+          if not re.fullmatch(r"[a-z]+=[0-9]+(,[a-z]+=[0-9]+)*", os.environ["THINK_MS"]):
+              raise SystemExit(f"think_ms {os.environ['THINK_MS']!r}: want kind=ms,kind=ms,...")
           print("think_ms=" + os.environ["THINK_MS"])
           print(f"flood_burst={int(os.environ['FLOOD_BURST'])}")
+          print(f"badfix_delay_s={float(os.environ['BADFIX_DELAY_S'])}")
           # a day's wall-time cap plus setup (apt, build ~10 min) and the after-day
           # checks (replay, reconcile, daily boards; ~35 min allowed) must fit the job
           margin_s, job_s = 45 * 60, 350 * 60
@@ -156,9 +162,10 @@ jobs:
         working-directory: sdk/python
         env:
           EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
+          THINK_MS: ${{ needs.plan.outputs.think_ms }}
           THINK_REASON: >-
             Sized to a 4-vCPU runner (bench/results/compete-ab-47990492943.json): at 50 ms ticks 200 bots offered about 2,000 venue messages/s,
-            the runner ran at a 1-min load median of 73 to 76, and the FIX gateway was busy 100% of the time at about 190 Submits/s.
+            the runner ran at a 1-min load median of 73 to 76, and the FIX gateway was busy 100% of the time at 150 to 190 Submits/s.
             The week needs about 794/s (100M over 7 x 18,000 s). The default think times (a dispatch may override them; config.think_ms records what ran) roughly halve the offered rate: mm, noise and vanish 100 ms,
             FIX traders 150 ms, flooders 5 orders every 200 ms.
         run: |
@@ -168,8 +175,9 @@ jobs:
             --day-messages ${{ needs.plan.outputs.per_day }} --day-seconds ${{ needs.plan.outputs.day_seconds }} \
             --tick-ms ${{ needs.plan.outputs.tick_ms }} --seed ${{ needs.plan.outputs.seed }} \
             --host-impl ${{ needs.plan.outputs.host_impl }} \
-            --think-ms "${{ needs.plan.outputs.think_ms }}" --flood-burst ${{ needs.plan.outputs.flood_burst }} \
+            --think-ms "$THINK_MS" --flood-burst ${{ needs.plan.outputs.flood_burst }} \
             --think-reason "$THINK_REASON" \
+            --badfix-delay-s ${{ needs.plan.outputs.badfix_delay_s }} \
             --target ${{ needs.plan.outputs.per_day }} --logroot /tmp/compete \
             --out "$GITHUB_WORKSPACE/${{ matrix.name }}.json"
       - name: base vs PR FIX gateway, alternating (compete-ab)
@@ -177,9 +185,10 @@ jobs:
         working-directory: sdk/python
         env:
           EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
+          THINK_MS: ${{ needs.plan.outputs.think_ms }}
           THINK_REASON: >-
             Sized to a 4-vCPU runner (bench/results/compete-ab-47990492943.json): at 50 ms ticks 200 bots offered about 2,000 venue messages/s,
-            the runner ran at a 1-min load median of 73 to 76, and the FIX gateway was busy 100% of the time at about 190 Submits/s.
+            the runner ran at a 1-min load median of 73 to 76, and the FIX gateway was busy 100% of the time at 150 to 190 Submits/s.
             The week needs about 794/s (100M over 7 x 18,000 s). The default think times (a dispatch may override them; config.think_ms records what ran) roughly halve the offered rate: mm, noise and vanish 100 ms,
             FIX traders 150 ms, flooders 5 orders every 200 ms.
         run: |
@@ -194,8 +203,9 @@ jobs:
               --day-messages ${{ needs.plan.outputs.per_day }} --day-seconds ${{ needs.plan.outputs.day_seconds }} \
               --tick-ms ${{ needs.plan.outputs.tick_ms }} --seed ${{ needs.plan.outputs.seed }} \
               --host-impl ${{ needs.plan.outputs.host_impl }} \
-              --think-ms "${{ needs.plan.outputs.think_ms }}" --flood-burst ${{ needs.plan.outputs.flood_burst }} \
+              --think-ms "$THINK_MS" --flood-burst ${{ needs.plan.outputs.flood_burst }} \
               --think-reason "$THINK_REASON" \
+              --badfix-delay-s ${{ needs.plan.outputs.badfix_delay_s }} \
               --target ${{ needs.plan.outputs.per_day }} --logroot "$root" \
               --out "$GITHUB_WORKSPACE/ab-$i-$v.json" || echo "ab $i $v exited $?" | tee -a "$GITHUB_WORKSPACE/dbg/ab-order.txt"
             echo "ab $i $v end $(date -u +%H:%M:%S) $(cat /proc/loadavg)" | tee -a "$GITHUB_WORKSPACE/dbg/ab-order.txt"

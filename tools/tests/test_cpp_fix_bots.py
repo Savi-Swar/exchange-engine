@@ -33,6 +33,7 @@ pytestmark = pytest.mark.skipif(
 TRADERS = [1101, 1102, 1103, 1104]
 SLOW, SLOW_TICK_MS = 1104, 300  # its own think time (group "tick_ms") against the host's 20 ms
 BADFIX = 1110
+BADFIX_DELAY_S = 1.0  # the host's badfix waits this long; the Python one below half as long
 
 
 def stop(p: subprocess.Popen) -> None:
@@ -86,6 +87,8 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
                 f"127.0.0.1:{gp}",
                 "--tick-ms",
                 "20",
+                "--badfix-delay-s",
+                str(BADFIX_DELAY_S),
                 "--group",
                 json.dumps(group),
                 "--out",
@@ -98,7 +101,7 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
         )
         assert r.returncode == 0, r.stderr
         res = {g["account"]: json.loads((out / f"{g['account']}.json").read_text()) for g in group}
-        py_bad = run_badfix("127.0.0.1", gp, BADFIX + 1, 1.0)
+        py_bad = run_badfix("127.0.0.1", gp, BADFIX + 1, 1.0, delay_s=BADFIX_DELAY_S / 2)
     finally:
         stop(gw)
         stop(ws)
@@ -130,3 +133,9 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
     assert bad["healthy_after"] and py_bad["healthy_after"]
     assert bad["cases"] == py_bad["cases"], (bad["cases"], py_bad["cases"])
     assert len(bad["cases"]) == 6
+    # Each says when its cases started and how long the clean session's order took.
+    assert bad["badfix_delay_s"] == BADFIX_DELAY_S and bad["cases_at_s"] >= BADFIX_DELAY_S, bad
+    assert py_bad["badfix_delay_s"] == BADFIX_DELAY_S / 2, py_bad
+    assert BADFIX_DELAY_S / 2 <= py_bad["cases_at_s"] < BADFIX_DELAY_S, py_bad
+    for b in (bad, py_bad):
+        assert isinstance(b["health_ms"], int) and 0 <= b["health_ms"] <= 1500, b

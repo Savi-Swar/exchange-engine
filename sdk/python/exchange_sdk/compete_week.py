@@ -304,9 +304,156 @@ def prefix_board(logs: list[Path], marks: list[tuple[int, int]], tmp: Path) -> d
     return compute(dirs)
 
 
+def badfix_delay_args(delay_s: float) -> list[str]:
+    """`--badfix-delay-s` for a bot or host command, only when set: compete-ab runs the
+    base build's sdk_bot_host, which may not know the flag."""
+    return ["--badfix-delay-s", str(delay_s)] if delay_s else []
+
+
+def host_spec(grp: list[dict], day: int, think: dict[str, int], tick_ms: int) -> list[dict]:
+    """A host's --group: each member with its day's seed and its own think time."""
+    return [
+        {
+            "kind": p["kind"],
+            "account": p["account"],
+            "seed": p["seed"] * 10 + day,
+            "tick_ms": think_ms(p["kind"], think, tick_ms),
+        }
+        for p in grp
+    ]
+
+
+def day_config(a, think: dict[str, int], per_day: int) -> dict:
+    """The day JSON's config: what ran, with the think times and their reason."""
+    return {
+        "shards": a.shards,
+        "symbols": a.symbols,
+        "days": a.days,
+        "day_seconds": a.day_seconds,
+        "seed": a.seed,
+        "day_index": a.day_index,
+        "rate_limit": a.rate_limit,
+        "tick_ms": a.tick_ms,
+        "think_ms": think,
+        "think_ms_reason": a.think_reason or None,
+        "flood_burst": a.flood_burst or None,
+        "badfix_delay_s": a.badfix_delay_s,
+        "fix_gateway_limits": {
+            "max_msg_rate": a.fix_max_msg_rate,
+            "msg_burst": a.fix_msg_burst,
+        },
+        "day_messages": per_day,
+        "max_open_orders": a.max_open_orders,
+        "mix": MIX,
+    }
+
+
+def bot_cmd(
+    a,
+    think: dict[str, int],
+    venue: tuple[str, str, int],
+    p: dict,
+    day: int,
+    seconds: float,
+    out: Path,
+    est_day: float = 0,
+) -> list[str]:
+    """One bot process's argv. `venue` is (gRPC targets, ws URL, FIX gateway port)."""
+    targets, ws_url, fp = venue
+    return [
+        sys.executable,
+        "-m",
+        "exchange_sdk.botproc",
+        "--kind",
+        p["kind"],
+        "--account",
+        str(p["account"]),
+        "--targets",
+        targets,
+        "--symbols",
+        str(a.symbols),
+        "--seconds",
+        str(seconds),
+        "--seed",
+        str(p["seed"] * 10 + day),
+        "--day",
+        str(day),
+        "--md",
+        p["md"],
+        "--ws",
+        ws_url,
+        "--fix",
+        f"127.0.0.1:{fp}",
+        "--rate-limit",
+        str(a.rate_limit),
+        "--tick-ms",
+        str(think_ms(p["kind"], think, a.tick_ms)),
+        "--flood-burst",
+        str(a.flood_burst),
+        *badfix_delay_args(a.badfix_delay_s),
+        "--vanish-after",
+        str(round(est_day, 1)),
+        "--out",
+        str(out),
+    ]
+
+
+def host_cmd(
+    a,
+    think: dict[str, int],
+    venue: tuple[str, str, int],
+    md: str,
+    spec: list[dict],
+    day: int,
+    seconds: float,
+    out: Path,
+    est_day: float = 0,
+) -> list[str]:
+    """One process for a group of hostable bots: botproc's host or the compiled one."""
+    targets, ws_url, fp = venue
+    if a.host_impl == "python":
+        return bot_cmd(
+            a,
+            think,
+            venue,
+            {"kind": "host", "account": 0, "seed": 0, "md": md},
+            day,
+            seconds,
+            out,
+            est_day,
+        ) + ["--group", json.dumps(spec)]
+    return [
+        str(Path(a.build) / "sdk" / "cpp" / "sdk_bot_host"),
+        "--targets",
+        targets,
+        "--symbols",
+        str(a.symbols),
+        "--seconds",
+        str(seconds),
+        "--day",
+        str(day),
+        "--md",
+        md,
+        "--ws",
+        ws_url,
+        "--rate-limit",
+        str(a.rate_limit),
+        "--tick-ms",
+        str(a.tick_ms),
+        *badfix_delay_args(a.badfix_delay_s),
+        "--fix",
+        f"127.0.0.1:{fp}",
+        "--group",
+        json.dumps(spec),
+        "--out",
+        str(out),
+    ]
+
+
 def run(a) -> dict:
     think = parse_think(getattr(a, "think_ms", "") or "")
     a.flood_burst = getattr(a, "flood_burst", 0)
+    a.badfix_delay_s = getattr(a, "badfix_delay_s", 0.0)
     a.think_reason = getattr(a, "think_reason", "")
     build = Path(a.build)
     server = build / "src" / "server" / "exchange_server"
@@ -400,76 +547,15 @@ def run(a) -> dict:
                     check=False,
                 )
 
-    def bot_cmd(p: dict, day: int, seconds: float, out: Path, est_day: float = 0) -> list[str]:
-        return [
-            sys.executable,
-            "-m",
-            "exchange_sdk.botproc",
-            "--kind",
-            p["kind"],
-            "--account",
-            str(p["account"]),
-            "--targets",
-            targets,
-            "--symbols",
-            str(a.symbols),
-            "--seconds",
-            str(seconds),
-            "--seed",
-            str(p["seed"] * 10 + day),
-            "--day",
-            str(day),
-            "--md",
-            p["md"],
-            "--ws",
-            ws_url,
-            "--fix",
-            f"127.0.0.1:{fp}",
-            "--rate-limit",
-            str(a.rate_limit),
-            "--tick-ms",
-            str(think_ms(p["kind"], think, a.tick_ms)),
-            "--flood-burst",
-            str(a.flood_burst),
-            "--vanish-after",
-            str(round(est_day, 1)),
-            "--out",
-            str(out),
-        ]
+    venue_addr = (targets, ws_url, fp)
 
-    def host_cmd(
+    def bot_cmd_(p: dict, day: int, seconds: float, out: Path, est_day: float = 0) -> list[str]:
+        return bot_cmd(a, think, venue_addr, p, day, seconds, out, est_day)
+
+    def host_cmd_(
         md: str, spec: list[dict], day: int, seconds: float, out: Path, est_day: float = 0
     ) -> list[str]:
-        """One process for a group of hostable bots: botproc's host or the compiled one."""
-        if a.host_impl == "python":
-            return bot_cmd(
-                {"kind": "host", "account": 0, "seed": 0, "md": md}, day, seconds, out, est_day
-            ) + ["--group", json.dumps(spec)]
-        return [
-            str(Path(a.build) / "sdk" / "cpp" / "sdk_bot_host"),
-            "--targets",
-            targets,
-            "--symbols",
-            str(a.symbols),
-            "--seconds",
-            str(seconds),
-            "--day",
-            str(day),
-            "--md",
-            md,
-            "--ws",
-            ws_url,
-            "--rate-limit",
-            str(a.rate_limit),
-            "--tick-ms",
-            str(a.tick_ms),
-            "--fix",
-            f"127.0.0.1:{fp}",
-            "--group",
-            json.dumps(spec),
-            "--out",
-            str(out),
-        ]
+        return host_cmd(a, think, venue_addr, md, spec, day, seconds, out, est_day)
 
     # Kinds a host runs: botproc's host takes the gRPC strategy kinds; the compiled host
     # also runs the FIX trader and the malformed-FIX client (fix_bot.h, bot_host.cpp).
@@ -478,7 +564,7 @@ def run(a) -> dict:
     # How many fit: one probe market maker's peak RSS against the memory floor.
     probe_out = logroot / "probe.json"
     subprocess.run(
-        bot_cmd(
+        bot_cmd_(
             {"kind": "mm", "account": ACCOUNT_BASE - 1, "md": "grpc", "seed": 0}, 0, 3, probe_out
         ),
         timeout=60,
@@ -500,7 +586,7 @@ def run(a) -> dict:
         cdir.mkdir(exist_ok=True)
         spec = [{"kind": "mm", "account": ACCOUNT_BASE - 2 - i, "seed": i} for i in range(g)]
         subprocess.run(
-            host_cmd("grpc", spec, 0, 3, cdir), timeout=60, check=False, stdout=subprocess.DEVNULL
+            host_cmd_("grpc", spec, 0, 3, cdir), timeout=60, check=False, stdout=subprocess.DEVNULL
         )
         f = cdir / f"{ACCOUNT_BASE - 2}.json"
         c = json.loads(f.read_text()) if f.exists() else {}
@@ -575,17 +661,9 @@ def run(a) -> dict:
                 members = [p for p in hosted if p["md"] == md and p["kind"] not in CPP_FIX_HOSTABLE]
             for k in range(0, len(members), a.group_size):
                 grp = members[k : k + a.group_size]
-                spec = [
-                    {
-                        "kind": p["kind"],
-                        "account": p["account"],
-                        "seed": p["seed"] * 10 + day,
-                        "tick_ms": think_ms(p["kind"], think, a.tick_ms),
-                    }
-                    for p in grp
-                ]
+                spec = host_spec(grp, day, think, a.tick_ms)
                 pr = subprocess.Popen(
-                    host_cmd(
+                    host_cmd_(
                         "ws" if md == "fix" else md, spec, day, a.day_seconds + 30, ddir, est_day
                     ),
                     stdout=subprocess.DEVNULL,
@@ -602,7 +680,7 @@ def run(a) -> dict:
                     p,
                     out,
                     subprocess.Popen(
-                        bot_cmd(p, day, a.day_seconds + 30, out, est_day),
+                        bot_cmd_(p, day, a.day_seconds + 30, out, est_day),
                         stdout=subprocess.DEVNULL,
                         stderr=(ddir / f"{p['account']}.err").open("w"),
                     ),
@@ -705,7 +783,13 @@ def run(a) -> dict:
                 incidents.append(f"day {day}: {p['kind']} {p['account']} raised {r['error']}")
             if p["kind"] == "badfix":
                 adversarial["badfix"].append(
-                    {"day": day, **{k: r.get(k) for k in ("cases", "healthy_after")}}
+                    {
+                        "day": day,
+                        **{
+                            k: r.get(k)
+                            for k in ("cases", "healthy_after", "cases_at_s", "health_ms")
+                        },
+                    }
                 )
                 inc, twice = badfix_health_incidents(day, r)
                 incidents += inc
@@ -839,26 +923,7 @@ def run(a) -> dict:
         "machine_after": machine_after,
         "load_avg_1m_before": load_before,
         "load_avg_1m_after": load_after,
-        "config": {
-            "shards": a.shards,
-            "symbols": a.symbols,
-            "days": a.days,
-            "day_seconds": a.day_seconds,
-            "seed": a.seed,
-            "day_index": a.day_index,
-            "rate_limit": a.rate_limit,
-            "tick_ms": a.tick_ms,
-            "think_ms": think,
-            "think_ms_reason": a.think_reason or None,
-            "flood_burst": a.flood_burst or None,
-            "fix_gateway_limits": {
-                "max_msg_rate": a.fix_max_msg_rate,
-                "msg_burst": a.fix_msg_burst,
-            },
-            "day_messages": per_day,
-            "max_open_orders": a.max_open_orders,
-            "mix": MIX,
-        },
+        "config": day_config(a, think, per_day),
         "sizing": sizing,
         "population": {k: sum(1 for p in pop if p["kind"] == k) for k in MIX},
         "md_sources": {s: sum(1 for p in pop if p["md"] == s) for s in ("grpc", "ws")},
@@ -946,6 +1011,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument(
         "--flood-burst", type=int, default=0, help="flooder orders per tick (0 = its default 200)"
+    )
+    ap.add_argument(
+        "--badfix-delay-s",
+        type=float,
+        default=0,
+        help="badfix bots wait this long (at most the day) before their malformed cases",
     )
     ap.add_argument(
         "--group-size",

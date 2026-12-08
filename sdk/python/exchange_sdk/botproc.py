@@ -386,9 +386,22 @@ def _fix_frame(body: str) -> bytes:
     return (raw + f"10={ck:03d}\x01").encode()
 
 
-def run_badfix(host: str, port: int, account: int, seconds: float) -> dict:
-    """Each case on its own connection; the outcome is what the gateway did."""
+HEALTH_DEADLINE_S = 1.5  # the clean session's order must be answered within this
+HEALTH_WAIT_S = 10.0  # how long it waits, to time a late answer
+
+
+def run_badfix(host: str, port: int, account: int, seconds: float, delay_s: float = 0.0) -> dict:
+    """Each case on its own connection; the outcome is what the gateway did.
+
+    The cases start after `delay_s` (at most the day); `cases_at_s` and `health_ms`
+    say when they ran and how long the clean session's order took to be answered.
+    """
     from exchange_sdk.fix import FixClient, FixTimeout
+
+    t0 = time.monotonic()
+    delay = min(max(delay_s, 0.0), seconds)
+    STOP.wait(delay)
+    cases_at = time.monotonic() - t0
 
     def outcome(c, wait=1.5) -> str:
         try:
@@ -467,15 +480,28 @@ def run_badfix(host: str, port: int, account: int, seconds: float) -> dict:
     # The gateway still serves a clean session afterwards.
     time.sleep(min(1.0, seconds))
     c = FixClient(host, port, sender=comp, timeout=3)
+    health_ms = None  # order sent to its execution report; None = none within HEALTH_WAIT_S
     try:
         c.logon(reset=True)
+        sent = time.monotonic()
         c.new_order("ok1", "SYM0", "1", 1, 1, tif="3")
-        healthy = outcome(c) == "exec_report"
+        if outcome(c, HEALTH_WAIT_S) == "exec_report":
+            health_ms = round((time.monotonic() - sent) * 1000)
+        healthy = health_ms is not None and health_ms <= HEALTH_DEADLINE_S * 1000
         c.logout()
     except (FixTimeout, OSError):
         healthy = False
     c.close()
-    return {"front": "fix", "md": None, "cases": cases, "healthy_after": healthy, "row": None}
+    return {
+        "front": "fix",
+        "md": None,
+        "cases": cases,
+        "healthy_after": healthy,
+        "badfix_delay_s": round(delay, 1),
+        "cases_at_s": round(cases_at, 1),
+        "health_ms": health_ms,
+        "row": None,
+    }
 
 
 # -- adversarial: slow websocket consumer ------------------------------------
@@ -547,6 +573,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--vanish-after", type=float, default=0, help="vanish: expected day length, seconds"
     )
+    ap.add_argument(
+        "--badfix-delay-s",
+        type=float,
+        default=0,
+        help="badfix: wait this long (at most the day) before the malformed cases",
+    )
     ap.add_argument("--out", type=Path, required=True, help="result file (host: directory)")
     a = ap.parse_args(argv)
     signal.signal(signal.SIGTERM, _on_term)
@@ -577,7 +609,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif a.kind == "badfix":
             h, p = a.fix.split(":")
-            res = run_badfix(h, int(p), a.account, a.seconds)
+            res = run_badfix(h, int(p), a.account, a.seconds, a.badfix_delay_s)
         else:
             res = run_slowws(a.ws, a.seconds)
         res["error"] = None

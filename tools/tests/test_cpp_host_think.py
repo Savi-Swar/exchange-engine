@@ -3,7 +3,9 @@
 compete-week sends a per-kind think time as each group member's "tick_ms"; it must win
 over the host's --tick-ms. Two noise traders (they act on a share of every tick; a market maker only
 requotes when the book moves) share one host at --tick-ms 20; one has
-its own 300 ms. Over 4 s it sends far fewer orders.
+its own 300 ms. Over 4 s it ticks at most 15 times and the other one more (the host
+reports each member's tick count, so the check does not depend on how many
+orders a tick happened to send).
 
 Skipped unless the gRPC build exists (set EXCHANGE_BUILD or build into ./build).
 """
@@ -50,8 +52,13 @@ def test_a_member_think_time_overrides_the_host_tick(tmp_path):
     finally:
         srv.terminate()
         srv.wait(timeout=10)
-    sent = {a: json.loads((out / f"{a}.json").read_text())["row"]["sent"] for a in (FAST, SLOW)}
-    ticks = SECONDS * 1000 // SLOW_TICK_MS
-    assert sent[SLOW] > 0, sent
-    assert sent[FAST] > 3 * sent[SLOW], sent  # 15x the ticks; quotes are not sent every tick
-    assert sent[SLOW] <= 4 * (ticks + 2), sent  # a market maker sends a few orders per tick
+    rows = {a: json.loads((out / f"{a}.json").read_text())["row"] for a in (FAST, SLOW)}
+    assert (rows[FAST]["tick_ms"], rows[SLOW]["tick_ms"]) == (20, SLOW_TICK_MS), rows
+    # Ticks are scheduled at start + k * period, so a member can never tick more
+    # often than its period allows, on any machine. A loaded one only ticks less.
+    budget = SECONDS * 1000 // SLOW_TICK_MS + 2
+    assert 0 < rows[SLOW]["ticks"] <= budget, rows
+    # The other member keeps the host's 20 ms: 200 ticks in 4 s on an idle machine.
+    # It has to beat only what a 300 ms period could give, so this holds until the
+    # machine is too loaded to run 4 ticks a second.
+    assert rows[FAST]["ticks"] > budget, rows

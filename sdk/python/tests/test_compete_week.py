@@ -3,6 +3,7 @@
 import json
 import os
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -181,3 +182,70 @@ def test_flood_burst_and_tick_reach_the_flooder(monkeypatch):
     with pytest.raises(RuntimeError, match="built"):
         botproc.run_grpc(a)
     assert (built[0].tick_ms, built[0].burst) == (200, 5)
+
+
+def test_badfix_delay_reaches_run_badfix_and_is_passed_only_when_set(monkeypatch, tmp_path):
+    from exchange_sdk import botproc
+    from exchange_sdk.compete_week import badfix_delay_args
+
+    # compete-ab runs the base build's sdk_bot_host, which may not know the flag
+    assert badfix_delay_args(0) == [] and badfix_delay_args(0.0) == []
+    assert badfix_delay_args(45.0) == ["--badfix-delay-s", "45.0"]
+
+    seen = {}
+
+    def fake(host, port, account, seconds, delay_s=0.0):
+        seen.update(host=host, port=port, account=account, seconds=seconds, delay_s=delay_s)
+        return {"row": None}
+
+    monkeypatch.setattr(botproc, "run_badfix", fake)
+    out = tmp_path / "r.json"
+    argv = ["--kind", "badfix", "--account", "7", "--fix", "127.0.0.1:9", "--seconds", "30"]
+    assert botproc.main([*argv, "--badfix-delay-s", "45", "--out", str(out)]) == 0
+    assert seen == {"host": "127.0.0.1", "port": 9, "account": 7, "seconds": 30.0, "delay_s": 45.0}
+    assert json.loads(out.read_text())["error"] is None
+
+
+def test_think_times_flood_burst_and_badfix_delay_reach_every_command_and_the_config():
+    import argparse
+
+    from exchange_sdk.compete_week import bot_cmd, day_config, host_cmd, host_spec
+
+    think = {"mm": 100, "fix": 150, "flood": 200}
+    a = argparse.Namespace(
+        symbols=8, rate_limit=1000, tick_ms=50, flood_burst=5, badfix_delay_s=60.0,
+        host_impl="cpp", build="/b", shards=3, days=1, day_seconds=600.0, seed=1,
+        day_index=0, think_reason="why", fix_max_msg_rate=1000, fix_msg_burst=200,
+        max_open_orders=500,
+    )  # fmt: skip
+    venue = ("127.0.0.1:1,127.0.0.1:2", "ws://127.0.0.1:3/", 4)
+
+    def flag(argv, name):
+        return argv[argv.index(name) + 1]
+
+    out = Path("/o")
+    flood = bot_cmd(
+        a, think, venue, {"kind": "flood", "account": 7, "seed": 1, "md": "grpc"}, 2, 9, out
+    )
+    assert flag(flood, "--tick-ms") == "200" and flag(flood, "--flood-burst") == "5"
+    assert flag(flood, "--badfix-delay-s") == "60.0" and flag(flood, "--seed") == "12"
+    momo = bot_cmd(
+        a, think, venue, {"kind": "momo", "account": 8, "seed": 1, "md": "ws"}, 0, 9, out
+    )
+    assert flag(momo, "--tick-ms") == "50"  # no think time for the kind: the tick
+
+    grp = [{"kind": "mm", "account": 1, "seed": 3}, {"kind": "fix", "account": 2, "seed": 4}]
+    spec = host_spec(grp, 1, think, a.tick_ms)
+    assert [(m["tick_ms"], m["seed"]) for m in spec] == [(100, 31), (150, 41)]
+    cpp = host_cmd(a, think, venue, "ws", spec, 1, 9, out)
+    assert json.loads(flag(cpp, "--group")) == spec and flag(cpp, "--badfix-delay-s") == "60.0"
+    a.host_impl = "python"
+    py = host_cmd(a, think, venue, "grpc", spec, 1, 9, out)
+    assert json.loads(flag(py, "--group")) == spec and flag(py, "--kind") == "host"
+
+    a.badfix_delay_s = 0.0  # unset: no flag, so a base build's host still parses its argv
+    assert "--badfix-delay-s" not in host_cmd(a, think, venue, "ws", spec, 1, 9, out)
+
+    cfg = day_config(a, think, 1000)
+    assert cfg["think_ms"] == think and cfg["think_ms_reason"] == "why"
+    assert cfg["flood_burst"] == 5 and cfg["badfix_delay_s"] == 0.0 and cfg["day_messages"] == 1000
