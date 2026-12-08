@@ -483,6 +483,8 @@ void Node::install_snapshot(const Message& m) {
   r.ok = true;
   r.match_index = idx;
   if (idx <= commit_index_) {  // nothing new: we already hold everything it covers
+    // Not capped at the durable index, unlike an AppendEntries ack: everything
+    // up to commit_index_ is on a quorum of disks already, so this adds no commit.
     r.match_index = std::max(idx, std::min(commit_index_, last_log_index()));
     out_.push_back(std::move(r));
     return;

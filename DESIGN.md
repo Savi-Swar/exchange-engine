@@ -637,7 +637,15 @@ replica, so feeds can be read from followers.
   durable index, and heartbeats no longer wait for a disk. An entry is still
   committed only once a majority of disks hold it, the leader's among them or
   not. The term, the vote, a snapshot and a rewritten log are synced by the
-  loop as before. `RaftDurable.*` and the chaos simulator with lagging disks
+  loop as before. Each of those is a temporary file renamed into place, and
+  with fsync on the directory is synced after the rename (it was not before
+  2026-12-08, so a power loss could have brought back the old file, or an
+  un-made vote). A failed write or fsync of any of them aborts the replica.
+  No test cuts the power: the simulator models a power loss, and the real
+  replicas have only been stopped with SIGKILL, which loses nothing the
+  kernel already holds. On macOS `fsync` does not flush the
+  drive's cache (`F_FULLFSYNC` is not used), so the power-loss claim is for
+  Linux. `RaftDurable.*` and the chaos simulator with lagging disks
   cover the rule; `test_replication.py` slows one replica's fsync while the
   group runs (`EXCHANGE_TEST_FSYNC_DELAY_FILE`). A crash mid-append leaves a torn last record; recovery
   (`src/raft/raft_log.h`) drops it and truncates the file to the last complete

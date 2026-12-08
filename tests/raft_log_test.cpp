@@ -155,6 +155,25 @@ TEST(RaftLog, SnapshotFileRoundTripsAndRefusesDamage) {
   EXPECT_TRUE(raft::read_snapshot(path).corrupt);
 }
 
+// With fsync, a replaced file's directory is synced too, or a power loss could
+// bring the old file back. No test here can cut the power: this pins that the
+// synced path still lands the file and that each failure is reported.
+TEST(RaftLog, ADurableReplaceSyncsTheDirectoryAndReportsFailure) {
+  auto path = tmp_log("raftlog_durable.bin");
+  std::vector<raft::Entry> tail = {{1, 1, "a"}, {1, 2, "b"}};
+  ASSERT_TRUE(raft::write_log(path, 0, 0, tail, true));
+  EXPECT_EQ(raft::read_log(path).entries.size(), 2u);
+  EXPECT_FALSE(std::filesystem::exists(path + ".tmp"));
+  ASSERT_TRUE(raft::write_snapshot(path + ".snap", {2, 1, "image"}, true));
+  EXPECT_TRUE(raft::read_snapshot(path + ".snap").snapshot.has_value());
+  EXPECT_TRUE(raft::sync_dir_of(path));
+  EXPECT_TRUE(raft::sync_dir_of("a-name-in-the-working-directory"));
+  EXPECT_FALSE(raft::sync_dir_of("/no/such/directory/raft.log"));
+  EXPECT_FALSE(raft::replace_file(path + ".absent", path, true));
+  EXPECT_FALSE(raft::write_log("/no/such/directory/raft.log", 0, 0, tail, true));
+  EXPECT_EQ(raft::read_log(path).entries.size(), 2u);  // a failed replace leaves the file alone
+}
+
 TEST(RaftLog, Crc32cKnownAnswer) {
   // RFC 3720 appendix B.4: CRC32C of "123456789".
   EXPECT_EQ(raft::crc32c("123456789", 9), 0xE3069283u);

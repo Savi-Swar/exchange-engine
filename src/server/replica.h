@@ -565,22 +565,29 @@ class RaftHost {
     // What was just read may have been written and not synced when the process
     // was killed; restore() counts every entry of it as durable, and the first
     // acknowledgement may cover it.
-    if (cfg_.fsync && log_file_) fsync(fileno(log_file_));
+    // The file may also be new, so its directory entry is synced with it.
+    if (cfg_.fsync && log_file_ &&
+        (::fsync(fileno(log_file_)) != 0 || !raft::sync_dir_of(log_path()))) {
+      std::perror("fsync raft.log on start");
+      std::abort();
+    }
   }
 
   void persist() {
     if (cfg_.dir.empty()) return;
     const auto& ps = node_->persistent();
     if (ps.current_term != persisted_term_ || ps.voted_for != persisted_vote_) {
-      std::string tmp = meta_path() + ".tmp";
-      if (FILE* f = std::fopen(tmp.c_str(), "wb")) {
-        uint64_t term = ps.current_term;
-        uint32_t voted = ps.voted_for ? *ps.voted_for + 1 : 0;
-        std::fwrite(&term, sizeof term, 1, f);
-        std::fwrite(&voted, sizeof voted, 1, f);
-        if (cfg_.fsync) fsync(fileno(f));
-        std::fclose(f);
-        std::rename(tmp.c_str(), meta_path().c_str());
+      // A vote that does not reach the disk could be given twice in one term.
+      const std::string tmp = meta_path() + ".tmp";
+      FILE* f = std::fopen(tmp.c_str(), "wb");
+      const uint64_t term = ps.current_term;
+      const uint32_t voted = ps.voted_for ? *ps.voted_for + 1 : 0;
+      bool ok = f && std::fwrite(&term, sizeof term, 1, f) == 1 &&
+                std::fwrite(&voted, sizeof voted, 1, f) == 1;
+      if (f) ok = raft::sync_and_close(f, cfg_.fsync) && ok;
+      if (!ok || !raft::replace_file(tmp, meta_path(), cfg_.fsync)) {
+        std::perror("write raft.meta");
+        std::abort();
       }
       persisted_term_ = ps.current_term;
       persisted_vote_ = ps.voted_for;
@@ -629,8 +636,9 @@ class RaftHost {
           sync_want_ = ps.snapshot_index + ps.log.size();
         }
         sync_cv_.notify_one();
-      } else if (cfg_.fsync) {
-        sync_fd(fileno(log_file_));
+      } else if (cfg_.fsync && !sync_fd(fileno(log_file_))) {
+        std::perror("fsync raft.log");  // as in syncer(): nothing after this can be trusted
+        std::abort();
       }
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.back().term;
