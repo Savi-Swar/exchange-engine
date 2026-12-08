@@ -14,7 +14,8 @@ add_executable(exchange_tests
   fix_test.cpp
   auction_test.cpp
   bot_core_test.cpp
-  fix_bot_test.cpp)
+  fix_bot_test.cpp
+  handoff_test.cpp)
 target_link_libraries(exchange_tests PRIVATE exchange auction raft GTest::gtest_main)
 # bot_core.h is the C++ SDK's network-free part: no gRPC needed to test it.
 target_include_directories(exchange_tests PRIVATE ${PROJECT_SOURCE_DIR}/sdk/cpp/include)

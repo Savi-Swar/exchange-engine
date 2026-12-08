@@ -93,14 +93,15 @@ jobs:
       # The Raft loop and the thread that fsyncs its log (raft::LogSyncer), run
       # against each other with a hook in place of the fsync. The gRPC host that
       # uses them is not built here: under TSan the uninstrumented gRPC library
-      # drowns every report.
-      - name: ThreadSanitizer on the log syncer
+      # drowns every report. The handoff rings (SpscRing*, Handoff*: producer
+      # threads, one matching thread) run here too.
+      - name: ThreadSanitizer on the log syncer and the handoff rings
         run: |
           sudo sysctl vm.mmap_rnd_bits=28 || true
           cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
           cmake --build build-tsan --target exchange_tests
-          TSAN_OPTIONS=halt_on_error=1 ./build-tsan/tests/exchange_tests --gtest_filter='LogSyncer*:SyncLedger*'
+          TSAN_OPTIONS=halt_on_error=1 ./build-tsan/tests/exchange_tests --gtest_filter='LogSyncer*:SyncLedger*:SpscRing*:Handoff*'
 
   grpc-build:
     runs-on: ubuntu-latest
