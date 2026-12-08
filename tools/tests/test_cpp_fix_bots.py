@@ -149,18 +149,26 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
         assert isinstance(b["health_ms"], int) and 0 <= b["health_ms"] <= 1500, b
 
 
-SLOW_SUBMIT_MS = 2000  # every gateway Submit takes this long: past the 1.5 s deadline
+SLOW_SUBMIT_MS = 2000  # every gateway Submit takes this long: past the 1.5 s health deadline
+# The gateway's own Submit deadline (default 2000 ms) is set before the test delay, so at
+# the default it would already have passed when the Submit is sent and the answer would
+# be a PendingNew (150=A). 5 s lets the Submit finish: the answer timed is the order's
+# real execution report, 2 s late.
+SUBMIT_DEADLINE_MS = 5000
 
 
 def test_a_health_answer_after_the_deadline_is_unhealthy_with_its_time_in_both_hosts(tmp_path):
-    """The clean session's order is answered, but late. Both badfix implementations
-    wait for it (up to 10 s), report how long it took and count it unhealthy."""
+    """The clean session's order is executed, but late. Both badfix implementations
+    wait for its execution report (up to 10 s), report how long it took and count it
+    unhealthy."""
     sp, gp = free_ports(2)
     srv = shard(sp, tmp_path / "s0")
     target = f"127.0.0.1:{sp}"
+    gw_out = tmp_path / "gateway.out"
     gw = subprocess.Popen(
-        [str(GATEWAY), "--port", str(gp), "--targets", target, "--symbols", "2"],
-        stdout=subprocess.DEVNULL,
+        [str(GATEWAY), "--port", str(gp), "--targets", target, "--symbols", "2"]
+        + ["--submit-deadline-ms", str(SUBMIT_DEADLINE_MS)],
+        stdout=gw_out.open("w"),
         stderr=subprocess.DEVNULL,
         env=os.environ | {"FIX_GATEWAY_TEST_SUBMIT_DELAY_MS": str(SLOW_SUBMIT_MS)},
     )
@@ -199,7 +207,17 @@ def test_a_health_answer_after_the_deadline_is_unhealthy_with_its_time_in_both_h
     finally:
         stop(gw)
         stop(srv)
+    # The gateway's stats line (printed at shutdown): every Submit, the two health orders
+    # included, finished inside its deadline, so no answer was a PendingNew.
+    stats = json.loads(gw_out.read_text().strip().splitlines()[-1])
+    assert stats["submits"] >= 2 and stats["ambiguous_submits"] == 0, stats
     for b in (cpp, py):
         assert b.get("error") is None, b
         assert b["healthy_after"] is False, b
+        # the execution report came after the Submit's 2 s, not at a deadline
         assert isinstance(b["health_ms"], int) and SLOW_SUBMIT_MS <= b["health_ms"] < 10_000, b
+        # The gateway drops a session on a bad checksum (fix_message.h parse() is
+        # Malformed, fix_session.h on_bytes() disconnects), so the order after it is
+        # never read.
+        assert b["cases"]["bad_checksum"] == "closed", b["cases"]
+        assert b["cases"]["valid_after_bad_checksum"] == "closed", b["cases"]

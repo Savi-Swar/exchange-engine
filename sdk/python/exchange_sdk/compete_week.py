@@ -633,6 +633,9 @@ def run(a) -> dict:
     days = []
     self_rows: dict[int, dict] = {}
     incidents: list[str] = []
+    # Incidents that mean the harness or the venue did not finish properly (a process
+    # that crashed, hung or did not stop); --incidents-ok never covers these.
+    harness: list[str] = []
     # Lines the counting before 2026-12-07 also made incidents (see badfix_health_incidents).
     counted_twice: list[str] = []
     adversarial: dict = {"badfix": [], "slowws": [], "flood": []}
@@ -750,15 +753,9 @@ def run(a) -> dict:
                         pr.send_signal(signal.SIGTERM)
                 deadline = min(deadline, term_at + 60)
             time.sleep(1)
-        for p, _, pr in procs:
-            if pr.poll() is None:
-                pr.send_signal(signal.SIGUSR1)  # botproc dumps every thread's stack to its .err
-                time.sleep(1)
-                pr.kill()
-                pr.wait()
-                incidents.append(
-                    f"day {day}: {p['kind']} {p['account']} hung past the day and was killed"
-                )
+        hung = kill_hung(day, procs)
+        incidents += hung
+        harness += hung
         wall = time.monotonic() - t0
         venue_cpu1 = {name: proc_cpu_s(pr.pid) for name, pr in venue}
         est_day = wall
@@ -770,9 +767,10 @@ def run(a) -> dict:
         for p, out, pr in procs:
             if not out.exists():
                 crashed += 1
-                incidents.append(
-                    f"day {day}: {p['kind']} {p['account']} exited {pr.returncode} without a result"
-                )
+                who = f"day {day}: {p['kind']} {p['account']}"
+                line = f"{who} exited {pr.returncode} without a result"
+                incidents.append(line)
+                harness.append(line)
                 continue
             r = json.loads(out.read_text())
             if p["account"] in host_of:  # every member reports its host's CPU; keep the latest
@@ -846,20 +844,12 @@ def run(a) -> dict:
     load_after = load_avg()
     machine_after = machine_state()
 
-    for g in gws:
-        g.send_signal(signal.SIGTERM)
-    for g in gws:
-        try:
-            g.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            g.kill()
+    # Gateways first: they are the shards' clients.
+    stopped = stop_processes([("FIX gateway", gws[0]), ("websocket gateway", gws[1])], 10)
     fix_out.close()
-    for s in shards:
-        s.send_signal(signal.SIGTERM)
-    for i, s in enumerate(shards):
-        s.wait(timeout=30)
-        if s.returncode not in (0, -signal.SIGTERM):
-            incidents.append(f"shard {i} exited {s.returncode}")
+    stopped += stop_processes([(f"shard {i}", s) for i, s in enumerate(shards)], 30)
+    incidents += stopped
+    harness += stopped
     gw_stats = {}
     lines = (logroot / "fix_gateway.out").read_text().strip().splitlines()
     if lines:
@@ -940,6 +930,7 @@ def run(a) -> dict:
             "reconciled_accounts": len(self_rows),
             "mismatches": mismatches,
             "fix_gateway": gw_stats,
+            "harness_failures": harness,
         },
         "adversarial": adversarial,
         "incidents": incidents,
@@ -964,6 +955,46 @@ def run(a) -> dict:
     if not a.keep_logs and a.logroot is None:
         shutil.rmtree(logroot, ignore_errors=True)
     return result
+
+
+def kill_hung(day: int, procs: list[tuple[dict, Path, subprocess.Popen]]) -> list[str]:
+    """Kill every participant process still running after the close, one line each.
+
+    Members of one host share its process: the first member's line reports the host,
+    the rest find it already dead. SIGUSR1 first, so botproc dumps its stacks."""
+    lines = []
+    for p, _, pr in procs:
+        if pr.poll() is None:
+            pr.send_signal(signal.SIGUSR1)  # botproc dumps every thread's stack to its .err
+            time.sleep(1)
+            pr.kill()
+            pr.wait()
+            lines.append(f"day {day}: {p['kind']} {p['account']} hung past the day and was killed")
+    return lines
+
+
+def stop_processes(named: list[tuple[str, subprocess.Popen]], timeout: float) -> list[str]:
+    """SIGTERM every process, then wait for each; a line for each that did not stop cleanly.
+
+    Clean is exit 0 or death by the SIGTERM itself. exchange_server, fix_gateway and
+    md_ws_gateway all catch SIGTERM, leave their loop and return 0 from main
+    (fix_gateway_main.cpp on_signal and run(); md_ws_gateway_main.cpp on_signal and
+    run()), so any other status is a crash. A process still running after `timeout`
+    seconds is killed and reported."""
+    for _, pr in named:
+        pr.send_signal(signal.SIGTERM)  # a no-op for one that already exited
+    lines = []
+    for name, pr in named:
+        try:
+            pr.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            pr.kill()
+            pr.wait()
+            lines.append(f"{name} did not stop within {timeout:g} s and was killed")
+            continue
+        if pr.returncode not in (0, -signal.SIGTERM):
+            lines.append(f"{name} exited {pr.returncode}")
+    return lines
 
 
 def badfix_health_incidents(day: int, r: dict) -> tuple[list[str], list[str]]:
@@ -1053,8 +1084,9 @@ def main(argv: list[str] | None = None) -> int:
         "--incidents-ok",
         action="store_true",
         help="exit 0 with incidents (a diagnostic run: they are what it measures, and they "
-        "are in the result and in a warning line); a missing day, a replay difference or "
-        "an account that does not reconcile still exits 1",
+        "are in the result and in a warning line); a replay difference, an account that does "
+        "not reconcile or a harness failure (a process that crashed, hung or did not stop) "
+        "still exits 1",
     )
     ap.add_argument("--html", default=None)
     ap.add_argument("--out", type=Path, required=True)
