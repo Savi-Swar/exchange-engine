@@ -798,7 +798,10 @@ def ab_summary(segs: list[dict]) -> dict:
             "runners_with_a_down_window": sum(1 for r in rows if r["windows_down"]),
         }
 
-    diff = [(v["sync"]["quiet_elections"] or 0) - (v["async"]["quiet_elections"] or 0) for v in pairs.values()]
+    diff = [
+        (v["sync"]["quiet_elections"] or 0) - (v["async"]["quiet_elections"] or 0)
+        for v in pairs.values()
+    ]
     return {
         "runners": len(pairs),
         "unpaired_segments": sorted(set(runners) - set(pairs)),

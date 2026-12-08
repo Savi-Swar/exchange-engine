@@ -353,6 +353,8 @@ def test_merge_reports_downtime_by_segment_and_by_cause():
 
 
 def _half(segment, fsync, down, elections, quiet_s=1800.0):
+    quiet = {"seconds": quiet_s, "elections": elections, "dropped_ticks_by_replica": [1, 2, 3]}
+    probe = {"n": 10, "p50_ms": 1.0, "p99_ms": 60.0, "max_ms": 90.0, "over_50ms": 2}
     return {
         "commit": "abc",
         "config": {"segment": segment, "fsync": fsync},
@@ -362,8 +364,8 @@ def _half(segment, fsync, down, elections, quiet_s=1800.0):
             "outages": down,
             "outage_s_longest": 2.5 if down else 0.0,
         },
-        "quiet": {"seconds": quiet_s, "elections": elections, "dropped_ticks_by_replica": [1, 2, 3]},
-        "fsync_probe": {"during": {"n": 10, "p50_ms": 1.0, "p99_ms": 60.0, "max_ms": 90.0, "over_50ms": 2}},
+        "quiet": quiet,
+        "fsync_probe": {"during": probe},
         "incidents": [],
     }
 
