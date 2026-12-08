@@ -1,0 +1,5 @@
+# Vendored from Savi-Swar/storage-engine; see .github/workflows/rkv.yml, which
+# pins the same commit and fails if this copy differs from it byte for byte.
+repo: Savi-Swar/storage-engine
+commit: 410babf8fff6dcb0c0967515d2fe69b1bcbaf843
+path: docs/protocol-vectors.json
