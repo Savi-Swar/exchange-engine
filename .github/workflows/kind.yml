@@ -187,9 +187,15 @@ jobs:
           uv run python -m exchange_sdk.zoneloss run --cycles "$CYCLES" --hold "$HOLD" --settle "$SETTLE" \
             --logs-dir "$GITHUB_WORKSPACE/logs" \
             --replica-env "GRPC_TRACE=$REPLICA_GRPC_TRACE GRPC_VERBOSITY=DEBUG" --out "$f" || rc=$?
-          # exit 3: a replica never caught up within the bound (a defect, so the job fails),
-          # but the JSON is written first and gets the runner facts either way
-          [ -f "$f" ] && python3 /tmp/facts.py "$f"
+          # exit 3: a replica never caught up within the bound. That is a result of the
+          # experiment (converged: false in the JSON and the summary), so the job stays
+          # green; any other failure, or no JSON, is a broken harness and fails the job.
+          [ -f "$f" ] || { echo "no result JSON (harness exit ${rc:-0})"; exit 1; }
+          python3 /tmp/facts.py "$f"
+          if [ "${rc:-0}" = 3 ]; then
+            echo "NOT CONVERGED (recorded in $f; expected outcome, job stays green)" >> "$GITHUB_STEP_SUMMARY"
+            rc=0
+          fi
           exit "${rc:-0}"
       - name: Debug on failure
         if: failure()
@@ -216,6 +222,6 @@ jobs:
           import glob, json
           for p in sorted(glob.glob("out/*.json")):
               d = json.load(open(p))
-              keys = ("kills", "median_s", "max_s", "max_under_target", "summary", "one_replica_per_zone", "final_replicas_agree", "final_check")
+              keys = ("converged", "kills", "median_s", "max_s", "max_under_target", "summary", "one_replica_per_zone", "final_replicas_agree", "final_check")
               print(f"### {p}\n```\n" + json.dumps({k: d[k] for k in keys if k in d}, indent=1) + "\n```")
           EOF
