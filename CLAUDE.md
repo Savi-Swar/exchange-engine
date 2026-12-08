@@ -81,6 +81,9 @@ cd tools && uv run site-build --results ../bench/results --out ../site && open .
 # before every push: every CI job's equivalent (Linux GCC build+tests in Docker, image, local ctest,
 # determinism gate, Python suites, e2e/compete/chaos smokes, ASan+UBSan build in build-asan/)
 scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to skip parts while iterating
+# rkv client (src/rkv/, DESIGN.md section 15): codec + client tests, then the live kit on Actions
+ctest --test-dir build -R "Rkv"
+gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-engine in rkv.yml + fixtures/rkv/SOURCE
 # kubernetes (kind): docker build -t exchange-engine:dev . then k8s/README.md; k8s/podkill.sh times pod recovery
 ```
 
