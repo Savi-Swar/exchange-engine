@@ -1,0 +1,136 @@
+# Market-data fan-out on one GitHub runner: one shard and N gRPC subscribers
+# (tools/exchange_tools/mdfanout.py driving src/server/md_fanout_main.cpp), several
+# repeats on the same machine so the result carries its own noise floor.
+#
+#   fanout     - this commit's server, subscribers 100 and 1,000, `repeat` times.
+#   fanout-ab  - before/after: the base commit's server and this commit's server,
+#                alternating (base, change, base, change, ...) on one runner, both
+#                driven by this commit's md_fanout so the client is identical.
+#
+# Run: Actions -> fanout -> Run workflow (set base_ref for a before/after), or label
+# a pull request `fanout` / `fanout-ab` (base = the PR's base commit). Roadmap
+# target: 1,000 subscribers at p99 under 2 ms. A missed target or an incomplete
+# feed is a result (recorded in the JSON and the step summary), not a red run;
+# only a harness failure (a run that left no JSON) fails the job.
+name: fanout
+
+on:
+  workflow_dispatch:
+    inputs:
+      subscribers: { default: "100,1000" }
+      rate: { description: "orders per second", default: "1000" }
+      seconds: { default: "20" }
+      repeat: { default: "3" }
+      base_ref:
+        {
+          description: "commit/branch for a before/after (empty: this commit only)",
+          default: "",
+        }
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: fanout-${{ github.ref }}-${{ github.event.label.name || 'dispatch' }}
+  cancel-in-progress: false
+
+env:
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  BASE_REF: ${{ github.event.label.name == 'fanout-ab' && github.event.pull_request.base.sha || inputs.base_ref || '' }}
+
+jobs:
+  measure:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'fanout' || github.event.label.name == 'fanout-ab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.HEAD_SHA }}", fetch-depth: 0 }
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Build server and md_fanout (this commit)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server md_fanout
+      - name: Build the base server (before/after only)
+        if: env.BASE_REF != ''
+        run: |
+          git worktree add "$RUNNER_TEMP/base" "$BASE_REF"
+          echo "BASE_SHA=$(git -C "$RUNNER_TEMP/base" rev-parse HEAD)" >> "$GITHUB_ENV"
+          cmake -S "$RUNNER_TEMP/base" -B build-base -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build-base --target exchange_server
+      - uses: astral-sh/setup-uv@v5
+        with: { enable-cache: true, cache-dependency-glob: tools/uv.lock }
+      - name: Fan-out (${{ inputs.subscribers || '100,1000' }} subscribers x ${{ inputs.repeat || '3' }} repeats)
+        working-directory: tools
+        env:
+          EXCHANGE_COMMIT: ${{ env.HEAD_SHA }}
+          SUBS: ${{ inputs.subscribers || '100,1000' }}
+          RATE: ${{ inputs.rate || '1000' }}
+          SECS: ${{ inputs.seconds || '20' }}
+          REPEAT: ${{ inputs.repeat || '3' }}
+        run: |
+          uv sync --frozen
+          echo "nproc $(nproc)"; free -m; uptime
+          servers=(--server "change=$GITHUB_WORKSPACE/build/src/server/exchange_server")
+          if [ -n "$BASE_REF" ]; then
+            servers=(--server "base=$GITHUB_WORKSPACE/build-base/src/server/exchange_server" "${servers[@]}")
+          fi
+          ulimit -n 65536 || true
+          stamp=$(date -u +%Y%m%dT%H%M%SZ)
+          out="$GITHUB_WORKSPACE/mdfanout-gha-${GITHUB_RUN_ID}-$stamp.json"
+          echo "OUT=$out" >> "$GITHUB_ENV"
+          load0=$(cut -d' ' -f1 /proc/loadavg)
+          uv run mdfanout --build ../build "${servers[@]}" --subscribers "$SUBS" \
+            --rate "$RATE" --seconds "$SECS" --repeat "$REPEAT" --out "$out"
+          # runner facts beside the result
+          python3 - "$out" "$load0" <<'EOF'
+          import json, os, sys
+          p, load0 = sys.argv[1], float(sys.argv[2])
+          d = json.load(open(p))
+          d["runner"] = {
+              "nproc": os.cpu_count(),
+              "load_avg_1m_before": load0,
+              "load_avg_1m_after": float(open("/proc/loadavg").read().split()[0]),
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
+              "runner_os": os.environ.get("RUNNER_OS"),
+              "image": os.environ.get("ImageOS"),
+              "image_version": os.environ.get("ImageVersion"),
+              "commit": os.environ["EXCHANGE_COMMIT"],
+              "base_commit": os.environ.get("BASE_SHA") or None,
+              "event": os.environ["GITHUB_EVENT_NAME"],
+          }
+          json.dump(d, open(p, "w"), indent=1)
+          EOF
+      - name: Step summary
+        if: always()
+        run: |
+          [ -n "${OUT:-}" ] && [ -f "$OUT" ] || exit 0
+          python3 - "$OUT" <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          print(f"### fan-out, commit {d['runner']['commit'][:7]}, {d['runner']['nproc']} vCPU, "
+                f"{d['offered_rate']}/s for {d['seconds']} s, {d['repeats']} repeats\n")
+          print("| variant | subs | p50 µs | p99 µs | max µs | complete | p99 < 2 ms |")
+          print("|---|---:|---|---|---|---|---|")
+          for s in d["summary"]:
+              f = lambda r: f"{r[0]:,.0f}..{r[1]:,.0f}"
+              print(f"| {s['variant']} | {s['subscribers']} | {f(s['p50_us'])} | {f(s['p99_us'])} | "
+                    f"{f(s['max_us'])} | {s['complete']} | {s['meets_target']} |")
+          print("\n| variant | subs | repeat | p99 µs | server cores | client cores | machine cores | server threads |")
+          print("|---|---:|---:|---:|---:|---:|---:|---:|")
+          for r in d["runs"]:
+              c = r.get("cpu") or {}
+              print(f"| {r['variant']} | {r['subscribers']} | {r['repeat']} | {r['latency_us']['p99']:,.0f} | "
+                    f"{c.get('server_cores')} | {c.get('client_cores')} | {c.get('machine_cores')} | "
+                    f"{c.get('server_threads_max')} |")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mdfanout-${{ github.run_id }}
+          path: mdfanout-gha-*.json
+          retention-days: 90
+          if-no-files-found: ignore
