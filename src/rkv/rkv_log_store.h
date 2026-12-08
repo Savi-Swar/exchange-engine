@@ -13,7 +13,8 @@
 // Every write is synchronous: a method returns once rkv acknowledged every
 // request it sent, so trailing_durability() is false. The orders are chosen so
 // that a crash between any two requests leaves a state load() accepts and that
-// this node legitimately had (tests/rkv_log_store_test.cpp checks every prefix):
+// this node legitimately had (tests/rkv_log_store_test.cpp checks every prefix;
+// a request of the previous process that applies late breaks this, see Limits):
 //   - append: Puts in ascending index order (a crash leaves a prefix).
 //   - replace_log: first the stored entries above the last index where the
 //     stored and the new log agree are deleted, top down; then the entries the
@@ -43,7 +44,12 @@
 // than the election timeout costs a leader its seat (the fault
 // --raft-fsync-async removed for files); rkv's own Put latency is the floor of
 // every append. No fencing: two processes started with the same shard and
-// replica id write the same keys. The cluster must be one rkv shard (the client
+// replica id write the same keys, and the same hole is open across a plain
+// restart: a Put or Delete the previous process sent has another session id, so
+// one still held by a stalled rkv node can apply after the new process's load()
+// and its writes (an old-term Put over a new entry, or a Delete of one). That
+// needs a request to outlive the restart, so it is rare, but nothing prevents
+// it. The cluster must be one rkv shard (the client
 // does not route WrongShard). Not thread-safe: the Raft loop is the one caller.
 #pragma once
 

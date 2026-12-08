@@ -1357,7 +1357,12 @@ Raft loop is silent while a request is in flight, so an rkv Put slower than the
 election timeout (50 ms) costs a leader its seat: the fault `--raft-fsync-async`
 removed for files. Unavailable is retried forever (a hung disk); every other
 error, including a request over the 256 MiB frame limit, aborts. No fencing: two
-processes with the same shard and replica id write the same keys. One rkv shard
+processes with the same shard and replica id write the same keys, and the same
+hole is open across a plain restart: a Put or Delete from the previous process
+has another session id, so one still held by a stalled rkv node can apply after
+the new process's `load()` and its writes (an old-term Put over a new entry, or
+a Delete of one). That needs a request to outlive the restart, so it is rare,
+but then a crash no longer leaves only states this node had. One rkv shard
 only (no WrongShard routing). The live job (`replication-on-rkv` in
 `.github/workflows/rkv.yml`, script `scripts/rkv-replication-live.sh`) runs
 `tools/tests/test_replication.py` against a 3-node rkv cluster at the pinned
