@@ -161,17 +161,19 @@ struct Member {
   std::string kind;
   AccountId account;
   uint64_t seed;
+  int tick_ms = 0;  // this member's decision interval (think time); 0 = --tick-ms, then the bot's own
 };
 
-// The orchestrator's json.dumps of [{"kind": ..., "account": ..., "seed": ...}].
+// The orchestrator's json.dumps of [{"kind": ..., "account": ..., "seed": ..., "tick_ms": ...}]
+// ("tick_ms" optional).
 std::vector<Member> parse_group(const std::string& s) {
   std::vector<Member> out;
   static const std::regex obj(R"(\{[^}]*\})");
   for (auto it = std::sregex_iterator(s.begin(), s.end(), obj); it != std::sregex_iterator(); ++it) {
     const std::string o = it->str();
     Member m{std::string(detail::json_field(o, "kind")), static_cast<AccountId>(detail::json_int(o, "account")),
-             static_cast<uint64_t>(detail::json_int(o, "seed"))};
-    if (m.kind.empty() || m.account == 0) throw std::invalid_argument("bad group member: " + o);
+             static_cast<uint64_t>(detail::json_int(o, "seed")), static_cast<int>(detail::json_int(o, "tick_ms", 0))};
+    if (m.kind.empty() || m.account == 0 || m.tick_ms < 0) throw std::invalid_argument("bad group member: " + o);
     out.push_back(m);
   }
   if (out.empty()) throw std::invalid_argument("empty group");
@@ -654,7 +656,8 @@ std::string run_fix_trader(const Member& m, const Args& a, Venue& v, const std::
   c.logon(/*reset=*/true);
   // Fixed-period ticks: at most one order and one cancel per tick, however fast the
   // replies come back; a tick that fell more than a period behind does not burst.
-  const auto period = std::chrono::duration<double>((a.tick_ms ? a.tick_ms : 50) / 1000.0);
+  const int tick_ms = m.tick_ms ? m.tick_ms : (a.tick_ms ? a.tick_ms : 50);
+  const auto period = std::chrono::duration<double>(tick_ms / 1000.0);
   const auto end = Clock::now() + std::chrono::duration<double>(a.seconds);
   auto nxt = Clock::now();
   while (Clock::now() < end && !stop) {
@@ -886,7 +889,10 @@ int main(int argc, char** argv) {
     std::vector<AccountId> accounts;
     for (const auto& m : grpc_members) {
       bots.push_back(make_bot(m.kind, m.account, a.symbols, m.seed));
-      if (a.tick_ms) bots.back()->tick_ms = a.tick_ms;
+      if (m.tick_ms)
+        bots.back()->tick_ms = m.tick_ms;
+      else if (a.tick_ms)
+        bots.back()->tick_ms = a.tick_ms;
       ctxs.push_back(std::make_unique<HostCtx>(v, m.account, a.day << 40, a.rate_limit));
       by_account[m.account] = ctxs.back().get();
       accounts.push_back(m.account);
