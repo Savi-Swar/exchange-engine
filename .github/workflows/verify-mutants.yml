@@ -27,6 +27,12 @@ name: verify-mutants
 # Configure a mutant build with -DEXCHANGE_WERROR=OFF, since a mutant may
 # leave a variable unused.
 #
+# Each command has a time limit (timeout_min) and a resident-memory limit
+# (mem_limit_mb). A command stopped by either counts as failed: under a
+# mutant that is KILLED, marked timed_out or memory_limit, and the run goes
+# on. A mutant that makes a test loop can otherwise exhaust the runner and
+# lose every verdict after it.
+#
 # On a pull request that touches these files the driver is run on itself.
 on:
   workflow_dispatch:
@@ -56,6 +62,10 @@ on:
         description: "limit for each command, minutes"
         required: false
         default: "30"
+      mem_limit_mb:
+        description: "resident memory limit for each command, MB (0: none)"
+        required: false
+        default: "4096"
       grpc:
         description: "install gRPC and protobuf (for -DEXCHANGE_BUILD_GRPC=ON)"
         type: boolean
@@ -122,6 +132,7 @@ jobs:
           STRICT: ${{ inputs.strict }}
           BASELINE_MAY_FAIL: ${{ inputs.baseline_may_fail }}
           TIMEOUT_MIN: ${{ inputs.timeout_min }}
+          MEM_LIMIT_MB: ${{ inputs.mem_limit_mb }}
           WANT_SHA: ${{ inputs.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$WANT_SHA" || {
@@ -129,7 +140,8 @@ jobs:
             exit 2
           }
           python3 -I "$RUNNER_TEMP/verify_mutants.py" \
-            --timeout-min "$TIMEOUT_MIN" --out "$RUNNER_TEMP/verify-mutants.json"
+            --timeout-min "$TIMEOUT_MIN" --mem-limit-mb "$MEM_LIMIT_MB" \
+            --out "$RUNNER_TEMP/verify-mutants.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
