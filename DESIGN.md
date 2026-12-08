@@ -641,7 +641,8 @@ replica, so feeds can be read from followers.
   fsync of appended entries to a second thread: a follower acknowledges only
   what its disk holds (and names what it has merely written, so the leader
   keeps sending), a leader counts itself toward a commit only up to its own
-  durable index, and heartbeats no longer wait for a disk. An entry is still
+  durable index, and heartbeats no longer wait for a disk (measured on
+  Actions runners with slow disks: README, soak table, `chaos-ab`). An entry is still
   committed only once a majority of disks hold it, the leader's among them or
   not. The term, the vote, a snapshot and a rewritten log are synced by the
   loop as before. Each of those is a temporary file renamed into place, and
@@ -1245,3 +1246,60 @@ ids it allocated itself.
   that fills were missed, not which ones; Text says so. Not replaying the gap is
   an existing limit (`drop_copy_reconnects`).
 - **No authentication on the shard** (14.3, trust model).
+
+## 15. rkv client (as built; step one of the LogStore seam)
+
+The LogStore seam will let a replicated shard keep its Raft log in an rkv
+cluster (Savi-Swar/storage-engine) instead of local `raft.log` files. Step one,
+here, is only the client: `src/rkv/` speaks rkv's client wire protocol
+(storage-engine `docs/protocol.md`) and nothing in the server uses it yet.
+
+What it covers:
+
+- **Codec** (`codec.h`): unsigned LEB128 varints (a tenth byte above 1 is
+  refused rather than wrapped), byte strings, frames (`u32 LE len | tag |
+  payload`, a length of 0 or above 256 MiB refused), Hello, the requests Put,
+  Delete, Get and Scan with the optional session trailer, and response bodies 0
+  to 7 and 9. Decoding is total: truncated or malformed input is an error, a
+  count larger than the bytes left is refused before anything is allocated, and
+  trailing bytes are an error.
+- **Client** (`client.h`): blocking, one shard, one connection, one request in
+  flight. Optional Hello with the expected cluster id. `NotLeader` with a hint:
+  move there at once (after a full round of hints without an answer it backs off,
+  so two stale nodes cannot ping-pong). No hint, a connection error, or
+  `Timeout`: next replica after a backoff of 10 ms doubling to 200 ms. Every
+  socket wait and backoff is clipped to the caller's deadline. Every Put and
+  Delete carries the session trailer (random 64-bit session, seq 1, 2, 3, ...),
+  and a retry keeps its seq, so a write whose reply was lost is applied once.
+  `Error` is returned as rejected at once. `WrongShard` and `Frozen` are decoded
+  and returned as their own error kinds, not followed. A request whose frame
+  would exceed 256 MiB is refused before anything is sent (`TooLarge`).
+- **Driver** (`rkv_client_driver`): the conformance kit's JSON-lines contract,
+  including `RKV_DRIVER_BREAK=no-session` for the negative control.
+
+What it does not cover: sharded routing (no shard map; a split cluster answers
+`WrongShard`), transactions, admin requests (split, membership, merge, Status),
+non-blocking or pipelined I/O, and use from several threads at once.
+
+Pending and known limits: on a `Timeout` reply the client moves to the next
+replica, as the pinned doc (storage-engine 410babf) says; the reference client
+asks the same replica again and storage-engine PR 64 corrects the doc, so the
+rule changes with the re-pin to it. The deadline is checked when a socket wait
+times out, so a peer that keeps sending frames with other request ids can hold
+a call past it. The live runs used storage-engine 410babf, whose request decoder
+allocates from a count read off the wire (fix in progress there), so they show
+conformance, not robustness of the cluster against malformed input.
+
+Tests: `tests/rkv_codec_test.cpp` encodes every golden frame vendored in
+`fixtures/rkv/` to the same bytes and decodes it to the same fields (a field the
+codec does not model fails the test), refuses every truncation of each, and
+decodes random and corrupted frames (meaningful under ASan).
+`tests/rkv_client_test.cpp` runs the retry rules against in-process fake
+servers: seq kept across a lost reply and across `Timeout`, hint following,
+backoff sequence and cap, deadline with a dead address and with a silent server,
+`Error`/`WrongShard`/`Frozen` not retried, stale replies skipped, Hello.
+The live half is `.github/workflows/rkv.yml` (label `rkv` on a PR, or dispatch):
+storage-engine's kit runs its seven cases against a real three-node cluster
+through the C++ driver, then the negative control must fail `retry`. The
+storage-engine commit is pinned in the workflow and in `fixtures/rkv/SOURCE`;
+`tools/tests/test_rkv_pin.py` keeps the two equal.

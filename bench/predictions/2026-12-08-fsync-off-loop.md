@@ -74,3 +74,107 @@ disk does that every few seconds elects all day.
   synced by the loop.
 - A frozen filesystem (the `disk` fault) blocks the loop's `write()`, so a
   leader on a frozen disk is deposed as before. That is intended.
+
+## Results (added 2026-12-08, after the runs)
+
+No separate instrumented run was made. The A/B's fsync-on halves (10 runners,
+0.4 h each, probe on) are the run prediction 1 describes.
+
+Files: `bench/results/soaks-chaos-ab-48079182533.json` (A/B, commit `58303b5`,
+the 20 halves beside it) and `bench/results/soaks-kills1000-48072445941.json`
+(kills, commit `e40da1f`, three run files beside it).
+
+**Prediction 1, fsync on the loop: partly right.**
+
+- "1 to 3 of the 10 runners have more than 500 quiet-period elections per
+  hour": 1 did, with 3,777.8 per hour (701 elections in 668 s of quiet time).
+  A second had 241.2 per hour, three more had 11.5 to 34.0, five had none.
+- "On those runners the probe has fsyncs over 50 ms at a rate of the same
+  order as the elections": on that runner 622 probe samples were over 50 ms in
+  the 0.4 h half, about 1,555 per hour against 3,778 elections per quiet hour.
+  Same order. The other nine had 0 to 28; the 28 were on the runner with 241
+  elections per hour.
+- "a quiet period with an election has a late leader loop at least 5 times as
+  often as one without": wrong on the churning runner. All 153 of its quiet
+  periods with an election had a late leader loop, and so did 48 of its 67
+  without one: 100% against 72%, 1.4 times. Its leader was late nearly all the
+  time, so lateness does not separate its periods. Over the ten runners
+  together it holds: 176 of 176 periods with an election had a late leader
+  loop against 173 of 2,007 without (8.6%), and no election happened in a
+  period with neither a late loop nor a slow probe fsync.
+
+**Prediction 2, the A/B: held on every count.**
+
+- Runners whose fsync-on half had more than 100 quiet elections per hour (two:
+  3,777.8 and 241.2): the half with fsync off the loop had 0 on both. In all,
+  758 quiet elections on 5 runners with fsync on the loop and 0 on any runner
+  with it off.
+- Down windows: 2 of 14,430 with fsync on the loop, both on the churning
+  runner; 0 of 14,441 with it off.
+- Runners whose fsync-on half was quiet (five): 0 elections in both halves.
+- Acknowledged orders per half: the two halves of a runner were at most 1.24%
+  apart (ratios 0.991 to 1.012).
+- The disk was as slow in the halves with fsync off the loop: the churning
+  runner's probe had 683 samples over 50 ms in that half (622 in the other),
+  133 of its 216 quiet periods held a slow probe fsync, and no leader loop ran
+  late in any of them. That is the control for the order of the halves (this
+  runner ran fsync on the loop first).
+- 0 acknowledged orders lost and 0 accepted twice in all 20 halves.
+
+Neither refuting outcome happened: the churning runner's probe did show slow
+fsyncs and its leader's loop was late, and the half with fsync off the loop
+did not churn.
+
+**Prediction 3, leader kills with fsync on the loop: half right, half wrong.**
+
+- "the median is within 15 ms of the fsync-off 65.5 to 65.9 ms": 64.9, 66.2
+  and 67.4 ms. Right, and closer than guessed.
+- "more than 6 of 3,000 exceed 100 ms": 0 did (maxima 95.9 to 97.5 ms).
+  Wrong. A survivor's loop was late in 3 of these 3,000 kills and never by 6
+  ticks; in the fsync-off runs it compares with (run 47753044131, the same
+  Raft code) it was late in 14 kills, 5 of them by 6 ticks or more, and those 5
+  were the slow ones. So the kill tail follows the runner's stalls, and these
+  runs give no sign that fsync on the loop lengthens a failover when the disk
+  is the runner's `/mnt` directly. They say nothing about a loop device or a
+  slow disk: the kills job runs no fsync probe, so the fsync times of these
+  three runners were not measured.
+
+**What the runs do not show.**
+
+- Availability at the 99.99% target. 14,441 windows with none down bound the
+  down rate below 3 in 14,441 at 95% (the rule of three), which is 99.979%
+  and no better. The rule assumes independent windows, and down windows
+  cluster by runner (all 33 of the 48 h run's were on 2 of its 10 runners), so
+  the real bound is weaker still. The halves with fsync on the loop had 2 down
+  in 14,430, which is 99.986% and above that bound: the windows do not
+  separate the two modes, the elections do. Prediction 4 below is the run
+  sized to show it; its result has to name the runners with a down window
+  beside any bound.
+- One count is off by one against the stored samples. The 133 quiet periods
+  with a slow probe fsync on the churning runner (152 pooled) are each half's
+  own count, made on unrounded sample times. Recounting from the times the
+  files store, rounded to 2 places, gives 134 and 153: one sample sits on a
+  period's boundary. No claim here depends on it.
+- Why some runners' disks are slow. The probe says they are; nothing here
+  says what on the runner causes it.
+- One runner churned hard. The claim "fsync off the loop removes the churn" on
+  a badly slow disk rests on that runner and on the one with 241 per hour.
+
+## Prediction 4 (written 2026-12-08 before its run): 10 h with fsync off the loop
+
+`soaks` with `suites=chaos48`, `chaos_fsync=async`, 10 segments of 1 h on
+`main` after PR 53. About 36,000 one-second windows.
+
+- Quiet-period elections: 0 on at least 9 of the 10 runners and fewer than 10
+  in all (the 48 h run with fsync on the loop had 15,281 on two runners).
+- Down windows: 0 or 1. With 0, the 95% bound is 3 in 36,000, so availability
+  is shown above 99.99%; with 1 it is not shown (the bound is then about
+  99.987%) and the result says so.
+- Outages (calls failing for over 1 s inside a fault, without a whole window
+  down): some, each within 3 s after a pause, partition or leader kill. The
+  A/B's halves with fsync off the loop had 2 in 4 h, so about 5 here, and
+  between 0 and 15.
+- 0 acknowledged orders lost, 0 accepted twice.
+
+Refuted if a runner has more than 100 quiet elections per hour with fsync off
+the loop, or if there are 2 or more down windows outside a fault.

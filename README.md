@@ -351,8 +351,19 @@ cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5       # gRPC: sn
 
 The feed is derived from the event stream outside the matching core, so the
 shard log still replays byte-identically with market data enabled. `mdsub`
-reports gaps and reorders on the UDP feed; fan-out numbers are not measured
-yet.
+reports gaps and reorders on the UDP feed.
+
+gRPC fan-out misses the roadmap target (1,000 subscribers at p99 under 2 ms) by
+far. On one 4-vCPU GitHub Actions runner holding the shard, the order sender and
+every subscriber (`uv run mdfanout`, `.github/workflows/fanout.yml`), with
+1,000 orders/s offered for 20 s, 3 repeats on the same runner:
+100 subscribers each received all 30,000 updates, at p99 12.3 to 12.9 s across repeats.
+With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats
+as too slow, and p99 was 56 to 129 s. Latency counts from each order's intended send
+time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so most of it is
+backlog, not fan-out alone. The runner was saturated: in every repeat
+at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7).
+Result: `bench/results/mdfanout-gha-48081522418-20261208T142911Z.json`.
 
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
@@ -497,6 +508,19 @@ stretches the election timeout on purpose, so that a follower that was
 descheduled does not depose a live leader; removing it would trade this tail
 for false elections.
 
+The rows above have fsync off. With fsync on the Raft loop (`--raft-fsync`,
+each log on the runner's disk), 3 more runs of 1,000 kills on the last row's
+Raft code (`e40da1f`) put all 3,000 failovers under 100 ms: medians 64.9 to
+67.4 ms, maxima 95.9 to 97.5 ms, no extra election, no order lost or accepted
+twice (`bench/results/soaks-kills1000-48072445941.json`). The prediction for
+them guessed that more than 6 of the 3,000 would exceed 100 ms
+(`bench/predictions/2026-12-08-fsync-off-loop.md`); none did. No survivor's
+loop fell 6 ticks behind in any of these kills, where the last row's runs
+had 5 such kills, its 5 slowest. So the two sets differ in how often the
+runners stalled, and these runs give no sign that fsync lengthens a failover.
+They ran on three runners whose fsync times were not measured (the kills job
+has no disk probe), so they say nothing about a slow disk.
+
 Two earlier 1,000-kill attempts did not finish, and both used an order flow with
 a harness bug: it took both the symbol and the side from the same counter, so one
 symbol only ever got buys and the other only sells, nothing crossed, and every
@@ -536,6 +560,7 @@ add up across runners rather than one cluster's wall time. Status:
 | `soak1h-flatten`: 1 h of steady load at 2,000 orders/s on a bounded book, on commit `28d46de` (configured; the job printed 1.1 h, with samples to 3,600 s) | passed; memory grows about 120 times slower than in `soak24`, and a slow residual growth is not excluded. The flow now ends with a cancel for every order still resting (`gen-flow --flatten`, 793,681 messages per pass), so each of the 10 passes starts from an empty book. Largest-shard resident memory went from 139.9 MB to 165.1 MB, nearly all of it in the first half hour. From 1,800 s to 3,600 s the 3 shards grew by 1.0, 0.2 and 0.9 MB: 0.56 bytes per message summed over the shards, against 67.0 for `soak24`. Two of the three grew by more than the largest spread between the shards at one sample in that window (0.6 MB), so the run does not show memory flat; the 24 h run on this flow, not run yet, will settle it. 7,936,810 orders sent and answered and 7,936,810 in the shards' input logs, 0 client errors, all 3 shard logs reproduced by replay, 1,962 orders/s achieved. Result: `bench/results/soaks-soak1h-flatten-47890088050.json` (from the job logs). |
 | `chaos48` again, on commit `0e0aaa3` (with the order id history and the anomaly printer) | passed: 48.02 h of faults summed over 10 parallel segments, 26,701 faults (5,320 of them leader kills); 0 acknowledged orders lost, 0 accepted twice, replica logs identical and replaying; availability 0.999809, longest outage 6.552 s. Result: `bench/results/soaks-chaos48-47665219474.json` (from the job logs). |
 | `kills1000`: the 1,000-kill run, repeated on Actions, on commit `0e0aaa3` | done, fsync off: over the 3 runs, 0 acknowledged orders lost and 0 accepted twice; failover median 96.6 to 97.7 ms, maximum 219.7 to 474.9 ms, 678 to 702 of each 1,000 under 100 ms. Results: `bench/results/soaks-kills1000-47665221722.json` (summary) and its three runs `-0` to `-2`, rebuilt from the job logs. |
+| `chaos-ab`: fsync on the Raft loop against fsync off it (`--raft-fsync-async`), on commit `58303b5`: 10 runners, each with 0.4 h of faults each way in one job | with fsync on the loop, 758 elections that no fault caused, on 5 of the 10 runners, and 2 down windows in 14,430; with fsync off the loop, on the same runners, 0 such elections and 0 down windows in 14,441. One runner had 701 of the 758. Its disk probe took over 50 ms for 622 fsyncs in that half and for 683 in its other half, which had no election, so the disk was as slow both times. 0 acknowledged orders lost and 0 accepted twice in the 20 halves; the two halves of a runner acknowledged at most 1.24% apart. Predicted before the run (`bench/predictions/2026-12-08-fsync-off-loop.md`, with what the prediction got wrong). Limits: one runner carries most of the effect. 14,441 windows with none down would bound availability above 99.979% at 95% if windows were independent; they are not (down windows cluster by runner), so the real bound is lower, and the windows alone do not separate the two modes: the result rests on the elections. The long soak's availability has not been re-measured with fsync off the loop. Result: `bench/results/soaks-chaos-ab-48079182533.json`. |
 
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
@@ -566,11 +591,19 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   retried order whose first copy had already filled, which current code
   rejects (`test_duplicate_resend.py`). The run on `0e0aaa3`, with the order
   id history, passed: 0 acknowledged orders lost and 0 accepted twice over
-  48.02 hours of faults.
+  48.02 hours of faults. Its availability was 0.999809, short of four nines:
+  two of its ten runners elected new leaders thousands of times with no fault
+  (`bench/results/chaos48-election-churn-47665219474.json`). An A/B on 10
+  runners reproduced such elections, most of them (701 of 758) on a runner
+  with a slow disk, and none happened with `--raft-fsync-async`, which takes the
+  leader's fsync off the Raft loop (soak table). The long soak has not been
+  repeated with that flag.
 - Failover is not under 100 ms every time. On Actions the current code put
   2,994 of 3,000 kills under 100 ms; each of the others coincided with a
   stall in a surviving replica's loop or a refused pre-vote (see Failover
-  tail). All of those runs had fsync off.
+  tail). Those runs had fsync off. A later set of 3,000 kills with fsync on
+  had none over 100 ms and also no long stall in a survivor, so it does not
+  show the tail gone.
 - Each resting order costs about 212 bytes of shard memory, 128 to 144 of them in
   two per-order hash maps (the server's `own_`, market data's `live_`) that copy
   fields the book's own order record already holds. Folding them into the book
