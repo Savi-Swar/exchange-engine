@@ -213,9 +213,13 @@ TEST(RaftDurable, AWholeClusterPowerLossKeepsWhatWasApplied) {
     ASSERT_LT(applied, static_cast<size_t>(proposed)) << "seed " << seed << ": cut mid-stream";
     for (size_t i = 0; i < 3; ++i) s.crash(i);
     for (size_t i = 0; i < 3; ++i) s.restart(i);
-    s.settle(2000);
+    // settle() stops at the first tick with an empty network and equal applied
+    // counts. Three restarted followers waiting out their election timeouts
+    // are that, and so is a leader waiting for a disk, so step first.
+    s.step(300);
     ASSERT_GE(s.leader(), 0) << "seed " << seed;
     ASSERT_TRUE(s.propose("after"));
+    s.step(300);
     s.settle(2000);
     EXPECT_EQ(s.violations(), 0u) << "seed " << seed << ": " << s.first_violation();
     const auto& a = s.longest_applied();
