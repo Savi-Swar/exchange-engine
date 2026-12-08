@@ -1274,7 +1274,7 @@
    "path": "summary.cycles"
   },
   {
-   "context": "submitted 100 orders/s",
+   "context": "sent 100 calls/s",
    "number": "100",
    "file": "bench/results/zoneloss-kind-48079425233.json",
    "path": "client.rate"
@@ -1342,16 +1342,22 @@
    "path": "client.client_timeout_s"
   },
   {
-   "context": "only 4.0 to 11.4 ms",
-   "number": "4.0",
+   "context": "It made 1,271 calls in the window",
+   "number": "1,271",
    "file": "bench/results/zoneloss-kind-48079425233.json",
-   "path": "summary.client_gap_ms.min"
+   "path": "cycles.2.calls_while_zone_down.calls"
   },
   {
-   "context": "only 4.0 to 11.4 ms",
-   "number": "11.4",
+   "context": "against 1,816 to 2,048 in the others",
+   "number": "1,816",
    "file": "bench/results/zoneloss-kind-48079425233.json",
-   "path": "summary.client_gap_ms.max"
+   "path": "cycles.3.calls_while_zone_down.calls"
+  },
+  {
+   "context": "against 1,816 to 2,048 in the others",
+   "number": "2,048",
+   "file": "bench/results/zoneloss-kind-48079425233.json",
+   "path": "cycles.1.calls_while_zone_down.calls"
   },
   {
    "context": "a commit index of 0 and no leader",
@@ -1865,6 +1871,16 @@
    "context": "of every pod kill under 5 s",
    "number": "5",
    "reason": "roadmap target for pod-kill recovery, not a measurement"
+  },
+  {
+   "context": "deleted the leader 5.6 to 5.9 s",
+   "number": "5.6",
+   "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s"
+  },
+  {
+   "context": "deleted the leader 5.6 to 5.9 s",
+   "number": "5.9",
+   "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s"
   }
  ],
  "site_literal": [

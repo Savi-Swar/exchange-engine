@@ -21,6 +21,10 @@ def test_gap_ignores_calls_in_flight_at_the_delete():
     assert gap_after(starts, ends, oks, 10.0) == 1300.0
 
 
+def test_gap_is_to_the_first_success_after_the_delete_not_the_last():
+    assert gap_after([10.1, 10.5], [10.4, 10.9], [True, True], 10.0) == 400.0
+
+
 def test_gap_none_when_nothing_succeeds_after():
     assert gap_after([1.0, 2.0], [1.5, 2.5], [True, False], 1.2) is None
 
@@ -36,6 +40,11 @@ def test_silence_span_says_where():
     s = silence_span(ends, [True] * 4, 10.0, 14.0)
     assert s == {"ms": 3000.0, "from_s": 0.2, "to_s": 3.2}
     assert silence_span(ends, [True] * 4, 5.0, 5.0) is None
+
+
+def test_longest_silence_ignores_successes_outside_the_window():
+    # 5.0 is before the window and 20.0 after it: only 11.0 breaks the silence
+    assert longest_silence([5.0, 11.0, 20.0], [True, True, True], 10.0, 15.0) == 4000.0
 
 
 def test_window_counts():
