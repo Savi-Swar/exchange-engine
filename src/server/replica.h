@@ -52,6 +52,7 @@
 #include "raft/host_clock.h"
 #include "raft/raft.h"
 #include "raft/raft_log.h"
+#include "server/channel_args.h"
 
 namespace exchange {
 
@@ -91,10 +92,7 @@ class RaftHost {
         stubs_.push_back(nullptr);
         continue;
       }
-      grpc::ChannelArguments ca;
-      ca.SetInt(GRPC_ARG_KEEPALIVE_TIME_MS, 1000);
-      ca.SetInt(GRPC_ARG_INITIAL_RECONNECT_BACKOFF_MS, 50);
-      ca.SetInt(GRPC_ARG_MAX_RECONNECT_BACKOFF_MS, 200);
+      grpc::ChannelArguments ca = net::peer_channel_args();  // channel_args.h: why each value
       ca.SetMaxSendMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
       stubs_.push_back(xv1::Raft::NewStub(
           grpc::CreateCustomChannel(cfg_.replicas[i], grpc::InsecureChannelCredentials(), ca)));
