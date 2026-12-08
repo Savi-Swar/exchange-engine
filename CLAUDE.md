@@ -47,6 +47,8 @@ cd tools && uv run pytest -q tests/test_cpp_fix_bots.py   # compiled FIX bots re
 # simulated competition: one process per bot over gRPC + FIX + websocket, adversarial clients,
 # replay + per-bot reconciliation; the full week runs on Actions only (one job per day), never locally
 cd sdk/python && uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --target 20000 --out /tmp/cw.json
+#   --think-ms mm=100,noise=100,vanish=100,fix=150,flood=200 --flood-burst 5: per-kind think times (each group
+#   member's "tick_ms"; kinds without one use --tick-ms), recorded in config.think_ms; the workflow's defaults
 cd sdk/python && uv run compete-merge --days 7 --target 100000000 --out week.json day-*.json
 gh workflow run compete-week -f days=7     # or label a PR `compete-week`; artifacts: day-N, compete-week
 # every local build/test goes through the gate: refuses under another session's HARD lock or at 1-min load >= 6

@@ -30,7 +30,8 @@ pytestmark = pytest.mark.skipif(
     reason="gRPC build with sdk_bot_host not found (cmake -DEXCHANGE_BUILD_GRPC=ON)",
 )
 
-TRADERS = [1101, 1102, 1103]
+TRADERS = [1101, 1102, 1103, 1104]
+SLOW, SLOW_TICK_MS = 1104, 300  # its own think time (group "tick_ms") against the host's 20 ms
 BADFIX = 1110
 
 
@@ -61,6 +62,7 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
     out = tmp_path / "host"
     out.mkdir()
     group = [{"kind": "fix", "account": a, "seed": a} for a in TRADERS]
+    group[TRADERS.index(SLOW)]["tick_ms"] = SLOW_TICK_MS
     group.append({"kind": "badfix", "account": BADFIX, "seed": 1})
     try:
         wait_port(gp)
@@ -112,6 +114,11 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
         assert row["throttled"] == 0 and row["open_orders"] == 0, row  # all cancelled at the close
         assert t["inflight_at_end"] == 0, t  # every request answered before logout
         rows[a] = {"accepted": row["accepted"], "fills": row["fills"]}
+    # A member's own think time wins over the host's --tick-ms: at most an order and a
+    # cancel per tick over 6 s.
+    sent = {a: res[a]["row"]["sent"] for a in TRADERS}
+    assert sent[SLOW] <= 2 * (6000 // SLOW_TICK_MS) + 2, sent
+    assert min(v for a, v in sent.items() if a != SLOW) > 2 * sent[SLOW], sent
     assert sum(r["fills"] for r in rows.values()) > 0, rows  # the traders crossed each other
     assert all(r["accepted"] > 0 for r in rows.values()), rows
 

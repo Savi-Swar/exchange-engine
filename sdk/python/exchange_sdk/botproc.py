@@ -127,8 +127,10 @@ def run_grpc(a) -> dict:
     runner = BotRunner(
         a.targets.split(","), a.symbols, rate_limit=a.rate_limit, md_ws=md_ws, id_base=a.day << 40
     )
-    if a.tick_ms and a.kind != "flood":
+    if a.tick_ms:
         bot.tick_ms = a.tick_ms
+    if a.kind == "flood" and a.flood_burst:
+        bot.burst = a.flood_burst
     runner.add(bot)
     _stop_hooks.append(runner.stop)
     seconds = a.seconds
@@ -161,8 +163,9 @@ def run_host(a) -> dict[int, dict]:
         if g["kind"] not in HOSTABLE:
             raise ValueError(f"{g['kind']} cannot be hosted")
         bot = make_bot(g["kind"], g["account"], a.symbols, g["seed"])
-        if a.tick_ms:
-            bot.tick_ms = a.tick_ms
+        tick = g.get("tick_ms") or a.tick_ms  # the member's own think time, else the host's
+        if tick:
+            bot.tick_ms = tick
         runner.add(bot)
     _stop_hooks.append(runner.stop)
     res = runner.run(a.seconds)
@@ -525,7 +528,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--kind", choices=KINDS, required=True)
     ap.add_argument("--account", type=int, default=0)
-    ap.add_argument("--group", default="", help="host: JSON list of {kind, account, seed}")
+    ap.add_argument(
+        "--group", default="", help="host: JSON list of {kind, account, seed[, tick_ms]}"
+    )
     ap.add_argument("--targets", default="")
     ap.add_argument("--symbols", type=int, default=8)
     ap.add_argument("--seconds", type=float, default=30)
@@ -535,7 +540,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--md", choices=("grpc", "ws"), default="grpc")
     ap.add_argument("--ws", default="", help="ws://host:port/ of md_ws_gateway")
     ap.add_argument("--fix", default="", help="host:port of fix_gateway")
-    ap.add_argument("--tick-ms", type=int, default=0, help="override the bot's tick (not flood)")
+    ap.add_argument("--tick-ms", type=int, default=0, help="override the bot's tick (think time)")
+    ap.add_argument(
+        "--flood-burst", type=int, default=0, help="flood: orders per tick (0 = Flooder's 200)"
+    )
     ap.add_argument(
         "--vanish-after", type=float, default=0, help="vanish: expected day length, seconds"
     )
