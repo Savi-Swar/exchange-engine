@@ -13,6 +13,10 @@ Three halves:
 - ``catchup`` also runs in that pod, right after a replacement turns Ready: it
   samples the leader's commit_index, then polls the replacement's Info every
   0.25 s until the replacement names a leader and has committed that far.
+- ``watch`` also runs in that pod, from just before each delete: it asks all three
+  replicas for Info every 50 ms (in parallel) and prints every sample, so the
+  election is timed from the survivors' own view (term change, a leader both
+  survivors name), not from the client.
 - ``run`` runs on the host next to kubectl. Per cycle it finds the leader, then
   does the k8s/README zone-loss step on the leader's zone: cordon its node and
   delete its replica. It samples the replacement pod (it must stay Pending: the
@@ -47,6 +51,7 @@ CATCH_UP_BOUND_S = 90.0
 ERROR_CAP = 50_000  # failed attempts the client keeps
 CYCLE_ERRORS_KEPT = 200  # failed attempts kept per cycle in the result
 LOG_LINES_KEPT = 60  # replica log lines about the victim kept per pod and cycle
+WATCH_INTERVAL_S = 0.05  # Info watch around each delete (watch_main's default)
 
 
 # -- analysis (pure; unit-tested) ---------------------------------------------
@@ -117,6 +122,47 @@ def dns_timeline(lines: list[str], t_ref: float, new_ip: str | None, old_ip: str
         "first_new_ip_s": first_new,
         "old_ip_samples": sum(1 for _t, ip in samples if old_ip and ip == old_ip),
         "no_answer_samples": sum(1 for _t, ip in samples if ip is None),
+    }
+
+
+def election_from_watch(
+    samples: list, t_ref: float, victim: int, term_before: int, addrs: list[str] = REPLICAS
+) -> dict:
+    """From the 50 ms Info samples ([wall time, [[role, term, leader, commit] or None] x3]):
+    when a survivor first reported itself leader in a newer term, when both survivors
+    first named that leader, and each replica's changes of (answering, role, term, leader),
+    all in seconds after t_ref."""
+    survivors = [i for i in range(len(addrs)) if i != victim]
+    leader_at = leader_idx = known_at = None
+    trans: dict[str, list] = {f"shard0-{i}": [] for i in range(len(addrs))}
+    last: dict[int, object] = {}
+    for t, row in samples:
+        rel = round(t - t_ref, 3)
+        for i, x in enumerate(row):
+            key = None if x is None else (x[0], x[1], x[2])
+            if i not in last or last[i] != key:
+                last[i] = key
+                if len(trans[f"shard0-{i}"]) < 50:
+                    trans[f"shard0-{i}"].append([rel, *(x[:3] if x else [None, None, None])])
+        if leader_at is None:
+            for i in survivors:
+                x = row[i]
+                if x and x[0] == "leader" and x[1] > term_before:
+                    leader_at, leader_idx = rel, i
+                    break
+        if leader_idx is not None and known_at is None:
+            if all(row[i] and row[i][2] == addrs[leader_idx] for i in survivors):
+                known_at = rel
+    gaps = [b[0] - a[0] for a, b in zip(samples, samples[1:], strict=False)]
+    return {
+        "samples": len(samples),
+        "median_interval_ms": round(statistics.median(gaps) * 1000, 1) if gaps else None,
+        "first_sample_s": round(samples[0][0] - t_ref, 3) if samples else None,
+        "last_sample_s": round(samples[-1][0] - t_ref, 3) if samples else None,
+        "new_leader": f"shard0-{leader_idx}" if leader_idx is not None else None,
+        "leader_after_s": leader_at,
+        "both_survivors_name_it_after_s": known_at,
+        "transitions": trans,
     }
 
 
@@ -263,6 +309,33 @@ def catchup_main(a: argparse.Namespace) -> int:
     return 0
 
 
+def watch_main(a: argparse.Namespace) -> int:
+    """Info from all three replicas every `interval` s, in parallel, for `seconds` s."""
+    from exchange_sdk.pb import exchange_pb2 as pb
+
+    stubs = _stubs()
+    req = pb.InfoRequest()
+    samples = []
+    print("WATCHING", flush=True)
+    end = time.time() + a.seconds
+    while time.time() < end:
+        t = time.time()
+        futs = [s.Info.future(req, timeout=a.interval) for s in stubs]
+        row: list = []
+        for f in futs:
+            try:
+                r = f.result()
+                row.append([r.role, r.term, r.leader, r.commit_index])
+            except Exception:  # noqa: BLE001 - no answer within the interval
+                row.append(None)
+        samples.append([round(t, 3), row])
+        rest = a.interval - (time.time() - t)
+        if rest > 0:
+            time.sleep(rest)
+    print(json.dumps(samples), flush=True)
+    return 0
+
+
 # -- host side (kubectl) ------------------------------------------------------
 def kubectl(*args: str, check: bool = True, timeout: float = 120) -> str:
     r = subprocess.run(["kubectl", *args], capture_output=True, text=True, timeout=timeout)
@@ -332,6 +405,33 @@ def wait_ready(name: str, old_uid: str | None, timeout: float) -> float | None:
     return None
 
 
+def _pod_python(client_pod: str, *args: str) -> subprocess.Popen:
+    return subprocess.Popen(
+        ["kubectl", "exec", client_pod, "--", "python", "-m", "exchange_sdk.zoneloss", *args],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+
+
+def start_client(client_pod: str, rate: float, seconds: float) -> subprocess.Popen:
+    return _pod_python(client_pod, "client", "--rate", str(rate), "--seconds", str(seconds))
+
+
+def start_watch(client_pod: str, seconds: float) -> subprocess.Popen:
+    return _pod_python(client_pod, "watch", "--seconds", str(seconds))
+
+
+def finish(proc, timeout: float = 30) -> str:
+    """Stop a probe and return everything it printed."""
+    proc.terminate()
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, _ = proc.communicate()
+    return out or ""
+
+
 def start_dns_probe(survivor: str, name: str, seconds: int) -> subprocess.Popen:
     """Resolve `name` from `survivor` once a second (libc -> CoreDNS), bounded."""
     script = (
@@ -381,10 +481,18 @@ def cycle(k: int, a: argparse.Namespace, zones: dict[str, str], logs_dir: Path |
         "zone": zones.get(node, ""),
         "old_ip": st["ip"],
     }
+    watch = start_watch(client_pod, a.watch_seconds)
+    assert watch.stdout is not None
+    if watch.stdout.readline().strip() != "WATCHING":
+        raise RuntimeError(f"cycle {k}: Info watch did not start")
     rec["t_cordon"] = time.time()
     kubectl("cordon", node)
+    # t_delete is stamped before kubectl runs (kept as in the first runs); a call
+    # started between the two can still reach the old leader, so failover-like
+    # numbers count from t_delete_returned or from the survivors' own view (election)
     rec["t_delete"] = time.time()
     kubectl("delete", "pod", victim, "--wait=false")
+    rec["t_delete_returned"] = time.time()
     samples = []
     survivors_info: list = []
     t_end = time.monotonic() + hold
@@ -398,6 +506,16 @@ def cycle(k: int, a: argparse.Namespace, zones: dict[str, str], logs_dir: Path |
             rec["leader_during"] = new_leader
             rec["infos_during"] = survivors_info
         time.sleep(0.5)
+    try:
+        out, _ = watch.communicate(timeout=a.watch_seconds + 30)
+    except subprocess.TimeoutExpired:
+        watch.kill()
+        out, _ = watch.communicate()
+    lines = [ln for ln in (out or "").splitlines() if ln.startswith("[")]
+    wsamples = json.loads(lines[-1]) if lines else []
+    rec["election"] = election_from_watch(
+        wsamples, rec["t_delete_returned"], leader, rec["term_before"]
+    )
     replaced = [s for s in samples if s.get("uid") and s["uid"] != old_uid]
     rec["replacement_created"] = bool(replaced)
     rec["replacement_created_after_s"] = replaced[0]["t"] if replaced else None
@@ -443,12 +561,7 @@ def cycle(k: int, a: argparse.Namespace, zones: dict[str, str], logs_dir: Path |
         "named_leader_after_ready_s": rel(cu["t_first_named_leader"]),
     }
     rec["caught_up_after_ready_s"] = rel(cu["t_caught_up"])
-    probe.terminate()
-    try:
-        out, _ = probe.communicate(timeout=10)
-    except subprocess.TimeoutExpired:
-        probe.kill()
-        out, _ = probe.communicate()
+    out = finish(probe, timeout=10)
     rec["dns"] = dns_timeline(out.splitlines(), t_ready, rec["new_ip"], rec["old_ip"])
     # the replicas' log lines about the victim (its name, old and new IP) since the delete
     rec["replica_logs"] = replica_logs(
@@ -519,13 +632,14 @@ def run_main(a: argparse.Namespace) -> int:
         ),
         "replica_env": a.replica_env,
     }
-    cmd = ["kubectl", "exec", a.client_pod, "--", "python", "-m", "exchange_sdk.zoneloss"]
-    kubectl("exec", a.client_pod, "--", "rm", "-f", STOP_FILE)
-    cl = subprocess.Popen(
-        [*cmd, "client", "--rate", str(a.rate), "--seconds", str(a.max_seconds)],
-        stdout=subprocess.PIPE,
-        text=True,
+    out["settle_s"] = a.settle
+    out["client_loop"] = (
+        "closed loop (chaos.Submitter): one call at a time, the next after the last returns, "
+        "no catching up; a failed-call count is not a per-request failure rate, read it "
+        "with the calls made in the same window"
     )
+    kubectl("exec", a.client_pod, "--", "rm", "-f", STOP_FILE)
+    cl = start_client(a.client_pod, a.rate, a.max_seconds)
     assert cl.stdout is not None
     line = cl.stdout.readline().strip()
     if line != "READY":
@@ -549,7 +663,8 @@ def run_main(a: argparse.Namespace) -> int:
     s, e, ok = res.pop("starts"), res.pop("ends"), [bool(x) for x in res.pop("oks")]
     errors = res.pop("errors")
     for c in cycles:
-        c["client_gap_ms"] = gap_after(s, e, ok, c["t_delete"])
+        c["client_gap_ms"] = gap_after(s, e, ok, c["t_delete"])  # stamped before the delete
+        c["client_gap_after_delete_returned_ms"] = gap_after(s, e, ok, c["t_delete_returned"])
         c["longest_silence_ms"] = longest_silence(e, ok, c["t_delete"], c["t_uncordon"])
         c["longest_silence"] = silence_span(e, ok, c["t_delete"], c["t_uncordon"])
         c["calls_while_zone_down"] = window_counts(s, e, ok, c["t_delete"], c["t_uncordon"])
@@ -567,6 +682,13 @@ def run_main(a: argparse.Namespace) -> int:
     out["summary"] = {
         "client_gap_ms": summary([c["client_gap_ms"] for c in cycles]),
         "longest_silence_ms": summary([c["longest_silence_ms"] for c in cycles]),
+        "client_gap_after_delete_returned_ms": summary(
+            [c["client_gap_after_delete_returned_ms"] for c in cycles]
+        ),
+        "election_leader_after_s": summary([c["election"]["leader_after_s"] for c in cycles]),
+        "election_both_survivors_after_s": summary(
+            [c["election"]["both_survivors_name_it_after_s"] for c in cycles]
+        ),
         "ready_after_uncordon_s": summary([c["ready_after_uncordon_s"] for c in cycles]),
         "caught_up_after_ready_s": summary([c["caught_up_after_ready_s"] for c in cycles]),
         "dns_new_ip_after_ready_s": summary([c["dns"]["first_new_ip_s"] for c in cycles]),
@@ -574,8 +696,18 @@ def run_main(a: argparse.Namespace) -> int:
         "survivors_had_leader": sum(c["survivors_have_leader"] for c in cycles),
         "cycles": len(cycles),
     }
+    never = [c["cycle"] for c in cycles if c["caught_up_after_ready_s"] is None]
+    out["converged"] = not never and out["final_replicas_agree"]
     Path(a.out).write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out["summary"], indent=1))
+    if not out["converged"]:
+        # a replica that never catches up within the bound is a defect, not a missed target
+        print(
+            f"NOT CONVERGED: cycles {never} never caught up within {CATCH_UP_BOUND_S} s; "
+            f"final check agreed: {out['final_replicas_agree']}",
+            file=sys.stderr,
+        )
+        return 3
     return 0
 
 
@@ -589,6 +721,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--seconds", type=float, default=3600.0)
     c.add_argument("--ready-timeout", type=float, default=120.0)
     sp.add_parser("info")
+    w = sp.add_parser("watch")
+    w.add_argument("--seconds", type=float, default=15.0)
+    w.add_argument("--interval", type=float, default=WATCH_INTERVAL_S)
     cu = sp.add_parser("catchup")
     cu.add_argument("--victim", type=int, required=True)
     cu.add_argument("--bound", type=float, default=CATCH_UP_BOUND_S)
@@ -597,7 +732,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--cycles", type=int, default=10)
     r.add_argument("--hold", type=float, default=20.0, help="seconds the zone stays down")
     r.add_argument("--baseline", type=float, default=5.0)
-    r.add_argument("--settle", type=float, default=5.0)
+    r.add_argument("--settle", type=float, default=5.0, help="seconds between cycles")
+    r.add_argument("--watch-seconds", type=float, default=15.0, help="50 ms Info watch per cycle")
     r.add_argument("--rate", type=float, default=100.0)
     r.add_argument("--max-seconds", type=float, default=3600.0)
     r.add_argument("--client-pod", default="zclient")
@@ -605,7 +741,13 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--replica-env", default="", help="recorded as given: env set on the replicas")
     r.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    fns = {"client": client_main, "info": info_main, "catchup": catchup_main, "run": run_main}
+    fns = {
+        "client": client_main,
+        "info": info_main,
+        "watch": watch_main,
+        "catchup": catchup_main,
+        "run": run_main,
+    }
     return fns[a.cmd](a)
 
 

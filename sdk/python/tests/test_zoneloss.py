@@ -125,3 +125,22 @@ def test_summary():
     want = {"n": 3, "missing": 1, "median": 2.0, "max": 3.0, "min": 1.0}
     assert summary([None, 3.0, 1.0, 2.0]) == want
     assert summary([None]) == {"n": 0, "missing": 1}
+
+
+def test_election_from_watch_needs_a_newer_term_and_both_survivors():
+    from exchange_sdk.zoneloss import REPLICAS, election_from_watch
+
+    old, new = REPLICAS[0], REPLICAS[1]
+    rows = [
+        # victim 0 gone; replica 1 still says leader in the OLD term (stale): not an election
+        [100.00, [None, ["leader", 5, old, 9], ["follower", 5, old, 9]]],
+        [100.05, [None, ["candidate", 6, "", 9], ["follower", 5, old, 9]]],
+        [100.10, [None, ["leader", 6, new, 9], ["follower", 5, old, 9]]],  # elected
+        [100.15, [None, ["leader", 6, new, 10], ["follower", 6, new, 10]]],  # both name it
+    ]
+    e = election_from_watch(rows, 100.0, victim=0, term_before=5)
+    assert e["new_leader"] == "shard0-1"
+    assert e["leader_after_s"] == 0.1
+    assert e["both_survivors_name_it_after_s"] == 0.15
+    assert e["samples"] == 4 and e["median_interval_ms"] == 50.0
+    assert [x[1] for x in e["transitions"]["shard0-1"]] == ["leader", "candidate", "leader"]
