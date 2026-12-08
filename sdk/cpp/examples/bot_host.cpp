@@ -44,8 +44,10 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <csignal>
 #include <cstdio>
@@ -87,6 +89,7 @@ struct Args {
   uint64_t day = 0;
   int rate_limit = 200;
   int tick_ms = 0;
+  double badfix_delay_s = 0;  // badfix members wait this long (or the day) before their cases
   std::string md = "grpc";
   std::string ws;
   std::string fix;  // host:port of fix_gateway, for fix and badfix members
@@ -97,7 +100,7 @@ struct Args {
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: sdk_bot_host --targets h:p[,h:p...] --group JSON --out DIR [--symbols N] [--seconds S] "
-               "[--day D] [--rate-limit R] [--tick-ms T] [--md grpc|ws] [--ws ws://host:port/] [--fix host:port]\n");
+               "[--day D] [--rate-limit R] [--tick-ms T] [--badfix-delay-s S] [--md grpc|ws] [--ws ws://host:port/] [--fix host:port]\n");
   std::exit(2);
 }
 
@@ -133,6 +136,8 @@ Args parse(int argc, char** argv) {
       a.rate_limit = std::atoi(next().c_str());
     else if (k == "--tick-ms")
       a.tick_ms = std::atoi(next().c_str());
+    else if (k == "--badfix-delay-s")
+      a.badfix_delay_s = std::atof(next().c_str());
     else if (k == "--md")
       a.md = next();
     else if (k == "--ws")
@@ -148,6 +153,7 @@ Args parse(int argc, char** argv) {
   }
   if (a.targets.empty() || a.group.empty() || a.out.empty() || a.symbols == 0) usage();
   if (a.md != "grpc" && a.md != "ws") usage();
+  if (!(a.badfix_delay_s >= 0) || std::isinf(a.badfix_delay_s)) usage();  // nan fails the first test
   if (a.md == "ws" && a.ws.empty()) usage();
   for (const auto& t : a.targets)
     if (t.find('|') != std::string::npos) {
@@ -238,6 +244,8 @@ class HostCtx final : public OrderCtx {
   }
 
   L2Book book(SymbolId s) override { return v_.book(s); }
+
+  uint64_t ticks = 0;  // on_tick calls so far (bot_thread only; read after it is joined)
 
  private:
   static std::string code_name(grpc::StatusCode c) {
@@ -595,6 +603,7 @@ void bot_thread(Bot& bot, HostCtx& ctx, std::atomic<bool>& stop) {
   while (!stop) {
     ctx.now = now_s();
     ctx.state.expire_pending(ctx.now, OrderCtx::kPendingExpiryS);
+    ++ctx.ticks;
     try {
       bot.on_tick(ctx);
     } catch (const std::exception& ex) {
@@ -660,7 +669,9 @@ std::string run_fix_trader(const Member& m, const Args& a, Venue& v, const std::
   const auto period = std::chrono::duration<double>(tick_ms / 1000.0);
   const auto end = Clock::now() + std::chrono::duration<double>(a.seconds);
   auto nxt = Clock::now();
+  uint64_t ticks = 0;
   while (Clock::now() < end && !stop) {
+    ++ticks;
     for (const auto& o : t.tick([&](SymbolId s) { return v.book(s); })) send_fix(c, o);
     nxt += std::chrono::duration_cast<Clock::duration>(period);
     double left = 0;
@@ -683,11 +694,27 @@ std::string run_fix_trader(const Member& m, const Args& a, Venue& v, const std::
   c.close();
   return "{\"front\":\"fix\",\"md\":\"ws\",\"row\":" + t.row_json() +
          ",\"md_updates\":" + std::to_string(ws_frames.load()) + ",\"md_dropped\":" + (v.md_dropped ? "true" : "false") +
-         ",\"inflight_at_end\":" + std::to_string(t.inflight_count());
+         ",\"inflight_at_end\":" + std::to_string(t.inflight_count()) + ",\"ticks\":" + std::to_string(ticks) +
+         ",\"tick_ms\":" + std::to_string(tick_ms);
 }
 
+std::string fmt1(double x);
+
+// The health check's answer deadline, and how long it waits to time a late answer.
+// The deadline is compared in whole milliseconds, the number the report carries
+// (botproc.py does the same).
+constexpr long kHealthDeadlineMs = 1500;
+constexpr double kHealthWaitS = 10.0;
+
 // Malformed FIX, each case on its own connection; the outcome is what the gateway did.
-std::string run_badfix(const Member& m, const Args& a) {
+// The cases start after --badfix-delay-s (at most the day); cases_at_s and health_ms
+// say when they ran and how long the clean session's order took to be answered.
+std::string run_badfix(const Member& m, const Args& a, const std::atomic<bool>& stop) {
+  const auto t0 = Clock::now();
+  const auto since = [](Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); };
+  const double delay = std::min(std::max(a.badfix_delay_s, 0.0), a.seconds);
+  while (since(t0) < delay && !stop) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  const double cases_at = since(t0);
   const auto [host, port] = host_port(a.fix);
   const std::string comp = "A" + std::to_string(m.account);
   std::vector<std::pair<std::string, std::string>> cases;
@@ -779,13 +806,17 @@ std::string run_badfix(const Member& m, const Args& a) {
   // The gateway still serves a clean session afterwards.
   std::this_thread::sleep_for(std::chrono::duration<double>(std::min(1.0, a.seconds)));
   bool healthy = false;
+  long health_ms = -1;  // order sent to its execution report; -1 = none within kHealthWaitS
   {
     fixc::FixClient c(comp);
     c.connect(host, port, 3.0);
     try {
       c.logon(true);
+      const auto sent = Clock::now();
       c.new_order("ok1", "SYM0", '1', 1, 1, '3');
-      healthy = outcome(c, 1.5) == "exec_report";
+      const bool answered = outcome(c, kHealthWaitS) == "exec_report";
+      if (answered) health_ms = std::lround(since(sent) * 1000);
+      healthy = answered && health_ms <= kHealthDeadlineMs;
       c.logout();
     } catch (const fixc::FixTimeout&) {
       healthy = false;
@@ -797,6 +828,8 @@ std::string run_badfix(const Member& m, const Args& a) {
   for (const auto& [k, val] : cases) cj += (cj.size() > 1 ? ",\"" : "\"") + k + "\":\"" + json_escape(val) + "\"";
   cj += "}";
   return "{\"front\":\"fix\",\"md\":null,\"cases\":" + cj + ",\"healthy_after\":" + (healthy ? "true" : "false") +
+         ",\"badfix_delay_s\":" + fmt1(delay) + ",\"cases_at_s\":" + fmt1(cases_at) +
+         ",\"health_ms\":" + (health_ms < 0 ? std::string("null") : std::to_string(health_ms)) +
          ",\"row\":null";
 }
 
@@ -804,7 +837,7 @@ std::string run_badfix(const Member& m, const Args& a) {
 void fix_member_thread(const Member& m, const Args& a, Venue& v, const std::atomic<bool>& stop,
                        const std::atomic<uint64_t>& ws_frames, std::string& out) {
   try {
-    out = (m.kind == "fix" ? run_fix_trader(m, a, v, stop, ws_frames) : run_badfix(m, a)) + ",\"error\":null";
+    out = (m.kind == "fix" ? run_fix_trader(m, a, v, stop, ws_frames) : run_badfix(m, a, stop)) + ",\"error\":null";
   } catch (const fixc::FixTimeout& ex) {
     out = "{\"row\":null,\"error\":\"" + json_escape(std::string("FixTimeout('") + ex.what() + "')") + "\"";
   } catch (const fixc::FixClosed& ex) {
@@ -979,6 +1012,7 @@ int main(int argc, char** argv) {
                               "\",\"pnl\":" + fmt2(c.state.pnl(marks)) + ",\"position\":" + pos +
                               ",\"fills\":" + std::to_string(k.fills) + ",\"volume\":" + std::to_string(k.volume) +
                               ",\"sent\":" + std::to_string(k.sent) + ",\"rejects\":" + std::to_string(k.rejects) +
+                              ",\"ticks\":" + std::to_string(c.ticks) + ",\"tick_ms\":" + std::to_string(bots[i]->tick_ms) +
                               ",\"accepted\":" + std::to_string(k.accepted) + ",\"pending_unresolved\":" +
                               std::to_string(k.unresolved + c.state.pending_count()) +
                               ",\"open_orders\":" + std::to_string(c.state.open_count()) + ",\"log\":" + logs + "}";
