@@ -80,3 +80,14 @@ def test_a_job_that_missed_its_message_target_is_not_an_incident_but_the_week_ta
 def test_missing_days_are_reported():
     w = merge([job(0, 10, [row(1, 1)]), job(2, 10, [row(1, 1)])], target=1, days=3)
     assert w["missing_days"] == [1] and not w["incident_free"]
+
+
+def test_the_week_reports_the_old_double_counting_beside_the_corrected_count():
+    j = job(0, 10, [row(1, 1)], incidents=["badfix 7 raised FixTimeout()"])
+    j["counted_twice_before"] = ["FIX gateway did not serve a clean session after malformed ones"]
+    w = merge([j, job(1, 10, [row(1, 1)])], target=1)
+    assert w["incidents"] == ["day 0: badfix 7 raised FixTimeout()"]
+    assert w["counted_twice_before"] == [
+        "day 0: FIX gateway did not serve a clean session after malformed ones"
+    ]
+    assert w["incidents_old_counting"] == 2 and not w["incident_free"]

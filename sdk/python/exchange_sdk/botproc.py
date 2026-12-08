@@ -266,6 +266,15 @@ class FixTrader:
         except FixTimeout:
             pass
 
+    def _logout_and_count(self) -> None:
+        """Log out, then count what arrived before the Logout reply: the client parks
+        every other message in `inbox` while it waits for it, and those reports were
+        never counted when the drain above gave up at its limit."""
+        self.c.logout()
+        for m in self.c.inbox:
+            self._handle(m)
+        self.c.inbox.clear()
+
     def _drain_until_settled(self, limit: float) -> None:
         """Read until nothing is in flight or resting, or `limit` seconds pass."""
         from exchange_sdk.fix import FixTimeout
@@ -342,7 +351,7 @@ class FixTrader:
         # seconds late, so a quiet second alone ended sessions with reports still queued.
         self._drain_until_settled(FIX_DRAIN_S)
         self._drain(1.0)
-        self.c.logout()
+        self._logout_and_count()
         self.c.close()
         stop.set()
         return {

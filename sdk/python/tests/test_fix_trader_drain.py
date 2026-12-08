@@ -66,3 +66,21 @@ def test_returns_at_once_when_nothing_is_pending():
     t.inflight, t.open = set(), {}
     t._drain_until_settled(botproc.FIX_DRAIN_S)
     assert t.c.waits == []
+
+
+class LogoutLate:
+    """A gateway whose last reports arrive while the client waits for the Logout reply."""
+
+    def __init__(self, late: list[dict[int, bytes]]) -> None:
+        self.late, self.inbox = late, []
+
+    def logout(self):
+        self.inbox.extend(self.late)  # what FixClient.expect("5") parks on the way
+        return {35: b"5"}
+
+
+def test_reports_parked_while_logging_out_are_counted():
+    t = trader([], lag=0)
+    t.c = LogoutLate([dict(r) for r in REPORTS])
+    t._logout_and_count()
+    assert (t.accepted, t.inflight, t.open, t.c.inbox) == (1, set(), {}, [])
