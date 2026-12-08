@@ -5721,6 +5721,52 @@
    "number": "100,000",
    "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
    "path": "summary.12.rate"
+  },
+  {
+   "context": "At 1,000,000 orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and 302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs)",
+   "number": "1,000,000",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.26.rate"
+  },
+  {
+   "context": "At 1,000,000 orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and 302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs)",
+   "number": "4",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.34.producers"
+  },
+  {
+   "context": "At 1,000,000 orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and 302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs)",
+   "number": "8",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.35.producers"
+  },
+  {
+   "context": "At 1,000,000 orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and 302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs)",
+   "number": "109",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.34.response_ns.p99.median",
+   "scale": 1e-06
+  },
+  {
+   "context": "At 1,000,000 orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and 302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs)",
+   "number": "302",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.35.response_ns.p99.median",
+   "scale": 1e-06
+  },
+  {
+   "context": "At 1,000,000 orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and 302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs)",
+   "number": "38.9",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.26.response_ns.p99.median",
+   "scale": 0.001
+  },
+  {
+   "context": "At 1,000,000 orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and 302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs)",
+   "number": "102",
+   "file": "bench/results/handoff-20261208T173550Z-48118228291.json",
+   "path": "summary.27.response_ns.p99.median",
+   "scale": 0.001
   }
  ],
  "literal": [
@@ -6298,6 +6344,11 @@
    "context": "on Apple Silicon (128-byte lines)",
    "number": "128",
    "reason": "Apple Silicon's cache line size in bytes, a hardware fact"
+  },
+  {
+   "context": "likely because five or more busy threads share 4 vCPUs",
+   "number": "4",
+   "reason": "the runner's vCPU count (machine.cores in the results file)"
   }
  ],
  "site_literal": [

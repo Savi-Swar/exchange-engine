@@ -307,10 +307,13 @@ What it shows:
 So the ring is not worth building into the server now. At a rate gRPC can feed,
 the mutex handoff costs single-digit microseconds at p99, against the 442 µs
 gRPC p99 of the echo server at 50,000 msgs/s offered in the section above. The
-ring wins where producers contend for the engine: in the closed loop its RTT p99
-is 2.4 to 3.2 µs at 2 to 8 producers against the mutex's 9.7 to 36.9 µs, and at
-1,000,000 orders/s with 2 producers its response p99 is 11.3 µs against the
-mutex's 16.4 µs. Those loads are far beyond what the gRPC front end delivers to
+ring wins in two places: in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to
+8 producers against the mutex's 9.7 to 36.9 µs, and at 1,000,000 orders/s with 2
+producers its response p99 is 11.3 µs against the mutex's 16.4 µs. At 1,000,000
+orders/s with 4 and 8 producers it falls behind instead (response p99 109 ms and
+302 ms with spin then yield, against the mutex's 38.9 µs and 102 µs), likely
+because five or more busy threads share 4 vCPUs; no cell isolates that cause.
+Those loads are far beyond what the gRPC front end delivers to
 one shard, and the ring keeps a core busy waiting (2.0 cores busy with one
 producer against 1.0 for the mutex).
 
