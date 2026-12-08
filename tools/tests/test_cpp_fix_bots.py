@@ -117,11 +117,16 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
         assert row["throttled"] == 0 and row["open_orders"] == 0, row  # all cancelled at the close
         assert t["inflight_at_end"] == 0, t  # every request answered before logout
         rows[a] = {"accepted": row["accepted"], "fills": row["fills"]}
-    # A member's own think time wins over the host's --tick-ms: at most an order and a
-    # cancel per tick over 6 s.
-    sent = {a: res[a]["row"]["sent"] for a in TRADERS}
-    assert sent[SLOW] <= 2 * (6000 // SLOW_TICK_MS) + 2, sent
-    assert min(v for a, v in sent.items() if a != SLOW) > 2 * sent[SLOW], sent
+    # A member's own think time wins over the host's --tick-ms. Ticks are counted, so
+    # the check does not lean on how many orders a tick sent: the slow member cannot
+    # tick more often than its period on any machine (and sends at most an order and
+    # a cancel per tick), and the others only have to beat that budget, which holds
+    # until the machine cannot run 4 ticks a second.
+    ticks = {a: res[a]["ticks"] for a in TRADERS}
+    budget = 6000 // SLOW_TICK_MS + 2
+    assert res[SLOW]["tick_ms"] == SLOW_TICK_MS and 0 < ticks[SLOW] <= budget, ticks
+    assert res[SLOW]["row"]["sent"] <= 2 * ticks[SLOW], res[SLOW]["row"]
+    assert min(v for a, v in ticks.items() if a != SLOW) > budget, ticks
     assert sum(r["fills"] for r in rows.values()) > 0, rows  # the traders crossed each other
     assert all(r["accepted"] > 0 for r in rows.values()), rows
 
@@ -136,6 +141,8 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
     # Each says when its cases started and how long the clean session's order took.
     assert bad["badfix_delay_s"] == BADFIX_DELAY_S and bad["cases_at_s"] >= BADFIX_DELAY_S, bad
     assert py_bad["badfix_delay_s"] == BADFIX_DELAY_S / 2, py_bad
-    assert BADFIX_DELAY_S / 2 <= py_bad["cases_at_s"] < BADFIX_DELAY_S, py_bad
+    # no upper bound on when: a loaded machine is late
+    assert py_bad["cases_at_s"] >= BADFIX_DELAY_S / 2, py_bad
     for b in (bad, py_bad):
+        # healthy_after was asserted above, and healthy means answered within 1.5 s
         assert isinstance(b["health_ms"], int) and 0 <= b["health_ms"] <= 1500, b

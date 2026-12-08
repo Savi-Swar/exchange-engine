@@ -668,7 +668,9 @@ std::string run_fix_trader(const Member& m, const Args& a, Venue& v, const std::
   const auto period = std::chrono::duration<double>(tick_ms / 1000.0);
   const auto end = Clock::now() + std::chrono::duration<double>(a.seconds);
   auto nxt = Clock::now();
+  uint64_t ticks = 0;
   while (Clock::now() < end && !stop) {
+    ++ticks;
     for (const auto& o : t.tick([&](SymbolId s) { return v.book(s); })) send_fix(c, o);
     nxt += std::chrono::duration_cast<Clock::duration>(period);
     double left = 0;
@@ -691,7 +693,8 @@ std::string run_fix_trader(const Member& m, const Args& a, Venue& v, const std::
   c.close();
   return "{\"front\":\"fix\",\"md\":\"ws\",\"row\":" + t.row_json() +
          ",\"md_updates\":" + std::to_string(ws_frames.load()) + ",\"md_dropped\":" + (v.md_dropped ? "true" : "false") +
-         ",\"inflight_at_end\":" + std::to_string(t.inflight_count());
+         ",\"inflight_at_end\":" + std::to_string(t.inflight_count()) + ",\"ticks\":" + std::to_string(ticks) +
+         ",\"tick_ms\":" + std::to_string(tick_ms);
 }
 
 std::string fmt1(double x);
