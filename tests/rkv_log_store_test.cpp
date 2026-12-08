@@ -48,8 +48,6 @@ void add(std::vector<raft::Entry>& log, raft::Term term, raft::Index first, raft
   for (auto& e : entries(term, first, last)) log.push_back(std::move(e));
 }
 
-rkv::Bytes bytes(const std::string& s) { return rkv::Bytes(s.begin(), s.end()); }
-
 raft::PersistentState load_fresh(const KvServer& s) {
   rkv::RkvLogStore st(options(s));
   return st.load();
@@ -192,8 +190,8 @@ TEST(RkvLogStore, EmptySnapshotImage) {
 }
 
 // Index of a log key in this store's namespace, or 0 for other keys.
-raft::Index log_index(const rkv::RkvLogStore& st, const rkv::Bytes& key) {
-  const std::string k = str(key), p = st.prefix() + "log/";
+raft::Index log_index(const rkv::RkvLogStore& st, const std::string& k) {
+  const std::string p = st.prefix() + "log/";
   if (k.rfind(p, 0) != 0) return 0;
   return std::stoull(k.substr(p.size()), nullptr, 16);
 }
@@ -212,7 +210,7 @@ TEST(RkvLogStore, ConflictDeletesTheStaleTailTopDownBeforeAnyPut) {
   std::deque<raft::Index> dels, puts;
   bool put_seen = false;
   for (std::size_t i = mark; i < ms.size(); ++i) {
-    const raft::Index idx = log_index(st, ms[i].key);
+    const raft::Index idx = log_index(st, str(ms[i].key));
     ASSERT_NE(idx, 0u);
     if (ms[i].put) {
       puts.push_back(idx);
@@ -239,7 +237,7 @@ TEST(RkvLogStore, CompactionDeletesCoveredEntriesAscendingAndPutsNothing) {
   std::deque<raft::Index> dels;
   for (std::size_t i = mark; i < ms.size(); ++i) {
     EXPECT_FALSE(ms[i].put);
-    dels.push_back(log_index(st, ms[i].key));
+    dels.push_back(log_index(st, str(ms[i].key)));
   }
   EXPECT_EQ(dels, (std::deque<raft::Index>{1, 2, 3, 4, 5}));
 }
@@ -400,33 +398,33 @@ TEST(RkvLogStoreDeathTest, DamageExitsWithCode3) {
   };
   damaged([](KvServer& s, rkv::RkvLogStore& st) {  // a gap
     auto kv = s.kv();
-    kv.erase(bytes(st.log_key(3)));
+    kv.erase(st.log_key(3));
     s.set_kv(kv);
   });
   damaged([](KvServer& s, rkv::RkvLogStore& st) {  // a missing chunk
     st.save_snapshot(2, 1, image(40));
     auto kv = s.kv();
     const std::string c = st.chunk_key(2, 1);
-    kv.erase(rkv::Bytes(c.begin(), c.end()));
+    kv.erase(c);
     s.set_kv(kv);
   });
   damaged([](KvServer& s, rkv::RkvLogStore& st) {  // a changed chunk byte
     st.save_snapshot(2, 1, image(40));
     auto kv = s.kv();
     const std::string c = st.chunk_key(2, 0);
-    kv[rkv::Bytes(c.begin(), c.end())][3] ^= 1;
+    kv[c][3] ^= 1;
     s.set_kv(kv);
   });
   damaged([](KvServer& s, rkv::RkvLogStore& st) {  // a log that starts after the snapshot
     st.save_snapshot(2, 1, image(10));
     auto kv = s.kv();
-    for (raft::Index i = 1; i <= 3; ++i) kv.erase(bytes(st.log_key(i)));
+    for (raft::Index i = 1; i <= 3; ++i) kv.erase(st.log_key(i));
     s.set_kv(kv);
   });
   damaged([](KvServer& s, rkv::RkvLogStore& st) {  // a malformed meta
     auto kv = s.kv();
     const std::string k = st.meta_key();
-    kv[rkv::Bytes(k.begin(), k.end())] = rkv::Bytes{1, 2, 3};
+    kv[k] = rkv::Bytes{1, 2, 3};
     s.set_kv(kv);
   });
 }

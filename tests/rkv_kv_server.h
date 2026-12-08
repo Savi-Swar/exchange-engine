@@ -26,17 +26,20 @@ struct Mutation {
   rkv::Bytes key, value;
 };
 
-using Kv = std::map<rkv::Bytes, rkv::Bytes>;
+inline std::string str(const rkv::Bytes& b) { return std::string(b.begin(), b.end()); }
+inline const std::string& str(const std::string& s) { return s; }
+
+// Keyed by std::string (byte order, like rkv): GCC 13 reports a false
+// -Wstringop-overread inside std::map<std::vector<uint8_t>, ...>::operator<.
+using Kv = std::map<std::string, rkv::Bytes>;
 
 inline void apply_mutation(Kv& kv, const Mutation& m) {
   if (m.put) {
-    kv[m.key] = m.value;
+    kv[str(m.key)] = m.value;
   } else {
-    kv.erase(m.key);
+    kv.erase(str(m.key));
   }
 }
-
-inline std::string str(const rkv::Bytes& b) { return std::string(b.begin(), b.end()); }
 
 class KvServer {
  public:
@@ -132,14 +135,15 @@ class KvServer {
       return rkv::Ok{};
     }
     if (const auto* r = std::get_if<rkv::Get>(&q.kind)) {
-      auto it = kv_.find(r->key);
+      auto it = kv_.find(str(r->key));
       return it == kv_.end() ? rkv::Value{} : rkv::Value{it->second};
     }
     const auto& s = std::get<rkv::Scan>(q.kind);
     rkv::Kvs out;
-    for (auto it = kv_.lower_bound(s.start);
-         it != kv_.end() && (s.end.empty() || it->first < s.end) && out.kvs.size() < s.limit; ++it) {
-      out.kvs.emplace_back(it->first, it->second);
+    const std::string end = str(s.end);
+    for (auto it = kv_.lower_bound(str(s.start));
+         it != kv_.end() && (end.empty() || it->first < end) && out.kvs.size() < s.limit; ++it) {
+      out.kvs.emplace_back(rkv::Bytes(it->first.begin(), it->first.end()), it->second);
     }
     return out;
   }
