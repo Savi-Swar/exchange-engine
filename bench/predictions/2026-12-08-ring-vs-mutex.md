@@ -93,3 +93,56 @@ building into the server now**.
   neighbours: absolute numbers vary by runner, so only same-runner comparisons
   inside one job are compared.
 - A blocking wait (futex/condition variable) for the ring is not measured.
+
+## Results
+
+Run 2026-12-08 on offload run 48118228291 (commit `aceaf59`, one
+`ubuntu-24.04` runner: 4 vCPUs, Intel Xeon 6975P-C, 2 cores x 2 threads),
+`bench/results/handoff-20261208T173550Z-48118228291.json`, 5 interleaved
+repeats per cell. Medians, spread in brackets.
+
+1. **One producer: mutex beats ring. Held in direction, numbers partly wrong.**
+   Mutex 2.89M orders/s (2.84 to 3.05), just under the predicted 3 to 6M; RTT
+   p50 0.22 µs, inside 150 to 300 ns. Ring 0.84M (spin and yield alike), under
+   the predicted 1 to 3M; RTT p50 1.02 µs, just over the predicted 1 µs. The
+   cross-core round trip costs more than assumed.
+2. **Mutex under contention. Held, slightly worse than predicted.** 1.44M,
+   1.13M, 1.21M at 2, 4, 8 producers: a fall of 50 to 61% (predicted at most
+   half). Lock-wait share 48% at 2 (predicted 20 to 60%), 66% and 65% at 4 and 8
+   (predicted over 50%). RTT p99.9 at 8: 90 µs; max 4.1 ms.
+3. **Busy-spin ring. Half wrong.** At 2 producers 1.43M, above its 0.84M at 1
+   (held). At 4 producers it did not collapse: 1.41M (1.33 to 1.88), the same as
+   at 2, RTT p99.9 11.8 µs, not 1 ms (wrong). At 8 it did: 0.90M and RTT p99.9
+   1,966 µs (held).
+4. **Spin-then-yield ring at 8 producers. Held.** 1.89M against spin's 0.90M
+   (2.1x) and p99.9 14.3 µs against 1,966 µs; against the mutex's 1.21M it is
+   1.56x, inside the predicted factor of 2.
+5. **Async producers, window 8. Wrong.** The yield ring at 4 producers made
+   2.24M; the highest cell overall is the one-producer mutex at 2.89M. The
+   window-8 rings sit at 2.2 to 2.5M (yield) whatever the producer count,
+   about 2x the contended mutex but below the uncontended one.
+6. **100,000 orders/s. Mutex held; ring wrong, worse than predicted.** Mutex
+   response p99 5.9, 6.4, 4.9, 5.6 µs at 1, 2, 4, 8 producers (under 20 µs at
+   every count), lock-wait share at most 0.02% (under 2%). The yield ring was
+   within 2x only at 1 and 2 producers; at 4 and 8 it was 16.4 and 32.8 µs, 3.4x
+   and 5.8x the mutex. The spin ring at 8 producers: 805 ms, far over the
+   predicted 100 µs (its producers busy-spin while pacing and starve the
+   matching thread); at 4 producers 130 ms.
+7. **1,000,000 orders/s. Mostly held.** The mutex kept up at every producer
+   count (achieved 1.000M). Response p99 under 50 µs held at 1, 2 and 4 (4.0,
+   16.4, 38.9 µs; the 4-producer spread reaches 61.4) and failed at 8: 102 µs
+   (90 to 475). The spin ring at 8 did not keep up (0.80M achieved); at 4 it
+   achieved 0.97M but its response p99 of 151 ms shows a growing backlog.
+   Not predicted: a one-producer ring of either kind cannot carry 1M/s at all
+   (0.84M round-trip limit; response p99 159 ms and 185 ms).
+
+**Refutation tests: none met.** The mutex's response p99 at 100,000/s never
+came near 44 µs (highest repeat 7.9 µs), the yield ring did not beat it there
+(it lost at 4 and 8 producers), the lock-wait share there stayed under 0.1%,
+and the ring did not beat the mutex at one producer. The decision the
+prediction fed stands: the ring is not worth building into the server now.
+
+Caveat found in the run: open-loop cells were capped at exactly their run
+length (3 s for 300,000 orders at 100,000/s), so the ring cells with 4 and 8
+producers at 100,000/s stopped 1 to 9,461 orders short (`complete: false` in the
+JSON); their response tails are lower bounds. The mutex cells all completed.
