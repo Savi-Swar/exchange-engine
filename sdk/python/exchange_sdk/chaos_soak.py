@@ -860,9 +860,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--replicas", type=int, default=3)
     ap.add_argument("--symbols", type=int, default=2)
     ap.add_argument("--tick-ms", type=int, default=5)
-    ap.add_argument("--fsync", action="store_true")
     ap.add_argument(
-        "--fsync-async", action="store_true", help="fsync off the Raft loop (--raft-fsync-async)"
+        "--fsync", action="store_true", help="fsync on the Raft loop (--raft-fsync-on-loop)"
+    )
+    ap.add_argument(
+        "--fsync-async", action="store_true", help="fsync off the Raft loop (--raft-fsync)"
     )
     ap.add_argument("--rate", type=float, default=200.0, help="client calls per second at most")
     ap.add_argument("--restart-after", type=float, default=0.5)

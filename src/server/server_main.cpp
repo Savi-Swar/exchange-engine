@@ -79,8 +79,15 @@ struct Args {
   std::vector<std::string> replicas;
   uint32_t replica_id = 0;
   int raft_tick_ms = 5;
+  // --raft-fsync: the Raft log is synced before an entry is acknowledged, by a
+  // second thread, so the loop (heartbeats included) does not wait for the disk.
+  // --raft-fsync-on-loop: the same durability with the fsync on the loop itself,
+  // which is what --raft-fsync meant before 2026-12-08; a leader is then silent
+  // for as long as its fsync takes. --raft-fsync-async is the older spelling of
+  // today's --raft-fsync.
   bool raft_fsync = false;
-  bool raft_fsync_async = false;  // --raft-fsync-async: fsync off the Raft loop (implies --raft-fsync)
+  bool raft_fsync_on_loop = false;
+  bool raft_fsync_async_named = false;  // only to refuse it together with --raft-fsync-on-loop
   uint64_t snapshot_every = 100000;  // Raft log entries between state images (0 = never)
   // Keep the log segment a snapshot install replaces (audit and chaos runs);
   // off by default, so disk stays bounded like memory.
@@ -93,7 +100,7 @@ struct Args {
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N (1..2^30)]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
-               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync | --raft-fsync-async] "
+               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync | --raft-fsync-on-loop] "
                "[--snapshot-every N] [--keep-history]]\n");
   std::exit(2);
 }
@@ -146,7 +153,9 @@ Args parse(int argc, char** argv) {
     else if (s == "--raft-fsync")
       a.raft_fsync = true;
     else if (s == "--raft-fsync-async")
-      a.raft_fsync = a.raft_fsync_async = true;
+      a.raft_fsync = a.raft_fsync_async_named = true;
+    else if (s == "--raft-fsync-on-loop")
+      a.raft_fsync = a.raft_fsync_on_loop = true;
     else if (s == "--snapshot-every")
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
@@ -168,6 +177,10 @@ Args parse(int argc, char** argv) {
       a.book_cfg.id_history > exchange::IdHistory::kMaxN)
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
+  if (a.raft_fsync_on_loop && a.raft_fsync_async_named) {
+    std::fprintf(stderr, "exchange_server: --raft-fsync-async (off the loop) and --raft-fsync-on-loop contradict\n");
+    std::exit(2);
+  }
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
     std::fprintf(stderr,
@@ -821,7 +834,7 @@ int serve(const Args& a) {
     rc.tick_ms = a.raft_tick_ms;
     rc.dir = a.log_dir;
     rc.fsync = a.raft_fsync;
-    rc.fsync_async = a.raft_fsync_async;
+    rc.fsync_async = a.raft_fsync && !a.raft_fsync_on_loop;
     rc.snapshot_every = a.snapshot_every;
     host = std::make_unique<RaftHost>(
         rc, [&service](const Message& m, std::vector<Event>& out) { service.apply_committed(m, out); },

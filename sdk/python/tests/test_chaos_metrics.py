@@ -1,6 +1,6 @@
 """Failover and term metrics of the chaos harness, on synthetic timelines."""
 
-from exchange_sdk.chaos import extra_elections, failover_ms
+from exchange_sdk.chaos import extra_elections, failover_ms, raft_fsync_flag
 
 
 def test_ack_from_the_old_leader_is_not_a_failover():
@@ -24,3 +24,11 @@ def test_extra_elections_counts_term_growth_between_kills():
         {"term_before": 9, "term_after": 11},  # a split vote inside one failover
     ]
     assert extra_elections(fos) == {"between_kills": 5, "within_failovers": 1}
+
+
+def test_a_run_recorded_with_fsync_true_still_syncs_on_the_raft_loop():
+    # "fsync": true in every committed result means fsync on the loop. The server's
+    # --raft-fsync stopped meaning that, so the harness names the old behaviour.
+    assert raft_fsync_flag(True) == ["--raft-fsync-on-loop"]
+    assert raft_fsync_flag("async") == ["--raft-fsync"]
+    assert raft_fsync_flag(False) == []

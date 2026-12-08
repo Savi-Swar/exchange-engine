@@ -51,6 +51,16 @@ def load_avg() -> float | None:
     return None
 
 
+def raft_fsync_flag(fsync: bool | str) -> list[str]:
+    """The server flag for a run's fsync mode. True is fsync on the Raft loop, as
+    in every run recorded with "fsync": true: the server's --raft-fsync meant that
+    until 2026-12-08 and means fsync off the loop since, so the old meaning is
+    now asked for by name. "async" is fsync off the loop; False, no fsync."""
+    if not fsync:
+        return []
+    return ["--raft-fsync"] if fsync == "async" else ["--raft-fsync-on-loop"]
+
+
 class Group:
     """N replica processes of shard 0 with per-replica log dirs."""
 
@@ -61,7 +71,7 @@ class Group:
         symbols: int,
         root: Path,
         tick_ms: int,
-        fsync: bool | str,  # True: --raft-fsync; "async": --raft-fsync-async
+        fsync: bool | str,  # True: fsync on the Raft loop; "async": off it (raft_fsync_flag)
         snapshot_every: int | None = None,
         users: list[str] | None = None,
     ):
@@ -97,8 +107,7 @@ class Group:
             "--raft-tick-ms",
             str(self.tick_ms),
         ]
-        if self.fsync:
-            cmd.append("--raft-fsync-async" if self.fsync == "async" else "--raft-fsync")
+        cmd += raft_fsync_flag(self.fsync)
         # The checker needs every replica's whole history, including the segment a
         # snapshot install replaces (off by default in the server).
         cmd.append("--keep-history")
@@ -895,9 +904,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--restart-after", type=float, default=0.5)
     ap.add_argument("--symbols", type=int, default=2)
     ap.add_argument("--tick-ms", type=int, default=5)
-    ap.add_argument("--fsync", action="store_true")
     ap.add_argument(
-        "--fsync-async", action="store_true", help="fsync off the Raft loop (--raft-fsync-async)"
+        "--fsync", action="store_true", help="fsync on the Raft loop (--raft-fsync-on-loop)"
+    )
+    ap.add_argument(
+        "--fsync-async", action="store_true", help="fsync off the Raft loop (--raft-fsync)"
     )
     ap.add_argument(
         "--snapshot-every",

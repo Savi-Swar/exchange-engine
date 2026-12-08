@@ -1001,12 +1001,12 @@ def log_base(d: Path) -> tuple[int, int]:
 
 
 # The snapshot tests run with the log fsynced by another thread too
-# (--raft-fsync-async): a compaction and an installed image both replace
+# (--raft-fsync): a compaction and an installed image both replace
 # raft.log, which is where the host has to forget what it knew about syncs of the
 # old file (raft::SyncLedger). Nothing here cuts the power, so these show that the
 # path runs and converges, not that it is durable.
 FSYNC_MODES = pytest.mark.parametrize(
-    "fsync", [[], ["--raft-fsync-async"]], ids=["no-fsync", "fsync-off-loop"]
+    "fsync", [[], ["--raft-fsync"]], ids=["no-fsync", "fsync-off-loop"]
 )
 
 
@@ -1139,7 +1139,7 @@ def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fs
     assert ref_ev[be * 48 :] == (fd / "events.bin").read_bytes()
 
 
-# -- fsync off the Raft loop (--raft-fsync-async) ---------------------------------
+# -- fsync off the Raft loop (--raft-fsync) or on it (--raft-fsync-on-loop) -------
 
 
 def fsync_cluster(tmp_path: Path, flag: str) -> Cluster:
@@ -1176,12 +1176,16 @@ def answered(c: Cluster, timeout: float = 10.0) -> list:
 SLOW_MS = 400  # several election timeouts (50 to 85 ms)
 
 
-def test_a_leader_with_a_slow_disk_keeps_its_seat_with_fsync_off_the_loop(tmp_path):
-    """--raft-fsync-async: the leader's loop writes an entry and sends it at once; a
-    second thread syncs. So while the leader's fsync takes 400 ms its heartbeats keep
-    their schedule, nobody campaigns, and orders commit through the two followers'
-    disks without waiting for the leader's."""
-    c = fsync_cluster(tmp_path, "--raft-fsync-async")
+@pytest.mark.parametrize(
+    "flag", ["--raft-fsync", "--raft-fsync-async"], ids=["raft-fsync", "older-spelling"]
+)
+def test_a_leader_with_a_slow_disk_keeps_its_seat_with_fsync_off_the_loop(tmp_path, flag):
+    """--raft-fsync (and --raft-fsync-async, its older spelling): the leader's loop
+    writes an entry and sends it at once; a second thread syncs. So while the
+    leader's fsync takes 400 ms its heartbeats keep their schedule, nobody
+    campaigns, and orders commit through the two followers' disks without waiting
+    for the leader's."""
+    c = fsync_cluster(tmp_path, flag)
     for i in range(3):
         c.start(i)
     try:
@@ -1210,12 +1214,24 @@ def test_a_leader_with_a_slow_disk_keeps_its_seat_with_fsync_off_the_loop(tmp_pa
         c.stop()
 
 
+def test_fsync_off_the_loop_and_on_it_cannot_both_be_asked_for(tmp_path):
+    c = Cluster(tmp_path, extra=["--raft-fsync-async", "--raft-fsync-on-loop"])
+    c.start(0)
+    try:
+        assert c.procs[0].wait(timeout=10) == 2
+        assert "contradict" in (tmp_path / "r0" / "stderr.log").read_text()
+        c.procs[0] = None
+    finally:
+        c.stop()
+
+
 def test_a_leader_with_a_slow_disk_loses_its_seat_with_fsync_on_the_loop(tmp_path):
-    """The stall the flag above removes, so that test cannot pass by the hook doing
-    nothing: with --raft-fsync the loop itself waits for the disk before anything
-    leaves, the leader is silent for 400 ms, and the followers elect one of
-    themselves. Orders still all commit (the client follows the leader)."""
-    c = fsync_cluster(tmp_path, "--raft-fsync")
+    """The stall the second thread removes, so the test above cannot pass by the hook
+    doing nothing: with --raft-fsync-on-loop (what --raft-fsync did before
+    2026-12-08) the loop itself waits for the disk before anything leaves, the
+    leader is silent for 400 ms, and the followers elect one of themselves. Orders
+    still all commit (the client follows the leader)."""
+    c = fsync_cluster(tmp_path, "--raft-fsync-on-loop")
     for i in range(3):
         c.start(i)
     try:
@@ -1245,7 +1261,7 @@ def test_with_fsync_off_the_loop_an_order_still_waits_for_two_disks(tmp_path):
     an order takes at least one slow fsync; a follower that acknowledged what it
     had only written, or a leader that counted itself before its own fsync
     returned, would answer at once."""
-    c = fsync_cluster(tmp_path, "--raft-fsync-async")
+    c = fsync_cluster(tmp_path, "--raft-fsync")
     for i in range(3):
         c.start(i)
     try:

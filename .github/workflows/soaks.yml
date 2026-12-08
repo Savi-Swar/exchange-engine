@@ -8,7 +8,8 @@
 #              2,000 orders/s; dropped/duplicated and replay per segment.
 #   kills1000 - the 1,000-kill chaos run, repeated (correctness at scale; failover
 #              timings for the README stay on the Mac). `kills_fsync: true` runs it
-#              with --raft-fsync.
+#              with fsync on the Raft loop (--raft-fsync-on-loop), `async` with
+#              fsync off it (--raft-fsync, the server's default with fsync).
 #
 # Segments run on separate runners (at most `chaos_parallel` chaos (default 3), 1
 # soak and 1 kill job at a time, with 3 competition days: 8 runners for this repo),
@@ -35,7 +36,7 @@ on:
       kills_fsync: { description: "kills1000 with --fsync (true/false/async)", default: "false" }
       chaos_fsync:
         description: "chaos48 fsync: sync (on the Raft loop), async (off it), or ab (each segment runs half its hours each way on its one runner; even segments sync first, odd ones async first)"
-        default: "sync"
+        default: "async"
       chaos_parallel: { description: "chaos segments at a time", default: "3" }
   pull_request:
     types: [labeled]
@@ -135,7 +136,7 @@ jobs:
         working-directory: sdk/python
         env:
           EXCHANGE_COMMIT: ${{ env.HEAD_SHA }}
-          CHAOS_FSYNC: ${{ inputs.chaos_fsync || 'sync' }}
+          CHAOS_FSYNC: ${{ inputs.chaos_fsync || 'async' }}
         run: |
           uv sync --frozen
           seg=${{ matrix.segment }}

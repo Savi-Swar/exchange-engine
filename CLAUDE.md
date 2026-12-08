@@ -256,7 +256,10 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
   last record is truncated on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.
-- `--raft-fsync-async` (`raft::Config::durable_acks`): the loop writes appended
+- `--raft-fsync` (`raft::Config::durable_acks`; `--raft-fsync-on-loop` is the fsync
+  on the loop that `--raft-fsync` meant before 2026-12-08, `--raft-fsync-async` the
+  older spelling of today's flag; the chaos tools' `--fsync` still means on the
+  loop, `--fsync-async` off it): the loop writes appended
   entries, a second thread fsyncs them (`RaftHost::syncer`), and only durable
   entries are acknowledged or counted by the leader for itself. `set_durable()`
   is called at the start of a pass only, while the log is what the last

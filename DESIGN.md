@@ -635,10 +635,14 @@ replica, so feeds can be read from followers.
 - **Persistence.** `raft.log` is append-only (term, length, CRC32C, payload per entry)
   and `raft.meta` holds the term and vote; a conflict-truncation rewrites the
   log file. `fsync` is off unless `--raft-fsync`, which is stated next to every
-  number. With `--raft-fsync` the loop syncs before anything leaves the node,
-  so a leader is silent for as long as its fsync takes. `--raft-fsync-async`
-  (`raft::Config::durable_acks`) keeps the write on the loop and moves the
-  fsync of appended entries to a second thread: a follower acknowledges only
+  number. `--raft-fsync` (`raft::Config::durable_acks`) keeps the write on the
+  loop and moves the fsync of appended entries to a second thread. Until
+  2026-12-08 it meant the loop itself syncing before anything leaves the node,
+  so that a leader was silent for as long as its fsync took; that is now
+  `--raft-fsync-on-loop`, kept so the comparison can be rerun, and
+  `--raft-fsync-async` is the older spelling of today's `--raft-fsync` (results
+  recorded with `"fsync": true` are on the loop, `"async"` off it). With the
+  second thread: a follower acknowledges only
   what its disk holds (and names what it has merely written, so the leader
   keeps sending), a leader counts itself toward a commit only up to its own
   durable index, and heartbeats no longer wait for a disk (measured on
@@ -671,7 +675,7 @@ replica, so feeds can be read from followers.
   ThreadSanitizer: the uninstrumented gRPC library produced thousands of
   reports in generated protobuf code and nothing readable. What stays
   untested is that the host calls `replaced()` when it rewrites the log: the
-  snapshot tests of `test_replication.py` run with `--raft-fsync-async` and
+  snapshot tests of `test_replication.py` run with `--raft-fsync` and
   show that a replaced file converges, but a mutant that drops the call passes
   them (verify-mutants run 48088962395), and no test can show that the missed
   call loses an entry, since that takes a power cut.
