@@ -35,10 +35,10 @@ TEST(PeerChannelArgs, KeepTheExistingBackoffAndKeepalive) {
 }
 
 // A failed lookup backs the resolver off by 1 s growing 1.6x (not a channel
-// argument in gRPC 1.51); replica.h resets it on a failing peer this often.
-TEST(PeerChannelArgs, ResetTheResolverBackoffOften) {
-  EXPECT_GT(exchange::net::kPeerBackoffResetMs, 0);
-  EXPECT_LE(exchange::net::kPeerBackoffResetMs, 1000);
+// argument in gRPC 1.51); replica.h replaces a failing peer's channel this often.
+TEST(PeerChannelArgs, RenewAFailingPeerChannelOften) {
+  EXPECT_GT(exchange::net::kPeerChannelRenewMs, 0);
+  EXPECT_LE(exchange::net::kPeerChannelRenewMs, 1000);
 }
 
 }  // namespace
