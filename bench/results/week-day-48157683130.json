@@ -1,0 +1,2569 @@
+{
+ "days_expected": 1,
+ "missing_days": [],
+ "commits": [
+  "ed46244"
+ ],
+ "population": {
+  "mm": 40,
+  "noise": 40,
+  "momo": 20,
+  "meanrev": 24,
+  "arb": 20,
+  "fix": 28,
+  "flood": 4,
+  "vanish": 8,
+  "badfix": 8,
+  "slowws": 8
+ },
+ "config": {
+  "shards": 3,
+  "symbols": 8,
+  "days": 1,
+  "day_seconds": 600.0,
+  "seed": 1,
+  "day_index": 0,
+  "rate_limit": 1000,
+  "tick_ms": 50,
+  "think_ms": {
+   "mm": 300,
+   "noise": 300,
+   "vanish": 300,
+   "fix": 450,
+   "flood": 600
+  },
+  "think_ms_reason": "Sized so the 1-min load of a 4-vCPU runner stays near its CPU count. Two points on 4 vCPU, 200 bots: 1,806 to 2,045 venue messages/s at 50 ms ticks ran at a 1-min load median of 73 to 76 (bench/results/compete-ab-47990492943.json), and 1,360/s at think times of 100/150/200 ms at a median of 36.8 (bench/results/compete-diag-48055683838.json), where the FIX gateway's round trip reached about 1.1 s. Load grew about as the square of the rate, so a load near 4 needs about 475/s: these defaults (a dispatch may override them; config.think_ms records what ran) are three times those, mm, noise and vanish 300 ms, FIX traders 450 ms, flooders 5 orders every 600 ms. The cost: about a third of the messages, short of the 794/s the 100M week needs over 7 x 18,000 s.",
+  "flood_burst": 5,
+  "badfix_delay_s": 0.0,
+  "fix_gateway_limits": {
+   "max_msg_rate": 1000,
+   "msg_burst": 200
+  },
+  "day_messages": 100000000,
+  "max_open_orders": 500,
+  "mix": {
+   "mm": 0.2,
+   "noise": 0.2,
+   "momo": 0.1,
+   "meanrev": 0.12,
+   "arb": 0.1,
+   "fix": 0.14,
+   "flood": 0.02,
+   "vanish": 0.04,
+   "badfix": 0.04,
+   "slowws": 0.04
+  }
+ },
+ "messages": 302853,
+ "new_orders": 188747,
+ "trades": 63972,
+ "target_messages": 100000000,
+ "target_met": false,
+ "days": [
+  {
+   "day": 0,
+   "wall_s": 603.0,
+   "messages": 302853,
+   "msgs_per_s": 502,
+   "mem_free_min_pct": 88,
+   "bots_rss_max_mb": 1322.4,
+   "crashed": 0,
+   "ended_by": "time cap",
+   "monitor": {
+    "info_misses": 0,
+    "info_max_ms": 33.0,
+    "load_1m_max": 26.11,
+    "longest_silence_s": 2.9
+   },
+   "processes": 44,
+   "cpu": {
+    "wall_s": 603.0,
+    "venue": {
+     "shard0": {
+      "cpu_s": 70.56,
+      "cores": 0.117
+     },
+     "shard1": {
+      "cpu_s": 69.88,
+      "cores": 0.116
+     },
+     "shard2": {
+      "cpu_s": 48.86,
+      "cores": 0.081
+     },
+     "fix_gateway": {
+      "cpu_s": 20.87,
+      "cores": 0.035
+     },
+     "ws_gateway": {
+      "cpu_s": 38.54,
+      "cores": 0.064
+     }
+    },
+    "venue_cores": 0.412,
+    "hosts": {
+     "host-fix-0": {
+      "cpu_s": 4.05,
+      "cores": 0.007
+     },
+     "host-fix-1": {
+      "cpu_s": 4.02,
+      "cores": 0.007
+     },
+     "host-fix-2": {
+      "cpu_s": 3.93,
+      "cores": 0.007
+     },
+     "host-fix-3": {
+      "cpu_s": 3.66,
+      "cores": 0.006
+     },
+     "host-fix-4": {
+      "cpu_s": 3.62,
+      "cores": 0.006
+     },
+     "host-grpc-0": {
+      "cpu_s": 16.36,
+      "cores": 0.027
+     },
+     "host-grpc-1": {
+      "cpu_s": 16.2,
+      "cores": 0.027
+     },
+     "host-grpc-10": {
+      "cpu_s": 20.0,
+      "cores": 0.033
+     },
+     "host-grpc-11": {
+      "cpu_s": 20.6,
+      "cores": 0.034
+     },
+     "host-grpc-2": {
+      "cpu_s": 16.14,
+      "cores": 0.027
+     },
+     "host-grpc-3": {
+      "cpu_s": 18.5,
+      "cores": 0.031
+     },
+     "host-grpc-4": {
+      "cpu_s": 15.58,
+      "cores": 0.026
+     },
+     "host-grpc-5": {
+      "cpu_s": 15.81,
+      "cores": 0.026
+     },
+     "host-grpc-6": {
+      "cpu_s": 16.39,
+      "cores": 0.027
+     },
+     "host-grpc-7": {
+      "cpu_s": 17.93,
+      "cores": 0.03
+     },
+     "host-grpc-8": {
+      "cpu_s": 15.89,
+      "cores": 0.026
+     },
+     "host-grpc-9": {
+      "cpu_s": 15.93,
+      "cores": 0.026
+     },
+     "host-ws-0": {
+      "cpu_s": 12.41,
+      "cores": 0.021
+     },
+     "host-ws-1": {
+      "cpu_s": 10.13,
+      "cores": 0.017
+     },
+     "host-ws-2": {
+      "cpu_s": 7.34,
+      "cores": 0.012
+     },
+     "host-ws-3": {
+      "cpu_s": 8.66,
+      "cores": 0.014
+     },
+     "host-ws-4": {
+      "cpu_s": 7.3,
+      "cores": 0.012
+     },
+     "host-ws-5": {
+      "cpu_s": 7.05,
+      "cores": 0.012
+     },
+     "host-ws-6": {
+      "cpu_s": 4.31,
+      "cores": 0.007
+     }
+    },
+    "host_groups_cores": {
+     "fix": 0.032,
+     "grpc": 0.34,
+     "ws": 0.095
+    },
+    "singles_by_kind": {
+     "flood": {
+      "procs": 4,
+      "cpu_s": 158.53,
+      "max_cpu_s": 39.76,
+      "cores": 0.263
+     },
+     "slowws": {
+      "procs": 8,
+      "cpu_s": 2.01,
+      "max_cpu_s": 0.26,
+      "cores": 0.003
+     },
+     "vanish": {
+      "procs": 8,
+      "cpu_s": 57.39,
+      "max_cpu_s": 9.88,
+      "cores": 0.095
+     }
+    },
+    "hot_spot": "shard0",
+    "hot_spot_cores": 0.117,
+    "machine_cores": 4
+   },
+   "load_1m": {
+    "cores": 4,
+    "samples": 594,
+    "median": 10.36,
+    "p90": 21.75,
+    "max": 26.11,
+    "limit_x": 2.0,
+    "limit": 8.0,
+    "over_limit": true,
+    "share_over_limit": 0.641
+   },
+   "job_wall_s": 603.1
+  }
+ ],
+ "jobs": [
+  {
+   "day": 0,
+   "utc": "2026-12-08T20:58:33+00:00",
+   "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "commit": "ed46244",
+   "sizing": {
+    "requested": 200,
+    "fit": 811,
+    "running": 200,
+    "probe_peak_rss_mb": 46.8,
+    "probe_cpu_fraction": 0.044,
+    "cores": 4,
+    "cpu_fit_at_75pct": 453,
+    "host_impl": "cpp",
+    "cpp_host_probe": {
+     "group": 8,
+     "peak_rss_mb": 45.1,
+     "cpu_fraction": 0.02,
+     "error": null,
+     "hosted_share": 0.9
+    },
+    "per_bot_rss_mb": 9.8,
+    "mem_free_pct_before": 93,
+    "mem_floor_pct": 30,
+    "total_mem_mb": 15701,
+    "rule": "running = min(requested, (free% - floor%) x total / (1.25 x per-bot RSS))",
+    "group_size": 8,
+    "tick_ms": 50,
+    "think_ms": {
+     "mm": 300,
+     "noise": 300,
+     "vanish": 300,
+     "fix": 450,
+     "flood": 600
+    }
+   },
+   "machine_before": {
+    "load_avg": [
+     1.96,
+     0.72,
+     0.28
+    ],
+    "heavy_processes": []
+   },
+   "machine_after": {
+    "load_avg": [
+     18.83,
+     11.46,
+     6.46
+    ],
+    "heavy_processes": []
+   },
+   "load_avg_1m_before": 2.0,
+   "load_avg_1m_after": 18.8,
+   "load_over_limit_days": [
+    0
+   ],
+   "week_wall_s": 603.1,
+   "runner": {
+    "RUNNER_NAME": "GitHub Actions 1000009979",
+    "RUNNER_OS": "Linux",
+    "RUNNER_ARCH": "X64",
+    "ImageOS": "ubuntu26",
+    "ImageVersion": "20261129.15.1",
+    "GITHUB_RUN_ID": "48157683130"
+   }
+  }
+ ],
+ "check": {
+  "logs_replay_identically": true,
+  "reconciled_account_days": 184,
+  "mismatches": [],
+  "drop_copy_fills": 3386,
+  "fix_gateway_rpc_errors": 0,
+  "harness_failures": [],
+  "badfix_unanswered": 0
+ },
+ "adversarial": {
+  "badfix": [
+   {
+    "day": 0,
+    "cases": {
+     "garbage_before_logon": "closed",
+     "bad_checksum": "closed",
+     "valid_after_bad_checksum": "closed",
+     "missing_symbol": "exec_report",
+     "seq_too_low": "logout",
+     "oversized": "exec_report"
+    },
+    "healthy_after": true,
+    "cases_at_s": 0.0,
+    "health_ms": 3,
+    "unanswered": []
+   },
+   {
+    "day": 0,
+    "cases": {
+     "garbage_before_logon": "closed",
+     "bad_checksum": "closed",
+     "valid_after_bad_checksum": "closed",
+     "missing_symbol": "exec_report",
+     "seq_too_low": "logout",
+     "oversized": "exec_report"
+    },
+    "healthy_after": true,
+    "cases_at_s": 0.0,
+    "health_ms": 4,
+    "unanswered": []
+   },
+   {
+    "day": 0,
+    "cases": {
+     "garbage_before_logon": "closed",
+     "bad_checksum": "closed",
+     "valid_after_bad_checksum": "closed",
+     "missing_symbol": "exec_report",
+     "seq_too_low": "logout",
+     "oversized": "exec_report"
+    },
+    "healthy_after": true,
+    "cases_at_s": 0.0,
+    "health_ms": 7,
+    "unanswered": []
+   },
+   {
+    "day": 0,
+    "cases": {
+     "garbage_before_logon": "closed",
+     "bad_checksum": "closed",
+     "valid_after_bad_checksum": "closed",
+     "missing_symbol": "exec_report",
+     "seq_too_low": "logout",
+     "oversized": "exec_report"
+    },
+    "healthy_after": true,
+    "cases_at_s": 0.0,
+    "health_ms": 2,
+    "unanswered": []
+   },
+   {
+    "day": 0,
+    "cases": {
+     "garbage_before_logon": "closed",
+     "bad_checksum": "closed",
+     "valid_after_bad_checksum": "closed",
+     "missing_symbol": "exec_report",
+     "seq_too_low": "logout",
+     "oversized": "exec_report"
+    },
+    "healthy_after": true,
+    "cases_at_s": 0.0,
+    "health_ms": 6,
+    "unanswered": []
+   },
+   {
+    "day": 0,
+    "cases": {
+     "garbage_before_logon": "closed",
+     "bad_checksum": "closed",
+     "valid_after_bad_checksum": "closed",
+     "missing_symbol": "exec_report",
+     "seq_too_low": "logout",
+     "oversized": "exec_report"
+    },
+    "healthy_after": true,
+    "cases_at_s": 0.0,
+    "health_ms": 5,
+    "unanswered": []
+   },
+   {
+    "day": 0,
+    "cases": {
+     "garbage_before_logon": "closed",
+     "bad_checksum": "closed",
+     "valid_after_bad_checksum": "closed",
+     "missing_symbol": "exec_report",
+     "seq_too_low": "logout",
+     "oversized": "exec_report"
+    },
+    "healthy_after": true,
+    "cases_at_s": 0.0,
+    "health_ms": 3,
+    "unanswered": []
+   },
+   {
+    "day": 0,
+    "cases": {
+     "garbage_before_logon": "closed",
+     "bad_checksum": "closed",
+     "valid_after_bad_checksum": "closed",
+     "missing_symbol": "exec_report",
+     "seq_too_low": "logout",
+     "oversized": "exec_report"
+    },
+    "healthy_after": true,
+    "cases_at_s": 0.0,
+    "health_ms": 2,
+    "unanswered": []
+   }
+  ],
+  "slowws": [
+   {
+    "day": 0,
+    "conns": 3,
+    "closed": 3
+   },
+   {
+    "day": 0,
+    "conns": 3,
+    "closed": 3
+   },
+   {
+    "day": 0,
+    "conns": 3,
+    "closed": 3
+   },
+   {
+    "day": 0,
+    "conns": 3,
+    "closed": 3
+   },
+   {
+    "day": 0,
+    "conns": 3,
+    "closed": 3
+   },
+   {
+    "day": 0,
+    "conns": 3,
+    "closed": 3
+   },
+   {
+    "day": 0,
+    "conns": 3,
+    "closed": 3
+   },
+   {
+    "day": 0,
+    "conns": 3,
+    "closed": 3
+   }
+  ],
+  "flood": [
+   {
+    "day": 0,
+    "sent": 9990,
+    "rejects": 0
+   },
+   {
+    "day": 0,
+    "sent": 9980,
+    "rejects": 0
+   },
+   {
+    "day": 0,
+    "sent": 9980,
+    "rejects": 0
+   },
+   {
+    "day": 0,
+    "sent": 9990,
+    "rejects": 0
+   }
+  ]
+ },
+ "incidents": [],
+ "load_over_limit_days": [
+  0
+ ],
+ "counted_twice_before": [],
+ "incidents_old_counting": 0,
+ "incident_free": true,
+ "daily_winners": [
+  {
+   "day": 0,
+   "account": 1196,
+   "kind": "mm",
+   "pnl": 10372
+  }
+ ],
+ "leaderboard": [
+  {
+   "rank": 1,
+   "account": 1196,
+   "pnl": 10372,
+   "orders": 6766,
+   "accepted": 6766,
+   "rejected": 0,
+   "fills": 4813,
+   "volume": 10701,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 2,
+   "account": 1194,
+   "pnl": 10248,
+   "orders": 6786,
+   "accepted": 6786,
+   "rejected": 0,
+   "fills": 4872,
+   "volume": 10819,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 3,
+   "account": 1003,
+   "pnl": 10132,
+   "orders": 6734,
+   "accepted": 6734,
+   "rejected": 0,
+   "fills": 4932,
+   "volume": 10872,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 4,
+   "account": 1175,
+   "pnl": 10106,
+   "orders": 6630,
+   "accepted": 6630,
+   "rejected": 0,
+   "fills": 4720,
+   "volume": 10620,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 5,
+   "account": 1103,
+   "pnl": 10091,
+   "orders": 6630,
+   "accepted": 6630,
+   "rejected": 0,
+   "fills": 4752,
+   "volume": 10477,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 6,
+   "account": 1187,
+   "pnl": 10044,
+   "orders": 6896,
+   "accepted": 6896,
+   "rejected": 0,
+   "fills": 4701,
+   "volume": 10603,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 7,
+   "account": 1049,
+   "pnl": 10041,
+   "orders": 6780,
+   "accepted": 6780,
+   "rejected": 0,
+   "fills": 4758,
+   "volume": 10650,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 8,
+   "account": 1171,
+   "pnl": 10008,
+   "orders": 6756,
+   "accepted": 6756,
+   "rejected": 0,
+   "fills": 4868,
+   "volume": 10922,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 9,
+   "account": 1037,
+   "pnl": 9971,
+   "orders": 6500,
+   "accepted": 6500,
+   "rejected": 0,
+   "fills": 4738,
+   "volume": 10429,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 10,
+   "account": 1055,
+   "pnl": 9876,
+   "orders": 6654,
+   "accepted": 6654,
+   "rejected": 0,
+   "fills": 4791,
+   "volume": 10609,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 11,
+   "account": 1006,
+   "pnl": 9655,
+   "orders": 6614,
+   "accepted": 6614,
+   "rejected": 0,
+   "fills": 4694,
+   "volume": 10375,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 12,
+   "account": 1193,
+   "pnl": 480,
+   "orders": 30,
+   "accepted": 30,
+   "rejected": 0,
+   "fills": 34,
+   "volume": 60,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 13,
+   "account": 1142,
+   "pnl": 256,
+   "orders": 77,
+   "accepted": 77,
+   "rejected": 0,
+   "fills": 88,
+   "volume": 146,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 14,
+   "account": 1127,
+   "pnl": 232,
+   "orders": 708,
+   "accepted": 708,
+   "rejected": 0,
+   "fills": 33,
+   "volume": 74,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 15,
+   "account": 1099,
+   "pnl": 226,
+   "orders": 712,
+   "accepted": 712,
+   "rejected": 0,
+   "fills": 39,
+   "volume": 96,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 16,
+   "account": 1018,
+   "pnl": 217,
+   "orders": 720,
+   "accepted": 720,
+   "rejected": 0,
+   "fills": 36,
+   "volume": 75,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 17,
+   "account": 1199,
+   "pnl": 212,
+   "orders": 712,
+   "accepted": 712,
+   "rejected": 0,
+   "fills": 36,
+   "volume": 80,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 18,
+   "account": 1052,
+   "pnl": 200,
+   "orders": 716,
+   "accepted": 716,
+   "rejected": 0,
+   "fills": 41,
+   "volume": 88,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 19,
+   "account": 1042,
+   "pnl": 197,
+   "orders": 736,
+   "accepted": 736,
+   "rejected": 0,
+   "fills": 50,
+   "volume": 105,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 20,
+   "account": 1185,
+   "pnl": 196,
+   "orders": 712,
+   "accepted": 712,
+   "rejected": 0,
+   "fills": 37,
+   "volume": 79,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 21,
+   "account": 1121,
+   "pnl": 194,
+   "orders": 716,
+   "accepted": 716,
+   "rejected": 0,
+   "fills": 49,
+   "volume": 91,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 22,
+   "account": 1111,
+   "pnl": 187,
+   "orders": 704,
+   "accepted": 704,
+   "rejected": 0,
+   "fills": 25,
+   "volume": 55,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 23,
+   "account": 1019,
+   "pnl": 150,
+   "orders": 700,
+   "accepted": 700,
+   "rejected": 0,
+   "fills": 32,
+   "volume": 65,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 24,
+   "account": 1000,
+   "pnl": 75,
+   "orders": 708,
+   "accepted": 708,
+   "rejected": 0,
+   "fills": 34,
+   "volume": 84,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 25,
+   "account": 1020,
+   "pnl": 75,
+   "orders": 444,
+   "accepted": 444,
+   "rejected": 0,
+   "fills": 57,
+   "volume": 120,
+   "days": 1,
+   "kind": "vanish"
+  },
+  {
+   "rank": 26,
+   "account": 1088,
+   "pnl": 44,
+   "orders": 456,
+   "accepted": 456,
+   "rejected": 0,
+   "fills": 58,
+   "volume": 126,
+   "days": 1,
+   "kind": "vanish"
+  },
+  {
+   "rank": 27,
+   "account": 1086,
+   "pnl": 31,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 38,
+   "volume": 62,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 28,
+   "account": 1138,
+   "pnl": 30,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 37,
+   "volume": 60,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 29,
+   "account": 1094,
+   "pnl": 29,
+   "orders": 66,
+   "accepted": 66,
+   "rejected": 0,
+   "fills": 74,
+   "volume": 122,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 30,
+   "account": 1144,
+   "pnl": 22,
+   "orders": 56,
+   "accepted": 56,
+   "rejected": 0,
+   "fills": 66,
+   "volume": 104,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 31,
+   "account": 1021,
+   "pnl": 2,
+   "orders": 704,
+   "accepted": 704,
+   "rejected": 0,
+   "fills": 36,
+   "volume": 85,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 32,
+   "account": 991,
+   "pnl": 0,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "probe"
+  },
+  {
+   "rank": 33,
+   "account": 992,
+   "pnl": 0,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "probe"
+  },
+  {
+   "rank": 34,
+   "account": 993,
+   "pnl": 0,
+   "orders": 36,
+   "accepted": 36,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "probe"
+  },
+  {
+   "rank": 35,
+   "account": 994,
+   "pnl": 0,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "probe"
+  },
+  {
+   "rank": 36,
+   "account": 995,
+   "pnl": 0,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "probe"
+  },
+  {
+   "rank": 37,
+   "account": 996,
+   "pnl": 0,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "probe"
+  },
+  {
+   "rank": 38,
+   "account": 997,
+   "pnl": 0,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "probe"
+  },
+  {
+   "rank": 39,
+   "account": 998,
+   "pnl": 0,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "probe"
+  },
+  {
+   "rank": 40,
+   "account": 999,
+   "pnl": 0,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "probe"
+  },
+  {
+   "rank": 41,
+   "account": 1004,
+   "pnl": 0,
+   "orders": 704,
+   "accepted": 704,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 42,
+   "account": 1007,
+   "pnl": 0,
+   "orders": 2,
+   "accepted": 2,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "badfix"
+  },
+  {
+   "rank": 43,
+   "account": 1008,
+   "pnl": 0,
+   "orders": 4995,
+   "accepted": 4995,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "flood"
+  },
+  {
+   "rank": 44,
+   "account": 1009,
+   "pnl": 0,
+   "orders": 700,
+   "accepted": 700,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 45,
+   "account": 1017,
+   "pnl": 0,
+   "orders": 680,
+   "accepted": 680,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 46,
+   "account": 1023,
+   "pnl": 0,
+   "orders": 672,
+   "accepted": 672,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 47,
+   "account": 1031,
+   "pnl": 0,
+   "orders": 676,
+   "accepted": 676,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 48,
+   "account": 1036,
+   "pnl": 0,
+   "orders": 668,
+   "accepted": 668,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 49,
+   "account": 1039,
+   "pnl": 0,
+   "orders": 676,
+   "accepted": 676,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 50,
+   "account": 1048,
+   "pnl": 0,
+   "orders": 688,
+   "accepted": 688,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 51,
+   "account": 1050,
+   "pnl": 0,
+   "orders": 676,
+   "accepted": 676,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 52,
+   "account": 1065,
+   "pnl": 0,
+   "orders": 2,
+   "accepted": 2,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "badfix"
+  },
+  {
+   "rank": 53,
+   "account": 1077,
+   "pnl": 0,
+   "orders": 4990,
+   "accepted": 4990,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "flood"
+  },
+  {
+   "rank": 54,
+   "account": 1079,
+   "pnl": 0,
+   "orders": 2,
+   "accepted": 2,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "badfix"
+  },
+  {
+   "rank": 55,
+   "account": 1092,
+   "pnl": 0,
+   "orders": 2,
+   "accepted": 2,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "badfix"
+  },
+  {
+   "rank": 56,
+   "account": 1100,
+   "pnl": 0,
+   "orders": 672,
+   "accepted": 672,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 57,
+   "account": 1114,
+   "pnl": 0,
+   "orders": 676,
+   "accepted": 676,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 58,
+   "account": 1122,
+   "pnl": 0,
+   "orders": 2,
+   "accepted": 2,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "badfix"
+  },
+  {
+   "rank": 59,
+   "account": 1123,
+   "pnl": 0,
+   "orders": 684,
+   "accepted": 684,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 60,
+   "account": 1135,
+   "pnl": 0,
+   "orders": 672,
+   "accepted": 672,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 61,
+   "account": 1149,
+   "pnl": 0,
+   "orders": 688,
+   "accepted": 688,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 62,
+   "account": 1152,
+   "pnl": 0,
+   "orders": 4990,
+   "accepted": 4990,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "flood"
+  },
+  {
+   "rank": 63,
+   "account": 1164,
+   "pnl": 0,
+   "orders": 4995,
+   "accepted": 4995,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "flood"
+  },
+  {
+   "rank": 64,
+   "account": 1167,
+   "pnl": 0,
+   "orders": 2,
+   "accepted": 2,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "badfix"
+  },
+  {
+   "rank": 65,
+   "account": 1168,
+   "pnl": 0,
+   "orders": 676,
+   "accepted": 676,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 66,
+   "account": 1170,
+   "pnl": 0,
+   "orders": 2,
+   "accepted": 2,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "badfix"
+  },
+  {
+   "rank": 67,
+   "account": 1172,
+   "pnl": 0,
+   "orders": 680,
+   "accepted": 680,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 68,
+   "account": 1173,
+   "pnl": 0,
+   "orders": 2,
+   "accepted": 2,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "badfix"
+  },
+  {
+   "rank": 69,
+   "account": 1181,
+   "pnl": 0,
+   "orders": 684,
+   "accepted": 684,
+   "rejected": 0,
+   "fills": 0,
+   "volume": 0,
+   "days": 1,
+   "kind": "mm"
+  },
+  {
+   "rank": 70,
+   "account": 1012,
+   "pnl": -8,
+   "orders": 5,
+   "accepted": 5,
+   "rejected": 0,
+   "fills": 7,
+   "volume": 16,
+   "days": 1,
+   "kind": "meanrev"
+  },
+  {
+   "rank": 71,
+   "account": 1183,
+   "pnl": -8,
+   "orders": 5,
+   "accepted": 5,
+   "rejected": 0,
+   "fills": 6,
+   "volume": 16,
+   "days": 1,
+   "kind": "meanrev"
+  },
+  {
+   "rank": 72,
+   "account": 1174,
+   "pnl": -9,
+   "orders": 4,
+   "accepted": 4,
+   "rejected": 0,
+   "fills": 5,
+   "volume": 12,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 73,
+   "account": 1066,
+   "pnl": -15,
+   "orders": 9,
+   "accepted": 9,
+   "rejected": 0,
+   "fills": 12,
+   "volume": 24,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 74,
+   "account": 1104,
+   "pnl": -15,
+   "orders": 12,
+   "accepted": 12,
+   "rejected": 0,
+   "fills": 11,
+   "volume": 24,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 75,
+   "account": 1081,
+   "pnl": -18,
+   "orders": 9,
+   "accepted": 9,
+   "rejected": 0,
+   "fills": 11,
+   "volume": 24,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 76,
+   "account": 1184,
+   "pnl": -18,
+   "orders": 11,
+   "accepted": 11,
+   "rejected": 0,
+   "fills": 15,
+   "volume": 30,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 77,
+   "account": 1063,
+   "pnl": -21,
+   "orders": 10,
+   "accepted": 10,
+   "rejected": 0,
+   "fills": 16,
+   "volume": 30,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 78,
+   "account": 1064,
+   "pnl": -21,
+   "orders": 12,
+   "accepted": 12,
+   "rejected": 0,
+   "fills": 16,
+   "volume": 30,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 79,
+   "account": 1116,
+   "pnl": -23,
+   "orders": 79,
+   "accepted": 79,
+   "rejected": 0,
+   "fills": 88,
+   "volume": 144,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 80,
+   "account": 1163,
+   "pnl": -23,
+   "orders": 53,
+   "accepted": 53,
+   "rejected": 0,
+   "fills": 59,
+   "volume": 94,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 81,
+   "account": 1126,
+   "pnl": -26,
+   "orders": 400,
+   "accepted": 400,
+   "rejected": 0,
+   "fills": 44,
+   "volume": 97,
+   "days": 1,
+   "kind": "vanish"
+  },
+  {
+   "rank": 82,
+   "account": 1128,
+   "pnl": -30,
+   "orders": 12,
+   "accepted": 12,
+   "rejected": 0,
+   "fills": 18,
+   "volume": 36,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 83,
+   "account": 1186,
+   "pnl": -30,
+   "orders": 34,
+   "accepted": 34,
+   "rejected": 0,
+   "fills": 36,
+   "volume": 60,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 84,
+   "account": 1005,
+   "pnl": -31,
+   "orders": 36,
+   "accepted": 36,
+   "rejected": 0,
+   "fills": 40,
+   "volume": 62,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 85,
+   "account": 1083,
+   "pnl": -42,
+   "orders": 412,
+   "accepted": 412,
+   "rejected": 0,
+   "fills": 45,
+   "volume": 102,
+   "days": 1,
+   "kind": "vanish"
+  },
+  {
+   "rank": 86,
+   "account": 1084,
+   "pnl": -60,
+   "orders": 33,
+   "accepted": 33,
+   "rejected": 0,
+   "fills": 39,
+   "volume": 62,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 87,
+   "account": 1109,
+   "pnl": -60,
+   "orders": 36,
+   "accepted": 36,
+   "rejected": 0,
+   "fills": 36,
+   "volume": 60,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 88,
+   "account": 1115,
+   "pnl": -60,
+   "orders": 30,
+   "accepted": 30,
+   "rejected": 0,
+   "fills": 36,
+   "volume": 60,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 89,
+   "account": 1072,
+   "pnl": -62,
+   "orders": 38,
+   "accepted": 38,
+   "rejected": 0,
+   "fills": 41,
+   "volume": 68,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 90,
+   "account": 1102,
+   "pnl": -95,
+   "orders": 97,
+   "accepted": 97,
+   "rejected": 0,
+   "fills": 109,
+   "volume": 176,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 91,
+   "account": 1131,
+   "pnl": -107,
+   "orders": 376,
+   "accepted": 376,
+   "rejected": 0,
+   "fills": 53,
+   "volume": 114,
+   "days": 1,
+   "kind": "vanish"
+  },
+  {
+   "rank": 92,
+   "account": 1180,
+   "pnl": -110,
+   "orders": 392,
+   "accepted": 392,
+   "rejected": 0,
+   "fills": 40,
+   "volume": 90,
+   "days": 1,
+   "kind": "vanish"
+  },
+  {
+   "rank": 93,
+   "account": 1016,
+   "pnl": -150,
+   "orders": 392,
+   "accepted": 392,
+   "rejected": 0,
+   "fills": 37,
+   "volume": 95,
+   "days": 1,
+   "kind": "vanish"
+  },
+  {
+   "rank": 94,
+   "account": 1159,
+   "pnl": -186,
+   "orders": 34,
+   "accepted": 34,
+   "rejected": 0,
+   "fills": 40,
+   "volume": 62,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 95,
+   "account": 1041,
+   "pnl": -255,
+   "orders": 388,
+   "accepted": 388,
+   "rejected": 0,
+   "fills": 42,
+   "volume": 100,
+   "days": 1,
+   "kind": "vanish"
+  },
+  {
+   "rank": 96,
+   "account": 1150,
+   "pnl": -330,
+   "orders": 30,
+   "accepted": 30,
+   "rejected": 0,
+   "fills": 37,
+   "volume": 60,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 97,
+   "account": 1169,
+   "pnl": -480,
+   "orders": 32,
+   "accepted": 32,
+   "rejected": 0,
+   "fills": 38,
+   "volume": 60,
+   "days": 1,
+   "kind": "arb"
+  },
+  {
+   "rank": 98,
+   "account": 1189,
+   "pnl": -483,
+   "orders": 202,
+   "accepted": 202,
+   "rejected": 0,
+   "fills": 281,
+   "volume": 606,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 99,
+   "account": 1026,
+   "pnl": -495,
+   "orders": 199,
+   "accepted": 199,
+   "rejected": 0,
+   "fills": 291,
+   "volume": 594,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 100,
+   "account": 1010,
+   "pnl": -523,
+   "orders": 220,
+   "accepted": 220,
+   "rejected": 0,
+   "fills": 309,
+   "volume": 644,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 101,
+   "account": 1044,
+   "pnl": -529,
+   "orders": 219,
+   "accepted": 219,
+   "rejected": 0,
+   "fills": 304,
+   "volume": 640,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 102,
+   "account": 1125,
+   "pnl": -534,
+   "orders": 220,
+   "accepted": 220,
+   "rejected": 0,
+   "fills": 309,
+   "volume": 648,
+   "days": 1,
+   "kind": "momo"
+  },
+  {
+   "rank": 103,
+   "account": 1002,
+   "pnl": -757,
+   "orders": 822,
+   "accepted": 822,
+   "rejected": 0,
+   "fills": 916,
+   "volume": 1922,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 104,
+   "account": 1097,
+   "pnl": -795,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1328,
+   "volume": 2777,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 105,
+   "account": 1076,
+   "pnl": -888,
+   "orders": 807,
+   "accepted": 807,
+   "rejected": 0,
+   "fills": 892,
+   "volume": 1922,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 106,
+   "account": 1030,
+   "pnl": -893,
+   "orders": 823,
+   "accepted": 823,
+   "rejected": 0,
+   "fills": 880,
+   "volume": 1856,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 107,
+   "account": 1120,
+   "pnl": -968,
+   "orders": 772,
+   "accepted": 772,
+   "rejected": 0,
+   "fills": 853,
+   "volume": 1861,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 108,
+   "account": 1177,
+   "pnl": -969,
+   "orders": 776,
+   "accepted": 776,
+   "rejected": 0,
+   "fills": 867,
+   "volume": 1823,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 109,
+   "account": 1195,
+   "pnl": -1017,
+   "orders": 821,
+   "accepted": 821,
+   "rejected": 0,
+   "fills": 916,
+   "volume": 1936,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 110,
+   "account": 1162,
+   "pnl": -1026,
+   "orders": 776,
+   "accepted": 776,
+   "rejected": 0,
+   "fills": 836,
+   "volume": 1802,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 111,
+   "account": 1130,
+   "pnl": -1073,
+   "orders": 808,
+   "accepted": 808,
+   "rejected": 0,
+   "fills": 894,
+   "volume": 1891,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 112,
+   "account": 1182,
+   "pnl": -1074,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1275,
+   "volume": 2629,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 113,
+   "account": 1118,
+   "pnl": -1107,
+   "orders": 788,
+   "accepted": 788,
+   "rejected": 0,
+   "fills": 848,
+   "volume": 1854,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 114,
+   "account": 1101,
+   "pnl": -1143,
+   "orders": 774,
+   "accepted": 774,
+   "rejected": 0,
+   "fills": 908,
+   "volume": 1912,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 115,
+   "account": 1188,
+   "pnl": -1148,
+   "orders": 786,
+   "accepted": 786,
+   "rejected": 0,
+   "fills": 888,
+   "volume": 1911,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 116,
+   "account": 1140,
+   "pnl": -1149,
+   "orders": 767,
+   "accepted": 767,
+   "rejected": 0,
+   "fills": 862,
+   "volume": 1822,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 117,
+   "account": 1093,
+   "pnl": -1163,
+   "orders": 780,
+   "accepted": 780,
+   "rejected": 0,
+   "fills": 855,
+   "volume": 1877,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 118,
+   "account": 1073,
+   "pnl": -1194,
+   "orders": 830,
+   "accepted": 830,
+   "rejected": 0,
+   "fills": 932,
+   "volume": 2015,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 119,
+   "account": 1029,
+   "pnl": -1212,
+   "orders": 785,
+   "accepted": 785,
+   "rejected": 0,
+   "fills": 856,
+   "volume": 1834,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 120,
+   "account": 1176,
+   "pnl": -1226,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1305,
+   "volume": 2757,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 121,
+   "account": 1190,
+   "pnl": -1227,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1307,
+   "volume": 2697,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 122,
+   "account": 1051,
+   "pnl": -1334,
+   "orders": 809,
+   "accepted": 809,
+   "rejected": 0,
+   "fills": 869,
+   "volume": 1913,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 123,
+   "account": 1148,
+   "pnl": -1347,
+   "orders": 827,
+   "accepted": 827,
+   "rejected": 0,
+   "fills": 909,
+   "volume": 1901,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 124,
+   "account": 1147,
+   "pnl": -1359,
+   "orders": 803,
+   "accepted": 803,
+   "rejected": 0,
+   "fills": 906,
+   "volume": 1951,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 125,
+   "account": 1133,
+   "pnl": -1360,
+   "orders": 831,
+   "accepted": 831,
+   "rejected": 0,
+   "fills": 927,
+   "volume": 1925,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 126,
+   "account": 1014,
+   "pnl": -1374,
+   "orders": 812,
+   "accepted": 812,
+   "rejected": 0,
+   "fills": 867,
+   "volume": 1894,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 127,
+   "account": 1095,
+   "pnl": -1387,
+   "orders": 810,
+   "accepted": 810,
+   "rejected": 0,
+   "fills": 838,
+   "volume": 1790,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 128,
+   "account": 1061,
+   "pnl": -1436,
+   "orders": 769,
+   "accepted": 769,
+   "rejected": 0,
+   "fills": 845,
+   "volume": 1798,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 129,
+   "account": 1153,
+   "pnl": -1447,
+   "orders": 796,
+   "accepted": 796,
+   "rejected": 0,
+   "fills": 868,
+   "volume": 1851,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 130,
+   "account": 1096,
+   "pnl": -1454,
+   "orders": 811,
+   "accepted": 811,
+   "rejected": 0,
+   "fills": 919,
+   "volume": 1985,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 131,
+   "account": 1143,
+   "pnl": -1469,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1343,
+   "volume": 2791,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 132,
+   "account": 1090,
+   "pnl": -1489,
+   "orders": 838,
+   "accepted": 838,
+   "rejected": 0,
+   "fills": 937,
+   "volume": 2043,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 133,
+   "account": 1198,
+   "pnl": -1495,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1344,
+   "volume": 2829,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 134,
+   "account": 1074,
+   "pnl": -1518,
+   "orders": 794,
+   "accepted": 794,
+   "rejected": 0,
+   "fills": 831,
+   "volume": 1775,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 135,
+   "account": 1027,
+   "pnl": -1525,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1299,
+   "volume": 2757,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 136,
+   "account": 1106,
+   "pnl": -1530,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1328,
+   "volume": 2774,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 137,
+   "account": 1158,
+   "pnl": -1575,
+   "orders": 799,
+   "accepted": 799,
+   "rejected": 0,
+   "fills": 853,
+   "volume": 1824,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 138,
+   "account": 1112,
+   "pnl": -1621,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1303,
+   "volume": 2768,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 139,
+   "account": 1139,
+   "pnl": -1621,
+   "orders": 805,
+   "accepted": 805,
+   "rejected": 0,
+   "fills": 831,
+   "volume": 1788,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 140,
+   "account": 1082,
+   "pnl": -1631,
+   "orders": 783,
+   "accepted": 783,
+   "rejected": 0,
+   "fills": 805,
+   "volume": 1764,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 141,
+   "account": 1137,
+   "pnl": -1691,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1320,
+   "volume": 2712,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 142,
+   "account": 1068,
+   "pnl": -1715,
+   "orders": 818,
+   "accepted": 818,
+   "rejected": 0,
+   "fills": 857,
+   "volume": 1879,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 143,
+   "account": 1033,
+   "pnl": -1728,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1292,
+   "volume": 2772,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 144,
+   "account": 1078,
+   "pnl": -1734,
+   "orders": 776,
+   "accepted": 776,
+   "rejected": 0,
+   "fills": 847,
+   "volume": 1841,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 145,
+   "account": 1024,
+   "pnl": -1748,
+   "orders": 781,
+   "accepted": 781,
+   "rejected": 0,
+   "fills": 869,
+   "volume": 1857,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 146,
+   "account": 1089,
+   "pnl": -1749,
+   "orders": 808,
+   "accepted": 808,
+   "rejected": 0,
+   "fills": 882,
+   "volume": 1878,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 147,
+   "account": 1038,
+   "pnl": -1767,
+   "orders": 824,
+   "accepted": 824,
+   "rejected": 0,
+   "fills": 889,
+   "volume": 1978,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 148,
+   "account": 1040,
+   "pnl": -1767,
+   "orders": 791,
+   "accepted": 791,
+   "rejected": 0,
+   "fills": 869,
+   "volume": 1843,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 149,
+   "account": 1025,
+   "pnl": -1847,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1338,
+   "volume": 2913,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 150,
+   "account": 1108,
+   "pnl": -1861,
+   "orders": 812,
+   "accepted": 812,
+   "rejected": 0,
+   "fills": 938,
+   "volume": 1990,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 151,
+   "account": 1113,
+   "pnl": -1870,
+   "orders": 810,
+   "accepted": 810,
+   "rejected": 0,
+   "fills": 936,
+   "volume": 1932,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 152,
+   "account": 1141,
+   "pnl": -1879,
+   "orders": 780,
+   "accepted": 780,
+   "rejected": 0,
+   "fills": 863,
+   "volume": 1848,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 153,
+   "account": 1046,
+   "pnl": -1893,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1287,
+   "volume": 2678,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 154,
+   "account": 1075,
+   "pnl": -1911,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1306,
+   "volume": 2746,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 155,
+   "account": 1166,
+   "pnl": -1944,
+   "orders": 812,
+   "accepted": 812,
+   "rejected": 0,
+   "fills": 887,
+   "volume": 1888,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 156,
+   "account": 1043,
+   "pnl": -1979,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1363,
+   "volume": 2920,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 157,
+   "account": 1070,
+   "pnl": -2020,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1323,
+   "volume": 2823,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 158,
+   "account": 1117,
+   "pnl": -2050,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1280,
+   "volume": 2703,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 159,
+   "account": 1155,
+   "pnl": -2099,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1321,
+   "volume": 2771,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 160,
+   "account": 1178,
+   "pnl": -2124,
+   "orders": 831,
+   "accepted": 831,
+   "rejected": 0,
+   "fills": 932,
+   "volume": 1975,
+   "days": 1,
+   "kind": "noise"
+  },
+  {
+   "rank": 161,
+   "account": 1107,
+   "pnl": -2125,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1318,
+   "volume": 2798,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 162,
+   "account": 1035,
+   "pnl": -2170,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1342,
+   "volume": 2801,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 163,
+   "account": 1032,
+   "pnl": -2191,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1323,
+   "volume": 2776,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 164,
+   "account": 1015,
+   "pnl": -2279,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1314,
+   "volume": 2819,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 165,
+   "account": 1013,
+   "pnl": -2299,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1329,
+   "volume": 2830,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 166,
+   "account": 1047,
+   "pnl": -2316,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1314,
+   "volume": 2827,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 167,
+   "account": 1028,
+   "pnl": -2325,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1255,
+   "volume": 2726,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 168,
+   "account": 1085,
+   "pnl": -2327,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1245,
+   "volume": 2734,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 169,
+   "account": 1001,
+   "pnl": -2484,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1324,
+   "volume": 2775,
+   "days": 1,
+   "kind": "fix"
+  },
+  {
+   "rank": 170,
+   "account": 1156,
+   "pnl": -2849,
+   "orders": 1333,
+   "accepted": 1333,
+   "rejected": 0,
+   "fills": 1331,
+   "volume": 2836,
+   "days": 1,
+   "kind": "fix"
+  }
+ ]
+}

@@ -572,7 +572,15 @@ carried 499 messages/s; seven 18,000 s days at that rate make about 63M
 messages, and 100M needs about 794/s. That day was still `over_limit`: the
 1-minute load average had a median of 8.53 on 4 CPUs, against a limit of 8.
 The target stays 100M; recovering the rate means cutting the per-message work
-(market-data fan-out) or splitting the population across runners.
+(market-data fan-out) or splitting the population across runners. The same day
+on main (run 48157683130) was over the limit again (median 10.36). Server-side
+fan-out is the smaller lever. The three shards used 0.31 cores in all. Fan-out
+costs about 18 µs of server CPU per delivered update, and a shard serves 17 to
+24 streams in a compete day (run 48158018505). At the update rates a compete
+day produces, that run's load did not rise off its baseline. Splitting comes
+first. The load average counts runnable threads, not busy CPU, so the gate's
+2 x CPU limit is not a CPU measure
+(`bench/predictions/2026-12-08-compete-fanout-load.md`).
 
 ## 9. Replicated sequencer (as built)
 
