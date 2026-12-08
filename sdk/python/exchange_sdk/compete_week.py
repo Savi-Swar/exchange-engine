@@ -364,6 +364,11 @@ def cpu_busy_summary(
     }
 
 
+def cpu_over_limit_days(days: list[dict]) -> list[int]:
+    """The days whose busy-CPU median passed the limit (days[].cpu_busy.over_limit)."""
+    return [d["day"] for d in days if d["cpu_busy"]["over_limit"]]
+
+
 def load_summary(samples: list[float], cores: int) -> dict:
     """The 1-min load sampled through a day: median, p90 and max beside the CPU count.
     Data only: the day's limit is on busy CPU (cpu_busy_summary)."""
@@ -829,7 +834,6 @@ def run(a) -> dict:
         ended_by = "bots finished"
         term_at = None
         deadline = t0 + a.day_seconds + 60
-        busy_sampler.poll()  # busy CPU is measured from here to the day's end
         while any(pr.poll() is None for _, _, pr in procs) and time.monotonic() < deadline:
             f = mem_free_pct()
             if f is not None:
@@ -838,7 +842,7 @@ def run(a) -> dict:
                 rss_max, rss_mb(list({pr.pid for _, _, pr in procs if pr.poll() is None}))
             )
             load_samples.append(round(os.getloadavg()[0], 2))
-            busy_sampler.poll()
+            busy_sampler.poll()  # the first pass only primes: each sample is one pass
             mon["load_1m_max"] = max(mon["load_1m_max"], load_samples[-1])
             if not dumped["t60"] and time.monotonic() - t0 >= 60:
                 dumped["t60"] = True
@@ -1018,7 +1022,7 @@ def run(a) -> dict:
         # Days whose median busy cores passed CPU_BUSY_LIMIT_SHARE x cores
         # (days[].cpu_busy): data, not an incident; their latencies and unanswered cases
         # were measured on a saturated runner.
-        "cpu_over_limit_days": [d["day"] for d in days if d["cpu_busy"]["over_limit"]],
+        "cpu_over_limit_days": cpu_over_limit_days(days),
         "config": day_config(a, think, per_day),
         "sizing": sizing,
         "population": {k: sum(1 for p in pop if p["kind"] == k) for k in MIX},

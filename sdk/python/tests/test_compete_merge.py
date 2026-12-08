@@ -277,7 +277,8 @@ def test_days_recorded_under_the_load_gate_keep_their_own_list():
     # Before 2026-12-08 a job flagged days by 1-min load median; the week keeps that
     # list apart, and does not count those days as over the CPU limit.
     a, old = job(0, 10, [row(1, 1)]), job(1, 10, [row(1, 1)])
-    a["cpu_over_limit_days"], old["load_over_limit_days"] = [], [1]
+    a["cpu_over_limit_days"], old["load_over_limit_days"] = [0], [1]
     w = merge([a, old], target=1)
-    assert w["load_over_limit_days"] == [1] and w["cpu_over_limit_days"] == []
+    assert w["load_over_limit_days"] == [1] and w["cpu_over_limit_days"] == [0]
     assert [j["load_over_limit_days"] for j in w["jobs"]] == [None, [1]]
+    assert [j["cpu_over_limit_days"] for j in w["jobs"]] == [[0], None]

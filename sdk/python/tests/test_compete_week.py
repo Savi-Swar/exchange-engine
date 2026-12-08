@@ -496,6 +496,18 @@ def test_cpu_sampler_measures_each_interval_not_the_time_since_the_first_read():
     assert s.samples == [3.0, 1.0, 4.0]
 
 
+def test_cpu_over_limit_days_reads_the_cpu_gate_not_the_load():
+    from exchange_sdk.compete_week import cpu_over_limit_days
+
+    days = [
+        {"day": 0, "cpu_busy": {"over_limit": False}, "load_1m": {"median": 40.0}},
+        {"day": 1, "cpu_busy": {"over_limit": True}, "load_1m": {"median": 1.0}},
+        {"day": 2, "cpu_busy": {"over_limit": False}, "load_1m": {"median": 9.0}},
+    ]
+    assert cpu_over_limit_days(days) == [1]
+    assert cpu_over_limit_days([]) == []
+
+
 def test_cpu_sampler_poll_reads_through_its_reader():
     from exchange_sdk.compete_week import CpuSampler
 
@@ -522,6 +534,8 @@ def test_cpu_busy_summary_flags_a_day_whose_median_busy_cores_pass_the_limit():
     assert s["share_over_limit"] == round(1 / 7, 3)
     # exactly at the limit is not over it; the limit scales with the CPU count
     assert cpu_busy_summary([3.6, 3.6, 3.6], cores=4)["over_limit"] is False
+    # a sample at the limit is not over it in the share either
+    assert cpu_busy_summary([3.6, 3.6, 3.7, 1.0], cores=4)["share_over_limit"] == 0.25
     assert cpu_busy_summary([3.61, 3.61, 3.61], cores=4)["over_limit"] is True
     assert cpu_busy_summary([3.7], cores=8)["limit"] == 7.2
     assert cpu_busy_summary([3.7], cores=8)["over_limit"] is False

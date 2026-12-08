@@ -151,9 +151,9 @@ jobs:
           # gRPC + FIX + websocket, adversarial clients; exits 1 on any incident
           uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --day-seconds 90 --target 20000 --out /tmp/cw-day0.json
           uv run compete-merge --days 1 --target 20000 --out /tmp/cw-week.json /tmp/cw-day0.json
-          # the day's limit is on busy CPU from /proc/stat, one sample per monitor pass (about 1 s):
-          # as many as load samples, and at least one per 2 s of the day (the day may end early at its message cap)
-          uv run python -c "import json; d = json.load(open('/tmp/cw-day0.json')); day = d['days'][0]; c = day['cpu_busy']; assert c['source'] == '/proc/stat' and c['samples'] == day['load_1m']['samples'] and c['samples'] >= day['wall_s'] / 2, (c, day['wall_s']); assert 0 <= c['median'] <= c['max'] <= c['cores'], c; assert 'over_limit' not in day['load_1m']; assert 'cpu_over_limit_days' in d and 'cpu_over_limit_days' in json.load(open('/tmp/cw-week.json')); print('cpu_busy', c, 'wall_s', day['wall_s'])"
+          # the day's limit is on busy CPU from /proc/stat, one sample per monitor pass (about 1 s) after a priming
+          # pass: one fewer than load samples, and about one per 2 s of the day at least (it may end early at its message cap)
+          uv run python -c "import json; d = json.load(open('/tmp/cw-day0.json')); day = d['days'][0]; c = day['cpu_busy']; assert c['source'] == '/proc/stat' and day['load_1m']['samples'] - 1 <= c['samples'] <= day['load_1m']['samples'] and c['samples'] >= day['wall_s'] / 2 - 1, (c, day['wall_s']); assert 0 <= c['median'] <= c['max'] <= c['cores'], c; assert 'over_limit' not in day['load_1m']; assert 'cpu_over_limit_days' in d and 'cpu_over_limit_days' in json.load(open('/tmp/cw-week.json')); print('cpu_busy', c, 'wall_s', day['wall_s'])"
           # the same day with the strategy bots in compiled hosts (build/sdk/cpp/sdk_bot_host)
           uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --day-seconds 90 --target 20000 --host-impl cpp --out /tmp/cw-day0-cpp.json
       - name: Keep the replica dirs (logs, raft.log, stderr) of a failed replication test
