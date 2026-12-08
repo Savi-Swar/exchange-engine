@@ -2,7 +2,8 @@
 # (tools/exchange_tools/mdfanout.py driving src/server/md_fanout_main.cpp), several
 # repeats on the same machine so the result carries its own noise floor.
 #
-#   fanout     - this commit's server, subscribers 1 (control: the order path), 100 and 1,000, `repeat` times.
+#   fanout     - this commit's server: subscribers 1 (control: the order path), 100 and
+#                1,000 at offered rates 10, 100, 300 and 1,000 orders/s, `repeat` times.
 #   fanout-ab  - before/after: the base commit's server and this commit's server,
 #                alternating (base, change, base, change, ...) on one runner, both
 #                driven by this commit's md_fanout so the client is identical.
@@ -18,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       subscribers: { default: "1,100,1000" }
-      rate: { description: "orders per second", default: "1000" }
+      rate: { description: "offered orders/s, comma list = ladder", default: "10,100,300,1000" }
       seconds: { default: "20" }
       repeat: { default: "3" }
       base_ref:
@@ -41,7 +42,7 @@ jobs:
   measure:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'fanout' || github.event.label.name == 'fanout-ab'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.HEAD_SHA }}", fetch-depth: 0 }
@@ -67,7 +68,7 @@ jobs:
         env:
           EXCHANGE_COMMIT: ${{ env.HEAD_SHA }}
           SUBS: ${{ inputs.subscribers || '1,100,1000' }}
-          RATE: ${{ inputs.rate || '1000' }}
+          RATE: ${{ inputs.rate || '10,100,300,1000' }}
           SECS: ${{ inputs.seconds || '20' }}
           REPEAT: ${{ inputs.repeat || '3' }}
         run: |
@@ -112,18 +113,20 @@ jobs:
           import json, sys
           d = json.load(open(sys.argv[1]))
           print(f"### fan-out, commit {d['runner']['commit'][:7]}, {d['runner']['nproc']} vCPU, "
-                f"{d['offered_rate']}/s for {d['seconds']} s, {d['repeats']} repeats\n")
-          print("| variant | subs | p50 µs | p99 µs | max µs | complete | p99 < 2 ms |")
-          print("|---|---:|---|---|---|---|---|")
+                f"{d['offered_rates']} orders/s for {d['seconds']} s, {d['repeats']} repeats\n")
+          print(f"Highest offered rate meeting the target at 1,000 subscribers: {d['highest_rate_meeting_target']}\n")
+          print("| variant | subs | orders/s | p50 µs | p99 µs | max µs | send s | dropped | complete | p99 < 2 ms |")
+          print("|---|---:|---:|---|---|---|---|---:|---|---|")
           for s in d["summary"]:
               f = lambda r: f"{r[0]:,.0f}..{r[1]:,.0f}"
-              print(f"| {s['variant']} | {s['subscribers']} | {f(s['p50_us'])} | {f(s['p99_us'])} | "
-                    f"{f(s['max_us'])} | {s['complete']} | {s['meets_target']} |")
-          print("\n| variant | subs | repeat | p99 µs | server cores | client cores | machine cores | server threads |")
-          print("|---|---:|---:|---:|---:|---:|---:|---:|")
+              print(f"| {s['variant']} | {s['subscribers']} | {s['offered_rate']} | {f(s['p50_us'])} | {f(s['p99_us'])} | "
+                    f"{f(s['max_us'])} | {s['drive_s'][0]:.1f}..{s['drive_s'][1]:.1f} | {s['dropped_subscribers']} | "
+                    f"{s['complete']} | {s['meets_target']} |")
+          print("\n| variant | subs | orders/s | repeat | p99 µs | server cores | client cores | machine cores | server threads |")
+          print("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
           for r in d["runs"]:
               c = r.get("cpu") or {}
-              print(f"| {r['variant']} | {r['subscribers']} | {r['repeat']} | {r['latency_us']['p99']:,.0f} | "
+              print(f"| {r['variant']} | {r['subscribers']} | {r['offered_rate']:.0f} | {r['repeat']} | {r['latency_us']['p99']:,.0f} | "
                     f"{c.get('server_cores')} | {c.get('client_cores')} | {c.get('machine_cores')} | "
                     f"{c.get('server_threads_max')} |")
           EOF

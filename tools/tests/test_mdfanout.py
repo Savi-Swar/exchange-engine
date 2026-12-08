@@ -42,10 +42,12 @@ def test_markdown_has_one_row_per_subscriber_count():
     assert "| 100 | 26,000,000 | 410 µs | 85.2 µs |" in md
 
 
-def _run(variant: str, n: int, p99: float, complete: bool = True) -> dict:
+def _run(variant: str, n: int, p99: float, complete: bool = True, rate: int = 1000) -> dict:
     return {
         "variant": variant,
         "subscribers": n,
+        "offered_rate": rate,
+        "drive_s": 20.5,
         "deliveries": 1,
         "errors": 0,
         "dropped_subscribers": 0 if complete else 3,
@@ -86,3 +88,36 @@ def test_one_slow_repeat_fails_the_target():
 
     s = summarize([_run("x", 1000, 1000.0), _run("x", 1000, 2000.0)])[0]
     assert not s["meets_target"]  # the worst repeat decides; 2,000 is not under 2 ms
+
+
+def test_rows_are_per_offered_rate():
+    from exchange_tools.mdfanout import summarize
+
+    s = summarize([_run("x", 1000, 900.0, rate=10), _run("x", 1000, 90000.0, rate=1000)])
+    by = {r["offered_rate"]: r for r in s}
+    assert by[10]["meets_target"] and not by[1000]["meets_target"]
+    assert by[10]["p99_us"] == [900.0, 900.0] and by[10]["drive_s"] == [20.5, 20.5]
+
+
+def test_highest_rate_needs_complete_rows_and_shows_gaps():
+    from exchange_tools.mdfanout import highest_rate_meeting_target, summarize
+
+    runs = [
+        _run("base", 1000, 1500.0, rate=10),
+        _run("base", 1000, 2500.0, rate=100),
+        _run("base", 1000, 1900.0, rate=300),  # passes above a failing rate: listed, not hidden
+        _run("base", 1000, 100.0, complete=False, rate=1000),  # fast but dropped streams
+        _run("change", 1000, 3000.0, rate=10),
+        _run("base", 100, 100.0, rate=1000),  # another subscriber count: ignored
+    ]
+    h = highest_rate_meeting_target(summarize(runs), 1000)
+    assert h["base"] == {"highest": 300, "rates_meeting": [10, 300], "rates": [10, 100, 300, 1000]}
+    assert h["change"]["highest"] is None and h["change"]["rates_meeting"] == []
+
+
+def test_dropped_stream_fails_the_row_even_if_marked_complete():
+    from exchange_tools.mdfanout import summarize
+
+    r = _run("x", 1000, 100.0)
+    r["dropped_subscribers"] = 1
+    assert not summarize([r])[0]["meets_target"]
