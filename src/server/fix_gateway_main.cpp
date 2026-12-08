@@ -417,7 +417,7 @@ class Gateway {
                 "\"ambiguous_submits\": %llu, \"pending_resolved\": %llu, \"pending_unresolved\": %llu, "
                 "\"pending_dropped\": %llu, \"pending_refusals\": %llu, \"ambiguous_cancels\": %llu, \"ambiguous_replaces\": %llu, "
                 "\"pending_x_resolved\": %llu, \"pending_x_too_late\": %llu, \"pending_x_unresolved\": %llu, "
-                "\"pending_x_refusals\": %llu, \"budget_cutoffs\": %llu}\n",
+                "\"pending_x_refusals\": %llu, \"budget_cutoffs\": %llu, \"submits\": %llu, \"submit_us_total\": %llu}\n",
                 static_cast<unsigned long long>(sessions_total_), static_cast<unsigned long long>(orders_total_),
                 static_cast<unsigned long long>(exec_reports_), static_cast<unsigned long long>(cancel_rejects_),
                 static_cast<unsigned long long>(rpc_errors_), static_cast<unsigned long long>(drop_copy_fills_),
@@ -437,7 +437,8 @@ class Gateway {
                 static_cast<unsigned long long>(pending_x_too_late_),
                 static_cast<unsigned long long>(pending_x_.size()),
                 static_cast<unsigned long long>(pending_x_refusals_),
-                static_cast<unsigned long long>(budget_cutoffs_));
+                static_cast<unsigned long long>(budget_cutoffs_), static_cast<unsigned long long>(submits_),
+                static_cast<unsigned long long>(submit_us_total_));
     return 0;
   }
 

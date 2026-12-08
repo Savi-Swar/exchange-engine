@@ -5,9 +5,12 @@ logon: the gateway's poll thread did one blocking Submit per application message
 for every ready session before it looked at a new connection, and on a starved
 runner one pass took up to 5.9 s. Here a test hook slows every Submit to 10 ms and
 twenty sessions pipeline 40 orders each (about 8 s of Submit work); a new session's
-Logon must still be answered within a second. The bound is one read's worth of
-Submits (one session's 40 orders, about 0.4 s) plus --pass-budget-ms: the poll
-thread still blocks on each Submit, so a read already started runs to its end.
+Logon must be answered within a quarter of that backlog (by design at most about
+two reads' worth: the read in progress when it arrives, then it goes first; each
+read is one session's 40 orders, a twentieth of the backlog), where it used to
+wait for all of it. The bound is relative because the poll thread still blocks on
+each Submit: on a slow machine (or under macOS background QoS, where the 10 ms
+sleeps stretch) a read takes longer, and so does the logon.
 
 Skipped unless the gRPC build exists (set EXCHANGE_BUILD or build into ./build).
 """
@@ -25,10 +28,23 @@ from exchange_sdk.ports import free_port
 from exchange_tools.fixclient import FixClient
 from tests.test_fix_cert import GATEWAY, SERVER, wait_port
 
-pytestmark = pytest.mark.skipif(
-    not (SERVER.is_file() and GATEWAY.is_file()),
-    reason="gRPC build not found (cmake -DEXCHANGE_BUILD_GRPC=ON)",
-)
+
+def _darwin_background() -> bool:
+    """Running under macOS background QoS (taskpolicy -b): sleeps and timers stretch."""
+    prio = getattr(os, "PRIO_DARWIN_PROCESS", None)
+    return prio is not None and os.getpriority(prio, 0) != 0
+
+
+pytestmark = [
+    pytest.mark.skipif(
+        not (SERVER.is_file() and GATEWAY.is_file()),
+        reason="gRPC build not found (cmake -DEXCHANGE_BUILD_GRPC=ON)",
+    ),
+    # A timing test, like failover (CLAUDE.md): under background QoS the whole venue runs
+    # several times slower, FIX heartbeat timers close idle sessions, and the run measures
+    # the throttling. Linux CI and the Docker leg of ci-local run it.
+    pytest.mark.skipif(_darwin_background(), reason="macOS background QoS (taskpolicy -b)"),
+]
 
 SUBMIT_DELAY_MS = 10
 SESSIONS, ORDERS_EACH = 20, 40
@@ -67,15 +83,15 @@ def test_a_new_logon_is_answered_while_other_sessions_keep_the_gateway_busy(tmp_
         late.logon(reset=True)
         waited = time.monotonic() - t0
         print(f"late logon answered after {waited:.3f} s")
-        # Every pipelined order is still answered.
+        # Every pipelined order is still answered (one deadline for all: a slowed
+        # machine stretches the whole backlog, and this test is not about its length).
+        end = time.monotonic() + 300
         for c in busy:
             acks = 0
-            end = time.monotonic() + 60
             while acks < ORDERS_EACH and time.monotonic() < end:
                 m = c.recv(max(0.01, end - time.monotonic()))
                 acks += m.get(35) == b"8" and m.get(150) == b"0"
             assert acks == ORDERS_EACH
-        assert waited < 1.0, f"logon answered after {waited:.2f} s"
         for c in [*busy, late]:
             c.logout()
             c.close()
@@ -87,3 +103,8 @@ def test_a_new_logon_is_answered_while_other_sessions_keep_the_gateway_busy(tmp_
         shard.wait(timeout=5)
     stats = json.loads(out.strip().splitlines()[-1])
     assert stats["rpc_errors"] == 0, err
+    assert stats["submits"] >= SESSIONS * ORDERS_EACH
+    backlog_s = stats["submit_us_total"] / 1e6
+    print(f"Submit backlog {backlog_s:.2f} s over {stats['submits']} Submits")
+    msg = f"logon answered after {waited:.2f} s of a {backlog_s:.2f} s Submit backlog"
+    assert waited < 0.25 * backlog_s, msg
