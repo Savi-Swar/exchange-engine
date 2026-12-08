@@ -98,3 +98,37 @@ Revised expectation for the change (same runner, base and change alternating):
   fan-out. Prediction: order round trip p50 well under 1 ms and p99 under 2 ms
   for both variants. If it is not, the runner cannot sustain 1,000 synchronous
   orders/s at all, and that is the first limit.
+
+## Rate ladder (added before the ladder run)
+
+Written 2026-12-08, before any ladder run. Rows: offered 10, 100, 300 and
+1,000 orders/s x subscribers 1, 100 and 1,000, base and change alternating on one
+runner, 3 repeats. A row meets the target only if every repeat delivers every
+update, drops no stream and has p99 under 2 ms.
+
+Model: one order makes N stream messages, and the last subscriber has its update
+only after all N have been written and read. The burst costs about N x (server
++ client CPU per message) / the cores left free. Per message the baseline
+implies about 40 µs server + 15 µs client under saturation (inferred).
+Unloaded it is probably 20 to 30 µs in total. Throughput needs rate x N messages/s
+to fit on 4 vCPU: at ~55 µs, about 70k messages/s.
+
+| subscribers | orders/s | messages/s | base p99 (predicted) | change p99 (predicted) | meets 2 ms |
+|---:|---:|---:|---|---|---|
+| 1 | all | rate | under 1 ms | under 1 ms | yes at 10..300; 1,000 only if the order path alone keeps up |
+| 100 | 10 | 1k | 0.5 to 2 ms | 0.5 to 2 ms | likely yes, both |
+| 100 | 100 | 10k | 1 to 3 ms | 1 to 3 ms | borderline, either way |
+| 100 | 300 | 30k | 2 to 20 ms | 2 to 10 ms | no, both |
+| 100 | 1,000 | 100k | seconds (measured: 12 s) | below base, still above 2 ms | no |
+| 1,000 | 10 | 10k | 5 to 20 ms | 5 to 20 ms (within ~2 ms of base) | no, both |
+| 1,000 | 100 | 100k | seconds, streams may drop | 10 ms to 1 s, complete | no, both |
+| 1,000 | 300 | 300k | seconds, streams dropped | 100 ms to seconds | no |
+| 1,000 | 1,000 | 1M | 56 to 129 s, drops (measured) | lower, still seconds | no |
+
+Headline prediction: **no offered rate meets the target at 1,000 subscribers for
+either variant.** Even 10 orders/s costs one 1,000-message burst per order, and
+that burst alone takes about 5 to 15 ms on this runner. The change's effect
+should show only where the runner is overloaded (100 orders/s and up at 1,000
+subscribers): fewer drops, lower p99. At 10 orders/s the two should be within
+noise. Falsified if any 1,000-subscriber row meets 2 ms, or if the change is
+worse than base in any overloaded row.
