@@ -27,7 +27,9 @@
 // peer every 200 ms) and restores it the same way.
 #pragma once
 
+#include <fcntl.h>
 #include <grpcpp/grpcpp.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
@@ -38,7 +40,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
-#include <fcntl.h>
 #include <functional>
 #include <future>
 #include <map>
@@ -47,15 +48,14 @@
 #include <optional>
 #include <string>
 #include <thread>
-#include <unistd.h>
 #include <vector>
 
 #include "exchange.grpc.pb.h"
 #include "exchange/types.h"
 #include "raft/host_clock.h"
+#include "raft/log_syncer.h"
 #include "raft/raft.h"
 #include "raft/raft_log.h"
-#include "raft/log_syncer.h"
 #include "server/channel_args.h"
 
 namespace exchange {
