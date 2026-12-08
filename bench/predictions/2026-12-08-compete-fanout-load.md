@@ -216,8 +216,8 @@ uninterruptible tasks, sampled every 5 s.
 | fan-out at 200 subscribers | 19 to 27 | 2.0 | machine-wide, steal included |
 
 The verifier's inference on the mechanism, which I have not tested: at 200
-subscribers, each update wakes about 221 server threads (one per stream, plus
-21) and 200 client threads, 450 times a second. So tens of threads are
+subscribers, each update wakes about 200 per-stream server threads and 200
+client threads, 450 times a second. So tens of threads are
 runnable for a good share of each 2.2 ms even at half utilization. That is
 real queueing: order RTT p99 reached 2 ms.
 
@@ -229,9 +229,10 @@ cores measured. The fan-out run's load did not rise at the update rates a
 compete day produces. **Splitting the population across runners comes before
 coalescing market data.**
 
-The load gate itself was the larger problem: a day was `over_limit` while
-its processes used under a third of the CPU. PR 73 moves the gate to busy
-CPU from `/proc/stat`.
+The load gate did not measure CPU: a day was `over_limit` while its
+processes used under a third of the CPU. The load did track real queueing
+in the fan-out run (RTT p99 four times higher at 2 of 4 cores busy). PR 73
+moves the gate to busy CPU from `/proc/stat` and keeps the load as data.
 
 ### Limits
 

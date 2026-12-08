@@ -270,11 +270,15 @@ def cpu_summary(
 
 
 # A day is over the limit when the machine's median busy cores pass this share of its
-# CPU count: from there threads queue for a CPU, and latencies measure the runner, not
-# the venue. Recorded as data (days[].cpu_busy.over_limit), not as an incident. It
-# replaced the 1-min load median (2 x the CPU count) on 2026-12-08: on Actions runners
-# the load read 10 to 27 while about 1.2 to 2 of 4 cores were busy
-# (bench/predictions/2026-12-08-compete-fanout-load.md), so it did not measure CPU.
+# CPU count: the runner was saturated, and its latencies measure the runner, not the
+# venue. Recorded as data (days[].cpu_busy.over_limit), not as an incident. A day under
+# it is not shown to be free of queueing: in fan-out run 48158018505 order RTT p99 grew
+# fourfold with 2.0 of 4 cores busy, so threads wait well below this share, and the
+# 1-min load (days[].load_1m, data only) stays the record of that. It replaced a gate
+# on the 1-min load median (2 x the CPU count) on 2026-12-08, because the load does not
+# measure CPU: the fan-out run read 19 to 27 with 2.0 of 4 cores busy machine-wide, and
+# compete day 48157683130 read a median of 10.36 while the processes it launched summed
+# to 1.24 cores (bench/predictions/2026-12-08-compete-fanout-load.md).
 CPU_BUSY_LIMIT_SHARE = 0.9
 
 
@@ -291,9 +295,9 @@ def proc_stat_jiffies(text: str) -> tuple[int, int] | None:
     return None
 
 
-def read_proc_stat() -> tuple[int, int] | None:
+def proc_stat_text() -> str | None:
     try:
-        return proc_stat_jiffies(Path("/proc/stat").read_text())
+        return Path("/proc/stat").read_text()
     except OSError:  # not Linux
         return None
 
@@ -305,6 +309,28 @@ def busy_cores(
     if prev is None or cur is None or cur[1] <= prev[1]:
         return None
     return round((cur[0] - prev[0]) / (cur[1] - prev[1]) * cores, 2)
+
+
+class CpuSampler:
+    """Busy cores over each interval between two /proc/stat reads (one read per
+    monitor pass). A read that fails ends the interval; the next one starts anew."""
+
+    def __init__(self, cores: int, read=proc_stat_text) -> None:
+        self.cores = cores
+        self.read = read
+        self.prev: tuple[int, int] | None = None
+        self.samples: list[float] = []
+
+    def observe(self, text: str | None) -> float | None:
+        cur = proc_stat_jiffies(text) if text else None
+        b = busy_cores(self.prev, cur, self.cores)
+        if b is not None:
+            self.samples.append(b)
+        self.prev = cur
+        return b
+
+    def poll(self) -> float | None:
+        return self.observe(self.read())
 
 
 def _quantiles(samples: list[float]) -> tuple[list[float], dict]:
@@ -772,7 +798,7 @@ def run(a) -> dict:
         mem_min, rss_max = 100, 0.0
         mon = {"info_misses": 0, "info_max_ms": 0.0, "load_1m_max": 0.0, "longest_silence_s": 0.0}
         load_samples: list[float] = []  # 1-min load, once per monitor pass (about 1 s)
-        busy_samples: list[float] = []  # busy cores over each monitor pass (Linux)
+        busy_sampler = CpuSampler(cores)  # busy cores over each monitor pass (Linux)
         last_ok = [time.monotonic()]
 
         def venue_messages(mon: dict = mon, last_ok: list = last_ok) -> int | None:
@@ -803,7 +829,7 @@ def run(a) -> dict:
         ended_by = "bots finished"
         term_at = None
         deadline = t0 + a.day_seconds + 60
-        stat_prev = read_proc_stat()  # busy CPU is measured from here to the day's end
+        busy_sampler.poll()  # busy CPU is measured from here to the day's end
         while any(pr.poll() is None for _, _, pr in procs) and time.monotonic() < deadline:
             f = mem_free_pct()
             if f is not None:
@@ -812,11 +838,7 @@ def run(a) -> dict:
                 rss_max, rss_mb(list({pr.pid for _, _, pr in procs if pr.poll() is None}))
             )
             load_samples.append(round(os.getloadavg()[0], 2))
-            stat_cur = read_proc_stat()
-            b = busy_cores(stat_prev, stat_cur, cores)
-            if b is not None:
-                busy_samples.append(b)
-            stat_prev = stat_cur
+            busy_sampler.poll()
             mon["load_1m_max"] = max(mon["load_1m_max"], load_samples[-1])
             if not dumped["t60"] and time.monotonic() - t0 >= 60:
                 dumped["t60"] = True
@@ -911,7 +933,7 @@ def run(a) -> dict:
                 "processes": launches,
                 "cpu": cpu_summary(venue_cpu0, venue_cpu1, host_cpu, single_cpu, wall),
                 "load_1m": load_summary(load_samples, cores),
-                "cpu_busy": cpu_busy_summary(busy_samples, cores),
+                "cpu_busy": cpu_busy_summary(busy_sampler.samples, cores),
             }
         )
         print(

@@ -479,6 +479,32 @@ def test_busy_cores_is_the_busy_share_of_the_interval_times_the_cpu_count():
     assert busy_cores(None, a, 4) is None and busy_cores(a, None, 4) is None
 
 
+def test_cpu_sampler_measures_each_interval_not_the_time_since_the_first_read():
+    from exchange_sdk.compete_week import CpuSampler
+
+    s = CpuSampler(cores=4, read=lambda: None)
+    assert s.observe(stat()) is None  # the first read only starts an interval
+    # +300 busy, +100 free: 3 of 4 cores; then +100 busy, +300 free: 1 of 4
+    assert s.observe(stat(user=300, system=150, idle=900)) == 3.0
+    assert s.observe(stat(user=400, system=150, idle=1200)) == 1.0
+    # an average since the first read would give 2.0 here
+    assert s.samples == [3.0, 1.0]
+    # a failed read ends the interval; the next read starts a new one
+    assert s.observe(None) is None
+    assert s.observe(stat(user=500, system=150, idle=1200)) is None
+    assert s.observe(stat(user=900, system=150, idle=1200)) == 4.0
+    assert s.samples == [3.0, 1.0, 4.0]
+
+
+def test_cpu_sampler_poll_reads_through_its_reader():
+    from exchange_sdk.compete_week import CpuSampler
+
+    snaps = iter([stat(), stat(user=200, idle=1100), None])
+    s = CpuSampler(cores=2, read=lambda: next(snaps))
+    assert s.poll() is None and s.poll() == 0.5 and s.poll() is None
+    assert s.samples == [0.5]
+
+
 def test_cpu_busy_summary_flags_a_day_whose_median_busy_cores_pass_the_limit():
     from exchange_sdk.compete_week import CPU_BUSY_LIMIT_SHARE, cpu_busy_summary
 
@@ -489,7 +515,7 @@ def test_cpu_busy_summary_flags_a_day_whose_median_busy_cores_pass_the_limit():
     assert (s["cores"], s["samples"], s["median"], s["p90"], s["max"]) == (4, 10, 3.9, 4.0, 4.0)
     assert s["source"] == "/proc/stat" and s["limit_share"] == 0.9 and s["limit"] == 3.6
     assert s["over_limit"] is True and s["share_over_limit"] == 0.8
-    # item 3's day (run 48157683130): load median 10.36, about 1.2 cores busy: not over
+    # a start-up spike alone does not flag the day; the median does
     calm = [4.0, 1.3, 1.2, 1.2, 1.1, 1.2, 1.3]
     s = cpu_busy_summary(calm, cores=4)
     assert s["median"] == 1.2 and s["max"] == 4.0 and s["over_limit"] is False
