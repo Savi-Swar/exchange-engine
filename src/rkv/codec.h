@@ -7,7 +7,11 @@
 //
 // Decoding is total: every decode_* takes a byte span and returns either a value
 // or an error string. Truncated, overlong or malformed input never reads past the
-// span, never allocates more than the input could describe, and never throws.
+// span and never throws. A count is checked against the bytes left before
+// anything is reserved for it, and reserves at most kMaxReserve elements, so a
+// count alone cannot make the decoder allocate much more than the input's size
+// (a decoded value's memory still grows with what it holds: an empty Kvs pair
+// is 2 bytes on the wire and about 48 in memory).
 #pragma once
 
 #include <cstddef>
@@ -30,6 +34,8 @@ inline constexpr std::uint8_t kTagResponse = 3;
 inline constexpr std::uint8_t kTagHello = 4;
 // A frame's length field counts the tag and the payload; longer is refused.
 inline constexpr std::size_t kMaxFrame = std::size_t{256} << 20;
+// Most elements a decoded count reserves up front (storage's `claimed()` cap).
+inline constexpr std::size_t kMaxReserve = 1024;
 
 // A value or the reason there is none.
 template <class T>

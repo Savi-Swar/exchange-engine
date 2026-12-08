@@ -1,5 +1,6 @@
 #include "rkv/codec.h"
 
+#include <algorithm>
 #include <type_traits>
 
 namespace rkv {
@@ -260,10 +261,11 @@ Result<Response> decode_response(ByteSpan payload) {
       std::uint64_t n = 0;
       if (!rd.varint(n)) return R::fail("kvs: bad count");
       // Each pair takes at least two bytes: a count the input cannot hold is
-      // refused before anything is allocated for it.
+      // refused. An empty pair is 2 bytes on the wire but 48 in memory, so the
+      // count reserves at most kMaxReserve pairs; more grow as they decode.
       if (n > rd.remaining() / 2) return R::fail("kvs: count exceeds the payload");
       Kvs k;
-      k.kvs.reserve(static_cast<std::size_t>(n));
+      k.kvs.reserve(static_cast<std::size_t>(std::min<std::uint64_t>(n, kMaxReserve)));
       for (std::uint64_t i = 0; i < n; ++i) {
         Bytes key, val;
         if (!rd.bytes(key) || !rd.bytes(val)) return R::fail("kvs: truncated");
