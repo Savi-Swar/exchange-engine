@@ -78,6 +78,10 @@ scripts/gen-py-stubs.sh
 cd tools && uv run pytest -q tests/test_auction_service.py                          # timeouts, breaker, pacing cap, replay
 # README numbers: generated blocks must match committed JSON, every other number declared
 cd tools && uv run readme-check            # --update rewrites the pacing and chaos blocks from bench/results
+# soak summaries (bench/results/soaks-kills1000-<run>.json, soaks-chaos-ab-<run>.json): recompute from the run
+# files committed beside them and compare; --write rewrites the summary
+python3 scripts/summarize_soaks.py kills 48072445941
+cd sdk/python && uv run python ../../scripts/summarize_soaks.py ab 48079182533
 # results site (GitHub Pages, built by .github/workflows/pages.yml from bench/results/*.json)
 cd tools && uv run site-build --results ../bench/results --out ../site && open ../site/index.html
 # before every push: every CI job's equivalent (Linux GCC build+tests in Docker, image, local ctest,
