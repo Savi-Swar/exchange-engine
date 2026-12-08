@@ -2,10 +2,12 @@
 
 import json
 
+import pytest
+
 from exchange_sdk.compete_merge import merge
 
 
-def job(day, msgs, rows, incidents=(), replay=True, mismatches=()):
+def job(day, msgs, rows, incidents=(), replay=True, mismatches=(), harness=()):
     return {
         "config": {"day_index": day, "day_messages": 100, "shards": 3},
         "commit": "abc1234",
@@ -17,12 +19,13 @@ def job(day, msgs, rows, incidents=(), replay=True, mismatches=()):
         "new_orders": msgs // 2,
         "trades": msgs // 10,
         "days": [{"day": day, "messages": msgs, "wall_s": 10.0, "ended_by": "message target"}],
-        "incidents": list(incidents),
+        "incidents": [*incidents, *harness],
         "check": {
             "logs_replay_identically": replay,
             "mismatches": list(mismatches),
             "reconciled_accounts": len(rows),
             "fix_gateway": {"rpc_errors": 0, "drop_copy_fills": 5},
+            "harness_failures": list(harness),
         },
         "adversarial": {"badfix": [], "slowws": [], "flood": []},
         "leaderboard": rows,
@@ -126,6 +129,62 @@ def test_a_diagnostic_run_still_fails_on_a_missing_day_a_replay_or_a_reconcile_d
     day = job(0, 10, rows, incidents=["x"], replay=False) | {"incident_free": False}
     assert exit_status(day, True) == 1
     assert hard_failures(job(0, 10, rows, incidents=["x"])) == []
+
+
+HARNESS_LINES = [
+    "shard 1 exited -11",
+    "FIX gateway did not stop within 10 s and was killed",
+    "websocket gateway exited 1",
+    "mm 1001 hung past the day and was killed",
+    "fix 1101 exited -9 without a result",
+]
+
+
+@pytest.mark.parametrize("line", HARNESS_LINES)
+def test_a_harness_failure_is_a_hard_failure_in_a_day_and_in_the_week(line, capsys):
+    from exchange_sdk.compete_merge import exit_status, hard_failures
+
+    rows = [row(1, 1)]
+    day = job(0, 10, rows, harness=[f"day 0: {line}"]) | {"incident_free": False}
+    want = f"1 harness failures (first: day 0: {line})"
+    assert hard_failures(day) == [want]
+    assert exit_status(day, True) == 1
+    assert capsys.readouterr().out == f"::error::--incidents-ok does not cover: {want}\n"
+    # the merge prefixes each job's lines with its day, as it does incidents
+    week = merge([job(0, 10, rows), job(1, 10, rows, harness=[line])], target=1)
+    assert week["check"]["harness_failures"] == [f"day 1: {line}"]
+    assert f"day 1: {line}" in week["incidents"] and not week["incident_free"]
+    assert hard_failures(week) == [f"1 harness failures (first: day 1: {line})"]
+    assert exit_status(week, True) == 1
+    assert capsys.readouterr().out.startswith("::error::")
+
+
+def test_the_merge_adds_its_own_harness_failures_duplicate_days_and_populations(capsys):
+    from exchange_sdk.compete_merge import exit_status, hard_failures
+
+    rows = [row(1, 1)]
+    other = job(1, 10, rows) | {"population": {"mm": 3}}
+    week = merge([job(0, 10, rows), job(0, 10, rows), other], target=1)
+    assert week["check"]["harness_failures"] == [
+        "day 0: more than one result",
+        "days ran different populations",
+    ]
+    assert hard_failures(week) == ["2 harness failures (first: day 0: more than one result)"]
+    assert exit_status(week, True) == 1
+    assert "2 harness failures" in capsys.readouterr().out
+    # a clean week has none, and a job written before the key existed counts as none
+    old = job(0, 10, rows)
+    del old["check"]["harness_failures"]
+    assert merge([old], target=1)["check"]["harness_failures"] == []
+
+
+def test_a_bot_that_raised_stays_an_incident_a_diagnostic_may_measure(capsys):
+    from exchange_sdk.compete_merge import exit_status, hard_failures
+
+    week = merge([job(0, 10, [row(1, 1)], incidents=["mm 1001 raised RpcError()"])], target=1)
+    assert week["check"]["harness_failures"] == [] and hard_failures(week) == []
+    assert exit_status(week, True) == 0
+    assert capsys.readouterr().out.startswith("::warning::1 incidents; ")
 
 
 def _jobs(tmp_path, **kw):

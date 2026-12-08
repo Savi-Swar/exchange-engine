@@ -39,7 +39,9 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
     dupes = sorted({d for d in got if got.count(d) > 1})
 
     incidents: list[str] = [f"day {d}: no result" for d in missing]
-    incidents += [f"day {d}: more than one result" for d in dupes]
+    # Incidents that mean the harness did not finish properly (each also in `incidents`).
+    harness: list[str] = [f"day {d}: more than one result" for d in dupes]
+    incidents += harness
     counted_twice: list[str] = []
     totals: dict[int, dict] = defaultdict(lambda: {k: 0 for k in ROW_SUMS} | {"days": 0})
     winners, mismatches, adversarial = [], [], defaultdict(list)
@@ -49,6 +51,7 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
         incidents += [f"day {d}: {i}" for i in j.get("incidents", [])]
         counted_twice += [f"day {d}: {i}" for i in j.get("counted_twice_before", [])]
         chk = j.get("check", {})
+        harness += [f"day {d}: {h}" for h in chk.get("harness_failures", [])]
         if not chk.get("logs_replay_identically", False):
             replay_ok = False
             if not any("replay" in i for i in j.get("incidents", [])):
@@ -78,6 +81,7 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
     pops = {json.dumps(j.get("population"), sort_keys=True) for j in jobs}
     if len(pops) > 1:
         incidents.append("days ran different populations")
+        harness.append("days ran different populations")
     commits = sorted({j.get("commit") for j in jobs if j.get("commit")})
     return {
         "days_expected": len(want),
@@ -121,6 +125,7 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
             "mismatches": mismatches,
             "drop_copy_fills": drop_copy,
             "fix_gateway_rpc_errors": rpc_errors,
+            "harness_failures": harness,
         },
         "adversarial": dict(adversarial),
         "incidents": incidents,
@@ -135,8 +140,13 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
 def hard_failures(res: dict) -> list[str]:
     """What --incidents-ok never covers, in a day's result or a merged week's: a day
     with no result, a log that did not replay identically, an account that did not
-    reconcile. The first means the harness did not finish and the other two that the
-    venue is wrong, and no diagnostic run asks about those."""
+    reconcile, and harness failures (`check.harness_failures`: a shard or gateway that
+    crashed or did not stop, a participant that hung or exited without a result, a day
+    with more than one result, days that ran different populations). A missing day or
+    a harness failure means the harness or the venue did not finish properly, a replay
+    or reconcile difference that the venue is wrong, and no diagnostic run asks about
+    those. A participant that raised stays an incident a diagnostic may measure: an
+    overloaded venue makes bots raise."""
     chk = res.get("check", {})
     out = []
     if res.get("missing_days"):
@@ -145,6 +155,9 @@ def hard_failures(res: dict) -> list[str]:
         out.append("logs did not replay identically")
     if chk.get("mismatches"):
         out.append(f"{len(chk['mismatches'])} accounts did not reconcile")
+    harness = chk.get("harness_failures", [])
+    if harness:
+        out.append(f"{len(harness)} harness failures (first: {harness[0]})")
     return out
 
 
@@ -174,8 +187,9 @@ def main(argv: list[str] | None = None) -> int:
         "--incidents-ok",
         action="store_true",
         help="exit 0 with incidents (a diagnostic run: they are what it measures, and they "
-        "are in the result and in a warning line); a missing day, a replay difference or "
-        "an account that does not reconcile still exits 1",
+        "are in the result and in a warning line); a missing day, a replay difference, an "
+        "account that does not reconcile or a harness failure (a process that crashed, hung "
+        "or did not stop, a duplicate day, days with different populations) still exits 1",
     )
     a = ap.parse_args(argv)
     week = merge([json.loads(p.read_text()) for p in a.jobs], a.target, a.days)

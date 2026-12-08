@@ -2,6 +2,10 @@
 
 import json
 import os
+import signal
+import subprocess
+import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -296,3 +300,64 @@ def test_a_badfix_delay_must_be_a_finite_time_of_zero_or_more(bad, tmp_path, cap
     with pytest.raises(SystemExit) as e:
         botproc.main([*bot, f"--badfix-delay-s={bad}", "--out", str(tmp_path / "b.json")])
     assert e.value.code == 2
+
+
+def test_main_fails_a_diagnostic_run_on_a_harness_failure(monkeypatch, tmp_path, capsys):
+    from exchange_sdk import compete_week
+
+    res = _day_result(["shard 0 exited -11"])
+    res["check"]["harness_failures"] = ["shard 0 exited -11"]
+    monkeypatch.setattr(compete_week, "run", lambda a: res)
+    argv = ["--build", "/b", "--out", str(tmp_path / "day.json"), "--incidents-ok"]
+    assert compete_week.main(argv) == 1
+    want = "::error::--incidents-ok does not cover: 1 harness failures (first: shard 0 exited -11)"
+    assert want in capsys.readouterr().out
+
+
+def _ready(cmd: list[str]) -> subprocess.Popen:
+    """Start cmd and wait for its first line, so its signal handling is in place."""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
+    assert p.stdout.readline() == "ready\n"
+    return p
+
+
+def test_stop_processes_reports_a_bad_exit_and_kills_what_ignores_sigterm():
+    from exchange_sdk.compete_week import stop_processes
+
+    code = (
+        "import signal, sys, time; signal.signal(signal.SIGTERM, lambda *a: sys.exit(0)); "
+        "print('ready', flush=True); time.sleep(30)"
+    )
+    clean = _ready([sys.executable, "-c", code])
+    by_term = subprocess.Popen(["sleep", "30"])  # dies by the SIGTERM itself: also clean
+    bad = _ready(["sh", "-c", "trap 'exit 3' TERM; echo ready; while :; do sleep 0.1; done"])
+    stuck = _ready(["sh", "-c", "trap '' TERM; echo ready; exec sleep 30"])
+    t0 = time.monotonic()
+    named = [("clean", clean), ("by_term", by_term), ("shard 1", bad), ("stuck", stuck)]
+    lines = stop_processes(named, 1)
+    assert lines == ["shard 1 exited 3", "stuck did not stop within 1 s and was killed"]
+    assert clean.returncode == 0 and by_term.returncode == -signal.SIGTERM
+    assert stuck.returncode == -signal.SIGKILL
+    assert time.monotonic() - t0 < 10
+    # a process that had already exited cleanly is not reported again
+    assert stop_processes([("clean", clean)], 1) == []
+
+
+def test_kill_hung_kills_a_process_still_running_after_the_close(tmp_path):
+    from exchange_sdk.compete_week import kill_hung
+
+    hung = subprocess.Popen(["sleep", "30"])
+    done = subprocess.Popen(["true"])
+    done.wait()
+    host = subprocess.Popen(["sleep", "30"])  # two members of one host share it
+    procs = [
+        ({"kind": "mm", "account": 1001}, tmp_path / "1001.json", hung),
+        ({"kind": "noise", "account": 1002}, tmp_path / "1002.json", done),
+        ({"kind": "fix", "account": 1101}, tmp_path / "1101.json", host),
+        ({"kind": "fix", "account": 1102}, tmp_path / "1102.json", host),
+    ]
+    assert kill_hung(3, procs) == [
+        "day 3: mm 1001 hung past the day and was killed",
+        "day 3: fix 1101 hung past the day and was killed",
+    ]
+    assert hung.poll() is not None and host.poll() is not None
