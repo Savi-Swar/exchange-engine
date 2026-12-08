@@ -911,6 +911,40 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
         c.stop()
 
 
+def test_a_replica_restarted_alone_still_knows_its_term(tmp_path):
+    """The term and the vote are stored before anything leaves the node. A replica
+    killed and restarted with no peer up cannot learn the term from anyone, and
+    with pre-vote it cannot raise it alone, so the term it reports is the one it
+    stored. A replica that forgot it could vote a second time in the same term."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        c.kill(c.leader())  # a second election, so the term is not the first one
+        leader = c.leader()
+        submit(c.stubs[leader], 1)
+        term = c.info(leader).term
+        assert term >= 2, term
+        follower = next(i for i in range(3) if c.procs[i] is not None and i != leader)
+        end = time.time() + 5
+        while (x := c.info(follower)) is None or x.term != term:
+            assert time.time() < end, f"the follower never reached term {term}: {x}"
+            time.sleep(0.01)
+        c.kill(leader)
+        c.kill(follower)
+        c.start(follower)  # alone: one of three
+        end = time.time() + 5
+        while (x := c.info(follower)) is None:
+            assert time.time() < end, f"replica {follower} did not come back\n{c.diagnose()}"
+            time.sleep(0.01)
+        assert x.term == term, f"restarted alone at term {x.term}, stored {term}"
+        time.sleep(0.5)  # several election timeouts with nobody to grant a pre-vote
+        x = c.info(follower)
+        assert x is not None and x.term == term and x.role != "leader", x
+    finally:
+        c.stop()
+
+
 def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
     """A crash mid-append leaves a torn last record in raft.log. Recovery must drop it
     and cut it off the file; appending behind it loses everything written after the
