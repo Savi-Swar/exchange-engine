@@ -228,7 +228,8 @@ once, so it could not tell slow from never. Later runs, again kind on one Action
 runner (`bench/results/zoneloss-kind-*-r*.json` with the run ids in the names),
 polled every replica until all commit indexes agreed, and every returning replica
 caught up. With the code unchanged it took a median 0.524 s and 2.26 s after Ready
-in two jobs of 10 cycles at 5 s settle, up to 8.5 s, and a median 8.46 s in a job at
+in two jobs of 10 cycles at 5 s settle (the harness default then; those two
+files predate its settle_s field), up to 8.5 s, and a median 8.46 s in a job at
 40 s settle. The cause was the leader's gRPC channel to the returning replica: while
 the pod was Pending its name did not resolve, and gRPC 1.51 looks a name up at most
 every 30 s and waits 1 s growing 1.6 times after a failed lookup (no channel
@@ -238,9 +239,16 @@ catch-up at a median 5.8 s and 5.9 s. The fix that stands has each replica repla
 peer's channel, and with it the resolver, after 1 s of failed sends to that peer:
 catch-up was then a median 0.514 s and 0.482 s (max 0.702 s) at 5 s settle and 0.446
 s (max 0.454 s) at 40 s settle, and the survivors had a new leader a median 0.17 s
-and 0.21 s after the delete returned. At 5 s settle the client still went 1.2 to 2.8
-s without a success in 4 of 20 cycles, each right after the new leader had itself
-been replaced one cycle earlier; at 40 s settle no such stretch passed 145 ms with
+and 0.21 s after the delete returned. Those catch-up figures are the probe's
+resolution, not a duration: its first poll lands 0.19 to 0.45 s after Ready and it
+polls every 0.25 s, and all 30 cycles after the fix had caught up by the second
+poll, so they are upper bounds. The baseline job with a median of 0.524 s sat at
+that floor too (6 of its 10 cycles on the second poll); the fix shows in the tail
+(8.5 s to 0.702 s) and in the other two medians (2.26 and 8.46 s to 0.482 and 0.446
+s). At 5 s settle the client still went 1.2 to 2.8 s without a success in 4 of 20
+cycles. All 4 came when the new leader had itself been replaced one cycle earlier,
+as did 3 more cycles whose longest silence was 63 ms, 85 ms and 628 ms; every other cycle
+stayed under 205 ms. At 40 s settle no such stretch passed 145 ms with
 or without the fix, and why the short spacing matters is open. The renewal has a
 limit of its own: a peer whose name lookup plus connect takes longer than 1 s is
 never reached, because each renewal discards the attempt in progress. These runs

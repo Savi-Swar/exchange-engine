@@ -1814,6 +1814,48 @@
    "number": "758",
    "file": "bench/results/soaks-chaos-ab-48079182533.json",
    "path": "sync.quiet_elections"
+  },
+  {
+   "context": "The baseline job with a median of 0.524 s",
+   "number": "0.524",
+   "file": "bench/results/zoneloss-kind-48090891297-r0.json",
+   "path": "summary.caught_up_after_ready_s.median"
+  },
+  {
+   "context": "the fix shows in the tail (8.5 s to 0.702 s)",
+   "number": "8.5",
+   "file": "bench/results/zoneloss-kind-48090891297-r0.json",
+   "path": "summary.caught_up_after_ready_s.max"
+  },
+  {
+   "context": "the fix shows in the tail (8.5 s to 0.702 s)",
+   "number": "0.702",
+   "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+   "path": "summary.caught_up_after_ready_s.max"
+  },
+  {
+   "context": "(2.26 and 8.46 s to 0.482 and 0.446",
+   "number": "2.26",
+   "file": "bench/results/zoneloss-kind-48090891297-r1.json",
+   "path": "summary.caught_up_after_ready_s.median"
+  },
+  {
+   "context": "(2.26 and 8.46 s to 0.482 and 0.446",
+   "number": "8.46",
+   "file": "bench/results/zoneloss-kind-48114976825-r0-settle40.json",
+   "path": "summary.caught_up_after_ready_s.median"
+  },
+  {
+   "context": "(2.26 and 8.46 s to 0.482 and 0.446",
+   "number": "0.482",
+   "file": "bench/results/zoneloss-kind-48111764395-r1-settle5.json",
+   "path": "summary.caught_up_after_ready_s.median"
+  },
+  {
+   "context": "(2.26 and 8.46 s to 0.482 and 0.446",
+   "number": "0.446",
+   "file": "bench/results/zoneloss-kind-48115300927-r0-settle40.json",
+   "path": "summary.caught_up_after_ready_s.median"
   }
  ],
  "literal": [
@@ -2426,6 +2468,66 @@
    "context": "a peer whose name lookup plus connect takes longer than 1 s is never reached",
    "number": "1",
    "reason": "kPeerChannelRenewMs in src/server/channel_args.h (1,000 ms), the renewal interval"
+  },
+  {
+   "context": "its first poll lands 0.19 to 0.45 s after Ready",
+   "number": "0.19",
+   "reason": "derived: the smallest cycles[].catch_up.first_answer_after_ready_s over the three post-fix files (zoneloss-kind-48111764395-r0-settle5, -r1-settle5, 48115300927-r0-settle40) is 0.192"
+  },
+  {
+   "context": "its first poll lands 0.19 to 0.45 s after Ready",
+   "number": "0.45",
+   "reason": "derived: the largest cycles[].catch_up.first_answer_after_ready_s over the three post-fix files (zoneloss-kind-48111764395-r0-settle5, -r1-settle5, 48115300927-r0-settle40) is 0.451"
+  },
+  {
+   "context": "it polls every 0.25 s",
+   "number": "0.25",
+   "reason": "the catchup probe's --interval default in sdk/python/exchange_sdk/zoneloss.py"
+  },
+  {
+   "context": "all 30 cycles after the fix had caught up by the second poll",
+   "number": "30",
+   "reason": "counted: 10 cycles in each of the three post-fix files (zoneloss-kind-48111764395-r0-settle5, -r1-settle5, 48115300927-r0-settle40); cycles[].catch_up.polls is 1 in 12 and 2 in 18"
+  },
+  {
+   "context": "(6 of its 10 cycles on the second poll)",
+   "number": "6",
+   "reason": "counted: cycles[].catch_up.polls == 2 in zoneloss-kind-48090891297-r0.json"
+  },
+  {
+   "context": "(6 of its 10 cycles on the second poll)",
+   "number": "10",
+   "reason": "the cycles in zoneloss-kind-48090891297-r0.json"
+  },
+  {
+   "context": "All 4 came when the new leader had itself been replaced one cycle earlier",
+   "number": "4",
+   "reason": "derived from the two 48111764395 settle-5 files: cycles whose election.new_leader is the previous cycle's victim have longest_silence_ms 1202.7, 1193.8, 62.7, 2820.4, 1698.1, 85.0 and 628.0; the largest of the other 13 is 203.3"
+  },
+  {
+   "context": "as did 3 more cycles whose longest silence was 63 ms, 85 ms and 628 ms",
+   "number": "3",
+   "reason": "derived from the two 48111764395 settle-5 files: cycles whose election.new_leader is the previous cycle's victim have longest_silence_ms 1202.7, 1193.8, 62.7, 2820.4, 1698.1, 85.0 and 628.0; the largest of the other 13 is 203.3"
+  },
+  {
+   "context": "as did 3 more cycles whose longest silence was 63 ms, 85 ms and 628 ms",
+   "number": "63",
+   "reason": "derived from the two 48111764395 settle-5 files: cycles whose election.new_leader is the previous cycle's victim have longest_silence_ms 1202.7, 1193.8, 62.7, 2820.4, 1698.1, 85.0 and 628.0; the largest of the other 13 is 203.3"
+  },
+  {
+   "context": "as did 3 more cycles whose longest silence was 63 ms, 85 ms and 628 ms",
+   "number": "85",
+   "reason": "derived from the two 48111764395 settle-5 files: cycles whose election.new_leader is the previous cycle's victim have longest_silence_ms 1202.7, 1193.8, 62.7, 2820.4, 1698.1, 85.0 and 628.0; the largest of the other 13 is 203.3"
+  },
+  {
+   "context": "as did 3 more cycles whose longest silence was 63 ms, 85 ms and 628 ms",
+   "number": "628",
+   "reason": "derived from the two 48111764395 settle-5 files: cycles whose election.new_leader is the previous cycle's victim have longest_silence_ms 1202.7, 1193.8, 62.7, 2820.4, 1698.1, 85.0 and 628.0; the largest of the other 13 is 203.3"
+  },
+  {
+   "context": "every other cycle stayed under 205 ms",
+   "number": "205",
+   "reason": "derived from the two 48111764395 settle-5 files: cycles whose election.new_leader is the previous cycle's victim have longest_silence_ms 1202.7, 1193.8, 62.7, 2820.4, 1698.1, 85.0 and 628.0; the largest of the other 13 is 203.3"
   }
  ],
  "site_literal": [
