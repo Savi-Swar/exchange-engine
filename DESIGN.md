@@ -34,7 +34,7 @@ against, and the noise floor from repeated runs.
   1. `std::map<Price, Level>` baseline (simple, O(log n) per level lookup).
   2. A dense array of levels indexed by price offset from a reference price,
      with a bitmap for best-bid/ask discovery (O(1) in the common case).
-     The README reports both; the second is the one that targets 1M orders/s.
+  The README reports both; the second is the one that targets 1M orders/s.
 - Orders live in a pool indexed by `OrderId`; a level holds an intrusive
   doubly-linked list of resting orders so cancel is O(1) after the id lookup.
 - Quantities and prices are `int64_t` ticks. No floating point anywhere in the
@@ -55,7 +55,7 @@ against, and the noise floor from repeated runs.
   at the clearing price.
 - Same determinism rule as the book: given an input file of auction requests
   and bids and a fixed RNG seed, the output log is byte-identical.
-- The core ships with its tests; the auction _service_ (OpenRTB-style
+- The core ships with its tests; the auction *service* (OpenRTB-style
   requests over gRPC) is built on top of it, section 11.
 
 ### 2.3 gRPC front end (`exchange_server`)
@@ -174,34 +174,34 @@ which the replay tool already verifies.
 
 ### 3.1 Types
 
-| Type          | Representation                 | Notes                                                                                                                                                                                                                                                                             |
-| ------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Price`       | `int64_t` ticks                | tick size is per-symbol config; 0 means "market"                                                                                                                                                                                                                                  |
-| `Qty`         | `int64_t`                      | lots                                                                                                                                                                                                                                                                              |
-| `OrderId`     | `uint64_t`                     | client-assigned, unique per symbol, 0 reserved; the engine rejects duplicates (from PR 1, any id it remembers, not only resting ones: section 14). This keeps the input file self-contained (a cancel names the id its client chose) and matches FIX ClOrdID / LOBSTER order ids. |
-| `SymbolId`    | `uint32_t`                     | dense index into the shard's book table                                                                                                                                                                                                                                           |
-| `Side`        | `enum : uint8_t { Buy, Sell }` |                                                                                                                                                                                                                                                                                   |
-| `TimeInForce` | `enum : uint8_t { GTC, IOC }`  | FOK is quarter 2                                                                                                                                                                                                                                                                  |
-| `SeqNo`       | `uint64_t`                     | position in the shard's input sequence                                                                                                                                                                                                                                            |
+| Type | Representation | Notes |
+|---|---|---|
+| `Price` | `int64_t` ticks | tick size is per-symbol config; 0 means "market" |
+| `Qty` | `int64_t` | lots |
+| `OrderId` | `uint64_t` | client-assigned, unique per symbol, 0 reserved; the engine rejects duplicates (from PR 1, any id it remembers, not only resting ones: section 14). This keeps the input file self-contained (a cancel names the id its client chose) and matches FIX ClOrdID / LOBSTER order ids. |
+| `SymbolId` | `uint32_t` | dense index into the shard's book table |
+| `Side` | `enum : uint8_t { Buy, Sell }` | |
+| `TimeInForce` | `enum : uint8_t { GTC, IOC }` | FOK is quarter 2 |
+| `SeqNo` | `uint64_t` | position in the shard's input sequence |
 
 ### 3.2 Order types (inbound messages)
 
-| Message             | Fields                                            | Semantics                                                                                                                                                                                                                                                                |
-| ------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `NewOrder` (limit)  | symbol, side, price, qty, tif, client_id          | Match against the opposite side at prices at or better than `price`; rest the remainder if GTC, cancel the remainder if IOC.                                                                                                                                             |
-| `NewOrder` (market) | price = 0                                         | Match against the opposite side at any price until filled or the book is empty; the remainder is always cancelled (market orders never rest).                                                                                                                            |
-| `Cancel`            | order_id                                          | Remove the resting order. Reject if unknown or already done.                                                                                                                                                                                                             |
-| `Replace`           | order_id (new), orig_order_id, new_price, new_qty | Cancel-replace with a fresh client id (FIX ClOrdID/OrigClOrdID). If `new_qty <= filled` reject. Same price and qty decrease keeps queue position; any price change or qty increase re-enters as a new aggressive order. Either way the order continues under the new id. |
+| Message | Fields | Semantics |
+|---|---|---|
+| `NewOrder` (limit) | symbol, side, price, qty, tif, client_id | Match against the opposite side at prices at or better than `price`; rest the remainder if GTC, cancel the remainder if IOC. |
+| `NewOrder` (market) | price = 0 | Match against the opposite side at any price until filled or the book is empty; the remainder is always cancelled (market orders never rest). |
+| `Cancel` | order_id | Remove the resting order. Reject if unknown or already done. |
+| `Replace` | order_id (new), orig_order_id, new_price, new_qty | Cancel-replace with a fresh client id (FIX ClOrdID/OrigClOrdID). If `new_qty <= filled` reject. Same price and qty decrease keeps queue position; any price change or qty increase re-enters as a new aggressive order. Either way the order continues under the new id. |
 
 ### 3.3 Events (outbound, the deterministic log)
 
-| Event       | Fields                                                                         |
-| ----------- | ------------------------------------------------------------------------------ |
-| `Accepted`  | seq, order_id, client_id                                                       |
-| `Rejected`  | seq, client_id, reason                                                         |
-| `Trade`     | seq, maker_order_id, taker_order_id, price, qty, aggressor_side                |
+| Event | Fields |
+|---|---|
+| `Accepted` | seq, order_id, client_id |
+| `Rejected` | seq, client_id, reason |
+| `Trade` | seq, maker_order_id, taker_order_id, price, qty, aggressor_side |
 | `Cancelled` | seq, order_id, remaining_qty, reason (user, ioc, market_remainder, self_trade) |
-| `Replaced`  | seq, old_order_id, new_order_id                                                |
+| `Replaced` | seq, old_order_id, new_order_id |
 
 Trades print at the **maker's** price (price improvement goes to the taker).
 
@@ -279,12 +279,12 @@ measurement is repeated and the spread is reported.
 
 ### 5.3 Measurements
 
-| Measurement           | Method                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Reported as                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| In-process throughput | Replay the whole file through one book in one thread, time the loop with `steady_clock`, divide.                                                                                                                                                                                                                                                                                                                                                                                                                                              | orders/s, median of N runs, with min and max             |
-| In-process latency    | Per message, `steady_clock` before and after `book.apply()`; store nanoseconds in an HDR-style histogram (log-linear buckets). The timer overhead is measured separately with an empty apply and subtracted from nothing, only reported.                                                                                                                                                                                                                                                                                                      | p50, p90, p99, p99.9, max in ns                          |
-| gRPC end to end       | Load generator sends unary `SubmitOrder` at a fixed rate from a separate process on the same machine, records client-observed round trip per request into the same histogram.                                                                                                                                                                                                                                                                                                                                                                 | p50, p99 in µs at a stated offered rate, per shard count |
-| Noise floor           | The in-process benchmark is run 10 times back to back with the same input, in each of 11 separate processes (`bench --invocations 11`, since 2026-12-05: on the M4 a single process of either build sometimes ran about 20% slow for all its runs); the headline is the median of the process medians and the noise floor their spread (max minus min). Every timed run records the share of its CPU time on performance cores (macOS `proc_pid_rusage`). Any improvement smaller than the noise floor is reported as "no measurable change". | spread in orders/s and in ns at p99                      |
+| Measurement | Method | Reported as |
+|---|---|---|
+| In-process throughput | Replay the whole file through one book in one thread, time the loop with `steady_clock`, divide. | orders/s, median of N runs, with min and max |
+| In-process latency | Per message, `steady_clock` before and after `book.apply()`; store nanoseconds in an HDR-style histogram (log-linear buckets). The timer overhead is measured separately with an empty apply and subtracted from nothing, only reported. | p50, p90, p99, p99.9, max in ns |
+| gRPC end to end | Load generator sends unary `SubmitOrder` at a fixed rate from a separate process on the same machine, records client-observed round trip per request into the same histogram. | p50, p99 in µs at a stated offered rate, per shard count |
+| Noise floor | The in-process benchmark is run 10 times back to back with the same input, in each of 11 separate processes (`bench --invocations 11`, since 2026-12-05: on the M4 a single process of either build sometimes ran about 20% slow for all its runs); the headline is the median of the process medians and the noise floor their spread (max minus min). Every timed run records the share of its CPU time on performance cores (macOS `proc_pid_rusage`). Any improvement smaller than the noise floor is reported as "no measurable change". | spread in orders/s and in ns at p99 |
 
 Every table in the README includes: the commit hash, the input file and its
 size, the machine line above, the number of repetitions, and the noise floor.
@@ -301,15 +301,15 @@ Both are stated in the table.
 
 ## 6. Targets (Dec 2026 to Feb 2027, from the roadmap)
 
-| Target                             | Value                                            |
-| ---------------------------------- | ------------------------------------------------ |
-| Single-shard in-process throughput | 1M orders/s                                      |
-| In-process latency                 | median < 1 µs, p99 < 10 µs                       |
-| End to end over gRPC               | p99 < 1 ms at 50k orders/s per shard, 3 shards   |
-| Determinism                        | byte-identical trade log on replay (CI gate)     |
-| Soak                               | 24 hours, zero dropped or duplicated orders      |
-| Resilience                         | pod kill recovers in < 5 s                       |
-| Input                              | replay of real order flow (LOBSTER or crypto L3) |
+| Target | Value |
+|---|---|
+| Single-shard in-process throughput | 1M orders/s |
+| In-process latency | median < 1 µs, p99 < 10 µs |
+| End to end over gRPC | p99 < 1 ms at 50k orders/s per shard, 3 shards |
+| Determinism | byte-identical trade log on replay (CI gate) |
+| Soak | 24 hours, zero dropped or duplicated orders |
+| Resilience | pod kill recovers in < 5 s |
+| Input | replay of real order flow (LOBSTER or crypto L3) |
 
 ### 6.1 Risks
 
@@ -573,12 +573,14 @@ messages, and 100M needs about 794/s. That day was still `over_limit`: the
 1-minute load average had a median of 8.53 on 4 CPUs, against a limit of 8.
 The target stays 100M; recovering the rate means cutting the per-message work
 (market-data fan-out) or splitting the population across runners. The same day
-on main (run 48157683130) was over the limit again (median 10.36), and fan-out
-is the smaller lever: the three shards used 0.31 cores in all, and fan-out costs
-about 27 µs of server CPU per delivered update at the 13 to 33 streams a shard
-serves in a compete day (run 48158018505). Splitting comes first. The load
-average also ran far above busy CPU in both runs, so the gate's 2 x CPU limit
-is not a CPU measure (`bench/predictions/2026-12-08-compete-fanout-load.md`).
+on main (run 48157683130) was over the limit again (median 10.36). Server-side
+fan-out is the smaller lever. The three shards used 0.31 cores in all. Fan-out
+costs about 18 µs of server CPU per delivered update, and a shard serves 17 to
+24 streams in a compete day (run 48158018505). At the update rates a compete
+day produces, that run's load did not rise off its baseline. Splitting comes
+first. The load average counts runnable threads, not busy CPU, so the gate's
+2 x CPU limit is not a CPU measure
+(`bench/predictions/2026-12-08-compete-fanout-load.md`).
 
 ## 9. Replicated sequencer (as built)
 
@@ -609,12 +611,12 @@ replica, so feeds can be read from followers.
   Actions put the client-observed failover on a ladder (62, 79, 97, 118,
   140 ms ...) with a median of 97 ms while the election itself took 67. Three
   causes, three changes:
-  1. _Client retries._ The SDK slept 2 ms x attempt, so retry k came after
+  1. *Client retries.* The SDK slept 2 ms x attempt, so retry k came after
      k(k+1) ms; survivors keep naming the dead leader until they hear from the
      new one, and the client followed that hint back. Now retries start 1 ms
      apart and grow 5% each (cap 50 ms), and a replica that failed without
      answering (no `leader` metadata) is skipped for 250 ms.
-  2. _Split votes._ Two survivors whose timers fire within a message round
+  2. *Split votes.* Two survivors whose timers fire within a message round
      trip both pass pre-vote, both stand in the same term and split, and the
      next round waits a whole timeout (12 to 26 kills in 1,000; all the
      longest failovers). With `pre_vote_yield` a node that is still pre-voting
@@ -634,7 +636,7 @@ replica, so feeds can be read from followers.
      `Raft.YieldAppliesOnlyToAPreVoteForTheNextTerm` and
      `Raft.PreVoteYieldRemovesSplitVotesAfterALeaderCrash` (with the
      simulator's invariant checks) cover it.
-  3. _The timeout's maximum._ A clean election ends near the smaller of the two
+  3. *The timeout's maximum.* A clean election ends near the smaller of the two
      survivors' timeouts, so the maximum bounds it: 100 ms became 85 ms. The
      minimum, which also sets how long a silent leader counts as alive, stays
      at 50 ms, so a slow heartbeat is no more likely to cause an election.
@@ -645,7 +647,6 @@ replica, so feeds can be read from followers.
   p99 168 ms, max 322 ms; with yield 0, p99 101 ms, max 108 ms; with yield and
   the 85 ms maximum 0, p99 87 ms, max 95 ms. Process kills on Actions are the
   test of record; their results are in the README.
-
 - **Client semantics.** Submit on the leader blocks until the entry commits and
   is applied; the reply is the events. Followers answer `UNAVAILABLE` with
   trailing metadata `leader`; the SDK follows the hint. A leadership change does
@@ -852,11 +853,10 @@ replica, so feeds can be read from followers.
     followers on time, keeps its seat. A leader that alone is much later than
     its followers' timeout is still replaced; adapting to the leader's own
     lateness would need it to advertise its cadence, which is not done.
-    On Actions (Linux runners, which wake on time), chaos with 30 kills per side
-    gave failover medians of 99.1 ms before and 79.0 ms after, a difference that
-    is not significant; no extra elections on either side
-    (`tools/tests/evidence/raft_wall_time_failover_ab.md`).
-
+  On Actions (Linux runners, which wake on time), chaos with 30 kills per side
+  gave failover medians of 99.1 ms before and 79.0 ms after, a difference that
+  is not significant; no extra elections on either side
+  (`tools/tests/evidence/raft_wall_time_failover_ab.md`).
 - **Known gaps.** Membership is fixed at start; the transport is unary gRPC
   rather than a stream; a snapshot serializes under the engine mutex, so a very
   large book pauses matching for the time it takes to copy it (measured per
@@ -929,8 +929,8 @@ gRPC service, second-price clearing with budget pacing (section 10).
   price) before the auction, which runs under one mutex together with the local
   synthetic bidders' draws, the day rollover and the log append. The log holds,
   per auction, exactly the bids the auction saw and its outcome; `auction_loadgen
---verify-log` replays it through a fresh `Auctioneer` and reports `identical`
-  or `DIFFERENT`. The network layer decides _which_ bids compete; the auction
+  --verify-log` replays it through a fresh `Auctioneer` and reports `identical`
+  or `DIFFERENT`. The network layer decides *which* bids compete; the auction
   itself is a pure function of them. Same split as the matching engine's
   input log and event log.
 - **Three throughput numbers, kept apart.** `auction_loadgen --inproc K` is the
@@ -1171,11 +1171,11 @@ The engine answers `EventType::Status = 5` (appended after `Replaced = 4`):
 id1 = the id, aux = state, qty = remaining, price = limit price, id2 = the
 oldest retained seq (below).
 
-| State     | Meaning                                                                                                                         |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `Resting` | on the book; qty and price are its remaining and limit                                                                          |
-| `Done`    | in the history as accepted, no longer resting: filled, cancelled, replaced away or IOC. The history does not keep which (14.6). |
-| `Fenced`  | not in the history. The query inserts the id as fenced, so the original, if it ever arrives, is `DuplicateOrder`.               |
+| State | Meaning |
+|---|---|
+| `Resting` | on the book; qty and price are its remaining and limit |
+| `Done` | in the history as accepted, no longer resting: filled, cancelled, replaced away or IOC. The history does not keep which (14.6). |
+| `Fenced` | not in the history. The query inserts the id as fenced, so the original, if it ever arrives, is `DuplicateOrder`. |
 
 **What `Fenced` proves.** "Not in the history" means either "never accepted"
 or "accepted and evicted". The answer carries in id2 the seq of the oldest
@@ -1301,7 +1301,7 @@ What it covers:
 
 - **Codec** (`codec.h`): unsigned LEB128 varints (a tenth byte above 1 is
   refused rather than wrapped), byte strings, frames (`u32 LE len | tag |
-payload`, a length of 0 or above 256 MiB refused), Hello, the requests Put,
+  payload`, a length of 0 or above 256 MiB refused), Hello, the requests Put,
   Delete, Get and Scan with the optional session trailer, and response bodies 0
   to 7 and 9. Decoding is total: truncated or malformed input is an error, a
   count larger than the bytes left is refused, a count reserves at most 1,024
