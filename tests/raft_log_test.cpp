@@ -260,7 +260,18 @@ TEST(SyncLedger, ASyncOfAReplacedFileCountsForNothing) {
   l.wrote(60);
   EXPECT_EQ(l.finish(old_file, true), raft::SyncLedger::Result::Stale);
   EXPECT_EQ(l.done(), 0u);
-  EXPECT_EQ(l.finish(old_file, false), raft::SyncLedger::Result::Stale);
+}
+
+// A failed fsync stops the caller whichever file its ticket names. The syncer
+// may have opened the new file under the old ticket, and the kernel reports a
+// lost write once: dropped as stale, the next fsync would count it durable.
+TEST(SyncLedger, AFailedSyncIsAFailureWhateverFileItWasAskedFor) {
+  raft::SyncLedger l;
+  l.wrote(100);
+  const auto old_file = l.begin();
+  l.replaced();
+  l.wrote(60);
+  EXPECT_EQ(l.finish(old_file, false), raft::SyncLedger::Result::Failed);
   const auto current = l.begin();
   EXPECT_EQ(l.finish(current, false), raft::SyncLedger::Result::Failed);
   EXPECT_EQ(l.done(), 0u);  // a failed sync covers nothing
@@ -302,29 +313,51 @@ struct Seen {
 // returns afterwards, successfully: it must tell the host nothing, and the new
 // file's entries become durable only by a sync of the new file.
 TEST(LogSyncer, ASyncInFlightWhenTheFileIsReplacedCountsForNothing) {
-  for (bool old_sync_ok : {true, false}) {  // a failure of the old file is no failure either
-    SCOPED_TRACE(old_sync_ok ? "the old file's sync succeeds" : "the old file's sync fails");
-    Seen seen;
-    std::promise<void> release;
-    std::shared_future<void> released = release.get_future().share();
-    raft::LogSyncer s(seen.hooks([&, released](int call) {
-      if (call != 0) return true;
-      released.wait();
-      return old_sync_ok;
-    }));
-    s.start();
-    s.wrote(100);
-    ASSERT_TRUE(eventually([&] { return seen.calls.load() == 1; }));
-    s.replaced();
-    s.wrote(60);
-    EXPECT_EQ(s.done(), 0u);
-    release.set_value();
-    ASSERT_TRUE(eventually([&] { return s.done() == 60; }));
-    s.stop();
-    EXPECT_EQ(seen.gens, (std::vector<uint64_t>{1, 2}));  // the second sync reopened the file
-    EXPECT_EQ(seen.counted.load(), 1);
-    EXPECT_EQ(seen.failed.load(), 0);
-  }
+  Seen seen;
+  std::promise<void> release;
+  std::shared_future<void> released = release.get_future().share();
+  raft::LogSyncer s(seen.hooks([released](int call) {
+    if (call == 0) released.wait();
+    return true;
+  }));
+  s.start();
+  s.wrote(100);
+  ASSERT_TRUE(eventually([&] { return seen.calls.load() == 1; }));
+  s.replaced();
+  s.wrote(60);
+  EXPECT_EQ(s.done(), 0u);
+  release.set_value();
+  ASSERT_TRUE(eventually([&] { return s.done() == 60; }));
+  s.stop();
+  EXPECT_EQ(seen.gens, (std::vector<uint64_t>{1, 2}));  // the second sync reopened the file
+  EXPECT_EQ(seen.counted.load(), 1);
+  EXPECT_EQ(seen.failed.load(), 0);
+}
+
+// The same sync in flight, but it fails. The syncer cannot tell which file the
+// hook had open, so it stops the host as for any failed sync and syncs nothing
+// more: the new file's entries are never reported durable.
+TEST(LogSyncer, ASyncInFlightWhenTheFileIsReplacedStillStopsTheSyncerIfItFails) {
+  Seen seen;
+  std::promise<void> release;
+  std::shared_future<void> released = release.get_future().share();
+  raft::LogSyncer s(seen.hooks([released](int call) {
+    if (call != 0) return true;
+    released.wait();
+    return false;
+  }));
+  s.start();
+  s.wrote(100);
+  ASSERT_TRUE(eventually([&] { return seen.calls.load() == 1; }));
+  s.replaced();
+  s.wrote(60);
+  release.set_value();
+  ASSERT_TRUE(eventually([&] { return seen.failed.load() == 1; }));
+  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  s.stop();
+  EXPECT_EQ(seen.calls.load(), 1);
+  EXPECT_EQ(seen.counted.load(), 0);
+  EXPECT_EQ(s.done(), 0u);
 }
 
 TEST(LogSyncer, AFailedSyncOfTheCurrentFileStopsTheSyncer) {
@@ -334,6 +367,7 @@ TEST(LogSyncer, AFailedSyncOfTheCurrentFileStopsTheSyncer) {
   s.wrote(10);
   ASSERT_TRUE(eventually([&] { return seen.failed.load() == 1; }));
   s.wrote(20);  // nothing is synced after a failure
+  s.start();    // and a second start() does not bring the thread back
   std::this_thread::sleep_for(std::chrono::milliseconds(20));
   s.stop();
   EXPECT_EQ(seen.calls.load(), 1);

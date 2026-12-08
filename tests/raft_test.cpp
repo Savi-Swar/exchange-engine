@@ -302,7 +302,9 @@ TEST(RaftDurable, AnFsyncThatReturnsUnderANewLeaderAcknowledgesNothingOfTheOldOn
   ASSERT_FALSE(first.empty());
   EXPECT_EQ(first.back().match_index, 2u);
 
-  f.handle(append_from(2, 2, 9, 2, {}));  // the new leader is further on: refused
+  // The new leader holds 1..8 of term 1 and appended 9 in its own term 2. The
+  // follower has nothing at 8, so it refuses.
+  f.handle(append_from(2, 2, 8, 1, entries_of(2, 9, 9)));
   auto refused = acks(f);
   ASSERT_EQ(refused.size(), 1u);
   EXPECT_FALSE(refused[0].ok);

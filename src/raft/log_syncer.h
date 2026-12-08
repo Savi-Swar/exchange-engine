@@ -28,8 +28,9 @@ class LogSyncer {
     std::function<bool(uint64_t gen)> sync;
     // A sync of the current file returned and done() moved.
     std::function<void()> counted;
-    // A sync of the current file failed. Nothing is synced or counted after
-    // this; the host stops (a replica aborts).
+    // A sync failed, of the current file or of one replaced while it ran (the
+    // hook may have opened the new file under the old generation). Nothing is
+    // synced or counted after this; the host stops (a replica aborts).
     std::function<void()> failed;
   };
 
@@ -38,6 +39,8 @@ class LogSyncer {
   LogSyncer(const LogSyncer&) = delete;
   LogSyncer& operator=(const LogSyncer&) = delete;
 
+  // After a failed sync the thread has ended and start() does not bring it
+  // back: a syncer that failed stays stopped.
   void start() {
     std::lock_guard<std::mutex> g(mu_);
     if (running_) return;
@@ -85,7 +88,7 @@ class LogSyncer {
       const bool ok = hooks_.sync(ticket.gen);
       lk.lock();
       const SyncLedger::Result res = ledger_.finish(ticket, ok);
-      if (res == SyncLedger::Result::Stale) continue;  // the file was replaced meanwhile
+      if (res == SyncLedger::Result::Stale) continue;  // synced, but the file was replaced meanwhile
       lk.unlock();
       if (res == SyncLedger::Result::Failed) {
         hooks_.failed();

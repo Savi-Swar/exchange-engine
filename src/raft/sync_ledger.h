@@ -12,6 +12,12 @@
 //   - replaced() starts a new generation and forgets both marks;
 //   - finish() counts a sync only for the generation its ticket was taken in.
 //
+// A failed fsync is different: it stops the caller whatever the generation. The
+// ticket says which file the sync was asked for, not which file the caller had
+// open. A syncer that opens the path after the loop renamed the new file into
+// place fsyncs the new file under the old ticket, and after a failed fsync the
+// kernel may drop the dirty pages and report the next one clean.
+//
 // No locking of its own: the caller holds one mutex around every call.
 #pragma once
 
@@ -38,12 +44,12 @@ class SyncLedger {
   // Something is written that no returned sync covers.
   bool pending() const { return want_ > done_; }
   Ticket begin() const { return Ticket{gen_, want_}; }
-  // The fsync begun at `t` returned. Stale: the file was replaced meanwhile, so
-  // the result says nothing about the current one, a failure included. Failed:
-  // the kernel may have dropped the dirty pages, and the caller must stop.
+  // The fsync begun at `t` returned. Failed: it failed, of whichever file; the
+  // kernel may have dropped the dirty pages, and the caller must stop. Stale: it
+  // succeeded, but the file was replaced meanwhile, so it counts for nothing.
   Result finish(Ticket t, bool ok) {
-    if (t.gen != gen_) return Result::Stale;
     if (!ok) return Result::Failed;
+    if (t.gen != gen_) return Result::Stale;
     done_ = std::max(done_, t.upto);
     return Result::Counted;
   }

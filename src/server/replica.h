@@ -551,14 +551,23 @@ class RaftHost {
                    static_cast<unsigned long long>(si), ps.log.size());
       node_->restore(std::move(ps));
     }
-    log_file_ = std::fopen(log_path().c_str(), "ab");
+    open_log_for_append();
     // What was just read may have been written and not synced when the process
     // was killed; restore() counts every entry of it as durable, and the first
     // acknowledgement may cover it.
     // The file may also be new, so its directory entry is synced with it.
-    if (cfg_.fsync && log_file_ &&
-        (::fsync(fileno(log_file_)) != 0 || !raft::sync_dir_of(log_path()))) {
+    if (cfg_.fsync && (::fsync(fileno(log_file_)) != 0 || !raft::sync_dir_of(log_path()))) {
       std::perror("fsync raft.log on start");
+      std::abort();
+    }
+  }
+
+  // Without the file nothing below is written, and persist() would go on
+  // acknowledging entries that are in no log: stop instead.
+  void open_log_for_append() {
+    log_file_ = std::fopen(log_path().c_str(), "ab");
+    if (!log_file_) {
+      std::perror("open raft.log for append");
       std::abort();
     }
   }
@@ -604,14 +613,13 @@ class RaftHost {
         std::perror("rewrite raft.log");
         std::abort();
       }
-      log_file_ = std::fopen(log_path().c_str(), "ab");
+      open_log_for_append();
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
       ++rewrites_;
       node_->set_durable(node_->last_log_index());  // written and synced just now
       return;
     }
-    if (!log_file_) return;
     for (size_t i = persisted_entries_; i < ps.log.size(); ++i)
       raft::append_entry(log_file_, ps.log[i].term, ps.log[i].payload);
     if (ps.log.size() != persisted_entries_) {
