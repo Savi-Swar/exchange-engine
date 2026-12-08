@@ -296,4 +296,3 @@ def test_a_badfix_delay_must_be_a_finite_time_of_zero_or_more(bad, tmp_path, cap
     with pytest.raises(SystemExit) as e:
         botproc.main([*bot, f"--badfix-delay-s={bad}", "--out", str(tmp_path / "b.json")])
     assert e.value.code == 2
-
