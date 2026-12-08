@@ -91,3 +91,43 @@ traffic at it in some stale way (its peers' channels to it, or its own view of
 who leads), so an election after its death takes longer. If the cycles with a
 previously replaced victim again show silences above 1 s and the others below
 200 ms, that pattern holds; if not, it was chance at n = 5.
+
+## Addendum after the baseline, before any run of the fix (2026-12-08)
+
+Baseline: kind run 48090891297 (commit cac8bbd, two runners, 10 cycles each,
+`bench/results/zoneloss-kind-48090891297-r0.json` and `-r1.json`).
+
+- caught_up_after_ready_s: median 0.524 s (r0) and 2.26 s (r1), max 8.526 and
+  8.492 s. My prediction (median 5 to 25 s) was too high: about half the cycles
+  catch up within 0.6 s. Noise floor between the two runs' medians: 1.74 s.
+- H2 (CoreDNS) is refuted: in all 20 cycles getent on a survivor returned the
+  new IP about 0.5 s before the pod was Ready, and never the old IP.
+- H1 holds, with both parts visible in the leader's trace (r0 cycle 1): right
+  after the delete the channel re-resolved the victim's name and got the OLD IP
+  (the pod was still terminating); a connect to it ran 20.0 s and failed; the next
+  resolution came 30.0 s after the first, returned the new IP, and the replica
+  named a leader 8.24 s after Ready. In every slow cycle the replica's first
+  answer comes within 0.3 s of Ready but it names a leader only at the
+  catch-up time: the leader sends it nothing, the log copy itself is fast.
+- The long client silences have the same cause on a different channel: a
+  survivor whose channel to the other survivor still held that peer's IP from
+  before an earlier replacement (followers do not talk to each other, so nothing
+  had failed). In r0 cycle 3 the silence (10.2 s) ended 24 ms after that channel
+  re-resolved. 8 of the 9 silences over 400 ms show such a re-resolution in the
+  election window; no cycle with a never-replaced victim was over 131 ms.
+
+Fix: 1 s minimum connect timeout and 1 s between re-resolutions on the peer
+channels (commit be0a84a). Predicted for the two fix runs:
+
+- caught_up_after_ready_s median at most 0.6 s in both runs.
+- Max: here I am less sure. While the pod is Pending its name has no address,
+  and a failed resolution is retried on the resolver's own backoff (1 s x1.6,
+  not a channel argument in 1.51 as far as I know). If that backoff is what the
+  channel waits on at Ready, single cycles can still take 3 to 6 s. So: max at
+  most 6 s, and if any cycle is above 2 s I will look for that backoff in the
+  trace before calling the fix complete.
+- Client silences: none above 3 s; the cycles with a previously replaced victim
+  no longer stand out from the others by more than the noise.
+
+Refuted if: either run's catch-up median is above 1.5 s, or a silence above 3 s
+comes with a stale-address connect in the trace.
