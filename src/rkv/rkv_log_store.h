@@ -1,0 +1,133 @@
+// raft::LogStore in an rkv cluster (storage-engine), through rkv::Client: what a
+// replica must not lose (term and vote, snapshot, log) kept as keys under one
+// prefix per replica, so the replica's disk holds only input.bin/events.bin.
+// Selected with exchange_server --store rkv://host:port,host:port/<ns>[?cluster=N].
+//
+// Keys (ASCII, so never the reserved pair 00 00), P = x/<ns>/<shard>/r<replica>/:
+//   P meta                         term u64 LE | voted_for + 1 u32 LE (0: none)
+//   P log/<index, 16 hex>          term u64 LE | payload
+//   P snap                         manifest: index u64 | term u64 | length u64 |
+//                                  chunk count u32 | crc32c of the image u32 (LE)
+//   P snapc/<index 16 hex>/<part 8 hex>   the image in chunks (512 KiB by default)
+//
+// Every write is synchronous: a method returns once rkv acknowledged every
+// request it sent, so trailing_durability() is false. The orders are chosen so
+// that a crash between any two requests leaves a state load() accepts and that
+// this node legitimately had (tests/rkv_log_store_test.cpp checks every prefix;
+// a request of the previous process that applies late breaks this, see Limits):
+//   - append: Puts in ascending index order (a crash leaves a prefix).
+//   - replace_log: first the stored entries above the last index where the
+//     stored and the new log agree are deleted, top down; then the entries the
+//     snapshot covers are deleted, ascending; then the new entries are Put,
+//     ascending. Nothing is overwritten in place (a crash mid-overwrite would
+//     leave a higher term below a lower one, a log that never existed).
+//   - save_snapshot: chunks, then the manifest (the one Put that switches), then
+//     the previous snapshot's chunks are deleted.
+// The store remembers what it stored (first index, the term at each index, the
+// snapshot) from load() and its own writes, so it computes those differences
+// without reading rkv.
+//
+// load(): an entry at the snapshot index with another term than the snapshot's
+// means the process stopped after an installed snapshot was saved and before the
+// conflicting log was replaced; the stored log is then dropped, as Raft's
+// InstallSnapshot rule drops it. A gap in the indexes, a missing chunk, a bad
+// crc or a malformed value is damage: a message and exit code 3.
+//
+// Errors: Unavailable (and Timeout, which the client retries) is retried
+// forever, with one stderr line every 5 s: the analogue of a hung disk. Rejected,
+// WrongCluster, WrongShard and Frozen print a message and abort, and so does
+// TooLarge: a request over the protocol's 256 MiB frame limit is refused by the
+// client before sending, never retried. Snapshot chunks are at most chunk_bytes
+// (512 KiB), so only a log entry that large can hit it.
+//
+// Limits. The Raft loop is silent while a request is in flight, so a Put slower
+// than the election timeout costs a leader its seat (the fault
+// --raft-fsync-async removed for files); rkv's own Put latency is the floor of
+// every append. No fencing: two processes started with the same shard and
+// replica id write the same keys, and the same hole is open across a plain
+// restart: a Put or Delete the previous process sent has another session id, so
+// one still held by a stalled rkv node can apply after the new process's load()
+// and its writes (an old-term Put over a new entry, or a Delete of one). That
+// needs a request to outlive the restart, so it is rare, but nothing prevents
+// it. The cluster must be one rkv shard (the client
+// does not route WrongShard). Not thread-safe: the Raft loop is the one caller.
+#pragma once
+
+#include <chrono>
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "raft/log_store.h"
+#include "rkv/client.h"
+
+namespace rkv {
+
+// rkv://host:port[,host:port...]/<ns>[?cluster=N]. <ns> is [A-Za-z0-9._-]+.
+struct StoreUrl {
+  std::deque<std::string> addrs;
+  std::string ns;
+  std::uint64_t cluster = 0;
+};
+Result<StoreUrl> parse_store_url(const std::string& url);
+
+class RkvLogStore : public raft::LogStore {
+ public:
+  struct Options {
+    ClientOptions client;  // addrs, cluster; the store sets nothing else
+    std::string ns;
+    std::uint32_t shard = 0;
+    std::uint32_t replica = 0;
+    std::size_t chunk_bytes = 512 * 1024;
+    std::size_t scan_page = 1000;
+    // One request's deadline; Unavailable after it is retried (forever).
+    std::chrono::milliseconds attempt_timeout{5000};
+    std::chrono::milliseconds report_every{5000};
+  };
+
+  explicit RkvLogStore(Options o);
+  ~RkvLogStore() override;  // prints the put latency percentiles to stderr
+  RkvLogStore(const RkvLogStore&) = delete;
+  RkvLogStore& operator=(const RkvLogStore&) = delete;
+
+  raft::PersistentState load() override;
+  void save_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for) override;
+  void save_snapshot(raft::Index index, raft::Term term, const std::string& image) override;
+  void replace_log(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) override;
+  void append(const std::vector<raft::Entry>& log, std::size_t from, raft::Index last) override;
+
+  // Keys, for tests and tools.
+  std::string prefix() const { return prefix_; }
+  std::string meta_key() const { return prefix_ + "meta"; }
+  std::string log_key(raft::Index i) const;
+  std::string snap_key() const { return prefix_ + "snap"; }
+  std::string chunk_key(raft::Index snap_index, std::uint32_t part) const;
+
+  // Wall time of each Put, retries included (microseconds, the last 65536).
+  const std::deque<std::uint32_t>& put_micros() const { return put_micros_; }
+
+ private:
+  ResponseBody must(RequestKind kind);
+  void put(const std::string& key, Bytes value);
+  void del(const std::string& key);
+  std::optional<Bytes> get(const std::string& key);
+  Kvs scan_page(const std::string& start, const std::string& end);
+  [[noreturn]] void damaged(const std::string& what) const;
+
+  Options o_;
+  std::unique_ptr<Client> client_;
+  std::string prefix_;
+  // What rkv holds for this replica, as far as this store wrote or read it.
+  raft::Index first_ = 1;            // index of stored_terms_[0]
+  std::deque<raft::Term> stored_terms_;
+  raft::Index snap_index_ = 0;
+  std::uint32_t snap_chunks_ = 0;
+  std::deque<std::uint32_t> put_micros_;
+  std::uint64_t put_count_ = 0;
+  std::uint32_t put_max_ = 0;
+};
+
+}  // namespace rkv
