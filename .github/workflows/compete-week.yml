@@ -6,6 +6,9 @@
 #
 # Run it: Actions -> compete-week -> Run workflow, or add the label `compete-week`
 # to a pull request (defaults). Commit the merged week-*.json to bench/results/.
+# Label `compete-ab` on a pull request: one job, one runner, 200 bots, 600 s days,
+# alternating the base branch's FIX gateway and the PR's (base, PR, base, PR); the
+# rest of the venue is the PR's build. Load is sampled throughout.
 name: compete-week
 
 on:
@@ -29,8 +32,9 @@ concurrency:
 
 jobs:
   plan:
-    # label compete-week: the full week (defaults); compete-diag: one 600 s day at full size
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'compete-week' || github.event.label.name == 'compete-diag'
+    # label compete-week: the full week (defaults); compete-diag: one 600 s day at full size;
+    # compete-ab: base vs PR FIX gateway on one runner
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'compete-week' || github.event.label.name == 'compete-diag' || github.event.label.name == 'compete-ab'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -52,12 +56,13 @@ jobs:
           DAYS: ${{ inputs.days || (github.event.label.name == 'compete-diag' && '1') || '7' }}
           BOTS: ${{ inputs.bots || '200' }}
           TARGET: ${{ inputs.target || '100000000' }}
-          DAY_SECONDS: ${{ inputs.day_seconds || (github.event.label.name == 'compete-diag' && '600') || '18000' }}
+          DAY_SECONDS: ${{ inputs.day_seconds || ((github.event.label.name == 'compete-diag' || github.event.label.name == 'compete-ab') && '600') || '18000' }}
           TICK_MS: ${{ inputs.tick_ms || '50' }}
           SEED: ${{ inputs.seed || '1' }}
           HOST_IMPL: ${{ inputs.host_impl || 'cpp' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DIAG: ${{ github.event.label.name == 'compete-diag' && '1' || '0' }}
+          AB: ${{ github.event.label.name == 'compete-ab' && '1' || '0' }}
         run: |
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import json, os
@@ -66,10 +71,12 @@ jobs:
           # one matrix entry per job: the week is one job per day at BOTS; the diag
           # ladder is day 0 at 50, 100 and 200 bots (capacity vs gateway, same commit)
           diag = os.environ["DIAG"] == "1"
-          jobs = ([{"day": 0, "bots": b, "name": f"day-0-{b}bots"} for b in (50, 100, 200)] if diag
-                  else [{"day": i, "bots": int(os.environ["BOTS"]), "name": f"day-{i}"} for i in range(d)])
+          ab = os.environ["AB"] == "1"
+          jobs = ([{"day": 0, "bots": b, "name": f"day-0-{b}bots", "ab": 0} for b in (50, 100, 200)] if diag
+                  else [{"day": 0, "bots": 200, "name": "ab-200bots", "ab": 1}] if ab
+                  else [{"day": i, "bots": int(os.environ["BOTS"]), "name": f"day-{i}", "ab": 0} for i in range(d)])
           print("jobs=" + json.dumps(jobs))
-          print(f"diag={int(diag)}")
+          print(f"diag={int(diag or ab)}")
           print(f"n={d}")
           print(f"per_day={-(-t // d)}")
           for k in ("BOTS", "TARGET", "DAY_SECONDS", "TICK_MS", "SEED"):
@@ -109,6 +116,19 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
           cmake --build build --target exchange_server fix_gateway md_ws_gateway replay sdk_bot_host
+      - name: Build the base branch's FIX gateway (compete-ab)
+        if: matrix.ab == 1
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth 1 origin "$BASE"
+          git worktree add /tmp/base "$BASE"
+          cmake -S /tmp/base -B /tmp/base/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build /tmp/base/build --target fix_gateway
+          cp -a build build-base
+          cp /tmp/base/build/src/server/fix_gateway build-base/src/server/fix_gateway
+          cp -a build build-pr
+          echo "base ${BASE::7}: $(sha256sum build-base/src/server/fix_gateway)"; echo "pr: $(sha256sum build-pr/src/server/fix_gateway)"
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -123,6 +143,7 @@ jobs:
           nohup vmstat -t 5 > /tmp/compete/vmstat.out 2>&1 &
           nohup bash -c 'while true; do echo "$(date -u +%H:%M:%S) $(cat /proc/loadavg)"; sleep 5; done' > /tmp/compete/loadavg.out 2>&1 &
       - name: ${{ matrix.name }}
+        if: matrix.ab != 1
         working-directory: sdk/python
         env:
           EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
@@ -135,6 +156,29 @@ jobs:
             --host-impl ${{ needs.plan.outputs.host_impl }} \
             --target ${{ needs.plan.outputs.per_day }} --logroot /tmp/compete \
             --out "$GITHUB_WORKSPACE/${{ matrix.name }}.json"
+      - name: base vs PR FIX gateway, alternating (compete-ab)
+        if: matrix.ab == 1
+        working-directory: sdk/python
+        env:
+          EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          uv sync --frozen
+          mkdir -p "$GITHUB_WORKSPACE/dbg"
+          i=0
+          for v in base pr base pr; do
+            i=$((i + 1)); root=/tmp/compete/ab-$i-$v; mkdir -p "$root"
+            echo "ab $i $v start $(date -u +%H:%M:%S) $(cat /proc/loadavg)" | tee -a "$GITHUB_WORKSPACE/dbg/ab-order.txt"
+            uv run compete-week --build ../../build-$v --shards 3 --symbols 8 \
+              --bots ${{ matrix.bots }} --days 1 --day-index 0 --stack-dumps \
+              --day-messages ${{ needs.plan.outputs.per_day }} --day-seconds ${{ needs.plan.outputs.day_seconds }} \
+              --tick-ms ${{ needs.plan.outputs.tick_ms }} --seed ${{ needs.plan.outputs.seed }} \
+              --host-impl ${{ needs.plan.outputs.host_impl }} \
+              --target ${{ needs.plan.outputs.per_day }} --logroot "$root" \
+              --out "$GITHUB_WORKSPACE/ab-$i-$v.json" || echo "ab $i $v exited $?" | tee -a "$GITHUB_WORKSPACE/dbg/ab-order.txt"
+            echo "ab $i $v end $(date -u +%H:%M:%S) $(cat /proc/loadavg)" | tee -a "$GITHUB_WORKSPACE/dbg/ab-order.txt"
+            mkdir -p "$GITHUB_WORKSPACE/dbg/ab-$i-$v"
+            for f in "$root"/*.err; do [ -f "$f" ] && tail -c 300000 "$f" > "$GITHUB_WORKSPACE/dbg/ab-$i-$v/$(basename "$f")"; done
+          done
       - name: Gateway and failure output
         if: always()
         run: |
@@ -150,6 +194,7 @@ jobs:
           name: ${{ matrix.name }}
           path: |
             ${{ matrix.name }}.json
+            ab-*.json
             dbg/
           retention-days: 30
       - name: Step timings (measured margin under the job timeout)
