@@ -156,6 +156,9 @@ TEST(RkvLogStore, LogAndSnapshotRoundTrip) {
     auto before = st.load();
     st.save_snapshot(9, 1, img2);
     st.replace_log(9, 1, {before.log.end() - 1, before.log.end()});
+    // save_snapshot itself deleted the old chunks (load() would also clean them).
+    const std::string old = st.prefix() + "snapc/0000000000000006/";
+    for (const auto& [k, v] : s.kv()) EXPECT_NE(str(k).rfind(old, 0), 0u) << str(k);
   }
   ps = load_fresh(s);
   EXPECT_EQ(ps.snapshot, img2);
