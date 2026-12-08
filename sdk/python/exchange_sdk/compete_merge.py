@@ -45,7 +45,7 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
     counted_twice: list[str] = []
     totals: dict[int, dict] = defaultdict(lambda: {k: 0 for k in ROW_SUMS} | {"days": 0})
     winners, mismatches, adversarial = [], [], defaultdict(list)
-    replay_ok, drop_copy, rpc_errors, reconciled = True, 0, 0, 0
+    replay_ok, drop_copy, rpc_errors, reconciled, unanswered = True, 0, 0, 0, 0
     for j in jobs:
         d = _day(j)
         incidents += [f"day {d}: {i}" for i in j.get("incidents", [])]
@@ -61,6 +61,7 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
         if chk.get("mismatches") and not j.get("incidents"):
             incidents.append(f"day {d}: {len(chk['mismatches'])} accounts did not reconcile")
         reconciled += chk.get("reconciled_accounts", 0)
+        unanswered += chk.get("badfix_unanswered", 0)
         gw = chk.get("fix_gateway", {}) or {}
         drop_copy += gw.get("drop_copy_fills", 0)
         rpc_errors += gw.get("rpc_errors", 0)
@@ -126,6 +127,8 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
             "drop_copy_fills": drop_copy,
             "fix_gateway_rpc_errors": rpc_errors,
             "harness_failures": harness,
+            # a day recorded before 2026-12-08 has no count: it adds 0
+            "badfix_unanswered": unanswered,
         },
         "adversarial": dict(adversarial),
         "incidents": incidents,
