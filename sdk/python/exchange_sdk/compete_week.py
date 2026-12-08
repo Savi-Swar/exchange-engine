@@ -45,7 +45,7 @@ from pathlib import Path
 
 import grpc
 
-from exchange_sdk.botproc import HOSTABLE
+from exchange_sdk.botproc import HOSTABLE, seconds_arg
 from exchange_sdk.client import ExchangeClient
 from exchange_sdk.compete import free_ports, load_avg, wait_port
 from exchange_sdk.compete_merge import exit_status
@@ -1015,7 +1015,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument(
         "--badfix-delay-s",
-        type=float,
+        type=seconds_arg,
         default=0,
         help="badfix bots wait this long (at most the day) before their malformed cases",
     )
@@ -1052,8 +1052,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--incidents-ok",
         action="store_true",
-        help="exit 0 once the result is written, incidents or not (a diagnostic run: the "
-        "incidents are what it measures; they are in the result and in a warning line)",
+        help="exit 0 with incidents (a diagnostic run: they are what it measures, and they "
+        "are in the result and in a warning line); a missing day, a replay difference or "
+        "an account that does not reconcile still exits 1",
     )
     ap.add_argument("--html", default=None)
     ap.add_argument("--out", type=Path, required=True)
@@ -1067,7 +1068,7 @@ def main(argv: list[str] | None = None) -> int:
             indent=1,
         )
     )
-    return exit_status(res["incident_free"], len(res["incidents"]), a.incidents_ok)
+    return exit_status(res, a.incidents_ok)
 
 
 if __name__ == "__main__":

@@ -54,8 +54,10 @@ def test_a_member_think_time_overrides_the_host_tick(tmp_path):
         srv.wait(timeout=10)
     rows = {a: json.loads((out / f"{a}.json").read_text())["row"] for a in (FAST, SLOW)}
     assert (rows[FAST]["tick_ms"], rows[SLOW]["tick_ms"]) == (20, SLOW_TICK_MS), rows
-    # Ticks are scheduled at start + k * period, so a member can never tick more
-    # often than its period allows, on any machine. A loaded one only ticks less.
+    # Ticks are scheduled at start + k * period, so a member never ticks more often
+    # than its period allows, and a loaded machine only makes it tick less. The run
+    # can be longer than SECONDS, though: the host looks for the stop every 100 ms.
+    # The + 2 allows a stop up to 0.5 s late.
     budget = SECONDS * 1000 // SLOW_TICK_MS + 2
     assert 0 < rows[SLOW]["ticks"] <= budget, rows
     # The other member keeps the host's 20 ms: 200 ticks in 4 s on an idle machine.

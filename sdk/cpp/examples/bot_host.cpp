@@ -153,6 +153,7 @@ Args parse(int argc, char** argv) {
   }
   if (a.targets.empty() || a.group.empty() || a.out.empty() || a.symbols == 0) usage();
   if (a.md != "grpc" && a.md != "ws") usage();
+  if (!(a.badfix_delay_s >= 0) || std::isinf(a.badfix_delay_s)) usage();  // nan fails the first test
   if (a.md == "ws" && a.ws.empty()) usage();
   for (const auto& t : a.targets)
     if (t.find('|') != std::string::npos) {
@@ -700,7 +701,9 @@ std::string run_fix_trader(const Member& m, const Args& a, Venue& v, const std::
 std::string fmt1(double x);
 
 // The health check's answer deadline, and how long it waits to time a late answer.
-constexpr double kHealthDeadlineS = 1.5;
+// The deadline is compared in whole milliseconds, the number the report carries
+// (botproc.py does the same).
+constexpr long kHealthDeadlineMs = 1500;
 constexpr double kHealthWaitS = 10.0;
 
 // Malformed FIX, each case on its own connection; the outcome is what the gateway did.
@@ -803,7 +806,7 @@ std::string run_badfix(const Member& m, const Args& a, const std::atomic<bool>& 
   // The gateway still serves a clean session afterwards.
   std::this_thread::sleep_for(std::chrono::duration<double>(std::min(1.0, a.seconds)));
   bool healthy = false;
-  double health_s = -1;  // order sent to its execution report; -1 = none within kHealthWaitS
+  long health_ms = -1;  // order sent to its execution report; -1 = none within kHealthWaitS
   {
     fixc::FixClient c(comp);
     c.connect(host, port, 3.0);
@@ -812,8 +815,8 @@ std::string run_badfix(const Member& m, const Args& a, const std::atomic<bool>& 
       const auto sent = Clock::now();
       c.new_order("ok1", "SYM0", '1', 1, 1, '3');
       const bool answered = outcome(c, kHealthWaitS) == "exec_report";
-      if (answered) health_s = since(sent);
-      healthy = answered && health_s <= kHealthDeadlineS;
+      if (answered) health_ms = std::lround(since(sent) * 1000);
+      healthy = answered && health_ms <= kHealthDeadlineMs;
       c.logout();
     } catch (const fixc::FixTimeout&) {
       healthy = false;
@@ -826,7 +829,7 @@ std::string run_badfix(const Member& m, const Args& a, const std::atomic<bool>& 
   cj += "}";
   return "{\"front\":\"fix\",\"md\":null,\"cases\":" + cj + ",\"healthy_after\":" + (healthy ? "true" : "false") +
          ",\"badfix_delay_s\":" + fmt1(delay) + ",\"cases_at_s\":" + fmt1(cases_at) +
-         ",\"health_ms\":" + (health_s < 0 ? std::string("null") : std::to_string(std::lround(health_s * 1000))) +
+         ",\"health_ms\":" + (health_ms < 0 ? std::string("null") : std::to_string(health_ms)) +
          ",\"row\":null";
 }
 

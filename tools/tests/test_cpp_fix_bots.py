@@ -12,6 +12,7 @@ Skipped unless the gRPC build exists (set EXCHANGE_BUILD or build into ./build).
 from __future__ import annotations
 
 import json
+import os
 import signal
 import subprocess
 
@@ -146,3 +147,62 @@ def test_compiled_fix_bots_reconcile_with_the_log_and_badfix_matches_python(tmp_
     for b in (bad, py_bad):
         # healthy_after was asserted above, and healthy means answered within 1.5 s
         assert isinstance(b["health_ms"], int) and 0 <= b["health_ms"] <= 1500, b
+
+
+SLOW_SUBMIT_MS = 2000  # every gateway Submit takes this long: past the 1.5 s deadline
+
+
+def test_a_health_answer_after_the_deadline_is_unhealthy_with_its_time_in_both_hosts(tmp_path):
+    """The clean session's order is answered, but late. Both badfix implementations
+    wait for it (up to 10 s), report how long it took and count it unhealthy."""
+    sp, gp = free_ports(2)
+    srv = shard(sp, tmp_path / "s0")
+    target = f"127.0.0.1:{sp}"
+    gw = subprocess.Popen(
+        [str(GATEWAY), "--port", str(gp), "--targets", target, "--symbols", "2"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=os.environ | {"FIX_GATEWAY_TEST_SUBMIT_DELAY_MS": str(SLOW_SUBMIT_MS)},
+    )
+    out = tmp_path / "host"
+    out.mkdir()
+    try:
+        wait_port(gp)
+        r = subprocess.run(
+            [
+                str(HOST),
+                "--targets",
+                target,
+                "--symbols",
+                "2",
+                "--seconds",
+                "2",
+                "--day",
+                "0",
+                "--md",
+                "grpc",
+                "--fix",
+                f"127.0.0.1:{gp}",
+                "--group",
+                json.dumps([{"kind": "badfix", "account": BADFIX, "seed": 1}]),
+                "--out",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        assert r.returncode == 0, r.stderr
+        cpp = json.loads((out / f"{BADFIX}.json").read_text())
+        py = run_badfix("127.0.0.1", gp, BADFIX + 1, 2.0)
+    finally:
+        stop(gw)
+        stop(srv)
+    for b in (cpp, py):
+        assert b.get("error") is None, b
+        assert b["healthy_after"] is False, b
+        assert isinstance(b["health_ms"], int) and SLOW_SUBMIT_MS <= b["health_ms"] < 10_000, b
+        # the valid order after the bad checksum waits 1.5 s, less than the Submit takes
+        assert b["cases"]["valid_after_bad_checksum"] == "ignored", b
+

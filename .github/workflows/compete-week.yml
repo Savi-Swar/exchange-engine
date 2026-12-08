@@ -24,7 +24,7 @@ on:
         { description: "think time per kind (kind=ms,...); a kind left out uses tick_ms; empty = these defaults", default: "mm=100,noise=100,vanish=100,fix=150,flood=200" }
       flood_burst: { description: "flooder orders per tick (0 = 200)", default: "5" }
       badfix_delay_s: { description: "badfix bots wait this long before their malformed cases (s)", default: "0" }
-      incidents_fail: { description: "a day with incidents fails the run; false for a diagnostic run (incidents are recorded and warned about, the run stays green)", default: "true" }
+      incidents_fail: { description: "a day with incidents fails the run; false for a diagnostic run (incidents are recorded and warned about, the run stays green unless a day is missing, a log does not replay or an account does not reconcile)", default: "true" }
       seed: { description: "population seed", default: "1" }
       host_impl:
         { description: "strategy bot hosts: cpp (sdk_bot_host) or python (botproc)", default: "cpp" }
@@ -37,7 +37,8 @@ concurrency:
 
 jobs:
   plan:
-    # label compete-week: the full week (defaults); compete-diag: one 600 s day at full size;
+    # label compete-week: the full week (defaults); compete-diag: one 600 s day at full size,
+    # incidents recorded and warned about but not failing the run (--incidents-ok);
     # compete-ab: base vs PR FIX gateway on one runner
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'compete-week' || github.event.label.name == 'compete-diag' || github.event.label.name == 'compete-ab'
     runs-on: ubuntu-latest
@@ -72,7 +73,7 @@ jobs:
           THINK_MS: ${{ inputs.think_ms || 'mm=100,noise=100,vanish=100,fix=150,flood=200' }}
           FLOOD_BURST: ${{ inputs.flood_burst || '5' }}
           BADFIX_DELAY_S: ${{ inputs.badfix_delay_s || '0' }}
-          INCIDENTS_FAIL: ${{ inputs.incidents_fail || 'true' }}
+          INCIDENTS_FAIL: ${{ inputs.incidents_fail || (github.event.label.name == 'compete-diag' && 'false') || 'true' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DIAG: ${{ github.event.label.name == 'compete-diag' && '1' || '0' }}
           AB: ${{ github.event.label.name == 'compete-ab' && '1' || '0' }}
@@ -102,7 +103,10 @@ jobs:
               raise SystemExit(f"think_ms {os.environ['THINK_MS']!r}: want kind=ms,kind=ms,...")
           print("think_ms=" + os.environ["THINK_MS"])
           print(f"flood_burst={int(os.environ['FLOOD_BURST'])}")
-          print(f"badfix_delay_s={float(os.environ['BADFIX_DELAY_S'])}")
+          delay = float(os.environ["BADFIX_DELAY_S"])
+          if not 0 <= delay < float("inf"):  # false for nan too
+              raise SystemExit(f"badfix_delay_s {os.environ['BADFIX_DELAY_S']!r}: seconds, 0 or more")
+          print(f"badfix_delay_s={delay}")
           if os.environ["INCIDENTS_FAIL"] not in ("true", "false"):
               raise SystemExit(f"incidents_fail {os.environ['INCIDENTS_FAIL']!r}: true or false")
           print("incidents_ok=" + ("" if os.environ["INCIDENTS_FAIL"] == "true" else "--incidents-ok"))
@@ -170,8 +174,8 @@ jobs:
           EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
           THINK_MS: ${{ needs.plan.outputs.think_ms }}
           THINK_REASON: >-
-            Sized to a 4-vCPU runner (bench/results/compete-ab-47990492943.json): at 50 ms ticks 200 bots offered about 2,000 venue messages/s,
-            the runner ran at a 1-min load median of 73 to 76, and the FIX gateway was busy 100% of the time at 150 to 190 Submits/s.
+            Sized to a 4-vCPU runner (bench/results/compete-ab-47990492943.json): at 50 ms ticks 200 bots offered 1,806 to 2,045 venue messages/s over its four 600 s days
+            and the runner ran at a 1-min load median of 73 to 76.
             The week needs about 794/s (100M over 7 x 18,000 s). The default think times (a dispatch may override them; config.think_ms records what ran) roughly halve the offered rate: mm, noise and vanish 100 ms,
             FIX traders 150 ms, flooders 5 orders every 200 ms.
         run: |
@@ -193,8 +197,8 @@ jobs:
           EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
           THINK_MS: ${{ needs.plan.outputs.think_ms }}
           THINK_REASON: >-
-            Sized to a 4-vCPU runner (bench/results/compete-ab-47990492943.json): at 50 ms ticks 200 bots offered about 2,000 venue messages/s,
-            the runner ran at a 1-min load median of 73 to 76, and the FIX gateway was busy 100% of the time at 150 to 190 Submits/s.
+            Sized to a 4-vCPU runner (bench/results/compete-ab-47990492943.json): at 50 ms ticks 200 bots offered 1,806 to 2,045 venue messages/s over its four 600 s days
+            and the runner ran at a 1-min load median of 73 to 76.
             The week needs about 794/s (100M over 7 x 18,000 s). The default think times (a dispatch may override them; config.think_ms records what ran) roughly halve the offered rate: mm, noise and vanish 100 ms,
             FIX traders 150 ms, flooders 5 orders every 200 ms.
         run: |

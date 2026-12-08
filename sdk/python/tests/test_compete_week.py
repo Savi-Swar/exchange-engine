@@ -249,3 +249,51 @@ def test_think_times_flood_burst_and_badfix_delay_reach_every_command_and_the_co
     cfg = day_config(a, think, 1000)
     assert cfg["think_ms"] == think and cfg["think_ms_reason"] == "why"
     assert cfg["flood_burst"] == 5 and cfg["badfix_delay_s"] == 0.0 and cfg["day_messages"] == 1000
+
+
+def _day_result(incidents, replay=True):
+    return {
+        "messages": 10,
+        "trades": 1,
+        "sizing": {},
+        "incidents": incidents,
+        "incident_free": not incidents,
+        "check": {"logs_replay_identically": replay, "mismatches": []},
+    }
+
+
+def test_main_exits_1_with_incidents_and_0_with_incidents_ok(monkeypatch, tmp_path, capsys):
+    from exchange_sdk import compete_week
+
+    res = {}
+    monkeypatch.setattr(compete_week, "run", lambda a: res["day"])
+    out = tmp_path / "day.json"
+    argv = ["--build", "/b", "--out", str(out)]
+    res["day"] = _day_result([])
+    assert compete_week.main(argv) == 0
+    res["day"] = _day_result(["day 0: badfix 7 unhealthy"])
+    assert compete_week.main(argv) == 1
+    assert json.loads(out.read_text())["incidents"] == ["day 0: badfix 7 unhealthy"]
+    capsys.readouterr()
+    assert compete_week.main([*argv, "--incidents-ok"]) == 0
+    assert "::warning::1 incidents; " in capsys.readouterr().out
+    # a venue whose log does not replay is not a diagnostic finding
+    res["day"] = _day_result(["shard0: replay differs from the live event log"], replay=False)
+    assert compete_week.main([*argv, "--incidents-ok"]) == 1
+    assert "::error::--incidents-ok does not cover: logs did not replay" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf", "-inf", "-1", "soon"])
+def test_a_badfix_delay_must_be_a_finite_time_of_zero_or_more(bad, tmp_path, capsys):
+    from exchange_sdk import botproc, compete_week
+
+    assert botproc.seconds_arg("0") == 0.0 and botproc.seconds_arg("60.5") == 60.5
+    week = ["--build", "/b", "--out", str(tmp_path / "d.json"), f"--badfix-delay-s={bad}"]
+    with pytest.raises(SystemExit) as e:
+        compete_week.main(week)
+    assert e.value.code == 2 and "--badfix-delay-s" in capsys.readouterr().err
+    bot = ["--kind", "badfix", "--account", "7", "--seconds", "1", "--fix", "127.0.0.1:9"]
+    with pytest.raises(SystemExit) as e:
+        botproc.main([*bot, f"--badfix-delay-s={bad}", "--out", str(tmp_path / "b.json")])
+    assert e.value.code == 2
+

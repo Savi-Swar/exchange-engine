@@ -386,6 +386,14 @@ def _fix_frame(body: str) -> bytes:
     return (raw + f"10={ck:03d}\x01").encode()
 
 
+def seconds_arg(text: str) -> float:
+    """argparse type for a wait in seconds: finite and not negative."""
+    v = float(text)
+    if not 0 <= v < float("inf"):  # false for nan too
+        raise argparse.ArgumentTypeError(f"{text!r}: seconds, 0 or more")
+    return v
+
+
 HEALTH_DEADLINE_S = 1.5  # the clean session's order must be answered within this
 HEALTH_WAIT_S = 10.0  # how long it waits, to time a late answer
 
@@ -575,7 +583,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument(
         "--badfix-delay-s",
-        type=float,
+        type=seconds_arg,
         default=0,
         help="badfix: wait this long (at most the day) before the malformed cases",
     )
