@@ -1,0 +1,67 @@
+// Where a replica keeps what Raft must not lose: the term and vote, the
+// snapshot, the log.
+//
+// The host (server/replica.h) decides what changed since its last pass and
+// calls one method per kind of change, from its Raft loop only, before anything
+// leaves the node. A store returns from each call once the change is as durable
+// as that store makes it; a change it cannot make ends the process, because a
+// replica that answers after a lost write breaks Raft's promises (a vote given
+// twice, an acknowledged entry gone).
+//
+// Two stores: raft::FileLogStore (raft/file_log_store.h; raft.log, raft.meta and
+// raft.snap in a directory, the default) and, behind the same calls, a store
+// that keeps the same state in an rkv cluster.
+#pragma once
+
+#include <cstddef>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "raft/raft.h"
+
+namespace raft {
+
+class LogStore {
+ public:
+  virtual ~LogStore() = default;
+
+  // Called once, before any other method. Everything the store holds, checked:
+  // the log continues the snapshot and log[i].index == snapshot_index + i + 1.
+  // What a crash explains is repaired (a torn last record is dropped). Damage a
+  // crash does not explain ends the process with exit code 3: entries a quorum
+  // counted may be among it.
+  virtual PersistentState load() = 0;
+
+  // The term and the vote. A vote that does not reach the store could be given
+  // twice in one term.
+  virtual void save_meta(Term term, const std::optional<NodeId>& voted_for) = 0;
+
+  // A new snapshot (the host's own compaction, or one installed from the
+  // leader). The host calls replace_log() right after it, in the same pass.
+  virtual void save_snapshot(Index index, Term term, const std::string& image) = 0;
+
+  // The log is now exactly `log`, following (base, base_term): a conflict cut
+  // it back, or a snapshot compacted it. Durable on return, whatever
+  // trailing_durability() says.
+  virtual void replace_log(Index base, Term base_term, const std::vector<Entry>& log) = 0;
+
+  // log[from..] are new behind what the store holds; `last` is the index of
+  // log.back(). Durable on return unless trailing_durability().
+  virtual void append(const std::vector<Entry>& log, std::size_t from, Index last) = 0;
+
+  // Trailing durability (raft::Config::durable_acks): append() returns once the
+  // entries are written, and the store makes them durable afterwards, off the
+  // host's loop. durable_index() is how far that has got in the current log (0:
+  // nothing since the last replace_log() or load()), and on_durable runs, on a
+  // thread of the store's, each time it moves. The host turns durable_acks on
+  // exactly when this is true.
+  virtual bool trailing_durability() const { return false; }
+  virtual Index durable_index() const { return 0; }
+  virtual void start(std::function<void()> on_durable) { (void)on_durable; }
+  // Waits for whatever start() set going.
+  virtual void stop() {}
+};
+
+}  // namespace raft

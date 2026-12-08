@@ -261,12 +261,19 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
   last record is truncated on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.
-- `--raft-fsync-async` (`raft::Config::durable_acks`): the loop writes appended
-  entries, a second thread fsyncs them (`RaftHost::syncer`), and only durable
-  entries are acknowledged or counted by the leader for itself. `set_durable()`
-  is called at the start of a pass only, while the log is what the last
-  `persist()` wrote; a rewrite of `raft.log` bumps `sync_gen_` so a sync of the
-  old file counts for nothing. Anything new that truncates the log must lower
+- `RaftHost` keeps its Raft state through `raft::LogStore` (`src/raft/log_store.h`):
+  `persist()` works out what changed and calls `save_meta`/`save_snapshot`/
+  `replace_log`/`append`. The files are `raft::FileLogStore`
+  (`src/raft/file_log_store.h`, no gRPC, tested in `tests/log_store_test.cpp`);
+  another store goes in through `ReplicaConfig::store`. A store ends the process
+  when it cannot keep a change; never make one return an error the host ignores.
+- `--raft-fsync-async` (`raft::Config::durable_acks`, on exactly when the store's
+  `trailing_durability()` is true): the loop writes appended entries, the file
+  store's `raft::LogSyncer` thread fsyncs them, and only durable entries are
+  acknowledged or counted by the leader for itself. `set_durable()` is called at
+  the start of a pass only, while the log is what the last `persist()` wrote;
+  `replace_log()` tells the syncer first (`LogSyncer::replaced()`), so a sync of
+  the old file counts for nothing. Anything new that truncates the log must lower
   `durable_index_` too. `EXCHANGE_TEST_FSYNC_DELAY_FILE` names a file holding the
   milliseconds each such fsync sleeps first (test only; read at every fsync).
 - Raft pre-vote is on (`raft::Config::pre_vote`): a restarted or partitioned

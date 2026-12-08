@@ -12,10 +12,12 @@
 // retry); if a different entry lands at that index the client is told to
 // retry at the new leader. Only a client timeout leaves the outcome unknown.
 //
-// Persistence: raft.log is append-only (term, len, crc, payload records);
-// raft.meta holds current_term and voted_for; both live in the replica's log
-// dir. On a log conflict the file is rewritten. fsync is optional
-// (--raft-fsync) and off by default, which is stated in the results.
+// Persistence goes through a raft::LogStore (raft/log_store.h): the host works
+// out what changed since its last pass and the store keeps it. The default is
+// raft::FileLogStore (raft/file_log_store.h): raft.log is append-only (term,
+// len, crc, payload records), raft.meta holds current_term and voted_for, both
+// in the replica's log dir; on a log conflict the file is rewritten. fsync is
+// optional (--raft-fsync) and off by default, which is stated in the results.
 //
 // Snapshots: every `snapshot_every` applied entries the loop asks the host
 // service for a state image (TakeSnapshot) and compacts the Raft log up to the
@@ -27,9 +29,7 @@
 // peer every 200 ms) and restores it the same way.
 #pragma once
 
-#include <fcntl.h>
 #include <grpcpp/grpcpp.h>
-#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
@@ -40,6 +40,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <fcntl.h>
 #include <functional>
 #include <future>
 #include <map>
@@ -48,14 +49,15 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 #include "exchange.grpc.pb.h"
 #include "exchange/types.h"
 #include "raft/host_clock.h"
-#include "raft/log_syncer.h"
 #include "raft/raft.h"
-#include "raft/raft_log.h"
+#include "raft/file_log_store.h"
+#include "raft/log_store.h"
 #include "server/channel_args.h"
 
 namespace exchange {
@@ -74,6 +76,9 @@ struct ReplicaConfig {
   // term, the vote, a snapshot and a rewritten log are still synced by the loop
   // before anything leaves.
   bool fsync_async = false;
+  // Where the Raft state is kept. Unset: raft::FileLogStore on `dir` with the
+  // two fsync settings above, or memory only when `dir` is empty.
+  std::shared_ptr<raft::LogStore> store;
   uint64_t snapshot_every = 0;  // applied entries between snapshots (0 = never compact)
   raft::Config raft;
 };
@@ -95,17 +100,22 @@ class RaftHost {
       if (i != cfg_.id) peers.push_back(i);
     uint64_t seed = 0x9E3779B97F4A7C15ull ^ (static_cast<uint64_t>(cfg_.id) << 32) ^
                     static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
-    cfg_.raft.durable_acks = cfg_.fsync && cfg_.fsync_async && !cfg_.dir.empty();
-    if (cfg_.raft.durable_acks)
-      syncer_ = std::make_unique<raft::LogSyncer>(raft::LogSyncer::Hooks{
-          [this](uint64_t gen) { return sync_log_file(gen); },
-          [this] { sync_counted(); },
-          [this] { sync_failed(); },
-      });
-    // Test only, a slow disk: each fsync of appended entries first sleeps the
-    // milliseconds this file holds at that moment (missing or empty: none), so a
-    // test can slow one replica's disk while the group runs.
-    if (const char* f = std::getenv("EXCHANGE_TEST_FSYNC_DELAY_FILE")) fsync_delay_file_ = f;
+    store_ = cfg_.store;
+    if (!store_ && !cfg_.dir.empty()) {
+      raft::FileLogStore::Options o;
+      o.dir = cfg_.dir;
+      o.replica = cfg_.id;
+      o.fsync = cfg_.fsync;
+      o.fsync_async = cfg_.fsync_async;
+      // Test only, a slow disk: each fsync of appended entries first sleeps the
+      // milliseconds this file holds at that moment (missing or empty: none), so a
+      // test can slow one replica's disk while the group runs.
+      if (const char* f = std::getenv("EXCHANGE_TEST_FSYNC_DELAY_FILE")) o.fsync_delay_file = f;
+      store_ = std::make_shared<raft::FileLogStore>(std::move(o));
+    }
+    // The store makes appended entries durable off this loop: acknowledge and
+    // count only what it reports (set_durable() in loop()).
+    cfg_.raft.durable_acks = store_ && store_->trailing_durability();
     node_ = std::make_unique<raft::Node>(cfg_.id, peers, cfg_.raft, seed);
     load_persistent();
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i) {
@@ -125,7 +135,7 @@ class RaftHost {
   void start() {
     running_ = true;
     loop_ = std::thread([this] { loop(); });
-    if (syncer_) syncer_->start();
+    if (store_) store_->start([this] { durable_moved(); });
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i)
       if (i != cfg_.id) senders_.emplace_back([this, i] { sender(i); });
   }
@@ -135,9 +145,7 @@ class RaftHost {
     cv_.notify_all();
     for (auto& q : peer_queues_) q->cv.notify_all();
     if (loop_.joinable()) loop_.join();
-    if (syncer_) syncer_->stop();  // waits for an fsync in flight
-    if (sync_file_fd_ >= 0) ::close(sync_file_fd_);
-    sync_file_fd_ = -1;
+    if (store_) store_->stop();  // waits for an fsync in flight
     for (auto& t : senders_)
       if (t.joinable()) t.join();
     senders_.clear();
@@ -254,16 +262,17 @@ class RaftHost {
       {
         std::unique_lock<std::mutex> lk(mu_);
         cv_.wait_until(lk, clock.next_tick(), [&] {
-          return !inbound_.empty() || !proposals_.empty() || !running_ || sync_ready_;
+          return !inbound_.empty() || !proposals_.empty() || !running_ || durable_moved_;
         });
         inbound.swap(inbound_);
         proposals.swap(proposals_);
       }
-      // An fsync returned: acknowledge and count what it covers. Before this
-      // pass's messages are handled, while the log is still exactly what the last
-      // persist() wrote: a conflict handled below may replace entries the sync
-      // covered (persist() then starts a new file and the syncer starts again).
-      if (sync_ready_.exchange(false)) node_->set_durable(syncer_->done());
+      // The store made more of the log durable: acknowledge and count it. Before
+      // this pass's messages are handled, while the log is still exactly what the
+      // last persist() wrote: a conflict handled below may replace entries the
+      // store's sync covered (persist() then replaces the log and the store
+      // starts again from nothing).
+      if (durable_moved_.exchange(false)) node_->set_durable(store_->durable_index());
       auto now = Clock::now();
       clock.pass(*node_, inbound, now);
       for (auto& p : proposals) {
@@ -365,44 +374,14 @@ class RaftHost {
     pending_.clear();
   }
 
-  // One fsync of appended entries (the test delay stands in for a slow disk).
-  bool sync_fd(int fd) {
-    if (!fsync_delay_file_.empty()) {
-      int ms = 0;
-      if (FILE* f = std::fopen(fsync_delay_file_.c_str(), "r")) {
-        if (std::fscanf(f, "%d", &ms) != 1) ms = 0;
-        std::fclose(f);
-      }
-      if (ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-    }
-    return ::fsync(fd) == 0;
-  }
-
-  // durable_acks: raft::LogSyncer (raft/log_syncer.h) runs these on its own
-  // thread whenever the loop has written past the last sync. The descriptor is
-  // the syncer's own, and a new generation means the loop replaced the file (a
-  // rewrite, which it syncs itself), so the path is opened again.
-  bool sync_log_file(uint64_t gen) {
-    if (sync_file_fd_ < 0 || sync_file_gen_ != gen) {
-      if (sync_file_fd_ >= 0) ::close(sync_file_fd_);
-      sync_file_fd_ = ::open(log_path().c_str(), O_WRONLY);
-      sync_file_gen_ = gen;
-    }
-    const bool ok = sync_file_fd_ >= 0 && sync_fd(sync_file_fd_);
-    if (!ok) sync_errno_ = errno;
-    return ok;
-  }
-  void sync_counted() {  // wake the loop: it acknowledges and counts what the sync covers
+  // The store's thread: durable_index() moved. Wake the loop, which acknowledges
+  // and counts what is durable now.
+  void durable_moved() {
     {
       std::lock_guard<std::mutex> g(mu_);
-      sync_ready_ = true;
+      durable_moved_ = true;
     }
     cv_.notify_one();
-  }
-  [[noreturn]] void sync_failed() {  // the kernel may have dropped the dirty pages
-    errno = sync_errno_;
-    std::perror("fsync raft.log");
-    std::abort();
   }
 
   // The peer's channel and stub; replaced only from the constructor and that
@@ -493,72 +472,10 @@ class RaftHost {
 
   // ---- persistence ------------------------------------------------------
 
-  std::string log_path() const { return cfg_.dir + "/raft.log"; }
-  std::string snap_path() const { return cfg_.dir + "/raft.snap"; }
-  std::string meta_path() const { return cfg_.dir + "/raft.meta"; }
-
   void load_persistent() {
-    if (cfg_.dir.empty()) return;
-    raft::PersistentState ps;
-    if (FILE* f = std::fopen(meta_path().c_str(), "rb")) {
-      uint64_t term = 0;
-      uint32_t voted = 0;
-      if (std::fread(&term, sizeof term, 1, f) == 1 && std::fread(&voted, sizeof voted, 1, f) == 1) {
-        ps.current_term = term;
-        if (voted) ps.voted_for = voted - 1;
-      }
-      std::fclose(f);
-    }
-    raft::LoadedSnapshot snap = raft::read_snapshot(snap_path());
-    if (snap.corrupt) {  // written to a temp file and renamed: damage, not a crash
-      std::fprintf(stderr, "replica %u: raft.snap is damaged; refusing to start. Restore this replica "
-                   "from a healthy peer (delete its log dir).\n", cfg_.id);
-      std::exit(3);
-    }
-    raft::LoadedLog loaded = raft::read_log(log_path());
-    if (loaded.corrupt) {  // not a torn write: entries a quorum counted may be damaged
-      std::fprintf(stderr,
-                   "replica %u: raft.log fails its checksum after %zu good entries (byte %llu) "
-                   "and more records follow; refusing to start. Restore this replica from a "
-                   "healthy peer (delete its log dir) once the cause is understood.\n",
-                   cfg_.id, loaded.entries.size(),
-                   static_cast<unsigned long long>(loaded.good_bytes));
-      std::exit(3);
-    }
-    if (loaded.torn) {  // crash mid-append: drop the partial record from the file too
-      std::fprintf(stderr, "replica %u: torn raft.log tail, truncating to %llu bytes\n", cfg_.id,
-                   static_cast<unsigned long long>(loaded.good_bytes));
-      if (!raft::truncate_log(log_path(), loaded.good_bytes)) {
-        std::perror("truncate raft.log");
-        std::abort();  // appending behind garbage would lose entries on the next restart
-      }
-    }
-    // The log starts at or below the snapshot (it is rewritten only after the
-    // snapshot is in place). Entries the snapshot covers are dropped; the one at
-    // its index, if still there, must carry its term.
-    const raft::Index si = snap.snapshot ? snap.snapshot->index : 0;
-    const raft::Term st = snap.snapshot ? snap.snapshot->term : 0;
-    bool consistent = loaded.base_index <= si && (loaded.base_index != si || loaded.base_term == st);
-    for (auto& e : loaded.entries) {
-      if (e.index == si && e.term != st) consistent = false;
-      if (e.index > si) ps.log.push_back(std::move(e));
-    }
-    if (!consistent || (!ps.log.empty() && ps.log.front().index != si + 1)) {
-      std::fprintf(stderr, "replica %u: raft.log (base %llu) does not continue raft.snap (index %llu); "
-                   "refusing to start\n", cfg_.id, static_cast<unsigned long long>(loaded.base_index),
-                   static_cast<unsigned long long>(si));
-      std::exit(3);
-    }
-    if (snap.snapshot) {
-      ps.snapshot_index = si;
-      ps.snapshot_term = st;
-      ps.snapshot = std::move(snap.snapshot->data);
-    }
-    if (loaded.base_index != si &&  // crashed between writing raft.snap and rewriting raft.log
-        !raft::write_log(log_path(), si, st, ps.log, cfg_.fsync)) {
-      std::perror("rewrite raft.log");
-      std::abort();
-    }
+    if (!store_) return;
+    raft::PersistentState ps = store_->load();
+    const raft::Index si = ps.snapshot_index;
     persisted_snapshot_index_ = si;
     restored_own_index_ = si;
     snapshot_index_ = si;
@@ -572,90 +489,39 @@ class RaftHost {
                    static_cast<unsigned long long>(si), ps.log.size());
       node_->restore(std::move(ps));
     }
-    open_log_for_append();
-    // What was just read may have been written and not synced when the process
-    // was killed; restore() counts every entry of it as durable, and the first
-    // acknowledgement may cover it.
-    // The file may also be new, so its directory entry is synced with it.
-    if (cfg_.fsync && (::fsync(fileno(log_file_)) != 0 || !raft::sync_dir_of(log_path()))) {
-      std::perror("fsync raft.log on start");
-      std::abort();
-    }
   }
 
-  // Without the file nothing below is written, and persist() would go on
-  // acknowledging entries that are in no log: stop instead.
-  void open_log_for_append() {
-    log_file_ = std::fopen(log_path().c_str(), "ab");
-    if (!log_file_) {
-      std::perror("open raft.log for append");
-      std::abort();
-    }
-  }
-
+  // What changed since the last pass goes to the store, before anything leaves
+  // this node. The store ends the process if it cannot keep a change.
   void persist() {
-    if (cfg_.dir.empty()) return;
+    if (!store_) return;
     const auto& ps = node_->persistent();
     if (ps.current_term != persisted_term_ || ps.voted_for != persisted_vote_) {
-      // A vote that does not reach the disk could be given twice in one term.
-      const std::string tmp = meta_path() + ".tmp";
-      FILE* f = std::fopen(tmp.c_str(), "wb");
-      const uint64_t term = ps.current_term;
-      const uint32_t voted = ps.voted_for ? *ps.voted_for + 1 : 0;
-      bool ok = f && std::fwrite(&term, sizeof term, 1, f) == 1 &&
-                std::fwrite(&voted, sizeof voted, 1, f) == 1;
-      if (f) ok = raft::sync_and_close(f, cfg_.fsync) && ok;
-      if (!ok || !raft::replace_file(tmp, meta_path(), cfg_.fsync)) {
-        std::perror("write raft.meta");
-        std::abort();
-      }
+      store_->save_meta(ps.current_term, ps.voted_for);
       persisted_term_ = ps.current_term;
       persisted_vote_ = ps.voted_for;
     }
-    // A new snapshot (compaction or one installed from the leader): write it,
-    // then rewrite the log to start after it.
+    // A new snapshot (compaction or one installed from the leader): store it,
+    // then replace the log so that it starts after it.
     if (ps.snapshot_index != persisted_snapshot_index_) {
-      if (!raft::write_snapshot(snap_path(), {ps.snapshot_index, ps.snapshot_term, ps.snapshot}, cfg_.fsync)) {
-        std::perror("write raft.snap");
-        std::abort();
-      }
+      store_->save_snapshot(ps.snapshot_index, ps.snapshot_term, ps.snapshot);
       persisted_snapshot_index_ = ps.snapshot_index;
-      persisted_entries_ = ps.log.size() + 1;  // force the rewrite below
+      persisted_entries_ = ps.log.size() + 1;  // force the replacement below
       persisted_last_term_ = 0;
     }
     // Append-only fast path: the persisted prefix is unchanged.
     bool prefix_ok = ps.log.size() >= persisted_entries_ &&
                      (persisted_entries_ == 0 || ps.log[persisted_entries_ - 1].term == persisted_last_term_);
-    if (!prefix_ok) {  // conflict truncated our log, or it was compacted: rewrite it whole
-      if (syncer_) syncer_->replaced();  // nothing known about the old file counts any more
-      if (log_file_) std::fclose(log_file_);
-      log_file_ = nullptr;
-      if (!raft::write_log(log_path(), ps.snapshot_index, ps.snapshot_term, ps.log, cfg_.fsync)) {
-        std::perror("rewrite raft.log");
-        std::abort();
-      }
-      open_log_for_append();
+    if (!prefix_ok) {  // conflict truncated our log, or it was compacted: replace it whole
+      store_->replace_log(ps.snapshot_index, ps.snapshot_term, ps.log);
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
       ++rewrites_;
-      node_->set_durable(node_->last_log_index());  // written and synced just now
+      node_->set_durable(node_->last_log_index());  // a replaced log is durable on return
       return;
     }
-    for (size_t i = persisted_entries_; i < ps.log.size(); ++i)
-      raft::append_entry(log_file_, ps.log[i].term, ps.log[i].payload);
     if (ps.log.size() != persisted_entries_) {
-      // A write that failed must not be acknowledged: the fsync after it would
-      // succeed over a file that lacks the entries.
-      if (!raft::flush_ok(log_file_)) {
-        std::perror("append raft.log");
-        std::abort();
-      }
-      if (syncer_) {  // written; the syncer makes it durable
-        syncer_->wrote(ps.snapshot_index + ps.log.size());
-      } else if (cfg_.fsync && !sync_fd(fileno(log_file_))) {
-        std::perror("fsync raft.log");  // as in sync_failed(): nothing after this can be trusted
-        std::abort();
-      }
+      store_->append(ps.log, persisted_entries_, ps.snapshot_index + ps.log.size());
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.back().term;
     }
@@ -670,13 +536,8 @@ class RaftHost {
   std::vector<std::unique_ptr<PeerQueue>> peer_queues_;
   std::thread loop_;
   std::vector<std::thread> senders_;
-  // durable_acks (fsync_async): see sync_log_file().
-  std::unique_ptr<raft::LogSyncer> syncer_;  // set exactly when cfg_.raft.durable_acks
-  int sync_file_fd_ = -1;       // the syncer thread's descriptor of raft.log
-  uint64_t sync_file_gen_ = 0;  // and the file generation it was opened for
-  int sync_errno_ = 0;          // of the last failed sync; syncer thread only
-  std::atomic<bool> sync_ready_{false};
-  std::string fsync_delay_file_;  // EXCHANGE_TEST_FSYNC_DELAY_FILE
+  std::shared_ptr<raft::LogStore> store_;  // null: memory only
+  std::atomic<bool> durable_moved_{false};  // the store reported more of the log durable
   std::atomic<bool> running_{false};
 
   std::mutex mu_;
@@ -698,7 +559,7 @@ class RaftHost {
   raft::Index restored_own_index_ = 0;       // the image loaded from disk at start (not "installed")
   raft::Index persisted_snapshot_index_ = 0;
 
-  FILE* log_file_ = nullptr;
+  // What the store holds, as far as persist() needs it to see what changed.
   size_t persisted_entries_ = 0;
   raft::Term persisted_last_term_ = 0;
   raft::Term persisted_term_ = 0;

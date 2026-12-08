@@ -1,0 +1,260 @@
+// raft::FileLogStore: what the Raft host hands to the store is what the next
+// process loads, and with fsync off the caller's thread the store reports
+// durable only what a sync of the current file covered.
+#include <gtest/gtest.h>
+
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <future>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "raft/file_log_store.h"
+#include "raft/raft_log.h"
+
+namespace {
+
+raft::FileLogStore::Options in_fresh_dir(const char* name) {
+  auto p = std::filesystem::temp_directory_path() / name;
+  std::filesystem::remove_all(p);
+  std::filesystem::create_directories(p);
+  raft::FileLogStore::Options o;
+  o.dir = p.string();
+  return o;
+}
+
+std::vector<raft::Entry> entries(raft::Term term, raft::Index first, raft::Index last) {
+  std::vector<raft::Entry> v;
+  for (raft::Index i = first; i <= last; ++i) v.push_back({term, i, "e" + std::to_string(i)});
+  return v;
+}
+
+void add(std::vector<raft::Entry>& log, raft::Term term, raft::Index first, raft::Index last) {
+  for (auto& e : entries(term, first, last)) log.push_back(std::move(e));
+}
+
+// The log holds first..last with these payloads, and `term_of` gives each term.
+void expect_log(const std::vector<raft::Entry>& log, raft::Index first, raft::Index last,
+                const std::function<raft::Term(raft::Index)>& term_of) {
+  ASSERT_EQ(log.size(), last - first + 1);
+  for (size_t i = 0; i < log.size(); ++i) {
+    const raft::Index idx = first + i;
+    EXPECT_EQ(log[i].index, idx);
+    EXPECT_EQ(log[i].term, term_of(idx)) << "index " << idx;
+    EXPECT_EQ(log[i].payload, "e" + std::to_string(idx));
+  }
+}
+
+bool soon(const std::function<bool()>& ok) {
+  const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (!ok()) {
+    if (std::chrono::steady_clock::now() > end) return false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  return true;
+}
+
+TEST(FileLogStore, ANewDirectoryLoadsEmpty) {
+  raft::FileLogStore s(in_fresh_dir("logstore_new"));
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.current_term, 0u);
+  EXPECT_FALSE(ps.voted_for.has_value());
+  EXPECT_EQ(ps.snapshot_index, 0u);
+  EXPECT_TRUE(ps.log.empty());
+  EXPECT_FALSE(s.trailing_durability());
+}
+
+TEST(FileLogStore, WhatWasSavedIsLoadedByTheNextStore) {
+  const auto o = in_fresh_dir("logstore_roundtrip");
+  std::vector<raft::Entry> log;
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.save_meta(1, raft::NodeId{0});  // node 0 is a vote, not "none"
+    add(log, 1, 1, 5);
+    s.append(log, 0, 5);
+    s.save_meta(3, raft::NodeId{2});
+    add(log, 3, 6, 8);
+    s.append(log, 5, 8);  // only the new ones are written
+  }
+  {
+    raft::FileLogStore s(o);
+    const raft::PersistentState ps = s.load();
+    EXPECT_EQ(ps.current_term, 3u);
+    ASSERT_TRUE(ps.voted_for.has_value());
+    EXPECT_EQ(*ps.voted_for, 2u);
+    expect_log(ps.log, 1, 8, [](raft::Index i) { return i <= 5 ? 1u : 3u; });
+    s.save_meta(4, std::nullopt);  // a new term with no vote yet
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.current_term, 4u);
+  EXPECT_FALSE(ps.voted_for.has_value());
+  EXPECT_EQ(ps.log.size(), 8u);
+}
+
+TEST(FileLogStore, AVoteForNodeZeroIsLoadedAsAVote) {
+  const auto o = in_fresh_dir("logstore_vote0");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.save_meta(7, raft::NodeId{0});
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.current_term, 7u);
+  ASSERT_TRUE(ps.voted_for.has_value());
+  EXPECT_EQ(*ps.voted_for, 0u);
+}
+
+// A conflict: the log is cut back to 4 and continues in another term. The next
+// store loads the new log, and what is appended afterwards follows it.
+TEST(FileLogStore, AReplacedLogIsWhatTheNextStoreLoads) {
+  const auto o = in_fresh_dir("logstore_replace");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    std::vector<raft::Entry> log = entries(1, 1, 10);
+    s.append(log, 0, 10);
+    log.resize(4);
+    add(log, 2, 5, 6);
+    s.replace_log(0, 0, log);
+    add(log, 2, 7, 7);
+    s.append(log, 6, 7);
+  }
+  raft::FileLogStore s(o);
+  expect_log(s.load().log, 1, 7, [](raft::Index i) { return i <= 4 ? 1u : 2u; });
+}
+
+TEST(FileLogStore, ASnapshotAndTheLogAfterItAreLoadedTogether) {
+  const auto o = in_fresh_dir("logstore_snapshot");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    std::vector<raft::Entry> log = entries(1, 1, 10);
+    s.append(log, 0, 10);
+    s.save_snapshot(6, 1, "image at 6");
+    log.erase(log.begin(), log.begin() + 6);
+    s.replace_log(6, 1, log);
+    add(log, 1, 11, 11);
+    s.append(log, 4, 11);
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 6u);
+  EXPECT_EQ(ps.snapshot_term, 1u);
+  EXPECT_EQ(ps.snapshot, "image at 6");
+  expect_log(ps.log, 7, 11, [](raft::Index) { return 1u; });
+}
+
+// The process died after the snapshot was stored and before the log was
+// replaced. load() drops the entries the snapshot covers and rewrites the file
+// to start after it, so the next append lands in a log with the right base.
+TEST(FileLogStore, ACrashBetweenTheSnapshotAndTheLogIsRepairedOnLoad) {
+  const auto o = in_fresh_dir("logstore_crash_between");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.append(entries(1, 1, 10), 0, 10);
+    s.save_snapshot(6, 1, "image at 6");
+  }
+  {
+    raft::FileLogStore s(o);
+    raft::PersistentState ps = s.load();
+    EXPECT_EQ(ps.snapshot_index, 6u);
+    expect_log(ps.log, 7, 10, [](raft::Index) { return 1u; });
+    EXPECT_EQ(raft::read_log(s.log_path()).base_index, 6u);
+    add(ps.log, 2, 11, 12);
+    s.append(ps.log, 4, 12);
+  }
+  raft::FileLogStore s(o);
+  expect_log(s.load().log, 7, 12, [](raft::Index i) { return i <= 10 ? 1u : 2u; });
+}
+
+// fsync on the caller's thread: every append is synced before it returns, and
+// nothing trails.
+TEST(FileLogStore, WithFsyncOnTheCallerEveryAppendIsSyncedBeforeItReturns) {
+  auto o = in_fresh_dir("logstore_sync");
+  o.fsync = true;
+  std::atomic<int> syncs{0};
+  o.sync_appended = [&](int fd) {
+    ++syncs;
+    return ::fsync(fd) == 0;
+  };
+  raft::FileLogStore s(o);
+  (void)s.load();
+  EXPECT_FALSE(s.trailing_durability());
+  std::vector<raft::Entry> log = entries(1, 1, 3);
+  s.append(log, 0, 3);
+  EXPECT_EQ(syncs.load(), 1);
+  add(log, 1, 4, 4);
+  s.append(log, 3, 4);
+  EXPECT_EQ(syncs.load(), 2);
+}
+
+// fsync off the caller's thread: append() returns with the entries written,
+// durable_index() moves when the sync returns, and the store says so.
+TEST(FileLogStore, WithFsyncOffTheCallerDurableTrailsTheAppend) {
+  auto o = in_fresh_dir("logstore_async");
+  o.fsync = o.fsync_async = true;
+  std::promise<void> release;
+  std::shared_future<void> released = release.get_future().share();
+  std::atomic<int> syncs{0}, told{0};
+  o.sync_appended = [&, released](int fd) {
+    if (syncs++ == 0) released.wait();
+    return ::fsync(fd) == 0;
+  };
+  raft::FileLogStore s(o);
+  (void)s.load();
+  ASSERT_TRUE(s.trailing_durability());
+  s.start([&] { ++told; });
+  s.append(entries(1, 1, 5), 0, 5);
+  ASSERT_TRUE(soon([&] { return syncs.load() == 1; }));
+  EXPECT_EQ(s.durable_index(), 0u);  // written, and the sync has not returned
+  EXPECT_EQ(told.load(), 0);
+  release.set_value();
+  ASSERT_TRUE(soon([&] { return s.durable_index() == 5; }));
+  ASSERT_TRUE(soon([&] { return told.load() == 1; }));
+  s.stop();
+  EXPECT_EQ(raft::read_log(s.log_path()).entries.size(), 5u);
+}
+
+// A conflict replaces the log while the syncer is inside an fsync of the old
+// file, which covered 100 entries. The new log has 61. When that fsync returns
+// it must count for nothing: 100 durable entries in a log of 61 would be
+// acknowledged to the leader.
+TEST(FileLogStore, ASyncOfTheOldFileCountsForNothingInAReplacedLog) {
+  auto o = in_fresh_dir("logstore_async_replace");
+  o.fsync = o.fsync_async = true;
+  std::promise<void> release;
+  std::shared_future<void> released = release.get_future().share();
+  std::atomic<int> syncs{0};
+  o.sync_appended = [&, released](int fd) {
+    if (syncs++ == 0) released.wait();
+    return ::fsync(fd) == 0;
+  };
+  raft::FileLogStore s(o);
+  (void)s.load();
+  s.start([] {});
+  std::vector<raft::Entry> log = entries(1, 1, 100);
+  s.append(log, 0, 100);
+  ASSERT_TRUE(soon([&] { return syncs.load() == 1; }));
+  log.resize(40);
+  add(log, 2, 41, 60);
+  s.replace_log(0, 0, log);
+  EXPECT_EQ(s.durable_index(), 0u);  // the host counts the replaced log itself
+  add(log, 2, 61, 61);
+  s.append(log, 60, 61);
+  release.set_value();
+  ASSERT_TRUE(soon([&] { return s.durable_index() != 0; }));
+  EXPECT_EQ(s.durable_index(), 61u);
+  s.stop();
+  EXPECT_EQ(s.durable_index(), 61u);
+  EXPECT_EQ(syncs.load(), 2);
+}
+
+}  // namespace
