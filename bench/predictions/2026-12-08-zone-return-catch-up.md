@@ -131,3 +131,44 @@ channels (commit be0a84a). Predicted for the two fix runs:
 
 Refuted if: either run's catch-up median is above 1.5 s, or a silence above 3 s
 comes with a stale-address connect in the trace.
+
+## Addendum 2: the verifier's hypothesis and the settle question (2026-12-08, before the runs it predicts)
+
+Written after the first fix runs were queued (run on commit 91bcd49, 5 s settle,
+the harness without the Info watch) and before any run of the harness that adds
+the 50 ms Info watch, the delete stamp after kubectl returns, and the 40 s settle.
+
+Second hypothesis (from the PR 52 verifier, inferred and untested there): a
+peer's channel to a replaced pod takes a variable few seconds to reach the new
+IP, and an election needs both directions because Raft replies are separate Step
+calls on the replier's own channel. This is the same cause as H1 above, with
+one addition I had not stated: the reply direction. The baseline trace already
+fits it (r0 cycle 3: the stale channel was the would-be leader's channel to the
+other survivor, and the silence ended 24 ms after it re-resolved). What would
+separate "one direction" from "both directions": in the 50 ms Info watch, a
+survivor that reports itself leader in the new term while the other survivor
+still names the old leader means votes came back (one direction worked) and
+appends did not reach; both survivors naming the new leader at about the same
+sample means the election and the first append went through together. Per-peer
+send failures are not exposed by Info (only a total in the server, not served);
+the per-peer gRPC trace in the artifact stands in for them.
+
+The settle question (PR 52 review): at 5 s settle each later cycle deleted the
+leader 5.6 to 5.9 s after the previous replacement was Ready. My reading is that
+settle time is not what matters: a follower's channel to the other follower is
+idle, so nothing fails on it and nothing re-resolves it however long it waits
+(with the 30 s limit, only a failure triggers re-resolution). Predicted:
+
+- Baseline code, 40 s settle: long silences (above 1 s) still appear in cycles
+  whose survivors include a pod replaced earlier, at about the same rate as at
+  5 s settle (5 of 20 cycles there; with 10 cycles, 1 to 5). Catch-up after Ready
+  no shorter than at 5 s settle, up to about 8.5 s.
+- Fix, 40 s settle: no silence above 3 s, catch-up median at most 0.6 s, the
+  same as the fix at 5 s settle.
+- Election timing from the watch (new field, counted from after kubectl delete
+  returns): with the fix, a leader in the new term within 1 s of the delete in
+  every cycle, both survivors naming it within 1.5 s.
+
+Refuted if the baseline at 40 s settle shows no silence above 1 s in 10 cycles
+(then the 5 s spacing mattered and my idle-channel reading is wrong or
+incomplete), or the fix at either settle shows a silence above 3 s.
