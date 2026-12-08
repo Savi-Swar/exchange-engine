@@ -46,6 +46,7 @@
 #include "exchange/risk.h"
 #include "exchange/shard_meta.h"
 #include "replica.h"
+#include "rkv/rkv_log_store.h"
 
 using namespace exchange;
 namespace xv1 = exchange::v1;
@@ -81,6 +82,9 @@ struct Args {
   int raft_tick_ms = 5;
   bool raft_fsync = false;
   bool raft_fsync_async = false;  // --raft-fsync-async: fsync off the Raft loop (implies --raft-fsync)
+  // --store rkv://h:p,h:p/<ns>[?cluster=N]: the Raft state in an rkv cluster
+  // (rkv::RkvLogStore) instead of raft.log/raft.meta/raft.snap in --log-dir.
+  std::string store;
   uint64_t snapshot_every = 100000;  // Raft log entries between state images (0 = never)
   // Keep the log segment a snapshot install replaces (audit and chaos runs);
   // off by default, so disk stays bounded like memory.
@@ -94,7 +98,7 @@ struct Args {
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N (1..2^30)]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync | --raft-fsync-async] "
-               "[--snapshot-every N] [--keep-history]]\n");
+               "[--snapshot-every N] [--keep-history] [--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
   std::exit(2);
 }
 
@@ -147,6 +151,8 @@ Args parse(int argc, char** argv) {
       a.raft_fsync = true;
     else if (s == "--raft-fsync-async")
       a.raft_fsync = a.raft_fsync_async = true;
+    else if (s == "--store")
+      a.store = next();
     else if (s == "--snapshot-every")
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
@@ -168,6 +174,8 @@ Args parse(int argc, char** argv) {
       a.book_cfg.id_history > exchange::IdHistory::kMaxN)
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
+  // The fsync flags are the file store's; --store needs a replicated shard.
+  if (!a.store.empty() && (!a.replicated() || a.raft_fsync)) usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
     std::fprintf(stderr,
@@ -823,6 +831,20 @@ int serve(const Args& a) {
     rc.fsync = a.raft_fsync;
     rc.fsync_async = a.raft_fsync_async;
     rc.snapshot_every = a.snapshot_every;
+    if (!a.store.empty()) {
+      auto url = rkv::parse_store_url(a.store);
+      if (!url) {
+        std::fprintf(stderr, "exchange_server: --store %s: %s\n", a.store.c_str(), url.error.c_str());
+        std::exit(2);
+      }
+      rkv::RkvLogStore::Options so;
+      so.client.addrs = url.value->addrs;
+      so.client.cluster = url.value->cluster;
+      so.ns = url.value->ns;
+      so.shard = a.shard;
+      so.replica = a.replica_id;
+      rc.store = std::make_shared<rkv::RkvLogStore>(std::move(so));
+    }
     host = std::make_unique<RaftHost>(
         rc, [&service](const Message& m, std::vector<Event>& out) { service.apply_committed(m, out); },
         [&service] { return service.snapshot(); },
