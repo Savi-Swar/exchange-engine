@@ -136,13 +136,25 @@ did not churn.
   were the slow ones. So the kill tail follows the runner's stalls, and these
   runs give no sign that fsync on the loop lengthens a failover when the disk
   is the runner's `/mnt` directly. They say nothing about a loop device or a
-  slow disk: none of the three runners had one.
+  slow disk: the kills job runs no fsync probe, so the fsync times of these
+  three runners were not measured.
 
 **What the runs do not show.**
 
 - Availability at the 99.99% target. 14,441 windows with none down bound the
   down rate below 3 in 14,441 at 95% (the rule of three), which is 99.979%
-  and no better. Prediction 4 below is the run sized to show it.
+  and no better. The rule assumes independent windows, and down windows
+  cluster by runner (all 33 of the 48 h run's were on 2 of its 10 runners), so
+  the real bound is weaker still. The halves with fsync on the loop had 2 down
+  in 14,430, which is 99.986% and above that bound: the windows do not
+  separate the two modes, the elections do. Prediction 4 below is the run
+  sized to show it; its result has to name the runners with a down window
+  beside any bound.
+- One count is off by one against the stored samples. The 133 quiet periods
+  with a slow probe fsync on the churning runner (152 pooled) are each half's
+  own count, made on unrounded sample times. Recounting from the times the
+  files store, rounded to 2 places, gives 134 and 153: one sample sits on a
+  period's boundary. No claim here depends on it.
 - Why some runners' disks are slow. The probe says they are; nothing here
   says what on the runner causes it.
 - One runner churned hard. The claim "fsync off the loop removes the churn" on
