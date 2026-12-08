@@ -241,7 +241,10 @@ s (max 0.454 s) at 40 s settle, and the survivors had a new leader a median 0.17
 and 0.21 s after the delete returned. At 5 s settle the client still went 1.2 to 2.8
 s without a success in 4 of 20 cycles, each right after the new leader had itself
 been replaced one cycle earlier; at 40 s settle no such stretch passed 145 ms with
-or without the fix, and why the short spacing matters is open. One machine runs
+or without the fix, and why the short spacing matters is open. The renewal has a
+limit of its own: a peer whose name lookup plus connect takes longer than 1 s is
+never reached, because each renewal discards the attempt in progress. These runs
+are of the branch before it took the LogStore change from main. One machine runs
 every zone, so this shows placement, replacement time and zone-loss handling,
 not cross-zone latency.
 

@@ -2421,6 +2421,11 @@
    "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
    "number": "95",
    "reason": "the confidence level of the rule of three, a convention, not a measurement"
+  },
+  {
+   "context": "a peer whose name lookup plus connect takes longer than 1 s is never reached",
+   "number": "1",
+   "reason": "kPeerChannelRenewMs in src/server/channel_args.h (1,000 ms), the renewal interval"
   }
  ],
  "site_literal": [
