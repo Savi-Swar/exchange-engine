@@ -555,6 +555,15 @@ population returns), all days in parallel under the 6 h job cap, then
 account's P&L, each day's winner, every incident, and the runner each day ran on.
 CI runs one short 12-process day of the same harness on every push.
 
+At the sizing that leaves no unanswered clients (think times tripled, the
+load recorded through each day), the week does not reach 100M. One 600 s day
+of 200 bots on a 4 vCPU runner (run 48120332314, `bench/results/week-day-48120332314.json`)
+carried 499 messages/s; seven 18,000 s days at that rate make about 63M
+messages, and 100M needs about 794/s. That day was still `over_limit`: the
+1-minute load average had a median of 8.53 on 4 CPUs, against a limit of 8.
+The target stays 100M; recovering the rate means cutting the per-message work
+(market-data fan-out) or splitting the population across runners.
+
 ## 9. Replicated sequencer (as built)
 
 A shard can run as a group of N `exchange_server` processes (`--replicas

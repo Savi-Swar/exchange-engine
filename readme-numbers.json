@@ -1692,6 +1692,75 @@
    "number": "758",
    "file": "bench/results/soaks-chaos-ab-48079182533.json",
    "path": "sync.quiet_elections"
+  },
+  {
+   "context": "one 600 s day of 200 bots",
+   "number": "600",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "config.day_seconds"
+  },
+  {
+   "context": "one 600 s day of 200 bots",
+   "number": "200",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "jobs.0.sizing.running"
+  },
+  {
+   "context": "200 bots on a 4 vCPU runner, run",
+   "number": "4",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "jobs.0.cpus"
+  },
+  {
+   "context": "carried 301,205 messages, 499 messages/s",
+   "number": "301,205",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "days.0.messages"
+  },
+  {
+   "context": "carried 301,205 messages, 499 messages/s",
+   "number": "499",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "days.0.msgs_per_s"
+  },
+  {
+   "context": "The cost is the week's size: at 499",
+   "number": "499",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "days.0.msgs_per_s"
+  },
+  {
+   "context": "make about 63M messages",
+   "number": "63",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "days.0.msgs_per_s",
+   "scale": 0.126
+  },
+  {
+   "context": "short of the 100M target",
+   "number": "100",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "target_messages",
+   "scale": 1e-06
+  },
+  {
+   "context": "which needs about 794 messages/s",
+   "number": "794",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "target_messages",
+   "scale": 7.936507936507936e-06
+  },
+  {
+   "context": "had a median of 8.53 against a limit of 8",
+   "number": "8.53",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "days.0.load_1m.median"
+  },
+  {
+   "context": "had a median of 8.53 against a limit of 8",
+   "number": "8",
+   "file": "bench/results/week-day-48120332314.json",
+   "path": "days.0.load_1m.limit"
   }
  ],
  "literal": [
@@ -2259,6 +2328,11 @@
    "context": "14,441 windows with none down would bound availability above 99.979% at 95%",
    "number": "95",
    "reason": "the confidence level of the rule of three, a convention, not a measurement"
+  },
+  {
+   "context": "seven days of the workflow's 18,000 s",
+   "number": "18,000",
+   "reason": "the compete-week workflow's default day_seconds (.github/workflows/compete-week.yml); 63M and 794/s are computed from it"
   }
  ],
  "site_literal": [
