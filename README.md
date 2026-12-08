@@ -205,19 +205,28 @@ The replicated shard on the three-zone kind cluster
 (`bench/results/zoneloss-kind-48079425233.json`, also kind on one 4-vCPU GitHub
 Actions runner, not GKE) placed one replica in each zone. Losing the leader's
 zone (cordon its node, delete its replica, the k8s/README step) 5 times while a
-client outside the zones submitted 100 orders/s: the two survivors elected a
-leader in 5 of 5 cycles, and the replacement stayed Pending in 5 of 5 cycles until
+client outside the zones sent 100 calls/s, new orders and cancels about half
+each: the two survivors elected a leader in 5 of 5 cycles, and the replacement
+stayed Pending in 5 of 5 cycles until
 the uncordon (the scheduler cites the cordon and the replica's volume, which is
 pinned to that node), then was Ready a median 1.6 s after it. The client's longest
-stretch without a successful order while the zone was down was between 61 and 90 ms in
-three cycles and 1.9 s and 8.1 s in the other two; 1 of 13,352 calls failed
-after the client's 5 s retry budget. Counted from the delete to the first success
-the gap is only 4.0 to 11.4 ms, because the old leader keeps answering through its
-termination grace period (inferred), so the longest stretch is the number to
-read. At the end the replica replaced in the last cycle still reported a commit
-index of 0 and no leader several seconds after it was Ready: it had not caught up
-when the run ended, and why is open. One machine runs every zone, so this shows
-placement, replacement time and zone-loss handling, not cross-zone latency.
+stretch without a successful call while the zone was down was between 61 and 90 ms in
+three cycles and 1.9 s and 8.1 s in the other two. 1 of 13,352 calls failed
+after the client's 5 s retry budget, and that is not a per-request failure
+rate: the client is closed-loop (one call at a time, no catching up), so in a
+silence it stops sending. It made 1,271 calls in the window with the longest
+silence against 1,816 to 2,048 in the others, and an open-loop client at the
+same rate would have had hundreds of calls waiting or failing there. The five
+cycles are not independent either: each later one deleted the leader 5.6 to 5.9 s
+after the previous replacement was Ready, so one of the two survivors had only
+just come back, and both long silences happened in that state. The JSON also
+records a gap from the delete to the first success; its clock starts before the
+delete is issued, so it measures one client interval and is not a failover
+time. At the end the replica replaced in the last cycle still reported a commit
+index of 0 and no leader several seconds after it was Ready. The run sampled it
+once, so it cannot tell slow from never, and why is open. One machine runs
+every zone, so this shows placement, replacement time and zone-loss handling,
+not cross-zone latency.
 
 ### Budget pacing (7-day simulation)
 
