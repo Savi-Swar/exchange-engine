@@ -11,7 +11,7 @@
 //   {"op":"scan","start":"61","end":null,"limit":5} -> {"ok":true,"kvs":[["61","31"],...]}
 //   failure -> {"ok":false,"error":"rejected"|"unavailable"|"bad_request","message":"..."}
 // The contract has two failure kinds: WrongShard and Frozen (not routed by this
-// client) report "rejected", WrongCluster reports "unavailable", as the
+// client) and TooLarge (a frame over 256 MiB, refused before sending) report "rejected", WrongCluster reports "unavailable", as the
 // reference driver does for its WrongCluster.
 //
 // RKV_DRIVER_BREAK=no-session sends writes without the session trailer: the

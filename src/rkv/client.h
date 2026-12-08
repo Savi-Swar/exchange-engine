@@ -15,7 +15,9 @@
 //     clipped to it, so a call returns within a few ms of it;
 //   - every Put and Delete carries the session trailer (a random 64-bit session
 //     id per client, seq 1, 2, 3, ... per write); a retry keeps the seq;
-//   - Error is returned as Rejected at once, never retried.
+//   - Error is returned as Rejected at once, never retried;
+//   - a request whose frame would be longer than the protocol allows (256 MiB,
+//     `max_frame`) is refused before anything is sent, as TooLarge.
 //
 // What it does not do: sharded routing. WrongShard and Frozen are decoded and
 // returned as their own error kinds (with the decoded body), not followed; a
@@ -46,6 +48,9 @@ struct ClientOptions {
   std::chrono::milliseconds backoff_initial{10};
   std::chrono::milliseconds backoff_max{200};
   std::uint64_t session_id = 0;  // 0: random
+  // Longest frame (tag + payload) this client sends: the protocol's limit. Tests
+  // lower it to exercise TooLarge without a 256 MiB value.
+  std::size_t max_frame = kMaxFrame;
   // Negative control only (RKV_DRIVER_BREAK=no-session in the driver): writes go
   // out without the session trailer, so a retried write may be applied twice.
   bool session_trailer = true;
@@ -59,6 +64,7 @@ enum class ErrorKind {
   WrongCluster,  // only nodes of another cluster answered the Hello
   WrongShard,    // the key belongs to another shard (sharding is not implemented)
   Frozen,        // the shard is being merged (sharding is not implemented)
+  TooLarge,      // the request's frame exceeds max_frame; nothing was sent
 };
 
 const char* error_kind_name(ErrorKind k);

@@ -1284,13 +1284,23 @@ What it covers:
   Delete carries the session trailer (random 64-bit session, seq 1, 2, 3, ...),
   and a retry keeps its seq, so a write whose reply was lost is applied once.
   `Error` is returned as rejected at once. `WrongShard` and `Frozen` are decoded
-  and returned as their own error kinds, not followed.
+  and returned as their own error kinds, not followed. A request whose frame
+  would exceed 256 MiB is refused before anything is sent (`TooLarge`).
 - **Driver** (`rkv_client_driver`): the conformance kit's JSON-lines contract,
   including `RKV_DRIVER_BREAK=no-session` for the negative control.
 
 What it does not cover: sharded routing (no shard map; a split cluster answers
 `WrongShard`), transactions, admin requests (split, membership, merge, Status),
 non-blocking or pipelined I/O, and use from several threads at once.
+
+Pending and known limits: on a `Timeout` reply the client moves to the next
+replica, as the pinned doc (storage-engine 410babf) says; the reference client
+asks the same replica again and storage-engine PR 64 corrects the doc, so the
+rule changes with the re-pin to it. The deadline is checked when a socket wait
+times out, so a peer that keeps sending frames with other request ids can hold
+a call past it. The live runs used storage-engine 410babf, whose request decoder
+allocates from a count read off the wire (fix in progress there), so they show
+conformance, not robustness of the cluster against malformed input.
 
 Tests: `tests/rkv_codec_test.cpp` encodes every golden frame vendored in
 `fixtures/rkv/` to the same bytes and decodes it to the same fields (a field the

@@ -339,6 +339,34 @@ TEST(RkvClient, WrongShardAndFrozenAreSurfacedNotRetried) {
   EXPECT_EQ(s.requests().size(), 2u);
 }
 
+// A frame over the limit would fail every attempt: it is refused at once, before
+// a connection is opened, and the error names the size.
+TEST(RkvClient, OversizedRequestFailsAtOnceAndSendsNothing) {
+  FakeServer s([&](const Message& m) { return reply(m, rkv::Ok{}); });
+  auto o = opts({s.addr()});
+  o.max_frame = 64;
+  o.session_id = 1;  // so the frame length is known: tag 1, id 10 (counted at its widest),
+                     // kind 1, key 2, value 101, session 1 + 1 = 117
+  rkv::Client c(std::move(o));
+  const auto t0 = rkv::Clock::now();
+  auto r = c.put(kKey, Bytes(100, 'v'), t0 + 2s);
+  ASSERT_FALSE(r.ok());
+  EXPECT_EQ(r.error().kind, rkv::ErrorKind::TooLarge);
+  EXPECT_NE(r.error().message.find("frame of 117 bytes"), std::string::npos) << r.error().message;
+  EXPECT_NE(r.error().message.find("limit of 64 bytes"), std::string::npos) << r.error().message;
+  EXPECT_LT(rkv::Clock::now() - t0, 100ms);
+  std::this_thread::sleep_for(50ms);  // anything sent would have reached the fake by now
+  EXPECT_EQ(s.connections(), 0);
+  EXPECT_TRUE(s.received().empty());
+  // A request that fits still goes through on the same client.
+  EXPECT_TRUE(c.put(kKey, Bytes(10, 'v'), t0 + 2s).ok());
+  EXPECT_EQ(s.requests().size(), 1u);
+  // And every kind is checked, not only puts.
+  auto g = c.get(Bytes(100, 'k'), rkv::Clock::now() + 2s);
+  ASSERT_FALSE(g.ok());
+  EXPECT_EQ(g.error().kind, rkv::ErrorKind::TooLarge);
+}
+
 TEST(RkvClient, SkipsAStaleResponse) {
   FakeServer s([&](const Message& m) {
     Action a;

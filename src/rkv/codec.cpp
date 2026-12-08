@@ -69,6 +69,34 @@ constexpr std::uint8_t kBodyOk = 0, kBodyAbsent = 1, kBodyValue = 2, kBodyKvs = 
 
 }  // namespace
 
+std::size_t varint_len(std::uint64_t v) {
+  std::size_t n = 1;
+  while (v >= 0x80) {
+    v >>= 7;
+    ++n;
+  }
+  return n;
+}
+
+std::size_t request_frame_len(const Request& r) {
+  auto bytes_len = [](const Bytes& b) { return varint_len(b.size()) + b.size(); };
+  std::size_t n = 1 + varint_len(r.id) + 1;  // tag, id, kind
+  std::visit(
+      [&](const auto& k) {
+        using K = std::decay_t<decltype(k)>;
+        if constexpr (std::is_same_v<K, Put>) {
+          n += bytes_len(k.key) + bytes_len(k.value);
+        } else if constexpr (std::is_same_v<K, Scan>) {
+          n += bytes_len(k.start) + bytes_len(k.end) + varint_len(k.limit);
+        } else {
+          n += bytes_len(k.key);
+        }
+      },
+      r.kind);
+  if (r.session) n += varint_len(r.session->id) + varint_len(r.session->seq);
+  return n;
+}
+
 Bytes encode_payload(const Hello& h) {
   Bytes out;
   put_varint(out, h.cluster);
