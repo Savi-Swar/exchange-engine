@@ -60,6 +60,8 @@ cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/r
 ./build/tests/raft_zone_study --failures 1000 --json bench/results/zones-sim-$(date -u +%Y%m%dT%H%M%SZ).json
 # market data fan-out: N gRPC subscribers, latency from intended send to receipt (roadmap: 1,000 at p99 < 2 ms)
 ./build/src/server/md_fanout --target 127.0.0.1:50051 --subscribers 1000 --channels 10 --rate 1000 --seconds 20 --json bench/results/mdfanout-$(date -u +%Y%m%dT%H%M%SZ).json
+cd tools && uv run mdfanout --build ../build --subscribers 100,1000 --rate 1000 --repeat 3 --out /tmp/mdf.json   # repeats, expected-update check, server/client/machine CPU (Linux)
+gh workflow run fanout -f base_ref=<sha>   # fan-out on one Actions runner, never the Mac; or label a PR `fanout` (this head) / `fanout-ab` (PR base vs head, alternating)
 # soak: hours of steady load, then dropped/duplicated count and replay of every shard log
 cd tools && uv run soak --input ../bench/flow_600k_24sym.bin --shards 3 --rate 2000 --hours 24 --out ../bench/results/soak-$(date -u +%Y%m%dT%H%M%SZ).json
 # every quiet-machine measurement in one go (hold ~/Projects/.bench-lock): scripts/bench-slot.sh
@@ -76,11 +78,18 @@ scripts/gen-py-stubs.sh
 cd tools && uv run pytest -q tests/test_auction_service.py                          # timeouts, breaker, pacing cap, replay
 # README numbers: generated blocks must match committed JSON, every other number declared
 cd tools && uv run readme-check            # --update rewrites the pacing and chaos blocks from bench/results
+# soak summaries (bench/results/soaks-kills1000-<run>.json, soaks-chaos-ab-<run>.json): recompute from the run
+# files committed beside them and compare; --write rewrites the summary
+python3 scripts/summarize_soaks.py kills 48072445941
+cd sdk/python && uv run python ../../scripts/summarize_soaks.py ab 48079182533
 # results site (GitHub Pages, built by .github/workflows/pages.yml from bench/results/*.json)
 cd tools && uv run site-build --results ../bench/results --out ../site && open ../site/index.html
 # before every push: every CI job's equivalent (Linux GCC build+tests in Docker, image, local ctest,
 # determinism gate, Python suites, e2e/compete/chaos smokes, ASan+UBSan build in build-asan/)
 scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to skip parts while iterating
+# rkv client (src/rkv/, DESIGN.md section 15): codec + client tests, then the live kit on Actions
+ctest --test-dir build -R "Rkv"
+gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-engine in rkv.yml + fixtures/rkv/SOURCE
 # kubernetes (kind): docker build -t exchange-engine:dev . then k8s/README.md; k8s/podkill.sh times pod recovery
 ```
 

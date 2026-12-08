@@ -1,0 +1,430 @@
+{
+ "utc": "2026-12-08T14:37:03+00:00",
+ "commit": "4ac4c2a3edf3dce8c2afc846e6a6bdef6794d98f",
+ "machine": {
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+  "python": "3.14.4",
+  "load_avg_1m": 1.2,
+  "state": {
+   "load_avg": [
+    1.2,
+    0.57,
+    0.25
+   ],
+   "heavy_processes": []
+  },
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "cores": 4
+ },
+ "load_avg_1m_before": 1.2,
+ "load_avg_1m_after": 23.3,
+ "symbols": 4,
+ "channels": 10,
+ "offered_rate": 1000,
+ "seconds": 20.0,
+ "repeats": 3,
+ "variants": [
+  {
+   "name": "change",
+   "server": "/home/runner/work/exchange-engine/exchange-engine/build/src/server/exchange_server"
+  }
+ ],
+ "runs": [
+  {
+   "subscribers": 100,
+   "channels": 10,
+   "offered_rate": 1000,
+   "orders": 20000,
+   "drive_s": 33.0851,
+   "subscribe_s": 0.0148741,
+   "errors": 0,
+   "deliveries": 3000000,
+   "latency_us": {
+    "p50": 6442450.0,
+    "p99": 12884900.0,
+    "p999": 12884900.0,
+    "max": 13086200.0
+   },
+   "skew_us": {
+    "p50": 1441.79,
+    "p99": 3014.66,
+    "max": 11783.2
+   },
+   "order_rtt_us": {
+    "p50": 1638.4,
+    "p99": 2490.37
+   },
+   "min_updates_per_subscriber": 30000,
+   "max_updates_per_subscriber": 30000,
+   "expected_updates_per_subscriber": 30000,
+   "complete": true,
+   "client_cpu_s": 31.0149,
+   "dropped_subscribers": 0,
+   "unmatched_updates": 0,
+   "load_avg_1m_before": 1.20264,
+   "load_avg_1m_after": 7.1499,
+   "exit_code": 0,
+   "cpu": {
+    "samples": 40,
+    "window_s": 20.0,
+    "server_cores": 2.522,
+    "server_cores_max": 2.59,
+    "client_cores": 0.946,
+    "client_cores_max": 0.998,
+    "machine_cores": 3.539,
+    "machine_cores_max": 3.594,
+    "server_threads_max": 121,
+    "cores": 4
+   },
+   "variant": "change",
+   "repeat": 0
+  },
+  {
+   "subscribers": 1000,
+   "channels": 10,
+   "offered_rate": 1000,
+   "orders": 20000,
+   "drive_s": 74.36,
+   "subscribe_s": 0.112063,
+   "errors": 0,
+   "deliveries": 11285091,
+   "latency_us": {
+    "p50": 40802200.0,
+    "p99": 55834600.0,
+    "p999": 57982100.0,
+    "max": 58708700.0
+   },
+   "skew_us": {
+    "p50": 1677720.0,
+    "p99": 8589930.0,
+    "max": 9550710.0
+   },
+   "order_rtt_us": {
+    "p50": 1572.86,
+    "p99": 22020.1
+   },
+   "min_updates_per_subscriber": 5078,
+   "max_updates_per_subscriber": 28051,
+   "expected_updates_per_subscriber": 30000,
+   "complete": false,
+   "client_cpu_s": 61.0765,
+   "dropped_subscribers": 806,
+   "unmatched_updates": 0,
+   "load_avg_1m_before": 7.1499,
+   "load_avg_1m_after": 30.355,
+   "exit_code": 1,
+   "cpu": {
+    "samples": 40,
+    "window_s": 20.0,
+    "server_cores": 3.241,
+    "server_cores_max": 3.368,
+    "client_cores": 0.709,
+    "client_cores_max": 0.808,
+    "machine_cores": 3.992,
+    "machine_cores_max": 4.0,
+    "server_threads_max": 488,
+    "cores": 4
+   },
+   "variant": "change",
+   "repeat": 0
+  },
+  {
+   "subscribers": 100,
+   "channels": 10,
+   "offered_rate": 1000,
+   "orders": 20000,
+   "drive_s": 32.8636,
+   "subscribe_s": 0.0135219,
+   "errors": 0,
+   "deliveries": 3000000,
+   "latency_us": {
+    "p50": 6174020.0,
+    "p99": 12348000.0,
+    "p999": 12348000.0,
+    "max": 12865100.0
+   },
+   "skew_us": {
+    "p50": 1441.79,
+    "p99": 2883.58,
+    "max": 11883.7
+   },
+   "order_rtt_us": {
+    "p50": 1638.4,
+    "p99": 2490.37
+   },
+   "min_updates_per_subscriber": 30000,
+   "max_updates_per_subscriber": 30000,
+   "expected_updates_per_subscriber": 30000,
+   "complete": true,
+   "client_cpu_s": 30.0035,
+   "dropped_subscribers": 0,
+   "unmatched_updates": 0,
+   "load_avg_1m_before": 30.355,
+   "load_avg_1m_after": 22.7393,
+   "exit_code": 0,
+   "cpu": {
+    "samples": 40,
+    "window_s": 20.0,
+    "server_cores": 2.542,
+    "server_cores_max": 2.651,
+    "client_cores": 0.906,
+    "client_cores_max": 0.959,
+    "machine_cores": 3.567,
+    "machine_cores_max": 3.633,
+    "server_threads_max": 121,
+    "cores": 4
+   },
+   "variant": "change",
+   "repeat": 1
+  },
+  {
+   "subscribers": 1000,
+   "channels": 10,
+   "offered_rate": 1000,
+   "orders": 20000,
+   "drive_s": 147.53,
+   "subscribe_s": 0.114393,
+   "errors": 0,
+   "deliveries": 17499441,
+   "latency_us": {
+    "p50": 85899300.0,
+    "p99": 128849000.0,
+    "p999": 128849000.0,
+    "max": 132186000.0
+   },
+   "skew_us": {
+    "p50": 1409290.0,
+    "p99": 7247760.0,
+    "max": 7641830.0
+   },
+   "order_rtt_us": {
+    "p50": 3145.73,
+    "p99": 23068.7
+   },
+   "min_updates_per_subscriber": 13136,
+   "max_updates_per_subscriber": 26179,
+   "expected_updates_per_subscriber": 30000,
+   "complete": false,
+   "client_cpu_s": 134.132,
+   "dropped_subscribers": 788,
+   "unmatched_updates": 0,
+   "load_avg_1m_before": 22.7393,
+   "load_avg_1m_after": 31.999,
+   "exit_code": 1,
+   "cpu": {
+    "samples": 40,
+    "window_s": 20.0,
+    "server_cores": 3.214,
+    "server_cores_max": 3.38,
+    "client_cores": 0.731,
+    "client_cores_max": 0.919,
+    "machine_cores": 3.991,
+    "machine_cores_max": 4.0,
+    "server_threads_max": 975,
+    "cores": 4
+   },
+   "variant": "change",
+   "repeat": 1
+  },
+  {
+   "subscribers": 100,
+   "channels": 10,
+   "offered_rate": 1000,
+   "orders": 20000,
+   "drive_s": 33.4127,
+   "subscribe_s": 0.0145869,
+   "errors": 0,
+   "deliveries": 3000000,
+   "latency_us": {
+    "p50": 6710890.0,
+    "p99": 12884900.0,
+    "p999": 12884900.0,
+    "max": 13413700.0
+   },
+   "skew_us": {
+    "p50": 1441.79,
+    "p99": 2883.58,
+    "max": 6728.59
+   },
+   "order_rtt_us": {
+    "p50": 1638.4,
+    "p99": 2490.37
+   },
+   "min_updates_per_subscriber": 30000,
+   "max_updates_per_subscriber": 30000,
+   "expected_updates_per_subscriber": 30000,
+   "complete": true,
+   "client_cpu_s": 30.1318,
+   "dropped_subscribers": 0,
+   "unmatched_updates": 0,
+   "load_avg_1m_before": 31.999,
+   "load_avg_1m_after": 22.5137,
+   "exit_code": 0,
+   "cpu": {
+    "samples": 40,
+    "window_s": 20.0,
+    "server_cores": 2.545,
+    "server_cores_max": 2.635,
+    "client_cores": 0.897,
+    "client_cores_max": 0.939,
+    "machine_cores": 3.562,
+    "machine_cores_max": 3.636,
+    "server_threads_max": 121,
+    "cores": 4
+   },
+   "variant": "change",
+   "repeat": 2
+  },
+  {
+   "subscribers": 1000,
+   "channels": 10,
+   "offered_rate": 1000,
+   "orders": 20000,
+   "drive_s": 141.635,
+   "subscribe_s": 0.107128,
+   "errors": 0,
+   "deliveries": 16568032,
+   "latency_us": {
+    "p50": 81604400.0,
+    "p99": 124554000.0,
+    "p999": 124554000.0,
+    "max": 126147000.0
+   },
+   "skew_us": {
+    "p50": 1207960.0,
+    "p99": 5368710.0,
+    "max": 5630800.0
+   },
+   "order_rtt_us": {
+    "p50": 2752.51,
+    "p99": 20971.5
+   },
+   "min_updates_per_subscriber": 11910,
+   "max_updates_per_subscriber": 26461,
+   "expected_updates_per_subscriber": 30000,
+   "complete": false,
+   "client_cpu_s": 128.905,
+   "dropped_subscribers": 793,
+   "unmatched_updates": 0,
+   "load_avg_1m_before": 22.5137,
+   "load_avg_1m_after": 23.3125,
+   "exit_code": 1,
+   "cpu": {
+    "samples": 40,
+    "window_s": 20.0,
+    "server_cores": 3.221,
+    "server_cores_max": 3.327,
+    "client_cores": 0.724,
+    "client_cores_max": 0.957,
+    "machine_cores": 3.991,
+    "machine_cores_max": 4.0,
+    "server_threads_max": 933,
+    "cores": 4
+   },
+   "variant": "change",
+   "repeat": 2
+  }
+ ],
+ "summary": [
+  {
+   "variant": "change",
+   "subscribers": 100,
+   "repeats": 3,
+   "p50_us": [
+    6174020.0,
+    6710890.0
+   ],
+   "p99_us": [
+    12348000.0,
+    12884900.0
+   ],
+   "p999_us": [
+    12348000.0,
+    12884900.0
+   ],
+   "max_us": [
+    12865100.0,
+    13413700.0
+   ],
+   "expected_updates_per_subscriber": [
+    30000,
+    30000,
+    30000
+   ],
+   "min_updates_per_subscriber": [
+    30000,
+    30000,
+    30000
+   ],
+   "deliveries": [
+    3000000,
+    3000000,
+    3000000
+   ],
+   "dropped_subscribers": 0,
+   "errors": 0,
+   "complete": true,
+   "target_p99_us": 2000.0,
+   "meets_target": false
+  },
+  {
+   "variant": "change",
+   "subscribers": 1000,
+   "repeats": 3,
+   "p50_us": [
+    40802200.0,
+    85899300.0
+   ],
+   "p99_us": [
+    55834600.0,
+    128849000.0
+   ],
+   "p999_us": [
+    57982100.0,
+    128849000.0
+   ],
+   "max_us": [
+    58708700.0,
+    132186000.0
+   ],
+   "expected_updates_per_subscriber": [
+    30000,
+    30000,
+    30000
+   ],
+   "min_updates_per_subscriber": [
+    5078,
+    13136,
+    11910
+   ],
+   "deliveries": [
+    11285091,
+    17499441,
+    16568032
+   ],
+   "dropped_subscribers": 2387,
+   "errors": 0,
+   "complete": false,
+   "target_p99_us": 2000.0,
+   "meets_target": false
+  }
+ ],
+ "ci": {
+  "github_run_id": "48081522418",
+  "github_sha": "1a1410e1f14b41d6aee9ce701abb5421dd6afbdb",
+  "runner_name": "GitHub Actions 1000008727"
+ },
+ "runner": {
+  "nproc": 4,
+  "load_avg_1m_before": 1.2,
+  "load_avg_1m_after": 23.31,
+  "run_id": "48081522418",
+  "run_attempt": "1",
+  "runner_os": "Linux",
+  "image": "ubuntu26",
+  "image_version": "20261129.15.1",
+  "commit": "4ac4c2a3edf3dce8c2afc846e6a6bdef6794d98f",
+  "base_commit": null,
+  "event": "pull_request"
+ }
+}
