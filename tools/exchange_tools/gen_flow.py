@@ -50,6 +50,7 @@ def generate(
     max_qty: int = 100,
     depth_mean: float = 5.0,
     depth_ticks: int = 40,
+    flatten: bool = False,
 ) -> list[Message]:
     rng = random.Random(seed)
     shadow = RefEngine(symbols)
@@ -137,6 +138,14 @@ def generate(
         if tif == GTC:
             live[sym].append(next_id)
         next_id += 1
+    if flatten:
+        # Cancel everything still resting, so the flow ends with every book empty.
+        # Looped with fresh ids per pass (loadgen --loops), each pass then starts
+        # from an empty book and the book stays bounded instead of keeping every
+        # pass's leftovers.
+        for sym in range(symbols):
+            for oid in sorted(shadow.books[sym].orders):
+                emit(Message(CANCEL, symbol=sym, order_id=oid))
     return out
 
 
@@ -154,8 +163,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("-k", "--symbols", type=int, default=1)
     ap.add_argument("-s", "--seed", type=int, default=1)
     ap.add_argument("--accounts", type=int, default=64)
+    ap.add_argument(
+        "--flatten",
+        action="store_true",
+        help="end with a cancel for every order still resting (bounded book when looped)",
+    )
     a = ap.parse_args(argv)
-    msgs = generate(a.messages, a.symbols, a.seed, a.accounts)
+    msgs = generate(a.messages, a.symbols, a.seed, a.accounts, flatten=a.flatten)
     write(msgs, a.out)
     print(
         f"wrote {len(msgs)} messages ({len(msgs) * Message.SIZE / 1e6:.1f} MB) to {a.out}",

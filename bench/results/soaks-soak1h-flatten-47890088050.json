@@ -1,0 +1,186 @@
+{
+ "_source": "Transcribed from the GitHub Actions job log of soaks run 47890088050 (job 146877753673), not the artifact: the printed summary and the 10-minute timeline.",
+ "run_id": 47890088050,
+ "commit": "28d46de",
+ "branch": "claude/soak-bounded-book",
+ "flow": "gen-flow -n 600000 -k 24 -s 1 --flatten (600,000 generated messages, then a cancel for every order still resting)",
+ "messages_per_pass": 793681,
+ "passes": 10.0,
+ "shards": 3,
+ "offered_rate": 2000,
+ "configured_hours": 1.0,
+ "check": {
+  "orders_sent_and_answered": 7936810,
+  "orders_in_input_logs": 7936810,
+  "dropped_or_duplicated": 0,
+  "client_errors": 0,
+  "logs_reproduced_by_replay": "3/3",
+  "achieved_rate": 1962,
+  "shard_logs_reproduced": 3
+ },
+ "timeline": [
+  {
+   "elapsed_s": 0,
+   "rss_mb": [
+    139.8,
+    139.9,
+    139.8
+   ],
+   "load_avg": [
+    1.65,
+    0.56,
+    0.21
+   ],
+   "client": null
+  },
+  {
+   "elapsed_s": 600,
+   "rss_mb": [
+    157.0,
+    157.0,
+    157.2
+   ],
+   "load_avg": [
+    5.38,
+    5.25,
+    3.0
+   ],
+   "client": {
+    "elapsed_s": 540,
+    "sent": 1080024,
+    "accepted": 647278,
+    "rejects": 0,
+    "errors": 0
+   }
+  },
+  {
+   "elapsed_s": 1200,
+   "rss_mb": [
+    162.8,
+    161.9,
+    161.9
+   ],
+   "load_avg": [
+    5.4,
+    5.88,
+    4.46
+   ],
+   "client": {
+    "elapsed_s": 1140,
+    "sent": 2280144,
+    "accepted": 1314675,
+    "rejects": 0,
+    "errors": 0
+   }
+  },
+  {
+   "elapsed_s": 1800,
+   "rss_mb": [
+    163.9,
+    164.5,
+    164.2
+   ],
+   "load_avg": [
+    5.42,
+    5.96,
+    5.22
+   ],
+   "client": {
+    "elapsed_s": 1740,
+    "sent": 3480072,
+    "accepted": 1975807,
+    "rejects": 0,
+    "errors": 0
+   }
+  },
+  {
+   "elapsed_s": 2400,
+   "rss_mb": [
+    164.3,
+    164.9,
+    164.9
+   ],
+   "load_avg": [
+    5.4,
+    6.01,
+    5.65
+   ],
+   "client": {
+    "elapsed_s": 2340,
+    "sent": 4680168,
+    "accepted": 2630000,
+    "rejects": 0,
+    "errors": 0
+   }
+  },
+  {
+   "elapsed_s": 3000,
+   "rss_mb": [
+    164.5,
+    164.8,
+    165.0
+   ],
+   "load_avg": [
+    5.4,
+    6.03,
+    5.87
+   ],
+   "client": {
+    "elapsed_s": 2940,
+    "sent": 5880072,
+    "accepted": 3304392,
+    "rejects": 0,
+    "errors": 0
+   }
+  },
+  {
+   "elapsed_s": 3600,
+   "rss_mb": [
+    164.9,
+    164.7,
+    165.1
+   ],
+   "load_avg": [
+    5.33,
+    5.85,
+    5.89
+   ],
+   "client": {
+    "elapsed_s": 3600,
+    "sent": 7200072,
+    "accepted": 3989242,
+    "rejects": 0,
+    "errors": 0
+   }
+  }
+ ],
+ "memory": {
+  "rss_mb_first_max": 139.9,
+  "rss_mb_last_max": 165.1,
+  "second_half_from_s": 1800,
+  "second_half_to_s": 3600,
+  "second_half_growth_mb_per_shard": [
+   1.0,
+   0.2,
+   0.9
+  ],
+  "second_half_growth_mb_max": 1.0,
+  "second_half_bytes_per_message_sum": 0.56,
+  "unbounded_run_bytes_per_message": 67.0,
+  "_unbounded_run": "soak24 run 47667912661 (unflattened flow), soak24-memory-attribution-20261207.json",
+  "between_shard_spread_mb_by_sample": {
+   "0": 0.1,
+   "600": 0.2,
+   "1200": 0.9,
+   "1800": 0.6,
+   "2400": 0.6,
+   "3000": 0.5,
+   "3600": 0.4
+  },
+  "between_shard_spread_mb_max_1800_3600": 0.6,
+  "_between_shard_spread": "largest spread between the 3 shards' RSS at one sample from 1,800 s to 3,600 s. It is a between-shard spread, not a measure of one shard's drift over time, and it depends on the window (0.9 MB at 1,200 s); two of the three shards grew by more than it.",
+  "unbounded_over_bounded_bytes_per_message": 119.6
+ },
+ "hours_printed": 1.1,
+ "_hours_printed": "the job's summary printed 1.1 hours: 10 whole passes at 2,000 orders/s take about 3,970 s; the 10-minute samples stop at 3,600 s"
+}
