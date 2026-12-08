@@ -46,6 +46,7 @@ from pathlib import Path
 from exchange_sdk.chaos import (
     CANCEL_LAG,
     CLIENT_TIMEOUT_S,
+    ELECTION_TIMEOUT_TICKS,
     Group,
     Submitter,
     check_retry_contract,
@@ -609,7 +610,7 @@ def run(a: argparse.Namespace) -> dict:
             "replicas": a.replicas,
             "symbols": a.symbols,
             "tick_ms": a.tick_ms,
-            "election_timeout_ms": [a.tick_ms * 10, a.tick_ms * 20],
+            "election_timeout_ms": [a.tick_ms * t for t in ELECTION_TIMEOUT_TICKS],
             "fsync": fsync,
             "rate": a.rate,
             "restart_after": a.restart_after,
