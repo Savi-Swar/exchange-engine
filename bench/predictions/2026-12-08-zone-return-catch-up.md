@@ -242,3 +242,25 @@ Predicted, settle 5, two jobs of 10 cycles:
 - Silences as before: none above 1 s, 0 failed calls; election within 0.5 s.
 
 Refuted if either job's median is above 2 s or any cycle above 4 s.
+
+## Outcome (2026-12-08, results, written after the runs)
+
+Channel renewal, settle 5 (run 48111764395, two jobs of 10 cycles, kind on one
+Actions runner): catch-up median 0.514 s and 0.482 s after Ready, max 0.702 s;
+the leader looked the victim up about once a second through the hold (21 failed
+lookups per cycle) and its first good lookup came 0.5 to 2.0 s before Ready.
+Addendum 4's catch-up and trace predictions held. Its silence prediction did not:
+in 4 of 20 cycles (cycles 2, 3, 5 and 9 of job r0) the client went 1.2 to 2.8 s
+without a success, each time when the new leader had been replaced one cycle
+earlier; the election itself took 0.12 s there, and the client's errors were
+fast UNAVAILABLE answers from the follower. Not explained; the client's channels
+have no gRPC trace (inferred candidate: the client's own channel to a pod
+replaced 6 s earlier, not verified).
+
+Settle 40 (one job each): baseline 48114976825, catch-up median 8.458 s, max
+8.706 s, no silence above 1 s; renewal 48115300927, catch-up median 0.446 s,
+max 0.454 s, longest silence 144.9 ms. Addendum 2's baseline prediction (long
+silences in 1 to 5 of 10 cycles at settle 40) is refuted, so the 5 s spacing
+does matter and my idle-channel reading was wrong or incomplete. Elections at
+settle 40 took a median 0.158 s (baseline) and 0.231 s (renewal) after the
+delete returned, inside addendum 2's 1 s bound.
