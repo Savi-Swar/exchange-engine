@@ -24,7 +24,7 @@ on:
         { description: "think time per kind (kind=ms,...); a kind left out uses tick_ms; empty = these defaults", default: "mm=100,noise=100,vanish=100,fix=150,flood=200" }
       flood_burst: { description: "flooder orders per tick (0 = 200)", default: "5" }
       badfix_delay_s: { description: "badfix bots wait this long before their malformed cases (s)", default: "0" }
-      incidents_fail: { description: "a day with incidents fails the run; false for a diagnostic run (incidents are recorded and warned about, the run stays green unless a day is missing, a log does not replay or an account does not reconcile)", default: "true" }
+      incidents_fail: { description: "a day with incidents fails the run; false for a diagnostic run (incidents are recorded and warned about, the run stays green unless a day is missing, a log does not replay, an account does not reconcile or a process crashed, hung or did not stop)", default: "true" }
       seed: { description: "population seed", default: "1" }
       host_impl:
         { description: "strategy bot hosts: cpp (sdk_bot_host) or python (botproc)", default: "cpp" }
@@ -38,7 +38,9 @@ concurrency:
 jobs:
   plan:
     # label compete-week: the full week (defaults); compete-diag: one 600 s day at full size,
-    # incidents recorded and warned about but not failing the run (--incidents-ok);
+    # incidents recorded and warned about but not failing the run (--incidents-ok: a
+    # missing day, a replay or reconcile difference and a harness failure, i.e. a process
+    # that crashed, hung or did not stop, still fail it);
     # compete-ab: base vs PR FIX gateway on one runner
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'compete-week' || github.event.label.name == 'compete-diag' || github.event.label.name == 'compete-ab'
     runs-on: ubuntu-latest
@@ -61,6 +63,10 @@ jobs:
       incidents_ok: ${{ steps.p.outputs.incidents_ok }}
       commit: ${{ steps.p.outputs.commit }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          sparse-checkout: scripts
       - id: p
         env:
           DAYS: ${{ inputs.days || (github.event.label.name == 'compete-diag' && '1') || '7' }}
@@ -77,45 +83,9 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DIAG: ${{ github.event.label.name == 'compete-diag' && '1' || '0' }}
           AB: ${{ github.event.label.name == 'compete-ab' && '1' || '0' }}
+        # scripts/compete_plan.py checks every input (tools/tests/test_compete_plan.py)
         run: |
-          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
-          import json, os, re
-          d = int(os.environ["DAYS"]); t = int(os.environ["TARGET"])
-          print("days=" + json.dumps(list(range(d))))
-          # one matrix entry per job: the week is one job per day at BOTS; the diag
-          # ladder is day 0 at 50, 100 and 200 bots (capacity vs gateway, same commit)
-          diag = os.environ["DIAG"] == "1"
-          ab = os.environ["AB"] == "1"
-          jobs = ([{"day": 0, "bots": b, "name": f"day-0-{b}bots", "ab": 0} for b in (50, 100, 200)] if diag
-                  else [{"day": 0, "bots": 200, "name": "ab-200bots", "ab": 1}] if ab
-                  else [{"day": i, "bots": int(os.environ["BOTS"]), "name": f"day-{i}", "ab": 0} for i in range(d)])
-          print("jobs=" + json.dumps(jobs))
-          print(f"diag={int(diag or ab)}")
-          print(f"n={d}")
-          print(f"per_day={-(-t // d)}")
-          for k in ("BOTS", "TARGET", "DAY_SECONDS", "TICK_MS", "SEED"):
-              print(f"{k.lower()}={int(os.environ[k])}")
-          print("commit=" + os.environ["HEAD"][:7])
-          if os.environ["HOST_IMPL"] not in ("cpp", "python"):
-              raise SystemExit(f"host_impl {os.environ['HOST_IMPL']!r}: cpp or python")
-          print("host_impl=" + os.environ["HOST_IMPL"])
-          if not re.fullmatch(r"[a-z]+=[0-9]+(,[a-z]+=[0-9]+)*", os.environ["THINK_MS"]):
-              raise SystemExit(f"think_ms {os.environ['THINK_MS']!r}: want kind=ms,kind=ms,...")
-          print("think_ms=" + os.environ["THINK_MS"])
-          print(f"flood_burst={int(os.environ['FLOOD_BURST'])}")
-          delay = float(os.environ["BADFIX_DELAY_S"])
-          if not 0 <= delay < float("inf"):  # false for nan too
-              raise SystemExit(f"badfix_delay_s {os.environ['BADFIX_DELAY_S']!r}: seconds, 0 or more")
-          print(f"badfix_delay_s={delay}")
-          if os.environ["INCIDENTS_FAIL"] not in ("true", "false"):
-              raise SystemExit(f"incidents_fail {os.environ['INCIDENTS_FAIL']!r}: true or false")
-          print("incidents_ok=" + ("" if os.environ["INCIDENTS_FAIL"] == "true" else "--incidents-ok"))
-          # a day's wall-time cap plus setup (apt, build ~10 min) and the after-day
-          # checks (replay, reconcile, daily boards; ~35 min allowed) must fit the job
-          margin_s, job_s = 45 * 60, 350 * 60
-          if int(os.environ["DAY_SECONDS"]) + margin_s > job_s:
-              raise SystemExit(f"day_seconds {os.environ['DAY_SECONDS']} + {margin_s} s margin > {job_s} s job timeout")
-          EOF
+          python3 scripts/compete_plan.py >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   day:
