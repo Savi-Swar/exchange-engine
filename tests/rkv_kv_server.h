@@ -1,0 +1,191 @@
+// An in-process rkv stand-in for unit tests: a key-value map behind the real
+// wire protocol (rkv/codec.h), one thread per connection, and a log of every
+// Put and Delete it applied, so a test can rebuild the map as it stood after
+// any prefix of them (a crash between two requests).
+#pragma once
+
+#include <netinet/in.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <deque>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "rkv/codec.h"
+
+namespace rkv_test {
+
+struct Mutation {
+  bool put = false;  // else a delete
+  rkv::Bytes key, value;
+};
+
+using Kv = std::map<rkv::Bytes, rkv::Bytes>;
+
+inline void apply(Kv& kv, const Mutation& m) {
+  if (m.put) {
+    kv[m.key] = m.value;
+  } else {
+    kv.erase(m.key);
+  }
+}
+
+inline std::string str(const rkv::Bytes& b) { return std::string(b.begin(), b.end()); }
+
+class KvServer {
+ public:
+  KvServer() {
+    lfd_ = ::socket(AF_INET, SOCK_STREAM, 0);
+    int one = 1;
+    ::setsockopt(lfd_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    ::bind(lfd_, reinterpret_cast<sockaddr*>(&a), sizeof a);
+    ::listen(lfd_, 64);
+    socklen_t len = sizeof a;
+    ::getsockname(lfd_, reinterpret_cast<sockaddr*>(&a), &len);
+    addr_ = "127.0.0.1:" + std::to_string(ntohs(a.sin_port));
+    accept_thread_ = std::thread([this] { accept_loop(); });
+  }
+  ~KvServer() {
+    stop_ = true;
+    accept_thread_.join();
+    std::deque<std::thread> threads;
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      threads.swap(conn_threads_);
+    }
+    for (auto& t : threads) t.join();
+    ::close(lfd_);
+  }
+  KvServer(const KvServer&) = delete;
+  KvServer& operator=(const KvServer&) = delete;
+
+  const std::string& addr() const { return addr_; }
+  Kv kv() {
+    std::lock_guard<std::mutex> g(mu_);
+    return kv_;
+  }
+  void set_kv(Kv kv) {
+    std::lock_guard<std::mutex> g(mu_);
+    kv_ = std::move(kv);
+  }
+  std::deque<Mutation> applied() {
+    std::lock_guard<std::mutex> g(mu_);
+    return applied_;
+  }
+  std::size_t applied_count() {
+    std::lock_guard<std::mutex> g(mu_);
+    return applied_.size();
+  }
+  std::size_t requests() const { return requests_; }
+  std::atomic<bool> reject_writes{false};  // answer Error to every Put and Delete
+
+ private:
+  bool readable(int fd) {
+    while (!stop_) {
+      pollfd p{fd, POLLIN, 0};
+      if (::poll(&p, 1, 20) > 0) return true;
+    }
+    return false;
+  }
+  bool read_exact(int fd, std::uint8_t* out, std::size_t n) {
+    std::size_t off = 0;
+    while (off < n) {
+      if (!readable(fd)) return false;
+      const ssize_t r = ::recv(fd, out + off, n - off, 0);
+      if (r <= 0) return false;
+      off += static_cast<std::size_t>(r);
+    }
+    return true;
+  }
+  static bool reserved(const rkv::Bytes& k) {
+    for (std::size_t i = 0; i + 1 < k.size(); ++i) {
+      if (k[i] == 0 && k[i + 1] == 0) return true;
+    }
+    return false;
+  }
+  rkv::ResponseBody handle(const rkv::Request& q) {
+    std::lock_guard<std::mutex> g(mu_);
+    ++requests_;
+    const bool write = std::holds_alternative<rkv::Put>(q.kind) || std::holds_alternative<rkv::Delete>(q.kind);
+    if (write && reject_writes) return rkv::Error{"refused by the test"};
+    if (const auto* p = std::get_if<rkv::Put>(&q.kind)) {
+      if (reserved(p->key)) return rkv::Error{"key contains 00 00"};
+      Mutation m{true, p->key, p->value};
+      apply(kv_, m);
+      applied_.push_back(std::move(m));
+      return rkv::Ok{};
+    }
+    if (const auto* d = std::get_if<rkv::Delete>(&q.kind)) {
+      if (reserved(d->key)) return rkv::Error{"key contains 00 00"};
+      Mutation m{false, d->key, {}};
+      apply(kv_, m);
+      applied_.push_back(std::move(m));
+      return rkv::Ok{};
+    }
+    if (const auto* r = std::get_if<rkv::Get>(&q.kind)) {
+      auto it = kv_.find(r->key);
+      return it == kv_.end() ? rkv::Value{} : rkv::Value{it->second};
+    }
+    const auto& s = std::get<rkv::Scan>(q.kind);
+    rkv::Kvs out;
+    for (auto it = kv_.lower_bound(s.start);
+         it != kv_.end() && (s.end.empty() || it->first < s.end) && out.kvs.size() < s.limit; ++it) {
+      out.kvs.emplace_back(it->first, it->second);
+    }
+    return out;
+  }
+  void serve(int fd) {
+    while (!stop_) {
+      std::uint8_t hdr[4];
+      if (!read_exact(fd, hdr, 4)) break;
+      auto len = rkv::frame_body_len(rkv::ByteSpan(hdr, 4));
+      if (!len) break;
+      rkv::Bytes body(*len.value);
+      if (!read_exact(fd, body.data(), body.size())) break;
+      auto m = rkv::decode_body(body);
+      if (!m) break;
+      const auto* q = std::get_if<rkv::Request>(&*m.value);
+      if (q == nullptr) break;
+      auto f = rkv::encode(rkv::Response{q->id, handle(*q)});
+      if (!f) break;
+      std::size_t off = 0;
+      while (off < f.value->size()) {
+        const ssize_t n = ::send(fd, f.value->data() + off, f.value->size() - off, 0);
+        if (n <= 0) break;
+        off += static_cast<std::size_t>(n);
+      }
+    }
+    ::close(fd);
+  }
+  void accept_loop() {
+    while (!stop_) {
+      pollfd p{lfd_, POLLIN, 0};
+      if (::poll(&p, 1, 20) <= 0) continue;
+      const int fd = ::accept(lfd_, nullptr, nullptr);
+      if (fd < 0) continue;
+      std::lock_guard<std::mutex> g(mu_);
+      conn_threads_.emplace_back([this, fd] { serve(fd); });
+    }
+  }
+
+  int lfd_ = -1;
+  std::string addr_;
+  std::atomic<bool> stop_{false};
+  std::thread accept_thread_;
+  std::mutex mu_;
+  std::deque<std::thread> conn_threads_;
+  Kv kv_;
+  std::deque<Mutation> applied_;
+  std::atomic<std::size_t> requests_{0};
+};
+
+}  // namespace rkv_test
