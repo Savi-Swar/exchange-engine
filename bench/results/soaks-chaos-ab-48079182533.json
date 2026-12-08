@@ -1,0 +1,973 @@
+{
+ "_source": "soaks run 48079182533 (chaos_fsync=ab, 10 segments of 0.8 h: each runner ran 0.4 h with --raft-fsync and 0.4 h with --raft-fsync-async, same seed, even segments sync first). The 20 halves are in soaks-chaos-ab-48079182533/ (the run's artifacts, unchanged). Everything down to quiet_elections_by_runner is the output of chaos-soak-ab over them; the keys after it are computed from the halves' check, quiet and config sections by the script that wrote this file. The halves record no commit (the job checks out without history): it is the run's head.",
+ "run_id": 48079182533,
+ "commit": "58303b55cb0e7a1e9a0aa692599239c0a9613659",
+ "runners": 10,
+ "unpaired_segments": [],
+ "segments_with_a_half_without_fsync": [],
+ "sync": {
+  "windows": 14430,
+  "windows_down": 2,
+  "availability": 0.999861,
+  "outages": 10,
+  "outage_s_longest": 1.288,
+  "quiet_hours": 1.803,
+  "quiet_elections": 758,
+  "runners_with_a_quiet_election": 5,
+  "runners_with_a_down_window": 1
+ },
+ "async": {
+  "windows": 14441,
+  "windows_down": 0,
+  "availability": 1.0,
+  "outages": 2,
+  "outage_s_longest": 1.501,
+  "quiet_hours": 1.773,
+  "quiet_elections": 0,
+  "runners_with_a_quiet_election": 0,
+  "runners_with_a_down_window": 0
+ },
+ "quiet_elections_by_runner": {
+  "async_fewer": 5,
+  "equal": 5,
+  "async_more": 0
+ },
+ "by_runner": [
+  {
+   "segment": 0,
+   "async": {
+    "commit": null,
+    "windows": 1442,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.187,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 3,
+    "fsync_probe": {
+     "n": 14366,
+     "p50_ms": 0.254,
+     "p99_ms": 2.37,
+     "max_ms": 72.8,
+     "over_50ms": 1
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1440,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.192,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 737,
+    "fsync_probe": {
+     "n": 14344,
+     "p50_ms": 0.245,
+     "p99_ms": 3.225,
+     "max_ms": 20.686,
+     "over_50ms": 0
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "segment": 1,
+   "async": {
+    "commit": null,
+    "windows": 1441,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.176,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 3,
+    "fsync_probe": {
+     "n": 14279,
+     "p50_ms": 0.214,
+     "p99_ms": 12.045,
+     "max_ms": 326.876,
+     "over_50ms": 52
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1441,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.178,
+    "quiet_elections": 43,
+    "quiet_elections_per_hour": 241.2,
+    "dropped_ticks": 3500,
+    "fsync_probe": {
+     "n": 14325,
+     "p50_ms": 0.209,
+     "p99_ms": 6.286,
+     "max_ms": 220.918,
+     "over_50ms": 28
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "segment": 2,
+   "async": {
+    "commit": null,
+    "windows": 1441,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.165,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 0,
+    "fsync_probe": {
+     "n": 14355,
+     "p50_ms": 0.246,
+     "p99_ms": 1.982,
+     "max_ms": 20.709,
+     "over_50ms": 0
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1446,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.171,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 313,
+    "fsync_probe": {
+     "n": 14405,
+     "p50_ms": 0.239,
+     "p99_ms": 1.924,
+     "max_ms": 20.755,
+     "over_50ms": 0
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "segment": 3,
+   "async": {
+    "commit": null,
+    "windows": 1441,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.168,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 10,
+    "fsync_probe": {
+     "n": 14352,
+     "p50_ms": 0.265,
+     "p99_ms": 2.741,
+     "max_ms": 20.593,
+     "over_50ms": 0
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1442,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.173,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 289,
+    "fsync_probe": {
+     "n": 14362,
+     "p50_ms": 0.252,
+     "p99_ms": 2.658,
+     "max_ms": 15.583,
+     "over_50ms": 0
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "segment": 4,
+   "async": {
+    "commit": null,
+    "windows": 1444,
+    "windows_down": 0,
+    "outages": 2,
+    "outage_s_longest": 1.501,
+    "quiet_hours": 0.182,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 11,
+    "fsync_probe": {
+     "n": 13306,
+     "p50_ms": 0.242,
+     "p99_ms": 168.848,
+     "max_ms": 1398.839,
+     "over_50ms": 683
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1440,
+    "windows_down": 2,
+    "outages": 10,
+    "outage_s_longest": 1.288,
+    "quiet_hours": 0.186,
+    "quiet_elections": 701,
+    "quiet_elections_per_hour": 3777.8,
+    "dropped_ticks": 44193,
+    "fsync_probe": {
+     "n": 13277,
+     "p50_ms": 0.247,
+     "p99_ms": 179.344,
+     "max_ms": 825.723,
+     "over_50ms": 622
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "segment": 5,
+   "async": {
+    "commit": null,
+    "windows": 1441,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.186,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 4,
+    "fsync_probe": {
+     "n": 14347,
+     "p50_ms": 0.339,
+     "p99_ms": 0.584,
+     "max_ms": 101.042,
+     "over_50ms": 4
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1441,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.186,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 144,
+    "fsync_probe": {
+     "n": 14344,
+     "p50_ms": 0.337,
+     "p99_ms": 0.554,
+     "max_ms": 97.904,
+     "over_50ms": 1
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "segment": 6,
+   "async": {
+    "commit": null,
+    "windows": 1449,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.188,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 2,
+    "fsync_probe": {
+     "n": 14444,
+     "p50_ms": 0.247,
+     "p99_ms": 0.79,
+     "max_ms": 76.256,
+     "over_50ms": 2
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1440,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.188,
+    "quiet_elections": 6,
+    "quiet_elections_per_hour": 32.0,
+    "dropped_ticks": 715,
+    "fsync_probe": {
+     "n": 14348,
+     "p50_ms": 0.24,
+     "p99_ms": 0.961,
+     "max_ms": 139.387,
+     "over_50ms": 4
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "segment": 7,
+   "async": {
+    "commit": null,
+    "windows": 1443,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.175,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 1,
+    "fsync_probe": {
+     "n": 14340,
+     "p50_ms": 0.246,
+     "p99_ms": 9.718,
+     "max_ms": 147.515,
+     "over_50ms": 6
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1441,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.176,
+    "quiet_elections": 6,
+    "quiet_elections_per_hour": 34.0,
+    "dropped_ticks": 919,
+    "fsync_probe": {
+     "n": 14358,
+     "p50_ms": 0.233,
+     "p99_ms": 0.931,
+     "max_ms": 75.523,
+     "over_50ms": 2
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "segment": 8,
+   "async": {
+    "commit": null,
+    "windows": 1455,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.174,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 0,
+    "fsync_probe": {
+     "n": 14488,
+     "p50_ms": 0.273,
+     "p99_ms": 2.83,
+     "max_ms": 25.92,
+     "over_50ms": 0
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1452,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.179,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 334,
+    "fsync_probe": {
+     "n": 14458,
+     "p50_ms": 0.257,
+     "p99_ms": 2.434,
+     "max_ms": 16.12,
+     "over_50ms": 0
+    },
+    "incidents": 0
+   }
+  },
+  {
+   "segment": 9,
+   "async": {
+    "commit": null,
+    "windows": 1444,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.172,
+    "quiet_elections": 0,
+    "quiet_elections_per_hour": 0.0,
+    "dropped_ticks": 8,
+    "fsync_probe": {
+     "n": 14380,
+     "p50_ms": 0.264,
+     "p99_ms": 2.694,
+     "max_ms": 15.734,
+     "over_50ms": 0
+    },
+    "incidents": 0
+   },
+   "sync": {
+    "commit": null,
+    "windows": 1447,
+    "windows_down": 0,
+    "outages": 0,
+    "outage_s_longest": 0.0,
+    "quiet_hours": 0.174,
+    "quiet_elections": 2,
+    "quiet_elections_per_hour": 11.5,
+    "dropped_ticks": 125,
+    "fsync_probe": {
+     "n": 14410,
+     "p50_ms": 0.25,
+     "p99_ms": 2.65,
+     "max_ms": 77.308,
+     "over_50ms": 1
+    },
+    "incidents": 0
+   }
+  }
+ ],
+ "hours_per_half": 0.4,
+ "election_timeout_ms": [
+  50,
+  85
+ ],
+ "faults_wanted": [
+  "kill_leader",
+  "kill_follower",
+  "pause",
+  "partition",
+  "disk"
+ ],
+ "half_run_first": [
+  "sync",
+  "async",
+  "sync",
+  "async",
+  "sync",
+  "async",
+  "sync",
+  "async",
+  "sync",
+  "async"
+ ],
+ "halves": 20,
+ "halves_incident_free": 20,
+ "faults_injected": {
+  "sync": 2193,
+  "async": 2156
+ },
+ "lost_acknowledged_total": 0,
+ "duplicate_accepts_total": 0,
+ "acknowledged_by_runner": [
+  {
+   "segment": 0,
+   "sync": 140490,
+   "async": 140917,
+   "async_over_sync": 1.003
+  },
+  {
+   "segment": 1,
+   "sync": 137331,
+   "async": 136994,
+   "async_over_sync": 0.9975
+  },
+  {
+   "segment": 2,
+   "sync": 141731,
+   "async": 140481,
+   "async_over_sync": 0.9912
+  },
+  {
+   "segment": 3,
+   "sync": 140982,
+   "async": 141156,
+   "async_over_sync": 1.0012
+  },
+  {
+   "segment": 4,
+   "sync": 104173,
+   "async": 103780,
+   "async_over_sync": 0.9962
+  },
+  {
+   "segment": 5,
+   "sync": 141248,
+   "async": 140966,
+   "async_over_sync": 0.998
+  },
+  {
+   "segment": 6,
+   "sync": 140700,
+   "async": 142446,
+   "async_over_sync": 1.0124
+  },
+  {
+   "segment": 7,
+   "sync": 140177,
+   "async": 140343,
+   "async_over_sync": 1.0012
+  },
+  {
+   "segment": 8,
+   "sync": 142072,
+   "async": 142030,
+   "async_over_sync": 0.9997
+  },
+  {
+   "segment": 9,
+   "sync": 141938,
+   "async": 141071,
+   "async_over_sync": 0.9939
+  }
+ ],
+ "acknowledged_largest_difference_pct": 1.24,
+ "quiet_periods_definition": "quiet period = from a fault's replicas having caught up to the next fault's injection; loop late = a replica's loop fed 6 or more ticks late in total over the period; slow fsync = a probe sample over 50 ms inside it",
+ "quiet_periods": {
+  "sync": {
+   "periods": 2183,
+   "seconds": 6488.0,
+   "elections": 758,
+   "periods_with_election": 176,
+   "with_election": {
+    "loop_late": 176,
+    "leader_loop_late": 176,
+    "slow_fsync": 123,
+    "neither": 0
+   },
+   "without_election": {
+    "periods": 2007,
+    "loop_late": 188,
+    "leader_loop_late": 173,
+    "slow_fsync": 12
+   }
+  },
+  "async": {
+   "periods": 2146,
+   "seconds": 6380.5,
+   "elections": 0,
+   "periods_with_election": 0,
+   "with_election": {
+    "loop_late": 0,
+    "leader_loop_late": 0,
+    "slow_fsync": 0,
+    "neither": 0
+   },
+   "without_election": {
+    "periods": 2146,
+    "loop_late": 1,
+    "leader_loop_late": 1,
+    "slow_fsync": 152
+   }
+  }
+ },
+ "quiet_periods_by_runner": [
+  {
+   "segment": 0,
+   "sync": {
+    "periods": 228,
+    "seconds": 690.3,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 228,
+     "loop_late": 11,
+     "leader_loop_late": 11,
+     "slow_fsync": 0
+    }
+   },
+   "async": {
+    "periods": 221,
+    "seconds": 672.3,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 221,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 1
+    }
+   }
+  },
+  {
+   "segment": 1,
+   "sync": {
+    "periods": 216,
+    "seconds": 641.7,
+    "elections": 43,
+    "periods_with_election": 16,
+    "with_election": {
+     "loop_late": 16,
+     "leader_loop_late": 16,
+     "slow_fsync": 8,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 200,
+     "loop_late": 66,
+     "leader_loop_late": 61,
+     "slow_fsync": 0
+    }
+   },
+   "async": {
+    "periods": 214,
+    "seconds": 635.1,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 214,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 15
+    }
+   }
+  },
+  {
+   "segment": 2,
+   "sync": {
+    "periods": 202,
+    "seconds": 616.1,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 202,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0
+    }
+   },
+   "async": {
+    "periods": 196,
+    "seconds": 594.2,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 196,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0
+    }
+   }
+  },
+  {
+   "segment": 3,
+   "sync": {
+    "periods": 213,
+    "seconds": 621.4,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 213,
+     "loop_late": 1,
+     "leader_loop_late": 1,
+     "slow_fsync": 0
+    }
+   },
+   "async": {
+    "periods": 207,
+    "seconds": 605.2,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 207,
+     "loop_late": 1,
+     "leader_loop_late": 1,
+     "slow_fsync": 0
+    }
+   }
+  },
+  {
+   "segment": 4,
+   "sync": {
+    "periods": 220,
+    "seconds": 668.0,
+    "elections": 701,
+    "periods_with_election": 153,
+    "with_election": {
+     "loop_late": 153,
+     "leader_loop_late": 153,
+     "slow_fsync": 112,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 67,
+     "loop_late": 53,
+     "leader_loop_late": 48,
+     "slow_fsync": 12
+    }
+   },
+   "async": {
+    "periods": 216,
+    "seconds": 655.7,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 216,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 133
+    }
+   }
+  },
+  {
+   "segment": 5,
+   "sync": {
+    "periods": 221,
+    "seconds": 668.6,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 221,
+     "loop_late": 4,
+     "leader_loop_late": 4,
+     "slow_fsync": 0
+    }
+   },
+   "async": {
+    "periods": 221,
+    "seconds": 668.6,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 221,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 1
+    }
+   }
+  },
+  {
+   "segment": 6,
+   "sync": {
+    "periods": 227,
+    "seconds": 675.9,
+    "elections": 6,
+    "periods_with_election": 3,
+    "with_election": {
+     "loop_late": 3,
+     "leader_loop_late": 3,
+     "slow_fsync": 1,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 224,
+     "loop_late": 20,
+     "leader_loop_late": 18,
+     "slow_fsync": 0
+    }
+   },
+   "async": {
+    "periods": 227,
+    "seconds": 676.0,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 227,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 1
+    }
+   }
+  },
+  {
+   "segment": 7,
+   "sync": {
+    "periods": 217,
+    "seconds": 634.6,
+    "elections": 6,
+    "periods_with_election": 3,
+    "with_election": {
+     "loop_late": 3,
+     "leader_loop_late": 3,
+     "slow_fsync": 1,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 214,
+     "loop_late": 25,
+     "leader_loop_late": 22,
+     "slow_fsync": 0
+    }
+   },
+   "async": {
+    "periods": 215,
+    "seconds": 629.0,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 215,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 1
+    }
+   }
+  },
+  {
+   "segment": 8,
+   "sync": {
+    "periods": 228,
+    "seconds": 643.6,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 228,
+     "loop_late": 7,
+     "leader_loop_late": 7,
+     "slow_fsync": 0
+    }
+   },
+   "async": {
+    "periods": 222,
+    "seconds": 626.7,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 222,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0
+    }
+   }
+  },
+  {
+   "segment": 9,
+   "sync": {
+    "periods": 211,
+    "seconds": 627.8,
+    "elections": 2,
+    "periods_with_election": 1,
+    "with_election": {
+     "loop_late": 1,
+     "leader_loop_late": 1,
+     "slow_fsync": 1,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 210,
+     "loop_late": 1,
+     "leader_loop_late": 1,
+     "slow_fsync": 0
+    }
+   },
+   "async": {
+    "periods": 207,
+    "seconds": 617.7,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 207,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0
+    }
+   }
+  }
+ ]
+}

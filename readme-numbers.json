@@ -1364,6 +1364,192 @@
    "number": "0",
    "file": "bench/results/zoneloss-kind-48079425233.json",
    "path": "final_infos.1.commit_index"
+  },
+  {
+   "context": "3 more runs of 1,000 kills",
+   "number": "3",
+   "file": "bench/results/soaks-kills1000-48072445941.json",
+   "path": "runs"
+  },
+  {
+   "context": "3 more runs of 1,000 kills",
+   "number": "1,000",
+   "file": "bench/results/soaks-kills1000-48072445941.json",
+   "path": "kills_per_run.0"
+  },
+  {
+   "context": "put all 3,000 failovers under 100 ms",
+   "number": "3,000",
+   "file": "bench/results/soaks-kills1000-48072445941.json",
+   "path": "under_100ms_total"
+  },
+  {
+   "context": "medians 64.9 to 67.4 ms",
+   "number": "64.9",
+   "file": "bench/results/soaks-kills1000-48072445941.json",
+   "path": "failover_median_ms_per_run.2"
+  },
+  {
+   "context": "medians 64.9 to 67.4 ms",
+   "number": "67.4",
+   "file": "bench/results/soaks-kills1000-48072445941.json",
+   "path": "failover_median_ms_per_run.1"
+  },
+  {
+   "context": "maxima 95.9 to 97.5 ms",
+   "number": "95.9",
+   "file": "bench/results/soaks-kills1000-48072445941.json",
+   "path": "failover_max_ms_per_run.1"
+  },
+  {
+   "context": "maxima 95.9 to 97.5 ms",
+   "number": "97.5",
+   "file": "bench/results/soaks-kills1000-48072445941.json",
+   "path": "failover_max_ms_per_run.0"
+  },
+  {
+   "context": "more than 6 of the 3,000 would exceed 100 ms",
+   "number": "3,000",
+   "file": "bench/results/soaks-kills1000-48072445941.json",
+   "path": "kills_traced"
+  },
+  {
+   "context": "had 5 such kills, its 5 slowest",
+   "number": "5",
+   "file": "bench/results/soaks-kills1000-47753044131.json",
+   "path": "by_late_ticks.6_or_more.kills"
+  },
+  {
+   "context": "10 runners, each with 0.4 h of faults each way",
+   "number": "10",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "runners"
+  },
+  {
+   "context": "10 runners, each with 0.4 h of faults each way",
+   "number": "0.4",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "hours_per_half"
+  },
+  {
+   "context": "758 elections that no fault caused",
+   "number": "758",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "sync.quiet_elections"
+  },
+  {
+   "context": "on 5 of the 10 runners, and 2 down windows in 14,430",
+   "number": "5",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "sync.runners_with_a_quiet_election"
+  },
+  {
+   "context": "on 5 of the 10 runners, and 2 down windows in 14,430",
+   "number": "10",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "runners"
+  },
+  {
+   "context": "on 5 of the 10 runners, and 2 down windows in 14,430",
+   "number": "2",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "sync.windows_down"
+  },
+  {
+   "context": "on 5 of the 10 runners, and 2 down windows in 14,430",
+   "number": "14,430",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "sync.windows"
+  },
+  {
+   "context": "0 such elections and 0 down windows in 14,441",
+   "number": "0",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "async.quiet_elections"
+  },
+  {
+   "context": "0 such elections and 0 down windows in 14,441",
+   "number": "0",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "async.windows_down"
+  },
+  {
+   "context": "0 such elections and 0 down windows in 14,441",
+   "number": "14,441",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "async.windows"
+  },
+  {
+   "context": "One runner had 701 of the 758",
+   "number": "701",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "by_runner.4.sync.quiet_elections"
+  },
+  {
+   "context": "One runner had 701 of the 758",
+   "number": "758",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "sync.quiet_elections"
+  },
+  {
+   "context": "for 622 fsyncs in that half and for 683 in its other half",
+   "number": "622",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "by_runner.4.sync.fsync_probe.over_50ms"
+  },
+  {
+   "context": "for 622 fsyncs in that half and for 683 in its other half",
+   "number": "683",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "by_runner.4.async.fsync_probe.over_50ms"
+  },
+  {
+   "context": "0 acknowledged orders lost and 0 accepted twice in the 20 halves",
+   "number": "0",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "lost_acknowledged_total"
+  },
+  {
+   "context": "0 acknowledged orders lost and 0 accepted twice in the 20 halves",
+   "number": "0",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "duplicate_accepts_total"
+  },
+  {
+   "context": "0 acknowledged orders lost and 0 accepted twice in the 20 halves",
+   "number": "20",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "halves"
+  },
+  {
+   "context": "acknowledged at most 1.24% apart",
+   "number": "1.24",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "acknowledged_largest_difference_pct"
+  },
+  {
+   "context": "14,441 windows with none down bound availability above 99.979%",
+   "number": "14,441",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "async.windows"
+  },
+  {
+   "context": "Its availability was 0.999809, short of four nines",
+   "number": "0.999809",
+   "file": "bench/results/soaks-chaos48-47665219474.json",
+   "path": "availability.availability"
+  },
+  {
+   "context": "An A/B on 10 runners reproduced such elections",
+   "number": "10",
+   "file": "bench/results/soaks-chaos-ab-48079182533.json",
+   "path": "runners"
+  },
+  {
+   "context": "A later set of 3,000 kills with fsync on",
+   "number": "3,000",
+   "file": "bench/results/soaks-kills1000-48072445941.json",
+   "path": "kills_traced"
   }
  ],
  "literal": [
@@ -1881,6 +2067,41 @@
    "context": "deleted the leader 5.6 to 5.9 s",
    "number": "5.9",
    "reason": "derived from bench/results/zoneloss-kind-48079425233.json, not one field: each cycle's t_delete minus the previous cycle's t_uncordon plus ready_after_uncordon_s gives 5.75, 5.84, 5.64 and 5.87 s"
+  },
+  {
+   "context": "put all 3,000 failovers under 100 ms",
+   "number": "100",
+   "reason": "the failover target in ms, a threshold"
+  },
+  {
+   "context": "more than 6 of the 3,000 would exceed 100 ms",
+   "number": "6",
+   "reason": "the count guessed in bench/predictions/2026-12-08-fsync-off-loop.md (prediction 3), quoted, not a result"
+  },
+  {
+   "context": "more than 6 of the 3,000 would exceed 100 ms",
+   "number": "100",
+   "reason": "the failover target in ms, a threshold"
+  },
+  {
+   "context": "loop fell 6 ticks behind in any of these kills",
+   "number": "6",
+   "reason": "the late-loop bound in ticks (the by_late_ticks group 6_or_more), a threshold"
+  },
+  {
+   "context": "Its disk probe took over 50 ms",
+   "number": "50",
+   "reason": "the probe's slow-fsync bound in ms (fsync_probe.over_50ms), a threshold"
+  },
+  {
+   "context": "14,441 windows with none down bound availability above 99.979%",
+   "number": "99.979",
+   "reason": "derived: the rule of three puts the 95% bound on the down rate at 3 in 14,441 (async.windows of soaks-chaos-ab-48079182533.json), and 100 x (1 - 3/14441) = 99.9792"
+  },
+  {
+   "context": "had none over 100 ms and also no long stall",
+   "number": "100",
+   "reason": "the failover target in ms, a threshold"
   }
  ],
  "site_literal": [

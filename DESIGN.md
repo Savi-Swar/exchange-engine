@@ -641,7 +641,8 @@ replica, so feeds can be read from followers.
   fsync of appended entries to a second thread: a follower acknowledges only
   what its disk holds (and names what it has merely written, so the leader
   keeps sending), a leader counts itself toward a commit only up to its own
-  durable index, and heartbeats no longer wait for a disk. An entry is still
+  durable index, and heartbeats no longer wait for a disk (measured on
+  Actions runners with slow disks: README, soak table, `chaos-ab`). An entry is still
   committed only once a majority of disks hold it, the leader's among them or
   not. The term, the vote, a snapshot and a rewritten log are synced by the
   loop as before. Each of those is a temporary file renamed into place, and
