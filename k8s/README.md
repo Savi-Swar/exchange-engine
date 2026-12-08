@@ -36,7 +36,7 @@ kubectl rollout status statefulset/shard0 --timeout=180s
 kubectl get pods -l app=shard0 -o wide
 kubectl get nodes -L topology.kubernetes.io/zone
 # lose a zone: cordon and delete its replica; the other two keep a quorum and
-# the replacement pod waits (DoNotSchedule) until the zone is back.
+# the replacement pod waits (cordoned node; its volume lives there) until the zone is back.
 kubectl cordon zones-worker && kubectl delete pod -l app=shard0 --field-selector spec.nodeName=zones-worker
 kubectl uncordon zones-worker
 kind delete cluster --name zones
@@ -44,4 +44,15 @@ kind delete cluster --name zones
 
 kind puts every "zone" on this Mac, so this checks placement and zone-loss
 handling, not cross-zone latency. The manifests are schema-checked with
-`kubeconform -strict`; the live kind run above is still to be recorded.
+`kubeconform -strict`. The live run is recorded on kind on one 4-vCPU GitHub
+Actions runner, not GKE (`.github/workflows/kind.yml`, label `kind`; run
+48079425233): one replica per zone; 5 zone losses of the leader's zone with a
+client submitting (`exchange_sdk.zoneloss`): the survivors elected a leader in
+5 of 5, the replacement stayed Pending in 5 of 5 (cordoned node, and the
+replica's local-path volume is pinned to it) and was Ready a median 1.6 s after
+the uncordon; the client's longest stretch without a success was 61 to 90 ms in
+three cycles, 1.9 s and 8.1 s in two, with 1 failed call of 13,352. The replica
+replaced last had not caught up (commit index 0) when the run ended. Pod kill
+on the 3-shard cluster: 30 kills, median 2.74 s, max 7.11 s (target 5 s missed
+once). Numbers in `bench/results/podkill-kind-48079425233.json` and
+`bench/results/zoneloss-kind-48079425233.json`.
