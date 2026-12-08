@@ -263,11 +263,22 @@ def test_an_unanswered_case_is_an_incident_a_diagnostic_run_may_measure(capsys):
     capsys.readouterr()
 
 
-def test_the_week_lists_every_day_run_over_the_load_limit():
+def test_the_week_lists_every_day_run_over_the_cpu_limit():
     a, b, old = job(0, 10, [row(1, 1)]), job(1, 10, [row(1, 1)]), job(2, 10, [row(1, 1)])
-    a["load_over_limit_days"], b["load_over_limit_days"] = [0], []
+    a["cpu_over_limit_days"], b["cpu_over_limit_days"] = [0], []
     w = merge([b, old, a], target=1)
-    assert w["load_over_limit_days"] == [0] and w["incident_free"]  # data, not an incident
-    assert [j["load_over_limit_days"] for j in w["jobs"]] == [[0], [], None]
-    b["load_over_limit_days"] = [1]
-    assert merge([a, b], target=1)["load_over_limit_days"] == [0, 1]
+    assert w["cpu_over_limit_days"] == [0] and w["incident_free"]  # data, not an incident
+    assert [j["cpu_over_limit_days"] for j in w["jobs"]] == [[0], [], None]
+    b["cpu_over_limit_days"] = [1]
+    assert merge([a, b], target=1)["cpu_over_limit_days"] == [0, 1]
+
+
+def test_days_recorded_under_the_load_gate_keep_their_own_list():
+    # Before 2026-12-08 a job flagged days by 1-min load median; the week keeps that
+    # list apart, and does not count those days as over the CPU limit.
+    a, old = job(0, 10, [row(1, 1)]), job(1, 10, [row(1, 1)])
+    a["cpu_over_limit_days"], old["load_over_limit_days"] = [0], [1]
+    w = merge([a, old], target=1)
+    assert w["load_over_limit_days"] == [1] and w["cpu_over_limit_days"] == [0]
+    assert [j["load_over_limit_days"] for j in w["jobs"]] == [None, [1]]
+    assert [j["cpu_over_limit_days"] for j in w["jobs"]] == [[0], None]

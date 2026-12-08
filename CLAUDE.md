@@ -134,9 +134,14 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
    Change a bot rule in `bots.py`/`botproc.py` and `bot_core.h`/`fix_bot.h` together.
    compete-week records each day's CPU per process (`days[].cpu`: every venue
    process over the day, each host, single bots by kind, and the hot spot) and its
-   1-min load sampled each monitor pass (`days[].load_1m`: median, p90, max, cores;
-   `over_limit` when the median passes `LOAD_LIMIT_X` = 2 x the CPU count, data
-   and not an incident; `load_over_limit_days` lists them, in the week too).
+   busy cores from /proc/stat each monitor pass (`days[].cpu_busy`: median, p90,
+   max, cores; `over_limit` when the median passes `CPU_BUSY_LIMIT_SHARE` = 0.9 x
+   the CPU count, data and not an incident; `cpu_over_limit_days` lists them, in
+   the week too). It marks a saturated runner; threads can queue below it (fan-out
+   run 48158018505: RTT p99 4x at 2.0 of 4 cores busy). The 1-min load
+   (`days[].load_1m`) is data only since 2026-12-08: it is not a CPU measure (19 to
+   27 with 2.0 of 4 cores busy in that run). Days recorded before that keep
+   `load_over_limit_days` (2 x the CPU count).
 8. `src/server/replica.h` (`RaftHost`) runs `raft::Node` inside the server when
    `--replicas` is given: one loop thread owns the node, one sender thread per
    peer (unary `Raft.Step`, AppendEntries coalesced), append-only `raft.log` +

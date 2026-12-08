@@ -114,6 +114,7 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
                         "load_avg_1m_before",
                         "load_avg_1m_after",
                         "load_over_limit_days",
+                        "cpu_over_limit_days",
                         "week_wall_s",
                         "runner",
                     )
@@ -133,8 +134,13 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
         },
         "adversarial": dict(adversarial),
         "incidents": incidents,
-        # days run with a median 1-min load above the stated multiple of the CPU count
-        # (days[].load_1m); a day recorded before 2026-12-08 has no load block
+        # days run with median busy cores above the stated share of the CPU count
+        # (days[].cpu_busy); a day recorded before the CPU gate has no cpu_busy block
+        "cpu_over_limit_days": sorted(
+            {d for j in jobs for d in j.get("cpu_over_limit_days") or []}
+        ),
+        # days a job recorded before 2026-12-08 flagged by 1-min load median (2 x the
+        # CPU count); kept apart because that load did not measure CPU
         "load_over_limit_days": sorted(
             {d for j in jobs for d in j.get("load_over_limit_days") or []}
         ),

@@ -269,30 +269,110 @@ def cpu_summary(
     }
 
 
-# A day whose median 1-min load passes this multiple of the CPU count ran with as many
-# threads waiting as running, or more: its latencies are the runner's queue, not the
-# venue's. Recorded as data (days[].load_1m.over_limit), not as an incident.
-LOAD_LIMIT_X = 2.0
+# A day is over the limit when the machine's median busy cores pass this share of its
+# CPU count: the runner was saturated, and its latencies measure the runner, not the
+# venue. Recorded as data (days[].cpu_busy.over_limit), not as an incident. A day under
+# it is not shown to be free of queueing: in fan-out run 48158018505 order RTT p99 grew
+# fourfold with 2.0 of 4 cores busy, so threads wait well below this share, and the
+# 1-min load (days[].load_1m, data only) stays the record of that. It replaced a gate
+# on the 1-min load median (2 x the CPU count) on 2026-12-08, because the load does not
+# measure CPU: the fan-out run read 19 to 27 with 2.0 of 4 cores busy machine-wide, and
+# compete day 48157683130 read a median of 10.36 while the processes it launched summed
+# to 1.24 cores (bench/predictions/2026-12-08-compete-fanout-load.md).
+CPU_BUSY_LIMIT_SHARE = 0.9
 
 
-def load_summary(samples: list[float], cores: int, limit_x: float = LOAD_LIMIT_X) -> dict:
-    """The 1-min load sampled through a day: median, p90 and max beside the CPU count,
-    and whether the median passed `limit_x` x cores. The median, because the 1-min
-    average lags and the first minute carries every participant's start-up."""
+def proc_stat_jiffies(text: str) -> tuple[int, int] | None:
+    """(busy, total) jiffies from /proc/stat's aggregate `cpu` line, or None without one.
+    Idle and iowait are free (a CPU waiting on I/O can run something else); steal is
+    busy (a stolen CPU is not ours to use). Guest time is already inside user and nice,
+    so only the first 8 fields count."""
+    for line in text.splitlines():
+        if line.startswith("cpu "):
+            v = [int(x) for x in line.split()[1:9]]
+            total = sum(v)
+            return total - v[3] - (v[4] if len(v) > 4 else 0), total
+    return None
+
+
+def proc_stat_text() -> str | None:
+    try:
+        return Path("/proc/stat").read_text()
+    except OSError:  # not Linux
+        return None
+
+
+def busy_cores(
+    prev: tuple[int, int] | None, cur: tuple[int, int] | None, cores: int
+) -> float | None:
+    """Busy cores between two /proc/stat reads, or None with no interval to measure."""
+    if prev is None or cur is None or cur[1] <= prev[1]:
+        return None
+    return round((cur[0] - prev[0]) / (cur[1] - prev[1]) * cores, 2)
+
+
+class CpuSampler:
+    """Busy cores over each interval between two /proc/stat reads (one read per
+    monitor pass). A read that fails ends the interval; the next one starts anew."""
+
+    def __init__(self, cores: int, read=proc_stat_text) -> None:
+        self.cores = cores
+        self.read = read
+        self.prev: tuple[int, int] | None = None
+        self.samples: list[float] = []
+
+    def observe(self, text: str | None) -> float | None:
+        cur = proc_stat_jiffies(text) if text else None
+        b = busy_cores(self.prev, cur, self.cores)
+        if b is not None:
+            self.samples.append(b)
+        self.prev = cur
+        return b
+
+    def poll(self) -> float | None:
+        return self.observe(self.read())
+
+
+def _quantiles(samples: list[float]) -> tuple[list[float], dict]:
     xs = sorted(samples)
     pick = (lambda q: xs[min(len(xs) - 1, int(q * len(xs)))]) if xs else (lambda q: None)
-    limit = limit_x * cores
-    return {
-        "cores": cores,
+    return xs, {
         "samples": len(xs),
         "median": pick(0.5),
         "p90": pick(0.9),
         "max": xs[-1] if xs else None,
-        "limit_x": limit_x,
+    }
+
+
+def cpu_busy_summary(
+    samples: list[float], cores: int, limit_share: float = CPU_BUSY_LIMIT_SHARE
+) -> dict:
+    """Busy cores sampled through a day (one /proc/stat interval per monitor pass):
+    median, p90 and max beside the CPU count, and whether the median passed
+    `limit_share` x cores. The median, because the first minute carries every
+    participant's start-up."""
+    xs, q = _quantiles(samples)
+    limit = round(limit_share * cores, 2)
+    return {
+        "cores": cores,
+        "source": "/proc/stat" if xs else None,
+        **q,
+        "limit_share": limit_share,
         "limit": limit,
-        "over_limit": bool(xs) and pick(0.5) > limit,
+        "over_limit": bool(xs) and q["median"] > limit,
         "share_over_limit": round(sum(x > limit for x in xs) / len(xs), 3) if xs else None,
     }
+
+
+def cpu_over_limit_days(days: list[dict]) -> list[int]:
+    """The days whose busy-CPU median passed the limit (days[].cpu_busy.over_limit)."""
+    return [d["day"] for d in days if d["cpu_busy"]["over_limit"]]
+
+
+def load_summary(samples: list[float], cores: int) -> dict:
+    """The 1-min load sampled through a day: median, p90 and max beside the CPU count.
+    Data only: the day's limit is on busy CPU (cpu_busy_summary)."""
+    return {"cores": cores, **_quantiles(samples)[1]}
 
 
 def reconcile(
@@ -723,6 +803,7 @@ def run(a) -> dict:
         mem_min, rss_max = 100, 0.0
         mon = {"info_misses": 0, "info_max_ms": 0.0, "load_1m_max": 0.0, "longest_silence_s": 0.0}
         load_samples: list[float] = []  # 1-min load, once per monitor pass (about 1 s)
+        busy_sampler = CpuSampler(cores)  # busy cores over each monitor pass (Linux)
         last_ok = [time.monotonic()]
 
         def venue_messages(mon: dict = mon, last_ok: list = last_ok) -> int | None:
@@ -761,6 +842,7 @@ def run(a) -> dict:
                 rss_max, rss_mb(list({pr.pid for _, _, pr in procs if pr.poll() is None}))
             )
             load_samples.append(round(os.getloadavg()[0], 2))
+            busy_sampler.poll()  # the first pass only primes: each sample is one pass
             mon["load_1m_max"] = max(mon["load_1m_max"], load_samples[-1])
             if not dumped["t60"] and time.monotonic() - t0 >= 60:
                 dumped["t60"] = True
@@ -855,6 +937,7 @@ def run(a) -> dict:
                 "processes": launches,
                 "cpu": cpu_summary(venue_cpu0, venue_cpu1, host_cpu, single_cpu, wall),
                 "load_1m": load_summary(load_samples, cores),
+                "cpu_busy": cpu_busy_summary(busy_sampler.samples, cores),
             }
         )
         print(
@@ -936,9 +1019,10 @@ def run(a) -> dict:
         "machine_after": machine_after,
         "load_avg_1m_before": load_before,
         "load_avg_1m_after": load_after,
-        # Days whose median 1-min load passed LOAD_LIMIT_X x cores (days[].load_1m): data,
-        # not an incident; their latencies and unanswered cases were measured queued.
-        "load_over_limit_days": [d["day"] for d in days if d["load_1m"]["over_limit"]],
+        # Days whose median busy cores passed CPU_BUSY_LIMIT_SHARE x cores
+        # (days[].cpu_busy): data, not an incident; their latencies and unanswered cases
+        # were measured on a saturated runner.
+        "cpu_over_limit_days": cpu_over_limit_days(days),
         "config": day_config(a, think, per_day),
         "sizing": sizing,
         "population": {k: sum(1 for p in pop if p["kind"] == k) for k in MIX},
