@@ -128,7 +128,9 @@ class FakeServer {
   std::deque<Message> received_;
 };
 
-std::uint64_t req_id(const Message& m) { return std::get<rkv::Request>(m).id; }
+std::uint64_t req_id(const Message& m) {
+  return std::get<rkv::Request>(m).id;
+}
 Action reply(const Message& m, rkv::ResponseBody b) {
   return Action{{rkv::Response{req_id(m), std::move(b)}}, false};
 }
@@ -145,14 +147,17 @@ std::string dead_addr() {
   return "127.0.0.1:" + std::to_string(ntohs(a.sin_port));
 }
 
-rkv::ClientOptions opts(std::deque<std::string> addrs, std::deque<std::chrono::milliseconds>* backoffs = nullptr) {
+rkv::ClientOptions opts(std::deque<std::string> addrs,
+                        std::deque<std::chrono::milliseconds>* backoffs = nullptr) {
   rkv::ClientOptions o;
   o.addrs = std::move(addrs);
   if (backoffs) o.on_backoff = [backoffs](std::chrono::milliseconds d) { backoffs->push_back(d); };
   return o;
 }
 
-auto in(std::chrono::milliseconds d) { return rkv::Clock::now() + d; }
+auto in(std::chrono::milliseconds d) {
+  return rkv::Clock::now() + d;
+}
 const Bytes kKey{'k'}, kVal{'v'};
 
 // The kit's `retry` case in miniature: the reply to a put is lost (the
@@ -183,9 +188,8 @@ TEST(RkvClient, RetryKeepsTheSessionSeq) {
 
 TEST(RkvClient, TimeoutRetriesWithTheSameSeq) {
   std::atomic<int> n{0};
-  FakeServer s([&](const Message& m) {
-    return n++ < 2 ? reply(m, rkv::Timeout{}) : reply(m, rkv::Ok{});
-  });
+  FakeServer s(
+      [&](const Message& m) { return n++ < 2 ? reply(m, rkv::Timeout{}) : reply(m, rkv::Ok{}); });
   std::deque<std::chrono::milliseconds> backoffs;
   rkv::Client c(opts({s.addr()}, &backoffs));
   ASSERT_TRUE(c.del(kKey, in(2s)).ok());
@@ -273,7 +277,8 @@ TEST(RkvClient, BackoffDoublesFrom10msTo200ms) {
   EXPECT_EQ(r.error().kind, rkv::ErrorKind::Unavailable);
   ASSERT_GE(backoffs.size(), 8u);
   const std::deque<std::chrono::milliseconds> head(backoffs.begin(), backoffs.begin() + 7);
-  EXPECT_EQ(head, (std::deque<std::chrono::milliseconds>{10ms, 20ms, 40ms, 80ms, 160ms, 200ms, 200ms}));
+  EXPECT_EQ(head,
+            (std::deque<std::chrono::milliseconds>{10ms, 20ms, 40ms, 80ms, 160ms, 200ms, 200ms}));
   for (auto d : backoffs) EXPECT_LE(d, 200ms);
   EXPECT_GE(took, 1500ms);
   EXPECT_LT(took, 1700ms);
@@ -308,6 +313,74 @@ TEST(RkvClient, DeadlineClipsASilentServer) {
   EXPECT_LT(took, 450ms);
 }
 
+// rpc_timeout bounds one attempt: a replica that accepts and never answers
+// costs 100 ms, and the call goes on to the next replica well before the
+// caller's 2 s deadline.
+TEST(RkvClient, RpcTimeoutBoundsOneAttempt) {
+  FakeServer silent([&](const Message&) { return Action{}; });
+  FakeServer ok([&](const Message& m) { return reply(m, rkv::Ok{}); });
+  auto o = opts({silent.addr(), ok.addr()});
+  o.rpc_timeout = 100ms;
+  rkv::Client c(std::move(o));
+  const auto t0 = rkv::Clock::now();
+  ASSERT_TRUE(c.put(kKey, kVal, t0 + 2s).ok());
+  const auto took = rkv::Clock::now() - t0;
+  EXPECT_GE(took, 100ms);
+  EXPECT_LT(took, 1s) << "the attempt waited for the deadline, not rpc_timeout";
+  EXPECT_EQ(silent.requests().size(), 1u);
+  EXPECT_EQ(ok.requests().size(), 1u);
+}
+
+// A Timeout reply moves the retry to the next replica, as the pinned doc
+// (storage-engine 410babf) says. storage-engine PR 64 changes the doc to
+// "ask the same replica again"; this test changes with the re-pin to it.
+TEST(RkvClient, TimeoutReplyMovesToTheNextReplica) {
+  FakeServer first([&](const Message& m) { return reply(m, rkv::Timeout{}); });
+  FakeServer second([&](const Message& m) { return reply(m, rkv::Ok{}); });
+  rkv::Client c(opts({first.addr(), second.addr()}));
+  ASSERT_TRUE(c.put(kKey, kVal, in(2s)).ok());
+  EXPECT_EQ(first.requests().size(), 1u) << "the retry went back to the replica that timed out";
+  ASSERT_EQ(second.requests().size(), 1u);
+  EXPECT_EQ(second.requests()[0].session, first.requests()[0].session) << "same seq";
+}
+
+// A backoff longer than the time left is cut to the time left.
+TEST(RkvClient, BackoffIsClippedToTheDeadline) {
+  std::deque<std::chrono::milliseconds> backoffs;
+  auto o = opts({dead_addr()}, &backoffs);
+  o.backoff_initial = 200ms;
+  o.backoff_max = 200ms;
+  rkv::Client c(std::move(o));
+  const auto t0 = rkv::Clock::now();
+  auto r = c.get(kKey, t0 + 50ms);
+  const auto took = rkv::Clock::now() - t0;
+  ASSERT_FALSE(r.ok());
+  EXPECT_EQ(r.error().kind, rkv::ErrorKind::Unavailable);
+  ASSERT_FALSE(backoffs.empty());
+  for (const auto d : backoffs) EXPECT_LE(d, 50ms);
+  EXPECT_LT(took, 120ms) << "slept a 200 ms backoff past a 50 ms deadline";
+}
+
+// A frame that is not a response (a Hello, or a request) where a response is
+// due: the connection is dropped at once and the call moves on, instead of
+// waiting out the attempt for a response that will not come.
+TEST(RkvClient, ANonResponseFrameDropsTheConnection) {
+  const rkv::Message wrong[] = {rkv::Message{rkv::Hello{0}},
+                                rkv::Message{rkv::Request{1, rkv::Get{kKey}, std::nullopt}}};
+  for (const auto& w : wrong) {
+    FakeServer odd([&](const Message&) { return Action{{w}, false}; });
+    FakeServer ok([&](const Message& m) { return reply(m, rkv::Ok{}); });
+    auto o = opts({odd.addr(), ok.addr()});
+    o.rpc_timeout = 1500ms;
+    rkv::Client c(std::move(o));
+    const auto t0 = rkv::Clock::now();
+    ASSERT_TRUE(c.put(kKey, kVal, t0 + 3s).ok());
+    EXPECT_LT(rkv::Clock::now() - t0, 500ms) << "waited out the attempt after frame " << w.index();
+    EXPECT_EQ(odd.requests().size(), 1u);
+    EXPECT_EQ(ok.requests().size(), 1u);
+  }
+}
+
 TEST(RkvClient, ErrorIsNotRetried) {
   FakeServer s([&](const Message& m) { return reply(m, rkv::Error{"key contains 00 00"}); });
   rkv::Client c(opts({s.addr()}));
@@ -323,9 +396,8 @@ TEST(RkvClient, ErrorIsNotRetried) {
 TEST(RkvClient, WrongShardAndFrozenAreSurfacedNotRetried) {
   const rkv::WrongShard ws{3, Bytes{'m'}, Bytes{}, {"127.0.0.1:1", "127.0.0.1:2"}};
   std::atomic<int> n{0};
-  FakeServer s([&](const Message& m) {
-    return n++ == 0 ? reply(m, ws) : reply(m, rkv::Frozen{7});
-  });
+  FakeServer s(
+      [&](const Message& m) { return n++ == 0 ? reply(m, ws) : reply(m, rkv::Frozen{7}); });
   rkv::Client c(opts({s.addr()}));
   auto a = c.get(kKey, in(2s));
   ASSERT_FALSE(a.ok());
@@ -358,9 +430,13 @@ TEST(RkvClient, OversizedRequestFailsAtOnceAndSendsNothing) {
   std::this_thread::sleep_for(50ms);  // anything sent would have reached the fake by now
   EXPECT_EQ(s.connections(), 0);
   EXPECT_TRUE(s.received().empty());
-  // A request that fits still goes through on the same client.
+  EXPECT_EQ(c.last_seq(), 0u) << "a write never sent takes no seq";
+  // A request that fits still goes through on the same client, as seq 1.
   EXPECT_TRUE(c.put(kKey, Bytes(10, 'v'), t0 + 2s).ok());
-  EXPECT_EQ(s.requests().size(), 1u);
+  ASSERT_EQ(s.requests().size(), 1u);
+  ASSERT_TRUE(s.requests()[0].session.has_value());
+  EXPECT_EQ(s.requests()[0].session->seq, 1u);
+  EXPECT_EQ(c.last_seq(), 1u);
   // And every kind is checked, not only puts.
   auto g = c.get(Bytes(100, 'k'), rkv::Clock::now() + 2s);
   ASSERT_FALSE(g.ok());
@@ -399,6 +475,34 @@ TEST(RkvClient, HintPingPongBacksOff) {
   EXPECT_EQ(r.error().kind, rkv::ErrorKind::Unavailable);
   EXPECT_GE(backoffs.size(), 3u);
   EXPECT_LT(a.requests().size() + b.requests().size(), 60u) << "not a hot loop";
+}
+
+// A node that names a new address in every hint (here the same server spelled
+// with ever more leading zeros: 127.0.0.01, 127.0.0.001, ...) must not hold the
+// client in a connect loop: it backs off after as many hints as it has
+// configured addresses, and remembers at most kMaxHinted hinted ones.
+TEST(RkvClient, EndlessNewHintsBackOffAndAreNotAllKept) {
+  std::atomic<int> zeros{0};
+  std::string port;
+  FakeServer s([&](const Message& m) {
+    const int z = ++zeros;
+    return reply(m, rkv::NotLeader{"127.0.0." + std::string(static_cast<std::size_t>(z), '0') +
+                                   "1:" + port});
+  });
+  port = s.addr().substr(s.addr().rfind(':') + 1);
+  std::deque<std::chrono::milliseconds> backoffs;
+  auto o = opts({s.addr()}, &backoffs);
+  o.backoff_max = o.backoff_initial;  // a steady 10 ms, so the run counts many rounds
+  rkv::Client c(std::move(o));
+  auto r = c.get(kKey, in(400ms));
+  ASSERT_FALSE(r.ok());
+  EXPECT_EQ(r.error().kind, rkv::ErrorKind::Unavailable);
+  const std::size_t n = s.requests().size();
+  ASSERT_GE(n, 2 * rkv::Client::kMaxHinted) << "the hinted addresses must reach the server";
+  // One configured address: a backoff after every second hint at most.
+  EXPECT_LE(n, 2 * (backoffs.size() + 1)) << n << " requests, " << backoffs.size() << " backoffs";
+  EXPECT_LE(c.known_addrs().size(), 1 + rkv::Client::kMaxHinted);
+  EXPECT_EQ(c.known_addrs().front(), s.addr()) << "the configured address is never forgotten";
 }
 
 TEST(RkvClient, HelloChecksTheClusterId) {

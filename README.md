@@ -483,13 +483,42 @@ gRPC fan-out misses the roadmap target (1,000 subscribers at p99 under 2 ms) by
 far. On one 4-vCPU GitHub Actions runner holding the shard, the order sender and
 every subscriber (`uv run mdfanout`, `.github/workflows/fanout.yml`), with
 1,000 orders/s offered for 20 s, 3 repeats on the same runner:
-100 subscribers each received all 30,000 updates, at p99 12.3 to 12.9 s across repeats.
+100 subscribers each received all 30,000 updates, at p99 12.3 to 12.9 s across repeats
+(a percentile is reported as the lower edge of its histogram bucket, and these two
+values are adjacent buckets, so the spread across repeats is one bucket).
 With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats
 as too slow, and p99 was 56 to 129 s. Latency counts from each order's intended send
-time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so most of it is
-backlog, not fan-out alone. The runner was saturated: in every repeat
+time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so those
+latencies are the sender's backlog: at 100 subscribers the largest, 13.41 s, is how late
+the sender finished. With an order round trip of 1.64 ms at p50 one synchronous sender
+tops out near 610 orders/s; it reached 599 to 609 orders/s at 100 subscribers and 136 to
+269 orders/s at 1,000, never the rate offered. The figure the backlog does not touch, the
+spread between the first and the last subscriber to receive the same update, already
+misses the target at 100 subscribers: p99 2.9 to 3.0 ms. The runner was saturated: over
+the last 20 s of each drive, in every repeat
 at 1,000 subscribers 3.99 of 4 cores were busy (server 3.2, the subscriber process 0.7).
+Both result files here took CPU over that tail window, not the whole drive; mdfanout now
+averages over the drive itself, from start and end stamps md_fanout writes.
 Result: `bench/results/mdfanout-gha-48081522418-20261208T142911Z.json`.
+
+Before and after one change on one runner, base and change alternating, 3 repeats each,
+at 10 orders/s, 100 orders/s, 300 orders/s
+and 1,000 orders/s. The change is `MdLog`
+(`src/exchange/md_log.h`): the engine appends each message's updates once to a shared
+log instead of once per subscriber, and a stream that wakes late writes everything it
+missed as one batch. No offered rate meets the target at 1,000 subscribers with either
+server. At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 19.9 to 21.0 ms
+before and 14.2 to 14.7 ms after: one update written to 1,000 streams on this runner
+already takes longer than the target. Where the runner is overloaded the change keeps every
+update flowing. At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s, with updates
+still undelivered 1 s after the last order in two of the three repeats, to 2.3 to 3.1 s with every update delivered;
+at 1,000 orders/s it fell from 43 to 133 s with 2,362 streams dropped to 14.5 to 15.0 s
+with none dropped. At 100 subscribers the change meets the target at 100 and 300 orders/s
+(p99 1.8 to 1.9 and 1.7 to 1.8 ms) and the base only at 300 orders/s, one histogram bucket
+under it, and neither meets it at 10 orders/s (p99 2.4 to 2.9 ms). With 1 subscriber both
+meet it at every rate (p99 at most 0.62 ms) and the sender keeps the offered 1,000 orders/s,
+so its backlog in the rows above comes from the fan-out load on the shared runner.
+Result: `bench/results/mdfanout-gha-48103898727-20261208T161833Z.json`.
 
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
@@ -739,6 +768,14 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   fields the book's own order record already holds. Folding them into the book
   is the next memory change; it touches the hot path, so it needs its own
   benchmark. See `bench/results/soak24-memory-attribution-20261207.md`.
+- The market-data fan-out keeps one log for every gRPC subscriber (`MdLog`), so
+  a subscriber's drop window (`--md-queue-max` entries) counts every symbol's
+  updates: a slow subscriber of one quiet symbol is dropped by traffic on symbols
+  it did not ask for, and its stream wakes on every append. Before the change
+  only a subscriber of every symbol behaved that way. Every message with updates
+  also copies them into the log and wakes the stream threads under the engine
+  lock, even with no subscriber; that cost is not measured on its own (the rows
+  with one subscriber above are the nearest evidence).
 - Duplicate protection covers retries that arrive within the retry window (6 s,
   sized for 2,000 New/s per symbol). A New re-sent later than that, or after a
   flood beyond the declared rate, can be accepted as a new order.

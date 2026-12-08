@@ -42,6 +42,7 @@
 #include "exchange.grpc.pb.h"
 #include "exchange/engine.h"
 #include "exchange/market_data.h"
+#include "exchange/md_log.h"
 #include "exchange/md_udp.h"
 #include "exchange/risk.h"
 #include "exchange/shard_meta.h"
@@ -61,7 +62,10 @@ struct Args {
   std::string book = "fast";
   bool echo = false;  // reference mode: no matching, just echo the tag
   std::string md_udp;  // host:port (unicast or multicast group) for the UDP feed
-  size_t md_queue_max = 4096;  // batches buffered per gRPC subscriber before drop
+  // Market data: entries (one per message, any symbol) the shared MdLog keeps, so
+  // how far a gRPC stream may fall behind before it is dropped. Executions: batches
+  // queued per SubscribeExecutions subscriber before drop.
+  size_t md_queue_max = 4096;
   // Pre-trade risk limits applied to every account (0 = off). Rejects carry
   // RejectReason 8..11 and are in the event log, so `replay` needs the same
   // flags to reproduce a risk-enabled shard's log.
@@ -308,15 +312,6 @@ class Logs {
 
 // One gRPC market-data subscriber: a bounded queue of batches fed by the
 // matching thread and drained by the stream's handler thread.
-struct MdSubscriber {
-  std::mutex mu;
-  std::condition_variable cv;
-  std::deque<std::vector<MdUpdate>> queue;
-  std::vector<bool> wants;  // per symbol
-  bool dropped = false;
-  bool closed = false;
-};
-
 struct ExecSubscriber {
   std::mutex mu;
   std::condition_variable cv;
@@ -341,7 +336,7 @@ template <class Eng>
 class Service final : public xv1::Exchange::Service {
  public:
   Service(const Args& a)
-      : args_(a), engine_(a.symbols, a.risk, a.book_cfg), logs_(a.log_dir, a.keep_history), md_(a.symbols), own_(a.symbols) {
+      : args_(a), engine_(a.symbols, a.risk, a.book_cfg), logs_(a.log_dir, a.keep_history), md_(a.symbols), md_log_(a.md_queue_max), own_(a.symbols) {
     // A replica may restore a snapshot before its first entry; it opens its logs then.
     if (!a.replicated()) logs_.open_at(0, 0);
     if (!a.md_udp.empty()) {
@@ -449,15 +444,7 @@ class Service final : public xv1::Exchange::Service {
     logs_.open_at(messages, events);
     // Streams that were following the old state would see it jump: end them
     // with the dropped flag so clients resubscribe (and get a fresh snapshot).
-    {
-      std::lock_guard<std::mutex> lk(subs_mu_);
-      for (auto& sub : subs_) {
-        std::lock_guard<std::mutex> l2(sub->mu);
-        sub->dropped = true;
-        sub->queue.clear();
-        sub->cv.notify_one();
-      }
-    }
+    md_log_.reset();
     {
       std::lock_guard<std::mutex> lk(exec_subs_mu_);
       for (auto& sub : exec_subs_) {
@@ -504,55 +491,53 @@ class Service final : public xv1::Exchange::Service {
     return grpc::Status::OK;
   }
 
+  // One thread per stream (sync API) reading the shared MdLog from its own cursor:
+  // the engine appends each message's updates once, and a stream that wakes late
+  // writes everything it missed as one batch. Falling more than --md-queue-max
+  // entries behind, counting every symbol's entries and not only the requested
+  // ones (or a state restore), ends the stream with the dropped flag.
   grpc::Status SubscribeMarketData(grpc::ServerContext* ctx, const xv1::MarketDataRequest* req,
                                    grpc::ServerWriter<xv1::MarketDataBatch>* writer) override {
-    auto sub = std::make_shared<MdSubscriber>();
-    sub->wants.assign(args_.symbols, req->symbols_size() == 0);
+    std::vector<bool> wants(args_.symbols, req->symbols_size() == 0);
     for (uint32_t s : req->symbols())
-      if (s < args_.symbols) sub->wants[s] = true;
+      if (s < args_.symbols) wants[s] = true;
     size_t depth = req->depth() ? req->depth() : 10;
-    // Snapshot under the engine lock, then register so no update is missed.
+    // Snapshot and cursor under the engine lock, so no update is missed or repeated.
     xv1::MarketDataBatch snap;
+    MdLog::Cursor cur;
     {
       std::lock_guard<std::mutex> g(mu_);
       std::vector<MdUpdate> v;
       for (SymbolId s = 0; s < args_.symbols; ++s)
-        if (sub->wants[s]) md_.snapshot(s, depth, v);
+        if (wants[s]) md_.snapshot(s, depth, v);
       for (const MdUpdate& u : v) md_to_proto(u, snap.add_updates());
-      std::lock_guard<std::mutex> g2(subs_mu_);
-      subs_.push_back(sub);
+      cur = md_log_.tail_cursor();
     }
     bool ok = writer->Write(snap);
+    constexpr auto kHeartbeat = std::chrono::milliseconds(200);
+    auto last_write = std::chrono::steady_clock::now();
+    std::vector<MdLog::Entry> pending;
+    xv1::MarketDataBatch out;
     while (ok && !ctx->IsCancelled()) {
-      std::vector<MdUpdate> batch;
-      bool dropped;
-      {
-        std::unique_lock<std::mutex> lk(sub->mu);
-        sub->cv.wait_for(lk, std::chrono::milliseconds(200),
-                         [&] { return !sub->queue.empty() || sub->dropped; });
-        dropped = sub->dropped;
-        if (!sub->queue.empty()) {
-          batch = std::move(sub->queue.front());
-          sub->queue.pop_front();
-        }
+      pending.clear();
+      const MdLog::Read r = md_log_.read(cur, pending, kHeartbeat);
+      if (r == MdLog::Read::Overrun) {
+        out.Clear();
+        out.set_flags(1);
+        writer->Write(out);
+        break;
       }
-      if (batch.empty() && !dropped) {
-        xv1::MarketDataBatch hb;
-        auto* u = hb.add_updates();
-        u->set_type(static_cast<uint32_t>(MdType::Heartbeat));
-        ok = writer->Write(hb);
-        continue;
+      out.Clear();
+      for (const MdLog::Entry& e : pending)
+        if (e.symbol < wants.size() && wants[e.symbol])
+          for (const MdUpdate& u : *e.updates) md_to_proto(u, out.add_updates());
+      const auto now = std::chrono::steady_clock::now();
+      if (out.updates_size() == 0) {
+        if (now - last_write < kHeartbeat) continue;
+        out.add_updates()->set_type(static_cast<uint32_t>(MdType::Heartbeat));
       }
-      xv1::MarketDataBatch out;
-      for (const MdUpdate& u : batch) md_to_proto(u, out.add_updates());
-      if (dropped) out.set_flags(1);
       ok = writer->Write(out);
-      if (dropped) break;
-    }
-    {
-      std::lock_guard<std::mutex> g(subs_mu_);
-      sub->closed = true;
-      std::erase(subs_, sub);
+      last_write = now;
     }
     return grpc::Status::OK;
   }
@@ -671,22 +656,11 @@ class Service final : public xv1::Exchange::Service {
     if (m.symbol < args_.symbols) route_executions(m);
   }
 
-  // Called under mu_: UDP send (ordered by the engine mutex) and gRPC fan-out.
+  // Called under mu_: UDP send (ordered by the engine mutex) and one append to the
+  // gRPC fan-out log, whatever the number of subscribers.
   void publish_md(SymbolId sym) {
     if (udp_) udp_->publish(md_upd_);
-    std::lock_guard<std::mutex> g(subs_mu_);
-    for (auto& sub : subs_) {
-      if (sym >= sub->wants.size() || !sub->wants[sym]) continue;
-      std::lock_guard<std::mutex> lk(sub->mu);
-      if (sub->dropped) continue;
-      if (sub->queue.size() >= args_.md_queue_max) {
-        sub->dropped = true;
-        sub->queue.clear();
-      } else {
-        sub->queue.push_back(md_upd_);
-      }
-      sub->cv.notify_one();
-    }
+    md_log_.append(sym, md_upd_);
   }
 
   // Called under mu_. Tracks order ownership from the message/event stream and
@@ -786,8 +760,7 @@ class Service final : public xv1::Exchange::Service {
   MarketDataBuilder md_;
   std::vector<MdUpdate> md_upd_;
   std::unique_ptr<UdpPublisher> udp_;
-  std::mutex subs_mu_;
-  std::vector<std::shared_ptr<MdSubscriber>> subs_;
+  MdLog md_log_;
   std::vector<std::unordered_map<OrderId, Own>> own_;
   std::vector<std::tuple<AccountId, AccountId, bool, bool>> exec_owners_;
   std::mutex exec_subs_mu_;
