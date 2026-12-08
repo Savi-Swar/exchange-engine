@@ -75,6 +75,13 @@ constexpr int kPeerInitialReconnectBackoffMs = 50;
 constexpr int kPeerMaxReconnectBackoffMs = 200;
 constexpr int kPeerMinConnectTimeoutMs = 1000;
 constexpr int kPeerMinTimeBetweenResolutionsMs = 1000;
+// A lookup that fails (the name does not resolve while the pod is Pending) puts
+// the resolver in a backoff of 1 s growing by 1.6, fixed at compile time in
+// gRPC 1.51 (no channel argument). With the bounds above a leader failed 6
+// lookups during a 20 s hold and its next lookup came 2.8 to 8 s after the pod
+// was Ready. replica.h resets a failing peer channel's backoff at most this often
+// (grpc::experimental::ChannelResetConnectionBackoff, in 1.51 and 1.85).
+constexpr int kPeerBackoffResetMs = 1000;
 
 inline grpc::ChannelArguments peer_channel_args() {
   grpc::ChannelArguments ca;

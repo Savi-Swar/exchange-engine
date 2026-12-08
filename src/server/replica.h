@@ -89,13 +89,14 @@ class RaftHost {
     load_persistent();
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i) {
       if (i == cfg_.id) {
+        channels_.push_back(nullptr);
         stubs_.push_back(nullptr);
         continue;
       }
       grpc::ChannelArguments ca = net::peer_channel_args();  // channel_args.h: why each value
       ca.SetMaxSendMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
-      stubs_.push_back(xv1::Raft::NewStub(
-          grpc::CreateCustomChannel(cfg_.replicas[i], grpc::InsecureChannelCredentials(), ca)));
+      channels_.push_back(grpc::CreateCustomChannel(cfg_.replicas[i], grpc::InsecureChannelCredentials(), ca));
+      stubs_.push_back(xv1::Raft::NewStub(channels_.back()));
     }
     for (size_t i = 0; i < cfg_.replicas.size(); ++i) peer_queues_.push_back(std::make_unique<PeerQueue>());
     last_image_sent_.resize(cfg_.replicas.size());
@@ -336,6 +337,7 @@ class RaftHost {
   }
 
   void sender(uint32_t peer) {
+    auto last_reset = std::chrono::steady_clock::now();  // channel_args.h: kPeerBackoffResetMs
     auto& pq = *peer_queues_[peer];
     while (running_) {
       std::deque<raft::Message> raw;
@@ -391,7 +393,14 @@ class RaftHost {
         ctx.set_wait_for_ready(false);
         xv1::RaftAck ack;
         grpc::Status st = stubs_[peer]->Step(&ctx, pm, &ack);
-        if (!st.ok()) ++send_failures_;
+        if (!st.ok()) {
+          ++send_failures_;
+          auto now = std::chrono::steady_clock::now();
+          if (now - last_reset >= std::chrono::milliseconds(net::kPeerBackoffResetMs)) {
+            grpc::experimental::ChannelResetConnectionBackoff(channels_[peer].get());
+            last_reset = now;
+          }
+        }
       }
     }
   }
@@ -540,6 +549,7 @@ class RaftHost {
   TakeSnapshot take_;
   Restore restore_;
   std::unique_ptr<raft::Node> node_;
+  std::vector<std::shared_ptr<grpc::Channel>> channels_;
   std::vector<std::unique_ptr<xv1::Raft::Stub>> stubs_;
   std::vector<std::unique_ptr<PeerQueue>> peer_queues_;
   std::thread loop_;
