@@ -8,16 +8,26 @@
 //   - optional Hello with the expected cluster id on every new connection; a node
 //     of another cluster is dropped like a dead one and reported as WrongCluster
 //     if nothing else answered;
-//   - NotLeader with a hint: move to the hint (added to the list if new) at once;
+//   - NotLeader with a hint: move to the hint at once. A hint not in the
+//     configured list is remembered, at most kMaxHinted of them (the oldest is
+//     forgotten first). After more hints in a row than the configured list
+//     holds, the client backs off as for any miss, so nodes that keep naming
+//     new addresses cannot hold it in a connect loop;
 //     NotLeader with no hint, a connection error, or Timeout: the next replica,
 //     after a backoff that starts at 10 ms and doubles up to 200 ms (per call);
 //   - stops at the caller's deadline; every socket wait and every backoff is
-//     clipped to it, so a call returns within a few ms of it;
+//     clipped to it, so a call returns within a few ms of it. Name resolution
+//     (getaddrinfo) is not: a host name that resolves slowly can overrun the
+//     deadline. Numeric addresses (127.0.0.1:7000) never wait on it;
 //   - every Put and Delete carries the session trailer (a random 64-bit session
 //     id per client, seq 1, 2, 3, ... per write); a retry keeps the seq;
 //   - Error is returned as Rejected at once, never retried;
 //   - a request whose frame would be longer than the protocol allows (256 MiB,
-//     `max_frame`) is refused before anything is sent, as TooLarge.
+//     `max_frame`) is refused before anything is sent, as TooLarge, and takes
+//     no seq;
+//   - a reply frame is read into a buffer of the size its 4-byte header claims
+//     (up to 256 MiB) before its bytes arrive, as storage's reference transport
+//     does: a peer can make the client allocate that much.
 //
 // What it does not do: sharded routing. WrongShard and Frozen are decoded and
 // returned as their own error kinds (with the decoded body), not followed; a
@@ -27,6 +37,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -41,7 +52,7 @@ namespace rkv {
 using Clock = std::chrono::steady_clock;
 
 struct ClientOptions {
-  std::deque<std::string> addrs;  // host:port of each replica (IPv4 or a resolvable name)
+  std::deque<std::string> addrs;  // host:port of each replica (numeric, or a name: see above)
   std::uint64_t cluster = 0;      // nonzero: open each connection with a Hello carrying it
   std::chrono::milliseconds rpc_timeout{2000};      // one attempt: connect, send, reply
   std::chrono::milliseconds connect_timeout{300};   // TCP connect alone
@@ -106,6 +117,11 @@ class Client {
   std::uint64_t session_id() const { return session_id_; }
   std::uint64_t last_seq() const { return seq_; }
   const std::string& current_addr() const { return opts_.addrs[cur_]; }
+  // The configured addresses followed by the remembered hinted ones.
+  const std::deque<std::string>& known_addrs() const { return opts_.addrs; }
+
+  // Most hinted addresses remembered beyond the configured list.
+  static constexpr std::size_t kMaxHinted = 8;
 
  private:
   enum class Attempt { Reply, ConnError, Foreign };
@@ -117,6 +133,7 @@ class Client {
   void pause(std::chrono::milliseconds& backoff, Clock::time_point deadline);
 
   ClientOptions opts_;
+  std::size_t configured_ = 0;  // opts_.addrs[0, configured_) came from the caller
   std::size_t cur_ = 0;
   int fd_ = -1;
   std::uint64_t next_id_ = 1;

@@ -358,9 +358,13 @@ TEST(RkvClient, OversizedRequestFailsAtOnceAndSendsNothing) {
   std::this_thread::sleep_for(50ms);  // anything sent would have reached the fake by now
   EXPECT_EQ(s.connections(), 0);
   EXPECT_TRUE(s.received().empty());
-  // A request that fits still goes through on the same client.
+  EXPECT_EQ(c.last_seq(), 0u) << "a write never sent takes no seq";
+  // A request that fits still goes through on the same client, as seq 1.
   EXPECT_TRUE(c.put(kKey, Bytes(10, 'v'), t0 + 2s).ok());
-  EXPECT_EQ(s.requests().size(), 1u);
+  ASSERT_EQ(s.requests().size(), 1u);
+  ASSERT_TRUE(s.requests()[0].session.has_value());
+  EXPECT_EQ(s.requests()[0].session->seq, 1u);
+  EXPECT_EQ(c.last_seq(), 1u);
   // And every kind is checked, not only puts.
   auto g = c.get(Bytes(100, 'k'), rkv::Clock::now() + 2s);
   ASSERT_FALSE(g.ok());
@@ -399,6 +403,33 @@ TEST(RkvClient, HintPingPongBacksOff) {
   EXPECT_EQ(r.error().kind, rkv::ErrorKind::Unavailable);
   EXPECT_GE(backoffs.size(), 3u);
   EXPECT_LT(a.requests().size() + b.requests().size(), 60u) << "not a hot loop";
+}
+
+// A node that names a new address in every hint (here the same server spelled
+// with ever more leading zeros: 127.0.0.01, 127.0.0.001, ...) must not hold the
+// client in a connect loop: it backs off after as many hints as it has
+// configured addresses, and remembers at most kMaxHinted hinted ones.
+TEST(RkvClient, EndlessNewHintsBackOffAndAreNotAllKept) {
+  std::atomic<int> zeros{0};
+  std::string port;
+  FakeServer s([&](const Message& m) {
+    const int z = ++zeros;
+    return reply(m, rkv::NotLeader{"127.0.0." + std::string(static_cast<std::size_t>(z), '0') + "1:" + port});
+  });
+  port = s.addr().substr(s.addr().rfind(':') + 1);
+  std::deque<std::chrono::milliseconds> backoffs;
+  auto o = opts({s.addr()}, &backoffs);
+  o.backoff_max = o.backoff_initial;  // a steady 10 ms, so the run counts many rounds
+  rkv::Client c(std::move(o));
+  auto r = c.get(kKey, in(400ms));
+  ASSERT_FALSE(r.ok());
+  EXPECT_EQ(r.error().kind, rkv::ErrorKind::Unavailable);
+  const std::size_t n = s.requests().size();
+  ASSERT_GE(n, 2 * rkv::Client::kMaxHinted) << "the hinted addresses must reach the server";
+  // One configured address: a backoff after every second hint at most.
+  EXPECT_LE(n, 2 * (backoffs.size() + 1)) << n << " requests, " << backoffs.size() << " backoffs";
+  EXPECT_LE(c.known_addrs().size(), 1 + rkv::Client::kMaxHinted);
+  EXPECT_EQ(c.known_addrs().front(), s.addr()) << "the configured address is never forgotten";
 }
 
 TEST(RkvClient, HelloChecksTheClusterId) {

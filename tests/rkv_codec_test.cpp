@@ -4,7 +4,10 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <atomic>
+#include <cstdlib>
 #include <fstream>
+#include <new>
 #include <memory>
 #include <random>
 #include <set>
@@ -13,6 +16,21 @@
 
 #include "rkv/codec.h"
 #include "rkv/json.h"
+
+// Largest single allocation made on this thread while g_track is set (the Kvs
+// reserve test). Every other allocation in the binary passes straight through.
+namespace {
+thread_local bool g_track = false;
+thread_local std::size_t g_largest = 0;
+}  // namespace
+
+void* operator new(std::size_t n) {
+  if (g_track && n > g_largest) g_largest = n;
+  if (void* p = std::malloc(n != 0 ? n : 1)) return p;
+  throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 namespace {
 
@@ -312,6 +330,36 @@ TEST(RkvCodec, SessionOnlyWhenSet) {
   auto b = rkv::encode(q);
   ASSERT_TRUE(a && b);
   EXPECT_EQ(b.value->size(), a.value->size() + 2);
+}
+
+// A Kvs count the payload can hold (two bytes a pair) reserves at most
+// kMaxReserve pairs: 4 MiB of input claiming 2M pairs, whose first key is cut
+// short, must not reserve 2M * sizeof(pair) (about 100 MB) before failing.
+TEST(RkvCodec, KvsCountReservesAtMostTheCap) {
+  constexpr std::uint64_t n = std::uint64_t{1} << 21;
+  Bytes p;
+  rkv::put_varint(p, 7);  // id
+  p.push_back(3);         // Kvs
+  rkv::put_varint(p, n);
+  rkv::put_varint(p, 3 * n);  // the first key claims more than is left
+  p.resize(p.size() + 2 * n - 4, 0);
+  ASSERT_LE(n, (p.size() - 6) / 2) << "the count passes the payload check";
+  g_largest = 0;
+  g_track = true;
+  auto r = rkv::decode_response(p);
+  g_track = false;
+  ASSERT_FALSE(r);
+  EXPECT_NE(r.error.find("kvs"), std::string::npos) << r.error;
+  EXPECT_LE(g_largest, rkv::kMaxReserve * sizeof(std::pair<Bytes, Bytes>));
+  // A count within the cap still decodes in full.
+  Bytes q;
+  rkv::put_varint(q, 7);
+  q.push_back(3);
+  rkv::put_varint(q, 3000);
+  q.resize(q.size() + 6000, 0);
+  auto ok = rkv::decode_response(q);
+  ASSERT_TRUE(ok) << ok.error;
+  EXPECT_EQ(std::get<rkv::Kvs>(ok.value->body).kvs.size(), 3000u);
 }
 
 TEST(RkvJson, ParsesWhatTheDriverAndVectorsUse) {
