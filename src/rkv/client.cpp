@@ -20,12 +20,18 @@ namespace rkv {
 
 const char* error_kind_name(ErrorKind k) {
   switch (k) {
-    case ErrorKind::Rejected: return "rejected";
-    case ErrorKind::Unavailable: return "unavailable";
-    case ErrorKind::WrongCluster: return "wrong_cluster";
-    case ErrorKind::WrongShard: return "wrong_shard";
-    case ErrorKind::Frozen: return "frozen";
-    case ErrorKind::TooLarge: return "too_large";
+    case ErrorKind::Rejected:
+      return "rejected";
+    case ErrorKind::Unavailable:
+      return "unavailable";
+    case ErrorKind::WrongCluster:
+      return "wrong_cluster";
+    case ErrorKind::WrongShard:
+      return "wrong_shard";
+    case ErrorKind::Frozen:
+      return "frozen";
+    case ErrorKind::TooLarge:
+      return "too_large";
   }
   return "unknown";
 }
@@ -132,7 +138,8 @@ bool write_all(int fd, ByteSpan b, Clock::time_point until, std::string& why) {
   return true;
 }
 
-bool read_exact(int fd, std::uint8_t* out, std::size_t n, Clock::time_point until, std::string& why) {
+bool read_exact(int fd, std::uint8_t* out, std::size_t n, Clock::time_point until,
+                std::string& why) {
   std::size_t off = 0;
   while (off < n) {
     const ssize_t r = ::recv(fd, out + off, n - off, 0);
@@ -156,6 +163,8 @@ bool read_exact(int fd, std::uint8_t* out, std::size_t n, Clock::time_point unti
 }
 
 // One frame off the socket, decoded. False (with `why`) on any I/O or format error.
+// The body buffer is sized from the header before the body arrives (up to
+// kMaxFrame), as in storage's reference transport: a known limit.
 bool read_message(int fd, Clock::time_point until, Message& out, std::string& why) {
   std::uint8_t hdr[4];
   if (!read_exact(fd, hdr, 4, until, why)) return false;
@@ -196,9 +205,12 @@ std::uint64_t random_session() {
 Client::Client(ClientOptions opts) : opts_(std::move(opts)) {
   if (opts_.addrs.empty()) throw std::invalid_argument("rkv::Client needs at least one address");
   session_id_ = opts_.session_id != 0 ? opts_.session_id : random_session();
+  configured_ = opts_.addrs.size();
 }
 
-Client::~Client() { close_conn(); }
+Client::~Client() {
+  close_conn();
+}
 
 void Client::close_conn() {
   if (fd_ >= 0) ::close(fd_);
@@ -216,6 +228,9 @@ void Client::switch_to(const std::string& addr) {
   if (it != opts_.addrs.end()) {
     cur_ = static_cast<std::size_t>(it - opts_.addrs.begin());
   } else {
+    if (opts_.addrs.size() - configured_ >= kMaxHinted) {
+      opts_.addrs.erase(opts_.addrs.begin() + static_cast<std::ptrdiff_t>(configured_));
+    }
     opts_.addrs.push_back(addr);
     cur_ = opts_.addrs.size() - 1;
   }
@@ -293,19 +308,21 @@ Client::Attempt Client::attempt(const Request& req, Clock::time_point deadline, 
 Outcome<ResponseBody> Client::call(RequestKind kind, Clock::time_point deadline) {
   using O = Outcome<ResponseBody>;
   std::optional<Session> session;
-  if (std::holds_alternative<Put>(kind) || std::holds_alternative<Delete>(kind)) {
-    ++seq_;  // one number per write, kept by every retry below
-    if (opts_.session_trailer) session = Session{session_id_, seq_};
-  }
+  const bool write = std::holds_alternative<Put>(kind) || std::holds_alternative<Delete>(kind);
+  // One seq per write, kept by every retry below; taken only once the request
+  // is known to fit.
+  if (write && opts_.session_trailer) session = Session{session_id_, seq_ + 1};
   // A frame over the limit would fail every attempt: refuse it before sending.
   // The id is counted at its widest, so no later attempt can cross the limit.
   if (const std::size_t len = request_frame_len(Request{~std::uint64_t{0}, kind, session});
       len > opts_.max_frame) {
     return O{ClientError{ErrorKind::TooLarge,
-                         "request frame of " + std::to_string(len) + " bytes exceeds the limit of " +
-                             std::to_string(opts_.max_frame) + " bytes",
+                         "request frame of " + std::to_string(len) +
+                             " bytes exceeds the limit of " + std::to_string(opts_.max_frame) +
+                             " bytes",
                          {}}};
   }
+  if (write) ++seq_;
   auto backoff = opts_.backoff_initial;
   std::size_t hops = 0;
   std::string last = "no attempt before the deadline";
@@ -328,9 +345,11 @@ Outcome<ResponseBody> Client::call(RequestKind kind, Clock::time_point deadline)
       if (!nl->hint.empty()) {
         last = "redirected to " + nl->hint;
         switch_to(nl->hint);
-        // Hints alone could bounce between stale nodes: after one round of
-        // them without an answer, back off like any other miss.
-        if (++hops > opts_.addrs.size()) {
+        // Hints alone could bounce between stale nodes, or name new ones
+        // forever: after more hints than the configured list holds, back off
+        // like any other miss. Counted against the configured list, which
+        // hints never grow.
+        if (++hops > configured_) {
           hops = 0;
           pause(backoff, deadline);
         }
