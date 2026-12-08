@@ -110,3 +110,49 @@ TEST(MdLog, ManyBlockedReadersEachReceiveEveryEntryInOrder) {
     }
   }
 }
+
+// One append must wake every reader blocked on the log, not one of them: each
+// stream thread waits in read() with the heartbeat as its timeout, and a reader
+// left asleep would deliver the update only when that timeout expires. The other
+// tests read with 0 ms or 50 ms timeouts, which hide a lost wake-up; here every
+// reader waits up to 2 s and must return within 500 ms of the append.
+//
+// The readers announce themselves just before read() and the append comes 100 ms
+// after the last one did. A reader that is slow to reach its wait cannot fail this
+// test: it finds the entry already there and returns at once. It can only make the
+// test weaker (a notify_one would then have fewer sleepers to miss), which is why
+// there are four readers rather than two.
+TEST(MdLog, OneAppendWakesEveryBlockedReader) {
+  constexpr int kReaders = 4;
+  constexpr auto kWait = 2000ms;
+  constexpr auto kBound = 500ms;
+  MdLog log(16);
+  const MdLog::Cursor start = log.tail_cursor();
+  std::atomic<int> ready{0};
+  std::vector<MdLog::Read> res(kReaders, MdLog::Read::Timeout);
+  std::vector<std::chrono::steady_clock::time_point> done(kReaders);
+  std::vector<std::vector<uint64_t>> seen(kReaders);
+  std::vector<std::thread> ts;
+  for (int r = 0; r < kReaders; ++r) {
+    ts.emplace_back([&, r] {
+      const auto i = static_cast<size_t>(r);
+      MdLog::Cursor c = start;
+      std::vector<MdLog::Entry> got;
+      ++ready;
+      res[i] = log.read(c, got, kWait);
+      done[i] = std::chrono::steady_clock::now();
+      seen[i] = seqs(got);
+    });
+  }
+  while (ready.load() < kReaders) std::this_thread::yield();
+  std::this_thread::sleep_for(100ms);  // let the last reader reach its wait
+  const auto appended = std::chrono::steady_clock::now();
+  log.append(0, upd(7));
+  for (auto& t : ts) t.join();
+  for (size_t i = 0; i < static_cast<size_t>(kReaders); ++i) {
+    EXPECT_EQ(res[i], MdLog::Read::Ok) << "reader " << i;
+    EXPECT_EQ(seen[i], (std::vector<uint64_t>{7})) << "reader " << i;
+    const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(done[i] - appended);
+    EXPECT_LT(took, kBound) << "reader " << i << " woke " << took.count() << " ms after the append";
+  }
+}
