@@ -94,11 +94,13 @@ struct Args {
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
-               "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] [--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
-               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--id-history N (1..2^30)]\n"
+               "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] "
+               "[--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
+               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--md-queue-max N] "
+               "[--id-history N (1..2^30)]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
-               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] [--raft-fsync | --raft-fsync-async] "
-               "[--snapshot-every N] [--keep-history]]\n");
+               "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
+               "[--raft-fsync | --raft-fsync-async] [--snapshot-every N] [--keep-history]]\n");
   std::exit(2);
 }
 
@@ -134,6 +136,8 @@ Args parse(int argc, char** argv) {
       a.risk.max_open_orders = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--md-udp")
       a.md_udp = next();
+    else if (s == "--md-queue-max")
+      a.md_queue_max = static_cast<size_t>(std::strtoull(next().c_str(), nullptr, 10));
     else if (s == "--replicas") {
       std::string t = next();
       size_t pos = 0;
@@ -168,8 +172,8 @@ Args parse(int argc, char** argv) {
   if (a.retry_window_ms == 0 || a.retry_window_ms > 86'400'000 || a.peak_new_rate == 0 ||
       a.peak_new_rate > 1'000'000'000)
     usage();
-  if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.book_cfg.id_history == 0 ||
-      a.book_cfg.id_history > exchange::IdHistory::kMaxN)
+  if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.md_queue_max == 0 ||
+      a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN)
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
@@ -518,7 +522,21 @@ class Service final : public xv1::Exchange::Service {
     auto last_write = std::chrono::steady_clock::now();
     std::vector<MdLog::Entry> pending;
     xv1::MarketDataBatch out;
+    // Test hook: while the file EXCHANGE_TEST_MD_STALL_FILE names exists, every stream
+    // waits before its next read of the log, so a test can make streams fall behind
+    // and catch up (one coalesced batch) or overrun (tools/tests/test_md_stream.py).
+    // Read once, at the first subscription; inert unless set. Never set it on a
+    // server with real subscribers: their streams stop while the file is there.
+    static const std::string test_stall_file = [] {
+      const char* v = std::getenv("EXCHANGE_TEST_MD_STALL_FILE");
+      return std::string(v ? v : "");
+    }();
     while (ok && !ctx->IsCancelled()) {
+      if (!test_stall_file.empty()) {
+        struct stat st{};
+        while (::stat(test_stall_file.c_str(), &st) == 0 && !ctx->IsCancelled())
+          std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      }
       pending.clear();
       const MdLog::Read r = md_log_.read(cur, pending, kHeartbeat);
       if (r == MdLog::Read::Overrun) {

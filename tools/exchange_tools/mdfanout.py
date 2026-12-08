@@ -7,8 +7,11 @@
         --server change=../build/src/server/exchange_server --repeat 3 --out ab.json
 
 For each repeat, offered rate, subscriber count and server variant (in that
-order, so base and change run back to back in every cell) it starts a fresh
-shard (1 shard, 4 symbols), runs `md_fanout` (src/server/md_fanout_main.cpp)
+order, so base and change run back to back in every cell; the variants run in
+the given order on even repeats and reversed on odd ones, base-change then
+change-base, so neither always runs second on a machine that has warmed up; each
+run records its `position` in its cell and the output the order per repeat) it
+starts a fresh shard (1 shard, 4 symbols), runs `md_fanout` (src/server/md_fanout_main.cpp)
 against it and keeps its JSON. The latency is from an order's intended send
 time to the moment each subscriber receives the update it caused, so it
 includes the order's own round trip, queueing in the server's fan-out and the
@@ -71,13 +74,17 @@ def parse_proc_stat(text: str) -> tuple[int, int]:
 
 
 def cpu_window(samples: list[dict], start: float, end: float, cores: int) -> dict | None:
-    """Mean and max cores over the samples whose interval ends in (start, end].
+    """Mean and max cores over the samples whose whole interval lies in [start, end].
 
-    `start`/`end` are on the samples' clock (`mono`, CLOCK_MONOTONIC seconds, the
-    clock md_fanout stamps its drive with). None when no sample falls inside, so
-    a wrong window shows up instead of quietly averaging something else.
+    A sample covers (`mono_start`, `mono`]: from the snapshot before it to its
+    own. One that began before `start` would mix in the time before the drive
+    (connecting subscribers, an idle machine), so it is left out, as is one that
+    ends after `end`; up to one sample period at each end of the window goes
+    uncounted. `start`/`end` are on the samples' clock (CLOCK_MONOTONIC seconds,
+    the clock md_fanout stamps its drive with). None when no sample falls inside,
+    so a wrong window shows up instead of quietly averaging something else.
     """
-    win = [s for s in samples if start < s["mono"] <= end]
+    win = [s for s in samples if start <= s["mono_start"] and s["mono"] <= end]
     if not win:
         return None
     out: dict = {"samples": len(win), "window_s": round(end - start, 3)}
@@ -140,7 +147,8 @@ class Sampler:
         """Take one snapshot: the text of /proc/<pid>/stat per process and of /proc/stat.
 
         From the second snapshot on, appends a sample of cores used since the
-        previous one, stamped `mono` = `now` (the end of its interval).
+        previous one, stamped `mono_start` (the previous snapshot) and `mono` =
+        `now`: the interval it covers.
         """
         cur = {k: parse_proc_pid_stat(v) if v else None for k, v in pid_stats.items()}
         mach = parse_proc_stat(proc_stat) if proc_stat else None
@@ -149,7 +157,7 @@ class Sampler:
         if self._prev is not None:
             pt, pcur, pmach = self._prev
             dt_s = now - pt
-            s: dict = {"t": round(now - self._t0, 2), "mono": now}
+            s: dict = {"t": round(now - self._t0, 2), "mono_start": pt, "mono": now}
             for k in cur:
                 if cur[k] and pcur.get(k):
                     s[f"{k}_cores"] = round((cur[k][0] - pcur[k][0]) / self._hz / dt_s, 3)
@@ -312,6 +320,15 @@ def markdown(d: dict) -> str:
     return "\n".join(lines)
 
 
+def variant_order(variants: list[tuple[str, str]], rep: int) -> list[tuple[str, str]]:
+    """The order the variants run in, within every cell of repeat `rep`.
+
+    As given on even repeats, reversed on odd ones (ABBA over two repeats), so
+    with two variants each runs first in half the repeats.
+    """
+    return list(variants) if rep % 2 == 0 else list(reversed(variants))
+
+
 def run_one(
     server: Path, fanout: Path, n: int, rate: int, a: argparse.Namespace
 ) -> tuple[dict | None, str]:
@@ -385,13 +402,13 @@ def main(argv: list[str] | None = None) -> int:
     for rep in range(a.repeat):
         for rate in rates:
             for n in counts:
-                for name, path in variants:
+                for pos, (name, path) in enumerate(variant_order(variants, rep)):
                     r, text = run_one(Path(path), fanout, n, rate, a)
                     print(f"[repeat {rep} {rate}/s n={n} {name}]\n{text}", end="", flush=True)
                     if r is None:
                         ok = False
                         continue
-                    r["variant"], r["repeat"] = name, rep
+                    r["variant"], r["repeat"], r["position"] = name, rep, pos
                     runs.append(r)
     with_load = getattr(os, "getloadavg", None)
     d = {
@@ -406,6 +423,8 @@ def main(argv: list[str] | None = None) -> int:
         "seconds": a.seconds,
         "repeats": a.repeat,
         "variants": [{"name": n, "server": p} for n, p in variants],
+        # variant names in the order they ran in every cell of each repeat
+        "variant_order": [[n for n, _ in variant_order(variants, k)] for k in range(a.repeat)],
         "runs": runs,
         "summary": summarize(runs),
     }

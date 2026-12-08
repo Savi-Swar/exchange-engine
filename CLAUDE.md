@@ -20,6 +20,9 @@ cd tools && uv sync && uv run ruff check . && uv run ruff format . && uv run pyt
 cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4 -s 1
 ./build/src/replay/replay bench/flow_1m.bin --latency --repeat 3
 cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m.bin --repeat 10 --invocations 11 --update-readme ../README.md   # median of 11 processes; each run records its P-core share
+# ring vs mutex handoff to one matching thread, in process, no gRPC (Actions runners only: offload)
+./build/src/tools/handoff_bench --input bench/flow_1m_8sym.bin --mode mutex|ring [--wait spin|yield] --producers 4 [--rate 100000] [--window 1] [--seconds 3] --json -
+cd tools && uv run gen-flow ../bench/flow_1m_8sym.bin -n 1000000 -k 8 -s 1 && uv run handoff-matrix --bin ../build/src/tools/handoff_bench --input ../bench/flow_1m_8sym.bin --repeat 5 --out /tmp/handoff.json
 # determinism gate exactly as CI runs it
 ./build/src/replay/replay fixtures/flow_20k.bin --out /tmp/e.bin >/dev/null && echo "$(cat fixtures/flow_20k.events.sha256)  /tmp/e.bin" | shasum -a 256 -c -
 # gRPC server + load generator (needs brew install grpc protobuf)
@@ -98,6 +101,8 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 1. `src/exchange/` is a header-only matching core: `OrderBook<Levels>` (price-time
    priority, intrusive FIFO per level, order pool + open-addressing `IdMap`),
    `Engine` (books by symbol, one sequence counter), `EventSink` (48-byte events).
+   `handoff.h` is the SPSC ring + `RingHandoff`/`MutexHandoff` measured by
+   `src/tools/handoff_bench.cpp` (bench only; the server still uses its mutex).
 2. Two level containers with one interface: `MapLevels` (std::map baseline) and
    `ArrayLevels` (dense array + two-level bitmap, the fast path). Tests run both.
 3. `src/auction/` is the second-price auction with reserve and budget pacing
@@ -220,6 +225,11 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 - Never push to main without `scripts/ci-local.sh` passing: macOS/Clang passing
   says nothing about GCC (`-Wsign-conversion` on `uint64_t` vs `unsigned long
   long`, `-Wformat-truncation`) or the Docker build context. Iterate on a branch.
+- gRPC market data streams share one `MdLog` (`src/exchange/md_log.h`); a stream
+  more than `--md-queue-max` entries behind (default 4,096, every symbol's entries
+  count) or following a restored state ends with flags = 1.
+  `EXCHANGE_TEST_MD_STALL_FILE` names a file whose presence holds every stream
+  before its next read (test only; `tools/tests/test_md_stream.py`).
 - md_ws_gateway's poll loop builds its pollfd array before accepting; only the
   connections that were polled are read that iteration (a freshly accepted
   connection has no pollfd yet). Websocket tests must use a second account for

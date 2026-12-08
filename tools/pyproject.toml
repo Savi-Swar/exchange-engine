@@ -26,6 +26,7 @@ auction-bench = "exchange_tools.auction_bench:main"
 scale = "exchange_tools.scale:main"
 soak = "exchange_tools.soak:main"
 mdfanout = "exchange_tools.mdfanout:main"
+handoff-matrix = "exchange_tools.handoff:main"
 
 [dependency-groups]
 dev = [

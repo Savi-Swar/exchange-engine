@@ -1305,3 +1305,53 @@ def test_with_fsync_off_the_loop_an_order_still_waits_for_two_disks(tmp_path):
         c.committed_logs_agree()
     finally:
         c.stop()
+
+
+def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_path):
+    """A follower that installs the leader's image replaces the state its market-data
+    streams were following (restore() resets the shared MdLog): each stream ends with
+    the dropped flag instead of jumping to the new state, so its client resubscribes
+    and gets a fresh snapshot. The follower is stopped (SIGSTOP, its stream stays
+    connected) while the leader compacts past it, so it can only catch up by image."""
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40"])
+    for i in range(3):
+        c.start(i)
+    call = None
+    try:
+        follower = (c.leader() + 1) % 3
+        for k in range(1, 41):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        batches: list[tuple[int, int]] = []  # (flags, updates)
+        ended = threading.Event()
+        call = c.stubs[follower].SubscribeMarketData(pb.MarketDataRequest())
+
+        def read() -> None:
+            try:
+                for b in call:
+                    batches.append((b.flags, len(b.updates)))
+            except grpc.RpcError:
+                pass
+            finally:
+                ended.set()
+
+        threading.Thread(target=read, daemon=True).start()
+        end = time.time() + 5
+        while not batches and time.time() < end:
+            time.sleep(0.01)
+        assert batches, "no snapshot from the follower"
+        c.procs[follower].send_signal(signal.SIGSTOP)
+        try:
+            for k in range(41, 161):
+                submit_following_leader(c, k)
+        finally:
+            c.procs[follower].send_signal(signal.SIGCONT)
+        c.wait_converged(timeout=15)
+        assert c.info(follower).snapshots_installed >= 1, c.diagnose()
+        assert ended.wait(5.0), f"the stream outlived the restore: {batches[-5:]}"
+        assert batches[-1] == (1, 0), batches[-5:]
+        assert all(f == 0 for f, _ in batches[:-1])
+    finally:
+        if call is not None:
+            call.cancel()
+        c.stop()
