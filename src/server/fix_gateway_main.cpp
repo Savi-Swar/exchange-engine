@@ -91,6 +91,10 @@ struct Args {
   // A session whose unread replies exceed this is disconnected (a client that sends
   // and never reads would otherwise grow the gateway's memory without bound).
   size_t max_out_bytes = 16u << 20;
+  // A message whose BodyLength passes this ends its session at the header, before
+  // the body is read (fix::SessionConfig::max_body_bytes). Without it a peer could
+  // declare any length and the session would buffer it, 8 KB per pass.
+  size_t max_msg_bytes = 64 * 1024;
   // Deadline on each Submit to a shard. A Submit that runs out of it may still have
   // been applied (a slow shard, or a replicated entry committed after the deadline).
   int64_t submit_deadline_ms = 2000;
@@ -103,8 +107,9 @@ struct Args {
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: fix_gateway --port P --targets h:p[,h:p...] --symbols N [--comp-id ID] "
-               "[--gateway-id G] [--max-msg-rate PER_S (0 = off)] [--msg-burst N] [--max-cancel-rate PER_S (0 = off)] "
-               "[--cancel-burst N] [--max-out-bytes B] [--submit-deadline-ms MS] [--pass-budget-ms MS (0 = off)]\n");
+               "[--gateway-id G] [--max-msg-rate PER_S (0 = off)] [--msg-burst N] "
+               "[--max-cancel-rate PER_S (0 = off)] [--cancel-burst N] [--max-out-bytes B] "
+               "[--max-msg-bytes B] [--submit-deadline-ms MS] [--pass-budget-ms MS (0 = off)]\n");
   std::exit(2);
 }
 
@@ -160,14 +165,17 @@ Args parse_args(int argc, char** argv) {
       a.pass_budget_ms = static_cast<int64_t>(limit_arg("--pass-budget-ms", next()));
     else if (s == "--max-out-bytes")
       a.max_out_bytes = static_cast<size_t>(limit_arg("--max-out-bytes", next()));
+    else if (s == "--max-msg-bytes")
+      a.max_msg_bytes = static_cast<size_t>(limit_arg("--max-msg-bytes", next()));
     else
       usage();
   }
   if (a.targets.empty() || a.symbols == 0 || a.gateway_id > 0xFF) usage();
-  if (a.msg_burst < 1 || a.cancel_burst < 1 || a.max_out_bytes == 0 || a.submit_deadline_ms < 1) {
+  if (a.msg_burst < 1 || a.cancel_burst < 1 || a.max_out_bytes == 0 || a.max_msg_bytes == 0 ||
+      a.submit_deadline_ms < 1) {
     std::fprintf(stderr,
-                 "fix_gateway: --msg-burst and --cancel-burst must be >= 1, --max-out-bytes and "
-                 "--submit-deadline-ms > 0\n");
+                 "fix_gateway: --msg-burst and --cancel-burst must be >= 1, --max-out-bytes, "
+                 "--max-msg-bytes and --submit-deadline-ms > 0\n");
     std::exit(2);
   }
   return a;
@@ -458,6 +466,7 @@ class Gateway {
       fix::SessionConfig cfg;
       cfg.sender_comp_id = args_.comp_id;
       cfg.default_heartbeat_ms = args_.heartbeat_default_s * 1000;
+      cfg.max_body_bytes = args_.max_msg_bytes;
       Conn* raw = c.get();
       c->session = std::make_unique<fix::Session>(cfg, now, [this, raw](const fix::Message& m) { on_app(*raw, m); });
       conns_.push_back(std::move(c));

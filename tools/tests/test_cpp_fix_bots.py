@@ -223,10 +223,14 @@ def test_a_health_answer_after_the_deadline_is_unhealthy_with_its_time_in_both_h
         # never read.
         assert b["cases"]["bad_checksum"] == "closed", b["cases"]
         assert b["cases"]["valid_after_bad_checksum"] == "closed", b["cases"]
-        # The 1 MB order is a valid order: its answer waits for the 2 s Submit, past the
-        # case's 1.5 s wait, so it is the one unanswered case. The order without a
-        # Symbol is rejected before any Submit, and the low MsgSeqNum gets a Logout.
-        # compete-week counts the compiled host's cases with the same function.
-        assert unanswered_cases(b["cases"]) == ["oversized"], b["cases"]
+        # The 1 MB order declares a BodyLength over the gateway's --max-msg-bytes
+        # (64 KiB), so its session ends at the header, before any Submit: answered
+        # even with every Submit slowed past the case's 1.5 s wait. (Before the limit
+        # it was a valid order whose answer waited for that Submit, the one case left
+        # unanswered here.) The order without a Symbol is rejected before any Submit,
+        # and the low MsgSeqNum gets a Logout. compete-week counts the compiled host's
+        # cases with the same function.
+        assert unanswered_cases(b["cases"]) == [], b["cases"]
+        assert b["cases"]["oversized"] == "closed", b["cases"]
         assert b["cases"]["missing_symbol"] == "exec_report", b["cases"]
         assert b["cases"]["seq_too_low"] == "logout", b["cases"]

@@ -90,6 +90,35 @@ TEST(FixMessage, IncompleteAndMalformed) {
   EXPECT_EQ(parse(soh("8=FIX.4.4|9=x|35=0|10=000|"), p, used), ParseStatus::Malformed);
 }
 
+TEST(FixMessage, BodyLengthOverTheLimitIsRefusedFromTheHeader) {
+  Message m;
+  m.set(tag::MsgType, msg::Heartbeat);
+  std::string wire = m.encode();
+  Message p;
+  size_t used = 0;
+  std::string err;
+  // BodyLength as encoded: the number between "9=" and the next SOH.
+  const size_t b = wire.find(soh("|9=")) + 3;
+  const size_t body = std::stoul(wire.substr(b, wire.find('\x01', b) - b));
+  EXPECT_EQ(parse(wire, p, used, &err, body), ParseStatus::Ok) << err;
+  EXPECT_EQ(parse(wire, p, used, &err, body - 1), ParseStatus::Malformed);
+  EXPECT_EQ(err, "BodyLength over the limit");
+  // Refused with only the header in hand: the body is never waited for.
+  const std::string header = soh("8=FIX.4.4|9=1048576|");
+  EXPECT_EQ(parse(header, p, used, &err, 64 * 1024), ParseStatus::Malformed);
+  EXPECT_EQ(err, "BodyLength over the limit");
+  // Without a limit the same header waits for the body, as before.
+  EXPECT_EQ(parse(header, p, used), ParseStatus::Incomplete);
+  // A BodyLength longer than any size_t is refused before its SOH arrives;
+  // 20 digits may still be a number, so they wait.
+  EXPECT_EQ(parse(soh("8=FIX.4.4|9=") + std::string(20, '9'), p, used), ParseStatus::Incomplete);
+  EXPECT_EQ(parse(soh("8=FIX.4.4|9=") + std::string(21, '9'), p, used, &err),
+            ParseStatus::Malformed);
+  EXPECT_EQ(err, "bad BodyLength");
+  EXPECT_EQ(parse(soh("8=FIX.4.4|9=") + std::string(20, '9') + "\x01", p, used, &err),
+            ParseStatus::Malformed);  // over size_t: from_chars reports out of range
+}
+
 TEST(FixMessage, UtcTimestamp) {
   EXPECT_EQ(utc_timestamp(0), "19700101-00:00:00.000");
   EXPECT_EQ(utc_timestamp(1'764'806'400'123), "20251204-00:00:00.123");  // 2025-12-04
@@ -372,6 +401,32 @@ TEST_F(SessionFixture, MissingSeqNumGetsSessionReject) {
   EXPECT_EQ(o[0].type(), "3");
   EXPECT_EQ(o[0].get_or(tag::RefTagID), "34");
   EXPECT_FALSE(s.should_disconnect());
+}
+
+TEST_F(SessionFixture, OversizedMessageDisconnectsAtItsHeader) {
+  s.on_bytes(c.logon(), 0);
+  ASSERT_FALSE(s.should_disconnect());
+  // The first 8 KB of a message declaring 1 MB, as one gateway read delivers it.
+  std::string first = soh("8=FIX.4.4|9=1048576|35=D|");
+  first.resize(8192, 'x');
+  s.on_bytes(first, 1);
+  EXPECT_TRUE(s.should_disconnect());
+  EXPECT_NE(s.last_error().find("BodyLength over the limit"), std::string::npos) << s.last_error();
+  EXPECT_TRUE(app.empty());
+}
+
+TEST_F(SessionFixture, MessageUnderASmallLimitIsServed) {
+  SessionConfig cfg;
+  cfg.max_body_bytes = 300;
+  Session small{cfg, 0, [this](const Message& m) { app.push_back(m); }};
+  small.on_bytes(c.logon(), 0);
+  std::string o = c.order("o1");
+  const size_t b = o.find(soh("|9=")) + 3;
+  const size_t body = std::stoul(o.substr(b, o.find('\x01', b) - b));
+  ASSERT_LT(body, 300u);
+  small.on_bytes(o, 1);
+  EXPECT_FALSE(small.should_disconnect()) << small.last_error();
+  EXPECT_EQ(app.size(), 1u);
 }
 
 TEST_F(SessionFixture, MalformedBytesDisconnect) {
