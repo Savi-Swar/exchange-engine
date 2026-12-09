@@ -98,6 +98,19 @@ def test_the_week_reports_the_old_double_counting_beside_the_corrected_count():
     assert w["incidents_old_counting"] == 2 and not w["incident_free"]
 
 
+def test_a_line_that_already_names_its_day_is_not_prefixed_again():
+    # compete-week writes "day N: ..." itself; run 48212054141 merged "day 5: day 5: ..."
+    line = "day 5: FIX gateway did not serve a clean session after malformed ones"
+    j = job(5, 10, [row(1, 1)], incidents=[line], harness=["day 5: bot 3 hung"])
+    j["counted_twice_before"] = [line]
+    w = merge([j], target=1)
+    assert w["incidents"] == [line, "day 5: bot 3 hung"]
+    assert w["counted_twice_before"] == [line]
+    # a line naming another day is still this day's, and says so
+    other = merge([job(2, 10, [row(1, 1)], incidents=["day 1: x"])], target=1)
+    assert other["incidents"] == ["day 2: day 1: x"]
+
+
 def test_incidents_fail_the_run_unless_it_is_a_diagnostic_one(capsys):
     from exchange_sdk.compete_merge import exit_status
 
