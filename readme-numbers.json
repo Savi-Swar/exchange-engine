@@ -6415,6 +6415,190 @@
    "number": "2",
    "file": "bench/results/mdfanout-gha-48158018505-20261208T204917Z.json",
    "path": "runs.3.cpu.machine_cores"
+  },
+  {
+   "context": "): 7 days of 200 bots",
+   "number": "7",
+   "file": "bench/results/week-48311845440.json",
+   "path": "days_expected"
+  },
+  {
+   "context": "): 7 days of 200 bots",
+   "number": "200",
+   "file": "bench/results/week-48311845440.json",
+   "path": "jobs.0.sizing.running"
+  },
+  {
+   "context": "one 4 vCPU runner per day, think times",
+   "number": "4",
+   "file": "bench/results/week-48311845440.json",
+   "path": "jobs.0.cpus"
+  },
+  {
+   "context": "malformed-FIX cases 300 s into each day",
+   "number": "300",
+   "file": "bench/results/week-48311845440.json",
+   "path": "config.badfix_delay_s"
+  },
+  {
+   "context": "It carried 100,050,995 messages with no incident",
+   "number": "100,050,995",
+   "file": "bench/results/week-48311845440.json",
+   "path": "messages"
+  },
+  {
+   "context": "in 15,200 to 15,926 s, at 897 to 940 messages/s",
+   "number": "15,200",
+   "file": "bench/results/week-48311845440.json",
+   "path": "days.2.wall_s"
+  },
+  {
+   "context": "in 15,200 to 15,926 s, at 897 to 940 messages/s",
+   "number": "15,926",
+   "file": "bench/results/week-48311845440.json",
+   "path": "days.4.wall_s"
+  },
+  {
+   "context": "in 15,200 to 15,926 s, at 897 to 940 messages/s",
+   "number": "897",
+   "file": "bench/results/week-48311845440.json",
+   "path": "days.4.msgs_per_s"
+  },
+  {
+   "context": "in 15,200 to 15,926 s, at 897 to 940 messages/s",
+   "number": "940",
+   "file": "bench/results/week-48311845440.json",
+   "path": "days.2.msgs_per_s"
+  },
+  {
+   "context": "busy-CPU median of 1.99 to 3.07 of 4. Every",
+   "number": "1.99",
+   "file": "bench/results/week-48311845440.json",
+   "path": "days.5.cpu_busy.median"
+  },
+  {
+   "context": "busy-CPU median of 1.99 to 3.07 of 4. Every",
+   "number": "3.07",
+   "file": "bench/results/week-48311845440.json",
+   "path": "days.4.cpu_busy.median"
+  },
+  {
+   "context": "busy-CPU median of 1.99 to 3.07 of 4. Every",
+   "number": "4",
+   "file": "bench/results/week-48311845440.json",
+   "path": "days.0.cpu_busy.cores"
+  },
+  {
+   "context": "identically, and 1,288 account-days reconciled",
+   "number": "1,288",
+   "file": "bench/results/week-48311845440.json",
+   "path": "check.reconciled_account_days"
+  },
+  {
+   "context": "All 56 malformed-FIX health checks",
+   "number": "56",
+   "file": "bench/results/week-48311845440.json",
+   "path": "adversarial.badfix",
+   "count_below": {
+    "field": "health_ms",
+    "value": 1500
+   }
+  },
+  {
+   "context": "answered, in 0 to 82 ms against a 1.5 s deadline",
+   "number": "0",
+   "file": "bench/results/week-48311845440.json",
+   "path": "adversarial.badfix.1.health_ms"
+  },
+  {
+   "context": "answered, in 0 to 82 ms against a 1.5 s deadline",
+   "number": "82",
+   "file": "bench/results/week-48311845440.json",
+   "path": "adversarial.badfix.34.health_ms"
+  },
+  {
+   "context": "also carried 100,053,282 messages, but had incidents",
+   "number": "100,053,282",
+   "file": "bench/results/week-48212054141.json",
+   "path": "messages"
+  },
+  {
+   "context": "had incidents, all on day 5. Its cases",
+   "number": "5",
+   "file": "bench/results/week-48212054141.json",
+   "path": "days.5.day"
+  },
+  {
+   "context": "launch of 200 bots on a slow runner",
+   "number": "200",
+   "file": "bench/results/week-48212054141.json",
+   "path": "jobs.5.sizing.running"
+  },
+  {
+   "context": "a clean session took 1,874 to 2,089 ms",
+   "number": "1,874",
+   "file": "bench/results/week-48212054141.json",
+   "path": "adversarial.badfix.40.health_ms"
+  },
+  {
+   "context": "a clean session took 1,874 to 2,089 ms",
+   "number": "2,089",
+   "file": "bench/results/week-48212054141.json",
+   "path": "adversarial.badfix.45.health_ms"
+  },
+  {
+   "context": "think times of 150 ms (market makers",
+   "number": "150",
+   "file": "bench/results/week-48311845440.json",
+   "path": "config.think_ms.mm"
+  },
+  {
+   "context": "noise, vanishing clients), 225 ms (FIX traders) and 300 ms (flooders)",
+   "number": "225",
+   "file": "bench/results/week-48311845440.json",
+   "path": "config.think_ms.fix"
+  },
+  {
+   "context": "225 ms (FIX traders) and 300 ms (flooders)",
+   "number": "300",
+   "file": "bench/results/week-48311845440.json",
+   "path": "config.think_ms.flood"
+  },
+  {
+   "context": "differs only in that 300 s delay",
+   "number": "300",
+   "file": "bench/results/week-48311845440.json",
+   "path": "config.badfix_delay_s"
+  },
+  {
+   "context": "Simulated competition week (200 bots over gRPC",
+   "number": "200",
+   "file": "bench/results/week-48311845440.json",
+   "path": "jobs.0.sizing.running"
+  },
+  {
+   "context": "FIX and websocket; 7 days, one 4 vCPU Actions runner",
+   "number": "7",
+   "file": "bench/results/week-48311845440.json",
+   "path": "days_expected"
+  },
+  {
+   "context": "7 days, one 4 vCPU Actions runner per day",
+   "number": "4",
+   "file": "bench/results/week-48311845440.json",
+   "path": "jobs.0.cpus"
+  },
+  {
+   "context": "**100,050,995 messages, no incident**",
+   "number": "100,050,995",
+   "file": "bench/results/week-48311845440.json",
+   "path": "messages"
+  },
+  {
+   "context": "identically, 1,288 account-days reconciled |",
+   "number": "1,288",
+   "file": "bench/results/week-48311845440.json",
+   "path": "check.reconciled_account_days"
   }
  ],
  "literal": [
@@ -7167,6 +7351,16 @@
    "context": "an estimated 8,500 to 24,000 updates/s",
    "number": "24,000",
    "reason": "502 messages/s x 2 updates x 24 streams (24,096), rounded; bench/predictions/2026-12-08-compete-fanout-load.md"
+  },
+  {
+   "context": "answered, in 0 to 82 ms against a 1.5 s deadline",
+   "number": "1.5",
+   "reason": "the badfix health deadline, kHealthDeadlineMs = 1500 in sdk/cpp/examples/bot_host.cpp, configuration"
+  },
+  {
+   "context": "a FIX BodyLength guard (PR 78)",
+   "number": "78",
+   "reason": "a pull request number, not a measurement"
   }
  ],
  "site_literal": [

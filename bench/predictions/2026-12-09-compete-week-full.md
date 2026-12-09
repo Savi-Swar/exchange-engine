@@ -119,3 +119,45 @@ reported as close to the deadline, even if no check fails. Day 5 of run
 averaged 2.3 ms against 0.9 to 1.7 ms on the other days), during the launch
 burst, a clean FIX session after malformed ones took 1.9 to 2.1 s. The 300 s
 delay moves the check out of the launch; it does not change that answer.
+
+## Outcome of the rerun: run 48311845440 (main 5b51cfc, finished 2026-12-09 17:52Z)
+
+All seven days ran on main `5b51cfc`, the merge of PR 79. Main's `sdk-python`
+CI job failed at that commit on a flaky unit test (`test_client_failover`: its
+fixture faked the global `time` module, so a daemon thread's sleeps moved the
+test's clock). PR 80 fixed it later, in the test only. The week's code paths
+are the same with and without that fix. Between run 1 (`9f411ac`) and this run, main also
+gained PR 78 (a FIX BodyLength that would wrap `size_t` is malformed, not a
+throw) and PR 79's merge fix (a day's label once); the configuration differs
+only in `badfix_delay_s` 300.
+
+Merged result: `bench/results/week-48311845440.json`. Per-day fields from the
+day artifacts (Submit time, busy-CPU share, every health_ms):
+`bench/results/week-48311845440-days.json`.
+
+| | expected | measured | |
+|---|---|---|---|
+| days ended by the message target | 7 of 7 | 7 of 7 | held |
+| messages/s per day | 880 to 1,000 | 897 to 940 | held |
+| busy-CPU median per day | 1.8 to 3.3, none over 3.6 | 1.99 to 3.07, none over | held |
+| badfix health checks within 1.5 s | 56 of 56 | 56 of 56, cases at 300 s on every day | held |
+| badfix health_ms | under 1,000 on every day | 0 to 82 | held |
+| incident-free week | about 75% | yes: 0 incidents | |
+
+The week carried 100,050,995 messages in 15,200 to 15,926 s per day. Every
+shard log replayed identically, and 1,288 account-days reconciled (184 per
+day). No health check came near the deadline: the largest was 82 ms on day 4.
+
+The rerun had slow runners too. Days 3 and 4 averaged 2.03 ms per gateway
+Submit, near run 1's day 5 (2.3 ms), and ran the highest busy-CPU medians
+(3.05 and 3.07, over the 3.6 limit 11% of the time). Their health checks at
+300 s took 28 to 53 ms and 1 to 82 ms. So on a comparably slow runner, a
+clean session after malformed ones is fast once the launch is over. That
+supports the launch-burst cause of run 1's day 5 without retesting the launch
+itself. Run 1's day 5 stays in the record unchanged: on a slow runner during
+the launch burst, a clean FIX session after malformed ones took 1.9 to 2.1 s,
+against the 1.5 s deadline. The deadline was not raised.
+
+Limits: each day is one runner, so the slow-runner comparison is between
+runners, not a controlled A/B. The runner's CPU model is not in either
+week's results; `machine_state` records it from PR 81 on.
