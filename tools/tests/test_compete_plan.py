@@ -20,9 +20,9 @@ ENV = {
     "TICK_MS": "50",
     "SEED": "1",
     "HOST_IMPL": "cpp",
-    "THINK_MS": "mm=100,noise=100,vanish=100,fix=150,flood=200",
+    "THINK_MS": "mm=150,noise=150,vanish=150,fix=225,flood=300",
     "FLOOD_BURST": "5",
-    "BADFIX_DELAY_S": "0",
+    "BADFIX_DELAY_S": "300",
     "INCIDENTS_FAIL": "true",
     "HEAD": "0123456789abcdef",
     "DIAG": "0",
@@ -34,11 +34,24 @@ def outputs(**kw) -> dict[str, str]:
     return dict(line.split("=", 1) for line in cp.plan(ENV | kw))
 
 
+def test_env_is_the_workflows_defaults():
+    # Each `X: ${{ inputs.x || 'default' }}` line of the plan step with a plain default.
+    import re
+
+    wf = (_SRC.parents[1] / ".github" / "workflows" / "compete-week.yml").read_text()
+    found = dict(re.findall(r"^\s+([A-Z_]+): \$\{\{ inputs\.\w+ \|\| '([^']*)' \}\}$", wf, re.M))
+    assert found, "no plain defaults found in compete-week.yml"
+    for key, value in found.items():
+        assert ENV[key] == value, (key, value)
+    # the badfix cases wait out the launch burst (run 48212054141 day 5)
+    assert found["BADFIX_DELAY_S"] == "300"
+
+
 def test_the_default_week_plans_one_job_per_day():
     o = outputs()
     assert o["days"] == "[0, 1, 2, 3, 4, 5, 6]" and o["n"] == "7"
     assert o["per_day"] == str(-(-100_000_000 // 7)) and o["commit"] == "0123456"
-    assert o["badfix_delay_s"] == "0.0" and o["incidents_ok"] == "" and o["diag"] == "0"
+    assert o["badfix_delay_s"] == "300.0" and o["incidents_ok"] == "" and o["diag"] == "0"
     assert '"name": "day-6"' in o["jobs"]
 
 

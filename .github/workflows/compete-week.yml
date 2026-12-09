@@ -23,7 +23,7 @@ on:
       think_ms:
         { description: "think time per kind (kind=ms,...); a kind left out uses tick_ms; empty = these defaults", default: "mm=150,noise=150,vanish=150,fix=225,flood=300" }
       flood_burst: { description: "flooder orders per tick (0 = 200)", default: "5" }
-      badfix_delay_s: { description: "badfix bots wait this long before their malformed cases (s)", default: "0" }
+      badfix_delay_s: { description: "badfix bots wait this long before their malformed cases (s); 300 puts them after the launch burst", default: "300" }
       incidents_fail: { description: "a day with incidents fails the run; false for a diagnostic run (incidents are recorded and warned about, the run stays green unless a day is missing, a log does not replay, an account does not reconcile or a process crashed, hung or did not stop)", default: "true" }
       seed: { description: "population seed", default: "1" }
       host_impl:
@@ -78,7 +78,7 @@ jobs:
           HOST_IMPL: ${{ inputs.host_impl || 'cpp' }}
           THINK_MS: ${{ inputs.think_ms || 'mm=150,noise=150,vanish=150,fix=225,flood=300' }}
           FLOOD_BURST: ${{ inputs.flood_burst || '5' }}
-          BADFIX_DELAY_S: ${{ inputs.badfix_delay_s || '0' }}
+          BADFIX_DELAY_S: ${{ inputs.badfix_delay_s || '300' }}
           INCIDENTS_FAIL: ${{ inputs.incidents_fail || (github.event.label.name == 'compete-diag' && 'false') || 'true' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           DIAG: ${{ github.event.label.name == 'compete-diag' && '1' || '0' }}

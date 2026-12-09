@@ -22,6 +22,13 @@ from pathlib import Path
 ROW_SUMS = ("pnl", "orders", "accepted", "rejected", "fills", "volume")
 
 
+def _on_day(d: int, line: str) -> str:
+    """A day's line in the merged week, named by its day once. compete-week already
+    starts its lines with "day N: " (run 48212054141 merged "day 5: day 5: ...")."""
+    prefix = f"day {d}: "
+    return line if line.startswith(prefix) else prefix + line
+
+
 def _day(job: dict) -> int:
     return int(job["config"]["day_index"])
 
@@ -48,10 +55,10 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
     replay_ok, drop_copy, rpc_errors, reconciled, unanswered = True, 0, 0, 0, 0
     for j in jobs:
         d = _day(j)
-        incidents += [f"day {d}: {i}" for i in j.get("incidents", [])]
-        counted_twice += [f"day {d}: {i}" for i in j.get("counted_twice_before", [])]
+        incidents += [_on_day(d, i) for i in j.get("incidents", [])]
+        counted_twice += [_on_day(d, i) for i in j.get("counted_twice_before", [])]
         chk = j.get("check", {})
-        harness += [f"day {d}: {h}" for h in chk.get("harness_failures", [])]
+        harness += [_on_day(d, h) for h in chk.get("harness_failures", [])]
         if not chk.get("logs_replay_identically", False):
             replay_ok = False
             if not any("replay" in i for i in j.get("incidents", [])):
