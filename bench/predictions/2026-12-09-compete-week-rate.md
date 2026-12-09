@@ -136,3 +136,38 @@ If it is incident-free, not `over_limit` and at least 860 messages/s, the
 week runs at R50 once the fix is on main. If it has incidents of any other
 kind, those are the next thing to look at, and the session split stays the
 fallback.
+
+## Results of the second round (added after the run reported)
+
+The section above was committed at 01:27:56Z (`792af6a`); R50 on `cf42672`
+was dispatched at 01:28:42Z (run 48205155723,
+`bench/results/week-day-48205155723.json`, a 4-vCPU runner).
+
+| | expected | R50 on `cf42672` |
+|---|---|---|
+| oversized case | `closed` on all 8 | `closed` on all 8 |
+| cases unanswered | none | none |
+| messages/s | 900 to 1,010 | 945 |
+| busy-CPU median (of 4) | under 3.6 | 1.99 (p90 2.58) |
+| incidents | none | none |
+
+Every log replayed identically and all 184 account-days reconciled. The
+gateway's log has the 8 refusals ("BodyLength over the limit"). The
+clean-session checks were answered in 89 to 699 ms, all within 1.5 s.
+
+Every prediction of this round held. The day qualifies for the week under
+the rule above: incident-free, not `over_limit`, 945 messages/s against the
+860 required. At 945/s a day of the week's 14.29M messages takes about
+15,100 s, inside the 18,000 s cap.
+
+## What comes next
+
+- the gateway fix merges (its own PR);
+- then one PR makes R50 (`mm=150,noise=150,vanish=150,fix=225,flood=300`)
+  the workflow's default think times and replaces the stale `THINK_REASON`
+  text;
+- then the full 7-day week runs on main, and its merged result is committed.
+
+Limits: one 600 s day per setting, each on a different runner, and the R50
+days have only been seen for 600 s, not 15,000 s. The full week is the test
+of the whole day.
