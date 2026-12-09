@@ -459,7 +459,13 @@ Decisions:
   messages spend tokens too. A rate of 0 turns a bucket off; a limit flag that
   is not a whole number >= 0 (`abc`, `1000x`, `nan`) stops the gateway at
   startup instead of turning the limit off. A session whose unread replies pass
-  `--max-out-bytes` (16 MiB) is disconnected.
+  `--max-out-bytes` (16 MiB) is disconnected. A message whose BodyLength passes
+  `--max-msg-bytes` (64 KiB) ends its session as soon as the header is read, before
+  any of the body is buffered (`parse()`'s `max_body`). Before that limit, a peer
+  could declare any length and the session buffered it at 8 KB per pass: the
+  compete badfix's 1 MB order took about 128 passes to arrive, so its answer came
+  later as the passes grew under load (runs 48200101661 and 48200116824 left it
+  unanswered within the 1.5 s wait at 776 and 936 messages/s).
   `tests/test_fix_gateway_throttle.py` runs four flooding sessions (5,000
   orders each, rate 200/s) beside a quiet one and requires the flooders
   rejected and the quiet session's median latency within 10 ms of its median

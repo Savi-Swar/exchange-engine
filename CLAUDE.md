@@ -38,7 +38,7 @@ cd tools && uv run mdwatch --target 127.0.0.1:50051 --seconds 5 --symbols 0,1   
 ./build/src/server/md_ws_gateway --port 8080 --targets 127.0.0.1:50051 --symbols 4   # external feed: ws://host:8080/?symbols=0,1 (JSON frames)
 cd tools && uv run pytest -q tests/test_md_ws.py                                     # snapshot then deltas, two clients == gRPC stream
 # FIX 4.4 gateway in front of the shards; certification suite drives it with simplefix
-./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4 [--max-msg-rate 1000 --msg-burst 200 --max-cancel-rate 5000 --cancel-burst 1000 --max-out-bytes 16777216 --submit-deadline-ms 2000 --pass-budget-ms 50]
+./build/src/server/fix_gateway --port 9878 --targets 127.0.0.1:50051 --symbols 4 [--max-msg-rate 1000 --msg-burst 200 --max-cancel-rate 5000 --cancel-burst 1000 --max-out-bytes 16777216 --max-msg-bytes 65536 --submit-deadline-ms 2000 --pass-budget-ms 50]
 cd tools && uv run pytest -q tests/test_fix_cert.py       # 26 session + order scenarios, needs the gRPC build
 # SDKs and bots: Python SDK (sdk/python), C++ SDK header (sdk/cpp), competition harness
 cd sdk/python && uv sync && uv run pytest -q                 # book, leaderboard, bots vs fake venue
@@ -185,8 +185,9 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   throttles each session (`--max-msg-rate`, default 1,000/s, burst 200; cancels
   have their own bucket, `--max-cancel-rate` 5,000/s, burst 1,000;
   BusinessMessageReject 35=j when exceeded) and drops a session whose unread
-  replies pass `--max-out-bytes`; a test that pipelines on purpose passes
-  `--max-msg-rate 0`.
+  replies pass `--max-out-bytes`, or whose message declares a BodyLength over
+  `--max-msg-bytes` (64 KiB; refused at the header, the body never buffered); a
+  test that pipelines on purpose passes `--max-msg-rate 0`.
   A new order whose `Submit` times out (`--submit-deadline-ms`) gets PendingNew
   (150=A) and its outcome from the drop copy (`watch_`/`pending_`); never turn
   that back into a reject, and never retry with the same engine id (the

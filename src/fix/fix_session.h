@@ -27,6 +27,10 @@ struct SessionConfig {
   int64_t logon_timeout_ms = 10'000;     // first message must be a Logon within this
   int64_t default_heartbeat_ms = 30'000; // if the Logon carries no HeartBtInt
   size_t resend_store_max = 100'000;     // app messages kept for ResendRequest
+  // A message whose BodyLength passes this ends the session as soon as its header
+  // is read, before its body is buffered. Bounds what one peer can make the session
+  // hold, and answers an oversized message in one read instead of after all of it.
+  size_t max_body_bytes = 64 * 1024;
 };
 
 class Session {
@@ -46,7 +50,8 @@ class Session {
       Message m;
       size_t used = 0;
       std::string err;
-      ParseStatus st = parse(std::string_view(in_buf_).substr(off), m, used, &err);
+      ParseStatus st =
+          parse(std::string_view(in_buf_).substr(off), m, used, &err, cfg_.max_body_bytes);
       if (st == ParseStatus::Incomplete) break;
       if (st == ParseStatus::Malformed) {
         // Framing is lost; the spec says ignore garbled messages, but without a

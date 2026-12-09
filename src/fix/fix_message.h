@@ -7,6 +7,7 @@
 
 #include <charconv>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -127,9 +128,13 @@ enum class ParseStatus { Ok, Incomplete, Malformed };
 // Parse one message from the front of buf. On Ok, consumed is the number of
 // bytes used and out holds the body fields (8, 9 and 10 stripped). Malformed
 // covers a bad BeginString, a non-numeric BodyLength, a missing or wrong
-// CheckSum, or a field without '='.
+// CheckSum, or a field without '='. It also covers a BodyLength over `max_body`,
+// decided from the header alone: a reader that passes a limit never has to buffer
+// the body of a message it will refuse (a peer declaring 1 MB is refused after
+// its first bytes, not after the whole megabyte arrives).
 inline ParseStatus parse(std::string_view buf, Message& out, size_t& consumed,
-                         std::string* error = nullptr) {
+                         std::string* error = nullptr,
+                         size_t max_body = std::numeric_limits<size_t>::max()) {
   auto fail = [&](const char* why) {
     if (error) *error = why;
     return ParseStatus::Malformed;
@@ -139,11 +144,16 @@ inline ParseStatus parse(std::string_view buf, Message& out, size_t& consumed,
   if (buf.size() < head.size()) return ParseStatus::Incomplete;
   if (buf.substr(0, head.size()) != head) return fail("bad BeginString");
   size_t p = head.size();
+  // Every size_t has at most 20 digits: a longer BodyLength is no number, and
+  // waiting for its SOH would buffer digits without end.
+  constexpr size_t kMaxLenDigits = 20;
   size_t soh = buf.find(kSoh, p);
-  if (soh == std::string_view::npos) return ParseStatus::Incomplete;
+  if (soh == std::string_view::npos)
+    return buf.size() - p > kMaxLenDigits ? fail("bad BodyLength") : ParseStatus::Incomplete;
   size_t body_len = 0;
   auto [ptr, ec] = std::from_chars(buf.data() + p, buf.data() + soh, body_len);
   if (ec != std::errc() || ptr != buf.data() + soh || soh == p) return fail("bad BodyLength");
+  if (body_len > max_body) return fail("BodyLength over the limit");
   size_t body_begin = soh + 1;
   size_t body_end = body_begin + body_len;
   constexpr size_t kTrailer = 7;  // "10=xxx\x01"
