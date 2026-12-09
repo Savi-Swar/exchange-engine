@@ -84,3 +84,31 @@ config. The rerun's prediction is below, written before its dispatch.
 
 Also found: compete-merge doubled the day prefix ("day 5: day 5: ...").
 Fixed in the same PR.
+
+## Prediction for the rerun (written before its dispatch)
+
+The same week runs again on main after the badfix-delay PR. The defaults are
+unchanged except one: the badfix cases start 300 s into each day, after the
+launch burst.
+
+| | expected |
+|---|---|
+| days ended by the message target | 7 of 7 |
+| messages/s per day | 880 to 1,000 (widened: run 1 had 899 to 941) |
+| busy-CPU median per day | 1.8 to 3.3 of 4, none over 3.6 (widened: run 1 had 2.03 to 3.14) |
+| badfix health checks within 1.5 s | 56 of 56 |
+| badfix health_ms | under 1,000 on every day |
+| incident-free week | about 75% |
+
+The reason for 56 of 56: the 300 s mark is after the launch. On the slowest
+runner of run 1 (day 5), the gateway's longest poll pass in its stats lines
+was 52 to 58 ms. A clean Logon and one order then need a few passes, not
+1.5 s.
+
+Why only 75%: day 5's runner was still 3 to 6% idle at 300 s. The other
+untested causes from the first prediction remain (anything that grows over a
+long day).
+
+Falsified if a badfix health check misses 1.5 s at 300 s on a day that is
+not over_limit. Then a new session waits on a loaded gateway well past one
+pass, and that is a gateway finding, not a launch effect.
