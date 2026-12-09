@@ -112,3 +112,10 @@ long day).
 Falsified if a badfix health check misses 1.5 s at 300 s on a day that is
 not over_limit. Then a new session waits on a loaded gateway well past one
 pass, and that is a gateway finding, not a launch effect.
+
+The 1.5 s deadline stays as it is. Any health_ms over 1,000 in the rerun is
+reported as close to the deadline, even if no check fails. Day 5 of run
+48212054141 stays in the record as a measured result: on a slow runner (Submit
+averaged 2.3 ms against 0.9 to 1.7 ms on the other days), during the launch
+burst, a clean FIX session after malformed ones took 1.9 to 2.1 s. The 300 s
+delay moves the check out of the launch; it does not change that answer.
