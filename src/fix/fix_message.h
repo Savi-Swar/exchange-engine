@@ -155,8 +155,14 @@ inline ParseStatus parse(std::string_view buf, Message& out, size_t& consumed,
   if (ec != std::errc() || ptr != buf.data() + soh || soh == p) return fail("bad BodyLength");
   if (body_len > max_body) return fail("BodyLength over the limit");
   size_t body_begin = soh + 1;
-  size_t body_end = body_begin + body_len;
   constexpr size_t kTrailer = 7;  // "10=xxx\x01"
+  // A BodyLength near SIZE_MAX (20 digits pass the guard above) would wrap
+  // body_begin + body_len + kTrailer to a small number, pass the size check
+  // below, and make substr() throw: one header could end the process. No
+  // buffer can hold such a message, so it is malformed, limit or not.
+  if (body_len > std::numeric_limits<size_t>::max() - body_begin - kTrailer)
+    return fail("bad BodyLength");
+  size_t body_end = body_begin + body_len;
   if (buf.size() < body_end + kTrailer) return ParseStatus::Incomplete;
   std::string_view trailer = buf.substr(body_end, kTrailer);
   if (trailer.substr(0, 3) != "10=" || trailer[6] != kSoh) return fail("bad CheckSum framing");

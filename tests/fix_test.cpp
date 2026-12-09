@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -117,6 +118,32 @@ TEST(FixMessage, BodyLengthOverTheLimitIsRefusedFromTheHeader) {
   EXPECT_EQ(err, "bad BodyLength");
   EXPECT_EQ(parse(soh("8=FIX.4.4|9=") + std::string(20, '9') + "\x01", p, used, &err),
             ParseStatus::Malformed);  // over size_t: from_chars reports out of range
+}
+
+TEST(FixMessage, BodyLengthThatWouldWrapIsMalformedWithoutALimit) {
+  // body_begin is 12 + 20 digits + SOH = 33; a BodyLength of SIZE_MAX - 2 - 33
+  // made body_end + 7 wrap to 4, and substr() threw std::out_of_range.
+  const std::string header = soh("8=FIX.4.4|9=");
+  const size_t body_begin = header.size() + 20 + 1;
+  ASSERT_EQ(body_begin, 33u);
+  const std::string len = std::to_string(std::numeric_limits<size_t>::max() - 2 - body_begin);
+  ASSERT_EQ(len.size(), 20u);
+  for (std::string tail : {std::string(), soh("35=0|10=000|")}) {
+    const std::string wire = header + len + soh("|") + tail;
+    Message p;
+    size_t used = 0;
+    std::string err;
+    ParseStatus st = ParseStatus::Ok;
+    EXPECT_NO_THROW(st = parse(wire, p, used, &err)) << tail.size();
+    EXPECT_EQ(st, ParseStatus::Malformed) << tail.size();
+    EXPECT_EQ(err, "bad BodyLength");
+  }
+  // The largest BodyLength that cannot wrap still waits for its body.
+  const std::string most = std::to_string(std::numeric_limits<size_t>::max() - 7 - body_begin);
+  ASSERT_EQ(most.size(), 20u);
+  Message p;
+  size_t used = 0;
+  EXPECT_EQ(parse(header + most + soh("|35=0|"), p, used), ParseStatus::Incomplete);
 }
 
 TEST(FixMessage, UtcTimestamp) {
@@ -434,6 +461,16 @@ TEST_F(SessionFixture, MalformedBytesDisconnect) {
   s.on_bytes("garbage garbage garbage", 1);
   EXPECT_TRUE(s.should_disconnect());
   EXPECT_NE(s.last_error().find("malformed"), std::string::npos);
+}
+
+TEST_F(SessionFixture, BodyLengthThatWouldWrapDisconnectsUnderAnyLimit) {
+  SessionConfig cfg;
+  cfg.max_body_bytes = std::numeric_limits<size_t>::max();
+  Session wide{cfg, 0, [this](const Message& m) { app.push_back(m); }};
+  const std::string len = std::to_string(std::numeric_limits<size_t>::max() - 2 - 33);
+  EXPECT_NO_THROW(wide.on_bytes(soh("8=FIX.4.4|9=") + len + soh("|35=A|10=000|"), 0));
+  EXPECT_TRUE(wide.should_disconnect());
+  EXPECT_NE(wide.last_error().find("bad BodyLength"), std::string::npos) << wide.last_error();
 }
 
 }  // namespace
