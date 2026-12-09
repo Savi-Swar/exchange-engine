@@ -171,3 +171,16 @@ the rule above: incident-free, not `over_limit`, 945 messages/s against the
 Limits: one 600 s day per setting, each on a different runner, and the R50
 days have only been seen for 600 s, not 15,000 s. The full week is the test
 of the whole day.
+
+## Sources for numbers not in the committed results (added after the merge)
+
+- 1,360 messages/s at think times 100/150/200 ms:
+  `bench/results/compete-diag-48055683838.json` (`msgs_per_s`).
+- The gateway at 80% busy and its 114 ms longest pass in R50's first 10 s:
+  run 48200116824, artifact `day-0`, `dbg/fix_gateway.err`, the second stats
+  line (`busy_ms 7982`, `window_ms 10006`, `loop_max_ms 114`).
+- The 8 refusals: run 48205155723, artifact `day-0`, `dbg/fix_gateway.err`,
+  eight lines "BodyLength over the limit".
+
+R50 (`mm=150,noise=150,vanish=150,fix=225,flood=300`) became the workflow's
+default think times in the PR after this one.
