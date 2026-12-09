@@ -53,8 +53,34 @@ def parse_swap(text: str) -> float | None:
     return round(v * 1024 if m.group(2) == "G" else v, 1)
 
 
+def parse_cpuinfo(text: str) -> str | None:
+    """Linux `/proc/cpuinfo` -> the first "model name" (None if there is none)."""
+    for line in text.splitlines():
+        key, sep, value = line.partition(":")
+        if sep and key.strip() == "model name" and value.strip():
+            return value.strip()
+    return None
+
+
+def cpu_model() -> str | None:
+    """The CPU this ran on: Actions runners differ (one slow runner made day 5 of
+    week run 48212054141 an outlier), so results name it."""
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        if sys.platform == "darwin":
+            out = subprocess.run(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            ).stdout.strip()
+            return out or None
+        with open("/proc/cpuinfo") as f:
+            return parse_cpuinfo(f.read())
+    return None
+
+
 def machine_state() -> dict:
-    s: dict = {}
+    s: dict = {"cpu_model": cpu_model()}
     with contextlib.suppress(OSError):
         s["load_avg"] = [round(x, 2) for x in os.getloadavg()]
     own = {os.getpid(), os.getppid()}

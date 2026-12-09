@@ -1,4 +1,4 @@
-from exchange_sdk.machine import parse_ps, parse_swap
+from exchange_sdk.machine import machine_state, parse_cpuinfo, parse_ps, parse_swap
 
 PS = """\
     1     0   0.3   20000 /sbin/launchd
@@ -26,3 +26,28 @@ def test_parse_swap_units():
     assert parse_swap("vm.swapusage: total = 2048.00M  used = 512.25M  free = 1535.75M") == 512.2
     assert parse_swap("vm.swapusage: total = 4.00G  used = 1.50G  free = 2.50G") == 1536.0
     assert parse_swap("nonsense") is None
+
+
+CPUINFO = """\
+processor\t: 0
+vendor_id\t: AuthenticAMD
+model name\t: AMD EPYC 7763 64-Core Processor
+flags\t\t: fpu vme
+
+processor\t: 1
+model name\t: AMD EPYC 7763 64-Core Processor
+"""
+
+
+def test_parse_cpuinfo_names_the_first_model():
+    # Actions runners differ by CPU (day 5 of week run 48212054141 ran slow), so
+    # every result names the one it ran on.
+    assert parse_cpuinfo(CPUINFO) == "AMD EPYC 7763 64-Core Processor"
+    assert parse_cpuinfo("processor\t: 0\nHardware\t: BCM2835\n") is None
+    assert parse_cpuinfo("") is None
+
+
+def test_machine_state_records_this_machines_cpu_model():
+    s = machine_state()
+    assert "cpu_model" in s
+    assert s["cpu_model"] is None or (isinstance(s["cpu_model"], str) and s["cpu_model"])
