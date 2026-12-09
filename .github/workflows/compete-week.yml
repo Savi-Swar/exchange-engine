@@ -146,7 +146,7 @@ jobs:
           THINK_REASON: >-
             Sized so one 4-vCPU runner per day carries the 100M week (794 messages/s over 7 x 18,000 s). At these think times (mm, noise and vanish 150 ms,
             FIX traders 225 ms, flooders 5 orders every 300 ms) a 600 s day of 200 bots carried 945 messages/s with no incidents and a busy-CPU median of
-            1.99 of 4 (bench/results/week-day-48205155723.json, on the gateway's --max-msg-bytes); 0.6 x as long carried 776/s, under 794
+            1.99 of 4 (bench/results/week-day-48205155723.json, on the gateway's --max-msg-bytes); think times 1.2 x these (0.6 x the old defaults) carried 776/s, under 794
             (bench/predictions/2026-12-09-compete-week-rate.md). A dispatch may override them; config.think_ms records what ran. The day's limit is busy CPU
             (over_limit at a median above 0.9 x the CPU count), not the 1-min load.
         run: |
@@ -170,7 +170,7 @@ jobs:
           THINK_REASON: >-
             Sized so one 4-vCPU runner per day carries the 100M week (794 messages/s over 7 x 18,000 s). At these think times (mm, noise and vanish 150 ms,
             FIX traders 225 ms, flooders 5 orders every 300 ms) a 600 s day of 200 bots carried 945 messages/s with no incidents and a busy-CPU median of
-            1.99 of 4 (bench/results/week-day-48205155723.json, on the gateway's --max-msg-bytes); 0.6 x as long carried 776/s, under 794
+            1.99 of 4 (bench/results/week-day-48205155723.json, on the gateway's --max-msg-bytes); think times 1.2 x these (0.6 x the old defaults) carried 776/s, under 794
             (bench/predictions/2026-12-09-compete-week-rate.md). A dispatch may override them; config.think_ms records what ran. The day's limit is busy CPU
             (over_limit at a median above 0.9 x the CPU count), not the 1-min load.
         run: |
