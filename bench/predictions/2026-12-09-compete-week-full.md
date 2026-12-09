@@ -42,3 +42,45 @@ from the Python singles, the processes with the least headroom.
 
 Incidents of a new kind do not falsify the sizing. They are findings, recorded
 with their cause, and the week is rerun after each is fixed.
+
+## Outcome: run 48212054141 (main 9f411ac, finished 2026-12-09 06:46Z)
+
+Merged result: `bench/results/week-48212054141.json`. Day 5's own
+result, with its badfix health times: `bench/results/week-day-48212054141-day5.json`.
+
+| | expected | measured | |
+|---|---|---|---|
+| days with a result | 7 of 7 | 7 of 7 | held |
+| each day ended by | message cap | message target, all 7 | held |
+| messages/s per day | 900 to 1,000 | 899 to 941 | held but for day 4 (899) |
+| wall time per day | 14,300 to 15,900 s | 15,183 to 15,900 s | held |
+| week messages | 100.0M | 100,053,282 | held |
+| busy-CPU median per day | 1.7 to 2.7, none over | 2.03 to 3.14, none over 3.6 | range missed (days 3 and 5: 2.90, 3.14); limit held |
+| replay identical, accounts reconcile | every day | every day (184 per day) | held |
+| incident-free week | about 55% | no: 8 incidents, all day 5 | |
+
+Neither falsifier fired: no day hit the time cap and no day was over_limit.
+**The sizing holds.** One 4-vCPU runner per day carries the 100M week at R50.
+
+The busy-CPU range was too narrow. The 600 s day that set it ran 1.99 of 4.
+Runners differ: day 5 averaged 2.3 ms per gateway Submit against 0.9 to 1.7 ms
+on the others, ran 18% idle over the day against 43% on day 0, and spent its
+first 8 minutes 1 to 6% idle. (The runner's CPU model is not recorded, so
+"slower runner" is inferred from these numbers.)
+
+The incidents: all 8 badfix bots on day 5 reported "FIX gateway did not
+serve a clean session after malformed ones".
+- Every malformed case was answered as designed.
+- The clean session's order was answered, but in 1,874 to 2,089 ms against
+  the 1.5 s deadline.
+- The cases run at t=0 (`badfix_delay_s` 0), inside the launch of 200 bots.
+  The other six days answered in 121 to 933 ms at the same moment.
+- PR 51 named this launch-burst cause in run 48055683838 and added
+  `--badfix-delay-s`, but the workflow default stayed 0.
+
+The fix is the workflow default of 300 s (the PR after this run). After it,
+the whole week reruns, not day 5 alone, so all seven days run under one
+config. The rerun's prediction is below, written before its dispatch.
+
+Also found: compete-merge doubled the day prefix ("day 5: day 5: ...").
+Fixed in the same PR.
