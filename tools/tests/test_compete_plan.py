@@ -35,16 +35,26 @@ def outputs(**kw) -> dict[str, str]:
 
 
 def test_env_is_the_workflows_defaults():
-    # Each `X: ${{ inputs.x || 'default' }}` line of the plan step with a plain default.
+    # A dispatched week takes each input's `default:`; a label run has empty inputs and
+    # takes the plan step's `X: ${{ inputs.x || 'default' }}` fallback. Both must be ENV.
     import re
 
     wf = (_SRC.parents[1] / ".github" / "workflows" / "compete-week.yml").read_text()
-    found = dict(re.findall(r"^\s+([A-Z_]+): \$\{\{ inputs\.\w+ \|\| '([^']*)' \}\}$", wf, re.M))
-    assert found, "no plain defaults found in compete-week.yml"
-    for key, value in found.items():
+    fallbacks = {
+        name: (key, value)
+        for key, name, value in re.findall(
+            r"^\s+([A-Z_]+): \$\{\{ inputs\.(\w+) \|\| '([^']*)' \}\}$", wf, re.M
+        )
+    }
+    inputs = dict(
+        re.findall(r'^\s+(\w+):\s*\{ description: "[^"]*", default: "([^"]*)" \}$', wf, re.M)
+    )
+    assert fallbacks and inputs, "no defaults found in compete-week.yml"
+    for name, (key, value) in fallbacks.items():
         assert ENV[key] == value, (key, value)
-    # the badfix cases wait out the launch burst (run 48212054141 day 5)
-    assert found["BADFIX_DELAY_S"] == "300"
+        assert inputs.get(name) == value, (name, inputs.get(name), value)
+    # the badfix cases start 5 minutes in, after the bots' launch (run 48212054141 day 5)
+    assert fallbacks["badfix_delay_s"] == ("BADFIX_DELAY_S", "300")
 
 
 def test_the_default_week_plans_one_job_per_day():
