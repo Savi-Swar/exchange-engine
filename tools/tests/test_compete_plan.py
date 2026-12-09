@@ -20,9 +20,9 @@ ENV = {
     "TICK_MS": "50",
     "SEED": "1",
     "HOST_IMPL": "cpp",
-    "THINK_MS": "mm=100,noise=100,vanish=100,fix=150,flood=200",
+    "THINK_MS": "mm=150,noise=150,vanish=150,fix=225,flood=300",
     "FLOOD_BURST": "5",
-    "BADFIX_DELAY_S": "0",
+    "BADFIX_DELAY_S": "300",
     "INCIDENTS_FAIL": "true",
     "HEAD": "0123456789abcdef",
     "DIAG": "0",
@@ -34,11 +34,34 @@ def outputs(**kw) -> dict[str, str]:
     return dict(line.split("=", 1) for line in cp.plan(ENV | kw))
 
 
+def test_env_is_the_workflows_defaults():
+    # A dispatched week takes each input's `default:`; a label run has empty inputs and
+    # takes the plan step's `X: ${{ inputs.x || 'default' }}` fallback. Both must be ENV.
+    import re
+
+    wf = (_SRC.parents[1] / ".github" / "workflows" / "compete-week.yml").read_text()
+    fallbacks = {
+        name: (key, value)
+        for key, name, value in re.findall(
+            r"^\s+([A-Z_]+): \$\{\{ inputs\.(\w+) \|\| '([^']*)' \}\}$", wf, re.M
+        )
+    }
+    inputs = dict(
+        re.findall(r'^\s+(\w+):\s*\{ description: "[^"]*", default: "([^"]*)" \}$', wf, re.M)
+    )
+    assert fallbacks and inputs, "no defaults found in compete-week.yml"
+    for name, (key, value) in fallbacks.items():
+        assert ENV[key] == value, (key, value)
+        assert inputs.get(name) == value, (name, inputs.get(name), value)
+    # the badfix cases start 5 minutes in, after the bots' launch (run 48212054141 day 5)
+    assert fallbacks["badfix_delay_s"] == ("BADFIX_DELAY_S", "300")
+
+
 def test_the_default_week_plans_one_job_per_day():
     o = outputs()
     assert o["days"] == "[0, 1, 2, 3, 4, 5, 6]" and o["n"] == "7"
     assert o["per_day"] == str(-(-100_000_000 // 7)) and o["commit"] == "0123456"
-    assert o["badfix_delay_s"] == "0.0" and o["incidents_ok"] == "" and o["diag"] == "0"
+    assert o["badfix_delay_s"] == "300.0" and o["incidents_ok"] == "" and o["diag"] == "0"
     assert '"name": "day-6"' in o["jobs"]
 
 

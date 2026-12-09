@@ -5,6 +5,10 @@ Fake stubs stand in for three replicas: a dead one fails without answering (no
 the leader it believes in, and the leader answers. time.sleep is recorded, not
 slept."""
 
+import threading
+import time
+import types
+
 import grpc
 import pytest
 
@@ -48,8 +52,14 @@ def group(monkeypatch):
         sleeps.append(s)
         clock[0] += s
 
-    monkeypatch.setattr(client_mod.time, "sleep", sleep)
-    monkeypatch.setattr(client_mod.time, "monotonic", lambda: clock[0])
+    # Only the client's `time` is faked. Patching the time module itself let any other
+    # thread's time.sleep advance this clock: botproc._term_watch, left running by
+    # test_botproc_signal, sleeps in a loop, and once its sleep returned at once it
+    # pushed the clock past the down window before a's first Submit (main 5b51cfc,
+    # ci run 48311755021: log == ['a:1']).
+    monkeypatch.setattr(
+        client_mod, "time", types.SimpleNamespace(sleep=sleep, monotonic=lambda: clock[0])
+    )
     addrs = ["a:1", "b:1", "c:1"]
     c = ExchangeClient(["|".join(addrs)], account=1, timeout=5.0)
     log = []
@@ -107,6 +117,21 @@ def test_a_failed_replica_is_tried_again_after_the_down_window(group):
     assert log[-1] == "a:1" and log.count("a:1") >= 2
     # a failure just before it came back holds it off for one more window at most
     assert clock[0] < t_back + client_mod.DOWN_FOR_S + client_mod.RETRY_MAX_S
+
+
+def test_another_threads_sleep_does_not_move_the_clients_clock(group):
+    # A thread outside the client (a watcher left by another test) sleeping in a loop.
+    _, _, _, sleeps, clock = group
+    done = threading.Event()
+
+    def loop():
+        for _ in range(50):
+            time.sleep(0.001)
+        done.set()
+
+    threading.Thread(target=loop, daemon=True).start()
+    assert done.wait(5.0)
+    assert clock == [0.0] and sleeps == []
 
 
 def test_retries_start_fine_and_grow_to_the_cap():
