@@ -1,3 +1,6 @@
+import platform
+import sys
+
 from exchange_sdk.machine import machine_state, parse_cpuinfo, parse_ps, parse_swap
 
 PS = """\
@@ -35,7 +38,7 @@ model name\t: AMD EPYC 7763 64-Core Processor
 flags\t\t: fpu vme
 
 processor\t: 1
-model name\t: AMD EPYC 7763 64-Core Processor
+model name\t: Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
 """
 
 
@@ -45,9 +48,18 @@ def test_parse_cpuinfo_names_the_first_model():
     assert parse_cpuinfo(CPUINFO) == "AMD EPYC 7763 64-Core Processor"
     assert parse_cpuinfo("processor\t: 0\nHardware\t: BCM2835\n") is None
     assert parse_cpuinfo("") is None
+    # an empty value is skipped, not returned
+    assert parse_cpuinfo("model name\t:\nmodel name\t: Ampere Altra\n") == "Ampere Altra"
+    assert parse_cpuinfo("model name\t:   \n") is None
 
 
 def test_machine_state_records_this_machines_cpu_model():
     s = machine_state()
     assert "cpu_model" in s
-    assert s["cpu_model"] is None or (isinstance(s["cpu_model"], str) and s["cpu_model"])
+    named = sys.platform == "darwin" or (
+        sys.platform.startswith("linux") and platform.machine() in ("x86_64", "AMD64")
+    )
+    if named:  # macOS and x86 Linux (the Actions runners) always name their CPU
+        assert isinstance(s["cpu_model"], str) and s["cpu_model"].strip()
+    else:  # ARM Linux's /proc/cpuinfo has no "model name"
+        assert s["cpu_model"] is None or (isinstance(s["cpu_model"], str) and s["cpu_model"])
