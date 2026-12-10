@@ -187,6 +187,26 @@ the replicated path, where every order also waits for a Raft commit. The
 synchronous unary client is concurrency-bound (one request in flight per symbol
 thread).
 
+**One shard on a runner.** The target is per shard, so one shard with 8 symbols
+(its share of the 3-shard layout) was run alone on an Actions runner
+(`INTEL(R) XEON(R) PLATINUM 8573C`, 4 vCPU), with the client on the same
+machine over loopback.
+- **Rates:** stream and unary clients at 10,000 to 75,000 orders/s, 3 repeats
+  per rate.
+- **At 25,000 orders/s it meets the 1 ms bar:** stream RTT p99 590 µs.
+- **At 50,000 it misses by about 10x:** RTT p99 9.96 ms, with 99.2% of the
+  offered rate achieved.
+- **The tail is not matching:** the echo server, which skips matching, risk and
+  the log, had a p99 of 9.44 ms at the same rate. By elimination, the tail is in
+  what the echo run shares: gRPC's stream path, the client, and the CPUs that
+  client and server share.
+- **The client fell up to 14.6 ms behind its own schedule** in that cell. This
+  run does not say whether its thread or the server held it back.
+- **The unary client** reaches only 42.1% of the offered rate at 50,000 orders/s
+  (sender-saturated).
+- Prediction and outcome: `bench/predictions/2026-12-10-e2e-per-shard.md`.
+  Result: `bench/results/e2eladder-gha-48606489503-20261210.json`.
+
 ### Handoff: ring vs mutex (in process, no gRPC)
 
 The server hands each order to the engine under one mutex: a gRPC handler

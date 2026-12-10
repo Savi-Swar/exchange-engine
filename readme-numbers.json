@@ -639,6 +639,48 @@
    "scale": 1e-06
   },
   {
+   "context": "stream RTT p99 590 µs",
+   "number": "590",
+   "file": "bench/results/e2eladder-gha-48606489503-20261210.json",
+   "path": "rows.4.summary.rtt_p99_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99 9.96 ms",
+   "number": "9.96",
+   "file": "bench/results/e2eladder-gha-48606489503-20261210.json",
+   "path": "rows.1.summary.rtt_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "with 99.2% of the",
+   "number": "99.2",
+   "file": "bench/results/e2eladder-gha-48606489503-20261210.json",
+   "path": "rows.1.summary.achieved_rate_median",
+   "scale": 0.002
+  },
+  {
+   "context": "p99 of 9.44 ms at the same rate",
+   "number": "9.44",
+   "file": "bench/results/e2eladder-gha-48606489503-20261210.json",
+   "path": "rows.1.echo_summary.rtt_p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "up to 14.6 ms behind",
+   "number": "14.6",
+   "file": "bench/results/e2eladder-gha-48606489503-20261210.json",
+   "path": "rows.1.runs.2.max_behind_schedule_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "reaches only 42.1% of the",
+   "number": "42.1",
+   "file": "bench/results/e2eladder-gha-48606489503-20261210.json",
+   "path": "rows.5.summary.achieved_rate_median",
+   "scale": 0.002
+  },
+  {
    "context": "and each costs about 212 bytes (Linux RSS",
    "number": "212",
    "file": "bench/results/soak24-memory-attribution-20261207.json",
@@ -7682,6 +7724,61 @@
   }
  ],
  "literal": [
+  {
+   "context": "one shard with 8 symbols",
+   "number": "8",
+   "reason": "gen-flow -k 8 for the run, the per-shard share of 24 symbols over 3 shards"
+  },
+  {
+   "context": "its share of the 3-shard layout",
+   "number": "3",
+   "reason": "the roadmap's 3-shard layout, a configuration"
+  },
+  {
+   "context": "runner ( , 4 vCPU), with",
+   "number": "4",
+   "reason": "the runner's CPU count, recorded as machine.cores in the result"
+  },
+  {
+   "context": "clients at 10,000 to 75,000 orders/s",
+   "number": "10,000",
+   "reason": "ladder rates, configured (--rates)"
+  },
+  {
+   "context": "clients at 10,000 to 75,000 orders/s",
+   "number": "75,000",
+   "reason": "ladder rates, configured (--rates)"
+  },
+  {
+   "context": "3 repeats\n  per rate",
+   "number": "3",
+   "reason": "e2e --repeat 3, configured"
+  },
+  {
+   "context": "At 25,000 orders/s it meets the 1 ms bar",
+   "number": "25,000",
+   "reason": "an offered rate of the ladder, configured"
+  },
+  {
+   "context": "At 25,000 orders/s it meets the 1 ms bar",
+   "number": "1",
+   "reason": "the quarter-1 target, a plan"
+  },
+  {
+   "context": "At 50,000 it misses by about 10x",
+   "number": "50,000",
+   "reason": "the quarter-1 per-shard rate, a plan"
+  },
+  {
+   "context": "At 50,000 it misses by about 10x",
+   "number": "10",
+   "reason": "9.96 ms over the 1 ms target, rounded"
+  },
+  {
+   "context": "offered rate at 50,000 orders/s",
+   "number": "50,000",
+   "reason": "the offered rate of that cell, configured"
+  },
   {
    "context": "in 6 repeats each",
    "number": "6",
