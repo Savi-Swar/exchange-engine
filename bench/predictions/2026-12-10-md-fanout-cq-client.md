@@ -60,4 +60,50 @@ another machine can settle.
 
 ## Outcome
 
-(filled in after the run)
+Run: offload `48526312120` at `52830d9`, Intel Xeon 6975P-C, 4 vCPU (the same
+runner type as the timing study `48491078010`), 1,000 subscribers, 10 channels,
+20 s, 3 repeats, the three clients alternating in every cell (ABC, CBA, ABC).
+Result: `bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json` (the
+per-run CPU per delivery fields are derived after the run; see its
+`_derived_note`). Every run was complete and kept the offered rate. p99 values
+are histogram buckets (about 3 to 6% apart), so small differences are not
+resolved.
+
+| rate | client | client CPU µs/delivery | server CPU µs/delivery | p99 ms | skew p99 ms |
+|---|---|---|---|---|---|
+| 10/s | callback | 6.45 to 6.90 | 6.50 to 6.90 | 6.29 to 6.82 | 6.29 to 7.60 |
+| 10/s | cq1 | 4.13 to 4.22 | 5.44 | 7.08 | 6.82 to 7.34 |
+| 10/s | cq2 | 5.04 to 5.24 | 5.57 to 5.84 | 5.77 to 6.03 | 5.24 to 5.77 |
+| 100/s | callback | 4.53 to 4.95 | 5.26 to 5.78 | 4.98 to 5.24 | 5.24 to 5.51 |
+| 100/s | cq1 | 2.20 to 2.28 | 4.25 to 4.38 | 4.06 to 4.19 | 4.19 to 4.46 |
+| 100/s | cq2 | 3.21 to 3.44 | 4.37 to 4.50 | 4.06 to 4.19 | 4.19 to 4.46 |
+
+Paired ratios to callback, per repeat (client CPU, p99): cq1 at 10/s (0.63,
+1.04), (0.65, 1.13), (0.61, 1.08); cq1 at 100/s (0.49, 0.84), (0.46, 0.80),
+(0.45, 0.78); cq2 at 10/s (0.77, 0.85), (0.81, 0.92), (0.76, 0.92).
+
+1. **Missed.** cq1's client CPU per delivery at 10/s is 0.61 to 0.65 x
+   callback's, not within 25%. The falsifier (at most 0.6 x in 2 of 3 pairs) was
+   not hit, but only just. At 100/s, which P1 did not cover, it is 0.45 to 0.49 x.
+   The profile was read wrongly: the kernel samples I counted as transport work
+   (futex wakeups, `_raw_spin_unlock_irqrestore`, `finish_task_switch`) are mostly
+   the callback API handing every read to another thread; the completion-queue
+   thread reads in place.
+2. **Held.** cq1's p99 at 10/s is 1.04 to 1.13 x callback's and never below 2 ms.
+3. **Held.** cq1's skew p99 at 10/s is 6.8 to 7.3 ms.
+4. **Held.** cq2's skew p99 is below cq1's in 3 of 3 repeats at 10/s.
+5. **Held.** Every run complete.
+
+Not predicted: the server also spent less CPU per delivery beside the cheaper
+client (0.75 to 0.84 x at 100/s, 0.79 to 0.90 x at 10/s; they share 4 cores),
+and at 100/s one completion-queue thread lowered p99 by 16 to 22% (to 4.1 to
+4.2 ms), as much as two threads did.
+
+What it says about the target: a client at about half the CPU cost lowered p99
+by about 1 ms (5.0 to 5.2 ms to 4.1 to 4.2 ms at 100/s), which is about the
+share the timing study's estimate gave the clients. The best p99 is still twice
+the target, and the largest remaining stage is the server's write pass to 1,000
+streams (4.7 to 4.9 ms in the study, same runner type). So "rig-limited" no
+longer describes the gap: the clients take a measurable part of it, the server's
+write pass the larger part. The README status says that now. `md_fanout` keeps
+`--client callback` as its default so earlier results stay comparable.
