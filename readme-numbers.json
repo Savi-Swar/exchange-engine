@@ -7045,17 +7045,43 @@
    "scale": 1e-06
   },
   {
-   "context": "12.3 s to 1.7 to 5.6 s.",
+   "context": "12.3 s to 1.7 to 5.6 s, mostly",
    "number": "1.7",
    "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
    "path": "summary.23.p99_us.0",
    "scale": 1e-06
   },
   {
-   "context": "to 1.7 to 5.6 s. Elsewhere",
+   "context": "to 1.7 to 5.6 s, mostly the order",
    "number": "5.6",
    "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
    "path": "summary.23.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "rate. The 1,000 orders/s figure holds",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "offered_rates.3"
+  },
+  {
+   "context": "the same server, with 1,000 subscribers, let",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.subscribers"
+  },
+  {
+   "context": "was that backlog, 11.3 to 12.3 s.",
+   "number": "11.3",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "backlog, 11.3 to 12.3 s. Every",
+   "number": "12.3",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.p99_us.1",
    "scale": 1e-06
   }
  ],
@@ -7944,6 +7970,41 @@
    "context": "every update in all 72 runs. Predicted",
    "number": "72",
    "reason": "len(runs) in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json: 2 servers x 3 subscriber counts x 4 rates x 3 repeats"
+  },
+  {
+   "context": "reach only 608 to 637 orders/s",
+   "number": "608",
+   "reason": "smallest base orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (608.3, repeat 2); derived"
+  },
+  {
+   "context": "reach only 608 to 637 orders/s",
+   "number": "637",
+   "reason": "largest base orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (636.9, repeat 0); derived"
+  },
+  {
+   "context": "what a 4-vCPU runner can do",
+   "number": "4",
+   "reason": "machine.cores in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json"
+  },
+  {
+   "context": "which kept 780 to 922 orders/s",
+   "number": "780",
+   "reason": "smallest change orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (780.1, repeat 0); derived"
+  },
+  {
+   "context": "which kept 780 to 922 orders/s",
+   "number": "922",
+   "reason": "largest change orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (921.8, repeat 2); derived"
+  },
+  {
+   "context": "with the change against 608 to 637 with",
+   "number": "608",
+   "reason": "smallest base orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (608.3, repeat 2); derived"
+  },
+  {
+   "context": "with the change against 608 to 637 with",
+   "number": "637",
+   "reason": "largest base orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (636.9, repeat 0); derived"
   }
  ],
  "site_literal": [

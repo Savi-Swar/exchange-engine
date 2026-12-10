@@ -153,6 +153,22 @@ What the run shows:
   This was not predicted.
 - Elsewhere the change is neutral within this runner's noise.
 
+Why the base here shows 11.3 to 12.3 s at 1,000 subscribers and 1,000
+orders/s when PR 84's run showed 30 to 38 ms for the same server in the same
+cell: the code is the same (no source change between `fc738e0`, measured
+there, and `0c9a6a3`, the base here), as are the cell's settings (20 s, 10
+channels, 20,000 orders, 1,000 subscribers on the runner). The runner is not.
+On PR 84's EPYC 9V45 the order sender kept the offered rate (999 to 1,000
+orders/s achieved, machine 3.50 to 3.57 of 4 cores); on this EPYC 7763 it
+reached only 608 to 637 orders/s with the base (20 s of orders took 31.4 to
+32.9 s, machine 3.74 to 3.75 cores) and 780 to 922 with the change. Latency
+counts from each order's intended send time, so once the sender falls behind,
+p99 is its backlog: the last orders went out 11 to 13 s late. Within each run
+all 3 repeats agree, so the cell is not bimodal on one machine; it sits at the
+edge of the 4-vCPU runner's capacity, and the runner type decides which side.
+PR 84's 30 to 38 ms holds only on a runner that keeps 1,000 orders/s; the
+README now says so, and PR 84's outcome carries a note.
+
 Next: the client. The study above shows the benchmark's own clients use most
 of the runner at 1,000 subscribers; a client that multiplexes all streams on
 one async thread is the free way to find out whether the server can meet 2 ms.
