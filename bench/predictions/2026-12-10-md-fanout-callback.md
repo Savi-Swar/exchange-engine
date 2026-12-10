@@ -126,3 +126,13 @@ times was total server CPU on a different machine and did not carry over.
 
 Next: one encoder shared by the senders (or one sender at low stream counts),
 measured with the same A/B, to remove the single-subscriber cost.
+
+## Later note (2026-12-10, run 48492233500)
+
+The 30 to 38 ms at 1,000 subscribers and 1,000 orders/s above holds only on a
+runner that keeps the offered rate. In the next A/B, on an AMD EPYC 7763
+runner, the same server (`0c9a6a3`, the same code as `fc738e0`) let the order
+sender reach only 608 to 637 orders/s in that cell, and p99, counted from the
+intended send time, was the backlog: 11.3 to 12.3 s, in every repeat. The
+other cells were also slower there (p99 9.4 to 10.0 ms at 10 orders/s against
+4.5 to 6.6 ms here). Details: `bench/predictions/2026-12-10-md-fanout-encode-once.md`.
