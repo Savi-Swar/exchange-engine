@@ -1,0 +1,1543 @@
+{
+ "_source": "scripts/md_trace_profile.sh",
+ "configs": "clientrate",
+ "seconds": 20,
+ "repeat": 3,
+ "offered_rate": [
+  10,
+  100
+ ],
+ "nproc": 4,
+ "commit": "84425a28ebd3fa706c398ba45789c9163f1b508d",
+ "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+ "kernel": "7.0.0-1018-aws",
+ "runs": [
+  {
+   "config": "cb10",
+   "repeat": 1,
+   "offered_rate": 10,
+   "client": "callback",
+   "stages_us": {
+    "order": {
+     "n": 200,
+     "p50": 388.5,
+     "p90": 500.1,
+     "p99": 600.4,
+     "max": 705.2
+    },
+    "wake": {
+     "n": 200,
+     "p50": 78.7,
+     "p90": 210.1,
+     "p99": 387.2,
+     "max": 1024.8
+    },
+    "encode": {
+     "n": 200,
+     "p50": 1.7,
+     "p90": 3.5,
+     "p99": 5.7,
+     "max": 8.7
+    },
+    "issue": {
+     "n": 200,
+     "p50": 3804.7,
+     "p90": 5030.2,
+     "p99": 6424.2,
+     "max": 7118.1
+    },
+    "complete": {
+     "n": 199,
+     "p50": 136.6,
+     "p90": 1202.4,
+     "p99": 1943.8,
+     "max": 1021228.5
+    },
+    "client": {
+     "n": 199,
+     "p50": 709.0,
+     "p90": 1337.5,
+     "p99": 2132.8,
+     "max": 2327.1
+    },
+    "first": {
+     "n": 200,
+     "p50": 570.1,
+     "p90": 818.8,
+     "p99": 1345.4,
+     "max": 1371.3
+    },
+    "p50": {
+     "n": 200,
+     "p50": 3394.5,
+     "p90": 3977.6,
+     "p99": 4580.1,
+     "max": 4818.3
+    },
+    "p99": {
+     "n": 200,
+     "p50": 5266.8,
+     "p90": 6125.2,
+     "p99": 7093.1,
+     "max": 7745.2
+    },
+    "last": {
+     "n": 200,
+     "p50": 5295.9,
+     "p90": 6175.8,
+     "p99": 7158.2,
+     "max": 7797.9
+    },
+    "writes_started": {
+     "n": 200,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 200,
+    "unmatched": 0,
+    "label": "cb10/1"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 10,
+    "orders": 200,
+    "drive_s": 19.9008,
+    "drive_t0_mono_s": 181.476798,
+    "drive_t1_mono_s": 201.377554,
+    "subscribe_s": 0.0327411,
+    "errors": 0,
+    "deliveries": 300000,
+    "latency_us": {
+     "p50": 3276.8,
+     "p99": 6029.31,
+     "p999": 6815.74,
+     "max": 7797.94
+    },
+    "skew_us": {
+     "p50": 4718.59,
+     "p99": 6291.46,
+     "max": 7051.39
+    },
+    "order_rtt_us": {
+     "p50": 491.52,
+     "p99": 1310.72
+    },
+    "min_updates_per_subscriber": 300,
+    "max_updates_per_subscriber": 300,
+    "expected_updates_per_subscriber": 300,
+    "complete": true,
+    "client_cpu_s": 1.61173,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 2.18896,
+    "load_avg_1m_after": 1.56689
+   },
+   "issue_over_last": 0.7184
+  },
+  {
+   "config": "cb10",
+   "repeat": 2,
+   "offered_rate": 10,
+   "client": "callback",
+   "stages_us": {
+    "order": {
+     "n": 200,
+     "p50": 376.9,
+     "p90": 502.1,
+     "p99": 628.3,
+     "max": 732.7
+    },
+    "wake": {
+     "n": 200,
+     "p50": 79.2,
+     "p90": 205.9,
+     "p99": 338.9,
+     "max": 414.2
+    },
+    "encode": {
+     "n": 200,
+     "p50": 1.4,
+     "p90": 2.8,
+     "p99": 5.3,
+     "max": 20.0
+    },
+    "issue": {
+     "n": 200,
+     "p50": 3742.5,
+     "p90": 4856.5,
+     "p99": 5758.9,
+     "max": 5829.0
+    },
+    "complete": {
+     "n": 199,
+     "p50": 221.8,
+     "p90": 1066.7,
+     "p99": 1687.6,
+     "max": 1019071.8
+    },
+    "client": {
+     "n": 199,
+     "p50": 1003.4,
+     "p90": 1673.2,
+     "p99": 2256.7,
+     "max": 2676.1
+    },
+    "first": {
+     "n": 200,
+     "p50": 579.1,
+     "p90": 739.1,
+     "p99": 926.8,
+     "max": 1330.6
+    },
+    "p50": {
+     "n": 200,
+     "p50": 3647.9,
+     "p90": 4120.2,
+     "p99": 4629.0,
+     "max": 4767.4
+    },
+    "p99": {
+     "n": 200,
+     "p50": 5490.2,
+     "p90": 6268.9,
+     "p99": 6684.0,
+     "max": 6834.2
+    },
+    "last": {
+     "n": 200,
+     "p50": 5545.3,
+     "p90": 6286.4,
+     "p99": 6705.3,
+     "max": 6905.6
+    },
+    "writes_started": {
+     "n": 200,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 200,
+    "unmatched": 0,
+    "label": "cb10/2"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 10,
+    "orders": 200,
+    "drive_s": 19.9006,
+    "drive_t0_mono_s": 332.419488,
+    "drive_t1_mono_s": 352.320125,
+    "subscribe_s": 0.036315,
+    "errors": 0,
+    "deliveries": 300000,
+    "latency_us": {
+     "p50": 3538.94,
+     "p99": 6029.31,
+     "p999": 6291.46,
+     "max": 6905.62
+    },
+    "skew_us": {
+     "p50": 4718.59,
+     "p99": 5767.17,
+     "max": 6185.86
+    },
+    "order_rtt_us": {
+     "p50": 491.52,
+     "p99": 1507.33
+    },
+    "min_updates_per_subscriber": 300,
+    "max_updates_per_subscriber": 300,
+    "expected_updates_per_subscriber": 300,
+    "complete": true,
+    "client_cpu_s": 1.73484,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.09912,
+    "load_avg_1m_after": 0.786133
+   },
+   "issue_over_last": 0.6749
+  },
+  {
+   "config": "cb10",
+   "repeat": 3,
+   "offered_rate": 10,
+   "client": "callback",
+   "stages_us": {
+    "order": {
+     "n": 200,
+     "p50": 369.3,
+     "p90": 441.4,
+     "p99": 734.9,
+     "max": 794.7
+    },
+    "wake": {
+     "n": 200,
+     "p50": 49.0,
+     "p90": 346.0,
+     "p99": 512.2,
+     "max": 544.4
+    },
+    "encode": {
+     "n": 200,
+     "p50": 1.3,
+     "p90": 2.7,
+     "p99": 5.6,
+     "max": 13.4
+    },
+    "issue": {
+     "n": 200,
+     "p50": 3576.6,
+     "p90": 4816.3,
+     "p99": 6162.5,
+     "max": 6445.1
+    },
+    "complete": {
+     "n": 199,
+     "p50": 212.9,
+     "p90": 988.4,
+     "p99": 1859.9,
+     "max": 1021737.3
+    },
+    "client": {
+     "n": 199,
+     "p50": 880.7,
+     "p90": 1596.5,
+     "p99": 2201.1,
+     "max": 2255.5
+    },
+    "first": {
+     "n": 200,
+     "p50": 487.8,
+     "p90": 850.1,
+     "p99": 1750.0,
+     "max": 1890.0
+    },
+    "p50": {
+     "n": 200,
+     "p50": 3421.8,
+     "p90": 3945.2,
+     "p99": 4401.1,
+     "max": 4626.2
+    },
+    "p99": {
+     "n": 200,
+     "p50": 5323.3,
+     "p90": 5949.9,
+     "p99": 6689.8,
+     "max": 7354.5
+    },
+    "last": {
+     "n": 200,
+     "p50": 5350.7,
+     "p90": 5981.6,
+     "p99": 6784.2,
+     "max": 7473.9
+    },
+    "writes_started": {
+     "n": 200,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 200,
+    "unmatched": 0,
+    "label": "cb10/3"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 10,
+    "orders": 200,
+    "drive_s": 19.9005,
+    "drive_t0_mono_s": 353.868397,
+    "drive_t1_mono_s": 373.768903,
+    "subscribe_s": 0.0362028,
+    "errors": 0,
+    "deliveries": 300000,
+    "latency_us": {
+     "p50": 3407.87,
+     "p99": 5767.17,
+     "p999": 6553.6,
+     "max": 7473.92
+    },
+    "skew_us": {
+     "p50": 4718.59,
+     "p99": 6291.46,
+     "max": 6647.67
+    },
+    "order_rtt_us": {
+     "p50": 409.6,
+     "p99": 1507.33
+    },
+    "min_updates_per_subscriber": 300,
+    "max_updates_per_subscriber": 300,
+    "expected_updates_per_subscriber": 300,
+    "complete": true,
+    "client_cpu_s": 1.68931,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 0.786133,
+    "load_avg_1m_after": 0.562012
+   },
+   "issue_over_last": 0.6684
+  },
+  {
+   "config": "cb100",
+   "repeat": 1,
+   "offered_rate": 100,
+   "client": "callback",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 314.7,
+     "p90": 469.0,
+     "p99": 576.5,
+     "max": 719.9
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 110.4,
+     "p90": 268.3,
+     "p99": 369.6,
+     "max": 422.6
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.2,
+     "p90": 2.9,
+     "p99": 5.6,
+     "max": 434.2
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 3408.6,
+     "p90": 4336.7,
+     "p99": 5096.4,
+     "max": 8738.0
+    },
+    "complete": {
+     "n": 1984,
+     "p50": 76.9,
+     "p90": 771.2,
+     "p99": 1537.6,
+     "max": 1020340.2
+    },
+    "client": {
+     "n": 1984,
+     "p50": 488.1,
+     "p90": 1023.2,
+     "p99": 1461.5,
+     "max": 2193.1
+    },
+    "first": {
+     "n": 2000,
+     "p50": 495.2,
+     "p90": 733.6,
+     "p99": 977.0,
+     "max": 1585.2
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2853.9,
+     "p90": 3293.3,
+     "p99": 3720.8,
+     "max": 7143.5
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 4503.7,
+     "p90": 5058.8,
+     "p99": 5745.4,
+     "max": 9978.0
+    },
+    "last": {
+     "n": 2000,
+     "p50": 4541.2,
+     "p90": 5100.4,
+     "p99": 5775.5,
+     "max": 10008.7
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cb100/1"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 224.354762,
+    "drive_t1_mono_s": 244.345259,
+    "subscribe_s": 0.0337622,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2752.51,
+     "p99": 4980.74,
+     "p999": 5505.02,
+     "max": 10008.7
+    },
+    "skew_us": {
+     "p50": 3932.16,
+     "p99": 4980.74,
+     "max": 9202.19
+    },
+    "order_rtt_us": {
+     "p50": 376.832,
+     "p99": 1179.65
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 12.7681,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.12158,
+    "load_avg_1m_after": 1.02539
+   },
+   "issue_over_last": 0.7506
+  },
+  {
+   "config": "cb100",
+   "repeat": 2,
+   "offered_rate": 100,
+   "client": "callback",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 277.9,
+     "p90": 374.9,
+     "p99": 624.8,
+     "max": 730.2
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 53.9,
+     "p90": 311.0,
+     "p99": 431.8,
+     "max": 542.9
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.0,
+     "p90": 2.5,
+     "p99": 5.2,
+     "max": 12.7
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 3350.4,
+     "p90": 4298.2,
+     "p99": 5186.0,
+     "max": 5847.1
+    },
+    "complete": {
+     "n": 1970,
+     "p50": 71.3,
+     "p90": 785.8,
+     "p99": 1682.0,
+     "max": 1017148.5
+    },
+    "client": {
+     "n": 1970,
+     "p50": 494.3,
+     "p90": 1072.8,
+     "p99": 1536.6,
+     "max": 2271.5
+    },
+    "first": {
+     "n": 2000,
+     "p50": 408.7,
+     "p90": 727.2,
+     "p99": 958.5,
+     "max": 1684.2
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2774.5,
+     "p90": 3191.1,
+     "p99": 3738.0,
+     "max": 4683.5
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 4390.9,
+     "p90": 4993.8,
+     "p99": 5668.9,
+     "max": 6567.1
+    },
+    "last": {
+     "n": 2000,
+     "p50": 4421.3,
+     "p90": 5043.9,
+     "p99": 5758.9,
+     "max": 6603.6
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cb100/2"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 289.322509,
+    "drive_t1_mono_s": 309.312995,
+    "subscribe_s": 0.037998,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2752.51,
+     "p99": 4718.59,
+     "p999": 5505.02,
+     "max": 6603.64
+    },
+    "skew_us": {
+     "p50": 3932.16,
+     "p99": 5242.88,
+     "max": 5916.46
+    },
+    "order_rtt_us": {
+     "p50": 311.296,
+     "p99": 1245.18
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 12.6987,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.12842,
+    "load_avg_1m_after": 1.53564
+   },
+   "issue_over_last": 0.7578
+  },
+  {
+   "config": "cb100",
+   "repeat": 3,
+   "offered_rate": 100,
+   "client": "callback",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 276.8,
+     "p90": 377.0,
+     "p99": 621.9,
+     "max": 756.6
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 42.7,
+     "p90": 268.7,
+     "p99": 443.0,
+     "max": 587.2
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.1,
+     "p90": 2.7,
+     "p99": 5.6,
+     "max": 19.0
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 3154.8,
+     "p90": 4156.0,
+     "p99": 4822.7,
+     "max": 6837.5
+    },
+    "complete": {
+     "n": 1972,
+     "p50": 108.3,
+     "p90": 1016.5,
+     "p99": 1783.8,
+     "max": 1017653.1
+    },
+    "client": {
+     "n": 1972,
+     "p50": 551.0,
+     "p90": 1103.0,
+     "p99": 1476.6,
+     "max": 2075.5
+    },
+    "first": {
+     "n": 2000,
+     "p50": 394.0,
+     "p90": 723.6,
+     "p99": 970.1,
+     "max": 2650.8
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2722.0,
+     "p90": 3133.9,
+     "p99": 3679.5,
+     "max": 4400.4
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 4279.1,
+     "p90": 4863.3,
+     "p99": 5461.1,
+     "max": 7526.2
+    },
+    "last": {
+     "n": 2000,
+     "p50": 4308.7,
+     "p90": 4903.0,
+     "p99": 5493.2,
+     "max": 7694.5
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cb100/3"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 396.756432,
+    "drive_t1_mono_s": 416.746932,
+    "subscribe_s": 0.0370961,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2621.44,
+     "p99": 4718.59,
+     "p999": 5242.88,
+     "max": 7694.49
+    },
+    "skew_us": {
+     "p50": 3801.09,
+     "p99": 4718.59,
+     "max": 6727.8
+    },
+    "order_rtt_us": {
+     "p50": 311.296,
+     "p99": 1114.11
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 12.5434,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 0.426758,
+    "load_avg_1m_after": 0.304688
+   },
+   "issue_over_last": 0.7322
+  },
+  {
+   "config": "cq10",
+   "repeat": 1,
+   "offered_rate": 10,
+   "client": "cq",
+   "stages_us": {
+    "order": {
+     "n": 200,
+     "p50": 342.3,
+     "p90": 477.0,
+     "p99": 555.3,
+     "max": 757.4
+    },
+    "wake": {
+     "n": 200,
+     "p50": 50.6,
+     "p90": 168.3,
+     "p99": 307.5,
+     "max": 552.2
+    },
+    "encode": {
+     "n": 200,
+     "p50": 1.2,
+     "p90": 2.5,
+     "p99": 10.5,
+     "max": 23.3
+    },
+    "issue": {
+     "n": 200,
+     "p50": 1923.7,
+     "p90": 3359.3,
+     "p99": 4312.8,
+     "max": 5049.9
+    },
+    "complete": {
+     "n": 197,
+     "p50": 514.2,
+     "p90": 1425.9,
+     "p99": 1959.0,
+     "max": 1015068.4
+    },
+    "client": {
+     "n": 197,
+     "p50": 857.2,
+     "p90": 1861.0,
+     "p99": 2756.4,
+     "max": 3131.7
+    },
+    "first": {
+     "n": 200,
+     "p50": 480.7,
+     "p90": 716.7,
+     "p99": 1058.9,
+     "max": 1237.5
+    },
+    "p50": {
+     "n": 200,
+     "p50": 2345.3,
+     "p90": 2981.9,
+     "p99": 3771.2,
+     "max": 3884.6
+    },
+    "p99": {
+     "n": 200,
+     "p50": 3943.0,
+     "p90": 4902.9,
+     "p99": 6111.7,
+     "max": 6463.4
+    },
+    "last": {
+     "n": 200,
+     "p50": 3958.1,
+     "p90": 4937.4,
+     "p99": 6137.2,
+     "max": 6490.3
+    },
+    "writes_started": {
+     "n": 200,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 200,
+    "unmatched": 0,
+    "label": "cq10/1"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 10,
+    "orders": 200,
+    "drive_s": 19.9004,
+    "drive_t0_mono_s": 202.920179,
+    "drive_t1_mono_s": 222.820565,
+    "subscribe_s": 0.0307453,
+    "errors": 0,
+    "deliveries": 300000,
+    "latency_us": {
+     "p50": 2359.3,
+     "p99": 4980.74,
+     "p999": 5767.17,
+     "max": 6490.29
+    },
+    "skew_us": {
+     "p50": 3407.87,
+     "p99": 5505.02,
+     "max": 5793.83
+    },
+    "order_rtt_us": {
+     "p50": 393.216,
+     "p99": 884.736
+    },
+    "min_updates_per_subscriber": 300,
+    "max_updates_per_subscriber": 300,
+    "expected_updates_per_subscriber": 300,
+    "complete": true,
+    "client_cpu_s": 0.757872,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.56689,
+    "load_avg_1m_after": 1.12158
+   },
+   "issue_over_last": 0.486
+  },
+  {
+   "config": "cq10",
+   "repeat": 2,
+   "offered_rate": 10,
+   "client": "cq",
+   "stages_us": {
+    "order": {
+     "n": 200,
+     "p50": 388.1,
+     "p90": 504.0,
+     "p99": 637.5,
+     "max": 704.8
+    },
+    "wake": {
+     "n": 200,
+     "p50": 49.1,
+     "p90": 215.7,
+     "p99": 340.4,
+     "max": 379.2
+    },
+    "encode": {
+     "n": 200,
+     "p50": 1.4,
+     "p90": 2.9,
+     "p99": 5.6,
+     "max": 30.9
+    },
+    "issue": {
+     "n": 200,
+     "p50": 1997.1,
+     "p90": 3579.6,
+     "p99": 4375.4,
+     "max": 6549.8
+    },
+    "complete": {
+     "n": 199,
+     "p50": 627.5,
+     "p90": 1194.4,
+     "p99": 2209.0,
+     "max": 1015531.1
+    },
+    "client": {
+     "n": 199,
+     "p50": 2273.1,
+     "p90": 3001.4,
+     "p99": 3473.8,
+     "max": 4449.1
+    },
+    "first": {
+     "n": 200,
+     "p50": 605.7,
+     "p90": 850.3,
+     "p99": 1470.8,
+     "max": 2168.8
+    },
+    "p50": {
+     "n": 200,
+     "p50": 3394.6,
+     "p90": 4131.1,
+     "p99": 4890.8,
+     "max": 5181.0
+    },
+    "p99": {
+     "n": 200,
+     "p50": 5630.3,
+     "p90": 6642.5,
+     "p99": 7623.0,
+     "max": 7925.7
+    },
+    "last": {
+     "n": 200,
+     "p50": 5654.4,
+     "p90": 6669.7,
+     "p99": 7705.3,
+     "max": 7960.9
+    },
+    "writes_started": {
+     "n": 200,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 200,
+    "unmatched": 0,
+    "label": "cq10/2"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 10,
+    "orders": 200,
+    "drive_s": 19.9004,
+    "drive_t0_mono_s": 310.975932,
+    "drive_t1_mono_s": 330.876374,
+    "subscribe_s": 0.0297903,
+    "errors": 0,
+    "deliveries": 300000,
+    "latency_us": {
+     "p50": 3014.66,
+     "p99": 6553.6,
+     "p999": 7602.18,
+     "max": 7960.9
+    },
+    "skew_us": {
+     "p50": 4718.59,
+     "p99": 6815.74,
+     "max": 7194.61
+    },
+    "order_rtt_us": {
+     "p50": 475.136,
+     "p99": 1376.26
+    },
+    "min_updates_per_subscriber": 300,
+    "max_updates_per_subscriber": 300,
+    "expected_updates_per_subscriber": 300,
+    "complete": true,
+    "client_cpu_s": 0.999551,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.53564,
+    "load_avg_1m_after": 1.09912
+   },
+   "issue_over_last": 0.3532
+  },
+  {
+   "config": "cq10",
+   "repeat": 3,
+   "offered_rate": 10,
+   "client": "cq",
+   "stages_us": {
+    "order": {
+     "n": 200,
+     "p50": 420.6,
+     "p90": 556.9,
+     "p99": 703.2,
+     "max": 780.1
+    },
+    "wake": {
+     "n": 200,
+     "p50": 52.6,
+     "p90": 186.9,
+     "p99": 271.7,
+     "max": 316.2
+    },
+    "encode": {
+     "n": 200,
+     "p50": 1.8,
+     "p90": 3.2,
+     "p99": 4.7,
+     "max": 8.2
+    },
+    "issue": {
+     "n": 200,
+     "p50": 2564.9,
+     "p90": 4053.8,
+     "p99": 5244.8,
+     "max": 5991.6
+    },
+    "complete": {
+     "n": 200,
+     "p50": 192.9,
+     "p90": 1141.6,
+     "p99": 1690.7,
+     "max": 815956.7
+    },
+    "client": {
+     "n": 200,
+     "p50": 2653.6,
+     "p90": 3400.9,
+     "p99": 4174.5,
+     "max": 4369.3
+    },
+    "first": {
+     "n": 200,
+     "p50": 642.8,
+     "p90": 924.7,
+     "p99": 1369.6,
+     "max": 2528.2
+    },
+    "p50": {
+     "n": 200,
+     "p50": 3777.0,
+     "p90": 4373.3,
+     "p99": 4977.4,
+     "max": 5287.2
+    },
+    "p99": {
+     "n": 200,
+     "p50": 6287.6,
+     "p90": 6922.4,
+     "p99": 7758.6,
+     "max": 7939.0
+    },
+    "last": {
+     "n": 200,
+     "p50": 6316.6,
+     "p90": 6955.0,
+     "p99": 7797.1,
+     "max": 7968.1
+    },
+    "writes_started": {
+     "n": 200,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 200,
+    "unmatched": 0,
+    "label": "cq10/3"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 10,
+    "orders": 200,
+    "drive_s": 19.9008,
+    "drive_t0_mono_s": 375.308949,
+    "drive_t1_mono_s": 395.209768,
+    "subscribe_s": 0.0300621,
+    "errors": 0,
+    "deliveries": 300000,
+    "latency_us": {
+     "p50": 3670.02,
+     "p99": 6815.74,
+     "p999": 7602.18,
+     "max": 7968.07
+    },
+    "skew_us": {
+     "p50": 5505.02,
+     "p99": 6815.74,
+     "max": 7100.82
+    },
+    "order_rtt_us": {
+     "p50": 507.904,
+     "p99": 1048.58
+    },
+    "min_updates_per_subscriber": 300,
+    "max_updates_per_subscriber": 300,
+    "expected_updates_per_subscriber": 300,
+    "complete": true,
+    "client_cpu_s": 1.17647,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 0.597168,
+    "load_avg_1m_after": 0.426758
+   },
+   "issue_over_last": 0.4061
+  },
+  {
+   "config": "cq100",
+   "repeat": 1,
+   "offered_rate": 100,
+   "client": "cq",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 305.1,
+     "p90": 414.1,
+     "p99": 533.9,
+     "max": 980.2
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 43.2,
+     "p90": 220.5,
+     "p99": 428.1,
+     "max": 1533.4
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.4,
+     "p90": 2.7,
+     "p99": 6.1,
+     "max": 262.2
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 1662.7,
+     "p90": 3205.6,
+     "p99": 3907.4,
+     "max": 4986.7
+    },
+    "complete": {
+     "n": 1993,
+     "p50": 502.0,
+     "p90": 1225.6,
+     "p99": 1867.1,
+     "max": 1014962.2
+    },
+    "client": {
+     "n": 1993,
+     "p50": 686.4,
+     "p90": 960.9,
+     "p99": 1220.6,
+     "max": 2469.8
+    },
+    "first": {
+     "n": 2000,
+     "p50": 455.3,
+     "p90": 779.4,
+     "p99": 1042.9,
+     "max": 1654.6
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2122.8,
+     "p90": 2455.8,
+     "p99": 2887.4,
+     "max": 3291.5
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3386.0,
+     "p90": 3938.3,
+     "p99": 4537.9,
+     "max": 5264.6
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3397.5,
+     "p90": 3958.1,
+     "p99": 4581.0,
+     "max": 5310.1
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cq100/1"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.991,
+    "drive_t0_mono_s": 246.014315,
+    "drive_t1_mono_s": 266.005274,
+    "subscribe_s": 0.0297489,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2097.15,
+     "p99": 3932.16,
+     "p999": 4456.45,
+     "max": 5310.05
+    },
+    "skew_us": {
+     "p50": 2883.58,
+     "p99": 3932.16,
+     "max": 4911.9
+    },
+    "order_rtt_us": {
+     "p50": 360.448,
+     "p99": 819.2
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 6.2134,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.02539,
+    "load_avg_1m_after": 1.57666
+   },
+   "issue_over_last": 0.4894
+  },
+  {
+   "config": "cq100",
+   "repeat": 2,
+   "offered_rate": 100,
+   "client": "cq",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 296.6,
+     "p90": 401.0,
+     "p99": 528.9,
+     "max": 941.5
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 42.4,
+     "p90": 209.3,
+     "p99": 420.7,
+     "max": 579.6
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.4,
+     "p90": 2.9,
+     "p99": 6.4,
+     "max": 13.2
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 2097.5,
+     "p90": 3363.7,
+     "p99": 4287.4,
+     "max": 4909.4
+    },
+    "complete": {
+     "n": 1992,
+     "p50": 286.4,
+     "p90": 1022.9,
+     "p99": 1660.6,
+     "max": 1014936.3
+    },
+    "client": {
+     "n": 1992,
+     "p50": 571.1,
+     "p90": 855.2,
+     "p99": 1149.1,
+     "max": 2158.6
+    },
+    "first": {
+     "n": 2000,
+     "p50": 454.8,
+     "p90": 728.2,
+     "p99": 1030.3,
+     "max": 1527.2
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2135.5,
+     "p90": 2409.8,
+     "p99": 2819.7,
+     "max": 3748.6
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3435.2,
+     "p90": 4027.2,
+     "p99": 4812.1,
+     "max": 5730.1
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3447.4,
+     "p90": 4048.0,
+     "p99": 4844.4,
+     "max": 5745.3
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cq100/2"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9904,
+    "drive_t0_mono_s": 267.662303,
+    "drive_t1_mono_s": 287.652745,
+    "subscribe_s": 0.0297086,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2097.15,
+     "p99": 3932.16,
+     "p999": 4718.59,
+     "max": 5745.34
+    },
+    "skew_us": {
+     "p50": 2883.58,
+     "p99": 4194.3,
+     "max": 4874.89
+    },
+    "order_rtt_us": {
+     "p50": 344.064,
+     "p99": 851.968
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 6.38547,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.57666,
+    "load_avg_1m_after": 1.12842
+   },
+   "issue_over_last": 0.6084
+  },
+  {
+   "config": "cq100",
+   "repeat": 3,
+   "offered_rate": 100,
+   "client": "cq",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 325.3,
+     "p90": 518.9,
+     "p99": 638.0,
+     "max": 828.4
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 130.2,
+     "p90": 299.1,
+     "p99": 399.1,
+     "max": 828.2
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.4,
+     "p90": 3.9,
+     "p99": 6.1,
+     "max": 24.4
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 1965.7,
+     "p90": 3200.4,
+     "p99": 4064.4,
+     "max": 5262.5
+    },
+    "complete": {
+     "n": 1995,
+     "p50": 320.0,
+     "p90": 1005.8,
+     "p99": 1784.2,
+     "max": 1015225.8
+    },
+    "client": {
+     "n": 1995,
+     "p50": 621.3,
+     "p90": 871.7,
+     "p99": 1165.1,
+     "max": 2399.7
+    },
+    "first": {
+     "n": 2000,
+     "p50": 550.9,
+     "p90": 816.7,
+     "p99": 1039.3,
+     "max": 2428.5
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2188.8,
+     "p90": 2527.0,
+     "p99": 2854.9,
+     "max": 3574.7
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3492.8,
+     "p90": 4000.2,
+     "p99": 4658.6,
+     "max": 5517.1
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3504.5,
+     "p90": 4022.6,
+     "p99": 4699.0,
+     "max": 5551.7
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cq100/3"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 418.408709,
+    "drive_t1_mono_s": 438.399161,
+    "subscribe_s": 0.0299276,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2097.15,
+     "p99": 3932.16,
+     "p999": 4456.45,
+     "max": 5551.69
+    },
+    "skew_us": {
+     "p50": 2883.58,
+     "p99": 4063.23,
+     "max": 5188.31
+    },
+    "order_rtt_us": {
+     "p50": 442.368,
+     "p99": 1015.81
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 6.29271,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 0.304688,
+    "load_avg_1m_after": 0.69873
+   },
+   "issue_over_last": 0.5609
+  }
+ ],
+ "offload_run": 48548253102,
+ "_note": "CONFIGS=clientrate: cb = --client callback, cq = --client cq --cq-threads 1; 1,000 subscribers, 10 channels, 4 symbols, 20 s; prediction bench/predictions/2026-12-10-md-trace-cq100.md (committed at 84425a2 before the run)",
+ "_derived_note": "runs[].issue_over_last is derived after the run: stages_us.issue.p50 / stages_us.last.p50, rounded to 4 places; everything else is as the run wrote it"
+}

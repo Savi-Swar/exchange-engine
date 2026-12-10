@@ -7336,6 +7336,200 @@
    "number": "100",
    "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
    "path": "offered_rates.1"
+  },
+  {
+   "context": "type, 1,000 subscribers",
+   "number": "1,000",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.fanout.subscribers"
+  },
+  {
+   "context": "subscribers, 3 repeats",
+   "number": "3",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "repeat"
+  },
+  {
+   "context": "cq client at 100 orders/s the last",
+   "number": "100",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.offered_rate"
+  },
+  {
+   "context": "an update 3.40 to",
+   "number": "3.40",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.stages_us.last.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "3.40 to 3.50 ms after",
+   "number": "3.50",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.11.stages_us.last.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "largest stage at 1.66 to",
+   "number": "1.66",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "1.66 to 2.10 ms, 0.49",
+   "number": "2.10",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.10.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "client's reads (0.57 to",
+   "number": "0.57",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.10.stages_us.client.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "0.57 to 0.69 ms)",
+   "number": "0.69",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.stages_us.client.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "completing the writes (0.29 to",
+   "number": "0.29",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.10.stages_us.complete.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "0.29 to 0.50 ms)",
+   "number": "0.50",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.stages_us.complete.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "order path (0.30 to",
+   "number": "0.30",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.10.stages_us.order.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "0.30 to 0.33 ms)",
+   "number": "0.33",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.11.stages_us.order.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "runs took 3.15 to",
+   "number": "3.15",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.5.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "3.15 to 3.41 ms at 100",
+   "number": "3.41",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.3.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "3.41 ms at 100 orders/s and",
+   "number": "100",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.3.offered_rate"
+  },
+  {
+   "context": "orders/s and 3.58 to",
+   "number": "3.58",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.2.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "3.58 to 3.80 ms at 10",
+   "number": "3.80",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.0.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "3.80 ms at 10 orders/s, the cq",
+   "number": "10",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.0.offered_rate"
+  },
+  {
+   "context": "client's 1.66 to 2.10 and",
+   "number": "1.66",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "1.66 to 2.10 and 1.92",
+   "number": "2.10",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.10.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "and 1.92 to",
+   "number": "1.92",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.6.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "1.92 to 2.56 ms. That points",
+   "number": "2.56",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.8.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "last receipt of 5.30 to",
+   "number": "5.30",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.0.stages_us.last.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "5.30 to 5.55 ms at 10",
+   "number": "5.55",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.1.stages_us.last.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "5.55 ms at 10 orders/s)",
+   "number": "10",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.1.offered_rate"
+  },
+  {
+   "context": "At 100 orders/s with the cq client the write pass alone",
+   "number": "100",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.offered_rate"
+  },
+  {
+   "context": "ms, 0.49 to",
+   "number": "0.49",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.issue_over_last"
+  },
+  {
+   "context": "0.49 to 0.61 of the whole",
+   "number": "0.61",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.10.issue_over_last"
   }
  ],
  "literal": [
@@ -8288,6 +8482,21 @@
    "context": "still 1.6 to 1.7 ms of the runner per update",
    "number": "1.7",
    "reason": "6.96 us x 1,000 deliveries / 4 cores; derived from the marginal cost above"
+  },
+  {
+   "context": "about the 2 ms target",
+   "number": "2",
+   "reason": "the roadmap target (1,000 subscribers at p99 under 2 ms), a target, not a measurement"
+  },
+  {
+   "context": "written first; 4 of 7 held",
+   "number": "4",
+   "reason": "predictions held in the outcome section of bench/predictions/2026-12-10-md-trace-cq100.md (1, 2, 5, 7)"
+  },
+  {
+   "context": "4 of 7 held",
+   "number": "7",
+   "reason": "predictions in bench/predictions/2026-12-10-md-trace-cq100.md"
   }
  ],
  "cross_machine": [

@@ -5,18 +5,24 @@
 # traces with scripts/md_trace_report.py, and writes one JSON with every report.
 # Linux runner only (taskset); never a benchmark on the Mac.
 #
-#   scripts/md_trace_profile.sh BUILD_DIR OUT.json [SECONDS] [REPEAT]
+#   [CONFIGS=default|clientrate] scripts/md_trace_profile.sh BUILD_DIR OUT.json [SECONDS] [REPEAT]
 #
-# Configurations (all one shard, 4 symbols, 10 channels, 10 orders/s):
+# CONFIGS=default (all one shard, 4 symbols, 10 channels, 10 orders/s, callback client):
 #   base      1,000 subscribers, everything on every core
 #   pinned    1,000 subscribers, server on cpus 0-1, md_fanout on cpus 2-3
 #   senders4  1,000 subscribers, --md-fanout-threads 4
 #   subs100   100 subscribers (reference)
+# CONFIGS=clientrate (1,000 subscribers, everything on every core; client x rate):
+#   cb10      --client callback, 10 orders/s (the base above)
+#   cq10      --client cq --cq-threads 1, 10 orders/s
+#   cb100     --client callback, 100 orders/s
+#   cq100     --client cq --cq-threads 1, 100 orders/s
 set -euo pipefail
 BUILD=$(cd "$1" && pwd)
 OUT=$2
 SECS=${3:-20}
 REPEAT=${4:-2}
+CONFIGS=${CONFIGS:-default}
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 PORT=50061
@@ -32,8 +38,8 @@ wait_port() {
   return 1
 }
 
-run() {  # name rep subs server_prefix fanout_prefix extra_server_args
-  local name=$1 rep=$2 subs=$3 spre=$4 fpre=$5 sargs=$6
+run() {  # name rep subs server_prefix fanout_prefix extra_server_args [rate] [fanout_args]
+  local name=$1 rep=$2 subs=$3 spre=$4 fpre=$5 sargs=$6 rate=${7:-10} fargs=${8:-}
   local d=$WORK/$name-$rep
   mkdir -p "$d/log"
   # shellcheck disable=SC2086
@@ -42,25 +48,41 @@ run() {  # name rep subs server_prefix fanout_prefix extra_server_args
   local pid=$!
   wait_port
   # shellcheck disable=SC2086
-  $fpre "$FANOUT" --target 127.0.0.1:$PORT --subscribers "$subs" --channels 10 --rate 10 \
-    --seconds "$SECS" --symbols 4 --json "$d/fanout.json" --trace "$d/client.csv" | tee "$d/fanout.out"
+  $fpre "$FANOUT" --target 127.0.0.1:$PORT --subscribers "$subs" --channels 10 --rate "$rate" \
+    --seconds "$SECS" --symbols 4 --json "$d/fanout.json" --trace "$d/client.csv" $fargs | tee "$d/fanout.out"
   kill -TERM "$pid"
   wait "$pid" || true
   python3 "$HERE/md_trace_report.py" "$d/server.csv" "$d/client.csv" --label "$name/$rep" --json "$d/report.json"
 }
 
 echo "nproc $(nproc)"; uptime
+CB="--client callback"
+CQ="--client cq --cq-threads 1"
 for rep in $(seq 1 "$REPEAT"); do
-  run base "$rep" 1000 "" "" ""
-  run pinned "$rep" 1000 "taskset -c 0,1" "taskset -c 2,3" ""
-  run senders4 "$rep" 1000 "" "" "--md-fanout-threads 4"
-  run subs100 "$rep" 100 "" "" ""
+  case $CONFIGS in
+    default)
+      run base "$rep" 1000 "" "" ""
+      run pinned "$rep" 1000 "taskset -c 0,1" "taskset -c 2,3" ""
+      run senders4 "$rep" 1000 "" "" "--md-fanout-threads 4"
+      run subs100 "$rep" 100 "" "" ""
+      ;;
+    clientrate)  # order reversed on even repeats
+      if [ $((rep % 2)) -eq 1 ]; then
+        run cb10 "$rep" 1000 "" "" "" 10 "$CB"; run cq10 "$rep" 1000 "" "" "" 10 "$CQ"
+        run cb100 "$rep" 1000 "" "" "" 100 "$CB"; run cq100 "$rep" 1000 "" "" "" 100 "$CQ"
+      else
+        run cq100 "$rep" 1000 "" "" "" 100 "$CQ"; run cb100 "$rep" 1000 "" "" "" 100 "$CB"
+        run cq10 "$rep" 1000 "" "" "" 10 "$CQ"; run cb10 "$rep" 1000 "" "" "" 10 "$CB"
+      fi
+      ;;
+    *) echo "unknown CONFIGS=$CONFIGS" >&2; exit 2 ;;
+  esac
 done
 
 COMMIT=$(git -C "$HERE/.." rev-parse HEAD 2>/dev/null || true)  # not GITHUB_SHA: under offload that is the offload repo
-python3 - "$WORK" "$OUT" "$SECS" "$REPEAT" "$COMMIT" <<'EOF'
+python3 - "$WORK" "$OUT" "$SECS" "$REPEAT" "$COMMIT" "$CONFIGS" <<'EOF'
 import json, os, platform, subprocess, sys
-work, out, secs, repeat, commit = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+work, out, secs, repeat, commit, configs = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5], sys.argv[6]
 cpu = None
 with open("/proc/cpuinfo") as f:  # readme-check compares results by CPU model
     for line in f:
@@ -73,9 +95,12 @@ for name in sorted(os.listdir(work)):
     rep = json.load(open(os.path.join(d, "report.json")))
     fan = json.load(open(os.path.join(d, "fanout.json")))
     runs.append({"config": name.rsplit("-", 1)[0], "repeat": int(name.rsplit("-", 1)[1]),
-                 "stages_us": rep, "fanout": fan})
-json.dump({"_source": "scripts/md_trace_profile.sh", "seconds": secs, "repeat": repeat,
-           "offered_rate": 10, "nproc": os.cpu_count(), "commit": commit, "cpu_model": cpu,
+                 "offered_rate": fan.get("offered_rate", fan.get("rate")),
+                 "client": fan.get("client", "callback"), "stages_us": rep, "fanout": fan})
+rates = sorted({r["offered_rate"] for r in runs if r["offered_rate"] is not None})
+json.dump({"_source": "scripts/md_trace_profile.sh", "configs": configs, "seconds": secs,
+           "repeat": repeat, "offered_rate": rates[0] if len(rates) == 1 else rates,
+           "nproc": os.cpu_count(), "commit": commit, "cpu_model": cpu,
            "kernel": platform.release(), "runs": runs}, open(out, "w"), indent=1)
 print("wrote", out, len(runs), "runs")
 EOF
