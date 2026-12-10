@@ -83,3 +83,46 @@ streams in one burst, on a machine that also runs the client: that is what the
   and all 1,000 clients is not how a feed would be deployed, and this run does
   not test separate machines.
 - Free: public-repo Actions minutes, no spend.
+
+## Outcome (run 48473394482, dispatched 2026-12-10 04:37:51Z)
+
+The prediction was committed at 04:17:59Z and pushed before the dispatch.
+Result: `bench/results/mdfanout-gha-48473394482-20261210T043839Z.json` (the
+artifact, unchanged). Base `44cc668` (main), change `fc738e0`, one 4-vCPU
+runner, 3 alternating repeats. Two predictions missed and one falsifier was
+hit; every run was complete.
+
+| prediction | outcome | held |
+|---|---|---|
+| 1. Server CPU per delivery at 1,000 subscribers falls at least 4 times at 10 and 100 orders/s | fell 3.2 to 4.7 times at 10 orders/s (19.8, 21.8, 17.8 µs to 6.2, 5.4, 3.8 µs, paired by repeat) and 2.9 to 3.9 times at 100 (15.4, 16.6, 14.8 to 5.4, 4.2, 3.9 µs) | no |
+| 2. 1,000 subscribers, 10 orders/s: p99 between 3 and 10 ms, target missed | 4.5 to 6.6 ms (base 11.5 to 13.6 ms); missed | yes |
+| 3. 1,000 subscribers, 100 orders/s: p99 under 50 ms, machine under 3 of 4 cores | 4.5 to 5.0 ms (base 7.6 to 50.3 ms); 1.0 to 1.4 cores | yes |
+| 4. 100 subscribers meets the target at 10, 100 and 300 orders/s | p99 0.82 to 1.38, 0.79 to 1.05 and 0.75 to 0.95 ms | yes, but the base met it too this time (1.44 to 1.70 ms at 10 orders/s, not the 2.36 of the earlier run) |
+| 5. One subscriber's p99 at most 1.5 times the base's | up to 2.7 times at 10, 3.1 at 300 and 2.1 at 1,000 orders/s in single repeats; the worst change p99 was 0.88 ms | no: falsifier hit |
+| 6. Every subscriber gets every update, 0 dropped | all 72 runs complete, 0 dropped | yes |
+| 7. 1,000 subscribers at 300 and 1,000 orders/s: p99 above the target, likely hundreds of ms or worse | 7.9 to 8.9 ms at 300 (base 2.4 to 4.3 s) and 30 to 38 ms at 1,000 (base 9.1 to 45.1 s); above the target | the direction held, the size did not: it was far better than predicted |
+
+What the run shows:
+
+- At 1,000 subscribers the queueing is gone at every rate tried: p99 fell from
+  seconds to 7.9 to 8.9 ms at 300 orders/s and to 30 to 38 ms at 1,000, where the
+  base fell 9 to 45 s behind. The machine still used 2.8 to 3.6 of its 4 cores
+  there, now more of it in the client (1.2 to 1.5 cores) than before.
+- The 2 ms target at 1,000 subscribers is still missed at every rate, by 2.2 to 3.3
+  times at 10 and 100 orders/s. No offered rate met it, with either server.
+- 100 subscribers now meet the target at all four rates; the base missed it at
+  1,000 orders/s (16.8 ms in one repeat).
+- One subscriber got slower. Its server CPU per delivery rose 8 to 48% at 100,
+  300 and 1,000 orders/s (45.3 to 64.0 µs at 1,000 orders/s, for example), and
+  its p99 rose in most cells, though never past 0.88 ms. The likely cause is in
+  the design: each of the 2 senders encodes every entry, so with a single stream
+  the server encodes everything twice where the base encoded it once; and every
+  append wakes both senders. Not measured separately.
+
+Why prediction 1 missed: the base used 15 to 22 µs per delivery this time, not
+the 28 µs of the earlier run, while the change landed at 3.8 to 6.2 µs, so the
+ratio came out under 4 in 4 of the 6 paired repeats. The Mac's 9.6 to 11.4
+times was total server CPU on a different machine and did not carry over.
+
+Next: one encoder shared by the senders (or one sender at low stream counts),
+measured with the same A/B, to remove the single-subscriber cost.

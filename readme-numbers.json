@@ -6695,6 +6695,185 @@
    "number": "1,288",
    "file": "bench/results/week-48311845440.json",
    "path": "check.reconciled_account_days"
+  },
+  {
+   "context": "At 1,000 subscribers p99 went from 11.5",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.4.subscribers"
+  },
+  {
+   "context": "p99 went from 11.5 to 13.6 ms to 4.5",
+   "number": "11.5",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.4.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "from 11.5 to 13.6 ms to 4.5 to 6.6 ms at 10",
+   "number": "13.6",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.4.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "13.6 ms to 4.5 to 6.6 ms at 10 orders/s",
+   "number": "4.5",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.5.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "to 4.5 to 6.6 ms at 10 orders/s, from 7.6",
+   "number": "6.6",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.5.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "6.6 ms at 10 orders/s, from 7.6",
+   "number": "10",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "offered_rates.0"
+  },
+  {
+   "context": "orders/s, from 7.6 to 50.3 ms",
+   "number": "7.6",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.10.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "from 7.6 to 50.3 ms to 4.5",
+   "number": "50.3",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.10.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "50.3 ms to 4.5 to 5.0 ms at 100 orders/s",
+   "number": "4.5",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.11.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "to 4.5 to 5.0 ms at 100 orders/s, from 2.4",
+   "number": "5.0",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.11.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "5.0 ms at 100 orders/s, from 2.4",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "orders/s, from 2.4 to 4.3 s",
+   "number": "2.4",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.16.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "from 2.4 to 4.3 s to 7.9",
+   "number": "4.3",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.16.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "4.3 s to 7.9 to 8.9 ms at 300",
+   "number": "7.9",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.17.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "to 7.9 to 8.9 ms at 300 orders/s, and",
+   "number": "8.9",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.17.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "8.9 ms at 300 orders/s, and from 9.1",
+   "number": "300",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "offered_rates.2"
+  },
+  {
+   "context": "and from 9.1 to 45.1 s to 30",
+   "number": "9.1",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.22.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "from 9.1 to 45.1 s to 30 to 38 ms",
+   "number": "45.1",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.22.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "45.1 s to 30 to 38 ms at 1,000 orders/s. That",
+   "number": "30",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.23.p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "to 30 to 38 ms at 1,000 orders/s. That",
+   "number": "38",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.23.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "38 ms at 1,000 orders/s. That still",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "offered_rates.3"
+  },
+  {
+   "context": "Server CPU per delivered update at 1,000 subscribers fell 2.9",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.5.subscribers"
+  },
+  {
+   "context": "4.7 times at 10 and 100 orders/s (repeats paired)",
+   "number": "10",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "offered_rates.0"
+  },
+  {
+   "context": "times at 10 and 100 orders/s (repeats paired)",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "With 100 subscribers the change meets",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.3.subscribers"
+  },
+  {
+   "context": "though never past 0.88 ms",
+   "number": "0.88",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "summary.13.p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "by 8 to 48% from 100 orders/s up",
+   "number": "100",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "offered_rates.1"
   }
  ],
  "literal": [
@@ -7487,6 +7666,46 @@
    "context": "a FIX BodyLength guard (PR 78)",
    "number": "78",
    "reason": "a pull request number, not a measurement"
+  },
+  {
+   "context": "2 sender threads that each encode",
+   "number": "2",
+   "reason": "the default of --md-fanout-threads (Args::md_fanout_threads in src/server/server_main.cpp), configuration"
+  },
+  {
+   "context": "fell 2.9 to 4.7 times at 10",
+   "number": "2.9",
+   "reason": "smallest base/change ratio of runs[].cpu.server_cores x drive_s / deliveries at 1,000 subscribers, 10 and 100 orders/s, paired by repeat, in bench/results/mdfanout-gha-48473394482-20261210T043839Z.json (2.86 at 100 orders/s, repeat 0); derived"
+  },
+  {
+   "context": "fell 2.9 to 4.7 times at 10",
+   "number": "4.7",
+   "reason": "largest of the same paired ratios (4.70 at 10 orders/s, repeat 2); derived"
+  },
+  {
+   "context": "short of the 4 times predicted",
+   "number": "4",
+   "reason": "prediction 1 of bench/predictions/2026-12-10-md-fanout-callback.md, not a measurement"
+  },
+  {
+   "context": "every update in all 72 runs",
+   "number": "72",
+   "reason": "len(runs) in bench/results/mdfanout-gha-48473394482-20261210T043839Z.json: 2 servers x 3 subscriber counts x 4 rates x 3 repeats"
+  },
+  {
+   "context": "by up to 3.1 times in one repeat",
+   "number": "3.1",
+   "reason": "largest change/base ratio of runs[].latency_us.p99 for 1 subscriber, paired by repeat (3.07 at 300 orders/s, repeat 2) in bench/results/mdfanout-gha-48473394482-20261210T043839Z.json; derived"
+  },
+  {
+   "context": "rose by 8 to 48% from",
+   "number": "8",
+   "reason": "smallest rise of 1-subscriber server CPU per delivery, change over base, paired by repeat, at 100, 300 and 1,000 orders/s (8% at 100 orders/s, repeat 2) in bench/results/mdfanout-gha-48473394482-20261210T043839Z.json; derived"
+  },
+  {
+   "context": "rose by 8 to 48% from",
+   "number": "48",
+   "reason": "largest of the same rises (48% at 300 orders/s, repeat 2); derived"
   }
  ],
  "site_literal": [
