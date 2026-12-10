@@ -604,8 +604,9 @@ class Service final
   }
 
  private:
-  // SubmitStream on the callback path (an unreplicated shard unless --submit-stream sync): the same Read -> handle -> Write loop
-  // as the sync handler, one message in flight, driven by gRPC's callbacks.
+  // SubmitStream on the callback path (an unreplicated shard unless --submit-stream
+  // sync): the same Read -> handle -> Write loop as the sync handler, one message in
+  // flight, driven by gRPC's callbacks.
   class OrderStream final : public grpc::ServerBidiReactor<xv1::OrderRequest, xv1::OrderResponse> {
    public:
     OrderStream(Service* svc, grpc::CallbackServerContext* ctx) : svc_(svc), ctx_(ctx) {
