@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "exchange/market_data.h"
@@ -107,9 +108,14 @@ bool read_shard_image(const std::string& image, const ShardLayout& layout, RiskE
       rest[s].emplace(o.id, o);
 
   if (magic == kImageMagicV2) {
-    // Market data's live orders: exactly the resting orders, field for field.
+    // Market data's live orders: exactly the resting orders, field for field,
+    // each once. Count and membership alone would pass one order recorded twice
+    // in place of another; the old reader refused a repeated id, so this does.
     std::vector<size_t> seen(layout.symbols, 0);
+    std::vector<std::unordered_set<OrderId>> ids(layout.symbols);
     for (const auto& l : live) {
+      if (!ids[l.symbol].insert(l.id).second)
+        return fail("v2 market data: the same live order twice");
       auto it = rest[l.symbol].find(l.id);
       if (it == rest[l.symbol].end())
         return fail("v2 market data: a live order that is not resting");
@@ -122,8 +128,10 @@ bool read_shard_image(const std::string& image, const ShardLayout& layout, RiskE
     for (uint32_t s = 0; s < layout.symbols; ++s)
       if (seen[s] != rest[s].size())
         return fail("v2 market data: a resting order with no live record");
-    // Ownership records: exactly the resting orders, same account and fill.
+    // Ownership records: exactly the resting orders, each once, same account
+    // and fill.
     for (uint32_t s = 0; s < layout.symbols; ++s) {
+      std::unordered_set<OrderId> own_ids;
       const uint64_t n = r.count(8 + 4 + 8 + 8);
       if (n != rest[s].size()) return fail("v2 ownership: not one record per resting order");
       for (uint64_t k = 0; k < n; ++k) {
@@ -131,6 +139,7 @@ bool read_shard_image(const std::string& image, const ShardLayout& layout, RiskE
         const AccountId account = r.get<AccountId>();
         const Qty total = r.get<Qty>(), filled = r.get<Qty>();
         if (!r.ok()) return fail("v2 ownership section does not parse");
+        if (!own_ids.insert(id).second) return fail("v2 ownership: the same order twice");
         auto it = rest[s].find(id);
         if (it == rest[s].end())
           return fail("v2 ownership: a record for an order that is not resting");

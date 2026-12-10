@@ -331,6 +331,43 @@ TEST(StateImageV2, FixtureFlowMigrates) {
   check_v2_cuts<FastEngine>(flow, symbols, RiskLimits{}, 500);
 }
 
+// legacy::write_image_v2 with the ownership records given as written, in
+// order, so a test can repeat one (the frozen writer takes a map, which cannot).
+template <class Eng>
+std::string write_image_v2_records(const ShardLayout& layout, RiskEngine<Eng>& engine, const legacy::MdV2& md,
+                                   const ShardCounters& c,
+                                   const std::vector<std::vector<std::pair<OrderId, legacy::OwnV2>>>& own) {
+  StateWriter w;
+  w.put(kImageMagicV2);
+  w.put(layout.shard);
+  w.put(layout.shards);
+  w.put(layout.symbols);
+  engine.save(w);
+  w.put(md.last_seq);
+  w.put<uint64_t>(md.live.size());
+  for (const auto& l : md.live) {
+    w.put(l.id);
+    w.put(l.symbol);
+    w.put(l.side);
+    w.put(l.price);
+    w.put(l.remaining);
+    w.put(l.total);
+  }
+  w.put(c.seq);
+  w.put(c.messages);
+  w.put(c.events);
+  for (const auto& recs : own) {
+    w.put<uint64_t>(recs.size());
+    for (const auto& [id, o] : recs) {
+      w.put(id);
+      w.put(o.account);
+      w.put(o.total);
+      w.put(o.filled);
+    }
+  }
+  return w.take();
+}
+
 // A v2 image whose records disagree with its own books is refused, never
 // misread: each tampering below is one the reader must catch.
 TEST(StateImageV2, RecordsThatDisagreeWithTheBooksAreRefused) {
@@ -398,6 +435,38 @@ TEST(StateImageV2, RecordsThatDisagreeWithTheBooksAreRefused) {
     m.live.push_back(m.live[0]);
     m.live.back().id = 999999;
     refused(m, own, "market data: a live order that is not resting");
+  }
+  {  // one live order recorded twice in place of another of its symbol
+    auto m = md;
+    size_t i = 0, j = 1;
+    for (; i < m.live.size(); ++i) {
+      for (j = i + 1; j < m.live.size() && m.live[j].symbol != m.live[i].symbol; ++j) {
+      }
+      if (j < m.live.size()) break;
+    }
+    ASSERT_LT(j, m.live.size()) << "no symbol with two live orders";
+    m.live[j] = m.live[i];
+    refused(m, own, "market data: the same live order twice");
+  }
+  {  // one ownership record twice in place of another of its symbol
+    std::vector<std::vector<std::pair<OrderId, legacy::OwnV2>>> recs(own.size());
+    for (size_t s = 0; s < own.size(); ++s) {
+      for (const auto& kv : own[s]) recs[s].emplace_back(kv.first, kv.second);
+      std::sort(recs[s].begin(), recs[s].end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+    }
+    {
+      Shard<FastEngine> b(4, kLimits);
+      std::string why;
+      ASSERT_TRUE(b.load(write_image_v2_records(a.layout, a.risk, md, a.counters(), recs), &why)) << why;
+    }
+    size_t s = 0;
+    while (recs[s].size() < 2) ++s;
+    recs[s][1] = recs[s][0];
+    Shard<FastEngine> b(4, kLimits);
+    std::string why;
+    EXPECT_FALSE(b.load(write_image_v2_records(a.layout, a.risk, md, a.counters(), recs), &why))
+        << "ownership: the same order twice";
+    EXPECT_FALSE(why.empty());
   }
 }
 

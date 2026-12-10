@@ -118,13 +118,18 @@ is `aa88e5c7…`. Result: `bench/results/fold-ab-gha-48586851049-20261210.json`
    - New p99 0.94 times the base's.
    - p50 median 754 µs (new) against 770 µs (base): 2% apart, inside 10%.
    - 0 errors, and every shard log reproduced (3 of 3 in each of the 12 runs).
-   - Median achieved rate 27,402 (base) against 27,640 msgs/s (new), 0.9% apart. The largest gap within one repeat was 4.8% (repeat 4).
+   - Median achieved rate 27,402 (base) against 27,640 msgs/s (new), 0.9% apart.
+     - By first arm: 27,211 against 27,248 when base ran first, and 27,593 against 27,655 when new ran first.
+     - Scored per repeat instead, 2 of 6 repeats were more than 2% apart: 2.2% (repeat 3) and 4.8% (repeat 4). The prediction did not say which; this scores it on medians.
 
 **Not predicted.**
 
-- The e2e runs reached about 27,600 msgs/s of the 150,000 offered: loadgen on a
-  4-vCPU runner, with three shards beside it, could not send faster. So the
-  guard says RTT does not move at that load. It says nothing at the README's
+- The e2e runs reached about 27,600 msgs/s of the 150,000 offered, and were
+  saturated: the median response time against the schedule was 8.6 to 9.1 s in
+  both arms. The rows do not say whether loadgen or the shards were the limit.
+  That loadgen on a 4-vCPU runner with three shards beside it could not send
+  faster is an inference, not measured. So the guard says RTT does not move at
+  that load. It says nothing at the README's
   rate.
 - Its percentiles are histogram buckets (754 and 786 µs; 1,016 to 1,245 µs at
   p99), so a one-bucket step is about 6%.
