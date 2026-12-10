@@ -213,7 +213,8 @@ class OrderBook {
         uint32_t next = o.next;
         if (o.account == account) {
           out.cancelled(symbol_, o.id, o.remaining, CancelReason::SelfTrade);
-          if (out.tracking()) out.own(Owner{o.account, o.side, o.remaining, o.filled});
+          if (out.tracking())
+            out.own(Owner{o.account, o.side, o.remaining, o.filled, o.price, true});
           unlink(lvl, s);
           ids_.erase(o.id);
           release(s);
@@ -222,7 +223,8 @@ class OrderBook {
         }
         Qty fill = std::min(qty, o.remaining);
         out.trade(symbol_, o.id, taker, lp, fill, side);
-        if (out.tracking()) out.own(Owner{o.account, o.side, o.remaining - fill, o.filled + fill});
+        if (out.tracking())
+          out.own(Owner{o.account, o.side, o.remaining - fill, o.filled + fill, o.price, true});
         o.remaining -= fill;
         o.filled += fill;
         lvl.total -= fill;
@@ -263,15 +265,17 @@ class OrderBook {
     }
     history_.remember(m.order_id, out.next_seq(), false);
     out.accepted(symbol_, m.order_id, m.price, m.qty);
-    if (out.tracking()) out.own(Owner{m.account, m.side, m.qty, 0});
+    if (out.tracking()) out.own(Owner{m.account, m.side, m.qty, 0, m.price, true});
     Qty remaining = match(m.side, m.price, m.qty, m.account, m.order_id, out);
     if (remaining == 0) return;
     if (m.price == 0) {
       out.cancelled(symbol_, m.order_id, remaining, CancelReason::MarketRemainder);
-      if (out.tracking()) out.own(Owner{m.account, m.side, remaining, m.qty - remaining});
+      if (out.tracking())
+        out.own(Owner{m.account, m.side, remaining, m.qty - remaining, m.price, true});
     } else if (m.tif == TimeInForce::IOC) {
       out.cancelled(symbol_, m.order_id, remaining, CancelReason::Ioc);
-      if (out.tracking()) out.own(Owner{m.account, m.side, remaining, m.qty - remaining});
+      if (out.tracking())
+        out.own(Owner{m.account, m.side, remaining, m.qty - remaining, m.price, true});
     } else {
       uint32_t s = alloc();
       Order& o = pool_[s];
@@ -305,7 +309,7 @@ class OrderBook {
     ids_.erase(id);
     release(s);
     out.cancelled(symbol_, id, remaining, CancelReason::User);
-    if (out.tracking()) out.own(Owner{account, side, remaining, filled});
+    if (out.tracking()) out.own(Owner{account, side, remaining, filled, price, true});
   }
 
   void replace(const Message& m, EventSink& out) {
@@ -314,25 +318,18 @@ class OrderBook {
       out.rejected(symbol_, m.order_id, RejectReason::UnknownOrder);
       return;
     }
-    if (duplicate(m.order_id)) {
-      out.rejected(symbol_, m.order_id, RejectReason::DuplicateOrder);
-      return;
-    }
-    if (m.price <= 0) {
-      out.rejected(symbol_, m.order_id, RejectReason::BadPrice);
-      return;
-    }
     Order& o = pool_[s];
-    if (!levels(o.side).in_band(m.price)) {
-      out.rejected(symbol_, m.order_id, RejectReason::PriceOutOfBand);
-      return;
-    }
-    if (m.qty <= o.filled) {
-      out.rejected(symbol_, m.order_id, RejectReason::BadReplaceQty);
-      return;
-    }
+    // A reject of a Replace whose original rests reports that order's owner.
+    auto reject = [&](RejectReason r) {
+      out.rejected(symbol_, m.order_id, r);
+      if (out.tracking()) out.own(Owner{o.account, o.side, o.remaining, o.filled, o.price, true});
+    };
+    if (duplicate(m.order_id)) return reject(RejectReason::DuplicateOrder);
+    if (m.price <= 0) return reject(RejectReason::BadPrice);
+    if (!levels(o.side).in_band(m.price)) return reject(RejectReason::PriceOutOfBand);
+    if (m.qty <= o.filled) return reject(RejectReason::BadReplaceQty);
     Qty new_remaining = m.qty - o.filled;
-    const Owner before{o.account, o.side, o.remaining, o.filled};  // for out.own()
+    const Owner before{o.account, o.side, o.remaining, o.filled, o.price, true};  // for out.own()
     Levels& lv = levels(o.side);
     Level& lvl = lv.get_or_create(o.price);
     if (m.price == o.price && new_remaining < o.remaining) {

@@ -855,11 +855,21 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   tail). Those runs had fsync off. A later set of 3,000 kills with fsync on
   had none over 100 ms and also no long stall in a survivor, so it does not
   show the tail gone.
-- Each resting order costs about 212 bytes of shard memory, 128 to 144 of them in
-  two per-order hash maps (the server's `own_`, market data's `live_`) that copy
-  fields the book's own order record already holds. Folding them into the book
-  is the next memory change; it touches the hot path, so it needs its own
-  benchmark. See `bench/results/soak24-memory-attribution-20261207.md`.
+- Each resting order now costs 75.9 bytes of shard memory, down from 208.9 (64%
+  less). The server's per-order ownership map and the market-data builder's
+  per-order map copied fields the book already holds; both now read the book's
+  per-event owner data instead (DESIGN.md, "Per-order copies folded into the
+  book"). Memory is the slope of resident memory over resting orders, up to
+  953,088 of them, on one Actions runner (`AMD EPYC 9V45`), base against change
+  in 6 repeats each, in random and balanced order. The same change took the
+  in-process path (risk, matching and the market-data builder, `replay --md` at
+  322,142 resting) from 4.60M to 8.15M msgs/s, with identical events and feed
+  updates. End-to-end RTT p99 did not move, but that guard reached under a fifth
+  of its offered rate on that runner, so it says nothing at the README's rate.
+  Snapshot images changed format with it: old images are converted after a
+  check against the books or refused, never misread. Prediction and outcome:
+  `bench/predictions/2026-12-10-own-live-fold.md`; result:
+  `bench/results/fold-ab-gha-48586851049-20261210.json`.
 - The market-data fan-out keeps one log for every gRPC subscriber (`MdLog`), so
   a subscriber's drop window (`--md-queue-max` entries) counts every symbol's
   updates: a slow subscriber of one quiet symbol is dropped by traffic on symbols

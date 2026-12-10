@@ -1,6 +1,9 @@
-// State images (the server's Raft snapshots): cutting a flow at any point,
-// saving the shard state, loading it into fresh objects and feeding both the
-// rest of the flow must produce byte-identical events and market data.
+// State images (the server's Raft snapshots, src/exchange/shard_image.h):
+// cutting a flow at any point, saving the shard state, loading it into fresh
+// objects and feeding both the rest of the flow must produce byte-identical
+// events and market data. Version 2 images (written by builds before the
+// per-order copies were folded into the book) must migrate to the same state,
+// or be refused when their records disagree with the books.
 #include <gtest/gtest.h>
 
 #include <cstdio>
@@ -10,6 +13,8 @@
 
 #include "exchange/market_data.h"
 #include "exchange/risk.h"
+#include "exchange/shard_image.h"
+#include "legacy/image_v2.h"
 
 using namespace exchange;
 
@@ -76,33 +81,60 @@ std::vector<Message> random_flow(uint64_t seed, size_t n) {
 
 template <class Eng>
 struct Shard {
+  ShardLayout layout;
   RiskEngine<Eng> risk;
   MarketDataBuilder md;
   EventSink sink;
+  uint64_t messages = 0, events_n = 0;
   std::string events;  // every event and md update, as bytes
+  // What a build before the fold kept, tracked beside it for v2 images; the
+  // old builder's feed must equal the current one's, update for update.
+  bool legacy = true;
+  legacy::MarketDataBuilderV2 old_md;
+  legacy::OwnTrackerV2 old_own;
+
   explicit Shard(size_t symbols, RiskLimits l, const BookConfig& cfg = BookConfig{})
-      : risk(symbols, l, cfg), md(symbols) {}
+      : layout{0, 1, static_cast<uint32_t>(symbols)},
+        risk(symbols, l, cfg),
+        md(symbols),
+        old_md(symbols),
+        old_own(symbols) {}
 
   void apply(const Message& m) {
     sink.clear();
     risk.apply(m, sink);
+    ++messages;
+    events_n += sink.events.size();
     std::vector<MdUpdate> upd;
-    md.on_events(m, sink.events.data(), sink.events.size(), upd);
+    md.on_events(m, sink.events.data(), sink.events.size(), risk.owners(), upd);
+    if (legacy) {
+      std::vector<MdUpdate> old_upd;
+      old_md.on_events(m, sink.events.data(), sink.events.size(), old_upd);
+      ASSERT_EQ(upd.size(), old_upd.size());
+      ASSERT_EQ(std::memcmp(upd.data(), old_upd.data(), upd.size() * sizeof(MdUpdate)), 0)
+          << "feed differs from the per-order builder's";
+      old_own.track(m, sink.events.data(), sink.events.size());
+    }
     events.append(reinterpret_cast<const char*>(sink.events.data()), sink.events.size() * sizeof(Event));
     events.append(reinterpret_cast<const char*>(upd.data()), upd.size() * sizeof(MdUpdate));
   }
-  std::string save() {
-    StateWriter w;
-    risk.save(w);
-    md.save(w);
-    w.put(sink.next_seq() - 1);
-    return w.take();
+  ShardCounters counters() const { return ShardCounters{sink.next_seq() - 1, messages, events_n}; }
+  std::string save(int version = 3) {
+    return write_shard_image(version, layout, risk, md, counters());
   }
-  bool load(const std::string& s) {
-    StateReader r(s);
-    if (!risk.load(r) || !md.load(r)) return false;
-    sink.set_last_seq(r.get<SeqNo>());
-    return r.ok() && r.done();
+  // A version 2 image exactly as the build before the fold wrote it.
+  std::string save_frozen_v2() {
+    return legacy::write_image_v2(layout, risk, legacy::decode_md_v2(old_md), counters(),
+                                  old_own.maps());
+  }
+  bool load(const std::string& s, std::string* why = nullptr) {
+    ShardCounters c;
+    if (!read_shard_image(s, layout, risk, md, c, why)) return false;
+    sink.set_last_seq(c.seq);
+    messages = c.messages;
+    events_n = c.events;
+    legacy = false;  // its v2 trackers start empty: not comparable
+    return true;
   }
 };
 
@@ -233,6 +265,223 @@ TEST(StateImage, RestoreRefusesANonEmptyBookAndCrossedOrders) {
   FastBook ok(0);
   ASSERT_TRUE(ok.restore_resting({bid}));
   EXPECT_FALSE(ok.restore_resting({bid}));
+}
+
+}  // namespace
+
+namespace {
+
+// Every v2 image the old server could have written along a flow migrates: the
+// restored shard saves the same v3 image as the original, writes the same v2
+// bytes the old build wrote (for replicas not yet upgraded), and then produces
+// the same events and feed for the rest of the flow.
+template <class Eng>
+void check_v2_cuts(const std::vector<Message>& flow, size_t symbols, RiskLimits limits,
+                   size_t every, const BookConfig& cfg = BookConfig{}) {
+  Shard<Eng> a(symbols, limits, cfg);
+  for (size_t cut = 0; cut <= flow.size(); ++cut) {
+    if (cut % every == 0 || cut == flow.size()) {
+      SCOPED_TRACE("cut at " + std::to_string(cut));
+      const std::string v2 = a.save_frozen_v2();
+      ASSERT_EQ(a.save(2), v2) << "the new build's v2 writer differs from the old build's";
+      Shard<Eng> b(symbols, limits, cfg);
+      std::string why;
+      ASSERT_TRUE(b.load(v2, &why)) << why;
+      ASSERT_EQ(b.save(), a.save());
+      if (cut % (every * 8) == 0) {
+        // A second original from the same prefix (the engine is not copyable),
+        // continued beside the restored shard.
+        Shard<Eng> c(symbols, limits, cfg);
+        c.legacy = false;
+        for (size_t i = 0; i < cut; ++i) c.apply(flow[i]);
+        c.events.clear();
+        for (size_t i = cut; i < flow.size(); ++i) {
+          c.apply(flow[i]);
+          b.apply(flow[i]);
+        }
+        ASSERT_TRUE(c.events == b.events);
+        ASSERT_EQ(c.save(), b.save());
+      }
+    }
+    if (cut < flow.size()) a.apply(flow[cut]);
+    if (::testing::Test::HasFatalFailure()) return;
+  }
+}
+
+TEST(StateImageV2, ImagesTheOldBuildWroteMigrateFastBook) {
+  for (uint64_t seed = 1; seed <= 3; ++seed)
+    check_v2_cuts<FastEngine>(random_flow(seed, 4000), 4, kLimits, 50);
+}
+
+TEST(StateImageV2, ImagesTheOldBuildWroteMigrateMapBook) {
+  check_v2_cuts<MapEngine>(random_flow(4, 3000), 4, kLimits, 50);
+}
+
+TEST(StateImageV2, ImagesTheOldBuildWroteMigrateWithIdReuse) {
+  BookConfig cfg;
+  cfg.id_history = 64;
+  check_v2_cuts<FastEngine>(reuse_flow(5, 3000), 4, kLimits, 50, cfg);
+}
+
+TEST(StateImageV2, FixtureFlowMigrates) {
+  auto flow = fixture_flow();
+  ASSERT_FALSE(flow.empty()) << "fixtures/flow_20k.bin missing";
+  SymbolId symbols = 0;
+  for (const Message& m : flow) symbols = std::max<SymbolId>(symbols, m.symbol + 1);
+  check_v2_cuts<FastEngine>(flow, symbols, RiskLimits{}, 500);
+}
+
+// legacy::write_image_v2 with the ownership records given as written, in
+// order, so a test can repeat one (the frozen writer takes a map, which cannot).
+template <class Eng>
+std::string write_image_v2_records(
+    const ShardLayout& layout, RiskEngine<Eng>& engine, const legacy::MdV2& md,
+    const ShardCounters& c,
+    const std::vector<std::vector<std::pair<OrderId, legacy::OwnV2>>>& own) {
+  StateWriter w;
+  w.put(kImageMagicV2);
+  w.put(layout.shard);
+  w.put(layout.shards);
+  w.put(layout.symbols);
+  engine.save(w);
+  w.put(md.last_seq);
+  w.put<uint64_t>(md.live.size());
+  for (const auto& l : md.live) {
+    w.put(l.id);
+    w.put(l.symbol);
+    w.put(l.side);
+    w.put(l.price);
+    w.put(l.remaining);
+    w.put(l.total);
+  }
+  w.put(c.seq);
+  w.put(c.messages);
+  w.put(c.events);
+  for (const auto& recs : own) {
+    w.put<uint64_t>(recs.size());
+    for (const auto& [id, o] : recs) {
+      w.put(id);
+      w.put(o.account);
+      w.put(o.total);
+      w.put(o.filled);
+    }
+  }
+  return w.take();
+}
+
+// A v2 image whose records disagree with its own books is refused, never
+// misread: each tampering below is one the reader must catch.
+TEST(StateImageV2, RecordsThatDisagreeWithTheBooksAreRefused) {
+  Shard<FastEngine> a(4, kLimits);
+  for (const Message& m : random_flow(7, 3000)) a.apply(m);
+  const auto md = legacy::decode_md_v2(a.old_md);
+  auto& own = a.old_own.maps();
+  ASSERT_FALSE(md.live.empty());
+  size_t sym = 0;
+  while (own[sym].empty()) ++sym;
+  const OrderId some = own[sym].begin()->first;
+
+  auto refused = [&](const legacy::MdV2& m,
+                     const std::vector<std::unordered_map<OrderId, legacy::OwnV2>>& o,
+                     const char* what) {
+    const std::string img = legacy::write_image_v2(a.layout, a.risk, m, a.counters(), o);
+    Shard<FastEngine> b(4, kLimits);
+    std::string why;
+    EXPECT_FALSE(b.load(img, &why)) << what;
+    EXPECT_FALSE(why.empty()) << what;
+  };
+  {  // the untampered image loads
+    Shard<FastEngine> b(4, kLimits);
+    std::string why;
+    ASSERT_TRUE(b.load(legacy::write_image_v2(a.layout, a.risk, md, a.counters(), own), &why))
+        << why;
+  }
+  {
+    auto o = own;
+    o[sym][some].account += 1;
+    refused(md, o, "ownership: another account");
+  }
+  {
+    auto o = own;
+    o[sym][some].filled += 1;
+    refused(md, o, "ownership: another fill");
+  }
+  {
+    auto o = own;
+    o[sym].erase(some);
+    refused(md, o, "ownership: a resting order with no record");
+  }
+  {
+    auto o = own;
+    o[sym][999999] = legacy::OwnV2{1, 5, 0};
+    refused(md, o, "ownership: a record for an order that is not resting");
+  }
+  {
+    auto m = md;
+    m.live[0].remaining += 1;
+    refused(m, own, "market data: a level off by one");
+  }
+  {
+    auto m = md;
+    m.live[0].price += 1;
+    refused(m, own, "market data: another price");
+  }
+  {
+    auto m = md;
+    m.live.pop_back();
+    refused(m, own, "market data: a resting order with no live record");
+  }
+  {
+    auto m = md;
+    m.live.push_back(m.live[0]);
+    m.live.back().id = 999999;
+    refused(m, own, "market data: a live order that is not resting");
+  }
+  {  // one live order recorded twice in place of another of its symbol
+    auto m = md;
+    size_t i = 0, j = 1;
+    for (; i < m.live.size(); ++i) {
+      for (j = i + 1; j < m.live.size() && m.live[j].symbol != m.live[i].symbol; ++j) {
+      }
+      if (j < m.live.size()) break;
+    }
+    ASSERT_LT(j, m.live.size()) << "no symbol with two live orders";
+    m.live[j] = m.live[i];
+    refused(m, own, "market data: the same live order twice");
+  }
+  {  // one ownership record twice in place of another of its symbol
+    std::vector<std::vector<std::pair<OrderId, legacy::OwnV2>>> recs(own.size());
+    for (size_t s = 0; s < own.size(); ++s) {
+      for (const auto& kv : own[s]) recs[s].emplace_back(kv.first, kv.second);
+      std::sort(recs[s].begin(), recs[s].end(),
+                [](const auto& x, const auto& y) { return x.first < y.first; });
+    }
+    {
+      Shard<FastEngine> b(4, kLimits);
+      std::string why;
+      ASSERT_TRUE(b.load(write_image_v2_records(a.layout, a.risk, md, a.counters(), recs), &why))
+          << why;
+    }
+    size_t s = 0;
+    while (recs[s].size() < 2) ++s;
+    recs[s][1] = recs[s][0];
+    Shard<FastEngine> b(4, kLimits);
+    std::string why;
+    EXPECT_FALSE(b.load(write_image_v2_records(a.layout, a.risk, md, a.counters(), recs), &why))
+        << "ownership: the same order twice";
+    EXPECT_FALSE(why.empty());
+  }
+}
+
+TEST(StateImageV2, UnknownVersionsAreRefused) {
+  Shard<FastEngine> a(4, kLimits);
+  for (const Message& m : random_flow(3, 500)) a.apply(m);
+  std::string img = a.save();
+  img[7] = '4';  // "EEXIMAG4"
+  Shard<FastEngine> b(4, kLimits);
+  std::string why;
+  EXPECT_FALSE(b.load(img, &why));
+  EXPECT_NE(why.find("version"), std::string::npos) << why;
 }
 
 }  // namespace

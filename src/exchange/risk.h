@@ -47,6 +47,15 @@ class RiskEngine {
   RiskEngine& operator=(RiskEngine&&) = default;
 
   Eng& engine() { return engine_; }
+
+  // The book's owner of each event of the last apply() that reached the engine
+  // (see Owner); empty after a risk reject, or after clear_owners() for a message
+  // apply() never saw. Valid until the next apply() or clear_owners().
+  OwnerSpan owners() const { return OwnerSpan{owners_.data(), owners_begin_, owners_.size()}; }
+  void clear_owners(size_t events_so_far) {
+    owners_.clear();
+    owners_begin_ = events_so_far;
+  }
   void set_limits(AccountId account, RiskLimits l) { per_account_[account] = l; }
 
   struct AccountState {
@@ -111,13 +120,14 @@ class RiskEngine {
   }
 
   void apply(const Message& m, EventSink& out) {
+    clear_owners(out.events.size());
     if (m.kind == MsgKind::New) {
       if (!check_new(m, out)) return;
     } else if (m.kind == MsgKind::Replace) {
       if (!check_replace(m, out)) return;
     }
     size_t before = out.events.size();
-    owners_.clear();
+    owners_begin_ = before;
     out.owners = &owners_;
     engine_.apply(m, out);
     out.owners = nullptr;
@@ -280,6 +290,7 @@ class RiskEngine {
   std::vector<AccountState*> dense_;                     // account id -> state, below kDenseAccounts
   std::unordered_map<AccountId, AccountState*> sparse_;  // the rest
   std::vector<Owner> owners_;  // per event of the current apply()
+  size_t owners_begin_ = 0;    // index in the sink's events of owners_[0]
   Taker taker_;
 };
 

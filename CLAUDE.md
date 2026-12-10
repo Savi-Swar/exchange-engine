@@ -19,6 +19,11 @@ cd tools && uv sync && uv run ruff check . && uv run ruff format . && uv run pyt
 # generate synthetic flow, replay it, benchmark it
 cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4 -s 1
 ./build/src/replay/replay bench/flow_1m.bin --latency --repeat 3
+# the server's per-message path in process: risk + engine + market-data builder (--md), with the
+# input replayed K times as fresh ids so the book grows (--loops); JSON reports resting_orders
+./build/src/replay/replay bench/flow_1m.bin --md --loops 5 --repeat 3 --json /tmp/r.json
+# shard memory per resting order: RSS slope over Info.resting_orders under loadgen --loops (Linux runners)
+cd tools && uv run python ../scripts/mem_per_order.py --build ../build --input ../bench/flow_600k_24sym.bin --symbols 24 --loops 5 --out /tmp/m.json
 cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m.bin --repeat 10 --invocations 11 --update-readme ../README.md   # median of 11 processes; each run records its P-core share
 # ring vs mutex handoff to one matching thread, in process, no gRPC (Actions runners only: offload)
 ./build/src/tools/handoff_bench --input bench/flow_1m_8sym.bin --mode mutex|ring [--wait spin|yield] --producers 4 [--rate 100000] [--window 1] [--seconds 3] --json -
@@ -201,9 +206,16 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   replace is PendingCancel/PendingReplace (150=6/E), resolved from the drop
   copy through `watch_x_`/`pending_x_` with a stored copy of the request; a
   second cancel/replace of that order meanwhile gets 102=3.
-- The server's `route_executions` tracks order ownership from the message/event
-  stream (`own_` per symbol); fills on resting orders reach their owner only
-  through `SubscribeExecutions`. Submit responses only carry the caller's events.
+- The server's `route_executions` routes each event to the owner the book
+  reported for it (`EventSink::owners` through `RiskEngine::owners()`, an
+  `OwnerSpan` valid for the last message only: `apply_locked` clears it before
+  every message, and an owner is read only where `covers(i)` and `known`). The
+  market-data builder reads the same span for the side, price and remaining of
+  the order an event touches; neither keeps a per-order copy any more (DESIGN.md
+  16). A Rejected for a Cancel/Replace of a resting order carries that order's
+  owner; a risk reject of a Replace is outside the span and looks the original
+  up in the book. Fills on resting orders reach their owner only through
+  `SubscribeExecutions`. Submit responses only carry the caller's events.
 
 - Pre-trade risk (`src/exchange/risk.h`) sits in front of the engine in both the
   server and `replay`; its rejects (RejectReason 8..11) are in the event log, so
@@ -292,9 +304,9 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   out-of-order message (the counterparty resends); too-low without PossDupFlag
   is Logout. Admin messages are not stored, so resends gap-fill them.
 - Raft snapshots: the server images its whole state machine every
-  `--snapshot-every` applied entries (books in queue order, risk accounts, market
-  data, `own_`, event seq, log lengths; `src/exchange/state_io.h`, fail-closed
-  reader) into `raft.snap`, then rewrites `raft.log` from a base header. A
+  `--snapshot-every` applied entries (books in queue order, risk accounts, the
+  feed's last seq, event seq, log lengths; `src/exchange/shard_image.h` over
+  `state_io.h`, fail-closed reader; L2 levels are rebuilt from the books) into `raft.snap`, then rewrites `raft.log` from a base header. A
   restart from its own snapshot truncates `input.bin`/`events.bin` to the lengths
   the image recorded; a follower that installs the leader's image starts a new
   log segment and writes `logs.base` (messages, events before it), so its logs
@@ -303,8 +315,13 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   the chaos harness always passes it and `chaos.verify` stitches the history
   from every replica's segments, failing on a gap. Compare only after
   `Info.commit_index` agrees.
-  Anything added to the server's state machine must go into `snapshot()`/
-  `restore()` or a restored replica diverges (`tests/state_image_test.cpp`).
+  Anything added to the server's state machine must go into `shard_image.h`
+  or a restored replica diverges (`tests/state_image_test.cpp`). The image
+  version is its magic: `EEXIMAG3` is written; `EEXIMAG2` (builds before
+  2026-12-10, with per-order market-data and ownership records) is read through
+  a checked migration, and `--image-version 2` writes it for a rolling upgrade
+  (upgrade followers first: an old build refuses a v3 image and exits 3).
+  `tests/legacy/` holds frozen copies of the old builder and writer; never edit them.
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
   last record is truncated on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.

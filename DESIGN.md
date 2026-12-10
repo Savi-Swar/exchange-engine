@@ -753,9 +753,8 @@ replica, so feeds can be read from followers.
   compacts the log up to the last applied entry. The image is the whole state
   machine, written by `Service::snapshot()` under the engine mutex: each book's
   resting orders in queue order (`OrderBook::resting()`), the risk engine's
-  positions and live-order table, the market-data builder's live orders (the L2
-  totals are recomputed from them), the order-ownership table that routes the
-  drop copy, the sequence counter, and how many messages and events the logs
+  positions and live-order table, the market-data builder's last sequence
+  number (its L2 totals are rebuilt from the restored books), the sequence counter, and how many messages and events the logs
   hold. `restore()` builds a fresh engine from an image and swaps it in only if
   every byte parses; `tests/state_image_test.cpp` cuts random and fixture flows
   at several points, restores into fresh objects, and requires the rest of the
@@ -1403,3 +1402,65 @@ only (no WrongShard routing). The live job (`replication-on-rkv` in
 `.github/workflows/rkv.yml`, script `scripts/rkv-replication-live.sh`) runs
 `tools/tests/test_replication.py` against a 3-node rkv cluster at the pinned
 storage-engine commit; tests about the file format skip themselves there.
+
+## 16. Per-order copies folded into the book (as built, 2026-12-10)
+
+**Problem.** Each resting order cost about 212 bytes of shard memory, 128 to 144
+of them in two per-order hash maps that copied what the book's `Order` already
+holds: the server's `own_` (account, total, filled; routes the drop copy) and
+the market-data builder's `live_` (side, price, remaining, total; keeps the L2
+totals). Section 12 had already measured what a second per-order index costs
+the matching thread at a few hundred thousand resting orders.
+
+**Design.** The book already reports, behind `out.tracking()`, an `Owner` per
+event for the risk layer (section 12). It now carries the order's price and a
+`known` flag, and a Rejected for a Cancel or Replace of a resting order carries
+that order's owner. `RiskEngine::owners()` exposes the last message's owners as
+an `OwnerSpan` (first event index, count); `apply_locked` clears it before each
+message so a message the shard or the risk layer rejects leaves none.
+
+- `route_executions`: Accepted and a New's reject go to the sender; every other
+  event goes to its owner; a Cancel or Replace of an id that is not resting goes
+  to nobody (as before); a risk reject of a Replace is outside the span, so the
+  original's owner comes from `book.find()`. The taker of a trade is the
+  Accepted or Replaced order of the same message.
+- `MarketDataBuilder::on_events(m, ev, n, owners, out)`: a trade takes the
+  maker's level from its owner (side, trade price); a cancel the owner's side
+  and price (a taker remainder that never rested is checked first); a replace
+  removes the owner's remaining at its old price and makes the new order the
+  pending taker. The L2 maps stay; they are per level.
+
+**State images.** The magic is the version. `EEXIMAG3` holds the engine, the
+feed's last sequence number and the counters; the L2 levels are rebuilt from
+the books. An `EEXIMAG2` image (per-order market-data and ownership records)
+is migrated, not trusted: its live records must biject with the resting orders
+(same side, price, remaining and filled), its ownership records likewise (same
+account and filled, total − filled = remaining), and anything else is refused
+with a reason, which stops a replica (exit 3) instead of misreading it. Any
+other magic is refused. `--image-version 2` keeps a v2 writer (records derived
+from the books) for rolling upgrades; an old build refuses a v3 image, so
+followers are upgraded first.
+
+**Tests.** `tests/legacy/` freezes the old builder and the old writer with the
+old `own_` bookkeeping. The market-data tests and the state-image tests run the
+old builder beside the new one and require byte-identical updates on every
+message; v2 images the old code wrote every 50 messages along random, id-reuse
+and fixture flows must migrate and then continue identically; tampered records
+(account, filled, a missing or extra order, a level off by one, another price)
+and an unknown version are refused. Hand mutants (no pending check on cancel,
+the old level at the new price, no account check, no bijection count) each
+fail a test. `tools/tests/test_exec_routing_cross_account.py` pins the routing
+on both builds: cross-account cancels and replaces, rejects of replaces of
+another account's order, ids not resting, and risk rejects.
+
+**Result** (offload run 48586851049, one AMD EPYC runner, 6 repeats in random,
+balanced order; `bench/predictions/2026-12-10-own-live-fold.md`).
+
+| measure | before | after |
+|---|---|---|
+| memory per resting order | 208.9 B | 75.9 B (−63.7%) |
+| `replay --md` at 322k resting | 4.60M msgs/s | 8.15M msgs/s (+77%) |
+
+- Every repeat favoured the change, in both run orders.
+- End-to-end RTT did not move at the roughly 27,600 msgs/s that runner reached.
+- Old and new replicas were run together (`tools/tests/test_mixed_versions.py`, both directions), and so was a chaos smoke with snapshots every 500 entries.

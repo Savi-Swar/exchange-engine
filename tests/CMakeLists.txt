@@ -24,7 +24,9 @@ add_executable(exchange_tests
   handoff_test.cpp)
 target_link_libraries(exchange_tests PRIVATE exchange auction raft rkv rkv_log_store GTest::gtest_main)
 # bot_core.h is the C++ SDK's network-free part: no gRPC needed to test it.
-target_include_directories(exchange_tests PRIVATE ${PROJECT_SOURCE_DIR}/sdk/cpp/include)
+target_include_directories(exchange_tests PRIVATE ${PROJECT_SOURCE_DIR}/sdk/cpp/include
+  # legacy/: frozen copies of code the state-image and feed tests compare against.
+  ${PROJECT_SOURCE_DIR}/tests)
 target_compile_definitions(exchange_tests PRIVATE EXCHANGE_FIXTURES="${PROJECT_SOURCE_DIR}/fixtures")
 # -Wconversion fires inside gtest's own headers on some toolchains; keep ours strict.
 target_compile_options(exchange_tests PRIVATE -Wno-sign-conversion -Wno-conversion)
