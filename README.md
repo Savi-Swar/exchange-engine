@@ -262,6 +262,52 @@ runner:
   `bench/predictions/2026-12-10-confirm-50k.md`. Result:
   `bench/results/confirm50k-gha-48639001259-20261210.json`.
 
+**Order streams on the callback API.** Until now `SubmitStream` parked one
+gRPC handler thread per stream, woken from `Read` for every order. An
+unreplicated shard now serves it as a callback reactor on gRPC's own threads.
+`--submit-stream sync` brings the handler threads back. A paired A/B ran one
+binary in both arms, 6 pairs per rate, half base first, pinned as above, on two
+runners:
+- **Intel Xeon 6975P-C:** server CPU per order 28.0 → 25.3 µs at 50,000
+  orders/s and 29.3 → 24.8 µs at 25,000. Voluntary context switches per order
+  3.4 → 1.4. RTT p99 at 50,000: 197 → 176 µs.
+- **Intel Xeon Platinum 8573C:** 30.9 → 28.5 µs at 50,000 and 47.0 → 36.7 µs at
+  25,000. Switches per order 2.4 → 0.8. RTT p99 at 50,000: 639 → 500 µs.
+- **AMD EPYC 7763,** the model that misses the per-shard target, in a second A/B
+  predicted for it: 37.6 → 36.1 µs and 37.7 → 36.1 µs per order on its two
+  runners. That saving is under the 2 µs predicted. RTT p99 at 50,000 went
+  2,556 → 2,032 µs and 2,621 → 2,097 µs. **The target is still missed,** with
+  3.9 of 4 cores busy: this saving is too small there to close it.
+- **Every pair** at 50,000, on all 8 runners of both A/Bs (4 CPU models), was
+  cheaper on the callback path. There were 0 errors in 120 runs. Replicated
+  shards stay on the sync path and were not measured on the callback path.
+  Measured with 8 order streams and no market-data subscriber only: on the
+  callback path, order handling shares gRPC's callback threads with the
+  market-data streams.
+- Predictions (6 of 6 held; on the 7763, 3 of 4) and outcomes:
+  `bench/predictions/2026-12-10-callback-submit-stream.md`,
+  `bench/predictions/2026-12-10-callback-7763.md`. Results:
+  `bench/results/cbstream-ab-gha-48645930698-20261210.json`,
+  `bench/results/cbstream7763-ab-gha-48649472109-20261210.json`.
+
+**Where the EPYC 7763's CPU goes.** perf call stacks on an AMD EPYC 7763 runner
+at 50,000 orders/s, pinned as above, on the callback path, split the server's
+34.6 µs of CPU per order (36.1 µs in the runs without perf):
+- **Kernel:** 18.5 µs. Of that, 15.1 µs is the network path; on loopback the
+  server's sends also pay the kernel's receive work for them.
+- **gRPC and protobuf:** 13.7 µs.
+- **Our code:** 2.1 µs in all, for matching, risk, market data and the server
+  glue. In process, `replay --md` takes 285 ns per message on the same runner.
+- **So the 7763 miss is transport cost on a 4-vCPU box, not engine cost:** the
+  kernel and gRPC are 93% of the server's CPU per order there, and the engine
+  is 3%. The lever this points at is the transport. A length-prefixed binary
+  order-entry protocol over plain TCP, beside gRPC as venues run one beside
+  FIX, is the planned next step; it will get its own design and prediction,
+  and it is not built.
+- Expectations (7 of 7 held) and outcome:
+  `bench/predictions/2026-12-10-server-cpu-7763.md`. Result:
+  `bench/results/cpubreakdown-gha-48662866680-20261210.json`.
+
 ### Handoff: ring vs mutex (in process, no gRPC)
 
 The server hands each order to the engine under one mutex: a gRPC handler

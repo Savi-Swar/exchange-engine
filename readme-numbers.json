@@ -639,6 +639,54 @@
    "scale": 1e-06
   },
   {
+   "context": "50,000 went 2,556 →",
+   "number": "2,556",
+   "file": "bench/results/cbstream7763-ab-gha-48649472109-20261210.json",
+   "path": "runners.1.summary.sleep-engine-50000-pinned.base.rtt_p99_median_us"
+  },
+  {
+   "context": "2,556 → 2,032 µs",
+   "number": "2,032",
+   "file": "bench/results/cbstream7763-ab-gha-48649472109-20261210.json",
+   "path": "runners.1.summary.sleep-engine-50000-pinned.change.rtt_p99_median_us"
+  },
+  {
+   "context": "2,621 → 2,097 µs",
+   "number": "2,621",
+   "file": "bench/results/cbstream7763-ab-gha-48649472109-20261210.json",
+   "path": "runners.3.summary.sleep-engine-50000-pinned.base.rtt_p99_median_us"
+  },
+  {
+   "context": "2,621 → 2,097 µs",
+   "number": "2,097",
+   "file": "bench/results/cbstream7763-ab-gha-48649472109-20261210.json",
+   "path": "runners.3.summary.sleep-engine-50000-pinned.change.rtt_p99_median_us"
+  },
+  {
+   "context": "RTT p99 at 50,000: 197 →",
+   "number": "197",
+   "file": "bench/results/cbstream-ab-gha-48645930698-20261210.json",
+   "path": "runners.0.summary.sleep-engine-50000-pinned.base.rtt_p99_median_us"
+  },
+  {
+   "context": "197 → 176 µs",
+   "number": "176",
+   "file": "bench/results/cbstream-ab-gha-48645930698-20261210.json",
+   "path": "runners.0.summary.sleep-engine-50000-pinned.change.rtt_p99_median_us"
+  },
+  {
+   "context": "RTT p99 at 50,000: 639 →",
+   "number": "639",
+   "file": "bench/results/cbstream-ab-gha-48645930698-20261210.json",
+   "path": "runners.1.summary.sleep-engine-50000-pinned.base.rtt_p99_median_us"
+  },
+  {
+   "context": "639 → 500 µs",
+   "number": "500",
+   "file": "bench/results/cbstream-ab-gha-48645930698-20261210.json",
+   "path": "runners.1.summary.sleep-engine-50000-pinned.change.rtt_p99_median_us"
+  },
+  {
    "context": "9V74:** 885 µs",
    "number": "885",
    "file": "bench/results/confirm50k-gha-48639001259-20261210.json",
@@ -7799,9 +7847,294 @@
    "number": "5",
    "file": "bench/results/mdtrace-ringcopy-ab-gha-48560713462-20261210.json",
    "path": "repeat"
+  },
+  {
+   "context": "7763 runner at 50,000 orders/s",
+   "number": "50,000",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "profile.rate"
+  },
+  {
+   "context": "split the server's 34.6 µs",
+   "number": "34.6",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.server_cpu_per_order_us_perf_median"
+  },
+  {
+   "context": "(36.1 µs in the runs without perf)",
+   "number": "36.1",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.server_cpu_per_order_us_ref_median"
+  },
+  {
+   "context": "**Kernel:** 18.5 µs",
+   "number": "18.5",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.kernel_us_per_order"
+  },
+  {
+   "context": "Of that, 15.1 µs is the network path",
+   "number": "15.1",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.us_per_order.kernel_network"
+  },
+  {
+   "context": "**gRPC and protobuf:** 13.7 µs",
+   "number": "13.7",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.grpc_protobuf_us_per_order"
+  },
+  {
+   "context": "**Our code:** 2.1 µs in all",
+   "number": "2.1",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.own_code_us_per_order"
+  },
+  {
+   "context": "takes 285 ns per message on the same runner",
+   "number": "285",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.inproc_replay_md_ns_per_message_median"
+  },
+  {
+   "context": "the kernel and gRPC are 93% of",
+   "number": "93",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.transport_share_pct"
+  },
+  {
+   "context": "and the engine is 3%",
+   "number": "3",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.engine_share_pct"
   }
  ],
  "literal": [
+  {
+   "context": "**Where the EPYC 7763's CPU goes.**",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "on an AMD EPYC 7763 runner",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "So the 7763 miss is transport cost",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "transport cost on a 4-vCPU box",
+   "number": "4",
+   "reason": "the runner's vCPU count (nproc), as in the per-shard paragraphs"
+  },
+  {
+   "context": "Expectations (7 of 7 held)",
+   "number": "7",
+   "reason": "expectations held, scored in the outcome file"
+  },
+  {
+   "context": "Measured with 8 order streams",
+   "number": "8",
+   "reason": "loadgen stream mode opens one stream per symbol; --symbols 8, configured"
+  },
+  {
+   "context": "There were 0 errors in 120 runs",
+   "number": "0",
+   "reason": "errors summed over both A/B result files"
+  },
+  {
+   "context": "Predictions (6 of 6 held;",
+   "number": "6",
+   "reason": "first A/B predictions held and made, scored in its outcome"
+  },
+  {
+   "context": "held; on the 7763, 3 of 4)",
+   "number": "7763,",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "**AMD EPYC 7763,**",
+   "number": "7763,",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "37.6 → 36.1 µs and",
+   "number": "37.6",
+   "reason": "server_cpu_per_order_us rounded to 1 decimal, bench/results/cbstream7763-ab-gha-48649472109-20261210.json: 37.61 (run 48649518781)"
+  },
+  {
+   "context": "37.6 → 36.1 µs and",
+   "number": "36.1",
+   "reason": "server_cpu_per_order_us rounded to 1 decimal, bench/results/cbstream7763-ab-gha-48649472109-20261210.json: 36.06 (run 48649518781)"
+  },
+  {
+   "context": "37.7 → 36.1 µs per order",
+   "number": "37.7",
+   "reason": "server_cpu_per_order_us rounded to 1 decimal, bench/results/cbstream7763-ab-gha-48649472109-20261210.json: 37.71 (run 48649612929)"
+  },
+  {
+   "context": "37.7 → 36.1 µs per order",
+   "number": "36.1",
+   "reason": "server_cpu_per_order_us rounded to 1 decimal, bench/results/cbstream7763-ab-gha-48649472109-20261210.json: 36.09 (run 48649612929)"
+  },
+  {
+   "context": "under the 2 µs predicted",
+   "number": "2",
+   "reason": "the prediction's threshold, bench/predictions/2026-12-10-callback-7763.md"
+  },
+  {
+   "context": "RTT p99 at 50,000 went",
+   "number": "50,000",
+   "reason": "an offered rate, configured"
+  },
+  {
+   "context": "with 3.9 of 4 cores",
+   "number": "3.9",
+   "reason": "busy_cores_median 3.85 to 3.90 on the 7763 runners in bench/results/cbstream7763-ab-gha-48649472109-20261210.json"
+  },
+  {
+   "context": "3.9 of 4 cores",
+   "number": "4",
+   "reason": "the runner's CPU count"
+  },
+  {
+   "context": "on all 8 runners of both A/Bs (4 CPU models)",
+   "number": "8",
+   "reason": "2 runners in cbstream-ab-gha-48645930698-20261210.json + 6 in bench/results/cbstream7763-ab-gha-48649472109-20261210.json"
+  },
+  {
+   "context": "on all 8 runners of both A/Bs (4 CPU models)",
+   "number": "4",
+   "reason": "Xeon 6975P-C, Xeon Platinum 8573C, EPYC 7763, EPYC 9V45"
+  },
+  {
+   "context": "0 errors in 120 runs",
+   "number": "120",
+   "reason": "48 runs in the first A/B + 72 in bench/results/cbstream7763-ab-gha-48649472109-20261210.json"
+  },
+  {
+   "context": "Predictions (6 of 6 held; on the 7763, 3 of 4)",
+   "number": "3",
+   "reason": "7763 predictions held, scored in its outcome"
+  },
+  {
+   "context": "Predictions (6 of 6 held; on the 7763, 3 of 4)",
+   "number": "4",
+   "reason": "7763 predictions made"
+  },
+  {
+   "context": "Xeon 6975P-C:**",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "Platinum 8573C:**",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "28.0 → 25.3 µs at 50,000",
+   "number": "28.0",
+   "reason": "the summary's server_cpu_per_order_us (2 decimals) rounded to 1, bench/results/cbstream-ab-gha-48645930698-20261210.json: 28.04"
+  },
+  {
+   "context": "28.0 → 25.3 µs at 50,000",
+   "number": "25.3",
+   "reason": "the summary's server_cpu_per_order_us (2 decimals) rounded to 1, bench/results/cbstream-ab-gha-48645930698-20261210.json: 25.29"
+  },
+  {
+   "context": "29.3 → 24.8 µs at 25,000",
+   "number": "29.3",
+   "reason": "the summary's server_cpu_per_order_us (2 decimals) rounded to 1, bench/results/cbstream-ab-gha-48645930698-20261210.json: 29.33"
+  },
+  {
+   "context": "29.3 → 24.8 µs at 25,000",
+   "number": "24.8",
+   "reason": "the summary's server_cpu_per_order_us (2 decimals) rounded to 1, bench/results/cbstream-ab-gha-48645930698-20261210.json: 24.78"
+  },
+  {
+   "context": "30.9 → 28.5 µs at 50,000",
+   "number": "30.9",
+   "reason": "the summary's server_cpu_per_order_us (2 decimals) rounded to 1, bench/results/cbstream-ab-gha-48645930698-20261210.json: 30.85"
+  },
+  {
+   "context": "30.9 → 28.5 µs at 50,000",
+   "number": "28.5",
+   "reason": "the summary's server_cpu_per_order_us (2 decimals) rounded to 1, bench/results/cbstream-ab-gha-48645930698-20261210.json: 28.48"
+  },
+  {
+   "context": "47.0 → 36.7 µs at",
+   "number": "47.0",
+   "reason": "the summary's server_cpu_per_order_us (2 decimals) rounded to 1, bench/results/cbstream-ab-gha-48645930698-20261210.json: 46.99"
+  },
+  {
+   "context": "47.0 → 36.7 µs at",
+   "number": "36.7",
+   "reason": "the summary's server_cpu_per_order_us (2 decimals) rounded to 1, bench/results/cbstream-ab-gha-48645930698-20261210.json: 36.68"
+  },
+  {
+   "context": "µs at 50,000 orders/s and 29.3",
+   "number": "50,000",
+   "reason": "an offered rate, configured"
+  },
+  {
+   "context": "24.8 µs at 25,000",
+   "number": "25,000",
+   "reason": "an offered rate, configured"
+  },
+  {
+   "context": "28.5 µs at 50,000 and 47.0",
+   "number": "50,000",
+   "reason": "an offered rate, configured"
+  },
+  {
+   "context": "36.7 µs at 25,000",
+   "number": "25,000",
+   "reason": "an offered rate, configured"
+  },
+  {
+   "context": "RTT p99 at 50,000: 197",
+   "number": "50,000",
+   "reason": "an offered rate, configured"
+  },
+  {
+   "context": "RTT p99 at 50,000: 639",
+   "number": "50,000",
+   "reason": "an offered rate, configured"
+  },
+  {
+   "context": "per order 3.4 → 1.4",
+   "number": "3.4",
+   "reason": "vol_switches_per_order 3.40 in bench/results/cbstream-ab-gha-48645930698-20261210.json"
+  },
+  {
+   "context": "3.4 → 1.4. RTT",
+   "number": "1.4",
+   "reason": "vol_switches_per_order 1.40 in bench/results/cbstream-ab-gha-48645930698-20261210.json"
+  },
+  {
+   "context": "per order 2.4 → 0.8",
+   "number": "2.4",
+   "reason": "vol_switches_per_order 2.38 in bench/results/cbstream-ab-gha-48645930698-20261210.json"
+  },
+  {
+   "context": "2.4 → 0.8. RTT",
+   "number": "0.8",
+   "reason": "vol_switches_per_order 0.84 in bench/results/cbstream-ab-gha-48645930698-20261210.json"
+  },
+  {
+   "context": "6 pairs per rate",
+   "number": "6",
+   "reason": "--repeat 6, configured"
+  },
+  {
+   "context": "**Every pair** at 50,000",
+   "number": "50,000",
+   "reason": "an offered rate, configured"
+  },
   {
    "context": "All 30 runs had 0 errors",
    "number": "0",

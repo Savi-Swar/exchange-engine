@@ -1,0 +1,2212 @@
+{
+ "what": "server CPU per order on an EPYC 7763 at 50,000 orders/s, split by perf call stack (expectations: bench/predictions/2026-12-10-server-cpu-7763.md)",
+ "commit": "a19af3281e7fda6155296b3a0b899e1421c310b5",
+ "run": 48662866680,
+ "cpu_model": "AMD EPYC 7763 64-Core Processor",
+ "dispatch": [
+  {
+   "wave": 1,
+   "run": 48661325276,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "profiled": false
+  },
+  {
+   "wave": 1,
+   "run": 48661369265,
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "profiled": false
+  },
+  {
+   "wave": 1,
+   "run": 48661416095,
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "profiled": false
+  },
+  {
+   "wave": 2,
+   "run": 48662866680,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "profiled": true
+  },
+  {
+   "wave": 2,
+   "run": 48662908855,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "profiled": false
+  },
+  {
+   "wave": 2,
+   "run": 48662950342,
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "profiled": false
+  }
+ ],
+ "summary": {
+  "cpu_model": "AMD EPYC 7763 64-Core Processor",
+  "server_cpu_per_order_us_ref_median": 36.1,
+  "server_cpu_per_order_us_perf_median": 34.634,
+  "perf_vs_ref_pct": -4.1,
+  "share_pct": {
+   "grpc": 37.5,
+   "protobuf": 2.1,
+   "kernel_network": 43.7,
+   "kernel_sched": 7.2,
+   "kernel_other": 2.5,
+   "matching": 1.2,
+   "risk": 0.7,
+   "market_data": 1.1,
+   "logging": 0.0,
+   "glue": 3.0,
+   "libc_no_caller": 0.0,
+   "unknown": 1.0
+  },
+  "us_per_order": {
+   "grpc": 12.99,
+   "protobuf": 0.72,
+   "kernel_network": 15.13,
+   "kernel_sched": 2.49,
+   "kernel_other": 0.88,
+   "matching": 0.43,
+   "risk": 0.23,
+   "market_data": 0.39,
+   "logging": 0.0,
+   "glue": 1.06,
+   "libc_no_caller": 0.0,
+   "unknown": 0.35
+  },
+  "engine_share_pct": 3.0,
+  "kernel_share_pct": 53.4,
+  "grpc_protobuf_share_pct": 39.6,
+  "inproc_replay_md_ns_per_message_median": 285.0,
+  "kernel_us_per_order": 18.5,
+  "grpc_protobuf_us_per_order": 13.71,
+  "own_code_us_per_order": 2.11,
+  "transport_share_pct": 93.0
+ },
+ "profile": {
+  "_source": "scripts/server_cpu_breakdown.py",
+  "cpu_model": "AMD EPYC 7763 64-Core Processor",
+  "cores": 4,
+  "cpus_split": [
+   "0-1",
+   "2,3"
+  ],
+  "rate": 50000,
+  "symbols": 8,
+  "freq_hz": 2999,
+  "window_s": 6.0,
+  "server_args": "",
+  "summary": {
+   "server_cpu_per_order_us_ref_median": 36.1,
+   "server_cpu_per_order_us_perf_median": 34.634,
+   "share_median": {
+    "grpc": 0.3751,
+    "protobuf": 0.0207,
+    "kernel_network": 0.4369,
+    "kernel_sched": 0.0719,
+    "kernel_other": 0.0253,
+    "matching": 0.0123,
+    "risk": 0.0065,
+    "market_data": 0.0112,
+    "logging": 0.0,
+    "glue": 0.0305,
+    "libc_no_caller": 0.0,
+    "unknown": 0.0102
+   }
+  },
+  "inproc_replay_md": {
+   "ns_per_message_runs": [
+    278.0,
+    278.4,
+    285.0,
+    294.5,
+    311.6
+   ],
+   "md": true
+  },
+  "rows": [
+   {
+    "perf": false,
+    "window_s": 6.007,
+    "server_threads": {
+     "total": {
+      "threads": 16,
+      "cpu": 1.7711,
+      "runq_wait": 0.0635,
+      "vol": 81342,
+      "inv": 2324
+     },
+     "groups": {
+      "default-executo": {
+       "threads": 1,
+       "cpu": 0.0055,
+       "runq_wait": 0.0099,
+       "vol": 2254,
+       "inv": 72
+      },
+      "event_engine": {
+       "threads": 4,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "exchange_server": {
+       "threads": 2,
+       "cpu": 0.0002,
+       "runq_wait": 0.0006,
+       "vol": 62,
+       "inv": 0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cpu": 0.0004,
+       "runq_wait": 0.0006,
+       "vol": 123,
+       "inv": 11
+      },
+      "grpcpp_sync_ser": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "md-send": {
+       "threads": 2,
+       "cpu": 0.0003,
+       "runq_wait": 0.0006,
+       "vol": 149,
+       "inv": 0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cpu": 1.7647,
+       "runq_wait": 0.0518,
+       "vol": 78748,
+       "inv": 2241
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 6,
+       "inv": 0
+      }
+     }
+    },
+    "server_cpu_per_order_us": 35.701,
+    "loadgen": {
+     "mode": "stream",
+     "wait": "sleep",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49609.728399,
+     "seconds": 12.094402,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 4568932,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 753664,
+      "p90_ns": 1441792,
+      "p99_ns": 2097152,
+      "p999_ns": 4063232,
+      "max_ns": 9691328,
+      "mean_ns": 846662.4,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 884736,
+      "p90_ns": 1572864,
+      "p99_ns": 2228224,
+      "p999_ns": 4194304,
+      "max_ns": 9714351,
+      "mean_ns": 980566.0,
+      "count": 570000
+     }
+    },
+    "log_reproduced": true
+   },
+   {
+    "perf": false,
+    "window_s": 6.005,
+    "server_threads": {
+     "total": {
+      "threads": 17,
+      "cpu": 1.7987,
+      "runq_wait": 0.0401,
+      "vol": 81005,
+      "inv": 2325
+     },
+     "groups": {
+      "default-executo": {
+       "threads": 2,
+       "cpu": 0.0052,
+       "runq_wait": 0.0082,
+       "vol": 2206,
+       "inv": 66
+      },
+      "event_engine": {
+       "threads": 4,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "exchange_server": {
+       "threads": 2,
+       "cpu": 0.0002,
+       "runq_wait": 0.0003,
+       "vol": 62,
+       "inv": 3
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cpu": 0.0004,
+       "runq_wait": 0.0006,
+       "vol": 140,
+       "inv": 4
+      },
+      "grpcpp_sync_ser": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "md-send": {
+       "threads": 2,
+       "cpu": 0.0003,
+       "runq_wait": 0.0004,
+       "vol": 150,
+       "inv": 0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cpu": 1.7925,
+       "runq_wait": 0.0304,
+       "vol": 78441,
+       "inv": 2252
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0001,
+       "vol": 6,
+       "inv": 0
+      }
+     }
+    },
+    "server_cpu_per_order_us": 36.257,
+    "loadgen": {
+     "mode": "stream",
+     "wait": "sleep",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49609.747809,
+     "seconds": 12.094397,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 8626844,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 786432,
+      "p90_ns": 1507328,
+      "p99_ns": 2490368,
+      "p999_ns": 8912896,
+      "max_ns": 18122782,
+      "mean_ns": 891909.4,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 917504,
+      "p90_ns": 1638400,
+      "p99_ns": 2752512,
+      "p999_ns": 8912896,
+      "max_ns": 18192326,
+      "mean_ns": 1028048.1,
+      "count": 570000
+     }
+    },
+    "log_reproduced": true
+   },
+   {
+    "perf": false,
+    "window_s": 6.006,
+    "server_threads": {
+     "total": {
+      "threads": 17,
+      "cpu": 1.7909,
+      "runq_wait": 0.0448,
+      "vol": 81497,
+      "inv": 2206
+     },
+     "groups": {
+      "default-executo": {
+       "threads": 2,
+       "cpu": 0.0055,
+       "runq_wait": 0.0102,
+       "vol": 2253,
+       "inv": 39
+      },
+      "event_engine": {
+       "threads": 4,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "exchange_server": {
+       "threads": 2,
+       "cpu": 0.0002,
+       "runq_wait": 0.0005,
+       "vol": 61,
+       "inv": 0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cpu": 0.0004,
+       "runq_wait": 0.0008,
+       "vol": 131,
+       "inv": 6
+      },
+      "grpcpp_sync_ser": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "md-send": {
+       "threads": 2,
+       "cpu": 0.0003,
+       "runq_wait": 0.0011,
+       "vol": 150,
+       "inv": 0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cpu": 1.7845,
+       "runq_wait": 0.0322,
+       "vol": 78896,
+       "inv": 2161
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 6,
+       "inv": 0
+      }
+     }
+    },
+    "server_cpu_per_order_us": 36.1,
+    "loadgen": {
+     "mode": "stream",
+     "wait": "sleep",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49609.958892,
+     "seconds": 12.094346,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 4019493,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 753664,
+      "p90_ns": 1441792,
+      "p99_ns": 2097152,
+      "p999_ns": 4456448,
+      "max_ns": 13975063,
+      "mean_ns": 855782.6,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 917504,
+      "p90_ns": 1572864,
+      "p99_ns": 2359296,
+      "p999_ns": 4718592,
+      "max_ns": 14128239,
+      "mean_ns": 991881.7,
+      "count": 570000
+     }
+    },
+    "log_reproduced": true
+   },
+   {
+    "perf": true,
+    "window_s": 8.619,
+    "server_threads": {
+     "total": {
+      "threads": 18,
+      "cpu": 1.7072,
+      "runq_wait": 0.2085,
+      "vol": 67800,
+      "inv": 3698
+     },
+     "groups": {
+      "default-executo": {
+       "threads": 3,
+       "cpu": 0.0052,
+       "runq_wait": 0.0178,
+       "vol": 1875,
+       "inv": 39
+      },
+      "event_engine": {
+       "threads": 4,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "exchange_server": {
+       "threads": 2,
+       "cpu": 0.0003,
+       "runq_wait": 0.0015,
+       "vol": 91,
+       "inv": 0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cpu": 0.0005,
+       "runq_wait": 0.002,
+       "vol": 171,
+       "inv": 12
+      },
+      "grpcpp_sync_ser": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 1,
+       "inv": 0
+      },
+      "md-send": {
+       "threads": 2,
+       "cpu": 0.0005,
+       "runq_wait": 0.0031,
+       "vol": 215,
+       "inv": 2
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cpu": 1.7007,
+       "runq_wait": 0.1838,
+       "vol": 65439,
+       "inv": 3645
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0003,
+       "vol": 8,
+       "inv": 0
+      }
+     }
+    },
+    "server_cpu_per_order_us": 34.413,
+    "loadgen": {
+     "mode": "stream",
+     "wait": "sleep",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49609.778528,
+     "seconds": 12.09439,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 3536829,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 819200,
+      "p90_ns": 1572864,
+      "p99_ns": 3538944,
+      "p999_ns": 6291456,
+      "max_ns": 12672424,
+      "mean_ns": 961519.1,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 983040,
+      "p90_ns": 1703936,
+      "p99_ns": 3670016,
+      "p999_ns": 6553600,
+      "max_ns": 12738108,
+      "mean_ns": 1097352.9,
+      "count": 570000
+     }
+    },
+    "log_reproduced": true,
+    "samples": 32727,
+    "share": {
+     "grpc": 0.3765,
+     "protobuf": 0.0205,
+     "kernel_network": 0.4323,
+     "kernel_sched": 0.0753,
+     "kernel_other": 0.0253,
+     "matching": 0.013,
+     "risk": 0.0061,
+     "market_data": 0.0108,
+     "logging": 0.0,
+     "glue": 0.0305,
+     "libc_no_caller": 0.0,
+     "unknown": 0.0096
+    },
+    "us_per_order": {
+     "grpc": 12.956,
+     "protobuf": 0.705,
+     "kernel_network": 14.877,
+     "kernel_sched": 2.591,
+     "kernel_other": 0.871,
+     "matching": 0.447,
+     "risk": 0.21,
+     "market_data": 0.372,
+     "logging": 0.0,
+     "glue": 1.05,
+     "libc_no_caller": 0.0,
+     "unknown": 0.33
+    },
+    "top_symbols": {
+     "grpc": [
+      [
+       "[unknown]",
+       3493
+      ],
+      [
+       "absl::debian3::synchronization_internal::GraphCycles::GetId(void*)",
+       615
+      ],
+      [
+       "__tls_get_addr",
+       386
+      ],
+      [
+       "absl::debian3::Mutex::Lock()",
+       225
+      ],
+      [
+       "grpc_combiner_continue_exec_ctx()",
+       222
+      ],
+      [
+       "grpc_chttp2_perform_read(grpc_chttp2_transport*, grpc_slice const&)",
+       205
+      ],
+      [
+       "absl::debian3::Mutex::Unlock()",
+       197
+      ],
+      [
+       "pthread_getspecific",
+       192
+      ],
+      [
+       "grpc_chttp2_begin_write(grpc_chttp2_transport*)",
+       184
+      ],
+      [
+       "sendmsg",
+       154
+      ],
+      [
+       "grpc_call_next_op(grpc_call_element*, grpc_transport_stream_op_batch*)",
+       151
+      ],
+      [
+       "grpc_core::ExecCtx::Flush()",
+       149
+      ]
+     ],
+     "protobuf": [
+      [
+       "exchange::v1::OrderRequest::_InternalParse(char const*, google::protobuf::internal::ParseContext*)",
+       83
+      ],
+      [
+       "exchange::v1::OrderResponse::ByteSizeLong() const",
+       74
+      ],
+      [
+       "[unknown]",
+       58
+      ],
+      [
+       "exchange::v1::Event::_InternalSerialize(unsigned char*, google::protobuf::io::EpsCopyOutputStream*) const",
+       53
+      ],
+      [
+       "google::protobuf::internal::EpsCopyInputStream::DoneFallback(int, int)",
+       50
+      ],
+      [
+       "exchange::v1::OrderResponse::Clear()",
+       45
+      ],
+      [
+       "google::protobuf::MessageLite::ParseFromZeroCopyStream(google::protobuf::io::ZeroCopyInputStream*)",
+       42
+      ],
+      [
+       "google::protobuf::MessageLite::SerializeWithCachedSizesToArray(unsigned char*) const",
+       42
+      ],
+      [
+       "google::protobuf::internal::WireFormatLite::InternalWriteMessage(int, google::protobuf::MessageLite const&, int, unsigned char*, google::protobuf::io::EpsCopyOutputStream*)",
+       31
+      ],
+      [
+       "google::protobuf::internal::RepeatedPtrFieldBase::Reserve(int)",
+       27
+      ],
+      [
+       "bool google::protobuf::internal::MergeFromImpl<false>(google::protobuf::io::ZeroCopyInputStream*, google::protobuf::MessageLite*, google::protobuf::MessageLite::ParseFlags)",
+       23
+      ],
+      [
+       "google::protobuf::internal::VarintParseSlow64(char const*, unsigned int)",
+       20
+      ]
+     ],
+     "kernel_network": [
+      [
+       "_raw_spin_unlock_irqrestore",
+       471
+      ],
+      [
+       "__tcp_transmit_skb",
+       340
+      ],
+      [
+       "nf_hook_slow",
+       279
+      ],
+      [
+       "tcp_v4_rcv",
+       247
+      ],
+      [
+       "tcp_rcv_established",
+       240
+      ],
+      [
+       "tcp_sendmsg_locked",
+       225
+      ],
+      [
+       "nft_do_chain",
+       206
+      ],
+      [
+       "tcp_clean_rtx_queue",
+       191
+      ],
+      [
+       "__dev_queue_xmit",
+       180
+      ],
+      [
+       "_raw_spin_unlock_irq",
+       179
+      ],
+      [
+       "nf_conntrack_tcp_packet",
+       169
+      ],
+      [
+       "kmem_cache_alloc_node_noprof",
+       168
+      ]
+     ],
+     "kernel_sched": [
+      [
+       "_raw_spin_unlock_irqrestore",
+       1120
+      ],
+      [
+       "finish_task_switch.isra.0",
+       565
+      ],
+      [
+       "_raw_spin_unlock_irq",
+       48
+      ],
+      [
+       "futex_wake",
+       45
+      ],
+      [
+       "__futex_hash",
+       41
+      ],
+      [
+       "ep_send_events",
+       36
+      ],
+      [
+       "ep_deliver_event",
+       36
+      ],
+      [
+       "futex_wait",
+       31
+      ],
+      [
+       "do_futex",
+       30
+      ],
+      [
+       "__x64_sys_futex",
+       28
+      ],
+      [
+       "ep_item_poll.isra.0",
+       27
+      ],
+      [
+       "ep_poll",
+       27
+      ]
+     ],
+     "kernel_other": [
+      [
+       "do_syscall_64",
+       487
+      ],
+      [
+       "x64_sys_call",
+       111
+      ],
+      [
+       "trace_syscall_enter",
+       81
+      ],
+      [
+       "perf_syscall_enter",
+       43
+      ],
+      [
+       "handle_softirqs",
+       33
+      ],
+      [
+       "sched_balance_update_blocked_averages",
+       11
+      ],
+      [
+       "srso_alias_return_thunk",
+       11
+      ],
+      [
+       "trace_syscall_exit",
+       5
+      ],
+      [
+       "memcg1_commit_charge",
+       4
+      ],
+      [
+       "__handle_mm_fault",
+       4
+      ],
+      [
+       "mas_walk",
+       3
+      ],
+      [
+       "do_user_addr_fault",
+       3
+      ]
+     ],
+     "matching": [
+      [
+       "exchange::IdMap::find(unsigned long) const",
+       187
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::rest(unsigned int, exchange::EventSink&) [clone .isra.0]",
+       56
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::match(exchange::Side, long, long, unsigned int, unsigned long, exchange::EventSink&)",
+       48
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::alloc()",
+       26
+      ],
+      [
+       "exchange::IdHistory::remember(unsigned long, unsigned long, bool)",
+       25
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::new_order(exchange::Message const&, exchange::EventSink&)",
+       22
+      ],
+      [
+       "exchange::EventSink::push(exchange::Event)",
+       17
+      ],
+      [
+       "exchange::IdMap::insert(unsigned long, unsigned int) [clone .isra.0]",
+       15
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::unlink(exchange::Level&, unsigned int)",
+       12
+      ],
+      [
+       "exchange::IdHistory::find(unsigned long)",
+       8
+      ],
+      [
+       "exchange::IdMap::erase(unsigned long) [clone .isra.0]",
+       5
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::replace(exchange::Message const&, exchange::EventSink&)",
+       5
+      ]
+     ],
+     "risk": [
+      [
+       "exchange::RiskEngine<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::apply(exchange::Message const&, exchange::EventSink&)",
+       156
+      ],
+      [
+       "exchange::RiskEngine<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::state(unsigned int)",
+       26
+      ],
+      [
+       "exchange::RiskEngine<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::check_common(exchange::Message const&, exchange::Side, long, long, unsigned int, long, exchange::EventSink&)",
+       16
+      ]
+     ],
+     "market_data": [
+      [
+       "exchange::MarketDataBuilder::change_level(unsigned int, exchange::Side, long, long, unsigned long, std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> >&)",
+       150
+      ],
+      [
+       "exchange::MdLog::append(unsigned int, std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> > const&)",
+       60
+      ],
+      [
+       "malloc",
+       46
+      ],
+      [
+       "clock_gettime",
+       24
+      ],
+      [
+       "exchange::MarketDataBuilder::on_events(exchange::Message const&, exchange::Event const*, unsigned long, exchange::OwnerSpan, std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> >&)",
+       22
+      ],
+      [
+       "cfree",
+       17
+      ],
+      [
+       "[unknown]",
+       12
+      ],
+      [
+       "clock_gettime@plt",
+       5
+      ],
+      [
+       "operator delete(void*, unsigned long)",
+       4
+      ],
+      [
+       "std::chrono::_V2::steady_clock::now()",
+       4
+      ],
+      [
+       "operator delete(void*)",
+       2
+      ],
+      [
+       "operator new(unsigned long)",
+       2
+      ]
+     ],
+     "glue": [
+      [
+       "[unknown]",
+       115
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::handle(grpc::ServerContextBase*, exchange::v1::OrderRequest const&, exchange::v1::OrderResponse*)",
+       101
+      ],
+      [
+       "_IO_fwrite",
+       78
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::OrderStream::OnReadDone(bool)",
+       71
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::route_executions(exchange::Message const&)",
+       68
+      ],
+      [
+       "std::_Function_handler<void (bool), grpc::internal::CallbackBidiHandler<exchange::v1::OrderRequest, exchange::v1::OrderResponse>::ServerCallbackReaderWriterImpl::SetupReactor(grpc::ServerBidiReactor<exchange::v1::OrderRequest, exchange::v1::OrderResponse>*)::{lambda(bool)#2}>::_M_invoke(std::_Any_data const&, bool&&)",
+       58
+      ],
+      [
+       "pthread_mutex_lock",
+       57
+      ],
+      [
+       "std::_Sp_counted_base<(__gnu_cxx::_Lock_policy)2>::_M_release()",
+       54
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::OrderStream::OnWriteDone(bool)",
+       50
+      ],
+      [
+       "cfree",
+       50
+      ],
+      [
+       "pthread_mutex_unlock",
+       31
+      ],
+      [
+       "std::_Function_handler<void (bool), grpc::internal::CallbackBidiHandler<exchange::v1::OrderRequest, exchange::v1::OrderResponse>::ServerCallbackReaderWriterImpl::SetupReactor(grpc::ServerBidiReactor<exchange::v1::OrderRequest, exchange::v1::OrderResponse>*)::{lambda(bool)#1}>::_M_invoke(std::_Any_data const&, bool&&)",
+       30
+      ]
+     ],
+     "unknown": [
+      [
+       "[unknown] ([vdso])",
+       312
+      ],
+      [
+       "__vdso_clock_gettime ([vdso])",
+       3
+      ]
+     ]
+    },
+    "samples_by_thread_group": {
+     "nexting_thread": 32642,
+     "default-executo": 72,
+     "md-send": 5,
+     "grpc_global_tim": 5,
+     "exchange_server": 3
+    }
+   },
+   {
+    "perf": true,
+    "window_s": 7.603,
+    "server_threads": {
+     "total": {
+      "threads": 16,
+      "cpu": 1.7182,
+      "runq_wait": 0.1743,
+      "vol": 62860,
+      "inv": 2820
+     },
+     "groups": {
+      "default-executo": {
+       "threads": 1,
+       "cpu": 0.0067,
+       "runq_wait": 0.0098,
+       "vol": 2087,
+       "inv": 41
+      },
+      "event_engine": {
+       "threads": 4,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "exchange_server": {
+       "threads": 2,
+       "cpu": 0.0003,
+       "runq_wait": 0.001,
+       "vol": 80,
+       "inv": 0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cpu": 0.0005,
+       "runq_wait": 0.0011,
+       "vol": 140,
+       "inv": 11
+      },
+      "grpcpp_sync_ser": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0003,
+       "vol": 1,
+       "inv": 0
+      },
+      "md-send": {
+       "threads": 2,
+       "cpu": 0.0005,
+       "runq_wait": 0.0018,
+       "vol": 190,
+       "inv": 2
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cpu": 1.7102,
+       "runq_wait": 0.1603,
+       "vol": 60355,
+       "inv": 2766
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 7,
+       "inv": 0
+      }
+     }
+    },
+    "server_cpu_per_order_us": 34.634,
+    "loadgen": {
+     "mode": "stream",
+     "wait": "sleep",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49609.745015,
+     "seconds": 12.094398,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 7298798,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 819200,
+      "p90_ns": 1638400,
+      "p99_ns": 7864320,
+      "p999_ns": 28311552,
+      "max_ns": 40060029,
+      "mean_ns": 1131584.9,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 983040,
+      "p90_ns": 1835008,
+      "p99_ns": 8126464,
+      "p999_ns": 28311552,
+      "max_ns": 40153716,
+      "mean_ns": 1298300.6,
+      "count": 570000
+     }
+    },
+    "log_reproduced": true,
+    "samples": 32639,
+    "share": {
+     "grpc": 0.374,
+     "protobuf": 0.0207,
+     "kernel_network": 0.4378,
+     "kernel_sched": 0.0719,
+     "kernel_other": 0.0258,
+     "matching": 0.0123,
+     "risk": 0.0065,
+     "market_data": 0.0112,
+     "logging": 0.0,
+     "glue": 0.0291,
+     "libc_no_caller": 0.0,
+     "unknown": 0.0109
+    },
+    "us_per_order": {
+     "grpc": 12.953,
+     "protobuf": 0.717,
+     "kernel_network": 15.163,
+     "kernel_sched": 2.49,
+     "kernel_other": 0.894,
+     "matching": 0.426,
+     "risk": 0.225,
+     "market_data": 0.388,
+     "logging": 0.0,
+     "glue": 1.008,
+     "libc_no_caller": 0.0,
+     "unknown": 0.378
+    },
+    "top_symbols": {
+     "grpc": [
+      [
+       "[unknown]",
+       3484
+      ],
+      [
+       "absl::debian3::synchronization_internal::GraphCycles::GetId(void*)",
+       630
+      ],
+      [
+       "__tls_get_addr",
+       399
+      ],
+      [
+       "grpc_combiner_continue_exec_ctx()",
+       219
+      ],
+      [
+       "absl::debian3::Mutex::Lock()",
+       218
+      ],
+      [
+       "grpc_chttp2_perform_read(grpc_chttp2_transport*, grpc_slice const&)",
+       203
+      ],
+      [
+       "pthread_getspecific",
+       183
+      ],
+      [
+       "grpc_chttp2_begin_write(grpc_chttp2_transport*)",
+       178
+      ],
+      [
+       "grpc_core::ExecCtx::Flush()",
+       169
+      ],
+      [
+       "absl::debian3::Mutex::Unlock()",
+       168
+      ],
+      [
+       "grpc_core::Combiner::Run(grpc_closure*, absl::debian3::Status)",
+       140
+      ],
+      [
+       "grpc_slice_buffer_add",
+       136
+      ]
+     ],
+     "protobuf": [
+      [
+       "exchange::v1::OrderRequest::_InternalParse(char const*, google::protobuf::internal::ParseContext*)",
+       77
+      ],
+      [
+       "exchange::v1::OrderResponse::ByteSizeLong() const",
+       68
+      ],
+      [
+       "[unknown]",
+       61
+      ],
+      [
+       "google::protobuf::internal::EpsCopyInputStream::DoneFallback(int, int)",
+       59
+      ],
+      [
+       "exchange::v1::OrderResponse::Clear()",
+       50
+      ],
+      [
+       "google::protobuf::internal::WireFormatLite::InternalWriteMessage(int, google::protobuf::MessageLite const&, int, unsigned char*, google::protobuf::io::EpsCopyOutputStream*)",
+       42
+      ],
+      [
+       "google::protobuf::MessageLite::SerializeWithCachedSizesToArray(unsigned char*) const",
+       39
+      ],
+      [
+       "exchange::v1::Event::_InternalSerialize(unsigned char*, google::protobuf::io::EpsCopyOutputStream*) const",
+       34
+      ],
+      [
+       "bool google::protobuf::internal::MergeFromImpl<false>(google::protobuf::io::ZeroCopyInputStream*, google::protobuf::MessageLite*, google::protobuf::MessageLite::ParseFlags)",
+       32
+      ],
+      [
+       "exchange::v1::OrderRequest::Clear()",
+       28
+      ],
+      [
+       "google::protobuf::MessageLite::ParseFromZeroCopyStream(google::protobuf::io::ZeroCopyInputStream*)",
+       28
+      ],
+      [
+       "google::protobuf::Message::MaybeComputeUnknownFieldsSize(unsigned long, google::protobuf::internal::CachedSize*) const",
+       27
+      ]
+     ],
+     "kernel_network": [
+      [
+       "_raw_spin_unlock_irqrestore",
+       503
+      ],
+      [
+       "__tcp_transmit_skb",
+       349
+      ],
+      [
+       "tcp_sendmsg_locked",
+       261
+      ],
+      [
+       "tcp_rcv_established",
+       221
+      ],
+      [
+       "tcp_v4_rcv",
+       216
+      ],
+      [
+       "nf_hook_slow",
+       206
+      ],
+      [
+       "__dev_queue_xmit",
+       189
+      ],
+      [
+       "_raw_spin_unlock_irq",
+       189
+      ],
+      [
+       "tcp_recvmsg_locked",
+       186
+      ],
+      [
+       "nft_do_chain",
+       185
+      ],
+      [
+       "tcp_in_window",
+       183
+      ],
+      [
+       "nf_conntrack_tcp_packet",
+       178
+      ]
+     ],
+     "kernel_sched": [
+      [
+       "_raw_spin_unlock_irqrestore",
+       1039
+      ],
+      [
+       "finish_task_switch.isra.0",
+       533
+      ],
+      [
+       "_raw_spin_unlock_irq",
+       46
+      ],
+      [
+       "ep_deliver_event",
+       37
+      ],
+      [
+       "futex_wait_setup",
+       37
+      ],
+      [
+       "ep_poll",
+       34
+      ],
+      [
+       "__x64_sys_futex",
+       33
+      ],
+      [
+       "__futex_hash",
+       32
+      ],
+      [
+       "__futex_wait",
+       31
+      ],
+      [
+       "do_futex",
+       31
+      ],
+      [
+       "futex_wake",
+       29
+      ],
+      [
+       "ep_item_poll.isra.0",
+       29
+      ]
+     ],
+     "kernel_other": [
+      [
+       "do_syscall_64",
+       501
+      ],
+      [
+       "x64_sys_call",
+       113
+      ],
+      [
+       "trace_syscall_enter",
+       62
+      ],
+      [
+       "perf_syscall_enter",
+       54
+      ],
+      [
+       "handle_softirqs",
+       40
+      ],
+      [
+       "sched_balance_update_blocked_averages",
+       11
+      ],
+      [
+       "timespec64_add_safe",
+       5
+      ],
+      [
+       "ktime_get_ts64",
+       5
+      ],
+      [
+       "trace_syscall_exit",
+       4
+      ],
+      [
+       "do_anonymous_page",
+       4
+      ],
+      [
+       "srso_alias_return_thunk",
+       4
+      ],
+      [
+       "kernel_init_pages",
+       4
+      ]
+     ],
+     "matching": [
+      [
+       "exchange::IdMap::find(unsigned long) const",
+       184
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::rest(unsigned int, exchange::EventSink&) [clone .isra.0]",
+       47
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::match(exchange::Side, long, long, unsigned int, unsigned long, exchange::EventSink&)",
+       41
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::alloc()",
+       27
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::new_order(exchange::Message const&, exchange::EventSink&)",
+       26
+      ],
+      [
+       "exchange::IdHistory::remember(unsigned long, unsigned long, bool)",
+       22
+      ],
+      [
+       "exchange::EventSink::push(exchange::Event)",
+       15
+      ],
+      [
+       "exchange::IdHistory::find(unsigned long)",
+       13
+      ],
+      [
+       "exchange::IdMap::erase(unsigned long) [clone .isra.0]",
+       8
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::unlink(exchange::Level&, unsigned int)",
+       7
+      ],
+      [
+       "exchange::IdMap::insert(unsigned long, unsigned int) [clone .isra.0]",
+       6
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::replace(exchange::Message const&, exchange::EventSink&)",
+       4
+      ]
+     ],
+     "risk": [
+      [
+       "exchange::RiskEngine<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::apply(exchange::Message const&, exchange::EventSink&)",
+       178
+      ],
+      [
+       "exchange::RiskEngine<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::state(unsigned int)",
+       25
+      ],
+      [
+       "exchange::RiskEngine<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::check_common(exchange::Message const&, exchange::Side, long, long, unsigned int, long, exchange::EventSink&)",
+       9
+      ]
+     ],
+     "market_data": [
+      [
+       "exchange::MarketDataBuilder::change_level(unsigned int, exchange::Side, long, long, unsigned long, std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> >&)",
+       158
+      ],
+      [
+       "exchange::MarketDataBuilder::on_events(exchange::Message const&, exchange::Event const*, unsigned long, exchange::OwnerSpan, std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> >&)",
+       48
+      ],
+      [
+       "exchange::MdLog::append(unsigned int, std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> > const&)",
+       48
+      ],
+      [
+       "malloc",
+       45
+      ],
+      [
+       "clock_gettime",
+       20
+      ],
+      [
+       "cfree",
+       8
+      ],
+      [
+       "malloc@plt",
+       7
+      ],
+      [
+       "[unknown]",
+       7
+      ],
+      [
+       "operator delete(void*)@plt",
+       4
+      ],
+      [
+       "std::chrono::_V2::steady_clock::now()",
+       4
+      ],
+      [
+       "operator delete(void*, unsigned long)",
+       4
+      ],
+      [
+       "pthread_mutex_lock",
+       3
+      ]
+     ],
+     "glue": [
+      [
+       "[unknown]",
+       98
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::handle(grpc::ServerContextBase*, exchange::v1::OrderRequest const&, exchange::v1::OrderResponse*)",
+       95
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::route_executions(exchange::Message const&)",
+       73
+      ],
+      [
+       "std::_Sp_counted_base<(__gnu_cxx::_Lock_policy)2>::_M_release()",
+       69
+      ],
+      [
+       "_IO_fwrite",
+       68
+      ],
+      [
+       "std::_Function_handler<void (bool), grpc::internal::CallbackBidiHandler<exchange::v1::OrderRequest, exchange::v1::OrderResponse>::ServerCallbackReaderWriterImpl::SetupReactor(grpc::ServerBidiReactor<exchange::v1::OrderRequest, exchange::v1::OrderResponse>*)::{lambda(bool)#2}>::_M_invoke(std::_Any_data const&, bool&&)",
+       59
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::OrderStream::OnReadDone(bool)",
+       52
+      ],
+      [
+       "pthread_mutex_lock",
+       45
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::OrderStream::OnWriteDone(bool)",
+       42
+      ],
+      [
+       "pthread_cond_broadcast",
+       34
+      ],
+      [
+       "cfree",
+       33
+      ],
+      [
+       "pthread_mutex_unlock",
+       31
+      ]
+     ],
+     "unknown": [
+      [
+       "[unknown] ([vdso])",
+       355
+      ],
+      [
+       "__vdso_clock_gettime ([vdso])",
+       2
+      ]
+     ]
+    },
+    "samples_by_thread_group": {
+     "nexting_thread": 32530,
+     "default-executo": 98,
+     "grpc_global_tim": 6,
+     "md-send": 4,
+     "exchange_server": 1
+    }
+   },
+   {
+    "perf": true,
+    "window_s": 7.586,
+    "server_threads": {
+     "total": {
+      "threads": 16,
+      "cpu": 1.7276,
+      "runq_wait": 0.1766,
+      "vol": 58716,
+      "inv": 2615
+     },
+     "groups": {
+      "default-executo": {
+       "threads": 1,
+       "cpu": 0.0051,
+       "runq_wait": 0.0096,
+       "vol": 1554,
+       "inv": 25
+      },
+      "event_engine": {
+       "threads": 4,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "exchange_server": {
+       "threads": 2,
+       "cpu": 0.0003,
+       "runq_wait": 0.0013,
+       "vol": 79,
+       "inv": 0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cpu": 0.0006,
+       "runq_wait": 0.0023,
+       "vol": 170,
+       "inv": 9
+      },
+      "grpcpp_sync_ser": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0001,
+       "vol": 1,
+       "inv": 0
+      },
+      "md-send": {
+       "threads": 2,
+       "cpu": 0.0005,
+       "runq_wait": 0.0016,
+       "vol": 189,
+       "inv": 1
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cpu": 1.7211,
+       "runq_wait": 0.1617,
+       "vol": 56716,
+       "inv": 2580
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 0,
+       "inv": 0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cpu": 0.0,
+       "runq_wait": 0.0,
+       "vol": 7,
+       "inv": 0
+      }
+     }
+    },
+    "server_cpu_per_order_us": 34.824,
+    "loadgen": {
+     "mode": "stream",
+     "wait": "sleep",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49610.041849,
+     "seconds": 12.094326,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 4985749,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 819200,
+      "p90_ns": 1572864,
+      "p99_ns": 3407872,
+      "p999_ns": 7340032,
+      "max_ns": 15338373,
+      "mean_ns": 957294.2,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 950272,
+      "p90_ns": 1703936,
+      "p99_ns": 3670016,
+      "p999_ns": 7602176,
+      "max_ns": 15486358,
+      "mean_ns": 1098554.5,
+      "count": 570000
+     }
+    },
+    "log_reproduced": true,
+    "samples": 32774,
+    "share": {
+     "grpc": 0.3751,
+     "protobuf": 0.0211,
+     "kernel_network": 0.4369,
+     "kernel_sched": 0.0716,
+     "kernel_other": 0.0241,
+     "matching": 0.0114,
+     "risk": 0.0067,
+     "market_data": 0.0117,
+     "logging": 0.0,
+     "glue": 0.0312,
+     "libc_no_caller": 0.0,
+     "unknown": 0.0102
+    },
+    "us_per_order": {
+     "grpc": 13.062,
+     "protobuf": 0.735,
+     "kernel_network": 15.215,
+     "kernel_sched": 2.493,
+     "kernel_other": 0.839,
+     "matching": 0.397,
+     "risk": 0.233,
+     "market_data": 0.407,
+     "logging": 0.0,
+     "glue": 1.087,
+     "libc_no_caller": 0.0,
+     "unknown": 0.355
+    },
+    "top_symbols": {
+     "grpc": [
+      [
+       "[unknown]",
+       3581
+      ],
+      [
+       "absl::debian3::synchronization_internal::GraphCycles::GetId(void*)",
+       600
+      ],
+      [
+       "__tls_get_addr",
+       379
+      ],
+      [
+       "absl::debian3::Mutex::Lock()",
+       258
+      ],
+      [
+       "grpc_combiner_continue_exec_ctx()",
+       236
+      ],
+      [
+       "grpc_chttp2_perform_read(grpc_chttp2_transport*, grpc_slice const&)",
+       194
+      ],
+      [
+       "grpc_chttp2_begin_write(grpc_chttp2_transport*)",
+       186
+      ],
+      [
+       "pthread_getspecific",
+       183
+      ],
+      [
+       "grpc_core::ExecCtx::Flush()",
+       180
+      ],
+      [
+       "absl::debian3::Mutex::Unlock()",
+       172
+      ],
+      [
+       "sendmsg",
+       147
+      ],
+      [
+       "grpc_core::FilterStackCall::StartBatch(grpc_op const*, unsigned long, void*, bool)",
+       139
+      ]
+     ],
+     "protobuf": [
+      [
+       "exchange::v1::OrderRequest::_InternalParse(char const*, google::protobuf::internal::ParseContext*)",
+       81
+      ],
+      [
+       "exchange::v1::OrderResponse::ByteSizeLong() const",
+       71
+      ],
+      [
+       "[unknown]",
+       69
+      ],
+      [
+       "google::protobuf::internal::EpsCopyInputStream::DoneFallback(int, int)",
+       50
+      ],
+      [
+       "exchange::v1::Event::_InternalSerialize(unsigned char*, google::protobuf::io::EpsCopyOutputStream*) const",
+       47
+      ],
+      [
+       "exchange::v1::OrderResponse::Clear()",
+       39
+      ],
+      [
+       "google::protobuf::MessageLite::SerializeWithCachedSizesToArray(unsigned char*) const",
+       38
+      ],
+      [
+       "bool google::protobuf::internal::MergeFromImpl<false>(google::protobuf::io::ZeroCopyInputStream*, google::protobuf::MessageLite*, google::protobuf::MessageLite::ParseFlags)",
+       33
+      ],
+      [
+       "google::protobuf::MessageLite::ParseFromZeroCopyStream(google::protobuf::io::ZeroCopyInputStream*)",
+       31
+      ],
+      [
+       "google::protobuf::internal::WireFormatLite::InternalWriteMessage(int, google::protobuf::MessageLite const&, int, unsigned char*, google::protobuf::io::EpsCopyOutputStream*)",
+       26
+      ],
+      [
+       "google::protobuf::internal::RepeatedPtrFieldBase::Reserve(int)",
+       26
+      ],
+      [
+       "google::protobuf::Message::MaybeComputeUnknownFieldsSize(unsigned long, google::protobuf::internal::CachedSize*) const",
+       26
+      ]
+     ],
+     "kernel_network": [
+      [
+       "_raw_spin_unlock_irqrestore",
+       510
+      ],
+      [
+       "__tcp_transmit_skb",
+       333
+      ],
+      [
+       "nf_hook_slow",
+       273
+      ],
+      [
+       "tcp_v4_rcv",
+       252
+      ],
+      [
+       "tcp_sendmsg_locked",
+       213
+      ],
+      [
+       "tcp_rcv_established",
+       210
+      ],
+      [
+       "__dev_queue_xmit",
+       200
+      ],
+      [
+       "_raw_spin_unlock_irq",
+       195
+      ],
+      [
+       "kmem_cache_alloc_node_noprof",
+       193
+      ],
+      [
+       "nf_conntrack_tcp_packet",
+       192
+      ],
+      [
+       "nft_do_chain",
+       189
+      ],
+      [
+       "tcp_in_window",
+       188
+      ]
+     ],
+     "kernel_sched": [
+      [
+       "_raw_spin_unlock_irqrestore",
+       1068
+      ],
+      [
+       "finish_task_switch.isra.0",
+       503
+      ],
+      [
+       "_raw_spin_unlock_irq",
+       45
+      ],
+      [
+       "futex_wake",
+       44
+      ],
+      [
+       "ep_deliver_event",
+       44
+      ],
+      [
+       "__futex_hash",
+       41
+      ],
+      [
+       "ep_item_poll.isra.0",
+       31
+      ],
+      [
+       "__futex_wait",
+       30
+      ],
+      [
+       "futex_ref_get",
+       29
+      ],
+      [
+       "__schedule",
+       26
+      ],
+      [
+       "futex_wait",
+       23
+      ],
+      [
+       "futex_wait_setup",
+       22
+      ]
+     ],
+     "kernel_other": [
+      [
+       "do_syscall_64",
+       472
+      ],
+      [
+       "x64_sys_call",
+       87
+      ],
+      [
+       "trace_syscall_enter",
+       70
+      ],
+      [
+       "perf_syscall_enter",
+       54
+      ],
+      [
+       "handle_softirqs",
+       27
+      ],
+      [
+       "sched_balance_update_blocked_averages",
+       14
+      ],
+      [
+       "ktime_get_ts64",
+       7
+      ],
+      [
+       "trace_syscall_exit",
+       7
+      ],
+      [
+       "timespec64_add_safe",
+       6
+      ],
+      [
+       "do_user_addr_fault",
+       4
+      ],
+      [
+       "mas_walk",
+       3
+      ],
+      [
+       "alloc_anon_folio",
+       2
+      ]
+     ],
+     "matching": [
+      [
+       "exchange::IdMap::find(unsigned long) const",
+       157
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::match(exchange::Side, long, long, unsigned int, unsigned long, exchange::EventSink&)",
+       53
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::rest(unsigned int, exchange::EventSink&) [clone .isra.0]",
+       45
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::alloc()",
+       27
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::new_order(exchange::Message const&, exchange::EventSink&)",
+       26
+      ],
+      [
+       "exchange::IdHistory::remember(unsigned long, unsigned long, bool)",
+       18
+      ],
+      [
+       "exchange::EventSink::push(exchange::Event)",
+       16
+      ],
+      [
+       "exchange::IdMap::insert(unsigned long, unsigned int) [clone .isra.0]",
+       8
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::unlink(exchange::Level&, unsigned int)",
+       8
+      ],
+      [
+       "exchange::IdHistory::find(unsigned long)",
+       6
+      ],
+      [
+       "exchange::IdMap::erase(unsigned long) [clone .isra.0]",
+       6
+      ],
+      [
+       "exchange::OrderBook<exchange::ArrayLevels>::replace(exchange::Message const&, exchange::EventSink&)",
+       4
+      ]
+     ],
+     "risk": [
+      [
+       "exchange::RiskEngine<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::apply(exchange::Message const&, exchange::EventSink&)",
+       175
+      ],
+      [
+       "exchange::RiskEngine<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::state(unsigned int)",
+       37
+      ],
+      [
+       "exchange::RiskEngine<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::check_common(exchange::Message const&, exchange::Side, long, long, unsigned int, long, exchange::EventSink&)",
+       7
+      ]
+     ],
+     "market_data": [
+      [
+       "exchange::MarketDataBuilder::change_level(unsigned int, exchange::Side, long, long, unsigned long, std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> >&)",
+       171
+      ],
+      [
+       "malloc",
+       58
+      ],
+      [
+       "exchange::MdLog::append(unsigned int, std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> > const&)",
+       38
+      ],
+      [
+       "exchange::MarketDataBuilder::on_events(exchange::Message const&, exchange::Event const*, unsigned long, exchange::OwnerSpan, std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> >&)",
+       24
+      ],
+      [
+       "clock_gettime",
+       22
+      ],
+      [
+       "operator delete(void*, unsigned long)",
+       20
+      ],
+      [
+       "[unknown]",
+       14
+      ],
+      [
+       "cfree",
+       13
+      ],
+      [
+       "std::chrono::_V2::steady_clock::now()",
+       9
+      ],
+      [
+       "std::_Rb_tree_rebalance_for_erase(std::_Rb_tree_node_base*, std::_Rb_tree_node_base&)",
+       2
+      ],
+      [
+       "malloc@plt",
+       2
+      ],
+      [
+       "operator delete(void*)",
+       2
+      ]
+     ],
+     "glue": [
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::handle(grpc::ServerContextBase*, exchange::v1::OrderRequest const&, exchange::v1::OrderResponse*)",
+       113
+      ],
+      [
+       "[unknown]",
+       102
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::OrderStream::OnReadDone(bool)",
+       72
+      ],
+      [
+       "pthread_mutex_lock",
+       69
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::route_executions(exchange::Message const&)",
+       67
+      ],
+      [
+       "_IO_fwrite",
+       66
+      ],
+      [
+       "std::_Function_handler<void (bool), grpc::internal::CallbackBidiHandler<exchange::v1::OrderRequest, exchange::v1::OrderResponse>::ServerCallbackReaderWriterImpl::SetupReactor(grpc::ServerBidiReactor<exchange::v1::OrderRequest, exchange::v1::OrderResponse>*)::{lambda(bool)#2}>::_M_invoke(std::_Any_data const&, bool&&)",
+       65
+      ],
+      [
+       "cfree",
+       58
+      ],
+      [
+       "std::_Sp_counted_base<(__gnu_cxx::_Lock_policy)2>::_M_release()",
+       53
+      ],
+      [
+       "std::_Sp_counted_ptr_inplace<std::vector<exchange::MdUpdate, std::allocator<exchange::MdUpdate> > const, std::allocator<void>, (__gnu_cxx::_Lock_policy)2>::_M_dispose()",
+       43
+      ],
+      [
+       "(anonymous namespace)::Service<exchange::Engine<exchange::OrderBook<exchange::ArrayLevels> > >::OrderStream::OnWriteDone(bool)",
+       42
+      ],
+      [
+       "std::_Function_handler<void (bool), grpc::internal::CallbackBidiHandler<exchange::v1::OrderRequest, exchange::v1::OrderResponse>::ServerCallbackReaderWriterImpl::SetupReactor(grpc::ServerBidiReactor<exchange::v1::OrderRequest, exchange::v1::OrderResponse>*)::{lambda(bool)#1}>::_M_invoke(std::_Any_data const&, bool&&)",
+       33
+      ]
+     ],
+     "unknown": [
+      [
+       "[unknown] ([vdso])",
+       332
+      ],
+      [
+       "__vdso_clock_gettime ([vdso])",
+       3
+      ]
+     ]
+    },
+    "samples_by_thread_group": {
+     "nexting_thread": 32690,
+     "default-executo": 67,
+     "grpc_global_tim": 8,
+     "md-send": 6,
+     "exchange_server": 3
+    }
+   }
+  ]
+ }
+}
