@@ -250,8 +250,10 @@ int main(int argc, char** argv) {
 
   std::atomic<int> ready{0};
   std::vector<std::unique_ptr<Subscriber>> subs;
-  std::vector<std::unique_ptr<CqSubscriber>> cq_subs;
+  // Declared first so it is destroyed last: the streams (their ClientContexts
+  // and calls) go before the queues they ran on.
   std::vector<std::unique_ptr<grpc::CompletionQueue>> cqs;
+  std::vector<std::unique_ptr<CqSubscriber>> cq_subs;
   std::vector<std::thread> cq_threads;
   const auto t_sub = Clock::now();
   if (a.client == "cq") {

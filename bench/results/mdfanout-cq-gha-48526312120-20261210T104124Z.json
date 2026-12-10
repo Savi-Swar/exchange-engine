@@ -1563,5 +1563,5 @@
  },
  "offload_run": 48526312120,
  "_source": "tools mdfanout --client-variant (offload run 48526312120)",
- "_derived_note": "runs[].client_cpu_us_per_delivery = client_cpu_s / deliveries; runs[].server_cpu_us_per_delivery = cpu.server_cores x cpu.window_s / deliveries; added 2026-12-10 after the run, not written by mdfanout"
+ "_derived_note": "runs[].client_cpu_us_per_delivery = client_cpu_s / deliveries; runs[].server_cpu_us_per_delivery = cpu.server_cores x cpu.window_s / deliveries; added 2026-12-10 after the run, not written by mdfanout; server_cores is the sampler's whole-process average (the order path included), rounded to 3 decimals (about +-0.5% at 0.1 cores, 10/s), so server CPU per delivery is an average, not a marginal cost; the same method for the client reproduces getrusage's client_cpu_s within 0.993 to 1.013 x in all 18 runs"
 }

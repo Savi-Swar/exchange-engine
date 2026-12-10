@@ -7110,7 +7110,7 @@
    "path": "runs.0.subscribers"
   },
   {
-   "context": "lowered p99 to 4.1 ms at best",
+   "context": "lowered p99 to 4.1 ms at best, at 100",
    "number": "4.1",
    "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
    "path": "runs.16.latency_us.p99",
@@ -7300,18 +7300,42 @@
    "scale": 0.001
   },
   {
-   "context": "write pass (4.7 to",
+   "context": "the write pass (4.7 to",
    "number": "4.7",
    "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
    "path": "runs.1.stages_us.issue.p50",
    "scale": 0.001
   },
   {
-   "context": "4.7 to 4.9 ms in the trace)",
+   "context": "(4.7 to 4.9 ms) was the largest",
    "number": "4.9",
    "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
    "path": "runs.0.stages_us.issue.p50",
    "scale": 0.001
+  },
+  {
+   "context": "4.1 ms at best, at 100 orders/s",
+   "number": "100",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "So at 100 orders/s a client",
+   "number": "100",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "In the 10 orders/s trace",
+   "number": "10",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "offered_rate"
+  },
+  {
+   "context": "the cq client and 100 orders/s are not traced",
+   "number": "100",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.1"
   }
  ],
  "literal": [

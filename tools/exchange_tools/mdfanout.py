@@ -368,17 +368,16 @@ def variant_order(variants: list[tuple], rep: int) -> list[tuple]:
     return list(variants) if rep % 2 == 0 else list(reversed(variants))
 
 
-def run_one(
-    server: Path,
+def fanout_cmd(
     fanout: Path,
     n: int,
     rate: int,
     a: argparse.Namespace,
+    out: Path,
     client_args: list[str] | None = None,
-) -> tuple[dict | None, str]:
-    root = Path(tempfile.mkdtemp(prefix="mdfanout-"))
-    procs = start_shards(server, 1, a.symbols, a.port, root, "fast", False)
-    cmd = [
+) -> list[str]:
+    """md_fanout's command line for one run; a client variant's args go last."""
+    return [
         str(fanout),
         "--target",
         f"127.0.0.1:{a.port}",
@@ -393,9 +392,42 @@ def run_one(
         "--symbols",
         str(a.symbols),
         "--json",
-        str(root / "out.json"),
+        str(out),
         *(client_args or []),
     ]
+
+
+def client_mismatch(r: dict, client_args: list[str]) -> str | None:
+    """Why a run's md_fanout JSON does not show the client its variant asked for,
+    or None. Guards against a variant silently running the default client."""
+    if not client_args:
+        return None
+    want = {"client": "callback", "cq_threads": None}
+    for flag, key in (("--client", "client"), ("--cq-threads", "cq_threads")):
+        if flag in client_args:
+            i = client_args.index(flag)
+            want[key] = client_args[i + 1] if i + 1 < len(client_args) else None
+    if want["client"] == "cq" and want["cq_threads"] is None:
+        want["cq_threads"] = "1"  # md_fanout's default
+    got_client = r.get("client")
+    if got_client != want["client"]:
+        return f"asked for --client {want['client']}, md_fanout ran {got_client!r}"
+    if want["client"] == "cq" and str(r.get("cq_threads")) != want["cq_threads"]:
+        return f"asked for --cq-threads {want['cq_threads']}, md_fanout ran {r.get('cq_threads')!r}"
+    return None
+
+
+def run_one(
+    server: Path,
+    fanout: Path,
+    n: int,
+    rate: int,
+    a: argparse.Namespace,
+    client_args: list[str] | None = None,
+) -> tuple[dict | None, str]:
+    root = Path(tempfile.mkdtemp(prefix="mdfanout-"))
+    procs = start_shards(server, 1, a.symbols, a.port, root, "fast", False)
+    cmd = fanout_cmd(fanout, n, rate, a, root / "out.json", client_args)
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         sampler = Sampler(procs[0].pid, p.pid)
@@ -467,6 +499,11 @@ def main(argv: list[str] | None = None) -> int:
                     r, text = run_one(Path(path), fanout, n, rate, a, cargs)
                     print(f"[repeat {rep} {rate}/s n={n} {name}]\n{text}", end="", flush=True)
                     if r is None:
+                        ok = False
+                        continue
+                    why = client_mismatch(r, cargs)
+                    if why:
+                        print(f"[repeat {rep} {rate}/s n={n} {name}] not recorded: {why}")
                         ok = False
                         continue
                     r["variant"], r["repeat"], r["position"] = name, rep, pos

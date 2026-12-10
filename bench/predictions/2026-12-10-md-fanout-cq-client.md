@@ -72,7 +72,7 @@ resolved.
 | rate | client | client CPU µs/delivery | server CPU µs/delivery | p99 ms | skew p99 ms |
 |---|---|---|---|---|---|
 | 10/s | callback | 6.45 to 6.90 | 6.50 to 6.90 | 6.29 to 6.82 | 6.29 to 7.60 |
-| 10/s | cq1 | 4.13 to 4.22 | 5.44 | 7.08 | 6.82 to 7.34 |
+| 10/s | cq1 | 4.13 to 4.21 | 5.44 | 7.08 | 6.82 to 7.34 |
 | 10/s | cq2 | 5.04 to 5.24 | 5.57 to 5.84 | 5.77 to 6.03 | 5.24 to 5.77 |
 | 100/s | callback | 4.53 to 4.95 | 5.26 to 5.78 | 4.98 to 5.24 | 5.24 to 5.51 |
 | 100/s | cq1 | 2.20 to 2.28 | 4.25 to 4.38 | 4.06 to 4.19 | 4.19 to 4.46 |
@@ -95,15 +95,24 @@ Paired ratios to callback, per repeat (client CPU, p99): cq1 at 10/s (0.63,
 5. **Held.** Every run complete.
 
 Not predicted: the server also spent less CPU per delivery beside the cheaper
-client (0.75 to 0.84 x at 100/s, 0.79 to 0.90 x at 10/s; they share 4 cores),
-and at 100/s one completion-queue thread lowered p99 by 16 to 22% (to 4.1 to
-4.2 ms), as much as two threads did.
+client (0.75 to 0.83 x at 100/s, 0.79 to 0.90 x at 10/s; they share 4 cores),
+and at 100/s one completion-queue thread lowered p99 by 15.8 to 22.5% (to 4.1 to
+4.2 ms), as much as two threads did. At 10/s it raised p99 instead (by 0.26 to
+0.79 ms), so the gain below holds at 100/s only.
 
-What it says about the target: a client at about half the CPU cost lowered p99
-by about 1 ms (5.0 to 5.2 ms to 4.1 to 4.2 ms at 100/s), which is about the
-share the timing study's estimate gave the clients. The best p99 is still twice
-the target, and the largest remaining stage is the server's write pass to 1,000
-streams (4.7 to 4.9 ms in the study, same runner type). So "rig-limited" no
-longer describes the gap: the clients take a measurable part of it, the server's
-write pass the larger part. The README status says that now. `md_fanout` keeps
+What it says about the target: at 100/s a client at about half the CPU cost
+lowered p99 by about 1 ms (5.0 to 5.2 ms to 4.1 to 4.2 ms). The timing study
+gave the clients 1.6 to 1.9 ms of the runner per update at 10/s, so halving
+their cost predicts about 0.8 to 0.95 ms; the measured gain is about that (an
+inference across rates). The best p99 is still twice the target. In the study's
+10/s trace with the callback client, the server's write pass (4.7 to 4.9 ms) was
+the largest stage; the cq client and 100/s are not traced, so how the remaining
+4.1 ms divides is not measured.
+
+The README rule written before the run had two branches: P1 falsified with p99
+moving toward 2 ms, or P1 and P2 both holding. Neither happened (P1 missed, but
+p99 stayed far from 2 ms). Dropping "rig-limited" from the README status is
+therefore a judgment the rule did not cover: the cheaper client removed most of
+what the estimate attributed to the clients, and p99 stayed at twice the target,
+so the rig no longer explains the gap. `md_fanout` keeps
 `--client callback` as its default so earlier results stay comparable.
