@@ -9,7 +9,14 @@
 // if they have streams, and pumps its own streams; the others wait on the ring
 // and pump theirs. Every sender starts the next write of each stream it owns, and
 // the first subscription goes to the reader, so a lone stream costs one wake and
-// one encode per entry, as with the per-stream thread. A stream's batch is the
+// one encode per entry, as with the per-stream thread. With no stream registered
+// on any sender, the reader does not read MdLog at all: it waits on idle_cv_
+// until a subscription registers (or 200 ms pass), so an order path with no
+// subscriber costs no sender wake-up per entry (and MdLog's notify has no waiter).
+// On resuming it reads the backlog from where it stopped; if MdLog dropped part of
+// it, Overrun restarts the ring at the oldest entry MdLog still holds, which is
+// never after a new stream's cursor (the head when its snapshot was taken).
+// A stream's batch is the
 // concatenation of the slices it has not had (a valid MarketDataBatch: protobuf
 // merges repeated fields), so writing to N streams copies no update bytes. Each
 // stream has at most one write in flight; one that is still writing when entries
@@ -107,6 +114,10 @@ class MdPublisher {
     {
       std::lock_guard<std::mutex> g(ring_mu_);
       gen_cv_.notify_all();
+    }
+    {
+      std::lock_guard<std::mutex> g(idle_mu_);
+      idle_cv_.notify_all();
     }
     for (auto& s : senders_)
       if (s->thread.joinable()) s->thread.join();
@@ -220,6 +231,7 @@ class MdPublisher {
       std::lock_guard<std::mutex> g(reg_mu);
       streams.push_back(s);
       count.fetch_add(1, std::memory_order_relaxed);
+      pub->streams_changed(1);
     }
     void retire(Stream* s) {
       std::lock_guard<std::mutex> g(dead_mu);
@@ -239,6 +251,7 @@ class MdPublisher {
         for (Stream* s : d) std::erase(streams, s);
         count.store(streams.size(), std::memory_order_relaxed);
       }
+      pub->streams_changed(-static_cast<long>(d.size()));
       for (Stream* s : d) delete s;
     }
 
@@ -263,6 +276,10 @@ class MdPublisher {
         }
         bool woke = false;
         fresh.clear();
+        if (reader && !pub->wait_for_streams()) {
+          reap();
+          continue;
+        }
         if (reader) {
           entries.clear();
           const MdLog::Read r = log.read(cur, entries, std::chrono::milliseconds(50));
@@ -372,6 +389,20 @@ class MdPublisher {
 
   bool tracing() const { return !trace_file_.empty(); }
 
+  // Streams registered on any sender and not yet reaped; the reader idles at 0.
+  void streams_changed(long d) {
+    std::lock_guard<std::mutex> g(idle_mu_);
+    live_ = static_cast<size_t>(static_cast<long>(live_) + d);
+    if (live_ > 0) idle_cv_.notify_all();
+  }
+  // The reader's wait while nothing subscribes: true once a stream is registered.
+  bool wait_for_streams() {
+    std::unique_lock<std::mutex> lk(idle_mu_);
+    idle_cv_.wait_for(lk, std::chrono::milliseconds(200),
+                      [&] { return live_ > 0 || stopping_.load(); });
+    return live_ > 0;
+  }
+
   bool others_have_streams() const {
     for (size_t i = 1; i < senders_.size(); ++i)
       if (senders_[i]->count.load(std::memory_order_relaxed) > 0) return true;
@@ -421,6 +452,9 @@ class MdPublisher {
   // reader's pushes and restarts, and gen_cv_ wakes the other senders on a change.
   std::mutex ring_mu_;
   std::condition_variable gen_cv_;
+  std::mutex idle_mu_;  // guards live_; idle_cv_ wakes the reader on a first stream
+  std::condition_variable idle_cv_;
+  size_t live_ = 0;
   MdFanoutRing<grpc::Slice> ring_;
   uint64_t gen_ = 0;
   std::vector<TraceIn> trace_in_;

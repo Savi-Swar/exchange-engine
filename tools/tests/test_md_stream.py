@@ -252,3 +252,81 @@ def test_streams_on_every_sender_get_every_update_once_in_order(venue):
     finally:
         for s in streams:
             s.close()
+
+
+@pytest.mark.parametrize("idle_entries", [QUEUE_MAX // 2, 3 * QUEUE_MAX])
+def test_a_first_stream_after_an_idle_spell_gets_every_later_update(venue, idle_entries):
+    # With no stream anywhere the reader stops reading the log. A subscription wakes
+    # it; it reads the backlog (or, past the window, restarts at the oldest entry the
+    # log holds), and the new stream gets its snapshot, then every later update once.
+    stub, _ = venue
+    base = 800_000 + 1_000 * idle_entries
+    time.sleep(0.5)  # earlier tests' streams are reaped, so the reader is idle
+    missed = [rest(stub, k % 2, base + k, base // 100 + k, 3) for k in range(idle_entries)]
+    s = Stream(stub, [])
+    try:
+        got = s.wait(lambda b: len(b) >= 1)
+        snap = {(u.symbol, u.price, u.qty) for u in got[0][2] if u.type == SNAPSHOT}
+        assert {(sym, px, q) for sym, _, px, q in missed} <= snap
+        want = [rest(stub, k % 2, base + 500 + k, base // 100 + 500 + k, 4) for k in range(6)]
+        got = s.wait(lambda b: sum(len(live(u)) for _, _, u in b[1:]) >= len(want))
+        assert [x for _, f, u in got[1:] for x in live(u)] == want
+        assert all(f == 0 for _, f, _ in got)
+    finally:
+        s.close()
+
+
+def _thread_switches(pid: int, comm: str) -> int:
+    for t in Path(f"/proc/{pid}/task").iterdir():
+        if (t / "comm").read_text().strip() == comm:
+            st = (t / "status").read_text()
+            return int(st.split("voluntary_ctxt_switches:")[1].split()[0])
+    raise AssertionError(f"no thread {comm} in {pid}")
+
+
+@pytest.mark.skipif(not Path("/proc/self/task").is_dir(), reason="needs Linux /proc")
+def test_no_subscriber_means_no_sender_wake_per_order(tmp_path):
+    # The reader (md-send-0) used to wake on every MdLog entry with nobody
+    # subscribed: about 14,000 times a second at 50,000 orders/s (PR 96).
+    (tmp_path / "s0").mkdir()
+    port = free_port()
+    p = subprocess.Popen(
+        [
+            str(SERVER),
+            "--port",
+            str(port),
+            "--shard",
+            "0",
+            "--shards",
+            "1",
+            "--symbols",
+            "2",
+            "--log-dir",
+            str(tmp_path / "s0"),
+        ],
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        chan = grpc.insecure_channel(f"127.0.0.1:{port}")
+        grpc.channel_ready_future(chan).result(timeout=10)
+        stub = rpc.ExchangeStub(chan)
+        before = _thread_switches(p.pid, "md-send-0")
+        t0 = time.monotonic()
+        for k in range(400):
+            rest(stub, k % 2, 10 + k, 100 + k, 1)
+        secs = time.monotonic() - t0
+        woke = _thread_switches(p.pid, "md-send-0") - before
+        # Idle, it wakes every 200 ms to check; allow that and some slack, far
+        # below one wake per order.
+        assert woke <= 10 + 10 * secs, (woke, secs)
+        # A subscriber then gets the book and live updates.
+        s = Stream(stub, [0])
+        try:
+            s.wait(lambda b: len(b) >= 1)
+            more = rest(stub, 0, 9_000, 50, 2)
+            s.wait(lambda b: any(more in live(u) for _, _, u in b))
+        finally:
+            s.close()
+    finally:
+        p.terminate()
+        p.wait(timeout=10)
