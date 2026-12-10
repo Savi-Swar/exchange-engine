@@ -2,9 +2,11 @@
 // MdLog: the market-data fan-out queue shared by every gRPC subscriber.
 //
 // The server appends each message's updates once, under the engine lock, as one
-// immutable entry (O(1) whatever the number of subscribers); each stream thread
-// keeps its own cursor and takes everything after it in one read, so a stream
-// that wakes late writes one coalesced batch instead of one per message. The log
+// immutable entry (O(1) whatever the number of subscribers). Its readers are the
+// fan-out senders (src/server/md_publisher.h), a few threads that each encode
+// every entry once and serve their share of the streams; a reader takes
+// everything after its cursor in one read, so a stream that fell behind gets one
+// coalesced batch instead of one per message. The log
 // keeps the last `capacity` entries; a reader whose cursor fell out of that
 // window has lost updates and is told so, as is every reader after reset() (state
 // restore). The window counts every symbol's entries, so a reader that asked for
@@ -86,6 +88,13 @@ class MdLog {
   uint64_t head() const {
     std::lock_guard<std::mutex> g(mu_);
     return head_;
+  }
+
+  // The oldest position still readable, in the current epoch: where a reader
+  // that got Overrun resumes without losing anything the log still holds.
+  Cursor oldest_cursor() const {
+    std::lock_guard<std::mutex> g(mu_);
+    return Cursor{base_, epoch_};
   }
 
  private:

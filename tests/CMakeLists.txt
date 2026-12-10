@@ -13,6 +13,7 @@ add_executable(exchange_tests
   market_data_test.cpp
   md_udp_test.cpp
   md_log_test.cpp
+  md_fanout_ring_test.cpp
   fix_test.cpp
   auction_test.cpp
   bot_core_test.cpp

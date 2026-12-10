@@ -549,6 +549,8 @@ meet it at every rate (p99 at most 0.62 ms) and the sender keeps the offered 1,0
 so its backlog in the rows above comes from the fan-out load on the shared runner.
 Result: `bench/results/mdfanout-gha-48103898727-20261208T161833Z.json`.
 
+The server's side of the fan-out, measured the same way on another runner (run `48473394482`; base `44cc668`, change `fc738e0`, alternating): `SubscribeMarketData` moved from one thread per stream to the gRPC callback API, with 2 sender threads that each encode an update once and write the shared bytes to their streams (`src/server/md_publisher.h`). At 1,000 subscribers p99 went from 11.5 to 13.6 ms to 4.5 to 6.6 ms at 10 orders/s, from 7.6 to 50.3 ms to 4.5 to 5.0 ms at 100 orders/s, from 2.4 to 4.3 s to 7.9 to 8.9 ms at 300 orders/s, and from 9.1 to 45.1 s to 30 to 38 ms at 1,000 orders/s. That still misses the target at every rate. Server CPU per delivered update at 1,000 subscribers fell 2.9 to 4.7 times at 10 and 100 orders/s (repeats paired), short of the 4 times predicted. With 100 subscribers the change meets the target at all four rates; the base missed it at the highest. Every subscriber got every update in all 72 runs. A single subscriber pays for it: its p99 rose in most cells, by up to 3.1 times in one repeat, though never past 0.88 ms, and its server CPU per delivery rose by 8 to 48% from 100 orders/s up, likely because both senders encode every update. Predicted before the run, with what the prediction got wrong: `bench/predictions/2026-12-10-md-fanout-callback.md`. Result: `bench/results/mdfanout-gha-48473394482-20261210T043839Z.json`.
+
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
 ```bash
