@@ -899,13 +899,16 @@ int serve(const Args& a) {
   }
   listener.start();
   if (host) host->start();
-  std::fprintf(stderr, "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s\n",
+  std::fprintf(stderr,
+               "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s, "
+               "SubmitStream %s\n",
                a.shard, a.shards, a.symbols, a.book.c_str(), a.echo ? ", ECHO MODE" : "",
                addr.c_str(),
                a.replicated() ? (", replica " + std::to_string(a.replica_id) + " of " +
                                  std::to_string(a.replicas.size()))
                                     .c_str()
-                              : "");
+                              : "",
+               a.submit_stream_callback ? "callback" : "sync");
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);
   while (!g_stop) {

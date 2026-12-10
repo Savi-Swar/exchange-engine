@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import grpc
@@ -253,3 +254,44 @@ def test_callback_streams_take_no_handler_thread_each(venue):
             q.put(None)
         for t, _ in readers:
             t.join(10)
+
+
+def _startup_line(tmp_path: Path, extra: list[str], port: int) -> str:
+    (tmp_path / "s0").mkdir()
+    err = tmp_path / "stderr.log"
+    p = subprocess.Popen(
+        [str(SERVER), "--port", str(port), "--log-dir", str(tmp_path / "s0"), *extra],
+        stderr=err.open("wb"),
+    )
+    try:
+        for _ in range(200):
+            text = err.read_text(errors="replace")
+            if "listening on" in text:
+                return next(ln for ln in text.splitlines() if "listening on" in ln)
+            assert p.poll() is None, text[-2000:]
+            time.sleep(0.05)
+        raise AssertionError(f"no startup line: {err.read_text(errors='replace')[-2000:]}")
+    finally:
+        p.terminate()
+        p.wait(timeout=10)
+
+
+@pytest.mark.parametrize(
+    ("case", "want"),
+    [("unreplicated", "callback"), ("unreplicated-sync", "sync"), ("replicated", "sync")],
+)
+def test_the_stream_mode_each_shard_runs(tmp_path, case, want):
+    """No flag: callback on an unreplicated shard, sync on a replicated one (whose
+    Submit blocks until commit, which a callback thread must not)."""
+    port = free_port()
+    extra = {
+        "unreplicated": [],
+        "unreplicated-sync": ["--submit-stream", "sync"],
+        "replicated": [
+            "--replicas",
+            f"127.0.0.1:{port},127.0.0.1:{free_port()},127.0.0.1:{free_port()}",
+            "--replica-id",
+            "0",
+        ],
+    }[case]
+    assert _startup_line(tmp_path, extra, port).endswith(f"SubmitStream {want}")

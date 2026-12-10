@@ -7851,6 +7851,11 @@
  ],
  "literal": [
   {
+   "context": "Measured with 8 order streams",
+   "number": "8",
+   "reason": "loadgen stream mode opens one stream per symbol; --symbols 8, configured"
+  },
+  {
    "context": "There were 0 errors in 120 runs",
    "number": "0",
    "reason": "errors summed over both A/B result files"
