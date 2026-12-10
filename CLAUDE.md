@@ -270,6 +270,11 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   joins them, `scripts/md_trace_profile.sh` is the runner study, `CONFIGS=ab`
   with `BASE_SERVER` for a base/change A/B). Sender threads are named `md-send-<i>`;
   `scripts/md_write_profile.sh` profiles them with perf on a runner. Diagnostics only.
+- `scripts/server_cpu_breakdown.py` (Linux runners, perf) splits the server's CPU
+  per order into gRPC, protobuf, kernel network/scheduling/other, matching, risk,
+  market data, logging and glue by call stack (`--call-graph fp`: build with
+  `-DCMAKE_CXX_FLAGS=-fno-omit-frame-pointer`); its rules are tested in
+  `tools/tests/test_server_cpu_breakdown.py`. Inlined code counts toward its caller.
 - md_ws_gateway's poll loop builds its pollfd array before accepting; only the
   connections that were polled are read that iteration (a freshly accepted
   connection has no pollfd yet). Websocket tests must use a second account for
