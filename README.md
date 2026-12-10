@@ -262,6 +262,24 @@ runner:
   `bench/predictions/2026-12-10-confirm-50k.md`. Result:
   `bench/results/confirm50k-gha-48639001259-20261210.json`.
 
+**Order streams on the callback API.** Until now `SubmitStream` parked one
+gRPC handler thread per stream, woken from `Read` for every order. An
+unreplicated shard now serves it as a callback reactor on gRPC's own threads.
+`--submit-stream sync` brings the handler threads back. A paired A/B ran one
+binary in both arms, 6 pairs per rate, half base first, pinned as above, on two
+runners:
+- **Intel Xeon 6975P-C:** server CPU per order 28.0 → 25.3 µs at 50,000
+  orders/s and 29.3 → 24.8 µs at 25,000. Voluntary context switches per order
+  3.4 → 1.4. RTT p99 at 50,000: 197 → 176 µs.
+- **Intel Xeon Platinum 8573C:** 30.9 → 28.5 µs at 50,000 and 47.0 → 36.7 µs at
+  25,000. Switches per order 2.4 → 0.8. RTT p99 at 50,000: 639 → 500 µs.
+- **Every pair** at 50,000 was cheaper on the callback path, by 1.9 to 3.0 µs. 0
+  errors in 48 runs.
+- **Not measured on the EPYC 7763,** the model that misses the per-shard target.
+- Prediction (6 of 6 held) and outcome:
+  `bench/predictions/2026-12-10-callback-submit-stream.md`. Result:
+  `bench/results/cbstream-ab-gha-48645930698-20261210.json`.
+
 ### Handoff: ring vs mutex (in process, no gRPC)
 
 The server hands each order to the engine under one mutex: a gRPC handler
