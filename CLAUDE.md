@@ -275,6 +275,10 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   95% of the offered rate needs the word "sender-saturated" there (its latency is
   the sender's backlog). Result writers record `cpu_model`; mdfanout records
   `achieved_rate` and `sender_saturated`, and a saturated row never meets the target.
+  "0 problems" does not mean every comparison was checked: files with no CPU model
+  (88 of them, older chaos/soak/compete-week results) and per-runner CPUs inside
+  lists (`idhist-ab-actions-20261205.json`) are not compared. A label covers any
+  paragraph it appears in and "not sender-saturated" passes; keep labels honest.
 - Never benchmark while anything else heavy runs (other sessions' builds, Docker,
   kind). Check `uptime` first; the scripts record the load average and flag
   results taken above 10 (the core count) as lower bounds.

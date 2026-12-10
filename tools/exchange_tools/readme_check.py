@@ -273,7 +273,6 @@ def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
 
 # -- machines and saturated cells ---------------------------------------------
 CPU_KEYS = ("cpu", "cpu_model", "cpu_brand", "chip")
-SATURATED_SHARE = 0.95  # an order sender below this share of the offered rate is saturated
 SATURATED_LABEL = "sender-saturated"
 
 
@@ -293,16 +292,9 @@ def cpu_model(d, depth: int = 0) -> str | None:
     return None
 
 
-def achieved_rate(run: dict) -> float | None:
-    """Orders the sender actually sent per second of its drive (md_fanout runs)."""
-    if run.get("orders") is None or not run.get("drive_s"):
-        return None
-    return run["orders"] / run["drive_s"]
-
-
-def sender_saturated(run: dict) -> bool:
-    rate, offered = achieved_rate(run), run.get("offered_rate")
-    return rate is not None and bool(offered) and rate < SATURATED_SHARE * offered
+# The saturation rule is mdfanout's (achieved_rate, sender_saturated): one threshold.
+achieved_rate = mdfanout.achieved_rate
+sender_saturated = mdfanout.sender_saturated
 
 
 def saturated_cell(d: dict, path: str) -> bool:

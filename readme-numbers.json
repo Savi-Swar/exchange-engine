@@ -7059,7 +7059,7 @@
    "scale": 1e-06
   },
   {
-   "context": "backlog. The 1,000 orders/s figure holds",
+   "context": "2.55 s. The 1,000 orders/s figure holds",
    "number": "1,000",
    "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
    "path": "offered_rates.3"
@@ -7082,6 +7082,25 @@
    "number": "12.3",
    "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
    "path": "summary.22.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "cells: at 1,000 orders/s every repeat's sender",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "offered_rates.3"
+  },
+  {
+   "context": "backlog; at 300 orders/s two of three did",
+   "number": "300",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "offered_rates.2"
+  },
+  {
+   "context": "kept the rate and p99 was still 2.55 s",
+   "number": "2.55",
+   "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
+   "path": "runs.64.latency_us.p99",
    "scale": 1e-06
   }
  ],

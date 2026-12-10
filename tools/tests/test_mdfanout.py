@@ -264,7 +264,9 @@ def test_main_alternates_variants_within_each_cell_and_records_the_order(tmp_pat
 
     def fake_run_one(server, fanout, n, rate, a):
         calls.append((server.name, n, rate))
-        return {**_run("?", n, 1000.0, rate=rate), "skew_us": {"p99": 1.0}}, ""
+        drive = 40.0 if server.name == "base" else 20.5  # base sends 500/s: saturated
+        run = {**_run("?", n, 1000.0, rate=rate), "orders": 20000, "drive_s": drive}
+        return {**run, "skew_us": {"p99": 1.0}}, ""
 
     monkeypatch.setattr(mdfanout, "run_one", fake_run_one)
     monkeypatch.setattr(mdfanout, "machine_info", lambda: {"cores": 4, "state": {}})
@@ -304,6 +306,9 @@ def test_main_alternates_variants_within_each_cell_and_records_the_order(tmp_pat
 
     d = json.loads(out.read_text())
     assert d["variant_order"] == [["base", "change"], ["change", "base"], ["base", "change"]]
+    for r in d["runs"]:  # written per run, not only recomputed later
+        assert r["sender_saturated"] == (r["variant"] == "base")
+        assert r["achieved_rate"] == (500.0 if r["variant"] == "base" else 20000 / 20.5)
     got = [(r["repeat"], r["variant"], r["position"]) for r in d["runs"] if r["subscribers"] == 10]
     assert got == [
         (0, "base", 0),

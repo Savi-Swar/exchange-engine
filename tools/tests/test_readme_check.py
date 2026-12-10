@@ -228,8 +228,8 @@ def test_cross_machine_label_needs_a_reason(tmp_path):
 def test_number_from_a_sender_saturated_cell_needs_the_label(tmp_path):
     readme, manifest, results = copy_repo_docs(tmp_path)
     text = readme.read_text()
-    label = "The base's seconds-long figures come from sender-saturated cells"
-    readme.write_text(text.replace(label, "The base's"))
+    label = "The base's seconds-long figures come from sender-saturated cells:"
+    readme.write_text(text.replace(label, "The base's seconds-long figures:"))
     errs = run(readme, results, manifest, SITE)
     assert any("sender-saturated cell without the word" in e for e in errs), errs
 
