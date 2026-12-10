@@ -7620,6 +7620,38 @@
    "number": "500",
    "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
    "path": "runs.0.stages_us.writes_started.p50"
+  },
+  {
+   "context": "counted 0.20 to 0.82 sendmsg",
+   "number": "0.20",
+   "file": "bench/results/mdprofile-gha-48556839080-20261210.json",
+   "path": "runs.3.syscall_window.syscalls_per_write.sendmsg"
+  },
+  {
+   "context": "counted 0.20 to 0.82 sendmsg",
+   "number": "0.82",
+   "file": "bench/results/mdprofile-gha-48556839080-20261210.json",
+   "path": "runs.1.syscall_window.syscalls_per_write.sendmsg"
+  },
+  {
+   "context": "was 13.9% lower with the cq client",
+   "number": "13.9",
+   "file": "bench/results/mdtrace-ringcopy-ab-gha-48560713462-20261210.json",
+   "path": "summary.cq.cpu_per_write_reduction",
+   "scale": 100
+  },
+  {
+   "context": "and 9.8% lower with the callback client",
+   "number": "9.8",
+   "file": "bench/results/mdtrace-ringcopy-ab-gha-48560713462-20261210.json",
+   "path": "summary.callback.cpu_per_write_reduction",
+   "scale": 100
+  },
+  {
+   "context": "5 repeats per configuration alternating",
+   "number": "5",
+   "file": "bench/results/mdtrace-ringcopy-ab-gha-48560713462-20261210.json",
+   "path": "repeat"
   }
  ],
  "literal": [
@@ -8607,6 +8639,36 @@
    "context": "then 2 of 3 for",
    "number": "3",
    "reason": "addendum predictions A1 to A3 in bench/predictions/2026-12-10-md-write-pass-baseline.md"
+  },
+  {
+   "context": "At 1,000 gRPC streams the 2 ms target",
+   "number": "1,000",
+   "reason": "the roadmap target's subscriber count"
+  },
+  {
+   "context": "At 1,000 gRPC streams the 2 ms target",
+   "number": "2",
+   "reason": "the roadmap target, p99 under 2 ms"
+  },
+  {
+   "context": "through gRPC 1.51's public API",
+   "number": "1.51",
+   "reason": "gRPC version on the Ubuntu 24.04 runners (libgrpc++-dev)"
+  },
+  {
+   "context": "missed the 20% bar set before its run",
+   "number": "20",
+   "reason": "the win threshold fixed before the run in bench/predictions/2026-12-10-md-ring-copy.md"
+  },
+  {
+   "context": "it carries 1,000 subscribers on 10 channels, while 1,000 real subscribers are 1,000 connections",
+   "number": "1,000",
+   "reason": "md_fanout --subscribers 1000 --channels 10, and the same count as real connections"
+  },
+  {
+   "context": "it carries 1,000 subscribers on 10 channels",
+   "number": "10",
+   "reason": "md_fanout --channels 10 in every fan-out run"
   }
  ],
  "cross_machine": [
@@ -8633,6 +8695,14 @@
     "AMD EPYC 9V45 96-Core Processor"
    ],
    "reason": "the order id history's cost on the Mac (ab-idhist-m4, Apple M4) is set beside the x86 Actions runners' (idhist-ab-actions final run 47563810271, both runners AMD EPYC 9V45) only to say the cost depends on the machine; the paragraph names both and says the Mac's figure is not general"
+  },
+  {
+   "label": "each figure is that machine's",
+   "models": [
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ],
+   "reason": "the sendmsg counts come from the profile run (AMD EPYC 9V74) and the ring-copy reductions from the A/B run (Xeon 6975P-C); the paragraph names both runners and keeps each figure to its own machine"
   }
  ],
  "site_literal": [

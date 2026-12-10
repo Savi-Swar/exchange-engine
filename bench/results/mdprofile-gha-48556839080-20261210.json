@@ -1,0 +1,1971 @@
+{
+ "_source": "scripts/md_write_profile.sh",
+ "profiler": "perf",
+ "server_cpus": "0-1",
+ "client_cpus": "2,3",
+ "seconds": 30,
+ "repeat": 3,
+ "commit": "e8ec7d697e93d0724f5b8e6ff6a6ef8235df5a4a",
+ "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+ "kernel": "7.0.0-1020-azure",
+ "runs": [
+  {
+   "config": "cb100c",
+   "repeat": 1,
+   "client": "callback",
+   "tids": "3660,3661",
+   "record_window": {
+    "t0": 110234784265,
+    "t1": 119780146779,
+    "seconds": 9.545362514,
+    "thread_cpu_s": 7.68,
+    "vcsw": 14748,
+    "ncsw": 28984,
+    "passes": 1896,
+    "writes": 933199,
+    "pass_cpu_s": 7.62511687,
+    "thread_cpu_per_write_us": 8.23,
+    "pass_cpu_per_write_us": 8.171,
+    "vcsw_per_write": 0.0158,
+    "ncsw_per_write": 0.0311
+   },
+   "syscall_window": {
+    "t0": 119780146779,
+    "t1": 128352198388,
+    "seconds": 8.572051609,
+    "thread_cpu_s": 12.05,
+    "vcsw": 12204,
+    "ncsw": 44315,
+    "passes": 1029,
+    "writes": 454495,
+    "pass_cpu_s": 12.002484539,
+    "syscalls": {
+     "sendmsg": {
+      "calls": 261091,
+      "msec": 4733.652
+     },
+     "futex": {
+      "calls": 97849,
+      "msec": 3008.076
+     },
+     "clock_gettime": {
+      "calls": 1827,
+      "msec": 18.104
+     },
+     "write": {
+      "calls": 834,
+      "msec": 8.039
+     },
+     "munmap": {
+      "calls": 2,
+      "msec": 0.119
+     },
+     "mprotect": {
+      "calls": 15,
+      "msec": 0.283
+     },
+     "mmap": {
+      "calls": 2,
+      "msec": 0.044
+     }
+    },
+    "syscalls_per_write": {
+     "sendmsg": 0.5745,
+     "futex": 0.2153,
+     "clock_gettime": 0.004,
+     "write": 0.0018,
+     "munmap": 0.0,
+     "mprotect": 0.0,
+     "mmap": 0.0
+    }
+   },
+   "by_dso": [
+    {
+     "pct": 51.97,
+     "dso": "[kernel.kallsyms]",
+     "sym": null
+    },
+    {
+     "pct": 28.97,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": null
+    },
+    {
+     "pct": 7.86,
+     "dso": "exchange_server",
+     "sym": null
+    },
+    {
+     "pct": 5.79,
+     "dso": "libc.so.6",
+     "sym": null
+    },
+    {
+     "pct": 2.06,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 1.09,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": null
+    },
+    {
+     "pct": 0.79,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 0.72,
+     "dso": "libgpr.so.29.0.0",
+     "sym": null
+    }
+   ],
+   "by_sym": [
+    {
+     "pct": 4.97,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _raw_spin_unlock_irqrestore"
+    },
+    {
+     "pct": 4.34,
+     "dso": "exchange_server",
+     "sym": "[.] exchange::MdPublisher::Stream::pump(std::chrono::time_point<std::chrono::_V2::steady_clock, std::chrono::duration<long, std::ratio<1l, 1000000000l> > >)"
+    },
+    {
+     "pct": 3.08,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000003a69a6"
+    },
+    {
+     "pct": 2.05,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] do_syscall_64"
+    },
+    {
+     "pct": 1.9,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallbackServerStreamingHandler<grpc::ByteBuffer, grpc::ByteBuffer>::ServerCallbackWriterImpl::Write(grpc::ByteBuffer const*, grpc::WriteOptions)"
+    },
+    {
+     "pct": 1.71,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] finish_task_switch.isra.0"
+    },
+    {
+     "pct": 1.59,
+     "dso": "libc.so.6",
+     "sym": "[.] pthread_mutex_lock"
+    },
+    {
+     "pct": 1.59,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::FilterStackCall::ReuseOrAllocateBatchControl(grpc_op const*)"
+    },
+    {
+     "pct": 1.56,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020afae"
+    },
+    {
+     "pct": 1.51,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020f7bd"
+    },
+    {
+     "pct": 1.44,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_slice_buffer_reset_and_unref"
+    },
+    {
+     "pct": 1.42,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_chttp2_stream_ref(grpc_chttp2_stream*, char const*)"
+    },
+    {
+     "pct": 1.3,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_byte_buffer_destroy"
+    },
+    {
+     "pct": 1.26,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __tcp_transmit_skb"
+    },
+    {
+     "pct": 1.11,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000001382b0"
+    },
+    {
+     "pct": 1.09,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": "[.] __tls_get_addr"
+    },
+    {
+     "pct": 1.03,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] x64_sys_call"
+    },
+    {
+     "pct": 1.03,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": "[.] absl::debian3::Mutex::Lock()"
+    },
+    {
+     "pct": 1.02,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_sendmsg_locked"
+    },
+    {
+     "pct": 0.98,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nf_hook_slow"
+    },
+    {
+     "pct": 0.93,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000039c6b3"
+    },
+    {
+     "pct": 0.79,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": "[.] absl::debian3::synchronization_internal::GraphCycles::GetId(void*)"
+    },
+    {
+     "pct": 0.76,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_rcv_established"
+    },
+    {
+     "pct": 0.76,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::promise_filter_detail::ServerCallData::StartBatch(grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 0.74,
+     "dso": "libc.so.6",
+     "sym": "[.] sendmsg"
+    },
+    {
+     "pct": 0.73,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nft_do_chain"
+    },
+    {
+     "pct": 0.7,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_combiner_continue_exec_ctx()"
+    },
+    {
+     "pct": 0.7,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] inet_sendmsg"
+    },
+    {
+     "pct": 0.69,
+     "dso": "libc.so.6",
+     "sym": "[.] malloc"
+    },
+    {
+     "pct": 0.68,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] enqueue_to_backlog"
+    },
+    {
+     "pct": 0.68,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_v4_rcv"
+    },
+    {
+     "pct": 0.67,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallOpSet<grpc::internal::CallOpSendInitialMetadata, grpc::internal::CallOpSendMessage, grpc::internal::CallNoOp<3>, grpc::internal::CallNoOp<4>, grpc::internal::CallNoOp<5>, grpc::internal::CallNoOp<6> >::FillOps(grpc::internal::Call*)"
+    },
+    {
+     "pct": 0.65,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_chttp2_begin_write(grpc_chttp2_transport*)"
+    },
+    {
+     "pct": 0.58,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __dev_queue_xmit"
+    },
+    {
+     "pct": 0.58,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] net_rx_action"
+    },
+    {
+     "pct": 0.56,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nf_conntrack_tcp_packet"
+    },
+    {
+     "pct": 0.56,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_write_xmit"
+    },
+    {
+     "pct": 0.55,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __alloc_skb"
+    },
+    {
+     "pct": 0.54,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::promise_filter_detail::BaseCallDataMethods::StartTransportStreamOpBatch(grpc_call_element*, grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 0.5,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _raw_spin_unlock_irq"
+    }
+   ],
+   "fanout": {
+    "complete": true,
+    "unmatched": null,
+    "p50_us": null,
+    "p99_us": null,
+    "achieved_rate": null
+   }
+  },
+  {
+   "config": "cb100c",
+   "repeat": 2,
+   "client": "callback",
+   "tids": "3788,3789",
+   "record_window": {
+    "t0": 143250662511,
+    "t1": 152832100051,
+    "seconds": 9.58143754,
+    "thread_cpu_s": 12.42,
+    "vcsw": 35858,
+    "ncsw": 63788,
+    "passes": 1690,
+    "writes": 798230,
+    "pass_cpu_s": 12.368913409,
+    "thread_cpu_per_write_us": 15.559,
+    "pass_cpu_per_write_us": 15.495,
+    "vcsw_per_write": 0.0449,
+    "ncsw_per_write": 0.0799
+   },
+   "syscall_window": {
+    "t0": 152832100051,
+    "t1": 161447480871,
+    "seconds": 8.61538082,
+    "thread_cpu_s": 13.43,
+    "vcsw": 14822,
+    "ncsw": 48730,
+    "passes": 800,
+    "writes": 378778,
+    "pass_cpu_s": 13.412956684,
+    "syscalls": {
+     "sendmsg": {
+      "calls": 309676,
+      "msec": 5547.317999999999
+     },
+     "futex": {
+      "calls": 83582,
+      "msec": 2281.5209999999997
+     },
+     "clock_gettime": {
+      "calls": 1370,
+      "msec": 13.446
+     },
+     "write": {
+      "calls": 849,
+      "msec": 8.293
+     },
+     "munmap": {
+      "calls": 2,
+      "msec": 0.10300000000000001
+     },
+     "mmap": {
+      "calls": 2,
+      "msec": 0.051000000000000004
+     },
+     "sched_yield": {
+      "calls": 1,
+      "msec": 0.009
+     },
+     "mprotect": {
+      "calls": 11,
+      "msec": 0.195
+     }
+    },
+    "syscalls_per_write": {
+     "sendmsg": 0.8176,
+     "futex": 0.2207,
+     "clock_gettime": 0.0036,
+     "write": 0.0022,
+     "munmap": 0.0,
+     "mmap": 0.0,
+     "sched_yield": 0.0,
+     "mprotect": 0.0
+    }
+   },
+   "by_dso": [
+    {
+     "pct": 60.97,
+     "dso": "[kernel.kallsyms]",
+     "sym": null
+    },
+    {
+     "pct": 24.74,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": null
+    },
+    {
+     "pct": 4.87,
+     "dso": "exchange_server",
+     "sym": null
+    },
+    {
+     "pct": 4.17,
+     "dso": "libc.so.6",
+     "sym": null
+    },
+    {
+     "pct": 2.34,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 0.89,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": null
+    },
+    {
+     "pct": 0.65,
+     "dso": "libgpr.so.29.0.0",
+     "sym": null
+    },
+    {
+     "pct": 0.62,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": null
+    }
+   ],
+   "by_sym": [
+    {
+     "pct": 6.63,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _raw_spin_unlock_irqrestore"
+    },
+    {
+     "pct": 3.43,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000003a69a6"
+    },
+    {
+     "pct": 2.63,
+     "dso": "exchange_server",
+     "sym": "[.] exchange::MdPublisher::Stream::pump(std::chrono::time_point<std::chrono::_V2::steady_clock, std::chrono::duration<long, std::ratio<1l, 1000000000l> > >)"
+    },
+    {
+     "pct": 2.51,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] finish_task_switch.isra.0"
+    },
+    {
+     "pct": 2.09,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] do_syscall_64"
+    },
+    {
+     "pct": 1.43,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": "[.] absl::debian3::Mutex::Lock()"
+    },
+    {
+     "pct": 1.42,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __tcp_transmit_skb"
+    },
+    {
+     "pct": 1.33,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::FilterStackCall::ReuseOrAllocateBatchControl(grpc_op const*)"
+    },
+    {
+     "pct": 1.19,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_sendmsg_locked"
+    },
+    {
+     "pct": 1.16,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] x64_sys_call"
+    },
+    {
+     "pct": 1.07,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallbackServerStreamingHandler<grpc::ByteBuffer, grpc::ByteBuffer>::ServerCallbackWriterImpl::Write(grpc::ByteBuffer const*, grpc::WriteOptions)"
+    },
+    {
+     "pct": 1.04,
+     "dso": "libc.so.6",
+     "sym": "[.] pthread_mutex_lock"
+    },
+    {
+     "pct": 1.03,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_v4_rcv"
+    },
+    {
+     "pct": 0.97,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nf_hook_slow"
+    },
+    {
+     "pct": 0.94,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_rcv_established"
+    },
+    {
+     "pct": 0.91,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020afae"
+    },
+    {
+     "pct": 0.9,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000039c6b3"
+    },
+    {
+     "pct": 0.89,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": "[.] __tls_get_addr"
+    },
+    {
+     "pct": 0.87,
+     "dso": "libc.so.6",
+     "sym": "[.] sendmsg"
+    },
+    {
+     "pct": 0.83,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __dev_queue_xmit"
+    },
+    {
+     "pct": 0.82,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020f7bd"
+    },
+    {
+     "pct": 0.81,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_chttp2_stream_ref(grpc_chttp2_stream*, char const*)"
+    },
+    {
+     "pct": 0.79,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_chttp2_begin_write(grpc_chttp2_transport*)"
+    },
+    {
+     "pct": 0.78,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_slice_buffer_reset_and_unref"
+    },
+    {
+     "pct": 0.78,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] enqueue_to_backlog"
+    },
+    {
+     "pct": 0.78,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_byte_buffer_destroy"
+    },
+    {
+     "pct": 0.74,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nf_conntrack_tcp_packet"
+    },
+    {
+     "pct": 0.72,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_write_xmit"
+    },
+    {
+     "pct": 0.72,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_combiner_continue_exec_ctx()"
+    },
+    {
+     "pct": 0.71,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nft_do_chain"
+    },
+    {
+     "pct": 0.65,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000001382b0"
+    },
+    {
+     "pct": 0.65,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __alloc_skb"
+    },
+    {
+     "pct": 0.65,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] net_rx_action"
+    },
+    {
+     "pct": 0.64,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_clean_rtx_queue"
+    },
+    {
+     "pct": 0.62,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": "[.] absl::debian3::synchronization_internal::GraphCycles::GetId(void*)"
+    },
+    {
+     "pct": 0.61,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] read_tsc"
+    },
+    {
+     "pct": 0.6,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] inet_sendmsg"
+    },
+    {
+     "pct": 0.6,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _copy_from_iter"
+    },
+    {
+     "pct": 0.57,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] skb_defer_free_flush"
+    },
+    {
+     "pct": 0.57,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_ack"
+    }
+   ],
+   "fanout": {
+    "complete": true,
+    "unmatched": null,
+    "p50_us": null,
+    "p99_us": null,
+    "achieved_rate": null
+   }
+  },
+  {
+   "config": "cb100c",
+   "repeat": 3,
+   "client": "callback",
+   "tids": "4165,4166",
+   "record_window": {
+    "t0": 242216898065,
+    "t1": 251802694598,
+    "seconds": 9.585796533,
+    "thread_cpu_s": 12.06,
+    "vcsw": 31462,
+    "ncsw": 63131,
+    "passes": 1794,
+    "writes": 863736,
+    "pass_cpu_s": 12.017107934,
+    "thread_cpu_per_write_us": 13.963,
+    "pass_cpu_per_write_us": 13.913,
+    "vcsw_per_write": 0.0364,
+    "ncsw_per_write": 0.0731
+   },
+   "syscall_window": {
+    "t0": 251802694598,
+    "t1": 260396912463,
+    "seconds": 8.594217865,
+    "thread_cpu_s": 13.13,
+    "vcsw": 14108,
+    "ncsw": 46861,
+    "passes": 853,
+    "writes": 401594,
+    "pass_cpu_s": 13.100940972,
+    "syscalls": {
+     "sendmsg": {
+      "calls": 297005,
+      "msec": 5292.754
+     },
+     "futex": {
+      "calls": 91134,
+      "msec": 2754.017
+     },
+     "clock_gettime": {
+      "calls": 1466,
+      "msec": 14.384
+     },
+     "write": {
+      "calls": 873,
+      "msec": 8.412
+     },
+     "munmap": {
+      "calls": 2,
+      "msec": 0.108
+     },
+     "mmap": {
+      "calls": 2,
+      "msec": 0.048
+     },
+     "mprotect": {
+      "calls": 9,
+      "msec": 0.175
+     }
+    },
+    "syscalls_per_write": {
+     "sendmsg": 0.7396,
+     "futex": 0.2269,
+     "clock_gettime": 0.0037,
+     "write": 0.0022,
+     "munmap": 0.0,
+     "mmap": 0.0,
+     "mprotect": 0.0
+    }
+   },
+   "by_dso": [
+    {
+     "pct": 60.39,
+     "dso": "[kernel.kallsyms]",
+     "sym": null
+    },
+    {
+     "pct": 25.39,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": null
+    },
+    {
+     "pct": 4.78,
+     "dso": "exchange_server",
+     "sym": null
+    },
+    {
+     "pct": 4.07,
+     "dso": "libc.so.6",
+     "sym": null
+    },
+    {
+     "pct": 2.33,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 0.89,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": null
+    },
+    {
+     "pct": 0.73,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 0.66,
+     "dso": "libgpr.so.29.0.0",
+     "sym": null
+    }
+   ],
+   "by_sym": [
+    {
+     "pct": 6.22,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _raw_spin_unlock_irqrestore"
+    },
+    {
+     "pct": 3.63,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000003a69a6"
+    },
+    {
+     "pct": 2.78,
+     "dso": "exchange_server",
+     "sym": "[.] exchange::MdPublisher::Stream::pump(std::chrono::time_point<std::chrono::_V2::steady_clock, std::chrono::duration<long, std::ratio<1l, 1000000000l> > >)"
+    },
+    {
+     "pct": 2.26,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] finish_task_switch.isra.0"
+    },
+    {
+     "pct": 2.02,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] do_syscall_64"
+    },
+    {
+     "pct": 1.41,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": "[.] absl::debian3::Mutex::Lock()"
+    },
+    {
+     "pct": 1.41,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::FilterStackCall::ReuseOrAllocateBatchControl(grpc_op const*)"
+    },
+    {
+     "pct": 1.4,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_sendmsg_locked"
+    },
+    {
+     "pct": 1.35,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __tcp_transmit_skb"
+    },
+    {
+     "pct": 1.15,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] x64_sys_call"
+    },
+    {
+     "pct": 1.08,
+     "dso": "libc.so.6",
+     "sym": "[.] pthread_mutex_lock"
+    },
+    {
+     "pct": 1.04,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nf_hook_slow"
+    },
+    {
+     "pct": 0.93,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_rcv_established"
+    },
+    {
+     "pct": 0.92,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallbackServerStreamingHandler<grpc::ByteBuffer, grpc::ByteBuffer>::ServerCallbackWriterImpl::Write(grpc::ByteBuffer const*, grpc::WriteOptions)"
+    },
+    {
+     "pct": 0.91,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_v4_rcv"
+    },
+    {
+     "pct": 0.89,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": "[.] __tls_get_addr"
+    },
+    {
+     "pct": 0.89,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020afae"
+    },
+    {
+     "pct": 0.88,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_byte_buffer_destroy"
+    },
+    {
+     "pct": 0.87,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_slice_buffer_reset_and_unref"
+    },
+    {
+     "pct": 0.85,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020f7bd"
+    },
+    {
+     "pct": 0.83,
+     "dso": "libc.so.6",
+     "sym": "[.] sendmsg"
+    },
+    {
+     "pct": 0.83,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_chttp2_begin_write(grpc_chttp2_transport*)"
+    },
+    {
+     "pct": 0.83,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000039c6b3"
+    },
+    {
+     "pct": 0.82,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] enqueue_to_backlog"
+    },
+    {
+     "pct": 0.79,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __dev_queue_xmit"
+    },
+    {
+     "pct": 0.78,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_write_xmit"
+    },
+    {
+     "pct": 0.74,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_chttp2_stream_ref(grpc_chttp2_stream*, char const*)"
+    },
+    {
+     "pct": 0.73,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": "[.] absl::debian3::synchronization_internal::GraphCycles::GetId(void*)"
+    },
+    {
+     "pct": 0.72,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nf_conntrack_tcp_packet"
+    },
+    {
+     "pct": 0.72,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nft_do_chain"
+    },
+    {
+     "pct": 0.7,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_combiner_continue_exec_ctx()"
+    },
+    {
+     "pct": 0.69,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_clean_rtx_queue"
+    },
+    {
+     "pct": 0.67,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] ____sys_sendmsg"
+    },
+    {
+     "pct": 0.64,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _raw_spin_unlock_irq"
+    },
+    {
+     "pct": 0.63,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __alloc_skb"
+    },
+    {
+     "pct": 0.63,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000001382b0"
+    },
+    {
+     "pct": 0.61,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] inet_sendmsg"
+    },
+    {
+     "pct": 0.61,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] net_rx_action"
+    },
+    {
+     "pct": 0.61,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] read_tsc"
+    },
+    {
+     "pct": 0.55,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _copy_from_iter"
+    }
+   ],
+   "fanout": {
+    "complete": true,
+    "unmatched": null,
+    "p50_us": null,
+    "p99_us": null,
+    "achieved_rate": null
+   }
+  },
+  {
+   "config": "cq100c",
+   "repeat": 1,
+   "client": "cq",
+   "tids": "3536,3537",
+   "record_window": {
+    "t0": 77235835718,
+    "t1": 86736935652,
+    "seconds": 9.501099934,
+    "thread_cpu_s": 3.88,
+    "vcsw": 6292,
+    "ncsw": 9889,
+    "passes": 1897,
+    "writes": 945432,
+    "pass_cpu_s": 3.83054379,
+    "thread_cpu_per_write_us": 4.104,
+    "pass_cpu_per_write_us": 4.052,
+    "vcsw_per_write": 0.0067,
+    "ncsw_per_write": 0.0105
+   },
+   "syscall_window": {
+    "t0": 86736935652,
+    "t1": 95281938862,
+    "seconds": 8.54500321,
+    "thread_cpu_s": 8.34,
+    "vcsw": 7760,
+    "ncsw": 24412,
+    "passes": 1548,
+    "writes": 732279,
+    "pass_cpu_s": 8.244141057,
+    "syscalls": {
+     "futex": {
+      "calls": 84784,
+      "msec": 7034.621
+     },
+     "sendmsg": {
+      "calls": 147316,
+      "msec": 2673.741
+     },
+     "clock_gettime": {
+      "calls": 2878,
+      "msec": 29.339
+     },
+     "write": {
+      "calls": 342,
+      "msec": 3.416
+     },
+     "munmap": {
+      "calls": 2,
+      "msec": 0.21699999999999997
+     },
+     "mprotect": {
+      "calls": 30,
+      "msec": 0.545
+     },
+     "mmap": {
+      "calls": 2,
+      "msec": 0.049
+     },
+     "sched_yield": {
+      "calls": 1,
+      "msec": 0.017
+     }
+    },
+    "syscalls_per_write": {
+     "futex": 0.1158,
+     "sendmsg": 0.2012,
+     "clock_gettime": 0.0039,
+     "write": 0.0005,
+     "munmap": 0.0,
+     "mprotect": 0.0,
+     "mmap": 0.0,
+     "sched_yield": 0.0
+    }
+   },
+   "by_dso": [
+    {
+     "pct": 36.85,
+     "dso": "[kernel.kallsyms]",
+     "sym": null
+    },
+    {
+     "pct": 36.32,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": null
+    },
+    {
+     "pct": 11.89,
+     "dso": "exchange_server",
+     "sym": null
+    },
+    {
+     "pct": 7.71,
+     "dso": "libc.so.6",
+     "sym": null
+    },
+    {
+     "pct": 2.09,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": null
+    },
+    {
+     "pct": 2.09,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 1.2,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 0.69,
+     "dso": "libgpr.so.29.0.0",
+     "sym": null
+    },
+    {
+     "pct": 0.64,
+     "dso": "libgrpc++.so.1.51.1",
+     "sym": null
+    }
+   ],
+   "by_sym": [
+    {
+     "pct": 5.58,
+     "dso": "exchange_server",
+     "sym": "[.] exchange::MdPublisher::Stream::pump(std::chrono::time_point<std::chrono::_V2::steady_clock, std::chrono::duration<long, std::ratio<1l, 1000000000l> > >)"
+    },
+    {
+     "pct": 3.93,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _raw_spin_unlock_irqrestore"
+    },
+    {
+     "pct": 3.81,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallbackServerStreamingHandler<grpc::ByteBuffer, grpc::ByteBuffer>::ServerCallbackWriterImpl::Write(grpc::ByteBuffer const*, grpc::WriteOptions)"
+    },
+    {
+     "pct": 2.73,
+     "dso": "libc.so.6",
+     "sym": "[.] pthread_mutex_lock"
+    },
+    {
+     "pct": 2.73,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020f7bd"
+    },
+    {
+     "pct": 2.45,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020afae"
+    },
+    {
+     "pct": 2.15,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000003a69a6"
+    },
+    {
+     "pct": 2.11,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_byte_buffer_destroy"
+    },
+    {
+     "pct": 2.09,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": "[.] __tls_get_addr"
+    },
+    {
+     "pct": 1.96,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_slice_buffer_reset_and_unref"
+    },
+    {
+     "pct": 1.85,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::FilterStackCall::ReuseOrAllocateBatchControl(grpc_op const*)"
+    },
+    {
+     "pct": 1.63,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] do_syscall_64"
+    },
+    {
+     "pct": 1.62,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_chttp2_stream_ref(grpc_chttp2_stream*, char const*)"
+    },
+    {
+     "pct": 1.29,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] finish_task_switch.isra.0"
+    },
+    {
+     "pct": 1.29,
+     "dso": "libc.so.6",
+     "sym": "[.] malloc"
+    },
+    {
+     "pct": 1.2,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": "[.] absl::debian3::synchronization_internal::GraphCycles::GetId(void*)"
+    },
+    {
+     "pct": 1.16,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000001382b0"
+    },
+    {
+     "pct": 1.07,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::promise_filter_detail::ServerCallData::StartBatch(grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 1.03,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallOpSet<grpc::internal::CallOpSendInitialMetadata, grpc::internal::CallOpSendMessage, grpc::internal::CallNoOp<3>, grpc::internal::CallNoOp<4>, grpc::internal::CallNoOp<5>, grpc::internal::CallNoOp<6> >::FillOps(grpc::internal::Call*)"
+    },
+    {
+     "pct": 0.93,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::promise_filter_detail::BaseCallDataMethods::StartTransportStreamOpBatch(grpc_call_element*, grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 0.9,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] x64_sys_call"
+    },
+    {
+     "pct": 0.89,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": "[.] absl::debian3::Mutex::Lock()"
+    },
+    {
+     "pct": 0.85,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_combiner_continue_exec_ctx()"
+    },
+    {
+     "pct": 0.82,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_slice_buffer_init"
+    },
+    {
+     "pct": 0.8,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_sendmsg_locked"
+    },
+    {
+     "pct": 0.73,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nf_hook_slow"
+    },
+    {
+     "pct": 0.72,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __tcp_transmit_skb"
+    },
+    {
+     "pct": 0.72,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_call_next_op(grpc_call_element*, grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 0.66,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] TLS init function for grpc_core::Timestamp::thread_local_time_source_"
+    },
+    {
+     "pct": 0.65,
+     "dso": "libc.so.6",
+     "sym": "[.] pthread_getspecific"
+    },
+    {
+     "pct": 0.65,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::ExecCtx::Flush()"
+    },
+    {
+     "pct": 0.64,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __dev_queue_xmit"
+    },
+    {
+     "pct": 0.63,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_call_start_batch"
+    },
+    {
+     "pct": 0.63,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020ac4e"
+    },
+    {
+     "pct": 0.6,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallOpSet<grpc::internal::CallOpSendInitialMetadata, grpc::internal::CallOpSendMessage, grpc::internal::CallNoOp<3>, grpc::internal::CallNoOp<4>, grpc::internal::CallNoOp<5>, grpc::internal::CallNoOp<6> >::ContinueFillOpsAfterInterception()"
+    },
+    {
+     "pct": 0.59,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_v4_rcv"
+    },
+    {
+     "pct": 0.59,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::FilterStackCall::StartBatch(grpc_op const*, unsigned long, void*, bool)"
+    },
+    {
+     "pct": 0.59,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000039c6b3"
+    },
+    {
+     "pct": 0.57,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_raw_compressed_byte_buffer_create"
+    },
+    {
+     "pct": 0.51,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_call_ref"
+    }
+   ],
+   "fanout": {
+    "complete": true,
+    "unmatched": null,
+    "p50_us": null,
+    "p99_us": null,
+    "achieved_rate": null
+   }
+  },
+  {
+   "config": "cq100c",
+   "repeat": 2,
+   "client": "cq",
+   "tids": "3917,3918",
+   "record_window": {
+    "t0": 176245947722,
+    "t1": 185819975531,
+    "seconds": 9.574027809,
+    "thread_cpu_s": 3.53,
+    "vcsw": 5894,
+    "ncsw": 10687,
+    "passes": 1894,
+    "writes": 942197,
+    "pass_cpu_s": 3.480586504,
+    "thread_cpu_per_write_us": 3.747,
+    "pass_cpu_per_write_us": 3.694,
+    "vcsw_per_write": 0.0063,
+    "ncsw_per_write": 0.0113
+   },
+   "syscall_window": {
+    "t0": 185819975531,
+    "t1": 194343365338,
+    "seconds": 8.523389807,
+    "thread_cpu_s": 8.24,
+    "vcsw": 7361,
+    "ncsw": 22979,
+    "passes": 1585,
+    "writes": 746969,
+    "pass_cpu_s": 8.132929309,
+    "syscalls": {
+     "futex": {
+      "calls": 75018,
+      "msec": 7381.726000000001
+     },
+     "sendmsg": {
+      "calls": 172240,
+      "msec": 2983.922
+     },
+     "clock_gettime": {
+      "calls": 2958,
+      "msec": 29.378999999999998
+     },
+     "write": {
+      "calls": 366,
+      "msec": 3.6029999999999998
+     },
+     "munmap": {
+      "calls": 2,
+      "msec": 0.196
+     },
+     "mmap": {
+      "calls": 2,
+      "msec": 0.05
+     },
+     "mprotect": {
+      "calls": 19,
+      "msec": 0.452
+     }
+    },
+    "syscalls_per_write": {
+     "futex": 0.1004,
+     "sendmsg": 0.2306,
+     "clock_gettime": 0.004,
+     "write": 0.0005,
+     "munmap": 0.0,
+     "mmap": 0.0,
+     "mprotect": 0.0
+    }
+   },
+   "by_dso": [
+    {
+     "pct": 37.1,
+     "dso": "[kernel.kallsyms]",
+     "sym": null
+    },
+    {
+     "pct": 36.63,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": null
+    },
+    {
+     "pct": 10.92,
+     "dso": "exchange_server",
+     "sym": null
+    },
+    {
+     "pct": 8.22,
+     "dso": "libc.so.6",
+     "sym": null
+    },
+    {
+     "pct": 2.28,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 2.06,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": null
+    },
+    {
+     "pct": 1.11,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 0.69,
+     "dso": "libgrpc++.so.1.51.1",
+     "sym": null
+    },
+    {
+     "pct": 0.51,
+     "dso": "libgpr.so.29.0.0",
+     "sym": null
+    }
+   ],
+   "by_sym": [
+    {
+     "pct": 4.97,
+     "dso": "exchange_server",
+     "sym": "[.] exchange::MdPublisher::Stream::pump(std::chrono::time_point<std::chrono::_V2::steady_clock, std::chrono::duration<long, std::ratio<1l, 1000000000l> > >)"
+    },
+    {
+     "pct": 4.02,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _raw_spin_unlock_irqrestore"
+    },
+    {
+     "pct": 3.46,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallbackServerStreamingHandler<grpc::ByteBuffer, grpc::ByteBuffer>::ServerCallbackWriterImpl::Write(grpc::ByteBuffer const*, grpc::WriteOptions)"
+    },
+    {
+     "pct": 2.33,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020afae"
+    },
+    {
+     "pct": 2.32,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_byte_buffer_destroy"
+    },
+    {
+     "pct": 2.26,
+     "dso": "libc.so.6",
+     "sym": "[.] pthread_mutex_lock"
+    },
+    {
+     "pct": 2.14,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020f7bd"
+    },
+    {
+     "pct": 2.06,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": "[.] __tls_get_addr"
+    },
+    {
+     "pct": 2.0,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::FilterStackCall::ReuseOrAllocateBatchControl(grpc_op const*)"
+    },
+    {
+     "pct": 1.91,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_slice_buffer_reset_and_unref"
+    },
+    {
+     "pct": 1.91,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000003a69a6"
+    },
+    {
+     "pct": 1.54,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] do_syscall_64"
+    },
+    {
+     "pct": 1.47,
+     "dso": "libc.so.6",
+     "sym": "[.] malloc"
+    },
+    {
+     "pct": 1.35,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::promise_filter_detail::ServerCallData::StartBatch(grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 1.29,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] finish_task_switch.isra.0"
+    },
+    {
+     "pct": 1.29,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_chttp2_stream_ref(grpc_chttp2_stream*, char const*)"
+    },
+    {
+     "pct": 1.25,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000001382b0"
+    },
+    {
+     "pct": 1.12,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::promise_filter_detail::BaseCallDataMethods::StartTransportStreamOpBatch(grpc_call_element*, grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 1.11,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": "[.] absl::debian3::synchronization_internal::GraphCycles::GetId(void*)"
+    },
+    {
+     "pct": 1.04,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": "[.] absl::debian3::Mutex::Lock()"
+    },
+    {
+     "pct": 0.91,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] x64_sys_call"
+    },
+    {
+     "pct": 0.87,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallOpSet<grpc::internal::CallOpSendInitialMetadata, grpc::internal::CallOpSendMessage, grpc::internal::CallNoOp<3>, grpc::internal::CallNoOp<4>, grpc::internal::CallNoOp<5>, grpc::internal::CallNoOp<6> >::FillOps(grpc::internal::Call*)"
+    },
+    {
+     "pct": 0.87,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_combiner_continue_exec_ctx()"
+    },
+    {
+     "pct": 0.83,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_sendmsg_locked"
+    },
+    {
+     "pct": 0.74,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_raw_compressed_byte_buffer_create"
+    },
+    {
+     "pct": 0.73,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallOpSet<grpc::internal::CallOpSendInitialMetadata, grpc::internal::CallOpSendMessage, grpc::internal::CallNoOp<3>, grpc::internal::CallNoOp<4>, grpc::internal::CallNoOp<5>, grpc::internal::CallNoOp<6> >::ContinueFillOpsAfterInterception()"
+    },
+    {
+     "pct": 0.72,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __tcp_transmit_skb"
+    },
+    {
+     "pct": 0.72,
+     "dso": "libc.so.6",
+     "sym": "[.] pthread_getspecific"
+    },
+    {
+     "pct": 0.72,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::ExecCtx::Flush()"
+    },
+    {
+     "pct": 0.7,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_call_next_op(grpc_call_element*, grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 0.62,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020ac4e"
+    },
+    {
+     "pct": 0.61,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::Combiner::Run(grpc_closure*, absl::debian3::Status)"
+    },
+    {
+     "pct": 0.59,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::FilterStackCall::StartBatch(grpc_op const*, unsigned long, void*, bool)"
+    },
+    {
+     "pct": 0.59,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_slice_buffer_init"
+    },
+    {
+     "pct": 0.55,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_call_start_batch"
+    },
+    {
+     "pct": 0.53,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __alloc_skb"
+    },
+    {
+     "pct": 0.5,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] enqueue_to_backlog"
+    },
+    {
+     "pct": 0.5,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] TLS init function for grpc_core::Timestamp::thread_local_time_source_"
+    },
+    {
+     "pct": 0.49,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nf_hook_slow"
+    },
+    {
+     "pct": 0.49,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_v4_rcv"
+    }
+   ],
+   "fanout": {
+    "complete": true,
+    "unmatched": null,
+    "p50_us": null,
+    "p99_us": null,
+    "achieved_rate": null
+   }
+  },
+  {
+   "config": "cq100c",
+   "repeat": 3,
+   "client": "cq",
+   "tids": "4041,4042",
+   "record_window": {
+    "t0": 209230645236,
+    "t1": 218846992566,
+    "seconds": 9.61634733,
+    "thread_cpu_s": 4.38,
+    "vcsw": 7063,
+    "ncsw": 16555,
+    "passes": 1895,
+    "writes": 936626,
+    "pass_cpu_s": 4.318470658,
+    "thread_cpu_per_write_us": 4.676,
+    "pass_cpu_per_write_us": 4.611,
+    "vcsw_per_write": 0.0075,
+    "ncsw_per_write": 0.0177
+   },
+   "syscall_window": {
+    "t0": 218846992566,
+    "t1": 227454709472,
+    "seconds": 8.607716906,
+    "thread_cpu_s": 9.01,
+    "vcsw": 8596,
+    "ncsw": 28732,
+    "passes": 1554,
+    "writes": 720778,
+    "pass_cpu_s": 8.921349285,
+    "syscalls": {
+     "futex": {
+      "calls": 87257,
+      "msec": 6554.904
+     },
+     "sendmsg": {
+      "calls": 167055,
+      "msec": 2997.155
+     },
+     "clock_gettime": {
+      "calls": 2892,
+      "msec": 29.16
+     },
+     "write": {
+      "calls": 491,
+      "msec": 5.073
+     },
+     "munmap": {
+      "calls": 2,
+      "msec": 0.121
+     },
+     "mmap": {
+      "calls": 2,
+      "msec": 0.039
+     },
+     "mprotect": {
+      "calls": 15,
+      "msec": 0.363
+     }
+    },
+    "syscalls_per_write": {
+     "futex": 0.1211,
+     "sendmsg": 0.2318,
+     "clock_gettime": 0.004,
+     "write": 0.0007,
+     "munmap": 0.0,
+     "mmap": 0.0,
+     "mprotect": 0.0
+    }
+   },
+   "by_dso": [
+    {
+     "pct": 36.64,
+     "dso": "[kernel.kallsyms]",
+     "sym": null
+    },
+    {
+     "pct": 36.39,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": null
+    },
+    {
+     "pct": 11.21,
+     "dso": "exchange_server",
+     "sym": null
+    },
+    {
+     "pct": 8.42,
+     "dso": "libc.so.6",
+     "sym": null
+    },
+    {
+     "pct": 2.03,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": null
+    },
+    {
+     "pct": 2.0,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 1.62,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": null
+    },
+    {
+     "pct": 0.7,
+     "dso": "libgrpc++.so.1.51.1",
+     "sym": null
+    },
+    {
+     "pct": 0.55,
+     "dso": "libgpr.so.29.0.0",
+     "sym": null
+    }
+   ],
+   "by_sym": [
+    {
+     "pct": 5.21,
+     "dso": "exchange_server",
+     "sym": "[.] exchange::MdPublisher::Stream::pump(std::chrono::time_point<std::chrono::_V2::steady_clock, std::chrono::duration<long, std::ratio<1l, 1000000000l> > >)"
+    },
+    {
+     "pct": 3.54,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallbackServerStreamingHandler<grpc::ByteBuffer, grpc::ByteBuffer>::ServerCallbackWriterImpl::Write(grpc::ByteBuffer const*, grpc::WriteOptions)"
+    },
+    {
+     "pct": 3.52,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] _raw_spin_unlock_irqrestore"
+    },
+    {
+     "pct": 2.85,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020afae"
+    },
+    {
+     "pct": 2.72,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020f7bd"
+    },
+    {
+     "pct": 2.62,
+     "dso": "libc.so.6",
+     "sym": "[.] pthread_mutex_lock"
+    },
+    {
+     "pct": 2.45,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_byte_buffer_destroy"
+    },
+    {
+     "pct": 2.22,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_slice_buffer_reset_and_unref"
+    },
+    {
+     "pct": 2.03,
+     "dso": "ld-linux-x86-64.so.2",
+     "sym": "[.] __tls_get_addr"
+    },
+    {
+     "pct": 1.96,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::FilterStackCall::ReuseOrAllocateBatchControl(grpc_op const*)"
+    },
+    {
+     "pct": 1.9,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000003a69a6"
+    },
+    {
+     "pct": 1.84,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_chttp2_stream_ref(grpc_chttp2_stream*, char const*)"
+    },
+    {
+     "pct": 1.72,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] do_syscall_64"
+    },
+    {
+     "pct": 1.62,
+     "dso": "libabsl_graphcycles_internal.so.20220623.0.0",
+     "sym": "[.] absl::debian3::synchronization_internal::GraphCycles::GetId(void*)"
+    },
+    {
+     "pct": 1.45,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x00000000001382b0"
+    },
+    {
+     "pct": 1.4,
+     "dso": "libc.so.6",
+     "sym": "[.] malloc"
+    },
+    {
+     "pct": 1.07,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::promise_filter_detail::ServerCallData::StartBatch(grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 0.99,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] finish_task_switch.isra.0"
+    },
+    {
+     "pct": 0.97,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallOpSet<grpc::internal::CallOpSendInitialMetadata, grpc::internal::CallOpSendMessage, grpc::internal::CallNoOp<3>, grpc::internal::CallNoOp<4>, grpc::internal::CallNoOp<5>, grpc::internal::CallNoOp<6> >::FillOps(grpc::internal::Call*)"
+    },
+    {
+     "pct": 0.88,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_sendmsg_locked"
+    },
+    {
+     "pct": 0.87,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_slice_buffer_init"
+    },
+    {
+     "pct": 0.85,
+     "dso": "libabsl_synchronization.so.20220623.0.0",
+     "sym": "[.] absl::debian3::Mutex::Lock()"
+    },
+    {
+     "pct": 0.84,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::promise_filter_detail::BaseCallDataMethods::StartTransportStreamOpBatch(grpc_call_element*, grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 0.83,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] __tcp_transmit_skb"
+    },
+    {
+     "pct": 0.76,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] x64_sys_call"
+    },
+    {
+     "pct": 0.71,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_combiner_continue_exec_ctx()"
+    },
+    {
+     "pct": 0.68,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000039c6b3"
+    },
+    {
+     "pct": 0.64,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_call_start_batch"
+    },
+    {
+     "pct": 0.61,
+     "dso": "libc.so.6",
+     "sym": "[.] pthread_getspecific"
+    },
+    {
+     "pct": 0.61,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_call_next_op(grpc_call_element*, grpc_transport_stream_op_batch*)"
+    },
+    {
+     "pct": 0.61,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::ExecCtx::Flush()"
+    },
+    {
+     "pct": 0.59,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] nf_hook_slow"
+    },
+    {
+     "pct": 0.54,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_v4_rcv"
+    },
+    {
+     "pct": 0.54,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] 0x000000000020ac4e"
+    },
+    {
+     "pct": 0.52,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] TLS init function for grpc_core::Timestamp::thread_local_time_source_"
+    },
+    {
+     "pct": 0.51,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] enqueue_to_backlog"
+    },
+    {
+     "pct": 0.5,
+     "dso": "exchange_server",
+     "sym": "[.] grpc::internal::CallOpSet<grpc::internal::CallOpSendInitialMetadata, grpc::internal::CallOpSendMessage, grpc::internal::CallNoOp<3>, grpc::internal::CallNoOp<4>, grpc::internal::CallNoOp<5>, grpc::internal::CallNoOp<6> >::ContinueFillOpsAfterInterception()"
+    },
+    {
+     "pct": 0.5,
+     "dso": "libc.so.6",
+     "sym": "[.] sendmsg"
+    },
+    {
+     "pct": 0.49,
+     "dso": "[kernel.kallsyms]",
+     "sym": "[k] tcp_rcv_established"
+    },
+    {
+     "pct": 0.48,
+     "dso": "libgrpc.so.29.0.0",
+     "sym": "[.] grpc_core::FilterStackCall::StartBatch(grpc_op const*, unsigned long, void*, bool)"
+    }
+   ],
+   "fanout": {
+    "complete": true,
+    "unmatched": null,
+    "p50_us": null,
+    "p99_us": null,
+    "achieved_rate": null
+   }
+  }
+ ],
+ "offload_run": 48556839080
+}
