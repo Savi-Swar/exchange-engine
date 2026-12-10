@@ -3,9 +3,13 @@
 //
 // The sync version ran one thread per stream: every appended entry woke all of
 // them on MdLog's one condition variable, and each encoded and wrote its own copy
-// of the same updates. Here a few sender threads (--md-fanout-threads) each read
-// MdLog, encode every entry once into a refcounted slice (MdFanoutRing), and
-// start the next write of each stream they own. A stream's batch is the
+// of the same updates. Here a few sender threads (--md-fanout-threads) share the
+// work. Sender 0 is the reader: it reads MdLog, encodes every entry once into a
+// refcounted slice in the one shared ring (MdFanoutRing), wakes the other senders
+// if they have streams, and pumps its own streams; the others wait on the ring
+// and pump theirs. Every sender starts the next write of each stream it owns, and
+// the first subscription goes to the reader, so a lone stream costs one wake and
+// one encode per entry, as with the per-stream thread. A stream's batch is the
 // concatenation of the slices it has not had (a valid MarketDataBatch: protobuf
 // merges repeated fields), so writing to N streams copies no update bytes. Each
 // stream has at most one write in flight; one that is still writing when entries
@@ -30,6 +34,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -54,7 +60,7 @@ class MdPublisher {
   static constexpr auto kHeartbeat = std::chrono::milliseconds(200);
 
   MdPublisher(MdLog& log, size_t window, unsigned senders, Encode encode)
-      : log_(log), encode_(std::move(encode)) {
+      : log_(log), encode_(std::move(encode)), ring_(window) {
     exchange::v1::MarketDataBatch hb;
     hb.add_updates()->set_type(static_cast<uint32_t>(MdType::Heartbeat));
     heartbeat_ = grpc::Slice(hb.SerializeAsString());
@@ -65,9 +71,13 @@ class MdPublisher {
     stall_file_ = stall ? stall : "";
     const char* trace = std::getenv("EXCHANGE_MD_TRACE_FILE");
     trace_file_ = trace ? trace : "";
+    // The ring starts where the log is now, before any subscription can take a
+    // cursor, so no stream is ever behind a ring that has not started yet.
+    reader_cur_ = log_.tail_cursor();
+    ring_.restart(reader_cur_.next, reader_cur_.epoch);
     if (senders == 0) senders = 1;
     for (unsigned i = 0; i < senders; ++i)
-      senders_.push_back(std::make_unique<Sender>(this, window));
+      senders_.push_back(std::make_unique<Sender>(this, i == 0));
     for (auto& s : senders_) s->thread = std::thread([p = s.get()] { p->run(); });
   }
 
@@ -77,6 +87,10 @@ class MdPublisher {
   // by then and only needs deleting).
   void stop() {
     if (stopping_.exchange(true)) return;
+    {
+      std::lock_guard<std::mutex> g(ring_mu_);
+      gen_cv_.notify_all();
+    }
     for (auto& s : senders_)
       if (s->thread.joinable()) s->thread.join();
     for (auto& s : senders_) s->reap();
@@ -120,8 +134,8 @@ class MdPublisher {
         parts_.clear();
         MdFanoutRing<grpc::Slice>::Take t;
         {
-          std::lock_guard<std::mutex> r(sender_->ring_mu);
-          t = sender_->ring.take(next_, epoch_, wants_, parts_);
+          std::lock_guard<std::mutex> r(sender_->pub->ring_mu_);
+          t = sender_->pub->ring_.take(next_, epoch_, wants_, parts_);
         }
         if (t == MdFanoutRing<grpc::Slice>::Take::Behind) {
           ending_ = true;
@@ -183,11 +197,12 @@ class MdPublisher {
   };
 
   struct Sender {
-    Sender(MdPublisher* p, size_t window) : pub(p), ring(window) {}
+    Sender(MdPublisher* p, bool is_reader) : pub(p), reader(is_reader) {}
 
     void add(Stream* s) {
       std::lock_guard<std::mutex> g(reg_mu);
       streams.push_back(s);
+      count.fetch_add(1, std::memory_order_relaxed);
     }
     void retire(Stream* s) {
       std::lock_guard<std::mutex> g(dead_mu);
@@ -205,19 +220,19 @@ class MdPublisher {
       {
         std::lock_guard<std::mutex> g(reg_mu);
         for (Stream* s : d) std::erase(streams, s);
+        count.store(streams.size(), std::memory_order_relaxed);
       }
       for (Stream* s : d) delete s;
     }
 
     void run() {
       MdLog& log = pub->log_;
-      MdLog::Cursor cur = log.tail_cursor();
-      {
-        std::lock_guard<std::mutex> g(ring_mu);
-        ring.restart(cur.next, cur.epoch);
-      }
+      MdLog::Cursor cur = pub->reader_cur_;
+      uint64_t seen_gen = 0;
+      size_t seen_trace = 0;
       std::vector<MdLog::Entry> entries;
       std::vector<grpc::Slice> enc;
+      std::vector<TraceIn> fresh;
       while (!pub->stopping_.load()) {
         if (!pub->stall_file_.empty()) {
           struct stat st{};
@@ -229,21 +244,48 @@ class MdPublisher {
             continue;
           }
         }
-        entries.clear();
-        const MdLog::Read r = log.read(cur, entries, std::chrono::milliseconds(50));
-        if (r == MdLog::Read::Overrun) {
-          // Restored state, or this sender fell out of the window: resume at the
-          // oldest entry left; streams before it (or of an older epoch) are Behind.
-          cur = log.oldest_cursor();
-          std::lock_guard<std::mutex> g(ring_mu);
-          ring.restart(cur.next, cur.epoch);
-        } else if (r == MdLog::Read::Ok) {
-          t_wake = Clock::now();
+        bool woke = false;
+        fresh.clear();
+        if (reader) {
+          entries.clear();
+          const MdLog::Read r = log.read(cur, entries, std::chrono::milliseconds(50));
+          if (r == MdLog::Read::Overrun) {
+            // Restored state, or the reader fell out of the window: resume at the
+            // oldest entry left; streams before it (or of an older epoch) are Behind.
+            cur = log.oldest_cursor();
+            std::lock_guard<std::mutex> g(pub->ring_mu_);
+            pub->ring_.restart(cur.next, cur.epoch);
+            ++pub->gen_;
+          } else if (r == MdLog::Read::Ok) {
+            woke = true;
+            t_wake = Clock::now();
+            enc.clear();
+            for (const MdLog::Entry& e : entries) enc.emplace_back(pub->encode_(e));
+            std::lock_guard<std::mutex> g(pub->ring_mu_);
+            for (size_t i = 0; i < entries.size(); ++i) pub->ring_.push(entries[i].symbol, enc[i]);
+            ++pub->gen_;
+            if (pub->tracing())
+              for (const MdLog::Entry& e : entries)
+                pub->trace_in_.push_back(
+                    TraceIn{e.updates->empty() ? 0 : e.updates->front().seq, e.t_ns});
+          }
+          if (r != MdLog::Read::Timeout && pub->others_have_streams()) pub->gen_cv_.notify_all();
+        } else {
+          std::unique_lock<std::mutex> lk(pub->ring_mu_);
+          pub->gen_cv_.wait_for(lk, std::chrono::milliseconds(50),
+                                [&] { return pub->gen_ != seen_gen || pub->stopping_.load(); });
+          if (pub->gen_ != seen_gen) {
+            seen_gen = pub->gen_;
+            woke = true;
+            t_wake = Clock::now();
+          }
+        }
+        if (woke && pub->tracing()) {
           close_trace();
-          enc.clear();
-          for (const MdLog::Entry& e : entries) enc.emplace_back(pub->encode_(e));
-          std::lock_guard<std::mutex> g(ring_mu);
-          for (size_t i = 0; i < entries.size(); ++i) ring.push(entries[i].symbol, enc[i]);
+          std::lock_guard<std::mutex> g(pub->ring_mu_);
+          fresh.assign(pub->trace_in_.begin() + static_cast<std::ptrdiff_t>(seen_trace),
+                       pub->trace_in_.end());
+          seen_trace = pub->trace_in_.size();
         }
         reap();
         const auto now = Clock::now();
@@ -252,11 +294,11 @@ class MdPublisher {
           std::lock_guard<std::mutex> g(reg_mu);
           for (Stream* s : streams) started += s->pump(now);
         }
-        if (pub->tracing() && r == MdLog::Read::Ok) {
+        if (!fresh.empty()) {
           const int64_t t1 = ns(Clock::now());
-          for (const MdLog::Entry& e : entries)
-            trace.push_back(TraceRow{e.updates->empty() ? 0 : e.updates->front().seq, e.t_ns,
-                                     ns(t_wake), ns(now), t1, 0, started, entries.size()});
+          for (const TraceIn& e : fresh)
+            trace.push_back(
+                TraceRow{e.seq, e.t_append, ns(t_wake), ns(now), t1, 0, started, fresh.size()});
         }
       }
     }
@@ -291,8 +333,8 @@ class MdPublisher {
     Clock::time_point t_wake{};
 
     MdPublisher* const pub;
-    std::mutex ring_mu;
-    MdFanoutRing<grpc::Slice> ring;
+    const bool reader;             // sender 0: reads MdLog and fills the ring
+    std::atomic<size_t> count{0};  // streams registered (for the reader's wake decision)
     std::mutex reg_mu;
     std::vector<Stream*> streams;
     std::mutex dead_mu;
@@ -301,6 +343,19 @@ class MdPublisher {
   };
 
   bool tracing() const { return !trace_file_.empty(); }
+
+  bool others_have_streams() const {
+    for (size_t i = 1; i < senders_.size(); ++i)
+      if (senders_[i]->count.load(std::memory_order_relaxed) > 0) return true;
+    return false;
+  }
+
+  // An entry the reader put in the ring (tracing only): every sender's trace rows
+  // name the entries its pass carried.
+  struct TraceIn {
+    uint64_t seq;
+    int64_t t_append;
+  };
 
   // Writes every sender's trace rows as CSV (diagnostics only: the fan-out
   // timing study in bench/predictions/2026-12-10-md-fanout-encode-once.md).
@@ -332,6 +387,14 @@ class MdPublisher {
   std::atomic<bool> stalled_{false};
   std::atomic<bool> stopping_{false};
   std::atomic<size_t> next_sender_{0};
+  MdLog::Cursor reader_cur_;
+  // The shared ring: the reader pushes, every stream takes; gen_ counts the
+  // reader's pushes and restarts, and gen_cv_ wakes the other senders on a change.
+  std::mutex ring_mu_;
+  std::condition_variable gen_cv_;
+  MdFanoutRing<grpc::Slice> ring_;
+  uint64_t gen_ = 0;
+  std::vector<TraceIn> trace_in_;
   std::vector<std::unique_ptr<Sender>> senders_;
 };
 
