@@ -273,12 +273,19 @@ runners:
   3.4 → 1.4. RTT p99 at 50,000: 197 → 176 µs.
 - **Intel Xeon Platinum 8573C:** 30.9 → 28.5 µs at 50,000 and 47.0 → 36.7 µs at
   25,000. Switches per order 2.4 → 0.8. RTT p99 at 50,000: 639 → 500 µs.
-- **Every pair** at 50,000 was cheaper on the callback path, by 1.9 to 3.0 µs. 0
-  errors in 48 runs.
-- **Not measured on the EPYC 7763,** the model that misses the per-shard target.
-- Prediction (6 of 6 held) and outcome:
-  `bench/predictions/2026-12-10-callback-submit-stream.md`. Result:
-  `bench/results/cbstream-ab-gha-48645930698-20261210.json`.
+- **AMD EPYC 7763,** the model that misses the per-shard target, in a second A/B
+  predicted for it: 37.6 → 36.1 µs and 37.7 → 36.1 µs per order on its two
+  runners. That saving is under the 2 µs predicted. RTT p99 at 50,000 went
+  2,556 → 2,032 µs and 2,621 → 2,097 µs. **The target is still missed,** with
+  3.9 of 4 cores busy: this saving is too small there to close it.
+- **Every pair** at 50,000, on all 8 runners of both A/Bs (4 CPU models), was
+  cheaper on the callback path. There were 0 errors in 120 runs. Replicated
+  shards stay on the sync path and were not measured on the callback path.
+- Predictions (6 of 6 held; on the 7763, 3 of 4) and outcomes:
+  `bench/predictions/2026-12-10-callback-submit-stream.md`,
+  `bench/predictions/2026-12-10-callback-7763.md`. Results:
+  `bench/results/cbstream-ab-gha-48645930698-20261210.json`,
+  `bench/results/cbstream7763-ab-gha-48649472109-20261210.json`.
 
 ### Handoff: ring vs mutex (in process, no gRPC)
 

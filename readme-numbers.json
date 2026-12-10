@@ -639,6 +639,30 @@
    "scale": 1e-06
   },
   {
+   "context": "50,000 went 2,556 →",
+   "number": "2,556",
+   "file": "bench/results/cbstream7763-ab-gha-48649472109-20261210.json",
+   "path": "runners.1.summary.sleep-engine-50000-pinned.base.rtt_p99_median_us"
+  },
+  {
+   "context": "2,556 → 2,032 µs",
+   "number": "2,032",
+   "file": "bench/results/cbstream7763-ab-gha-48649472109-20261210.json",
+   "path": "runners.1.summary.sleep-engine-50000-pinned.change.rtt_p99_median_us"
+  },
+  {
+   "context": "2,621 → 2,097 µs",
+   "number": "2,621",
+   "file": "bench/results/cbstream7763-ab-gha-48649472109-20261210.json",
+   "path": "runners.3.summary.sleep-engine-50000-pinned.base.rtt_p99_median_us"
+  },
+  {
+   "context": "2,621 → 2,097 µs",
+   "number": "2,097",
+   "file": "bench/results/cbstream7763-ab-gha-48649472109-20261210.json",
+   "path": "runners.3.summary.sleep-engine-50000-pinned.change.rtt_p99_median_us"
+  },
+  {
    "context": "RTT p99 at 50,000: 197 →",
    "number": "197",
    "file": "bench/results/cbstream-ab-gha-48645930698-20261210.json",
@@ -7827,6 +7851,91 @@
  ],
  "literal": [
   {
+   "context": "There were 0 errors in 120 runs",
+   "number": "0",
+   "reason": "errors summed over both A/B result files"
+  },
+  {
+   "context": "Predictions (6 of 6 held;",
+   "number": "6",
+   "reason": "first A/B predictions held and made, scored in its outcome"
+  },
+  {
+   "context": "held; on the 7763, 3 of 4)",
+   "number": "7763,",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "**AMD EPYC 7763,**",
+   "number": "7763,",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "37.6 → 36.1 µs and",
+   "number": "37.6",
+   "reason": "server_cpu_per_order_us rounded to 1 decimal, bench/results/cbstream7763-ab-gha-48649472109-20261210.json: 37.61 (run 48649518781)"
+  },
+  {
+   "context": "37.6 → 36.1 µs and",
+   "number": "36.1",
+   "reason": "server_cpu_per_order_us rounded to 1 decimal, bench/results/cbstream7763-ab-gha-48649472109-20261210.json: 36.06 (run 48649518781)"
+  },
+  {
+   "context": "37.7 → 36.1 µs per order",
+   "number": "37.7",
+   "reason": "server_cpu_per_order_us rounded to 1 decimal, bench/results/cbstream7763-ab-gha-48649472109-20261210.json: 37.71 (run 48649612929)"
+  },
+  {
+   "context": "37.7 → 36.1 µs per order",
+   "number": "36.1",
+   "reason": "server_cpu_per_order_us rounded to 1 decimal, bench/results/cbstream7763-ab-gha-48649472109-20261210.json: 36.09 (run 48649612929)"
+  },
+  {
+   "context": "under the 2 µs predicted",
+   "number": "2",
+   "reason": "the prediction's threshold, bench/predictions/2026-12-10-callback-7763.md"
+  },
+  {
+   "context": "RTT p99 at 50,000 went",
+   "number": "50,000",
+   "reason": "an offered rate, configured"
+  },
+  {
+   "context": "with 3.9 of 4 cores",
+   "number": "3.9",
+   "reason": "busy_cores_median 3.85 to 3.90 on the 7763 runners in bench/results/cbstream7763-ab-gha-48649472109-20261210.json"
+  },
+  {
+   "context": "3.9 of 4 cores",
+   "number": "4",
+   "reason": "the runner's CPU count"
+  },
+  {
+   "context": "on all 8 runners of both A/Bs (4 CPU models)",
+   "number": "8",
+   "reason": "2 runners in cbstream-ab-gha-48645930698-20261210.json + 6 in bench/results/cbstream7763-ab-gha-48649472109-20261210.json"
+  },
+  {
+   "context": "on all 8 runners of both A/Bs (4 CPU models)",
+   "number": "4",
+   "reason": "Xeon 6975P-C, Xeon Platinum 8573C, EPYC 7763, EPYC 9V45"
+  },
+  {
+   "context": "0 errors in 120 runs",
+   "number": "120",
+   "reason": "48 runs in the first A/B + 72 in bench/results/cbstream7763-ab-gha-48649472109-20261210.json"
+  },
+  {
+   "context": "Predictions (6 of 6 held; on the 7763, 3 of 4)",
+   "number": "3",
+   "reason": "7763 predictions held, scored in its outcome"
+  },
+  {
+   "context": "Predictions (6 of 6 held; on the 7763, 3 of 4)",
+   "number": "4",
+   "reason": "7763 predictions made"
+  },
+  {
    "context": "Xeon 6975P-C:**",
    "number": "6975",
    "reason": "part of the CPU model name"
@@ -7935,36 +8044,6 @@
    "context": "**Every pair** at 50,000",
    "number": "50,000",
    "reason": "an offered rate, configured"
-  },
-  {
-   "context": "by 1.9 to 3.0 µs",
-   "number": "1.9",
-   "reason": "smallest per_pair cpu fall at 50,000 (1.92, the 8573C) in bench/results/cbstream-ab-gha-48645930698-20261210.json"
-  },
-  {
-   "context": "by 1.9 to 3.0 µs",
-   "number": "3.0",
-   "reason": "largest per_pair cpu fall at 50,000 (3.01, the 6975P-C) in bench/results/cbstream-ab-gha-48645930698-20261210.json"
-  },
-  {
-   "context": "0 errors in 48 runs",
-   "number": "0",
-   "reason": "errors summed over both runners and cells in bench/results/cbstream-ab-gha-48645930698-20261210.json"
-  },
-  {
-   "context": "0 errors in 48 runs",
-   "number": "48",
-   "reason": "2 runners x 2 cells x 12 runs in bench/results/cbstream-ab-gha-48645930698-20261210.json"
-  },
-  {
-   "context": "**Not measured on the EPYC 7763,**",
-   "number": "7763,",
-   "reason": "part of the CPU model name"
-  },
-  {
-   "context": "Prediction (6 of 6 held)",
-   "number": "6",
-   "reason": "predictions held and predictions made, scored in the outcome"
   },
   {
    "context": "All 30 runs had 0 errors",
