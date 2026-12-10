@@ -268,6 +268,17 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   --update`; never edit a block by hand. Any other number added to README prose
   (or to page text in site.py) needs an entry in `readme-numbers.json`: measured
   (JSON file + path, value checked) or literal (with a reason). CI fails otherwise.
+  Two more rules per README paragraph (each list item counts as one): numbers
+  from results on different CPU models (each file's `cpu`/`cpu_model`, found by
+  `readme_check.cpu_model`) need a `cross_machine` entry whose `label` text is in
+  the paragraph; a number from an md_fanout cell whose order sender kept under
+  95% of the offered rate needs the word "sender-saturated" there (its latency is
+  the sender's backlog). Result writers record `cpu_model`; mdfanout records
+  `achieved_rate` and `sender_saturated`, and a saturated row never meets the target.
+  "0 problems" does not mean every comparison was checked: files with no CPU model
+  (88 of them, older chaos/soak/compete-week results) and per-runner CPUs inside
+  lists (`idhist-ab-actions-20261205.json`) are not compared. A label covers any
+  paragraph it appears in and "not sender-saturated" passes; keep labels honest.
 - Never benchmark while anything else heavy runs (other sessions' builds, Docker,
   kind). Check `uptime` first; the scripts record the load average and flag
   results taken above 10 (the core count) as lower bounds.

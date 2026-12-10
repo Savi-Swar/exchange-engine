@@ -23,7 +23,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from exchange_sdk import wire
+from exchange_sdk import machine, wire
 from exchange_sdk.bots import BotRunner, MarketMaker, Momentum, NoiseTrader
 from exchange_sdk.leaderboard import compute, render_html, render_markdown
 from exchange_sdk.ports import free_port
@@ -168,6 +168,7 @@ def run(
     return {
         "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "platform": platform.platform(),
+        "cpu_model": machine.cpu_model(),  # runners differ; readme-check compares by it
         "load_avg_1m_before": load_before,
         "load_avg_1m_after": load_after,
         "shards": shards,

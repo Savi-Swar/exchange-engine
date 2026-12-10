@@ -37,6 +37,7 @@ from pathlib import Path
 import grpc
 
 from exchange_sdk import client as sdk_client
+from exchange_sdk import machine
 from exchange_sdk.client import BUY, SELL, ExchangeClient, channel
 from exchange_sdk.machine import machine_state
 from exchange_sdk.pb import exchange_pb2 as pb
@@ -790,6 +791,7 @@ def run(
     return {
         "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "platform": platform.platform(),
+        "cpu_model": machine.cpu_model(),  # runners differ; readme-check compares by it
         "load_avg_1m_before": load_before,
         "load_avg_1m_after": load_after,
         "machine_before": machine_before,

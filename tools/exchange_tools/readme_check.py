@@ -271,6 +271,103 @@ def check_numbers(text: str, manifest: dict, repo: Path) -> list[str]:
     return errs
 
 
+# -- machines and saturated cells ---------------------------------------------
+CPU_KEYS = ("cpu", "cpu_model", "cpu_brand", "chip")
+SATURATED_LABEL = "sender-saturated"
+
+
+def cpu_model(d, depth: int = 0) -> str | None:
+    """The CPU a result was measured on, from the first of `CPU_KEYS` holding a string
+    (top level first, then nested objects such as `machine` or `state`). None when the
+    file does not record one (older results); those are not compared."""
+    if not isinstance(d, dict) or depth > 3:
+        return None
+    for k in CPU_KEYS:
+        if isinstance(d.get(k), str):
+            return d[k].strip()
+    for v in d.values():
+        m = cpu_model(v, depth + 1)
+        if m:
+            return m
+    return None
+
+
+# The saturation rule is mdfanout's (achieved_rate, sender_saturated): one threshold.
+achieved_rate = mdfanout.achieved_rate
+sender_saturated = mdfanout.sender_saturated
+
+
+def saturated_cell(d: dict, path: str) -> bool:
+    """True when `path` points into a run, or a summary row, whose order sender fell
+    more than 5% short of the offered rate: its latencies are the sender's backlog."""
+    parts = path.split(".")
+    if len(parts) < 2 or not parts[1].isdigit() or not isinstance(d.get("runs"), list):
+        return False
+    if parts[0] == "runs":
+        r = d["runs"][int(parts[1])]
+        return isinstance(r, dict) and sender_saturated(r)
+    if parts[0] == "summary" and isinstance(d.get("summary"), list):
+        s = d["summary"][int(parts[1])]
+        key = ("variant", "subscribers", "offered_rate")
+        same = [r for r in d["runs"] if all(r.get(k) == s.get(k) for k in key)]
+        return any(sender_saturated(r) for r in same)
+    return False
+
+
+def paragraphs(text: str) -> list[str]:
+    """Blank-line separated blocks, with each list item a block of its own."""
+    blocks = re.split(r"\n\s*\n", BLOCK.sub(" ", text))
+    items = [i for b in blocks for i in re.split(r"\n(?=\s*[-*] )", b)]
+    return [prose(i) for i in items if i.strip()]
+
+
+def check_machines(text: str, manifest: dict, repo: Path) -> list[str]:
+    """Per README paragraph: numbers from results measured on different CPU models need
+    a visible label (a `cross_machine` entry whose label is in the paragraph), and a
+    number from a sender-saturated cell needs the word sender-saturated in the paragraph:
+    a different machine or a sender that could not keep the offered rate changes what
+    the number means. Within-run A/B arms share a machine and are not affected."""
+    errs = []
+    labels = manifest.get("cross_machine", [])
+    for e in labels:
+        if not e.get("reason"):
+            errs.append(f"cross_machine label {e.get('label')!r} needs a reason")
+    cache: dict[str, dict] = {}
+    used: set[str] = set()
+    for para in paragraphs(text):
+        models: dict[str, set[str]] = {}
+        saturated: list[str] = []
+        for e in manifest.get("measured", []):
+            ctx = re.sub(r"\s+", " ", e["context"])
+            if ctx not in para:
+                continue
+            if e["file"] not in cache:
+                cache[e["file"]] = json.loads((repo / e["file"]).read_text())
+            d = cache[e["file"]]
+            m = cpu_model(d)
+            if m:
+                models.setdefault(m, set()).add(e["file"])
+            if saturated_cell(d, e["path"]):
+                saturated.append(f"{e['number']!r} ({e['file']}:{e['path']})")
+        if len(models) > 1:
+            hit = [e["label"] for e in labels if e.get("label") and e["label"] in para]
+            used.update(hit)
+            if not hit:
+                errs.append(
+                    "paragraph compares results from different CPU models without a label "
+                    f"(cross_machine): {sorted(models)}: ...{para[:120]}..."
+                )
+        if saturated and SATURATED_LABEL not in para:
+            errs.append(
+                f"number(s) from a sender-saturated cell without the word {SATURATED_LABEL!r} "
+                f"in the paragraph: {', '.join(saturated)}: ...{para[:120]}..."
+            )
+    for e in labels:
+        if e.get("label") and e["label"] not in used:
+            errs.append(f"cross_machine label not needed or not in README (stale?): {e['label']!r}")
+    return errs
+
+
 def site_numbers(source: str) -> list[str]:
     """Numbers in the page text site.py writes: string literals that carry HTML, and
     the literal parts of f-strings. Docstrings, file globs and CSS are not page text."""
@@ -308,6 +405,7 @@ def run(readme: Path, results: Path, manifest_path: Path, site_py: Path) -> list
     return (
         check_blocks(text, results)
         + check_numbers(text, manifest, manifest_path.parent)
+        + check_machines(text, manifest, manifest_path.parent)
         + check_site(site_py.read_text(), manifest)
     )
 

@@ -45,6 +45,8 @@ import sys
 import time
 from pathlib import Path
 
+from exchange_sdk import machine
+
 REPLICAS = [f"shard0-{i}.shard0:50051" for i in range(3)]
 STOP_FILE = "/tmp/stop"
 CATCH_UP_BOUND_S = 90.0
@@ -617,6 +619,7 @@ def run_main(a: argparse.Namespace) -> int:
         "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "what": "kind zones cluster: zone loss of the Raft leader's zone, k8s/README.md step",
         "platform": platform.platform(),
+        "cpu_model": machine.cpu_model(),  # runners differ; readme-check compares by it
         "nodes_zones": zones,
         "placement": placement,
         "one_replica_per_zone": len(placed_zones) == 3 and len(set(placed_zones)) == 3,

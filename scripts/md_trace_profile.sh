@@ -61,6 +61,12 @@ COMMIT=$(git -C "$HERE/.." rev-parse HEAD 2>/dev/null || true)  # not GITHUB_SHA
 python3 - "$WORK" "$OUT" "$SECS" "$REPEAT" "$COMMIT" <<'EOF'
 import json, os, platform, subprocess, sys
 work, out, secs, repeat, commit = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+cpu = None
+with open("/proc/cpuinfo") as f:  # readme-check compares results by CPU model
+    for line in f:
+        if line.startswith("model name"):
+            cpu = line.split(":", 1)[1].strip()
+            break
 runs = []
 for name in sorted(os.listdir(work)):
     d = os.path.join(work, name)
@@ -69,7 +75,7 @@ for name in sorted(os.listdir(work)):
     runs.append({"config": name.rsplit("-", 1)[0], "repeat": int(name.rsplit("-", 1)[1]),
                  "stages_us": rep, "fanout": fan})
 json.dump({"_source": "scripts/md_trace_profile.sh", "seconds": secs, "repeat": repeat,
-           "offered_rate": 10, "nproc": os.cpu_count(), "commit": commit,
+           "offered_rate": 10, "nproc": os.cpu_count(), "commit": commit, "cpu_model": cpu,
            "kernel": platform.release(), "runs": runs}, open(out, "w"), indent=1)
 print("wrote", out, len(runs), "runs")
 EOF

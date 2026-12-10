@@ -4,6 +4,8 @@
  "commit": "a9784e8053fb576b1473b60521d43ed4eb0151b8",
  "_commit_note": "the profile script wrote GITHUB_SHA, which under offload is the offload repository's commit (67c6d2d2...), not exchange-engine's; replaced with the exchange-engine commit the offload ran (a9784e8, offload.json and the log's first line). scripts/md_trace_profile.sh now records the checkout's own HEAD.",
  "runner": "ubuntu-24.04, Intel Xeon 6975P-C, 4 vCPU",
+ "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+ "_cpu_model_note": "added 2026-12-10 from the offload log's lscpu line (Model name), not written by the run",
  "seconds": 20,
  "repeat": 2,
  "offered_rate": 10,
