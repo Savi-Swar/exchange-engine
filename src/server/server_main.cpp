@@ -492,6 +492,10 @@ class Service final
     r->set_messages(messages_);
     r->set_events(events_);
     r->set_last_seq(sink_.next_seq() - 1);
+    uint64_t resting = 0;
+    for (uint32_t sym = 0; sym < args_.symbols; ++sym)
+      resting += engine_.engine().book(static_cast<SymbolId>(sym)).open_orders();
+    r->set_resting_orders(resting);
     if (host_) {
       r->set_replica(args_.replica_id);
       switch (host_->role()) {

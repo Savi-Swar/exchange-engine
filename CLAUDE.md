@@ -19,6 +19,11 @@ cd tools && uv sync && uv run ruff check . && uv run ruff format . && uv run pyt
 # generate synthetic flow, replay it, benchmark it
 cd tools && uv run gen-flow ../bench/flow_1m.bin -n 1000000 -k 4 -s 1
 ./build/src/replay/replay bench/flow_1m.bin --latency --repeat 3
+# the server's per-message path in process: risk + engine + market-data builder (--md), with the
+# input replayed K times as fresh ids so the book grows (--loops); JSON reports resting_orders
+./build/src/replay/replay bench/flow_1m.bin --md --loops 5 --repeat 3 --json /tmp/r.json
+# shard memory per resting order: RSS slope over Info.resting_orders under loadgen --loops (Linux runners)
+cd tools && uv run python ../scripts/mem_per_order.py --build ../build --input ../bench/flow_600k_24sym.bin --symbols 24 --loops 5 --out /tmp/m.json
 cd tools && uv run bench --replay ../build/src/replay/replay --input ../bench/flow_1m.bin --repeat 10 --invocations 11 --update-readme ../README.md   # median of 11 processes; each run records its P-core share
 # ring vs mutex handoff to one matching thread, in process, no gRPC (Actions runners only: offload)
 ./build/src/tools/handoff_bench --input bench/flow_1m_8sym.bin --mode mutex|ring [--wait spin|yield] --producers 4 [--rate 100000] [--window 1] [--seconds 3] --json -
