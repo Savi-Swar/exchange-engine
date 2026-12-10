@@ -243,6 +243,22 @@ It ran 6 pairs per rate, half of them base first.
   `bench/predictions/2026-12-10-md-idle-reader.md`. Result:
   `bench/results/mdidle-ab-gha-48624853220-20261210.json`.
 
+**Per shard, by runner CPU model.** A predicted confirmation ran the same cell on
+six fresh runners: 50,000 orders/s offered to one shard with 8 symbols, the
+server pinned to one physical core, the sleeping stream client on the other
+two vCPUs, loopback, no market-data subscriber, 5 runs each. Median RTT p99 per
+runner:
+- **AMD EPYC 9V74:** 885 µs on its one runner, every run under 1 ms. **Met.**
+- **Intel Xeon 6975P-C:** 213 and 262 µs on its two runners. **Met.** That
+  model was not predicted.
+- **AMD EPYC 7763:** 2,490 to 4,063 µs on its three runners, with 3.9 of 4
+  cores busy. **Missed.**
+- All 30 runs had 0 errors, reproduced their logs and achieved 99.2% of
+  offered. The 3-shard cluster at 50,000 orders/s per shard is not shown yet.
+- Prediction (3 held, 1 missed, 1 not scored) and outcome:
+  `bench/predictions/2026-12-10-confirm-50k.md`. Result:
+  `bench/results/confirm50k-gha-48639001259-20261210.json`.
+
 ### Handoff: ring vs mutex (in process, no gRPC)
 
 The server hands each order to the engine under one mutex: a gRPC handler
