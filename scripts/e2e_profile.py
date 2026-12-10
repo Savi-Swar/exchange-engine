@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Where one shard's gRPC tail goes at 50,000 orders/s: CPU and run-queue wait
+per thread, for the server and loadgen, under each loadgen wait mode.
+
+Linux runners only (/proc/<pid>/task/*/schedstat; taskset for pinned cells).
+Each cell starts one exchange_server (--echo for echo cells) and one loadgen in
+stream mode, both fresh, and samples every thread of both processes over a
+window in the middle of the send: CPU time and time spent runnable but waiting
+for a CPU (schedstat), and context switches. /proc/stat gives the machine's busy
+cores over the same window. Cells run in a seeded random order, R repeats each.
+With --perf, one more run per listed cell records `perf record -g` on both
+processes over the window (its latencies are perturbed and not scored).
+
+    cd tools && uv run python ../scripts/e2e_profile.py --build ../build \\
+        --input ../bench/flow_600k_8sym.bin --symbols 8 --repeat 3 --out /tmp/prof.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import random
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+PORT = 50611
+# (wait, server, rate, pinned)
+CELLS = [
+    ("spin", "engine", 50000, False),
+    ("sleep", "engine", 50000, False),
+    ("spin", "echo", 50000, False),
+    ("sleep", "echo", 50000, False),
+    ("spin", "engine", 25000, False),
+    ("sleep", "engine", 25000, False),
+    ("spin", "engine", 50000, True),
+    ("sleep", "engine", 50000, True),
+]
+
+
+def cell_name(c: tuple) -> str:
+    w, s, r, p = c
+    return f"{w}-{s}-{r}" + ("-pinned" if p else "")
+
+
+def cpus_split() -> tuple[str, str]:
+    """Server on cpu 0 and its hyperthread siblings, loadgen on the rest."""
+    sib = Path("/sys/devices/system/cpu/cpu0/topology/thread_siblings_list").read_text().strip()
+    s: set[int] = set()
+    for part in sib.split(","):
+        a, _, b = part.partition("-")
+        s.update(range(int(a), int(b or a) + 1))
+    rest = [c for c in sorted(os.sched_getaffinity(0)) if c not in s]
+    return sib, ",".join(map(str, rest))
+
+
+def group_of(comm: str) -> str:
+    return re.sub(r"[-_]?\d+$", "", comm) or comm
+
+
+def threads(pid: int) -> dict[int, dict]:
+    out = {}
+    for t in Path(f"/proc/{pid}/task").iterdir():
+        try:
+            comm = (t / "comm").read_text().strip()
+            run_ns, wait_ns, slices = map(int, (t / "schedstat").read_text().split())
+            st = (t / "status").read_text()
+            vol = int(re.search(r"^voluntary_ctxt_switches:\s+(\d+)", st, re.M).group(1))
+            inv = int(re.search(r"^nonvoluntary_ctxt_switches:\s+(\d+)", st, re.M).group(1))
+        except (OSError, AttributeError, ValueError):
+            continue
+        out[int(t.name)] = {
+            "comm": comm,
+            "run": run_ns,
+            "wait": wait_ns,
+            "vol": vol,
+            "inv": inv,
+        }
+    return out
+
+
+def machine_busy() -> tuple[int, int]:
+    f = Path("/proc/stat").read_text().splitlines()[0].split()[1:]
+    v = list(map(int, f))
+    idle = v[3] + v[4]
+    return sum(v) - idle, sum(v)
+
+
+def delta(a: dict[int, dict], b: dict[int, dict], secs: float) -> dict:
+    groups: dict[str, dict] = {}
+    for tid, y in b.items():
+        x = a.get(tid, {"run": 0, "wait": 0, "vol": 0, "inv": 0})
+        g = groups.setdefault(
+            group_of(y["comm"]),
+            {"threads": 0, "cpu": 0.0, "runq_wait": 0.0, "vol": 0, "inv": 0},
+        )
+        g["threads"] += 1
+        g["cpu"] += (y["run"] - x["run"]) / 1e9 / secs
+        g["runq_wait"] += (y["wait"] - x["wait"]) / 1e9 / secs
+        g["vol"] += y["vol"] - x["vol"]
+        g["inv"] += y["inv"] - x["inv"]
+    tot = {
+        k: sum(g[k] for g in groups.values()) for k in ("threads", "cpu", "runq_wait", "vol", "inv")
+    }
+    for g in [*groups.values(), tot]:
+        g["cpu"] = round(g["cpu"], 4)
+        g["runq_wait"] = round(g["runq_wait"], 4)
+    return {"total": tot, "groups": dict(sorted(groups.items()))}
+
+
+def wait_port(port: int) -> None:
+    for _ in range(200):
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                return
+        time.sleep(0.05)
+    raise SystemExit("server did not listen")
+
+
+def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path) -> dict:
+    wait, server, rate, pinned = c
+    d = Path(tempfile.mkdtemp(dir=work))
+    (d / "log").mkdir()
+    pre_s, pre_l = [], []
+    if pinned:
+        s_cpus, l_cpus = cpus_split()
+        pre_s, pre_l = ["taskset", "-c", s_cpus], ["taskset", "-c", l_cpus]
+    scmd = [
+        *pre_s,
+        str(a.build / "src/server/exchange_server"),
+        "--port",
+        str(PORT),
+        "--shard",
+        "0",
+        "--shards",
+        "1",
+        "--symbols",
+        str(a.symbols),
+        "--log-dir",
+        str(d / "log"),
+    ]
+    if server == "echo":
+        scmd.append("--echo")
+    srv = subprocess.Popen(scmd, stderr=subprocess.DEVNULL)
+    try:
+        wait_port(PORT)
+        lcmd = [
+            *pre_l,
+            str(a.build / "src/server/loadgen"),
+            "--targets",
+            f"127.0.0.1:{PORT}",
+            "--input",
+            str(a.input),
+            "--rate",
+            str(rate),
+            "--mode",
+            "stream",
+            "--warmup",
+            str(a.warmup),
+            "--wait",
+            wait,
+            "--json",
+            str(d / "lg.json"),
+        ]
+        lg = subprocess.Popen(lcmd, stderr=subprocess.PIPE, text=True)
+        err: list[str] = []
+        reader = threading.Thread(target=lambda: err.append(lg.stderr.read()))
+        reader.start()
+        time.sleep(a.window_start)
+        sa, la, ma = threads(srv.pid), threads(lg.pid), machine_busy()
+        t0 = time.monotonic()
+        pr = None
+        if perf:
+            pr = subprocess.Popen(
+                [
+                    "sudo",
+                    "perf",
+                    "record",
+                    "-q",
+                    "-g",
+                    "-F",
+                    "999",
+                    "-p",
+                    f"{srv.pid},{lg.pid}",
+                    "-o",
+                    str(d / "perf.data"),
+                    "--",
+                    "sleep",
+                    str(a.window),
+                ],
+                stderr=subprocess.DEVNULL,
+            )
+            pr.wait()
+        else:
+            time.sleep(a.window)
+        sb, lb, mb = threads(srv.pid), threads(lg.pid), machine_busy()
+        secs = time.monotonic() - t0
+        rc = lg.wait()
+        reader.join()
+        if rc not in (0, 1):
+            raise SystemExit(f"loadgen failed: {''.join(err)}")
+        lj = json.loads((d / "lg.json").read_text())
+    finally:
+        srv.terminate()
+        srv.wait()
+    ncpu = os.cpu_count() or 1
+    row = {
+        "cell": cell_name(c),
+        "wait": wait,
+        "server": server,
+        "rate": rate,
+        "pinned": pinned,
+        "perf": perf,
+        "window_s": round(secs, 3),
+        "machine_busy_cores": round((mb[0] - ma[0]) / max(1, mb[1] - ma[1]) * ncpu, 3),
+        "server_threads": delta(sa, sb, secs),
+        "loadgen_threads": delta(la, lb, secs),
+        "loadgen": lj,
+    }
+    if server == "engine" and not perf:
+        r = subprocess.run(
+            [
+                str(a.build / "src/replay/replay"),
+                str(d / "log/input.bin"),
+                "--out",
+                str(d / "replay.bin"),
+            ],
+            capture_output=True,
+        )
+        row["log_reproduced"] = (
+            r.returncode == 0
+            and (d / "replay.bin").read_bytes() == (d / "log/events.bin").read_bytes()
+        )
+    if perf:
+        rep = {}
+        for k, sort in (("by_comm_dso", "comm,dso"), ("by_comm_sym", "comm,sym")):
+            p = subprocess.run(
+                [
+                    "sudo",
+                    "perf",
+                    "report",
+                    "-i",
+                    str(d / "perf.data"),
+                    "--stdio",
+                    "--no-children",
+                    "--sort",
+                    sort,
+                    "--percent-limit",
+                    "0.5",
+                    "-g",
+                    "none",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            rep[k] = [ln for ln in p.stdout.splitlines() if ln.strip() and not ln.startswith("#")]
+        row["perf_report"] = rep
+    t = row["loadgen"]
+    lt, st = row["loadgen_threads"]["total"], row["server_threads"]["total"]
+    print(
+        f"{row['cell']}{' (perf)' if perf else ''}: achieved {t['achieved_rate']:,.0f} rtt p99 "
+        f"{t['rtt']['p99_ns'] / 1e3:.0f} us resp p99 {t['response_time']['p99_ns'] / 1e3:.0f} us; "
+        f"busy {row['machine_busy_cores']} cores; loadgen cpu "
+        f"{lt['cpu']:.2f} runq {lt['runq_wait']:.2f}; "
+        f"server cpu {st['cpu']:.2f} runq {st['runq_wait']:.2f}",
+        flush=True,
+    )
+    return row
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--build", type=Path, required=True)
+    ap.add_argument("--input", type=Path, required=True)
+    ap.add_argument("--symbols", type=int, required=True)
+    ap.add_argument("--repeat", type=int, default=3)
+    ap.add_argument("--warmup", type=int, default=30000)
+    ap.add_argument("--window-start", type=float, default=3.0)
+    ap.add_argument("--window", type=float, default=6.0)
+    ap.add_argument("--perf", default="spin-engine-50000,sleep-engine-50000")
+    ap.add_argument("--seed", type=int, default=20261211)
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args()
+    a.build, a.input = a.build.resolve(), a.input.resolve()
+    order = [cell_name(c) for c in CELLS for _ in range(a.repeat)]
+    random.Random(a.seed).shuffle(order)
+    by = {cell_name(c): c for c in CELLS}
+    rows = []
+    with tempfile.TemporaryDirectory() as w:
+        for n in order:
+            rows.append(run(a, by[n], False, Path(w)))
+            a.out.write_text(json.dumps({"partial": True, "rows": rows}, indent=1))
+        for n in [x for x in a.perf.split(",") if x]:
+            rows.append(run(a, by[n], True, Path(w)))
+    cpu = next(
+        (
+            ln.split(":", 1)[1].strip()
+            for ln in Path("/proc/cpuinfo").read_text().splitlines()
+            if ln.startswith("model name")
+        ),
+        None,
+    )
+    out = {
+        "_source": "scripts/e2e_profile.py",
+        "seed": a.seed,
+        "order": order,
+        "repeat": a.repeat,
+        "symbols": a.symbols,
+        "window_start_s": a.window_start,
+        "window_s": a.window,
+        "cpu_model": cpu,
+        "cores": os.cpu_count(),
+        "cpus_split": cpus_split(),
+        "rows": rows,
+    }
+    a.out.write_text(json.dumps(out, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

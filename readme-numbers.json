@@ -639,6 +639,47 @@
    "scale": 1e-06
   },
   {
+   "context": "RTT p99 from 31.5 ms to",
+   "number": "31.5",
+   "file": "bench/results/e2eprof-gha-48615520425-20261210.json",
+   "path": "rows.3.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "from 31.5 ms to 6.55 ms",
+   "number": "6.55",
+   "file": "bench/results/e2eprof-gha-48615520425-20261210.json",
+   "path": "rows.21.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "asleep between sends, 3.95 of the",
+   "number": "3.95",
+   "file": "bench/results/e2eprof-gha-48615520425-20261210.json",
+   "path": "rows.21.machine_busy_cores"
+  },
+  {
+   "context": "about 37 µs of server CPU",
+   "number": "37",
+   "file": "bench/results/e2eprof-gha-48615520425-20261210.json",
+   "path": "rows.21.server_threads.total.cpu",
+   "scale": 20.157
+  },
+  {
+   "context": "about 42 µs of\n  client CPU",
+   "number": "42",
+   "file": "bench/results/e2eprof-gha-48615520425-20261210.json",
+   "path": "rows.21.loadgen_threads.total.cpu",
+   "scale": 20.157
+  },
+  {
+   "context": "misses, at 1.64 ms",
+   "number": "1.64",
+   "file": "bench/results/e2eprof-gha-48615520425-20261210.json",
+   "path": "rows.17.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
    "context": "stream RTT p99 590 µs",
    "number": "590",
    "file": "bench/results/e2eladder-gha-48606489503-20261210.json",
@@ -7724,6 +7765,66 @@
   }
  ],
  "literal": [
+  {
+   "context": "runner type ( , 4 vCPU, the same",
+   "number": "4",
+   "reason": "the runner's CPU count, recorded as cores in the result"
+  },
+  {
+   "context": "client, 3 repeats per cell",
+   "number": "3",
+   "reason": "--repeat 3, configured"
+  },
+  {
+   "context": "send, and at 50,000\n  orders/s its 8",
+   "number": "50,000",
+   "reason": "the offered rate of those cells, configured"
+  },
+  {
+   "context": "**Where the 50,000 orders/s tail goes.**",
+   "number": "50,000",
+   "reason": "the offered rate of those cells, configured"
+  },
+  {
+   "context": "orders/s its 8 sender threads",
+   "number": "8",
+   "reason": "one sender thread per symbol, 8 symbols (gen-flow -k 8)"
+  },
+  {
+   "context": "still over the\n  1 ms target",
+   "number": "1",
+   "reason": "the quarter-1 target, a plan"
+  },
+  {
+   "context": "3.95 of the 4 cores",
+   "number": "4",
+   "reason": "the runner's CPU count"
+  },
+  {
+   "context": "same 4-vCPU runner",
+   "number": "4",
+   "reason": "the runner's CPU count"
+  },
+  {
+   "context": "even 25,000 orders/s misses",
+   "number": "25,000",
+   "reason": "the offered rate of that cell, configured"
+  },
+  {
+   "context": "Prediction (4 of 7 held, 1 in part)",
+   "number": "4",
+   "reason": "count of predictions held, scored in the prediction file's outcome"
+  },
+  {
+   "context": "Prediction (4 of 7 held, 1 in part)",
+   "number": "7",
+   "reason": "number of predictions in the prediction file"
+  },
+  {
+   "context": "Prediction (4 of 7 held, 1 in part)",
+   "number": "1",
+   "reason": "count of predictions held in part, scored in the outcome"
+  },
   {
    "context": "one shard with 8 symbols",
    "number": "8",

@@ -3,7 +3,14 @@
 //
 //   loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N]
 //           [--mode unary|stream] [--warmup W] [--json out.json]
-//           [--loops K] [--progress-s S]
+//           [--loops K] [--progress-s S] [--wait spin|sleep]
+//
+// --wait: how a sender waits for its next intended send time. spin (default)
+// sleeps until 100 us before it and spins the rest; below about 150 us between
+// sends a thread spins all the time. sleep only sleeps, so a thread uses no CPU
+// while it waits, at the cost of the kernel's wake-up delay (it shows in
+// response time and max_behind_schedule_ns, not in rtt). Threads are named
+// lg-send-<i> and lg-read-<i> (stream mode) for profilers.
 //
 // --loops K (unary mode, for soaks) sends the input K times; pass p adds
 // p x (largest order id in the file + 1) to every order id, so each pass is a
@@ -20,6 +27,7 @@
 //                   that offered rate actually experiences; immune to
 //                   coordinated omission)
 #include <grpcpp/grpcpp.h>
+#include <pthread.h>
 
 #include <algorithm>
 #include <atomic>
@@ -53,14 +61,27 @@ struct Args {
   size_t warmup = 0;
   uint64_t loops = 1;
   double progress_s = 0;
+  std::string wait = "spin";
 };
 
 std::atomic<uint64_t> g_sent{0}, g_errors{0}, g_rejects{0}, g_accepted{0};
+bool g_wait_sleep = false;  // --wait sleep
+
+void name_thread(const char* kind, int id) {
+  char name[16];
+  std::snprintf(name, sizeof name, "lg-%s-%d", kind, id);
+#if defined(__APPLE__)
+  pthread_setname_np(name);
+#elif defined(__linux__)
+  pthread_setname_np(pthread_self(), name);
+#endif
+}
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
-               "[--mode unary|stream] [--warmup W] [--json out.json] [--loops K] [--progress-s S]\n");
+               "[--mode unary|stream] [--warmup W] [--json out.json] [--loops K] [--progress-s S] "
+               "[--wait spin|sleep]\n");
   std::exit(2);
 }
 
@@ -97,11 +118,14 @@ Args parse(int argc, char** argv) {
       a.loops = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--progress-s")
       a.progress_s = std::atof(next().c_str());
+    else if (s == "--wait")
+      a.wait = next();
     else
       usage();
   }
   if (a.targets.empty() || a.input.empty()) usage();
   if (a.mode != "unary" && a.mode != "stream") usage();
+  if (a.wait != "spin" && a.wait != "sleep") usage();
   if (a.loops == 0 || (a.loops > 1 && a.mode != "unary")) usage();
   return a;
 }
@@ -176,6 +200,10 @@ void count_global(const xv1::OrderResponse& resp) {
 }
 
 void wait_until(Clock::time_point t) {
+  if (g_wait_sleep) {
+    std::this_thread::sleep_until(t);
+    return;
+  }
   auto now = Clock::now();
   if (t - now > std::chrono::microseconds(150))
     std::this_thread::sleep_until(t - std::chrono::microseconds(100));
@@ -194,6 +222,7 @@ std::shared_ptr<grpc::Channel> make_channel(const std::string& target, int id) {
 void run_unary(const std::vector<const Message*>& msgs, const std::string& target, int id,
                double rate, size_t warmup, Clock::time_point start, uint64_t loops, OrderId id_span,
                Stats& out) {
+  name_thread("send", id);
   auto stub = xv1::Exchange::NewStub(make_channel(target, id));
   xv1::OrderRequest req;
   xv1::OrderResponse resp;
@@ -235,6 +264,7 @@ void run_unary(const std::vector<const Message*>& msgs, const std::string& targe
 
 void run_stream(const std::vector<const Message*>& msgs, const std::string& target, int id,
                 double rate, size_t warmup, Clock::time_point start, Stats& out) {
+  name_thread("send", id);
   auto stub = xv1::Exchange::NewStub(make_channel(target, id));
   grpc::ClientContext ctx;
   ctx.set_wait_for_ready(true);
@@ -243,6 +273,7 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
   // Responses come back in request order; the reader indexes into these.
   std::vector<Clock::time_point> intended(msgs.size()), sent_at(msgs.size());
   std::thread reader([&] {
+    name_thread("read", id);
     xv1::OrderResponse resp;
     size_t i = 0;
     while (stream->Read(&resp)) {
@@ -296,6 +327,7 @@ std::string pct(const LatencyHistogram& h, const char* name) {
 
 int main(int argc, char** argv) {
   Args a = parse(argc, argv);
+  g_wait_sleep = a.wait == "sleep";
   std::vector<Message> msgs = read_input(a.input, a.count);
   // Group by symbol, preserving order within each symbol.
   std::map<SymbolId, std::vector<const Message*>> by_symbol;
@@ -353,6 +385,7 @@ int main(int argc, char** argv) {
 
   std::string json = "{\n";
   json += "  \"mode\": \"" + a.mode + "\",\n";
+  json += "  \"wait\": \"" + a.wait + "\",\n";
   json += "  \"targets\": " + std::to_string(a.targets.size()) + ",\n";
   json += "  \"workers\": " + std::to_string(workers) + ",\n";
   json += "  \"messages\": " + std::to_string(total.sent) + ",\n";

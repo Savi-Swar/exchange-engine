@@ -207,6 +207,24 @@ machine over loopback.
 - Prediction and outcome: `bench/predictions/2026-12-10-e2e-per-shard.md`.
   Result: `bench/results/e2eladder-gha-48606489503-20261210.json`.
 
+**Where the 50,000 orders/s tail goes.** A profile on another runner type
+(`AMD EPYC 7763 64-Core Processor`, 4 vCPU, the same single shard and stream
+client, 3 repeats per cell) records each thread's CPU and its wait for a CPU,
+in the server and the load generator. It found two causes.
+- **The load generator's own wait.** It spun before each send, and at 50,000
+  orders/s its 8 sender threads never slept. Waiting by sleeping instead
+  (`loadgen --wait sleep`) cut RTT p99 from 31.5 ms to 6.55 ms, still over the
+  1 ms target.
+- **CPU.** Even with the client asleep between sends, 3.95 of the 4 cores were
+  busy. The sync gRPC path costs about 37 µs of server CPU and about 42 µs of
+  client CPU per order. In one perf run, the server's handler threads spent
+  most of that in the kernel, waking threads and switching between them.
+- Until that cost comes down, the target cannot be shown with the client on the
+  same 4-vCPU runner. Here even 25,000 orders/s misses, at 1.64 ms.
+- Prediction (4 of 7 held, 1 in part) and outcome:
+  `bench/predictions/2026-12-10-e2e-profile-wait.md`. Result:
+  `bench/results/e2eprof-gha-48615520425-20261210.json`.
+
 ### Handoff: ring vs mutex (in process, no gRPC)
 
 The server hands each order to the engine under one mutex: a gRPC handler
