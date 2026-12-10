@@ -256,7 +256,18 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   streams, one write in flight per stream; the first subscription goes to
   sender 0. StartWrite/Finish run with the stream's lock released, and a stream
   is deleted only by its sender's thread after OnDone. A new method on that service
-  stays sync unless it needs the same treatment.
+  stays sync unless it needs the same treatment. `SubmitStream` is a callback
+  method on an unreplicated shard (`--submit-stream sync` brings the sync handler
+  back, e.g. as an A/B base); the server registers it at startup
+  (`MarkMethodCallback(1, ...)`: method 1 is its position in `proto/exchange.proto`,
+  so reordering that service's methods breaks it; the unary, Info and md tests and,
+  on Linux, `test_submit_stream.py`'s thread test catch that). A replicated shard
+  stays sync and refuses `--submit-stream callback`, because a replicated Submit
+  blocks until commit. The startup line ends `SubmitStream sync|callback`
+  (`test_the_stream_mode_each_shard_runs`). On the callback path `handle()` runs on
+  gRPC's callback threads (2 `nexting_thread`s on Linux gRPC 1.51), shared with the
+  SubscribeMarketData callbacks, and blocks one on `mu_`; measured with 8 order
+  streams and no subscriber only.
   `EXCHANGE_TEST_MD_STALL_FILE` names a file whose presence holds every sender
   (no reads, no writes, no heartbeats; test only; `tools/tests/test_md_stream.py`).
   `EXCHANGE_MD_TRACE_FILE` makes the server write per-entry fan-out timings at
