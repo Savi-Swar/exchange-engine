@@ -136,7 +136,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 2.18896,
     "load_avg_1m_after": 1.56689
-   }
+   },
+   "issue_over_last": 0.7184
   },
   {
    "config": "cb10",
@@ -262,7 +263,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 1.09912,
     "load_avg_1m_after": 0.786133
-   }
+   },
+   "issue_over_last": 0.6749
   },
   {
    "config": "cb10",
@@ -388,7 +390,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 0.786133,
     "load_avg_1m_after": 0.562012
-   }
+   },
+   "issue_over_last": 0.6684
   },
   {
    "config": "cb100",
@@ -514,7 +517,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 1.12158,
     "load_avg_1m_after": 1.02539
-   }
+   },
+   "issue_over_last": 0.7506
   },
   {
    "config": "cb100",
@@ -640,7 +644,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 1.12842,
     "load_avg_1m_after": 1.53564
-   }
+   },
+   "issue_over_last": 0.7578
   },
   {
    "config": "cb100",
@@ -766,7 +771,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 0.426758,
     "load_avg_1m_after": 0.304688
-   }
+   },
+   "issue_over_last": 0.7322
   },
   {
    "config": "cq10",
@@ -892,7 +898,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 1.56689,
     "load_avg_1m_after": 1.12158
-   }
+   },
+   "issue_over_last": 0.486
   },
   {
    "config": "cq10",
@@ -1018,7 +1025,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 1.53564,
     "load_avg_1m_after": 1.09912
-   }
+   },
+   "issue_over_last": 0.3532
   },
   {
    "config": "cq10",
@@ -1144,7 +1152,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 0.597168,
     "load_avg_1m_after": 0.426758
-   }
+   },
+   "issue_over_last": 0.4061
   },
   {
    "config": "cq100",
@@ -1270,7 +1279,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 1.02539,
     "load_avg_1m_after": 1.57666
-   }
+   },
+   "issue_over_last": 0.4894
   },
   {
    "config": "cq100",
@@ -1396,7 +1406,8 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 1.57666,
     "load_avg_1m_after": 1.12842
-   }
+   },
+   "issue_over_last": 0.6084
   },
   {
    "config": "cq100",
@@ -1522,9 +1533,11 @@
     "unmatched_updates": 0,
     "load_avg_1m_before": 0.304688,
     "load_avg_1m_after": 0.69873
-   }
+   },
+   "issue_over_last": 0.5609
   }
  ],
  "offload_run": 48548253102,
- "_note": "CONFIGS=clientrate: cb = --client callback, cq = --client cq --cq-threads 1; 1,000 subscribers, 10 channels, 4 symbols, 20 s; prediction bench/predictions/2026-12-10-md-trace-cq100.md (committed at 84425a2 before the run)"
+ "_note": "CONFIGS=clientrate: cb = --client callback, cq = --client cq --cq-threads 1; 1,000 subscribers, 10 channels, 4 symbols, 20 s; prediction bench/predictions/2026-12-10-md-trace-cq100.md (committed at 84425a2 before the run)",
+ "_derived_note": "runs[].issue_over_last is derived after the run: stages_us.issue.p50 / stages_us.last.p50, rounded to 4 places; everything else is as the run wrote it"
 }
