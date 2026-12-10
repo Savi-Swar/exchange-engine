@@ -102,3 +102,98 @@ sleep-engine-50,000. Those are not scored.
   sleep-engine-50,000 places the rest: the sync gRPC stream path in the server
   (one blocking Read and Write per message per stream) or the client.
 - **If 2 fails:** the spin is not the cause, and perf decides the next look.
+
+## Outcome
+
+**Provenance.**
+
+- This file, loadgen's `--wait` and the profile script were committed in
+  `e0bc918` and pushed to `claude/e2e-profile-precheck` at 18:22:49Z.
+- Offload run `48615520425` was created at 18:22:58Z on that commit. No output
+  was read before it ended.
+
+**Run.**
+
+- Machine: AMD EPYC 7763, 4 vCPU, uptime 3 min, load 1.52 before the first run.
+  That is not the runner type of PR 95 (Xeon Platinum 8573C), so no number here
+  is compared with PR 95's.
+- Pinned split: server on cpus 0-1 (one core's two hyperthreads), loadgen on 2-3.
+- Input: sha256 `31e15940…`, the same as PR 95's.
+- Result: `bench/results/e2eprof-gha-48615520425-20261210.json`.
+
+RTT p99, median of 3 (runs); CPU and run-queue wait in CPUs over the window:
+
+| cell | RTT p99 | runs | machine busy | loadgen CPU | lg-send CPU | server CPU |
+|---|---|---|---|---|---|---|
+| spin-engine-50,000 | 31.5 ms | 29.4, 31.5, 33.6 | 3.99 | 2.63 | 2.12 to 2.18 | 1.34 |
+| sleep-engine-50,000 | 6.55 ms | 5.51, 6.55, 7.60 | 3.95 | 2.06 | 1.22 to 1.23 | 1.84 |
+| spin-echo-50,000 | 19.9 ms | 19.9, 19.9, 21.0 | 3.99 | 3.02 | | 0.94 |
+| sleep-echo-50,000 | 2.36 ms | 2.23, 2.36, 3.41 | 3.84 | 2.33 | | 1.44 |
+| spin-engine-25,000 | 1.64 ms | 1.64, 1.64, 1.84 | 3.69 | 2.09 | | 1.52 |
+| sleep-engine-25,000 | 1.31 ms | 1.31, 1.31, 1.38 | 3.61 | 1.89 | | 1.62 |
+| spin-engine-50,000-pinned | 15.7 ms | 15.7, 15.7, 16.3 | 3.96 | 2.00 | | 1.92 |
+| sleep-engine-50,000-pinned | 4.19 ms | 3.93, 4.19, 8.91 | 3.97 | 1.98 | | 1.96 |
+
+- Every run achieved 99.2% of offered.
+- 0 errors in 24 runs, and the shard log reproduced in all 18 engine runs.
+
+1. **Held.** spin-engine-50,000:
+   - `lg-send` used 2.12 to 2.18 CPUs;
+   - the machine was 3.99 of 4 cores busy;
+   - the server's run-queue wait was 3.5 to 3.7 times its CPU time.
+2. **Missed in part.**
+   - The latency held: every sleep repeat (5.5 to 7.6 ms) is below every spin
+     repeat (29.4 to 33.6 ms), all 9 pairs. The median is 0.21 of spin's.
+   - The CPU did not: the sleeping senders still used 1.22 to 1.23 CPUs against
+     the predicted 0.6 or less. The send itself is expensive: gRPC's sync
+     `Write`, mostly in the kernel (perf below).
+3. **Missed.** sleep-engine-50,000 p99 is 6.55 ms, not under 1 ms.
+4. **Missed.** sleep-echo-50,000 is 2.36 ms, 0.36 of the engine's. Once the
+   client stops spinning, the engine path costs more than gRPC alone does.
+   - At sleep 50,000 the server used 1.84 CPUs with the engine and 1.44 with
+     echo: about 37 µs and 29 µs of server CPU per order.
+   - The machine was saturated in both, so 0.4 of a CPU more becomes run-queue
+     wait for everyone.
+   - Part of it is the market-data senders. With no subscriber at all, `md-send`
+     threads woke about 14,000 times a second (85,000 to 92,000 voluntary
+     switches per 6 s window in the sleep engine cells; 240 under echo).
+5. **Held.** At 25,000, sleep's 1.31 ms is below spin's 1.64 ms.
+6. **Held.**
+   - spin-engine-50,000-pinned's 15.7 ms is at least twice sleep-engine-50,000's
+     6.55 ms.
+   - sleep-engine-50,000-pinned is 0.64 of it, inside 0.5 to 2.
+7. **Held.** 0 errors; 18 of 18 logs reproduced.
+
+4 held, 1 in part, 2 missed.
+
+**perf** (one run each, not scored; perf slowed them, p99 22 to 55 ms).
+
+- The server's handler threads (`grpcpp_sync_ser`) spend most of their samples in
+  the kernel: 22.7% of all samples at sleep 50,000, against 7.6% in libgrpc and
+  3.2% in `exchange_server` itself. The top kernel symbols are
+  `_raw_spin_unlock_irqrestore` and `finish_task_switch`: thread wake-ups and
+  context switches.
+- Under spin, each `lg-send` thread's largest symbol is in the vDSO: the clock
+  read of the spin loop.
+- The spin perf run's CPU window is not usable: perf took longer to finish than
+  loadgen did, so the second sample found loadgen gone (its CPU reads 0).
+
+**Not predicted.** This runner is slower than PR 95's. Spin at 25,000 misses the
+1 ms target here (1.64 ms), where it met it there (590 µs). The per-shard result
+depends on the runner type as well as the code.
+
+**Decision.**
+
+- The spin wait was a large part of the 50,000 tail on this runner: sleeping cut
+  p99 to a fifth (31.5 to 6.55 ms).
+- It is not the whole story. With the client sleeping, the 4 vCPUs are still
+  saturated (3.95 of 4 busy). At 50,000 orders/s the sync gRPC path costs about
+  37 µs of server CPU and 41 µs of client CPU per order, about 3.9 CPUs together.
+- The target cannot be shown with the client on the same 4-vCPU runner until
+  that cost comes down.
+- What comes next is the server's CPU per order, measured as CPU, not latency:
+  - `SubmitStream` on the callback API instead of one sync thread per stream,
+    the change that cut the fan-out's per-delivery CPU;
+  - no `md-send` wake-ups when nothing subscribes.
+- loadgen's default stays `spin` (the default is unchanged in this commit).
+  `e2e` gets `--wait` next, so latency runs at these rates can use `sleep`.
