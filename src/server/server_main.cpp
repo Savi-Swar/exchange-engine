@@ -882,12 +882,7 @@ int serve(const Args& a) {
   }
   listener.stop();
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
-  if (listener.dropped() || listener.accept_errors())
-    std::fprintf(stderr,
-                 "listener: %llu accepted, %llu dropped (no peer address), %llu accept errors\n",
-                 static_cast<unsigned long long>(listener.accepted()),
-                 static_cast<unsigned long long>(listener.dropped()),
-                 static_cast<unsigned long long>(listener.accept_errors()));
+  listener.report("exchange_server");
   if (host) {
     host->stop();
     std::fprintf(stderr,

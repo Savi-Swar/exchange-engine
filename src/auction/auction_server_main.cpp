@@ -485,6 +485,7 @@ int main(int argc, char** argv) {
   while (!g_stop.load()) std::this_thread::sleep_for(std::chrono::milliseconds(50));
   listener.stop();
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
+  listener.report("auction_server");
   service.summary();
   return 0;
 }

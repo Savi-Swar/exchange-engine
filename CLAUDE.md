@@ -329,8 +329,12 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   `fill_mismatches` must be empty; CI asserts it.
 - Every gRPC server here (exchange_server, auction_server, bidder_sim) accepts its
   own connections: `exchange::net::OwnListener` (`src/server/own_listener.h`) binds,
-  accepts, drops sockets without a usable TCP peer address, and hands the rest to
-  gRPC through `AddExternalConnectionAcceptor`. Never go back to `AddListeningPort`:
+  accepts and hands each socket to gRPC through `AddExternalConnectionAcceptor`,
+  whose per-connection handling closes a socket it cannot use and leaves the
+  listener running (that is what keeps the server accepting; OwnListener's own
+  drop of sockets without a peer address is only a pre-check). Order matters:
+  `start()` after `BuildAndStart()`, `stop()` before `Shutdown()` (gRPC leaks a
+  socket handed over outside that window). Never go back to `AddListeningPort`:
   gRPC's EventEngine listener (1.85.4, macOS) stops accepting for good after one
   connection reset before accept (`tools/tests/test_listener.py`; a Raft follower
   stopped 120 s never rejoined, `scripts/pause_rejoin.py`). Linux gRPC 1.51 (CI, the

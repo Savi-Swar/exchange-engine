@@ -9,14 +9,24 @@ back that way, so one such client left a server that never accepted again: its
 existing connections kept working, every new channel failed. Found as a Raft
 follower that never caught up after a 120 s SIGSTOP (the leader's reconnect
 attempts piled up and died in its queue; scripts/pause_rejoin.py).
+
+The servers accept their own connections (src/server/own_listener.h). Two paths
+can take a reset socket out: OwnListener's pre-check (counted, "dropped" in the
+listener line at exit) or gRPC's external-connection path, which closes it
+("HandleExternalConnection: peer not connected"). On macOS, where the reset
+socket has no peer, the test asserts one of them ran, so a regression in either
+shows; gRPC's own listener ("Invalid address") must never appear. On Linux the
+reset socket can still have its peer address and be handed over normally.
 """
 
 from __future__ import annotations
 
+import re
 import signal
 import socket
 import struct
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -92,3 +102,14 @@ def test_a_connection_reset_before_accept_does_not_stop_the_server_accepting(tmp
         p.send_signal(signal.SIGCONT)
         p.terminate()
         p.wait(timeout=10)
+    err.close()
+    log = (tmp_path / "stderr.log").read_text(errors="replace")
+    assert "Invalid address" not in log, "gRPC's own listener accepted a connection"
+    closed_by_grpc = log.count("peer not connected")
+    m = re.search(r"listener: \d+ accepted, (\d+) dropped", log)
+    dropped = int(m.group(1)) if m else 0
+    print(
+        f"{name}: {closed_by_grpc} closed by gRPC's external path, {dropped} dropped by OwnListener"
+    )
+    if sys.platform == "darwin":
+        assert closed_by_grpc + dropped >= 1, f"no path took a reset socket out:\n{log[-800:]}"

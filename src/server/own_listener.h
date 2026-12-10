@@ -6,15 +6,34 @@
 // connection the client reset while it waited in the accept queue comes back
 // with an empty address, so one such client left the server accepting nothing
 // again (tools/tests/test_listener.py; found as a Raft follower that never
-// rejoined after a 120 s SIGSTOP). Here we accept, drop any socket without a
-// usable TCP peer address, prepare the rest the way gRPC's own accept path does
-// (non-blocking, close-on-exec, TCP_NODELAY, no SIGPIPE) and hand them to gRPC
-// through ServerBuilder::experimental().AddExternalConnectionAcceptor. A failed
-// accept() is counted and the loop goes on; it never stops listening.
+// rejoined after a 120 s SIGSTOP).
 //
-// Use: bind() before building, attach() to the builder, start() after
-// BuildAndStart(), stop() before or after Server::Shutdown(). No SO_REUSEPORT:
-// a second server on a taken port fails to bind (as with GRPC_ARG_ALLOW_REUSEPORT 0).
+// Here we run the accept() loop ourselves and hand each socket to gRPC through
+// ServerBuilder::experimental().AddExternalConnectionAcceptor. What keeps the
+// server accepting is that gRPC's external-connection path fails one connection
+// at a time: when it cannot read a socket's peer address it closes that socket
+// and returns an error, and the listener (ours) goes on (1.85.4
+// PosixEngineListenerImpl::HandleExternalConnection, 1.51.1
+// ExternalConnectionHandler::Handle; stderr shows "HandleExternalConnection:
+// peer not connected"). Before the hand-over we also drop sockets accept() or
+// getpeername() returns without a usable TCP address (counted in dropped()), but
+// that is only a pre-check: a socket can be reset between it and gRPC's own
+// getpeername (in the verifier's run on macOS all 5 resets passed it and were
+// closed by gRPC). A failed accept() is counted, logged (the first and
+// every 1000th) and retried after 10 ms; the loop never stops listening.
+//
+// Sockets are prepared as gRPC's own accept path prepares them: non-blocking and
+// close-on-exec (accept4 on Linux), TCP_NODELAY, no SIGPIPE. Not applied: a
+// GRPC_ARG_SOCKET_MUTATOR (none is configured here) and 1.51's drop of new
+// connections under memory pressure.
+//
+// Use, in this order (gRPC's ExternalConnectionAcceptorImpl::HandleNewConnection
+// neither takes nor closes a socket handed to it before the server starts or
+// after it shuts down; the socket leaks and its client hangs):
+//   bind() before building, attach() to the builder, start() after BuildAndStart()
+//   succeeded, stop() before Server::Shutdown(). The destructor calls stop().
+// No SO_REUSEPORT: a second server on a taken port fails to bind (as with
+// GRPC_ARG_ALLOW_REUSEPORT 0).
 #pragma once
 
 #include <arpa/inet.h>
@@ -28,6 +47,8 @@
 #include <unistd.h>
 
 #include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -71,13 +92,15 @@ class OwnListener {
         grpc::InsecureServerCredentials());
   }
 
-  // Starts the accept thread; call after BuildAndStart() (gRPC closes
-  // connections handed to it before the server starts).
+  // Starts the accept thread. Must come after BuildAndStart() succeeded: gRPC
+  // leaks a socket handed to it before the server started.
   void start() {
     stop_.store(false);
     thread_ = std::thread([this] { run(); });
   }
 
+  // Stops accepting. Must come before Server::Shutdown(): gRPC leaks a socket
+  // handed to it after shutdown. Connections still queued are reset at exit.
   void stop() {
     stop_.store(true);
     if (thread_.joinable()) thread_.join();
@@ -87,6 +110,16 @@ class OwnListener {
   // Sockets dropped because their peer address was not a usable TCP address.
   uint64_t dropped() const { return dropped_.load(); }
   uint64_t accept_errors() const { return accept_errors_.load(); }
+
+  // One stderr line with the counts, if anything was dropped or failed.
+  void report(const char* who) const {
+    if (!dropped() && !accept_errors()) return;
+    std::fprintf(stderr,
+                 "%s listener: %llu accepted, %llu dropped (no peer address), %llu accept errors\n",
+                 who, static_cast<unsigned long long>(accepted()),
+                 static_cast<unsigned long long>(dropped()),
+                 static_cast<unsigned long long>(accept_errors()));
+  }
 
   // True if a peer address is one gRPC can name: AF_INET/AF_INET6 of full length.
   static bool usable_peer(const sockaddr_storage& ss, socklen_t len) {
@@ -111,11 +144,20 @@ class OwnListener {
       for (;;) {  // drain what is queued
         sockaddr_storage ss{};
         socklen_t len = sizeof ss;
+#ifdef __linux__
+        const int c = ::accept4(fd_, reinterpret_cast<sockaddr*>(&ss), &len,
+                                SOCK_NONBLOCK | SOCK_CLOEXEC);  // no fork race
+#else
         const int c = ::accept(fd_, reinterpret_cast<sockaddr*>(&ss), &len);
+#endif
         if (c < 0) {
           if (errno == EAGAIN || errno == EWOULDBLOCK) break;
           if (errno == EINTR || errno == ECONNABORTED) continue;
-          ++accept_errors_;  // EMFILE, ENFILE, ENOBUFS, ...: back off, keep listening
+          // EMFILE, ENFILE, ENOBUFS, ...: back off, keep listening
+          const uint64_t n_err = ++accept_errors_;
+          if (n_err == 1 || n_err % 1000 == 0)
+            std::fprintf(stderr, "listener: accept failed (%s), %llu so far; still listening\n",
+                         std::strerror(errno), static_cast<unsigned long long>(n_err));
           std::this_thread::sleep_for(std::chrono::milliseconds(10));
           break;
         }
@@ -137,8 +179,10 @@ class OwnListener {
       }
     }
     const int one = 1;
+#ifndef __linux__  // accept4 set both on Linux
     ::fcntl(c, F_SETFD, FD_CLOEXEC);
     ::fcntl(c, F_SETFL, ::fcntl(c, F_GETFL) | O_NONBLOCK);
+#endif
     ::setsockopt(c, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
 #ifdef SO_NOSIGPIPE
     ::setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
@@ -146,7 +190,7 @@ class OwnListener {
     grpc::experimental::ExternalConnectionAcceptor::NewConnectionParameters params;
     params.listener_fd = fd_;
     params.fd = c;
-    acceptor_->HandleNewConnection(&params);  // gRPC owns c from here
+    acceptor_->HandleNewConnection(&params);  // gRPC owns c from here (closes it on failure)
     ++accepted_;
   }
 
