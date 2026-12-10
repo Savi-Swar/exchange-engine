@@ -269,16 +269,20 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   (or to page text in site.py) needs an entry in `readme-numbers.json`: measured
   (JSON file + path, value checked) or literal (with a reason). CI fails otherwise.
   Two more rules per README paragraph (each list item counts as one): numbers
-  from results on different CPU models (each file's `cpu`/`cpu_model`, found by
-  `readme_check.cpu_model`) need a `cross_machine` entry whose `label` text is in
-  the paragraph; a number from an md_fanout cell whose order sender kept under
-  95% of the offered rate needs the word "sender-saturated" there (its latency is
-  the sender's backlog). Result writers record `cpu_model`; mdfanout records
-  `achieved_rate` and `sender_saturated`, and a saturated row never meets the target.
-  "0 problems" does not mean every comparison was checked: files with no CPU model
-  (88 of them, older chaos/soak/compete-week results) and per-runner CPUs inside
-  lists (`idhist-ab-actions-20261205.json`) are not compared. A label covers any
-  paragraph it appears in and "not sender-saturated" passes; keep labels honest.
+  from results on different CPU models need a `cross_machine` entry whose `label`
+  text is in the paragraph and whose `models` list covers every model there; a
+  number from an md_fanout cell whose order sender kept under 95% of the offered
+  rate needs the word "sender-saturated" there, not negated ("not
+  sender-saturated" does not count; its latency is the sender's backlog). A
+  number's CPU is `readme_check.cpu_models_at`: the nearest CPU key (`cpu`,
+  `cpu_model`, `cpu_brand`, `chip`) on its JSON path, else the CPUs of the run a
+  summary names (`"run": id`), else every CPU in the file. Result writers record
+  `cpu_model`; mdfanout records `achieved_rate` and `sender_saturated`, and a
+  saturated row never meets the target. "0 problems" does not mean every
+  comparison was checked: result files with no CPU model are not compared (87 of
+  the 121 under bench/results on 2026-12-10, 32 of the 49 the README cites; older
+  chaos/soak/compete-week results). Keep labels honest: the checker sees that a
+  label is there and not negated right before it, not that it is true.
 - Never benchmark while anything else heavy runs (other sessions' builds, Docker,
   kind). Check `uptime` first; the scripts record the load average and flag
   results taken above 10 (the core count) as lower bounds.

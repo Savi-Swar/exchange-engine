@@ -412,6 +412,7 @@ def test_client_mismatch_reads_the_variant_args():
     assert client_mismatch({"client": "cq", "cq_threads": 1}, ["--client", "cq"]) is None
     assert client_mismatch({"client": "cq", "cq_threads": 2}, ["--client", "cq"]) is not None
     assert client_mismatch({"client": "callback"}, ["--client", "cq", "--cq-threads", "2"])
+    assert client_mismatch({"client": "cq", "cq_threads": 1}, ["--client", "callback"])
 
 
 def test_fanout_cmd_passes_the_variant_args_to_md_fanout(tmp_path):

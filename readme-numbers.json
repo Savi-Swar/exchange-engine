@@ -8500,11 +8500,27 @@
  "cross_machine": [
   {
    "label": "on the slower runner of the next paragraph",
-   "reason": "PR 84's A/B (AMD EPYC 9V45) is set beside the encode-once A/B's base arm (AMD EPYC 7763) only to say the 1,000 orders/s cell depends on the runner type; the text names the runners' difference and the achieved order rates"
+   "reason": "PR 84's A/B (AMD EPYC 9V45) is set beside the encode-once A/B's base arm (AMD EPYC 7763) only to say the 1,000 orders/s cell depends on the runner type; the text names the runners' difference and the achieved order rates",
+   "models": [
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 7763 64-Core Processor"
+   ]
   },
   {
    "label": "measured on the Mac, not on this runner",
-   "reason": "the gRPC echo p99 (e2e, Apple M4) is set against the in-process handoff bench (Actions runner) only as orders of magnitude: single-digit microseconds against hundreds"
+   "reason": "the gRPC echo p99 (e2e, Apple M4) is set against the in-process handoff bench (Actions runner) only as orders of magnitude: single-digit microseconds against hundreds",
+   "models": [
+    "Apple M4",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "so the 4% here is this machine's figure, not a general one",
+   "models": [
+    "Apple M4",
+    "AMD EPYC 9V45 96-Core Processor"
+   ],
+   "reason": "the order id history's cost on the Mac (ab-idhist-m4, Apple M4) is set beside the x86 Actions runners' (idhist-ab-actions final run 47563810271, both runners AMD EPYC 9V45) only to say the cost depends on the machine; the paragraph names both and says the Mac's figure is not general"
   }
  ],
  "site_literal": [

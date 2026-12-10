@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -251,3 +252,98 @@ def test_cpu_model_and_saturation_helpers():
     assert saturated_cell(d, "runs.1.latency_us.p99")
     assert saturated_cell(d, "summary.0.p99_us.0")  # any repeat behind marks the row
     assert not saturated_cell(d, "offered_rates.0")
+
+
+def test_a_cross_machine_label_covers_only_its_models(tmp_path):
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    m = json.loads(manifest.read_text())
+    e = next(x for x in m["cross_machine"] if x["label"].startswith("measured on the Mac"))
+    e["models"] = ["Apple M4", "AMD EPYC 7763 64-Core Processor"]  # not the runner it compares
+    manifest.write_text(json.dumps(m))
+    errs = run(readme, results, manifest, SITE)
+    assert any("do not cover them" in e for e in errs), errs
+
+
+def test_a_cross_machine_label_needs_its_models(tmp_path):
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    m = json.loads(manifest.read_text())
+    del m["cross_machine"][0]["models"]
+    manifest.write_text(json.dumps(m))
+    assert any("needs 'models'" in e for e in run(readme, results, manifest, SITE))
+
+
+def test_per_runner_cpus_count_unlabelled_id_history_comparison(tmp_path):
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    label = r"so\s+the\s+4%\s+here\s+is\s+this\s+machine's\s+figure,\s+not\s+a\s+general\s+one"
+    text, n = re.subn(label, "so the 4% is the Mac's", readme.read_text())
+    assert n == 1
+    readme.write_text(text)
+    errs = run(readme, results, manifest, SITE)
+    assert any("'AMD EPYC 9V45 96-Core Processor', 'Apple M4'" in e for e in errs), errs
+
+
+def test_a_negated_saturation_label_does_not_count(tmp_path):
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    text = readme.read_text()
+    label = "The base's seconds-long figures come from sender-saturated cells:"
+    readme.write_text(
+        text.replace(label, "The base's seconds-long figures are not sender-saturated:")
+    )
+    errs = run(readme, results, manifest, SITE)
+    assert any("sender-saturated cell without the word" in e for e in errs), errs
+
+
+def test_affirms_ignores_negated_mentions():
+    from exchange_tools.readme_check import affirms
+
+    w = "sender-saturated"
+    assert affirms("these cells are sender-saturated.", w)
+    for neg in (
+        "not sender-saturated",
+        "non-sender-saturated",
+        "never sender-saturated",
+        "isn't sender-saturated",
+        "no sender-saturated cell",
+    ):
+        assert not affirms(f"the cell is {neg}.", w), neg
+    assert affirms("one is not sender-saturated, the other is sender-saturated", w)
+    for marked in (
+        "not `sender-saturated`",
+        "not **sender-saturated**",
+        "not *sender-saturated*",
+        "not “sender-saturated”",
+        "not (sender-saturated)",
+        "nor sender-saturated",
+    ):
+        assert not affirms(f"the cell is {marked}.", w), marked
+    assert affirms("a piano sender-saturated cell", w)  # "no" inside a word is not a negation
+
+
+def test_cpu_models_at_takes_the_nearest_cpu_on_the_path():
+    from exchange_tools.readme_check import cpu_models_at
+
+    d = {
+        "machine": {"cpu": "Top"},
+        "runs": [{"machine": {"cpu": "Run0"}, "p99": 1}, {"p99": 2}],
+    }
+    assert cpu_models_at(d, "runs.0.p99") == {"Run0"}
+    assert cpu_models_at(d, "runs.1.p99") == {"Top"}
+    per_runner = {
+        "runs": {
+            "7": {"runners": {"1": {"cpu": "A"}, "2": {"cpu": "A"}}},
+            "8": {"runners": {"1": {"cpu": "B"}, "2": {"cpu": "C"}}},
+        },
+        "final": {"run": "7", "runners": {"1": {"fast": 18.3}}},
+        "spread": [{"cpu": "B"}, {"cpu": "C"}],
+    }
+    assert cpu_models_at(per_runner, "final.runners.1.fast") == {"A"}  # the run it names
+    assert cpu_models_at(per_runner, "runs.8.runners.2") == {"C"}
+    assert cpu_models_at(per_runner, "spread.0.x") == {"B"}
+    assert cpu_models_at({"nothing": 1}, "nothing") == set()
+    two_runners = {  # sub-objects on different CPUs: neither is the summary's machine
+        "machine": {"cpu": "File"},
+        "summary": {"base": {"cpu": "X"}, "head": {"cpu": "Y"}, "d": 1},
+    }
+    assert cpu_models_at(two_runners, "summary.d") == {"File"}
+    same = {"summary": {"base": {"cpu": "X"}, "head": {"cpu": "X"}, "d": 1}}
+    assert cpu_models_at(same, "summary.d") == {"X"}

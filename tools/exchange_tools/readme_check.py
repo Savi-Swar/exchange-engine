@@ -292,6 +292,73 @@ def cpu_model(d, depth: int = 0) -> str | None:
     return None
 
 
+def own_cpu(node) -> str | None:
+    """A CPU key on this object itself, or the one CPU its direct sub-objects agree on
+    (`machine`). Sub-objects naming different CPUs (say `base` and `head` measured on
+    different runners) give None here, so the caller looks further out."""
+    if not isinstance(node, dict):
+        return None
+    for k in CPU_KEYS:
+        if isinstance(node.get(k), str):
+            return node[k].strip()
+    found = {
+        v[k].strip()
+        for v in node.values()
+        if isinstance(v, dict)
+        for k in CPU_KEYS
+        if isinstance(v.get(k), str)
+    }
+    return found.pop() if len(found) == 1 else None
+
+
+def all_cpus(x) -> set[str]:
+    """Every CPU model recorded anywhere under x, in objects and lists."""
+    if isinstance(x, dict):
+        out = {x[k].strip() for k in CPU_KEYS if isinstance(x.get(k), str)}
+        for v in x.values():
+            out |= all_cpus(v)
+        return out
+    if isinstance(x, list):
+        return set().union(*(all_cpus(v) for v in x)) if x else set()
+    return set()
+
+
+def cpu_models_at(d: dict, path: str) -> set[str]:
+    """The CPU model(s) behind the number at `path`: the nearest CPU recorded on the
+    path, from the number outwards; else, for a summary naming its run ("run": id),
+    the CPUs of that run; else every CPU in the file (a file holding results from
+    several runners, per-runner CPUs in lists or keyed objects, yields all of them).
+    Empty when the file records none (older results): not compared."""
+    nodes, node = [d], d
+    for part in path.split("."):
+        if isinstance(node, dict) and part in node:
+            node = node[part]
+        elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+            node = node[int(part)]
+        else:
+            break
+        nodes.append(node)
+    runs = d.get("runs")
+    for n in reversed(nodes):
+        m = own_cpu(n)
+        if m:
+            return {m}
+        run = n.get("run") if isinstance(n, dict) else None
+        if isinstance(run, str) and isinstance(runs, dict) and run in runs:
+            return all_cpus(runs[run])
+    return all_cpus(d)
+
+
+# a negation, then only spaces, hyphens or markup (`code`, **bold**, quotes, a bracket)
+NEGATION = re.compile(r"(?:\bnot|\bnon|\bnever|\bno|\bnor|n't)[\s\-*_`\"“'(]*$", re.IGNORECASE)
+
+
+def affirms(para: str, word: str) -> bool:
+    """True when `word` occurs in the paragraph at least once not negated ("not
+    sender-saturated", "non-sender-saturated" and the like do not label a cell)."""
+    return any(not NEGATION.search(para[: m.start()]) for m in re.finditer(re.escape(word), para))
+
+
 # The saturation rule is mdfanout's (achieved_rate, sender_saturated): one threshold.
 achieved_rate = mdfanout.achieved_rate
 sender_saturated = mdfanout.sender_saturated
@@ -332,6 +399,11 @@ def check_machines(text: str, manifest: dict, repo: Path) -> list[str]:
     for e in labels:
         if not e.get("reason"):
             errs.append(f"cross_machine label {e.get('label')!r} needs a reason")
+        if len(set(e.get("models") or [])) < 2:
+            errs.append(
+                f"cross_machine label {e.get('label')!r} needs 'models': the CPU models it "
+                "covers (at least two)"
+            )
     cache: dict[str, dict] = {}
     used: set[str] = set()
     for para in paragraphs(text):
@@ -344,20 +416,21 @@ def check_machines(text: str, manifest: dict, repo: Path) -> list[str]:
             if e["file"] not in cache:
                 cache[e["file"]] = json.loads((repo / e["file"]).read_text())
             d = cache[e["file"]]
-            m = cpu_model(d)
-            if m:
+            for m in cpu_models_at(d, e["path"]):
                 models.setdefault(m, set()).add(e["file"])
             if saturated_cell(d, e["path"]):
                 saturated.append(f"{e['number']!r} ({e['file']}:{e['path']})")
         if len(models) > 1:
-            hit = [e["label"] for e in labels if e.get("label") and e["label"] in para]
-            used.update(hit)
-            if not hit:
+            here = [e for e in labels if e.get("label") and e["label"] in para]
+            used.update(e["label"] for e in here)
+            covers = [e for e in here if set(models) <= set(e.get("models") or [])]
+            if not covers:
+                why = f" (label(s) {[e['label'] for e in here]} do not cover them)" if here else ""
                 errs.append(
                     "paragraph compares results from different CPU models without a label "
-                    f"(cross_machine): {sorted(models)}: ...{para[:120]}..."
+                    f"(cross_machine){why}: {sorted(models)}: ...{para[:120]}..."
                 )
-        if saturated and SATURATED_LABEL not in para:
+        if saturated and not affirms(para, SATURATED_LABEL):
             errs.append(
                 f"number(s) from a sender-saturated cell without the word {SATURATED_LABEL!r} "
                 f"in the paragraph: {', '.join(saturated)}: ...{para[:120]}..."
