@@ -88,7 +88,7 @@ Prediction 3 says I expect the second.
 
 ## Outcome
 
-The run was offload `48551364404` at `8f59c8c`, on an Intel Xeon 6975P-C with 4 vCPU. The commit was pushed at 12:58:29Z and the run created at 12:59:30Z. All 12 runs were complete, with 0 unmatched and 500 writes started per pass. The result is in `bench/results/mdtrace-pinned-gha-48551364404-20261210.json`.
+The run was offload `48551364404` at `8f59c8c`, on an Intel Xeon 6975P-C with 4 vCPU. The prediction was committed at 12:58:29Z and pushed (to `claude/md-pass-cpu-precheck`) at 12:59:21Z; the run was created at 12:59:30Z. All 12 runs were complete, with 0 unmatched and 500 writes started per pass. The result is in `bench/results/mdtrace-pinned-gha-48551364404-20261210.json`.
 
 Per-order medians, in ms, for repeats 1, 2 and 3:
 
@@ -141,3 +141,31 @@ The arm above pinned logical CPUs 0-1 and 2-3 without knowing which are hyperthr
   - If A1 holds, per-write CPU is measured core-pinned from now on, and the change targets it.
   - If A1 fails, the callback client really does make each write cost more. That becomes a question about the transport, not the rig, and the change's prediction says which.
   - In both cases the next change is a write-pass change, judged on CPU per write measured core-pinned.
+
+### Addendum outcome
+
+The run was offload `48553597656` at `fb844b0`, on the same CPU model. The addendum was committed at 13:11:05Z and pushed to `claude/md-pass-cpu-precheck` at 13:11:47Z; the run was created at 13:11:55Z. All 12 runs were complete, with 0 unmatched and 500 writes per pass. The result is in `bench/results/mdtrace-corepinned-gha-48553597656-20261210.json`.
+
+The sibling lists are cpus 0 and 2 on one physical core, and 1 and 3 on the other. So the first arm's "server 0-1, client 2-3" did put each server thread on a core it shared with a client thread. The confound was real.
+
+Per-order medians, in ms, for repeats 1, 2 and 3:
+
+| | pass_wall | pass_cpu | wall/cpu | CPU per write (µs) | last | server CPU (s) |
+|---|---|---|---|---|---|---|
+| cq100 | 1.70, 1.75, 2.04 | 1.25, 1.21, 1.41 | 1.36, 1.44, 1.45 | 2.5, 2.4, 2.8 | 3.75, 3.65, 3.58 | 12.6, 12.4, 12.7 |
+| cq100c | 1.62, 1.50, 2.66 | 1.06, 0.91, 1.71 | 1.52, 1.65, 1.56 | 2.1, 1.8, 3.4 | 3.56, 3.60, 4.00 | 9.9, 9.4, 11.3 |
+| cb100 | 3.43, 3.38, 3.70 | 2.60, 2.50, 2.85 | 1.32, 1.35, 1.30 | 5.2, 5.0, 5.7 | 4.63, 4.70, 5.09 | 16.2, 16.1, 17.2 |
+| cb100c | 1.95, 2.84, 2.86 | 1.33, 2.35, 1.99 | 1.46, 1.21, 1.43 | 2.7, 4.7, 4.0 | 3.40, 3.67, 3.96 | 10.1, 13.0, 12.2 |
+
+- **A1 missed.**
+  - Pinned by core, cb100c's pass CPU was 1.88 times cq100c's (medians 1.99 against 1.06 ms), against 2.08 times unpinned in this run.
+  - Taking the client off the server's core removed little of the difference. Hyperthreading is not why the callback client costs the server more CPU per write.
+- **A2 held, narrowly and noisily.**
+  - cq100c's CPU per write was 2.1 µs against cq100's 2.5 µs (medians), 15.5% lower.
+  - Repeat 3 went the other way: 3.4 against 2.8 µs.
+- **A3 held.** cq100c's wall/cpu was 1.52, 1.65 and 1.56. With the server's two senders and gRPC's threads on one physical core, about a third of the pass is still waiting.
+- Not predicted: pinning by core shortened the callback client's last receipt, 3.67 against 4.70 ms (medians). For the cq client it was 3.60 against 3.65 ms.
+
+**Decision.** A1 failed, so by the rule above the callback client really does make each write cost the server more, and that is a transport question, not the rig. Either way, the next change is to the write pass, judged on CPU per write measured core-pinned.
+
+What a StartWrite costs is about 2 µs of sender-thread CPU with the cq client and 4 to 5 µs with the callback client. Which part of that is the call itself and which is socket work done inline is not measured here. The change's prediction starts with a profile of the sender thread that separates them.
