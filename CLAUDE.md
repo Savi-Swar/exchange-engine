@@ -246,7 +246,9 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   (no reads, no writes, no heartbeats; test only; `tools/tests/test_md_stream.py`).
   `EXCHANGE_MD_TRACE_FILE` makes the server write per-entry fan-out timings at
   exit (CSV; `md_fanout --trace` is the client half, `scripts/md_trace_report.py`
-  joins them, `scripts/md_trace_profile.sh` is the runner study). Diagnostics only.
+  joins them, `scripts/md_trace_profile.sh` is the runner study, `CONFIGS=ab`
+  with `BASE_SERVER` for a base/change A/B). Sender threads are named `md-send-<i>`;
+  `scripts/md_write_profile.sh` profiles them with perf on a runner. Diagnostics only.
 - md_ws_gateway's poll loop builds its pollfd array before accepting; only the
   connections that were polled are read that iteration (a freshly accepted
   connection has no pollfd yet). Websocket tests must use a second account for
