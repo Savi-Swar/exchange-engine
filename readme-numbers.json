@@ -7847,9 +7847,94 @@
    "number": "5",
    "file": "bench/results/mdtrace-ringcopy-ab-gha-48560713462-20261210.json",
    "path": "repeat"
+  },
+  {
+   "context": "7763 runner at 50,000 orders/s",
+   "number": "50,000",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "profile.rate"
+  },
+  {
+   "context": "split the server's 34.6 µs",
+   "number": "34.6",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.server_cpu_per_order_us_perf_median"
+  },
+  {
+   "context": "(36.1 µs in the runs without perf)",
+   "number": "36.1",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.server_cpu_per_order_us_ref_median"
+  },
+  {
+   "context": "**Kernel:** 18.5 µs",
+   "number": "18.5",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.kernel_us_per_order"
+  },
+  {
+   "context": "Of that, 15.1 µs is the network path",
+   "number": "15.1",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.us_per_order.kernel_network"
+  },
+  {
+   "context": "**gRPC and protobuf:** 13.7 µs",
+   "number": "13.7",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.grpc_protobuf_us_per_order"
+  },
+  {
+   "context": "**Our code:** 2.1 µs in all",
+   "number": "2.1",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.own_code_us_per_order"
+  },
+  {
+   "context": "takes 285 ns per message on the same runner",
+   "number": "285",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.inproc_replay_md_ns_per_message_median"
+  },
+  {
+   "context": "the kernel and gRPC are 93% of",
+   "number": "93",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.transport_share_pct"
+  },
+  {
+   "context": "and the engine is 3%",
+   "number": "3",
+   "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
+   "path": "summary.engine_share_pct"
   }
  ],
  "literal": [
+  {
+   "context": "**Where the EPYC 7763's CPU goes.**",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "on an AMD EPYC 7763 runner",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "So the 7763 miss is transport cost",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "transport cost on a 4-vCPU box",
+   "number": "4",
+   "reason": "the runner's vCPU count (nproc), as in the per-shard paragraphs"
+  },
+  {
+   "context": "Expectations (7 of 7 held)",
+   "number": "7",
+   "reason": "expectations held, scored in the outcome file"
+  },
   {
    "context": "Measured with 8 order streams",
    "number": "8",
