@@ -7530,6 +7530,96 @@
    "number": "0.61",
    "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
    "path": "runs.10.issue_over_last"
+  },
+  {
+   "context": "type, 1,000 subscribers at 100",
+   "number": "1,000",
+   "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
+   "path": "runs.0.fanout.subscribers"
+  },
+  {
+   "context": "subscribers at 100 orders/s, 3 repeats",
+   "number": "100",
+   "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
+   "path": "runs.0.offered_rate"
+  },
+  {
+   "context": "orders/s, 3 repeats each",
+   "number": "3",
+   "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
+   "path": "repeat"
+  },
+  {
+   "context": "CPU for 1.21 to",
+   "number": "1.21",
+   "file": "bench/results/mdtrace-corepinned-gha-48553597656-20261210.json",
+   "path": "runs.7.stages_us.pass_cpu.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "1.21 to 1.58 ms of",
+   "number": "1.58",
+   "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
+   "path": "runs.7.stages_us.pass_cpu.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "of a 1.70 to",
+   "number": "1.70",
+   "file": "bench/results/mdtrace-corepinned-gha-48553597656-20261210.json",
+   "path": "runs.6.stages_us.pass_wall.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "1.70 to 2.26 ms pass",
+   "number": "2.26",
+   "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
+   "path": "runs.7.stages_us.pass_wall.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "pass, 2.4 to",
+   "number": "2.4",
+   "file": "bench/results/mdtrace-corepinned-gha-48553597656-20261210.json",
+   "path": "runs.7.pass_cpu_per_write_us"
+  },
+  {
+   "context": "2.4 to 3.2 µs per stream written;",
+   "number": "3.2",
+   "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
+   "path": "runs.7.pass_cpu_per_write_us"
+  },
+  {
+   "context": "for 2.41 to",
+   "number": "2.41",
+   "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
+   "path": "runs.2.stages_us.pass_cpu.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "2.41 to 2.85 ms,",
+   "number": "2.85",
+   "file": "bench/results/mdtrace-corepinned-gha-48553597656-20261210.json",
+   "path": "runs.2.stages_us.pass_cpu.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "ms, 4.8 to",
+   "number": "4.8",
+   "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
+   "path": "runs.2.pass_cpu_per_write_us"
+  },
+  {
+   "context": "4.8 to 5.7 µs per stream written,",
+   "number": "5.7",
+   "file": "bench/results/mdtrace-corepinned-gha-48553597656-20261210.json",
+   "path": "runs.2.pass_cpu_per_write_us"
+  },
+  {
+   "context": "the same 500 writes",
+   "number": "500",
+   "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
+   "path": "runs.0.stages_us.writes_started.p50"
   }
  ],
  "literal": [
@@ -8497,6 +8587,26 @@
    "context": "4 of 7 held",
    "number": "7",
    "reason": "predictions in bench/predictions/2026-12-10-md-trace-cq100.md"
+  },
+  {
+   "context": "2 of 5 held",
+   "number": "2",
+   "reason": "predictions held in the outcome of bench/predictions/2026-12-10-md-write-pass-baseline.md (3 and 5)"
+  },
+  {
+   "context": "2 of 5 held",
+   "number": "5",
+   "reason": "predictions in bench/predictions/2026-12-10-md-write-pass-baseline.md"
+  },
+  {
+   "context": "then 2 of 3 for",
+   "number": "2",
+   "reason": "addendum predictions held (A2, A3) in bench/predictions/2026-12-10-md-write-pass-baseline.md"
+  },
+  {
+   "context": "then 2 of 3 for",
+   "number": "3",
+   "reason": "addendum predictions A1 to A3 in bench/predictions/2026-12-10-md-write-pass-baseline.md"
   }
  ],
  "cross_machine": [
