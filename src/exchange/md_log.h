@@ -32,6 +32,7 @@ class MdLog {
   struct Entry {
     SymbolId symbol;
     std::shared_ptr<const std::vector<MdUpdate>> updates;
+    int64_t t_ns = 0;  // steady_clock at append (the fan-out timing trace reads it)
   };
   enum class Read { Ok, Timeout, Overrun };
 
@@ -52,7 +53,10 @@ class MdLog {
     auto e = std::make_shared<const std::vector<MdUpdate>>(updates);
     {
       std::lock_guard<std::mutex> g(mu_);
-      ring_.push_back(Entry{symbol, std::move(e)});
+      ring_.push_back(Entry{symbol, std::move(e),
+                            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                std::chrono::steady_clock::now().time_since_epoch())
+                                .count()});
       ++head_;
       if (ring_.size() > cap_) {
         ring_.pop_front();

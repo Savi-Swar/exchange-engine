@@ -1,7 +1,7 @@
 // md_fanout: market-data fan-out latency for N gRPC subscribers of one shard.
 //
 //   md_fanout --target 127.0.0.1:50051 --subscribers 1000 --rate 1000 --seconds 20
-//             [--symbols 4] [--channels 10] [--json out.json]
+//             [--symbols 4] [--channels 10] [--json out.json] [--trace out.csv]
 //
 // One process opens N SubscribeMarketData streams (gRPC callback API, so N
 // streams need no N threads) and, once every stream has its snapshot, sends
@@ -60,12 +60,14 @@ struct Args {
   double seconds = 10;
   uint32_t symbols = 4;
   std::string json;
+  std::string
+      trace;  // per update: send, Submit return, first/p50/p99/last receive (steady_clock ns)
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
-               "[--seconds S] [--symbols K] [--json out]\n");
+               "[--seconds S] [--symbols K] [--json out] [--trace out.csv]\n");
   std::exit(2);
 }
 
@@ -84,6 +86,8 @@ Args parse(int argc, char** argv) {
     else if (s == "--seconds") a.seconds = std::atof(next().c_str());
     else if (s == "--symbols") a.symbols = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--json") a.json = next();
+    else if (s == "--trace")
+      a.trace = next();
     else usage();
   }
   if (a.subscribers < 1 || a.channels < 1 || a.rate <= 0 || a.seconds <= 0 || a.symbols == 0) usage();
@@ -192,6 +196,8 @@ int main(int argc, char** argv) {
 
   // Drive orders; remember when each engine sequence number's order was sent.
   std::unordered_map<uint64_t, int64_t> sent_at;
+  std::unordered_map<uint64_t, std::pair<int64_t, int64_t>>
+      submit_at;  // seq -> Submit call, return (--trace)
   const auto n = static_cast<uint64_t>(a.rate * a.seconds);
   uint64_t errors = 0;
   uint64_t expected = 0;  // level + trade updates each subscriber must receive
@@ -221,10 +227,12 @@ int main(int argc, char** argv) {
       ++errors;
       continue;
     }
-    rtt.record(static_cast<uint64_t>(now_ns() - t0));
+    const int64_t t1 = now_ns();
+    rtt.record(static_cast<uint64_t>(t1 - t0));
     int64_t accepted = 0, traded = 0;
     for (const auto& e : resp.events()) {
       sent_at[e.seq()] = t_intended;
+      if (!a.trace.empty()) submit_at[e.seq()] = {t0, t1};
       if (e.type() == 0) accepted += static_cast<int64_t>(e.qty());  // Accepted
       if (e.type() == 2) {                                            // Trade: level change + tick
         traded += static_cast<int64_t>(e.qty());
@@ -273,6 +281,26 @@ int main(int argc, char** argv) {
   }
   exchange::LatencyHistogram skew;
   for (const auto& [seq, fl] : spread) skew.record(static_cast<uint64_t>(fl.second - fl.first));
+  if (!a.trace.empty()) {
+    // Every receive time of each update across subscribers, for the timing study:
+    // where between the order's send and the last subscriber the time goes.
+    std::unordered_map<uint64_t, std::vector<int64_t>> recv;
+    for (const auto& s : subs)
+      for (const Arrival& r : s->arrivals())
+        if (sent_at.count(r.seq)) recv[r.seq].push_back(r.t_ns);
+    std::ofstream tf(a.trace);
+    tf << "seq,t_intended_ns,t_submit_ns,t_submit_done_ns,recv_n,t_first_ns,t_p50_ns,t_p99_ns,t_"
+          "last_ns\n";
+    for (auto& [seq, v] : recv) {
+      std::sort(v.begin(), v.end());
+      auto at = [&](double q) {
+        return v[static_cast<size_t>(q * static_cast<double>(v.size() - 1))];
+      };
+      const auto sub = submit_at.count(seq) ? submit_at[seq] : std::pair<int64_t, int64_t>{0, 0};
+      tf << seq << "," << sent_at[seq] << "," << sub.first << "," << sub.second << "," << v.size()
+         << "," << v.front() << "," << at(0.5) << "," << at(0.99) << "," << v.back() << "\n";
+    }
+  }
 
   auto us = [](uint64_t ns) { return static_cast<double>(ns) / 1000.0; };
   std::printf("md_fanout: %d subscribers (%.2f s to subscribe), %llu orders at %.0f/s offered in %.2f s, "

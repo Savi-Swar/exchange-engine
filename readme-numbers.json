@@ -6874,6 +6874,215 @@
    "number": "100",
    "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
    "path": "offered_rates.1"
+  },
+  {
+   "context": "the publisher above at 1,000 subscribers and 10 orders/s",
+   "number": "1,000",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.fanout.subscribers"
+  },
+  {
+   "context": "at 1,000 subscribers and 10 orders/s, 2 repeats",
+   "number": "10",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "offered_rate"
+  },
+  {
+   "context": "10 orders/s, 2 repeats, medians",
+   "number": "2",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "repeat"
+  },
+  {
+   "context": "medians over 200 orders",
+   "number": "200",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.stages_us.orders"
+  },
+  {
+   "context": "the order takes 0.55 to 0.60 ms",
+   "number": "0.55",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.stages_us.order.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "takes 0.55 to 0.60 ms from its intended",
+   "number": "0.60",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.1.stages_us.order.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "waking the senders takes 36 to 41",
+   "number": "36",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.1.stages_us.wake.p50"
+  },
+  {
+   "context": "takes 36 to 41 µs and encoding",
+   "number": "41",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.stages_us.wake.p50"
+  },
+  {
+   "context": "µs and encoding 10 µs",
+   "number": "10",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.stages_us.encode.p50"
+  },
+  {
+   "context": "the write pass, 4.7 to 4.9 ms",
+   "number": "4.7",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.1.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "write pass, 4.7 to 4.9 ms for each",
+   "number": "4.9",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "the last subscriber has the update 6.7 to 7.0 ms",
+   "number": "6.7",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.1.stages_us.last.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "has the update 6.7 to 7.0 ms after",
+   "number": "7.0",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.stages_us.last.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "they use 7.2 to 7.6 µs",
+   "number": "7.2",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.1.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "use 7.2 to 7.6 µs of CPU per delivery",
+   "number": "7.6",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "so one update to 1,000 of them",
+   "number": "1,000",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.fanout.subscribers"
+  },
+  {
+   "context": "halve the write pass (2.7 to 2.8 ms)",
+   "number": "2.7",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.4.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "write pass (2.7 to 2.8 ms) but",
+   "number": "2.8",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.5.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "move the last receipt only to 6.5 ms",
+   "number": "6.5",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.5.stages_us.last.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "makes it worse (p99 12.9 to 13.2 ms)",
+   "number": "12.9",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.3.stages_us.last.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "worse (p99 12.9 to 13.2 ms)",
+   "number": "13.2",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.2.stages_us.last.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "fell 2 to 8% at 1,000 orders/s, not",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "offered_rates.3"
+  },
+  {
+   "context": "at 1,000 subscribers and 1,000 orders/s p99 fell from 11.3",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.subscribers"
+  },
+  {
+   "context": "subscribers and 1,000 orders/s p99 fell from 11.3",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "offered_rates.3"
+  },
+  {
+   "context": "p99 fell from 11.3 to 12.3 s",
+   "number": "11.3",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "from 11.3 to 12.3 s to 1.7",
+   "number": "12.3",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "12.3 s to 1.7 to 5.6 s, mostly",
+   "number": "1.7",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.23.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "to 1.7 to 5.6 s, mostly the order",
+   "number": "5.6",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.23.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "backlog. The 1,000 orders/s figure holds",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "offered_rates.3"
+  },
+  {
+   "context": "the same server, with 1,000 subscribers, let",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.subscribers"
+  },
+  {
+   "context": "was that backlog, 11.3 to 12.3 s.",
+   "number": "11.3",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "backlog, 11.3 to 12.3 s. Every",
+   "number": "12.3",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.p99_us.1",
+   "scale": 1e-06
   }
  ],
  "literal": [
@@ -7706,9 +7915,133 @@
    "context": "rose by 8 to 48% from",
    "number": "48",
    "reason": "largest of the same rises (48% at 300 orders/s, repeat 2); derived"
+  },
+  {
+   "context": "its 500 streams",
+   "number": "500",
+   "reason": "half of the 1,000 subscribers per sender with the default 2 senders (round-robin assignment in src/server/md_publisher.h); configuration"
+  },
+  {
+   "context": "takes 1.8 to 1.9 ms of the whole",
+   "number": "1.8",
+   "reason": "7.2 us x 1,000 deliveries / 4 cores, from runs.1.client_cpu_us_per_delivery of bench/results/mdtrace-gha-48491078010-20261210.json; derived"
+  },
+  {
+   "context": "takes 1.8 to 1.9 ms of the whole",
+   "number": "1.9",
+   "reason": "7.6 us x 1,000 deliveries / 4 cores, from runs.0.client_cpu_us_per_delivery; derived"
+  },
+  {
+   "context": "the whole 4-core runner",
+   "number": "4",
+   "reason": "nproc of the runner, the nproc field of bench/results/mdtrace-gha-48491078010-20261210.json"
+  },
+  {
+   "context": "that is about 2.4 ms before",
+   "number": "2.4",
+   "reason": "1.8 to 1.9 ms of client CPU spread over the runner plus the 0.55 to 0.60 ms order path; derived, bench/predictions/2026-12-10-md-fanout-encode-once.md"
+  },
+  {
+   "context": "By that estimate the 2 ms target is unlikely",
+   "number": "2",
+   "reason": "the roadmap target (p99 under 2 ms), not a measurement"
+  },
+  {
+   "context": "to 2 cores each makes it worse",
+   "number": "2",
+   "reason": "the pinned configuration of scripts/md_trace_profile.sh (taskset -c 0,1 and 2,3); configuration"
+  },
+  {
+   "context": "server CPU per delivery fell 2 to 8%",
+   "number": "2",
+   "reason": "smallest of the paired-repeat drops in 1-subscriber server CPU per delivery (runs[].cpu.server_cores x drive_s / deliveries) at 1,000 orders/s in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (2.1%, repeat 1); derived"
+  },
+  {
+   "context": "server CPU per delivery fell 2 to 8%",
+   "number": "8",
+   "reason": "largest of the same drops (8.3%, repeat 2); derived"
+  },
+  {
+   "context": "not the 15% predicted",
+   "number": "15",
+   "reason": "prediction 1 of bench/predictions/2026-12-10-md-fanout-encode-once.md, not a measurement"
+  },
+  {
+   "context": "every update in all 72 runs. Predicted",
+   "number": "72",
+   "reason": "len(runs) in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json: 2 servers x 3 subscriber counts x 4 rates x 3 repeats"
+  },
+  {
+   "context": "reach only 608 to 637 orders/s",
+   "number": "608",
+   "reason": "smallest base orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (608.3, repeat 2); derived"
+  },
+  {
+   "context": "reach only 608 to 637 orders/s",
+   "number": "637",
+   "reason": "largest base orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (636.9, repeat 0); derived"
+  },
+  {
+   "context": "what a 4-vCPU runner can do",
+   "number": "4",
+   "reason": "machine.cores in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json"
+  },
+  {
+   "context": "which kept 780 to 922 orders/s",
+   "number": "780",
+   "reason": "smallest change orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (780.1, repeat 0); derived"
+  },
+  {
+   "context": "which kept 780 to 922 orders/s",
+   "number": "922",
+   "reason": "largest change orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (921.8, repeat 2); derived"
+  },
+  {
+   "context": "with the change against 608 to 637 with",
+   "number": "608",
+   "reason": "smallest base orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (608.3, repeat 2); derived"
+  },
+  {
+   "context": "with the change against 608 to 637 with",
+   "number": "637",
+   "reason": "largest base orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (636.9, repeat 0); derived"
+  },
+  {
+   "context": "subscribers is 6.5 to 7.0 µs per delivery",
+   "number": "6.5",
+   "reason": "marginal client CPU per delivery, repeat 2: 6.51 us (client_cpu_s difference over deliveries difference between the base and subs100 runs of the same repeat in bench/results/mdtrace-gha-48491078010-20261210.json); derived"
+  },
+  {
+   "context": "subscribers is 6.5 to 7.0 µs per delivery",
+   "number": "7.0",
+   "reason": "marginal client CPU per delivery, repeat 1: 6.96 us (client_cpu_s difference over deliveries difference between the base and subs100 runs of the same repeat in bench/results/mdtrace-gha-48491078010-20261210.json); derived"
+  },
+  {
+   "context": "between 100 and 1,000 subscribers is 6.5",
+   "number": "100",
+   "reason": "the subs100 configuration of scripts/md_trace_profile.sh; configuration"
+  },
+  {
+   "context": "between 100 and 1,000 subscribers is 6.5",
+   "number": "1,000",
+   "reason": "the base configuration of scripts/md_trace_profile.sh; configuration"
+  },
+  {
+   "context": "still 1.6 to 1.7 ms of the runner per update",
+   "number": "1.6",
+   "reason": "6.51 us x 1,000 deliveries / 4 cores; derived from the marginal cost above"
+  },
+  {
+   "context": "still 1.6 to 1.7 ms of the runner per update",
+   "number": "1.7",
+   "reason": "6.96 us x 1,000 deliveries / 4 cores; derived from the marginal cost above"
   }
  ],
  "cross_machine": [
+  {
+   "label": "on the slower runner of the next paragraph",
+   "reason": "PR 84's A/B (AMD EPYC 9V45) is set beside the encode-once A/B's base arm (AMD EPYC 7763) only to say the 1,000 orders/s cell depends on the runner type; the text names the runners' difference and the achieved order rates"
+  },
   {
    "label": "measured on the Mac, not on this runner",
    "reason": "the gRPC echo p99 (e2e, Apple M4) is set against the in-process handoff bench (Actions runner) only as orders of magnitude: single-digit microseconds against hundreds"

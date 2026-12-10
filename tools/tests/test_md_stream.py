@@ -220,3 +220,35 @@ def test_a_stream_exactly_one_window_behind_loses_nothing(venue):
     finally:
         stall.unlink(missing_ok=True)
         s.close()
+
+
+def test_an_idle_stream_gets_a_heartbeat_every_200_ms(venue):
+    stub, _ = venue
+    s = Stream(stub, [1])
+    try:
+        got = s.wait(lambda b: sum(1 for _, _, u in b if any(x.type == HEARTBEAT for x in u)) >= 4)
+    finally:
+        s.close()
+    beats = [t for t, _, u in got if any(x.type == HEARTBEAT for x in u)]
+    snap = got[0][0]
+    assert beats[0] - snap < 0.4, beats[0] - snap
+    gaps = [b - a for a, b in zip(beats, beats[1:], strict=False)]
+    assert all(0.15 < g < 0.4 for g in gaps), gaps
+
+
+def test_streams_on_every_sender_get_every_update_once_in_order(venue):
+    # More streams than senders (2 by default): the first goes to the sender that
+    # reads and encodes, the rest are spread over the others, which wait on it.
+    stub, _ = venue
+    streams = [Stream(stub, [0]) for _ in range(5)]
+    try:
+        for s in streams:
+            s.wait(lambda b: len(b) >= 1)
+        want = [rest(stub, 0, 970_000 + i, 50 + i, 1) for i in range(6)]
+        for s in streams:
+            got = s.wait(lambda b: sum(len(live(u)) for _, _, u in b) >= len(want))
+            seen = [x for _, _, u in got for x in live(u)]
+            assert seen == want, seen
+    finally:
+        for s in streams:
+            s.close()
