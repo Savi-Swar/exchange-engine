@@ -17,27 +17,26 @@
 //                   [--log-dir DIR] [--book fast|map]
 #include <grpcpp/ext/proto_server_reflection_plugin.h>
 #include <grpcpp/grpcpp.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
-#include <deque>
-#include <memory>
-#include <tuple>
-#include <unordered_map>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
+#include <memory>
 #include <mutex>
 #include <new>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <tuple>
+#include <unordered_map>
 #include <vector>
-
-#include <sys/stat.h>
-#include <unistd.h>
 
 #include "exchange.grpc.pb.h"
 #include "exchange/engine.h"
@@ -46,6 +45,7 @@
 #include "exchange/md_udp.h"
 #include "exchange/risk.h"
 #include "exchange/shard_meta.h"
+#include "md_publisher.h"
 #include "replica.h"
 #include "rkv/rkv_log_store.h"
 
@@ -67,6 +67,9 @@ struct Args {
   // how far a gRPC stream may fall behind before it is dropped. Executions: batches
   // queued per SubscribeExecutions subscriber before drop.
   size_t md_queue_max = 4096;
+  // Fan-out sender threads for SubscribeMarketData (md_publisher.h): each encodes
+  // every update once and writes to its share of the streams.
+  unsigned md_fanout_threads = 2;
   // Pre-trade risk limits applied to every account (0 = off). Rejects carry
   // RejectReason 8..11 and are in the event log, so `replay` needs the same
   // flags to reproduce a risk-enabled shard's log.
@@ -101,6 +104,7 @@ struct Args {
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] "
                "[--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--md-queue-max N] "
+               "[--md-fanout-threads N] "
                "[--id-history N (1..2^30)]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
@@ -143,6 +147,8 @@ Args parse(int argc, char** argv) {
       a.md_udp = next();
     else if (s == "--md-queue-max")
       a.md_queue_max = static_cast<size_t>(std::strtoull(next().c_str(), nullptr, 10));
+    else if (s == "--md-fanout-threads")
+      a.md_fanout_threads = static_cast<unsigned>(std::strtoul(next().c_str(), nullptr, 10));
     else if (s == "--replicas") {
       std::string t = next();
       size_t pos = 0;
@@ -346,10 +352,17 @@ struct Own {
 };
 
 template <class Eng>
-class Service final : public xv1::Exchange::Service {
+class Service final
+    : public xv1::Exchange::WithRawCallbackMethod_SubscribeMarketData<xv1::Exchange::Service> {
  public:
   Service(const Args& a)
-      : args_(a), engine_(a.symbols, a.risk, a.book_cfg), logs_(a.log_dir, a.keep_history), md_(a.symbols), md_log_(a.md_queue_max), own_(a.symbols) {
+      : args_(a),
+        engine_(a.symbols, a.risk, a.book_cfg),
+        logs_(a.log_dir, a.keep_history),
+        md_(a.symbols),
+        md_log_(a.md_queue_max),
+        md_pub_(md_log_, a.md_queue_max, a.md_fanout_threads, encode_entry),
+        own_(a.symbols) {
     // A replica may restore a snapshot before its first entry; it opens its logs then.
     if (!a.replicated()) logs_.open_at(0, 0);
     if (!a.md_udp.empty()) {
@@ -504,18 +517,27 @@ class Service final : public xv1::Exchange::Service {
     return grpc::Status::OK;
   }
 
-  // One thread per stream (sync API) reading the shared MdLog from its own cursor:
-  // the engine appends each message's updates once, and a stream that wakes late
-  // writes everything it missed as one batch. Falling more than --md-queue-max
-  // entries behind, counting every symbol's entries and not only the requested
-  // ones (or a state restore), ends the stream with the dropped flag.
-  grpc::Status SubscribeMarketData(grpc::ServerContext* ctx, const xv1::MarketDataRequest* req,
-                                   grpc::ServerWriter<xv1::MarketDataBatch>* writer) override {
-    std::vector<bool> wants(args_.symbols, req->symbols_size() == 0);
-    for (uint32_t s : req->symbols())
+  // Callback API with raw bytes (md_publisher.h): a few sender threads encode
+  // every update once and write it to their share of the streams. The snapshot
+  // and the stream's cursor are taken together under the engine lock, so no
+  // update is missed or repeated. Falling more than --md-queue-max entries behind,
+  // counting every symbol's entries and not only the requested ones (or a state
+  // restore), ends the stream with the dropped flag.
+  grpc::ServerWriteReactor<grpc::ByteBuffer>* SubscribeMarketData(
+      grpc::CallbackServerContext*, const grpc::ByteBuffer* request) override {
+    xv1::MarketDataRequest req;
+    std::vector<grpc::Slice> slices;
+    std::string raw;
+    if (request->Dump(&slices).ok())
+      for (const grpc::Slice& s : slices)
+        raw.append(reinterpret_cast<const char*>(s.begin()), s.size());
+    if (!req.ParseFromString(raw))
+      return new FailedStream(
+          grpc::Status(grpc::StatusCode::INVALID_ARGUMENT, "bad MarketDataRequest"));
+    std::vector<bool> wants(args_.symbols, req.symbols_size() == 0);
+    for (uint32_t s : req.symbols())
       if (s < args_.symbols) wants[s] = true;
-    size_t depth = req->depth() ? req->depth() : 10;
-    // Snapshot and cursor under the engine lock, so no update is missed or repeated.
+    size_t depth = req.depth() ? req.depth() : 10;
     xv1::MarketDataBatch snap;
     MdLog::Cursor cur;
     {
@@ -526,47 +548,20 @@ class Service final : public xv1::Exchange::Service {
       for (const MdUpdate& u : v) md_to_proto(u, snap.add_updates());
       cur = md_log_.tail_cursor();
     }
-    bool ok = writer->Write(snap);
-    constexpr auto kHeartbeat = std::chrono::milliseconds(200);
-    auto last_write = std::chrono::steady_clock::now();
-    std::vector<MdLog::Entry> pending;
-    xv1::MarketDataBatch out;
-    // Test hook: while the file EXCHANGE_TEST_MD_STALL_FILE names exists, every stream
-    // waits before its next read of the log, so a test can make streams fall behind
-    // and catch up (one coalesced batch) or overrun (tools/tests/test_md_stream.py).
-    // Read once, at the first subscription; inert unless set. Never set it on a
-    // server with real subscribers: their streams stop while the file is there.
-    static const std::string test_stall_file = [] {
-      const char* v = std::getenv("EXCHANGE_TEST_MD_STALL_FILE");
-      return std::string(v ? v : "");
-    }();
-    while (ok && !ctx->IsCancelled()) {
-      if (!test_stall_file.empty()) {
-        struct stat st{};
-        while (::stat(test_stall_file.c_str(), &st) == 0 && !ctx->IsCancelled())
-          std::this_thread::sleep_for(std::chrono::milliseconds(5));
-      }
-      pending.clear();
-      const MdLog::Read r = md_log_.read(cur, pending, kHeartbeat);
-      if (r == MdLog::Read::Overrun) {
-        out.Clear();
-        out.set_flags(1);
-        writer->Write(out);
-        break;
-      }
-      out.Clear();
-      for (const MdLog::Entry& e : pending)
-        if (e.symbol < wants.size() && wants[e.symbol])
-          for (const MdUpdate& u : *e.updates) md_to_proto(u, out.add_updates());
-      const auto now = std::chrono::steady_clock::now();
-      if (out.updates_size() == 0) {
-        if (now - last_write < kHeartbeat) continue;
-        out.add_updates()->set_type(static_cast<uint32_t>(MdType::Heartbeat));
-      }
-      ok = writer->Write(out);
-      last_write = now;
-    }
-    return grpc::Status::OK;
+    return md_pub_.subscribe(snap.SerializeAsString(), cur, std::move(wants));
+  }
+
+  // A stream refused before it started.
+  class FailedStream final : public grpc::ServerWriteReactor<grpc::ByteBuffer> {
+   public:
+    explicit FailedStream(grpc::Status s) { Finish(std::move(s)); }
+    void OnDone() override { delete this; }
+  };
+
+  static std::string encode_entry(const MdLog::Entry& e) {
+    xv1::MarketDataBatch b;
+    for (const MdUpdate& u : *e.updates) md_to_proto(u, b.add_updates());
+    return b.SerializeAsString();
   }
 
   grpc::Status SubscribeExecutions(grpc::ServerContext* ctx, const xv1::ExecutionRequest* req,
@@ -788,6 +783,7 @@ class Service final : public xv1::Exchange::Service {
   std::vector<MdUpdate> md_upd_;
   std::unique_ptr<UdpPublisher> udp_;
   MdLog md_log_;
+  MdPublisher md_pub_;  // after md_log_: its senders read it
   std::vector<std::unordered_map<OrderId, Own>> own_;
   std::vector<std::tuple<AccountId, AccountId, bool, bool>> exec_owners_;
   std::mutex exec_subs_mu_;

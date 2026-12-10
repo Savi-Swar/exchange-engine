@@ -234,8 +234,14 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 - gRPC market data streams share one `MdLog` (`src/exchange/md_log.h`); a stream
   more than `--md-queue-max` entries behind (default 4,096, every symbol's entries
   count) or following a restored state ends with flags = 1.
-  `EXCHANGE_TEST_MD_STALL_FILE` names a file whose presence holds every stream
-  before its next read (test only; `tools/tests/test_md_stream.py`).
+  `SubscribeMarketData` is a raw callback method (`src/server/md_publisher.h`):
+  `--md-fanout-threads` senders (default 2) each encode every entry once
+  (`MdFanoutRing`) and write the shared slices to their streams, one write in
+  flight per stream; StartWrite/Finish run with the stream's lock released, and a stream is
+  deleted only by its sender's thread after OnDone. A new method on that service
+  stays sync unless it needs the same treatment.
+  `EXCHANGE_TEST_MD_STALL_FILE` names a file whose presence holds every sender
+  (no reads, no writes, no heartbeats; test only; `tools/tests/test_md_stream.py`).
 - md_ws_gateway's poll loop builds its pollfd array before accepting; only the
   connections that were polled are read that iteration (a freshly accepted
   connection has no pollfd yet). Websocket tests must use a second account for
