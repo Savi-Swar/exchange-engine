@@ -197,7 +197,8 @@ Args parse(int argc, char** argv) {
   if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.md_queue_max == 0 ||
       a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN)
     usage();
-  if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
+  if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo))
+    usage();
   // The fsync flags are the file store's; --store needs a replicated shard.
   if (!a.store.empty() && (!a.replicated() || a.raft_fsync)) usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
@@ -585,7 +586,8 @@ class Service final
   }
 
  private:
-  grpc::Status handle(grpc::ServerContext* ctx, const xv1::OrderRequest& req, xv1::OrderResponse* resp) {
+  grpc::Status handle(grpc::ServerContext* ctx, const xv1::OrderRequest& req,
+                      xv1::OrderResponse* resp) {
     resp->set_client_tag(req.client_tag());
     if (args_.echo) return grpc::Status::OK;  // transport-cost reference: no lock, no engine, no log
     Message m = to_message(req);

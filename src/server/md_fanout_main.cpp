@@ -87,14 +87,15 @@ struct Args {
   int cq_threads = 1;
   std::string udp;  // GROUP:PORT of the shard's --md-udp feed (--client udp)
   int udp_threads = 1;
+  std::string order_api = "sync";  // or "callback"
 };
 
 [[noreturn]] void usage() {
-  std::fprintf(
-      stderr,
-      "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
-      "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
-      "[--client callback|cq|udp] [--cq-threads T] [--udp GROUP:PORT] [--udp-threads T]\n");
+  std::fprintf(stderr,
+               "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
+               "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
+               "[--client callback|cq|udp] [--cq-threads T] [--udp GROUP:PORT] [--udp-threads T] "
+               "[--order-api sync|callback]\n");
   std::exit(2);
 }
 
@@ -123,6 +124,8 @@ Args parse(int argc, char** argv) {
       a.udp = next();
     else if (s == "--udp-threads")
       a.udp_threads = std::atoi(next().c_str());
+    else if (s == "--order-api")
+      a.order_api = next();
     else usage();
   }
   if (a.subscribers < 1 || a.channels < 1 || a.rate <= 0 || a.seconds <= 0 || a.symbols == 0) usage();
@@ -130,6 +133,7 @@ Args parse(int argc, char** argv) {
     usage();
   if ((a.client == "udp") != !a.udp.empty() || a.udp_threads < 1) usage();
   if (a.client == "udp" && a.udp.find(':') == std::string::npos) usage();
+  if (a.order_api != "sync" && a.order_api != "callback") usage();
   return a;
 }
 
@@ -468,7 +472,28 @@ int main(int argc, char** argv) {
     grpc::ClientContext ctx;
     ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::seconds(5));
     const int64_t t0 = now_ns();
-    if (!order_stub->Submit(&ctx, req, &resp).ok()) {
+    bool submitted = false;
+    if (a.order_api == "callback") {
+      // gRPC's own threads complete the call: the sender does not depend on its
+      // thread polling (a sync call as the process's only gRPC traffic stalled
+      // ~90 ms about once a second on Linux gRPC 1.51).
+      std::mutex m;
+      std::condition_variable cv;
+      bool done = false;
+      grpc::Status st;
+      order_stub->async()->Submit(&ctx, &req, &resp, [&](grpc::Status s) {
+        std::lock_guard<std::mutex> g(m);
+        st = std::move(s);
+        done = true;
+        cv.notify_one();
+      });
+      std::unique_lock<std::mutex> lk(m);
+      cv.wait(lk, [&] { return done; });
+      submitted = st.ok();
+    } else {
+      submitted = order_stub->Submit(&ctx, req, &resp).ok();
+    }
+    if (!submitted) {
       ++errors;
       continue;
     }
@@ -592,7 +617,8 @@ int main(int argc, char** argv) {
     j << "{\"subscribers\": " << a.subscribers << ", \"channels\": " << a.channels
       << ", \"client\": \"" << a.client
       << "\", \"cq_threads\": " << (a.client == "cq" ? a.cq_threads : 0)
-      << ", \"udp_threads\": " << (a.client == "udp" ? a.udp_threads : 0)
+      << ", \"udp_threads\": " << (a.client == "udp" ? a.udp_threads : 0) << ", \"order_api\": \""
+      << a.order_api << "\""
       << ", \"udp_packets\": " << udp_packets << ", \"udp_gaps\": " << udp_gaps
       << ", \"offered_rate\": " << a.rate << ", \"orders\": " << n << ", \"drive_s\": " << drive_s
       << ", \"drive_t0_mono_s\": " << std::fixed << std::setprecision(6) << drive_t0

@@ -517,3 +517,12 @@ def test_run_one_starts_the_shard_with_the_udp_feed(tmp_path, monkeypatch):
     a = argparse.Namespace(port=5, channels=10, seconds=1, symbols=4)
     mdfanout.run_one(Path("/x/srv"), fake, 10, 100, a, ["--client", "udp", "--udp", "239.1.2.3:9"])
     assert started[0][-1] == ["--md-udp", "239.1.2.3:9"]
+
+
+def test_client_mismatch_checks_the_order_api():
+    from exchange_tools.mdfanout import client_mismatch
+
+    args = ["--client", "cq", "--order-api", "callback"]
+    assert client_mismatch({"client": "cq", "cq_threads": 1, "order_api": "callback"}, args) is None
+    assert client_mismatch({"client": "cq", "cq_threads": 1, "order_api": "sync"}, args)
+    assert client_mismatch({"client": "cq", "cq_threads": 1}, args)  # an old binary: sync
