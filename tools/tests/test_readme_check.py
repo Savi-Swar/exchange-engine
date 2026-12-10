@@ -307,6 +307,16 @@ def test_affirms_ignores_negated_mentions():
     ):
         assert not affirms(f"the cell is {neg}.", w), neg
     assert affirms("one is not sender-saturated, the other is sender-saturated", w)
+    for marked in (
+        "not `sender-saturated`",
+        "not **sender-saturated**",
+        "not *sender-saturated*",
+        "not “sender-saturated”",
+        "not (sender-saturated)",
+        "nor sender-saturated",
+    ):
+        assert not affirms(f"the cell is {marked}.", w), marked
+    assert affirms("a piano sender-saturated cell", w)  # "no" inside a word is not a negation
 
 
 def test_cpu_models_at_takes_the_nearest_cpu_on_the_path():
@@ -330,3 +340,10 @@ def test_cpu_models_at_takes_the_nearest_cpu_on_the_path():
     assert cpu_models_at(per_runner, "runs.8.runners.2") == {"C"}
     assert cpu_models_at(per_runner, "spread.0.x") == {"B"}
     assert cpu_models_at({"nothing": 1}, "nothing") == set()
+    two_runners = {  # sub-objects on different CPUs: neither is the summary's machine
+        "machine": {"cpu": "File"},
+        "summary": {"base": {"cpu": "X"}, "head": {"cpu": "Y"}, "d": 1},
+    }
+    assert cpu_models_at(two_runners, "summary.d") == {"File"}
+    same = {"summary": {"base": {"cpu": "X"}, "head": {"cpu": "X"}, "d": 1}}
+    assert cpu_models_at(same, "summary.d") == {"X"}

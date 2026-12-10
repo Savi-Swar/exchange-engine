@@ -293,18 +293,22 @@ def cpu_model(d, depth: int = 0) -> str | None:
 
 
 def own_cpu(node) -> str | None:
-    """A CPU key on this object itself, or on one of its direct sub-objects (`machine`)."""
+    """A CPU key on this object itself, or the one CPU its direct sub-objects agree on
+    (`machine`). Sub-objects naming different CPUs (say `base` and `head` measured on
+    different runners) give None here, so the caller looks further out."""
     if not isinstance(node, dict):
         return None
     for k in CPU_KEYS:
         if isinstance(node.get(k), str):
             return node[k].strip()
-    for v in node.values():
-        if isinstance(v, dict):
-            for k in CPU_KEYS:
-                if isinstance(v.get(k), str):
-                    return v[k].strip()
-    return None
+    found = {
+        v[k].strip()
+        for v in node.values()
+        if isinstance(v, dict)
+        for k in CPU_KEYS
+        if isinstance(v.get(k), str)
+    }
+    return found.pop() if len(found) == 1 else None
 
 
 def all_cpus(x) -> set[str]:
@@ -345,7 +349,8 @@ def cpu_models_at(d: dict, path: str) -> set[str]:
     return all_cpus(d)
 
 
-NEGATION = re.compile(r"(?:\bnot|\bnon|\bnever|\bno|n't)[\s-]*$", re.IGNORECASE)
+# a negation, then only spaces, hyphens or markup (`code`, **bold**, quotes, a bracket)
+NEGATION = re.compile(r"(?:\bnot|\bnon|\bnever|\bno|\bnor|n't)[\s\-*_`\"“'(]*$", re.IGNORECASE)
 
 
 def affirms(para: str, word: str) -> bool:
