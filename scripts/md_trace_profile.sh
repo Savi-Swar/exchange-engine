@@ -57,9 +57,10 @@ for rep in $(seq 1 "$REPEAT"); do
   run subs100 "$rep" 100 "" "" ""
 done
 
-python3 - "$WORK" "$OUT" "$SECS" "$REPEAT" <<'EOF'
+COMMIT=$(git -C "$HERE/.." rev-parse HEAD 2>/dev/null || true)  # not GITHUB_SHA: under offload that is the offload repo
+python3 - "$WORK" "$OUT" "$SECS" "$REPEAT" "$COMMIT" <<'EOF'
 import json, os, platform, subprocess, sys
-work, out, secs, repeat = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+work, out, secs, repeat, commit = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 runs = []
 for name in sorted(os.listdir(work)):
     d = os.path.join(work, name)
@@ -68,7 +69,7 @@ for name in sorted(os.listdir(work)):
     runs.append({"config": name.rsplit("-", 1)[0], "repeat": int(name.rsplit("-", 1)[1]),
                  "stages_us": rep, "fanout": fan})
 json.dump({"_source": "scripts/md_trace_profile.sh", "seconds": secs, "repeat": repeat,
-           "offered_rate": 10, "nproc": os.cpu_count(), "commit": os.environ.get("GITHUB_SHA", ""),
+           "offered_rate": 10, "nproc": os.cpu_count(), "commit": commit,
            "kernel": platform.release(), "runs": runs}, open(out, "w"), indent=1)
 print("wrote", out, len(runs), "runs")
 EOF

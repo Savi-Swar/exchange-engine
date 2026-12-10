@@ -63,8 +63,15 @@ What this says:
 - So the benchmark client is the larger half of the remaining cost. Its 7.2 to
   7.6 ms of CPU per update alone, spread over all 4 vCPUs, is 1.8 to 1.9 ms;
   with the 0.55 to 0.6 ms order path that is about 2.4 ms before the server
-  does anything. **The 2 ms target at 1,000 subscribers cannot be met on one
-  4-vCPU runner that also runs the 1,000 clients**, whatever the server does.
+  does anything. ~~**The 2 ms target at 1,000 subscribers cannot be met on one
+  4-vCPU runner that also runs the 1,000 clients**, whatever the server does.~~
+  [Corrected after the run, from review: this is an estimate, not a bound. The
+  7.2 to 7.6 µs is the client's average CPU per delivery, which includes a fixed
+  part (13.4 to 13.6 µs at 100 subscribers); the marginal cost between 100 and
+  1,000 subscribers is 6.5 to 7.0 µs, still 1.6 to 1.7 ms of the 4 vCPUs per
+  update. It also assumes the client's work spreads perfectly over the 4 vCPUs
+  and is all needed before the last receipt. By that estimate the target is
+  unlikely to be met on one 4-vCPU runner that also runs the 1,000 clients.]
   Showing it needs the clients on other machines (not measured here, and not
   free on Actions within one job) or a client far cheaper per delivery.
 - The server half is still worth cutting: 9.6 µs a StartWrite is the largest

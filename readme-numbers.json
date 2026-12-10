@@ -7942,7 +7942,7 @@
    "reason": "1.8 to 1.9 ms of client CPU spread over the runner plus the 0.55 to 0.60 ms order path; derived, bench/predictions/2026-12-10-md-fanout-encode-once.md"
   },
   {
-   "context": "so the 2 ms target cannot",
+   "context": "By that estimate the 2 ms target is unlikely",
    "number": "2",
    "reason": "the roadmap target (p99 under 2 ms), not a measurement"
   },
@@ -8005,6 +8005,36 @@
    "context": "with the change against 608 to 637 with",
    "number": "637",
    "reason": "largest base orders / drive_s of the 1,000-subscriber, 1,000 orders/s runs in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (636.9, repeat 0); derived"
+  },
+  {
+   "context": "subscribers is 6.5 to 7.0 µs per delivery",
+   "number": "6.5",
+   "reason": "marginal client CPU per delivery, repeat 2: 6.51 us (client_cpu_s difference over deliveries difference between the base and subs100 runs of the same repeat in bench/results/mdtrace-gha-48491078010-20261210.json); derived"
+  },
+  {
+   "context": "subscribers is 6.5 to 7.0 µs per delivery",
+   "number": "7.0",
+   "reason": "marginal client CPU per delivery, repeat 1: 6.96 us (client_cpu_s difference over deliveries difference between the base and subs100 runs of the same repeat in bench/results/mdtrace-gha-48491078010-20261210.json); derived"
+  },
+  {
+   "context": "between 100 and 1,000 subscribers is 6.5",
+   "number": "100",
+   "reason": "the subs100 configuration of scripts/md_trace_profile.sh; configuration"
+  },
+  {
+   "context": "between 100 and 1,000 subscribers is 6.5",
+   "number": "1,000",
+   "reason": "the base configuration of scripts/md_trace_profile.sh; configuration"
+  },
+  {
+   "context": "still 1.6 to 1.7 ms of the runner per update",
+   "number": "1.6",
+   "reason": "6.51 us x 1,000 deliveries / 4 cores; derived from the marginal cost above"
+  },
+  {
+   "context": "still 1.6 to 1.7 ms of the runner per update",
+   "number": "1.7",
+   "reason": "6.96 us x 1,000 deliveries / 4 cores; derived from the marginal cost above"
   }
  ],
  "site_literal": [
