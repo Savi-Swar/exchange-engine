@@ -79,7 +79,7 @@ message InfoResponse {
   uint32 last_fired_timeout_ticks = 19;        // election timeout in force when its timer last fired
   uint32 effective_timeout_ticks = 20;         // election timeout in force now (adaptive rule)
   uint64 dropped_ticks = 21;                   // ticks its loop fed late, in passes of more than one tick
-  uint64 resting_orders = 22;  // orders resting in this shard's books now (memory per resting order)
+  uint64 resting_orders = 22;                  // orders resting in this shard's books now
 }
 
 message MarketDataRequest {
