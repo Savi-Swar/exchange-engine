@@ -69,6 +69,8 @@ cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/r
 # market data fan-out: N gRPC subscribers, latency from intended send to receipt (roadmap: 1,000 at p99 < 2 ms)
 ./build/src/server/md_fanout --target 127.0.0.1:50051 --subscribers 1000 --channels 10 --rate 1000 --seconds 20 --json bench/results/mdfanout-$(date -u +%Y%m%dT%H%M%SZ).json
 cd tools && uv run mdfanout --build ../build --subscribers 100,1000 --rate 1000 --repeat 3 --out /tmp/mdf.json   # repeats, expected-update check, server/client/machine CPU (Linux)
+# the same over the shard's UDP multicast feed: N sockets joined to the group (the shard gets --md-udp from the variant)
+cd tools && uv run mdfanout --build ../build --subscribers 1000 --rate 100 --client-variant 'udp3=--client udp --udp 239.255.0.1:30200 --udp-threads 3' --out /tmp/mdu.json
 gh workflow run fanout -f base_ref=<sha>   # fan-out on one Actions runner, never the Mac; or label a PR `fanout` (this head) / `fanout-ab` (PR base vs head, alternating)
 # soak: hours of steady load, then dropped/duplicated count and replay of every shard log
 cd tools && uv run soak --input ../bench/flow_600k_24sym.bin --shards 3 --rate 2000 --hours 24 --out ../bench/results/soak-$(date -u +%Y%m%dT%H%M%SZ).json

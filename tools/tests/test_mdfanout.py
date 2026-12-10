@@ -459,3 +459,61 @@ def test_run_one_hands_the_variant_args_to_md_fanout(tmp_path, monkeypatch):
     args = ["--client", "cq", "--cq-threads", "2"]
     r, _ = mdfanout.run_one(Path("/x/srv"), fake, 10, 100, a, args)
     assert r is not None and r["argv"][-4:] == args
+
+
+def test_a_udp_variant_makes_the_shard_publish_to_its_group():
+    from exchange_tools.mdfanout import server_args_for
+
+    assert server_args_for(["--client", "udp", "--udp", "239.255.0.7:30711"]) == [
+        "--md-udp",
+        "239.255.0.7:30711",
+    ]
+    assert server_args_for(["--client", "cq"]) == []
+    assert server_args_for(None) == []
+
+
+def test_client_mismatch_checks_the_udp_reader_threads():
+    from exchange_tools.mdfanout import client_mismatch
+
+    args = ["--client", "udp", "--udp", "239.255.0.7:1"]
+    assert client_mismatch({"client": "udp", "udp_threads": 1}, args) is None
+    assert client_mismatch({"client": "udp", "udp_threads": 2}, args) is not None
+    two = [*args, "--udp-threads", "2"]
+    assert client_mismatch({"client": "udp", "udp_threads": 2}, two) is None
+    assert client_mismatch({"client": "callback"}, args) is not None
+
+
+def test_run_one_starts_the_shard_with_the_udp_feed(tmp_path, monkeypatch):
+    import argparse
+    import sys
+
+    from exchange_tools import mdfanout
+
+    fake = tmp_path / "md_fanout"
+    fake.write_text(
+        f"#!{sys.executable}\nimport json, sys\na = sys.argv[1:]\n"
+        "json.dump({'argv': a}, open(a[a.index('--json') + 1], 'w'))\n"
+    )
+    fake.chmod(0o755)
+    started = []
+
+    class NoSampler:
+        def __init__(self, *_):
+            pass
+
+        def stop(self):
+            pass
+
+        def summary(self, _):
+            return {}
+
+    def fake_start(*args):
+        started.append(args)
+        return [argparse.Namespace(pid=0)]
+
+    monkeypatch.setattr(mdfanout, "start_shards", fake_start)
+    monkeypatch.setattr(mdfanout, "stop_shards", lambda _: None)
+    monkeypatch.setattr(mdfanout, "Sampler", NoSampler)
+    a = argparse.Namespace(port=5, channels=10, seconds=1, symbols=4)
+    mdfanout.run_one(Path("/x/srv"), fake, 10, 100, a, ["--client", "udp", "--udp", "239.1.2.3:9"])
+    assert started[0][-1] == ["--md-udp", "239.1.2.3:9"]
