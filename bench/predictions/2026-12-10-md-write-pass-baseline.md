@@ -160,9 +160,10 @@ Per-order medians, in ms, for repeats 1, 2 and 3:
 - **A1 missed.**
   - Pinned by core, cb100c's pass CPU was 1.88 times cq100c's (medians 1.99 against 1.06 ms), against 2.08 times unpinned in this run.
   - Taking the client off the server's core removed little of the difference. Hyperthreading is not why the callback client costs the server more CPU per write.
-- **A2 held, narrowly and noisily.**
+- **A2 held on the median, not robust (repeat 3 reversed).**
   - cq100c's CPU per write was 2.1 µs against cq100's 2.5 µs (medians), 15.5% lower.
   - Repeat 3 went the other way: 3.4 against 2.8 µs.
+  - Three repeats are too few to judge a change of about 15% in CPU per write: the repeat-to-repeat spread here is as large as the effect. The change's arm runs at least 5 repeats per configuration.
 - **A3 held.** cq100c's wall/cpu was 1.52, 1.65 and 1.56. With the server's two senders and gRPC's threads on one physical core, about a third of the pass is still waiting.
 - Not predicted: pinning by core shortened the callback client's last receipt, 3.67 against 4.70 ms (medians). For the cq client it was 3.60 against 3.65 ms.
 
