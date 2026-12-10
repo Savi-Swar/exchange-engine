@@ -96,6 +96,16 @@ class Cluster:
         except grpc.RpcError:
             return None
 
+    def answer(self, i: int, timeout: float = 5.0):
+        """Info from replica i, which the caller knows is up. One Info call may take
+        longer than info()'s 0.3 s on a loaded machine; that is not a failure, so wait
+        for an answer up to `timeout` and fail only if none comes."""
+        end = time.time() + timeout
+        while (x := self.info(i)) is None:
+            assert time.time() < end, f"replica {i} did not answer Info\n{self.diagnose()}"
+            time.sleep(0.01)
+        return x
+
     def leader(self, timeout: float = 5.0) -> int:
         end = time.time() + timeout
         while time.time() < end:
@@ -455,7 +465,9 @@ def not_leader_hint(e: grpc.RpcError) -> str | None:
     return md.get("leader")
 
 
-def submit_following_leader(c: Cluster, k: int, timeout: float = 5.0, trace: list | None = None):
+def submit_following_leader(
+    c: Cluster, k: int, timeout: float = 5.0, trace: list | None = None, start: int = 0
+):
     """What a client does: try replicas, follow the leader hint, until one answers.
 
     A Submit that timed out, or whose connection failed, may still have been
@@ -465,9 +477,10 @@ def submit_following_leader(c: Cluster, k: int, timeout: float = 5.0, trace: lis
     (events None), and the input log holds the id twice: count Accepted events, not
     input records, when checking for doubles.
     `trace` collects (replica, status, seconds) per failed attempt for the assertion
-    message."""
+    message. `start` is the replica tried first; a test that has stopped a replica
+    starts at the leader, or every call waits out the stopped one first."""
     end = time.time() + timeout
-    i, maybe_applied = 0, False
+    i, maybe_applied = start, False
     while time.time() < end:
         t = time.time()
         try:
@@ -603,9 +616,20 @@ def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
         for k in range(1, 11):
             submit_following_leader(c, k)
         c.wait_converged()
-        commits = [c.info(i).commit_index for i in range(3)]
+        commits = [c.answer(i).commit_index for i in range(3)]
         c.stop()
         c.committed_raft_logs_agree(commits)
+        # The live logs need not be identical: replicas stop one by one, and the two
+        # left after the leader stops may elect one of them, whose no-op past these
+        # commit indexes is legal (a flake under load, 2026-12-10). The cases below
+        # are built by hand, so start them from the common committed prefix.
+        lo = min(commits)
+        for i in range(3):
+            g = tmp_path / f"r{i}" / "raft.log"
+            base, e = raft_entries(g)
+            assert base == 0 and len(e) >= lo, (i, base, len(e), lo)
+            g.write_bytes(b"".join(raft_record(t, p) for t, p in e[:lo]))
+        commits = [lo] * 3
         assert ": identical\n" in c.explain(commits)
         f = tmp_path / "r1" / "raft.log"
         with f.open("ab") as out:  # an uncommitted no-op of a later term
@@ -863,7 +887,7 @@ def test_replicated_shard_survives_leader_kill(tmp_path):
             submit_following_leader(c, k2)
             acked.append(k2)
         c.wait_converged()
-        commits = [c.info(i).commit_index for i in range(3)]
+        commits = [c.answer(i).commit_index for i in range(3)]
         c.stop()
         inputs = c.logs("input.bin")
         events = c.logs("events.bin")
@@ -909,7 +933,7 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
         for k in range(1, 51):
             submit(c.stubs[leader], k)
         c.wait_converged()
-        term = c.info(leader).term
+        term = c.answer(leader).term
         for round_ in range(3):
             follower = (leader + 1 + round_ % 2) % 3
             c.kill(follower)
@@ -919,8 +943,7 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
                 _, ev = submit_following_leader(c, k)
                 assert ev is None or ev[0].type == ACCEPTED, ev
             c.wait_converged()
-            infos = [c.info(i) for i in range(3)]
-            assert all(x is not None for x in infos)
+            infos = answered(c)
             seen = [(x.role, x.term) for x in infos]
             assert c.leader() == leader, f"restart {round_} moved the leader from {leader}: {seen}"
             assert {x.term for x in infos} == {term}, (
@@ -941,8 +964,8 @@ def test_a_replica_restarted_alone_still_knows_its_term(tmp_path):
     try:
         c.kill(c.leader())  # a second election, so the term is not the first one
         leader = c.leader()
-        submit(c.stubs[leader], 1)
-        term = c.info(leader).term
+        submit(c.stubs[leader], 1, timeout=5.0)
+        term = c.answer(leader).term
         assert term >= 2, term
         follower = next(i for i in range(3) if c.procs[i] is not None and i != leader)
         end = time.time() + 5
@@ -958,8 +981,8 @@ def test_a_replica_restarted_alone_still_knows_its_term(tmp_path):
             time.sleep(0.01)
         assert x.term == term, f"restarted alone at term {x.term}, stored {term}"
         time.sleep(0.5)  # several election timeouts with nobody to grant a pre-vote
-        x = c.info(follower)
-        assert x is not None and x.term == term and x.role != "leader", x
+        x = c.answer(follower)
+        assert x.term == term and x.role != "leader", x
     finally:
         c.stop()
 
@@ -991,7 +1014,7 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
         for k in range(200, 220):
             submit_following_leader(c, k)
         c.wait_converged()
-        commits = [c.info(i).commit_index for i in range(3)]
+        commits = [c.answer(i).commit_index for i in range(3)]
         c.stop()
         assert len(set(c.logs("input.bin"))) == 1, "input logs differ\n" + c.explain(commits)
         assert len(set(c.logs("events.bin"))) == 1, "event logs differ\n" + c.explain(commits)
@@ -1092,18 +1115,18 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync):
             submit_following_leader(c, k)
         c.wait_converged()
         leader = c.leader()
-        infos = [c.info(i) for i in range(3)]
+        infos = answered(c)
         assert all(x.snapshots_taken >= 1 and x.snapshot_index > 0 for x in infos), infos
         follower = (leader + 1) % 3
-        behind = c.info(follower).commit_index
+        behind = c.answer(follower).commit_index
         c.kill(follower)
         for k in range(201, 401):
             submit_following_leader(c, k)
         leader = c.leader()
-        assert c.info(leader).snapshot_index > behind  # the follower's next entry is gone
+        assert c.answer(leader).snapshot_index > behind  # the follower's next entry is gone
         c.start(follower)
         c.wait_converged(timeout=15)
-        assert c.info(follower).snapshots_installed >= 1
+        assert c.answer(follower).snapshots_installed >= 1
         # Cancels of orders placed before the image: the restored books know them.
         for k in range(1, 41):
             cancel = pb.OrderRequest(kind=1, symbol=k % 2, order_id=k, account=1)
@@ -1112,7 +1135,7 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync):
         for k in range(401, 451):
             submit_following_leader(c, k)
         c.wait_converged()
-        follower_info = c.info(follower)
+        follower_info = c.answer(follower)
         assert follower_info.snapshots_installed >= 1
     finally:
         c.stop()
@@ -1159,7 +1182,7 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync):
     try:
         c.leader()
         c.wait_converged()
-        assert all(c.info(i).snapshot_index > 0 for i in range(3))
+        assert all(c.answer(i).snapshot_index > 0 for i in range(3))
     finally:
         c.stop()
     assert c.logs("input.bin") == inputs, c.explain()
@@ -1185,7 +1208,7 @@ def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fs
             submit_following_leader(c, k)
         c.start(follower)
         c.wait_converged(timeout=15)
-        assert c.info(follower).snapshots_installed >= 1
+        assert c.answer(follower).snapshots_installed >= 1
     finally:
         c.stop()
     fd = tmp_path / f"r{follower}"
@@ -1221,16 +1244,9 @@ def slow_disk(c: Cluster, i: int, ms: int) -> None:
     tmp.replace(f)  # the replica never reads half a number
 
 
-def answered(c: Cluster, timeout: float = 10.0) -> list:
-    """Every replica's Info, waited for: one 0.3 s Info can time out on a loaded machine."""
-    end = time.time() + timeout
-    while True:
-        infos = [c.info(i) for i in range(c.n)]
-        if all(x is not None for x in infos):
-            return infos
-        if time.time() > end:
-            raise AssertionError(f"a replica does not answer Info\n{c.diagnose()}")
-        time.sleep(0.02)
+def answered(c: Cluster, timeout: float = 5.0) -> list:
+    """Every replica's Info, each waited for by Cluster.answer (one rule)."""
+    return [c.answer(i, timeout) for i in range(c.n)]
 
 
 SLOW_MS = 400  # several election timeouts (50 to 85 ms)
@@ -1347,7 +1363,8 @@ def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_p
         c.start(i)
     call = None
     try:
-        follower = (c.leader() + 1) % 3
+        leader = c.leader()
+        follower = (leader + 1) % 3
         for k in range(1, 41):
             submit_following_leader(c, k)
         c.wait_converged()
@@ -1372,11 +1389,13 @@ def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_p
         c.procs[follower].send_signal(signal.SIGSTOP)
         try:
             for k in range(41, 161):
-                submit_following_leader(c, k)
+                # from the leader: starting at the stopped follower cost each call
+                # submit()'s 1 s deadline (124 s in 2 of 10 loaded runs, 2026-12-10)
+                submit_following_leader(c, k, start=leader)
         finally:
             c.procs[follower].send_signal(signal.SIGCONT)
         c.wait_converged(timeout=15)
-        assert c.info(follower).snapshots_installed >= 1, c.diagnose()
+        assert c.answer(follower).snapshots_installed >= 1, c.diagnose()
         assert ended.wait(5.0), f"the stream outlived the restore: {batches[-5:]}"
         assert batches[-1] == (1, 0), batches[-5:]
         assert all(f == 0 for f, _ in batches[:-1])
