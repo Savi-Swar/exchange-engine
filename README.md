@@ -244,7 +244,10 @@ It ran 6 pairs per rate, half of them base first.
   `bench/results/mdidle-ab-gha-48624853220-20261210.json`.
 
 **Per shard, by runner CPU model.** A predicted confirmation ran the same cell on
-six fresh runners: 50,000 orders/s offered to one shard with 8 symbols, the
+three fresh runners as predicted. Then it ran three more under an addendum written
+after the first batch. The addendum added runs only, with a stop rule, and left
+the predictions unchanged. The EPYC 9V74 came up only in the second batch.
+The cell was 50,000 orders/s offered to one shard with 8 symbols, the
 server pinned to one physical core, the sleeping stream client on the other
 two vCPUs, loopback, no market-data subscriber, 5 runs each. Median RTT p99 per
 runner:
