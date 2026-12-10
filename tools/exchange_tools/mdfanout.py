@@ -359,7 +359,7 @@ def markdown(d: dict) -> str:
     return "\n".join(lines)
 
 
-def variant_order(variants: list[tuple[str, str]], rep: int) -> list[tuple[str, str]]:
+def variant_order(variants: list[tuple], rep: int) -> list[tuple]:
     """The order the variants run in, within every cell of repeat `rep`.
 
     As given on even repeats, reversed on odd ones (ABBA over two repeats), so
@@ -369,7 +369,12 @@ def variant_order(variants: list[tuple[str, str]], rep: int) -> list[tuple[str, 
 
 
 def run_one(
-    server: Path, fanout: Path, n: int, rate: int, a: argparse.Namespace
+    server: Path,
+    fanout: Path,
+    n: int,
+    rate: int,
+    a: argparse.Namespace,
+    client_args: list[str] | None = None,
 ) -> tuple[dict | None, str]:
     root = Path(tempfile.mkdtemp(prefix="mdfanout-"))
     procs = start_shards(server, 1, a.symbols, a.port, root, "fast", False)
@@ -389,6 +394,7 @@ def run_one(
         str(a.symbols),
         "--json",
         str(root / "out.json"),
+        *(client_args or []),
     ]
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -420,6 +426,14 @@ def main(argv: list[str] | None = None) -> int:
         metavar="NAME=PATH",
         help="server variant (repeatable; variants alternate within each repeat)",
     )
+    ap.add_argument(
+        "--client-variant",
+        action="append",
+        default=[],
+        metavar="NAME=ARGS",
+        help="md_fanout client variant, e.g. 'cq1=--client cq --cq-threads 1' (repeatable; "
+        "alternates like --server, against the one server; not with two --server)",
+    )
     ap.add_argument("--subscribers", default="100,1000")
     ap.add_argument("--channels", type=int, default=10)
     ap.add_argument("--rate", default="1000", help="offered orders/s; a comma list is a ladder")
@@ -429,9 +443,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=50091)
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
-    variants = [tuple(s.split("=", 1)) for s in a.server] or [
+    servers = [tuple(s.split("=", 1)) for s in a.server] or [
         ("server", str(a.build / "src" / "server" / "exchange_server"))
     ]
+    if a.client_variant and len(servers) > 1:
+        ap.error("--client-variant compares clients against one server")
+    variants = [(name, path, []) for name, path in servers]
+    if a.client_variant:
+        variants = [
+            (name, servers[0][1], args.split())
+            for name, args in (s.split("=", 1) for s in a.client_variant)
+        ]
     fanout = a.build / "src" / "server" / "md_fanout"
     machine = machine_info()
     load_before = machine.get("load_avg_1m")
@@ -441,8 +463,8 @@ def main(argv: list[str] | None = None) -> int:
     for rep in range(a.repeat):
         for rate in rates:
             for n in counts:
-                for pos, (name, path) in enumerate(variant_order(variants, rep)):
-                    r, text = run_one(Path(path), fanout, n, rate, a)
+                for pos, (name, path, cargs) in enumerate(variant_order(variants, rep)):
+                    r, text = run_one(Path(path), fanout, n, rate, a, cargs)
                     print(f"[repeat {rep} {rate}/s n={n} {name}]\n{text}", end="", flush=True)
                     if r is None:
                         ok = False
@@ -463,9 +485,9 @@ def main(argv: list[str] | None = None) -> int:
         "offered_rates": rates,
         "seconds": a.seconds,
         "repeats": a.repeat,
-        "variants": [{"name": n, "server": p} for n, p in variants],
+        "variants": [{"name": n, "server": p, "client_args": c} for n, p, c in variants],
         # variant names in the order they ran in every cell of each repeat
-        "variant_order": [[n for n, _ in variant_order(variants, k)] for k in range(a.repeat)],
+        "variant_order": [[v[0] for v in variant_order(variants, k)] for k in range(a.repeat)],
         "runs": runs,
         "summary": summarize(runs),
     }

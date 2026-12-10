@@ -1,3 +1,7 @@
+import json
+
+import pytest
+
 from exchange_tools.mdfanout import markdown
 
 
@@ -262,7 +266,7 @@ def test_main_alternates_variants_within_each_cell_and_records_the_order(tmp_pat
 
     calls = []
 
-    def fake_run_one(server, fanout, n, rate, a):
+    def fake_run_one(server, fanout, n, rate, a, client_args=None):
         calls.append((server.name, n, rate))
         drive = 40.0 if server.name == "base" else 20.5  # base sends 500/s: saturated
         run = {**_run("?", n, 1000.0, rate=rate), "orders": 20000, "drive_s": drive}
@@ -341,3 +345,36 @@ def test_saturation_starts_below_95_percent_of_the_offered_rate():
     assert not sender_saturated({**at, "orders": 19000})  # exactly 95%
     assert sender_saturated({**at, "orders": 18980})  # 949/s
     assert not sender_saturated({"offered_rate": 1000, "drive_s": 20.0})  # no order count
+
+
+def test_client_variants_alternate_against_one_server_with_their_args(tmp_path, monkeypatch):
+    from exchange_tools import mdfanout
+
+    calls = []
+
+    def fake_run_one(server, fanout, n, rate, a, client_args=None):
+        calls.append((server.name, n, tuple(client_args or ())))
+        return {**_run("?", n, 1000.0, rate=rate), "skew_us": {"p99": 1.0}}, ""
+
+    monkeypatch.setattr(mdfanout, "run_one", fake_run_one)
+    monkeypatch.setattr(mdfanout, "machine_info", lambda: {"cores": 4, "state": {}})
+    monkeypatch.setattr(mdfanout, "git_commit", lambda _: "abcdef0")
+    out = tmp_path / "c.json"
+    argv = ["--server", "s=/x/srv", "--subscribers", "10", "--repeat", "2", "--out", str(out)]
+    argv += ["--client-variant", "callback=--client callback"]
+    argv += ["--client-variant", "cq1=--client cq --cq-threads 1"]
+    assert mdfanout.main(argv) == 0
+    cb, cq = ("--client", "callback"), ("--client", "cq", "--cq-threads", "1")
+    assert calls == [("srv", 10, cb), ("srv", 10, cq), ("srv", 10, cq), ("srv", 10, cb)]
+    d = json.loads(out.read_text())
+    assert [v["client_args"] for v in d["variants"]] == [list(cb), list(cq)]
+    assert {r["variant"] for r in d["runs"]} == {"callback", "cq1"}
+
+
+def test_client_variants_refuse_two_servers():
+    from exchange_tools import mdfanout
+
+    argv = ["--server", "a=/x/a", "--server", "b=/x/b", "--client-variant", "c=--client cq"]
+    with pytest.raises(SystemExit) as ei:
+        mdfanout.main(argv)
+    assert ei.value.code == 2
