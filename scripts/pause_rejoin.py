@@ -18,6 +18,7 @@ import json
 import os
 import platform
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -133,6 +134,11 @@ def main() -> int:
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     cpu = platform.processor()
+    if platform.system() == "Darwin":
+        r = subprocess.run(
+            ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True
+        )
+        cpu = r.stdout.strip() or cpu
     if Path("/proc/cpuinfo").exists():
         for line in Path("/proc/cpuinfo").read_text().splitlines():
             if line.startswith("model name"):
