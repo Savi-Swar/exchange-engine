@@ -38,7 +38,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "server/own_listener.h"
 #include "exchange.grpc.pb.h"
 #include "exchange/engine.h"
 #include "exchange/market_data.h"
@@ -49,6 +48,7 @@
 #include "md_publisher.h"
 #include "replica.h"
 #include "rkv/rkv_log_store.h"
+#include "server/own_listener.h"
 
 using namespace exchange;
 namespace xv1 = exchange::v1;
@@ -883,7 +883,8 @@ int serve(const Args& a) {
   listener.stop();
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
   if (listener.dropped() || listener.accept_errors())
-    std::fprintf(stderr, "listener: %llu accepted, %llu dropped (no peer address), %llu accept errors\n",
+    std::fprintf(stderr,
+                 "listener: %llu accepted, %llu dropped (no peer address), %llu accept errors\n",
                  static_cast<unsigned long long>(listener.accepted()),
                  static_cast<unsigned long long>(listener.dropped()),
                  static_cast<unsigned long long>(listener.accept_errors()));

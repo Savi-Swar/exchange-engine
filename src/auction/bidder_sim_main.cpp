@@ -146,7 +146,8 @@ int main(int argc, char** argv) {
   exchange::net::OwnListener listener;  // own accept loop: see server/own_listener.h
   std::string bind_err;
   if (!listener.bind(a.port, &bind_err)) {
-    std::fprintf(stderr, "bidder_sim: failed to listen on %s: %s\n", addr.c_str(), bind_err.c_str());
+    std::fprintf(stderr, "bidder_sim: failed to listen on %s: %s\n", addr.c_str(),
+                 bind_err.c_str());
     return 1;
   }
   listener.attach(b);
