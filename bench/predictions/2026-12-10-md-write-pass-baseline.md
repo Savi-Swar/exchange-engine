@@ -88,4 +88,56 @@ Prediction 3 says I expect the second.
 
 ## Outcome
 
-(filled in after the run)
+The run was offload `48551364404` at `8f59c8c`, on an Intel Xeon 6975P-C with 4 vCPU. The commit was pushed at 12:58:29Z and the run created at 12:59:30Z. All 12 runs were complete, with 0 unmatched and 500 writes started per pass. The result is in `bench/results/mdtrace-pinned-gha-48551364404-20261210.json`.
+
+Per-order medians, in ms, for repeats 1, 2 and 3:
+
+| | pass_wall | pass_cpu | wall/cpu | CPU per write (µs) | client | last | server CPU (s) |
+|---|---|---|---|---|---|---|---|
+| cq100 | 2.08, 2.26, 1.90 | 1.46, 1.58, 1.27 | 1.42, 1.43, 1.50 | 2.9, 3.2, 2.5 | 0.72, 0.60, 0.69 | 3.60, 3.54, 3.55 | 13.0, 13.2, 12.5 |
+| cq100p | 2.62, 2.32, 1.82 | 1.57, 1.30, 0.96 | 1.66, 1.78, 1.90 | 3.1, 2.6, 1.9 | 0.46, 0.55, 0.67 | 4.03, 3.84, 3.76 | 12.3, 11.5, 10.9 |
+| cb100 | 3.65, 3.38, 3.21 | 2.81, 2.56, 2.41 | 1.30, 1.32, 1.33 | 5.6, 5.1, 4.8 | 0.55, 0.59, 0.61 | 4.73, 4.55, 4.41 | 17.2, 16.4, 15.5 |
+| cb100p | 4.19, 4.32, 3.67 | 3.02, 3.03, 2.39 | 1.39, 1.43, 1.54 | 6.0, 6.1, 4.8 | 0.10, 0.12, 0.24 | 4.81, 4.92, 4.47 | 19.0, 18.6, 16.7 |
+
+2 of 5 held.
+
+1. **Missed.**
+   - cq100's pass CPU was 1.27 to 1.58 ms (median 1.46), above the predicted 0.4 to 1.2.
+   - It was also not the same across configurations. cb100's was 75% higher (median 2.56 ms) and cb100p's 106% higher, with the same 500 writes per pass.
+   - The sender thread's own CPU per StartWrite was 2.5 to 3.2 µs beside the cq client and 4.8 to 5.6 µs beside the callback client.
+2. **Missed.**
+   - cq100's wall/cpu was 1.42, 1.43 and 1.50: at least 1.5 in only 1 of 3.
+   - cb100's was lower than cq100's in all 3, not higher.
+   - Unpinned, about 70% of the pass is the sender thread on a CPU.
+3. **Held.** cq100p's wall/cpu was 1.66, 1.78 and 1.90.
+4. **Missed.**
+   - Pinning made the callback client's pass longer, 4.19 against 3.38 ms (medians), not 20% shorter.
+   - cq100p was within 25% of cq100 (2.32 against 2.08 ms).
+5. **Held.** cq100p's last receipt was 3.84 against 3.55 ms, 8% higher.
+
+**What this says.**
+
+- The write pass is mostly the server's own work, not waiting for the client. Unpinned, the sender thread is on a CPU for about 70% of it, and that CPU is 2.5 to 3.2 µs per StartWrite with the cq client. This corrects the reading in this file's Question, and in PR 91's first draft, that the pass was mostly waiting for the client.
+- The client still matters, through the server's CPU time, not through waiting. The same sender loop with the same 500 writes costs about 75% more thread CPU beside the callback client.
+  - One explanation is hyperthreading: a 4-vCPU runner is 2 physical cores, and a thread's CPU clock runs on while it shares a core with a busy sibling.
+  - The other is that the callback client makes each StartWrite do more work, for example more of them reaching the socket at once.
+  - This run cannot tell them apart. It did not record which logical CPUs are siblings, so "server 0-1, client 2-3" may have left each server thread sharing a physical core with the client.
+- **Decision, by the rule above.** cq100p's wall/cpu has a median of 1.78, above 1.3, so pinning did not remove the waiting, and the pass has a server target.
+  - The pinned waiting is the server's own threads, 2 senders plus gRPC's, on 2 logical CPUs.
+  - The larger target is the CPU itself, about 3 µs per write.
+  - Because of the unknown sibling layout, the addendum below pins by physical core before any change.
+
+## Addendum: pinned by physical core (written before its run)
+
+The arm above pinned logical CPUs 0-1 and 2-3 without knowing which are hyperthread siblings. This arm reads `/sys/devices/system/cpu/cpu0/topology/thread_siblings_list`. It puts the server on cpu 0's physical core (both of its threads) and md_fanout on the other logical CPUs.
+
+- **Run:** `CONFIGS=corepinned scripts/md_trace_profile.sh`, at 1,000 subscribers, 100 orders/s, 20 s, 3 repeats, with the order reversed on even repeats.
+  - Four configurations: cq100, cq100c, cb100, cb100c, where "c" means pinned by core.
+  - Every run records each logical CPU's sibling list.
+- **A1. The client-dependence of the server's CPU is mostly the shared core.** cb100c's `pass_cpu` is within 30% of cq100c's (medians over repeats), against 75% apart unshared.
+- **A2. Off the client's core, a write costs the server less CPU.** cq100c's `pass_cpu / writes_started` is at least 15% below cq100's (medians).
+- **A3. The server's own threads still wait for each other on one core.** cq100c's wall/cpu is at least 1.3 in at least 2 of 3 repeats.
+- **Decision.**
+  - If A1 holds, per-write CPU is measured core-pinned from now on, and the change targets it.
+  - If A1 fails, the callback client really does make each write cost more. That becomes a question about the transport, not the rig, and the change's prediction says which.
+  - In both cases the next change is a write-pass change, judged on CPU per write measured core-pinned.

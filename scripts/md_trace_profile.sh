@@ -20,6 +20,9 @@
 # CONFIGS=pinned (1,000 subscribers, 100 orders/s; the shared-core baseline and
 # the same with the server on cpus 0-1 and md_fanout on cpus 2-3):
 #   cq100, cq100p, cb100, cb100p
+# CONFIGS=corepinned: the same, pinned by physical core (server on cpu 0's
+# hyperthread siblings, md_fanout on the rest): cq100, cq100c, cb100, cb100c.
+# The JSON records each logical CPU's sibling list (cpu_siblings).
 # Every run records the server process's CPU over the md_fanout run (server_cpu_s,
 # /proc utime + stime; subscription setup included) and, from servers that write
 # cpu_pass_ns, each write pass's sender-thread CPU (md_trace_report pass_cpu).
@@ -99,6 +102,21 @@ for rep in $(seq 1 "$REPEAT"); do
         run cq100p "$rep" 1000 "$S" "$F" "" 100 "$CQ"; run cq100 "$rep" 1000 "" "" "" 100 "$CQ"
       fi
       ;;
+    corepinned)  # server on cpu 0's physical core, md_fanout on the rest; order reversed on even repeats
+      SIB=$(cat /sys/devices/system/cpu/cpu0/topology/thread_siblings_list)
+      REST=$(python3 -c 'import os,sys; s=set();
+for p in sys.argv[1].split(","):
+    a,_,b=p.partition("-"); s.update(range(int(a),int(b or a)+1))
+print(",".join(str(c) for c in sorted(os.sched_getaffinity(0)) if c not in s))' "$SIB")
+      S="taskset -c $SIB"; F="taskset -c $REST"
+      if [ $((rep % 2)) -eq 1 ]; then
+        run cq100 "$rep" 1000 "" "" "" 100 "$CQ"; run cq100c "$rep" 1000 "$S" "$F" "" 100 "$CQ"
+        run cb100 "$rep" 1000 "" "" "" 100 "$CB"; run cb100c "$rep" 1000 "$S" "$F" "" 100 "$CB"
+      else
+        run cb100c "$rep" 1000 "$S" "$F" "" 100 "$CB"; run cb100 "$rep" 1000 "" "" "" 100 "$CB"
+        run cq100c "$rep" 1000 "$S" "$F" "" 100 "$CQ"; run cq100 "$rep" 1000 "" "" "" 100 "$CQ"
+      fi
+      ;;
     *) echo "unknown CONFIGS=$CONFIGS" >&2; exit 2 ;;
   esac
 done
@@ -128,10 +146,16 @@ for name in sorted(os.listdir(work)):
                  "client": fan.get("client", "callback"), "server_cpu_s": server_cpu_s,
                  "pinned": "taskset" in prefix, "prefix": prefix or None,
                  "stages_us": rep, "fanout": fan})
+siblings = {}
+for c in sorted(os.sched_getaffinity(0)):
+    try:
+        siblings[str(c)] = open(f"/sys/devices/system/cpu/cpu{c}/topology/thread_siblings_list").read().strip()
+    except OSError:
+        pass
 rates = sorted({r["offered_rate"] for r in runs if r["offered_rate"] is not None})
 json.dump({"_source": "scripts/md_trace_profile.sh", "configs": configs, "seconds": secs,
            "repeat": repeat, "offered_rate": rates[0] if len(rates) == 1 else rates,
            "nproc": os.cpu_count(), "commit": commit, "cpu_model": cpu,
-           "kernel": platform.release(), "runs": runs}, open(out, "w"), indent=1)
+           "kernel": platform.release(), "cpu_siblings": siblings, "runs": runs}, open(out, "w"), indent=1)
 print("wrote", out, len(runs), "runs")
 EOF
