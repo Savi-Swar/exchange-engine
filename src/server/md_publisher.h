@@ -30,6 +30,7 @@
 // its registry lock while pumping, which no reaction takes (OnDone only queues
 // the stream for deletion under a separate lock).
 #include <grpcpp/grpcpp.h>
+#include <pthread.h>
 #include <sys/stat.h>
 #include <time.h>
 
@@ -79,10 +80,25 @@ class MdPublisher {
     if (senders == 0) senders = 1;
     for (unsigned i = 0; i < senders; ++i)
       senders_.push_back(std::make_unique<Sender>(this, i == 0));
-    for (auto& s : senders_) s->thread = std::thread([p = s.get()] { p->run(); });
+    for (size_t i = 0; i < senders_.size(); ++i)
+      senders_[i]->thread = std::thread([p = senders_[i].get(), i] {
+        name_thread(i);
+        p->run();
+      });
   }
 
   ~MdPublisher() { stop(); }
+
+  // "md-send-<i>", so a profiler or top can tell the senders from gRPC's threads.
+  static void name_thread(size_t i) {
+    char name[16];
+    std::snprintf(name, sizeof name, "md-send-%zu", i);
+#if defined(__APPLE__)
+    pthread_setname_np(name);
+#elif defined(__linux__)
+    pthread_setname_np(pthread_self(), name);
+#endif
+  }
 
   // Ends the sender threads (after the server's Shutdown: every stream is done
   // by then and only needs deleting).
