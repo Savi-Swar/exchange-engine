@@ -30,6 +30,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <functional>
 #include <memory>
@@ -62,6 +63,8 @@ class MdPublisher {
     overrun_ = grpc::Slice(ov.SerializeAsString());
     const char* stall = std::getenv("EXCHANGE_TEST_MD_STALL_FILE");
     stall_file_ = stall ? stall : "";
+    const char* trace = std::getenv("EXCHANGE_MD_TRACE_FILE");
+    trace_file_ = trace ? trace : "";
     if (senders == 0) senders = 1;
     for (unsigned i = 0; i < senders; ++i)
       senders_.push_back(std::make_unique<Sender>(this, window));
@@ -77,6 +80,7 @@ class MdPublisher {
     for (auto& s : senders_)
       if (s->thread.joinable()) s->thread.join();
     for (auto& s : senders_) s->reap();
+    write_trace();
   }
 
   // The reactor for a new subscription: writes `snapshot` (an encoded
@@ -109,10 +113,10 @@ class MdPublisher {
     // Starts this stream's next write if it has none in flight: the encodings of
     // every wanted entry it has not had, the dropped flag if it fell out of the
     // window, or a heartbeat after 200 ms of nothing.
-    void pump(Clock::time_point now) {
+    bool pump(Clock::time_point now) {
       {
         std::lock_guard<std::mutex> g(mu_);
-        if (in_flight_ || finished_ || cancelled_) return;
+        if (in_flight_ || finished_ || cancelled_) return false;
         parts_.clear();
         MdFanoutRing<grpc::Slice>::Take t;
         {
@@ -127,12 +131,13 @@ class MdPublisher {
         } else if (now - last_write_ >= kHeartbeat) {
           buf_ = grpc::ByteBuffer(&sender_->pub->heartbeat_, 1);
         } else {
-          return;
+          return false;
         }
         in_flight_ = true;
         last_write_ = now;
       }
       StartWrite(&buf_);
+      return true;
     }
 
     void OnWriteDone(bool ok) override {
@@ -146,6 +151,7 @@ class MdPublisher {
         Finish(grpc::Status::OK);
         return;
       }
+      if (sender_->pub->tracing()) sender_->note_done(Sender::ns(Clock::now()));
       if (!sender_->pub->stalled_.load(std::memory_order_relaxed)) pump(Clock::now());
     }
 
@@ -232,6 +238,8 @@ class MdPublisher {
           std::lock_guard<std::mutex> g(ring_mu);
           ring.restart(cur.next, cur.epoch);
         } else if (r == MdLog::Read::Ok) {
+          t_wake = Clock::now();
+          close_trace();
           enc.clear();
           for (const MdLog::Entry& e : entries) enc.emplace_back(pub->encode_(e));
           std::lock_guard<std::mutex> g(ring_mu);
@@ -239,10 +247,48 @@ class MdPublisher {
         }
         reap();
         const auto now = Clock::now();
-        std::lock_guard<std::mutex> g(reg_mu);
-        for (Stream* s : streams) s->pump(now);
+        size_t started = 0;
+        {
+          std::lock_guard<std::mutex> g(reg_mu);
+          for (Stream* s : streams) started += s->pump(now);
+        }
+        if (pub->tracing() && r == MdLog::Read::Ok) {
+          const int64_t t1 = ns(Clock::now());
+          for (const MdLog::Entry& e : entries)
+            trace.push_back(TraceRow{e.updates->empty() ? 0 : e.updates->front().seq, e.t_ns,
+                                     ns(t_wake), ns(now), t1, 0, started, entries.size()});
+        }
       }
     }
+
+    static int64_t ns(Clock::time_point t) {
+      return std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count();
+    }
+    // One row per MdLog entry this sender read: when it was appended, when the
+    // sender woke with it, and the write pass that followed (start, end, writes
+    // started, entries in the read). Kept only with EXCHANGE_MD_TRACE_FILE.
+    // t_done is the latest OnWriteDone this sender's streams reported before its
+    // next read (or stop): when gRPC finished with the pass's writes, as long as
+    // the next entry came after they completed (true at low rates only).
+    struct TraceRow {
+      uint64_t seq;
+      int64_t t_append, t_wake, t_pass0, t_pass1, t_done;
+      size_t started, batch;
+    };
+    void note_done(int64_t t) {
+      int64_t prev = last_done.load(std::memory_order_relaxed);
+      while (prev < t && !last_done.compare_exchange_weak(prev, t, std::memory_order_relaxed)) {
+      }
+    }
+    void close_trace() {
+      const int64_t t = last_done.load(std::memory_order_relaxed);
+      for (size_t i = trace_open; i < trace.size(); ++i) trace[i].t_done = t;
+      trace_open = trace.size();
+    }
+    std::vector<TraceRow> trace;
+    size_t trace_open = 0;
+    std::atomic<int64_t> last_done{0};
+    Clock::time_point t_wake{};
 
     MdPublisher* const pub;
     std::mutex ring_mu;
@@ -254,11 +300,35 @@ class MdPublisher {
     std::thread thread;
   };
 
+  bool tracing() const { return !trace_file_.empty(); }
+
+  // Writes every sender's trace rows as CSV (diagnostics only: the fan-out
+  // timing study in bench/predictions/2026-12-10-md-fanout-encode-once.md).
+  void write_trace() {
+    if (trace_file_.empty()) return;
+    std::FILE* f = std::fopen(trace_file_.c_str(), "w");
+    if (!f) return;
+    std::fprintf(
+        f,
+        "sender,seq,t_append_ns,t_wake_ns,t_pass0_ns,t_pass1_ns,t_done_ns,writes_started,batch\n");
+    for (size_t i = 0; i < senders_.size(); ++i) {
+      senders_[i]->close_trace();
+      for (const auto& r : senders_[i]->trace)
+        std::fprintf(f, "%zu,%llu,%lld,%lld,%lld,%lld,%lld,%zu,%zu\n", i,
+                     static_cast<unsigned long long>(r.seq), static_cast<long long>(r.t_append),
+                     static_cast<long long>(r.t_wake), static_cast<long long>(r.t_pass0),
+                     static_cast<long long>(r.t_pass1), static_cast<long long>(r.t_done), r.started,
+                     r.batch);
+    }
+    std::fclose(f);
+  }
+
   MdLog& log_;
   Encode encode_;
   grpc::Slice heartbeat_;
   grpc::Slice overrun_;
   std::string stall_file_;
+  std::string trace_file_;
   std::atomic<bool> stalled_{false};
   std::atomic<bool> stopping_{false};
   std::atomic<size_t> next_sender_{0};
