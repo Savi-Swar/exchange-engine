@@ -111,3 +111,48 @@ What this says:
   next entry (at 10 orders/s entries come 100 ms apart). Its maxima include
   heartbeat completions and are not used.
 - Free: public-repo Actions minutes, no spend.
+
+## Outcome (run 48492233500, dispatched 2026-12-10 07:02:16Z)
+
+The prediction was committed at `9557f6e` and pushed at 07:02:12Z, 4 s before
+the dispatch. Result: `bench/results/mdfanout-gha-48492233500-20261210T070326Z.json`
+(the artifact, unchanged). Base `0c9a6a3` (main, PR 84's publisher), change
+`9557f6e`, 3 alternating repeats. This runner was an AMD EPYC 7763; PR 84's
+run had an EPYC 9V45 and the study an Intel Xeon 6975P, and the same base
+server is about 1.4 to 2.2 times slower here at 1,000 subscribers (p99 9.4 to
+10.0 ms at 10 orders/s against 4.5 to 6.6 ms), so only ratios within this run
+mean anything. One prediction missed outright and two in part; one falsifier
+was hit in one repeat of three. Every run was complete.
+
+| prediction | outcome (paired by repeat) | held |
+|---|---|---|
+| 1. One subscriber's server CPU per delivery falls at least 15% at 300 and 1,000 orders/s | 8, 7 and 11% lower at 300 orders/s; 7, 2 and 8% at 1,000 | no |
+| 2. One subscriber's p99 at most 1.5 times the base's | 0.62 to 1.06 times at every rate | yes |
+| 3. 1,000 subscribers at 10 and 100 orders/s: p99 within 0.75 to 1.25 times, server CPU per delivery within 20% | p99 1.05 to 1.06 times at 10 orders/s and 0.94 to 1.06 at 100; CPU per delivery -1 to +29% at 10 and -20 to +24% at 100 | p99 yes; CPU no in 3 of 6 repeats (+29%, +24%, -20.4%) |
+| 4. 100 subscribers meet the target at all four rates in every repeat | met at 10, 100 and 300 orders/s (the base missed at 10 in 2 of 3 repeats: 1.90 to 2.10 ms); missed at 1,000 (2.23 to 3.01 ms; base 2.49 to 3.54) | no at 1,000 orders/s, on this slower runner |
+| 5. Every subscriber gets every update, 0 dropped | all 72 runs complete, 0 dropped | yes |
+| 6. 2 ms at 1,000 subscribers missed at every rate, either server | missed everywhere | yes |
+
+Falsifiers: one subscriber's CPU per delivery fell less than 5% at 1,000
+orders/s in one repeat of three (2%; 7 and 8% in the others), so the double
+encode explains only a small part of the single-subscriber cost; no incomplete
+run; 1,000-subscriber p99 was not 1.5 times the base's anywhere at 10 or 100
+orders/s, so the shared ring's one lock did not show.
+
+What the run shows:
+
+- At one subscriber the server CPU per delivery is mostly the order itself
+  (Submit handling), not the fan-out: 151 to 156 µs at 1,000 orders/s on this
+  runner, of which encoding once instead of twice saved 3 to 13 µs. Prediction
+  1 assumed PR 84's 8 to 48% rise was all the second encode and wake; on this
+  evidence most of it was not, or was runner noise on a metric this small.
+- Where the runner saturates, one encode matters: at 1,000 subscribers and
+  1,000 orders/s, both servers fell behind (the order sender took 31.4 to 32.9 s
+  for 20 s of orders against the base, 21.7 to 25.6 s against the change), and p99 went from
+  11.3 to 12.3 s to 1.7 to 5.6 s, with server CPU per delivery 17 to 29% lower.
+  This was not predicted.
+- Elsewhere the change is neutral within this runner's noise.
+
+Next: the client. The study above shows the benchmark's own clients use most
+of the runner at 1,000 subscribers; a client that multiplexes all streams on
+one async thread is the free way to find out whether the server can meet 2 ms.

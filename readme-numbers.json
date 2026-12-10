@@ -7011,6 +7011,52 @@
    "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
    "path": "runs.2.stages_us.last.p99",
    "scale": 0.001
+  },
+  {
+   "context": "fell 2 to 8% at 1,000 orders/s, not",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "offered_rates.3"
+  },
+  {
+   "context": "at 1,000 subscribers and 1,000 orders/s p99 fell from 11.3",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.subscribers"
+  },
+  {
+   "context": "subscribers and 1,000 orders/s p99 fell from 11.3",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "offered_rates.3"
+  },
+  {
+   "context": "p99 fell from 11.3 to 12.3 s",
+   "number": "11.3",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "from 11.3 to 12.3 s to 1.7",
+   "number": "12.3",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.22.p99_us.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "12.3 s to 1.7 to 5.6 s.",
+   "number": "1.7",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.23.p99_us.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "to 1.7 to 5.6 s. Elsewhere",
+   "number": "5.6",
+   "file": "bench/results/mdfanout-gha-48492233500-20261210T070326Z.json",
+   "path": "summary.23.p99_us.1",
+   "scale": 1e-06
   }
  ],
  "literal": [
@@ -7878,6 +7924,26 @@
    "context": "to 2 cores each makes it worse",
    "number": "2",
    "reason": "the pinned configuration of scripts/md_trace_profile.sh (taskset -c 0,1 and 2,3); configuration"
+  },
+  {
+   "context": "server CPU per delivery fell 2 to 8%",
+   "number": "2",
+   "reason": "smallest of the paired-repeat drops in 1-subscriber server CPU per delivery (runs[].cpu.server_cores x drive_s / deliveries) at 1,000 orders/s in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json (2.1%, repeat 1); derived"
+  },
+  {
+   "context": "server CPU per delivery fell 2 to 8%",
+   "number": "8",
+   "reason": "largest of the same drops (8.3%, repeat 2); derived"
+  },
+  {
+   "context": "not the 15% predicted",
+   "number": "15",
+   "reason": "prediction 1 of bench/predictions/2026-12-10-md-fanout-encode-once.md, not a measurement"
+  },
+  {
+   "context": "every update in all 72 runs. Predicted",
+   "number": "72",
+   "reason": "len(runs) in bench/results/mdfanout-gha-48492233500-20261210T070326Z.json: 2 servers x 3 subscriber counts x 4 rates x 3 repeats"
   }
  ],
  "site_literal": [
