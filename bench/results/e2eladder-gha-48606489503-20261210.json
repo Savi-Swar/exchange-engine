@@ -1,0 +1,1354 @@
+{
+ "_source": "scripts/e2e_ladder.py",
+ "seed": 20261210,
+ "order": [
+  [
+   "stream",
+   10000
+  ],
+  [
+   "stream",
+   50000
+  ],
+  [
+   "unary",
+   25000
+  ],
+  [
+   "unary",
+   75000
+  ],
+  [
+   "stream",
+   25000
+  ],
+  [
+   "unary",
+   50000
+  ],
+  [
+   "stream",
+   75000
+  ],
+  [
+   "unary",
+   10000
+  ]
+ ],
+ "repeat": 3,
+ "shards": 1,
+ "symbols": 8,
+ "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+ "rows": [
+  {
+   "mode": "stream",
+   "rate": 10000,
+   "machine": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "load_avg_1m": 1.6,
+    "state": {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_avg": [
+      1.58,
+      0.47,
+      0.16
+     ],
+     "heavy_processes": []
+    },
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 4
+   },
+   "commit": "8615324",
+   "input": {
+    "name": "flow_600k_8sym.bin",
+    "messages": 600000,
+    "sha256": "31e159401ce385329b12a60fb8252715950e66d5ba96c237c70f7f31ef0e48e0",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+   },
+   "summary": {
+    "achieved_rate_median": 9922.932852,
+    "rtt_p50_ns": 245760,
+    "rtt_p99_ns": 425984,
+    "rtt_p999_ns": 2031616,
+    "rtt_max_ns": 32147628,
+    "response_p50_ns": 262144,
+    "response_p99_ns": 475136,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "echo_summary": null,
+   "runs": [
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 10000.0,
+     "achieved_rate": 9922.932852,
+     "seconds": 60.465994,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 6419621,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 245760,
+      "p90_ns": 344064,
+      "p99_ns": 475136,
+      "p999_ns": 33554432,
+      "max_ns": 85322256,
+      "mean_ns": 341693.8,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 262144,
+      "p90_ns": 376832,
+      "p99_ns": 589824,
+      "p999_ns": 33554432,
+      "max_ns": 85322492,
+      "mean_ns": 366695.0,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 10000.0,
+     "achieved_rate": 9922.921747,
+     "seconds": 60.466062,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 7749054,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 237568,
+      "p90_ns": 327680,
+      "p99_ns": 409600,
+      "p999_ns": 2031616,
+      "max_ns": 32147628,
+      "mean_ns": 256724.4,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 262144,
+      "p90_ns": 360448,
+      "p99_ns": 458752,
+      "p999_ns": 2621440,
+      "max_ns": 32158825,
+      "mean_ns": 281326.8,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 10000.0,
+     "achieved_rate": 9922.934608,
+     "seconds": 60.465983,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 5296587,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 245760,
+      "p90_ns": 327680,
+      "p99_ns": 425984,
+      "p999_ns": 1441792,
+      "max_ns": 6598949,
+      "mean_ns": 256528.2,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 262144,
+      "p90_ns": 376832,
+      "p99_ns": 475136,
+      "p999_ns": 2031616,
+      "max_ns": 6655075,
+      "mean_ns": 280542.8,
+      "count": 570000
+     }
+    }
+   ],
+   "echo_runs": []
+  },
+  {
+   "mode": "stream",
+   "rate": 50000,
+   "machine": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "load_avg_1m": 4.2,
+    "state": {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_avg": [
+      4.22,
+      2.34,
+      0.96
+     ],
+     "heavy_processes": []
+    },
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 4
+   },
+   "commit": "8615324",
+   "input": {
+    "name": "flow_600k_8sym.bin",
+    "messages": 600000,
+    "sha256": "31e159401ce385329b12a60fb8252715950e66d5ba96c237c70f7f31ef0e48e0",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+   },
+   "summary": {
+    "achieved_rate_median": 49610.673542,
+    "rtt_p50_ns": 2359296,
+    "rtt_p99_ns": 9961472,
+    "rtt_p999_ns": 15204352,
+    "rtt_max_ns": 27714713,
+    "response_p50_ns": 3014656,
+    "response_p99_ns": 11534336,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "echo_summary": {
+    "achieved_rate_median": 49610.622008,
+    "rtt_p50_ns": 2031616,
+    "rtt_p99_ns": 9437184,
+    "rtt_p999_ns": 14155776,
+    "rtt_max_ns": 23495588,
+    "response_p50_ns": 2752512,
+    "response_p99_ns": 11010048,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 0,
+    "logs_total": 0
+   },
+   "runs": [
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49610.327928,
+     "seconds": 12.094256,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 13227668,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 2228224,
+      "p90_ns": 5767168,
+      "p99_ns": 9961472,
+      "p999_ns": 15204352,
+      "max_ns": 27714713,
+      "mean_ns": 2900336.9,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 3014656,
+      "p90_ns": 6815744,
+      "p99_ns": 11534336,
+      "p999_ns": 16777216,
+      "max_ns": 28417199,
+      "mean_ns": 3595872.6,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49610.673542,
+     "seconds": 12.094172,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 12926622,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 2359296,
+      "p90_ns": 5767168,
+      "p99_ns": 9961472,
+      "p999_ns": 13107200,
+      "max_ns": 18528599,
+      "mean_ns": 2919174.7,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 3014656,
+      "p90_ns": 6815744,
+      "p99_ns": 11010048,
+      "p999_ns": 14680064,
+      "max_ns": 18772240,
+      "mean_ns": 3647160.3,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49610.70025,
+     "seconds": 12.094165,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 14577826,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 2359296,
+      "p90_ns": 6291456,
+      "p99_ns": 11534336,
+      "p999_ns": 24117248,
+      "max_ns": 39238216,
+      "mean_ns": 3111775.8,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 3145728,
+      "p90_ns": 7340032,
+      "p99_ns": 13107200,
+      "p999_ns": 25165824,
+      "max_ns": 40585859,
+      "mean_ns": 3829711.9,
+      "count": 570000
+     }
+    }
+   ],
+   "echo_runs": [
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49610.691989,
+     "seconds": 12.094167,
+     "errors": 0,
+     "events": 0,
+     "trades": 0,
+     "rejects": 0,
+     "max_behind_schedule_ns": 11919743,
+     "loops": 1,
+     "accepted": 0,
+     "rtt": {
+      "p50_ns": 1769472,
+      "p90_ns": 4980736,
+      "p99_ns": 8912896,
+      "p999_ns": 14155776,
+      "max_ns": 30262131,
+      "mean_ns": 2380045.8,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 2359296,
+      "p90_ns": 6029312,
+      "p99_ns": 9961472,
+      "p999_ns": 15204352,
+      "max_ns": 31531124,
+      "mean_ns": 3023666.7,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49610.571603,
+     "seconds": 12.094196,
+     "errors": 0,
+     "events": 0,
+     "trades": 0,
+     "rejects": 0,
+     "max_behind_schedule_ns": 14611435,
+     "loops": 1,
+     "accepted": 0,
+     "rtt": {
+      "p50_ns": 2031616,
+      "p90_ns": 5505024,
+      "p99_ns": 9437184,
+      "p999_ns": 14155776,
+      "max_ns": 22276123,
+      "mean_ns": 2633059.4,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 2752512,
+      "p90_ns": 6553600,
+      "p99_ns": 11010048,
+      "p999_ns": 16252928,
+      "max_ns": 23426813,
+      "mean_ns": 3326844.4,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 49610.622008,
+     "seconds": 12.094184,
+     "errors": 0,
+     "events": 0,
+     "trades": 0,
+     "rejects": 0,
+     "max_behind_schedule_ns": 11864548,
+     "loops": 1,
+     "accepted": 0,
+     "rtt": {
+      "p50_ns": 2097152,
+      "p90_ns": 5767168,
+      "p99_ns": 10485760,
+      "p999_ns": 15204352,
+      "max_ns": 23495588,
+      "mean_ns": 2784933.2,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 2883584,
+      "p90_ns": 6815744,
+      "p99_ns": 11534336,
+      "p999_ns": 16777216,
+      "max_ns": 27870983,
+      "mean_ns": 3501164.8,
+      "count": 570000
+     }
+    }
+   ]
+  },
+  {
+   "mode": "unary",
+   "rate": 25000,
+   "machine": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "load_avg_1m": 9.5,
+    "state": {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_avg": [
+      9.52,
+      4.41,
+      1.79
+     ],
+     "heavy_processes": []
+    },
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 4
+   },
+   "commit": "8615324",
+   "input": {
+    "name": "flow_600k_8sym.bin",
+    "messages": 600000,
+    "sha256": "31e159401ce385329b12a60fb8252715950e66d5ba96c237c70f7f31ef0e48e0",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+   },
+   "summary": {
+    "achieved_rate_median": 21223.437228,
+    "rtt_p50_ns": 311296,
+    "rtt_p99_ns": 655360,
+    "rtt_p999_ns": 1048576,
+    "rtt_max_ns": 101660492,
+    "response_p50_ns": 2147483648,
+    "response_p99_ns": 4026531840,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "echo_summary": null,
+   "runs": [
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 25000.0,
+     "achieved_rate": 21223.437228,
+     "seconds": 28.270633,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 4164771057,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 458752,
+      "p99_ns": 655360,
+      "p999_ns": 983040,
+      "max_ns": 101094880,
+      "mean_ns": 368511.6,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 2147483648,
+      "p90_ns": 3758096384,
+      "p99_ns": 4026531840,
+      "p999_ns": 4026531840,
+      "max_ns": 4165085147,
+      "mean_ns": 2195060043.3,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 25000.0,
+     "achieved_rate": 21376.2709,
+     "seconds": 28.068507,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 4081261037,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 458752,
+      "p99_ns": 655360,
+      "p999_ns": 1114112,
+      "max_ns": 102077264,
+      "mean_ns": 367448.2,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 2147483648,
+      "p90_ns": 3623878656,
+      "p99_ns": 3892314112,
+      "p999_ns": 4026531840,
+      "max_ns": 4081575259,
+      "mean_ns": 2213043276.9,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 25000.0,
+     "achieved_rate": 21121.581296,
+     "seconds": 28.406964,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 4384351856,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 458752,
+      "p99_ns": 655360,
+      "p999_ns": 1048576,
+      "max_ns": 101660492,
+      "mean_ns": 371276.1,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 2147483648,
+      "p90_ns": 3892314112,
+      "p99_ns": 4160749568,
+      "p999_ns": 4294967296,
+      "max_ns": 4384668003,
+      "mean_ns": 2290307828.0,
+      "count": 570000
+     }
+    }
+   ],
+   "echo_runs": []
+  },
+  {
+   "mode": "unary",
+   "rate": 75000,
+   "machine": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "load_avg_1m": 7.9,
+    "state": {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_avg": [
+      7.94,
+      5.08,
+      2.27
+     ],
+     "heavy_processes": []
+    },
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 4
+   },
+   "commit": "8615324",
+   "input": {
+    "name": "flow_600k_8sym.bin",
+    "messages": 600000,
+    "sha256": "31e159401ce385329b12a60fb8252715950e66d5ba96c237c70f7f31ef0e48e0",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+   },
+   "summary": {
+    "achieved_rate_median": 21347.214371,
+    "rtt_p50_ns": 311296,
+    "rtt_p99_ns": 655360,
+    "rtt_p999_ns": 1048576,
+    "rtt_max_ns": 101139951,
+    "response_p50_ns": 10200547328,
+    "response_p99_ns": 19327352832,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "echo_summary": null,
+   "runs": [
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 75000.0,
+     "achieved_rate": 21398.531491,
+     "seconds": 28.039307,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 19995757268,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 458752,
+      "p99_ns": 655360,
+      "p999_ns": 1048576,
+      "max_ns": 101145342,
+      "mean_ns": 366861.9,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 10200547328,
+      "p90_ns": 17179869184,
+      "p99_ns": 19327352832,
+      "p999_ns": 19327352832,
+      "max_ns": 19995876477,
+      "mean_ns": 10521386231.8,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 75000.0,
+     "achieved_rate": 21347.214371,
+     "seconds": 28.106712,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 20056414465,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 458752,
+      "p99_ns": 655360,
+      "p999_ns": 1048576,
+      "max_ns": 101139951,
+      "mean_ns": 367944.0,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 10200547328,
+      "p90_ns": 17179869184,
+      "p99_ns": 19327352832,
+      "p999_ns": 19327352832,
+      "max_ns": 20056553959,
+      "mean_ns": 10521483831.3,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 75000.0,
+     "achieved_rate": 21182.074442,
+     "seconds": 28.325838,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 20264448173,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 458752,
+      "p99_ns": 655360,
+      "p999_ns": 1048576,
+      "max_ns": 101109573,
+      "mean_ns": 369361.2,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 10200547328,
+      "p90_ns": 18253611008,
+      "p99_ns": 19327352832,
+      "p999_ns": 19327352832,
+      "max_ns": 20264616749,
+      "mean_ns": 10637661936.0,
+      "count": 570000
+     }
+    }
+   ],
+   "echo_runs": []
+  },
+  {
+   "mode": "stream",
+   "rate": 25000,
+   "machine": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "load_avg_1m": 6.4,
+    "state": {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_avg": [
+      6.38,
+      5.47,
+      2.68
+     ],
+     "heavy_processes": []
+    },
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 4
+   },
+   "commit": "8615324",
+   "input": {
+    "name": "flow_600k_8sym.bin",
+    "messages": 600000,
+    "sha256": "31e159401ce385329b12a60fb8252715950e66d5ba96c237c70f7f31ef0e48e0",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+   },
+   "summary": {
+    "achieved_rate_median": 24806.462951,
+    "rtt_p50_ns": 221184,
+    "rtt_p99_ns": 589824,
+    "rtt_p999_ns": 1769472,
+    "rtt_max_ns": 4868046,
+    "response_p50_ns": 237568,
+    "response_p99_ns": 655360,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "echo_summary": null,
+   "runs": [
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 25000.0,
+     "achieved_rate": 24806.518148,
+     "seconds": 24.187191,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 3537489,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 212992,
+      "p90_ns": 393216,
+      "p99_ns": 557056,
+      "p999_ns": 1507328,
+      "max_ns": 4868046,
+      "mean_ns": 248921.9,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 237568,
+      "p90_ns": 425984,
+      "p99_ns": 589824,
+      "p999_ns": 1769472,
+      "max_ns": 4913992,
+      "mean_ns": 272511.1,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 25000.0,
+     "achieved_rate": 24806.462951,
+     "seconds": 24.187245,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 3302579,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 221184,
+      "p90_ns": 393216,
+      "p99_ns": 589824,
+      "p999_ns": 1769472,
+      "max_ns": 4690395,
+      "mean_ns": 253933.5,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 237568,
+      "p90_ns": 425984,
+      "p99_ns": 655360,
+      "p999_ns": 2031616,
+      "max_ns": 4731701,
+      "mean_ns": 279039.5,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 25000.0,
+     "achieved_rate": 24806.405112,
+     "seconds": 24.187302,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 3680404,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 221184,
+      "p90_ns": 409600,
+      "p99_ns": 589824,
+      "p999_ns": 1769472,
+      "max_ns": 6701829,
+      "mean_ns": 255750.8,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 237568,
+      "p90_ns": 442368,
+      "p99_ns": 655360,
+      "p999_ns": 2228224,
+      "max_ns": 6702149,
+      "mean_ns": 280083.4,
+      "count": 570000
+     }
+    }
+   ],
+   "echo_runs": []
+  },
+  {
+   "mode": "unary",
+   "rate": 50000,
+   "machine": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "load_avg_1m": 7.1,
+    "state": {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_avg": [
+      7.09,
+      5.94,
+      3.06
+     ],
+     "heavy_processes": []
+    },
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 4
+   },
+   "commit": "8615324",
+   "input": {
+    "name": "flow_600k_8sym.bin",
+    "messages": 600000,
+    "sha256": "31e159401ce385329b12a60fb8252715950e66d5ba96c237c70f7f31ef0e48e0",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+   },
+   "summary": {
+    "achieved_rate_median": 21070.21155,
+    "rtt_p50_ns": 311296,
+    "rtt_p99_ns": 655360,
+    "rtt_p999_ns": 1114112,
+    "rtt_max_ns": 101118477,
+    "response_p50_ns": 8321499136,
+    "response_p99_ns": 16106127360,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "echo_summary": null,
+   "runs": [
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 21119.904114,
+     "seconds": 28.40922,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 16340989783,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 458752,
+      "p99_ns": 655360,
+      "p999_ns": 1114112,
+      "max_ns": 101118477,
+      "mean_ns": 371510.4,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 8321499136,
+      "p90_ns": 14495514624,
+      "p99_ns": 16106127360,
+      "p999_ns": 16106127360,
+      "max_ns": 16341145253,
+      "mean_ns": 8500949923.6,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 20841.5424,
+     "seconds": 28.788656,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 16724343920,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 475136,
+      "p99_ns": 655360,
+      "p999_ns": 1114112,
+      "max_ns": 101637976,
+      "mean_ns": 376593.0,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 8589934592,
+      "p90_ns": 15032385536,
+      "p99_ns": 16106127360,
+      "p999_ns": 16642998272,
+      "max_ns": 16724499429,
+      "mean_ns": 8782221819.4,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 50000.0,
+     "achieved_rate": 21070.21155,
+     "seconds": 28.476221,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 16422147378,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 475136,
+      "p99_ns": 655360,
+      "p999_ns": 1048576,
+      "max_ns": 101091242,
+      "mean_ns": 372911.1,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 8321499136,
+      "p90_ns": 14495514624,
+      "p99_ns": 16106127360,
+      "p999_ns": 16106127360,
+      "max_ns": 16422310666,
+      "mean_ns": 8596184597.5,
+      "count": 570000
+     }
+    }
+   ],
+   "echo_runs": []
+  },
+  {
+   "mode": "stream",
+   "rate": 75000,
+   "machine": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "load_avg_1m": 6.1,
+    "state": {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_avg": [
+      6.08,
+      5.92,
+      3.31
+     ],
+     "heavy_processes": []
+    },
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 4
+   },
+   "commit": "8615324",
+   "input": {
+    "name": "flow_600k_8sym.bin",
+    "messages": 600000,
+    "sha256": "31e159401ce385329b12a60fb8252715950e66d5ba96c237c70f7f31ef0e48e0",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+   },
+   "summary": {
+    "achieved_rate_median": 74411.646837,
+    "rtt_p50_ns": 6815744,
+    "rtt_p99_ns": 23068672,
+    "rtt_p999_ns": 31457280,
+    "rtt_max_ns": 41210746,
+    "response_p50_ns": 8912896,
+    "response_p99_ns": 25165824,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "echo_summary": null,
+   "runs": [
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 75000.0,
+     "achieved_rate": 74411.646837,
+     "seconds": 8.063254,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 21855552,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 6553600,
+      "p90_ns": 13631488,
+      "p99_ns": 23068672,
+      "p999_ns": 31457280,
+      "max_ns": 38952347,
+      "mean_ns": 7757182.9,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 8388608,
+      "p90_ns": 16252928,
+      "p99_ns": 25165824,
+      "p999_ns": 32505856,
+      "max_ns": 43593505,
+      "mean_ns": 9626942.9,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 75000.0,
+     "achieved_rate": 74411.488864,
+     "seconds": 8.063271,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 23496230,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 6815744,
+      "p90_ns": 14155776,
+      "p99_ns": 24117248,
+      "p999_ns": 33554432,
+      "max_ns": 41210746,
+      "mean_ns": 8013023.5,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 8912896,
+      "p90_ns": 16777216,
+      "p99_ns": 27262976,
+      "p999_ns": 35651584,
+      "max_ns": 50834088,
+      "mean_ns": 9942705.6,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "stream",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 75000.0,
+     "achieved_rate": 74411.962452,
+     "seconds": 8.06322,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 22953988,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 6815744,
+      "p90_ns": 13631488,
+      "p99_ns": 23068672,
+      "p999_ns": 31457280,
+      "max_ns": 41915996,
+      "mean_ns": 7822606.2,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 8912896,
+      "p90_ns": 16252928,
+      "p99_ns": 25165824,
+      "p999_ns": 33554432,
+      "max_ns": 43590183,
+      "mean_ns": 9784062.8,
+      "count": 570000
+     }
+    }
+   ],
+   "echo_runs": []
+  },
+  {
+   "mode": "unary",
+   "rate": 10000,
+   "machine": {
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "load_avg_1m": 10.7,
+    "state": {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "load_avg": [
+      10.68,
+      7.05,
+      3.77
+     ],
+     "heavy_processes": []
+    },
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 4
+   },
+   "commit": "8615324",
+   "input": {
+    "name": "flow_600k_8sym.bin",
+    "messages": 600000,
+    "sha256": "31e159401ce385329b12a60fb8252715950e66d5ba96c237c70f7f31ef0e48e0",
+    "kind": "synthetic Poisson flow (tools/exchange_tools/gen_flow.py)"
+   },
+   "summary": {
+    "achieved_rate_median": 9922.970626,
+    "rtt_p50_ns": 311296,
+    "rtt_p99_ns": 557056,
+    "rtt_p999_ns": 2359296,
+    "rtt_max_ns": 101166972,
+    "response_p50_ns": 376832,
+    "response_p99_ns": 92274688,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "echo_summary": null,
+   "runs": [
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 10000.0,
+     "achieved_rate": 9922.946718,
+     "seconds": 60.46591,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 113704728,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 409600,
+      "p99_ns": 557056,
+      "p999_ns": 1572864,
+      "max_ns": 101255086,
+      "mean_ns": 402776.1,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 376832,
+      "p90_ns": 41943040,
+      "p99_ns": 92274688,
+      "p999_ns": 96468992,
+      "max_ns": 114498623,
+      "mean_ns": 8984587.0,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 10000.0,
+     "achieved_rate": 9922.975694,
+     "seconds": 60.465733,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 100436855,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 425984,
+      "p99_ns": 557056,
+      "p999_ns": 2359296,
+      "max_ns": 101166972,
+      "mean_ns": 403702.5,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 376832,
+      "p90_ns": 41943040,
+      "p99_ns": 92274688,
+      "p999_ns": 96468992,
+      "max_ns": 101230936,
+      "mean_ns": 8906803.9,
+      "count": 570000
+     }
+    },
+    {
+     "mode": "unary",
+     "targets": 1,
+     "workers": 8,
+     "messages": 600000,
+     "warmup": 30000,
+     "offered_rate": 10000.0,
+     "achieved_rate": 9922.970626,
+     "seconds": 60.465764,
+     "errors": 0,
+     "events": 676505,
+     "trades": 86696,
+     "rejects": 0,
+     "max_behind_schedule_ns": 101119819,
+     "loops": 1,
+     "accepted": 438266,
+     "rtt": {
+      "p50_ns": 311296,
+      "p90_ns": 409600,
+      "p99_ns": 557056,
+      "p999_ns": 2359296,
+      "max_ns": 101146843,
+      "mean_ns": 399715.0,
+      "count": 570000
+     },
+     "response_time": {
+      "p50_ns": 360448,
+      "p90_ns": 41943040,
+      "p99_ns": 92274688,
+      "p999_ns": 96468992,
+      "max_ns": 101910044,
+      "mean_ns": 8912811.7,
+      "count": 570000
+     }
+    }
+   ],
+   "echo_runs": []
+  }
+ ]
+}

@@ -91,3 +91,78 @@ saturated rung cannot say whether loadgen or the shard was the limit.
 - The target is called neither met nor missed.
 - The next step is an open-loop sender on core-pinned CPUs, with per-process
   CPU recorded.
+
+## Outcome
+
+**Provenance.**
+
+- This file and the ladder were committed in `8615324` and pushed to
+  `claude/e2e-per-shard` at 17:37:38Z.
+- Offload run `48606489503` was created at 17:37:46Z.
+- The addendum was pushed at 17:38:31Z. The ladder's first line printed at
+  17:38:47Z. No output was read before the run ended.
+
+**Run.**
+
+- Machine: Intel Xeon Platinum 8573C, 4 vCPU, uptime 1 min, load 1.58 before the first cell.
+- Input: sha256 `31e15940…`.
+- Cell order: stream 10k, stream 50k, unary 25k, unary 75k, stream 25k,
+  unary 50k, stream 75k, unary 10k.
+- Result: `bench/results/e2eladder-gha-48606489503-20261210.json`.
+
+Medians over 3 repeats; RTT is from the intended send time:
+
+| mode | offered | achieved | RTT p50 | RTT p99 | most behind schedule | label |
+|---|---|---|---|---|---|---|
+| stream | 10,000 | 99.2% | 246 µs | 426 µs | 5.3 to 7.7 ms | |
+| stream | 25,000 | 99.2% | 221 µs | 590 µs | 3.3 to 3.7 ms | |
+| stream | 50,000 | 99.2% | 2,359 µs | 9,961 µs | 12.9 to 14.6 ms | target missed |
+| stream | 75,000 | 99.2% | 6,816 µs | 23,069 µs | 21.9 to 23.5 ms | |
+| unary | 10,000 | 99.2% | 311 µs | 557 µs | 100 to 114 ms | |
+| unary | 25,000 | 84.9% | 311 µs | 655 µs | 4.1 to 4.4 s | sender-saturated |
+| unary | 50,000 | 42.1% | 311 µs | 655 µs | 16.3 to 16.7 s | sender-saturated |
+| unary | 75,000 | 28.5% | 311 µs | 655 µs | 20.0 to 20.3 s | sender-saturated |
+
+Echo at stream 50,000: achieved 99.2%, RTT p99 9,437 µs (runs 8.9 to 10.5 ms).
+
+Achieved is 99.2% in every unsaturated cell, as loadgen counts it: messages
+over the run's whole wall time. The constant 0.8% is presumably the time after
+the last send; that was not checked.
+
+1. **Missed.** Stream at 50,000 achieved 99.2%, but its p99 was 9.96 ms. That is
+   outside the predicted 0.5 to 4 ms, and the target is missed by about 10x.
+   - The rung is not sender-saturated by the addendum's rule (99.2% ≥ 95%), so it counts.
+   - The sender did fall up to 14.6 ms behind its schedule inside the run.
+     Because RTT runs from the intended time, that lateness is part of the tail.
+     This run cannot say whether the sender's own thread or backpressure from
+     the server caused it.
+2. **Held.** Stream at 25,000: p99 590 µs, under 1 ms.
+3. **Held.** Stream at 75,000: p99 23.1 ms, 2.3 times the 50,000 cell's.
+4. **Held.**
+   - Unary at 50,000 achieved 42.1%, under 60%.
+   - Its p50 at 10,000 was 311 µs, inside 100 to 400.
+   - From 25,000 up, unary is sender-saturated (84.9%, 42.1% and 28.5%), so those
+     rungs count neither way. Its RTT p99 there (655 µs) is per request actually
+     sent; the response time from the schedule is 4 to 19 s.
+5. **Held.** Echo p99 9.44 ms against the engine's 9.96 ms at the same cell,
+   within 6%. At 50,000 the tail is in the gRPC stream path and the client, which
+   the echo server shares. It is not in matching, risk or the log append.
+6. **Held.** 0 errors in every cell, and the shard log reproduced in every engine
+   run (24 of 24).
+
+**Not predicted.**
+
+- Even at 10,000, the stream sender fell 5 to 8 ms behind its schedule at some
+  point, and RTT p99.9 was about 2 ms. The knee is between 25,000 and 50,000.
+- p50 rose tenfold from 25,000 to 50,000 (221 µs to 2.4 ms). That is queueing,
+  not a tail.
+
+**Decision.**
+
+- The quarter-1 per-shard target (p99 under 1 ms at 50,000) is missed on this
+  rig: one 4-vCPU runner, loopback, the client on the same machine.
+- One shard meets it at 25,000.
+- Matching is not the cause: the echo server's tail is the same.
+- Next, before any change: a profile of the stream-50,000 cell. That means
+  per-process CPU and perf on the server and on loadgen, and loadgen's sender
+  threads core-pinned apart from the server, to place the tail on one side.
