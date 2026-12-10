@@ -943,8 +943,7 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
                 _, ev = submit_following_leader(c, k)
                 assert ev is None or ev[0].type == ACCEPTED, ev
             c.wait_converged()
-            infos = [c.info(i) for i in range(3)]
-            assert all(x is not None for x in infos)
+            infos = answered(c)
             seen = [(x.role, x.term) for x in infos]
             assert c.leader() == leader, f"restart {round_} moved the leader from {leader}: {seen}"
             assert {x.term for x in infos} == {term}, (
@@ -1116,7 +1115,7 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync):
             submit_following_leader(c, k)
         c.wait_converged()
         leader = c.leader()
-        infos = [c.info(i) for i in range(3)]
+        infos = answered(c)
         assert all(x.snapshots_taken >= 1 and x.snapshot_index > 0 for x in infos), infos
         follower = (leader + 1) % 3
         behind = c.answer(follower).commit_index
@@ -1136,7 +1135,7 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync):
         for k in range(401, 451):
             submit_following_leader(c, k)
         c.wait_converged()
-        follower_info = c.info(follower)
+        follower_info = c.answer(follower)
         assert follower_info.snapshots_installed >= 1
     finally:
         c.stop()
@@ -1245,16 +1244,9 @@ def slow_disk(c: Cluster, i: int, ms: int) -> None:
     tmp.replace(f)  # the replica never reads half a number
 
 
-def answered(c: Cluster, timeout: float = 10.0) -> list:
-    """Every replica's Info, waited for: one 0.3 s Info can time out on a loaded machine."""
-    end = time.time() + timeout
-    while True:
-        infos = [c.info(i) for i in range(c.n)]
-        if all(x is not None for x in infos):
-            return infos
-        if time.time() > end:
-            raise AssertionError(f"a replica does not answer Info\n{c.diagnose()}")
-        time.sleep(0.02)
+def answered(c: Cluster, timeout: float = 5.0) -> list:
+    """Every replica's Info, each waited for by Cluster.answer (one rule)."""
+    return [c.answer(i, timeout) for i in range(c.n)]
 
 
 SLOW_MS = 400  # several election timeouts (50 to 85 ms)
