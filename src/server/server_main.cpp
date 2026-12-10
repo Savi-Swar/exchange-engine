@@ -73,8 +73,11 @@ struct Args {
   // every update once and writes to its share of the streams.
   unsigned md_fanout_threads = 2;
   // SubmitStream on the gRPC callback API (a reactor per stream, run on gRPC's own
-  // threads) instead of a sync handler thread per stream. Unreplicated shards only:
-  // a replicated Submit blocks until its entry commits, which a callback must not.
+  // threads) instead of a sync handler thread per stream: the default for an
+  // unreplicated shard (bench/predictions/2026-12-10-callback-submit-stream.md).
+  // Refused on a replicated one: its Submit blocks until the entry commits, which
+  // a callback must not.
+  std::string submit_stream;  // "sync", "callback" or "" (the default above)
   bool submit_stream_callback = false;
   // Pre-trade risk limits applied to every account (0 = off). Rejects carry
   // RejectReason 8..11 and are in the event log, so `replay` needs the same
@@ -158,9 +161,8 @@ Args parse(int argc, char** argv) {
     else if (s == "--md-queue-max")
       a.md_queue_max = static_cast<size_t>(std::strtoull(next().c_str(), nullptr, 10));
     else if (s == "--submit-stream") {
-      const std::string v = next();
-      if (v != "sync" && v != "callback") usage();
-      a.submit_stream_callback = v == "callback";
+      a.submit_stream = next();
+      if (a.submit_stream != "sync" && a.submit_stream != "callback") usage();
     } else if (s == "--md-fanout-threads")
       a.md_fanout_threads = static_cast<unsigned>(std::strtoul(next().c_str(), nullptr, 10));
     else if (s == "--replicas") {
@@ -206,7 +208,9 @@ Args parse(int argc, char** argv) {
       a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN)
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
-  if (a.replicated() && a.submit_stream_callback) usage();
+  if (a.replicated() && a.submit_stream == "callback") usage();
+  a.submit_stream_callback =
+      a.submit_stream.empty() ? !a.replicated() : a.submit_stream == "callback";
   // The fsync flags are the file store's; --store needs a replicated shard.
   if (!a.store.empty() && (!a.replicated() || a.raft_fsync)) usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
@@ -600,7 +604,7 @@ class Service final
   }
 
  private:
-  // SubmitStream with --submit-stream callback: the same Read -> handle -> Write loop
+  // SubmitStream on the callback path (an unreplicated shard unless --submit-stream sync): the same Read -> handle -> Write loop
   // as the sync handler, one message in flight, driven by gRPC's callbacks.
   class OrderStream final : public grpc::ServerBidiReactor<xv1::OrderRequest, xv1::OrderResponse> {
    public:

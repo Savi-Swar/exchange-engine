@@ -1,5 +1,6 @@
-"""SubmitStream on either server path: the sync handler (one gRPC thread per stream)
-and `--submit-stream callback` (a reactor per stream on gRPC's callback threads).
+"""SubmitStream on either server path: `--submit-stream sync` (one gRPC handler thread
+per stream) and the callback path (a reactor per stream on gRPC's callback threads),
+which an unreplicated shard runs when the flag is not given.
 Both answer every request once, in order, with the same events, so a shard's
 behaviour does not depend on the flag; a client that cancels mid-stream leaves the
 server serving. Skipped unless the gRPC build exists.
@@ -24,7 +25,7 @@ SERVER = BUILD / "src" / "server" / "exchange_server"
 
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
 
-MODES = ("sync", "callback")
+MODES = ("sync", "callback")  # explicit; "default" passes no flag (callback, unreplicated)
 
 
 class Venue:
@@ -43,8 +44,7 @@ class Venue:
                 "1",
                 "--symbols",
                 "2",
-                "--submit-stream",
-                mode,
+                *([] if mode == "default" else ["--submit-stream", mode]),
                 "--log-dir",
                 str(root / "s0"),
             ],
@@ -64,7 +64,7 @@ class Venue:
         assert self.p.wait(timeout=10) is not None
 
 
-@pytest.fixture(params=MODES)
+@pytest.fixture(params=(*MODES, "default"))
 def venue(request, tmp_path):
     v = Venue(tmp_path, request.param)
     yield v
@@ -242,7 +242,8 @@ def test_callback_streams_take_no_handler_thread_each(venue):
             (t / "comm").read_text().strip() == "grpcpp_sync_ser"
             for t in Path(f"/proc/{venue.p.pid}/task").iterdir()
         )
-        mode = venue.p.args[venue.p.args.index("--submit-stream") + 1]
+        a = venue.p.args
+        mode = a[a.index("--submit-stream") + 1] if "--submit-stream" in a else "callback"
         if mode == "sync":
             assert handlers >= n
         else:
