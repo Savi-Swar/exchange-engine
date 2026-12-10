@@ -72,4 +72,37 @@ Either way, the decision on the transport (gRPC streams or something else for th
 
 ## Outcome
 
-(filled in after the run)
+**Provenance.** This file and the change were committed in `78f6b34` at
+13:48:16Z, which was pushed to `claude/md-ring-copy-precheck` at 13:49:08Z. Offload run
+`48560713462` was created at 13:50:13Z. Base `c971a60` was pushed to
+`claude/md-write-profile-precheck` before that.
+
+**Run.** Intel Xeon 6975P-C, 4 vCPU, the server on cpus 0,2 and md_fanout on
+1,3. 20 runs, every row with `cpu_model` and its server binary. Result:
+`bench/results/mdtrace-ringcopy-ab-gha-48560713462-20261210.json` (`summary`
+holds the scoring below).
+
+| | CPU per write, base (µs) | CPU per write, new (µs) | median change | new < base pairs | last max, median (ms) | last p50, median (ms) |
+|---|---|---|---|---|---|---|
+| cq | 1.27, 2.48, 1.25, 2.39, 1.57 | 1.38, 1.35, 1.31, 1.35, 1.69 | -13.8% | 14 of 25 | 7.70 → 5.94 | 3.46 → 3.65 |
+| callback | 5.63, 4.03, 4.04, 5.53, 3.46 | 4.65, 1.60, 3.64, 2.48, 4.43 | -9.8% | 18 of 25 | 9.50 → 8.74 | 4.00 → 3.62 |
+
+**Not a win for either client.** Both missed the 20% bar and the 23-of-25 rule.
+
+1. **Held.** cq: 13.8% lower at the median, inside 0 to 15%.
+2. **Held.** callback: 9.8% lower, inside 0 to 15%.
+3. **Held.**
+   - All 20 runs were complete with 0 unmatched.
+   - The median-over-repeats max delivery delay (last receipt) was 0.77 times the base's for cq and 0.92 times for callback.
+   - The largest new max was 9.90 ms (cq) and 9.40 ms (callback), against twice the largest base max: 16.2 and 20.8 ms.
+4. **Held.** The median-over-repeats last-receipt p50 was 1.056 times the base's for cq and 0.904 times for callback, both within 10%.
+
+Not predicted:
+
+- The base cq runs split in two: 1.25 to 1.57 µs in repeats 1, 3 and 5, and 2.39 to 2.48 µs in repeats 2 and 4. The new cq runs stayed between 1.31 and 1.69 µs. The change may remove whatever made the slow base runs slow, but five repeats cannot show that, and the rule's pair count does not reward it.
+- The callback client's extra server CPU, which three repeats left unsettled in the baseline (A1 there), showed up in every base repeat here, core-pinned. Per repeat, cbbase over cqbase was 4.43, 1.62, 3.23, 2.31 and 2.20, all above that prediction's 1.3. This was not a pre-registered test of A1, only a further observation.
+
+**Decision, by the rule above.**
+- The server change is not merged. It stays unmerged at `78f6b34` (branch `claude/md-ring-copy-precheck`), along with its `MdFanoutRing::sync_from` tests and the live cancelled-streams test.
+- This outcome and the result land with the profile PR as a negative result.
+- At 1,000 gRPC streams the write pass is gRPC's per-stream send plus loopback TCP. What the sender loop owns is too small a share to move it past the 20% bar.
