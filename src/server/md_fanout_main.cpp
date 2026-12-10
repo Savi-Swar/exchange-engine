@@ -96,8 +96,10 @@ Args parse(int argc, char** argv) {
     else if (s == "--json") a.json = next();
     else if (s == "--trace")
       a.trace = next();
-    else if (s == "--client") a.client = next();
-    else if (s == "--cq-threads") a.cq_threads = std::atoi(next().c_str());
+    else if (s == "--client")
+      a.client = next();
+    else if (s == "--cq-threads")
+      a.cq_threads = std::atoi(next().c_str());
     else usage();
   }
   if (a.subscribers < 1 || a.channels < 1 || a.rate <= 0 || a.seconds <= 0 || a.symbols == 0) usage();
@@ -174,7 +176,8 @@ class Subscriber : public grpc::ClientReadReactor<xv1::MarketDataBatch> {
 // proceed() for each of its completions (the stream itself is the tag).
 class CqSubscriber {
  public:
-  CqSubscriber(xv1::Exchange::Stub* stub, grpc::CompletionQueue* cq, std::atomic<int>* ready) : rec_(ready) {
+  CqSubscriber(xv1::Exchange::Stub* stub, grpc::CompletionQueue* cq, std::atomic<int>* ready)
+      : rec_(ready) {
     reader_ = stub->PrepareAsyncSubscribeMarketData(&ctx_, req_, cq);
     reader_->StartCall(this);
   }
@@ -255,8 +258,9 @@ int main(int argc, char** argv) {
     cq_subs.reserve(static_cast<size_t>(a.subscribers));
     for (int q = 0; q < a.cq_threads; ++q) cqs.push_back(std::make_unique<grpc::CompletionQueue>());
     for (int i = 0; i < a.subscribers; ++i)
-      cq_subs.push_back(std::make_unique<CqSubscriber>(stubs[static_cast<size_t>(i % a.channels)].get(),
-                                                       cqs[static_cast<size_t>(i % a.cq_threads)].get(), &ready));
+      cq_subs.push_back(
+          std::make_unique<CqSubscriber>(stubs[static_cast<size_t>(i % a.channels)].get(),
+                                         cqs[static_cast<size_t>(i % a.cq_threads)].get(), &ready));
     for (int q = 0; q < a.cq_threads; ++q) {
       const int streams = a.subscribers / a.cq_threads + (q < a.subscribers % a.cq_threads ? 1 : 0);
       cq_threads.emplace_back(cq_loop, cqs[static_cast<size_t>(q)].get(), streams);
@@ -264,7 +268,8 @@ int main(int argc, char** argv) {
   } else {
     subs.reserve(static_cast<size_t>(a.subscribers));
     for (int i = 0; i < a.subscribers; ++i)
-      subs.push_back(std::make_unique<Subscriber>(stubs[static_cast<size_t>(i % a.channels)].get(), &ready));
+      subs.push_back(
+          std::make_unique<Subscriber>(stubs[static_cast<size_t>(i % a.channels)].get(), &ready));
   }
   while (ready.load() < a.subscribers && Clock::now() - t_sub < std::chrono::seconds(60))
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -395,11 +400,13 @@ int main(int argc, char** argv) {
   }
 
   auto us = [](uint64_t ns) { return static_cast<double>(ns) / 1000.0; };
-  std::printf("md_fanout (%s client, %d cq threads): %d subscribers (%.2f s to subscribe), %llu orders at %.0f/s offered in %.2f s, "
-              "%llu errors, load %.1f -> %.1f\n",
-              a.client.c_str(), a.client == "cq" ? a.cq_threads : 0, a.subscribers, subscribe_s,
-              static_cast<unsigned long long>(n), a.rate, drive_s,
-              static_cast<unsigned long long>(errors), load_before, load_after);
+  std::printf(
+      "md_fanout (%s client, %d cq threads): %d subscribers (%.2f s to subscribe), %llu orders at "
+      "%.0f/s offered in %.2f s, "
+      "%llu errors, load %.1f -> %.1f\n",
+      a.client.c_str(), a.client == "cq" ? a.cq_threads : 0, a.subscribers, subscribe_s,
+      static_cast<unsigned long long>(n), a.rate, drive_s, static_cast<unsigned long long>(errors),
+      load_before, load_after);
   std::printf("  order send to subscriber receive: p50 %.1f p99 %.1f p99.9 %.1f max %.1f us over %llu deliveries\n",
               us(lat.percentile(50)), us(lat.percentile(99)), us(lat.percentile(99.9)), us(lat.max()),
               static_cast<unsigned long long>(lat.count()));
@@ -414,7 +421,8 @@ int main(int argc, char** argv) {
   if (!a.json.empty()) {
     std::ofstream j(a.json);
     j << "{\"subscribers\": " << a.subscribers << ", \"channels\": " << a.channels
-      << ", \"client\": \"" << a.client << "\", \"cq_threads\": " << (a.client == "cq" ? a.cq_threads : 0)
+      << ", \"client\": \"" << a.client
+      << "\", \"cq_threads\": " << (a.client == "cq" ? a.cq_threads : 0)
       << ", \"offered_rate\": " << a.rate << ", \"orders\": " << n << ", \"drive_s\": " << drive_s
       << ", \"drive_t0_mono_s\": " << std::fixed << std::setprecision(6) << drive_t0
       << ", \"drive_t1_mono_s\": " << drive_t1 << std::defaultfloat << std::setprecision(6)
