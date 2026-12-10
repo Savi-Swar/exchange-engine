@@ -307,7 +307,7 @@ What it shows:
 
 So the ring is not worth building into the server now. At a rate gRPC can feed,
 the mutex handoff costs single-digit microseconds at p99, against the 442 µs
-gRPC p99 of the echo server at 50,000 msgs/s offered in the section above. The
+gRPC p99 of the echo server at 50,000 msgs/s offered in the section above (measured on the Mac, not on this runner). The
 ring wins in two places: in the closed loop its RTT p99 is 2.4 to 3.2 µs at 2 to
 8 producers against the mutex's 9.7 to 36.9 µs, and at 1,000,000 orders/s with 2
 producers its response p99 is 11.3 µs against the mutex's 16.4 µs. At 1,000,000
@@ -518,7 +518,7 @@ values are adjacent buckets, so the spread across repeats is one bucket).
 With 1,000 subscribers the server dropped 2,387 subscriber streams over the 3 repeats
 as too slow, and p99 was 56 to 129 s. Latency counts from each order's intended send
 time, and the single synchronous order sender already fell behind at 100 subscribers (20 s of orders took 33 s to send), so those
-latencies are the sender's backlog: at 100 subscribers the largest, 13.41 s, is how late
+cells are sender-saturated and their latencies are the sender's backlog: at 100 subscribers the largest, 13.41 s, is how late
 the sender finished. With an order round trip of 1.64 ms at p50 one synchronous sender
 tops out near 610 orders/s; it reached 599 to 609 orders/s at 100 subscribers and 136 to
 269 orders/s at 1,000, never the rate offered. The figure the backlog does not touch, the
@@ -539,7 +539,8 @@ missed as one batch. No offered rate meets the target at 1,000 subscribers with 
 server. At 10 orders/s, where nothing queues, p99 at 1,000 subscribers is 19.9 to 21.0 ms
 before and 14.2 to 14.7 ms after: one update written to 1,000 streams on this runner
 already takes longer than the target. Where the runner is overloaded the change keeps every
-update flowing. At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s, with updates
+update flowing. Most of the seconds-long figures below come from sender-saturated cells, where the
+order sender also fell behind the offered rate, so they are mostly its backlog. At 300 orders/s and 1,000 subscribers p99 fell from 30 to 77 s, with updates
 still undelivered 1 s after the last order in two of the three repeats, to 2.3 to 3.1 s with every update delivered;
 at 1,000 orders/s it fell from 43 to 133 s with 2,362 streams dropped to 14.5 to 15.0 s
 with none dropped. At 100 subscribers the change meets the target at 100 and 300 orders/s
@@ -549,7 +550,7 @@ meet it at every rate (p99 at most 0.62 ms) and the sender keeps the offered 1,0
 so its backlog in the rows above comes from the fan-out load on the shared runner.
 Result: `bench/results/mdfanout-gha-48103898727-20261208T161833Z.json`.
 
-The server's side of the fan-out, measured the same way on another runner (run `48473394482`; base `44cc668`, change `fc738e0`, alternating): `SubscribeMarketData` moved from one thread per stream to the gRPC callback API, with 2 sender threads that each encode an update once and write the shared bytes to their streams (`src/server/md_publisher.h`). At 1,000 subscribers p99 went from 11.5 to 13.6 ms to 4.5 to 6.6 ms at 10 orders/s, from 7.6 to 50.3 ms to 4.5 to 5.0 ms at 100 orders/s, from 2.4 to 4.3 s to 7.9 to 8.9 ms at 300 orders/s, and from 9.1 to 45.1 s to 30 to 38 ms at 1,000 orders/s. That still misses the target at every rate. Server CPU per delivered update at 1,000 subscribers fell 2.9 to 4.7 times at 10 and 100 orders/s (repeats paired), short of the 4 times predicted. With 100 subscribers the change meets the target at all four rates; the base missed it at the highest. Every subscriber got every update in all 72 runs. A single subscriber pays for it: its p99 rose in most cells, by up to 3.1 times in one repeat, though never past 0.88 ms, and its server CPU per delivery rose by 8 to 48% from 100 orders/s up, likely because both senders encode every update. Predicted before the run, with what the prediction got wrong: `bench/predictions/2026-12-10-md-fanout-callback.md`. Result: `bench/results/mdfanout-gha-48473394482-20261210T043839Z.json`.
+The server's side of the fan-out, measured the same way on another runner (run `48473394482`; base `44cc668`, change `fc738e0`, alternating): `SubscribeMarketData` moved from one thread per stream to the gRPC callback API, with 2 sender threads that each encode an update once and write the shared bytes to their streams (`src/server/md_publisher.h`). At 1,000 subscribers p99 went from 11.5 to 13.6 ms to 4.5 to 6.6 ms at 10 orders/s, from 7.6 to 50.3 ms to 4.5 to 5.0 ms at 100 orders/s, from 2.4 to 4.3 s to 7.9 to 8.9 ms at 300 orders/s, and from 9.1 to 45.1 s to 30 to 38 ms at 1,000 orders/s. That still misses the target at every rate. The base's seconds-long figures come from sender-saturated cells (its order sender fell behind the offered rate), so they are its backlog. Server CPU per delivered update at 1,000 subscribers fell 2.9 to 4.7 times at 10 and 100 orders/s (repeats paired), short of the 4 times predicted. With 100 subscribers the change meets the target at all four rates; the base missed it at the highest. Every subscriber got every update in all 72 runs. A single subscriber pays for it: its p99 rose in most cells, by up to 3.1 times in one repeat, though never past 0.88 ms, and its server CPU per delivery rose by 8 to 48% from 100 orders/s up, likely because both senders encode every update. Predicted before the run, with what the prediction got wrong: `bench/predictions/2026-12-10-md-fanout-callback.md`. Result: `bench/results/mdfanout-gha-48473394482-20261210T043839Z.json`.
 
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 

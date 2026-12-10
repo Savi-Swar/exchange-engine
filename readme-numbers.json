@@ -7708,6 +7708,12 @@
    "reason": "largest of the same rises (48% at 300 orders/s, repeat 2); derived"
   }
  ],
+ "cross_machine": [
+  {
+   "label": "measured on the Mac, not on this runner",
+   "reason": "the gRPC echo p99 (e2e, Apple M4) is set against the in-process handoff bench (Actions runner) only as orders of magnitude: single-digit microseconds against hundreds"
+  }
+ ],
  "site_literal": [
   {
    "number": "7",

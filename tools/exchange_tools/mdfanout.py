@@ -198,6 +198,24 @@ class Sampler:
         return out
 
 
+# An order sender below this share of the offered rate is saturated: its cell's
+# latencies (counted from each order's intended send time) are mostly its backlog,
+# not fan-out latency. readme-check applies the same rule to README numbers.
+SATURATED_SHARE = 0.95
+
+
+def achieved_rate(run: dict) -> float | None:
+    """Orders actually sent per second of the drive."""
+    if run.get("orders") is None or not run.get("drive_s"):
+        return None
+    return run["orders"] / run["drive_s"]
+
+
+def sender_saturated(run: dict) -> bool:
+    rate, offered = achieved_rate(run), run.get("offered_rate")
+    return rate is not None and bool(offered) and rate < SATURATED_SHARE * offered
+
+
 def summarize(runs: list[dict]) -> list[dict]:
     """Per (variant, subscribers, offered rate): ranges across repeats and completeness."""
     groups: dict[tuple[str, int, int], list[dict]] = {}
@@ -219,6 +237,8 @@ def summarize(runs: list[dict]) -> list[dict]:
             v = [r["cpu"][k] for r in rs if r.get("cpu") and k in r["cpu"]]
             if v:
                 cpu[k] = [min(v), max(v)]
+        achieved = [a for a in (achieved_rate(r) for r in rs) if a is not None]
+        saturated = any(sender_saturated(r) for r in rs)
         dropped = sum(r["dropped_subscribers"] for r in rs)
         errors = sum(r["errors"] for r in rs)
         out.append(
@@ -242,10 +262,17 @@ def summarize(runs: list[dict]) -> list[dict]:
                 # seconds the order sender took for `seconds` worth of orders (backlog if longer)
                 "drive_s": [min(r["drive_s"] for r in rs), max(r["drive_s"] for r in rs)],
                 "cpu_cores": cpu,
-                # met only if every repeat is complete, nothing dropped or failed, and every
-                # repeat's p99 is under target
+                "achieved_rate": [round(min(achieved), 1), round(max(achieved), 1)]
+                if achieved
+                else None,
+                # the order sender fell more than 5% short of the offered rate in some
+                # repeat: the latencies are its backlog, not a fan-out latency result
+                "sender_saturated": saturated,
+                # met only if every repeat is complete, nothing dropped or failed, the
+                # sender kept the offered rate, and every repeat's p99 is under target
                 "target_p99_us": TARGET_P99_US,
                 "meets_target": complete
+                and not saturated
                 and dropped == 0
                 and errors == 0
                 and p99[1] < TARGET_P99_US,
@@ -273,6 +300,18 @@ def highest_rate_meeting_target(summary: list[dict], subscribers: int) -> dict:
         v["rates_meeting"].sort()
         v["highest"] = v["rates_meeting"][-1] if v["rates_meeting"] else None
     return out
+
+
+def sent(s: dict) -> str:
+    """Achieved order rate range of a summary row (absent in results before 2026-12-10)."""
+    a = s.get("achieved_rate")
+    return f"{a[0]:,.0f} to {a[1]:,.0f}" if a else ""
+
+
+def target(s: dict) -> str:
+    if s.get("sender_saturated"):
+        return "sender-saturated"
+    return "yes" if s["meets_target"] else "no"
 
 
 def markdown(d: dict) -> str:
@@ -304,18 +343,18 @@ def markdown(d: dict) -> str:
     if d.get("summary"):
         lines += [
             "",
-            "| Variant | Subscribers | Orders/s | Repeats | p50 range | p99 range | max range "
-            "| Complete | p99 < 2 ms |",
-            "|---|---:|---:|---:|---|---|---|---|---|",
+            "| Variant | Subscribers | Orders/s | Sent/s | Repeats | p50 range | p99 range "
+            "| max range | Complete | p99 < 2 ms |",
+            "|---|---:|---:|---|---:|---|---|---|---|---|",
         ]
         for s in d["summary"]:
             lines.append(
                 f"| {s['variant']} | {s['subscribers']:,} | {s.get('offered_rate', '')} "
-                f"| {s['repeats']} "
+                f"| {sent(s)} | {s['repeats']} "
                 f"| {fmt_us(s['p50_us'][0])} to {fmt_us(s['p50_us'][1])} "
                 f"| {fmt_us(s['p99_us'][0])} to {fmt_us(s['p99_us'][1])} "
                 f"| {fmt_us(s['max_us'][0])} to {fmt_us(s['max_us'][1])} "
-                f"| {'yes' if s['complete'] else 'NO'} | {'yes' if s['meets_target'] else 'no'} |"
+                f"| {'yes' if s['complete'] else 'NO'} | {target(s)} |"
             )
     return "\n".join(lines)
 
@@ -409,6 +448,8 @@ def main(argv: list[str] | None = None) -> int:
                         ok = False
                         continue
                     r["variant"], r["repeat"], r["position"] = name, rep, pos
+                    r["achieved_rate"] = achieved_rate(r)
+                    r["sender_saturated"] = sender_saturated(r)
                     runs.append(r)
     with_load = getattr(os, "getloadavg", None)
     d = {

@@ -206,3 +206,48 @@ def test_update_fills_auction_and_scale_from_the_newest_run(tmp_path):
     assert exp["auction"][-1] in out and exp["auction"][0] not in out
     assert exp["scale"][0] in out
     assert readme_check.check_blocks(out, tmp_path) == []
+
+
+def test_paragraph_mixing_cpu_models_needs_a_label(tmp_path):
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    label = "measured on the Mac, not on this runner"
+    readme.write_text(readme.read_text().replace(f" ({label})", ""))
+    errs = run(readme, results, manifest, SITE)
+    assert any("different CPU models without a label" in e for e in errs), errs
+    assert any("cross_machine label not needed" in e for e in errs), errs
+
+
+def test_cross_machine_label_needs_a_reason(tmp_path):
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    m = json.loads(manifest.read_text())
+    m["cross_machine"][0]["reason"] = ""
+    manifest.write_text(json.dumps(m))
+    assert any("needs a reason" in e for e in run(readme, results, manifest, SITE))
+
+
+def test_number_from_a_sender_saturated_cell_needs_the_label(tmp_path):
+    readme, manifest, results = copy_repo_docs(tmp_path)
+    text = readme.read_text()
+    label = "The base's seconds-long figures come from sender-saturated cells"
+    readme.write_text(text.replace(label, "The base's"))
+    errs = run(readme, results, manifest, SITE)
+    assert any("sender-saturated cell without the word" in e for e in errs), errs
+
+
+def test_cpu_model_and_saturation_helpers():
+    from exchange_tools.readme_check import cpu_model, saturated_cell
+
+    assert cpu_model({"machine": {"cpu": "AMD EPYC 7763", "cores": 4}}) == "AMD EPYC 7763"
+    assert cpu_model({"state": {"cpu_model": " Intel X "}}) == "Intel X"
+    assert cpu_model({"chaos": {"kills": 3}}) is None
+    d = {
+        "runs": [
+            {"variant": "b", "subscribers": 1, "offered_rate": 100, "orders": 2000, "drive_s": 20},
+            {"variant": "b", "subscribers": 1, "offered_rate": 100, "orders": 2000, "drive_s": 30},
+        ],
+        "summary": [{"variant": "b", "subscribers": 1, "offered_rate": 100}],
+    }
+    assert not saturated_cell(d, "runs.0.latency_us.p99")
+    assert saturated_cell(d, "runs.1.latency_us.p99")
+    assert saturated_cell(d, "summary.0.p99_us.0")  # any repeat behind marks the row
+    assert not saturated_cell(d, "offered_rates.0")

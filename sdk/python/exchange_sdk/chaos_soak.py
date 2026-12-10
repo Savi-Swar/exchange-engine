@@ -43,6 +43,7 @@ import threading
 import time
 from pathlib import Path
 
+from exchange_sdk import machine
 from exchange_sdk.chaos import (
     CANCEL_LAG,
     CLIENT_TIMEOUT_S,
@@ -597,6 +598,7 @@ def run(a: argparse.Namespace) -> dict:
     return {
         "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "platform": platform.platform(),
+        "cpu_model": machine.cpu_model(),  # runners differ; readme-check compares by it
         "cpus": os.cpu_count(),
         "commit": os.environ.get("EXCHANGE_COMMIT") or os.environ.get("GITHUB_SHA", "")[:7] or None,
         "runner": {k: os.environ.get(k) for k in ("RUNNER_NAME", "ImageOS", "ImageVersion")}

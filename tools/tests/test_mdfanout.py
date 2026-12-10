@@ -313,3 +313,26 @@ def test_main_alternates_variants_within_each_cell_and_records_the_order(tmp_pat
         (2, "base", 0),
         (2, "change", 1),
     ]
+
+
+def test_a_sender_short_of_the_offered_rate_is_saturated_not_a_latency_result():
+    from exchange_tools.mdfanout import markdown, summarize
+
+    kept = {**_run("x", 1000, 900.0), "orders": 20000, "drive_s": 20.0}  # 1,000/s
+    behind = {**_run("x", 1000, 900.0), "orders": 20000, "drive_s": 31.4}  # 637/s
+    s = summarize([kept, behind])[0]
+    assert s["sender_saturated"] and not s["meets_target"]  # p99 under 2 ms does not count
+    assert s["achieved_rate"] == [636.9, 1000.0]
+    assert summarize([kept])[0]["meets_target"]
+    d = result()
+    d["summary"] = [s]
+    assert "| sender-saturated |" in markdown(d) and "637 to 1,000" in markdown(d)
+
+
+def test_saturation_starts_below_95_percent_of_the_offered_rate():
+    from exchange_tools.mdfanout import sender_saturated
+
+    at = {"offered_rate": 1000, "drive_s": 20.0}
+    assert not sender_saturated({**at, "orders": 19000})  # exactly 95%
+    assert sender_saturated({**at, "orders": 18980})  # 949/s
+    assert not sender_saturated({"offered_rate": 1000, "drive_s": 20.0})  # no order count
