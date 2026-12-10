@@ -110,20 +110,32 @@ saturated rung cannot say whether loadgen or the shard was the limit.
   unary 50k, stream 75k, unary 10k.
 - Result: `bench/results/e2eladder-gha-48606489503-20261210.json`.
 
-Medians over 3 repeats; RTT is from the intended send time:
+**A correction to the prediction's method.** It says RTT is measured from the
+intended send time. That is wrong: loadgen's `rtt` runs from the actual send to
+the response (`got - sent_at`, `src/server/loadgen_main.cpp`). The time from the
+intended send is its response time. The predictions' numbers were all RTT, so
+they are scored on RTT, as written; response time is given beside it and changes
+no verdict on the stream rungs.
 
-| mode | offered | achieved | RTT p50 | RTT p99 | most behind schedule | label |
-|---|---|---|---|---|---|---|
-| stream | 10,000 | 99.2% | 246 µs | 426 µs | 5.3 to 7.7 ms | |
-| stream | 25,000 | 99.2% | 221 µs | 590 µs | 3.3 to 3.7 ms | |
-| stream | 50,000 | 99.2% | 2,359 µs | 9,961 µs | 12.9 to 14.6 ms | target missed |
-| stream | 75,000 | 99.2% | 6,816 µs | 23,069 µs | 21.9 to 23.5 ms | |
-| unary | 10,000 | 99.2% | 311 µs | 557 µs | 100 to 114 ms | |
-| unary | 25,000 | 84.9% | 311 µs | 655 µs | 4.1 to 4.4 s | sender-saturated |
-| unary | 50,000 | 42.1% | 311 µs | 655 µs | 16.3 to 16.7 s | sender-saturated |
-| unary | 75,000 | 28.5% | 311 µs | 655 µs | 20.0 to 20.3 s | sender-saturated |
+Medians over 3 repeats; RTT runs from the actual send, response time from the
+intended send:
 
-Echo at stream 50,000: achieved 99.2%, RTT p99 9,437 µs (runs 8.9 to 10.5 ms).
+| mode | offered | achieved | RTT p50 | RTT p99 | response p99 | most behind schedule | label |
+|---|---|---|---|---|---|---|---|
+| stream | 10,000 | 99.2% | 246 µs | 426 µs | 475 µs | 5.3 to 7.7 ms | |
+| stream | 25,000 | 99.2% | 221 µs | 590 µs | 655 µs | 3.3 to 3.7 ms | |
+| stream | 50,000 | 99.2% | 2,359 µs | 9,961 µs | 11.5 ms | 12.9 to 14.6 ms | target missed |
+| stream | 75,000 | 99.2% | 6,816 µs | 23,069 µs | 25.2 ms | 21.9 to 23.5 ms | |
+| unary | 10,000 | 99.2% | 311 µs | 557 µs | 92.3 ms | 100 to 114 ms | |
+| unary | 25,000 | 84.9% | 311 µs | 655 µs | 4.0 s | 4.1 to 4.4 s | sender-saturated |
+| unary | 50,000 | 42.1% | 311 µs | 655 µs | 16.1 s | 16.3 to 16.7 s | sender-saturated |
+| unary | 75,000 | 28.5% | 311 µs | 655 µs | 19.3 s | 20.0 to 20.3 s | sender-saturated |
+
+Echo at stream 50,000: achieved 99.2%, RTT p99 9,437 µs (runs 8.9 to 10.5 ms),
+response p99 11.0 ms.
+
+Unary at 10,000 keeps the rate over the run, but its response p99 is 92.3 ms:
+the sender fell behind by up to 114 ms at some point and caught up.
 
 Achieved is 99.2% in every unsaturated cell, as loadgen counts it: messages
 over the run's whole wall time. In every unsaturated run, wall time is 0.78%
@@ -136,10 +148,10 @@ at about 100% of the schedule. It changes no verdict here.
 1. **Missed.** Stream at 50,000 achieved 99.2%, but its p99 was 9.96 ms. That is
    outside the predicted 0.5 to 4 ms, and the target is missed by about 10x.
    - The rung is not sender-saturated by the addendum's rule (99.2% ≥ 95%), so it counts.
-   - The sender did fall up to 14.6 ms behind its schedule inside the run.
-     Because RTT runs from the intended time, that lateness is part of the tail.
-     This run cannot say whether the sender's own thread or backpressure from
-     the server caused it.
+   - The sender did fall up to 14.6 ms behind its schedule inside the run. That
+     lateness is not in RTT, which starts at the actual send; it is in response
+     time, whose p99 was 11.5 ms. This run cannot say whether the sender's own
+     thread or backpressure from the server caused it.
 2. **Held.** Stream at 25,000: p99 590 µs, under 1 ms.
 3. **Held.** Stream at 75,000: p99 23.1 ms, 2.3 times the 50,000 cell's.
 4. **Held.**
@@ -151,7 +163,7 @@ at about 100% of the schedule. It changes no verdict here.
 5. **Held.** Echo p99 9.44 ms against the engine's 9.96 ms at the same cell,
    within 6%. At 50,000 the tail is in what the echo run shares with the engine
    run: gRPC's stream path, the client, and 4 vCPUs shared between client and
-   server, so scheduling contention is part of it. It is not in matching, risk
+   server, so scheduling contention may be part of it. It is not in matching, risk
    or the log append. That is by elimination, not measured.
 6. **Held.** 0 errors in every cell, and the shard log reproduced in every engine
    run (24 of 24).
