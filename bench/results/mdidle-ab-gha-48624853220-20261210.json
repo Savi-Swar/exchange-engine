@@ -1,0 +1,4663 @@
+{
+ "_source": "scripts/e2e_profile.py",
+ "seed": 20261211,
+ "order": [
+  [
+   "sleep-engine-50000-pinned",
+   "change",
+   0
+  ],
+  [
+   "sleep-engine-50000-pinned",
+   "change",
+   1
+  ],
+  [
+   "sleep-engine-25000-pinned",
+   "base",
+   2
+  ],
+  [
+   "sleep-engine-50000-pinned",
+   "base",
+   3
+  ],
+  [
+   "sleep-engine-50000-pinned",
+   "base",
+   4
+  ],
+  [
+   "sleep-engine-25000-pinned",
+   "change",
+   5
+  ],
+  [
+   "sleep-engine-50000-pinned",
+   "change",
+   6
+  ],
+  [
+   "sleep-engine-25000-pinned",
+   "change",
+   7
+  ],
+  [
+   "sleep-engine-25000-pinned",
+   "base",
+   8
+  ],
+  [
+   "sleep-engine-50000-pinned",
+   "base",
+   9
+  ],
+  [
+   "sleep-engine-25000-pinned",
+   "base",
+   10
+  ],
+  [
+   "sleep-engine-25000-pinned",
+   "change",
+   11
+  ]
+ ],
+ "ab": true,
+ "repeat": 6,
+ "symbols": 8,
+ "window_start_s": 3.0,
+ "window_s": 6.0,
+ "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+ "cores": 4,
+ "cpus_split": [
+  "0-1",
+  "2,3"
+ ],
+ "rows": [
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.014,
+   "machine_busy_cores": 3.777,
+   "server_threads": {
+    "total": {
+     "threads": 28,
+     "cpu": 1.7765,
+     "runq_wait": 1.5033,
+     "vol": 548524,
+     "inv": 107394
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 5,
+      "cpu": 0.0076,
+      "runq_wait": 0.0121,
+      "vol": 3048,
+      "inv": 410
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 62,
+      "inv": 2
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0009,
+      "vol": 136,
+      "inv": 14
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.4548,
+      "runq_wait": 1.1964,
+      "vol": 431957,
+      "inv": 72727
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0012,
+      "vol": 150,
+      "inv": 1
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3133,
+      "runq_wait": 0.2923,
+      "vol": 113165,
+      "inv": 34240
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.9014,
+     "runq_wait": 5.0392,
+     "vol": 789951,
+     "inv": 89490
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.036,
+      "runq_wait": 0.1006,
+      "vol": 14261,
+      "inv": 2638
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0013,
+      "vol": 143,
+      "inv": 5
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0328,
+      "runq_wait": 2.5766,
+      "vol": 496093,
+      "inv": 71094
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8322,
+      "runq_wait": 2.3607,
+      "vol": 279448,
+      "inv": 15753
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.337916,
+    "seconds": 12.094253,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 6832441,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 393216,
+     "p90_ns": 589824,
+     "p99_ns": 1048576,
+     "p999_ns": 15728640,
+     "max_ns": 24987948,
+     "mean_ns": 455984.1,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 491520,
+     "p90_ns": 720896,
+     "p99_ns": 1179648,
+     "p999_ns": 15728640,
+     "max_ns": 25114967,
+     "mean_ns": 556011.0,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 0,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.02,
+   "machine_busy_cores": 3.834,
+   "server_threads": {
+    "total": {
+     "threads": 26,
+     "cpu": 1.8513,
+     "runq_wait": 2.2747,
+     "vol": 626286,
+     "inv": 155738
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.0055,
+      "runq_wait": 0.0109,
+      "vol": 2106,
+      "inv": 358
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0003,
+      "vol": 64,
+      "inv": 2
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0008,
+      "vol": 123,
+      "inv": 16
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.4065,
+      "runq_wait": 1.532,
+      "vol": 354076,
+      "inv": 123198
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1651,
+      "runq_wait": 0.3565,
+      "vol": 170192,
+      "inv": 595
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.2737,
+      "runq_wait": 0.3742,
+      "vol": 99719,
+      "inv": 31569
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.8951,
+     "runq_wait": 4.9777,
+     "vol": 789577,
+     "inv": 87621
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.0372,
+      "runq_wait": 0.104,
+      "vol": 14491,
+      "inv": 2493
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0012,
+      "vol": 131,
+      "inv": 15
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.028,
+      "runq_wait": 2.5203,
+      "vol": 497235,
+      "inv": 70442
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8295,
+      "runq_wait": 2.3521,
+      "vol": 277713,
+      "inv": 14671
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0001,
+      "vol": 7,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.098107,
+    "seconds": 12.094312,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 3272726,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 475136,
+     "p90_ns": 688128,
+     "p99_ns": 1441792,
+     "p999_ns": 4718592,
+     "max_ns": 12067517,
+     "mean_ns": 511254.3,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 557056,
+     "p90_ns": 819200,
+     "p99_ns": 1572864,
+     "p999_ns": 4718592,
+     "max_ns": 12154898,
+     "mean_ns": 610987.0,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 0,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.02,
+   "machine_busy_cores": 3.767,
+   "server_threads": {
+    "total": {
+     "threads": 26,
+     "cpu": 1.773,
+     "runq_wait": 1.4529,
+     "vol": 553121,
+     "inv": 106956
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.008,
+      "runq_wait": 0.0125,
+      "vol": 3094,
+      "inv": 435
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 61,
+      "inv": 1
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0005,
+      "vol": 146,
+      "inv": 15
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.4506,
+      "runq_wait": 1.1603,
+      "vol": 435663,
+      "inv": 72312
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0005,
+      "vol": 150,
+      "inv": 2
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3135,
+      "runq_wait": 0.2789,
+      "vol": 114001,
+      "inv": 34191
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.9042,
+     "runq_wait": 5.0277,
+     "vol": 791077,
+     "inv": 89353
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.0375,
+      "runq_wait": 0.0998,
+      "vol": 13860,
+      "inv": 2650
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0012,
+      "vol": 133,
+      "inv": 8
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0369,
+      "runq_wait": 2.5821,
+      "vol": 496672,
+      "inv": 71121
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8294,
+      "runq_wait": 2.3445,
+      "vol": 280406,
+      "inv": 15574
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0001,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49609.68601,
+    "seconds": 12.094412,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 5467708,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 393216,
+     "p90_ns": 589824,
+     "p99_ns": 819200,
+     "p999_ns": 2031616,
+     "max_ns": 4816674,
+     "mean_ns": 416181.7,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 491520,
+     "p90_ns": 688128,
+     "p99_ns": 950272,
+     "p999_ns": 2359296,
+     "max_ns": 9021362,
+     "mean_ns": 516725.1,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 1,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.024,
+   "machine_busy_cores": 3.866,
+   "server_threads": {
+    "total": {
+     "threads": 28,
+     "cpu": 1.8738,
+     "runq_wait": 2.2707,
+     "vol": 640760,
+     "inv": 163703
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 5,
+      "cpu": 0.0053,
+      "runq_wait": 0.0097,
+      "vol": 2156,
+      "inv": 403
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0003,
+      "vol": 65,
+      "inv": 3
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0006,
+      "vol": 131,
+      "inv": 15
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.4159,
+      "runq_wait": 1.5248,
+      "vol": 363606,
+      "inv": 129280
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.169,
+      "runq_wait": 0.3549,
+      "vol": 171690,
+      "inv": 631
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.2831,
+      "runq_wait": 0.3802,
+      "vol": 103106,
+      "inv": 33371
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.9057,
+     "runq_wait": 5.0005,
+     "vol": 799689,
+     "inv": 91341
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.0352,
+      "runq_wait": 0.0981,
+      "vol": 13954,
+      "inv": 2647
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0013,
+      "vol": 139,
+      "inv": 7
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0425,
+      "runq_wait": 2.5607,
+      "vol": 503755,
+      "inv": 73115
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8277,
+      "runq_wait": 2.3404,
+      "vol": 281835,
+      "inv": 15572
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.278085,
+    "seconds": 12.094268,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 3950835,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 458752,
+     "p90_ns": 688128,
+     "p99_ns": 1179648,
+     "p999_ns": 3145728,
+     "max_ns": 10347899,
+     "mean_ns": 489415.7,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 557056,
+     "p90_ns": 786432,
+     "p99_ns": 1310720,
+     "p999_ns": 3538944,
+     "max_ns": 10437875,
+     "mean_ns": 589581.9,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 1,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.015,
+   "machine_busy_cores": 3.351,
+   "server_threads": {
+    "total": {
+     "threads": 24,
+     "cpu": 1.6293,
+     "runq_wait": 1.4376,
+     "vol": 602541,
+     "inv": 100944
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 1,
+      "cpu": 0.0032,
+      "runq_wait": 0.0048,
+      "vol": 1089,
+      "inv": 144
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 65,
+      "inv": 2
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0007,
+      "vol": 132,
+      "inv": 17
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.2045,
+      "runq_wait": 0.9959,
+      "vol": 380282,
+      "inv": 79340
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1116,
+      "runq_wait": 0.2174,
+      "vol": 107315,
+      "inv": 297
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3093,
+      "runq_wait": 0.2186,
+      "vol": 113652,
+      "inv": 21144
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 28,
+     "cpu": 1.5606,
+     "runq_wait": 2.5451,
+     "vol": 659093,
+     "inv": 88310
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.0154,
+      "runq_wait": 0.0219,
+      "vol": 6753,
+      "inv": 661
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0006,
+      "vol": 126,
+      "inv": 13
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0686,
+      "runq_wait": 1.4706,
+      "vol": 498179,
+      "inv": 84059
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4762,
+      "runq_wait": 1.052,
+      "vol": 154029,
+      "inv": 3577
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.605499,
+    "seconds": 24.187106,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 7689695,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 163840,
+     "p90_ns": 229376,
+     "p99_ns": 425984,
+     "p999_ns": 2031616,
+     "max_ns": 6178677,
+     "mean_ns": 179898.6,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 262144,
+     "p90_ns": 344064,
+     "p99_ns": 557056,
+     "p999_ns": 2359296,
+     "max_ns": 8499788,
+     "mean_ns": 283879.0,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 2,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.016,
+   "machine_busy_cores": 3.073,
+   "server_threads": {
+    "total": {
+     "threads": 26,
+     "cpu": 1.4208,
+     "runq_wait": 0.9329,
+     "vol": 493916,
+     "inv": 60472
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.0043,
+      "runq_wait": 0.0046,
+      "vol": 1375,
+      "inv": 158
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 60,
+      "inv": 3
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0004,
+      "vol": 129,
+      "inv": 15
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.1031,
+      "runq_wait": 0.7546,
+      "vol": 377259,
+      "inv": 39924
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0004,
+      "vol": 150,
+      "inv": 2
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3124,
+      "runq_wait": 0.1728,
+      "vol": 114937,
+      "inv": 20370
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 30,
+     "cpu": 1.5406,
+     "runq_wait": 2.5691,
+     "vol": 638661,
+     "inv": 87278
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 5,
+      "cpu": 0.0124,
+      "runq_wait": 0.0158,
+      "vol": 5942,
+      "inv": 342
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0011,
+      "vol": 146,
+      "inv": 18
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0342,
+      "runq_wait": 1.5583,
+      "vol": 481686,
+      "inv": 84293
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4936,
+      "runq_wait": 0.9938,
+      "vol": 150881,
+      "inv": 2625
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.582455,
+    "seconds": 24.187129,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 3229610,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 147456,
+     "p90_ns": 196608,
+     "p99_ns": 327680,
+     "p999_ns": 1638400,
+     "max_ns": 6038039,
+     "mean_ns": 161601.3,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 253952,
+     "p90_ns": 311296,
+     "p99_ns": 458752,
+     "p999_ns": 1966080,
+     "max_ns": 6158133,
+     "mean_ns": 262055.6,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 2,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.011,
+   "machine_busy_cores": 3.802,
+   "server_threads": {
+    "total": {
+     "threads": 29,
+     "cpu": 1.8485,
+     "runq_wait": 2.2431,
+     "vol": 629440,
+     "inv": 154154
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 6,
+      "cpu": 0.0056,
+      "runq_wait": 0.0111,
+      "vol": 2182,
+      "inv": 438
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0003,
+      "vol": 67,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0004,
+      "vol": 134,
+      "inv": 12
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.4066,
+      "runq_wait": 1.5096,
+      "vol": 359356,
+      "inv": 122372
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.164,
+      "runq_wait": 0.3546,
+      "vol": 168804,
+      "inv": 607
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.2718,
+      "runq_wait": 0.367,
+      "vol": 98891,
+      "inv": 30725
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.8744,
+     "runq_wait": 4.9737,
+     "vol": 776408,
+     "inv": 83971
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.0375,
+      "runq_wait": 0.1138,
+      "vol": 15065,
+      "inv": 2454
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0012,
+      "vol": 133,
+      "inv": 13
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 0.9984,
+      "runq_wait": 2.4651,
+      "vol": 489070,
+      "inv": 66586
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8381,
+      "runq_wait": 2.3935,
+      "vol": 272134,
+      "inv": 14918
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0001,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.432811,
+    "seconds": 12.09423,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 1889203,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 475136,
+     "p90_ns": 688128,
+     "p99_ns": 1179648,
+     "p999_ns": 3670016,
+     "max_ns": 8684098,
+     "mean_ns": 507440.3,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 557056,
+     "p90_ns": 819200,
+     "p99_ns": 1310720,
+     "p999_ns": 3801088,
+     "max_ns": 8785766,
+     "mean_ns": 606943.2,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 3,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.007,
+   "machine_busy_cores": 3.584,
+   "server_threads": {
+    "total": {
+     "threads": 26,
+     "cpu": 1.6743,
+     "runq_wait": 1.4663,
+     "vol": 523771,
+     "inv": 96798
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.0064,
+      "runq_wait": 0.0116,
+      "vol": 2307,
+      "inv": 259
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0003,
+      "vol": 63,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0006,
+      "vol": 127,
+      "inv": 11
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.3256,
+      "runq_wait": 1.0866,
+      "vol": 388772,
+      "inv": 56510
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0007,
+      "vol": 150,
+      "inv": 1
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3415,
+      "runq_wait": 0.3666,
+      "vol": 132346,
+      "inv": 40017
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.8352,
+     "runq_wait": 4.9414,
+     "vol": 768821,
+     "inv": 79667
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.0378,
+      "runq_wait": 0.1234,
+      "vol": 15157,
+      "inv": 2411
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0011,
+      "vol": 137,
+      "inv": 10
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 0.9636,
+      "runq_wait": 2.3923,
+      "vol": 486078,
+      "inv": 62933
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8333,
+      "runq_wait": 2.4246,
+      "vol": 267442,
+      "inv": 14313
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 7,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.090043,
+    "seconds": 12.094314,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 2254478,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 409600,
+     "p90_ns": 622592,
+     "p99_ns": 884736,
+     "p999_ns": 2359296,
+     "max_ns": 6083795,
+     "mean_ns": 438518.9,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 507904,
+     "p90_ns": 753664,
+     "p99_ns": 1015808,
+     "p999_ns": 2490368,
+     "max_ns": 6087693,
+     "mean_ns": 538614.8,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 3,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.01,
+   "machine_busy_cores": 3.714,
+   "server_threads": {
+    "total": {
+     "threads": 29,
+     "cpu": 1.7913,
+     "runq_wait": 2.2862,
+     "vol": 599677,
+     "inv": 140449
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 6,
+      "cpu": 0.0052,
+      "runq_wait": 0.0108,
+      "vol": 2057,
+      "inv": 362
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0004,
+      "vol": 69,
+      "inv": 4
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0006,
+      "vol": 130,
+      "inv": 18
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.3545,
+      "runq_wait": 1.5114,
+      "vol": 332630,
+      "inv": 109945
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1594,
+      "runq_wait": 0.3569,
+      "vol": 165878,
+      "inv": 479
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.2716,
+      "runq_wait": 0.4061,
+      "vol": 98907,
+      "inv": 29641
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 34,
+     "cpu": 1.8403,
+     "runq_wait": 4.9208,
+     "vol": 778313,
+     "inv": 80394
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.0377,
+      "runq_wait": 0.1184,
+      "vol": 15413,
+      "inv": 2419
+     },
+     "event_engine": {
+      "threads": 5,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0013,
+      "vol": 135,
+      "inv": 9
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 0.9772,
+      "runq_wait": 2.3626,
+      "vol": 494145,
+      "inv": 64316
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.825,
+      "runq_wait": 2.4384,
+      "vol": 268614,
+      "inv": 13650
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.030249,
+    "seconds": 12.094328,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 1692992,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 475136,
+     "p90_ns": 688128,
+     "p99_ns": 1179648,
+     "p999_ns": 3014656,
+     "max_ns": 7878388,
+     "mean_ns": 505453.7,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 557056,
+     "p90_ns": 819200,
+     "p99_ns": 1245184,
+     "p999_ns": 3014656,
+     "max_ns": 7990100,
+     "mean_ns": 605897.5,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 4,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.012,
+   "machine_busy_cores": 3.672,
+   "server_threads": {
+    "total": {
+     "threads": 28,
+     "cpu": 1.7056,
+     "runq_wait": 1.4867,
+     "vol": 524414,
+     "inv": 96575
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 5,
+      "cpu": 0.0074,
+      "runq_wait": 0.0122,
+      "vol": 2821,
+      "inv": 394
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0005,
+      "vol": 62,
+      "inv": 2
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0008,
+      "vol": 137,
+      "inv": 14
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.3928,
+      "runq_wait": 1.1691,
+      "vol": 410150,
+      "inv": 64066
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0007,
+      "vol": 150,
+      "inv": 0
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3046,
+      "runq_wait": 0.3034,
+      "vol": 111088,
+      "inv": 32099
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.8592,
+     "runq_wait": 4.9498,
+     "vol": 773960,
+     "inv": 81545
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.0385,
+      "runq_wait": 0.1165,
+      "vol": 15132,
+      "inv": 2422
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0013,
+      "vol": 123,
+      "inv": 11
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 0.9902,
+      "runq_wait": 2.4226,
+      "vol": 488644,
+      "inv": 64847
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8301,
+      "runq_wait": 2.4094,
+      "vol": 270054,
+      "inv": 14265
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0001,
+      "vol": 7,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.422027,
+    "seconds": 12.094233,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 3026892,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 409600,
+     "p90_ns": 622592,
+     "p99_ns": 950272,
+     "p999_ns": 3407872,
+     "max_ns": 7636868,
+     "mean_ns": 437745.5,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 507904,
+     "p90_ns": 753664,
+     "p99_ns": 1048576,
+     "p999_ns": 3407872,
+     "max_ns": 7940377,
+     "mean_ns": 537913.8,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 4,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.015,
+   "machine_busy_cores": 3.075,
+   "server_threads": {
+    "total": {
+     "threads": 25,
+     "cpu": 1.4101,
+     "runq_wait": 0.9555,
+     "vol": 494036,
+     "inv": 59374
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 2,
+      "cpu": 0.0038,
+      "runq_wait": 0.0047,
+      "vol": 1376,
+      "inv": 103
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0005,
+      "vol": 60,
+      "inv": 4
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0004,
+      "vol": 127,
+      "inv": 12
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.1007,
+      "runq_wait": 0.7705,
+      "vol": 379102,
+      "inv": 39301
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0004,
+      "vol": 150,
+      "inv": 1
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3047,
+      "runq_wait": 0.179,
+      "vol": 113215,
+      "inv": 19953
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 29,
+     "cpu": 1.5457,
+     "runq_wait": 2.5616,
+     "vol": 640786,
+     "inv": 87862
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 4,
+      "cpu": 0.013,
+      "runq_wait": 0.0166,
+      "vol": 6061,
+      "inv": 392
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.001,
+      "vol": 157,
+      "inv": 14
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.04,
+      "runq_wait": 1.5521,
+      "vol": 483395,
+      "inv": 84742
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4923,
+      "runq_wait": 0.9919,
+      "vol": 151167,
+      "inv": 2714
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.555127,
+    "seconds": 24.187155,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 4784457,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 147456,
+     "p90_ns": 196608,
+     "p99_ns": 327680,
+     "p999_ns": 1638400,
+     "max_ns": 7052313,
+     "mean_ns": 162018.4,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 253952,
+     "p90_ns": 311296,
+     "p99_ns": 475136,
+     "p999_ns": 1900544,
+     "max_ns": 9008530,
+     "mean_ns": 263241.9,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 5,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.012,
+   "machine_busy_cores": 3.155,
+   "server_threads": {
+    "total": {
+     "threads": 25,
+     "cpu": 1.5623,
+     "runq_wait": 1.5054,
+     "vol": 596545,
+     "inv": 102081
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 2,
+      "cpu": 0.0031,
+      "runq_wait": 0.0044,
+      "vol": 1103,
+      "inv": 154
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 67,
+      "inv": 2
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0007,
+      "vol": 127,
+      "inv": 17
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.1637,
+      "runq_wait": 1.0266,
+      "vol": 376412,
+      "inv": 77480
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1052,
+      "runq_wait": 0.225,
+      "vol": 108292,
+      "inv": 337
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.2897,
+      "runq_wait": 0.2486,
+      "vol": 110538,
+      "inv": 24091
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 29,
+     "cpu": 1.4809,
+     "runq_wait": 2.6536,
+     "vol": 656022,
+     "inv": 78918
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 4,
+      "cpu": 0.0139,
+      "runq_wait": 0.025,
+      "vol": 6190,
+      "inv": 623
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0008,
+      "vol": 128,
+      "inv": 16
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0052,
+      "runq_wait": 1.4674,
+      "vol": 494773,
+      "inv": 75138
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4614,
+      "runq_wait": 1.1603,
+      "vol": 154925,
+      "inv": 3141
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.586329,
+    "seconds": 24.187125,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 3273621,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 163840,
+     "p90_ns": 237568,
+     "p99_ns": 425984,
+     "p999_ns": 1769472,
+     "max_ns": 6719287,
+     "mean_ns": 183302.4,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 262144,
+     "p90_ns": 360448,
+     "p99_ns": 557056,
+     "p999_ns": 2097152,
+     "max_ns": 6760986,
+     "mean_ns": 290309.5,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 5,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.015,
+   "machine_busy_cores": 3.571,
+   "server_threads": {
+    "total": {
+     "threads": 26,
+     "cpu": 1.662,
+     "runq_wait": 1.4729,
+     "vol": 522592,
+     "inv": 95463
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.0066,
+      "runq_wait": 0.0111,
+      "vol": 2567,
+      "inv": 276
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 63,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0011,
+      "vol": 133,
+      "inv": 15
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.3516,
+      "runq_wait": 1.1504,
+      "vol": 406904,
+      "inv": 61784
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0005,
+      "vol": 150,
+      "inv": 0
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.303,
+      "runq_wait": 0.3096,
+      "vol": 112769,
+      "inv": 33388
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 32,
+     "cpu": 1.8005,
+     "runq_wait": 4.943,
+     "vol": 773304,
+     "inv": 76581
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 7,
+      "cpu": 0.0341,
+      "runq_wait": 0.1094,
+      "vol": 14087,
+      "inv": 1962
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0013,
+      "vol": 135,
+      "inv": 12
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 0.9367,
+      "runq_wait": 2.4338,
+      "vol": 486677,
+      "inv": 59909
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8293,
+      "runq_wait": 2.3985,
+      "vol": 272399,
+      "inv": 14698
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0001,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.430863,
+    "seconds": 12.094231,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 3975709,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 409600,
+     "p90_ns": 622592,
+     "p99_ns": 950272,
+     "p999_ns": 2228224,
+     "max_ns": 6272809,
+     "mean_ns": 437859.3,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 507904,
+     "p90_ns": 753664,
+     "p99_ns": 1048576,
+     "p999_ns": 2621440,
+     "max_ns": 6358002,
+     "mean_ns": 538488.1,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 6,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.03,
+   "machine_busy_cores": 3.589,
+   "server_threads": {
+    "total": {
+     "threads": 28,
+     "cpu": 1.6313,
+     "runq_wait": 2.355,
+     "vol": 532312,
+     "inv": 103217
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 5,
+      "cpu": 0.0041,
+      "runq_wait": 0.0134,
+      "vol": 1716,
+      "inv": 293
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 62,
+      "inv": 2
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0007,
+      "vol": 126,
+      "inv": 22
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.2235,
+      "runq_wait": 1.6137,
+      "vol": 269989,
+      "inv": 80459
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1665,
+      "runq_wait": 0.3111,
+      "vol": 173193,
+      "inv": 394
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.2365,
+      "runq_wait": 0.4158,
+      "vol": 87220,
+      "inv": 22047
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.7994,
+     "runq_wait": 4.8692,
+     "vol": 772691,
+     "inv": 78489
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.037,
+      "runq_wait": 0.1154,
+      "vol": 15092,
+      "inv": 2436
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0014,
+      "vol": 133,
+      "inv": 8
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 0.9406,
+      "runq_wait": 2.3427,
+      "vol": 489126,
+      "inv": 61586
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8214,
+      "runq_wait": 2.4096,
+      "vol": 268334,
+      "inv": 14459
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0001,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.472601,
+    "seconds": 12.094221,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 5587409,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 507904,
+     "p90_ns": 819200,
+     "p99_ns": 2621440,
+     "p999_ns": 4980736,
+     "max_ns": 10063697,
+     "mean_ns": 590406.7,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 589824,
+     "p90_ns": 950272,
+     "p99_ns": 2752512,
+     "p999_ns": 5242880,
+     "max_ns": 10073804,
+     "mean_ns": 696142.5,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 6,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.014,
+   "machine_busy_cores": 3.03,
+   "server_threads": {
+    "total": {
+     "threads": 26,
+     "cpu": 1.4059,
+     "runq_wait": 0.948,
+     "vol": 494888,
+     "inv": 59516
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.004,
+      "runq_wait": 0.0055,
+      "vol": 1433,
+      "inv": 143
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 61,
+      "inv": 1
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0005,
+      "vol": 133,
+      "inv": 17
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.0913,
+      "runq_wait": 0.7648,
+      "vol": 378090,
+      "inv": 39316
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0005,
+      "vol": 150,
+      "inv": 1
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3098,
+      "runq_wait": 0.1764,
+      "vol": 115015,
+      "inv": 20038
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 27,
+     "cpu": 1.4966,
+     "runq_wait": 2.6539,
+     "vol": 633141,
+     "inv": 78653
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 2,
+      "cpu": 0.0122,
+      "runq_wait": 0.0155,
+      "vol": 5743,
+      "inv": 227
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0008,
+      "vol": 144,
+      "inv": 11
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 0.9984,
+      "runq_wait": 1.5224,
+      "vol": 475691,
+      "inv": 75206
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4857,
+      "runq_wait": 1.1151,
+      "vol": 151557,
+      "inv": 3209
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.687092,
+    "seconds": 24.187027,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 3719125,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 147456,
+     "p90_ns": 204800,
+     "p99_ns": 622592,
+     "p999_ns": 52428800,
+     "max_ns": 76438582,
+     "mean_ns": 324805.6,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 253952,
+     "p90_ns": 327680,
+     "p99_ns": 819200,
+     "p999_ns": 52428800,
+     "max_ns": 76522283,
+     "mean_ns": 429848.1,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 7,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.011,
+   "machine_busy_cores": 3.262,
+   "server_threads": {
+    "total": {
+     "threads": 25,
+     "cpu": 1.6241,
+     "runq_wait": 1.4295,
+     "vol": 606989,
+     "inv": 101496
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 2,
+      "cpu": 0.003,
+      "runq_wait": 0.0041,
+      "vol": 1100,
+      "inv": 133
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 65,
+      "inv": 1
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0005,
+      "vol": 128,
+      "inv": 14
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.2036,
+      "runq_wait": 0.9894,
+      "vol": 384441,
+      "inv": 79492
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1094,
+      "runq_wait": 0.2148,
+      "vol": 108390,
+      "inv": 334
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3075,
+      "runq_wait": 0.2204,
+      "vol": 112859,
+      "inv": 21522
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 28,
+     "cpu": 1.5095,
+     "runq_wait": 2.6328,
+     "vol": 654688,
+     "inv": 80474
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.0136,
+      "runq_wait": 0.0216,
+      "vol": 6185,
+      "inv": 488
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0009,
+      "vol": 125,
+      "inv": 18
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0299,
+      "runq_wait": 1.4069,
+      "vol": 494747,
+      "inv": 76435
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4657,
+      "runq_wait": 1.2033,
+      "vol": 153625,
+      "inv": 3533
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.622272,
+    "seconds": 24.18709,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 5095047,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 155648,
+     "p90_ns": 221184,
+     "p99_ns": 393216,
+     "p999_ns": 1638400,
+     "max_ns": 4973624,
+     "mean_ns": 173756.5,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 262144,
+     "p90_ns": 344064,
+     "p99_ns": 524288,
+     "p999_ns": 2031616,
+     "max_ns": 7214629,
+     "mean_ns": 281320.5,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 7,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.012,
+   "machine_busy_cores": 3.313,
+   "server_threads": {
+    "total": {
+     "threads": 25,
+     "cpu": 1.6218,
+     "runq_wait": 1.4048,
+     "vol": 606370,
+     "inv": 102922
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 2,
+      "cpu": 0.0028,
+      "runq_wait": 0.004,
+      "vol": 1009,
+      "inv": 135
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0003,
+      "vol": 64,
+      "inv": 3
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0006,
+      "vol": 157,
+      "inv": 15
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.1924,
+      "runq_wait": 0.9708,
+      "vol": 381412,
+      "inv": 80364
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1116,
+      "runq_wait": 0.2136,
+      "vol": 107651,
+      "inv": 266
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3144,
+      "runq_wait": 0.2155,
+      "vol": 116071,
+      "inv": 22139
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 29,
+     "cpu": 1.5425,
+     "runq_wait": 2.5683,
+     "vol": 654644,
+     "inv": 86748
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 4,
+      "cpu": 0.0141,
+      "runq_wait": 0.0204,
+      "vol": 6486,
+      "inv": 554
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0006,
+      "vol": 118,
+      "inv": 14
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0509,
+      "runq_wait": 1.4722,
+      "vol": 494759,
+      "inv": 82725
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4772,
+      "runq_wait": 1.0751,
+      "vol": 153275,
+      "inv": 3455
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.716043,
+    "seconds": 24.186998,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 5140016,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 155648,
+     "p90_ns": 221184,
+     "p99_ns": 393216,
+     "p999_ns": 1769472,
+     "max_ns": 5057488,
+     "mean_ns": 174732.9,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 262144,
+     "p90_ns": 344064,
+     "p99_ns": 524288,
+     "p999_ns": 2097152,
+     "max_ns": 5415851,
+     "mean_ns": 277556.7,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 8,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.012,
+   "machine_busy_cores": 3.083,
+   "server_threads": {
+    "total": {
+     "threads": 25,
+     "cpu": 1.4204,
+     "runq_wait": 0.9388,
+     "vol": 492320,
+     "inv": 60248
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 2,
+      "cpu": 0.0038,
+      "runq_wait": 0.005,
+      "vol": 1367,
+      "inv": 155
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 62,
+      "inv": 3
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0004,
+      "vol": 129,
+      "inv": 18
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.1021,
+      "runq_wait": 0.7592,
+      "vol": 375719,
+      "inv": 39973
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0004,
+      "vol": 150,
+      "inv": 0
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3136,
+      "runq_wait": 0.1735,
+      "vol": 114886,
+      "inv": 20099
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 7,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 28,
+     "cpu": 1.5406,
+     "runq_wait": 2.5546,
+     "vol": 638861,
+     "inv": 87680
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.0126,
+      "runq_wait": 0.0155,
+      "vol": 6006,
+      "inv": 362
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.001,
+      "vol": 142,
+      "inv": 15
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.035,
+      "runq_wait": 1.552,
+      "vol": 481711,
+      "inv": 84683
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4925,
+      "runq_wait": 0.986,
+      "vol": 150996,
+      "inv": 2620
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.675397,
+    "seconds": 24.187038,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 3011064,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 147456,
+     "p90_ns": 196608,
+     "p99_ns": 327680,
+     "p999_ns": 1835008,
+     "max_ns": 5592199,
+     "mean_ns": 161920.4,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 253952,
+     "p90_ns": 311296,
+     "p99_ns": 458752,
+     "p999_ns": 2097152,
+     "max_ns": 5687646,
+     "mean_ns": 262034.8,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 8,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.014,
+   "machine_busy_cores": 3.861,
+   "server_threads": {
+    "total": {
+     "threads": 27,
+     "cpu": 1.8817,
+     "runq_wait": 2.2356,
+     "vol": 639543,
+     "inv": 162297
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 4,
+      "cpu": 0.0053,
+      "runq_wait": 0.0105,
+      "vol": 2140,
+      "inv": 384
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0003,
+      "vol": 69,
+      "inv": 2
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0005,
+      "vol": 129,
+      "inv": 14
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.4251,
+      "runq_wait": 1.5066,
+      "vol": 363336,
+      "inv": 128501
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1707,
+      "runq_wait": 0.352,
+      "vol": 171831,
+      "inv": 594
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.2801,
+      "runq_wait": 0.3657,
+      "vol": 102032,
+      "inv": 32802
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.9008,
+     "runq_wait": 5.0014,
+     "vol": 789715,
+     "inv": 89059
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.0367,
+      "runq_wait": 0.1047,
+      "vol": 14533,
+      "inv": 2539
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.001,
+      "vol": 120,
+      "inv": 7
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0326,
+      "runq_wait": 2.5335,
+      "vol": 497984,
+      "inv": 70992
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8312,
+      "runq_wait": 2.3621,
+      "vol": 277072,
+      "inv": 15521
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.501979,
+    "seconds": 12.094213,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 5778148,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 458752,
+     "p90_ns": 688128,
+     "p99_ns": 1179648,
+     "p999_ns": 6815744,
+     "max_ns": 14565504,
+     "mean_ns": 502310.2,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 557056,
+     "p90_ns": 786432,
+     "p99_ns": 1376256,
+     "p999_ns": 7077888,
+     "max_ns": 14692643,
+     "mean_ns": 603267.2,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 9,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-50000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 50000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.013,
+   "machine_busy_cores": 3.753,
+   "server_threads": {
+    "total": {
+     "threads": 26,
+     "cpu": 1.7785,
+     "runq_wait": 1.4546,
+     "vol": 555156,
+     "inv": 107510
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.0075,
+      "runq_wait": 0.0109,
+      "vol": 2847,
+      "inv": 429
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 61,
+      "inv": 3
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0005,
+      "vol": 121,
+      "inv": 12
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.4541,
+      "runq_wait": 1.1577,
+      "vol": 436121,
+      "inv": 71947
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0005,
+      "vol": 150,
+      "inv": 2
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3161,
+      "runq_wait": 0.2847,
+      "vol": 115850,
+      "inv": 35117
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 33,
+     "cpu": 1.8994,
+     "runq_wait": 5.0217,
+     "vol": 794180,
+     "inv": 90198
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 8,
+      "cpu": 0.0346,
+      "runq_wait": 0.095,
+      "vol": 13494,
+      "inv": 2632
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0013,
+      "vol": 143,
+      "inv": 15
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0353,
+      "runq_wait": 2.5938,
+      "vol": 498672,
+      "inv": 72330
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.8292,
+      "runq_wait": 2.3316,
+      "vol": 281865,
+      "inv": 15221
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0001,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 50000.0,
+    "achieved_rate": 49610.419812,
+    "seconds": 12.094233,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 1600292,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 393216,
+     "p90_ns": 589824,
+     "p99_ns": 786432,
+     "p999_ns": 2359296,
+     "max_ns": 9043630,
+     "mean_ns": 416603.1,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 491520,
+     "p90_ns": 688128,
+     "p99_ns": 917504,
+     "p999_ns": 2490368,
+     "max_ns": 9148140,
+     "mean_ns": 515374.5,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 9,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.013,
+   "machine_busy_cores": 3.324,
+   "server_threads": {
+    "total": {
+     "threads": 25,
+     "cpu": 1.6256,
+     "runq_wait": 1.4156,
+     "vol": 605483,
+     "inv": 102824
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 2,
+      "cpu": 0.003,
+      "runq_wait": 0.0044,
+      "vol": 1062,
+      "inv": 166
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 63,
+      "inv": 3
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0005,
+      "vol": 134,
+      "inv": 14
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.1966,
+      "runq_wait": 0.9795,
+      "vol": 381654,
+      "inv": 80367
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1115,
+      "runq_wait": 0.2141,
+      "vol": 107789,
+      "inv": 298
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3139,
+      "runq_wait": 0.2168,
+      "vol": 114775,
+      "inv": 21976
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 29,
+     "cpu": 1.548,
+     "runq_wait": 2.5138,
+     "vol": 658636,
+     "inv": 88348
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 4,
+      "cpu": 0.0144,
+      "runq_wait": 0.0199,
+      "vol": 6537,
+      "inv": 570
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0008,
+      "vol": 138,
+      "inv": 13
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0549,
+      "runq_wait": 1.4656,
+      "vol": 498856,
+      "inv": 84551
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4784,
+      "runq_wait": 1.0275,
+      "vol": 153099,
+      "inv": 3214
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.586851,
+    "seconds": 24.187124,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 2909770,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 163840,
+     "p90_ns": 221184,
+     "p99_ns": 425984,
+     "p999_ns": 1835008,
+     "max_ns": 5033067,
+     "mean_ns": 177259.7,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 262144,
+     "p90_ns": 344064,
+     "p99_ns": 557056,
+     "p999_ns": 2097152,
+     "max_ns": 5101976,
+     "mean_ns": 280962.5,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 10,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.009,
+   "machine_busy_cores": 3.036,
+   "server_threads": {
+    "total": {
+     "threads": 24,
+     "cpu": 1.396,
+     "runq_wait": 0.9714,
+     "vol": 492737,
+     "inv": 59104
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 1,
+      "cpu": 0.0041,
+      "runq_wait": 0.0051,
+      "vol": 1418,
+      "inv": 118
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 60,
+      "inv": 3
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0005,
+      "vol": 137,
+      "inv": 14
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.1008,
+      "runq_wait": 0.7825,
+      "vol": 382907,
+      "inv": 39144
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0004,
+      "vol": 150,
+      "inv": 0
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.2902,
+      "runq_wait": 0.1827,
+      "vol": 108059,
+      "inv": 19825
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0001,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 27,
+     "cpu": 1.5413,
+     "runq_wait": 2.5553,
+     "vol": 641979,
+     "inv": 87615
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 2,
+      "cpu": 0.0126,
+      "runq_wait": 0.0154,
+      "vol": 5991,
+      "inv": 356
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0008,
+      "vol": 141,
+      "inv": 21
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0352,
+      "runq_wait": 1.5408,
+      "vol": 484345,
+      "inv": 84470
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4931,
+      "runq_wait": 0.9983,
+      "vol": 151496,
+      "inv": 2768
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.629452,
+    "seconds": 24.187083,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 2955246,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 147456,
+     "p90_ns": 204800,
+     "p99_ns": 344064,
+     "p999_ns": 2031616,
+     "max_ns": 5898875,
+     "mean_ns": 163946.1,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 253952,
+     "p90_ns": 327680,
+     "p99_ns": 475136,
+     "p999_ns": 2097152,
+     "max_ns": 6024936,
+     "mean_ns": 263963.7,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 10,
+   "first": "base"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "change",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.013,
+   "machine_busy_cores": 3.066,
+   "server_threads": {
+    "total": {
+     "threads": 24,
+     "cpu": 1.4159,
+     "runq_wait": 0.966,
+     "vol": 493477,
+     "inv": 59500
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 1,
+      "cpu": 0.0039,
+      "runq_wait": 0.005,
+      "vol": 1380,
+      "inv": 118
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0001,
+      "vol": 60,
+      "inv": 1
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0004,
+      "vol": 122,
+      "inv": 17
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.1095,
+      "runq_wait": 0.7784,
+      "vol": 381697,
+      "inv": 39288
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.0003,
+      "runq_wait": 0.0004,
+      "vol": 150,
+      "inv": 2
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.3017,
+      "runq_wait": 0.1816,
+      "vol": 110062,
+      "inv": 20074
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 30,
+     "cpu": 1.5452,
+     "runq_wait": 2.542,
+     "vol": 642412,
+     "inv": 87794
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 5,
+      "cpu": 0.0135,
+      "runq_wait": 0.0155,
+      "vol": 5961,
+      "inv": 350
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0009,
+      "vol": 161,
+      "inv": 19
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0394,
+      "runq_wait": 1.5456,
+      "vol": 485260,
+      "inv": 84939
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.4918,
+      "runq_wait": 0.98,
+      "vol": 151024,
+      "inv": 2486
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.594112,
+    "seconds": 24.187117,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 2875768,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 147456,
+     "p90_ns": 196608,
+     "p99_ns": 294912,
+     "p999_ns": 1507328,
+     "max_ns": 4700126,
+     "mean_ns": 161126.5,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 253952,
+     "p90_ns": 311296,
+     "p99_ns": 425984,
+     "p999_ns": 1835008,
+     "max_ns": 4836256,
+     "mean_ns": 262031.0,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 11,
+   "first": "change"
+  },
+  {
+   "cell": "sleep-engine-25000-pinned",
+   "arm": "base",
+   "wait": "sleep",
+   "server": "engine",
+   "rate": 25000,
+   "pinned": true,
+   "perf": false,
+   "window_s": 6.013,
+   "machine_busy_cores": 3.261,
+   "server_threads": {
+    "total": {
+     "threads": 24,
+     "cpu": 1.594,
+     "runq_wait": 1.4439,
+     "vol": 601527,
+     "inv": 97743
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 1,
+      "cpu": 0.0033,
+      "runq_wait": 0.0047,
+      "vol": 1121,
+      "inv": 167
+     },
+     "event_engine": {
+      "threads": 4,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "exchange_server": {
+      "threads": 2,
+      "cpu": 0.0002,
+      "runq_wait": 0.0002,
+      "vol": 66,
+      "inv": 3
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0005,
+      "vol": 135,
+      "inv": 12
+     },
+     "grpcpp_sync_ser": {
+      "threads": 9,
+      "cpu": 1.188,
+      "runq_wait": 1.0014,
+      "vol": 383311,
+      "inv": 76245
+     },
+     "md-send": {
+      "threads": 2,
+      "cpu": 0.1076,
+      "runq_wait": 0.2154,
+      "vol": 106956,
+      "inv": 421
+     },
+     "nexting_thread": {
+      "threads": 2,
+      "cpu": 0.2946,
+      "runq_wait": 0.2219,
+      "vol": 109932,
+      "inv": 20895
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen_threads": {
+    "total": {
+     "threads": 29,
+     "cpu": 1.5393,
+     "runq_wait": 2.5254,
+     "vol": 659274,
+     "inv": 86599
+    },
+    "groups": {
+     "default-executo": {
+      "threads": 3,
+      "cpu": 0.0149,
+      "runq_wait": 0.0215,
+      "vol": 6691,
+      "inv": 608
+     },
+     "event_engine": {
+      "threads": 5,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "grpc_global_tim": {
+      "threads": 2,
+      "cpu": 0.0004,
+      "runq_wait": 0.0009,
+      "vol": 124,
+      "inv": 14
+     },
+     "lg-read": {
+      "threads": 8,
+      "cpu": 1.0531,
+      "runq_wait": 1.4613,
+      "vol": 498456,
+      "inv": 82563
+     },
+     "lg-send": {
+      "threads": 8,
+      "cpu": 0.471,
+      "runq_wait": 1.0416,
+      "vol": 153997,
+      "inv": 3414
+     },
+     "loadgen": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "resolver-execut": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 0,
+      "inv": 0
+     },
+     "timer_manager": {
+      "threads": 1,
+      "cpu": 0.0,
+      "runq_wait": 0.0,
+      "vol": 6,
+      "inv": 0
+     }
+    }
+   },
+   "loadgen": {
+    "mode": "stream",
+    "wait": "sleep",
+    "targets": 1,
+    "workers": 8,
+    "messages": 600000,
+    "warmup": 30000,
+    "offered_rate": 25000.0,
+    "achieved_rate": 24806.617787,
+    "seconds": 24.187094,
+    "errors": 0,
+    "events": 676505,
+    "trades": 86696,
+    "rejects": 0,
+    "max_behind_schedule_ns": 2585101,
+    "loops": 1,
+    "accepted": 438266,
+    "rtt": {
+     "p50_ns": 163840,
+     "p90_ns": 229376,
+     "p99_ns": 393216,
+     "p999_ns": 1703936,
+     "max_ns": 5285808,
+     "mean_ns": 177716.1,
+     "count": 570000
+    },
+    "response_time": {
+     "p50_ns": 262144,
+     "p90_ns": 344064,
+     "p99_ns": 524288,
+     "p999_ns": 1900544,
+     "max_ns": 5335496,
+     "mean_ns": 278691.8,
+     "count": 570000
+    }
+   },
+   "log_reproduced": true,
+   "pair": 11,
+   "first": "change"
+  }
+ ]
+}

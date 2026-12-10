@@ -639,6 +639,13 @@
    "scale": 1e-06
   },
   {
+   "context": "fell from 1,180 µs to",
+   "number": "1,180",
+   "file": "bench/results/mdidle-ab-gha-48624853220-20261210.json",
+   "path": "rows.3.loadgen.rtt.p99_ns",
+   "scale": 0.001
+  },
+  {
    "context": "RTT p99 from 31.5 ms to",
    "number": "31.5",
    "file": "bench/results/e2eprof-gha-48615520425-20261210.json",
@@ -7765,6 +7772,91 @@
   }
  ],
  "literal": [
+  {
+   "context": "third runner type ( , 4 vCPU)",
+   "number": "4",
+   "reason": "the runner's CPU count, recorded as cores in the result"
+  },
+  {
+   "context": "It ran 6 pairs per rate",
+   "number": "6",
+   "reason": "--repeat 6, configured"
+  },
+  {
+   "context": "fell from 37.3 to 35.1 µs",
+   "number": "37.3",
+   "reason": "median over the arm's 6 runs of server_threads.total.cpu / loadgen.achieved_rate x 1e6 in bench/results/mdidle-ab-gha-48624853220-20261210.json; recomputed in the prediction's outcome (base, 50,000)"
+  },
+  {
+   "context": "fell from 37.3 to 35.1 µs",
+   "number": "35.1",
+   "reason": "median over the arm's 6 runs of server_threads.total.cpu / loadgen.achieved_rate x 1e6 in bench/results/mdidle-ab-gha-48624853220-20261210.json; recomputed in the prediction's outcome (change, 50,000)"
+  },
+  {
+   "context": "65.4 to 57.0 µs at 25,000",
+   "number": "65.4",
+   "reason": "median over the arm's 6 runs of server_threads.total.cpu / loadgen.achieved_rate x 1e6 in bench/results/mdidle-ab-gha-48624853220-20261210.json; recomputed in the prediction's outcome (base, 25,000)"
+  },
+  {
+   "context": "65.4 to 57.0 µs at 25,000",
+   "number": "57.0",
+   "reason": "median over the arm's 6 runs of server_threads.total.cpu / loadgen.achieved_rate x 1e6 in bench/results/mdidle-ab-gha-48624853220-20261210.json; recomputed in the prediction's outcome (change, 25,000)"
+  },
+  {
+   "context": "at 50,000 orders/s and from",
+   "number": "50,000",
+   "reason": "an offered rate of the A/B, configured"
+  },
+  {
+   "context": "57.0 µs at 25,000",
+   "number": "25,000",
+   "reason": "an offered rate of the A/B, configured"
+  },
+  {
+   "context": "The predicted fall of 3 µs at 50,000",
+   "number": "3",
+   "reason": "the prediction's threshold, bench/predictions/2026-12-10-md-idle-reader.md"
+  },
+  {
+   "context": "The predicted fall of 3 µs at 50,000",
+   "number": "50,000",
+   "reason": "an offered rate of the A/B, configured"
+  },
+  {
+   "context": "**RTT p99 at 50,000**",
+   "number": "50,000",
+   "reason": "an offered rate of the A/B, configured"
+  },
+  {
+   "context": "1,180 µs to 918 µs",
+   "number": "918",
+   "reason": "median of the change arm's 6 RTT p99s at 50,000 (885 and 950 us, rows 7 and 9/12), bench/results/mdidle-ab-gha-48624853220-20261210.json"
+  },
+  {
+   "context": "lower in all 6 pairs",
+   "number": "6",
+   "reason": "pair count, scored in the prediction's outcome"
+  },
+  {
+   "context": "under the 1 ms target",
+   "number": "1",
+   "reason": "the quarter-1 target, a plan"
+  },
+  {
+   "context": "Prediction (4 of 6 held, 1 in part)",
+   "number": "4",
+   "reason": "count of predictions held, scored in the outcome"
+  },
+  {
+   "context": "Prediction (4 of 6 held, 1 in part)",
+   "number": "6",
+   "reason": "number of predictions in the prediction file"
+  },
+  {
+   "context": "Prediction (4 of 6 held, 1 in part)",
+   "number": "1",
+   "reason": "count held in part, scored in the outcome"
+  },
   {
    "context": "runner type ( , 4 vCPU, the same",
    "number": "4",
