@@ -155,8 +155,11 @@ RTT p99, median of 3 (runs); CPU and run-queue wait in CPUs over the window:
    - The machine was saturated in both, so 0.4 of a CPU more becomes run-queue
      wait for everyone.
    - Part of it is the market-data senders. With no subscriber at all, `md-send`
-     threads woke about 14,000 times a second (85,000 to 92,000 voluntary
-     switches per 6 s window in the sleep engine cells; 240 under echo).
+     threads woke about 14,000 to 15,000 times a second unpinned (86,000 to
+     92,000 voluntary switches per 6 s window in the sleep engine cells) and
+     about 19,000 pinned (114,525 to 116,253); 240 under echo. They used 0.140
+     to 0.143 CPUs in the sleep-engine-50,000 runs, about 2.8 µs per order, of
+     the 0.39 CPU more the engine server used than echo.
 5. **Held.** At 25,000, sleep's 1.31 ms is below spin's 1.64 ms.
 6. **Held.**
    - spin-engine-50,000-pinned's 15.7 ms is at least twice sleep-engine-50,000's
@@ -173,14 +176,15 @@ RTT p99, median of 3 (runs); CPU and run-queue wait in CPUs over the window:
   3.2% in `exchange_server` itself. The top kernel symbols are
   `_raw_spin_unlock_irqrestore` and `finish_task_switch`: thread wake-ups and
   context switches.
-- Under spin, each `lg-send` thread's largest symbol is in the vDSO: the clock
-  read of the spin loop.
+- Under spin, each `lg-send` thread's largest symbol is in the vDSO, unresolved
+  (`0x99a`); most likely the spin loop's clock read, which is inference.
 - The spin perf run's CPU window is not usable: perf took longer to finish than
   loadgen did, so the second sample found loadgen gone (its CPU reads 0).
 
-**Not predicted.** This runner is slower than PR 95's. Spin at 25,000 misses the
-1 ms target here (1.64 ms), where it met it there (590 µs). The per-shard result
-depends on the runner type as well as the code.
+**Not predicted.** Spin at 25,000 misses the 1 ms target here (1.64 ms). On PR
+95's runner type, with the ladder harness, it met it (590 µs). The CPU and the
+harness both differ, so this does not say which caused it; the per-shard result
+is not portable across runner types without measuring each.
 
 **Decision.**
 
@@ -188,7 +192,7 @@ depends on the runner type as well as the code.
   p99 to a fifth (31.5 to 6.55 ms).
 - It is not the whole story. With the client sleeping, the 4 vCPUs are still
   saturated (3.95 of 4 busy). At 50,000 orders/s the sync gRPC path costs about
-  37 µs of server CPU and 41 µs of client CPU per order, about 3.9 CPUs together.
+  37 µs of server CPU and 42 µs of client CPU per order (41.4 to 41.9 per run), about 3.9 CPUs together.
 - The target cannot be shown with the client on the same 4-vCPU runner until
   that cost comes down.
 - What comes next is the server's CPU per order, measured as CPU, not latency:

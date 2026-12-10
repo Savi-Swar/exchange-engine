@@ -217,11 +217,10 @@ in the server and the load generator. It found two causes.
   1 ms target.
 - **CPU.** Even with the client asleep between sends, 3.95 of the 4 cores were
   busy. The sync gRPC path costs about 37 µs of server CPU and about 42 µs of
-  client CPU per order. The server's handler threads spend most of that in the
-  kernel, waking threads and switching between them.
+  client CPU per order. In one perf run, the server's handler threads spent
+  most of that in the kernel, waking threads and switching between them.
 - Until that cost comes down, the target cannot be shown with the client on the
-  same 4-vCPU runner. This runner type is also slower than the one above: here
-  even 25,000 orders/s misses, at 1.64 ms.
+  same 4-vCPU runner. Here even 25,000 orders/s misses, at 1.64 ms.
 - Prediction (4 of 7 held, 1 in part) and outcome:
   `bench/predictions/2026-12-10-e2e-profile-wait.md`. Result:
   `bench/results/e2eprof-gha-48615520425-20261210.json`.
