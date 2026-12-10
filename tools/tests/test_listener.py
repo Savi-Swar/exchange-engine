@@ -1,0 +1,78 @@
+"""A gRPC server keeps accepting after a client resets its connection before the
+server accepted it.
+
+gRPC's EventEngine listener (posix_engine_listener.cc, gRPC 1.85.4 and master on
+2026-12-10) shuts its acceptor down for good when accept() returns a connection
+whose peer address it cannot turn into a URI ("Invalid address: Empty address").
+On macOS a connection the client reset while it waited in the accept queue comes
+back that way, so one such client left a server that never accepted again: its
+existing connections kept working, every new channel failed. Found as a Raft
+follower that never caught up after a 120 s SIGSTOP (the leader's reconnect
+attempts piled up and died in its queue; scripts/pause_rejoin.py).
+"""
+
+from __future__ import annotations
+
+import signal
+import socket
+import struct
+import subprocess
+import time
+from pathlib import Path
+
+import grpc
+import pytest
+from exchange_sdk.ports import free_port
+
+from exchange_tools.pb import exchange_pb2 as pb
+from exchange_tools.pb import exchange_pb2_grpc as rpc
+
+REPO = Path(__file__).resolve().parents[2]
+SERVER = REPO / "build" / "src" / "server" / "exchange_server"
+FRESH = [("grpc.use_local_subchannel_pool", 1)]
+
+pytestmark = pytest.mark.skipif(not SERVER.exists(), reason="needs the gRPC build")
+
+
+def fresh_info(addr: str, timeout: float = 1.0) -> str:
+    """Info over a brand-new connection: "ok" or the status code name."""
+    try:
+        with grpc.insecure_channel(addr, FRESH) as ch:
+            rpc.ExchangeStub(ch).Info(pb.InfoRequest(), timeout=timeout)
+        return "ok"
+    except grpc.RpcError as e:
+        return e.code().name
+
+
+def reset_before_accept(port: int) -> None:
+    """A connection the kernel completed, reset (RST) before the process accepts it."""
+    s = socket.create_connection(("127.0.0.1", port), timeout=2)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    s.close()
+
+
+def test_a_connection_reset_before_accept_does_not_stop_the_server_accepting(tmp_path):
+    port = free_port()
+    addr = f"127.0.0.1:{port}"
+    err = (tmp_path / "stderr.log").open("w")
+    cmd = [str(SERVER), "--port", str(port), "--shard", "0", "--shards", "1", "--symbols", "2"]
+    p = subprocess.Popen([*cmd, "--log-dir", str(tmp_path)], stderr=err)
+    try:
+        end = time.time() + 10
+        while fresh_info(addr) != "ok":
+            assert time.time() < end, "the server never answered"
+            time.sleep(0.05)
+        p.send_signal(signal.SIGSTOP)  # so the connection waits in the accept queue
+        try:
+            for _ in range(3):
+                reset_before_accept(port)
+            time.sleep(0.2)
+        finally:
+            p.send_signal(signal.SIGCONT)
+        got = [fresh_info(addr, 2.0) for _ in range(3)]
+        log = (tmp_path / "stderr.log").read_text(errors="replace")[-800:]
+        assert got == ["ok"] * 3, f"new connections after the reset: {got}\n{log}"
+    finally:
+        p.send_signal(signal.SIGCONT)
+        p.terminate()
+        p.wait(timeout=10)
