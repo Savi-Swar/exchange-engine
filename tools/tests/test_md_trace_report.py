@@ -47,3 +47,16 @@ def test_old_traces_without_cpu_still_report(tmp_path):
     r = mtr.report(*write(tmp_path, rows, cpu=False))
     assert r["issue"]["p50"] == 1500.0
     assert "pass_cpu" not in r and r["pass_wall"]["p50"] == 1500.0
+
+
+def test_pass_fields_follow_the_sender_that_ended_last_even_if_it_started_first(tmp_path):
+    rows = [
+        # sender 0 starts first (0.9 ms) and ends last (3.4 ms): 2.5 ms wall, 1.5 ms CPU
+        "0,10,500000,600000,900000,3400000,3500000,500,1,1500000",
+        # sender 1 starts last (1.2 ms), ends first (2.2 ms): 1.0 ms wall, 0.7 ms CPU
+        "1,10,500000,700000,1200000,2200000,2300000,500,1,700000",
+    ]
+    r = mtr.report(*write(tmp_path, rows, cpu=True))
+    assert r["issue"]["p50"] == 2200.0  # latest start (1.2) to latest end (3.4)
+    assert r["pass_wall"]["p50"] == 2500.0  # sender 0's own pass, not issue
+    assert r["pass_cpu"]["p50"] == 1500.0  # sender 0, not the latest starter

@@ -7584,7 +7584,7 @@
    "path": "runs.7.pass_cpu_per_write_us"
   },
   {
-   "context": "2.4 to 3.2 µs per write;",
+   "context": "2.4 to 3.2 µs per stream written;",
    "number": "3.2",
    "file": "bench/results/mdtrace-pinned-gha-48551364404-20261210.json",
    "path": "runs.7.pass_cpu_per_write_us"
@@ -7610,7 +7610,7 @@
    "path": "runs.2.pass_cpu_per_write_us"
   },
   {
-   "context": "4.8 to 5.7 µs per write,",
+   "context": "4.8 to 5.7 µs per stream written,",
    "number": "5.7",
    "file": "bench/results/mdtrace-corepinned-gha-48553597656-20261210.json",
    "path": "runs.2.pass_cpu_per_write_us"

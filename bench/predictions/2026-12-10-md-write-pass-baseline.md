@@ -104,7 +104,7 @@ Per-order medians, in ms, for repeats 1, 2 and 3:
 1. **Missed.**
    - cq100's pass CPU was 1.27 to 1.58 ms (median 1.46), above the predicted 0.4 to 1.2.
    - It was also not the same across configurations. cb100's was 75% higher (median 2.56 ms) and cb100p's 106% higher, with the same 500 writes per pass.
-   - The sender thread's own CPU per StartWrite was 2.5 to 3.2 µs beside the cq client and 4.8 to 5.6 µs beside the callback client.
+   - The sender thread's own CPU per stream written was 2.5 to 3.2 µs beside the cq client and 4.8 to 5.6 µs beside the callback client. That is everything the pass does for a stream (the ring take under `ring_mu_`, the ByteBuffer, StartWrite and any transport work done inline), not the StartWrite call alone.
 2. **Missed.**
    - cq100's wall/cpu was 1.42, 1.43 and 1.50: at least 1.5 in only 1 of 3.
    - cb100's was lower than cq100's in all 3, not higher.
@@ -117,7 +117,7 @@ Per-order medians, in ms, for repeats 1, 2 and 3:
 
 **What this says.**
 
-- The write pass is mostly the server's own work, not waiting for the client. Unpinned, the sender thread is on a CPU for about 70% of it, and that CPU is 2.5 to 3.2 µs per StartWrite with the cq client. This corrects the reading in this file's Question, and in PR 91's first draft, that the pass was mostly waiting for the client.
+- The write pass is mostly the server's own work, not waiting for the client. Unpinned, the sender thread is on a CPU for about 70% of it, and that CPU is 2.5 to 3.2 µs per stream written with the cq client. This corrects the reading in this file's Question, and in PR 91's first draft, that the pass was mostly waiting for the client.
 - The client still matters, through the server's CPU time, not through waiting. The same sender loop with the same 500 writes costs about 75% more thread CPU beside the callback client.
   - One explanation is hyperthreading: a 4-vCPU runner is 2 physical cores, and a thread's CPU clock runs on while it shares a core with a busy sibling.
   - The other is that the callback client makes each StartWrite do more work, for example more of them reaching the socket at once.
@@ -146,7 +146,7 @@ The arm above pinned logical CPUs 0-1 and 2-3 without knowing which are hyperthr
 
 The run was offload `48553597656` at `fb844b0`, on the same CPU model. The addendum was committed at 13:11:05Z and pushed to `claude/md-pass-cpu-precheck` at 13:11:47Z; the run was created at 13:11:55Z. All 12 runs were complete, with 0 unmatched and 500 writes per pass. The result is in `bench/results/mdtrace-corepinned-gha-48553597656-20261210.json`.
 
-The sibling lists are cpus 0 and 2 on one physical core, and 1 and 3 on the other. So the first arm's "server 0-1, client 2-3" did put each server thread on a core it shared with a client thread. The confound was real.
+The sibling lists are cpus 0 and 2 on one physical core, and 1 and 3 on the other. So the first arm's "server 0-1, client 2-3" very likely put each server thread on a core it shared with a client thread, if that runner had the same layout. It was not recorded there.
 
 Per-order medians, in ms, for repeats 1, 2 and 3:
 
@@ -159,14 +159,14 @@ Per-order medians, in ms, for repeats 1, 2 and 3:
 
 - **A1 missed.**
   - Pinned by core, cb100c's pass CPU was 1.88 times cq100c's (medians 1.99 against 1.06 ms), against 2.08 times unpinned in this run.
-  - Taking the client off the server's core removed little of the difference. Hyperthreading is not why the callback client costs the server more CPU per write.
+  - The per-repeat ratios were 1.26, 2.59 and 1.17, two of them inside the predicted 30%, against 2.02 to 2.08 unpinned in the same run. So three repeats do not settle whether sharing a core explains the difference. The 5-repeat arm of the next change re-tests it.
 - **A2 held on the median, not robust (repeat 3 reversed).**
-  - cq100c's CPU per write was 2.1 µs against cq100's 2.5 µs (medians), 15.5% lower.
+  - cq100c's CPU per write was 2.1 µs against cq100's 2.5 µs (medians), 15.3% lower.
   - Repeat 3 went the other way: 3.4 against 2.8 µs.
   - Three repeats are too few to judge a change of about 15% in CPU per write: the repeat-to-repeat spread here is as large as the effect. The change's arm runs at least 5 repeats per configuration.
 - **A3 held.** cq100c's wall/cpu was 1.52, 1.65 and 1.56. With the server's two senders and gRPC's threads on one physical core, about a third of the pass is still waiting.
 - Not predicted: pinning by core shortened the callback client's last receipt, 3.67 against 4.70 ms (medians). For the cq client it was 3.60 against 3.65 ms.
 
-**Decision.** A1 failed, so by the rule above the callback client really does make each write cost the server more, and that is a transport question, not the rig. Either way, the next change is to the write pass, judged on CPU per write measured core-pinned.
+**Decision.** A1 failed on the medians, so by the rule above the callback client makes each write cost the server more, and that is a transport question, not the rig. Given the per-repeat split above, that reading is not robust. Either way, the next change is to the write pass, judged on CPU per write measured core-pinned.
 
-What a StartWrite costs is about 2 µs of sender-thread CPU with the cq client and 4 to 5 µs with the callback client. Which part of that is the call itself and which is socket work done inline is not measured here. The change's prediction starts with a profile of the sender thread that separates them.
+Each stream written in a pass costs about 2 µs of sender-thread CPU with the cq client and 4 to 5 µs with the callback client. Which part of that is the call itself and which is socket work done inline is not measured here. The change's prediction starts with a profile of the sender thread that separates them.
