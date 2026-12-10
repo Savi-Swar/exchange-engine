@@ -639,6 +639,36 @@
    "scale": 1e-06
   },
   {
+   "context": "9V74:** 885 µs",
+   "number": "885",
+   "file": "bench/results/confirm50k-gha-48639001259-20261210.json",
+   "path": "runners.3.summary.rtt_p99_median_us"
+  },
+  {
+   "context": "6975P-C:** 213 and",
+   "number": "213",
+   "file": "bench/results/confirm50k-gha-48639001259-20261210.json",
+   "path": "runners.2.summary.rtt_p99_median_us"
+  },
+  {
+   "context": "213 and 262 µs",
+   "number": "262",
+   "file": "bench/results/confirm50k-gha-48639001259-20261210.json",
+   "path": "runners.5.summary.rtt_p99_median_us"
+  },
+  {
+   "context": "7763:** 2,490 to",
+   "number": "2,490",
+   "file": "bench/results/confirm50k-gha-48639001259-20261210.json",
+   "path": "runners.4.summary.rtt_p99_median_us"
+  },
+  {
+   "context": "2,490 to 4,063 µs",
+   "number": "4,063",
+   "file": "bench/results/confirm50k-gha-48639001259-20261210.json",
+   "path": "runners.1.summary.rtt_p99_median_us"
+  },
+  {
    "context": "fell from 1,180 µs to",
    "number": "1,180",
    "file": "bench/results/mdidle-ab-gha-48624853220-20261210.json",
@@ -7772,6 +7802,81 @@
   }
  ],
  "literal": [
+  {
+   "context": "All 30 runs had 0 errors",
+   "number": "0",
+   "reason": "sum of errors over all 30 runs in bench/results/confirm50k-gha-48639001259-20261210.json"
+  },
+  {
+   "context": "Xeon 6975P-C:**",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "AMD EPYC 7763:**",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "50,000 orders/s offered to one shard",
+   "number": "50,000",
+   "reason": "the offered rate, configured"
+  },
+  {
+   "context": "one shard with 8 symbols",
+   "number": "8",
+   "reason": "--symbols 8, configured"
+  },
+  {
+   "context": "5 runs each",
+   "number": "5",
+   "reason": "--repeat 5, configured"
+  },
+  {
+   "context": "every run under 1 ms",
+   "number": "1",
+   "reason": "the quarter-1 target, a plan"
+  },
+  {
+   "context": "with 3.9 of 4",
+   "number": "3.9",
+   "reason": "busy_cores_median of the three EPYC 7763 runners (3.90, 3.90, 3.89) in bench/results/confirm50k-gha-48639001259-20261210.json"
+  },
+  {
+   "context": "3.9 of 4",
+   "number": "4",
+   "reason": "the runner's CPU count, cores in the result"
+  },
+  {
+   "context": "All 30 runs had",
+   "number": "30",
+   "reason": "6 runners x 5 runs, bench/results/confirm50k-gha-48639001259-20261210.json"
+  },
+  {
+   "context": "achieved 99.2% of",
+   "number": "99.2",
+   "reason": "achieved_min_pct is 99.22 on every runner in bench/results/confirm50k-gha-48639001259-20261210.json"
+  },
+  {
+   "context": "The 3-shard cluster at 50,000 orders/s",
+   "number": "3",
+   "reason": "the roadmap's cluster, a plan"
+  },
+  {
+   "context": "The 3-shard cluster at 50,000 orders/s",
+   "number": "50,000",
+   "reason": "the roadmap's per-shard rate, a plan"
+  },
+  {
+   "context": "Prediction (3 held, 1 missed, 1 not scored)",
+   "number": "3",
+   "reason": "count held, scored in the outcome"
+  },
+  {
+   "context": "Prediction (3 held, 1 missed, 1 not scored)",
+   "number": "1",
+   "reason": "count missed and count not scored, scored in the outcome"
+  },
   {
    "context": "had a median p99 of 1.03 ms",
    "number": "1.03",
