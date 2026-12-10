@@ -31,6 +31,7 @@
 // the stream for deletion under a separate lock).
 #include <grpcpp/grpcpp.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #include <atomic>
 #include <chrono>
@@ -288,6 +289,7 @@ class MdPublisher {
           seen_trace = pub->trace_in_.size();
         }
         reap();
+        const int64_t cpu0 = fresh.empty() ? 0 : thread_cpu_ns();
         const auto now = Clock::now();
         size_t started = 0;
         {
@@ -296,19 +298,28 @@ class MdPublisher {
         }
         if (!fresh.empty()) {
           const int64_t t1 = ns(Clock::now());
+          const int64_t cpu = thread_cpu_ns() - cpu0;
           for (const TraceIn& e : fresh)
-            trace.push_back(
-                TraceRow{e.seq, e.t_append, ns(t_wake), ns(now), t1, 0, started, fresh.size()});
+            trace.push_back(TraceRow{e.seq, e.t_append, ns(t_wake), ns(now), t1, 0, started,
+                                     fresh.size(), cpu});
         }
       }
     }
 
+    // CPU time of the calling thread (tracing only): the write pass's own CPU, as
+    // against its wall time, which includes waiting for a core.
+    static int64_t thread_cpu_ns() {
+      timespec ts{};
+      ::clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+      return static_cast<int64_t>(ts.tv_sec) * 1000000000 + ts.tv_nsec;
+    }
     static int64_t ns(Clock::time_point t) {
       return std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count();
     }
     // One row per MdLog entry this sender read: when it was appended, when the
     // sender woke with it, and the write pass that followed (start, end, writes
-    // started, entries in the read). Kept only with EXCHANGE_MD_TRACE_FILE.
+    // started, entries in the read, the sender thread's CPU time over the pass).
+    // Kept only with EXCHANGE_MD_TRACE_FILE.
     // t_done is the latest OnWriteDone this sender's streams reported before its
     // next read (or stop): when gRPC finished with the pass's writes, as long as
     // the next entry came after they completed (true at low rates only).
@@ -316,6 +327,7 @@ class MdPublisher {
       uint64_t seq;
       int64_t t_append, t_wake, t_pass0, t_pass1, t_done;
       size_t started, batch;
+      int64_t cpu_pass;
     };
     void note_done(int64_t t) {
       int64_t prev = last_done.load(std::memory_order_relaxed);
@@ -365,15 +377,16 @@ class MdPublisher {
     if (!f) return;
     std::fprintf(
         f,
-        "sender,seq,t_append_ns,t_wake_ns,t_pass0_ns,t_pass1_ns,t_done_ns,writes_started,batch\n");
+        "sender,seq,t_append_ns,t_wake_ns,t_pass0_ns,t_pass1_ns,t_done_ns,writes_started,batch,"
+        "cpu_pass_ns\n");
     for (size_t i = 0; i < senders_.size(); ++i) {
       senders_[i]->close_trace();
       for (const auto& r : senders_[i]->trace)
-        std::fprintf(f, "%zu,%llu,%lld,%lld,%lld,%lld,%lld,%zu,%zu\n", i,
+        std::fprintf(f, "%zu,%llu,%lld,%lld,%lld,%lld,%lld,%zu,%zu,%lld\n", i,
                      static_cast<unsigned long long>(r.seq), static_cast<long long>(r.t_append),
                      static_cast<long long>(r.t_wake), static_cast<long long>(r.t_pass0),
                      static_cast<long long>(r.t_pass1), static_cast<long long>(r.t_done), r.started,
-                     r.batch);
+                     r.batch, static_cast<long long>(r.cpu_pass));
     }
     std::fclose(f);
   }

@@ -17,6 +17,12 @@
 #   cq10      --client cq --cq-threads 1, 10 orders/s
 #   cb100     --client callback, 100 orders/s
 #   cq100     --client cq --cq-threads 1, 100 orders/s
+# CONFIGS=pinned (1,000 subscribers, 100 orders/s; the shared-core baseline and
+# the same with the server on cpus 0-1 and md_fanout on cpus 2-3):
+#   cq100, cq100p, cb100, cb100p
+# Every run records the server process's CPU over the md_fanout run (server_cpu_s,
+# /proc utime + stime; subscription setup included) and, from servers that write
+# cpu_pass_ns, each write pass's sender-thread CPU (md_trace_report pass_cpu).
 set -euo pipefail
 BUILD=$(cd "$1" && pwd)
 OUT=$2
@@ -38,18 +44,26 @@ wait_port() {
   return 1
 }
 
+proc_cpu_ticks() {  # utime + stime of a process, in clock ticks (fields 14 and 15)
+  awk '{ sub(/^.*\) /, ""); print $12 + $13 }' "/proc/$1/stat"
+}
+
 run() {  # name rep subs server_prefix fanout_prefix extra_server_args [rate] [fanout_args]
   local name=$1 rep=$2 subs=$3 spre=$4 fpre=$5 sargs=$6 rate=${7:-10} fargs=${8:-}
   local d=$WORK/$name-$rep
   mkdir -p "$d/log"
+  echo "$spre|$fpre" > "$d/prefix"
   # shellcheck disable=SC2086
   EXCHANGE_MD_TRACE_FILE=$d/server.csv $spre "$SERVER" --port $PORT --shard 0 --shards 1 --symbols 4 \
     --log-dir "$d/log" $sargs 2>"$d/server.err" &
   local pid=$!
   wait_port
+  local cpu0; cpu0=$(proc_cpu_ticks "$pid")
   # shellcheck disable=SC2086
   $fpre "$FANOUT" --target 127.0.0.1:$PORT --subscribers "$subs" --channels 10 --rate "$rate" \
     --seconds "$SECS" --symbols 4 --json "$d/fanout.json" --trace "$d/client.csv" $fargs | tee "$d/fanout.out"
+  local cpu1; cpu1=$(proc_cpu_ticks "$pid")
+  echo "$(( cpu1 - cpu0 )) $(getconf CLK_TCK)" > "$d/server_cpu"
   kill -TERM "$pid"
   wait "$pid" || true
   python3 "$HERE/md_trace_report.py" "$d/server.csv" "$d/client.csv" --label "$name/$rep" --json "$d/report.json"
@@ -75,6 +89,16 @@ for rep in $(seq 1 "$REPEAT"); do
         run cq10 "$rep" 1000 "" "" "" 10 "$CQ"; run cb10 "$rep" 1000 "" "" "" 10 "$CB"
       fi
       ;;
+    pinned)  # order reversed on even repeats
+      S="taskset -c 0,1"; F="taskset -c 2,3"
+      if [ $((rep % 2)) -eq 1 ]; then
+        run cq100 "$rep" 1000 "" "" "" 100 "$CQ"; run cq100p "$rep" 1000 "$S" "$F" "" 100 "$CQ"
+        run cb100 "$rep" 1000 "" "" "" 100 "$CB"; run cb100p "$rep" 1000 "$S" "$F" "" 100 "$CB"
+      else
+        run cb100p "$rep" 1000 "$S" "$F" "" 100 "$CB"; run cb100 "$rep" 1000 "" "" "" 100 "$CB"
+        run cq100p "$rep" 1000 "$S" "$F" "" 100 "$CQ"; run cq100 "$rep" 1000 "" "" "" 100 "$CQ"
+      fi
+      ;;
     *) echo "unknown CONFIGS=$CONFIGS" >&2; exit 2 ;;
   esac
 done
@@ -94,9 +118,16 @@ for name in sorted(os.listdir(work)):
     d = os.path.join(work, name)
     rep = json.load(open(os.path.join(d, "report.json")))
     fan = json.load(open(os.path.join(d, "fanout.json")))
+    server_cpu_s = None
+    prefix = open(os.path.join(d, "prefix")).read().strip() if os.path.exists(os.path.join(d, "prefix")) else ""
+    if os.path.exists(os.path.join(d, "server_cpu")):
+        ticks, hz = open(os.path.join(d, "server_cpu")).read().split()
+        server_cpu_s = round(int(ticks) / int(hz), 2)
     runs.append({"config": name.rsplit("-", 1)[0], "repeat": int(name.rsplit("-", 1)[1]),
                  "offered_rate": fan.get("offered_rate", fan.get("rate")),
-                 "client": fan.get("client", "callback"), "stages_us": rep, "fanout": fan})
+                 "client": fan.get("client", "callback"), "server_cpu_s": server_cpu_s,
+                 "pinned": "taskset" in prefix, "prefix": prefix or None,
+                 "stages_us": rep, "fanout": fan})
 rates = sorted({r["offered_rate"] for r in runs if r["offered_rate"] is not None})
 json.dump({"_source": "scripts/md_trace_profile.sh", "configs": configs, "seconds": secs,
            "repeat": repeat, "offered_rate": rates[0] if len(rates) == 1 else rates,

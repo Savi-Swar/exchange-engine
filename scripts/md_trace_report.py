@@ -10,6 +10,10 @@ stages, one row per order (its first update):
   wake       append -> the sender with that entry woke (latest of the senders)
   encode     wake -> write pass starts (encode, ring push)
   issue      write pass: start -> the last StartWrite returned
+  pass_wall  the same sender's own pass (the sender whose pass ended last), wall time
+  pass_cpu   that sender thread's CPU time over its pass (servers that record
+             cpu_pass_ns); pass_wall - pass_cpu is time it waited for a core
+  pass_cpu_all  every sender's pass CPU, summed
   complete   last StartWrite -> latest OnWriteDone (gRPC done with the writes)
   first      intended send -> first subscriber received it
   p50, p99   intended send -> the 50th / 99th percentile subscriber
@@ -78,6 +82,11 @@ def report(server_csv: str, client_csv: str) -> dict:
         stages["wake"].append((wake - t_app) * us)
         stages["encode"].append(max(0, p0 - wake) * us)
         stages["issue"].append((p1 - p0) * us)
+        last = max(rows, key=lambda r: r["t_pass1_ns"])
+        stages["pass_wall"].append((last["t_pass1_ns"] - last["t_pass0_ns"]) * us)
+        if "cpu_pass_ns" in last:
+            stages["pass_cpu"].append(last["cpu_pass_ns"] * us)
+            stages["pass_cpu_all"].append(sum(r["cpu_pass_ns"] for r in rows) * us)
         if done >= p1:
             stages["complete"].append((done - p1) * us)
             stages["client"].append((c["t_last_ns"] - done) * us)
@@ -106,6 +115,9 @@ def main(argv: list[str] | None = None) -> int:
         "wake",
         "encode",
         "issue",
+        "pass_wall",
+        "pass_cpu",
+        "pass_cpu_all",
         "complete",
         "client",
         "first",
