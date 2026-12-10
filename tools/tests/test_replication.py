@@ -465,7 +465,9 @@ def not_leader_hint(e: grpc.RpcError) -> str | None:
     return md.get("leader")
 
 
-def submit_following_leader(c: Cluster, k: int, timeout: float = 5.0, trace: list | None = None):
+def submit_following_leader(
+    c: Cluster, k: int, timeout: float = 5.0, trace: list | None = None, start: int = 0
+):
     """What a client does: try replicas, follow the leader hint, until one answers.
 
     A Submit that timed out, or whose connection failed, may still have been
@@ -475,9 +477,10 @@ def submit_following_leader(c: Cluster, k: int, timeout: float = 5.0, trace: lis
     (events None), and the input log holds the id twice: count Accepted events, not
     input records, when checking for doubles.
     `trace` collects (replica, status, seconds) per failed attempt for the assertion
-    message."""
+    message. `start` is the replica tried first; a test that has stopped a replica
+    starts at the leader, or every call waits out the stopped one first."""
     end = time.time() + timeout
-    i, maybe_applied = 0, False
+    i, maybe_applied = start, False
     while time.time() < end:
         t = time.time()
         try:
@@ -1368,7 +1371,8 @@ def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_p
         c.start(i)
     call = None
     try:
-        follower = (c.leader() + 1) % 3
+        leader = c.leader()
+        follower = (leader + 1) % 3
         for k in range(1, 41):
             submit_following_leader(c, k)
         c.wait_converged()
@@ -1393,7 +1397,9 @@ def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_p
         c.procs[follower].send_signal(signal.SIGSTOP)
         try:
             for k in range(41, 161):
-                submit_following_leader(c, k)
+                # from the leader: starting at the stopped follower cost each call
+                # submit()'s 1 s deadline (124 s in 2 of 10 loaded runs, 2026-12-10)
+                submit_following_leader(c, k, start=leader)
         finally:
             c.procs[follower].send_signal(signal.SIGCONT)
         c.wait_converged(timeout=15)
