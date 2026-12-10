@@ -290,6 +290,23 @@ runners:
   `bench/results/cbstream-ab-gha-48645930698-20261210.json`,
   `bench/results/cbstream7763-ab-gha-48649472109-20261210.json`.
 
+**Where the EPYC 7763's CPU goes.** perf call stacks on an AMD EPYC 7763 runner
+at 50,000 orders/s, pinned as above, on the callback path, split the server's
+34.6 µs of CPU per order (36.1 µs in the runs without perf):
+- **Kernel:** 18.5 µs. Of that, 15.1 µs is the network path; on loopback the
+  server's sends also pay the kernel's receive work for them.
+- **gRPC and protobuf:** 13.7 µs.
+- **Our code:** 2.1 µs in all, for matching, risk, market data and the server
+  glue. In process, `replay --md` takes 285 ns per message on the same runner.
+- **So the 7763 miss is transport cost on a 4-vCPU box, not engine cost:** the
+  kernel and gRPC are 93% of the server's CPU per order there, and the engine
+  is 3%. The lever this points at is the transport. A length-prefixed binary
+  order-entry protocol over plain TCP, beside gRPC as venues run one beside
+  FIX, is the known next step. It is not built.
+- Expectations (7 of 7 held) and outcome:
+  `bench/predictions/2026-12-10-server-cpu-7763.md`. Result:
+  `bench/results/cpubreakdown-gha-48662866680-20261210.json`.
+
 ### Handoff: ring vs mutex (in process, no gRPC)
 
 The server hands each order to the engine under one mutex: a gRPC handler

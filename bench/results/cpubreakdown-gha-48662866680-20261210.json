@@ -77,7 +77,11 @@
   "engine_share_pct": 3.0,
   "kernel_share_pct": 53.4,
   "grpc_protobuf_share_pct": 39.6,
-  "inproc_replay_md_ns_per_message_median": 285.0
+  "inproc_replay_md_ns_per_message_median": 285.0,
+  "kernel_us_per_order": 18.5,
+  "grpc_protobuf_us_per_order": 13.71,
+  "own_code_us_per_order": 2.11,
+  "transport_share_pct": 93.0
  },
  "profile": {
   "_source": "scripts/server_cpu_breakdown.py",
