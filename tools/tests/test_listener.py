@@ -24,24 +24,37 @@ import grpc
 import pytest
 from exchange_sdk.ports import free_port
 
-from exchange_tools.pb import exchange_pb2 as pb
-from exchange_tools.pb import exchange_pb2_grpc as rpc
-
 REPO = Path(__file__).resolve().parents[2]
-SERVER = REPO / "build" / "src" / "server" / "exchange_server"
+BIN = REPO / "build" / "src" / "server"
 FRESH = [("grpc.use_local_subchannel_pool", 1)]
 
-pytestmark = pytest.mark.skipif(not SERVER.exists(), reason="needs the gRPC build")
+# every gRPC server in the repo, with the arguments it needs to start
+SERVERS = {
+    "exchange_server": lambda port, d: [
+        "--port",
+        str(port),
+        "--shard",
+        "0",
+        "--shards",
+        "1",
+        "--symbols",
+        "2",
+        "--log-dir",
+        str(d),
+    ],
+    "auction_server": lambda port, d: ["--port", str(port), "--log-dir", str(d)],
+    "bidder_sim": lambda port, d: ["--port", str(port)],
+}
 
 
-def fresh_info(addr: str, timeout: float = 1.0) -> str:
-    """Info over a brand-new connection: "ok" or the status code name."""
-    try:
-        with grpc.insecure_channel(addr, FRESH) as ch:
-            rpc.ExchangeStub(ch).Info(pb.InfoRequest(), timeout=timeout)
-        return "ok"
-    except grpc.RpcError as e:
-        return e.code().name
+def fresh_connect(addr: str, timeout: float = 1.0) -> str:
+    """A brand-new connection through to an HTTP/2 session: "ok" or "timeout"."""
+    with grpc.insecure_channel(addr, FRESH) as ch:
+        try:
+            grpc.channel_ready_future(ch).result(timeout=timeout)
+            return "ok"
+        except grpc.FutureTimeoutError:
+            return "timeout"
 
 
 def reset_before_accept(port: int) -> None:
@@ -51,15 +64,18 @@ def reset_before_accept(port: int) -> None:
     s.close()
 
 
-def test_a_connection_reset_before_accept_does_not_stop_the_server_accepting(tmp_path):
+@pytest.mark.parametrize("name", sorted(SERVERS))
+def test_a_connection_reset_before_accept_does_not_stop_the_server_accepting(tmp_path, name):
+    server = BIN / name
+    if not server.exists():
+        pytest.skip("needs the gRPC build")
     port = free_port()
     addr = f"127.0.0.1:{port}"
     err = (tmp_path / "stderr.log").open("w")
-    cmd = [str(SERVER), "--port", str(port), "--shard", "0", "--shards", "1", "--symbols", "2"]
-    p = subprocess.Popen([*cmd, "--log-dir", str(tmp_path)], stderr=err)
+    p = subprocess.Popen([str(server), *SERVERS[name](port, tmp_path)], stderr=err)
     try:
         end = time.time() + 10
-        while fresh_info(addr) != "ok":
+        while fresh_connect(addr) != "ok":
             assert time.time() < end, "the server never answered"
             time.sleep(0.05)
         p.send_signal(signal.SIGSTOP)  # so the connection waits in the accept queue
@@ -69,7 +85,7 @@ def test_a_connection_reset_before_accept_does_not_stop_the_server_accepting(tmp
             time.sleep(0.2)
         finally:
             p.send_signal(signal.SIGCONT)
-        got = [fresh_info(addr, 2.0) for _ in range(3)]
+        got = [fresh_connect(addr, 2.0) for _ in range(3)]
         log = (tmp_path / "stderr.log").read_text(errors="replace")[-800:]
         assert got == ["ok"] * 3, f"new connections after the reset: {got}\n{log}"
     finally:

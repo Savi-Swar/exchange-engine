@@ -71,7 +71,15 @@ def one(mode: str, pause: float, rate: float, deadline: float) -> dict:
         c.wait_converged()
         if mode == "md-snap":
             call = c.stubs[follower].SubscribeMarketData(pb.MarketDataRequest())
-            threading.Thread(target=lambda: [None for _ in call], daemon=True).start()
+
+            def drain() -> None:
+                try:
+                    for _ in call:
+                        pass
+                except grpc.RpcError:  # cancelled at the end of the run
+                    pass
+
+            threading.Thread(target=drain, daemon=True).start()
             time.sleep(0.5)
         c.procs[follower].send_signal(signal.SIGSTOP)
         time.sleep(pause)
@@ -89,10 +97,7 @@ def one(mode: str, pause: float, rate: float, deadline: float) -> dict:
                     got["old_channel_s"] = el
                 if got["caught_up_s"] is None and x.commit_index >= target:
                     got["caught_up_s"] = el
-            if (
-                got["new_channel_s"] is None
-                and fresh_info(c.addrs[follower], 0.5) is not None
-            ):
+            if got["new_channel_s"] is None and fresh_info(c.addrs[follower], 0.5) is not None:
                 got["new_channel_s"] = round(time.time() - t0, 3)
             time.sleep(0.05)
         out.update(got)

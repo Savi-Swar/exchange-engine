@@ -24,6 +24,7 @@
 #include <thread>
 
 #include "auction.grpc.pb.h"
+#include "server/own_listener.h"
 
 namespace av1 = auction::v1;
 
@@ -142,18 +143,26 @@ int main(int argc, char** argv) {
   BidderService service(a);
   grpc::ServerBuilder b;
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
-  b.AddListeningPort(addr, grpc::InsecureServerCredentials());
+  exchange::net::OwnListener listener;  // own accept loop: see server/own_listener.h
+  std::string bind_err;
+  if (!listener.bind(a.port, &bind_err)) {
+    std::fprintf(stderr, "bidder_sim: failed to listen on %s: %s\n", addr.c_str(), bind_err.c_str());
+    return 1;
+  }
+  listener.attach(b);
   b.RegisterService(&service);
   std::unique_ptr<grpc::Server> server = b.BuildAndStart();
   if (!server) {
-    std::fprintf(stderr, "bidder_sim: failed to listen on %s\n", addr.c_str());
+    std::fprintf(stderr, "bidder_sim: failed to start the gRPC server on %s\n", addr.c_str());
     return 1;
   }
+  listener.start();
   std::fprintf(stderr, "bidder_sim: listening on %s, mean %.0f micros, delay %u+%u ms, drop %.2f\n", addr.c_str(),
                a.mean, a.delay_ms, a.jitter_ms, a.drop_prob);
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);
   while (!g_stop.load()) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  listener.stop();
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
   service.summary();
   return 0;
