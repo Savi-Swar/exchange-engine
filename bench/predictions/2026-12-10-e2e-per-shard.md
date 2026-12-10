@@ -69,3 +69,25 @@ this file, gRPC build. One shard with 8 symbols, the per-shard share of the
 - **If it misses:** the next step is a profile of that cell, perf on the server
   and on loadgen, to place the tail before any change is tried. The miss goes in
   the README as measured.
+
+## Addendum, before any result was read (control's review, 2026-12-10)
+
+The ladder was already running on the runner when this was added. No output from
+it had been read.
+
+**Scoring rule:**
+
+- Any rung whose achieved rate is under 95% of offered is labelled
+  sender-saturated.
+- It counts neither for nor against the 1 ms target: its latency includes the
+  sender's backlog.
+
+**The loadgen-or-shard question.** This run records no per-process CPU, so a
+saturated rung cannot say whether loadgen or the shard was the limit.
+
+**If stream at 50,000 is sender-saturated:**
+
+- The outcome says 50,000 was not reached from one 4-vCPU runner.
+- The target is called neither met nor missed.
+- The next step is an open-loop sender on core-pinned CPUs, with per-process
+  CPU recorded.
