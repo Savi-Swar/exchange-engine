@@ -84,7 +84,7 @@ The run was offload `48556839080` at `e8ec7d6`.
 - **Timing.** The expectations were committed at 13:28:21Z and pushed to `claude/md-write-profile-precheck` at 13:29:25Z. The run was created at 13:29:28Z.
 - **Runner.** It ran on an AMD EPYC 9V74 with 4 vCPU, not the Xeon of the earlier traces. Its hyperthread siblings are cpus 0-1 and 2-3, so the server ran on cpus 0-1 and md_fanout on 2-3.
 - **Comparisons.** Per-write CPU here is not comparable with the Xeon runs. Only the two clients within this run are compared.
-- **Completeness.** perf worked. All 6 runs were complete, at about 98,000 writes/s, close to the 100,000 expected (1,000 streams × 100/s).
+- **Completeness.** perf worked. All 6 runs were complete. In the record window they wrote 97,000 to 99,500 writes/s with the cq client and 83,000 to 98,000 with the callback client, against the 100,000 expected (1,000 streams × 100/s).
 - **Result file:** `bench/results/mdprofile-gha-48556839080-20261210.json`.
 
 Record window: sender-thread CPU per write from /proc, and perf's self-time shares. Syscall window: perf trace -s.
@@ -101,7 +101,7 @@ Record window: sender-thread CPU per write from /proc, and perf's self-time shar
 2. **Missed as stated, held in direction.**
    - Beside the callback client, sendmsg calls per write were 0.57, 0.82 and 0.74: at least 0.8 in only one repeat.
    - Beside the cq client they were 0.20 to 0.23, 3 to 4 times fewer.
-   - Each sendmsg costs about the same with either client, 6 to 12 µs of kernel time. So the callback client's extra kernel CPU is the extra sendmsg calls.
+   - Each sendmsg costs about the same with either client, 6 to 12 µs of kernel time. That is a cross-window estimate: the record window's kernel µs per write over the slowed syscall window's sendmsg per write. So the callback client's extra kernel CPU is the extra sendmsg calls.
    - These counts were taken under perf trace, which slowed the senders (the callback runs wrote about 44,000 to 53,000 writes/s in that window, not about 90,000). A slower sender coalesces more, so the callback counts are probably low.
 3. **Missed.**
    - futex was 0.10 to 0.12 per write beside the cq client and 0.22 to 0.23 beside the callback client.
@@ -137,6 +137,8 @@ That is the next change's target, and the expected gain is modest. Its predictio
 - The syscall window ran slower than the record window.
 
 **Follow-up.** The user-space change came next: a per-sender ring copy, its
-prediction committed before its run. It was not a win (13.8% and 9.8% lower CPU
-per stream written, against a 20% bar). See
+prediction committed before its run. It was not a win. CPU per stream written
+was 13.9% and 9.8% lower at the median, against a 20% bar, but all of it in the
+two repeats with the run order reversed. In the other three the new build was not
+lower, so that A/B cannot separate the change from run order. See
 `bench/predictions/2026-12-10-md-ring-copy.md`.

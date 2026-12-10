@@ -84,13 +84,19 @@ holds the scoring below).
 
 | | CPU per write, base (µs) | CPU per write, new (µs) | median change | new < base pairs | last max, median (ms) | last p50, median (ms) |
 |---|---|---|---|---|---|---|
-| cq | 1.27, 2.48, 1.25, 2.39, 1.57 | 1.38, 1.35, 1.31, 1.35, 1.69 | -13.8% | 14 of 25 | 7.70 → 5.94 | 3.46 → 3.65 |
+| cq | 1.27, 2.48, 1.25, 2.39, 1.57 | 1.38, 1.35, 1.31, 1.35, 1.69 | -13.9% | 14 of 25 | 7.70 → 5.94 | 3.46 → 3.65 |
 | callback | 5.63, 4.03, 4.04, 5.53, 3.46 | 4.65, 1.60, 3.64, 2.48, 4.43 | -9.8% | 18 of 25 | 9.50 → 8.74 | 4.00 → 3.62 |
 
 **Not a win for either client.** Both missed the 20% bar and the 23-of-25 rule.
 
-1. **Held.** cq: 13.8% lower at the median, inside 0 to 15%.
-2. **Held.** callback: 9.8% lower, inside 0 to 15%.
+**Run order.** Even the reduction that was measured cannot be credited to the change.
+- Odd repeats ran cqbase, cqnew, cbbase, cbnew; even repeats ran new before base (cbnew, cbbase, cqnew, cqbase).
+- New over base per repeat: cq 1.08, 0.54, 1.05, 0.56, 1.08; callback 0.83, 0.40, 0.90, 0.45, 1.28.
+- The whole reduction is in repeats 2 and 4, the reversed-order ones. In repeats 1, 3 and 5 the new build was not lower: cq medians 1.38 new against 1.27 base, callback 4.43 against 4.04.
+- So this A/B cannot separate the change from run order. Alternating within a repeat did not cancel an order effect this large.
+
+1. **Held, mechanically.** cq: 13.9% lower at the median, inside 0 to 15%, but see run order above.
+2. **Held, mechanically.** callback: 9.8% lower, inside 0 to 15%, with the same caveat.
 3. **Held.**
    - All 20 runs were complete with 0 unmatched.
    - The median-over-repeats max delivery delay (last receipt) was 0.77 times the base's for cq and 0.92 times for callback.
@@ -99,10 +105,10 @@ holds the scoring below).
 
 Not predicted:
 
-- The base cq runs split in two: 1.25 to 1.57 µs in repeats 1, 3 and 5, and 2.39 to 2.48 µs in repeats 2 and 4. The new cq runs stayed between 1.31 and 1.69 µs. The change may remove whatever made the slow base runs slow, but five repeats cannot show that, and the rule's pair count does not reward it.
-- The callback client's extra server CPU, which three repeats left unsettled in the baseline (A1 there), showed up in every base repeat here, core-pinned. Per repeat, cbbase over cqbase was 4.43, 1.62, 3.23, 2.31 and 2.20, all above that prediction's 1.3. This was not a pre-registered test of A1, only a further observation.
+- The base cq runs split in two: 1.25 to 1.57 µs in repeats 1, 3 and 5, and 2.39 to 2.48 µs in repeats 2 and 4. The slow ones are exactly the repeats where cqbase ran last. The new cq runs stayed between 1.31 and 1.69 µs; cqnew never ran last.
+- The callback client's extra server CPU, which three repeats left unsettled in the baseline (A1 there), showed up in every base repeat here, core-pinned. Per repeat, cbbase over cqbase was 4.44, 1.62, 3.24, 2.31 and 2.20, all above that prediction's 1.3, in both run orders. This is the 5-repeat re-test the baseline's outcome promised, recorded as an observation: A1 stays missed in its own file.
 
 **Decision, by the rule above.**
 - The server change is not merged. It stays unmerged at `78f6b34` (branch `claude/md-ring-copy-precheck`), along with its `MdFanoutRing::sync_from` tests and the live cancelled-streams test.
 - This outcome and the result land with the profile PR as a negative result.
-- At 1,000 gRPC streams the write pass is gRPC's per-stream send plus loopback TCP. What the sender loop owns is too small a share to move it past the 20% bar.
+- What remains of the write pass is gRPC's per-stream send path and loopback TCP. This sender loop cannot batch them through gRPC 1.51's public API, by its source. The one change left inside the loop did not reach the 20% bar.

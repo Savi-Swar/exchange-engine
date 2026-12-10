@@ -142,3 +142,15 @@ def test_summarize_writes_one_object_with_per_write_ratios(tmp_path, monkeypatch
     assert rw["vcsw_per_write"] == 0.1
     assert sw["writes"] == 500 and sw["syscalls_per_write"]["sendmsg"] == 4.0
     assert r["by_dso"][0]["dso"] == "[kernel.kallsyms]"
+
+
+def test_passes_in_window_is_half_open(tmp_path):
+    csv = tmp_path / "server.csv"
+    csv.write_text(
+        "sender,seq,t_append_ns,t_wake_ns,t_pass0_ns,t_pass1_ns,t_done_ns,"
+        "writes_started,batch,cpu_pass_ns\n"
+        "0,1,0,0,100,200,0,500,1,1000\n"  # starts at t0: in
+        "0,2,0,0,800,900,0,500,1,7000\n"  # starts at t1: the next window's
+    )
+    assert mwp.passes_in(csv, 100, 800) == (1, 500, 1000)
+    assert mwp.passes_in(csv, 800, 1600) == (1, 500, 7000)

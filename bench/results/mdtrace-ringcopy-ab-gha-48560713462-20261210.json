@@ -1,7 +1,7 @@
 {
  "_note": "Ring-copy A/B (bench/predictions/2026-12-10-md-ring-copy.md): base c971a60 (server_bin /tmp/base/...) against 78f6b34 (this build), core-pinned, 1,000 subscribers, 100 orders/s, 20 s, 5 repeats per config, base and new alternating. TRACE JSON as written by scripts/md_trace_profile.sh plus the fields below.",
  "offload_run": 48560713462,
- "_derived_note": "Per run: pass_cpu_per_write_us = stages_us.pass_cpu.p50 / stages_us.writes_started.p50 (CPU per stream written in the latest-ending sender's pass). summary: per client, the medians over 5 repeats, new/base ratios, the count of (new, base) pairs with new below base, and the A/B rule's verdict.",
+ "_derived_note": "Per run: pass_cpu_per_write_us = stages_us.pass_cpu.p50 / stages_us.writes_started.p50 (CPU per stream written in the latest-ending sender's pass). summary: per client, the medians over 5 repeats, new/base ratios, the count of (new, base) pairs with new below base, and the A/B rule's verdict. Run order: odd repeats ran cqbase, cqnew, cbbase, cbnew; even repeats cbnew, cbbase, cqnew, cqbase (new before base). The reductions use unrounded per-run values; new_over_base_by_repeat and the by-order medians show the whole difference sits in the even repeats.",
  "_source": "scripts/md_trace_profile.sh",
  "configs": "ab",
  "seconds": 20,
@@ -3085,7 +3085,7 @@
     "base": 1.568,
     "new": 1.351
    },
-   "cpu_per_write_reduction": 0.138,
+   "cpu_per_write_reduction": 0.1386,
    "pairs_new_below_base": 14,
    "pairs": 25,
    "last_max_us_median": {
@@ -3104,14 +3104,33 @@
    "last_p50_ratio": 1.056,
    "all_complete": true,
    "unmatched": 0,
-   "win": false
+   "win": false,
+   "new_over_base_by_repeat": [
+    1.085,
+    0.543,
+    1.049,
+    0.565,
+    1.075
+   ],
+   "base_first_repeats_1_3_5": {
+    "cpu_per_write_us_median": {
+     "base": 1.268,
+     "new": 1.376
+    }
+   },
+   "new_first_repeats_2_4": {
+    "cpu_per_write_us_median": {
+     "base": 2.438,
+     "new": 1.351
+    }
+   }
   },
   "callback": {
    "cpu_per_write_us_median": {
     "base": 4.035,
     "new": 3.639
    },
-   "cpu_per_write_reduction": 0.098,
+   "cpu_per_write_reduction": 0.0983,
    "pairs_new_below_base": 18,
    "pairs": 25,
    "last_max_us_median": {
@@ -3130,7 +3149,33 @@
    "last_p50_ratio": 0.904,
    "all_complete": true,
    "unmatched": 0,
-   "win": false
-  }
+   "win": false,
+   "new_over_base_by_repeat": [
+    0.825,
+    0.397,
+    0.902,
+    0.448,
+    1.282
+   ],
+   "base_first_repeats_1_3_5": {
+    "cpu_per_write_us_median": {
+     "base": 4.035,
+     "new": 4.431
+    }
+   },
+   "new_first_repeats_2_4": {
+    "cpu_per_write_us_median": {
+     "base": 4.78,
+     "new": 2.039
+    }
+   }
+  },
+  "cbbase_over_cqbase_by_repeat": [
+   4.441,
+   1.622,
+   3.238,
+   2.313,
+   2.204
+  ]
  }
 }

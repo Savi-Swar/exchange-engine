@@ -7634,14 +7634,14 @@
    "path": "runs.1.syscall_window.syscalls_per_write.sendmsg"
   },
   {
-   "context": "written by 13.8% with the cq client",
-   "number": "13.8",
+   "context": "was 13.9% lower with the cq client",
+   "number": "13.9",
    "file": "bench/results/mdtrace-ringcopy-ab-gha-48560713462-20261210.json",
    "path": "summary.cq.cpu_per_write_reduction",
    "scale": 100
   },
   {
-   "context": "and 9.8% with the callback client",
+   "context": "and 9.8% lower with the callback client",
    "number": "9.8",
    "file": "bench/results/mdtrace-ringcopy-ab-gha-48560713462-20261210.json",
    "path": "summary.callback.cpu_per_write_reduction",
@@ -8651,12 +8651,12 @@
    "reason": "the roadmap target, p99 under 2 ms"
   },
   {
-   "context": "gRPC 1.51 has no public way",
+   "context": "through gRPC 1.51's public API",
    "number": "1.51",
    "reason": "gRPC version on the Ubuntu 24.04 runners (libgrpc++-dev)"
   },
   {
-   "context": "short of the 20% bar",
+   "context": "missed the 20% bar set before its run",
    "number": "20",
    "reason": "the win threshold fixed before the run in bench/predictions/2026-12-10-md-ring-copy.md"
   },
