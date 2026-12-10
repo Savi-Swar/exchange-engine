@@ -7487,7 +7487,7 @@
    "scale": 0.001
   },
   {
-   "context": "1.92 to 2.56 ms, so",
+   "context": "1.92 to 2.56 ms. That points",
    "number": "2.56",
    "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
    "path": "runs.8.stages_us.issue.p50",
@@ -7518,6 +7518,18 @@
    "number": "100",
    "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
    "path": "runs.9.offered_rate"
+  },
+  {
+   "context": "ms, 0.49 to",
+   "number": "0.49",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.9.issue_over_last"
+  },
+  {
+   "context": "0.49 to 0.61 of the whole",
+   "number": "0.61",
+   "file": "bench/results/mdtrace-clientrate-gha-48548253102-20261210.json",
+   "path": "runs.10.issue_over_last"
   }
  ],
  "literal": [
@@ -8472,16 +8484,6 @@
    "reason": "6.96 us x 1,000 deliveries / 4 cores; derived from the marginal cost above"
   },
   {
-   "context": "ms, 0.49 to",
-   "number": "0.49",
-   "reason": "issue/last of cq100 repeat 1 (runs.9.stages_us: issue.p50 / last.p50 = 1662.7 / 3397.5); derived, outcome table in bench/predictions/2026-12-10-md-trace-cq100.md"
-  },
-  {
-   "context": "0.49 to 0.61 of the whole",
-   "number": "0.61",
-   "reason": "issue/last of cq100 repeat 2 (runs.10.stages_us: issue.p50 / last.p50 = 2097.5 / 3447.4); derived, outcome table in bench/predictions/2026-12-10-md-trace-cq100.md"
-  },
-  {
    "context": "about the 2 ms target",
    "number": "2",
    "reason": "the roadmap target (1,000 subscribers at p99 under 2 ms), a target, not a measurement"
@@ -8500,11 +8502,27 @@
  "cross_machine": [
   {
    "label": "on the slower runner of the next paragraph",
-   "reason": "PR 84's A/B (AMD EPYC 9V45) is set beside the encode-once A/B's base arm (AMD EPYC 7763) only to say the 1,000 orders/s cell depends on the runner type; the text names the runners' difference and the achieved order rates"
+   "reason": "PR 84's A/B (AMD EPYC 9V45) is set beside the encode-once A/B's base arm (AMD EPYC 7763) only to say the 1,000 orders/s cell depends on the runner type; the text names the runners' difference and the achieved order rates",
+   "models": [
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 7763 64-Core Processor"
+   ]
   },
   {
    "label": "measured on the Mac, not on this runner",
-   "reason": "the gRPC echo p99 (e2e, Apple M4) is set against the in-process handoff bench (Actions runner) only as orders of magnitude: single-digit microseconds against hundreds"
+   "reason": "the gRPC echo p99 (e2e, Apple M4) is set against the in-process handoff bench (Actions runner) only as orders of magnitude: single-digit microseconds against hundreds",
+   "models": [
+    "Apple M4",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "so the 4% here is this machine's figure, not a general one",
+   "models": [
+    "Apple M4",
+    "AMD EPYC 9V45 96-Core Processor"
+   ],
+   "reason": "the order id history's cost on the Mac (ab-idhist-m4, Apple M4) is set beside the x86 Actions runners' (idhist-ab-actions final run 47563810271, both runners AMD EPYC 9V45) only to say the cost depends on the machine; the paragraph names both and says the Mac's figure is not general"
   }
  ],
  "site_literal": [
