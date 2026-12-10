@@ -75,7 +75,7 @@ symbols could share a slot). DESIGN.md section 12 has the details.
 
 The table is the engine with the order id history on at its default size
 (DESIGN.md section 14.2: a New or Replace reusing a recent id is a duplicate).
-On this machine the history costs about 4% on the fast book and 3% on the map
+On this machine (an Apple M4) the history costs about 4% on the fast book and 3% on the map
 book: in the same slot, 20 interleaved rounds put this commit at 0.961 (fast)
 and 0.966 (map) of the commit before it, with main against itself at 1.000, and
 12 alternating bench invocations in a second slot agree at 0.952 and 0.963
