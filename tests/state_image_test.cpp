@@ -334,9 +334,10 @@ TEST(StateImageV2, FixtureFlowMigrates) {
 // legacy::write_image_v2 with the ownership records given as written, in
 // order, so a test can repeat one (the frozen writer takes a map, which cannot).
 template <class Eng>
-std::string write_image_v2_records(const ShardLayout& layout, RiskEngine<Eng>& engine, const legacy::MdV2& md,
-                                   const ShardCounters& c,
-                                   const std::vector<std::vector<std::pair<OrderId, legacy::OwnV2>>>& own) {
+std::string write_image_v2_records(
+    const ShardLayout& layout, RiskEngine<Eng>& engine, const legacy::MdV2& md,
+    const ShardCounters& c,
+    const std::vector<std::vector<std::pair<OrderId, legacy::OwnV2>>>& own) {
   StateWriter w;
   w.put(kImageMagicV2);
   w.put(layout.shard);
@@ -452,12 +453,14 @@ TEST(StateImageV2, RecordsThatDisagreeWithTheBooksAreRefused) {
     std::vector<std::vector<std::pair<OrderId, legacy::OwnV2>>> recs(own.size());
     for (size_t s = 0; s < own.size(); ++s) {
       for (const auto& kv : own[s]) recs[s].emplace_back(kv.first, kv.second);
-      std::sort(recs[s].begin(), recs[s].end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+      std::sort(recs[s].begin(), recs[s].end(),
+                [](const auto& x, const auto& y) { return x.first < y.first; });
     }
     {
       Shard<FastEngine> b(4, kLimits);
       std::string why;
-      ASSERT_TRUE(b.load(write_image_v2_records(a.layout, a.risk, md, a.counters(), recs), &why)) << why;
+      ASSERT_TRUE(b.load(write_image_v2_records(a.layout, a.risk, md, a.counters(), recs), &why))
+          << why;
     }
     size_t s = 0;
     while (recs[s].size() < 2) ++s;
