@@ -21,6 +21,11 @@
 // order whose remainder rests is one more level change), so a feed that loses
 // the same update for every subscriber still fails; a subscriber the server
 // drops as too slow is counted too.
+//
+// --client callback (default) reads every stream through the callback API,
+// whose threads gRPC owns. --client cq reads them through the completion-queue
+// API: --cq-threads queues, one thread each, stream i on queue i mod T, so
+// --cq-threads 1 is one client thread for all N streams.
 #include <grpcpp/grpcpp.h>
 #include <sys/resource.h>
 
@@ -62,12 +67,15 @@ struct Args {
   std::string json;
   std::string
       trace;  // per update: send, Submit return, first/p50/p99/last receive (steady_clock ns)
+  std::string client = "callback";  // or "cq"
+  int cq_threads = 1;
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
                "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
-               "[--seconds S] [--symbols K] [--json out] [--trace out.csv]\n");
+               "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
+               "[--client callback|cq] [--cq-threads T]\n");
   std::exit(2);
 }
 
@@ -88,9 +96,14 @@ Args parse(int argc, char** argv) {
     else if (s == "--json") a.json = next();
     else if (s == "--trace")
       a.trace = next();
+    else if (s == "--client")
+      a.client = next();
+    else if (s == "--cq-threads")
+      a.cq_threads = std::atoi(next().c_str());
     else usage();
   }
   if (a.subscribers < 1 || a.channels < 1 || a.rate <= 0 || a.seconds <= 0 || a.symbols == 0) usage();
+  if ((a.client != "callback" && a.client != "cq") || a.cq_threads < 1) usage();
   return a;
 }
 
@@ -99,10 +112,29 @@ struct Arrival {
   int64_t t_ns;
 };
 
+// What one subscriber received: the bookkeeping both client kinds share. Only
+// the thread reading its stream touches it until the stream is finished.
+struct Recorder {
+  explicit Recorder(std::atomic<int>* ready) : ready_(ready) { arrivals_.reserve(1 << 16); }
+  void on_batch(const xv1::MarketDataBatch& b) {
+    const int64_t t = now_ns();
+    if (!got_first_) {
+      got_first_ = true;
+      ready_->fetch_add(1);
+    }
+    if (b.flags() & 1) dropped_ = true;
+    for (const auto& u : b.updates())
+      if (u.type() == 0 || u.type() == 1) arrivals_.push_back({u.seq(), t});  // level, trade
+  }
+  std::atomic<int>* ready_;
+  bool got_first_ = false;
+  bool dropped_ = false;
+  std::vector<Arrival> arrivals_;
+};
+
 class Subscriber : public grpc::ClientReadReactor<xv1::MarketDataBatch> {
  public:
-  Subscriber(xv1::Exchange::Stub* stub, std::atomic<int>* ready) : ready_(ready) {
-    arrivals_.reserve(1 << 16);
+  Subscriber(xv1::Exchange::Stub* stub, std::atomic<int>* ready) : rec_(ready) {
     stub->async()->SubscribeMarketData(&ctx_, &req_, this);
     StartRead(&batch_);
     StartCall();
@@ -110,14 +142,7 @@ class Subscriber : public grpc::ClientReadReactor<xv1::MarketDataBatch> {
 
   void OnReadDone(bool ok) override {
     if (!ok) return;  // OnDone follows
-    const int64_t t = now_ns();
-    if (!got_first_) {
-      got_first_ = true;
-      ready_->fetch_add(1);
-    }
-    if (batch_.flags() & 1) dropped_ = true;
-    for (const auto& u : batch_.updates())
-      if (u.type() == 0 || u.type() == 1) arrivals_.push_back({u.seq(), t});  // level, trade
+    rec_.on_batch(batch_);
     batch_.Clear();
     StartRead(&batch_);
   }
@@ -134,22 +159,65 @@ class Subscriber : public grpc::ClientReadReactor<xv1::MarketDataBatch> {
     std::unique_lock<std::mutex> lk(mu_);
     cv_.wait(lk, [&] { return done_; });
   }
-  const std::vector<Arrival>& arrivals() const { return arrivals_; }
-  bool dropped() const { return dropped_; }
+  const Recorder& rec() const { return rec_; }
 
  private:
   grpc::ClientContext ctx_;
   xv1::MarketDataRequest req_;
   xv1::MarketDataBatch batch_;
-  std::atomic<int>* ready_;
-  bool got_first_ = false;
-  bool dropped_ = false;
-  std::vector<Arrival> arrivals_;
+  Recorder rec_;
   std::mutex mu_;
   std::condition_variable cv_;
   bool done_ = false;
   grpc::Status status_;
 };
+
+// --client cq: one stream on a completion queue. The queue's thread calls
+// proceed() for each of its completions (the stream itself is the tag).
+class CqSubscriber {
+ public:
+  CqSubscriber(xv1::Exchange::Stub* stub, grpc::CompletionQueue* cq, std::atomic<int>* ready)
+      : rec_(ready) {
+    reader_ = stub->PrepareAsyncSubscribeMarketData(&ctx_, req_, cq);
+    reader_->StartCall(this);
+  }
+  // False once the stream has finished (its last completion).
+  bool proceed(bool ok) {
+    if (state_ == State::Finishing) return false;
+    if (state_ == State::Reading && ok) {
+      rec_.on_batch(batch_);
+      batch_.Clear();
+    }
+    if (!ok) {  // the call failed to start, or the stream ended or was cancelled
+      state_ = State::Finishing;
+      reader_->Finish(&status_, this);
+      return true;
+    }
+    state_ = State::Reading;
+    reader_->Read(&batch_, this);
+    return true;
+  }
+  void cancel() { ctx_.TryCancel(); }
+  const Recorder& rec() const { return rec_; }
+
+ private:
+  enum class State { Starting, Reading, Finishing };
+  grpc::ClientContext ctx_;
+  xv1::MarketDataRequest req_;
+  xv1::MarketDataBatch batch_;
+  std::unique_ptr<grpc::ClientAsyncReader<xv1::MarketDataBatch>> reader_;
+  State state_ = State::Starting;
+  grpc::Status status_;
+  Recorder rec_;
+};
+
+// One completion-queue thread: runs until every stream on its queue has finished.
+void cq_loop(grpc::CompletionQueue* cq, int live) {
+  void* tag = nullptr;
+  bool ok = false;
+  while (live > 0 && cq->Next(&tag, &ok))
+    if (!static_cast<CqSubscriber*>(tag)->proceed(ok)) --live;
+}
 
 double cpu_s_self() {
   rusage r{};
@@ -182,10 +250,29 @@ int main(int argc, char** argv) {
 
   std::atomic<int> ready{0};
   std::vector<std::unique_ptr<Subscriber>> subs;
-  subs.reserve(static_cast<size_t>(a.subscribers));
+  // Declared first so it is destroyed last: the streams (their ClientContexts
+  // and calls) go before the queues they ran on.
+  std::vector<std::unique_ptr<grpc::CompletionQueue>> cqs;
+  std::vector<std::unique_ptr<CqSubscriber>> cq_subs;
+  std::vector<std::thread> cq_threads;
   const auto t_sub = Clock::now();
-  for (int i = 0; i < a.subscribers; ++i)
-    subs.push_back(std::make_unique<Subscriber>(stubs[static_cast<size_t>(i % a.channels)].get(), &ready));
+  if (a.client == "cq") {
+    cq_subs.reserve(static_cast<size_t>(a.subscribers));
+    for (int q = 0; q < a.cq_threads; ++q) cqs.push_back(std::make_unique<grpc::CompletionQueue>());
+    for (int i = 0; i < a.subscribers; ++i)
+      cq_subs.push_back(
+          std::make_unique<CqSubscriber>(stubs[static_cast<size_t>(i % a.channels)].get(),
+                                         cqs[static_cast<size_t>(i % a.cq_threads)].get(), &ready));
+    for (int q = 0; q < a.cq_threads; ++q) {
+      const int streams = a.subscribers / a.cq_threads + (q < a.subscribers % a.cq_threads ? 1 : 0);
+      cq_threads.emplace_back(cq_loop, cqs[static_cast<size_t>(q)].get(), streams);
+    }
+  } else {
+    subs.reserve(static_cast<size_t>(a.subscribers));
+    for (int i = 0; i < a.subscribers; ++i)
+      subs.push_back(
+          std::make_unique<Subscriber>(stubs[static_cast<size_t>(i % a.channels)].get(), &ready));
+  }
   while (ready.load() < a.subscribers && Clock::now() - t_sub < std::chrono::seconds(60))
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   const double subscribe_s = std::chrono::duration<double>(Clock::now() - t_sub).count();
@@ -252,17 +339,29 @@ int main(int argc, char** argv) {
   const double client_cpu_s = cpu_s_self() - cpu0;
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));  // let the streams drain
   for (auto& s : subs) s->cancel();
+  for (auto& s : cq_subs) s->cancel();
   for (auto& s : subs) s->wait();
+  for (auto& th : cq_threads) th.join();
+  for (auto& q : cqs) {
+    q->Shutdown();
+    void* tag = nullptr;
+    bool ok = false;
+    while (q->Next(&tag, &ok)) {
+    }
+  }
   const double load_after = load_avg_1m();
+  std::vector<const Recorder*> recs;
+  for (const auto& s : subs) recs.push_back(&s->rec());
+  for (const auto& s : cq_subs) recs.push_back(&s->rec());
 
   exchange::LatencyHistogram lat;
   std::unordered_map<uint64_t, std::pair<int64_t, int64_t>> spread;  // seq -> first, last arrival
   size_t dropped = 0, min_updates = SIZE_MAX, max_updates = 0;
   uint64_t unmatched = 0;
-  for (const auto& s : subs) {
-    dropped += s->dropped();
+  for (const Recorder* s : recs) {
+    dropped += s->dropped_;
     size_t counted = 0;
-    for (const Arrival& r : s->arrivals()) {
+    for (const Arrival& r : s->arrivals_) {
       auto it = sent_at.find(r.seq);
       if (it == sent_at.end()) {
         ++unmatched;
@@ -285,8 +384,8 @@ int main(int argc, char** argv) {
     // Every receive time of each update across subscribers, for the timing study:
     // where between the order's send and the last subscriber the time goes.
     std::unordered_map<uint64_t, std::vector<int64_t>> recv;
-    for (const auto& s : subs)
-      for (const Arrival& r : s->arrivals())
+    for (const Recorder* s : recs)
+      for (const Arrival& r : s->arrivals_)
         if (sent_at.count(r.seq)) recv[r.seq].push_back(r.t_ns);
     std::ofstream tf(a.trace);
     tf << "seq,t_intended_ns,t_submit_ns,t_submit_done_ns,recv_n,t_first_ns,t_p50_ns,t_p99_ns,t_"
@@ -303,10 +402,13 @@ int main(int argc, char** argv) {
   }
 
   auto us = [](uint64_t ns) { return static_cast<double>(ns) / 1000.0; };
-  std::printf("md_fanout: %d subscribers (%.2f s to subscribe), %llu orders at %.0f/s offered in %.2f s, "
-              "%llu errors, load %.1f -> %.1f\n",
-              a.subscribers, subscribe_s, static_cast<unsigned long long>(n), a.rate, drive_s,
-              static_cast<unsigned long long>(errors), load_before, load_after);
+  std::printf(
+      "md_fanout (%s client, %d cq threads): %d subscribers (%.2f s to subscribe), %llu orders at "
+      "%.0f/s offered in %.2f s, "
+      "%llu errors, load %.1f -> %.1f\n",
+      a.client.c_str(), a.client == "cq" ? a.cq_threads : 0, a.subscribers, subscribe_s,
+      static_cast<unsigned long long>(n), a.rate, drive_s, static_cast<unsigned long long>(errors),
+      load_before, load_after);
   std::printf("  order send to subscriber receive: p50 %.1f p99 %.1f p99.9 %.1f max %.1f us over %llu deliveries\n",
               us(lat.percentile(50)), us(lat.percentile(99)), us(lat.percentile(99.9)), us(lat.max()),
               static_cast<unsigned long long>(lat.count()));
@@ -321,6 +423,8 @@ int main(int argc, char** argv) {
   if (!a.json.empty()) {
     std::ofstream j(a.json);
     j << "{\"subscribers\": " << a.subscribers << ", \"channels\": " << a.channels
+      << ", \"client\": \"" << a.client
+      << "\", \"cq_threads\": " << (a.client == "cq" ? a.cq_threads : 0)
       << ", \"offered_rate\": " << a.rate << ", \"orders\": " << n << ", \"drive_s\": " << drive_s
       << ", \"drive_t0_mono_s\": " << std::fixed << std::setprecision(6) << drive_t0
       << ", \"drive_t1_mono_s\": " << drive_t1 << std::defaultfloat << std::setprecision(6)

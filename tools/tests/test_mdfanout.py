@@ -1,3 +1,8 @@
+import json
+from pathlib import Path
+
+import pytest
+
 from exchange_tools.mdfanout import markdown
 
 
@@ -262,7 +267,7 @@ def test_main_alternates_variants_within_each_cell_and_records_the_order(tmp_pat
 
     calls = []
 
-    def fake_run_one(server, fanout, n, rate, a):
+    def fake_run_one(server, fanout, n, rate, a, client_args=None):
         calls.append((server.name, n, rate))
         drive = 40.0 if server.name == "base" else 20.5  # base sends 500/s: saturated
         run = {**_run("?", n, 1000.0, rate=rate), "orders": 20000, "drive_s": drive}
@@ -341,3 +346,115 @@ def test_saturation_starts_below_95_percent_of_the_offered_rate():
     assert not sender_saturated({**at, "orders": 19000})  # exactly 95%
     assert sender_saturated({**at, "orders": 18980})  # 949/s
     assert not sender_saturated({"offered_rate": 1000, "drive_s": 20.0})  # no order count
+
+
+def test_client_variants_alternate_against_one_server_with_their_args(tmp_path, monkeypatch):
+    from exchange_tools import mdfanout
+
+    calls = []
+
+    def fake_run_one(server, fanout, n, rate, a, client_args=None):
+        calls.append((server.name, n, tuple(client_args or ())))
+        args = list(client_args or ())
+        client = args[args.index("--client") + 1]
+        ran = {"client": client, "cq_threads": 1 if client == "cq" else 0}
+        return {**_run("?", n, 1000.0, rate=rate), "skew_us": {"p99": 1.0}, **ran}, ""
+
+    monkeypatch.setattr(mdfanout, "run_one", fake_run_one)
+    monkeypatch.setattr(mdfanout, "machine_info", lambda: {"cores": 4, "state": {}})
+    monkeypatch.setattr(mdfanout, "git_commit", lambda _: "abcdef0")
+    out = tmp_path / "c.json"
+    argv = ["--server", "s=/x/srv", "--subscribers", "10", "--repeat", "2", "--out", str(out)]
+    argv += ["--client-variant", "callback=--client callback"]
+    argv += ["--client-variant", "cq1=--client cq --cq-threads 1"]
+    assert mdfanout.main(argv) == 0
+    cb, cq = ("--client", "callback"), ("--client", "cq", "--cq-threads", "1")
+    assert calls == [("srv", 10, cb), ("srv", 10, cq), ("srv", 10, cq), ("srv", 10, cb)]
+    d = json.loads(out.read_text())
+    assert [v["client_args"] for v in d["variants"]] == [list(cb), list(cq)]
+    assert {r["variant"] for r in d["runs"]} == {"callback", "cq1"}
+
+
+def test_client_variants_refuse_two_servers():
+    from exchange_tools import mdfanout
+
+    argv = ["--server", "a=/x/a", "--server", "b=/x/b", "--client-variant", "c=--client cq"]
+    with pytest.raises(SystemExit) as ei:
+        mdfanout.main(argv)
+    assert ei.value.code == 2
+
+
+def test_a_variant_whose_md_fanout_ran_another_client_is_not_recorded(tmp_path, monkeypatch):
+    from exchange_tools import mdfanout
+
+    def fake_run_one(server, fanout, n, rate, a, client_args=None):  # args ignored
+        ran = {"client": "callback", "cq_threads": 0, "skew_us": {"p99": 1.0}}
+        return {**_run("?", n, 1000.0, rate=rate), **ran}, ""
+
+    monkeypatch.setattr(mdfanout, "run_one", fake_run_one)
+    monkeypatch.setattr(mdfanout, "machine_info", lambda: {"cores": 4, "state": {}})
+    monkeypatch.setattr(mdfanout, "git_commit", lambda _: "abcdef0")
+    out = tmp_path / "c.json"
+    argv = ["--server", "s=/x/srv", "--subscribers", "10", "--out", str(out)]
+    argv += ["--client-variant", "callback=--client callback"]
+    argv += ["--client-variant", "cq2=--client cq --cq-threads 2"]
+    assert mdfanout.main(argv) != 0
+    assert {r["variant"] for r in json.loads(out.read_text())["runs"]} == {"callback"}
+
+
+def test_client_mismatch_reads_the_variant_args():
+    from exchange_tools.mdfanout import client_mismatch
+
+    assert client_mismatch({}, []) is None  # server variants: nothing to check
+    assert (
+        client_mismatch({"client": "callback", "cq_threads": 0}, ["--client", "callback"]) is None
+    )
+    assert client_mismatch({"client": "cq", "cq_threads": 1}, ["--client", "cq"]) is None
+    assert client_mismatch({"client": "cq", "cq_threads": 2}, ["--client", "cq"]) is not None
+    assert client_mismatch({"client": "callback"}, ["--client", "cq", "--cq-threads", "2"])
+
+
+def test_fanout_cmd_passes_the_variant_args_to_md_fanout(tmp_path):
+    import argparse
+
+    from exchange_tools.mdfanout import fanout_cmd
+
+    a = argparse.Namespace(port=5, channels=10, seconds=20, symbols=4)
+    cmd = fanout_cmd(Path("/b/md_fanout"), 1000, 100, a, tmp_path / "o.json", ["--client", "cq"])
+    assert cmd[-2:] == ["--client", "cq"]
+    assert cmd[cmd.index("--subscribers") + 1] == "1000"
+    assert cmd[cmd.index("--rate") + 1] == "100"
+
+
+def test_run_one_hands_the_variant_args_to_md_fanout(tmp_path, monkeypatch):
+    import argparse
+    import sys
+
+    from exchange_tools import mdfanout
+
+    fake = tmp_path / "md_fanout"  # writes the args it got into its --json
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import json, sys\n"
+        "a = sys.argv[1:]\n"
+        "json.dump({'argv': a}, open(a[a.index('--json') + 1], 'w'))\n"
+    )
+    fake.chmod(0o755)
+
+    class NoSampler:
+        def __init__(self, *_):
+            pass
+
+        def stop(self):
+            pass
+
+        def summary(self, _):
+            return {}
+
+    monkeypatch.setattr(mdfanout, "start_shards", lambda *_: [argparse.Namespace(pid=0)])
+    monkeypatch.setattr(mdfanout, "stop_shards", lambda _: None)
+    monkeypatch.setattr(mdfanout, "Sampler", NoSampler)
+    a = argparse.Namespace(port=5, channels=10, seconds=1, symbols=4)
+    args = ["--client", "cq", "--cq-threads", "2"]
+    r, _ = mdfanout.run_one(Path("/x/srv"), fake, 10, 100, a, args)
+    assert r is not None and r["argv"][-4:] == args

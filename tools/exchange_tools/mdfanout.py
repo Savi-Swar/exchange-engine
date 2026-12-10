@@ -359,7 +359,7 @@ def markdown(d: dict) -> str:
     return "\n".join(lines)
 
 
-def variant_order(variants: list[tuple[str, str]], rep: int) -> list[tuple[str, str]]:
+def variant_order(variants: list[tuple], rep: int) -> list[tuple]:
     """The order the variants run in, within every cell of repeat `rep`.
 
     As given on even repeats, reversed on odd ones (ABBA over two repeats), so
@@ -368,12 +368,16 @@ def variant_order(variants: list[tuple[str, str]], rep: int) -> list[tuple[str, 
     return list(variants) if rep % 2 == 0 else list(reversed(variants))
 
 
-def run_one(
-    server: Path, fanout: Path, n: int, rate: int, a: argparse.Namespace
-) -> tuple[dict | None, str]:
-    root = Path(tempfile.mkdtemp(prefix="mdfanout-"))
-    procs = start_shards(server, 1, a.symbols, a.port, root, "fast", False)
-    cmd = [
+def fanout_cmd(
+    fanout: Path,
+    n: int,
+    rate: int,
+    a: argparse.Namespace,
+    out: Path,
+    client_args: list[str] | None = None,
+) -> list[str]:
+    """md_fanout's command line for one run; a client variant's args go last."""
+    return [
         str(fanout),
         "--target",
         f"127.0.0.1:{a.port}",
@@ -388,8 +392,42 @@ def run_one(
         "--symbols",
         str(a.symbols),
         "--json",
-        str(root / "out.json"),
+        str(out),
+        *(client_args or []),
     ]
+
+
+def client_mismatch(r: dict, client_args: list[str]) -> str | None:
+    """Why a run's md_fanout JSON does not show the client its variant asked for,
+    or None. Guards against a variant silently running the default client."""
+    if not client_args:
+        return None
+    want = {"client": "callback", "cq_threads": None}
+    for flag, key in (("--client", "client"), ("--cq-threads", "cq_threads")):
+        if flag in client_args:
+            i = client_args.index(flag)
+            want[key] = client_args[i + 1] if i + 1 < len(client_args) else None
+    if want["client"] == "cq" and want["cq_threads"] is None:
+        want["cq_threads"] = "1"  # md_fanout's default
+    got_client = r.get("client")
+    if got_client != want["client"]:
+        return f"asked for --client {want['client']}, md_fanout ran {got_client!r}"
+    if want["client"] == "cq" and str(r.get("cq_threads")) != want["cq_threads"]:
+        return f"asked for --cq-threads {want['cq_threads']}, md_fanout ran {r.get('cq_threads')!r}"
+    return None
+
+
+def run_one(
+    server: Path,
+    fanout: Path,
+    n: int,
+    rate: int,
+    a: argparse.Namespace,
+    client_args: list[str] | None = None,
+) -> tuple[dict | None, str]:
+    root = Path(tempfile.mkdtemp(prefix="mdfanout-"))
+    procs = start_shards(server, 1, a.symbols, a.port, root, "fast", False)
+    cmd = fanout_cmd(fanout, n, rate, a, root / "out.json", client_args)
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         sampler = Sampler(procs[0].pid, p.pid)
@@ -420,6 +458,14 @@ def main(argv: list[str] | None = None) -> int:
         metavar="NAME=PATH",
         help="server variant (repeatable; variants alternate within each repeat)",
     )
+    ap.add_argument(
+        "--client-variant",
+        action="append",
+        default=[],
+        metavar="NAME=ARGS",
+        help="md_fanout client variant, e.g. 'cq1=--client cq --cq-threads 1' (repeatable; "
+        "alternates like --server, against the one server; not with two --server)",
+    )
     ap.add_argument("--subscribers", default="100,1000")
     ap.add_argument("--channels", type=int, default=10)
     ap.add_argument("--rate", default="1000", help="offered orders/s; a comma list is a ladder")
@@ -429,9 +475,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=50091)
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
-    variants = [tuple(s.split("=", 1)) for s in a.server] or [
+    servers = [tuple(s.split("=", 1)) for s in a.server] or [
         ("server", str(a.build / "src" / "server" / "exchange_server"))
     ]
+    if a.client_variant and len(servers) > 1:
+        ap.error("--client-variant compares clients against one server")
+    variants = [(name, path, []) for name, path in servers]
+    if a.client_variant:
+        variants = [
+            (name, servers[0][1], args.split())
+            for name, args in (s.split("=", 1) for s in a.client_variant)
+        ]
     fanout = a.build / "src" / "server" / "md_fanout"
     machine = machine_info()
     load_before = machine.get("load_avg_1m")
@@ -441,10 +495,15 @@ def main(argv: list[str] | None = None) -> int:
     for rep in range(a.repeat):
         for rate in rates:
             for n in counts:
-                for pos, (name, path) in enumerate(variant_order(variants, rep)):
-                    r, text = run_one(Path(path), fanout, n, rate, a)
+                for pos, (name, path, cargs) in enumerate(variant_order(variants, rep)):
+                    r, text = run_one(Path(path), fanout, n, rate, a, cargs)
                     print(f"[repeat {rep} {rate}/s n={n} {name}]\n{text}", end="", flush=True)
                     if r is None:
+                        ok = False
+                        continue
+                    why = client_mismatch(r, cargs)
+                    if why:
+                        print(f"[repeat {rep} {rate}/s n={n} {name}] not recorded: {why}")
                         ok = False
                         continue
                     r["variant"], r["repeat"], r["position"] = name, rep, pos
@@ -463,9 +522,9 @@ def main(argv: list[str] | None = None) -> int:
         "offered_rates": rates,
         "seconds": a.seconds,
         "repeats": a.repeat,
-        "variants": [{"name": n, "server": p} for n, p in variants],
+        "variants": [{"name": n, "server": p, "client_args": c} for n, p, c in variants],
         # variant names in the order they ran in every cell of each repeat
-        "variant_order": [[n for n, _ in variant_order(variants, k)] for k in range(a.repeat)],
+        "variant_order": [[v[0] for v in variant_order(variants, k)] for k in range(a.repeat)],
         "runs": runs,
         "summary": summarize(runs),
     }

@@ -7102,6 +7102,240 @@
    "file": "bench/results/mdfanout-gha-48473394482-20261210T043839Z.json",
    "path": "runs.64.latency_us.p99",
    "scale": 1e-06
+  },
+  {
+   "context": "write pass to the 1,000 streams",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.0.subscribers"
+  },
+  {
+   "context": "lowered p99 to 4.1 ms at best, at 100",
+   "number": "4.1",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.16.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "trace above, 1,000 subscribers",
+   "number": "1,000",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.0.subscribers"
+  },
+  {
+   "context": "subscribers at 10 and",
+   "number": "10",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.0"
+  },
+  {
+   "context": "at 10 and 100 orders/s, 3 repeats",
+   "number": "100",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "100 orders/s, 3 repeats, three clients",
+   "number": "3",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "repeats"
+  },
+  {
+   "context": "it costs 4.1 to",
+   "number": "4.1",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.1.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "4.1 to 4.2 µs of CPU per delivery",
+   "number": "4.2",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.13.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "per delivery at 10 orders/s against",
+   "number": "10",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.0"
+  },
+  {
+   "context": "against 6.4 to",
+   "number": "6.4",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.8.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "6.4 to 6.9 µs for the callback",
+   "number": "6.9",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.12.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "client, and 2.2 to",
+   "number": "2.2",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.16.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "2.2 to 2.3 µs against",
+   "number": "2.3",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.10.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "µs against 4.5 to",
+   "number": "4.5",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.3.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "4.5 to 5.0 µs at 100",
+   "number": "5.0",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.11.client_cpu_us_per_delivery"
+  },
+  {
+   "context": "5.0 µs at 100 orders/s; the server",
+   "number": "100",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "spends less (4.3 to",
+   "number": "4.3",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.4.server_cpu_us_per_delivery"
+  },
+  {
+   "context": "4.3 to 4.4 µs per delivery",
+   "number": "4.4",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.16.server_cpu_us_per_delivery"
+  },
+  {
+   "context": "delivery against 5.3 to",
+   "number": "5.3",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.3.server_cpu_us_per_delivery"
+  },
+  {
+   "context": "5.3 to 5.8 µs at 100",
+   "number": "5.8",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.15.server_cpu_us_per_delivery"
+  },
+  {
+   "context": "5.8 µs at 100 orders/s). At 100 orders/s",
+   "number": "100",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "lowered p99 from 5.0 to",
+   "number": "5.0",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.3.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "from 5.0 to 5.2 ms to",
+   "number": "5.2",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.11.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "5.2 ms to 4.1 to",
+   "number": "4.1",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.16.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "4.1 to 4.2 ms. At",
+   "number": "4.2",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.4.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "ms. At 10 orders/s one thread",
+   "number": "10",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.0"
+  },
+  {
+   "context": "(p99 7.1 ms against",
+   "number": "7.1",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.1.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "against 6.3 to",
+   "number": "6.3",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.8.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "6.3 to 6.8 ms), and two",
+   "number": "6.8",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.0.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "two threads gave 5.8 to",
+   "number": "5.8",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.2.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "5.8 to 6.0 ms. So",
+   "number": "6.0",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "runs.14.latency_us.p99",
+   "scale": 0.001
+  },
+  {
+   "context": "the write pass (4.7 to",
+   "number": "4.7",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.1.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "(4.7 to 4.9 ms) was the largest",
+   "number": "4.9",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "runs.0.stages_us.issue.p50",
+   "scale": 0.001
+  },
+  {
+   "context": "4.1 ms at best, at 100 orders/s",
+   "number": "100",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "So at 100 orders/s a client",
+   "number": "100",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.1"
+  },
+  {
+   "context": "In the 10 orders/s trace",
+   "number": "10",
+   "file": "bench/results/mdtrace-gha-48491078010-20261210.json",
+   "path": "offered_rate"
+  },
+  {
+   "context": "the cq client and 100 orders/s are not traced",
+   "number": "100",
+   "file": "bench/results/mdfanout-cq-gha-48526312120-20261210T104124Z.json",
+   "path": "offered_rates.1"
   }
  ],
  "literal": [
