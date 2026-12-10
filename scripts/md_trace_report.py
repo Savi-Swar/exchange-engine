@@ -12,7 +12,8 @@ stages, one row per order (its first update):
   issue      write pass: start -> the last StartWrite returned
   pass_wall  the same sender's own pass (the sender whose pass ended last), wall time
   pass_cpu   that sender thread's CPU time over its pass (servers that record
-             cpu_pass_ns); pass_wall - pass_cpu is time it waited for a core
+             cpu_pass_ns); pass_wall - pass_cpu is time it was off a CPU:
+             runnable but not running, or blocked (ring_mu_, gRPC's locks)
   pass_cpu_all  every sender's pass CPU, summed
   complete   last StartWrite -> latest OnWriteDone (gRPC done with the writes)
   first      intended send -> first subscriber received it
