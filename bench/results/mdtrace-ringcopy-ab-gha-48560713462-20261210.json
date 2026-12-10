@@ -1,0 +1,3136 @@
+{
+ "_note": "Ring-copy A/B (bench/predictions/2026-12-10-md-ring-copy.md): base c971a60 (server_bin /tmp/base/...) against 78f6b34 (this build), core-pinned, 1,000 subscribers, 100 orders/s, 20 s, 5 repeats per config, base and new alternating. TRACE JSON as written by scripts/md_trace_profile.sh plus the fields below.",
+ "offload_run": 48560713462,
+ "_derived_note": "Per run: pass_cpu_per_write_us = stages_us.pass_cpu.p50 / stages_us.writes_started.p50 (CPU per stream written in the latest-ending sender's pass). summary: per client, the medians over 5 repeats, new/base ratios, the count of (new, base) pairs with new below base, and the A/B rule's verdict.",
+ "_source": "scripts/md_trace_profile.sh",
+ "configs": "ab",
+ "seconds": 20,
+ "repeat": 5,
+ "offered_rate": 100,
+ "nproc": 4,
+ "commit": "78f6b344de0b4154092162efa9a7d4fc356cedbe",
+ "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+ "kernel": "7.0.0-1018-aws",
+ "cpu_siblings": {
+  "0": "0,2",
+  "1": "1,3",
+  "2": "0,2",
+  "3": "1,3"
+ },
+ "runs": [
+  {
+   "config": "cbbase",
+   "repeat": 1,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 14.78,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 335.0,
+     "p90": 413.8,
+     "p99": 481.9,
+     "max": 901.9
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 68.3,
+     "p90": 290.0,
+     "p99": 554.9,
+     "max": 2483.4
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.4,
+     "p90": 2.0,
+     "p99": 37.6,
+     "max": 1712.9
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 3532.4,
+     "p90": 4444.6,
+     "p99": 5494.8,
+     "max": 8326.4
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 3555.8,
+     "p90": 4486.1,
+     "p99": 5501.7,
+     "max": 8358.8
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 2816.6,
+     "p90": 3206.4,
+     "p99": 3570.1,
+     "max": 3971.9
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 5507.7,
+     "p90": 6222.5,
+     "p99": 6753.3,
+     "max": 7896.4
+    },
+    "complete": {
+     "n": 1930,
+     "p50": 24.2,
+     "p90": 609.3,
+     "p99": 1066.1,
+     "max": 821413.6
+    },
+    "client": {
+     "n": 1930,
+     "p50": 41.1,
+     "p90": 485.5,
+     "p99": 964.8,
+     "max": 5743.9
+    },
+    "first": {
+     "n": 2000,
+     "p50": 436.2,
+     "p90": 648.3,
+     "p99": 730.8,
+     "max": 1030.7
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2330.0,
+     "p90": 2813.1,
+     "p99": 3349.0,
+     "max": 6502.4
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 4089.7,
+     "p90": 4924.3,
+     "p99": 6057.9,
+     "max": 9465.0
+    },
+    "last": {
+     "n": 2000,
+     "p50": 4139.5,
+     "p90": 5001.1,
+     "p99": 6130.4,
+     "max": 9498.1
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbbase/1"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9906,
+    "drive_t0_mono_s": 158.173396,
+    "drive_t1_mono_s": 178.163995,
+    "subscribe_s": 0.034051,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 4718.59,
+     "p999": 6291.46,
+     "max": 9498.09
+    },
+    "skew_us": {
+     "p50": 3670.02,
+     "p99": 5505.02,
+     "max": 8467.35
+    },
+    "order_rtt_us": {
+     "p50": 360.448,
+     "p99": 655.36
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 14.2242,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 2.17383,
+    "load_avg_1m_after": 1.93018
+   },
+   "pass_cpu_per_write_us": 5.633
+  },
+  {
+   "config": "cbbase",
+   "repeat": 2,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 11.94,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 330.3,
+     "p90": 385.5,
+     "p99": 443.3,
+     "max": 790.5
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 63.9,
+     "p90": 457.6,
+     "p99": 705.2,
+     "max": 2949.7
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.3,
+     "p90": 1.7,
+     "p99": 55.9,
+     "max": 994.2
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 2636.0,
+     "p90": 3856.9,
+     "p99": 4682.7,
+     "max": 5537.2
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 2662.9,
+     "p90": 3874.5,
+     "p99": 4746.8,
+     "max": 5537.2
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 2014.5,
+     "p90": 2866.4,
+     "p99": 3199.2,
+     "max": 3607.1
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 3541.5,
+     "p90": 5515.7,
+     "p99": 5999.6,
+     "max": 7286.9
+    },
+    "complete": {
+     "n": 1951,
+     "p50": 72.6,
+     "p90": 1119.8,
+     "p99": 1375.4,
+     "max": 820837.8
+    },
+    "client": {
+     "n": 1951,
+     "p50": 173.4,
+     "p90": 652.7,
+     "p99": 1024.1,
+     "max": 2105.5
+    },
+    "first": {
+     "n": 2000,
+     "p50": 542.4,
+     "p90": 656.4,
+     "p99": 738.9,
+     "max": 1301.5
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2207.8,
+     "p90": 2519.2,
+     "p99": 2891.2,
+     "max": 4117.8
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3459.8,
+     "p90": 4361.9,
+     "p99": 5256.8,
+     "max": 7497.0
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3496.8,
+     "p90": 4426.1,
+     "p99": 5353.4,
+     "max": 7580.0
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbbase/2"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9906,
+    "drive_t0_mono_s": 223.197785,
+    "drive_t1_mono_s": 243.188396,
+    "subscribe_s": 0.0347029,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2097.15,
+     "p99": 4194.3,
+     "p999": 4980.74,
+     "max": 7580.01
+    },
+    "skew_us": {
+     "p50": 2883.58,
+     "p99": 4718.59,
+     "max": 6278.49
+    },
+    "order_rtt_us": {
+     "p50": 458.752,
+     "p99": 655.36
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 11.5199,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 0.908691,
+    "load_avg_1m_after": 1.02441
+   },
+   "pass_cpu_per_write_us": 4.029
+  },
+  {
+   "config": "cbbase",
+   "repeat": 3,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 12.08,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 353.4,
+     "p90": 427.9,
+     "p99": 514.5,
+     "max": 2522.3
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 69.3,
+     "p90": 288.5,
+     "p99": 613.7,
+     "max": 2387.4
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.3,
+     "p90": 1.7,
+     "p99": 86.2,
+     "max": 888.3
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 2610.1,
+     "p90": 3764.3,
+     "p99": 4900.5,
+     "max": 7838.1
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 2649.6,
+     "p90": 3783.0,
+     "p99": 4959.7,
+     "max": 8391.7
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 2017.7,
+     "p90": 2950.2,
+     "p99": 3331.4,
+     "max": 3797.3
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 3749.8,
+     "p90": 5808.1,
+     "p99": 6361.5,
+     "max": 6958.0
+    },
+    "complete": {
+     "n": 1949,
+     "p50": 217.9,
+     "p90": 1089.3,
+     "p99": 1380.0,
+     "max": 817628.5
+    },
+    "client": {
+     "n": 1949,
+     "p50": 280.1,
+     "p90": 766.5,
+     "p99": 1136.4,
+     "max": 3734.0
+    },
+    "first": {
+     "n": 2000,
+     "p50": 471.0,
+     "p90": 657.8,
+     "p99": 793.6,
+     "max": 2598.5
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2217.1,
+     "p90": 2575.1,
+     "p99": 3020.2,
+     "max": 4818.4
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3588.0,
+     "p90": 4287.5,
+     "p99": 5377.8,
+     "max": 9762.3
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3642.2,
+     "p90": 4346.2,
+     "p99": 5439.5,
+     "max": 9927.3
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbbase/3"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9907,
+    "drive_t0_mono_s": 331.506527,
+    "drive_t1_mono_s": 351.4972,
+    "subscribe_s": 0.0342296,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 4194.3,
+     "p999": 5505.02,
+     "max": 9927.27
+    },
+    "skew_us": {
+     "p50": 3014.66,
+     "p99": 4718.59,
+     "max": 8334.27
+    },
+    "order_rtt_us": {
+     "p50": 409.6,
+     "p99": 655.36
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 11.9082,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 0.759277,
+    "load_avg_1m_after": 0.542969
+   },
+   "pass_cpu_per_write_us": 4.035
+  },
+  {
+   "config": "cbbase",
+   "repeat": 4,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 14.62,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 365.4,
+     "p90": 437.4,
+     "p99": 517.1,
+     "max": 2361.1
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 69.6,
+     "p90": 387.7,
+     "p99": 658.9,
+     "max": 1977.3
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.3,
+     "p90": 1.7,
+     "p99": 103.5,
+     "max": 472.9
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 3392.7,
+     "p90": 4403.6,
+     "p99": 5262.1,
+     "max": 8934.9
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 3432.9,
+     "p90": 4470.7,
+     "p99": 5312.6,
+     "max": 8934.9
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 2765.6,
+     "p90": 3226.1,
+     "p99": 3529.2,
+     "max": 4336.1
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 5346.9,
+     "p90": 6159.9,
+     "p99": 6728.8,
+     "max": 7105.9
+    },
+    "complete": {
+     "n": 1948,
+     "p50": 30.1,
+     "p90": 708.7,
+     "p99": 990.1,
+     "max": 819346.3
+    },
+    "client": {
+     "n": 1948,
+     "p50": 64.3,
+     "p90": 467.1,
+     "p99": 805.8,
+     "max": 1976.4
+    },
+    "first": {
+     "n": 2000,
+     "p50": 500.5,
+     "p90": 709.8,
+     "p99": 791.1,
+     "max": 2430.6
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2254.8,
+     "p90": 2673.9,
+     "p99": 3182.2,
+     "max": 7509.5
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 4029.2,
+     "p90": 4960.5,
+     "p99": 5846.4,
+     "max": 10345.0
+    },
+    "last": {
+     "n": 2000,
+     "p50": 4071.2,
+     "p90": 5024.0,
+     "p99": 5918.6,
+     "max": 10380.5
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbbase/4"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 396.528688,
+    "drive_t1_mono_s": 416.519143,
+    "subscribe_s": 0.0355361,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 4718.59,
+     "p999": 6029.31,
+     "max": 10380.5
+    },
+    "skew_us": {
+     "p50": 3538.94,
+     "p99": 5242.88,
+     "max": 9492.9
+    },
+    "order_rtt_us": {
+     "p50": 425.984,
+     "p99": 688.128
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 14.045,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 2.20361,
+    "load_avg_1m_after": 1.57715
+   },
+   "pass_cpu_per_write_us": 5.531
+  },
+  {
+   "config": "cbbase",
+   "repeat": 5,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 11.78,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 360.5,
+     "p90": 429.5,
+     "p99": 486.1,
+     "max": 2266.7
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 72.9,
+     "p90": 584.0,
+     "p99": 980.4,
+     "max": 2988.4
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.2,
+     "p90": 1.7,
+     "p99": 412.7,
+     "max": 1137.4
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 2397.1,
+     "p90": 3565.6,
+     "p99": 4538.4,
+     "max": 5342.1
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 2437.3,
+     "p90": 3602.6,
+     "p99": 4575.7,
+     "max": 5342.1
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 1728.7,
+     "p90": 2742.3,
+     "p99": 3229.8,
+     "max": 3809.7
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 3436.7,
+     "p90": 5418.7,
+     "p99": 6147.9,
+     "max": 7421.1
+    },
+    "complete": {
+     "n": 1981,
+     "p50": 356.7,
+     "p90": 1284.3,
+     "p99": 1517.9,
+     "max": 1017269.0
+    },
+    "client": {
+     "n": 1981,
+     "p50": 626.6,
+     "p90": 1187.7,
+     "p99": 1586.4,
+     "max": 3722.5
+    },
+    "first": {
+     "n": 2000,
+     "p50": 599.2,
+     "p90": 742.0,
+     "p99": 807.7,
+     "max": 2520.3
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2500.4,
+     "p90": 2859.5,
+     "p99": 3259.7,
+     "max": 4748.4
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3966.7,
+     "p90": 4445.5,
+     "p99": 5366.5,
+     "max": 6526.5
+    },
+    "last": {
+     "n": 2000,
+     "p50": 4001.0,
+     "p90": 4482.0,
+     "p99": 5422.4,
+     "max": 6597.1
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbbase/5"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 504.851783,
+    "drive_t1_mono_s": 524.842264,
+    "subscribe_s": 0.0336884,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2490.37,
+     "p99": 4194.3,
+     "p999": 5242.88,
+     "max": 6597.15
+    },
+    "skew_us": {
+     "p50": 3407.87,
+     "p99": 4718.59,
+     "max": 6026.36
+    },
+    "order_rtt_us": {
+     "p50": 491.52,
+     "p99": 720.896
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 12.8416,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.20703,
+    "load_avg_1m_after": 1.08203
+   },
+   "pass_cpu_per_write_us": 3.457
+  },
+  {
+   "config": "cbnew",
+   "repeat": 1,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 13.01,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 346.2,
+     "p90": 395.4,
+     "p99": 452.0,
+     "max": 893.6
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 67.7,
+     "p90": 450.4,
+     "p99": 727.7,
+     "max": 3914.4
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.2,
+     "p90": 1.5,
+     "p99": 12.3,
+     "max": 760.3
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 2660.2,
+     "p90": 3870.9,
+     "p99": 4852.2,
+     "max": 6143.4
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 2676.5,
+     "p90": 3928.2,
+     "p99": 5006.8,
+     "max": 6721.4
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 2323.8,
+     "p90": 3013.0,
+     "p99": 3435.2,
+     "max": 3794.3
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 4352.3,
+     "p90": 5894.8,
+     "p99": 6409.3,
+     "max": 6944.3
+    },
+    "complete": {
+     "n": 1951,
+     "p50": 361.7,
+     "p90": 968.8,
+     "p99": 1172.9,
+     "max": 819865.5
+    },
+    "client": {
+     "n": 1951,
+     "p50": 255.9,
+     "p90": 630.8,
+     "p99": 1019.9,
+     "max": 2833.4
+    },
+    "first": {
+     "n": 2000,
+     "p50": 535.6,
+     "p90": 673.6,
+     "p99": 745.9,
+     "max": 2423.8
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2269.0,
+     "p90": 2653.4,
+     "p99": 3145.0,
+     "max": 6599.0
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3765.7,
+     "p90": 4496.0,
+     "p99": 5584.3,
+     "max": 8727.1
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3806.4,
+     "p90": 4568.0,
+     "p99": 5662.9,
+     "max": 8742.6
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbnew/1"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9906,
+    "drive_t0_mono_s": 179.845844,
+    "drive_t1_mono_s": 199.836401,
+    "subscribe_s": 0.0345324,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 4194.3,
+     "p999": 5505.02,
+     "max": 8742.55
+    },
+    "skew_us": {
+     "p50": 3276.8,
+     "p99": 4980.74,
+     "max": 7882.4
+    },
+    "order_rtt_us": {
+     "p50": 442.368,
+     "p99": 655.36
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 12.6011,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.93018,
+    "load_avg_1m_after": 1.27051
+   },
+   "pass_cpu_per_write_us": 4.648
+  },
+  {
+   "config": "cbnew",
+   "repeat": 2,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 9.32,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 317.2,
+     "p90": 451.1,
+     "p99": 612.6,
+     "max": 701.8
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 70.2,
+     "p90": 489.9,
+     "p99": 803.8,
+     "max": 1109.7
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.4,
+     "p90": 1.8,
+     "p99": 3.6,
+     "max": 846.2
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 800.5,
+     "p90": 2903.5,
+     "p99": 3899.0,
+     "max": 6893.6
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 831.8,
+     "p90": 2952.7,
+     "p99": 3927.0,
+     "max": 6893.6
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 799.6,
+     "p90": 2282.0,
+     "p99": 2949.9,
+     "max": 3823.8
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 1634.4,
+     "p90": 3876.4,
+     "p99": 5760.7,
+     "max": 6827.8
+    },
+    "complete": {
+     "n": 1984,
+     "p50": 1235.8,
+     "p90": 1412.5,
+     "p99": 1532.5,
+     "max": 1019726.4
+    },
+    "client": {
+     "n": 1984,
+     "p50": 769.8,
+     "p90": 1055.6,
+     "p99": 1350.7,
+     "max": 2597.9
+    },
+    "first": {
+     "n": 2000,
+     "p50": 468.7,
+     "p90": 669.1,
+     "p99": 859.9,
+     "max": 1696.7
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2325.9,
+     "p90": 2609.7,
+     "p99": 2907.9,
+     "max": 3285.2
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3420.3,
+     "p90": 3931.5,
+     "p99": 4559.3,
+     "max": 7113.0
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3435.1,
+     "p90": 3970.0,
+     "p99": 4619.4,
+     "max": 7203.9
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbnew/2"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9907,
+    "drive_t0_mono_s": 201.53023,
+    "drive_t1_mono_s": 221.520937,
+    "subscribe_s": 0.0350462,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 3801.09,
+     "p999": 4456.45,
+     "max": 7203.9
+    },
+    "skew_us": {
+     "p50": 2883.58,
+     "p99": 4063.23,
+     "max": 6934.71
+    },
+    "order_rtt_us": {
+     "p50": 393.216,
+     "p99": 786.432
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 10.5148,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.27051,
+    "load_avg_1m_after": 0.908691
+   },
+   "pass_cpu_per_write_us": 1.599
+  },
+  {
+   "config": "cbnew",
+   "repeat": 3,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 11.68,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 340.3,
+     "p90": 396.8,
+     "p99": 453.0,
+     "max": 647.7
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 67.3,
+     "p90": 424.7,
+     "p99": 785.0,
+     "max": 2370.9
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.4,
+     "p90": 1.7,
+     "p99": 51.1,
+     "max": 594.5
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 2397.5,
+     "p90": 3753.2,
+     "p99": 4702.0,
+     "max": 5768.8
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 2405.5,
+     "p90": 3789.8,
+     "p99": 4755.3,
+     "max": 5793.8
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 1819.4,
+     "p90": 2800.6,
+     "p99": 3156.2,
+     "max": 3394.0
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 3345.8,
+     "p90": 5449.7,
+     "p99": 5905.4,
+     "max": 6632.6
+    },
+    "complete": {
+     "n": 1952,
+     "p50": 328.5,
+     "p90": 1374.6,
+     "p99": 1534.2,
+     "max": 817592.6
+    },
+    "client": {
+     "n": 1952,
+     "p50": 370.8,
+     "p90": 823.1,
+     "p99": 1108.5,
+     "max": 2975.2
+    },
+    "first": {
+     "n": 2000,
+     "p50": 464.7,
+     "p90": 630.1,
+     "p99": 704.6,
+     "max": 767.7
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2266.8,
+     "p90": 2555.3,
+     "p99": 2915.3,
+     "max": 3628.3
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3536.7,
+     "p90": 4335.3,
+     "p99": 5251.2,
+     "max": 5928.7
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3570.5,
+     "p90": 4396.1,
+     "p99": 5324.6,
+     "max": 6011.3
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbnew/3"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 353.175187,
+    "drive_t1_mono_s": 373.165671,
+    "subscribe_s": 0.0334569,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 4194.3,
+     "p999": 4980.74,
+     "max": 6011.33
+    },
+    "skew_us": {
+     "p50": 3014.66,
+     "p99": 4718.59,
+     "max": 5706.25
+    },
+    "order_rtt_us": {
+     "p50": 376.832,
+     "p99": 622.592
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 11.6588,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 0.542969,
+    "load_avg_1m_after": 1.74756
+   },
+   "pass_cpu_per_write_us": 3.639
+  },
+  {
+   "config": "cbnew",
+   "repeat": 4,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 10.49,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 365.7,
+     "p90": 449.5,
+     "p99": 514.6,
+     "max": 684.0
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 83.2,
+     "p90": 358.0,
+     "p99": 717.3,
+     "max": 3099.2
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.4,
+     "p90": 1.8,
+     "p99": 167.9,
+     "max": 640.2
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 1465.2,
+     "p90": 3400.3,
+     "p99": 4194.7,
+     "max": 8621.5
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 1470.3,
+     "p90": 3443.3,
+     "p99": 4230.0,
+     "max": 8679.9
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 1239.6,
+     "p90": 2806.6,
+     "p99": 3105.7,
+     "max": 4075.4
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 2443.5,
+     "p90": 5560.9,
+     "p99": 6082.9,
+     "max": 7759.7
+    },
+    "complete": {
+     "n": 1983,
+     "p50": 905.5,
+     "p90": 1271.8,
+     "p99": 1493.5,
+     "max": 1018915.3
+    },
+    "client": {
+     "n": 1983,
+     "p50": 696.4,
+     "p90": 1005.9,
+     "p99": 1438.5,
+     "max": 2597.0
+    },
+    "first": {
+     "n": 2000,
+     "p50": 545.7,
+     "p90": 688.1,
+     "p99": 816.2,
+     "max": 1576.0
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2392.8,
+     "p90": 2708.6,
+     "p99": 2971.1,
+     "max": 3839.3
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3587.5,
+     "p90": 4068.3,
+     "p99": 4811.3,
+     "max": 9302.5
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3616.4,
+     "p90": 4101.8,
+     "p99": 4895.9,
+     "max": 9401.1
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbnew/4"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9904,
+    "drive_t0_mono_s": 374.859567,
+    "drive_t1_mono_s": 394.849918,
+    "subscribe_s": 0.0343485,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2359.3,
+     "p99": 3932.16,
+     "p999": 4456.45,
+     "max": 9401.11
+    },
+    "skew_us": {
+     "p50": 3014.66,
+     "p99": 4194.3,
+     "max": 8644.58
+    },
+    "order_rtt_us": {
+     "p50": 458.752,
+     "p99": 720.896
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 11.2806,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.74756,
+    "load_avg_1m_after": 2.20361
+   },
+   "pass_cpu_per_write_us": 2.479
+  },
+  {
+   "config": "cbnew",
+   "repeat": 5,
+   "offered_rate": 100,
+   "client": "callback",
+   "server_cpu_s": 12.13,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 336.1,
+     "p90": 385.3,
+     "p99": 466.8,
+     "max": 805.2
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 68.5,
+     "p90": 476.2,
+     "p99": 751.8,
+     "max": 2925.1
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.2,
+     "p90": 1.6,
+     "p99": 200.3,
+     "max": 865.8
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 2535.5,
+     "p90": 3698.1,
+     "p99": 4533.5,
+     "max": 8038.7
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 2604.4,
+     "p90": 3734.1,
+     "p99": 4533.5,
+     "max": 8066.3
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 2215.6,
+     "p90": 2963.1,
+     "p99": 3302.5,
+     "max": 3822.6
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 3863.3,
+     "p90": 5824.7,
+     "p99": 6232.5,
+     "max": 7471.3
+    },
+    "complete": {
+     "n": 1963,
+     "p50": 331.8,
+     "p90": 1204.5,
+     "p99": 1433.0,
+     "max": 819065.8
+    },
+    "client": {
+     "n": 1963,
+     "p50": 355.3,
+     "p90": 886.7,
+     "p99": 1238.7,
+     "max": 3444.2
+    },
+    "first": {
+     "n": 2000,
+     "p50": 535.0,
+     "p90": 666.8,
+     "p99": 727.9,
+     "max": 2625.3
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2320.9,
+     "p90": 2655.1,
+     "p99": 3037.6,
+     "max": 6744.9
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3707.6,
+     "p90": 4328.5,
+     "p99": 5329.6,
+     "max": 9055.6
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3753.4,
+     "p90": 4382.6,
+     "p99": 5402.2,
+     "max": 9102.1
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cbnew/5"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "callback",
+    "cq_threads": 0,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 526.521866,
+    "drive_t1_mono_s": 546.512343,
+    "subscribe_s": 0.0362218,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 4194.3,
+     "p999": 5505.02,
+     "max": 9102.12
+    },
+    "skew_us": {
+     "p50": 3145.73,
+     "p99": 4718.59,
+     "max": 8211.58
+    },
+    "order_rtt_us": {
+     "p50": 442.368,
+     "p99": 655.36
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 12.2811,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.08203,
+    "load_avg_1m_after": 1.83252
+   },
+   "pass_cpu_per_write_us": 4.431
+  },
+  {
+   "config": "cqbase",
+   "repeat": 1,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 8.72,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 359.6,
+     "p90": 449.1,
+     "p99": 509.4,
+     "max": 834.2
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 83.7,
+     "p90": 478.5,
+     "p99": 898.5,
+     "max": 2016.2
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.5,
+     "p90": 2.0,
+     "p99": 21.1,
+     "max": 2056.8
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 607.2,
+     "p90": 2831.3,
+     "p99": 3332.4,
+     "max": 4429.8
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 652.9,
+     "p90": 2886.9,
+     "p99": 3410.7,
+     "max": 4448.0
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 634.2,
+     "p90": 2391.4,
+     "p99": 2697.1,
+     "max": 2830.7
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 1259.2,
+     "p90": 4750.8,
+     "p99": 5293.6,
+     "max": 5532.9
+    },
+    "complete": {
+     "n": 2000,
+     "p50": 1265.5,
+     "p90": 1416.6,
+     "p99": 1518.1,
+     "max": 816644.7
+    },
+    "client": {
+     "n": 2000,
+     "p50": 951.2,
+     "p90": 1261.0,
+     "p99": 1625.1,
+     "max": 2330.9
+    },
+    "first": {
+     "n": 2000,
+     "p50": 549.6,
+     "p90": 686.6,
+     "p99": 830.4,
+     "max": 1055.5
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2163.0,
+     "p90": 2390.0,
+     "p99": 2676.1,
+     "max": 3555.4
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3442.8,
+     "p90": 3891.2,
+     "p99": 4403.5,
+     "max": 5342.1
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3458.1,
+     "p90": 3909.2,
+     "p99": 4451.3,
+     "max": 5357.3
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqbase/1"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 114.85558,
+    "drive_t1_mono_s": 134.846041,
+    "subscribe_s": 0.0297205,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2097.15,
+     "p99": 3801.09,
+     "p999": 4194.3,
+     "max": 5357.32
+    },
+    "skew_us": {
+     "p50": 2883.58,
+     "p99": 3801.09,
+     "max": 4743.14
+    },
+    "order_rtt_us": {
+     "p50": 442.368,
+     "p99": 688.128
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 5.90941,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 2.50684,
+    "load_avg_1m_after": 2
+   },
+   "pass_cpu_per_write_us": 1.268
+  },
+  {
+   "config": "cqbase",
+   "repeat": 2,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 9.96,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 338.6,
+     "p90": 399.5,
+     "p99": 458.9,
+     "max": 799.6
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 62.8,
+     "p90": 517.1,
+     "p99": 871.5,
+     "max": 2994.9
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.3,
+     "p90": 1.6,
+     "p99": 176.3,
+     "max": 588.4
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 1523.9,
+     "p90": 3034.2,
+     "p99": 3574.1,
+     "max": 7705.0
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 1606.5,
+     "p90": 3075.9,
+     "p99": 3626.4,
+     "max": 7838.6
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 1242.3,
+     "p90": 2529.9,
+     "p99": 2712.6,
+     "max": 3087.7
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 2618.7,
+     "p90": 4924.9,
+     "p99": 5221.0,
+     "max": 5912.6
+    },
+    "complete": {
+     "n": 1993,
+     "p50": 685.9,
+     "p90": 1284.9,
+     "p99": 1433.2,
+     "max": 1016338.2
+    },
+    "client": {
+     "n": 1993,
+     "p50": 590.0,
+     "p90": 1045.2,
+     "p99": 1353.0,
+     "max": 2444.1
+    },
+    "first": {
+     "n": 2000,
+     "p50": 563.1,
+     "p90": 692.3,
+     "p99": 802.1,
+     "max": 904.6
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2064.9,
+     "p90": 2316.5,
+     "p99": 2537.9,
+     "max": 3762.3
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3331.7,
+     "p90": 3840.8,
+     "p99": 4362.1,
+     "max": 8074.9
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3348.4,
+     "p90": 3870.4,
+     "p99": 4376.6,
+     "max": 8090.5
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqbase/2"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9907,
+    "drive_t0_mono_s": 266.515766,
+    "drive_t1_mono_s": 286.506504,
+    "subscribe_s": 0.0263592,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2031.62,
+     "p99": 3670.02,
+     "p999": 4194.3,
+     "max": 8090.47
+    },
+    "skew_us": {
+     "p50": 2752.51,
+     "p99": 3670.02,
+     "max": 7780.83
+    },
+    "order_rtt_us": {
+     "p50": 475.136,
+     "p99": 688.128
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 5.97246,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.52246,
+    "load_avg_1m_after": 1.52637
+   },
+   "pass_cpu_per_write_us": 2.485
+  },
+  {
+   "config": "cqbase",
+   "repeat": 3,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 8.52,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 329.5,
+     "p90": 412.0,
+     "p99": 530.0,
+     "max": 2915.9
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 67.5,
+     "p90": 390.9,
+     "p99": 875.9,
+     "max": 1612.7
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.2,
+     "p90": 1.6,
+     "p99": 46.2,
+     "max": 493.3
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 624.4,
+     "p90": 2696.5,
+     "p99": 3245.2,
+     "max": 4633.4
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 659.6,
+     "p90": 2742.5,
+     "p99": 3377.8,
+     "max": 4633.4
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 623.2,
+     "p90": 2267.9,
+     "p99": 2684.8,
+     "max": 2861.9
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 1259.6,
+     "p90": 4560.6,
+     "p99": 5145.6,
+     "max": 5515.3
+    },
+    "complete": {
+     "n": 1996,
+     "p50": 1254.0,
+     "p90": 1401.2,
+     "p99": 1478.8,
+     "max": 1015654.1
+    },
+    "client": {
+     "n": 1996,
+     "p50": 888.0,
+     "p90": 1139.3,
+     "p99": 1422.7,
+     "max": 2441.8
+    },
+    "first": {
+     "n": 2000,
+     "p50": 448.9,
+     "p90": 643.9,
+     "p99": 764.7,
+     "max": 3007.2
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2105.9,
+     "p90": 2292.8,
+     "p99": 2552.4,
+     "max": 5062.3
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3329.2,
+     "p90": 3698.1,
+     "p99": 4286.1,
+     "max": 7673.7
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3344.2,
+     "p90": 3720.0,
+     "p99": 4308.9,
+     "max": 7703.2
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqbase/3"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 288.190212,
+    "drive_t1_mono_s": 308.180727,
+    "subscribe_s": 0.030871,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2097.15,
+     "p99": 3538.94,
+     "p999": 4194.3,
+     "max": 7703.15
+    },
+    "skew_us": {
+     "p50": 2883.58,
+     "p99": 3670.02,
+     "max": 4695.92
+    },
+    "order_rtt_us": {
+     "p50": 344.064,
+     "p99": 688.128
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 5.76405,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.52637,
+    "load_avg_1m_after": 1.15479
+   },
+   "pass_cpu_per_write_us": 1.246
+  },
+  {
+   "config": "cqbase",
+   "repeat": 4,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 10.3,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 340.3,
+     "p90": 406.8,
+     "p99": 499.4,
+     "max": 1155.6
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 69.7,
+     "p90": 425.6,
+     "p99": 854.6,
+     "max": 2288.5
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.3,
+     "p90": 1.8,
+     "p99": 134.5,
+     "max": 768.9
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 1916.5,
+     "p90": 3132.9,
+     "p99": 3712.6,
+     "max": 4622.8
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 1986.4,
+     "p90": 3227.8,
+     "p99": 3750.3,
+     "max": 4668.2
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 1195.9,
+     "p90": 2558.8,
+     "p99": 2829.9,
+     "max": 3017.9
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 2401.5,
+     "p90": 5027.3,
+     "p99": 5433.3,
+     "max": 5750.5
+    },
+    "complete": {
+     "n": 1995,
+     "p50": 336.8,
+     "p90": 1234.9,
+     "p99": 1460.8,
+     "max": 813717.7
+    },
+    "client": {
+     "n": 1995,
+     "p50": 985.5,
+     "p90": 1439.7,
+     "p99": 1889.2,
+     "max": 2697.5
+    },
+    "first": {
+     "n": 2000,
+     "p50": 463.2,
+     "p90": 673.3,
+     "p99": 790.4,
+     "max": 1242.0
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2250.4,
+     "p90": 2510.6,
+     "p99": 2789.7,
+     "max": 3237.7
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3766.4,
+     "p90": 4219.1,
+     "p99": 4812.6,
+     "max": 5850.4
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3787.8,
+     "p90": 4243.9,
+     "p99": 4863.5,
+     "max": 5895.8
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqbase/4"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9904,
+    "drive_t0_mono_s": 439.856164,
+    "drive_t1_mono_s": 459.846588,
+    "subscribe_s": 0.0257928,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 4063.23,
+     "p999": 4718.59,
+     "max": 5895.78
+    },
+    "skew_us": {
+     "p50": 3276.8,
+     "p99": 4194.3,
+     "max": 5226.22
+    },
+    "order_rtt_us": {
+     "p50": 360.448,
+     "p99": 720.896
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 6.87322,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.85352,
+    "load_avg_1m_after": 1.22021
+   },
+   "pass_cpu_per_write_us": 2.392
+  },
+  {
+   "config": "cqbase",
+   "repeat": 5,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 9.99,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/tmp/base/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 357.6,
+     "p90": 414.9,
+     "p99": 465.1,
+     "max": 1181.8
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 68.8,
+     "p90": 561.1,
+     "p99": 944.0,
+     "max": 1686.8
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.3,
+     "p90": 1.7,
+     "p99": 167.1,
+     "max": 1081.8
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 893.0,
+     "p90": 3219.6,
+     "p99": 3610.9,
+     "max": 7086.7
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 971.1,
+     "p90": 3258.5,
+     "p99": 3654.2,
+     "max": 7086.7
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 784.2,
+     "p90": 2726.1,
+     "p99": 2896.2,
+     "max": 3124.3
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 1658.7,
+     "p90": 5297.0,
+     "p99": 5623.2,
+     "max": 5988.7
+    },
+    "complete": {
+     "n": 1994,
+     "p50": 1152.1,
+     "p90": 1449.1,
+     "p99": 1590.8,
+     "max": 811313.6
+    },
+    "client": {
+     "n": 1994,
+     "p50": 1142.0,
+     "p90": 1592.9,
+     "p99": 2036.4,
+     "max": 3009.0
+    },
+    "first": {
+     "n": 2000,
+     "p50": 591.0,
+     "p90": 706.7,
+     "p99": 790.0,
+     "max": 1297.9
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2307.9,
+     "p90": 2594.2,
+     "p99": 2898.8,
+     "max": 3183.4
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3886.7,
+     "p90": 4348.5,
+     "p99": 4865.1,
+     "max": 7713.9
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3909.6,
+     "p90": 4381.4,
+     "p99": 4894.0,
+     "max": 7945.9
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqbase/5"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9907,
+    "drive_t0_mono_s": 461.527784,
+    "drive_t1_mono_s": 481.51852,
+    "subscribe_s": 0.0264152,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 4194.3,
+     "p999": 4718.59,
+     "max": 7945.89
+    },
+    "skew_us": {
+     "p50": 3276.8,
+     "p99": 4194.3,
+     "max": 7293.73
+    },
+    "order_rtt_us": {
+     "p50": 491.52,
+     "p99": 655.36
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 6.9257,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.22021,
+    "load_avg_1m_after": 1.68652
+   },
+   "pass_cpu_per_write_us": 1.568
+  },
+  {
+   "config": "cqnew",
+   "repeat": 1,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 8.51,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 354.8,
+     "p90": 408.9,
+     "p99": 501.7,
+     "max": 870.7
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 70.6,
+     "p90": 415.2,
+     "p99": 839.1,
+     "max": 1601.9
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.3,
+     "p90": 1.6,
+     "p99": 18.7,
+     "max": 591.8
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 627.7,
+     "p90": 2626.9,
+     "p99": 3447.2,
+     "max": 4379.5
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 701.9,
+     "p90": 2738.1,
+     "p99": 3589.2,
+     "max": 4379.5
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 687.8,
+     "p90": 2222.0,
+     "p99": 2747.2,
+     "max": 2950.7
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 1328.4,
+     "p90": 4413.0,
+     "p99": 5352.2,
+     "max": 5696.4
+    },
+    "complete": {
+     "n": 1997,
+     "p50": 1328.7,
+     "p90": 1468.6,
+     "p99": 1553.3,
+     "max": 1013808.0
+    },
+    "client": {
+     "n": 1997,
+     "p50": 1119.7,
+     "p90": 1580.6,
+     "p99": 1985.0,
+     "max": 3019.5
+    },
+    "first": {
+     "n": 2000,
+     "p50": 472.9,
+     "p90": 677.0,
+     "p99": 798.7,
+     "max": 1147.7
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2263.6,
+     "p90": 2564.5,
+     "p99": 2890.8,
+     "max": 3208.8
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3666.6,
+     "p90": 4205.2,
+     "p99": 4644.8,
+     "max": 5524.2
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3684.0,
+     "p90": 4231.3,
+     "p99": 4669.8,
+     "max": 5558.5
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqnew/1"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 136.51215,
+    "drive_t1_mono_s": 156.502619,
+    "subscribe_s": 0.0255509,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 4063.23,
+     "p999": 4456.45,
+     "max": 5558.48
+    },
+    "skew_us": {
+     "p50": 3145.73,
+     "p99": 4063.23,
+     "max": 5105.28
+    },
+    "order_rtt_us": {
+     "p50": 376.832,
+     "p99": 688.128
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 6.29669,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 2,
+    "load_avg_1m_after": 2.17383
+   },
+   "pass_cpu_per_write_us": 1.376
+  },
+  {
+   "config": "cqnew",
+   "repeat": 2,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 8.81,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 361.6,
+     "p90": 420.3,
+     "p99": 488.0,
+     "max": 720.5
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 66.6,
+     "p90": 225.0,
+     "p99": 571.4,
+     "max": 2581.3
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.3,
+     "p90": 1.7,
+     "p99": 33.7,
+     "max": 277.8
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 622.0,
+     "p90": 2262.6,
+     "p99": 3254.3,
+     "max": 4414.8
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 707.1,
+     "p90": 2303.6,
+     "p99": 3387.1,
+     "max": 4539.3
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 675.0,
+     "p90": 1451.9,
+     "p99": 2467.6,
+     "max": 2772.1
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 1318.3,
+     "p90": 2834.5,
+     "p99": 4803.8,
+     "max": 5429.4
+    },
+    "complete": {
+     "n": 1996,
+     "p50": 1195.2,
+     "p90": 1398.9,
+     "p99": 1510.4,
+     "max": 1015263.6
+    },
+    "client": {
+     "n": 1996,
+     "p50": 888.9,
+     "p90": 1165.6,
+     "p99": 1470.8,
+     "max": 2666.3
+    },
+    "first": {
+     "n": 2000,
+     "p50": 514.7,
+     "p90": 659.8,
+     "p99": 776.2,
+     "max": 1697.5
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2133.3,
+     "p90": 2346.9,
+     "p99": 2598.4,
+     "max": 3317.3
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3308.0,
+     "p90": 3625.3,
+     "p99": 4238.7,
+     "max": 5916.9
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3321.9,
+     "p90": 3643.8,
+     "p99": 4262.6,
+     "max": 5935.0
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqnew/2"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9904,
+    "drive_t0_mono_s": 244.863507,
+    "drive_t1_mono_s": 264.85391,
+    "subscribe_s": 0.027183,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2097.15,
+     "p99": 3538.94,
+     "p999": 4194.3,
+     "max": 5935.03
+    },
+    "skew_us": {
+     "p50": 2752.51,
+     "p99": 3670.02,
+     "max": 5131.66
+    },
+    "order_rtt_us": {
+     "p50": 393.216,
+     "p99": 622.592
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 5.67242,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.02441,
+    "load_avg_1m_after": 1.52246
+   },
+   "pass_cpu_per_write_us": 1.35
+  },
+  {
+   "config": "cqnew",
+   "repeat": 3,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 9.03,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 353.9,
+     "p90": 417.8,
+     "p99": 504.6,
+     "max": 762.1
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 79.2,
+     "p90": 251.0,
+     "p99": 707.0,
+     "max": 1609.9
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.4,
+     "p90": 1.8,
+     "p99": 70.4,
+     "max": 595.8
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 607.2,
+     "p90": 2619.0,
+     "p99": 3507.0,
+     "max": 7274.3
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 688.0,
+     "p90": 2663.9,
+     "p99": 3539.3,
+     "max": 7327.1
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 653.8,
+     "p90": 1873.7,
+     "p99": 2613.2,
+     "max": 3093.3
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 1312.6,
+     "p90": 3707.3,
+     "p99": 5031.3,
+     "max": 5474.2
+    },
+    "complete": {
+     "n": 1999,
+     "p50": 1212.0,
+     "p90": 1423.2,
+     "p99": 1524.7,
+     "max": 1015473.5
+    },
+    "client": {
+     "n": 1999,
+     "p50": 957.9,
+     "p90": 1286.6,
+     "p99": 1674.5,
+     "max": 2762.0
+    },
+    "first": {
+     "n": 2000,
+     "p50": 516.7,
+     "p90": 664.9,
+     "p99": 813.1,
+     "max": 1005.9
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2149.6,
+     "p90": 2402.1,
+     "p99": 2669.2,
+     "max": 4043.8
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3403.9,
+     "p90": 3774.9,
+     "p99": 4499.4,
+     "max": 7760.5
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3418.1,
+     "p90": 3792.8,
+     "p99": 4528.6,
+     "max": 7777.2
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqnew/3"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 309.843565,
+    "drive_t1_mono_s": 329.834086,
+    "subscribe_s": 0.0258202,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2097.15,
+     "p99": 3670.02,
+     "p999": 4456.45,
+     "max": 7777.18
+    },
+    "skew_us": {
+     "p50": 2883.58,
+     "p99": 3932.16,
+     "max": 7496.93
+    },
+    "order_rtt_us": {
+     "p50": 409.6,
+     "p99": 655.36
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 5.95416,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.15479,
+    "load_avg_1m_after": 0.759277
+   },
+   "pass_cpu_per_write_us": 1.308
+  },
+  {
+   "config": "cqnew",
+   "repeat": 4,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 8.86,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 366.3,
+     "p90": 433.1,
+     "p99": 480.0,
+     "max": 848.2
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 70.2,
+     "p90": 463.7,
+     "p99": 1090.6,
+     "max": 1851.8
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.2,
+     "p90": 1.6,
+     "p99": 2.9,
+     "max": 289.3
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 625.0,
+     "p90": 2946.0,
+     "p99": 3455.0,
+     "max": 3939.1
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 683.6,
+     "p90": 3041.9,
+     "p99": 3590.9,
+     "max": 4152.4
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 675.5,
+     "p90": 2526.2,
+     "p99": 2771.9,
+     "max": 3057.5
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 1307.1,
+     "p90": 4894.4,
+     "p99": 5342.0,
+     "max": 6016.7
+    },
+    "complete": {
+     "n": 1997,
+     "p50": 1329.0,
+     "p90": 1468.1,
+     "p99": 1570.7,
+     "max": 815516.5
+    },
+    "client": {
+     "n": 1997,
+     "p50": 1064.1,
+     "p90": 1377.7,
+     "p99": 1849.3,
+     "max": 2657.5
+    },
+    "first": {
+     "n": 2000,
+     "p50": 481.5,
+     "p90": 740.3,
+     "p99": 879.8,
+     "max": 974.4
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2242.4,
+     "p90": 2469.3,
+     "p99": 2807.2,
+     "max": 3554.6
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 3630.5,
+     "p90": 4076.4,
+     "p99": 4687.7,
+     "max": 5871.0
+    },
+    "last": {
+     "n": 2000,
+     "p50": 3650.6,
+     "p90": 4101.7,
+     "p99": 4719.3,
+     "max": 5898.9
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqnew/4"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9905,
+    "drive_t0_mono_s": 418.198045,
+    "drive_t1_mono_s": 438.188521,
+    "subscribe_s": 0.030141,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2228.22,
+     "p99": 3932.16,
+     "p999": 4456.45,
+     "max": 5898.94
+    },
+    "skew_us": {
+     "p50": 3145.73,
+     "p99": 4063.23,
+     "max": 5414.17
+    },
+    "order_rtt_us": {
+     "p50": 376.832,
+     "p99": 786.432
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 6.30226,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.57715,
+    "load_avg_1m_after": 1.85352
+   },
+   "pass_cpu_per_write_us": 1.351
+  },
+  {
+   "config": "cqnew",
+   "repeat": 5,
+   "offered_rate": 100,
+   "client": "cq",
+   "server_cpu_s": 9.85,
+   "pinned": true,
+   "prefix": "taskset -c 0,2|taskset -c 1,3",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "server_bin": "/home/runner/work/offload/offload/build/src/server/exchange_server",
+   "stages_us": {
+    "order": {
+     "n": 2000,
+     "p50": 386.1,
+     "p90": 446.1,
+     "p99": 504.2,
+     "max": 879.1
+    },
+    "wake": {
+     "n": 2000,
+     "p50": 70.6,
+     "p90": 344.3,
+     "p99": 738.2,
+     "max": 3009.0
+    },
+    "encode": {
+     "n": 2000,
+     "p50": 1.4,
+     "p90": 1.8,
+     "p99": 50.1,
+     "max": 3021.9
+    },
+    "issue": {
+     "n": 2000,
+     "p50": 863.7,
+     "p90": 2923.9,
+     "p99": 3879.7,
+     "max": 8591.5
+    },
+    "pass_wall": {
+     "n": 2000,
+     "p50": 981.6,
+     "p90": 2996.0,
+     "p99": 3931.3,
+     "max": 8659.0
+    },
+    "pass_cpu": {
+     "n": 2000,
+     "p50": 843.4,
+     "p90": 2163.8,
+     "p99": 2785.0,
+     "max": 3061.7
+    },
+    "pass_cpu_all": {
+     "n": 2000,
+     "p50": 1695.3,
+     "p90": 4198.5,
+     "p99": 5494.4,
+     "max": 6129.8
+    },
+    "complete": {
+     "n": 1997,
+     "p50": 1154.8,
+     "p90": 1471.6,
+     "p99": 1607.9,
+     "max": 814961.0
+    },
+    "client": {
+     "n": 1997,
+     "p50": 1512.8,
+     "p90": 2013.6,
+     "p99": 2450.6,
+     "max": 3305.5
+    },
+    "first": {
+     "n": 2000,
+     "p50": 511.5,
+     "p90": 656.0,
+     "p99": 780.3,
+     "max": 960.1
+    },
+    "p50": {
+     "n": 2000,
+     "p50": 2530.1,
+     "p90": 2891.0,
+     "p99": 3174.2,
+     "max": 5827.0
+    },
+    "p99": {
+     "n": 2000,
+     "p50": 4193.8,
+     "p90": 4703.4,
+     "p99": 5237.7,
+     "max": 9884.7
+    },
+    "last": {
+     "n": 2000,
+     "p50": 4213.6,
+     "p90": 4745.8,
+     "p99": 5262.5,
+     "max": 9904.3
+    },
+    "writes_started": {
+     "n": 2000,
+     "p50": 500.0,
+     "p90": 500.0,
+     "p99": 500.0,
+     "max": 500.0
+    },
+    "orders": 2000,
+    "unmatched": 0,
+    "label": "cqnew/5"
+   },
+   "fanout": {
+    "subscribers": 1000,
+    "channels": 10,
+    "client": "cq",
+    "cq_threads": 1,
+    "offered_rate": 100,
+    "orders": 2000,
+    "drive_s": 19.9906,
+    "drive_t0_mono_s": 483.18527,
+    "drive_t1_mono_s": 503.175847,
+    "subscribe_s": 0.0264106,
+    "errors": 0,
+    "deliveries": 3000000,
+    "latency_us": {
+     "p50": 2490.37,
+     "p99": 4456.45,
+     "p999": 5505.02,
+     "max": 9904.31
+    },
+    "skew_us": {
+     "p50": 3670.02,
+     "p99": 4718.59,
+     "max": 9035.77
+    },
+    "order_rtt_us": {
+     "p50": 409.6,
+     "p99": 655.36
+    },
+    "min_updates_per_subscriber": 3000,
+    "max_updates_per_subscriber": 3000,
+    "expected_updates_per_subscriber": 3000,
+    "complete": true,
+    "client_cpu_s": 7.47309,
+    "dropped_subscribers": 0,
+    "unmatched_updates": 0,
+    "load_avg_1m_before": 1.68652,
+    "load_avg_1m_after": 1.20703
+   },
+   "pass_cpu_per_write_us": 1.687
+  }
+ ],
+ "summary": {
+  "cq": {
+   "cpu_per_write_us_median": {
+    "base": 1.568,
+    "new": 1.351
+   },
+   "cpu_per_write_reduction": 0.138,
+   "pairs_new_below_base": 14,
+   "pairs": 25,
+   "last_max_us_median": {
+    "base": 7703.2,
+    "new": 5935.0
+   },
+   "last_max_ratio": 0.77,
+   "largest_last_max_us": {
+    "base": 8090.5,
+    "new": 9904.3
+   },
+   "last_p50_us_median": {
+    "base": 3458.1,
+    "new": 3650.6
+   },
+   "last_p50_ratio": 1.056,
+   "all_complete": true,
+   "unmatched": 0,
+   "win": false
+  },
+  "callback": {
+   "cpu_per_write_us_median": {
+    "base": 4.035,
+    "new": 3.639
+   },
+   "cpu_per_write_reduction": 0.098,
+   "pairs_new_below_base": 18,
+   "pairs": 25,
+   "last_max_us_median": {
+    "base": 9498.1,
+    "new": 8742.6
+   },
+   "last_max_ratio": 0.92,
+   "largest_last_max_us": {
+    "base": 10380.5,
+    "new": 9401.1
+   },
+   "last_p50_us_median": {
+    "base": 4001.0,
+    "new": 3616.4
+   },
+   "last_p50_ratio": 0.904,
+   "all_complete": true,
+   "unmatched": 0,
+   "win": false
+  }
+ }
+}

@@ -23,6 +23,10 @@
 # CONFIGS=corepinned: the same, pinned by physical core (server on cpu 0's
 # hyperthread siblings, md_fanout on the rest): cq100, cq100c, cb100, cb100c.
 # The JSON records each logical CPU's sibling list (cpu_siblings).
+# CONFIGS=ab: BASE_SERVER=<base exchange_server> against BUILD's, core-pinned as
+# corepinned, both clients at 100 orders/s, base and new alternating, the order
+# reversed on even repeats: cqbase, cqnew, cbbase, cbnew. Every run row records
+# cpu_model and the server binary it ran.
 # Every run records the server process's CPU over the md_fanout run (server_cpu_s,
 # /proc utime + stime; subscription setup included) and, from servers that write
 # cpu_pass_ns, each write pass's sender-thread CPU (md_trace_report pass_cpu).
@@ -56,8 +60,9 @@ run() {  # name rep subs server_prefix fanout_prefix extra_server_args [rate] [f
   local d=$WORK/$name-$rep
   mkdir -p "$d/log"
   echo "$spre|$fpre" > "$d/prefix"
+  echo "${RUN_SERVER:-$SERVER}" > "$d/server_bin"
   # shellcheck disable=SC2086
-  EXCHANGE_MD_TRACE_FILE=$d/server.csv $spre "$SERVER" --port $PORT --shard 0 --shards 1 --symbols 4 \
+  EXCHANGE_MD_TRACE_FILE=$d/server.csv $spre "${RUN_SERVER:-$SERVER}" --port $PORT --shard 0 --shards 1 --symbols 4 \
     --log-dir "$d/log" $sargs 2>"$d/server.err" &
   local pid=$!
   wait_port
@@ -117,6 +122,22 @@ print(",".join(str(c) for c in sorted(os.sched_getaffinity(0)) if c not in s))' 
         run cq100c "$rep" 1000 "$S" "$F" "" 100 "$CQ"; run cq100 "$rep" 1000 "" "" "" 100 "$CQ"
       fi
       ;;
+    ab)  # BASE_SERVER (base) against $BUILD's server (new), core-pinned, alternating
+      SIB=$(cat /sys/devices/system/cpu/cpu0/topology/thread_siblings_list)
+      REST=$(python3 -c 'import os,sys; s=set();
+for p in sys.argv[1].split(","):
+    a,_,b=p.partition("-"); s.update(range(int(a),int(b or a)+1))
+print(",".join(str(c) for c in sorted(os.sched_getaffinity(0)) if c not in s))' "$SIB")
+      S="taskset -c $SIB"; F="taskset -c $REST"
+      B=${BASE_SERVER:?CONFIGS=ab needs BASE_SERVER}
+      if [ $((rep % 2)) -eq 1 ]; then
+        RUN_SERVER=$B run cqbase "$rep" 1000 "$S" "$F" "" 100 "$CQ"; RUN_SERVER= run cqnew "$rep" 1000 "$S" "$F" "" 100 "$CQ"
+        RUN_SERVER=$B run cbbase "$rep" 1000 "$S" "$F" "" 100 "$CB"; RUN_SERVER= run cbnew "$rep" 1000 "$S" "$F" "" 100 "$CB"
+      else
+        RUN_SERVER= run cbnew "$rep" 1000 "$S" "$F" "" 100 "$CB"; RUN_SERVER=$B run cbbase "$rep" 1000 "$S" "$F" "" 100 "$CB"
+        RUN_SERVER= run cqnew "$rep" 1000 "$S" "$F" "" 100 "$CQ"; RUN_SERVER=$B run cqbase "$rep" 1000 "$S" "$F" "" 100 "$CQ"
+      fi
+      ;;
     *) echo "unknown CONFIGS=$CONFIGS" >&2; exit 2 ;;
   esac
 done
@@ -144,7 +165,8 @@ for name in sorted(os.listdir(work)):
     runs.append({"config": name.rsplit("-", 1)[0], "repeat": int(name.rsplit("-", 1)[1]),
                  "offered_rate": fan.get("offered_rate", fan.get("rate")),
                  "client": fan.get("client", "callback"), "server_cpu_s": server_cpu_s,
-                 "pinned": "taskset" in prefix, "prefix": prefix or None,
+                 "pinned": "taskset" in prefix, "prefix": prefix or None, "cpu_model": cpu,
+                 "server_bin": open(os.path.join(d, "server_bin")).read().strip() if os.path.exists(os.path.join(d, "server_bin")) else None,
                  "stages_us": rep, "fanout": fan})
 siblings = {}
 for c in sorted(os.sched_getaffinity(0)):

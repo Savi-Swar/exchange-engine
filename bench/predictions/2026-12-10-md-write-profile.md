@@ -135,3 +135,8 @@ That is the next change's target, and the expected gain is modest. Its predictio
 - One runner type (AMD EPYC 9V74), with perf sampling at 2,999 Hz on the threads it measures.
 - Loopback bills receive-side TCP to the sender.
 - The syscall window ran slower than the record window.
+
+**Follow-up.** The user-space change came next: a per-sender ring copy, its
+prediction committed before its run. It was not a win (13.8% and 9.8% lower CPU
+per stream written, against a 20% bar). See
+`bench/predictions/2026-12-10-md-ring-copy.md`.
