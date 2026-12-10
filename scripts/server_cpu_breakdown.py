@@ -12,15 +12,21 @@ the same window.
 
 Attribution, per sample:
 - kernel leaf: network if any kernel frame is a network function (tcp_, ip_,
-  sock_, skb, inet_, net_, loopback, __dev_, napi, __netif), else scheduling if
-  any is a scheduler/wait function (schedule, futex, wake_up, ttwu, epoll, ep_),
-  else kernel other (syscall entry, timers, faults);
+  sock_, skb, inet_, net_, loopback, __dev_, napi, __netif, the socket
+  syscalls), else scheduling if any is a scheduler/wait function (schedule,
+  futex, wake_up, ttwu, epoll, ep_), else kernel other (syscall entry, timers,
+  faults). Network is checked first: a loopback receive that wakes the reader
+  counts as network. A plain read/write syscall is network only if a socket
+  frame is under it (file and eventfd writes are kernel other);
 - a leaf in libc, libstdc++ or libgcc is charged to the nearest caller frame in
   another object (then classified as below); none found -> libc (no caller);
 - libgrpc/libgpr/libabsl/libupb/libre2/libaddress_sorting/libcares/libssl/
   libcrypto/libz -> gRPC; libprotobuf -> protobuf;
-- exchange_server: by the function's qualified name with template arguments
-  removed (so `RiskEngine<OrderBook<..>>::apply` is risk): exchange::v1 or
+- exchange_server: by the function's qualified name with template arguments,
+  "(anonymous namespace)::" and the parameter list removed, in that order (so
+  `RiskEngine<OrderBook<..>>::apply` is risk and the anonymous-namespace
+  `Service::encode_entry` is market data); std:: machinery instantiated for
+  grpc:: types (std::function handlers of gRPC's callbacks) -> gRPC; exchange::v1 or
   google::protobuf -> protobuf; grpc -> gRPC; MarketData/Md*/md_/encode_entry/
   Udp -> market data; Risk -> risk; OrderBook/Engine/Levels/IdMap/IdHistory/
   EventSink -> matching; Logs/log -> logging; anything else -> glue.
@@ -54,7 +60,7 @@ KERNEL_NET = re.compile(
     r"^(tcp_|__tcp|ip_|__ip|ipv6_|sock_|__sock|sk_|__sk_|skb_|__skb|inet_|__inet|net_|__net|"
     r"loopback|__dev_|dev_|napi|__napi|__netif|netif_|__sys_sendto|__sys_recvfrom|__sys_sendmsg|"
     r"__sys_recvmsg|___sys_|____sys_|sendmsg|recvmsg|__x64_sys_send|__x64_sys_recv|"
-    r"__x64_sys_write|__x64_sys_read|tcp|udp_|__udp)"
+    r"tcp|udp_|__udp)"
 )
 KERNEL_SCHED = re.compile(
     r"^(schedule|__schedule|futex|__futex|do_futex|wake_up|__wake_up|try_to_wake_up|ttwu|"
@@ -93,8 +99,22 @@ def strip_templates(s: str) -> str:
     return "".join(out)
 
 
+OPERATORS = re.compile(r"operator(<<=|>>=|<<|>>|<=>|<=|>=|->\*|->|<|>)")
+
+
+def own_name(sym: str) -> str:
+    """A symbol's qualified name without template arguments, parameters or the
+    anonymous namespace: templates go first (their arguments can hold "("),
+    then "(anonymous namespace)::", then everything from the parameter list on."""
+    s = OPERATORS.sub("operator@", sym)
+    s = strip_templates(s).replace("(anonymous namespace)::", "")
+    return s.split("(")[0]
+
+
 def classify_own(sym: str) -> str:
-    n = strip_templates(sym.split("(")[0])
+    n = own_name(sym)
+    if n.startswith("std::") and "grpc::" in sym:
+        return "grpc"  # std::function / shared_ptr machinery instantiated for gRPC's callbacks
     if "exchange::v1::" in n or "google::protobuf" in n or "::pb" in n:
         return "protobuf"
     if "grpc" in n.lower():

@@ -302,7 +302,8 @@ at 50,000 orders/s, pinned as above, on the callback path, split the server's
   kernel and gRPC are 93% of the server's CPU per order there, and the engine
   is 3%. The lever this points at is the transport. A length-prefixed binary
   order-entry protocol over plain TCP, beside gRPC as venues run one beside
-  FIX, is the known next step. It is not built.
+  FIX, is the planned next step; it will get its own design and prediction,
+  and it is not built.
 - Expectations (7 of 7 held) and outcome:
   `bench/predictions/2026-12-10-server-cpu-7763.md`. Result:
   `bench/results/cpubreakdown-gha-48662866680-20261210.json`.
