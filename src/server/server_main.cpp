@@ -44,6 +44,7 @@
 #include "exchange/md_log.h"
 #include "exchange/md_udp.h"
 #include "exchange/risk.h"
+#include "exchange/shard_image.h"
 #include "exchange/shard_meta.h"
 #include "md_publisher.h"
 #include "replica.h"
@@ -97,6 +98,9 @@ struct Args {
   // Keep the log segment a snapshot install replaces (audit and chaos runs);
   // off by default, so disk stays bounded like memory.
   bool keep_history = false;
+  // State image version written (src/exchange/shard_image.h): 3, or 2 while a
+  // replica set still has builds that read only version 2. Both are read.
+  int image_version = 3;
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -110,6 +114,7 @@ struct Args {
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--snapshot-every N] [--keep-history] "
+               "[--image-version 2|3] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
   std::exit(2);
 }
@@ -173,7 +178,10 @@ Args parse(int argc, char** argv) {
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
       a.keep_history = true;
-    else if (s == "--id-history")
+    else if (s == "--image-version") {
+      a.image_version = std::atoi(next().c_str());
+      if (a.image_version != 2 && a.image_version != 3) usage();
+    } else if (s == "--id-history")
       a.book_cfg.id_history = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--retry-window-ms")
       a.retry_window_ms = std::strtoull(next().c_str(), nullptr, 10);
@@ -344,14 +352,6 @@ struct ExecSubscriber {
   }
 };
 
-// Who owns a live order, for the execution feed. Kept per symbol because order
-// ids are unique per symbol only.
-struct Own {
-  AccountId account;
-  Qty total;
-  Qty filled;
-};
-
 template <class Eng>
 class Service final
     : public xv1::Exchange::WithRawCallbackMethod_SubscribeMarketData<xv1::Exchange::Service> {
@@ -362,8 +362,7 @@ class Service final
         logs_(a.log_dir, a.keep_history),
         md_(a.symbols),
         md_log_(a.md_queue_max),
-        md_pub_(md_log_, a.md_queue_max, a.md_fanout_threads, encode_entry),
-        own_(a.symbols) {
+        md_pub_(md_log_, a.md_queue_max, a.md_fanout_threads, encode_entry) {
     // A replica may restore a snapshot before its first entry; it opens its logs then.
     if (!a.replicated()) logs_.open_at(0, 0);
     if (!a.md_udp.empty()) {
@@ -405,65 +404,32 @@ class Service final
   // ---- Raft snapshots: the whole state machine as one image ----
   // Taken on the Raft loop thread after an entry is applied, so it is exactly
   // the state after that entry. Holds the engine mutex while it serializes.
-  static constexpr uint64_t kImageMagic = 0x3247414D49584545ull;  // "EEXIMAG2": books carry id history
-
+  // Format and versions: src/exchange/shard_image.h.
   std::string snapshot() {
     std::lock_guard<std::mutex> g(mu_);
     logs_.flush();  // a restart from this image keeps the log prefix it covers
-    StateWriter w;
-    w.put(kImageMagic);
-    w.put(args_.shard);
-    w.put(args_.shards);
-    w.put(args_.symbols);
-    engine_.save(w);
-    md_.save(w);
-    w.put(sink_.next_seq() - 1);
-    w.put(messages_);
-    w.put(events_);
-    for (const auto& own : own_) {
-      std::vector<OrderId> ids;
-      for (const auto& kv : own) ids.push_back(kv.first);
-      std::sort(ids.begin(), ids.end());
-      w.put<uint64_t>(ids.size());
-      for (OrderId id : ids) {
-        const Own& o = own.at(id);
-        w.put(id);
-        w.put(o.account);
-        w.put(o.total);
-        w.put(o.filled);
-      }
-    }
-    return w.take();
+    return write_shard_image(args_.image_version, layout(), engine_, md_,
+                             ShardCounters{sink_.next_seq() - 1, messages_, events_});
   }
 
   // Replaces the state machine with an image (on restart, or when the leader
   // sends one because the entries this replica needs were compacted away).
-  // Builds the new state aside and swaps it in only if the whole image parses.
+  // Builds the new state aside and swaps it in only if the whole image parses
+  // (and, for a version 2 image, agrees with its own books).
   bool restore(const std::string& image) {
-    StateReader r(image);
-    if (r.get<uint64_t>() != kImageMagic || r.get<uint32_t>() != args_.shard ||
-        r.get<uint32_t>() != args_.shards || r.get<uint32_t>() != args_.symbols)
-      return false;
     RiskEngine<Eng> engine(args_.symbols, args_.risk, args_.book_cfg);
     MarketDataBuilder md(args_.symbols);
-    if (!engine.load(r) || !md.load(r)) return false;
-    const SeqNo seq = r.get<SeqNo>();
-    const uint64_t messages = r.get<uint64_t>(), events = r.get<uint64_t>();
-    std::vector<std::unordered_map<OrderId, Own>> own(args_.symbols);
-    for (auto& m : own)
-      for (uint64_t n = r.count(8 + 4 + 8 + 8); n > 0; --n) {
-        OrderId id = r.get<OrderId>();
-        Own o{};
-        o.account = r.get<AccountId>();
-        o.total = r.get<Qty>();
-        o.filled = r.get<Qty>();
-        m[id] = o;
-      }
-    if (!r.ok() || !r.done()) return false;
+    ShardCounters c;
+    std::string why;
+    if (!read_shard_image(image, layout(), engine, md, c, &why)) {
+      std::fprintf(stderr, "shard %u: state image refused: %s\n", args_.shard, why.c_str());
+      return false;
+    }
+    const SeqNo seq = c.seq;
+    const uint64_t messages = c.messages, events = c.events;
     std::lock_guard<std::mutex> g(mu_);
     engine_ = std::move(engine);
     md_ = std::move(md);
-    own_ = std::move(own);
     sink_ = EventSink{};
     sink_.set_last_seq(seq);
     messages_ = messages;
@@ -483,6 +449,8 @@ class Service final
     }
     return true;
   }
+
+  ShardLayout layout() const { return ShardLayout{args_.shard, args_.shards, args_.symbols}; }
 
   grpc::Status Info(grpc::ServerContext*, const xv1::InfoRequest*, xv1::InfoResponse* r) override {
     std::lock_guard<std::mutex> g(mu_);
@@ -669,6 +637,7 @@ class Service final
   // Under mu_: match, log, feed, drop copy. Leaves the events in sink_.
   void apply_locked(const Message& m) {
     sink_.clear();
+    engine_.clear_owners(0);  // apply() refills it; a message it never sees has none
     if (!shard_owns(m.symbol, args_.shard, args_.shards, args_.symbols)) {
       sink_.rejected(m.symbol, m.order_id, RejectReason::UnknownSymbol);
     } else {
@@ -678,7 +647,7 @@ class Service final
     ++messages_;
     events_ += sink_.events.size();
     md_upd_.clear();
-    md_.on_events(m, sink_.events.data(), sink_.events.size(), md_upd_);
+    md_.on_events(m, sink_.events.data(), sink_.events.size(), engine_.owners(), md_upd_);
     if (!md_upd_.empty()) publish_md(m.symbol);
     if (m.symbol < args_.symbols) route_executions(m);
   }
@@ -690,59 +659,71 @@ class Service final
     md_log_.append(sym, md_upd_);
   }
 
-  // Called under mu_. Tracks order ownership from the message/event stream and
-  // fans each event out to the execution subscribers of the accounts it touches.
+  // Called under mu_. Fans each event out to the execution subscribers of the
+  // accounts it touches. Who owns the order an event is about comes from the
+  // book (the risk layer's per-event owners, see Owner), so nothing per order is
+  // kept here:
+  //   Accepted   the taker: m.account.
+  //   Trade      the maker's owner, and the taker (this message's order: its
+  //              Accepted or Replaced owner earlier in the batch).
+  //   Cancelled, Replaced   the order's owner.
+  //   Rejected   a New: m.account; a Replace or Cancel: the owner of the order
+  //              it names if that order rests, else nobody.
+  //   Status     nobody (the answer goes only to the caller).
   void route_executions(const Message& m) {
-    auto& own = own_[m.symbol];
+    const OwnerSpan owners = engine_.owners();
     exec_owners_.clear();
     exec_owners_.resize(sink_.events.size());
+    bool has_taker = false;
+    AccountId taker = 0;
     for (size_t i = 0; i < sink_.events.size(); ++i) {
       const Event& e = sink_.events[i];
+      const Owner* w = owners.at(i);
       auto& [a1, a2, has1, has2] = exec_owners_[i];
       has1 = has2 = false;
-      auto owner = [&](OrderId id, AccountId& a, bool& has) {
-        auto it = own.find(id);
-        if (it != own.end()) {
-          a = it->second.account;
-          has = true;
-        }
-        return it;
-      };
       switch (e.type) {
         case EventType::Accepted:
-          own[e.id1] = Own{m.account, e.qty, 0};
           a1 = m.account;
           has1 = true;
+          taker = m.account;
+          has_taker = true;
           break;
         case EventType::Rejected:
           if (m.kind == MsgKind::New) {
             a1 = m.account;
             has1 = true;
-          } else {
-            owner(m.kind == MsgKind::Replace ? m.orig_order_id : e.id1, a1, has1);
+          } else if (w) {
+            a1 = w->account;
+            has1 = true;
+          } else if (m.kind == MsgKind::Replace && !owners.covers(i)) {
+            // Refused by the risk layer before the book saw it: the order the
+            // Replace names (if it rests) is still where the risk check found it.
+            if (const Order* o = engine_.engine().book(m.symbol).find(m.orig_order_id)) {
+              a1 = o->account;
+              has1 = true;
+            }
           }
           break;
-        case EventType::Trade: {
-          auto it1 = owner(e.id1, a1, has1);
-          if (it1 != own.end() && (it1->second.filled += e.qty) >= it1->second.total) own.erase(it1);
-          auto it2 = owner(e.id2, a2, has2);
-          if (it2 != own.end() && (it2->second.filled += e.qty) >= it2->second.total) own.erase(it2);
+        case EventType::Trade:
+          if (w) {
+            a1 = w->account;
+            has1 = true;
+          }
+          a2 = taker;
+          has2 = has_taker;
           break;
-        }
-        case EventType::Cancelled: {
-          auto it = owner(e.id1, a1, has1);
-          if (it != own.end()) own.erase(it);
-          break;
-        }
-        case EventType::Replaced: {
-          auto it = owner(e.id1, a1, has1);
-          if (it != own.end()) {
-            own[e.id2] = Own{it->second.account, e.qty, it->second.filled};
-            own.erase(it);
+        case EventType::Cancelled:
+        case EventType::Replaced:
+          if (w) {
+            a1 = w->account;
+            has1 = true;
+          }
+          if (e.type == EventType::Replaced && w) {
+            taker = w->account;
+            has_taker = true;
           }
           break;
-        }
-        case EventType::Status:  // no owner: the answer goes only to the caller
+        case EventType::Status:
           break;
       }
     }
@@ -789,7 +770,6 @@ class Service final
   std::unique_ptr<UdpPublisher> udp_;
   MdLog md_log_;
   MdPublisher md_pub_;  // after md_log_: its senders read it
-  std::vector<std::unordered_map<OrderId, Own>> own_;
   std::vector<std::tuple<AccountId, AccountId, bool, bool>> exec_owners_;
   std::mutex exec_subs_mu_;
   std::vector<std::shared_ptr<ExecSubscriber>> exec_subs_;

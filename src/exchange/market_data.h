@@ -1,7 +1,8 @@
 // Market data: level-2 book deltas and trade ticks derived from the event
 // stream, outside the matching core (so the event log and its hashes are
 // untouched). The builder consumes each (Message, events) pair the engine
-// produced, keeps a shadow of live orders and per-level totals, and emits
+// produced, keeps per-level totals (the order an event is about comes from the
+// book's per-event Owner, not from a copy kept here), and emits
 // fixed-size binary updates that a UDP publisher or a gRPC stream fans out.
 // It also serves a snapshot of the current levels for late subscribers.
 #pragma once
@@ -9,9 +10,10 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
-#include <unordered_map>
 #include <vector>
 
+#include "exchange/event_sink.h"
+#include "exchange/order_book.h"
 #include "exchange/state_io.h"
 #include "exchange/types.h"
 
@@ -33,74 +35,56 @@ static_assert(sizeof(MdUpdate) == 32);
 
 class MarketDataBuilder {
  public:
-  explicit MarketDataBuilder(size_t num_symbols) : books_(num_symbols), live_(num_symbols) {}
+  explicit MarketDataBuilder(size_t num_symbols) : books_(num_symbols) {}
 
   // Consume the engine's events for one inbound message; appends updates.
-  void on_events(const Message& m, const Event* ev, size_t n, std::vector<MdUpdate>& out) {
+  // `owners` is the book's owner of each event (EventSink::owners, through
+  // RiskEngine::owners()), indexed like `ev`: it gives the side, price and
+  // remaining of the order an event is about, so the builder keeps no per-order
+  // state of its own, only the per-level totals.
+  void on_events(const Message& m, const Event* ev, size_t n, OwnerSpan owners,
+                 std::vector<MdUpdate>& out) {
     for (size_t i = 0; i < n; ++i) {
       const Event& e = ev[i];
+      const Owner* w = owners.at(i);
       switch (e.type) {
         case EventType::Accepted:
           // Register the taker; whether it rests is known after the trades and
-          // cancels that follow in this batch, so we add it to a level only if
-          // it is still live at the end (see flush below).
-          pending_ = Live{e.symbol, m.side, m.price, e.qty, true, e.qty};
+          // cancels that follow in this batch, so it is added to a level only if
+          // it is still live at the end (see below).
+          pending_ = Pending{e.symbol, m.side, m.price, e.qty, true};
           pending_id_ = e.id1;
           break;
-        case EventType::Trade: {
-          // Maker (resting) side loses e.qty at e.price.
-          auto& lv = live_[e.symbol];
-          auto it = lv.find(e.id1);
-          if (it != lv.end()) {
-            it->second.remaining -= e.qty;
-            change_level(e.symbol, it->second.side, e.price, -e.qty, e.seq, out);
-            if (it->second.remaining <= 0) lv.erase(it);
-          }
+        case EventType::Trade:
+          // The maker (resting) side loses e.qty at e.price.
+          if (w) change_level(e.symbol, w->side, e.price, -e.qty, e.seq, out);
           if (pending_.valid && e.id2 == pending_id_) pending_.remaining -= e.qty;
           out.push_back(MdUpdate{MdType::Trade, e.aux, 0, e.symbol, e.seq, e.price, e.qty});
           break;
-        }
-        case EventType::Cancelled: {
+        case EventType::Cancelled:
           if (pending_.valid && e.id1 == pending_id_) {
             pending_.valid = false;  // IOC / market remainder never rested
             break;
           }
-          auto& lv = live_[e.symbol];
-          auto it = lv.find(e.id1);
-          if (it != lv.end()) {
-            change_level(e.symbol, it->second.side, it->second.price, -it->second.remaining, e.seq,
-                         out);
-            lv.erase(it);
-          }
+          if (w) change_level(e.symbol, w->side, w->price, -e.qty, e.seq, out);
           break;
-        }
-        case EventType::Replaced: {
-          auto& lv = live_[e.symbol];
-          auto it = lv.find(e.id1);
-          if (it == lv.end()) break;
-          Live old = it->second;
-          lv.erase(it);
-          change_level(e.symbol, old.side, old.price, -old.remaining, e.seq, out);
-          // The replaced order re-enters like a new order with the new id: its
-          // remaining is new total minus what the old one had filled, which the
-          // engine knows but we don't track; we only know old.remaining and the
-          // new total. Filled so far = tracked_total - old.remaining.
-          Qty filled = old.total - old.remaining;
-          pending_ = Live{e.symbol, old.side, e.price, e.qty - filled, true, e.qty};
+        case EventType::Replaced:
+          if (!w) break;
+          // The original leaves its level; the replacement re-enters like a new
+          // order with the new id: new total minus what the original had filled.
+          change_level(e.symbol, w->side, w->price, -w->remaining, e.seq, out);
+          pending_ = Pending{e.symbol, w->side, e.price, e.qty - w->filled, true};
           pending_id_ = e.id2;
           break;
-        }
         case EventType::Rejected:
         case EventType::Status:  // a query: the book did not change
           break;
       }
     }
     // Whatever is left of the inbound (or replaced) order rests.
-    if (pending_.valid && pending_.remaining > 0 && pending_.price != 0) {
-      Live l = pending_;
-      live_[l.symbol][pending_id_] = l;
-      change_level(l.symbol, l.side, l.price, l.remaining, n ? ev[n - 1].seq : 0, out);
-    }
+    if (pending_.valid && pending_.remaining > 0 && pending_.price != 0)
+      change_level(pending_.symbol, pending_.side, pending_.price, pending_.remaining,
+                   n ? ev[n - 1].seq : 0, out);
     pending_.valid = false;
   }
 
@@ -118,76 +102,102 @@ class MarketDataBuilder {
                              it->first, it->second});
   }
 
-  // Test helpers.
   Qty level(SymbolId sym, Side side, Price p) const {
     const auto& m = side == Side::Buy ? books_[sym].bids : books_[sym].asks;
     auto it = m.find(p);
     return it == m.end() ? 0 : it->second;
   }
-  size_t live_orders() const {
+  size_t levels() const {
     size_t n = 0;
-    for (const auto& lv : live_) n += lv.size();
+    for (const auto& b : books_) n += b.bids.size() + b.asks.size();
     return n;
+  }
+  bool operator==(const MarketDataBuilder& o) const {
+    if (last_seq_ != o.last_seq_ || books_.size() != o.books_.size()) return false;
+    for (size_t s = 0; s < books_.size(); ++s)
+      if (books_[s].bids != o.books_[s].bids || books_[s].asks != o.books_[s].asks) return false;
+    return true;
   }
 
   // ---- state image (Raft snapshots) ----
-  // The L2 totals are the sums of the live orders' remaining quantities, so
-  // only the live orders and the last sequence number are stored.
-  // Records go symbol by symbol, ids ascending within a symbol, so equal
-  // states give equal bytes.
-  void save(StateWriter& w) const {
-    w.put(last_seq_);
-    w.put<uint64_t>(live_orders());
-    std::vector<OrderId> ids;
-    for (const auto& lv : live_) {
-      ids.clear();
-      for (const auto& kv : lv) ids.push_back(kv.first);
-      std::sort(ids.begin(), ids.end());
-      for (OrderId id : ids) {
-        const Live& l = lv.at(id);
-        w.put(id);
-        w.put(l.symbol);
-        w.put(l.side);
-        w.put(l.price);
-        w.put(l.remaining);
-        w.put(l.total);
-      }
-    }
+  // The levels are the sums of the resting orders' remaining quantities, which
+  // the engine's image already holds, so the image keeps only the last sequence
+  // number; the restorer rebuilds the levels from the restored books with
+  // add_resting(), one call per resting order.
+  void save(StateWriter& w) const { w.put(last_seq_); }
+  bool load(StateReader& r) {
+    if (levels() != 0) return false;
+    last_seq_ = r.get<SeqNo>();
+    return r.ok();
+  }
+  void add_resting(SymbolId sym, Side side, Price p, Qty remaining) {
+    auto& m = side == Side::Buy ? books_[sym].bids : books_[sym].asks;
+    m[p] += remaining;
   }
 
-  bool load(StateReader& r) {
-    if (live_orders() != 0) return false;
+  // The version 2 image (one record per live order) for replicas not yet
+  // upgraded, written from the resting orders the caller passes symbol by
+  // symbol; and its reader, which only returns the records so the restorer can
+  // check them against the books (a v2 image was written from the builder's own
+  // per-order map, which had to agree with the book).
+  struct LiveV2 {
+    OrderId id;
+    SymbolId symbol;
+    Side side;
+    Price price;
+    Qty remaining;
+    Qty total;
+  };
+  template <class RestingBySymbol>  // f(sym) -> std::vector<Order>
+  void save_v2(StateWriter& w, RestingBySymbol f) const {
+    std::vector<std::vector<Order>> by(books_.size());
+    uint64_t n = 0;
+    for (size_t s = 0; s < books_.size(); ++s) {
+      by[s] = f(static_cast<SymbolId>(s));
+      std::sort(by[s].begin(), by[s].end(),
+                [](const Order& a, const Order& b) { return a.id < b.id; });
+      n += by[s].size();
+    }
+    w.put(last_seq_);
+    w.put<uint64_t>(n);
+    for (size_t s = 0; s < books_.size(); ++s)
+      for (const Order& o : by[s]) {
+        w.put(o.id);
+        w.put(static_cast<SymbolId>(s));
+        w.put(o.side);
+        w.put(o.price);
+        w.put(o.remaining);
+        w.put(o.filled + o.remaining);
+      }
+  }
+  bool load_v2(StateReader& r, std::vector<LiveV2>& live) {
+    if (levels() != 0) return false;
     last_seq_ = r.get<SeqNo>();
     for (uint64_t n = r.count(8 + 4 + 1 + 8 + 8 + 8); n > 0; --n) {
-      const OrderId id = r.get<OrderId>();
-      Live l{};
+      LiveV2 l{};
+      l.id = r.get<OrderId>();
       l.symbol = r.get<SymbolId>();
       l.side = r.get<Side>();
       l.price = r.get<Price>();
       l.remaining = r.get<Qty>();
       l.total = r.get<Qty>();
-      l.valid = true;
-      if (!r.ok() || l.symbol >= books_.size()) return false;
-      if (!live_[l.symbol].emplace(id, l).second) return false;  // the same order twice
-      auto& m = l.side == Side::Buy ? books_[l.symbol].bids : books_[l.symbol].asks;
-      m[l.price] += l.remaining;
+      if (!r.ok() || l.symbol >= books_.size() || static_cast<uint8_t>(l.side) > 1) return false;
+      live.push_back(l);
     }
     return r.ok();
   }
 
  private:
-  struct Live {
+  struct Pending {
     SymbolId symbol = 0;
     Side side = Side::Buy;
     Price price = 0;
     Qty remaining = 0;
     bool valid = false;
-    Qty total = 0;  // original total qty (for replace bookkeeping)
   };
   struct L2 {
     std::map<Price, Qty> bids, asks;
   };
-
 
   void change_level(SymbolId sym, Side side, Price p, Qty delta, SeqNo seq,
                     std::vector<MdUpdate>& out) {
@@ -202,10 +212,7 @@ class MarketDataBuilder {
   }
 
   std::vector<L2> books_;
-  // Live orders per symbol, by order id (ids are unique per symbol only; SDK
-  // ids repeat across symbols, so a combined key would collide).
-  std::vector<std::unordered_map<OrderId, Live>> live_;
-  Live pending_;
+  Pending pending_;
   OrderId pending_id_ = 0;
   SeqNo last_seq_ = 0;
 };

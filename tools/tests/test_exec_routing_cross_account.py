@@ -1,9 +1,10 @@
 """Drop-copy routing when one account cancels or replaces another's order.
 
-Pins today's rule (the server's per-order `own_` map) before that map is folded
-into the book's per-event owner data: every event about an order goes to the
-order's owner, whoever sent the message; a Cancel or Replace naming an id that
-is not resting goes to nobody. Skipped unless the gRPC build exists.
+Written against the server's old per-order `own_` map (it passes on 5bafb78)
+and kept for the build that routes from the book's per-event owners instead
+(DESIGN.md 16): every event about an order goes to the order's owner, whoever
+sent the message; a Cancel or Replace naming an id that is not resting goes to
+nobody. Skipped unless the gRPC build exists.
 """
 
 from __future__ import annotations

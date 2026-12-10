@@ -288,9 +288,13 @@ RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latenc
   upd.reserve(256);
   // The server's per-message path: the engine, then (--md) the feed builder over
   // that message's events.
+  // The builder reads each event's owner from the risk layer's span (indexed
+  // from the start of the sink; here relative to this message's first event).
   auto feed = [&](const Message& m, size_t before) {
     upd.clear();
-    mdb.on_events(m, sink.events.data() + before, sink.events.size() - before, upd);
+    OwnerSpan o = eng.owners();
+    if (o.n > 0) o.begin -= before;
+    mdb.on_events(m, sink.events.data() + before, sink.events.size() - before, o, upd);
     r.md_updates += upd.size();
   };
   CoreTime c0 = core_time();
@@ -298,6 +302,7 @@ RunResult run_once(const std::vector<Message>& msgs, size_t symbols, bool latenc
   if (shards > 1) {
     drive(msgs, latency, r, [&](const Message& m) {
       const size_t before = sink.events.size();
+      eng.clear_owners(before);  // a message the shard rejects leaves no owners
       if (!shard_owns(m.symbol, shard, shards, symbols))
         sink.rejected(m.symbol, m.order_id, RejectReason::UnknownSymbol);
       else

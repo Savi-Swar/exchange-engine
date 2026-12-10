@@ -13,12 +13,32 @@ namespace exchange {
 //   Accepted:  the taker; remaining = its qty.
 //   Trade:     the maker; remaining = what is left of it after this fill.
 //   Cancelled: the cancelled order (or the taker's remainder).
-//   Replaced:  the original order; remaining and filled from before the replace.
+//   Replaced:  the original order; remaining, filled and price from before the replace.
+//   Rejected:  for a Replace, the order it names when that order rests; otherwise
+//              none (known = false: an unknown id, a New, a Cancel).
+// The server routes executions and the market-data builder keeps its levels from
+// these, so neither keeps a per-order index of its own.
 struct Owner {
   AccountId account = 0;
   Side side = Side::Buy;
   Qty remaining = 0;
   Qty filled = 0;
+  Price price = 0;
+  bool known = false;  // false: no order (Owner{} default), true: every own() call
+};
+
+// The owners of a contiguous run of events: owners[k] belongs to
+// events[begin + k]. at(i) is null for an event outside the run or with no owner.
+struct OwnerSpan {
+  const Owner* owners = nullptr;
+  size_t begin = 0;
+  size_t n = 0;
+  bool covers(size_t i) const { return i >= begin && i - begin < n; }
+  const Owner* at(size_t i) const {
+    if (!covers(i)) return nullptr;
+    const Owner* w = owners + (i - begin);
+    return w->known ? w : nullptr;
+  }
 };
 
 // Collects events for one apply() call or one whole replay. Stamps the shard

@@ -1,12 +1,13 @@
 #include "exchange/market_data.h"
 
-#include "exchange/engine.h"
-
 #include <gtest/gtest.h>
 
+#include <cstring>
 #include <random>
 
+#include "exchange/engine.h"
 #include "exchange/order_book.h"
+#include "legacy/market_data_v2.h"
 
 using namespace exchange;
 
@@ -43,15 +44,37 @@ Message replace(OrderId orig, OrderId now, Price px, Qty qty) {
 struct MdFixture : ::testing::Test {
   FastBook book{0};
   MarketDataBuilder md{1};
+  legacy::MarketDataBuilderV2 old{1};  // the per-order builder this one replaced
   EventSink sink;
-  std::vector<MdUpdate> upd;
+  std::vector<Owner> owners;
+  std::vector<MdUpdate> upd, old_upd;
 
+  // Applies m to the book with owner tracking on, as the server's risk layer
+  // does, feeds both builders, and requires byte-identical updates.
   std::vector<MdUpdate> apply(const Message& m) {
     sink.clear();
+    owners.clear();
+    sink.owners = &owners;
     book.apply(m, sink);
+    sink.owners = nullptr;
     upd.clear();
-    md.on_events(m, sink.events.data(), sink.events.size(), upd);
+    md.on_events(m, sink.events.data(), sink.events.size(),
+                 OwnerSpan{owners.data(), 0, owners.size()}, upd);
+    old_upd.clear();
+    old.on_events(m, sink.events.data(), sink.events.size(), old_upd);
+    EXPECT_EQ(upd.size(), old_upd.size());
+    EXPECT_TRUE(upd.size() == old_upd.size() &&
+                std::memcmp(upd.data(), old_upd.data(), upd.size() * sizeof(MdUpdate)) == 0)
+        << "feed differs from the per-order builder's";
     return upd;
+  }
+  // Every level the book's resting orders imply, against the builder's.
+  void expect_levels_match_book() {
+    MarketDataBuilder want{1};
+    for (const Order& o : book.resting()) want.add_resting(0, o.side, o.price, o.remaining);
+    EXPECT_EQ(want.levels(), md.levels());
+    for (const Order& o : book.resting())
+      ASSERT_EQ(md.level(0, o.side, o.price), want.level(0, o.side, o.price)) << o.price;
   }
   size_t count(MdType t) const {
     size_t n = 0;
@@ -97,7 +120,7 @@ TEST_F(MdFixture, IocAndMarketNeverRest) {
   EXPECT_EQ(count(MdType::Level), 0u);
   apply(limit(2, Side::Sell, 0, 10, 1));
   EXPECT_EQ(count(MdType::Level), 0u);
-  EXPECT_EQ(md.live_orders(), 0u);
+  EXPECT_EQ(md.levels(), 0u);
 }
 
 TEST_F(MdFixture, CancelRemovesQty) {
@@ -119,7 +142,8 @@ TEST_F(MdFixture, ReplaceMovesQtyAndTracksFilled) {
   EXPECT_EQ(md.level(0, Side::Sell, 102), 6);
   apply(replace(11, 12, 102, 5));  // qty down, same price: 2 remaining
   EXPECT_EQ(md.level(0, Side::Sell, 102), 2);
-  EXPECT_EQ(md.live_orders(), 1u);
+  EXPECT_EQ(md.levels(), 1u);
+  expect_levels_match_book();
 }
 
 TEST_F(MdFixture, SelfTradeCancelRemovesRestingLevelQty) {
@@ -170,7 +194,8 @@ TEST_F(MdFixture, AgreesWithBookOnRandomFlow) {
       live[k] = next++;
     }
     apply(m);
-    ASSERT_EQ(md.live_orders(), book.open_orders()) << "msg " << i;
+    if (::testing::Test::HasFailure()) FAIL() << "msg " << i;
+    if (i % 997 == 0) expect_levels_match_book();
     if (book.has_bid()) {
       ASSERT_EQ(md.level(0, Side::Buy, book.best_bid()), book.best_bid_qty()) << "msg " << i;
     }
@@ -188,12 +213,17 @@ TEST(MarketData, OrdersOnDifferentSymbolsNeverShareLiveState) {
   FastEngine eng(2);
   MarketDataBuilder md(2);
   EventSink sink;
+  std::vector<Owner> owners;
   std::vector<MdUpdate> upd;
   auto apply = [&](Message m, SymbolId sym) {
     m.symbol = sym;
     sink.clear();
+    owners.clear();
+    sink.owners = &owners;
     eng.apply(m, sink);
-    md.on_events(m, sink.events.data(), sink.events.size(), upd);
+    sink.owners = nullptr;
+    md.on_events(m, sink.events.data(), sink.events.size(),
+                 OwnerSpan{owners.data(), 0, owners.size()}, upd);
   };
   const OrderId a1 = (OrderId{1} << 48) | 5;
   apply(limit(a1, Side::Buy, 100, 10, 1), 1);
@@ -203,7 +233,7 @@ TEST(MarketData, OrdersOnDifferentSymbolsNeverShareLiveState) {
   apply(cancel(a1), 1);
   EXPECT_EQ(md.level(1, Side::Buy, 100), 0);
   EXPECT_EQ(md.level(0, Side::Buy, 100), 20);
-  EXPECT_EQ(md.live_orders(), 1u);
+  EXPECT_EQ(md.levels(), 1u);
 }
 
 }  // namespace
