@@ -606,6 +606,17 @@ def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
         commits = [c.info(i).commit_index for i in range(3)]
         c.stop()
         c.committed_raft_logs_agree(commits)
+        # The live logs need not be identical: replicas stop one by one, and the two
+        # left after the leader stops may elect one of them, whose no-op past these
+        # commit indexes is legal (a flake under load, 2026-12-10). The cases below
+        # are built by hand, so start them from the common committed prefix.
+        lo = min(commits)
+        for i in range(3):
+            g = tmp_path / f"r{i}" / "raft.log"
+            base, e = raft_entries(g)
+            assert base == 0 and len(e) >= lo, (i, base, len(e), lo)
+            g.write_bytes(b"".join(raft_record(t, p) for t, p in e[:lo]))
+        commits = [lo] * 3
         assert ": identical\n" in c.explain(commits)
         f = tmp_path / "r1" / "raft.log"
         with f.open("ab") as out:  # an uncommitted no-op of a later term
@@ -941,15 +952,22 @@ def test_a_replica_restarted_alone_still_knows_its_term(tmp_path):
     try:
         c.kill(c.leader())  # a second election, so the term is not the first one
         leader = c.leader()
-        submit(c.stubs[leader], 1)
-        term = c.info(leader).term
-        assert term >= 2, term
+        submit_following_leader(c, 1)  # committed, so the follower has heard this term
         follower = next(i for i in range(3) if c.procs[i] is not None and i != leader)
-        end = time.time() + 5
-        while (x := c.info(follower)) is None or x.term != term:
-            assert time.time() < end, f"the follower never reached term {term}: {x}"
-            time.sleep(0.01)
         c.kill(leader)
+        # Read the term only now, with the follower alone: one of three gets no
+        # pre-vote, so nothing can change it before the kill. Read while the leader
+        # still ran, an election under load could move it in between (a flake,
+        # 2026-12-10).
+        end = time.time() + 5
+        while (x := c.info(follower)) is None:
+            assert time.time() < end, f"replica {follower} stopped answering\n{c.diagnose()}"
+            time.sleep(0.01)
+        term = x.term
+        assert term >= 2, term
+        time.sleep(0.3)  # alone, the term stays put
+        x = c.info(follower)
+        assert x is not None and x.term == term, (x, term)
         c.kill(follower)
         c.start(follower)  # alone: one of three
         end = time.time() + 5
