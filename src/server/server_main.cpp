@@ -72,6 +72,10 @@ struct Args {
   // Fan-out sender threads for SubscribeMarketData (md_publisher.h): each encodes
   // every update once and writes to its share of the streams.
   unsigned md_fanout_threads = 2;
+  // SubmitStream on the gRPC callback API (a reactor per stream, run on gRPC's own
+  // threads) instead of a sync handler thread per stream. Unreplicated shards only:
+  // a replicated Submit blocks until its entry commits, which a callback must not.
+  bool submit_stream_callback = false;
   // Pre-trade risk limits applied to every account (0 = off). Rejects carry
   // RejectReason 8..11 and are in the event log, so `replay` needs the same
   // flags to reproduce a risk-enabled shard's log.
@@ -109,7 +113,7 @@ struct Args {
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] "
                "[--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--md-queue-max N] "
-               "[--md-fanout-threads N] "
+               "[--md-fanout-threads N] [--submit-stream sync|callback] "
                "[--id-history N (1..2^30)]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
@@ -153,7 +157,11 @@ Args parse(int argc, char** argv) {
       a.md_udp = next();
     else if (s == "--md-queue-max")
       a.md_queue_max = static_cast<size_t>(std::strtoull(next().c_str(), nullptr, 10));
-    else if (s == "--md-fanout-threads")
+    else if (s == "--submit-stream") {
+      const std::string v = next();
+      if (v != "sync" && v != "callback") usage();
+      a.submit_stream_callback = v == "callback";
+    } else if (s == "--md-fanout-threads")
       a.md_fanout_threads = static_cast<unsigned>(std::strtoul(next().c_str(), nullptr, 10));
     else if (s == "--replicas") {
       std::string t = next();
@@ -198,6 +206,7 @@ Args parse(int argc, char** argv) {
       a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN)
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
+  if (a.replicated() && a.submit_stream_callback) usage();
   // The fsync flags are the file store's; --store needs a replicated shard.
   if (!a.store.empty() && (!a.replicated() || a.raft_fsync)) usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
@@ -365,6 +374,12 @@ class Service final
         md_pub_(md_log_, a.md_queue_max, a.md_fanout_threads, encode_entry) {
     // A replica may restore a snapshot before its first entry; it opens its logs then.
     if (!a.replicated()) logs_.open_at(0, 0);
+    // Method 1 is SubmitStream (proto/exchange.proto order); this is what the generated
+    // WithCallbackMethod_SubmitStream does, chosen at startup instead of at compile time.
+    if (a.submit_stream_callback)
+      MarkMethodCallback(
+          1, new grpc::internal::CallbackBidiHandler<xv1::OrderRequest, xv1::OrderResponse>(
+                 [this](grpc::CallbackServerContext* c) { return new OrderStream(this, c); }));
     if (!a.md_udp.empty()) {
       auto c = a.md_udp.find(':');
       if (c != std::string::npos)
@@ -585,7 +600,35 @@ class Service final
   }
 
  private:
-  grpc::Status handle(grpc::ServerContext* ctx, const xv1::OrderRequest& req, xv1::OrderResponse* resp) {
+  // SubmitStream with --submit-stream callback: the same Read -> handle -> Write loop
+  // as the sync handler, one message in flight, driven by gRPC's callbacks.
+  class OrderStream final : public grpc::ServerBidiReactor<xv1::OrderRequest, xv1::OrderResponse> {
+   public:
+    OrderStream(Service* svc, grpc::CallbackServerContext* ctx) : svc_(svc), ctx_(ctx) {
+      StartRead(&req_);
+    }
+    void OnReadDone(bool ok) override {
+      if (!ok) return Finish(grpc::Status::OK);  // the client finished writing
+      resp_.Clear();
+      grpc::Status st = svc_->handle(ctx_, req_, &resp_);
+      if (!st.ok()) return Finish(st);
+      StartWrite(&resp_);
+    }
+    void OnWriteDone(bool ok) override {
+      if (!ok) return Finish(grpc::Status::OK);  // the stream is gone, as the sync loop's break
+      StartRead(&req_);
+    }
+    void OnDone() override { delete this; }
+
+   private:
+    Service* svc_;
+    grpc::CallbackServerContext* ctx_;
+    xv1::OrderRequest req_;
+    xv1::OrderResponse resp_;
+  };
+
+  grpc::Status handle(grpc::ServerContextBase* ctx, const xv1::OrderRequest& req,
+                      xv1::OrderResponse* resp) {
     resp->set_client_tag(req.client_tag());
     if (args_.echo) return grpc::Status::OK;  // transport-cost reference: no lock, no engine, no log
     Message m = to_message(req);

@@ -256,7 +256,11 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   streams, one write in flight per stream; the first subscription goes to
   sender 0. StartWrite/Finish run with the stream's lock released, and a stream
   is deleted only by its sender's thread after OnDone. A new method on that service
-  stays sync unless it needs the same treatment.
+  stays sync unless it needs the same treatment. `SubmitStream` is sync by default;
+  `--submit-stream callback` registers it as a callback method at startup
+  (`MarkMethodCallback(1, ...)`: method 1 is its position in `proto/exchange.proto`,
+  so reordering that service's methods breaks it; `test_submit_stream.py` catches
+  that), refused with `--replicas` because a replicated Submit blocks until commit.
   `EXCHANGE_TEST_MD_STALL_FILE` names a file whose presence holds every sender
   (no reads, no writes, no heartbeats; test only; `tools/tests/test_md_stream.py`).
   `EXCHANGE_MD_TRACE_FILE` makes the server write per-entry fan-out timings at

@@ -22,6 +22,7 @@ import json
 import os
 import random
 import re
+import shlex
 import socket
 import subprocess
 import sys
@@ -149,6 +150,7 @@ def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path, arm: str = "cha
     ]
     if server == "echo":
         scmd.append("--echo")
+    scmd += shlex.split(a.base_args if arm == "base" else a.change_args)
     srv = subprocess.Popen(scmd, stderr=subprocess.DEVNULL)
     try:
         wait_port(PORT)
@@ -297,14 +299,24 @@ def main() -> int:
         help="A/B: also run this exchange_server as arm 'base', in pairs with the build's "
         "('change'); the first arm of each pair is balanced and seeded, loadgen is the build's",
     )
+    ap.add_argument(
+        "--base-args",
+        default="",
+        help="A/B: extra exchange_server flags for arm 'base' (with no --base-server, "
+        "arm 'base' runs the build's server with these flags)",
+    )
+    ap.add_argument("--change-args", default="", help="extra exchange_server flags for 'change'")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     a.build, a.input = a.build.resolve(), a.input.resolve()
     by = {cell_name(c): c for c in CELLS}
     names = [x for x in a.cells.split(",") if x] or list(by)
     rng = random.Random(a.seed)
-    if a.base_server:
-        a.base_server = a.base_server.resolve()
+    ab = bool(a.base_server or a.base_args or a.change_args)
+    a.base_server = (
+        a.base_server.resolve() if a.base_server else a.build / "src/server/exchange_server"
+    )
+    if ab:
         # One pair per (cell, repeat); half the pairs of each cell run base first.
         pairs = []
         for n in names:
@@ -346,7 +358,9 @@ def main() -> int:
         "_source": "scripts/e2e_profile.py",
         "seed": a.seed,
         "order": order,
-        "ab": bool(a.base_server),
+        "ab": ab,
+        "base_args": a.base_args,
+        "change_args": a.change_args,
         "repeat": a.repeat,
         "symbols": a.symbols,
         "window_start_s": a.window_start,
