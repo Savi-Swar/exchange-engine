@@ -113,7 +113,22 @@ The user-space part also grew beside the callback client, from 2.4 to 3.0 to 4.0
 
 1,000 streams share 10 connections, so an update needs at least 10 sendmsg calls, 0.01 per write. It now makes 200 to 800.
 
-The change to try is one that lets the transport send several streams' frames in one sendmsg per connection per pass. gRPC's write buffer hint on every write of a pass but the last per connection is the first candidate. Its prediction comes next, measured by the rule above: 5 repeats a configuration, core-pinned, CPU per write, and the 20% and 23-of-25 thresholds.
+**gRPC 1.51 does not offer that batching** through its public API. This was checked after the run, in the chttp2 source at `v1.51.1`, the version on the runners: `chttp2_transport.cc` `perform_stream_op_locked` and `grpc_chttp2_initiate_write`.
+
+- **Write buffer hint.** A send_message with `GRPC_WRITE_BUFFER_HINT` neither marks its stream writable nor initiates a write unless the stream's buffer passes `write_buffer_size`. Another stream's write on the same connection therefore does not flush it: it waits for the same stream's next unbuffered write, up to one update later. Its completion can also fire before its bytes are sent (`notify_offset` is lowered by `write_buffer_size`). A per-connection buffer hint would delay updates, so it is ruled out.
+- **Cross-stream batching.** The transport gathers every writable stream into one write only for operations that run in the same pass of the connection's combiner (`write_action_begin_locked` runs on the combiner's finally queue). Each `grpc_call_start_batch` has its own ExecCtx and flushes it on return, so StartWrites issued one by one from one thread each find the transport idle and send alone. The cq client's lower count (0.2 per write) is what happens when the transport is busy.
+
+So sendmsg per write is not something the sender loop can change without leaving gRPC streams for this fan-out.
+
+What the sender loop does control is the user-space work per write, 2.4 to 3.0 µs beside the cq client.
+
+- For every stream, every pass, `Stream::pump` takes the stream's mutex and then `ring_mu_`, which both senders and the reader share.
+- It then builds a new ByteBuffer.
+- `Stream::pump` itself is the largest single symbol (4 to 6%).
+- `pthread_mutex_lock`, absl's Mutex and `GraphCycles::GetId` together are 3 to 5%. `GraphCycles::GetId` is absl's deadlock detection, which is on in this build.
+- futex runs at 0.1 to 0.2 per write.
+
+That is the next change's target, and the expected gain is modest. Its prediction is measured by the rule above: 5 repeats a configuration, core-pinned, CPU per write, and the 20% and 23-of-25 thresholds.
 
 **Limits.**
 
