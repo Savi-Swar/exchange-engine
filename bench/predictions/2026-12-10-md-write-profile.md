@@ -79,4 +79,44 @@ both:
 
 ## Outcome
 
-(filled in after the run)
+The run was offload `48556839080` at `e8ec7d6`.
+
+- **Timing.** The expectations were committed at 13:28:21Z and pushed to `claude/md-write-profile-precheck` at 13:29:25Z. The run was created at 13:29:28Z.
+- **Runner.** It ran on an AMD EPYC 9V74 with 4 vCPU, not the Xeon of the earlier traces. Its hyperthread siblings are cpus 0-1 and 2-3, so the server ran on cpus 0-1 and md_fanout on 2-3.
+- **Comparisons.** Per-write CPU here is not comparable with the Xeon runs. Only the two clients within this run are compared.
+- **Completeness.** perf worked. All 6 runs were complete, at about 98,000 writes/s, close to the 100,000 expected (1,000 streams × 100/s).
+- **Result file:** `bench/results/mdprofile-gha-48556839080-20261210.json`.
+
+Record window: sender-thread CPU per write from /proc, and perf's self-time shares. Syscall window: perf trace -s.
+
+| | CPU per write (µs) | kernel share | kernel µs/write | user µs/write | sendmsg/write | futex/write |
+|---|---|---|---|---|---|---|
+| cq100c | 4.10, 3.75, 4.68 | 37% | 1.4 to 1.7 | 2.4 to 3.0 | 0.20, 0.23, 0.23 | 0.12, 0.10, 0.12 |
+| cb100c | 8.23, 15.56, 13.96 | 52 to 61% | 4.3 to 9.5 | 4.0 to 6.1 | 0.57, 0.82, 0.74 | 0.22, 0.22, 0.23 |
+
+1. **Held.**
+   - The kernel was 52 to 61% of the sender threads' self time beside the callback client, against 37% beside the cq client.
+   - The kernel symbols are the send path: `tcp_sendmsg_locked`, `__tcp_transmit_skb`, `__dev_queue_xmit`, netfilter (`nf_hook_slow`, `nft_do_chain`, conntrack).
+   - Over loopback they also include the receive path (`tcp_v4_rcv`, `net_rx_action`, `tcp_rcv_established`), which the kernel runs in the sending thread's syscall. Part of the kernel cost is the receiver's, billed to the server because client and server share a host.
+2. **Missed as stated, held in direction.**
+   - Beside the callback client, sendmsg calls per write were 0.57, 0.82 and 0.74: at least 0.8 in only one repeat.
+   - Beside the cq client they were 0.20 to 0.23, 3 to 4 times fewer.
+   - Each sendmsg costs about the same with either client, 6 to 12 µs of kernel time. So the callback client's extra kernel CPU is the extra sendmsg calls.
+   - These counts were taken under perf trace, which slowed the senders (the callback runs wrote about 44,000 to 53,000 writes/s in that window, not about 90,000). A slower sender coalesces more, so the callback counts are probably low.
+3. **Missed.**
+   - futex was 0.10 to 0.12 per write beside the cq client and 0.22 to 0.23 beside the callback client.
+   - Locks and wakeups are not the main cost, but at 0.2 per write they are not negligible.
+
+The user-space part also grew beside the callback client, from 2.4 to 3.0 to 4.0 to 6.1 µs per write. Its leading symbols with both clients are our `Stream::pump`, gRPC's `ServerCallbackWriterImpl::Write`, byte-buffer create and destroy, `grpc_chttp2_stream_ref`, `pthread_mutex_lock` and `malloc`. The receive-side and flush-side gRPC work (`grpc_chttp2_begin_write`, the combiner) shows up more beside the callback client.
+
+**What the change targets.** Most of the difference between the clients is writes reaching the socket one at a time: 0.2 to 0.8 sendmsg per StartWrite.
+
+1,000 streams share 10 connections, so an update needs at least 10 sendmsg calls, 0.01 per write. It now makes 200 to 800.
+
+The change to try is one that lets the transport send several streams' frames in one sendmsg per connection per pass. gRPC's write buffer hint on every write of a pass but the last per connection is the first candidate. Its prediction comes next, measured by the rule above: 5 repeats a configuration, core-pinned, CPU per write, and the 20% and 23-of-25 thresholds.
+
+**Limits.**
+
+- One runner type (AMD EPYC 9V74), with perf sampling at 2,999 Hz on the threads it measures.
+- Loopback bills receive-side TCP to the sender.
+- The syscall window ran slower than the record window.
