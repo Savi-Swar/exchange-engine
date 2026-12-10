@@ -126,8 +126,12 @@ Medians over 3 repeats; RTT is from the intended send time:
 Echo at stream 50,000: achieved 99.2%, RTT p99 9,437 µs (runs 8.9 to 10.5 ms).
 
 Achieved is 99.2% in every unsaturated cell, as loadgen counts it: messages
-over the run's whole wall time. The constant 0.8% is presumably the time after
-the last send; that was not checked.
+over the run's whole wall time. In every unsaturated run, wall time is 0.78%
+longer than messages ÷ offered (1.0078 to 1.0079 at every rate, in runs of 8 to
+60 s). So the gap scales with the run; it is not a fixed tail after the last
+send. Its cause was not checked. One possibility, unchecked: the generated
+flow's timestamps span 0.78% more than messages ÷ rate, which would put achieved
+at about 100% of the schedule. It changes no verdict here.
 
 1. **Missed.** Stream at 50,000 achieved 99.2%, but its p99 was 9.96 ms. That is
    outside the predicted 0.5 to 4 ms, and the target is missed by about 10x.
@@ -145,15 +149,17 @@ the last send; that was not checked.
      rungs count neither way. Its RTT p99 there (655 µs) is per request actually
      sent; the response time from the schedule is 4 to 19 s.
 5. **Held.** Echo p99 9.44 ms against the engine's 9.96 ms at the same cell,
-   within 6%. At 50,000 the tail is in the gRPC stream path and the client, which
-   the echo server shares. It is not in matching, risk or the log append.
+   within 6%. At 50,000 the tail is in what the echo run shares with the engine
+   run: gRPC's stream path, the client, and 4 vCPUs shared between client and
+   server, so scheduling contention is part of it. It is not in matching, risk
+   or the log append. That is by elimination, not measured.
 6. **Held.** 0 errors in every cell, and the shard log reproduced in every engine
    run (24 of 24).
 
 **Not predicted.**
 
 - Even at 10,000, the stream sender fell 5 to 8 ms behind its schedule at some
-  point, and RTT p99.9 was about 2 ms. The knee is between 25,000 and 50,000.
+  point. The median RTT p99.9 was 2.0 ms (runs 1.4, 2.0 and 33.6 ms). The knee is between 25,000 and 50,000.
 - p50 rose tenfold from 25,000 to 50,000 (221 µs to 2.4 ms). That is queueing,
   not a tail.
 

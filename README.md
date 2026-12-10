@@ -197,8 +197,9 @@ machine over loopback.
 - **At 50,000 it misses by about 10x:** RTT p99 9.96 ms, with 99.2% of the
   offered rate achieved.
 - **The tail is not matching:** the echo server, which skips matching, risk and
-  the log, had a p99 of 9.44 ms at the same rate. The tail is in the gRPC stream
-  path and the client.
+  the log, had a p99 of 9.44 ms at the same rate. By elimination, the tail is in
+  what the echo run shares: gRPC's stream path, the client, and the CPUs that
+  client and server share.
 - **The client fell up to 14.6 ms behind its own schedule** in that cell. This
   run does not say whether its thread or the server held it back.
 - **The unary client** reaches only 42.1% of the offered rate at 50,000 orders/s
