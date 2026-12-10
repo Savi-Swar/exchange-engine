@@ -281,6 +281,9 @@ runners:
 - **Every pair** at 50,000, on all 8 runners of both A/Bs (4 CPU models), was
   cheaper on the callback path. There were 0 errors in 120 runs. Replicated
   shards stay on the sync path and were not measured on the callback path.
+  Measured with 8 order streams and no market-data subscriber only: on the
+  callback path, order handling shares gRPC's callback threads with the
+  market-data streams.
 - Predictions (6 of 6 held; on the 7763, 3 of 4) and outcomes:
   `bench/predictions/2026-12-10-callback-submit-stream.md`,
   `bench/predictions/2026-12-10-callback-7763.md`. Results:
