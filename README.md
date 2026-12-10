@@ -225,6 +225,24 @@ in the server and the load generator. It found two causes.
   `bench/predictions/2026-12-10-e2e-profile-wait.md`. Result:
   `bench/results/e2eprof-gha-48615520425-20261210.json`.
 
+**The market-data reader idles with no subscriber.** With nothing subscribed,
+the market-data reader thread (`md-send-0`) still woke for every order, read it
+from the log and encoded it. It now waits until a subscription registers. A
+paired A/B on a third runner type (`AMD EPYC 9V74 80-Core Processor`, 4 vCPU)
+pinned the server to one core and the sleeping client to the other two vCPUs.
+It ran 6 pairs per rate, half of them base first.
+- **Server CPU per order** fell from 37.3 to 35.1 µs at 50,000 orders/s and from
+  65.4 to 57.0 µs at 25,000. The predicted fall of 3 µs at 50,000 was missed in
+  both run orders.
+- **RTT p99 at 50,000** fell from 1,180 µs to 918 µs, lower in all 6 pairs.
+- **That is under the 1 ms target** on this runner, pinned, with the sleeping
+  client. Response time, from the intended send, had a median p99 of 1.03 ms.
+  None of this was predicted, so a confirmatory run comes before the target is
+  called met.
+- Prediction (4 of 6 held, 1 in part) and outcome:
+  `bench/predictions/2026-12-10-md-idle-reader.md`. Result:
+  `bench/results/mdidle-ab-gha-48624853220-20261210.json`.
+
 ### Handoff: ring vs mutex (in process, no gRPC)
 
 The server hands each order to the engine under one mutex: a gRPC handler

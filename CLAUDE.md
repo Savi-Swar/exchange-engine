@@ -249,7 +249,10 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   `SubscribeMarketData` is a raw callback method (`src/server/md_publisher.h`):
   `--md-fanout-threads` senders (default 2); sender 0 alone reads MdLog and
   encodes each entry once into the shared `MdFanoutRing`, then wakes the others
-  (only if they have streams); every sender writes the shared slices to its own
+  (only if they have streams); with no stream on any sender it does not read MdLog
+  at all (waits on `idle_cv_` until a subscription registers, then reads the
+  backlog or restarts the ring at the oldest entry on Overrun), so no subscriber
+  means no sender wake per order; every sender writes the shared slices to its own
   streams, one write in flight per stream; the first subscription goes to
   sender 0. StartWrite/Finish run with the stream's lock released, and a stream
   is deleted only by its sender's thread after OnDone. A new method on that service

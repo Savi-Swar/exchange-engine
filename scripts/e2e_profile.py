@@ -41,6 +41,7 @@ CELLS = [
     ("sleep", "engine", 25000, False),
     ("spin", "engine", 50000, True),
     ("sleep", "engine", 50000, True),
+    ("sleep", "engine", 25000, True),
 ]
 
 
@@ -123,8 +124,9 @@ def wait_port(port: int) -> None:
     raise SystemExit("server did not listen")
 
 
-def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path) -> dict:
+def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path, arm: str = "change") -> dict:
     wait, server, rate, pinned = c
+    server_bin = a.base_server if arm == "base" else a.build / "src/server/exchange_server"
     d = Path(tempfile.mkdtemp(dir=work))
     (d / "log").mkdir()
     pre_s, pre_l = [], []
@@ -133,7 +135,7 @@ def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path) -> dict:
         pre_s, pre_l = ["taskset", "-c", s_cpus], ["taskset", "-c", l_cpus]
     scmd = [
         *pre_s,
-        str(a.build / "src/server/exchange_server"),
+        str(server_bin),
         "--port",
         str(PORT),
         "--shard",
@@ -212,6 +214,7 @@ def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path) -> dict:
     ncpu = os.cpu_count() or 1
     row = {
         "cell": cell_name(c),
+        "arm": arm,
         "wait": wait,
         "server": server,
         "rate": rate,
@@ -264,11 +267,13 @@ def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path) -> dict:
     t = row["loadgen"]
     lt, st = row["loadgen_threads"]["total"], row["server_threads"]["total"]
     print(
-        f"{row['cell']}{' (perf)' if perf else ''}: achieved {t['achieved_rate']:,.0f} rtt p99 "
+        f"{arm} {row['cell']}{' (perf)' if perf else ''}: "
+        f"achieved {t['achieved_rate']:,.0f} rtt p99 "
         f"{t['rtt']['p99_ns'] / 1e3:.0f} us resp p99 {t['response_time']['p99_ns'] / 1e3:.0f} us; "
         f"busy {row['machine_busy_cores']} cores; loadgen cpu "
         f"{lt['cpu']:.2f} runq {lt['runq_wait']:.2f}; "
-        f"server cpu {st['cpu']:.2f} runq {st['runq_wait']:.2f}",
+        f"server cpu {st['cpu']:.2f} runq {st['runq_wait']:.2f} "
+        f"({st['cpu'] / t['achieved_rate'] * 1e6:.1f} us/order)",
         flush=True,
     )
     return row
@@ -285,16 +290,47 @@ def main() -> int:
     ap.add_argument("--window", type=float, default=6.0)
     ap.add_argument("--perf", default="spin-engine-50000,sleep-engine-50000")
     ap.add_argument("--seed", type=int, default=20261211)
+    ap.add_argument("--cells", default="", help="comma-separated cell names (default: all)")
+    ap.add_argument(
+        "--base-server",
+        type=Path,
+        help="A/B: also run this exchange_server as arm 'base', in pairs with the build's "
+        "('change'); the first arm of each pair is balanced and seeded, loadgen is the build's",
+    )
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     a.build, a.input = a.build.resolve(), a.input.resolve()
-    order = [cell_name(c) for c in CELLS for _ in range(a.repeat)]
-    random.Random(a.seed).shuffle(order)
     by = {cell_name(c): c for c in CELLS}
+    names = [x for x in a.cells.split(",") if x] or list(by)
+    rng = random.Random(a.seed)
+    if a.base_server:
+        a.base_server = a.base_server.resolve()
+        # One pair per (cell, repeat); half the pairs of each cell run base first.
+        pairs = []
+        for n in names:
+            firsts = ["base", "change"] * ((a.repeat + 1) // 2)
+            firsts = firsts[: a.repeat]
+            rng.shuffle(firsts)
+            pairs += [(n, f) for f in firsts]
+        rng.shuffle(pairs)
+        order = [(n, f, i) for i, (n, f) in enumerate(pairs)]
+        runs = [
+            (n, arm, i, f)
+            for n, f, i in order
+            for arm in ((f, "change") if f == "base" else (f, "base"))
+        ]
+    else:
+        seq = [n for n in names for _ in range(a.repeat)]
+        rng.shuffle(seq)
+        order = seq
+        runs = [(n, "change", None, None) for n in seq]
     rows = []
     with tempfile.TemporaryDirectory() as w:
-        for n in order:
-            rows.append(run(a, by[n], False, Path(w)))
+        for n, arm, pair, first in runs:
+            row = run(a, by[n], False, Path(w), arm)
+            if pair is not None:
+                row["pair"], row["first"] = pair, first
+            rows.append(row)
             a.out.write_text(json.dumps({"partial": True, "rows": rows}, indent=1))
         for n in [x for x in a.perf.split(",") if x]:
             rows.append(run(a, by[n], True, Path(w)))
@@ -310,6 +346,7 @@ def main() -> int:
         "_source": "scripts/e2e_profile.py",
         "seed": a.seed,
         "order": order,
+        "ab": bool(a.base_server),
         "repeat": a.repeat,
         "symbols": a.symbols,
         "window_start_s": a.window_start,
