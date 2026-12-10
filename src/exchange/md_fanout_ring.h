@@ -67,11 +67,36 @@ class MdFanoutRing {
     return Take::Ok;
   }
 
+  // Makes this ring what `src` is now: same epoch, window and entries, so take()
+  // answers every reader as src would (Bytes are copied, so refcounted slices are
+  // shared). Copies only the entries it lacks when it is a prefix of src, all of
+  // them otherwise. Both rings must have the same capacity, and like every ring
+  // here hold MdLog entries by position (entry i of an epoch is one entry). A fan-out sender keeps
+  // such a copy and syncs it once per pass under the lock that guards `src`, then
+  // serves its streams' take() from the copy without that lock.
+  void sync_from(const MdFanoutRing& src) {
+    if (src.epoch_ != epoch_ || src.base_ > head_ || src.head_ < head_ || src.base_ < base_)
+      restart(src.base_, src.epoch_);
+    copy_tail(src);
+    if (base_ != src.base_) {  // src restarted inside our window: start over from it
+      restart(src.base_, src.epoch_);
+      copy_tail(src);
+    }
+  }
+
+  size_t capacity() const { return cap_; }
   uint64_t base() const { return base_; }
   uint64_t head() const { return head_; }
   uint64_t epoch() const { return epoch_; }
 
  private:
+  void copy_tail(const MdFanoutRing& src) {
+    for (uint64_t i = head_; i < src.head_; ++i) {
+      const auto& it = src.items_[static_cast<size_t>(i - src.base_)];
+      push(it.symbol, it.bytes);
+    }
+  }
+
   struct Item {
     SymbolId symbol;
     Bytes bytes;

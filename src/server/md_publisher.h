@@ -143,14 +143,19 @@ class MdPublisher {
 
     // Starts this stream's next write if it has none in flight: the encodings of
     // every wanted entry it has not had, the dropped flag if it fell out of the
-    // window, or a heartbeat after 200 ms of nothing.
-    bool pump(Clock::time_point now) {
+    // window, or a heartbeat after 200 ms of nothing. The sender's pass reads its
+    // own copy of the ring (`local`, synced at the start of the pass, no shared
+    // lock); OnWriteDone, on a gRPC thread, reads the shared ring under ring_mu_.
+    // Either may be the newer: a stream already past `local`'s head just waits.
+    bool pump(Clock::time_point now, const MdFanoutRing<grpc::Slice>* local = nullptr) {
       {
         std::lock_guard<std::mutex> g(mu_);
         if (in_flight_ || finished_ || cancelled_) return false;
         parts_.clear();
         MdFanoutRing<grpc::Slice>::Take t;
-        {
+        if (local) {
+          t = local->take(next_, epoch_, wants_, parts_);
+        } else {
           std::lock_guard<std::mutex> r(sender_->pub->ring_mu_);
           t = sender_->pub->ring_.take(next_, epoch_, wants_, parts_);
         }
@@ -214,7 +219,8 @@ class MdPublisher {
   };
 
   struct Sender {
-    Sender(MdPublisher* p, bool is_reader) : pub(p), reader(is_reader) {}
+    Sender(MdPublisher* p, bool is_reader)
+        : pub(p), reader(is_reader), local(p->ring_.capacity()) {}
 
     void add(Stream* s) {
       std::lock_guard<std::mutex> g(reg_mu);
@@ -309,8 +315,12 @@ class MdPublisher {
         const auto now = Clock::now();
         size_t started = 0;
         {
+          std::lock_guard<std::mutex> g(pub->ring_mu_);
+          local.sync_from(pub->ring_);
+        }
+        {
           std::lock_guard<std::mutex> g(reg_mu);
-          for (Stream* s : streams) started += s->pump(now);
+          for (Stream* s : streams) started += s->pump(now, &local);
         }
         if (!fresh.empty()) {
           const int64_t t1 = ns(Clock::now());
@@ -361,7 +371,10 @@ class MdPublisher {
     Clock::time_point t_wake{};
 
     MdPublisher* const pub;
-    const bool reader;             // sender 0: reads MdLog and fills the ring
+    const bool reader;  // sender 0: reads MdLog and fills the ring
+    // This sender's copy of the ring, synced once per pass under ring_mu_; only
+    // this sender's thread touches it, so its streams' pass-time takes need no lock.
+    MdFanoutRing<grpc::Slice> local;
     std::atomic<size_t> count{0};  // streams registered (for the reader's wake decision)
     std::mutex reg_mu;
     std::vector<Stream*> streams;

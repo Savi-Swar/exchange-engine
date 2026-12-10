@@ -127,3 +127,86 @@ TEST(MdFanoutRing, ASenderResumingAtTheLogsOldestCursorKeepsEveryRetainedEntry) 
   EXPECT_EQ(log.oldest_cursor().epoch, 1u);
   EXPECT_EQ(log.oldest_cursor().next, log.head());
 }
+
+namespace {
+
+// Entry i of an epoch is always the same MdLog entry, so its value here is a
+// function of (epoch, position) and its symbol alternates with the position.
+void push_next(MdFanoutRing<int>& r) {
+  const uint64_t i = r.head();
+  r.push(static_cast<uint32_t>(i % 2), static_cast<int>(r.epoch() * 1000 + i));
+}
+
+// Every reader position around the window, every epoch near it: the copy must
+// answer each take() as the source does, with the same encodings.
+void expect_same_answers(const MdFanoutRing<int>& src, const MdFanoutRing<int>& copy) {
+  EXPECT_EQ(copy.base(), src.base());
+  EXPECT_EQ(copy.head(), src.head());
+  EXPECT_EQ(copy.epoch(), src.epoch());
+  for (uint64_t e = src.epoch() ? src.epoch() - 1 : 0; e <= src.epoch() + 1; ++e)
+    for (uint64_t n = src.base() ? src.base() - 1 : 0; n <= src.head() + 1; ++n)
+      for (const std::vector<bool>& wants : {std::vector<bool>{}, std::vector<bool>{true, false}}) {
+        uint64_t a = n, b = n;
+        std::vector<int> oa, ob;
+        EXPECT_EQ(copy.take(a, e, wants, oa), src.take(b, e, wants, ob)) << n << " " << e;
+        EXPECT_EQ(a, b);
+        EXPECT_EQ(oa, ob);
+      }
+}
+
+}  // namespace
+
+TEST(MdFanoutRing, ACopySyncedOncePerPassAnswersEveryReaderAsTheSourceDoes) {
+  MdFanoutRing<int> src(4), copy(4);
+  src.restart(10, 0);
+  copy.sync_from(src);  // empty source
+  expect_same_answers(src, copy);
+  for (int pass = 0; pass < 7; ++pass) {  // 0, 1 or 2 new entries a pass; wraps the window
+    for (int k = 0; k < pass % 3; ++k) push_next(src);
+    copy.sync_from(src);
+    expect_same_answers(src, copy);
+  }
+}
+
+TEST(MdFanoutRing, ACopyFollowsTheSourceAcrossRestarts) {
+  MdFanoutRing<int> src(4), copy(4);
+  src.restart(0, 0);
+  for (int i = 0; i < 3; ++i) push_next(src);
+  copy.sync_from(src);
+  // A new epoch (the log was reset).
+  src.restart(50, 1);
+  push_next(src);
+  copy.sync_from(src);
+  expect_same_answers(src, copy);
+  // Same epoch, resumed past everything the copy holds (the sender fell behind).
+  src.restart(60, 1);
+  push_next(src);
+  push_next(src);
+  copy.sync_from(src);
+  expect_same_answers(src, copy);
+  // Same epoch, resumed inside the copy's window (MdLog's oldest entry moved past
+  // the copy's base), then more pushed before the next sync: the copy must not
+  // keep entries the source no longer holds.
+  src.restart(61, 1);
+  push_next(src);
+  push_next(src);
+  copy.sync_from(src);
+  expect_same_answers(src, copy);
+  // Several passes skipped: more than a window of new entries at once.
+  for (int i = 0; i < 9; ++i) push_next(src);
+  copy.sync_from(src);
+  expect_same_answers(src, copy);
+}
+
+TEST(MdFanoutRing, ACopyTakesANewEpochThatStartsWhereItsWindowIs) {
+  // MdLog::reset() starts the new epoch at the current head: a copy holding
+  // nothing at that position must still move to the new epoch, or readers of the
+  // old epoch would get the new epoch's entries.
+  MdFanoutRing<int> src(4), copy(4);
+  src.restart(7, 0);
+  copy.sync_from(src);
+  src.restart(7, 1);
+  push_next(src);
+  copy.sync_from(src);
+  expect_same_answers(src, copy);
+}

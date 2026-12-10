@@ -252,3 +252,48 @@ def test_streams_on_every_sender_get_every_update_once_in_order(venue):
     finally:
         for s in streams:
             s.close()
+
+
+def test_streams_cancelled_mid_run_leave_every_survivor_complete_and_prompt(venue):
+    # Every sender's pass serves its streams from its own copy of the ring, synced
+    # once per pass; OnWriteDone serves from the shared ring. Cancelling half the
+    # streams while updates flow must not hold back any survivor: each gets every
+    # update once, in order, and none waits more than a bound after its Submit.
+    stub, _ = venue
+    streams = [Stream(stub, [0]) for _ in range(20)]
+    try:
+        for s in streams:
+            s.wait(lambda b: len(b) >= 1)
+        want, sent_at = [], []
+        for i in range(3):
+            want.append(rest(stub, 0, 980_000 + i, 300 + i, 1))
+            sent_at.append(time.monotonic())
+        dead, alive = streams[::2], streams[1::2]
+        for i in range(3, 12):
+            if i == 5:
+                for s in dead:
+                    s.close()
+            want.append(rest(stub, 0, 980_000 + i, 300 + i, 1))
+            sent_at.append(time.monotonic())
+        delays = []
+        for s in alive:
+            got = s.wait(lambda b: sum(len(live(u)) for _, _, u in b) >= len(want))
+            seen, first_seen = [], {}
+            for t, _, u in got:
+                for x in live(u):
+                    seen.append(x)
+                    first_seen.setdefault(x, t)
+            assert seen[-len(want) :] == want, seen
+            for x, t0 in zip(want, sent_at, strict=True):
+                delays.append(first_seen[x] - t0)
+        # About 2 ms median, 4 ms max on the Mac. An update a pass missed waits for
+        # the next heartbeat's OnWriteDone, about 200 ms: the median catches that,
+        # the max catches one that never comes.
+        median, worst = sorted(delays)[len(delays) // 2], max(delays)
+        assert median < 0.05, f"median delay {median:.3f} s: passes are missing updates"
+        assert worst < 1.0, f"a survivor waited {worst:.3f} s for an update"
+        for s in dead:
+            assert s.ended.wait(5), "a cancelled stream never ended"
+    finally:
+        for s in streams:
+            s.close()
