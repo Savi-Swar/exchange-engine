@@ -1,0 +1,80 @@
+{
+ "_source": "scripts/pause_rejoin.py",
+ "cpu_model": "Apple M4",
+ "nproc": 10,
+ "pause_s": 120.0,
+ "rate": 20.0,
+ "deadline_s": 60.0,
+ "runs": [
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 2,
+   "follower": 0,
+   "old_channel_s": 0.0,
+   "new_channel_s": null,
+   "caught_up_s": null,
+   "target_commit": 2458,
+   "follower_last": [
+    "follower",
+    1,
+    58,
+    0
+   ],
+   "orders_sent": 3657,
+   "follower_alive": true,
+   "diagnose": "r0: exit None; stderr tail ['=== Source Location Trace: === ', 'src/core/lib/event_engine/tcp_socket_utils.cc:412', '', 'I0000 00:00:1796898496.940723 53963811 chttp2_transport.cc:1403] ipv4:127.0.0.1:26757: Got goaway [11] err=UNAVAILABLE:GOAWAY received; Error code: 11; Debug Text: ping_timeout {http2_error:11}']\nr0: new channel: UNAVAILABLE\nr1: exit None; stderr tail ['exchange_server shard 0/1, 2 symbols, fast book, listening on 0.0.0.0:18196, replica 1 of 3']\nr1: new channel: follower commit 3658\nr2: exit None; stderr tail ['exchange_server shard 0/1, 2 symbols, fast book, listening on 0.0.0.0:26757, replica 2 of 3']\nr2: new channel: leader commit 3658",
+   "leader_after": 3658,
+   "repeat": 0
+  },
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 0,
+   "follower": 1,
+   "old_channel_s": 0.0,
+   "new_channel_s": null,
+   "caught_up_s": null,
+   "target_commit": 2458,
+   "follower_last": [
+    "follower",
+    1,
+    58,
+    0
+   ],
+   "orders_sent": 3659,
+   "follower_alive": true,
+   "diagnose": "r0: exit None; stderr tail ['exchange_server shard 0/1, 2 symbols, fast book, listening on 0.0.0.0:28021, replica 0 of 3']\nr0: new channel: leader commit 3660\nr1: exit None; stderr tail ['E0000 00:00:1796898680.410926 54015793 posix_engine_listener.cc:229] Invalid address: INVALID_ARGUMENT: Empty address', '=== Source Location Trace: === ', 'src/core/lib/event_engine/tcp_socket_utils.cc:412', '']\nr1: new channel: UNAVAILABLE\nr2: exit None; stderr tail ['exchange_server shard 0/1, 2 symbols, fast book, listening on 0.0.0.0:16938, replica 2 of 3']\nr2: new channel: follower commit 3659",
+   "leader_after": 3660,
+   "repeat": 1
+  },
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 2,
+   "follower": 0,
+   "old_channel_s": 0.0,
+   "new_channel_s": null,
+   "caught_up_s": null,
+   "target_commit": 2458,
+   "follower_last": [
+    "follower",
+    1,
+    57,
+    0
+   ],
+   "orders_sent": 3658,
+   "follower_alive": true,
+   "diagnose": "r0: exit None; stderr tail ['=== Source Location Trace: ===', 'src/core/lib/event_engine/tcp_socket_utils.cc:412', '', 'I0000 00:00:1796898863.855024 54052934 chttp2_transport.cc:1403] ipv4:127.0.0.1:28651: Got goaway [11] err=UNAVAILABLE:GOAWAY received; Error code: 11; Debug Text: ping_timeout {http2_error:11}']\nr0: new channel: UNAVAILABLE\nr1: exit None; stderr tail ['exchange_server shard 0/1, 2 symbols, fast book, listening on 0.0.0.0:12673, replica 1 of 3']\nr1: new channel: follower commit 3658\nr2: exit None; stderr tail ['exchange_server shard 0/1, 2 symbols, fast book, listening on 0.0.0.0:28651, replica 2 of 3']\nr2: new channel: leader commit 3659",
+   "leader_after": 3659,
+   "repeat": 2
+  }
+ ],
+ "_cpu_model_note": "set from sysctl machdep.cpu.brand_string after the run (the script recorded platform.processor())",
+ "commit": "7c8dcc1 (main; server built from fa3dddc, no server change)",
+ "platform": "macOS, Homebrew gRPC 1.85.4",
+ "_note": "before the fix: md-snap only"
+}

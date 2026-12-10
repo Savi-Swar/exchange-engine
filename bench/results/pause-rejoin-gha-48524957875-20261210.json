@@ -1,0 +1,223 @@
+{
+ "_source": "scripts/pause_rejoin.py",
+ "cpu_model": "AMD EPYC 7763 64-Core Processor",
+ "nproc": 4,
+ "pause_s": 120.0,
+ "rate": 20.0,
+ "deadline_s": 60.0,
+ "runs": [
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 2,
+   "follower": 0,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.047,
+   "caught_up_s": 0.097,
+   "target_commit": 2460,
+   "follower_last": [
+    "follower",
+    1,
+    2462,
+    1
+   ],
+   "orders_sent": 2462,
+   "follower_alive": true,
+   "leader_after": 2463,
+   "repeat": 0
+  },
+  {
+   "mode": "plain",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 2,
+   "follower": 0,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.051,
+   "caught_up_s": 0.152,
+   "target_commit": 2450,
+   "follower_last": [
+    "follower",
+    1,
+    2452,
+    0
+   ],
+   "orders_sent": 2453,
+   "follower_alive": true,
+   "leader_after": 2454,
+   "repeat": 0
+  },
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 1,
+   "follower": 2,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.048,
+   "caught_up_s": 0.098,
+   "target_commit": 2458,
+   "follower_last": [
+    "follower",
+    1,
+    2459,
+    1
+   ],
+   "orders_sent": 2460,
+   "follower_alive": true,
+   "leader_after": 2461,
+   "repeat": 1
+  },
+  {
+   "mode": "plain",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 0,
+   "follower": 1,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.042,
+   "caught_up_s": 0.15,
+   "target_commit": 2449,
+   "follower_last": [
+    "follower",
+    1,
+    2452,
+    0
+   ],
+   "orders_sent": 2452,
+   "follower_alive": true,
+   "leader_after": 2453,
+   "repeat": 1
+  },
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 1,
+   "follower": 2,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.044,
+   "caught_up_s": 0.094,
+   "target_commit": 2460,
+   "follower_last": [
+    "follower",
+    1,
+    2462,
+    1
+   ],
+   "orders_sent": 2462,
+   "follower_alive": true,
+   "leader_after": 2463,
+   "repeat": 2
+  },
+  {
+   "mode": "plain",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 0,
+   "follower": 1,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.062,
+   "caught_up_s": 0.163,
+   "target_commit": 2448,
+   "follower_last": [
+    "follower",
+    1,
+    2451,
+    0
+   ],
+   "orders_sent": 2451,
+   "follower_alive": true,
+   "leader_after": 2452,
+   "repeat": 2
+  },
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 0,
+   "follower": 1,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.041,
+   "caught_up_s": 0.15,
+   "target_commit": 2458,
+   "follower_last": [
+    "follower",
+    1,
+    2460,
+    1
+   ],
+   "orders_sent": 2461,
+   "follower_alive": true,
+   "leader_after": 2462,
+   "repeat": 3
+  },
+  {
+   "mode": "plain",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 1,
+   "follower": 2,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.044,
+   "caught_up_s": 0.151,
+   "target_commit": 2450,
+   "follower_last": [
+    "follower",
+    1,
+    2453,
+    0
+   ],
+   "orders_sent": 2453,
+   "follower_alive": true,
+   "leader_after": 2454,
+   "repeat": 3
+  },
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 1,
+   "follower": 2,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.052,
+   "caught_up_s": 0.102,
+   "target_commit": 2458,
+   "follower_last": [
+    "follower",
+    1,
+    2459,
+    2
+   ],
+   "orders_sent": 2460,
+   "follower_alive": true,
+   "leader_after": 2461,
+   "repeat": 4
+  },
+  {
+   "mode": "plain",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 1,
+   "follower": 2,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.042,
+   "caught_up_s": 0.151,
+   "target_commit": 2450,
+   "follower_last": [
+    "follower",
+    1,
+    2453,
+    0
+   ],
+   "orders_sent": 2453,
+   "follower_alive": true,
+   "leader_after": 2454,
+   "repeat": 4
+  }
+ ],
+ "commit": "fa3dddc (main 7c8dcc1 server)",
+ "platform": "Linux runner, apt gRPC 1.51.1",
+ "offload_run": 48524957875
+}

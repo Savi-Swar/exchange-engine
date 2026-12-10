@@ -1,0 +1,140 @@
+{
+ "_source": "scripts/pause_rejoin.py",
+ "cpu_model": "Apple M4",
+ "nproc": 10,
+ "pause_s": 120.0,
+ "rate": 20.0,
+ "deadline_s": 60.0,
+ "runs": [
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 1,
+   "follower": 2,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.007,
+   "caught_up_s": 0.236,
+   "target_commit": 2459,
+   "follower_last": [
+    "follower",
+    1,
+    2463,
+    1
+   ],
+   "orders_sent": 2463,
+   "follower_alive": true,
+   "leader_after": 2464,
+   "repeat": 0
+  },
+  {
+   "mode": "plain",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 1,
+   "follower": 2,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.007,
+   "caught_up_s": 0.059,
+   "target_commit": 2448,
+   "follower_last": [
+    "follower",
+    1,
+    2449,
+    0
+   ],
+   "orders_sent": 2450,
+   "follower_alive": true,
+   "leader_after": 2451,
+   "repeat": 0
+  },
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 1,
+   "follower": 2,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.008,
+   "caught_up_s": 0.289,
+   "target_commit": 2459,
+   "follower_last": [
+    "follower",
+    1,
+    2464,
+    1
+   ],
+   "orders_sent": 2465,
+   "follower_alive": true,
+   "leader_after": 2466,
+   "repeat": 1
+  },
+  {
+   "mode": "plain",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 1,
+   "follower": 2,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.008,
+   "caught_up_s": 0.124,
+   "target_commit": 2448,
+   "follower_last": [
+    "follower",
+    1,
+    2451,
+    0
+   ],
+   "orders_sent": 2451,
+   "follower_alive": true,
+   "leader_after": 2452,
+   "repeat": 1
+  },
+  {
+   "mode": "md-snap",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 0,
+   "follower": 1,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.007,
+   "caught_up_s": 0.401,
+   "target_commit": 2458,
+   "follower_last": [
+    "follower",
+    1,
+    2466,
+    1
+   ],
+   "orders_sent": 2467,
+   "follower_alive": true,
+   "leader_after": 2468,
+   "repeat": 2
+  },
+  {
+   "mode": "plain",
+   "pause_s": 120.0,
+   "rate": 20.0,
+   "leader": 2,
+   "follower": 0,
+   "old_channel_s": 0.0,
+   "new_channel_s": 0.008,
+   "caught_up_s": 0.068,
+   "target_commit": 2448,
+   "follower_last": [
+    "follower",
+    1,
+    2449,
+    0
+   ],
+   "orders_sent": 2450,
+   "follower_alive": true,
+   "leader_after": 2451,
+   "repeat": 2
+  }
+ ],
+ "_cpu_model_note": "set from sysctl machdep.cpu.brand_string after the run (the script recorded platform.processor())",
+ "commit": "27f443f/10ef912 (OwnListener)",
+ "platform": "macOS, Homebrew gRPC 1.85.4",
+ "_note": "after the fix"
+}

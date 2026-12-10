@@ -73,6 +73,7 @@ target_link_libraries(auction_server PRIVATE auction auction_proto gRPC::grpc++_
 
 add_executable(bidder_sim ${CMAKE_SOURCE_DIR}/src/auction/bidder_sim_main.cpp)
 target_link_libraries(bidder_sim PRIVATE auction_proto Threads::Threads)
+target_include_directories(bidder_sim PRIVATE ${CMAKE_SOURCE_DIR}/src)  # server/own_listener.h
 
 add_executable(auction_loadgen ${CMAKE_SOURCE_DIR}/src/auction/auction_loadgen_main.cpp)
 target_link_libraries(auction_loadgen PRIVATE auction auction_proto exchange Threads::Threads)

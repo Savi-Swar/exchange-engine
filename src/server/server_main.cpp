@@ -48,6 +48,7 @@
 #include "md_publisher.h"
 #include "replica.h"
 #include "rkv/rkv_log_store.h"
+#include "server/own_listener.h"
 
 using namespace exchange;
 namespace xv1 = exchange::v1;
@@ -844,19 +845,27 @@ int serve(const Args& a) {
   grpc::reflection::InitProtoReflectionServerBuilderPlugin();
   grpc::ServerBuilder b;
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
-  b.AddListeningPort(addr, grpc::InsecureServerCredentials());
-  // No SO_REUSEPORT (gRPC sets it by default on Linux): a second server on a
-  // taken port must fail here, not share the port and receive another shard's
-  // connections (whose orders it would reject as UnknownSymbol).
-  b.AddChannelArgument(GRPC_ARG_ALLOW_REUSEPORT, 0);
+  // The server accepts its own connections (net::OwnListener, own_listener.h):
+  // gRPC's listener stops accepting for good after one connection reset before
+  // accept on macOS. No SO_REUSEPORT: a second server on a taken port fails here,
+  // not sharing the port and receiving another shard's connections (whose orders
+  // it would reject as UnknownSymbol).
+  exchange::net::OwnListener listener;
+  std::string bind_err;
+  if (!listener.bind(a.port, &bind_err)) {
+    std::fprintf(stderr, "failed to bind %s: %s\n", addr.c_str(), bind_err.c_str());
+    return 1;
+  }
+  listener.attach(b);
   b.RegisterService(&service);
   if (raft_service) b.RegisterService(raft_service.get());
   b.SetMaxReceiveMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
   std::unique_ptr<grpc::Server> server(b.BuildAndStart());
   if (!server) {
-    std::fprintf(stderr, "failed to bind %s\n", addr.c_str());
+    std::fprintf(stderr, "failed to start the gRPC server on %s\n", addr.c_str());
     return 1;
   }
+  listener.start();
   if (host) host->start();
   std::fprintf(stderr, "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s\n",
                a.shard, a.shards, a.symbols, a.book.c_str(), a.echo ? ", ECHO MODE" : "",
@@ -871,7 +880,9 @@ int serve(const Args& a) {
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
     service.flush();
   }
+  listener.stop();
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
+  listener.report("exchange_server");
   if (host) {
     host->stop();
     std::fprintf(stderr,
