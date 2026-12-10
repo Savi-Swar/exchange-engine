@@ -594,6 +594,51 @@
    "path": "flow_per_pass.resting_per_message"
   },
   {
+   "context": "now costs 75.9 bytes of shard memory",
+   "number": "75.9",
+   "file": "bench/results/fold-ab-gha-48586851049-20261210.json",
+   "path": "summary.memory.pooled.new_median"
+  },
+  {
+   "context": "down from 208.9 (64%",
+   "number": "208.9",
+   "file": "bench/results/fold-ab-gha-48586851049-20261210.json",
+   "path": "summary.memory.pooled.base_median"
+  },
+  {
+   "context": "down from 208.9 (64%",
+   "number": "64",
+   "file": "bench/results/fold-ab-gha-48586851049-20261210.json",
+   "path": "summary.memory.pooled.change",
+   "scale": -100
+  },
+  {
+   "context": "up to\n  953,088 of them",
+   "number": "953,088",
+   "file": "bench/results/fold-ab-gha-48586851049-20261210.json",
+   "path": "rows.1.base.resting_orders"
+  },
+  {
+   "context": "at 322,142 resting",
+   "number": "322,142",
+   "file": "bench/results/fold-ab-gha-48586851049-20261210.json",
+   "path": "rows.0.base.resting_orders"
+  },
+  {
+   "context": "from 4.60M to 8.15M msgs/s",
+   "number": "4.60",
+   "file": "bench/results/fold-ab-gha-48586851049-20261210.json",
+   "path": "summary.inproc.pooled.base_median",
+   "scale": 1e-06
+  },
+  {
+   "context": "from 4.60M to 8.15M msgs/s",
+   "number": "8.15",
+   "file": "bench/results/fold-ab-gha-48586851049-20261210.json",
+   "path": "summary.inproc.pooled.new_median",
+   "scale": 1e-06
+  },
+  {
    "context": "and each costs about 212 bytes (Linux RSS",
    "number": "212",
    "file": "bench/results/soak24-memory-attribution-20261207.json",
@@ -610,24 +655,6 @@
    "number": "1,572,864",
    "file": "bench/results/soak24-memory-attribution-20261207.json",
    "path": "flow_per_pass.id_history_bound"
-  },
-  {
-   "context": "Each resting order costs about 212 bytes of shard memory",
-   "number": "212",
-   "file": "bench/results/soak24-memory-attribution-20261207.json",
-   "path": "bytes_per_resting_order"
-  },
-  {
-   "context": "shard memory, 128 to 144 of them",
-   "number": "128",
-   "file": "bench/results/soak24-memory-attribution-20261207.json",
-   "path": "duplicate_maps_bytes_per_resting_order.0"
-  },
-  {
-   "context": "shard memory, 128 to 144 of them",
-   "number": "144",
-   "file": "bench/results/soak24-memory-attribution-20261207.json",
-   "path": "duplicate_maps_bytes_per_resting_order.1"
   },
   {
    "context": "174,000,000 orders sent and answered",
@@ -7655,6 +7682,11 @@
   }
  ],
  "literal": [
+  {
+   "context": "in 6 repeats each",
+   "number": "6",
+   "reason": "fold_ab.py --repeats 6, the configured design of the run"
+  },
   {
    "context": "the 24 h run on this flow, not run yet",
    "number": "24",

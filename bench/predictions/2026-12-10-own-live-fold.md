@@ -81,3 +81,68 @@ number of repeats where new did better.
 
 If memory misses the bar but nothing else fails, the result is reported as it
 is, and the change does not merge on memory grounds.
+
+## Outcome
+
+**Provenance.**
+
+- This file and the change were committed in `8029deb` at 15:57:26Z and pushed
+  to `claude/own-live-fold-precheck` at 15:58:21Z.
+- Offload run `48586851049` was created at 15:58:38Z.
+- Base `baa3a0f` was pushed at 15:55:40Z.
+- The Mac diagnostics listed above came before this file. Nothing else ran
+  before the runner.
+
+**Run.** AMD EPYC 9V45, 4 vCPU, kernel 7.0.0-1020-azure, uptime 2 min at the
+start of the A/B. Both builds were built on the runner. The 600k flow's sha256
+is `aa88e5c7…`. Result: `bench/results/fold-ab-gha-48586851049-20261210.json`
+(`summary` holds the scoring; `rows` holds each repeat with its order).
+
+| measure | base median | new median | change pooled | base first | new first | new better |
+|---|---|---|---|---|---|---|
+| memory (B per resting order) | 208.9 | 75.9 | −63.7% | −63.6% | −63.4% | 6 of 6 |
+| inproc (msgs/s, 322,142 resting) | 4.60M | 8.15M | +77.3% | +64.6% | +71.3% | 6 of 6 |
+| e2e RTT p99 (µs) | 1,114 | 1,049 | −5.9% | −5.9% | −5.9% | 4 of 6 |
+
+1. **Held.**
+   - Base 208.9 B, inside 185 to 225.
+   - New 75.9 B, inside 55 to 95.
+   - −63.7% pooled, and −63.6% and −63.4% by order, all inside −55% to −75%.
+   - New lower in 6 of 6.
+   - The memory runs grew to 953,088 resting orders; the fits had r² 0.985 to 0.995.
+2. **Held.**
+   - +77.3% pooled, and +64.6% and +71.3% by order, all inside +30% to +150%.
+   - New faster in 6 of 6.
+   - Every row's two arms had identical events (1,189,243) and market-data updates (1,247,851).
+3. **Held, with a caveat on the rate.**
+   - New p99 0.94 times the base's.
+   - p50 median 754 µs (new) against 770 µs (base): 2% apart, inside 10%.
+   - 0 errors, and every shard log reproduced (3 of 3 in each of the 12 runs).
+   - Median achieved rate 27,402 (base) against 27,640 msgs/s (new), 0.9% apart. The largest gap within one repeat was 4.8% (repeat 4).
+
+**Not predicted.**
+
+- The e2e runs reached about 27,600 msgs/s of the 150,000 offered: loadgen on a
+  4-vCPU runner, with three shards beside it, could not send faster. So the
+  guard says RTT does not move at that load. It says nothing at the README's
+  rate.
+- Its percentiles are histogram buckets (754 and 786 µs; 1,016 to 1,245 µs at
+  p99), so a one-bucket step is about 6%.
+
+**Correctness gates.**
+
+- In the same job, with both builds: `test_mixed_versions.py`, the cross-account routing tests and the replay tests, 11 passed.
+- Chaos smoke on the new build with `--snapshot-every 500` (EPYC runner):
+  - 10 leader kills, 51 images taken, 3 installed;
+  - 0 acknowledged orders lost, 0 accepted twice;
+  - inputs and events identical across replicas, every log replaying identically;
+  - failover median 70.8 ms, max 147.0 ms.
+  - Result: `bench/results/fold-chaos-smoke-gha-48586851049-20261210.json`.
+- CI equivalent at `8029deb`: offload run `48586860282`, rc=0.
+
+**Decision, by the rule above: merge.**
+
+- Memory is 63.7% lower overall and in each order, and lower in 6 of 6.
+- inproc is faster.
+- e2e p99 is 0.94 times the base's, with 0 errors and every log reproduced.
+- Every correctness gate passed.

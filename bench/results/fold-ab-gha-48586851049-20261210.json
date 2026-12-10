@@ -1,0 +1,641 @@
+{
+ "_source": "scripts/fold_ab.py",
+ "seed": 20261210,
+ "repeats": 6,
+ "builds": {
+  "base": "/tmp/base/build",
+  "new": "/home/runner/work/offload/offload/build"
+ },
+ "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+ "kernel": "7.0.0-1020-azure",
+ "nproc": 4,
+ "loops": 50,
+ "runs": 5,
+ "mem_loops": 5,
+ "e2e_rate": 150000,
+ "summary": {
+  "inproc": {
+   "pooled": {
+    "repeats": 6,
+    "base_median": 4598834.0,
+    "new_median": 8152257.0,
+    "change": 0.7726791182286641,
+    "new_better": 6
+   },
+   "base_first": {
+    "repeats": 3,
+    "base_median": 4597724,
+    "new_median": 7567397,
+    "change": 0.6459006673736831,
+    "new_better": 3
+   },
+   "new_first": {
+    "repeats": 3,
+    "base_median": 4785149,
+    "new_median": 8198770,
+    "change": 0.713378204106079,
+    "new_better": 3
+   }
+  },
+  "memory": {
+   "pooled": {
+    "repeats": 6,
+    "base_median": 208.86489933128186,
+    "new_median": 75.90170852948877,
+    "change": -0.6365990227534564,
+    "new_better": 6
+   },
+   "base_first": {
+    "repeats": 3,
+    "base_median": 208.7680316986548,
+    "new_median": 75.89045648585041,
+    "change": -0.6364843033276564,
+    "new_better": 3
+   },
+   "new_first": {
+    "repeats": 3,
+    "base_median": 208.96176696390893,
+    "new_median": 76.50273038749121,
+    "change": -0.6338912543714064,
+    "new_better": 3
+   }
+  },
+  "e2e": {
+   "pooled": {
+    "repeats": 6,
+    "base_median": 1114112.0,
+    "new_median": 1048576.0,
+    "change": -0.05882352941176472,
+    "new_better": 4
+   },
+   "base_first": {
+    "repeats": 3,
+    "base_median": 1114112,
+    "new_median": 1048576,
+    "change": -0.05882352941176472,
+    "new_better": 2
+   },
+   "new_first": {
+    "repeats": 3,
+    "base_median": 1114112,
+    "new_median": 1048576,
+    "change": -0.05882352941176472,
+    "new_better": 2
+   }
+  }
+ },
+ "rows": [
+  {
+   "repeat": 0,
+   "measure": "inproc",
+   "order": [
+    "new",
+    "base"
+   ],
+   "new": {
+    "value": 8105744,
+    "msgs_per_sec": [
+     8187822,
+     8105336,
+     8105744,
+     8095561,
+     8360330
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   },
+   "base": {
+    "value": 4794678,
+    "msgs_per_sec": [
+     4967757,
+     4772095,
+     4935909,
+     4742172,
+     4794678
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   }
+  },
+  {
+   "repeat": 0,
+   "measure": "memory",
+   "order": [
+    "base",
+    "new"
+   ],
+   "base": {
+    "value": 209.4554918950243,
+    "r2": 0.994660825902822,
+    "n": 80,
+    "resting_orders": 953088,
+    "rss_bytes": 346644480
+   },
+   "new": {
+    "value": 75.89045648585041,
+    "r2": 0.9850195557360999,
+    "n": 75,
+    "resting_orders": 953088,
+    "rss_bytes": 219779072
+   }
+  },
+  {
+   "repeat": 0,
+   "measure": "e2e",
+   "order": [
+    "new",
+    "base"
+   ],
+   "new": {
+    "value": 1015808,
+    "achieved_rate_median": 28139.996779,
+    "rtt_p50_ns": 753664,
+    "rtt_p99_ns": 1015808,
+    "rtt_p999_ns": 3276800,
+    "rtt_max_ns": 101300606,
+    "response_p50_ns": 8589934592,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "base": {
+    "value": 1114112,
+    "achieved_rate_median": 27593.010659,
+    "rtt_p50_ns": 753664,
+    "rtt_p99_ns": 1114112,
+    "rtt_p999_ns": 3407872,
+    "rtt_max_ns": 101608035,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   }
+  },
+  {
+   "repeat": 1,
+   "measure": "inproc",
+   "order": [
+    "base",
+    "new"
+   ],
+   "base": {
+    "value": 3583252,
+    "msgs_per_sec": [
+     3614072,
+     3508728,
+     3730182,
+     3563767,
+     3583252
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   },
+   "new": {
+    "value": 7567397,
+    "msgs_per_sec": [
+     7558963,
+     7567397,
+     7558608,
+     7611090,
+     7626083
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   }
+  },
+  {
+   "repeat": 1,
+   "measure": "memory",
+   "order": [
+    "base",
+    "new"
+   ],
+   "base": {
+    "value": 208.7680316986548,
+    "r2": 0.994540783356628,
+    "n": 77,
+    "resting_orders": 953088,
+    "rss_bytes": 346685440
+   },
+   "new": {
+    "value": 75.91296057312714,
+    "r2": 0.9854275188289091,
+    "n": 83,
+    "resting_orders": 953088,
+    "rss_bytes": 219852800
+   }
+  },
+  {
+   "repeat": 1,
+   "measure": "e2e",
+   "order": [
+    "new",
+    "base"
+   ],
+   "new": {
+    "value": 1048576,
+    "achieved_rate_median": 27654.908402,
+    "rtt_p50_ns": 753664,
+    "rtt_p99_ns": 1048576,
+    "rtt_p999_ns": 2752512,
+    "rtt_max_ns": 101944750,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "base": {
+    "value": 1048576,
+    "achieved_rate_median": 28021.854642,
+    "rtt_p50_ns": 753664,
+    "rtt_p99_ns": 1048576,
+    "rtt_p999_ns": 2883584,
+    "rtt_max_ns": 103861611,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   }
+  },
+  {
+   "repeat": 2,
+   "measure": "inproc",
+   "order": [
+    "new",
+    "base"
+   ],
+   "new": {
+    "value": 8198770,
+    "msgs_per_sec": [
+     8004230,
+     8256892,
+     8125723,
+     8198770,
+     8457825
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   },
+   "base": {
+    "value": 4785149,
+    "msgs_per_sec": [
+     4474983,
+     4785149,
+     5201190,
+     4877029,
+     4271553
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   }
+  },
+  {
+   "repeat": 2,
+   "measure": "memory",
+   "order": [
+    "base",
+    "new"
+   ],
+   "base": {
+    "value": 208.14313845414833,
+    "r2": 0.9939126802914972,
+    "n": 79,
+    "resting_orders": 953088,
+    "rss_bytes": 346251264
+   },
+   "new": {
+    "value": 75.68146090743761,
+    "r2": 0.985362621393191,
+    "n": 76,
+    "resting_orders": 953088,
+    "rss_bytes": 219873280
+   }
+  },
+  {
+   "repeat": 2,
+   "measure": "e2e",
+   "order": [
+    "base",
+    "new"
+   ],
+   "base": {
+    "value": 1114112,
+    "achieved_rate_median": 27686.572593,
+    "rtt_p50_ns": 753664,
+    "rtt_p99_ns": 1114112,
+    "rtt_p999_ns": 3276800,
+    "rtt_max_ns": 103018815,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "new": {
+    "value": 1048576,
+    "achieved_rate_median": 27247.983221,
+    "rtt_p50_ns": 786432,
+    "rtt_p99_ns": 1048576,
+    "rtt_p999_ns": 2883584,
+    "rtt_max_ns": 101851469,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   }
+  },
+  {
+   "repeat": 3,
+   "measure": "inproc",
+   "order": [
+    "new",
+    "base"
+   ],
+   "new": {
+    "value": 8211270,
+    "msgs_per_sec": [
+     7790689,
+     8219884,
+     8650103,
+     8211270,
+     8126481
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   },
+   "base": {
+    "value": 4572194,
+    "msgs_per_sec": [
+     4572194,
+     4575320,
+     4628276,
+     4529360,
+     3589934
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   }
+  },
+  {
+   "repeat": 3,
+   "measure": "memory",
+   "order": [
+    "new",
+    "base"
+   ],
+   "new": {
+    "value": 75.3746613055242,
+    "r2": 0.9854287344425261,
+    "n": 77,
+    "resting_orders": 953088,
+    "rss_bytes": 219848704
+   },
+   "base": {
+    "value": 208.0997640394668,
+    "r2": 0.9943789322157306,
+    "n": 84,
+    "resting_orders": 953088,
+    "rss_bytes": 346759168
+   }
+  },
+  {
+   "repeat": 3,
+   "measure": "e2e",
+   "order": [
+    "new",
+    "base"
+   ],
+   "new": {
+    "value": 1114112,
+    "achieved_rate_median": 27625.241894,
+    "rtt_p50_ns": 753664,
+    "rtt_p99_ns": 1114112,
+    "rtt_p999_ns": 3145728,
+    "rtt_max_ns": 102306620,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "base": {
+    "value": 1179648,
+    "achieved_rate_median": 27034.049105,
+    "rtt_p50_ns": 786432,
+    "rtt_p99_ns": 1179648,
+    "rtt_p999_ns": 3538944,
+    "rtt_max_ns": 102732464,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   }
+  },
+  {
+   "repeat": 4,
+   "measure": "inproc",
+   "order": [
+    "base",
+    "new"
+   ],
+   "base": {
+    "value": 4599944,
+    "msgs_per_sec": [
+     4752193,
+     4576134,
+     4726878,
+     4338611,
+     4599944
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   },
+   "new": {
+    "value": 7276426,
+    "msgs_per_sec": [
+     7966860,
+     7364304,
+     7259888,
+     6816400,
+     7276426
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   }
+  },
+  {
+   "repeat": 4,
+   "measure": "memory",
+   "order": [
+    "new",
+    "base"
+   ],
+   "new": {
+    "value": 76.59537864576465,
+    "r2": 0.9850205202423333,
+    "n": 81,
+    "resting_orders": 953088,
+    "rss_bytes": 220090368
+   },
+   "base": {
+    "value": 210.16310632876477,
+    "r2": 0.9944504283837614,
+    "n": 79,
+    "resting_orders": 953088,
+    "rss_bytes": 346779648
+   }
+  },
+  {
+   "repeat": 4,
+   "measure": "e2e",
+   "order": [
+    "base",
+    "new"
+   ],
+   "base": {
+    "value": 1114112,
+    "achieved_rate_median": 27211.352653,
+    "rtt_p50_ns": 786432,
+    "rtt_p99_ns": 1114112,
+    "rtt_p999_ns": 3145728,
+    "rtt_max_ns": 101697427,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "new": {
+    "value": 1015808,
+    "achieved_rate_median": 28520.362261,
+    "rtt_p50_ns": 753664,
+    "rtt_p99_ns": 1015808,
+    "rtt_p999_ns": 2752512,
+    "rtt_max_ns": 102581669,
+    "response_p50_ns": 8589934592,
+    "response_p99_ns": 16642998272,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   }
+  },
+  {
+   "repeat": 5,
+   "measure": "inproc",
+   "order": [
+    "base",
+    "new"
+   ],
+   "base": {
+    "value": 4597724,
+    "msgs_per_sec": [
+     4630593,
+     4573808,
+     4969534,
+     4594393,
+     4597724
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   },
+   "new": {
+    "value": 8234136,
+    "msgs_per_sec": [
+     7982302,
+     8103481,
+     8277597,
+     8234136,
+     8369706
+    ],
+    "events": 1189243,
+    "md_updates": 1247851,
+    "resting_orders": 322142
+   }
+  },
+  {
+   "repeat": 5,
+   "measure": "memory",
+   "order": [
+    "new",
+    "base"
+   ],
+   "new": {
+    "value": 76.50273038749121,
+    "r2": 0.9872491927790726,
+    "n": 78,
+    "resting_orders": 953088,
+    "rss_bytes": 220016640
+   },
+   "base": {
+    "value": 208.96176696390893,
+    "r2": 0.994273876223961,
+    "n": 77,
+    "resting_orders": 953088,
+    "rss_bytes": 346312704
+   }
+  },
+  {
+   "repeat": 5,
+   "measure": "e2e",
+   "order": [
+    "base",
+    "new"
+   ],
+   "base": {
+    "value": 1114112,
+    "achieved_rate_median": 27053.416471,
+    "rtt_p50_ns": 786432,
+    "rtt_p99_ns": 1114112,
+    "rtt_p999_ns": 3670016,
+    "rtt_max_ns": 101883045,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   },
+   "new": {
+    "value": 1245184,
+    "achieved_rate_median": 26910.73959,
+    "rtt_p50_ns": 786432,
+    "rtt_p99_ns": 1245184,
+    "rtt_p999_ns": 3145728,
+    "rtt_max_ns": 101869900,
+    "response_p50_ns": 9126805504,
+    "response_p99_ns": 17179869184,
+    "errors": 0,
+    "rejects": 0,
+    "logs_reproduced": 3,
+    "logs_total": 3
+   }
+  }
+ ]
+}

@@ -1452,3 +1452,15 @@ the old level at the new price, no account check, no bijection count) each
 fail a test. `tools/tests/test_exec_routing_cross_account.py` pins the routing
 on both builds: cross-account cancels and replaces, rejects of replaces of
 another account's order, ids not resting, and risk rejects.
+
+**Result** (offload run 48586851049, one AMD EPYC runner, 6 repeats in random,
+balanced order; `bench/predictions/2026-12-10-own-live-fold.md`).
+
+| measure | before | after |
+|---|---|---|
+| memory per resting order | 208.9 B | 75.9 B (−63.7%) |
+| `replay --md` at 322k resting | 4.60M msgs/s | 8.15M msgs/s (+77%) |
+
+- Every repeat favoured the change, in both run orders.
+- End-to-end RTT did not move at the roughly 27,600 msgs/s that runner reached.
+- Old and new replicas were run together (`tools/tests/test_mixed_versions.py`, both directions), and so was a chaos smoke with snapshots every 500 entries.
