@@ -15,7 +15,10 @@
 // subscriber costs no sender wake-up per entry (and MdLog's notify has no waiter).
 // On resuming it reads the backlog from where it stopped; if MdLog dropped part of
 // it, Overrun restarts the ring at the oldest entry MdLog still holds, which is
-// never after a new stream's cursor (the head when its snapshot was taken).
+// never after a new stream's cursor (the head when its snapshot was taken) unless
+// more than --md-queue-max entries came between that snapshot and the reader's
+// read, and such a stream is Behind anyway. A first subscriber after an idle
+// spell makes the reader encode up to --md-queue-max backlog entries.
 // A stream's batch is the
 // concatenation of the slices it has not had (a valid MarketDataBatch: protobuf
 // merges repeated fields), so writing to N streams copies no update bytes. Each

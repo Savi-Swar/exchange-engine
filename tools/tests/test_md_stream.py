@@ -330,3 +330,29 @@ def test_no_subscriber_means_no_sender_wake_per_order(tmp_path):
     finally:
         p.terminate()
         p.wait(timeout=10)
+
+
+def test_a_first_stream_whose_reader_overruns_gets_its_updates(venue):
+    # The reader resumes past the window: MdLog has dropped part of its backlog, so
+    # Overrun restarts the ring at the oldest entry the log still holds. That entry
+    # must not be after the new stream's cursor (restarting at the tail would be,
+    # once anything is appended between the subscription and the reader's read).
+    stub, stall = venue
+    time.sleep(0.5)  # earlier tests' streams are reaped, so the reader is idle
+    for k in range(3 * QUEUE_MAX):
+        rest(stub, k % 2, 900_000 + k, 9_000 + k, 5)
+    stall.touch()
+    # Past one 200 ms idle wait, so the reader is held at the stall check and does
+    # not read the moment the subscription wakes it.
+    time.sleep(0.5)
+    s = Stream(stub, [])
+    try:
+        time.sleep(0.3)  # registered; the stalled reader has not read since its idle spell
+        want = [rest(stub, k % 2, 901_000 + k, 9_500 + k, 6) for k in range(3)]
+        stall.unlink()
+        got = s.wait(lambda b: sum(len(live(u)) for _, _, u in b[1:]) >= len(want))
+        assert [x for _, _, u in got[1:] for x in live(u)] == want
+        assert all(f == 0 for _, f, _ in got), [f for _, f, _ in got]
+    finally:
+        stall.unlink(missing_ok=True)
+        s.close()

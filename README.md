@@ -236,8 +236,9 @@ It ran 6 pairs per rate, half of them base first.
   both run orders.
 - **RTT p99 at 50,000** fell from 1,180 µs to 918 µs, lower in all 6 pairs.
 - **That is under the 1 ms target** on this runner, pinned, with the sleeping
-  client. It was not predicted, so a confirmatory run comes before the target
-  is called met.
+  client. Response time, from the intended send, had a median p99 of 1.03 ms.
+  None of this was predicted, so a confirmatory run comes before the target is
+  called met.
 - Prediction (4 of 6 held, 1 in part) and outcome:
   `bench/predictions/2026-12-10-md-idle-reader.md`. Result:
   `bench/results/mdidle-ab-gha-48624853220-20261210.json`.

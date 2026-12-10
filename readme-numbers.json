@@ -7773,6 +7773,11 @@
  ],
  "literal": [
   {
+   "context": "had a median p99 of 1.03 ms",
+   "number": "1.03",
+   "reason": "median of the change arm's 6 response_time p99s at 50,000 (1,016 and 1,049 us) in bench/results/mdidle-ab-gha-48624853220-20261210.json; recomputed in the prediction's outcome"
+  },
+  {
    "context": "third runner type ( , 4 vCPU)",
    "number": "4",
    "reason": "the runner's CPU count, recorded as cores in the result"
