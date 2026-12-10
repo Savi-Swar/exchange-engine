@@ -1,0 +1,174 @@
+{
+ "_source": "Per-day fields of compete-week run 48311845440 (main 5b51cfc), from the day-0 to day-6 artifacts, unchanged except selection; submit_ms_mean = check.fix_gateway.submit_us_total / submits. The runner CPU model is not in these results (machine_state records it from PR 81, after this run).",
+ "run_id": 48311845440,
+ "days": [
+  {
+   "day": 0,
+   "commit": "5b51cfc",
+   "msgs_per_s": 904,
+   "wall_s": 15808.0,
+   "busy_median": 2.19,
+   "busy_share_over_limit": 0.004,
+   "submits": 2554335,
+   "submit_ms_mean": 0.96,
+   "badfix_cases_at_s": [
+    300.0
+   ],
+   "badfix_health_ms": [
+    3,
+    0,
+    1,
+    0,
+    0,
+    3,
+    0,
+    0
+   ],
+   "badfix_healthy": 8
+  },
+  {
+   "day": 1,
+   "commit": "5b51cfc",
+   "msgs_per_s": 905,
+   "wall_s": 15787.9,
+   "busy_median": 2.04,
+   "busy_share_over_limit": 0.001,
+   "submits": 2554089,
+   "submit_ms_mean": 0.84,
+   "badfix_cases_at_s": [
+    300.0
+   ],
+   "badfix_health_ms": [
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0
+   ],
+   "badfix_healthy": 8
+  },
+  {
+   "day": 2,
+   "commit": "5b51cfc",
+   "msgs_per_s": 940,
+   "wall_s": 15200.2,
+   "busy_median": 2.48,
+   "busy_share_over_limit": 0.015,
+   "submits": 2438676,
+   "submit_ms_mean": 1.3,
+   "badfix_cases_at_s": [
+    300.0
+   ],
+   "badfix_health_ms": [
+    4,
+    0,
+    0,
+    23,
+    5,
+    0,
+    0,
+    0
+   ],
+   "badfix_healthy": 8
+  },
+  {
+   "day": 3,
+   "commit": "5b51cfc",
+   "msgs_per_s": 908,
+   "wall_s": 15745.9,
+   "busy_median": 3.05,
+   "busy_share_over_limit": 0.11,
+   "submits": 2543435,
+   "submit_ms_mean": 2.03,
+   "badfix_cases_at_s": [
+    300.0
+   ],
+   "badfix_health_ms": [
+    35,
+    30,
+    46,
+    30,
+    53,
+    28,
+    33,
+    48
+   ],
+   "badfix_healthy": 8
+  },
+  {
+   "day": 4,
+   "commit": "5b51cfc",
+   "msgs_per_s": 897,
+   "wall_s": 15925.7,
+   "busy_median": 3.07,
+   "busy_share_over_limit": 0.11,
+   "submits": 2581669,
+   "submit_ms_mean": 2.03,
+   "badfix_cases_at_s": [
+    300.0
+   ],
+   "badfix_health_ms": [
+    2,
+    1,
+    82,
+    2,
+    5,
+    3,
+    3,
+    1
+   ],
+   "badfix_healthy": 8
+  },
+  {
+   "day": 5,
+   "commit": "5b51cfc",
+   "msgs_per_s": 905,
+   "wall_s": 15788.0,
+   "busy_median": 1.99,
+   "busy_share_over_limit": 0.001,
+   "submits": 2553635,
+   "submit_ms_mean": 0.82,
+   "badfix_cases_at_s": [
+    300.0
+   ],
+   "badfix_health_ms": [
+    2,
+    1,
+    0,
+    1,
+    2,
+    0,
+    0,
+    1
+   ],
+   "badfix_healthy": 8
+  },
+  {
+   "day": 6,
+   "commit": "5b51cfc",
+   "msgs_per_s": 902,
+   "wall_s": 15844.3,
+   "busy_median": 2.7,
+   "busy_share_over_limit": 0.032,
+   "submits": 2570690,
+   "submit_ms_mean": 1.56,
+   "badfix_cases_at_s": [
+    300.0
+   ],
+   "badfix_health_ms": [
+    9,
+    10,
+    1,
+    1,
+    2,
+    5,
+    5,
+    9
+   ],
+   "badfix_healthy": 8
+  }
+ ]
+}

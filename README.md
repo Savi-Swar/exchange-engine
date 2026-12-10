@@ -20,6 +20,7 @@ leader kills, and shards on Kubernetes.
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
 | Replay | byte-identical trade log, checked in CI on every push |
 | 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
+| Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day) | **100,050,995 messages, no incident**; every shard log replayed identically, 1,288 account-days reconciled |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
@@ -610,15 +611,15 @@ incidents; 200 bots run, 40 incidents, all FIX-side (the Python FIX participants
 and the FIX gateway), while all 144 bots in compiled hosts reconciled with the log.
 On the runner a compiled host of 8 bots peaked at 44.3 MB RSS, against 46.3 MB for one
 Python bot process (the 200 rung's sizing probes). Both are peak RSS from 3 s
-start-up probes, not steady state. The full 7-day week has not been run yet.
+start-up probes, not steady state. The full 7-day week is below.
 
 Load sizing (one 600 s day of 200 bots on a 4 vCPU runner, run `48120332314`,
 `bench/results/week-day-48120332314.json`): with think times tripled and the load recorded through the
 day, the day had no incidents and no unanswered malformed-FIX case, and it
 carried 301,205 messages, 499 messages/s. The cost is the week's size: at 499
 messages/s, seven days of the workflow's 18,000 s make about 63M messages,
-short of the 100M target, which needs about 794 messages/s. The target is
-unchanged and not met. The runner was still over the load limit too: the
+short of the 100M target, which needs about 794 messages/s. At those think
+times the target was not met. The runner was still over the load limit too: the
 one-minute load average had a median of 8.53 against a limit of 8 (twice the
 CPU count), so the day is recorded as `over_limit`.
 
@@ -638,6 +639,22 @@ at 200 subscribers with 2 cores busy. The one-minute load counts runnable thread
 not busy CPU, so splitting the population across runners comes before cutting
 fan-out (prediction, results and limits:
 `bench/predictions/2026-12-08-compete-fanout-load.md`).
+
+The full week (run `48311845440` on main `5b51cfc`,
+`bench/results/week-48311845440.json`): 7 days of 200 bots, one 4 vCPU runner
+per day, think times of 150 ms (market makers, noise, vanishing clients), 225 ms
+(FIX traders) and 300 ms (flooders), and the malformed-FIX cases 300 s into each day. It carried 100,050,995 messages with no incident. Every day ended
+by its message target in 15,200 to 15,926 s, at 897 to 940 messages/s, with a
+busy-CPU median of 1.99 to 3.07 of 4. Every shard log replayed identically, and
+1,288 account-days reconciled. All 56 malformed-FIX health checks got a clean
+session's order answered, in 0 to 82 ms against a 1.5 s deadline. The first
+full week (run `48212054141`, `bench/results/week-48212054141.json`) also
+carried 100,053,282 messages, but had incidents, all on day 5. Its cases ran at
+the launch of 200 bots on a slow runner, and a clean session took 1,874 to 2,089 ms.
+The rerun's configuration differs only in that 300 s delay; between the two runs
+main also gained a FIX BodyLength guard (PR 78) and a fix to the merged week's day
+labels. Prediction and both outcomes:
+`bench/predictions/2026-12-09-compete-week-full.md`.
 
 Replicated shard (Raft, 3 local processes, [DESIGN.md section 9](DESIGN.md#9-replicated-sequencer-as-built)):
 
