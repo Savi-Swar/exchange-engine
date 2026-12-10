@@ -6417,6 +6417,102 @@
    "path": "runs.3.cpu.machine_cores"
   },
   {
+   "context": "10 segments of 4.8 h, run in two waves",
+   "number": "10",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "segments"
+  },
+  {
+   "context": "run in two waves of 5 because of Actions concurrency",
+   "number": "5",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "chaos_parallel"
+  },
+  {
+   "context": "passed: 48.01 h of faults over the segments",
+   "number": "48.01",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "hours"
+  },
+  {
+   "context": "over the segments, 27,003 faults",
+   "number": "27,003",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "fault_count"
+  },
+  {
+   "context": "(5,399 of them leader kills); availability 1.0",
+   "number": "5,399",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "by_fault.kill_leader.count"
+  },
+  {
+   "context": "leader kills); availability 1.0, with 0 down",
+   "number": "1.0",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "availability.availability"
+  },
+  {
+   "context": "availability 1.0, with 0 down windows in 172,823 and a single",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "availability.windows_down"
+  },
+  {
+   "context": "availability 1.0, with 0 down windows in 172,823 and a single",
+   "number": "172,823",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "availability.windows"
+  },
+  {
+   "context": "a single outage (1.012 s, during a partition)",
+   "number": "1.012",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "availability.outage_s_longest"
+  },
+  {
+   "context": "Durability beside it: 0 of 16,805,802 acknowledged",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "lost_acknowledged"
+  },
+  {
+   "context": "Durability beside it: 0 of 16,805,802 acknowledged",
+   "number": "16,805,802",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "acknowledged"
+  },
+  {
+   "context": "lost, 0 accepted twice, replica logs identical and replaying, so",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "duplicate_accepts"
+  },
+  {
+   "context": "run above; 0 down windows in 172,823 would bound",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "availability.windows_down"
+  },
+  {
+   "context": "run above; 0 down windows in 172,823 would bound",
+   "number": "172,823",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "availability.windows"
+  },
+  {
+   "context": "with that flag had 0 down windows in 172,823 and 13 elections",
+   "number": "0",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "availability.windows_down"
+  },
+  {
+   "context": "with that flag had 0 down windows in 172,823 and 13 elections",
+   "number": "172,823",
+   "file": "bench/results/soaks-chaos48-48359006636.json",
+   "path": "availability.windows"
+  },
+  {
    "context": "): 7 days of 200 bots",
    "number": "7",
    "file": "bench/results/week-48311845440.json",
@@ -7351,6 +7447,36 @@
    "context": "an estimated 8,500 to 24,000 updates/s",
    "number": "24,000",
    "reason": "502 messages/s x 2 updates x 24 streams (24,096), rounded; bench/predictions/2026-12-08-compete-fanout-load.md"
+  },
+  {
+   "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
+   "number": "13",
+   "reason": "sum of by_segment[].quiet.elections in bench/results/soaks-chaos48-48359006636.json (segments 2, 3, 5, 6, 7: 2+3+2+1+5)"
+  },
+  {
+   "context": "did not stop entirely: 13 over the run, at most 5 in a segment",
+   "number": "5",
+   "reason": "the largest by_segment[].quiet.elections in bench/results/soaks-chaos48-48359006636.json (segment 7)"
+  },
+  {
+   "context": "with that flag had 0 down windows in 172,823 and 13 elections",
+   "number": "13",
+   "reason": "sum of by_segment[].quiet.elections in bench/results/soaks-chaos48-48359006636.json (segments 2, 3, 5, 6, 7: 2+3+2+1+5)"
+  },
+  {
+   "context": "one run, and it is 46 commits after",
+   "number": "46",
+   "reason": "git log --oneline 0e0aaa3..31e6ecb | wc -l"
+  },
+  {
+   "context": "bound availability above 99.998% at 95% only",
+   "number": "99.998",
+   "reason": "1 - 3/172,823 = 0.9999826 (rule of three: 95% upper bound on the down-window rate after 0 of 172,823), truncated; derived, valid only for independent windows, which the README says they are not"
+  },
+  {
+   "context": "bound availability above 99.998% at 95% only",
+   "number": "95",
+   "reason": "the confidence level of the rule-of-three bound"
   },
   {
    "context": "answered, in 0 to 82 ms against a 1.5 s deadline",

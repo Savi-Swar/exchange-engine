@@ -1,0 +1,894 @@
+{
+ "_source": "The merged result chaos-soak-merge wrote, downloaded from artifact chaos-soak-48h of soaks run 48359006636 (file chaos-soak-48h-20261210T025238Z.json); fields from 'segments' on are the artifact's, unchanged.",
+ "run_id": 48359006636,
+ "commit": "31e6ecb7a61bfaac98022cfc1459556ad1c0f697",
+ "_commit_note": "the run's head SHA from the Actions API; 'commits' is empty because the segment results do not record EXCHANGE_COMMIT",
+ "fsync": "async",
+ "chaos_parallel": 5,
+ "verdict": "PASSED",
+ "segments": 10,
+ "hours": 48.01,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "faults": [
+  "disk",
+  "kill_follower",
+  "kill_leader",
+  "partition",
+  "pause"
+ ],
+ "faults_skipped": {},
+ "fault_count": 27003,
+ "by_fault": {
+  "kill_leader": {
+   "count": 5399,
+   "on_leader": 5399
+  },
+  "kill_follower": {
+   "count": 5420,
+   "on_leader": 0
+  },
+  "pause": {
+   "count": 5407,
+   "on_leader": 1750
+  },
+  "partition": {
+   "count": 5390,
+   "on_leader": 1792
+  },
+  "disk": {
+   "count": 5387,
+   "on_leader": 1798
+  }
+ },
+ "availability": {
+  "windows": 172823,
+  "windows_down": 0,
+  "availability": 1.0,
+  "calls": 33610961,
+  "calls_ok": 33610961,
+  "call_success_ratio": 1.0,
+  "outages": 1,
+  "outage_s_total": 1.012,
+  "outage_s_longest": 1.012
+ },
+ "outages_by_cause": {
+  "partition": {
+   "outages": 1,
+   "s_total": 1.012,
+   "s_longest": 1.012
+  }
+ },
+ "by_segment": [
+  {
+   "segment": 0,
+   "windows": 17284,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 2699,
+    "seconds": 8148.4,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2699,
+     "loop_late": 1,
+     "leader_loop_late": 0,
+     "slow_fsync": 88
+    },
+    "dropped_ticks_by_replica": [
+     15,
+     11,
+     12
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 171745,
+    "p50_ms": 0.248,
+    "p99_ms": 3.03,
+    "max_ms": 767.452,
+    "over_10ms": 381,
+    "over_50ms": 172
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.127,
+     "p99_ms": 8.388,
+     "max_ms": 12.519,
+     "over_10ms": 1,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.139,
+     "p99_ms": 0.828,
+     "max_ms": 1.063,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.131,
+     "p99_ms": 0.762,
+     "max_ms": 1.194,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 1,
+   "windows": 17284,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 2710,
+    "seconds": 8166.6,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2710,
+     "loop_late": 1,
+     "leader_loop_late": 0,
+     "slow_fsync": 26
+    },
+    "dropped_ticks_by_replica": [
+     35,
+     49,
+     36
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 172041,
+    "p50_ms": 0.245,
+    "p99_ms": 1.665,
+    "max_ms": 202.746,
+    "over_10ms": 570,
+    "over_50ms": 45
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.137,
+     "p99_ms": 51.131,
+     "max_ms": 79.915,
+     "over_10ms": 3,
+     "over_50ms": 3
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.146,
+     "p99_ms": 28.964,
+     "max_ms": 50.838,
+     "over_10ms": 4,
+     "over_50ms": 1
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.141,
+     "p99_ms": 1.162,
+     "max_ms": 1.172,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 2,
+   "windows": 17283,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 2641,
+    "seconds": 7867.3,
+    "elections": 2,
+    "periods_with_election": 2,
+    "with_election": {
+     "loop_late": 2,
+     "leader_loop_late": 2,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2639,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 1
+    },
+    "dropped_ticks_by_replica": [
+     44,
+     12,
+     40
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 172182,
+    "p50_ms": 0.249,
+    "p99_ms": 0.757,
+    "max_ms": 53.71,
+    "over_10ms": 56,
+    "over_50ms": 1
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.73,
+     "p99_ms": 3.033,
+     "max_ms": 3.808,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.303,
+     "p99_ms": 1.371,
+     "max_ms": 1.649,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.793,
+     "p99_ms": 1.471,
+     "max_ms": 2.018,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 3,
+   "windows": 17280,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 2608,
+    "seconds": 7845.5,
+    "elections": 3,
+    "periods_with_election": 3,
+    "with_election": {
+     "loop_late": 3,
+     "leader_loop_late": 3,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2605,
+     "loop_late": 2,
+     "leader_loop_late": 2,
+     "slow_fsync": 2
+    },
+    "dropped_ticks_by_replica": [
+     32,
+     61,
+     30
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 172075,
+    "p50_ms": 0.258,
+    "p99_ms": 1.608,
+    "max_ms": 55.365,
+    "over_10ms": 177,
+    "over_50ms": 2
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.873,
+     "p99_ms": 3.076,
+     "max_ms": 11.95,
+     "over_10ms": 1,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.789,
+     "p99_ms": 1.656,
+     "max_ms": 2.236,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.798,
+     "p99_ms": 2.039,
+     "max_ms": 3.161,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 4,
+   "windows": 17285,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 2793,
+    "seconds": 8338.8,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2793,
+     "loop_late": 1,
+     "leader_loop_late": 1,
+     "slow_fsync": 19
+    },
+    "dropped_ticks_by_replica": [
+     29,
+     25,
+     17
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 172166,
+    "p50_ms": 0.231,
+    "p99_ms": 0.9,
+    "max_ms": 209.431,
+    "over_10ms": 357,
+    "over_50ms": 50
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.123,
+     "p99_ms": 0.715,
+     "max_ms": 7.843,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.119,
+     "p99_ms": 0.821,
+     "max_ms": 1.037,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.115,
+     "p99_ms": 0.645,
+     "max_ms": 0.967,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 5,
+   "windows": 17282,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 2707,
+    "seconds": 8108.9,
+    "elections": 2,
+    "periods_with_election": 2,
+    "with_election": {
+     "loop_late": 2,
+     "leader_loop_late": 2,
+     "slow_fsync": 1,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2705,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 18
+    },
+    "dropped_ticks_by_replica": [
+     67,
+     45,
+     11
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 172155,
+    "p50_ms": 0.225,
+    "p99_ms": 0.439,
+    "max_ms": 378.848,
+    "over_10ms": 201,
+    "over_50ms": 38
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.144,
+     "p99_ms": 2.672,
+     "max_ms": 5.355,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.144,
+     "p99_ms": 0.951,
+     "max_ms": 1.089,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.164,
+     "p99_ms": 1.143,
+     "max_ms": 1.476,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 6,
+   "windows": 17280,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 2740,
+    "seconds": 8133.6,
+    "elections": 1,
+    "periods_with_election": 1,
+    "with_election": {
+     "loop_late": 1,
+     "leader_loop_late": 1,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2739,
+     "loop_late": 1,
+     "leader_loop_late": 1,
+     "slow_fsync": 2
+    },
+    "dropped_ticks_by_replica": [
+     12,
+     68,
+     13
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 172239,
+    "p50_ms": 0.214,
+    "p99_ms": 0.538,
+    "max_ms": 188.829,
+    "over_10ms": 18,
+    "over_50ms": 3
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.129,
+     "p99_ms": 1.12,
+     "max_ms": 2.659,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.133,
+     "p99_ms": 1.308,
+     "max_ms": 1.48,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.128,
+     "p99_ms": 1.121,
+     "max_ms": 1.486,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 7,
+   "windows": 17281,
+   "windows_down": 0,
+   "outages": 1,
+   "outage_s_longest": 1.012,
+   "quiet": {
+    "periods": 2675,
+    "seconds": 8071.1,
+    "elections": 5,
+    "periods_with_election": 3,
+    "with_election": {
+     "loop_late": 3,
+     "leader_loop_late": 3,
+     "slow_fsync": 1,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2672,
+     "loop_late": 6,
+     "leader_loop_late": 4,
+     "slow_fsync": 341
+    },
+    "dropped_ticks_by_replica": [
+     142,
+     89,
+     134
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 170309,
+    "p50_ms": 0.241,
+    "p99_ms": 31.931,
+    "max_ms": 844.092,
+    "over_10ms": 3475,
+    "over_50ms": 1123
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.129,
+     "p99_ms": 1.001,
+     "max_ms": 8.496,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.118,
+     "p99_ms": 0.948,
+     "max_ms": 1.016,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.12,
+     "p99_ms": 1.033,
+     "max_ms": 1.199,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 8,
+   "windows": 17281,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 2687,
+    "seconds": 8089.6,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2687,
+     "loop_late": 3,
+     "leader_loop_late": 2,
+     "slow_fsync": 0
+    },
+    "dropped_ticks_by_replica": [
+     46,
+     25,
+     23
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 172270,
+    "p50_ms": 0.202,
+    "p99_ms": 0.579,
+    "max_ms": 15.569,
+    "over_10ms": 8,
+    "over_50ms": 0
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.11,
+     "p99_ms": 0.814,
+     "max_ms": 1.695,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.107,
+     "p99_ms": 0.829,
+     "max_ms": 1.024,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.12,
+     "p99_ms": 0.923,
+     "max_ms": 0.982,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 9,
+   "windows": 17283,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 2733,
+    "seconds": 8151.7,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 2733,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0
+    },
+    "dropped_ticks_by_replica": [
+     7,
+     7,
+     4
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 172467,
+    "p50_ms": 0.127,
+    "p99_ms": 0.256,
+    "max_ms": 15.502,
+    "over_10ms": 6,
+    "over_50ms": 0
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.096,
+     "p99_ms": 0.597,
+     "max_ms": 2.321,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.094,
+     "p99_ms": 0.823,
+     "max_ms": 2.062,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.047,
+     "p99_ms": 0.599,
+     "max_ms": 0.603,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  }
+ ],
+ "acknowledged": 16805802,
+ "lost_acknowledged": 0,
+ "duplicate_accepts": 0,
+ "anomalies": [],
+ "logs_identical_and_replay": true,
+ "incidents": [],
+ "incident_free": true,
+ "commits": [],
+ "jobs": [
+  {
+   "segment": 0,
+   "utc": "2026-12-09T22:02:37+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17284.0,
+   "machine_before": {
+    "load_avg": [
+     2.07,
+     0.54,
+     0.18
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 1,
+   "utc": "2026-12-09T22:02:38+00:00",
+   "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17284.3,
+   "machine_before": {
+    "load_avg": [
+     1.53,
+     0.41,
+     0.14
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 2,
+   "utc": "2026-12-09T22:02:59+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17283.9,
+   "machine_before": {
+    "load_avg": [
+     2.26,
+     0.69,
+     0.24
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 3,
+   "utc": "2026-12-09T22:02:44+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17280.2,
+   "machine_before": {
+    "load_avg": [
+     1.88,
+     0.68,
+     0.29
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 4,
+   "utc": "2026-12-09T22:02:39+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17285.4,
+   "machine_before": {
+    "load_avg": [
+     1.21,
+     0.38,
+     0.14
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 5,
+   "utc": "2026-12-10T02:51:24+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17282.3,
+   "machine_before": {
+    "load_avg": [
+     1.02,
+     0.33,
+     0.16
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 6,
+   "utc": "2026-12-10T02:51:38+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17280.6,
+   "machine_before": {
+    "load_avg": [
+     2.17,
+     0.74,
+     0.26
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 7,
+   "utc": "2026-12-10T02:52:02+00:00",
+   "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17281.5,
+   "machine_before": {
+    "load_avg": [
+     2.32,
+     0.75,
+     0.27
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 8,
+   "utc": "2026-12-10T02:51:42+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17281.9,
+   "machine_before": {
+    "load_avg": [
+     1.68,
+     0.66,
+     0.29
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 9,
+   "utc": "2026-12-10T02:52:18+00:00",
+   "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 17283.5,
+   "machine_before": {
+    "load_avg": [
+     1.86,
+     0.58,
+     0.21
+    ],
+    "heavy_processes": []
+   }
+  }
+ ]
+}

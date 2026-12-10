@@ -1,0 +1,632 @@
+{
+ "_source": "Per-segment fields copied unchanged from the artifacts chaos-soak-0 to chaos-soak-9 of soaks run 48359006636 (sha256 of each file given): config.fsync, client, availability (with outages_attributed) and check. The merged result is soaks-chaos48-48359006636.json; these are the figures it does not carry.",
+ "run_id": 48359006636,
+ "commit": "31e6ecb7a61bfaac98022cfc1459556ad1c0f697",
+ "segments": [
+  {
+   "segment": 0,
+   "artifact": "chaos-soak-0",
+   "sha256": "9b6a5e12acff48c0738f38fb53e42315078206a46b2a1d31e0be6aea10468dc7",
+   "utc": "2026-12-09T22:02:37+00:00",
+   "wall_s": 17284.0,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1685480,
+    "cancels": 1685415,
+    "failed_calls": 0,
+    "sdk_retries": 14581,
+    "sdk_redirects": 512,
+    "ids_with_retried_or_failed_calls": 1065,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17284,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3370895,
+    "calls_ok": 3370895,
+    "call_success_ratio": 1.0,
+    "outages": 0,
+    "outage_s_total": 0,
+    "outage_s_longest": 0.0,
+    "outages_longest_10": [],
+    "outages_attributed": []
+   },
+   "check": {
+    "applied_messages": 3370997,
+    "acknowledged": 1685480,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 55,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     5,
+     6,
+     9
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.052
+  },
+  {
+   "segment": 1,
+   "artifact": "chaos-soak-1",
+   "sha256": "8c1b9524bdc52ad0fbdfacd62a109ba13c6a9ce234d94e903db91503b45f1b70",
+   "utc": "2026-12-09T22:02:38+00:00",
+   "wall_s": 17284.3,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1676618,
+    "cancels": 1676554,
+    "failed_calls": 0,
+    "sdk_retries": 15137,
+    "sdk_redirects": 550,
+    "ids_with_retried_or_failed_calls": 1066,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17284,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3353172,
+    "calls_ok": 3353172,
+    "call_success_ratio": 1.0,
+    "outages": 0,
+    "outage_s_total": 0,
+    "outage_s_longest": 0.0,
+    "outages_longest_10": [],
+    "outages_attributed": []
+   },
+   "check": {
+    "applied_messages": 3353296,
+    "acknowledged": 1676618,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 65,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     10,
+     3,
+     7
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.052
+  },
+  {
+   "segment": 2,
+   "artifact": "chaos-soak-2",
+   "sha256": "e5d5505747ccbd2bb0db229224494e87f8ef7694d0af052b71d92c449e9d6d12",
+   "utc": "2026-12-09T22:02:59+00:00",
+   "wall_s": 17283.9,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1688408,
+    "cancels": 1688344,
+    "failed_calls": 0,
+    "sdk_retries": 13995,
+    "sdk_redirects": 528,
+    "ids_with_retried_or_failed_calls": 1040,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17283,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3376752,
+    "calls_ok": 3376752,
+    "call_success_ratio": 1.0,
+    "outages": 0,
+    "outage_s_total": 0,
+    "outage_s_longest": 0.0,
+    "outages_longest_10": [],
+    "outages_attributed": []
+   },
+   "check": {
+    "applied_messages": 3376908,
+    "acknowledged": 1688408,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 72,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     6,
+     6,
+     5
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.053
+  },
+  {
+   "segment": 3,
+   "artifact": "chaos-soak-3",
+   "sha256": "4e8fc5bd596374fa07e93134fedd47184798f4b68dd55a3ccbce756951fc30d7",
+   "utc": "2026-12-09T22:02:44+00:00",
+   "wall_s": 17280.2,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1684701,
+    "cancels": 1684636,
+    "failed_calls": 0,
+    "sdk_retries": 14272,
+    "sdk_redirects": 541,
+    "ids_with_retried_or_failed_calls": 1072,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17280,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3369337,
+    "calls_ok": 3369337,
+    "call_success_ratio": 1.0,
+    "outages": 0,
+    "outage_s_total": 0,
+    "outage_s_longest": 0.0,
+    "outages_longest_10": [],
+    "outages_attributed": []
+   },
+   "check": {
+    "applied_messages": 3369497,
+    "acknowledged": 1684701,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 85,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     4,
+     6,
+     7
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.052
+  },
+  {
+   "segment": 4,
+   "artifact": "chaos-soak-4",
+   "sha256": "857f47cddc7231afac6b198a4493fab0f0243575ff3dd547c394216674fcdbc5",
+   "utc": "2026-12-09T22:02:39+00:00",
+   "wall_s": 17285.4,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1690997,
+    "cancels": 1690933,
+    "failed_calls": 0,
+    "sdk_retries": 16646,
+    "sdk_redirects": 560,
+    "ids_with_retried_or_failed_calls": 1151,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17285,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3381930,
+    "calls_ok": 3381930,
+    "call_success_ratio": 1.0,
+    "outages": 0,
+    "outage_s_total": 0,
+    "outage_s_longest": 0.0,
+    "outages_longest_10": [],
+    "outages_attributed": []
+   },
+   "check": {
+    "applied_messages": 3382028,
+    "acknowledged": 1690997,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 51,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     3,
+     8,
+     7
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.051
+  },
+  {
+   "segment": 5,
+   "artifact": "chaos-soak-5",
+   "sha256": "a45e9aa5f696e2830cc7ab4996d1b10a7b93cab60d70b485ec3a99df5d4e088f",
+   "utc": "2026-12-10T02:51:24+00:00",
+   "wall_s": 17282.3,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1692093,
+    "cancels": 1692028,
+    "failed_calls": 0,
+    "sdk_retries": 15350,
+    "sdk_redirects": 522,
+    "ids_with_retried_or_failed_calls": 1086,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17282,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3384121,
+    "calls_ok": 3384121,
+    "call_success_ratio": 1.0,
+    "outages": 0,
+    "outage_s_total": 0,
+    "outage_s_longest": 0.0,
+    "outages_longest_10": [],
+    "outages_attributed": []
+   },
+   "check": {
+    "applied_messages": 3384213,
+    "acknowledged": 1692093,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 47,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     6,
+     5,
+     7
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.052
+  },
+  {
+   "segment": 6,
+   "artifact": "chaos-soak-6",
+   "sha256": "08ade82b31cefe98d20d6cee4ad35b32c73217c72afc9c9b681fd1d66ef70da2",
+   "utc": "2026-12-10T02:51:38+00:00",
+   "wall_s": 17280.6,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1698290,
+    "cancels": 1698226,
+    "failed_calls": 0,
+    "sdk_retries": 14989,
+    "sdk_redirects": 551,
+    "ids_with_retried_or_failed_calls": 1060,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17280,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3396516,
+    "calls_ok": 3396516,
+    "call_success_ratio": 1.0,
+    "outages": 0,
+    "outage_s_total": 0,
+    "outage_s_longest": 0.0,
+    "outages_longest_10": [],
+    "outages_attributed": []
+   },
+   "check": {
+    "applied_messages": 3396616,
+    "acknowledged": 1698290,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 42,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     8,
+     8,
+     6
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.052
+  },
+  {
+   "segment": 7,
+   "artifact": "chaos-soak-7",
+   "sha256": "c74f1af7cafd8ef9f0583b7a9106fb754df5f621a48ac1821f80e9513f366cfd",
+   "utc": "2026-12-10T02:52:02+00:00",
+   "wall_s": 17281.5,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1593206,
+    "cancels": 1593142,
+    "failed_calls": 0,
+    "sdk_retries": 14261,
+    "sdk_redirects": 539,
+    "ids_with_retried_or_failed_calls": 1083,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17281,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3186348,
+    "calls_ok": 3186348,
+    "call_success_ratio": 1.0,
+    "outages": 1,
+    "outage_s_total": 1.012,
+    "outage_s_longest": 1.012,
+    "outages_longest_10": [
+     {
+      "at_s": 3610.1,
+      "s": 1.012
+     }
+    ],
+    "outages_attributed": [
+     {
+      "at_s": 3610.09,
+      "s": 1.012,
+      "during": "partition",
+      "fault_n": 554,
+      "last_fault": "partition",
+      "target_was_leader": false,
+      "s_after_fault_start": 5.03
+     }
+    ]
+   },
+   "check": {
+    "applied_messages": 3186542,
+    "acknowledged": 1593206,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 100,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     3,
+     7,
+     8
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.052
+  },
+  {
+   "segment": 8,
+   "artifact": "chaos-soak-8",
+   "sha256": "a2b5a5443415e9415fd9c4631af13bd3f4a6caa2c68376e6db9f2b39a1a41d2b",
+   "utc": "2026-12-10T02:51:42+00:00",
+   "wall_s": 17281.9,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1697591,
+    "cancels": 1697527,
+    "failed_calls": 0,
+    "sdk_retries": 15383,
+    "sdk_redirects": 544,
+    "ids_with_retried_or_failed_calls": 1095,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17281,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3395118,
+    "calls_ok": 3395118,
+    "call_success_ratio": 1.0,
+    "outages": 0,
+    "outage_s_total": 0,
+    "outage_s_longest": 0.0,
+    "outages_longest_10": [],
+    "outages_attributed": []
+   },
+   "check": {
+    "applied_messages": 3395199,
+    "acknowledged": 1697591,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 40,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     5,
+     10,
+     6
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.052
+  },
+  {
+   "segment": 9,
+   "artifact": "chaos-soak-9",
+   "sha256": "e729ba3fa7d4be22c30a6b5ef4360b8f804ba3d40616413ab8aad7f248074dd0",
+   "utc": "2026-12-10T02:52:18+00:00",
+   "wall_s": 17283.5,
+   "fsync": "async",
+   "client": {
+    "acknowledged": 1698418,
+    "cancels": 1698354,
+    "failed_calls": 0,
+    "sdk_retries": 14136,
+    "sdk_redirects": 537,
+    "ids_with_retried_or_failed_calls": 1051,
+    "attempts_not_kept": 0
+   },
+   "availability": {
+    "window_s": 1.0,
+    "slo_s": 1.0,
+    "windows": 17283,
+    "windows_down": 0,
+    "availability": 1.0,
+    "calls": 3396772,
+    "calls_ok": 3396772,
+    "call_success_ratio": 1.0,
+    "outages": 0,
+    "outage_s_total": 0,
+    "outage_s_longest": 0.0,
+    "outages_longest_10": [],
+    "outages_attributed": []
+   },
+   "check": {
+    "applied_messages": 3396835,
+    "acknowledged": 1698418,
+    "lost_acknowledged": 0,
+    "retried_duplicate_rejects": 32,
+    "duplicate_accepts": 0,
+    "inputs_prefix_consistent": true,
+    "inputs_identical_across_replicas": true,
+    "lagging_replicas": [],
+    "events_identical_across_replicas": true,
+    "history_gaps": {
+     "inputs": [],
+     "events": []
+    },
+    "segments_per_replica": [
+     8,
+     7,
+     8
+    ],
+    "partial_history_replicas": [
+     0,
+     1,
+     2
+    ],
+    "logs_replay_identically": true,
+    "anomalies": [],
+    "anomalies_not_traced": 0
+   },
+   "converged_after_run_s": 0.052
+  }
+ ]
+}
