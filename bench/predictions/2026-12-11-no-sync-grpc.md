@@ -125,8 +125,10 @@ written; the commit and the bisect verdicts are unchanged.
 
 1. **Held.** Change: 0 Submits over 20 ms in all 32 change runs (per runner, 4
    repeats × 2 shard kinds × 2 modes).
-   Slowest change Submit: 3.9 ms on the EPYC, 11.0 ms on the Xeon (one replicated
-   run; every other change run under 4 ms). Base: 9 in every unreplicated run on
+   **Worst case:** one Submit of 11.0 ms, on the Xeon (replicated shard,
+   `dropcopy` mode, repeat 2), under the 20 ms bar. That run's p99 was 1.3 ms.
+   Every other change run's slowest Submit was under 4 ms (3.9 ms at most on
+   both runners). Base: 9 in every unreplicated run on
    both runners; 12 to 17 in every replicated run. Base p99 on replicated shards
    31 to 43 ms; change 0.8 to 1.4 ms.
 2. **Held**, base half included. Change: 0 drop-copy deliveries over 20 ms and 0
