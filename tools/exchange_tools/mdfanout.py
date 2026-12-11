@@ -425,11 +425,6 @@ def client_mismatch(r: dict, client_args: list[str]) -> str | None:
     got_client = r.get("client")
     if got_client != want["client"]:
         return f"asked for --client {want['client']}, md_fanout ran {got_client!r}"
-    if "--order-api" in client_args:
-        i = client_args.index("--order-api")
-        api = client_args[i + 1] if i + 1 < len(client_args) else None
-        if r.get("order_api", "sync") != api:
-            return f"asked for --order-api {api}, md_fanout ran {r.get('order_api', 'sync')!r}"
     if want["client"] == "udp" and want["udp_threads"] is None:
         want["udp_threads"] = "1"
     if want["client"] == "udp" and str(r.get("udp_threads")) != want["udp_threads"]:

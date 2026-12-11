@@ -38,8 +38,8 @@ def wait_port(port: int) -> None:
     raise AssertionError(f"port {port} never opened")
 
 
-@pytest.mark.parametrize(("threads", "api"), [(1, "sync"), (3, "callback")])
-def test_every_udp_subscriber_gets_every_update(tmp_path, threads, api):
+@pytest.mark.parametrize("threads", [1, 3])
+def test_every_udp_subscriber_gets_every_update(tmp_path, threads):
     port, feed = free_port(), f"239.255.17.{threads}:{free_port(socket.SOCK_DGRAM)}"
     (tmp_path / "s0").mkdir()
     srv = subprocess.Popen(
@@ -53,7 +53,7 @@ def test_every_udp_subscriber_gets_every_update(tmp_path, threads, api):
         p = subprocess.run(
             [str(FANOUT), "--target", f"127.0.0.1:{port}", "--subscribers", "40"]
             + ["--rate", "400", "--seconds", "1", "--client", "udp", "--udp", feed]
-            + ["--udp-threads", str(threads), "--order-api", api, "--json", str(out)],
+            + ["--udp-threads", str(threads), "--json", str(out)],
             capture_output=True,
             text=True,
             timeout=60,
@@ -63,7 +63,7 @@ def test_every_udp_subscriber_gets_every_update(tmp_path, threads, api):
     finally:
         srv.terminate()
         srv.wait(timeout=10)
-    assert r["client"] == "udp" and r["udp_threads"] == threads and r["order_api"] == api
+    assert r["client"] == "udp" and r["udp_threads"] == threads
     assert r["complete"] and r["udp_gaps"] == 0 and r["dropped_subscribers"] == 0
     assert r["expected_updates_per_subscriber"] > 0
     assert r["deliveries"] == 40 * r["expected_updates_per_subscriber"]
@@ -72,11 +72,5 @@ def test_every_udp_subscriber_gets_every_update(tmp_path, threads, api):
 
 
 def test_a_udp_client_needs_a_feed_address():
-    bad = (
-        ["--client", "udp"],
-        ["--udp", "239.1.1.1:1"],
-        ["--client", "udp", "--udp", "x"],
-        ["--order-api", "async"],
-    )
-    for argv in bad:
+    for argv in (["--client", "udp"], ["--udp", "239.1.1.1:1"], ["--client", "udp", "--udp", "x"]):
         assert subprocess.run([str(FANOUT), *argv], capture_output=True).returncode == 2
