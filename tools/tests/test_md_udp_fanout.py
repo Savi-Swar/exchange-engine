@@ -183,6 +183,66 @@ def test_the_udp_traces_join_into_a_cost_report(tmp_path):
     assert r["wake"]["n"] > 0
 
 
+@pytest.mark.parametrize("publisher", ["thread", "inline"])
+def test_a_slow_sendto_holds_submits_only_inline(tmp_path, publisher):
+    """EXCHANGE_TEST_MD_UDP_DELAY_US makes every publish sleep 5 ms on the thread
+    that sends it (a slow loopback sendto). Inline that thread is the order path,
+    under the engine lock, so each Submit waits it out; the publisher thread
+    (the default) takes it off the order path and every update still arrives."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "udp_cost_report", REPO / "scripts" / "udp_cost_report.py"
+    )
+    ucr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ucr)
+    port, feed = free_port(), f"239.255.17.9:{free_port(socket.SOCK_DGRAM)}"
+    (tmp_path / "s0").mkdir()
+    srv = subprocess.Popen(
+        [str(SERVER), "--port", str(port), "--shards", "1", "--symbols", "4"]
+        + ["--log-dir", str(tmp_path / "s0"), "--md-udp", feed]
+        + ["--md-udp-publisher", publisher],
+        stderr=subprocess.DEVNULL,
+        env={
+            **os.environ,
+            "EXCHANGE_MD_UDP_TRACE_FILE": str(tmp_path / "server.csv"),
+            "EXCHANGE_TEST_MD_UDP_DELAY_US": "5000",
+        },
+    )
+    try:
+        wait_port(port)
+        p = subprocess.run(
+            [str(FANOUT), "--target", f"127.0.0.1:{port}", "--subscribers", "20"]
+            + ["--rate", "20", "--seconds", "1", "--client", "udp", "--udp", feed]
+            + ["--udp-threads", "2", "--trace", str(tmp_path / "client.csv")],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert p.returncode == 0, p.stdout + p.stderr  # complete: every update arrived
+    finally:
+        srv.terminate()
+        srv.wait(timeout=10)
+    r = ucr.report(str(tmp_path / "server.csv"), str(tmp_path / "client.csv"))
+    assert r["orders"] > 0 and r["unmatched"] == 0, r
+    # The sleep ran on the sending side, before the sendto calls, either way.
+    assert r["queue"]["p50"] >= 5000, r["queue"]
+    if publisher == "inline":
+        assert r["rtt"]["p50"] >= 5000, r["rtt"]
+    else:
+        assert r["rtt"]["p50"] < 2500, r["rtt"]
+
+
+def test_md_udp_publisher_takes_thread_or_inline():
+    p = subprocess.run(
+        [str(SERVER), "--port", "1", "--md-udp", "127.0.0.1:9", "--md-udp-publisher", "both"],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert p.returncode == 2 and "thread or inline" in p.stderr, p.stderr
+
+
 def test_udp_passes_needs_the_udp_client():
     p = subprocess.run([str(FANOUT), "--udp-passes", "/tmp/x.csv"], capture_output=True)
     assert p.returncode == 2

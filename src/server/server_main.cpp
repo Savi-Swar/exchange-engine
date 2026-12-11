@@ -42,6 +42,7 @@
 #include "exchange/market_data.h"
 #include "exchange/md_log.h"
 #include "exchange/md_udp.h"
+#include "exchange/md_udp_async.h"
 #include "exchange/risk.h"
 #include "exchange/shard_image.h"
 #include "exchange/shard_meta.h"
@@ -64,6 +65,7 @@ struct Args {
   std::string book = "fast";
   bool echo = false;  // reference mode: no matching, just echo the tag
   std::string md_udp;  // host:port (unicast or multicast group) for the UDP feed
+  bool md_udp_inline = false;  // --md-udp-publisher inline: sendto on the order path
   // Market data: entries (one per message, any symbol) the shared MdLog keeps, so
   // how far a gRPC stream may fall behind before it is dropped. Executions: batches
   // queued per SubscribeExecutions subscriber before drop.
@@ -107,7 +109,8 @@ struct Args {
   std::fprintf(stderr,
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] "
                "[--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
-               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--md-queue-max N] "
+               "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] "
+               "[--md-udp-publisher thread|inline] [--md-queue-max N] "
                "[--md-fanout-threads N] "
                "[--id-history N (1..2^30)]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
@@ -150,7 +153,14 @@ Args parse(int argc, char** argv) {
       a.risk.max_open_orders = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--md-udp")
       a.md_udp = next();
-    else if (s == "--md-queue-max")
+    else if (s == "--md-udp-publisher") {
+      std::string v = next();
+      if (v != "thread" && v != "inline") {
+        std::fprintf(stderr, "--md-udp-publisher: thread or inline, not %s\n", v.c_str());
+        std::exit(2);
+      }
+      a.md_udp_inline = v == "inline";
+    } else if (s == "--md-queue-max")
       a.md_queue_max = static_cast<size_t>(std::strtoull(next().c_str(), nullptr, 10));
     else if (s == "--md-fanout-threads")
       a.md_fanout_threads = static_cast<unsigned>(std::strtoul(next().c_str(), nullptr, 10));
@@ -455,10 +465,22 @@ class Service final : public ExchangeCallbackBase {
     if (!a.md_udp.empty()) {
       auto c = a.md_udp.find(':');
       if (c != std::string::npos) {
-        udp_ = std::make_unique<UdpPublisher>(a.md_udp.substr(0, c),
-                                              std::atoi(a.md_udp.c_str() + c + 1));
+        const std::string host = a.md_udp.substr(0, c);
+        const int port = std::atoi(a.md_udp.c_str() + c + 1);
         // Diagnostics only: per-publish sendto timings (scripts/udp_cost_report.py).
-        if (const char* tr = std::getenv("EXCHANGE_MD_UDP_TRACE_FILE")) udp_->trace_to(tr);
+        const char* tr = std::getenv("EXCHANGE_MD_UDP_TRACE_FILE");
+        // Test only: every publish sleeps first on the sending thread (a slow sendto).
+        const char* dl = std::getenv("EXCHANGE_TEST_MD_UDP_DELAY_US");
+        const int64_t delay_us = dl ? std::atoll(dl) : 0;
+        if (a.md_udp_inline) {
+          udp_ = std::make_unique<UdpPublisher>(host, port);
+          if (tr) udp_->trace_to(tr);
+          udp_->set_test_delay_us(delay_us);
+        } else {
+          udp_async_ = std::make_unique<AsyncUdpPublisher>(host, port);
+          if (tr) udp_async_->trace_to(tr);
+          udp_async_->set_test_delay_us(delay_us);
+        }
       }
     }
   }
@@ -815,10 +837,14 @@ class Service final : public ExchangeCallbackBase {
     if (m.symbol < args_.symbols) route_executions(m);
   }
 
-  // Called under mu_: UDP send (ordered by the engine mutex) and one append to the
-  // gRPC fan-out log, whatever the number of subscribers.
+  // Called under mu_: the UDP publish (ordered by the engine mutex; by default a
+  // copy into the publisher thread's ring, the sendto calls off the order path)
+  // and one append to the gRPC fan-out log, whatever the number of subscribers.
   void publish_md(SymbolId sym) {
-    if (udp_) udp_->publish(md_upd_);
+    if (udp_async_)
+      udp_async_->publish(md_upd_);
+    else if (udp_)
+      udp_->publish(md_upd_);
     md_log_.append(sym, md_upd_);
   }
 
@@ -932,7 +958,8 @@ class Service final : public ExchangeCallbackBase {
   uint64_t events_ = 0;
   MarketDataBuilder md_;
   std::vector<MdUpdate> md_upd_;
-  std::unique_ptr<UdpPublisher> udp_;
+  std::unique_ptr<UdpPublisher> udp_;             // --md-udp-publisher inline
+  std::unique_ptr<AsyncUdpPublisher> udp_async_;  // default: its own thread
   MdLog md_log_;
   MdPublisher md_pub_;  // after md_log_: its senders read it
   std::vector<std::tuple<AccountId, AccountId, bool, bool>> exec_owners_;

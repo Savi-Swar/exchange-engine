@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "exchange/market_data.h"
@@ -83,16 +84,21 @@ class UdpPublisher {
   uint64_t packets_sent() const { return next_seq_; }
 
   // Diagnostics: keep one row per publish() (the sendto calls' wall time and the
-  // calling thread's CPU time over them) and write them as CSV to `path` when the
-  // publisher is destroyed. On loopback multicast the kernel delivers a copy to
-  // every joined socket inside sendto, so this is what the order path pays.
+  // calling thread's CPU time over them, and when the publish was handed over)
+  // and write them as CSV to `path` when the publisher is destroyed. On loopback
+  // multicast the kernel delivers a copy to every joined socket inside sendto, so
+  // inline (the order path's thread) this is what the order path pays.
   void trace_to(std::string path) {
     trace_path_ = std::move(path);
     trace_.reserve(1 << 16);
   }
 
-  void publish(const MdUpdate* upd, size_t n) {
+  // t_enq: when the updates were handed over (steady_ns; AsyncUdpPublisher passes
+  // its producer's time), traced as t_enq_ns; 0 means now.
+  void publish(const MdUpdate* upd, size_t n, int64_t t_enq = 0) {
     if (n == 0 || fd_ < 0) return;
+    if (!trace_path_.empty() && t_enq == 0) t_enq = steady_ns();
+    if (test_delay_us_ > 0) std::this_thread::sleep_for(std::chrono::microseconds(test_delay_us_));
     scratch_.clear();
     encode_packets(upd, n, next_seq_, scratch_);
     if (trace_path_.empty()) {
@@ -104,6 +110,7 @@ class UdpPublisher {
     r.first_seq = upd[0].seq;
     r.last_seq = upd[n - 1].seq;
     r.packets = scratch_.size();
+    r.t_enq = t_enq;
     r.cpu = clock_ns(CLOCK_THREAD_CPUTIME_ID);
     r.t0 = steady_ns();
     for (const auto& p : scratch_)
@@ -114,18 +121,25 @@ class UdpPublisher {
   }
   void publish(const std::vector<MdUpdate>& v) { publish(v.data(), v.size()); }
 
- private:
-  struct TraceRow {
-    uint64_t first_seq, last_seq;
-    int64_t t0, t1;  // steady_clock (md_fanout's clock) around the sendto calls
-    size_t packets;
-    int64_t cpu;  // the calling thread's CPU time over them
-  };
+  // Test only: sleep this long at the start of every publish, on the thread that
+  // makes the sendto calls (a slow sendto; EXCHANGE_TEST_MD_UDP_DELAY_US).
+  void set_test_delay_us(int64_t us) { test_delay_us_ = us; }
+
+  // steady_clock in ns: md_fanout's clock, so traces join on it.
   static int64_t steady_ns() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(
                std::chrono::steady_clock::now().time_since_epoch())
         .count();
   }
+
+ private:
+  struct TraceRow {
+    uint64_t first_seq, last_seq;
+    int64_t t0, t1;  // steady_clock around the sendto calls
+    size_t packets;
+    int64_t cpu;    // the sending thread's CPU time over them
+    int64_t t_enq;  // when the publish was handed over (steady_clock)
+  };
   static int64_t clock_ns(clockid_t c) {
     timespec ts{};
     ::clock_gettime(c, &ts);
@@ -135,18 +149,20 @@ class UdpPublisher {
     if (trace_path_.empty()) return;
     FILE* f = std::fopen(trace_path_.c_str(), "w");
     if (!f) return;
-    std::fprintf(f, "first_seq,last_seq,t_send0_ns,t_send1_ns,packets,cpu_send_ns\n");
+    std::fprintf(f, "first_seq,last_seq,t_send0_ns,t_send1_ns,packets,cpu_send_ns,t_enq_ns\n");
     for (const TraceRow& r : trace_)
-      std::fprintf(f, "%llu,%llu,%lld,%lld,%zu,%lld\n",
+      std::fprintf(f, "%llu,%llu,%lld,%lld,%zu,%lld,%lld\n",
                    static_cast<unsigned long long>(r.first_seq),
                    static_cast<unsigned long long>(r.last_seq), static_cast<long long>(r.t0),
-                   static_cast<long long>(r.t1), r.packets, static_cast<long long>(r.cpu));
+                   static_cast<long long>(r.t1), r.packets, static_cast<long long>(r.cpu),
+                   static_cast<long long>(r.t_enq));
     std::fclose(f);
   }
 
   int fd_ = -1;
   sockaddr_in dst_{};
   uint64_t next_seq_ = 0;
+  int64_t test_delay_us_ = 0;
   std::vector<std::vector<char>> scratch_;
   std::string trace_path_;
   std::vector<TraceRow> trace_;
