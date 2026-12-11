@@ -33,10 +33,24 @@ if(EXCHANGE_BUILD_TESTS)
   enable_testing()
   find_package(GTest CONFIG QUIET)
   if(NOT GTest_FOUND)
+    # googletest 1.15.2 by hash, downloaded with retries into EXCHANGE_DEPS_CACHE
+    # (cmake/fetch_deps.cmake; CI caches that directory, the Dockerfile fills it
+    # in its own layer), so a network blip cannot fail the build.
+    # (the environment variable of the same name, if set, is the default: CI)
+    if(DEFINED ENV{EXCHANGE_DEPS_CACHE})
+      set(_deps_default "$ENV{EXCHANGE_DEPS_CACHE}")
+    else()
+      set(_deps_default "${CMAKE_BINARY_DIR}/_deps-cache")
+    endif()
+    set(EXCHANGE_DEPS_CACHE "${_deps_default}" CACHE PATH
+        "directory of downloaded third-party archives (cmake/fetch_deps.cmake)")
+    include(cmake/fetch_deps.cmake)
+    exchange_fetch_dep(googletest googletest_zip)
     include(FetchContent)
     FetchContent_Declare(googletest
-      URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.zip
-      URL_HASH SHA256=f179ec217f9b3b3f3c6e8b02d3e7eda997b49e4ce26d6b235c9053bec9c0bf9f)
+      URL "${googletest_zip}"
+      URL_HASH SHA256=${EXCHANGE_DEP_googletest_SHA256}
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
     set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(googletest)

@@ -40,3 +40,4 @@ data/*
 !data/README.md
 .megapowers/
 site/
+.deps-cache/
