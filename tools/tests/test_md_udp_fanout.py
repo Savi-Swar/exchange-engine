@@ -71,6 +71,61 @@ def test_every_udp_subscriber_gets_every_update(tmp_path, threads):
     assert r["udp_packets"] % 40 == 0
 
 
+def test_a_gap_on_the_feed_drops_the_subscriber(tmp_path):
+    """Loss on a socket: md_fanout counts the missing packets as udp_gaps and drops
+    the subscriber. The shard publishes no UDP feed here; this test sends empty
+    MDv1 packets to the group with every other packet_seq skipped, so a gap is the
+    only fault (no reorder, no malformed packet)."""
+    import struct
+    import threading
+
+    port, udp_port = free_port(), free_port(socket.SOCK_DGRAM)
+    group = "239.255.17.7"
+    (tmp_path / "s0").mkdir()
+    srv = subprocess.Popen(
+        [str(SERVER), "--port", str(port), "--shards", "1", "--symbols", "4"]
+        + ["--log-dir", str(tmp_path / "s0")],
+        stderr=subprocess.DEVNULL,
+    )
+    stop = threading.Event()
+
+    def send_with_gaps() -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
+            seq = 0
+            while not stop.is_set():
+                # MdPacketHeader: magic "MDv1", count 0, packet_seq
+                s.sendto(struct.pack("<4sIQ", b"MDv1", 0, seq), (group, udp_port))
+                seq += 2
+                time.sleep(0.01)
+
+    sender = threading.Thread(target=send_with_gaps)
+    try:
+        wait_port(port)
+        sender.start()
+        out = tmp_path / "f.json"
+        p = subprocess.run(
+            [str(FANOUT), "--target", f"127.0.0.1:{port}", "--subscribers", "10"]
+            + ["--rate", "50", "--seconds", "1", "--client", "udp"]
+            + ["--udp", f"{group}:{udp_port}", "--json", str(out)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert out.exists(), p.stdout + p.stderr
+        r = json.loads(out.read_text())
+    finally:
+        stop.set()
+        if sender.is_alive():
+            sender.join(timeout=5)
+        srv.terminate()
+        srv.wait(timeout=10)
+    assert r["udp_packets"] > 0, r
+    assert r["udp_gaps"] > 0, r
+    assert r["dropped_subscribers"] == 10 and not r["complete"], r
+
+
 def test_a_udp_client_needs_a_feed_address():
     for argv in (["--client", "udp"], ["--udp", "239.1.1.1:1"], ["--client", "udp", "--udp", "x"]):
         assert subprocess.run([str(FANOUT), *argv], capture_output=True).returncode == 2

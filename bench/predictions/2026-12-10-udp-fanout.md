@@ -168,3 +168,8 @@ cost (`recvmmsg`, fewer wakeups) comes next. Why the 9V45 runner was slower was
 not measured; its order RTT p50 for `udp3` was also about twice the others',
 which points at the shard's `sendto` (the kernel's copies) as much as the
 readers. That is an inference.
+
+**Correction to the addendum (2026-12-11, after review):** its "roughly 9% of
+updates were late" is about 8%: ~18 stalls x ~9 orders over 2,000 orders is 0.081.
+At 1,000 orders/s it is ~90 orders per stall over 20,000, the same share. The
+addendum's text stays as pushed.
