@@ -127,3 +127,44 @@ streams open, so its shard never stalled.
 - **Dispatch:** three new runners, fixed now, whatever CPU model each draws,
   each reported per runner with its model. No further dispatch.
 - **Predictions 1 to 5 above are unchanged** and are scored on the rerun only.
+
+## Outcome (2026-12-11, the rerun)
+
+Commit `4478d48`, three runners, 36 runs each. Result:
+`bench/results/udpfanout-gha-48723746380-20261211.json` (each runner's mdfanout
+output and a `scored` block computed from it).
+
+| Offload run | CPU                     | Held |
+| ----------- | ----------------------- | ---- |
+| 48723746380 | Intel Xeon Platinum 8573C | 5 of 5 |
+| 48723787041 | AMD EPYC 9V45           | 4 of 5 (1 missed) |
+| 48723828367 | AMD EPYC 9V74           | 5 of 5 |
+
+**Prediction 1 missed** (it was "on every runner"); 2 to 5 held on every runner.
+
+1. **Missed on the EPYC 9V45.** `udp3` at 1,000 subscribers and 100 orders/s,
+   p99 per repeat: Xeon 8573C 1.44, 1.51, 1.64 ms; EPYC 9V74 1.64, 1.44,
+   1.57 ms (both meet the target: complete, 0 gaps, 0 dropped, sender not
+   saturated); EPYC 9V45 2.49, 2.75, 2.62 ms (complete, but over 2 ms).
+2. **Held.** `udp3` below `cq1` in every repeat on every runner; `cq1` there was
+   6.55 to 8.13 ms and missed everywhere.
+3. **Held.** Every `udp1` and `udp3` run at 100 orders/s, at 100 and 1,000
+   subscribers, was complete with 0 gaps.
+4. **Held.** At 1,000 subscribers and 100 orders/s `udp3`'s median order RTT p50
+   was 1.11, 2.23 and 1.25 ms against `cq1`'s 0.28, 0.28 and 0.29 ms.
+5. **Held.** `udp1` at 1,000 subscribers and 1,000 orders/s: p99 4.98 ms in
+   every repeat on the Xeon, 11.0 to 121.6 ms on the 9V45, and INCOMPLETE on the
+   9V74 (every subscriber dropped for gaps, p99 1.3 to 1.4 s).
+
+**Also seen, not predicted:** `udp3` at 1,000 subscribers and 1,000 orders/s met
+the target on the Xeon (1.64, 1.11, 1.18 ms) and missed on both EPYCs (9V45
+2.36, 4.72, 0.79 ms; 9V74 3.80, 1.70, 1.97 ms). `cq1` there was INCOMPLETE in
+1 of 3 repeats on the 9V45 and 3 of 3 on the 9V74.
+
+**What follows, as written above:** the README reports the UDP result per model,
+labelled with its conditions and the single-host caveat, and says the target is
+met over UDP on two of the three CPU models and missed on the third. The reader
+cost (`recvmmsg`, fewer wakeups) comes next. Why the 9V45 runner was slower was
+not measured; its order RTT p50 for `udp3` was also about twice the others',
+which points at the shard's `sendto` (the kernel's copies) as much as the
+readers. That is an inference.

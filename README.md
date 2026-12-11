@@ -656,7 +656,8 @@ The feed is derived from the event stream outside the matching core, so the
 shard log still replays byte-identically with market data enabled. `mdsub`
 reports gaps and reorders on the UDP feed.
 
-**Status of the fan-out target: not met** (see the end of this section: in the timing trace the
+**Status of the fan-out target: not met over gRPC; over UDP multicast on one runner, met on
+two of three CPU models** (UDP: the last paragraph of this section. gRPC: see the end of this section: in the timing trace the
 largest stage was the server's write pass to the 1,000 streams, and a client at about half the
 CPU cost lowered p99 to 4.1 ms at best, at 100 orders/s).
 
@@ -715,6 +716,27 @@ The same trace with both clients at both rates, on the code that is on main (off
 The write pass is mostly the server's own work. The trace now also records each sender thread's CPU over its pass (offload runs `48551364404` and `48553597656`, the same runner type, 1,000 subscribers at 100 orders/s, 3 repeats each). With the cq client the thread is on a CPU for 1.21 to 1.58 ms of a 1.70 to 2.26 ms pass, 2.4 to 3.2 µs per stream written; with the callback client for 2.41 to 2.85 ms, 4.8 to 5.7 µs per stream written, for the same 500 writes. Pinning the server and the client to separate physical cores narrowed that difference on the medians, but the three repeats split, so whether sharing a core explains it is not settled. Pinned by core, the sender thread was still off a CPU for about a third of the pass. Predictions (written first; 2 of 5 held, then 2 of 3 for the core-pinned arm, one of them on the median only) and outcome: `bench/predictions/2026-12-10-md-write-pass-baseline.md`. Results: `bench/results/mdtrace-pinned-gha-48551364404-20261210.json`, `bench/results/mdtrace-corepinned-gha-48553597656-20261210.json`.
 
 **Where the fan-out stands.** At 1,000 gRPC streams the 2 ms target is not met. The largest stage, the write pass, is now mostly gRPC's per-stream send path plus the loopback TCP path, both run on the sender thread. A profile of the sender threads (`scripts/md_write_profile.sh`, offload run `48556839080`) counted 0.20 to 0.82 sendmsg calls per stream written. Every write goes through gRPC's per-call send path, and writes share a sendmsg only when the transport is already busy. Loopback also charges each receive to the sending thread. This sender loop cannot batch writes across streams through gRPC 1.51's public API, by its source: the write-buffer hint neither marks a stream writable nor gets flushed by another stream's write. The one change left inside the sender loop, a per-sender copy of the ring so a pass takes the shared lock once instead of once per stream, missed the 20% bar set before its run (offload run `48560713462`, 5 repeats per configuration alternating; `bench/predictions/2026-12-10-md-ring-copy.md`). CPU per stream written was 13.9% lower with the cq client and 9.8% lower with the callback client at the median, all of it in the two repeats with the run order reversed. In the other three the new build was not lower, so this A/B cannot separate the change from run order. The profile ran on an AMD EPYC runner and the A/B on a Xeon one; each figure is that machine's. Untested here: issuing writes from gRPC's own threads, where writes in one transport pass can be batched; a newer gRPC; and a rig where the subscribers do not share the server's runner. The bench also flatters batching: it carries 1,000 subscribers on 10 channels, while 1,000 real subscribers are 1,000 connections, and TCP needs at least one send per connection per update. Feeds this wide are built another way: one UDP multicast packet per update reaches every subscriber, sequence numbers expose gaps, and a TCP recovery service replays a missed range or sends a snapshot. The `--md-udp` feed above is the first half, framed with gap detection. The recovery service and a multicast network are a separate project.
+
+**Over UDP multicast, on one runner.** The shard's `--md-udp` feed read by 1,000
+sockets in one process (`md_fanout --client udp`, 3 reader threads on epoll;
+each socket joins the group, so the kernel hands each its own copy), at 100
+orders/s for 20 s, 3 repeats, alternating with the gRPC `cq` client on the same
+runner. The target is met on two of three CPU models: p99 1.44 to 1.64 ms on an
+Intel Xeon Platinum 8573C and 1.44 to 1.64 ms on an AMD EPYC 9V74, every update
+delivered, no gaps. On an AMD EPYC 9V45 p99 was 2.49 to 2.75 ms: complete, but
+over. The gRPC client on the same runners: 6.55 to 8.13 ms. The order path pays
+for the copies: on loopback the kernel makes all 1,000 inside the shard's
+`sendto`, under the engine mutex, and the order RTT p50 rose from 0.28 to 0.29 ms
+beside gRPC to 1.11 to 2.23 ms. At 1,000 orders/s one reader thread fell behind
+on every runner. Limits: one runner's loopback with no network hop; in a cluster
+the network makes the copies and each host receives one per group, so the
+shard's cost here is an upper bound. There is no recovery yet: a gap drops the
+subscriber. The first dispatch of this measurement is on record as flawed by
+the server's Submit stall, fixed by PR 101. Prediction (5 of 5 held on two
+runners, 4 of 5 on the EPYC 9V45), addendum and outcome:
+`bench/predictions/2026-12-10-udp-fanout.md`. Results:
+`bench/results/udpfanout-gha-48723746380-20261211.json`,
+`bench/results/udpfanout-first-flawed-gha-48667722230-20261210.json`.
 
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
