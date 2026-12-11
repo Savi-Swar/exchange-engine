@@ -384,6 +384,15 @@ class Service final
       MarkMethodCallback(
           1, new grpc::internal::CallbackBidiHandler<xv1::OrderRequest, xv1::OrderResponse>(
                  [this](grpc::CallbackServerContext* c) { return new OrderStream(this, c); }));
+    if (const char* v = std::getenv("EXCHANGE_EXP_UNARY_CB"); v && *v == '1')
+      MarkMethodCallback(
+          0, new grpc::internal::CallbackUnaryHandler<xv1::OrderRequest, xv1::OrderResponse>(
+                 [this](grpc::CallbackServerContext* c, const xv1::OrderRequest* rq,
+                        xv1::OrderResponse* rs) {
+                   grpc::ServerUnaryReactor* r = c->DefaultReactor();
+                   r->Finish(handle(c, *rq, rs));
+                   return r;
+                 }));
     if (!a.md_udp.empty()) {
       auto c = a.md_udp.find(':');
       if (c != std::string::npos)
@@ -892,6 +901,12 @@ int serve(const Args& a) {
   b.RegisterService(&service);
   if (raft_service) b.RegisterService(raft_service.get());
   b.SetMaxReceiveMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
+  if (const char* v = std::getenv("EXCHANGE_EXP_CQ_TIMEOUT_MS"))
+    b.SetSyncServerOption(grpc::ServerBuilder::SyncServerOption::CQ_TIMEOUT_MSEC, std::atoi(v));
+  if (const char* v = std::getenv("EXCHANGE_EXP_MIN_POLLERS"))
+    b.SetSyncServerOption(grpc::ServerBuilder::SyncServerOption::MIN_POLLERS, std::atoi(v));
+  if (const char* v = std::getenv("EXCHANGE_EXP_NUM_CQS"))
+    b.SetSyncServerOption(grpc::ServerBuilder::SyncServerOption::NUM_CQS, std::atoi(v));
   std::unique_ptr<grpc::Server> server(b.BuildAndStart());
   if (!server) {
     std::fprintf(stderr, "failed to start the gRPC server on %s\n", addr.c_str());
