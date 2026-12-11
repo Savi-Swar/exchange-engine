@@ -8201,7 +8201,24 @@
    "number": "154",
    "file": "bench/results/udppub-gha-48824014187-20261211.json",
    "path": "summary.pre_handover_order_growth_us_max"
-  }
+  },
+  {"context": "p99 4.46 ms on an Intel Xeon", "number": "4.46", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.cells.ws3_1000x100.p99_ms.0"},
+  {"context": "6975P-C, 23.07 to 24.12 ms on an AMD EPYC 7763", "number": "23.07", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.1.scored.cells.ws3_1000x100.p99_ms.0"},
+  {"context": "6975P-C, 23.07 to 24.12 ms on an AMD EPYC 7763", "number": "24.12", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.1.scored.cells.ws3_1000x100.p99_ms.2"},
+  {"context": "10.49 to 15.20 ms on an AMD", "number": "10.49", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.2.scored.cells.ws3_1000x100.p99_ms.1"},
+  {"context": "10.49 to 15.20 ms on an AMD", "number": "15.20", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.2.scored.cells.ws3_1000x100.p99_ms.0"},
+  {"context": "runners (4.06 to 7.08 ms)", "number": "4.06", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.cells.cq1_1000x100.p99_ms.0"},
+  {"context": "runners (4.06 to 7.08 ms)", "number": "7.08", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.1.scored.cells.cq1_1000x100.p99_ms.2"},
+  {"context": "far above UDP (0.98 to 1.38 ms)", "number": "0.98", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.cells.udp3_1000x100.p99_ms.1"},
+  {"context": "far above UDP (0.98 to 1.38 ms)", "number": "1.38", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.1.scored.cells.udp3_1000x100.p99_ms.0"},
+  {"context": "process used 0.95 to 1.01 cores on the", "number": "0.95", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.2.scored.cells.ws3_1000x100.gateway_cores.1"},
+  {"context": "process used 0.95 to 1.01 cores on the", "number": "1.01", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.1.scored.cells.ws3_1000x100.gateway_cores.2"},
+  {"context": "EPYCs (0.43 on the Xeon)", "number": "0.43", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.cells.ws3_1000x100.gateway_cores.0"},
+  {"context": "order RTT p50 was 0.13 to 0.22 ms", "number": "0.13", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.order_rtt_p50_ms_median_A.ws3"},
+  {"context": "order RTT p50 was 0.13 to 0.22 ms", "number": "0.22", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.1.scored.order_rtt_p50_ms_median_A.ws3"},
+  {"context": "against 0.66 to 1.05 ms beside UDP", "number": "0.66", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.order_rtt_p50_ms_median_A.udp3"},
+  {"context": "against 0.66 to 1.05 ms beside UDP", "number": "1.05", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.1.scored.order_rtt_p50_ms_median_A.udp3"},
+  {"context": "Prediction (6 of 7 held on every runner", "number": "6", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.held_count"}
  ],
  "literal": [
   {
@@ -9873,7 +9890,16 @@
    "context": "two runners that met p99 under 2 ms inline",
    "number": "2",
    "reason": "the roadmap's fan-out target, not a measurement"
-  }
+  },
+  {"context": "read by 1,000 websocket connections", "number": "1,000", "reason": "mdfanout --subscribers 1000 (the cell scored)"},
+  {"context": "epoll), at 100 orders/s for 20 s", "number": "100", "reason": "mdfanout --rate 100 (the cell scored)"},
+  {"context": "epoll), at 100 orders/s for 20 s", "number": "20", "reason": "mdfanout --seconds 20"},
+  {"context": "tenfold from 100 to 1,000 connections", "number": "100", "reason": "mdfanout --subscribers 100,1000: the two counts compared (skew p50 ratio 9.2 to 10.6 in the result's scored blocks)"},
+  {"context": "tenfold from 100 to 1,000 connections", "number": "1,000", "reason": "mdfanout --subscribers 100,1000: the two counts compared"},
+  {"context": "Intel Xeon\n6975P-C", "number": "6975", "reason": "part of the CPU model name"},
+  {"context": "AMD EPYC 7763 and", "number": "7763", "reason": "part of the CPU model name"},
+  {"context": "share\nthe runner's 4 vCPUs", "number": "4", "reason": "GitHub ubuntu-24.04 runner: nproc printed 4 in each offload log"},
+  {"context": "(6 of 7 held on every runner", "number": "7", "reason": "the prediction file lists 7 predictions"}
  ],
  "cross_machine": [
   {
@@ -9941,7 +9967,8 @@
     "Intel(R) Xeon(R) 6975P-C"
    ],
    "reason": "UDP publisher A/B: each ratio is thread over inline on the same runner; figures are ranges over all runners of a round; no comparison between models is made"
-  }
+  },
+  {"label": "on three runners of three CPU models", "models": ["Intel(R) Xeon(R) 6975P-C", "AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor"], "reason": "websocket fan-out: one full run per runner; the paragraph names each CPU beside its own websocket p99; the gRPC, UDP, gateway CPU and RTT figures are ranges over the three runners, not comparisons between models"}
  ],
  "site_literal": [
   {
