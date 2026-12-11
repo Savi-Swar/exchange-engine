@@ -3,7 +3,8 @@
 FROM ubuntu:24.04 AS build
 # apt-install.sh retries the update+install and checks every package landed.
 COPY scripts/apt-install.sh /usr/local/bin/apt-install
-RUN apt-install build-essential cmake ninja-build pkg-config \
+# ca-certificates: cmake/fetch_deps.cmake verifies TLS (and the archive's hash).
+RUN apt-install build-essential ca-certificates cmake ninja-build pkg-config \
     libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
 WORKDIR /src
 # Build-time knobs: scripts/ci-local.sh turns tests and -Werror on to reproduce
