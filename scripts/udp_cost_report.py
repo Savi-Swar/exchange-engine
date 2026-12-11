@@ -4,8 +4,10 @@
 Joins three traces on the shared monotonic clock (Linux):
   SERVER.csv  exchange_server with EXCHANGE_MD_UDP_TRACE_FILE: one row per
               publish (first_seq, last_seq, t_send0_ns, t_send1_ns, packets,
-              cpu_send_ns): the sendto calls of one order's updates, made on the
-              order path under the engine lock
+              cpu_send_ns, t_enq_ns): the sendto calls of one order's updates,
+              made by the publisher thread (default) or inline on the order path
+              under the engine lock (--md-udp-publisher inline); t_enq_ns is when
+              the order path handed them over (traces from before 2026-12-11 lack it)
   CLIENT.csv  md_fanout --trace: one row per update seq (intended send, Submit
               call and return, first/p50/p99/last receipt over the subscribers)
   PASSES.csv  md_fanout --udp-passes: one row per reader wait that returned
@@ -13,7 +15,10 @@ Joins three traces on the shared monotonic clock (Linux):
 
 One row per order (its first update), in microseconds:
 
-  order        intended send -> first sendto starts (sleep jitter, Submit, engine)
+  order        intended send -> first sendto starts (sleep jitter, Submit, engine,
+               and with the publisher thread its queue wait)
+  queue        hand-over -> first sendto starts (with t_enq_ns: the publisher
+               thread's queue wait and wake; inline, the packet encoding)
   sendto       first sendto starts -> last returns (wall); on loopback multicast
                the kernel copies the packet to every joined socket in here
   sendto_cpu   the shard thread's CPU over those calls
@@ -92,6 +97,8 @@ def report(server_csv: str, client_csv: str, passes_csv: str | None = None) -> d
         p = pubs[i]
         s0, s1 = p["t_send0_ns"], p["t_send1_ns"]
         stages["order"].append((s0 - t_int) * us)
+        if p.get("t_enq_ns"):
+            stages["queue"].append((s0 - p["t_enq_ns"]) * us)
         stages["sendto"].append((s1 - s0) * us)
         stages["sendto_cpu"].append(p["cpu_send_ns"] * us)
         stages["packets"].append(float(p["packets"]))
@@ -134,6 +141,7 @@ def report(server_csv: str, client_csv: str, passes_csv: str | None = None) -> d
 
 ORDER = [
     "order",
+    "queue",
     "sendto",
     "sendto_cpu",
     "first_after",

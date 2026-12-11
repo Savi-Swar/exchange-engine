@@ -754,6 +754,28 @@ measured. Prediction (four of five held on every scored runner, the scaling one
 on three of four) and outcome: `bench/predictions/2026-12-11-udp-cost.md`.
 Results: `bench/results/udpcost-gha-48729214030-20261211.json`.
 
+**Taking the UDP copies off the order path, on eight runners.** With
+`--md-udp-publisher thread` the order path hands each publish to its own thread
+through an SPSC ring and returns, so the order RTT no longer includes the copies.
+The A/B ran at 1,000 subscribers and 100 orders/s, one binary inline and with the
+thread, alternating (`CONFIGS=pub scripts/udp_cost_profile.sh`), on eight runners
+of two CPU models; each figure is thread over inline on the same runner, as a
+range over a round's runners. Order RTT p50 fell to 0.18 to 0.43 of inline in the
+scored round, and to 0.20 to 0.55 in a confirmation round after a fix. The
+fan-out got slower: its p99 rose to 1.10 to 1.25 times inline (1.11 to 1.31 in the
+confirmation round), and two runners that met p99 under 2 ms inline missed it
+with the thread. Waking the publisher thread took a median 20 to 34 µs per
+update, and the order stage before the hand-over also grew, by 3 to 154 µs (difference of
+the p50s per pair), which these runs do not explain.
+
+Inline stays the default, against the prediction's own plan, for two reasons.
+Fan-out p99 is the target. And on a real network the switch or NIC replicates
+multicast, so `sendto` makes one copy: the per-subscriber copies measured here
+are a loopback artifact and an upper bound. Prediction (five of six held on every
+scored runner, the RTT p99 one on two of four), outcome and the departure:
+`bench/predictions/2026-12-11-udp-publisher.md`. Results:
+`bench/results/udppub-gha-48824014187-20261211.json`.
+
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
 ```bash

@@ -272,11 +272,23 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   joins them, `scripts/md_trace_profile.sh` is the runner study, `CONFIGS=ab`
   with `BASE_SERVER` for a base/change A/B). Sender threads are named `md-send-<i>`;
   `scripts/md_write_profile.sh` profiles them with perf on a runner. Diagnostics only.
+  The shard's UDP feed (`--md-udp`) makes its sendto calls on the order path,
+  under `mu_`, by default (`--md-udp-publisher inline`). `--md-udp-publisher
+  thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
+  `md-udp-pub`): the order path copies each publish into an SPSC ring under `mu_`
+  and returns; the ring is single-producer, so every `publish` must stay under
+  `mu_`. A full ring makes the order path wait, never drop. Order RTT p50 fell to
+  0.18-0.43x with the thread but fan-out p99 rose 1.10-1.25x at 1,000 loopback
+  subscribers, hence inline stays the default
+  (`bench/predictions/2026-12-11-udp-publisher.md`). `EXCHANGE_TEST_MD_UDP_DELAY_US`
+  sleeps before every publish on the sending thread (a slow sendto; test only).
   `EXCHANGE_MD_UDP_TRACE_FILE` makes the shard's `UdpPublisher` write one row per
-  publish at exit (sendto wall start/end on steady_clock, packets, thread CPU);
+  publish at exit (sendto wall start/end on steady_clock, packets, thread CPU,
+  `t_enq_ns` = the order path's hand-over, so the report's `queue` stage);
   `md_fanout --udp-passes` logs each UDP reader wait; `scripts/udp_cost_report.py`
   joins them with `--trace`, and `scripts/udp_cost_profile.sh` is the runner study
-  (`bench/predictions/2026-12-11-udp-cost.md`). Diagnostics only.
+  (`bench/predictions/2026-12-11-udp-cost.md`; `CONFIGS=pub` for the publisher
+  A/B, scored by `scripts/udp_publisher_score.py RESULT.json`). Diagnostics only.
 - exchange_server has NO sync gRPC method (since 2026-12-11): mixing sync methods
   with a callback one (PR 84 to then) made gRPC 1.51 hold a sync reply ~90 ms about
   once a second whenever no callback call was active (9 of 1,000 SDK Submits at
