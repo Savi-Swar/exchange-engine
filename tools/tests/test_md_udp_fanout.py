@@ -176,9 +176,10 @@ def test_the_udp_traces_join_into_a_cost_report(tmp_path):
     assert r["order"]["p50"] >= 0 and r["last"]["p50"] > 0
     assert r["readers"]["max"] < r["last"]["max"]
     assert r["passes"]["n"] > 0 and r["passes"]["ready"]["max"] <= 10  # 20 sockets, 2 threads
-    # A pass's wake comes before its drain: a pass that recv'd packets lasts
-    # over 1 us, and one read after the drain would show ~0.
-    assert r["passes"]["wall"]["max"] > 1.0
+    # A pass's wake comes before its drain: the median pass recv's a datagram
+    # and drains its socket to EAGAIN, several us; a wake read after the drain
+    # would make it ~0. The median, so one preempted pass cannot pass it.
+    assert r["passes"]["wall"]["p50"] > 1.0
     assert r["wake"]["n"] > 0
 
 
