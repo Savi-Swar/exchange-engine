@@ -267,13 +267,15 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   joins them, `scripts/md_trace_profile.sh` is the runner study, `CONFIGS=ab`
   with `BASE_SERVER` for a base/change A/B). Sender threads are named `md-send-<i>`;
   `scripts/md_write_profile.sh` profiles them with perf on a runner. Diagnostics only.
-  The shard's UDP feed (`--md-udp`) is sent by its own thread by default
-  (`AsyncUdpPublisher`, `src/exchange/md_udp_async.h`, thread `md-udp-pub`): the
-  order path copies each publish into an SPSC ring under `mu_` and returns; the
-  ring is single-producer, so every `publish` must stay under `mu_`. A full ring
-  makes the order path wait, never drop. `--md-udp-publisher inline` makes the
-  sendto calls on the order path as before (the A/B baseline,
-  `bench/predictions/2026-12-11-udp-publisher.md`). `EXCHANGE_TEST_MD_UDP_DELAY_US`
+  The shard's UDP feed (`--md-udp`) makes its sendto calls on the order path,
+  under `mu_`, by default (`--md-udp-publisher inline`). `--md-udp-publisher
+  thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
+  `md-udp-pub`): the order path copies each publish into an SPSC ring under `mu_`
+  and returns; the ring is single-producer, so every `publish` must stay under
+  `mu_`. A full ring makes the order path wait, never drop. Order RTT p50 fell to
+  0.18-0.43x with the thread but fan-out p99 rose 1.10-1.25x at 1,000 loopback
+  subscribers, hence inline stays the default
+  (`bench/predictions/2026-12-11-udp-publisher.md`). `EXCHANGE_TEST_MD_UDP_DELAY_US`
   sleeps before every publish on the sending thread (a slow sendto; test only).
   `EXCHANGE_MD_UDP_TRACE_FILE` makes the shard's `UdpPublisher` write one row per
   publish at exit (sendto wall start/end on steady_clock, packets, thread CPU,

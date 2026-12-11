@@ -94,3 +94,84 @@ Confidence:
   on the roadmap.
 - **If 1 misses anywhere:** the outcome reports what took the time (`queue`,
   `sendto`, or the rest of `rtt`), per runner, before any change of default.
+
+## Outcome (2026-12-11)
+
+**Runs.**
+- Scored round: four runners at 1518e87, the commit that pushed this file. Every
+  dispatch came after that push. Offload runs:
+  - 48824014187, 48824038975, 48824089690: AMD EPYC 7763.
+  - 48824064256: Intel Xeon 6975P-C.
+- Every run was complete, with no gap, drop or order unmatched to a publish.
+- Result: `bench/results/udppub-gha-48824014187-20261211.json` (both rounds, raw
+  JSON per runner, scored cells, summary).
+
+**Scored, four runners:**
+
+1. **Held on 4 of 4.** Order RTT p50 went from 0.81–1.62 ms inline to
+   0.20–0.38 ms with the thread, 0.18× to 0.43× per pair.
+2. **Held on 4 of 4.** The thread's highest run median was 0.38 ms.
+3. **Held on 2 of 4.** RTT p99 ratios were 0.34× to 0.80×. Two runners had a pair
+   above 0.7×.
+4. **Held on 4 of 4, at the edge, and in the bad direction.** The thread's fan-out
+   p99 was 1.10× to 1.25× inline's, the median of repeats per runner. One runner
+   sat exactly on 1.25× (histogram buckets 1.31 against 1.64 ms). On EPYC 7763
+   48824089690 inline stayed under 2 ms (1.90–1.97 ms) and the thread went over
+   (2.03–2.10 ms).
+5. **Held on 4 of 4.** The thread's median `queue` (hand-over to first `sendto`)
+   was 20–30 µs, against about 2 µs inline (encoding only).
+6. **Held on 4 of 4.**
+
+**A fix after the scored round, and a confirmation round.** The CI-equivalent at
+1518e87 failed its ThreadSanitizer build. GCC's `-Wtsan` rejects
+`atomic_thread_fence` under `-fsanitize=thread`, and `-Werror` is on. f088492
+replaces the fence handshake with a mutex-and-notify wake: after its pushes, the
+producer takes the condition variable's mutex for an empty critical section and
+notifies. The async tests now also run in CI's TSan job.
+
+Four more runners at f088492, same command and rules, not scored:
+- 48834021984: EPYC 7763.
+- 48833972239, 48833998358, 48834048253: Xeon 6975P-C.
+- 2, 5 and 6 held on 4 of 4.
+- 1 and 4 held on 2 of 4:
+  - RTT p50 ratios were 0.20× to 0.55×. The two Xeons that missed had a fast
+    inline `sendto` (0.41–0.46 ms), so there was less to take off.
+  - Fan-out p99 ratios were 1.11× to 1.31×.
+  - The EPYC 7763 went over 2 ms with the thread (median of repeats 2.03 ms,
+    range 1.97–2.10 ms) and not inline (1.51–1.84 ms).
+- 3 held on 2 of 4.
+
+**What the numbers say.**
+- The thread takes the copies out of the order RTT, but not all the way down. On
+  the Xeons its RTT p50 was 0.28–0.38 ms, against 0.20–0.27 ms for inline RTT
+  minus inline `sendto` in the same pairs.
+- The fan-out gets slower on every runner, by more than the 20–34 µs hand-over.
+  The order stage before the hand-over (intended send to hand-over) was 3 to
+  154 µs longer with the thread, per pair over both rounds. This data does not
+  say why; contention for the 4 vCPUs between the copying thread, gRPC and the
+  client is a guess, not measured.
+
+**What follows, and a departure from the plan above.** The plan said:
+
+> If 1 holds on every runner: the publisher thread stays the default, and the
+> README's UDP paragraph gives order RTT with it.
+
+1 held on every scored runner, and **the plan is not followed: inline stays the
+server's default**, and `--md-udp-publisher thread` is the option. Decided with
+the control session after the scored round. The reasons:
+- **Fan-out p99 is the roadmap metric** (1,000 subscribers at p99 < 2 ms). The
+  thread made it worse on every runner and pushed two runners, one per round,
+  from under 2 ms to over.
+- **On a real network the gain mostly disappears.** The switch or NIC replicates
+  multicast, and `sendto` makes one copy. Taking a few µs off the order path does
+  not pay for a thread wake on every feed update. The 1,000-copy `sendto` is a
+  loopback artifact and an upper bound.
+- **Keeping existing behaviour** is the conservative direction.
+
+The code stays, tested and in CI. Noted levers, not next:
+- **The 20–34 µs hand-over.** Spinning briefly before parking would cut it, at
+  the cost of a busy core.
+- **The fan-out on a slow model.** K multicast groups with K publisher threads
+  would make the copies in parallel.
+
+The websocket leg is next on the roadmap.

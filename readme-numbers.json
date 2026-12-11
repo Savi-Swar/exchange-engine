@@ -8117,7 +8117,91 @@
   {"context": "The median was 0.43 to 1.07 ms per order", "number": "1.07", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.sendto_p50_ms_max"},
   {"context": "per order, 67 to 84% of the order RTT", "number": "67", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.sendto_share_of_rtt_pct_min"},
   {"context": "per order, 67 to 84% of the order RTT", "number": "84", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.sendto_share_of_rtt_pct_max"},
-  {"context": "the last had it at most 0.21 ms (median)", "number": "0.21", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.readers_p50_ms_max"}
+  {"context": "the last had it at most 0.21 ms (median)", "number": "0.21", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.readers_p50_ms_max"},
+  {
+   "context": "The A/B ran at 1,000 subscribers and 100 orders/s",
+   "number": "1,000",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "config.subscribers"
+  },
+  {
+   "context": "The A/B ran at 1,000 subscribers and 100 orders/s",
+   "number": "100",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "config.rate"
+  },
+  {
+   "context": "Order RTT p50 fell to 0.18 to 0.43 of inline in the",
+   "number": "0.18",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.scored_rtt_p50_ratio_min"
+  },
+  {
+   "context": "Order RTT p50 fell to 0.18 to 0.43 of inline in the",
+   "number": "0.43",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.scored_rtt_p50_ratio_max"
+  },
+  {
+   "context": "and to 0.20 to 0.55 in a confirmation round",
+   "number": "0.20",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.confirmation_rtt_p50_ratio_min"
+  },
+  {
+   "context": "and to 0.20 to 0.55 in a confirmation round",
+   "number": "0.55",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.confirmation_rtt_p50_ratio_max"
+  },
+  {
+   "context": "its p99 rose to 1.10 to 1.25 times inline",
+   "number": "1.10",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.scored_delivery_p99_ratio_min"
+  },
+  {
+   "context": "its p99 rose to 1.10 to 1.25 times inline",
+   "number": "1.25",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.scored_delivery_p99_ratio_max"
+  },
+  {
+   "context": "(1.11 to 1.31 in the confirmation round)",
+   "number": "1.11",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.confirmation_delivery_p99_ratio_min"
+  },
+  {
+   "context": "(1.11 to 1.31 in the confirmation round)",
+   "number": "1.31",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.confirmation_delivery_p99_ratio_max"
+  },
+  {
+   "context": "Waking the publisher thread took a median 20 to 34",
+   "number": "20",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.handover_p50_us_min"
+  },
+  {
+   "context": "Waking the publisher thread took a median 20 to 34",
+   "number": "34",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.handover_p50_us_max"
+  },
+  {
+   "context": "the hand-over also grew, by 3 to 154",
+   "number": "3",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.pre_handover_order_growth_us_min"
+  },
+  {
+   "context": "the hand-over also grew, by 3 to 154",
+   "number": "154",
+   "file": "bench/results/udppub-gha-48824014187-20261211.json",
+   "path": "summary.pre_handover_order_growth_us_max"
+  }
  ],
  "literal": [
   {
@@ -9784,6 +9868,11 @@
    "context": "4 of 5 on the EPYC 9V45",
    "number": "5",
    "reason": "number of predictions in bench/predictions/2026-12-10-udp-fanout.md"
+  },
+  {
+   "context": "two runners that met p99 under 2 ms inline",
+   "number": "2",
+   "reason": "the roadmap's fan-out target, not a measurement"
   }
  ],
  "cross_machine": [
@@ -9844,7 +9933,15 @@
    ],
    "reason": "UDP fan-out rerun: one full run per runner; the paragraph names each CPU beside its own p99, and the gRPC and RTT ranges span the three runners as ranges, not comparisons between them"
   },
-  {"label": "on eight runners of four CPU models", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C"], "reason": "UDP cost trace: each figure is a range over every u1000 run on all eight runners; no comparison between models is made"}
+  {"label": "on eight runners of four CPU models", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C"], "reason": "UDP cost trace: each figure is a range over every u1000 run on all eight runners; no comparison between models is made"},
+  {
+   "label": "on eight runners of two CPU models",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ],
+   "reason": "UDP publisher A/B: each ratio is thread over inline on the same runner; figures are ranges over all runners of a round; no comparison between models is made"
+  }
  ],
  "site_literal": [
   {

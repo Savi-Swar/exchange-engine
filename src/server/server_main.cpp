@@ -65,7 +65,9 @@ struct Args {
   std::string book = "fast";
   bool echo = false;  // reference mode: no matching, just echo the tag
   std::string md_udp;  // host:port (unicast or multicast group) for the UDP feed
-  bool md_udp_inline = false;  // --md-udp-publisher inline: sendto on the order path
+  // --md-udp-publisher: inline (default) makes the sendto calls on the order path;
+  // thread hands them to AsyncUdpPublisher (bench/predictions/2026-12-11-udp-publisher.md)
+  bool md_udp_inline = true;
   // Market data: entries (one per message, any symbol) the shared MdLog keeps, so
   // how far a gRPC stream may fall behind before it is dropped. Executions: batches
   // queued per SubscribeExecutions subscriber before drop.
@@ -837,9 +839,10 @@ class Service final : public ExchangeCallbackBase {
     if (m.symbol < args_.symbols) route_executions(m);
   }
 
-  // Called under mu_: the UDP publish (ordered by the engine mutex; by default a
-  // copy into the publisher thread's ring, the sendto calls off the order path)
-  // and one append to the gRPC fan-out log, whatever the number of subscribers.
+  // Called under mu_: the UDP publish (ordered by the engine mutex; by default the
+  // sendto calls themselves, with --md-udp-publisher thread a copy into the
+  // publisher thread's ring) and one append to the gRPC fan-out log, whatever the number of
+  // subscribers.
   void publish_md(SymbolId sym) {
     if (udp_async_)
       udp_async_->publish(md_upd_);
@@ -958,8 +961,8 @@ class Service final : public ExchangeCallbackBase {
   uint64_t events_ = 0;
   MarketDataBuilder md_;
   std::vector<MdUpdate> md_upd_;
-  std::unique_ptr<UdpPublisher> udp_;             // --md-udp-publisher inline
-  std::unique_ptr<AsyncUdpPublisher> udp_async_;  // default: its own thread
+  std::unique_ptr<UdpPublisher> udp_;             // default: --md-udp-publisher inline
+  std::unique_ptr<AsyncUdpPublisher> udp_async_;  // --md-udp-publisher thread
   MdLog md_log_;
   MdPublisher md_pub_;  // after md_log_: its senders read it
   std::vector<std::tuple<AccountId, AccountId, bool, bool>> exec_owners_;

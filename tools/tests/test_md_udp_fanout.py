@@ -183,12 +183,13 @@ def test_the_udp_traces_join_into_a_cost_report(tmp_path):
     assert r["wake"]["n"] > 0
 
 
-@pytest.mark.parametrize("publisher", ["thread", "inline"])
+@pytest.mark.parametrize("publisher", ["thread", "inline", None])
 def test_a_slow_sendto_holds_submits_only_inline(tmp_path, publisher):
     """EXCHANGE_TEST_MD_UDP_DELAY_US makes every publish sleep 5 ms on the thread
     that sends it (a slow loopback sendto). Inline that thread is the order path,
     under the engine lock, so each Submit waits it out; the publisher thread
-    (the default) takes it off the order path and every update still arrives."""
+    takes it off the order path and every update still arrives. No flag (None)
+    is inline, the default."""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
@@ -201,7 +202,7 @@ def test_a_slow_sendto_holds_submits_only_inline(tmp_path, publisher):
     srv = subprocess.Popen(
         [str(SERVER), "--port", str(port), "--shards", "1", "--symbols", "4"]
         + ["--log-dir", str(tmp_path / "s0"), "--md-udp", feed]
-        + ["--md-udp-publisher", publisher],
+        + (["--md-udp-publisher", publisher] if publisher else []),
         stderr=subprocess.DEVNULL,
         env={
             **os.environ,
@@ -227,7 +228,7 @@ def test_a_slow_sendto_holds_submits_only_inline(tmp_path, publisher):
     assert r["orders"] > 0 and r["unmatched"] == 0, r
     # The sleep ran on the sending side, before the sendto calls, either way.
     assert r["queue"]["p50"] >= 5000, r["queue"]
-    if publisher == "inline":
+    if publisher != "thread":
         assert r["rtt"]["p50"] >= 5000, r["rtt"]
     else:
         assert r["rtt"]["p50"] < 2500, r["rtt"]

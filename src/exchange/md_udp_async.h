@@ -6,6 +6,9 @@
 // part (bench/predictions/2026-12-11-udp-cost.md); here it no longer delays the
 // Submit that caused it. Packets are the same as UdpPublisher's inline path:
 // one publish is encoded as one unit, in order, with the same packet sequence.
+// The server uses it with --md-udp-publisher thread; inline stays its default,
+// because the hand-over adds a thread wake to every feed update and the 1,000-copy
+// sendto it moves is a loopback artifact (bench/predictions/2026-12-11-udp-publisher.md).
 //
 // Producers: one at a time. The ring is single-producer; callers that may run
 // on different threads must be serialized by a lock (the server's mu_), which
