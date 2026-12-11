@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Where cmake/fetch_deps.cmake keeps downloaded archives (cached by the jobs that build tests).
+env:
+  EXCHANGE_DEPS_CACHE: ${{ github.workspace }}/.deps-cache
+
 jobs:
   build-test:
     runs-on: ubuntu-latest
@@ -14,6 +18,14 @@ jobs:
 
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
+
+      # googletest by hash (cmake/fetch_deps.cmake): restored here, downloaded with
+      # retries on a miss, so a network blip cannot fail the build once cached.
+      - name: Third-party archives
+        uses: actions/cache@v6
+        with:
+          path: .deps-cache
+          key: deps-${{ hashFiles('cmake/fetch_deps.cmake') }}
 
       - name: Configure (Release, -Werror)
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -79,6 +91,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y ninja-build cmake
+      # googletest by hash (cmake/fetch_deps.cmake): restored here, downloaded with
+      # retries on a miss, so a network blip cannot fail the build once cached.
+      - name: Third-party archives
+        uses: actions/cache@v6
+        with:
+          path: .deps-cache
+          key: deps-${{ hashFiles('cmake/fetch_deps.cmake') }}
       - name: Configure (Debug, sanitizers)
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug

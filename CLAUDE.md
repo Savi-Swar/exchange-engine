@@ -241,6 +241,11 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 - Pacing needs >= 200 controller steps per day (`pacing_interval` <= 0.5% of
   `auctions_per_day`) and cannot pace a budget worth a few impressions to 1%.
   Bids are capped at the remaining budget, not rejected; tests assume that.
+- googletest (when no installed GTest is found: Linux CI, the image) comes from
+  `cmake/fetch_deps.cmake`: URL + SHA256, 5 tries with backoff, into
+  `EXCHANGE_DEPS_CACHE` (CMake var; env of the same name is its default). CI
+  caches `.deps-cache` (actions/cache), the Dockerfile fetches in its own layer
+  for test builds. Bump a dependency there, not in CMakeLists.txt.
 - The Dockerfile copies `sdk/cpp`, `tests` and `fixtures` because the build
   stage can build the tests (`scripts/ci-local.sh` passes `EXCHANGE_BUILD_TESTS=ON`);
   a new top-level `add_subdirectory` needs a matching `COPY` or the image build fails.
