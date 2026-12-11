@@ -265,7 +265,8 @@ runner:
 **Order streams on the callback API.** Until now `SubmitStream` parked one
 gRPC handler thread per stream, woken from `Read` for every order. An
 unreplicated shard now serves it as a callback reactor on gRPC's own threads.
-`--submit-stream sync` brings the handler threads back. A paired A/B ran one
+(Every method is now on the callback API and this path's
+`--submit-stream sync` flag is gone; see below.) A paired A/B ran one
 binary in both arms, 6 pairs per rate, half base first, pinned as above, on two
 runners:
 - **Intel Xeon 6975P-C:** server CPU per order 28.0 → 25.3 µs at 50,000
