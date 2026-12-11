@@ -454,9 +454,12 @@ class Service final : public ExchangeCallbackBase {
     exec_heartbeat_ = std::thread([this] { exec_heartbeat_loop(); });
     if (!a.md_udp.empty()) {
       auto c = a.md_udp.find(':');
-      if (c != std::string::npos)
+      if (c != std::string::npos) {
         udp_ = std::make_unique<UdpPublisher>(a.md_udp.substr(0, c),
                                               std::atoi(a.md_udp.c_str() + c + 1));
+        // Diagnostics only: per-publish sendto timings (scripts/udp_cost_report.py).
+        if (const char* tr = std::getenv("EXCHANGE_MD_UDP_TRACE_FILE")) udp_->trace_to(tr);
+      }
     }
   }
 

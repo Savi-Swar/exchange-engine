@@ -83,6 +83,7 @@ struct Args {
   std::string json;
   std::string
       trace;  // per update: send, Submit return, first/p50/p99/last receive (steady_clock ns)
+  std::string udp_passes;           // per UDP reader pass: thread, wake, sockets ready, end (CSV)
   std::string client = "callback";  // or "cq", "udp"
   int cq_threads = 1;
   std::string udp;  // GROUP:PORT of the shard's --md-udp feed (--client udp)
@@ -90,11 +91,11 @@ struct Args {
 };
 
 [[noreturn]] void usage() {
-  std::fprintf(
-      stderr,
-      "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
-      "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
-      "[--client callback|cq|udp] [--cq-threads T] [--udp GROUP:PORT] [--udp-threads T]\n");
+  std::fprintf(stderr,
+               "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
+               "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
+               "[--client callback|cq|udp] [--cq-threads T] [--udp GROUP:PORT] [--udp-threads T] "
+               "[--udp-passes out.csv]\n");
   std::exit(2);
 }
 
@@ -123,12 +124,15 @@ Args parse(int argc, char** argv) {
       a.udp = next();
     else if (s == "--udp-threads")
       a.udp_threads = std::atoi(next().c_str());
+    else if (s == "--udp-passes")
+      a.udp_passes = next();
     else usage();
   }
   if (a.subscribers < 1 || a.channels < 1 || a.rate <= 0 || a.seconds <= 0 || a.symbols == 0) usage();
   if ((a.client != "callback" && a.client != "cq" && a.client != "udp") || a.cq_threads < 1)
     usage();
   if ((a.client == "udp") != !a.udp.empty() || a.udp_threads < 1) usage();
+  if (!a.udp_passes.empty() && a.client != "udp") usage();
   if (a.client == "udp" && a.udp.find(':') == std::string::npos) usage();
   return a;
 }
@@ -322,8 +326,17 @@ class UdpSub {
   uint64_t last_seq_ = 0, packets_ = 0, gaps_ = 0, reordered_ = 0, malformed_ = 0;
 };
 
+// One reader pass (--udp-passes): when the thread's wait returned, how many of its
+// sockets were ready, and when it had drained them all.
+struct UdpPass {
+  int64_t t_wake, t_end;
+  int ready;
+};
+
 // One reader thread for its sockets until `stop`; then one last drain of each.
-void udp_loop(std::vector<UdpSub*> subs, const std::atomic<bool>* stop) {
+// With `passes`, each wait that returned ready sockets is recorded.
+void udp_loop(std::vector<UdpSub*> subs, const std::atomic<bool>* stop,
+              std::vector<UdpPass>* passes) {
 #if defined(__linux__)
   const int ep = ::epoll_create1(0);
   for (UdpSub* s : subs) {
@@ -335,16 +348,21 @@ void udp_loop(std::vector<UdpSub*> subs, const std::atomic<bool>* stop) {
   std::vector<epoll_event> evs(subs.size());
   while (!stop->load(std::memory_order_relaxed)) {
     const int n = ::epoll_wait(ep, evs.data(), static_cast<int>(evs.size()), 50);
+    const int64_t t_wake = passes && n > 0 ? now_ns() : 0;
     for (int i = 0; i < n; ++i) static_cast<UdpSub*>(evs[static_cast<size_t>(i)].data.ptr)->drain();
+    if (passes && n > 0) passes->push_back({t_wake, now_ns(), n});
   }
   ::close(ep);
 #else
   std::vector<pollfd> pfds;
   for (UdpSub* s : subs) pfds.push_back({s->fd(), POLLIN, 0});
   while (!stop->load(std::memory_order_relaxed)) {
-    if (::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 50) <= 0) continue;
+    const int n = ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 50);
+    if (n <= 0) continue;
+    const int64_t t_wake = passes ? now_ns() : 0;
     for (size_t i = 0; i < pfds.size(); ++i)
       if (pfds[i].revents & POLLIN) subs[i]->drain();
+    if (passes) passes->push_back({t_wake, now_ns(), n});
   }
 #endif
   for (UdpSub* s : subs) s->drain();
@@ -389,6 +407,7 @@ int main(int argc, char** argv) {
   std::vector<std::unique_ptr<UdpSub>> udp_subs;
   std::vector<std::thread> udp_threads;
   std::atomic<bool> udp_stop{false};
+  std::vector<std::vector<UdpPass>> udp_passes(static_cast<size_t>(a.udp_threads));
   const auto t_sub = Clock::now();
   if (a.client == "udp") {
     rlimit nofile{};
@@ -412,7 +431,9 @@ int main(int argc, char** argv) {
       for (size_t i = static_cast<size_t>(th); i < udp_subs.size();
            i += static_cast<size_t>(a.udp_threads))
         mine.push_back(udp_subs[i].get());
-      udp_threads.emplace_back(udp_loop, std::move(mine), &udp_stop);
+      auto* pv = a.udp_passes.empty() ? nullptr : &udp_passes[static_cast<size_t>(th)];
+      if (pv) pv->reserve(1 << 16);
+      udp_threads.emplace_back(udp_loop, std::move(mine), &udp_stop, pv);
     }
   } else if (a.client == "cq") {
     cq_subs.reserve(static_cast<size_t>(a.subscribers));
@@ -498,6 +519,13 @@ int main(int argc, char** argv) {
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));  // let the streams drain
   udp_stop.store(true);
   for (auto& th : udp_threads) th.join();
+  if (!a.udp_passes.empty()) {
+    std::ofstream pf(a.udp_passes);
+    pf << "thread,t_wake_ns,t_end_ns,ready\n";
+    for (size_t th = 0; th < udp_passes.size(); ++th)
+      for (const UdpPass& p : udp_passes[th])
+        pf << th << "," << p.t_wake << "," << p.t_end << "," << p.ready << "\n";
+  }
   for (auto& s : udp_subs) s->settle();
   for (auto& s : subs) s->cancel();
   for (auto& s : cq_subs) s->cancel();

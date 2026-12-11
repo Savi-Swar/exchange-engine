@@ -8110,7 +8110,14 @@
    "number": "4",
    "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
    "path": "runners.1.scored.predictions_held_count"
-  }
+  },
+  {"context": "receipt, at 1,000 subscribers and 100 orders/s", "number": "1,000", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "config.subscribers.0"},
+  {"context": "receipt, at 1,000 subscribers and 100 orders/s", "number": "100", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "config.rate"},
+  {"context": "The median was 0.43 to 1.07 ms per order", "number": "0.43", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.sendto_p50_ms_min"},
+  {"context": "The median was 0.43 to 1.07 ms per order", "number": "1.07", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.sendto_p50_ms_max"},
+  {"context": "per order, 67 to 84% of the order RTT", "number": "67", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.sendto_share_of_rtt_pct_min"},
+  {"context": "per order, 67 to 84% of the order RTT", "number": "84", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.sendto_share_of_rtt_pct_max"},
+  {"context": "the last had it at most 0.21 ms (median)", "number": "0.21", "file": "bench/results/udpcost-gha-48729214030-20261211.json", "path": "summary.readers_p50_ms_max"}
  ],
  "literal": [
   {
@@ -9836,7 +9843,8 @@
     "AMD EPYC 9V74 80-Core Processor"
    ],
    "reason": "UDP fan-out rerun: one full run per runner; the paragraph names each CPU beside its own p99, and the gRPC and RTT ranges span the three runners as ranges, not comparisons between them"
-  }
+  },
+  {"label": "on eight runners of four CPU models", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C"], "reason": "UDP cost trace: each figure is a range over every u1000 run on all eight runners; no comparison between models is made"}
  ],
  "site_literal": [
   {

@@ -129,3 +129,60 @@ def test_a_gap_on_the_feed_drops_the_subscriber(tmp_path):
 def test_a_udp_client_needs_a_feed_address():
     for argv in (["--client", "udp"], ["--udp", "239.1.1.1:1"], ["--client", "udp", "--udp", "x"]):
         assert subprocess.run([str(FANOUT), *argv], capture_output=True).returncode == 2
+
+
+def test_the_udp_traces_join_into_a_cost_report(tmp_path):
+    """EXCHANGE_MD_UDP_TRACE_FILE (one row per publish: the sendto calls), md_fanout
+    --trace and --udp-passes, joined by scripts/udp_cost_report.py: every order
+    finds its publish, and every number is on one clock (scripts/udp_cost_profile.sh
+    runs this at 1,000 subscribers on a runner)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "udp_cost_report", REPO / "scripts" / "udp_cost_report.py"
+    )
+    ucr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ucr)
+    port, feed = free_port(), f"239.255.17.9:{free_port(socket.SOCK_DGRAM)}"
+    (tmp_path / "s0").mkdir()
+    srv = subprocess.Popen(
+        [str(SERVER), "--port", str(port), "--shards", "1", "--symbols", "4"]
+        + ["--log-dir", str(tmp_path / "s0"), "--md-udp", feed],
+        stderr=subprocess.DEVNULL,
+        env={**os.environ, "EXCHANGE_MD_UDP_TRACE_FILE": str(tmp_path / "server.csv")},
+    )
+    try:
+        wait_port(port)
+        p = subprocess.run(
+            [str(FANOUT), "--target", f"127.0.0.1:{port}", "--subscribers", "20"]
+            + ["--rate", "200", "--seconds", "1", "--client", "udp", "--udp", feed]
+            + ["--udp-threads", "2", "--trace", str(tmp_path / "client.csv")]
+            + ["--udp-passes", str(tmp_path / "passes.csv")],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert p.returncode == 0, p.stdout + p.stderr
+    finally:
+        srv.terminate()
+        srv.wait(timeout=10)
+    r = ucr.report(
+        str(tmp_path / "server.csv"), str(tmp_path / "client.csv"), str(tmp_path / "passes.csv")
+    )
+    assert r["orders"] > 0 and r["unmatched"] == 0, r
+    # A loopback multicast sendto to 20 joined sockets is well over 1 us: a
+    # trace that read its end clock before the calls would show ~0.
+    assert r["sendto"]["p50"] >= 1.0 and r["sendto_cpu"]["p50"] >= 0
+    assert r["order"]["p50"] >= 0 and r["last"]["p50"] > 0
+    assert r["readers"]["max"] < r["last"]["max"]
+    assert r["passes"]["n"] > 0 and r["passes"]["ready"]["max"] <= 10  # 20 sockets, 2 threads
+    # A pass's wake comes before its drain: the median pass recv's a datagram
+    # and drains its socket to EAGAIN, several us; a wake read after the drain
+    # would make it ~0. The median, so one preempted pass cannot pass it.
+    assert r["passes"]["wall"]["p50"] > 1.0
+    assert r["wake"]["n"] > 0
+
+
+def test_udp_passes_needs_the_udp_client():
+    p = subprocess.run([str(FANOUT), "--udp-passes", "/tmp/x.csv"], capture_output=True)
+    assert p.returncode == 2
