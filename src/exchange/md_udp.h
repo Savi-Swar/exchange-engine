@@ -6,8 +6,12 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -69,6 +73,7 @@ class UdpPublisher {
     }
   }
   ~UdpPublisher() {
+    write_trace();
     if (fd_ >= 0) ::close(fd_);
   }
   UdpPublisher(const UdpPublisher&) = delete;
@@ -77,20 +82,74 @@ class UdpPublisher {
   bool ok() const { return fd_ >= 0; }
   uint64_t packets_sent() const { return next_seq_; }
 
+  // Diagnostics: keep one row per publish() (the sendto calls' wall time and the
+  // calling thread's CPU time over them) and write them as CSV to `path` when the
+  // publisher is destroyed. On loopback multicast the kernel delivers a copy to
+  // every joined socket inside sendto, so this is what the order path pays.
+  void trace_to(std::string path) {
+    trace_path_ = std::move(path);
+    trace_.reserve(1 << 16);
+  }
+
   void publish(const MdUpdate* upd, size_t n) {
     if (n == 0 || fd_ < 0) return;
     scratch_.clear();
     encode_packets(upd, n, next_seq_, scratch_);
+    if (trace_path_.empty()) {
+      for (const auto& p : scratch_)
+        ::sendto(fd_, p.data(), p.size(), 0, reinterpret_cast<const sockaddr*>(&dst_), sizeof dst_);
+      return;
+    }
+    TraceRow r{};
+    r.first_seq = upd[0].seq;
+    r.last_seq = upd[n - 1].seq;
+    r.packets = scratch_.size();
+    r.cpu = clock_ns(CLOCK_THREAD_CPUTIME_ID);
+    r.t0 = steady_ns();
     for (const auto& p : scratch_)
       ::sendto(fd_, p.data(), p.size(), 0, reinterpret_cast<const sockaddr*>(&dst_), sizeof dst_);
+    r.t1 = steady_ns();
+    r.cpu = clock_ns(CLOCK_THREAD_CPUTIME_ID) - r.cpu;
+    trace_.push_back(r);
   }
   void publish(const std::vector<MdUpdate>& v) { publish(v.data(), v.size()); }
 
  private:
+  struct TraceRow {
+    uint64_t first_seq, last_seq;
+    int64_t t0, t1;  // steady_clock (md_fanout's clock) around the sendto calls
+    size_t packets;
+    int64_t cpu;  // the calling thread's CPU time over them
+  };
+  static int64_t steady_ns() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+  }
+  static int64_t clock_ns(clockid_t c) {
+    timespec ts{};
+    ::clock_gettime(c, &ts);
+    return static_cast<int64_t>(ts.tv_sec) * 1000000000 + ts.tv_nsec;
+  }
+  void write_trace() {
+    if (trace_path_.empty()) return;
+    FILE* f = std::fopen(trace_path_.c_str(), "w");
+    if (!f) return;
+    std::fprintf(f, "first_seq,last_seq,t_send0_ns,t_send1_ns,packets,cpu_send_ns\n");
+    for (const TraceRow& r : trace_)
+      std::fprintf(f, "%llu,%llu,%lld,%lld,%zu,%lld\n",
+                   static_cast<unsigned long long>(r.first_seq),
+                   static_cast<unsigned long long>(r.last_seq), static_cast<long long>(r.t0),
+                   static_cast<long long>(r.t1), r.packets, static_cast<long long>(r.cpu));
+    std::fclose(f);
+  }
+
   int fd_ = -1;
   sockaddr_in dst_{};
   uint64_t next_seq_ = 0;
   std::vector<std::vector<char>> scratch_;
+  std::string trace_path_;
+  std::vector<TraceRow> trace_;
 };
 
 class UdpSubscriber {
