@@ -397,13 +397,26 @@ def fanout_cmd(
     ]
 
 
+def server_args_for(client_args: list[str] | None) -> list[str]:
+    """The shard flags a client variant needs: a UDP client reads the shard's
+    multicast feed, so the shard publishes to the same GROUP:PORT."""
+    if client_args and "--udp" in client_args:
+        i = client_args.index("--udp")
+        return ["--md-udp", client_args[i + 1]]
+    return []
+
+
 def client_mismatch(r: dict, client_args: list[str]) -> str | None:
     """Why a run's md_fanout JSON does not show the client its variant asked for,
     or None. Guards against a variant silently running the default client."""
     if not client_args:
         return None
-    want = {"client": "callback", "cq_threads": None}
-    for flag, key in (("--client", "client"), ("--cq-threads", "cq_threads")):
+    want = {"client": "callback", "cq_threads": None, "udp_threads": None}
+    for flag, key in (
+        ("--client", "client"),
+        ("--cq-threads", "cq_threads"),
+        ("--udp-threads", "udp_threads"),
+    ):
         if flag in client_args:
             i = client_args.index(flag)
             want[key] = client_args[i + 1] if i + 1 < len(client_args) else None
@@ -412,6 +425,12 @@ def client_mismatch(r: dict, client_args: list[str]) -> str | None:
     got_client = r.get("client")
     if got_client != want["client"]:
         return f"asked for --client {want['client']}, md_fanout ran {got_client!r}"
+    if want["client"] == "udp" and want["udp_threads"] is None:
+        want["udp_threads"] = "1"
+    if want["client"] == "udp" and str(r.get("udp_threads")) != want["udp_threads"]:
+        return (
+            f"asked for --udp-threads {want['udp_threads']}, md_fanout ran {r.get('udp_threads')!r}"
+        )
     if want["client"] == "cq" and str(r.get("cq_threads")) != want["cq_threads"]:
         return f"asked for --cq-threads {want['cq_threads']}, md_fanout ran {r.get('cq_threads')!r}"
     return None
@@ -426,7 +445,9 @@ def run_one(
     client_args: list[str] | None = None,
 ) -> tuple[dict | None, str]:
     root = Path(tempfile.mkdtemp(prefix="mdfanout-"))
-    procs = start_shards(server, 1, a.symbols, a.port, root, "fast", False)
+    procs = start_shards(
+        server, 1, a.symbols, a.port, root, "fast", False, server_args_for(client_args)
+    )
     cmd = fanout_cmd(fanout, n, rate, a, root / "out.json", client_args)
     try:
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)

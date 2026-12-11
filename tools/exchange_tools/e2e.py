@@ -41,7 +41,14 @@ def wait_port(port: int, timeout: float = 10.0) -> None:
 
 
 def start_shards(
-    server: Path, shards: int, symbols: int, base_port: int, logroot: Path, book: str, echo: bool
+    server: Path,
+    shards: int,
+    symbols: int,
+    base_port: int,
+    logroot: Path,
+    book: str,
+    echo: bool,
+    extra_args: list[str] | None = None,
 ):
     procs = []
     for i in range(shards):
@@ -64,6 +71,7 @@ def start_shards(
         ]
         if echo:
             cmd.append("--echo")
+        cmd += extra_args or []
         procs.append(subprocess.Popen(cmd, stderr=subprocess.DEVNULL))
     for i in range(shards):
         wait_port(base_port + i)

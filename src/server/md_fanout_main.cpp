@@ -26,11 +26,26 @@
 // whose threads gRPC owns. --client cq reads them through the completion-queue
 // API: --cq-threads queues, one thread each, stream i on queue i mod T, so
 // --cq-threads 1 is one client thread for all N streams.
+//
+// --client udp --udp GROUP:PORT reads the shard's UDP feed (exchange_server
+// --md-udp GROUP:PORT) instead of gRPC streams: N sockets, each joined to the
+// multicast group, so the kernel hands each a copy of every packet, read by
+// --udp-threads threads (socket i on thread i mod T; epoll on Linux, poll
+// elsewhere). Latency is measured the same way. UDP has no snapshot and no
+// retransmission: a gap in a socket's packet sequence counts as that
+// subscriber dropped, so a run with any loss is INCOMPLETE.
+#include <fcntl.h>
 #include <grpcpp/grpcpp.h>
 #include <sys/resource.h>
+#if defined(__linux__)
+#include <sys/epoll.h>
+#else
+#include <poll.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -47,6 +62,7 @@
 
 #include "exchange.grpc.pb.h"
 #include "exchange/histogram.h"
+#include "exchange/md_udp.h"
 
 namespace xv1 = exchange::v1;
 using Clock = std::chrono::steady_clock;
@@ -67,15 +83,18 @@ struct Args {
   std::string json;
   std::string
       trace;  // per update: send, Submit return, first/p50/p99/last receive (steady_clock ns)
-  std::string client = "callback";  // or "cq"
+  std::string client = "callback";  // or "cq", "udp"
   int cq_threads = 1;
+  std::string udp;  // GROUP:PORT of the shard's --md-udp feed (--client udp)
+  int udp_threads = 1;
 };
 
 [[noreturn]] void usage() {
-  std::fprintf(stderr,
-               "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
-               "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
-               "[--client callback|cq] [--cq-threads T]\n");
+  std::fprintf(
+      stderr,
+      "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
+      "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
+      "[--client callback|cq|udp] [--cq-threads T] [--udp GROUP:PORT] [--udp-threads T]\n");
   std::exit(2);
 }
 
@@ -100,10 +119,17 @@ Args parse(int argc, char** argv) {
       a.client = next();
     else if (s == "--cq-threads")
       a.cq_threads = std::atoi(next().c_str());
+    else if (s == "--udp")
+      a.udp = next();
+    else if (s == "--udp-threads")
+      a.udp_threads = std::atoi(next().c_str());
     else usage();
   }
   if (a.subscribers < 1 || a.channels < 1 || a.rate <= 0 || a.seconds <= 0 || a.symbols == 0) usage();
-  if ((a.client != "callback" && a.client != "cq") || a.cq_threads < 1) usage();
+  if ((a.client != "callback" && a.client != "cq" && a.client != "udp") || a.cq_threads < 1)
+    usage();
+  if ((a.client == "udp") != !a.udp.empty() || a.udp_threads < 1) usage();
+  if (a.client == "udp" && a.udp.find(':') == std::string::npos) usage();
   return a;
 }
 
@@ -125,6 +151,11 @@ struct Recorder {
     if (b.flags() & 1) dropped_ = true;
     for (const auto& u : b.updates())
       if (u.type() == 0 || u.type() == 1) arrivals_.push_back({u.seq(), t});  // level, trade
+  }
+  void on_updates(const std::vector<exchange::MdUpdate>& v, int64_t t) {
+    for (const auto& u : v)
+      if (u.type == exchange::MdType::Level || u.type == exchange::MdType::Trade)
+        arrivals_.push_back({u.seq, t});
   }
   std::atomic<int>* ready_;
   bool got_first_ = false;
@@ -219,6 +250,106 @@ void cq_loop(grpc::CompletionQueue* cq, int live) {
     if (!static_cast<CqSubscriber*>(tag)->proceed(ok)) --live;
 }
 
+// --client udp: one socket joined to the feed's multicast group. Non-blocking;
+// its thread drains it on every readiness event.
+class UdpSub {
+ public:
+  UdpSub(const std::string& group, int port, std::atomic<int>* ready) : rec_(ready) {
+    fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);
+    int one = 1;
+    ::setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+#ifdef SO_REUSEPORT
+    ::setsockopt(fd_, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one);
+#endif
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(static_cast<uint16_t>(port));
+    ::inet_pton(AF_INET, group.c_str(), &addr.sin_addr);  // bound to the group: only its packets
+    ip_mreq mreq{};
+    mreq.imr_multiaddr = addr.sin_addr;
+    mreq.imr_interface.s_addr = htonl(INADDR_ANY);
+    ok_ = fd_ >= 0 && ::bind(fd_, reinterpret_cast<const sockaddr*>(&addr), sizeof addr) == 0 &&
+          ::setsockopt(fd_, IPPROTO_IP, IP_ADD_MEMBERSHIP, &mreq, sizeof mreq) == 0 &&
+          ::fcntl(fd_, F_SETFL, ::fcntl(fd_, F_GETFL) | O_NONBLOCK) == 0;
+    if (ok_) {
+      rec_.got_first_ = true;  // no snapshot on UDP: ready once joined
+      ready->fetch_add(1);
+    }
+  }
+  ~UdpSub() {
+    if (fd_ >= 0) ::close(fd_);
+  }
+  UdpSub(const UdpSub&) = delete;
+  UdpSub& operator=(const UdpSub&) = delete;
+  bool ok() const { return ok_; }
+  int fd() const { return fd_; }
+  void drain() {
+    char buf[2048];
+    for (;;) {
+      const ssize_t n = ::recv(fd_, buf, sizeof buf, 0);
+      if (n <= 0) return;
+      const int64_t t = now_ns();
+      exchange::MdPacketHeader h{};
+      upd_.clear();
+      if (!exchange::decode_packet(buf, static_cast<size_t>(n), h, upd_)) {
+        ++malformed_;
+        continue;
+      }
+      if (have_seq_ && h.packet_seq != last_seq_ + 1) {
+        if (h.packet_seq > last_seq_ + 1)
+          gaps_ += h.packet_seq - last_seq_ - 1;
+        else
+          ++reordered_;
+      }
+      have_seq_ = true;
+      last_seq_ = h.packet_seq;
+      ++packets_;
+      rec_.on_updates(upd_, t);
+    }
+  }
+  // Loss of any kind means this subscriber missed updates.
+  void settle() { rec_.dropped_ = gaps_ > 0 || reordered_ > 0 || malformed_ > 0; }
+  const Recorder& rec() const { return rec_; }
+  uint64_t packets() const { return packets_; }
+  uint64_t gaps() const { return gaps_; }
+
+ private:
+  int fd_ = -1;
+  bool ok_ = false;
+  Recorder rec_;
+  std::vector<exchange::MdUpdate> upd_;
+  bool have_seq_ = false;
+  uint64_t last_seq_ = 0, packets_ = 0, gaps_ = 0, reordered_ = 0, malformed_ = 0;
+};
+
+// One reader thread for its sockets until `stop`; then one last drain of each.
+void udp_loop(std::vector<UdpSub*> subs, const std::atomic<bool>* stop) {
+#if defined(__linux__)
+  const int ep = ::epoll_create1(0);
+  for (UdpSub* s : subs) {
+    epoll_event ev{};
+    ev.events = EPOLLIN;
+    ev.data.ptr = s;
+    ::epoll_ctl(ep, EPOLL_CTL_ADD, s->fd(), &ev);
+  }
+  std::vector<epoll_event> evs(subs.size());
+  while (!stop->load(std::memory_order_relaxed)) {
+    const int n = ::epoll_wait(ep, evs.data(), static_cast<int>(evs.size()), 50);
+    for (int i = 0; i < n; ++i) static_cast<UdpSub*>(evs[static_cast<size_t>(i)].data.ptr)->drain();
+  }
+  ::close(ep);
+#else
+  std::vector<pollfd> pfds;
+  for (UdpSub* s : subs) pfds.push_back({s->fd(), POLLIN, 0});
+  while (!stop->load(std::memory_order_relaxed)) {
+    if (::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 50) <= 0) continue;
+    for (size_t i = 0; i < pfds.size(); ++i)
+      if (pfds[i].revents & POLLIN) subs[i]->drain();
+  }
+#endif
+  for (UdpSub* s : subs) s->drain();
+}
+
 double cpu_s_self() {
   rusage r{};
   getrusage(RUSAGE_SELF, &r);
@@ -255,8 +386,35 @@ int main(int argc, char** argv) {
   std::vector<std::unique_ptr<grpc::CompletionQueue>> cqs;
   std::vector<std::unique_ptr<CqSubscriber>> cq_subs;
   std::vector<std::thread> cq_threads;
+  std::vector<std::unique_ptr<UdpSub>> udp_subs;
+  std::vector<std::thread> udp_threads;
+  std::atomic<bool> udp_stop{false};
   const auto t_sub = Clock::now();
-  if (a.client == "cq") {
+  if (a.client == "udp") {
+    rlimit nofile{};
+    if (::getrlimit(RLIMIT_NOFILE, &nofile) == 0 && nofile.rlim_cur < nofile.rlim_max) {
+      nofile.rlim_cur = std::min<rlim_t>(nofile.rlim_max, 65536);
+      ::setrlimit(RLIMIT_NOFILE, &nofile);
+    }
+    const auto c = a.udp.rfind(':');
+    const std::string group = a.udp.substr(0, c);
+    const int port = std::atoi(a.udp.c_str() + c + 1);
+    for (int i = 0; i < a.subscribers; ++i) {
+      udp_subs.push_back(std::make_unique<UdpSub>(group, port, &ready));
+      if (!udp_subs.back()->ok()) {
+        std::fprintf(stderr, "udp subscriber %d could not join %s: %s\n", i, a.udp.c_str(),
+                     std::strerror(errno));
+        return 1;
+      }
+    }
+    for (int th = 0; th < a.udp_threads; ++th) {
+      std::vector<UdpSub*> mine;
+      for (size_t i = static_cast<size_t>(th); i < udp_subs.size();
+           i += static_cast<size_t>(a.udp_threads))
+        mine.push_back(udp_subs[i].get());
+      udp_threads.emplace_back(udp_loop, std::move(mine), &udp_stop);
+    }
+  } else if (a.client == "cq") {
     cq_subs.reserve(static_cast<size_t>(a.subscribers));
     for (int q = 0; q < a.cq_threads; ++q) cqs.push_back(std::make_unique<grpc::CompletionQueue>());
     for (int i = 0; i < a.subscribers; ++i)
@@ -338,6 +496,9 @@ int main(int argc, char** argv) {
   const double drive_t0 = mono_s(start), drive_t1 = mono_s(drive_end);
   const double client_cpu_s = cpu_s_self() - cpu0;
   std::this_thread::sleep_for(std::chrono::milliseconds(1000));  // let the streams drain
+  udp_stop.store(true);
+  for (auto& th : udp_threads) th.join();
+  for (auto& s : udp_subs) s->settle();
   for (auto& s : subs) s->cancel();
   for (auto& s : cq_subs) s->cancel();
   for (auto& s : subs) s->wait();
@@ -353,6 +514,12 @@ int main(int argc, char** argv) {
   std::vector<const Recorder*> recs;
   for (const auto& s : subs) recs.push_back(&s->rec());
   for (const auto& s : cq_subs) recs.push_back(&s->rec());
+  for (const auto& s : udp_subs) recs.push_back(&s->rec());
+  uint64_t udp_packets = 0, udp_gaps = 0;
+  for (const auto& s : udp_subs) {
+    udp_packets += s->packets();
+    udp_gaps += s->gaps();
+  }
 
   exchange::LatencyHistogram lat;
   std::unordered_map<uint64_t, std::pair<int64_t, int64_t>> spread;  // seq -> first, last arrival
@@ -403,12 +570,12 @@ int main(int argc, char** argv) {
 
   auto us = [](uint64_t ns) { return static_cast<double>(ns) / 1000.0; };
   std::printf(
-      "md_fanout (%s client, %d cq threads): %d subscribers (%.2f s to subscribe), %llu orders at "
+      "md_fanout (%s client, %d threads): %d subscribers (%.2f s to subscribe), %llu orders at "
       "%.0f/s offered in %.2f s, "
       "%llu errors, load %.1f -> %.1f\n",
-      a.client.c_str(), a.client == "cq" ? a.cq_threads : 0, a.subscribers, subscribe_s,
-      static_cast<unsigned long long>(n), a.rate, drive_s, static_cast<unsigned long long>(errors),
-      load_before, load_after);
+      a.client.c_str(), a.client == "cq" ? a.cq_threads : (a.client == "udp" ? a.udp_threads : 0),
+      a.subscribers, subscribe_s, static_cast<unsigned long long>(n), a.rate, drive_s,
+      static_cast<unsigned long long>(errors), load_before, load_after);
   std::printf("  order send to subscriber receive: p50 %.1f p99 %.1f p99.9 %.1f max %.1f us over %llu deliveries\n",
               us(lat.percentile(50)), us(lat.percentile(99)), us(lat.percentile(99.9)), us(lat.max()),
               static_cast<unsigned long long>(lat.count()));
@@ -425,6 +592,8 @@ int main(int argc, char** argv) {
     j << "{\"subscribers\": " << a.subscribers << ", \"channels\": " << a.channels
       << ", \"client\": \"" << a.client
       << "\", \"cq_threads\": " << (a.client == "cq" ? a.cq_threads : 0)
+      << ", \"udp_threads\": " << (a.client == "udp" ? a.udp_threads : 0)
+      << ", \"udp_packets\": " << udp_packets << ", \"udp_gaps\": " << udp_gaps
       << ", \"offered_rate\": " << a.rate << ", \"orders\": " << n << ", \"drive_s\": " << drive_s
       << ", \"drive_t0_mono_s\": " << std::fixed << std::setprecision(6) << drive_t0
       << ", \"drive_t1_mono_s\": " << drive_t1 << std::defaultfloat << std::setprecision(6)

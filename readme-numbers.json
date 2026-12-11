@@ -8026,6 +8026,90 @@
    "number": "0.33",
    "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
    "path": "runners.1.profile_summary.sleep-engine-50000-pinned.cpu_change_minus_base_us.per_pair.5"
+  },
+  {
+   "context": "p99 1.44 to 1.64 ms on an Intel Xeon",
+   "number": "1.44",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.0.scored.udp3_1000x100.p99_ms_min"
+  },
+  {
+   "context": "p99 1.44 to 1.64 ms on an Intel Xeon",
+   "number": "1.64",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.0.scored.udp3_1000x100.p99_ms_max"
+  },
+  {
+   "context": "8573C and 1.44 to 1.64 ms on an AMD EPYC 9V74",
+   "number": "1.44",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.2.scored.udp3_1000x100.p99_ms_min"
+  },
+  {
+   "context": "8573C and 1.44 to 1.64 ms on an AMD EPYC 9V74",
+   "number": "1.64",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.2.scored.udp3_1000x100.p99_ms_max"
+  },
+  {
+   "context": "9V45 p99 was 2.49 to 2.75 ms",
+   "number": "2.49",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.1.scored.udp3_1000x100.p99_ms_min"
+  },
+  {
+   "context": "9V45 p99 was 2.49 to 2.75 ms",
+   "number": "2.75",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.1.scored.udp3_1000x100.p99_ms_max"
+  },
+  {
+   "context": "on the same runners: 6.55 to 8.13 ms",
+   "number": "6.55",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.0.scored.cq1_1000x100.p99_ms_min"
+  },
+  {
+   "context": "on the same runners: 6.55 to 8.13 ms",
+   "number": "8.13",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.1.scored.cq1_1000x100.p99_ms_max"
+  },
+  {
+   "context": "rose from 0.28 to 0.29 ms beside gRPC",
+   "number": "0.28",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.0.scored.cq1_1000x100.order_rtt_p50_ms_median"
+  },
+  {
+   "context": "rose from 0.28 to 0.29 ms beside gRPC",
+   "number": "0.29",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.2.scored.cq1_1000x100.order_rtt_p50_ms_median"
+  },
+  {
+   "context": "beside gRPC to 1.11 to 2.23 ms",
+   "number": "1.11",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.0.scored.udp3_1000x100.order_rtt_p50_ms_median"
+  },
+  {
+   "context": "beside gRPC to 1.11 to 2.23 ms",
+   "number": "2.23",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.1.scored.udp3_1000x100.order_rtt_p50_ms_median"
+  },
+  {
+   "context": "Prediction (5 of 5 held on two runners",
+   "number": "5",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.0.scored.predictions_held_count"
+  },
+  {
+   "context": "4 of 5 on the EPYC 9V45",
+   "number": "4",
+   "file": "bench/results/udpfanout-gha-48723746380-20261211.json",
+   "path": "runners.1.scored.predictions_held_count"
   }
  ],
  "literal": [
@@ -9638,6 +9722,61 @@
    "context": "in all 16 change runs on each runner",
    "number": "16",
    "reason": "submit_stall_probe.py --repeat 4 x 2 shard kinds x 2 modes per runner; the result's runners[].probe.runs has 16 change rows each"
+  },
+  {
+   "context": "feed read by 1,000 sockets",
+   "number": "1,000",
+   "reason": "mdfanout --subscribers 1000 (md_fanout --client udp opens one socket per subscriber)"
+  },
+  {
+   "context": "in one process ( , 3 reader threads",
+   "number": "3",
+   "reason": "the udp3 variant: --udp-threads 3"
+  },
+  {
+   "context": "its own copy), at 100 orders/s for 20 s, 3 repeats",
+   "number": "100",
+   "reason": "mdfanout --rate 100 (the cell scored)"
+  },
+  {
+   "context": "its own copy), at 100 orders/s for 20 s, 3 repeats",
+   "number": "20",
+   "reason": "mdfanout --seconds 20"
+  },
+  {
+   "context": "orders/s for 20 s, 3 repeats, alternating",
+   "number": "3",
+   "reason": "mdfanout --repeat 3"
+  },
+  {
+   "context": "Intel Xeon Platinum 8573C",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "the kernel makes all 1,000 inside",
+   "number": "1,000",
+   "reason": "one copy per subscribed socket, 1,000 subscribers"
+  },
+  {
+   "context": "At 1,000 orders/s one reader thread",
+   "number": "1,000",
+   "reason": "mdfanout --rate 1000 cell; udp1 there: runners[].scored.udp1_1000x1000 (over 2 ms or INCOMPLETE on every runner)"
+  },
+  {
+   "context": "fixed by PR 101.",
+   "number": "101",
+   "reason": "PR number: no sync gRPC methods (bench/predictions/2026-12-11-no-sync-grpc.md)"
+  },
+  {
+   "context": "Prediction (5 of 5 held on two runners",
+   "number": "5",
+   "reason": "number of predictions in bench/predictions/2026-12-10-udp-fanout.md"
+  },
+  {
+   "context": "4 of 5 on the EPYC 9V45",
+   "number": "5",
+   "reason": "number of predictions in bench/predictions/2026-12-10-udp-fanout.md"
   }
  ],
  "cross_machine": [
@@ -9688,6 +9827,15 @@
     "Intel(R) Xeon(R) 6975P-C"
    ],
    "reason": "no-sync A/B: the stall counts are per runner (16 change runs each) and pooled (32) because each runner gave the same answer (0 in every change run, 9 to 17 in every base run); runners[].probe_summary has each runner's own"
+  },
+  {
+   "label": "on two of three CPU models",
+   "models": [
+    "INTEL(R) XEON(R) PLATINUM 8573C",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor"
+   ],
+   "reason": "UDP fan-out rerun: one full run per runner; the paragraph names each CPU beside its own p99, and the gRPC and RTT ranges span the three runners as ranges, not comparisons between them"
   }
  ],
  "site_literal": [
