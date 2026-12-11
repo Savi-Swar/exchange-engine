@@ -12,7 +12,11 @@
 // orders their accesses to the producer side.
 // Never drops: a full ring makes the producer back off (counted in full_waits).
 // The publisher thread spins briefly when the ring is empty, then sleeps on a
-// condition variable; a producer wakes it only when it is asleep.
+// condition variable. After its pushes a producer takes that mutex for an empty
+// critical section and notifies: the thread checks the ring under the mutex
+// before it waits, so it either sees the slots or is waiting when the notify
+// comes. Uncontended lock plus a notify with no waiter costs no syscall; no
+// fences, so ThreadSanitizer models it (GCC's -Wtsan rejects atomic_thread_fence).
 #pragma once
 
 #include <pthread.h>
@@ -67,13 +71,13 @@ class AsyncUdpPublisher {
         // Full with the publish's first slots: the thread may be asleep, waiting
         // for the wake that would only come after this publish. Wake it first.
         ++full_waits_;
-        wake_if_sleeping();
+        wake();
         Backoff b(Wait::SpinYield);
         while (!ring_.try_push(s)) b.pause();
       }
     }
     ++publishes_;
-    wake_if_sleeping();
+    wake();
   }
   void publish(const std::vector<MdUpdate>& v) { publish(v.data(), v.size()); }
 
@@ -102,14 +106,13 @@ class AsyncUdpPublisher {
 
   static constexpr int kSpinsBeforeSleep = 256;
 
-  // After a push. Pairs with the fence in run(): either the thread sees the
-  // slots before it waits, or this sees it asleep and wakes it.
-  void wake_if_sleeping() {
-    std::atomic_thread_fence(std::memory_order_seq_cst);
-    if (sleeping_.load(std::memory_order_relaxed)) {
+  // After a push: the empty critical section orders the push before the
+  // thread's check under m_ (or the thread is already waiting).
+  void wake() {
+    {
       std::lock_guard<std::mutex> g(m_);
-      cv_.notify_one();
     }
+    cv_.notify_one();
   }
 
   void run() {
@@ -137,14 +140,9 @@ class AsyncUdpPublisher {
         got = ring_.size_approx() > 0;
       }
       if (got) continue;
-      sleeping_.store(true, std::memory_order_relaxed);
-      std::atomic_thread_fence(std::memory_order_seq_cst);
-      {
-        std::unique_lock<std::mutex> lk(m_);
-        cv_.wait(lk, [&] { return stopping_ || ring_.size_approx() > 0; });
-        sleeping_.store(false, std::memory_order_relaxed);
-        if (stopping_ && ring_.size_approx() == 0) break;
-      }
+      std::unique_lock<std::mutex> lk(m_);
+      cv_.wait(lk, [&] { return stopping_ || ring_.size_approx() > 0; });
+      if (stopping_ && ring_.size_approx() == 0) break;
     }
     // stop() runs after the last publish() returned, and publish() pushes every
     // slot before it returns, so the ring is empty here and nothing is lost.
@@ -152,7 +150,6 @@ class AsyncUdpPublisher {
 
   UdpPublisher pub_;  // used by the publisher thread only, after construction
   SpscRing<Slot> ring_;
-  std::atomic<bool> sleeping_{false};
   std::mutex m_;
   std::condition_variable cv_;
   bool stopping_ = false;                    // guarded by m_
