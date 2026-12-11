@@ -170,10 +170,15 @@ def test_the_udp_traces_join_into_a_cost_report(tmp_path):
         str(tmp_path / "server.csv"), str(tmp_path / "client.csv"), str(tmp_path / "passes.csv")
     )
     assert r["orders"] > 0 and r["unmatched"] == 0, r
-    assert r["sendto"]["p50"] >= 0 and r["sendto_cpu"]["p50"] >= 0
+    # A loopback multicast sendto to 20 joined sockets is well over 1 us: a
+    # trace that read its end clock before the calls would show ~0.
+    assert r["sendto"]["p50"] >= 1.0 and r["sendto_cpu"]["p50"] >= 0
     assert r["order"]["p50"] >= 0 and r["last"]["p50"] > 0
     assert r["readers"]["max"] < r["last"]["max"]
     assert r["passes"]["n"] > 0 and r["passes"]["ready"]["max"] <= 10  # 20 sockets, 2 threads
+    # A pass's wake comes before its drain: a pass that recv'd packets lasts
+    # over 1 us, and one read after the drain would show ~0.
+    assert r["passes"]["wall"]["max"] > 1.0
     assert r["wake"]["n"] > 0
 
 
