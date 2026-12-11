@@ -15,7 +15,6 @@
 //
 //   exchange_server [--port 50051] [--shard 0] [--shards 1] [--symbols 1]
 //                   [--log-dir DIR] [--book fast|map]
-#include <grpcpp/ext/proto_server_reflection_plugin.h>
 #include <grpcpp/grpcpp.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -72,13 +71,6 @@ struct Args {
   // Fan-out sender threads for SubscribeMarketData (md_publisher.h): each encodes
   // every update once and writes to its share of the streams.
   unsigned md_fanout_threads = 2;
-  // SubmitStream on the gRPC callback API (a reactor per stream, run on gRPC's own
-  // threads) instead of a sync handler thread per stream: the default for an
-  // unreplicated shard (bench/predictions/2026-12-10-callback-submit-stream.md).
-  // Refused on a replicated one: its Submit blocks until the entry commits, which
-  // a callback must not.
-  std::string submit_stream;  // "sync", "callback" or "" (the default above)
-  bool submit_stream_callback = false;
   // Pre-trade risk limits applied to every account (0 = off). Rejects carry
   // RejectReason 8..11 and are in the event log, so `replay` needs the same
   // flags to reproduce a risk-enabled shard's log.
@@ -116,7 +108,7 @@ struct Args {
                "usage: exchange_server [--port P] [--max-order-qty Q] [--max-notional N] "
                "[--max-position P] [--max-open-orders K] [--shard I] [--shards N] [--symbols K] "
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] [--md-queue-max N] "
-               "[--md-fanout-threads N] [--submit-stream sync|callback] "
+               "[--md-fanout-threads N] "
                "[--id-history N (1..2^30)]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
@@ -160,10 +152,7 @@ Args parse(int argc, char** argv) {
       a.md_udp = next();
     else if (s == "--md-queue-max")
       a.md_queue_max = static_cast<size_t>(std::strtoull(next().c_str(), nullptr, 10));
-    else if (s == "--submit-stream") {
-      a.submit_stream = next();
-      if (a.submit_stream != "sync" && a.submit_stream != "callback") usage();
-    } else if (s == "--md-fanout-threads")
+    else if (s == "--md-fanout-threads")
       a.md_fanout_threads = static_cast<unsigned>(std::strtoul(next().c_str(), nullptr, 10));
     else if (s == "--replicas") {
       std::string t = next();
@@ -207,10 +196,8 @@ Args parse(int argc, char** argv) {
   if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.md_queue_max == 0 ||
       a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN)
     usage();
-  if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo)) usage();
-  if (a.replicated() && a.submit_stream == "callback") usage();
-  a.submit_stream_callback =
-      a.submit_stream.empty() ? !a.replicated() : a.submit_stream == "callback";
+  if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo))
+    usage();
   // The fsync flags are the file store's; --store needs a replicated shard.
   if (!a.store.empty() && (!a.replicated() || a.raft_fsync)) usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
@@ -351,23 +338,109 @@ class Logs {
   FILE* events_ = nullptr;
 };
 
-// One gRPC market-data subscriber: a bounded queue of batches fed by the
-// matching thread and drained by the stream's handler thread.
+class ExecStream;
+
+// One SubscribeExecutions subscriber: a bounded queue of batches fed by the
+// matching path (under the engine lock) and written by its ExecStream, one
+// write in flight. Shared with the stream; `stream` is cleared when the stream
+// is done, and `closed` tells the matching path and the heartbeat thread to
+// forget the subscriber.
 struct ExecSubscriber {
   std::mutex mu;
-  std::condition_variable cv;
   std::deque<std::vector<Event>> queue;
   std::vector<AccountId> accounts;  // sorted; empty = all
   bool dropped = false;
   bool closed = false;
+  ExecStream* stream = nullptr;  // under mu
+  bool writing = false;          // a write is in flight (until OnWriteDone)
+  bool finished = false;         // Finish was called (or is owed by OnWriteDone)
+  bool sent_drop = false;        // the dropped batch is the stream's last
+  std::chrono::steady_clock::time_point last_write = std::chrono::steady_clock::now();
   bool wants(AccountId a) const {
     return accounts.empty() || std::binary_search(accounts.begin(), accounts.end(), a);
   }
+  // Starts the next write if none is in flight and there is something to send:
+  // a queued batch, the dropped flag, or (heartbeat) an empty batch when the queue
+  // is empty, so a heartbeat still means "everything queued before it was
+  // delivered". Never call with mu held: StartWrite may run OnWriteDone inline.
+  void pump(bool heartbeat);
 };
 
+// The stream (callback API; it holds no gRPC thread while it waits). StartWrite
+// and Finish are called with no lock held. Whoever sets `writing` under mu owns
+// the next StartWrite; Finish comes only from a thread that saw no write in flight,
+// so the reactor is never done (and deleted) between the two.
+class ExecStream final : public grpc::ServerWriteReactor<xv1::ExecutionBatch> {
+ public:
+  explicit ExecStream(std::shared_ptr<ExecSubscriber> sub) : sub_(std::move(sub)) {
+    std::lock_guard<std::mutex> g(sub_->mu);
+    sub_->stream = this;
+  }
+  void OnWriteDone(bool ok) override {
+    bool fin = false;
+    {
+      std::lock_guard<std::mutex> g(sub_->mu);
+      sub_->writing = false;
+      sub_->last_write = std::chrono::steady_clock::now();
+      if (!ok || sub_->sent_drop) fin = sub_->finished = true;
+    }
+    if (fin) return Finish(grpc::Status::OK);
+    sub_->pump(false);
+  }
+  void OnCancel() override {
+    bool fin = false;
+    {
+      std::lock_guard<std::mutex> g(sub_->mu);
+      if (!sub_->writing && !sub_->finished) fin = sub_->finished = true;
+    }
+    if (fin) Finish(grpc::Status::OK);
+  }
+  void OnDone() override {
+    {
+      std::lock_guard<std::mutex> g(sub_->mu);
+      sub_->stream = nullptr;
+      sub_->closed = true;
+    }
+    delete this;
+  }
+  xv1::ExecutionBatch out;  // written only by the owner of `writing`
+
+ private:
+  std::shared_ptr<ExecSubscriber> sub_;
+};
+
+void ExecSubscriber::pump(bool heartbeat) {
+  ExecStream* st = nullptr;
+  {
+    std::lock_guard<std::mutex> g(mu);
+    if (!stream || writing || finished) return;
+    if (queue.empty() && !dropped && !heartbeat) return;
+    st = stream;
+    st->out.Clear();
+    if (!queue.empty()) {
+      for (const Event& e : queue.front()) to_proto(e, st->out.add_events());
+      queue.pop_front();
+    }
+    if (dropped) {
+      st->out.set_flags(1);
+      sent_drop = true;
+    }
+    writing = true;
+  }
+  st->StartWrite(&st->out);
+}
+
+// Every Exchange method on the callback API: a sync method in the same server
+// left gRPC 1.51's sync replies waiting ~90 ms about once a second whenever no
+// callback stream was active (bench/predictions/2026-12-11-no-sync-grpc.md).
+// serve() refuses to start if any registered service still has a sync method.
+using ExchangeCallbackBase = xv1::Exchange::WithCallbackMethod_Submit<
+    xv1::Exchange::WithCallbackMethod_SubmitStream<xv1::Exchange::WithCallbackMethod_Info<
+        xv1::Exchange::WithRawCallbackMethod_SubscribeMarketData<
+            xv1::Exchange::WithCallbackMethod_SubscribeExecutions<xv1::Exchange::Service>>>>>;
+
 template <class Eng>
-class Service final
-    : public xv1::Exchange::WithRawCallbackMethod_SubscribeMarketData<xv1::Exchange::Service> {
+class Service final : public ExchangeCallbackBase {
  public:
   Service(const Args& a)
       : args_(a),
@@ -378,12 +451,7 @@ class Service final
         md_pub_(md_log_, a.md_queue_max, a.md_fanout_threads, encode_entry) {
     // A replica may restore a snapshot before its first entry; it opens its logs then.
     if (!a.replicated()) logs_.open_at(0, 0);
-    // Method 1 is SubmitStream (proto/exchange.proto order); this is what the generated
-    // WithCallbackMethod_SubmitStream does, chosen at startup instead of at compile time.
-    if (a.submit_stream_callback)
-      MarkMethodCallback(
-          1, new grpc::internal::CallbackBidiHandler<xv1::OrderRequest, xv1::OrderResponse>(
-                 [this](grpc::CallbackServerContext* c) { return new OrderStream(this, c); }));
+    exec_heartbeat_ = std::thread([this] { exec_heartbeat_loop(); });
     if (!a.md_udp.empty()) {
       auto c = a.md_udp.find(':');
       if (c != std::string::npos)
@@ -392,23 +460,31 @@ class Service final
     }
   }
 
-  grpc::Status Submit(grpc::ServerContext* ctx, const xv1::OrderRequest* req,
-                      xv1::OrderResponse* resp) override {
-    return handle(ctx, *req, resp);
+  ~Service() {
+    {
+      std::lock_guard<std::mutex> g(exec_hb_mu_);
+      exec_hb_stop_ = true;
+    }
+    exec_hb_cv_.notify_all();
+    if (exec_heartbeat_.joinable()) exec_heartbeat_.join();
+    std::vector<std::thread> delayed;
+    {
+      std::lock_guard<std::mutex> g(delayed_mu_);
+      delayed.swap(delayed_);
+    }
+    for (auto& d : delayed) d.join();
   }
 
-  grpc::Status SubmitStream(grpc::ServerContext* ctx,
-                            grpc::ServerReaderWriter<xv1::OrderResponse, xv1::OrderRequest>* stream)
-      override {
-    xv1::OrderRequest req;
-    xv1::OrderResponse resp;
-    while (stream->Read(&req)) {
-      resp.Clear();
-      grpc::Status st = handle(ctx, req, &resp);
-      if (!st.ok()) return st;  // e.g. leadership moved: the client reconnects to the leader
-      if (!stream->Write(resp)) break;
-    }
-    return grpc::Status::OK;
+  grpc::ServerUnaryReactor* Submit(grpc::CallbackServerContext* ctx, const xv1::OrderRequest* req,
+                                   xv1::OrderResponse* resp) override {
+    grpc::ServerUnaryReactor* r = ctx->DefaultReactor();
+    submit(ctx, *req, resp, [r](grpc::Status st) { r->Finish(std::move(st)); });
+    return r;
+  }
+
+  grpc::ServerBidiReactor<xv1::OrderRequest, xv1::OrderResponse>* SubmitStream(
+      grpc::CallbackServerContext* ctx) override {
+    return new OrderStream(this, ctx);
   }
 
   void attach(RaftHost* host) { host_ = host; }
@@ -460,10 +536,12 @@ class Service final
     {
       std::lock_guard<std::mutex> lk(exec_subs_mu_);
       for (auto& sub : exec_subs_) {
-        std::lock_guard<std::mutex> l2(sub->mu);
-        sub->dropped = true;
-        sub->queue.clear();
-        sub->cv.notify_one();
+        {
+          std::lock_guard<std::mutex> l2(sub->mu);
+          sub->dropped = true;
+          sub->queue.clear();
+        }
+        sub->pump(false);
       }
     }
     return true;
@@ -471,7 +549,15 @@ class Service final
 
   ShardLayout layout() const { return ShardLayout{args_.shard, args_.shards, args_.symbols}; }
 
-  grpc::Status Info(grpc::ServerContext*, const xv1::InfoRequest*, xv1::InfoResponse* r) override {
+  grpc::ServerUnaryReactor* Info(grpc::CallbackServerContext* ctx, const xv1::InfoRequest*,
+                                 xv1::InfoResponse* r) override {
+    info(r);
+    grpc::ServerUnaryReactor* re = ctx->DefaultReactor();
+    re->Finish(grpc::Status::OK);
+    return re;
+  }
+
+  void info(xv1::InfoResponse* r) {
     std::lock_guard<std::mutex> g(mu_);
     r->set_shard(args_.shard);
     r->set_shards(args_.shards);
@@ -506,7 +592,6 @@ class Service final
     } else {
       r->set_role("standalone");
     }
-    return grpc::Status::OK;
   }
 
   // Callback API with raw bytes (md_publisher.h): a few sender threads encode
@@ -556,46 +641,18 @@ class Service final
     return b.SerializeAsString();
   }
 
-  grpc::Status SubscribeExecutions(grpc::ServerContext* ctx, const xv1::ExecutionRequest* req,
-                                   grpc::ServerWriter<xv1::ExecutionBatch>* writer) override {
+  grpc::ServerWriteReactor<xv1::ExecutionBatch>* SubscribeExecutions(
+      grpc::CallbackServerContext*, const xv1::ExecutionRequest* req) override {
     auto sub = std::make_shared<ExecSubscriber>();
     for (uint32_t a : req->accounts()) sub->accounts.push_back(a);
     std::sort(sub->accounts.begin(), sub->accounts.end());
+    auto* stream = new ExecStream(sub);
     {
       std::lock_guard<std::mutex> g(mu_);  // register at a message boundary
       std::lock_guard<std::mutex> g2(exec_subs_mu_);
-      exec_subs_.push_back(sub);
+      exec_subs_.push_back(std::move(sub));
     }
-    bool ok = true;
-    while (ok && !ctx->IsCancelled()) {
-      std::vector<Event> batch;
-      bool dropped;
-      {
-        std::unique_lock<std::mutex> lk(sub->mu);
-        sub->cv.wait_for(lk, std::chrono::milliseconds(200),
-                         [&] { return !sub->queue.empty() || sub->dropped; });
-        dropped = sub->dropped;
-        if (!sub->queue.empty()) {
-          batch = std::move(sub->queue.front());
-          sub->queue.pop_front();
-        }
-      }
-      if (batch.empty() && !dropped) {
-        ok = writer->Write(xv1::ExecutionBatch{});  // heartbeat: empty batch
-        continue;
-      }
-      xv1::ExecutionBatch out;
-      for (const Event& e : batch) to_proto(e, out.add_events());
-      if (dropped) out.set_flags(1);
-      ok = writer->Write(out);
-      if (dropped) break;
-    }
-    {
-      std::lock_guard<std::mutex> g(exec_subs_mu_);
-      sub->closed = true;
-      std::erase(exec_subs_, sub);
-    }
-    return grpc::Status::OK;
+    return stream;
   }
 
   void flush() {
@@ -604,9 +661,9 @@ class Service final
   }
 
  private:
-  // SubmitStream on the callback path (an unreplicated shard unless --submit-stream
-  // sync): the same Read -> handle -> Write loop as the sync handler, one message in
-  // flight, driven by gRPC's callbacks.
+  // SubmitStream: Read -> submit -> Write, one message in flight, driven by gRPC's
+  // callbacks. On a replicated shard the write starts from the Raft loop when the
+  // entry commits.
   class OrderStream final : public grpc::ServerBidiReactor<xv1::OrderRequest, xv1::OrderResponse> {
    public:
     OrderStream(Service* svc, grpc::CallbackServerContext* ctx) : svc_(svc), ctx_(ctx) {
@@ -615,9 +672,10 @@ class Service final
     void OnReadDone(bool ok) override {
       if (!ok) return Finish(grpc::Status::OK);  // the client finished writing
       resp_.Clear();
-      grpc::Status st = svc_->handle(ctx_, req_, &resp_);
-      if (!st.ok()) return Finish(st);
-      StartWrite(&resp_);
+      svc_->submit(ctx_, req_, &resp_, [this](grpc::Status st) {
+        if (!st.ok()) return Finish(std::move(st));  // e.g. leadership moved: reconnect
+        StartWrite(&resp_);
+      });
     }
     void OnWriteDone(bool ok) override {
       if (!ok) return Finish(grpc::Status::OK);  // the stream is gone, as the sync loop's break
@@ -632,10 +690,15 @@ class Service final
     xv1::OrderResponse resp_;
   };
 
-  grpc::Status handle(grpc::ServerContextBase* ctx, const xv1::OrderRequest& req,
-                      xv1::OrderResponse* resp) {
+  // One order, on a gRPC callback thread. `done` gets the status once the response
+  // is filled: here (unreplicated), or from the Raft loop (replicated), never
+  // blocking a callback thread on a commit.
+  using Done = std::function<void(grpc::Status)>;
+  void submit(grpc::ServerContextBase* ctx, const xv1::OrderRequest& req, xv1::OrderResponse* resp,
+              Done done) {
     resp->set_client_tag(req.client_tag());
-    if (args_.echo) return grpc::Status::OK;  // transport-cost reference: no lock, no engine, no log
+    if (args_.echo)
+      return done(grpc::Status::OK);  // transport-cost reference: no lock, no engine, no log
     Message m = to_message(req);
     // Test hook: a new order or replace of this qty (and, with ..._CANCELS=1, every
     // cancel) is applied this many ms late, after a client deadline shorter than that
@@ -654,32 +717,81 @@ class Service final
       const char* v = std::getenv("EXCHANGE_TEST_SUBMIT_DELAY_CANCELS");
       return v && std::string_view(v) == "1";
     }();
-    if (test_delay_ms > 0 && (((m.kind == MsgKind::New || m.kind == MsgKind::Replace) && m.qty == test_delay_qty) ||
-                              (m.kind == MsgKind::Cancel && test_delay_cancels)))
-      std::this_thread::sleep_for(std::chrono::milliseconds(test_delay_ms));
+    if (test_delay_ms > 0 &&
+        (((m.kind == MsgKind::New || m.kind == MsgKind::Replace) && m.qty == test_delay_qty) ||
+         (m.kind == MsgKind::Cancel && test_delay_cancels))) {
+      // Off the callback thread: the delay must not hold one (test only).
+      std::lock_guard<std::mutex> g(delayed_mu_);
+      delayed_.emplace_back([this, ctx, m, resp, done = std::move(done)]() mutable {
+        std::this_thread::sleep_for(std::chrono::milliseconds(test_delay_ms));
+        execute(ctx, m, resp, std::move(done));
+      });
+      return;
+    }
+    execute(ctx, m, resp, std::move(done));
+  }
+
+  void execute(grpc::ServerContextBase* ctx, const Message& m, xv1::OrderResponse* resp,
+               Done done) {
     if (host_) {
-      std::vector<Event> events;
-      std::string leader;
       auto deadline = ctx->deadline();
       auto budget = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::system_clock::now());
       if (budget.count() <= 0 || budget > std::chrono::seconds(5)) budget = std::chrono::seconds(5);
-      switch (host_->submit(m, events, leader, budget)) {
-        case RaftHost::Result::Applied:
-          resp->mutable_events()->Reserve(static_cast<int>(events.size()));
-          for (const Event& e : events) to_proto(e, resp->add_events());
-          return grpc::Status::OK;
-        case RaftHost::Result::NotLeader:
-          ctx->AddTrailingMetadata("leader", leader);
-          return grpc::Status(grpc::StatusCode::UNAVAILABLE, "not leader; leader=" + leader);
-        case RaftHost::Result::Timeout:
-          return grpc::Status(grpc::StatusCode::DEADLINE_EXCEEDED, "not committed before deadline");
-      }
+      host_->submit(
+          m, budget,
+          [ctx, resp, done = std::move(done)](RaftHost::Result r, std::vector<Event>&& events,
+                                              const std::string& leader) {
+            switch (r) {
+              case RaftHost::Result::Applied:
+                resp->mutable_events()->Reserve(static_cast<int>(events.size()));
+                for (const Event& e : events) to_proto(e, resp->add_events());
+                return done(grpc::Status::OK);
+              case RaftHost::Result::NotLeader:
+                ctx->AddTrailingMetadata("leader", leader);
+                return done(
+                    grpc::Status(grpc::StatusCode::UNAVAILABLE, "not leader; leader=" + leader));
+              case RaftHost::Result::Timeout:
+                return done(grpc::Status(grpc::StatusCode::DEADLINE_EXCEEDED,
+                                         "not committed before deadline"));
+            }
+          });
+      return;
     }
-    std::lock_guard<std::mutex> g(mu_);
-    apply_locked(m);
-    resp->mutable_events()->Reserve(static_cast<int>(sink_.events.size()));
-    for (const Event& e : sink_.events) to_proto(e, resp->add_events());
-    return grpc::Status::OK;
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      apply_locked(m);
+      resp->mutable_events()->Reserve(static_cast<int>(sink_.events.size()));
+      for (const Event& e : sink_.events) to_proto(e, resp->add_events());
+    }
+    done(grpc::Status::OK);
+  }
+
+  // Drop-copy heartbeats: an empty batch to every stream that wrote nothing for
+  // 200 ms (checked every 50 ms), and forgets the subscribers whose stream is done.
+  void exec_heartbeat_loop() {
+    std::unique_lock<std::mutex> lk(exec_hb_mu_);
+    while (!exec_hb_stop_) {
+      exec_hb_cv_.wait_for(lk, std::chrono::milliseconds(50));
+      if (exec_hb_stop_) break;
+      lk.unlock();
+      const auto now = std::chrono::steady_clock::now();
+      {
+        std::lock_guard<std::mutex> g(exec_subs_mu_);
+        std::erase_if(exec_subs_, [](const std::shared_ptr<ExecSubscriber>& s) {
+          std::lock_guard<std::mutex> l(s->mu);
+          return s->closed;
+        });
+        for (auto& s : exec_subs_) {
+          bool due;
+          {
+            std::lock_guard<std::mutex> l(s->mu);
+            due = now - s->last_write >= std::chrono::milliseconds(200);
+          }
+          if (due) s->pump(true);
+        }
+      }
+      lk.lock();
+    }
   }
 
   // Under mu_: match, log, feed, drop copy. Leaves the events in sink_.
@@ -784,15 +896,17 @@ class Service final
         if ((has1 && sub->wants(a1)) || (has2 && sub->wants(a2))) batch.push_back(sink_.events[i]);
       }
       if (batch.empty()) continue;
-      std::lock_guard<std::mutex> lk(sub->mu);
-      if (sub->dropped) continue;
-      if (sub->queue.size() >= args_.md_queue_max) {
-        sub->dropped = true;
-        sub->queue.clear();
-      } else {
-        sub->queue.push_back(std::move(batch));
+      {
+        std::lock_guard<std::mutex> lk(sub->mu);
+        if (sub->dropped || sub->closed) continue;
+        if (sub->queue.size() >= args_.md_queue_max) {
+          sub->dropped = true;
+          sub->queue.clear();
+        } else {
+          sub->queue.push_back(std::move(batch));
+        }
       }
-      sub->cv.notify_one();
+      sub->pump(false);
     }
   }
 
@@ -821,14 +935,23 @@ class Service final
   std::vector<std::tuple<AccountId, AccountId, bool, bool>> exec_owners_;
   std::mutex exec_subs_mu_;
   std::vector<std::shared_ptr<ExecSubscriber>> exec_subs_;
+  std::mutex exec_hb_mu_;
+  std::condition_variable exec_hb_cv_;
+  bool exec_hb_stop_ = false;
+  std::thread exec_heartbeat_;
+  std::mutex delayed_mu_;
+  std::vector<std::thread> delayed_;  // EXCHANGE_TEST_SUBMIT_DELAY_* only
 };
 
-class RaftService final : public xv1::Raft::Service {
+class RaftService final : public xv1::Raft::CallbackService {
  public:
   explicit RaftService(RaftHost* h) : host_(h) {}
-  grpc::Status Step(grpc::ServerContext*, const xv1::RaftMessage* m, xv1::RaftAck*) override {
-    host_->step(*m);
-    return grpc::Status::OK;
+  grpc::ServerUnaryReactor* Step(grpc::CallbackServerContext* ctx, const xv1::RaftMessage* m,
+                                 xv1::RaftAck*) override {
+    host_->step(*m);  // only enqueues for the Raft loop
+    grpc::ServerUnaryReactor* r = ctx->DefaultReactor();
+    r->Finish(grpc::Status::OK);
+    return r;
   }
 
  private:
@@ -874,7 +997,6 @@ int serve(const Args& a) {
     raft_service = std::make_unique<RaftService>(host.get());
   }
   grpc::EnableDefaultHealthCheckService(true);
-  grpc::reflection::InitProtoReflectionServerBuilderPlugin();
   grpc::ServerBuilder b;
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
   // The server accepts its own connections (net::OwnListener, own_listener.h):
@@ -889,6 +1011,13 @@ int serve(const Args& a) {
     return 1;
   }
   listener.attach(b);
+  // No sync method may share this server with the callback ones (see
+  // ExchangeCallbackBase); a method added to a service later fails here.
+  if (service.has_synchronous_methods() ||
+      (raft_service && raft_service->has_synchronous_methods())) {
+    std::fprintf(stderr, "exchange_server: a registered service has a sync method\n");
+    return 1;
+  }
   b.RegisterService(&service);
   if (raft_service) b.RegisterService(raft_service.get());
   b.SetMaxReceiveMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
@@ -901,14 +1030,13 @@ int serve(const Args& a) {
   if (host) host->start();
   std::fprintf(stderr,
                "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s, "
-               "SubmitStream %s\n",
+               "callback API only\n",
                a.shard, a.shards, a.symbols, a.book.c_str(), a.echo ? ", ECHO MODE" : "",
                addr.c_str(),
                a.replicated() ? (", replica " + std::to_string(a.replica_id) + " of " +
                                  std::to_string(a.replicas.size()))
                                     .c_str()
-                              : "",
-               a.submit_stream_callback ? "callback" : "sync");
+                              : "");
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);
   while (!g_stop) {

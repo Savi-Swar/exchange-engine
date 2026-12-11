@@ -1,9 +1,8 @@
-"""SubmitStream on either server path: `--submit-stream sync` (one gRPC handler thread
-per stream) and the callback path (a reactor per stream on gRPC's callback threads),
-which an unreplicated shard runs when the flag is not given.
-Both answer every request once, in order, with the same events, so a shard's
-behaviour does not depend on the flag; a client that cancels mid-stream leaves the
-server serving. Skipped unless the gRPC build exists.
+"""SubmitStream on the callback API (a reactor per stream on gRPC's callback threads;
+the sync handler and its --submit-stream flag are gone, as is every other sync
+method: test_no_sync_methods.py). It answers every request once, in order, with the
+same events as unary Submit, and a client that cancels mid-stream leaves the server
+serving. Skipped unless the gRPC build exists.
 """
 
 from __future__ import annotations
@@ -26,11 +25,9 @@ SERVER = BUILD / "src" / "server" / "exchange_server"
 
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
 
-MODES = ("sync", "callback")  # explicit; "default" passes no flag (callback, unreplicated)
-
 
 class Venue:
-    def __init__(self, root: Path, mode: str):
+    def __init__(self, root: Path):
         (root / "s0").mkdir(parents=True)
         self.port = free_port()
         self.err = root / "stderr.log"
@@ -45,7 +42,6 @@ class Venue:
                 "1",
                 "--symbols",
                 "2",
-                *([] if mode == "default" else ["--submit-stream", mode]),
                 "--log-dir",
                 str(root / "s0"),
             ],
@@ -65,9 +61,9 @@ class Venue:
         assert self.p.wait(timeout=10) is not None
 
 
-@pytest.fixture(params=(*MODES, "default"))
-def venue(request, tmp_path):
-    v = Venue(tmp_path, request.param)
+@pytest.fixture
+def venue(tmp_path):
+    v = Venue(tmp_path)
     yield v
     v.close()
     assert v.p.returncode in (0, -15), v.err.read_text()[-2000:]
@@ -122,15 +118,18 @@ def test_every_request_answered_once_in_order(venue):
     assert any(e and e[0][0] != got[0][1][0][0] for _, e in got)  # more than one event type
 
 
-def test_both_paths_give_the_same_events(tmp_path):
+def test_the_stream_gives_the_same_events_as_unary_submit(tmp_path):
     out = {}
-    for mode in MODES:
-        v = Venue(tmp_path / mode, mode)
+    for mode in ("stream", "unary"):
+        v = Venue(tmp_path / mode)
         try:
-            out[mode] = run_script(v.stub)
+            if mode == "stream":
+                out[mode] = run_script(v.stub)
+            else:
+                out[mode] = [(r.client_tag, events(v.stub.Submit(r, timeout=5))) for r in script()]
         finally:
             v.close()
-    assert out["sync"] == out["callback"]
+    assert out["stream"] == out["unary"]
 
 
 def test_a_cancelled_stream_leaves_the_server_serving(venue):
@@ -175,17 +174,10 @@ def test_a_cancelled_stream_leaves_the_server_serving(venue):
 @pytest.mark.parametrize(
     "extra",
     [
-        ["--submit-stream", "bogus"],
-        [
-            "--submit-stream",
-            "callback",
-            "--replicas",
-            "127.0.0.1:1,127.0.0.1:2,127.0.0.1:3",
-            "--replica-id",
-            "0",
-        ],
+        ["--submit-stream", "sync"],
+        ["--submit-stream", "callback"],
     ],
-    ids=["unknown-mode", "callback-with-replicas"],
+    ids=["removed-flag-sync", "removed-flag-callback"],
 )
 def test_refused_flags(tmp_path, extra):
     (tmp_path / "s0").mkdir()
@@ -199,8 +191,8 @@ def test_refused_flags(tmp_path, extra):
 
 @pytest.mark.skipif(not Path("/proc/self/task").is_dir(), reason="Linux /proc only")
 def test_callback_streams_take_no_handler_thread_each(venue):
-    """The sync path parks one gRPC handler thread (grpcpp_sync_ser) per open stream;
-    the callback path holds none while a stream waits for its next request."""
+    """A sync path would park one gRPC handler thread (grpcpp_sync_ser) per open
+    stream; the callback path holds none while a stream waits for its next request."""
     import queue
     import threading
 
@@ -243,12 +235,7 @@ def test_callback_streams_take_no_handler_thread_each(venue):
             (t / "comm").read_text().strip() == "grpcpp_sync_ser"
             for t in Path(f"/proc/{venue.p.pid}/task").iterdir()
         )
-        a = venue.p.args
-        mode = a[a.index("--submit-stream") + 1] if "--submit-stream" in a else "callback"
-        if mode == "sync":
-            assert handlers >= n
-        else:
-            assert handlers < n
+        assert handlers == 0
     finally:
         for q in qs:
             q.put(None)
@@ -276,17 +263,13 @@ def _startup_line(tmp_path: Path, extra: list[str], port: int) -> str:
         p.wait(timeout=10)
 
 
-@pytest.mark.parametrize(
-    ("case", "want"),
-    [("unreplicated", "callback"), ("unreplicated-sync", "sync"), ("replicated", "sync")],
-)
-def test_the_stream_mode_each_shard_runs(tmp_path, case, want):
-    """No flag: callback on an unreplicated shard, sync on a replicated one (whose
-    Submit blocks until commit, which a callback thread must not)."""
+@pytest.mark.parametrize("case", ["unreplicated", "replicated"])
+def test_every_shard_says_callback_only(tmp_path, case):
+    """Both kinds of shard serve every method on the callback API (a replicated Submit
+    finishes from the Raft loop when its entry commits)."""
     port = free_port()
     extra = {
         "unreplicated": [],
-        "unreplicated-sync": ["--submit-stream", "sync"],
         "replicated": [
             "--replicas",
             f"127.0.0.1:{port},127.0.0.1:{free_port()},127.0.0.1:{free_port()}",
@@ -294,4 +277,4 @@ def test_the_stream_mode_each_shard_runs(tmp_path, case, want):
             "0",
         ],
     }[case]
-    assert _startup_line(tmp_path, extra, port).endswith(f"SubmitStream {want}")
+    assert _startup_line(tmp_path, extra, port).endswith("callback API only")
