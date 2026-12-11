@@ -7,6 +7,7 @@ in sdk/python; this is its CI-sized cousin.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import signal
 import struct
@@ -1402,4 +1403,97 @@ def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_p
     finally:
         if call is not None:
             call.cancel()
+        c.stop()
+
+
+def test_an_installed_image_ends_drop_copy_streams_with_the_dropped_flag(tmp_path):
+    """The drop copy's twin of the market-data test above: restore() marks every
+    SubscribeExecutions stream dropped, and the stream's last batch carries flags=1,
+    then the stream ends (ExecStream finishes once that batch is written), so the
+    client resubscribes instead of following a state that jumped."""
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40"])
+    for i in range(3):
+        c.start(i)
+    call = None
+    try:
+        leader = c.leader()
+        follower = (leader + 1) % 3
+        for k in range(1, 41):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        batches: list[tuple[int, int]] = []  # (flags, events)
+        ended = threading.Event()
+        call = c.stubs[follower].SubscribeExecutions(pb.ExecutionRequest())
+
+        def read() -> None:
+            try:
+                for b in call:
+                    batches.append((b.flags, len(b.events)))
+            except grpc.RpcError:
+                pass
+            finally:
+                ended.set()
+
+        threading.Thread(target=read, daemon=True).start()
+        end = time.time() + 5
+        while not batches and time.time() < end:  # the first heartbeat (200 ms idle)
+            time.sleep(0.01)
+        assert batches, "no heartbeat from the follower's drop copy"
+        c.procs[follower].send_signal(signal.SIGSTOP)
+        try:
+            for k in range(41, 161):
+                submit_following_leader(c, k, start=leader)
+        finally:
+            c.procs[follower].send_signal(signal.SIGCONT)
+        c.wait_converged(timeout=15)
+        assert c.answer(follower).snapshots_installed >= 1, c.diagnose()
+        assert ended.wait(5.0), f"the stream outlived the restore: {batches[-5:]}"
+        assert batches[-1] == (1, 0), batches[-5:]
+        assert all(f == 0 for f, _ in batches[:-1]), batches[-5:]
+    finally:
+        if call is not None:
+            call.cancel()
+        c.stop()
+
+
+def test_a_minority_leader_times_out_a_submit_and_still_stops(tmp_path):
+    """With both followers gone the leader stays leader (no check-quorum) and its
+    entry never commits. Submit's handler returned at once, so only the Raft loop's
+    deadline check can finish the call: with no client deadline the budget is 5 s,
+    and the answer is the server's own DEADLINE_EXCEEDED. A second Submit still
+    pending at SIGTERM is finished at shutdown and the leader exits."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        submit_following_leader(c, 1)
+        c.wait_converged()
+        for i in range(3):
+            if i != leader:
+                c.kill(i)
+        req = pb.OrderRequest(kind=0, side=0, symbol=0, order_id=2, account=1, price=90, qty=1)
+        t0 = time.monotonic()
+        with pytest.raises(grpc.RpcError) as e:
+            c.stubs[leader].Submit(req, timeout=20)  # longer than the server's 5 s budget
+        took = time.monotonic() - t0
+        assert e.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED, e.value
+        assert e.value.details() == "not committed before deadline", e.value.details()
+        assert 4.5 < took < 10, took
+
+        done = threading.Event()
+
+        def pending() -> None:
+            req.order_id = 3
+            with contextlib.suppress(grpc.RpcError):
+                c.stubs[leader].Submit(req, timeout=20)
+            done.set()
+
+        threading.Thread(target=pending, daemon=True).start()
+        time.sleep(0.5)  # the Submit is waiting on the Raft loop
+        c.procs[leader].send_signal(signal.SIGTERM)
+        c.procs[leader].wait(timeout=10)
+        c.procs[leader] = None
+        assert done.wait(5), "the pending Submit was never answered"
+    finally:
         c.stop()

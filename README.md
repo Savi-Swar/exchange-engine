@@ -292,24 +292,25 @@ runners:
   `bench/results/cbstream-ab-gha-48645930698-20261210.json`,
   `bench/results/cbstream7763-ab-gha-48649472109-20261210.json`.
 
-**No sync gRPC methods.** From PR 84 until this change the server mixed one
-callback method (market data) with sync ones. Linux gRPC 1.51 then held a sync
-reply for 90 to 100 ms roughly once a second whenever no callback call was
-active. An SDK client sending 100 orders/s with no subscriber saw 9 of 1,000
-Submits over 20 ms on one shard and 12 to 17 on three replicas, and drop-copy
-deliveries stalled with them. The trigger was bisected to PR 84; the mechanism
-inside gRPC is a hypothesis. Every method, Raft's `Step` included, now runs on
-the callback API (a replicated Submit is finished from the Raft loop when its
-entry commits), and the server refuses to start with a sync method. A/B against
-main on two runners; each figure is that runner's (AMD EPYC 9V45, Intel Xeon
-6975P-C):
-- **Stalls:** 0 Submits or drop-copy deliveries over 20 ms in all 32 change runs
-  on both runners, with 0 drop-copy events missing, against 9 to 17 in every base run. The
-  slowest change Submit took 11.0 ms.
-- **Cost:** server CPU per order at 50,000 orders/s (pinned, stream mode) was
-  0.06 µs lower on the EPYC and 0.01 µs lower on the Xeon (pooled median of 6
-  pairs), and 0.2 and 0.06 µs lower at 25,000. RTT p99 at 50,000 went
-  606 → 623 µs and 164 → 156 µs; each figure is that runner's.
+**No sync gRPC methods.** From PR 84 until this change the server mixed callback
+methods (market data, and from PR 99 SubmitStream on an unreplicated shard) with
+sync ones. Linux gRPC 1.51 then held a sync reply for 90 to 100 ms roughly once a
+second whenever no callback call was active. An SDK client sending 100 orders/s
+with no subscriber saw 9 of 1,000 Submits over 20 ms on one shard and 12 to 17 on
+three replicas, and drop-copy deliveries stalled with them. The trigger was
+bisected to PR 84; the mechanism inside gRPC is a hypothesis. Every method, Raft's
+`Step` included, now runs on the callback API (a replicated Submit is finished
+from the Raft loop when its entry commits, or at its deadline), and the server
+refuses to start with a sync method. A/B against main on two runners; each figure
+is that runner's (AMD EPYC 9V45, Intel Xeon 6975P-C):
+- **Stalls:** 0 Submits or drop-copy deliveries over 20 ms in all 16 change runs
+  on each runner (32 in all), with 0 drop-copy events missing, against 9 to 17 in
+  every base run. The slowest change Submit took 11.0 ms.
+- **Cost:** server CPU per order at 50,000 orders/s (pinned, stream mode) showed
+  no measurable cost: pooled change − base was −0.06 µs on the EPYC and −0.01 µs
+  on the Xeon (median of 6 pairs; per pair −0.44 to 0.33 µs over both runners), and −0.2 and
+  −0.06 µs at 25,000. RTT p99 at 50,000 went 606 → 623 µs and 164 → 156 µs; each
+  figure is that runner's.
 - **Breaking:** `--submit-stream` is gone, and exchange_server no longer serves
   gRPC reflection (nothing here used it).
 - Prediction (6 of 6 held on both runners) and outcome:

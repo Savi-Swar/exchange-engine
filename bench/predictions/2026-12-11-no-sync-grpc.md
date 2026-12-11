@@ -18,12 +18,12 @@ Python SDK at 100 orders/s for 10 s, with no market-data subscriber.
 | 48677148657 | EPYC 7763    | The Python SDK stalls (9 per run), with or without an `executions()` stream open; client-side GRPC_POLL_STRATEGY=poll and backup-poll 0 change nothing                                      |
 | 48679541451 | Xeon 6975P-C | Head stalls 9 per run, with or without `--md-udp`, with `--submit-stream sync`, and at 500/s (still about once per 1.1 s); main 8113f1b (before 2026-12-09) gives 0                         |
 | 48679701711 | EPYC 9V45    | PR 97's parent b816493 and its merge 6044836 both give 9 per run, 3 runs each                                                                                                               |
-| 48680783548 | Xeon 8370C   | **PR 84's parent 44cc668: 0, 0. PR 84 (0c9a6a3, SubscribeMarketData on the callback API): 9, 9.** PR 88's parent 7c8dcc1 and PR 88: 9, 9. Server-side poll=poll and backup-poll 10 ms: 9, 9 |
+| 48680783548 | Xeon 8370C   | **PR 90's parent 44cc668: 0, 0. PR 90 (0c9a6a3, SubscribeMarketData on the callback API): 9, 9.** PR 88's parent 7c8dcc1 and PR 88: 9, 9. Server-side poll=poll and backup-poll 10 ms: 9, 9 |
 | 48682253436 | Xeon 6975P-C | Head with Submit on the callback API: 0, 0, 0. Sync-server CQ_TIMEOUT_MSEC=10, MIN_POLLERS=4, NUM_CQS=1: 9 each run                                                                         |
 | 48683593834 | EPYC 7763    | 3 replicas: 16, 14, 17 Submits over 20 ms (p99 36–40 ms). Submit on callback (blocking a callback thread): 0, 18, 0                                                                         |
 | 48684798540 | Xeon 8573C   | 3 replicas, 4 reps: base 14–18; callback Submit 0, 0, 0, 16; callback Raft Step 0 ×4; both 0 ×4                                                                                             |
 
-**The trigger:** since PR 84 the server has mixed sync methods with a callback
+**The trigger:** since PR 90 the server has mixed sync methods with a callback
 method.
 
 **Hypothesis, not confirmed inside gRPC:** gRPC 1.51 runs the callback API on
@@ -112,9 +112,10 @@ on 3 to 5, low on the base half of 2.
 
 Runs at `19cec20`, base main `50f2a8c`, both built on each runner. Result:
 `bench/results/nosync-ab-gha-48687228662-20261211.json` (each runner's probe and
-profile output, plus per-runner summaries). Correction to the text above, made
-after the runs: the stall's first commit `0c9a6a3` is PR 84, not PR 90 as first
-written; the commit and the bisect verdicts are unchanged.
+profile output, plus per-runner summaries). Correction to the text above, which
+is left as written before the runs: it calls the stall's first commit `0c9a6a3`
+PR 90; it is PR 84 (#90 is a readme-check change). The commit and the bisect
+verdicts are unchanged.
 
 | Offload run | CPU                     |
 | ----------- | ----------------------- |
@@ -123,8 +124,8 @@ written; the commit and the bisect verdicts are unchanged.
 
 **6 of 6 held on both runners.**
 
-1. **Held.** Change: 0 Submits over 20 ms in all 32 change runs (per runner, 4
-   repeats × 2 shard kinds × 2 modes).
+1. **Held.** Change: 0 Submits over 20 ms in all 16 change runs on each runner
+   (4 repeats × 2 shard kinds × 2 modes; 32 in all).
    **Worst case:** one Submit of 11.0 ms, on the Xeon (replicated shard,
    `dropcopy` mode, repeat 2), under the 20 ms bar. That run's p99 was 1.3 ms.
    Every other change run's slowest Submit was under 4 ms (3.9 ms at most on
@@ -169,6 +170,22 @@ callback "nexting" threads, 1,000 ms `Next` deadline, and the sync server's
 threads). Not confirmed inside gRPC: open question. What is confirmed is the
 trigger (mixed sync and callback methods) and the cure (no sync method).
 
-**Not measured:** a market-data subscriber together with orders on the change
-(order handling now shares gRPC's callback threads with the md streams); gRPC
-versions other than Ubuntu 24.04's 1.51.
+**Not measured:**
+- A market-data subscriber together with orders on the change (order handling
+  now shares gRPC's callback threads with the md streams).
+- CPU and latency at 50,000/s with a drop-copy stream open: `pump()` now starts
+  the stream's write on the order path, under the engine lock, and the probe's
+  drop-copy runs were at 100/s only.
+- gRPC versions other than Ubuntu 24.04's 1.51.
+
+**Tests added after the verifier's mutants** (87ceb8d): two hand mutants
+survived the suite, so `tools/tests/test_replication.py` gained
+`test_a_minority_leader_times_out_a_submit_and_still_stops` (the Raft loop's
+deadline completion: a minority leader answers DEADLINE_EXCEEDED "not committed
+before deadline" after the 5 s budget, and a Submit pending at SIGTERM is
+answered and the leader exits) and
+`test_an_installed_image_ends_drop_copy_streams_with_the_dropped_flag` (the last
+drop-copy batch after an image install has flags=1, then the stream ends).
+The verifier also found that the stall test alone caught one mutant (Info made
+sync) weakly: 1 Submit at 40 ms unreplicated, none replicated; the Linux thread
+test and the startup guard are the real guards against a sync method.
