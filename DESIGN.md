@@ -1019,6 +1019,48 @@ machine; the design choice that matters for it is one writer thread with
 non-blocking sockets and a shared pre-framed byte string per update (one
 `frame_text` per update, appended to every subscriber's buffer).
 
+### 13.1 Measuring the websocket leg (design, 2026-12-11)
+
+**Question.** Does the external leg meet the roadmap's fan-out target, 1,000
+subscribers at p99 under 2 ms, measured the same way as the gRPC and UDP legs?
+The UDP leg met it on two of three CPU models (README); gRPC streams missed it.
+
+**Client.** `md_fanout --client ws --ws HOST:PORT --ws-threads T`. Each of N
+subscribers opens one TCP connection to `md_ws_gateway`, sends the upgrade, and
+is ready once it holds every symbol's `snapshot_end`. After the upgrade the
+sockets are non-blocking. Connection i is read by thread i mod T, through the
+same epoll loop as the UDP client (`reader_loop<Sub>`). Each thread reads until
+EAGAIN and parses every complete frame, keeping a partial one for the next read.
+Each frame is stamped with the time of the read that completed it. An `l2` or
+`trade` frame's `seq` is matched to the order that caused it, exactly as a gRPC
+update or UDP packet is. A close frame (the gateway's slow-consumer cut-off), EOF
+or a malformed frame marks that subscriber dropped, so the run is INCOMPLETE.
+`mdfanout` starts the gateway on the variant's port for each run, subscribed to
+that run's shard, and samples its CPU next to the shard's and the client's.
+
+**Where the time should go.** An order's update goes from the shard to the
+gateway over one gRPC stream. The reader thread updates the book, writes the
+JSON and wakes the poll thread. The poll thread frames each update once, appends
+the frame to every subscriber's buffer, and then calls `write()` once per
+connection. At N = 1,000 that is 1,000 loopback TCP sends per drain, one after
+another on one thread. Each send runs the TCP stack, the loopback delivery and
+the reader's wakeup. The UDP cost study measured the kernel's multicast copies at
+0.43 to 1.07 ms per 1,000, all made inside one `sendto`. A separate TCP send per
+connection should cost a few times that per copy. The expected bottleneck is
+therefore the gateway's serial write pass, and the spread from the first
+subscriber to the last should grow about linearly with N.
+
+**What one runner changes.** The shard, the gateway and 1,000 clients share one
+4-vCPU runner. There is no network hop, so a real external client would see more
+latency. The clients' CPU competes with the gateway's, which can make the
+gateway look slower than it would be alone. The README labels the number with
+both conditions.
+
+**Levers if it misses (noted, not built):** K writer threads in the gateway, each
+owning N/K connections and taking every frame; or one `writev` per connection
+when a drain holds several frames (it already makes one `write` per connection
+per drain).
+
 ## 14. Order id history and the status query (design; PR 1)
 
 ### 14.1 Problem
