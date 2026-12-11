@@ -738,6 +738,21 @@ runners, 4 of 5 on the EPYC 9V45), addendum and outcome:
 `bench/results/udpfanout-gha-48723746380-20261211.json`,
 `bench/results/udpfanout-first-flawed-gha-48667722230-20261210.json`.
 
+**Where the UDP order path's time goes, on eight runners.** A trace of each
+order's publish (the shard's `sendto` calls, wall and thread CPU) joined with
+every subscriber's receipt, at 1,000 subscribers and 100 orders/s
+(`scripts/udp_cost_profile.sh`), on eight runners of four CPU models; each
+figure is the range over all of them. The `sendto` median was 0.43 to 1.07 ms
+per order, 67 to 84% of the order RTT, and nearly all of it CPU time on the
+shard's thread. The first subscriber had the update before `sendto` returned in every
+order, and the last had it at most 0.21 ms (median) after. The copies are the
+cost, not the readers. Moving publish off the order path would take that time
+out of the order RTT but not out of the fan-out, because one thread still makes
+every copy. No EPYC 9V45 was drawn, so why that runner was slower is still not
+measured. Prediction (four of five held on every scored runner, the scaling one
+on three of four) and outcome: `bench/predictions/2026-12-11-udp-cost.md`.
+Results: `bench/results/udpcost-gha-48729214030-20261211.json`.
+
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
 ```bash
