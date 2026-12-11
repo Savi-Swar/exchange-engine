@@ -93,3 +93,37 @@ kernel's copy pass or the wakeups take most of it.
 - **If 1 misses anywhere:** the README reports it per model, and the reader cost
   comes next (`recvmmsg`, or fewer wakeups).
 - **The websocket leg** is measured separately, with its own prediction.
+
+## Addendum (2026-12-11, before the rerun): the first dispatch is flawed
+
+The text above stands as written. This addendum changes which runs are scored.
+
+**The first dispatch** (commit `be96d0b`, offload 48667722230 and 48667763108 on
+Xeon 6975P-C, 48667803474 on EPYC 7763; 36 runs each) is on record as flawed
+and is not scored. Every `udp1` and `udp3` cell had p99 84 to 97 ms on every
+runner, at every subscriber count and rate (on the 7763, `udp1` at 1,000
+subscribers and 1,000 orders/s was INCOMPLETE as well, p99 1.2 to 1.3 s).
+`cq1` did not show it. Kept as
+`bench/results/udpfanout-first-flawed-gha-48667722230-20261210.json`.
+
+**The cause was the server, not UDP.** From PR 84 to PR 101 the shard mixed
+sync gRPC methods with a callback one, and with no callback call active (the
+UDP variants open no gRPC market-data stream) about one sync Submit per 1.1 s
+took about 90 ms (`bench/predictions/2026-12-11-no-sync-grpc.md`; offload
+48675340801: 10 stalls per run with 1 or 100 UDP sockets, 0 with a gRPC md
+stream open). md_fanout sends orders one at a time, so each stalled Submit also
+delayed the next ~9 orders' send. Latency runs from the intended send time, so
+roughly 9% of updates were late (inferred: ~18 stalls x ~9 orders of 2,000;
+the order RTT p99, which starts at the actual send, stayed 0.5 to 1.8 ms
+in the UDP runs at 100 orders/s) and
+p99 landed on the stall. `cq1` keeps gRPC
+streams open, so its shard never stalled.
+
+**The rerun:**
+- **Commit:** this addendum's, on a branch that has main `e503eac` (PR 101: no
+  sync gRPC method) merged and `md_fanout --order-api` reverted (it did not
+  avoid the stall).
+- **Same build, command, variants and order** as in "Run" above.
+- **Dispatch:** three new runners, fixed now, whatever CPU model each draws,
+  each reported per runner with its model. No further dispatch.
+- **Predictions 1 to 5 above are unchanged** and are scored on the rerun only.
