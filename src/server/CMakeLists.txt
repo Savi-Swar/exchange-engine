@@ -59,7 +59,7 @@ target_link_libraries(auction_proto PUBLIC gRPC::grpc++ protobuf::libprotobuf)
 target_compile_options(auction_proto PRIVATE -w)
 
 add_executable(exchange_server server_main.cpp)
-target_link_libraries(exchange_server PRIVATE exchange raft rkv_log_store exchange_proto gRPC::grpc++_reflection Threads::Threads)
+target_link_libraries(exchange_server PRIVATE exchange raft rkv_log_store exchange_proto Threads::Threads)
 
 add_executable(loadgen loadgen_main.cpp)
 target_link_libraries(loadgen PRIVATE exchange exchange_proto Threads::Threads)

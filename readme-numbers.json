@@ -7907,6 +7907,125 @@
    "number": "3",
    "file": "bench/results/cpubreakdown-gha-48662866680-20261210.json",
    "path": "summary.engine_share_pct"
+  },
+  {
+   "context": "saw 9 of 1,000 Submits",
+   "number": "9",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "summary.base_unreplicated_submit_over_20ms"
+  },
+  {
+   "context": "on one shard and 12 to 17 on three replicas",
+   "number": "12",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "summary.base_replicated_submit_over_20ms_min"
+  },
+  {
+   "context": "on one shard and 12 to 17 on three replicas",
+   "number": "17",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "summary.base_replicated_submit_over_20ms_max"
+  },
+  {
+   "context": "**Stalls:** 0 Submits or drop-copy deliveries",
+   "number": "0",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "summary.change_over_20ms_total"
+  },
+  {
+   "context": "on each runner (32 in all)",
+   "number": "32",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "summary.change_runs"
+  },
+  {
+   "context": "with 0 drop-copy events missing",
+   "number": "0",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "summary.change_dropcopy_missing"
+  },
+  {
+   "context": "against 9 to 17 in every base run",
+   "number": "9",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "summary.base_unreplicated_submit_over_20ms"
+  },
+  {
+   "context": "against 9 to 17 in every base run",
+   "number": "17",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "summary.base_replicated_submit_over_20ms_max"
+  },
+  {
+   "context": "slowest change Submit took 11.0 ms",
+   "number": "11.0",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "summary.change_submit_max_ms"
+  },
+  {
+   "context": "was −0.06 µs on the EPYC",
+   "number": "0.06",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.0.profile_summary.sleep-engine-50000-pinned.cpu_change_minus_base_us.pooled",
+   "scale": -1
+  },
+  {
+   "context": "and −0.01 µs on the Xeon",
+   "number": "0.01",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.1.profile_summary.sleep-engine-50000-pinned.cpu_change_minus_base_us.pooled",
+   "scale": -1
+  },
+  {
+   "context": "and −0.2 and −0.06 µs at 25,000",
+   "number": "0.2",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.0.profile_summary.sleep-engine-25000-pinned.cpu_change_minus_base_us.pooled",
+   "scale": -1
+  },
+  {
+   "context": "and −0.2 and −0.06 µs at 25,000",
+   "number": "0.06",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.1.profile_summary.sleep-engine-25000-pinned.cpu_change_minus_base_us.pooled",
+   "scale": -1
+  },
+  {
+   "context": "RTT p99 at 50,000 went 606 → 623 µs",
+   "number": "606",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.0.profile_summary.sleep-engine-50000-pinned.base.rtt_p99_median_us"
+  },
+  {
+   "context": "RTT p99 at 50,000 went 606 → 623 µs",
+   "number": "623",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.0.profile_summary.sleep-engine-50000-pinned.change.rtt_p99_median_us"
+  },
+  {
+   "context": "606 → 623 µs and 164 → 156 µs",
+   "number": "164",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.1.profile_summary.sleep-engine-50000-pinned.base.rtt_p99_median_us"
+  },
+  {
+   "context": "606 → 623 µs and 164 → 156 µs",
+   "number": "156",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.1.profile_summary.sleep-engine-50000-pinned.change.rtt_p99_median_us"
+  },
+  {
+   "context": "per pair −0.44 to 0.33 µs",
+   "number": "0.44",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.1.profile_summary.sleep-engine-50000-pinned.cpu_change_minus_base_us.per_pair.0",
+   "scale": -1
+  },
+  {
+   "context": "per pair −0.44 to 0.33 µs",
+   "number": "0.33",
+   "file": "bench/results/nosync-ab-gha-48687228662-20261211.json",
+   "path": "runners.1.profile_summary.sleep-engine-50000-pinned.cpu_change_minus_base_us.per_pair.5"
   }
  ],
  "literal": [
@@ -9434,6 +9553,91 @@
    "context": "it carries 1,000 subscribers on 10 channels",
    "number": "10",
    "reason": "md_fanout --channels 10 in every fan-out run"
+  },
+  {
+   "context": "From PR 84 until this change",
+   "number": "84",
+   "reason": "PR number: the bisect named PR 84 (0c9a6a3) as the first commit with the stall; bench/predictions/2026-12-11-no-sync-grpc.md"
+  },
+  {
+   "context": "Linux gRPC 1.51 then held",
+   "number": "1.51",
+   "reason": "the gRPC version Ubuntu 24.04 apt installs on the runners (libgrpc++-dev)"
+  },
+  {
+   "context": "held a sync reply for 90 to 100 ms",
+   "number": "90",
+   "reason": "stalled Submits took 90 to 99 ms in the diagnosis runs (bench/predictions/2026-12-11-no-sync-grpc.md) and the base runs' slowest Submit was 96.9 to 100.2 ms (runners[].probe_summary.*.*.base.submit_max_us_max)"
+  },
+  {
+   "context": "held a sync reply for 90 to 100 ms",
+   "number": "100",
+   "reason": "as for 90: the base runs' slowest Submit was 96.9 to 100.2 ms"
+  },
+  {
+   "context": "An SDK client sending 100 orders/s",
+   "number": "100",
+   "reason": "submit_stall_probe.py --rate 100 (its default)"
+  },
+  {
+   "context": "saw 9 of 1,000 Submits",
+   "number": "1,000",
+   "reason": "100 orders/s for --seconds 10 per run"
+  },
+  {
+   "context": "Submits over 20 ms on one shard",
+   "number": "20",
+   "reason": "the probe's slow threshold (SLOW_US = 20,000 us), the regression test's limit"
+  },
+  {
+   "context": "The trigger was bisected to PR 84;",
+   "number": "84",
+   "reason": "PR number, as above"
+  },
+  {
+   "context": "Intel Xeon 6975P-C): - **Stalls:**",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "deliveries over 20 ms in all 16 change runs",
+   "number": "20",
+   "reason": "the probe's slow threshold (SLOW_US = 20,000 us)"
+  },
+  {
+   "context": "server CPU per order at 50,000 orders/s (pinned, stream mode)",
+   "number": "50,000",
+   "reason": "the e2e_profile cell's offered rate (sleep-engine-50000-pinned)"
+  },
+  {
+   "context": "(median of 6 pairs;",
+   "number": "6",
+   "reason": "e2e_profile --repeat 6"
+  },
+  {
+   "context": "and −0.2 and −0.06 µs at 25,000",
+   "number": "25,000",
+   "reason": "the e2e_profile cell's offered rate (sleep-engine-25000-pinned)"
+  },
+  {
+   "context": "RTT p99 at 50,000 went 606 → 623 µs",
+   "number": "50,000",
+   "reason": "the e2e_profile cell's offered rate"
+  },
+  {
+   "context": "Prediction (6 of 6 held on both runners)",
+   "number": "6",
+   "reason": "count of numbered predictions in bench/predictions/2026-12-11-no-sync-grpc.md; the outcome there scores each"
+  },
+  {
+   "context": "and from PR 99 SubmitStream",
+   "number": "99",
+   "reason": "PR number: PR 99 put SubmitStream on the callback API on unreplicated shards"
+  },
+  {
+   "context": "in all 16 change runs on each runner",
+   "number": "16",
+   "reason": "submit_stall_probe.py --repeat 4 x 2 shard kinds x 2 modes per runner; the result's runners[].probe.runs has 16 change rows each"
   }
  ],
  "cross_machine": [
@@ -9468,6 +9672,22 @@
     "Intel(R) Xeon(R) 6975P-C"
    ],
    "reason": "the sendmsg counts come from the profile run (AMD EPYC 9V74) and the ring-copy reductions from the A/B run (Xeon 6975P-C); the paragraph names both runners and keeps each figure to its own machine"
+  },
+  {
+   "label": "each figure is that runner's",
+   "models": [
+    "AMD EPYC 9V45 96-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ],
+   "reason": "the no-sync A/B ran in full on each runner; the paragraph names both CPUs and gives each CPU and RTT figure per runner; the stall counts are pooled because every run on both agreed (0 on the change, 9 to 17 on the base)"
+  },
+  {
+   "label": "on each runner",
+   "models": [
+    "AMD EPYC 9V45 96-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ],
+   "reason": "no-sync A/B: the stall counts are per runner (16 change runs each) and pooled (32) because each runner gave the same answer (0 in every change run, 9 to 17 in every base run); runners[].probe_summary has each runner's own"
   }
  ],
  "site_literal": [

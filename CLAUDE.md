@@ -152,8 +152,10 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 8. `src/server/replica.h` (`RaftHost`) runs `raft::Node` inside the server when
    `--replicas` is given: one loop thread owns the node, one sender thread per
    peer (unary `Raft.Step`, AppendEntries coalesced), append-only `raft.log` +
-   `raft.meta` in the log dir. Submit on the leader blocks until its entry
-   commits; followers answer UNAVAILABLE with trailing metadata `leader`.
+   `raft.meta` in the log dir. Submit on the leader returns at once and is
+   finished from the Raft loop when its entry commits (`RaftHost::submit` takes a
+   completion; its deadline is checked every loop pass); followers answer
+   UNAVAILABLE with trailing metadata `leader`.
 9. `src/exchange/market_data.h` derives L2 deltas, trades and snapshots from the
    event stream outside the core; `md_udp.h` frames them as `MDv1` UDP packets with
    gap detection, and the server fans the same updates out over a gRPC stream.
@@ -257,19 +259,7 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   means no sender wake per order; every sender writes the shared slices to its own
   streams, one write in flight per stream; the first subscription goes to
   sender 0. StartWrite/Finish run with the stream's lock released, and a stream
-  is deleted only by its sender's thread after OnDone. A new method on that service
-  stays sync unless it needs the same treatment. `SubmitStream` is a callback
-  method on an unreplicated shard (`--submit-stream sync` brings the sync handler
-  back, e.g. as an A/B base); the server registers it at startup
-  (`MarkMethodCallback(1, ...)`: method 1 is its position in `proto/exchange.proto`,
-  so reordering that service's methods breaks it; the unary, Info and md tests and,
-  on Linux, `test_submit_stream.py`'s thread test catch that). A replicated shard
-  stays sync and refuses `--submit-stream callback`, because a replicated Submit
-  blocks until commit. The startup line ends `SubmitStream sync|callback`
-  (`test_the_stream_mode_each_shard_runs`). On the callback path `handle()` runs on
-  gRPC's callback threads (2 `nexting_thread`s on Linux gRPC 1.51), shared with the
-  SubscribeMarketData callbacks, and blocks one on `mu_`; measured with 8 order
-  streams and no subscriber only.
+  is deleted only by its sender's thread after OnDone.
   `EXCHANGE_TEST_MD_STALL_FILE` names a file whose presence holds every sender
   (no reads, no writes, no heartbeats; test only; `tools/tests/test_md_stream.py`).
   `EXCHANGE_MD_TRACE_FILE` makes the server write per-entry fan-out timings at
@@ -277,6 +267,25 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   joins them, `scripts/md_trace_profile.sh` is the runner study, `CONFIGS=ab`
   with `BASE_SERVER` for a base/change A/B). Sender threads are named `md-send-<i>`;
   `scripts/md_write_profile.sh` profiles them with perf on a runner. Diagnostics only.
+- exchange_server has NO sync gRPC method (since 2026-12-11): mixing sync methods
+  with a callback one (PR 84 to then) made gRPC 1.51 hold a sync reply ~90 ms about
+  once a second whenever no callback call was active (9 of 1,000 SDK Submits at
+  100/s with no subscriber; replicated shards 14-18 over 20 ms;
+  `bench/predictions/2026-12-11-no-sync-grpc.md`). The Exchange service derives
+  from `ExchangeCallbackBase` (every method `WithCallbackMethod_*`, md raw); Raft is
+  `Raft::CallbackService`; no reflection plugin. `serve()` exits 1 if a registered
+  service has a sync method, so a new rpc needs its `WithCallbackMethod_` added to
+  `ExchangeCallbackBase`. Never block a callback thread: a replicated Submit
+  finishes from the Raft loop; the `EXCHANGE_TEST_SUBMIT_DELAY_*` hook sleeps on
+  its own thread. `SubscribeExecutions` is `ExecStream` (one write in flight; a
+  heartbeat thread sends an empty batch to streams idle 200 ms, checked every
+  50 ms; StartWrite/Finish with no lock held, because StartWrite can run
+  OnWriteDone inline). The startup line ends `callback API only`.
+  `tools/tests/test_no_sync_methods.py` (both kinds of shard: no SDK Submit over
+  20 ms at 100/s with no subscriber; on Linux no `grpcpp_sync_ser` thread) and
+  `test_submit_stream.py` run in CI's gRPC job. On the callback path order handling
+  runs on gRPC's callback threads (2 `nexting_thread`s on Linux gRPC 1.51), shared
+  with the market-data streams, and blocks one on `mu_`.
 - `scripts/server_cpu_breakdown.py` (Linux runners, perf) splits the server's CPU
   per order into gRPC, protobuf, kernel network/scheduling/other, matching, risk,
   market data, logging and glue by call stack (`--call-graph fp`: build with

@@ -5,8 +5,11 @@
 // sender thread per peer drains a bounded queue with short-deadline unary
 // gRPC calls (loss is fine, Raft retries). gRPC handler threads only enqueue.
 //
-// Client path: submit() enqueues a proposal and waits on a promise that the
-// loop fulfils when the entry at that index commits with the same payload.
+// Client path: submit() enqueues a proposal and returns; the loop calls its
+// completion when the entry at that index commits with the same payload, or
+// when it can tell the client to go elsewhere, or (checked every pass, so to
+// within a tick) when the proposal's deadline passes. The completion runs on
+// the loop thread, exactly once, and must not block (it finishes a gRPC call).
 // A leader change does not fail the proposal early: if the entry still
 // commits under the new leader the client gets its events (no duplicate
 // retry); if a different entry lands at that index the client is told to
@@ -29,7 +32,9 @@
 // peer every 200 ms) and restores it the same way.
 #pragma once
 
+#include <fcntl.h>
 #include <grpcpp/grpcpp.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
@@ -40,24 +45,21 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
-#include <fcntl.h>
 #include <functional>
-#include <future>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
-#include <unistd.h>
 #include <vector>
 
 #include "exchange.grpc.pb.h"
 #include "exchange/types.h"
-#include "raft/host_clock.h"
-#include "raft/raft.h"
 #include "raft/file_log_store.h"
+#include "raft/host_clock.h"
 #include "raft/log_store.h"
+#include "raft/raft.h"
 #include "server/channel_args.h"
 
 namespace exchange {
@@ -92,6 +94,9 @@ class RaftHost {
   using TakeSnapshot = std::function<std::string()>;
   using Restore = std::function<bool(const std::string&)>;
   enum class Result { Applied, NotLeader, Timeout };
+  // Called once with the outcome; events are the entry's (Applied only) and
+  // leader is the hint for NotLeader (may be empty).
+  using Done = std::function<void(Result, std::vector<Event>&& events, const std::string& leader)>;
 
   RaftHost(ReplicaConfig cfg, Apply apply, TakeSnapshot take = {}, Restore restore = {})
       : cfg_(std::move(cfg)), apply_(std::move(apply)), take_(std::move(take)), restore_(std::move(restore)) {
@@ -176,34 +181,25 @@ class RaftHost {
     cv_.notify_one();
   }
 
-  // Client path. Blocks until applied, told to redirect, or timeout.
-  Result submit(const Message& m, std::vector<Event>& out, std::string& leader_hint,
-                std::chrono::milliseconds timeout) {
+  // Client path: never blocks. `done` runs on the caller's thread if this replica
+  // is not the leader (or is stopping), otherwise later on the loop thread.
+  void submit(const Message& m, std::chrono::milliseconds timeout, Done done) {
     auto p = std::make_shared<Pending>();
     p->payload.assign(reinterpret_cast<const char*>(&m), sizeof m);
-    auto fut = p->promise.get_future();
+    p->deadline = std::chrono::steady_clock::now() + timeout;
+    p->done = std::move(done);
+    std::string hint;
     {
       std::lock_guard<std::mutex> g(mu_);
-      if (snapshot_role_ != raft::Role::Leader) {
-        leader_hint = leader_address_locked();
-        return Result::NotLeader;
+      if (running_ && snapshot_role_ == raft::Role::Leader) {
+        proposals_.push_back(std::move(p));
+        p = nullptr;
+      } else {
+        hint = leader_address_locked();
       }
-      proposals_.push_back(p);
     }
+    if (p) return p->done(Result::NotLeader, {}, hint);
     cv_.notify_one();
-    if (fut.wait_for(timeout) != std::future_status::ready) {
-      std::lock_guard<std::mutex> g(mu_);
-      p->abandoned = true;
-      return Result::Timeout;
-    }
-    Outcome o = fut.get();
-    if (!o.applied) {
-      std::lock_guard<std::mutex> g(mu_);
-      leader_hint = leader_address_locked();
-      return Result::NotLeader;
-    }
-    out = std::move(o.events);
-    return Result::Applied;
   }
 
   // Metrics (cheap snapshots refreshed by the loop).
@@ -232,15 +228,18 @@ class RaftHost {
   uint64_t dropped_ticks() const { return dropped_ticks_; }
 
  private:
-  struct Outcome {
-    bool applied = false;
-    std::vector<Event> events;
-  };
   struct Pending {
     std::string payload;
-    std::promise<Outcome> promise;
-    bool abandoned = false;
+    std::chrono::steady_clock::time_point deadline;
+    Done done;
   };
+  // Loop thread: the client is told to retry elsewhere (hint from the node itself,
+  // which may be newer than the handler-thread snapshot).
+  void redirect(Pending& p) {
+    const auto l = node_->leader();
+    p.done(Result::NotLeader, {},
+           l && *l < cfg_.replicas.size() ? cfg_.replicas[*l] : std::string());
+  }
   struct PeerQueue {
     std::mutex mu;
     std::condition_variable cv;
@@ -278,7 +277,7 @@ class RaftHost {
       for (auto& p : proposals) {
         auto idx = node_->propose(p->payload);
         if (!idx) {
-          p->promise.set_value(Outcome{});
+          redirect(*p);
           continue;
         }
         pending_[*idx] = std::move(p);
@@ -314,7 +313,7 @@ class RaftHost {
         restored_own_index_ = 0;
         // Proposals at or below it will never come back as entries here.
         for (auto it = pending_.begin(); it != pending_.end() && it->first <= snap->index;) {
-          it->second->promise.set_value(Outcome{});
+          redirect(*it->second);
           it = pending_.erase(it);
         }
       }
@@ -328,15 +327,25 @@ class RaftHost {
           ++applied_;
           if (it != pending_.end()) {
             if (it->second->payload == e.payload) {
-              it->second->promise.set_value(Outcome{true, std::move(events)});
+              it->second->done(Result::Applied, std::move(events), std::string());
             } else {
-              it->second->promise.set_value(Outcome{});  // someone else's entry landed here
+              redirect(*it->second);  // someone else's entry landed here
             }
             pending_.erase(it);
           }
         } else if (it != pending_.end()) {
-          it->second->promise.set_value(Outcome{});
+          redirect(*it->second);
           pending_.erase(it);
+        }
+      }
+      // Proposals whose client deadline passed: the outcome is unknown (the entry
+      // may still commit; it is applied then with no one waiting for it).
+      for (auto it = pending_.begin(); it != pending_.end();) {
+        if (now >= it->second->deadline) {
+          it->second->done(Result::Timeout, {}, std::string());
+          it = pending_.erase(it);
+        } else {
+          ++it;
         }
       }
       if (cfg_.snapshot_every > 0 && take_ &&
@@ -370,8 +379,13 @@ class RaftHost {
         }
       }
     }
-    for (auto& [idx, p] : pending_) p->promise.set_value(Outcome{});
+    for (auto& [idx, p] : pending_) redirect(*p);
     pending_.clear();
+    {  // submit() refuses once running_ is false; these came before that
+      std::lock_guard<std::mutex> g(mu_);
+      proposals.swap(proposals_);
+    }
+    for (auto& p : proposals) redirect(*p);
   }
 
   // The store's thread: durable_index() moved. Wake the loop, which acknowledges
