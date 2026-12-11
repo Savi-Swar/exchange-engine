@@ -266,7 +266,7 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   with `BASE_SERVER` for a base/change A/B). Sender threads are named `md-send-<i>`;
   `scripts/md_write_profile.sh` profiles them with perf on a runner. Diagnostics only.
 - exchange_server has NO sync gRPC method (since 2026-12-11): mixing sync methods
-  with a callback one (PR 90 to then) made gRPC 1.51 hold a sync reply ~90 ms about
+  with a callback one (PR 84 to then) made gRPC 1.51 hold a sync reply ~90 ms about
   once a second whenever no callback call was active (9 of 1,000 SDK Submits at
   100/s with no subscriber; replicated shards 14-18 over 20 ms;
   `bench/predictions/2026-12-11-no-sync-grpc.md`). The Exchange service derives

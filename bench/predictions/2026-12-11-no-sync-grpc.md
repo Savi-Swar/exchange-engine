@@ -18,12 +18,12 @@ Python SDK at 100 orders/s for 10 s, with no market-data subscriber.
 | 48677148657 | EPYC 7763    | The Python SDK stalls (9 per run), with or without an `executions()` stream open; client-side GRPC_POLL_STRATEGY=poll and backup-poll 0 change nothing                                      |
 | 48679541451 | Xeon 6975P-C | Head stalls 9 per run, with or without `--md-udp`, with `--submit-stream sync`, and at 500/s (still about once per 1.1 s); main 8113f1b (before 2026-12-09) gives 0                         |
 | 48679701711 | EPYC 9V45    | PR 97's parent b816493 and its merge 6044836 both give 9 per run, 3 runs each                                                                                                               |
-| 48680783548 | Xeon 8370C   | **PR 90's parent 44cc668: 0, 0. PR 90 (0c9a6a3, SubscribeMarketData on the callback API): 9, 9.** PR 88's parent 7c8dcc1 and PR 88: 9, 9. Server-side poll=poll and backup-poll 10 ms: 9, 9 |
+| 48680783548 | Xeon 8370C   | **PR 84's parent 44cc668: 0, 0. PR 84 (0c9a6a3, SubscribeMarketData on the callback API): 9, 9.** PR 88's parent 7c8dcc1 and PR 88: 9, 9. Server-side poll=poll and backup-poll 10 ms: 9, 9 |
 | 48682253436 | Xeon 6975P-C | Head with Submit on the callback API: 0, 0, 0. Sync-server CQ_TIMEOUT_MSEC=10, MIN_POLLERS=4, NUM_CQS=1: 9 each run                                                                         |
 | 48683593834 | EPYC 7763    | 3 replicas: 16, 14, 17 Submits over 20 ms (p99 36–40 ms). Submit on callback (blocking a callback thread): 0, 18, 0                                                                         |
 | 48684798540 | Xeon 8573C   | 3 replicas, 4 reps: base 14–18; callback Submit 0, 0, 0, 16; callback Raft Step 0 ×4; both 0 ×4                                                                                             |
 
-**The trigger:** since PR 90 the server has mixed sync methods with a callback
+**The trigger:** since PR 84 the server has mixed sync methods with a callback
 method.
 
 **Hypothesis, not confirmed inside gRPC:** gRPC 1.51 runs the callback API on
@@ -107,3 +107,66 @@ on 3 to 5, low on the base half of 2.
 - **If 3 misses:** the cost is reported, and the heartbeat and completion paths
   are profiled before merging.
 - **The binary order-entry path stays the planned next step** after the fan-out.
+
+## Outcome (2026-12-11)
+
+Runs at `19cec20`, base main `50f2a8c`, both built on each runner. Result:
+`bench/results/nosync-ab-gha-48687228662-20261211.json` (each runner's probe and
+profile output, plus per-runner summaries). Correction to the text above, made
+after the runs: the stall's first commit `0c9a6a3` is PR 84, not PR 90 as first
+written; the commit and the bisect verdicts are unchanged.
+
+| Offload run | CPU                     |
+| ----------- | ----------------------- |
+| 48687228662 | AMD EPYC 9V45           |
+| 48687279050 | Intel Xeon 6975P-C      |
+
+**6 of 6 held on both runners.**
+
+1. **Held.** Change: 0 Submits over 20 ms in all 32 change runs (per runner, 4
+   repeats × 2 shard kinds × 2 modes).
+   Slowest change Submit: 3.9 ms on the EPYC, 11.0 ms on the Xeon (one replicated
+   run; every other change run under 4 ms). Base: 9 in every unreplicated run on
+   both runners; 12 to 17 in every replicated run. Base p99 on replicated shards
+   31 to 43 ms; change 0.8 to 1.4 ms.
+2. **Held**, base half included. Change: 0 drop-copy deliveries over 20 ms and 0
+   missing in every `dropcopy` run. Base: every `dropcopy` run had 9 (one shard)
+   or 13 to 15 (replicated) deliveries over 20 ms, the same count as its Submits:
+   an open sync drop-copy stream does not stop the stall, and each stalled Submit
+   delays its drop copy by the same amount. Change drop-copy p99: 0.4 to 1.0 ms
+   (EPYC), 1.0 to 1.3 ms (Xeon).
+3. **Held.** Change − base server CPU per order at 50,000/s (pooled median of 6
+   pairs): EPYC −0.06 µs (base first −0.12, change first −0.00), Xeon −0.01 µs
+   (base first +0.27, change first −0.01). Per pair −0.44 to +0.33 µs. PR 99's
+   1.5 to 3 µs gain is untouched: both arms carry it.
+4. **Held.** At 25,000/s pooled: EPYC −0.20 µs, Xeon −0.06 µs.
+5. **Held.** RTT p99 median at 50,000/s: EPYC 606 → 623 µs (1.027×), Xeon
+   164 → 156 µs (0.95×).
+6. **Held.** 0 errors, 24 of 24 logs reproduced per runner, achieved ≥ 99.22%.
+
+**Bisect, each step's verdict** (Python SDK, 100/s, no subscriber; Submits over
+20 ms per run):
+
+| Step                                   | Commit    | Verdict    |
+| -------------------------------------- | --------- | ---------- |
+| main before 2026-12-09                 | `8113f1b` | good: 0    |
+| PR 84's parent                         | `44cc668` | good: 0, 0 |
+| PR 84 (md on the callback API)         | `0c9a6a3` | bad: 9, 9  |
+| PR 88's parent (PR 87)                 | `7c8dcc1` | bad: 9, 9  |
+| PR 88 (own accept loop)                | `cc0bbbd` | bad: 9, 9  |
+| PR 97's parent (PR 96)                 | `b816493` | bad: 9 ×3  |
+| PR 97 (md reader idles)                | `6044836` | bad: 9 ×3  |
+| head with sync-server knobs (CQ_TIMEOUT_MSEC=10, MIN_POLLERS=4, NUM_CQS=1; server poll=poll, backup-poll 10 ms) | head | bad: 9 each |
+
+PR 84's parent and PR 84 differ in the stall, so the plain git bisect control
+asked for as a fallback was not needed. PR 84 is the first commit that registers
+a callback method beside sync ones.
+
+**Mechanism:** still the hypothesis stated above (poller hand-off between gRPC's
+callback "nexting" threads, 1,000 ms `Next` deadline, and the sync server's
+threads). Not confirmed inside gRPC: open question. What is confirmed is the
+trigger (mixed sync and callback methods) and the cure (no sync method).
+
+**Not measured:** a market-data subscriber together with orders on the change
+(order handling now shares gRPC's callback threads with the md streams); gRPC
+versions other than Ubuntu 24.04's 1.51.

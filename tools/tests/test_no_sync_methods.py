@@ -2,7 +2,7 @@
 does not stall.
 
 With SubscribeMarketData on the callback API and the other methods sync (main from
-PR 90 to this change), gRPC 1.51 left a sync reply waiting ~90 ms about once a
+PR 84 to this change), gRPC 1.51 left a sync reply waiting ~90 ms about once a
 second whenever no callback stream was active: 9 of 1,000 Submits at 100/s, from
 the Python SDK and the C++ client alike, on an unreplicated shard; 14 to 18 Submits
 over 20 ms on a replicated one (bench/predictions/2026-12-11-no-sync-grpc.md).
