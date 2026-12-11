@@ -834,7 +834,17 @@ class Service final
 
 class RaftService final : public xv1::Raft::Service {
  public:
-  explicit RaftService(RaftHost* h) : host_(h) {}
+  explicit RaftService(RaftHost* h) : host_(h) {
+    if (const char* v = std::getenv("EXCHANGE_EXP_STEP_CB"); v && *v == '1')
+      MarkMethodCallback(
+          0, new grpc::internal::CallbackUnaryHandler<xv1::RaftMessage, xv1::RaftAck>(
+                 [this](grpc::CallbackServerContext* c, const xv1::RaftMessage* m, xv1::RaftAck*) {
+                   host_->step(*m);
+                   grpc::ServerUnaryReactor* r = c->DefaultReactor();
+                   r->Finish(grpc::Status::OK);
+                   return r;
+                 }));
+  }
   grpc::Status Step(grpc::ServerContext*, const xv1::RaftMessage* m, xv1::RaftAck*) override {
     host_->step(*m);
     return grpc::Status::OK;
