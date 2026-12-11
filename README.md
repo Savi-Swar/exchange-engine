@@ -765,8 +765,8 @@ scored round, and to 0.20 to 0.55 in a confirmation round after a fix. The
 fan-out got slower: its p99 rose to 1.10 to 1.25 times inline (1.11 to 1.31 in the
 confirmation round), and two runners that met p99 under 2 ms inline missed it
 with the thread. Waking the publisher thread took a median 20 to 34 µs per
-update, and the order stage before the hand-over also grew, by 3 to 154 µs, which
-these runs do not explain.
+update, and the order stage before the hand-over also grew, by 3 to 154 µs (difference of
+the p50s per pair), which these runs do not explain.
 
 Inline stays the default, against the prediction's own plan, for two reasons.
 Fan-out p99 is the target. And on a real network the switch or NIC replicates

@@ -288,7 +288,7 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   `md_fanout --udp-passes` logs each UDP reader wait; `scripts/udp_cost_report.py`
   joins them with `--trace`, and `scripts/udp_cost_profile.sh` is the runner study
   (`bench/predictions/2026-12-11-udp-cost.md`; `CONFIGS=pub` for the publisher
-  A/B). Diagnostics only.
+  A/B, scored by `scripts/udp_publisher_score.py RESULT.json`). Diagnostics only.
 - exchange_server has NO sync gRPC method (since 2026-12-11): mixing sync methods
   with a callback one (PR 84 to then) made gRPC 1.51 hold a sync reply ~90 ms about
   once a second whenever no callback call was active (9 of 1,000 SDK Submits at

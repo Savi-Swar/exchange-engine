@@ -175,3 +175,15 @@ The code stays, tested and in CI. Noted levers, not next:
   would make the copies in parallel.
 
 The websocket leg is next on the roadmap.
+
+**Notes added after review (2026-12-11).** The text above stays as pushed.
+- **"3 to 154 µs" longer before the hand-over:** per pair, the thread run's
+  (`order` p50 − `queue` p50) minus the inline run's, over both rounds. That is a
+  difference of medians, not a median of per-order differences.
+- **What the plan's rule would have done:** made the publisher thread the default.
+  Fan-out p99 would then be 1.10× to 1.25× inline in the scored round (1.11× to
+  1.31× in the confirmation round), with order RTT p50 at 0.18× to 0.43× (0.20×
+  to 0.55×).
+- **Reproducing the scored cells:** `python3 scripts/udp_publisher_score.py
+  bench/results/udppub-gha-48824014187-20261211.json` recomputes them from the raw
+  runner blocks in the result file and checks them against the committed ones.
