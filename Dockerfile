@@ -39,6 +39,8 @@ ENV UV_PYTHON=python3 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
 COPY sdk/python sdk/python
 COPY tools tools
 RUN cd tools && uv sync --frozen && cd ../sdk/python && uv sync --frozen
+# Tests that load a report script from scripts/ (the grpc-build job has the checkout).
+COPY scripts scripts
 
 FROM ubuntu:24.04
 COPY scripts/apt-install.sh /usr/local/bin/apt-install

@@ -1,0 +1,7115 @@
+{
+ "_source": "scripts/udp_cost_profile.sh on GitHub Actions runners via offload; scored by the rules in bench/predictions/2026-12-11-udp-cost.md",
+ "prediction": "bench/predictions/2026-12-11-udp-cost.md",
+ "config": {
+  "subscribers": [
+   1000,
+   100
+  ],
+  "rate": 100,
+  "seconds": 20,
+  "repeats": 3,
+  "udp_threads": 3
+ },
+ "model_median_sendto_p50_us": {
+  "AMD EPYC 9V74 80-Core Processor": 874.2,
+  "Intel(R) Xeon(R) 6975P-C": 525.55,
+  "AMD EPYC 7763 64-Core Processor": 779.0,
+  "INTEL(R) XEON(R) PLATINUM 8573C": 740.45
+ },
+ "prediction_6": {
+  "held": null,
+  "why": "no AMD EPYC 9V45 among the 8 runners (both rounds); unscored"
+ },
+ "round1_predictions": {
+  "1": {
+   "held_on": 4,
+   "of": 4
+  },
+  "2": {
+   "held_on": 4,
+   "of": 4
+  },
+  "3": {
+   "held_on": 4,
+   "of": 4
+  },
+  "4": {
+   "held_on": 3,
+   "of": 4
+  },
+  "5": {
+   "held_on": 4,
+   "of": 4
+  }
+ },
+ "summary": {
+  "runs_over": "every u1000 run on all 8 runners (both rounds)",
+  "sendto_p50_ms_min": 0.43,
+  "sendto_p50_ms_max": 1.07,
+  "sendto_share_of_rtt_pct_min": 67,
+  "sendto_share_of_rtt_pct_max": 84,
+  "readers_p50_ms_max": 0.21,
+  "first_before_send_end_min": 1.0,
+  "u1000_order_p99_receipt_p99_ms_min": 1.19,
+  "u1000_order_p99_receipt_p99_ms_max": 1.98,
+  "u1000_delivery_p99_ms_min": 0.92,
+  "u1000_delivery_p99_ms_max": 1.64,
+  "metrics": {
+   "order_p99_receipt_p99": "report.p99.p99: over orders, the p99 of each order's 99th-percentile receipt (scripts/udp_cost_report.py)",
+   "delivery_p99": "fanout.latency_us.p99: md_fanout's p99 over every delivery, histogram buckets (the target study's metric)"
+  },
+  "models": [
+   "AMD EPYC 7763 64-Core Processor",
+   "AMD EPYC 9V74 80-Core Processor",
+   "INTEL(R) XEON(R) PLATINUM 8573C",
+   "Intel(R) Xeon(R) 6975P-C"
+  ]
+ },
+ "runners": [
+  {
+   "_source": "scripts/udp_cost_profile.sh",
+   "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+   "nproc": 4,
+   "utc": "2026-12-11T06:36:46Z",
+   "runs": [
+    {
+     "config": "u100",
+     "repeat": 1,
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 184.9,
+       "p90": 231.2,
+       "p99": 289.4,
+       "max": 812.9
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 129.6,
+       "p90": 167.2,
+       "p99": 196.6,
+       "max": 222.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 133.2,
+       "p90": 170.1,
+       "p99": 200.9,
+       "max": 254.2
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -95.9,
+       "p90": -67.4,
+       "p99": -55.2,
+       "max": 3.2
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -4.6,
+       "p90": 15.0,
+       "p99": 129.2,
+       "max": 246.3
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 310.2,
+       "p90": 393.2,
+       "p99": 465.3,
+       "max": 1034.9
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 66.5,
+       "p90": 78.0,
+       "p99": 122.1,
+       "max": 302.9
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 307.4,
+       "p90": 386.6,
+       "p99": 476.6,
+       "max": 1096.8
+      },
+      "last": {
+       "n": 2000,
+       "p50": 309.2,
+       "p90": 388.9,
+       "p99": 480.6,
+       "max": 1098.3
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 38.7,
+       "p90": 51.9,
+       "p99": 199.0,
+       "max": 306.2
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 83.6,
+       "p90": 105.6,
+       "p99": 140.2,
+       "max": 189.3
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.413,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 70959,
+       "wall": {
+        "n": 70959,
+        "p50": 4.1,
+        "p90": 10.7,
+        "p99": 19.8,
+        "max": 126.3
+       },
+       "ready": {
+        "n": 70959,
+        "p50": 2.0,
+        "p90": 6.0,
+        "p99": 10.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/1"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 262.144,
+       "p99": 409.6,
+       "p999": 557.056,
+       "max": 1098.35
+      },
+      "order_rtt_us": {
+       "p50": 294.912,
+       "p99": 458.752
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 2,
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 192.4,
+       "p90": 236.6,
+       "p99": 283.5,
+       "max": 848.5
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 134.7,
+       "p90": 191.6,
+       "p99": 222.2,
+       "max": 312.5
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 137.3,
+       "p90": 195.7,
+       "p99": 226.9,
+       "max": 313.7
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -98.9,
+       "p90": -57.8,
+       "p99": -51.6,
+       "max": -48.5
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -5.4,
+       "p90": 19.9,
+       "p99": 80.5,
+       "max": 329.1
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 333.4,
+       "p90": 417.4,
+       "p99": 483.9,
+       "max": 1090.6
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 73.2,
+       "p90": 90.7,
+       "p99": 112.4,
+       "max": 298.8
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 319.2,
+       "p90": 407.2,
+       "p99": 482.3,
+       "max": 1114.9
+      },
+      "last": {
+       "n": 2000,
+       "p50": 321.3,
+       "p90": 409.0,
+       "p99": 484.7,
+       "max": 1117.5
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 40.1,
+       "p90": 52.8,
+       "p99": 73.4,
+       "max": 260.1
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 86.9,
+       "p90": 119.5,
+       "p99": 156.5,
+       "max": 460.8
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.418,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 73196,
+       "wall": {
+        "n": 73196,
+        "p50": 3.9,
+        "p90": 11.3,
+        "p99": 22.3,
+        "max": 112.7
+       },
+       "ready": {
+        "n": 73196,
+        "p50": 2.0,
+        "p90": 6.0,
+        "p99": 12.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/2"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 262.144,
+       "p99": 425.984,
+       "p999": 753.664,
+       "max": 1117.52
+      },
+      "order_rtt_us": {
+       "p50": 327.68,
+       "p99": 475.136
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 3,
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 201.1,
+       "p90": 248.3,
+       "p99": 287.6,
+       "max": 821.0
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 142.5,
+       "p90": 167.5,
+       "p99": 191.5,
+       "max": 214.0
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 144.9,
+       "p90": 171.5,
+       "p99": 198.6,
+       "max": 219.2
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -104.6,
+       "p90": -81.9,
+       "p99": -60.9,
+       "max": -53.1
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -10.5,
+       "p90": 5.1,
+       "p99": 105.9,
+       "max": 319.5
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 337.3,
+       "p90": 398.7,
+       "p99": 461.4,
+       "max": 1133.1
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 67.3,
+       "p90": 78.7,
+       "p99": 104.5,
+       "max": 178.0
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 334.7,
+       "p90": 399.5,
+       "p99": 469.7,
+       "max": 942.9
+      },
+      "last": {
+       "n": 2000,
+       "p50": 336.7,
+       "p90": 401.3,
+       "p99": 472.2,
+       "max": 944.0
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 43.5,
+       "p90": 55.4,
+       "p99": 153.0,
+       "max": 420.9
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 88.2,
+       "p90": 104.6,
+       "p99": 138.9,
+       "max": 186.5
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.419,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 77798,
+       "wall": {
+        "n": 77798,
+        "p50": 4.0,
+        "p90": 9.3,
+        "p99": 18.6,
+        "max": 102.5
+       },
+       "ready": {
+        "n": 77798,
+        "p50": 2.0,
+        "p90": 5.0,
+        "p99": 9.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/3"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 278.528,
+       "p99": 409.6,
+       "p999": 524.288,
+       "max": 943.956
+      },
+      "order_rtt_us": {
+       "p50": 327.68,
+       "p99": 458.752
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 1,
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 183.1,
+       "p90": 233.1,
+       "p99": 283.6,
+       "max": 1195.5
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 874.2,
+       "p90": 1483.8,
+       "p99": 1696.1,
+       "max": 2158.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 885.7,
+       "p90": 1490.9,
+       "p99": 1698.5,
+       "max": 2156.1
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -838.1,
+       "p90": -520.4,
+       "p99": -495.2,
+       "max": -483.3
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 5.7,
+       "p90": 194.3,
+       "p99": 654.1,
+       "max": 3628.3
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 1066.9,
+       "p90": 1751.9,
+       "p99": 2007.9,
+       "max": 2580.9
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 91.6,
+       "p90": 203.7,
+       "p99": 247.9,
+       "max": 1077.6
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 1059.2,
+       "p90": 1711.1,
+       "p99": 1977.3,
+       "max": 4647.2
+      },
+      "last": {
+       "n": 2000,
+       "p50": 1069.9,
+       "p90": 1726.2,
+       "p99": 1998.8,
+       "max": 4662.8
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 41.8,
+       "p90": 55.1,
+       "p99": 156.5,
+       "max": 1976.4
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 832.0,
+       "p90": 1440.2,
+       "p99": 1658.6,
+       "max": 4446.9
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.823,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 799776,
+       "wall": {
+        "n": 799776,
+        "p50": 2.1,
+        "p90": 6.4,
+        "p99": 62.3,
+        "max": 849.0
+       },
+       "ready": {
+        "n": 799776,
+        "p50": 1.0,
+        "p90": 3.0,
+        "p99": 34.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/1"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 655.36,
+       "p99": 1638.4,
+       "p999": 2228.22,
+       "max": 4662.8
+      },
+      "order_rtt_us": {
+       "p50": 1048.58,
+       "p99": 1966.08
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 2,
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 173.6,
+       "p90": 207.4,
+       "p99": 247.2,
+       "max": 1065.3
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 647.0,
+       "p90": 1065.9,
+       "p99": 1446.1,
+       "max": 1694.3
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 651.3,
+       "p90": 1069.4,
+       "p99": 1451.3,
+       "max": 1698.6
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -614.6,
+       "p90": -521.5,
+       "p99": -502.1,
+       "max": -490.3
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 130.7,
+       "p90": 207.1,
+       "p99": 692.4,
+       "max": 999.5
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 908.3,
+       "p90": 1290.6,
+       "p99": 1724.6,
+       "max": 1962.6
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 137.0,
+       "p90": 218.4,
+       "p99": 257.2,
+       "max": 959.3
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 948.8,
+       "p90": 1271.7,
+       "p99": 1760.6,
+       "max": 2185.4
+      },
+      "last": {
+       "n": 2000,
+       "p50": 963.8,
+       "p90": 1283.7,
+       "p99": 1788.3,
+       "max": 2205.8
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 38.5,
+       "p90": 50.0,
+       "p99": 131.7,
+       "max": 1268.0
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 746.6,
+       "p90": 1011.2,
+       "p99": 1487.6,
+       "max": 1934.7
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.68,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 366086,
+       "wall": {
+        "n": 366086,
+        "p50": 3.6,
+        "p90": 22.8,
+        "p99": 117.4,
+        "max": 804.8
+       },
+       "ready": {
+        "n": 366086,
+        "p50": 2.0,
+        "p90": 12.0,
+        "p99": 64.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/2"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 589.824,
+       "p99": 1376.26,
+       "p999": 1769.47,
+       "max": 2205.82
+      },
+      "order_rtt_us": {
+       "p50": 884.736,
+       "p99": 1703.94
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 3,
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 195.2,
+       "p90": 224.7,
+       "p99": 256.2,
+       "max": 1180.9
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 1074.2,
+       "p90": 1388.0,
+       "p99": 1624.0,
+       "max": 1873.6
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 1079.5,
+       "p90": 1396.2,
+       "p99": 1623.7,
+       "max": 1871.4
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -1035.6,
+       "p90": -603.6,
+       "p99": -535.6,
+       "max": -499.4
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -16.4,
+       "p90": 154.9,
+       "p99": 641.5,
+       "max": 3623.8
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 1280.1,
+       "p90": 1649.8,
+       "p99": 1874.9,
+       "max": 2254.8
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 81.2,
+       "p90": 154.7,
+       "p99": 234.4,
+       "max": 850.0
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 1243.0,
+       "p90": 1602.5,
+       "p99": 1910.4,
+       "max": 5142.6
+      },
+      "last": {
+       "n": 2000,
+       "p50": 1255.0,
+       "p90": 1615.9,
+       "p99": 1959.3,
+       "max": 5158.8
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 42.4,
+       "p90": 51.0,
+       "p99": 113.8,
+       "max": 1649.4
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 1013.7,
+       "p90": 1331.3,
+       "p99": 1634.4,
+       "max": 4914.9
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.859,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 1123849,
+       "wall": {
+        "n": 1123849,
+        "p50": 2.0,
+        "p90": 4.5,
+        "p99": 26.7,
+        "max": 859.4
+       },
+       "ready": {
+        "n": 1123849,
+        "p50": 1.0,
+        "p90": 2.0,
+        "p99": 14.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/3"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 720.896,
+       "p99": 1572.86,
+       "p999": 1966.08,
+       "max": 5158.81
+      },
+      "order_rtt_us": {
+       "p50": 1245.18,
+       "p99": 1835.01
+      },
+      "deliveries": 3000000
+     }
+    }
+   ],
+   "run": 48729214030,
+   "commit": "deeff5bfa75e16b780f8a10760d7b89968d3e537",
+   "round": 1,
+   "scored": {
+    "u1000": [
+     {
+      "repeat": 1,
+      "sendto_p50_us": 874.2,
+      "sendto_cpu_p50_us": 885.7,
+      "readers_p50_us": 5.7,
+      "rtt_p50_us": 1066.9,
+      "u100_sendto_p50_us": 129.6,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1977.3,
+      "delivery_p99_us": 1638.4,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 153.37,
+      "p3_sendto_share_of_rtt": 0.819,
+      "p4_u1000_over_u100": 6.75,
+      "p5_cpu_share": 1.013
+     },
+     {
+      "repeat": 2,
+      "sendto_p50_us": 647.0,
+      "sendto_cpu_p50_us": 651.3,
+      "readers_p50_us": 130.7,
+      "rtt_p50_us": 908.3,
+      "u100_sendto_p50_us": 134.7,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1760.6,
+      "delivery_p99_us": 1376.26,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 4.95,
+      "p3_sendto_share_of_rtt": 0.712,
+      "p4_u1000_over_u100": 4.8,
+      "p5_cpu_share": 1.007
+     },
+     {
+      "repeat": 3,
+      "sendto_p50_us": 1074.2,
+      "sendto_cpu_p50_us": 1079.5,
+      "readers_p50_us": -16.4,
+      "rtt_p50_us": 1280.1,
+      "u100_sendto_p50_us": 142.5,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1910.4,
+      "delivery_p99_us": 1572.86,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": null,
+      "p3_sendto_share_of_rtt": 0.839,
+      "p4_u1000_over_u100": 7.54,
+      "p5_cpu_share": 1.005
+     }
+    ],
+    "sendto_p50_us_median_of_runs": 874.2,
+    "predictions_held": {
+     "1": true,
+     "2": true,
+     "3": true,
+     "4": false,
+     "5": true
+    },
+    "predictions_held_count": 4,
+    "all_complete": true,
+    "unmatched": 0
+   }
+  },
+  {
+   "_source": "scripts/udp_cost_profile.sh",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "nproc": 4,
+   "utc": "2026-12-11T06:37:09Z",
+   "runs": [
+    {
+     "config": "u100",
+     "repeat": 1,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 306.3,
+       "p90": 502.6,
+       "p99": 597.4,
+       "max": 789.3
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 98.4,
+       "p90": 136.5,
+       "p99": 177.7,
+       "max": 228.0
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 98.3,
+       "p90": 132.4,
+       "p99": 170.2,
+       "max": 230.0
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -64.8,
+       "p90": -41.6,
+       "p99": -29.8,
+       "max": -18.5
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 10.9,
+       "p90": 166.9,
+       "p99": 275.4,
+       "max": 876.5
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 381.9,
+       "p90": 573.8,
+       "p99": 770.2,
+       "max": 1045.7
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 71.9,
+       "p90": 94.2,
+       "p99": 298.6,
+       "max": 402.2
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 490.4,
+       "p90": 627.7,
+       "p99": 778.2,
+       "max": 1172.6
+      },
+      "last": {
+       "n": 2000,
+       "p50": 491.3,
+       "p90": 629.1,
+       "p99": 779.5,
+       "max": 1173.5
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 55.1,
+       "p90": 214.7,
+       "p99": 319.2,
+       "max": 929.0
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 44.6,
+       "p90": 67.5,
+       "p99": 100.0,
+       "max": 210.9
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.204,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 51653,
+       "wall": {
+        "n": 51653,
+        "p50": 1.6,
+        "p90": 10.0,
+        "p99": 41.4,
+        "max": 132.4
+       },
+       "ready": {
+        "n": 51653,
+        "p50": 2.0,
+        "p90": 8.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/1"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 425.984,
+       "p99": 688.128,
+       "p999": 819.2,
+       "max": 1173.54
+      },
+      "order_rtt_us": {
+       "p50": 376.832,
+       "p99": 753.664
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 2,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 255.7,
+       "p90": 375.0,
+       "p99": 458.3,
+       "max": 800.7
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 94.8,
+       "p90": 130.8,
+       "p99": 164.5,
+       "max": 591.0
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 87.1,
+       "p90": 119.1,
+       "p99": 158.9,
+       "max": 220.9
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -61.0,
+       "p90": -39.1,
+       "p99": -29.2,
+       "max": 81.8
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 55.0,
+       "p90": 135.4,
+       "p99": 222.1,
+       "max": 401.8
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 330.2,
+       "p90": 474.9,
+       "p99": 697.4,
+       "max": 1046.6
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 69.7,
+       "p90": 95.6,
+       "p99": 285.9,
+       "max": 382.5
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 411.2,
+       "p90": 565.9,
+       "p99": 676.3,
+       "max": 937.3
+      },
+      "last": {
+       "n": 2000,
+       "p50": 412.3,
+       "p90": 567.1,
+       "p99": 677.6,
+       "max": 938.8
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 115.8,
+       "p90": 185.5,
+       "p99": 256.0,
+       "max": 440.0
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 39.3,
+       "p90": 61.6,
+       "p99": 93.7,
+       "max": 485.1
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.231,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 41173,
+       "wall": {
+        "n": 41173,
+        "p50": 1.5,
+        "p90": 12.7,
+        "p99": 42.4,
+        "max": 485.4
+       },
+       "ready": {
+        "n": 41173,
+        "p50": 2.0,
+        "p90": 11.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/2"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 360.448,
+       "p99": 622.592,
+       "p999": 688.128,
+       "max": 938.845
+      },
+      "order_rtt_us": {
+       "p50": 327.68,
+       "p99": 688.128
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 3,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 308.4,
+       "p90": 451.3,
+       "p99": 533.1,
+       "max": 835.3
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 98.2,
+       "p90": 132.8,
+       "p99": 170.2,
+       "max": 229.9
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 97.4,
+       "p90": 131.9,
+       "p99": 167.6,
+       "max": 231.8
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -64.6,
+       "p90": -43.9,
+       "p99": -32.2,
+       "max": -25.2
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 12.0,
+       "p90": 154.4,
+       "p99": 241.0,
+       "max": 373.5
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 399.3,
+       "p90": 565.9,
+       "p99": 735.9,
+       "max": 1012.5
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 71.5,
+       "p90": 92.1,
+       "p99": 280.2,
+       "max": 354.4
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 466.4,
+       "p90": 585.6,
+       "p99": 725.2,
+       "max": 998.9
+      },
+      "last": {
+       "n": 2000,
+       "p50": 467.8,
+       "p90": 587.2,
+       "p99": 725.7,
+       "max": 1000.1
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 57.3,
+       "p90": 202.5,
+       "p99": 282.2,
+       "max": 422.8
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 44.4,
+       "p90": 66.4,
+       "p99": 99.9,
+       "max": 150.7
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.214,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 51566,
+       "wall": {
+        "n": 51566,
+        "p50": 1.6,
+        "p90": 10.0,
+        "p99": 41.1,
+        "max": 113.7
+       },
+       "ready": {
+        "n": 51566,
+        "p50": 2.0,
+        "p90": 8.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/3"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 425.984,
+       "p99": 655.36,
+       "p999": 753.664,
+       "max": 1000.07
+      },
+      "order_rtt_us": {
+       "p50": 393.216,
+       "p99": 720.896
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 1,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 211.0,
+       "p90": 343.4,
+       "p99": 447.7,
+       "max": 1079.4
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 561.0,
+       "p90": 815.0,
+       "p99": 1087.2,
+       "max": 1338.0
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 561.8,
+       "p90": 815.8,
+       "p99": 1082.7,
+       "max": 1336.9
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -534.2,
+       "p90": -418.4,
+       "p99": -377.0,
+       "max": -343.5
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 77.4,
+       "p90": 242.2,
+       "p99": 580.5,
+       "max": 3255.4
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 781.9,
+       "p90": 1115.0,
+       "p99": 1433.7,
+       "max": 2286.5
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 79.6,
+       "p90": 98.9,
+       "p99": 300.5,
+       "max": 695.3
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 873.6,
+       "p90": 1168.0,
+       "p99": 1596.8,
+       "max": 4116.0
+      },
+      "last": {
+       "n": 2000,
+       "p50": 884.0,
+       "p90": 1178.6,
+       "p99": 1605.4,
+       "max": 4124.9
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 126.3,
+       "p90": 260.8,
+       "p99": 753.8,
+       "max": 1326.3
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 512.9,
+       "p90": 751.1,
+       "p99": 1071.3,
+       "max": 3799.4
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.656,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 632026,
+       "wall": {
+        "n": 632026,
+        "p50": 1.1,
+        "p90": 3.8,
+        "p99": 67.7,
+        "max": 858.6
+       },
+       "ready": {
+        "n": 632026,
+        "p50": 1.0,
+        "p90": 4.0,
+        "p99": 56.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/1"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 557.056,
+       "p99": 1179.65,
+       "p999": 1638.4,
+       "max": 4124.89
+      },
+      "order_rtt_us": {
+       "p50": 753.664,
+       "p99": 1376.26
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 2,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 240.9,
+       "p90": 362.9,
+       "p99": 451.7,
+       "max": 1392.1
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 580.3,
+       "p90": 881.7,
+       "p99": 1152.6,
+       "max": 1458.5
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 568.5,
+       "p90": 872.6,
+       "p99": 1148.5,
+       "max": 1278.6
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -547.5,
+       "p90": -417.5,
+       "p99": -370.5,
+       "max": -325.1
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 59.4,
+       "p90": 371.0,
+       "p99": 520.4,
+       "max": 1529.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 848.6,
+       "p90": 1171.1,
+       "p99": 1485.9,
+       "max": 2520.6
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 85.7,
+       "p90": 111.0,
+       "p99": 314.2,
+       "max": 426.9
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 973.3,
+       "p90": 1249.0,
+       "p99": 1562.4,
+       "max": 2658.8
+      },
+      "last": {
+       "n": 2000,
+       "p50": 981.8,
+       "p90": 1258.2,
+       "p99": 1574.9,
+       "max": 2670.7
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 82.9,
+       "p90": 560.5,
+       "p99": 725.0,
+       "max": 999.1
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 517.0,
+       "p90": 825.5,
+       "p99": 1118.9,
+       "max": 2429.3
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.636,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 675365,
+       "wall": {
+        "n": 675365,
+        "p50": 1.1,
+        "p90": 3.8,
+        "p99": 45.6,
+        "max": 900.4
+       },
+       "ready": {
+        "n": 675365,
+        "p50": 1.0,
+        "p90": 4.0,
+        "p99": 42.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/2"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 622.592,
+       "p99": 1245.18,
+       "p999": 1572.86,
+       "max": 2670.74
+      },
+      "order_rtt_us": {
+       "p50": 819.2,
+       "p99": 1441.79
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 3,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 262.3,
+       "p90": 375.7,
+       "p99": 479.7,
+       "max": 1063.2
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 624.4,
+       "p90": 930.2,
+       "p99": 1249.6,
+       "max": 1460.4
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 615.6,
+       "p90": 929.5,
+       "p99": 1246.6,
+       "max": 1400.0
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -592.5,
+       "p90": -440.7,
+       "p99": -392.1,
+       "max": -188.0
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 46.4,
+       "p90": 372.4,
+       "p99": 547.9,
+       "max": 2877.5
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 888.8,
+       "p90": 1234.4,
+       "p99": 1630.7,
+       "max": 2238.8
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 81.8,
+       "p90": 110.0,
+       "p99": 310.7,
+       "max": 536.4
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 1006.3,
+       "p90": 1309.9,
+       "p99": 1690.5,
+       "max": 4147.1
+      },
+      "last": {
+       "n": 2000,
+       "p50": 1014.0,
+       "p90": 1319.6,
+       "p99": 1701.7,
+       "max": 4158.4
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 109.8,
+       "p90": 571.7,
+       "p99": 787.8,
+       "max": 992.0
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 540.4,
+       "p90": 875.3,
+       "p99": 1190.8,
+       "max": 3742.7
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.652,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 725259,
+       "wall": {
+        "n": 725259,
+        "p50": 1.1,
+        "p90": 3.6,
+        "p99": 44.5,
+        "max": 927.1
+       },
+       "ready": {
+        "n": 725259,
+        "p50": 1.0,
+        "p90": 3.0,
+        "p99": 40.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/3"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 622.592,
+       "p99": 1310.72,
+       "p999": 1638.4,
+       "max": 4158.43
+      },
+      "order_rtt_us": {
+       "p50": 884.736,
+       "p99": 1572.86
+      },
+      "deliveries": 3000000
+     }
+    }
+   ],
+   "run": 48729259055,
+   "commit": "deeff5bfa75e16b780f8a10760d7b89968d3e537",
+   "round": 1,
+   "scored": {
+    "u1000": [
+     {
+      "repeat": 1,
+      "sendto_p50_us": 561.0,
+      "sendto_cpu_p50_us": 561.8,
+      "readers_p50_us": 77.4,
+      "rtt_p50_us": 781.9,
+      "u100_sendto_p50_us": 98.4,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1596.8,
+      "delivery_p99_us": 1179.65,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 7.25,
+      "p3_sendto_share_of_rtt": 0.717,
+      "p4_u1000_over_u100": 5.7,
+      "p5_cpu_share": 1.001
+     },
+     {
+      "repeat": 2,
+      "sendto_p50_us": 580.3,
+      "sendto_cpu_p50_us": 568.5,
+      "readers_p50_us": 59.4,
+      "rtt_p50_us": 848.6,
+      "u100_sendto_p50_us": 94.8,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1562.4,
+      "delivery_p99_us": 1245.18,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 9.77,
+      "p3_sendto_share_of_rtt": 0.684,
+      "p4_u1000_over_u100": 6.12,
+      "p5_cpu_share": 0.98
+     },
+     {
+      "repeat": 3,
+      "sendto_p50_us": 624.4,
+      "sendto_cpu_p50_us": 615.6,
+      "readers_p50_us": 46.4,
+      "rtt_p50_us": 888.8,
+      "u100_sendto_p50_us": 98.2,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1690.5,
+      "delivery_p99_us": 1310.72,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 13.46,
+      "p3_sendto_share_of_rtt": 0.703,
+      "p4_u1000_over_u100": 6.36,
+      "p5_cpu_share": 0.986
+     }
+    ],
+    "sendto_p50_us_median_of_runs": 580.3,
+    "predictions_held": {
+     "1": true,
+     "2": true,
+     "3": true,
+     "4": true,
+     "5": true
+    },
+    "predictions_held_count": 5,
+    "all_complete": true,
+    "unmatched": 0
+   }
+  },
+  {
+   "_source": "scripts/udp_cost_profile.sh",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "nproc": 4,
+   "utc": "2026-12-11T06:37:18Z",
+   "runs": [
+    {
+     "config": "u100",
+     "repeat": 1,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 234.0,
+       "p90": 331.4,
+       "p99": 376.2,
+       "max": 720.6
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 70.2,
+       "p90": 91.5,
+       "p99": 112.1,
+       "max": 169.8
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 69.4,
+       "p90": 87.3,
+       "p99": 102.6,
+       "max": 170.7
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -42.8,
+       "p90": -26.1,
+       "p99": -13.3,
+       "max": 211.0
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 37.3,
+       "p90": 120.5,
+       "p99": 188.2,
+       "max": 1120.0
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 287.2,
+       "p90": 401.7,
+       "p99": 469.0,
+       "max": 983.2
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 66.6,
+       "p90": 88.5,
+       "p99": 141.5,
+       "max": 534.0
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 376.4,
+       "p90": 457.3,
+       "p99": 534.9,
+       "max": 1495.2
+      },
+      "last": {
+       "n": 2000,
+       "p50": 377.9,
+       "p90": 458.5,
+       "p99": 535.5,
+       "max": 1495.9
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 82.3,
+       "p90": 147.2,
+       "p99": 207.2,
+       "max": 1165.5
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 38.5,
+       "p90": 52.2,
+       "p99": 70.9,
+       "max": 119.0
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.188,
+      "first_before_send_end": 0.999,
+      "passes": {
+       "n": 26731,
+       "wall": {
+        "n": 26731,
+        "p50": 3.9,
+        "p90": 19.4,
+        "p99": 41.0,
+        "max": 101.2
+       },
+       "ready": {
+        "n": 26731,
+        "p50": 4.0,
+        "p90": 17.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/1"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 327.68,
+       "p99": 491.52,
+       "p999": 557.056,
+       "max": 1495.88
+      },
+      "order_rtt_us": {
+       "p50": 278.528,
+       "p99": 458.752
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 2,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 226.8,
+       "p90": 332.7,
+       "p99": 375.4,
+       "max": 731.7
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 70.4,
+       "p90": 92.5,
+       "p99": 117.8,
+       "max": 172.0
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 69.6,
+       "p90": 85.7,
+       "p99": 99.9,
+       "max": 149.7
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -41.4,
+       "p90": -26.8,
+       "p99": -15.3,
+       "max": 23.7
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 29.8,
+       "p90": 123.1,
+       "p99": 194.7,
+       "max": 410.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 292.4,
+       "p90": 402.0,
+       "p99": 461.4,
+       "max": 988.9
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 67.3,
+       "p90": 86.8,
+       "p99": 139.3,
+       "max": 302.1
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 378.7,
+       "p90": 455.2,
+       "p99": 544.5,
+       "max": 860.6
+      },
+      "last": {
+       "n": 2000,
+       "p50": 380.0,
+       "p90": 457.2,
+       "p99": 546.3,
+       "max": 861.9
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 76.0,
+       "p90": 149.6,
+       "p99": 209.6,
+       "max": 462.5
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 38.9,
+       "p90": 51.6,
+       "p99": 66.7,
+       "max": 135.6
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.186,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 26288,
+       "wall": {
+        "n": 26288,
+        "p50": 3.9,
+        "p90": 20.0,
+        "p99": 41.6,
+        "max": 114.6
+       },
+       "ready": {
+        "n": 26288,
+        "p50": 4.0,
+        "p90": 17.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/2"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 344.064,
+       "p99": 507.904,
+       "p999": 557.056,
+       "max": 861.857
+      },
+      "order_rtt_us": {
+       "p50": 278.528,
+       "p99": 458.752
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 3,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 234.2,
+       "p90": 406.5,
+       "p99": 497.5,
+       "max": 771.1
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 73.7,
+       "p90": 100.3,
+       "p99": 125.2,
+       "max": 160.4
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 72.7,
+       "p90": 90.6,
+       "p99": 109.3,
+       "max": 161.1
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -44.4,
+       "p90": -32.2,
+       "p99": -22.5,
+       "max": -18.5
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 28.0,
+       "p90": 151.5,
+       "p99": 229.8,
+       "max": 327.2
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 292.3,
+       "p90": 501.0,
+       "p99": 653.9,
+       "max": 1020.9
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 67.5,
+       "p90": 95.6,
+       "p99": 254.8,
+       "max": 324.2
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 399.9,
+       "p90": 520.3,
+       "p99": 653.5,
+       "max": 953.0
+      },
+      "last": {
+       "n": 2000,
+       "p50": 400.8,
+       "p90": 521.4,
+       "p99": 654.2,
+       "max": 954.1
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 50.4,
+       "p90": 180.1,
+       "p99": 256.5,
+       "max": 335.2
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 39.3,
+       "p90": 52.7,
+       "p99": 71.0,
+       "max": 157.8
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.185,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 29837,
+       "wall": {
+        "n": 29837,
+        "p50": 3.3,
+        "p90": 16.9,
+        "p99": 40.6,
+        "max": 111.2
+       },
+       "ready": {
+        "n": 29837,
+        "p50": 4.0,
+        "p90": 16.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/3"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 344.064,
+       "p99": 589.824,
+       "p999": 688.128,
+       "max": 954.086
+      },
+      "order_rtt_us": {
+       "p50": 278.528,
+       "p99": 622.592
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 1,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 188.6,
+       "p90": 311.5,
+       "p99": 389.6,
+       "max": 919.4
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 426.8,
+       "p90": 511.8,
+       "p99": 642.5,
+       "max": 1191.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 426.9,
+       "p90": 508.6,
+       "p99": 598.2,
+       "max": 1192.5
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -405.0,
+       "p90": -349.3,
+       "p99": -325.8,
+       "max": -305.8
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 183.7,
+       "p90": 362.5,
+       "p99": 454.2,
+       "max": 1033.3
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 608.4,
+       "p90": 834.8,
+       "p99": 990.6,
+       "max": 2239.5
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 81.0,
+       "p90": 98.6,
+       "p99": 216.5,
+       "max": 912.5
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 800.6,
+       "p90": 939.1,
+       "p99": 1194.6,
+       "max": 2078.7
+      },
+      "last": {
+       "n": 2000,
+       "p50": 809.8,
+       "p90": 948.9,
+       "p99": 1202.4,
+       "max": 2092.8
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 143.2,
+       "p90": 418.3,
+       "p99": 597.9,
+       "max": 709.0
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 465.8,
+       "p90": 495.9,
+       "p99": 683.1,
+       "max": 1205.1
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.529,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 235440,
+       "wall": {
+        "n": 235440,
+        "p50": 2.3,
+        "p90": 12.6,
+        "p99": 153.1,
+        "max": 922.0
+       },
+       "ready": {
+        "n": 235440,
+        "p50": 3.0,
+        "p90": 13.0,
+        "p99": 132.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/1"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 507.904,
+       "p99": 917.504,
+       "p999": 1179.65,
+       "max": 2092.81
+      },
+      "order_rtt_us": {
+       "p50": 589.824,
+       "p99": 983.04
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 2,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 200.0,
+       "p90": 314.4,
+       "p99": 356.9,
+       "max": 1026.4
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 459.5,
+       "p90": 726.6,
+       "p99": 783.8,
+       "max": 1341.8
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 436.1,
+       "p90": 501.5,
+       "p99": 589.4,
+       "max": 1343.0
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -430.5,
+       "p90": -365.2,
+       "p99": -338.9,
+       "max": -313.4
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 144.2,
+       "p90": 374.3,
+       "p99": 477.8,
+       "max": 1298.4
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 667.2,
+       "p90": 931.9,
+       "p99": 1065.6,
+       "max": 2491.6
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 79.7,
+       "p90": 96.0,
+       "p99": 225.0,
+       "max": 685.3
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 825.0,
+       "p90": 1045.4,
+       "p99": 1193.8,
+       "max": 2333.9
+      },
+      "last": {
+       "n": 2000,
+       "p50": 833.0,
+       "p90": 1053.7,
+       "p99": 1203.4,
+       "max": 2347.5
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 174.1,
+       "p90": 558.5,
+       "p99": 630.7,
+       "max": 988.4
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 432.6,
+       "p90": 479.6,
+       "p99": 595.6,
+       "max": 1235.5
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.566,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 261610,
+       "wall": {
+        "n": 261610,
+        "p50": 1.8,
+        "p90": 9.1,
+        "p99": 125.2,
+        "max": 914.7
+       },
+       "ready": {
+        "n": 261610,
+        "p50": 2.0,
+        "p90": 10.0,
+        "p99": 115.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/2"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 524.288,
+       "p99": 1048.58,
+       "p999": 1376.26,
+       "max": 2347.52
+      },
+      "order_rtt_us": {
+       "p50": 655.36,
+       "p99": 1048.58
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 3,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 189.0,
+       "p90": 295.4,
+       "p99": 352.8,
+       "max": 1015.0
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 443.7,
+       "p90": 530.3,
+       "p99": 700.8,
+       "max": 911.7
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 443.5,
+       "p90": 527.1,
+       "p99": 620.1,
+       "max": 912.9
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -421.7,
+       "p90": -370.7,
+       "p99": -353.2,
+       "max": -326.6
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 165.2,
+       "p90": 278.7,
+       "p99": 476.2,
+       "max": 1530.1
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 621.5,
+       "p90": 830.3,
+       "p99": 977.5,
+       "max": 2017.9
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 76.1,
+       "p90": 92.6,
+       "p99": 182.5,
+       "max": 846.7
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 799.3,
+       "p90": 883.9,
+       "p99": 1221.2,
+       "max": 2219.4
+      },
+      "last": {
+       "n": 2000,
+       "p50": 808.4,
+       "p90": 890.9,
+       "p99": 1231.0,
+       "max": 2226.2
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 137.0,
+       "p90": 308.3,
+       "p99": 621.0,
+       "max": 767.6
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 471.7,
+       "p90": 502.7,
+       "p99": 589.0,
+       "max": 1812.1
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.563,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 305498,
+       "wall": {
+        "n": 305498,
+        "p50": 1.8,
+        "p90": 8.4,
+        "p99": 131.3,
+        "max": 873.9
+       },
+       "ready": {
+        "n": 305498,
+        "p50": 2.0,
+        "p90": 9.0,
+        "p99": 112.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/3"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 507.904,
+       "p99": 983.04,
+       "p999": 1310.72,
+       "max": 2226.15
+      },
+      "order_rtt_us": {
+       "p50": 589.824,
+       "p99": 950.272
+      },
+      "deliveries": 3000000
+     }
+    }
+   ],
+   "run": 48729302689,
+   "commit": "deeff5bfa75e16b780f8a10760d7b89968d3e537",
+   "round": 1,
+   "scored": {
+    "u1000": [
+     {
+      "repeat": 1,
+      "sendto_p50_us": 426.8,
+      "sendto_cpu_p50_us": 426.9,
+      "readers_p50_us": 183.7,
+      "rtt_p50_us": 608.4,
+      "u100_sendto_p50_us": 70.2,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1194.6,
+      "delivery_p99_us": 917.504,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 2.32,
+      "p3_sendto_share_of_rtt": 0.702,
+      "p4_u1000_over_u100": 6.08,
+      "p5_cpu_share": 1.0
+     },
+     {
+      "repeat": 2,
+      "sendto_p50_us": 459.5,
+      "sendto_cpu_p50_us": 436.1,
+      "readers_p50_us": 144.2,
+      "rtt_p50_us": 667.2,
+      "u100_sendto_p50_us": 70.4,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1193.8,
+      "delivery_p99_us": 1048.58,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 3.19,
+      "p3_sendto_share_of_rtt": 0.689,
+      "p4_u1000_over_u100": 6.53,
+      "p5_cpu_share": 0.949
+     },
+     {
+      "repeat": 3,
+      "sendto_p50_us": 443.7,
+      "sendto_cpu_p50_us": 443.5,
+      "readers_p50_us": 165.2,
+      "rtt_p50_us": 621.5,
+      "u100_sendto_p50_us": 73.7,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1221.2,
+      "delivery_p99_us": 983.04,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 2.69,
+      "p3_sendto_share_of_rtt": 0.714,
+      "p4_u1000_over_u100": 6.02,
+      "p5_cpu_share": 1.0
+     }
+    ],
+    "sendto_p50_us_median_of_runs": 443.7,
+    "predictions_held": {
+     "1": true,
+     "2": true,
+     "3": true,
+     "4": true,
+     "5": true
+    },
+    "predictions_held_count": 5,
+    "all_complete": true,
+    "unmatched": 0
+   }
+  },
+  {
+   "_source": "scripts/udp_cost_profile.sh",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "nproc": 4,
+   "utc": "2026-12-11T06:37:36Z",
+   "runs": [
+    {
+     "config": "u100",
+     "repeat": 1,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 251.7,
+       "p90": 409.7,
+       "p99": 454.3,
+       "max": 782.4
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 76.9,
+       "p90": 109.7,
+       "p99": 132.0,
+       "max": 198.1
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 76.7,
+       "p90": 99.7,
+       "p99": 119.7,
+       "max": 145.1
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -48.2,
+       "p90": -32.1,
+       "p99": -21.0,
+       "max": -14.5
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 75.0,
+       "p90": 199.5,
+       "p99": 383.7,
+       "max": 982.2
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 296.7,
+       "p90": 511.7,
+       "p99": 753.5,
+       "max": 1015.5
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 70.6,
+       "p90": 105.6,
+       "p99": 364.5,
+       "max": 477.6
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 418.4,
+       "p90": 601.3,
+       "p99": 802.3,
+       "max": 1187.1
+      },
+      "last": {
+       "n": 2000,
+       "p50": 419.3,
+       "p90": 602.6,
+       "p99": 804.0,
+       "max": 1187.9
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 119.5,
+       "p90": 232.8,
+       "p99": 426.1,
+       "max": 1015.8
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 41.0,
+       "p90": 58.9,
+       "p99": 76.3,
+       "max": 145.6
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.185,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 30564,
+       "wall": {
+        "n": 30564,
+        "p50": 3.0,
+        "p90": 18.6,
+        "p99": 43.4,
+        "max": 135.4
+       },
+       "ready": {
+        "n": 30564,
+        "p50": 3.0,
+        "p90": 16.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/1"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 376.832,
+       "p99": 753.664,
+       "p999": 819.2,
+       "max": 1187.93
+      },
+      "order_rtt_us": {
+       "p50": 294.912,
+       "p99": 720.896
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 2,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 270.5,
+       "p90": 386.8,
+       "p99": 508.3,
+       "max": 713.0
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 81.5,
+       "p90": 107.8,
+       "p99": 129.1,
+       "max": 163.0
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 79.0,
+       "p90": 101.0,
+       "p99": 121.9,
+       "max": 164.3
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -53.0,
+       "p90": -36.5,
+       "p99": -22.0,
+       "max": 107.6
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 35.5,
+       "p90": 136.8,
+       "p99": 214.1,
+       "max": 305.3
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 290.7,
+       "p90": 444.7,
+       "p99": 557.8,
+       "max": 974.3
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 65.5,
+       "p90": 86.2,
+       "p99": 161.5,
+       "max": 297.5
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 405.2,
+       "p90": 529.1,
+       "p99": 646.9,
+       "max": 853.9
+      },
+      "last": {
+       "n": 2000,
+       "p50": 406.2,
+       "p90": 530.8,
+       "p99": 647.9,
+       "max": 854.9
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 94.7,
+       "p90": 169.7,
+       "p99": 243.4,
+       "max": 313.2
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 40.6,
+       "p90": 53.8,
+       "p99": 73.1,
+       "max": 147.4
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.202,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 40790,
+       "wall": {
+        "n": 40790,
+        "p50": 1.8,
+        "p90": 13.0,
+        "p99": 41.8,
+        "max": 115.0
+       },
+       "ready": {
+        "n": 40790,
+        "p50": 2.0,
+        "p90": 12.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/2"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 360.448,
+       "p99": 589.824,
+       "p999": 688.128,
+       "max": 854.862
+      },
+      "order_rtt_us": {
+       "p50": 278.528,
+       "p99": 557.056
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 3,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 309.1,
+       "p90": 439.1,
+       "p99": 542.0,
+       "max": 664.3
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 76.4,
+       "p90": 101.1,
+       "p99": 120.2,
+       "max": 171.0
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 75.8,
+       "p90": 98.2,
+       "p99": 116.4,
+       "max": 159.5
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -45.9,
+       "p90": -25.8,
+       "p99": -15.0,
+       "max": -11.2
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 42.8,
+       "p90": 136.3,
+       "p99": 223.4,
+       "max": 745.0
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 335.3,
+       "p90": 433.4,
+       "p99": 526.4,
+       "max": 940.6
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 69.7,
+       "p90": 87.8,
+       "p99": 194.6,
+       "max": 383.4
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 429.2,
+       "p90": 578.9,
+       "p99": 686.5,
+       "max": 1041.0
+      },
+      "last": {
+       "n": 2000,
+       "p50": 431.3,
+       "p90": 580.2,
+       "p99": 687.6,
+       "max": 1041.9
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 91.4,
+       "p90": 165.6,
+       "p99": 245.6,
+       "max": 815.8
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 39.9,
+       "p90": 52.6,
+       "p99": 71.7,
+       "max": 120.4
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.177,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 31356,
+       "wall": {
+        "n": 31356,
+        "p50": 3.0,
+        "p90": 16.0,
+        "p99": 41.8,
+        "max": 121.8
+       },
+       "ready": {
+        "n": 31356,
+        "p50": 3.0,
+        "p90": 15.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/3"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 376.832,
+       "p99": 622.592,
+       "p999": 720.896,
+       "max": 1041.89
+      },
+      "order_rtt_us": {
+       "p50": 327.68,
+       "p99": 524.288
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 1,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 207.9,
+       "p90": 334.0,
+       "p99": 520.4,
+       "max": 1034.0
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 452.1,
+       "p90": 571.5,
+       "p99": 784.9,
+       "max": 1244.6
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 450.9,
+       "p90": 555.6,
+       "p99": 705.2,
+       "max": 1246.1
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -423.7,
+       "p90": -356.5,
+       "p99": -326.2,
+       "max": -105.7
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 185.2,
+       "p90": 402.1,
+       "p99": 568.6,
+       "max": 1038.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 645.9,
+       "p90": 867.5,
+       "p99": 1080.5,
+       "max": 2422.4
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 79.4,
+       "p90": 95.5,
+       "p99": 240.5,
+       "max": 732.8
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 828.9,
+       "p90": 1068.6,
+       "p99": 1361.6,
+       "max": 2241.1
+      },
+      "last": {
+       "n": 2000,
+       "p50": 839.4,
+       "p90": 1078.2,
+       "p99": 1371.0,
+       "max": 2256.5
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 174.9,
+       "p90": 470.1,
+       "p99": 659.6,
+       "max": 871.1
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 454.2,
+       "p90": 519.1,
+       "p99": 696.1,
+       "max": 1154.8
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.542,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 297440,
+       "wall": {
+        "n": 297440,
+        "p50": 1.7,
+        "p90": 9.1,
+        "p99": 137.9,
+        "max": 938.0
+       },
+       "ready": {
+        "n": 297440,
+        "p50": 2.0,
+        "p90": 9.0,
+        "p99": 121.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/1"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 557.056,
+       "p99": 1048.58,
+       "p999": 1376.26,
+       "max": 2256.5
+      },
+      "order_rtt_us": {
+       "p50": 622.592,
+       "p99": 1048.58
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 2,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 232.1,
+       "p90": 353.9,
+       "p99": 413.4,
+       "max": 1082.8
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 533.8,
+       "p90": 693.9,
+       "p99": 843.9,
+       "max": 1493.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 523.9,
+       "p90": 659.5,
+       "p99": 793.5,
+       "max": 1402.3
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -497.3,
+       "p90": -400.7,
+       "p99": -352.2,
+       "max": -163.2
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 163.8,
+       "p90": 399.7,
+       "p99": 552.4,
+       "max": 1484.1
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 789.9,
+       "p90": 985.8,
+       "p99": 1191.2,
+       "max": 2457.3
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 83.9,
+       "p90": 108.5,
+       "p99": 303.5,
+       "max": 1014.4
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 934.3,
+       "p90": 1177.2,
+       "p99": 1417.4,
+       "max": 2443.5
+      },
+      "last": {
+       "n": 2000,
+       "p50": 942.7,
+       "p90": 1185.4,
+       "p99": 1425.5,
+       "max": 2450.9
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 173.6,
+       "p90": 589.6,
+       "p99": 722.8,
+       "max": 1165.6
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 482.4,
+       "p90": 633.5,
+       "p99": 818.0,
+       "max": 2069.5
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.569,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 423370,
+       "wall": {
+        "n": 423370,
+        "p50": 1.1,
+        "p90": 5.2,
+        "p99": 89.0,
+        "max": 935.1
+       },
+       "ready": {
+        "n": 423370,
+        "p50": 1.0,
+        "p90": 5.0,
+        "p99": 82.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/2"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 589.824,
+       "p99": 1179.65,
+       "p999": 1572.86,
+       "max": 2450.9
+      },
+      "order_rtt_us": {
+       "p50": 786.432,
+       "p99": 1179.65
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 3,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 237.0,
+       "p90": 354.2,
+       "p99": 422.4,
+       "max": 872.4
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 544.7,
+       "p90": 740.8,
+       "p99": 885.5,
+       "max": 1425.1
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 534.1,
+       "p90": 696.2,
+       "p99": 850.1,
+       "max": 1423.9
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -511.8,
+       "p90": -403.1,
+       "p99": -359.8,
+       "max": -128.0
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 159.6,
+       "p90": 415.9,
+       "p99": 535.9,
+       "max": 1703.0
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 811.3,
+       "p90": 1013.1,
+       "p99": 1242.4,
+       "max": 2420.7
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 85.4,
+       "p90": 109.7,
+       "p99": 249.9,
+       "max": 860.6
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 984.3,
+       "p90": 1221.3,
+       "p99": 1397.8,
+       "max": 2627.2
+      },
+      "last": {
+       "n": 2000,
+       "p50": 993.6,
+       "p90": 1230.4,
+       "p99": 1416.4,
+       "max": 2634.2
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 179.9,
+       "p90": 604.0,
+       "p99": 702.4,
+       "max": 1045.4
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 486.6,
+       "p90": 662.6,
+       "p99": 928.6,
+       "max": 2213.3
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.566,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 468124,
+       "wall": {
+        "n": 468124,
+        "p50": 1.1,
+        "p90": 4.7,
+        "p99": 77.2,
+        "max": 909.2
+       },
+       "ready": {
+        "n": 468124,
+        "p50": 1.0,
+        "p90": 5.0,
+        "p99": 71.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/3"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 589.824,
+       "p99": 1179.65,
+       "p999": 1376.26,
+       "max": 2634.21
+      },
+      "order_rtt_us": {
+       "p50": 786.432,
+       "p99": 1179.65
+      },
+      "deliveries": 3000000
+     }
+    }
+   ],
+   "run": 48729345602,
+   "commit": "deeff5bfa75e16b780f8a10760d7b89968d3e537",
+   "round": 1,
+   "scored": {
+    "u1000": [
+     {
+      "repeat": 1,
+      "sendto_p50_us": 452.1,
+      "sendto_cpu_p50_us": 450.9,
+      "readers_p50_us": 185.2,
+      "rtt_p50_us": 645.9,
+      "u100_sendto_p50_us": 76.9,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1361.6,
+      "delivery_p99_us": 1048.58,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 2.44,
+      "p3_sendto_share_of_rtt": 0.7,
+      "p4_u1000_over_u100": 5.88,
+      "p5_cpu_share": 0.997
+     },
+     {
+      "repeat": 2,
+      "sendto_p50_us": 533.8,
+      "sendto_cpu_p50_us": 523.9,
+      "readers_p50_us": 163.8,
+      "rtt_p50_us": 789.9,
+      "u100_sendto_p50_us": 81.5,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1417.4,
+      "delivery_p99_us": 1179.65,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 3.26,
+      "p3_sendto_share_of_rtt": 0.676,
+      "p4_u1000_over_u100": 6.55,
+      "p5_cpu_share": 0.981
+     },
+     {
+      "repeat": 3,
+      "sendto_p50_us": 544.7,
+      "sendto_cpu_p50_us": 534.1,
+      "readers_p50_us": 159.6,
+      "rtt_p50_us": 811.3,
+      "u100_sendto_p50_us": 76.4,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1397.8,
+      "delivery_p99_us": 1179.65,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 3.41,
+      "p3_sendto_share_of_rtt": 0.671,
+      "p4_u1000_over_u100": 7.13,
+      "p5_cpu_share": 0.981
+     }
+    ],
+    "sendto_p50_us_median_of_runs": 533.8,
+    "predictions_held": {
+     "1": true,
+     "2": true,
+     "3": true,
+     "4": true,
+     "5": true
+    },
+    "predictions_held_count": 5,
+    "all_complete": true,
+    "unmatched": 0
+   }
+  },
+  {
+   "_source": "scripts/udp_cost_profile.sh",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "nproc": 4,
+   "utc": "2026-12-11T08:26:09Z",
+   "runs": [
+    {
+     "config": "u100",
+     "repeat": 1,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 252.7,
+       "p90": 369.3,
+       "p99": 442.0,
+       "max": 812.0
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 71.7,
+       "p90": 100.9,
+       "p99": 134.5,
+       "max": 177.9
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 71.3,
+       "p90": 94.6,
+       "p99": 130.0,
+       "max": 179.7
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -43.1,
+       "p90": -29.3,
+       "p99": -15.8,
+       "max": -6.0
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 49.3,
+       "p90": 151.8,
+       "p99": 219.9,
+       "max": 677.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 295.4,
+       "p90": 439.7,
+       "p99": 554.9,
+       "max": 1049.1
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 69.4,
+       "p90": 94.0,
+       "p99": 153.7,
+       "max": 432.8
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 407.2,
+       "p90": 511.1,
+       "p99": 625.4,
+       "max": 1085.7
+      },
+      "last": {
+       "n": 2000,
+       "p50": 408.7,
+       "p90": 512.2,
+       "p99": 626.6,
+       "max": 1086.8
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 97.9,
+       "p90": 177.9,
+       "p99": 242.4,
+       "max": 729.8
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 38.4,
+       "p90": 54.2,
+       "p99": 81.0,
+       "max": 147.1
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.179,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 28781,
+       "wall": {
+        "n": 28781,
+        "p50": 3.2,
+        "p90": 19.7,
+        "p99": 43.5,
+        "max": 148.8
+       },
+       "ready": {
+        "n": 28781,
+        "p50": 3.0,
+        "p90": 17.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/1"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 360.448,
+       "p99": 589.824,
+       "p999": 688.128,
+       "max": 1086.78
+      },
+      "order_rtt_us": {
+       "p50": 294.912,
+       "p99": 524.288
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 2,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 292.1,
+       "p90": 376.7,
+       "p99": 440.8,
+       "max": 807.9
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 70.4,
+       "p90": 94.8,
+       "p99": 120.4,
+       "max": 154.6
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 70.2,
+       "p90": 86.3,
+       "p99": 110.7,
+       "max": 156.3
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -41.9,
+       "p90": -27.7,
+       "p99": -11.7,
+       "max": 83.7
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 26.8,
+       "p90": 132.2,
+       "p99": 201.3,
+       "max": 562.6
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 356.7,
+       "p90": 434.7,
+       "p99": 586.2,
+       "max": 932.3
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 69.9,
+       "p90": 90.7,
+       "p99": 248.6,
+       "max": 421.1
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 406.2,
+       "p90": 500.0,
+       "p99": 616.1,
+       "max": 1447.0
+      },
+      "last": {
+       "n": 2000,
+       "p50": 407.5,
+       "p90": 501.1,
+       "p99": 617.0,
+       "max": 1448.1
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 51.6,
+       "p90": 158.2,
+       "p99": 222.8,
+       "max": 606.6
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 38.7,
+       "p90": 52.6,
+       "p99": 67.4,
+       "max": 119.5
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.175,
+      "first_before_send_end": 0.998,
+      "passes": {
+       "n": 25071,
+       "wall": {
+        "n": 25071,
+        "p50": 5.0,
+        "p90": 20.5,
+        "p99": 41.0,
+        "max": 115.7
+       },
+       "ready": {
+        "n": 25071,
+        "p50": 5.0,
+        "p90": 18.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/2"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 360.448,
+       "p99": 557.056,
+       "p999": 688.128,
+       "max": 1448.13
+      },
+      "order_rtt_us": {
+       "p50": 344.064,
+       "p99": 557.056
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 3,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 269.8,
+       "p90": 391.6,
+       "p99": 482.4,
+       "max": 789.1
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 94.0,
+       "p90": 130.4,
+       "p99": 157.4,
+       "max": 184.8
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 88.2,
+       "p90": 118.5,
+       "p99": 145.1,
+       "max": 172.6
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -60.6,
+       "p90": -37.1,
+       "p99": -21.3,
+       "max": 76.7
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 73.4,
+       "p90": 230.2,
+       "p99": 374.4,
+       "max": 478.1
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 345.8,
+       "p90": 498.7,
+       "p99": 709.1,
+       "max": 1034.2
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 71.1,
+       "p90": 93.9,
+       "p99": 318.1,
+       "max": 490.0
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 427.1,
+       "p90": 688.7,
+       "p99": 783.5,
+       "max": 933.3
+      },
+      "last": {
+       "n": 2000,
+       "p50": 428.2,
+       "p90": 689.8,
+       "p99": 785.0,
+       "max": 934.4
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 128.5,
+       "p90": 282.4,
+       "p99": 412.8,
+       "max": 495.7
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 40.5,
+       "p90": 63.9,
+       "p99": 89.0,
+       "max": 180.9
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.216,
+      "first_before_send_end": 0.999,
+      "passes": {
+       "n": 39138,
+       "wall": {
+        "n": 39138,
+        "p50": 1.7,
+        "p90": 14.1,
+        "p99": 43.5,
+        "max": 153.2
+       },
+       "ready": {
+        "n": 39138,
+        "p50": 2.0,
+        "p90": 12.0,
+        "p99": 34.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/3"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 376.832,
+       "p99": 720.896,
+       "p999": 819.2,
+       "max": 934.373
+      },
+      "order_rtt_us": {
+       "p50": 344.064,
+       "p99": 688.128
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 1,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 224.9,
+       "p90": 384.4,
+       "p99": 443.9,
+       "max": 966.1
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 563.0,
+       "p90": 753.0,
+       "p99": 962.8,
+       "max": 1362.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 556.4,
+       "p90": 722.4,
+       "p99": 907.0,
+       "max": 1363.5
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -534.7,
+       "p90": -426.9,
+       "p99": -375.5,
+       "max": -318.7
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 109.8,
+       "p90": 388.2,
+       "p99": 497.9,
+       "max": 1508.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 788.4,
+       "p90": 1035.2,
+       "p99": 1285.7,
+       "max": 3361.2
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 77.6,
+       "p90": 104.8,
+       "p99": 249.1,
+       "max": 2677.6
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 899.7,
+       "p90": 1196.3,
+       "p99": 1453.9,
+       "max": 2307.9
+      },
+      "last": {
+       "n": 2000,
+       "p50": 909.9,
+       "p90": 1205.2,
+       "p99": 1480.2,
+       "max": 2316.6
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 173.0,
+       "p90": 589.2,
+       "p99": 803.2,
+       "max": 947.6
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 485.9,
+       "p90": 673.5,
+       "p99": 936.7,
+       "max": 1905.0
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.617,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 530748,
+       "wall": {
+        "n": 530748,
+        "p50": 1.1,
+        "p90": 4.1,
+        "p99": 79.8,
+        "max": 553.2
+       },
+       "ready": {
+        "n": 530748,
+        "p50": 1.0,
+        "p90": 4.0,
+        "p99": 69.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/1"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 589.824,
+       "p99": 1179.65,
+       "p999": 1441.79,
+       "max": 2316.58
+      },
+      "order_rtt_us": {
+       "p50": 786.432,
+       "p99": 1245.18
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 2,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 202.7,
+       "p90": 302.9,
+       "p99": 397.1,
+       "max": 903.8
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 453.0,
+       "p90": 573.1,
+       "p99": 716.4,
+       "max": 1122.5
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 453.6,
+       "p90": 571.7,
+       "p99": 709.4,
+       "max": 937.6
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -429.4,
+       "p90": -373.0,
+       "p99": -349.6,
+       "max": -296.0
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 192.3,
+       "p90": 334.2,
+       "p99": 536.2,
+       "max": 2169.9
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 644.0,
+       "p90": 851.1,
+       "p99": 1071.7,
+       "max": 1709.7
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 76.1,
+       "p90": 93.8,
+       "p99": 264.3,
+       "max": 672.4
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 857.2,
+       "p90": 942.3,
+       "p99": 1341.5,
+       "max": 3045.0
+      },
+      "last": {
+       "n": 2000,
+       "p50": 866.3,
+       "p90": 950.9,
+       "p99": 1352.6,
+       "max": 3053.4
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 171.3,
+       "p90": 390.5,
+       "p99": 627.7,
+       "max": 1445.2
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 465.9,
+       "p90": 525.6,
+       "p99": 760.0,
+       "max": 2589.7
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.54,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 308230,
+       "wall": {
+        "n": 308230,
+        "p50": 1.8,
+        "p90": 8.0,
+        "p99": 133.8,
+        "max": 795.8
+       },
+       "ready": {
+        "n": 308230,
+        "p50": 2.0,
+        "p90": 8.0,
+        "p99": 116.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/2"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 524.288,
+       "p99": 1015.81,
+       "p999": 1310.72,
+       "max": 3053.37
+      },
+      "order_rtt_us": {
+       "p50": 622.592,
+       "p99": 1048.58
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 3,
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 245.2,
+       "p90": 342.6,
+       "p99": 509.5,
+       "max": 946.0
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 517.3,
+       "p90": 667.1,
+       "p99": 822.7,
+       "max": 1369.4
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 509.2,
+       "p90": 637.0,
+       "p99": 767.1,
+       "max": 1368.7
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -486.9,
+       "p90": -396.6,
+       "p99": -345.3,
+       "max": 205.1
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 123.2,
+       "p90": 408.4,
+       "p99": 619.4,
+       "max": 1679.3
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 764.8,
+       "p90": 969.5,
+       "p99": 1174.6,
+       "max": 2441.8
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 79.0,
+       "p90": 104.0,
+       "p99": 295.1,
+       "max": 1033.3
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 945.6,
+       "p90": 1181.4,
+       "p99": 1440.0,
+       "max": 2685.1
+      },
+      "last": {
+       "n": 2000,
+       "p50": 953.4,
+       "p90": 1190.8,
+       "p99": 1450.5,
+       "max": 2694.1
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 154.7,
+       "p90": 571.6,
+       "p99": 746.9,
+       "max": 987.1
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 471.6,
+       "p90": 610.5,
+       "p99": 852.9,
+       "max": 1874.1
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.563,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 487360,
+       "wall": {
+        "n": 487360,
+        "p50": 1.2,
+        "p90": 5.0,
+        "p99": 67.5,
+        "max": 869.1
+       },
+       "ready": {
+        "n": 487360,
+        "p50": 1.0,
+        "p90": 5.0,
+        "p99": 63.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/3"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 589.824,
+       "p99": 1179.65,
+       "p999": 1507.33,
+       "max": 2694.05
+      },
+      "order_rtt_us": {
+       "p50": 753.664,
+       "p99": 1114.11
+      },
+      "deliveries": 3000000
+     }
+    }
+   ],
+   "run": 48744311922,
+   "commit": "deeff5bfa75e16b780f8a10760d7b89968d3e537",
+   "round": 2,
+   "scored": {
+    "u1000": [
+     {
+      "repeat": 1,
+      "sendto_p50_us": 563.0,
+      "sendto_cpu_p50_us": 556.4,
+      "readers_p50_us": 109.8,
+      "rtt_p50_us": 788.4,
+      "u100_sendto_p50_us": 71.7,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1453.9,
+      "delivery_p99_us": 1179.65,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 5.13,
+      "p3_sendto_share_of_rtt": 0.714,
+      "p4_u1000_over_u100": 7.85,
+      "p5_cpu_share": 0.988
+     },
+     {
+      "repeat": 2,
+      "sendto_p50_us": 453.0,
+      "sendto_cpu_p50_us": 453.6,
+      "readers_p50_us": 192.3,
+      "rtt_p50_us": 644.0,
+      "u100_sendto_p50_us": 70.4,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1341.5,
+      "delivery_p99_us": 1015.81,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 2.36,
+      "p3_sendto_share_of_rtt": 0.703,
+      "p4_u1000_over_u100": 6.43,
+      "p5_cpu_share": 1.001
+     },
+     {
+      "repeat": 3,
+      "sendto_p50_us": 517.3,
+      "sendto_cpu_p50_us": 509.2,
+      "readers_p50_us": 123.2,
+      "rtt_p50_us": 764.8,
+      "u100_sendto_p50_us": 94.0,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1440.0,
+      "delivery_p99_us": 1179.65,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 4.2,
+      "p3_sendto_share_of_rtt": 0.676,
+      "p4_u1000_over_u100": 5.5,
+      "p5_cpu_share": 0.984
+     }
+    ],
+    "sendto_p50_us_median_of_runs": 517.3,
+    "all_complete": true,
+    "unmatched": 0,
+    "rules_1_5_unscored": {
+     "1": true,
+     "2": true,
+     "3": true,
+     "4": true,
+     "5": true
+    }
+   }
+  },
+  {
+   "_source": "scripts/udp_cost_profile.sh",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "nproc": 4,
+   "utc": "2026-12-11T08:27:33Z",
+   "runs": [
+    {
+     "config": "u100",
+     "repeat": 1,
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 166.3,
+       "p90": 185.0,
+       "p99": 211.5,
+       "max": 818.1
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 118.0,
+       "p90": 132.6,
+       "p99": 150.0,
+       "max": 355.4
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 120.7,
+       "p90": 137.7,
+       "p99": 154.7,
+       "max": 230.1
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -78.6,
+       "p90": -63.1,
+       "p99": -57.2,
+       "max": -52.1
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 22.8,
+       "p90": 33.6,
+       "p99": 158.3,
+       "max": 4140.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 310.5,
+       "p90": 345.0,
+       "p99": 391.8,
+       "max": 1163.3
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 94.4,
+       "p90": 106.6,
+       "p99": 124.4,
+       "max": 221.5
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 306.5,
+       "p90": 335.1,
+       "p99": 464.7,
+       "max": 4447.7
+      },
+      "last": {
+       "n": 2000,
+       "p50": 308.9,
+       "p90": 337.2,
+       "p99": 469.9,
+       "max": 4452.0
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 45.0,
+       "p90": 52.1,
+       "p99": 190.7,
+       "max": 4186.5
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 95.7,
+       "p90": 103.5,
+       "p99": 114.7,
+       "max": 269.4
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.38,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 30194,
+       "wall": {
+        "n": 30194,
+        "p50": 15.0,
+        "p90": 26.6,
+        "p99": 37.8,
+        "max": 174.5
+       },
+       "ready": {
+        "n": 30194,
+        "p50": 6.0,
+        "p90": 11.0,
+        "p99": 15.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/1"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 253.952,
+       "p99": 360.448,
+       "p999": 589.824,
+       "max": 4452.02
+      },
+      "order_rtt_us": {
+       "p50": 294.912,
+       "p99": 376.832
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 2,
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 171.1,
+       "p90": 186.0,
+       "p99": 208.9,
+       "max": 778.2
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 118.6,
+       "p90": 131.9,
+       "p99": 155.9,
+       "max": 245.5
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 124.2,
+       "p90": 139.0,
+       "p99": 159.9,
+       "max": 247.7
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -79.5,
+       "p90": -64.7,
+       "p99": -57.1,
+       "max": -52.2
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 25.2,
+       "p90": 33.4,
+       "p99": 141.6,
+       "max": 230.5
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 311.9,
+       "p90": 344.9,
+       "p99": 387.8,
+       "max": 1075.1
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 93.5,
+       "p90": 107.3,
+       "p99": 127.5,
+       "max": 191.6
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 311.3,
+       "p90": 336.1,
+       "p99": 437.4,
+       "max": 1034.3
+      },
+      "last": {
+       "n": 2000,
+       "p50": 313.9,
+       "p90": 338.7,
+       "p99": 442.3,
+       "max": 1036.5
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 46.3,
+       "p90": 53.0,
+       "p99": 107.9,
+       "max": 275.8
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 97.5,
+       "p90": 105.6,
+       "p99": 115.9,
+       "max": 247.1
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.373,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 30599,
+       "wall": {
+        "n": 30599,
+        "p50": 14.6,
+        "p90": 26.9,
+        "p99": 38.2,
+        "max": 182.4
+       },
+       "ready": {
+        "n": 30599,
+        "p50": 6.0,
+        "p90": 11.0,
+        "p99": 15.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/2"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 253.952,
+       "p99": 344.064,
+       "p999": 475.136,
+       "max": 1036.48
+      },
+      "order_rtt_us": {
+       "p50": 311.296,
+       "p99": 376.832
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 3,
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 172.1,
+       "p90": 192.5,
+       "p99": 229.7,
+       "max": 820.7
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 120.7,
+       "p90": 142.0,
+       "p99": 196.2,
+       "max": 333.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 124.2,
+       "p90": 146.0,
+       "p99": 197.8,
+       "max": 334.8
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -82.1,
+       "p90": -66.7,
+       "p99": -57.3,
+       "max": -53.4
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 22.7,
+       "p90": 32.7,
+       "p99": 167.5,
+       "max": 246.2
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 338.4,
+       "p90": 383.4,
+       "p99": 451.6,
+       "max": 1103.9
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 113.4,
+       "p90": 129.5,
+       "p99": 153.2,
+       "max": 209.6
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 313.8,
+       "p90": 342.8,
+       "p99": 472.9,
+       "max": 1154.1
+      },
+      "last": {
+       "n": 2000,
+       "p50": 316.3,
+       "p90": 345.8,
+       "p99": 474.7,
+       "max": 1155.8
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 46.0,
+       "p90": 52.4,
+       "p99": 138.6,
+       "max": 327.2
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 98.1,
+       "p90": 105.6,
+       "p99": 141.5,
+       "max": 269.9
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.382,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 32322,
+       "wall": {
+        "n": 32322,
+        "p50": 13.7,
+        "p90": 25.4,
+        "p99": 37.2,
+        "max": 191.6
+       },
+       "ready": {
+        "n": 32322,
+        "p50": 6.0,
+        "p90": 11.0,
+        "p99": 14.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/3"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 262.144,
+       "p99": 360.448,
+       "p999": 557.056,
+       "max": 1155.81
+      },
+      "order_rtt_us": {
+       "p50": 327.68,
+       "p99": 442.368
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 1,
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 174.8,
+       "p90": 196.3,
+       "p99": 241.9,
+       "max": 1140.7
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 779.0,
+       "p90": 858.0,
+       "p99": 1052.8,
+       "max": 1625.8
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 782.7,
+       "p90": 860.6,
+       "p99": 1054.6,
+       "max": 1623.8
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -737.6,
+       "p90": -631.2,
+       "p99": -609.3,
+       "max": -600.5
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 179.4,
+       "p90": 255.7,
+       "p99": 786.2,
+       "max": 2392.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 1052.9,
+       "p90": 1166.1,
+       "p99": 1542.0,
+       "max": 2112.0
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 169.1,
+       "p90": 238.8,
+       "p99": 359.2,
+       "max": 1278.5
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 1122.7,
+       "p90": 1209.6,
+       "p99": 1779.0,
+       "max": 3310.2
+      },
+      "last": {
+       "n": 2000,
+       "p50": 1139.4,
+       "p90": 1232.0,
+       "p99": 1796.9,
+       "max": 3354.0
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 48.7,
+       "p90": 57.5,
+       "p99": 670.3,
+       "max": 1898.3
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 910.5,
+       "p90": 986.2,
+       "p99": 1181.6,
+       "max": 2361.0
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.682,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 98210,
+       "wall": {
+        "n": 98210,
+        "p50": 27.9,
+        "p90": 118.9,
+        "p99": 191.7,
+        "max": 1697.9
+       },
+       "ready": {
+        "n": 98210,
+        "p50": 13.0,
+        "p90": 52.0,
+        "p99": 82.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/1"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 655.36,
+       "p99": 1179.65,
+       "p999": 1900.54,
+       "max": 3353.95
+      },
+      "order_rtt_us": {
+       "p50": 1048.58,
+       "p99": 1507.33
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 2,
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 174.8,
+       "p90": 194.7,
+       "p99": 222.6,
+       "max": 1112.1
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 790.5,
+       "p90": 866.3,
+       "p99": 992.3,
+       "max": 1773.3
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 793.2,
+       "p90": 872.6,
+       "p99": 1000.6,
+       "max": 1769.1
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -748.6,
+       "p90": -615.9,
+       "p99": -593.6,
+       "max": -470.8
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 186.8,
+       "p90": 275.6,
+       "p99": 776.2,
+       "max": 1132.0
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 1072.6,
+       "p90": 1171.2,
+       "p99": 1297.0,
+       "max": 2143.3
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 183.1,
+       "p90": 258.6,
+       "p99": 371.0,
+       "max": 1093.0
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 1131.7,
+       "p90": 1214.0,
+       "p99": 1640.9,
+       "max": 2766.4
+      },
+      "last": {
+       "n": 2000,
+       "p50": 1149.8,
+       "p90": 1233.7,
+       "p99": 1658.9,
+       "max": 2785.3
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 49.4,
+       "p90": 57.6,
+       "p99": 795.5,
+       "max": 1075.3
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 921.5,
+       "p90": 988.8,
+       "p99": 1065.2,
+       "max": 1851.2
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.684,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 87649,
+       "wall": {
+        "n": 87649,
+        "p50": 34.3,
+        "p90": 122.3,
+        "p99": 202.6,
+        "max": 979.6
+       },
+       "ready": {
+        "n": 87649,
+        "p50": 15.0,
+        "p90": 54.0,
+        "p99": 84.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/2"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 655.36,
+       "p99": 1179.65,
+       "p999": 1703.94,
+       "max": 2785.3
+      },
+      "order_rtt_us": {
+       "p50": 1048.58,
+       "p99": 1245.18
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 3,
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 176.4,
+       "p90": 198.2,
+       "p99": 228.7,
+       "max": 1460.0
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 774.0,
+       "p90": 869.2,
+       "p99": 932.2,
+       "max": 1378.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 776.4,
+       "p90": 871.1,
+       "p99": 934.0,
+       "max": 1380.1
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -732.3,
+       "p90": -613.7,
+       "p99": -591.7,
+       "max": -575.6
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 206.0,
+       "p90": 279.8,
+       "p99": 745.8,
+       "max": 1234.9
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 1079.9,
+       "p90": 1194.0,
+       "p99": 1282.7,
+       "max": 2497.4
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 196.4,
+       "p90": 266.5,
+       "p99": 374.7,
+       "max": 1263.7
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 1147.6,
+       "p90": 1238.6,
+       "p99": 1595.5,
+       "max": 2980.5
+      },
+      "last": {
+       "n": 2000,
+       "p50": 1166.6,
+       "p90": 1262.9,
+       "p99": 1614.7,
+       "max": 3002.1
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 49.7,
+       "p90": 58.6,
+       "p99": 125.8,
+       "max": 1036.1
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 935.0,
+       "p90": 1017.8,
+       "p99": 1086.3,
+       "max": 1886.2
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.665,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 81380,
+       "wall": {
+        "n": 81380,
+        "p50": 39.0,
+        "p90": 130.6,
+        "p99": 215.5,
+        "max": 1088.7
+       },
+       "ready": {
+        "n": 81380,
+        "p50": 17.0,
+        "p90": 58.0,
+        "p99": 84.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/3"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 688.128,
+       "p99": 1179.65,
+       "p999": 1900.54,
+       "max": 3002.11
+      },
+      "order_rtt_us": {
+       "p50": 1048.58,
+       "p99": 1245.18
+      },
+      "deliveries": 3000000
+     }
+    }
+   ],
+   "run": 48744553687,
+   "commit": "deeff5bfa75e16b780f8a10760d7b89968d3e537",
+   "round": 2,
+   "scored": {
+    "u1000": [
+     {
+      "repeat": 1,
+      "sendto_p50_us": 779.0,
+      "sendto_cpu_p50_us": 782.7,
+      "readers_p50_us": 179.4,
+      "rtt_p50_us": 1052.9,
+      "u100_sendto_p50_us": 118.0,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1779.0,
+      "delivery_p99_us": 1179.65,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 4.34,
+      "p3_sendto_share_of_rtt": 0.74,
+      "p4_u1000_over_u100": 6.6,
+      "p5_cpu_share": 1.005
+     },
+     {
+      "repeat": 2,
+      "sendto_p50_us": 790.5,
+      "sendto_cpu_p50_us": 793.2,
+      "readers_p50_us": 186.8,
+      "rtt_p50_us": 1072.6,
+      "u100_sendto_p50_us": 118.6,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1640.9,
+      "delivery_p99_us": 1179.65,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 4.23,
+      "p3_sendto_share_of_rtt": 0.737,
+      "p4_u1000_over_u100": 6.67,
+      "p5_cpu_share": 1.003
+     },
+     {
+      "repeat": 3,
+      "sendto_p50_us": 774.0,
+      "sendto_cpu_p50_us": 776.4,
+      "readers_p50_us": 206.0,
+      "rtt_p50_us": 1079.9,
+      "u100_sendto_p50_us": 120.7,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1595.5,
+      "delivery_p99_us": 1179.65,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 3.76,
+      "p3_sendto_share_of_rtt": 0.717,
+      "p4_u1000_over_u100": 6.41,
+      "p5_cpu_share": 1.003
+     }
+    ],
+    "sendto_p50_us_median_of_runs": 779.0,
+    "all_complete": true,
+    "unmatched": 0,
+    "rules_1_5_unscored": {
+     "1": true,
+     "2": true,
+     "3": true,
+     "4": true,
+     "5": true
+    }
+   }
+  },
+  {
+   "_source": "scripts/udp_cost_profile.sh",
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "nproc": 4,
+   "utc": "2026-12-11T08:46:47Z",
+   "runs": [
+    {
+     "config": "u100",
+     "repeat": 1,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 205.7,
+       "p90": 242.3,
+       "p99": 304.3,
+       "max": 1434.9
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 182.4,
+       "p90": 288.5,
+       "p99": 368.8,
+       "max": 554.3
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 183.3,
+       "p90": 289.8,
+       "p99": 370.3,
+       "max": 555.6
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -148.7,
+       "p90": -81.6,
+       "p99": -65.3,
+       "max": -48.8
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -13.1,
+       "p90": 1.7,
+       "p99": 113.0,
+       "max": 614.9
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 386.9,
+       "p90": 521.3,
+       "p99": 634.6,
+       "max": 1668.2
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 63.5,
+       "p90": 85.7,
+       "p99": 135.1,
+       "max": 394.9
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 377.3,
+       "p90": 506.7,
+       "p99": 627.6,
+       "max": 1622.2
+      },
+      "last": {
+       "n": 2000,
+       "p50": 379.1,
+       "p90": 508.9,
+       "p99": 630.9,
+       "max": 1623.6
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 40.6,
+       "p90": 53.2,
+       "p99": 222.5,
+       "max": 707.3
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 128.2,
+       "p90": 224.3,
+       "p99": 307.7,
+       "max": 486.6
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.482,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 115423,
+       "wall": {
+        "n": 115423,
+        "p50": 1.8,
+        "p90": 5.7,
+        "p99": 13.4,
+        "max": 115.9
+       },
+       "ready": {
+        "n": 115423,
+        "p50": 1.0,
+        "p90": 3.0,
+        "p99": 7.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/1"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 278.528,
+       "p99": 524.288,
+       "p999": 983.04,
+       "max": 1623.63
+      },
+      "order_rtt_us": {
+       "p50": 376.832,
+       "p99": 622.592
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 2,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 215.5,
+       "p90": 251.3,
+       "p99": 294.7,
+       "max": 964.4
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 222.4,
+       "p90": 309.7,
+       "p99": 415.6,
+       "max": 697.5
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 223.6,
+       "p90": 310.6,
+       "p99": 416.7,
+       "max": 698.7
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -188.4,
+       "p90": -86.7,
+       "p99": -73.6,
+       "max": -64.0
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -14.6,
+       "p90": -3.2,
+       "p99": 68.2,
+       "max": 400.6
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 438.1,
+       "p90": 546.7,
+       "p99": 683.8,
+       "max": 1480.5
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 66.1,
+       "p90": 84.9,
+       "p99": 106.2,
+       "max": 185.4
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 424.9,
+       "p90": 531.9,
+       "p99": 665.6,
+       "max": 1271.1
+      },
+      "last": {
+       "n": 2000,
+       "p50": 426.7,
+       "p90": 534.3,
+       "p99": 670.6,
+       "max": 1273.0
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 41.6,
+       "p90": 48.7,
+       "p99": 96.5,
+       "max": 295.9
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 165.6,
+       "p90": 248.8,
+       "p99": 357.9,
+       "max": 627.8
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.519,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 130827,
+       "wall": {
+        "n": 130827,
+        "p50": 1.7,
+        "p90": 5.0,
+        "p99": 9.5,
+        "max": 87.4
+       },
+       "ready": {
+        "n": 130827,
+        "p50": 1.0,
+        "p90": 3.0,
+        "p99": 5.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/2"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 311.296,
+       "p99": 557.056,
+       "p999": 688.128,
+       "max": 1272.97
+      },
+      "order_rtt_us": {
+       "p50": 425.984,
+       "p99": 655.36
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 3,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 204.5,
+       "p90": 240.5,
+       "p99": 316.6,
+       "max": 969.7
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 178.8,
+       "p90": 308.7,
+       "p99": 379.2,
+       "max": 484.3
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 179.7,
+       "p90": 310.2,
+       "p99": 380.4,
+       "max": 485.4
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -146.4,
+       "p90": -80.8,
+       "p99": -63.1,
+       "max": -52.5
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -13.1,
+       "p90": 1.9,
+       "p99": 230.7,
+       "max": 810.9
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 384.3,
+       "p90": 535.6,
+       "p99": 635.5,
+       "max": 1257.7
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 68.8,
+       "p90": 99.0,
+       "p99": 127.1,
+       "max": 309.6
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 384.4,
+       "p90": 519.5,
+       "p99": 625.5,
+       "max": 1270.3
+      },
+      "last": {
+       "n": 2000,
+       "p50": 386.1,
+       "p90": 521.3,
+       "p99": 627.3,
+       "max": 1271.6
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 40.7,
+       "p90": 51.9,
+       "p99": 254.8,
+       "max": 397.5
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 125.7,
+       "p90": 238.3,
+       "p99": 314.9,
+       "max": 991.2
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.479,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 118337,
+       "wall": {
+        "n": 118337,
+        "p50": 1.7,
+        "p90": 5.5,
+        "p99": 12.4,
+        "max": 124.9
+       },
+       "ready": {
+        "n": 118337,
+        "p50": 1.0,
+        "p90": 3.0,
+        "p99": 6.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/3"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 294.912,
+       "p99": 524.288,
+       "p999": 720.896,
+       "max": 1271.61
+      },
+      "order_rtt_us": {
+       "p50": 376.832,
+       "p99": 622.592
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 1,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 190.4,
+       "p90": 220.2,
+       "p99": 265.8,
+       "max": 1279.7
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 763.4,
+       "p90": 934.9,
+       "p99": 1281.3,
+       "max": 1694.3
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 764.6,
+       "p90": 934.6,
+       "p99": 1284.2,
+       "max": 1693.2
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -730.3,
+       "p90": -669.5,
+       "p99": -632.3,
+       "max": -588.4
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 17.9,
+       "p90": 67.0,
+       "p99": 635.4,
+       "max": 2056.2
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 980.5,
+       "p90": 1172.9,
+       "p99": 1637.7,
+       "max": 2836.4
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 94.4,
+       "p90": 116.1,
+       "p99": 155.5,
+       "max": 867.5
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 966.5,
+       "p90": 1134.4,
+       "p99": 1668.5,
+       "max": 2941.4
+      },
+      "last": {
+       "n": 2000,
+       "p50": 978.9,
+       "p90": 1146.6,
+       "p99": 1680.4,
+       "max": 2953.4
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 38.7,
+       "p90": 47.3,
+       "p99": 60.2,
+       "max": 1095.5
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 748.7,
+       "p90": 884.6,
+       "p99": 1386.0,
+       "max": 2714.0
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.786,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 497174,
+       "wall": {
+        "n": 497174,
+        "p50": 3.0,
+        "p90": 15.4,
+        "p99": 50.9,
+        "max": 634.0
+       },
+       "ready": {
+        "n": 497174,
+        "p50": 2.0,
+        "p90": 9.0,
+        "p99": 30.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/1"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 589.824,
+       "p99": 1179.65,
+       "p999": 1638.4,
+       "max": 2953.39
+      },
+      "order_rtt_us": {
+       "p50": 950.272,
+       "p99": 1572.86
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 2,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 195.3,
+       "p90": 227.7,
+       "p99": 252.9,
+       "max": 1219.0
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 812.6,
+       "p90": 1152.2,
+       "p99": 1632.8,
+       "max": 1891.5
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 814.2,
+       "p90": 1149.3,
+       "p99": 1630.9,
+       "max": 1889.0
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -780.0,
+       "p90": -699.2,
+       "p99": -656.9,
+       "max": -589.2
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -8.9,
+       "p90": 41.5,
+       "p99": 650.1,
+       "max": 1970.2
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 1023.2,
+       "p90": 1404.7,
+       "p99": 1906.8,
+       "max": 2342.3
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 87.0,
+       "p90": 110.3,
+       "p99": 137.1,
+       "max": 816.7
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 996.5,
+       "p90": 1377.4,
+       "p99": 1875.7,
+       "max": 2998.4
+      },
+      "last": {
+       "n": 2000,
+       "p50": 1007.7,
+       "p90": 1390.0,
+       "p99": 1894.6,
+       "max": 3010.5
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 37.6,
+       "p90": 55.5,
+       "p99": 81.0,
+       "max": 1231.9
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 771.0,
+       "p90": 1103.1,
+       "p99": 1592.1,
+       "max": 2770.5
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.814,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 709498,
+       "wall": {
+        "n": 709498,
+        "p50": 2.8,
+        "p90": 9.8,
+        "p99": 32.1,
+        "max": 683.1
+       },
+       "ready": {
+        "n": 709498,
+        "p50": 2.0,
+        "p90": 6.0,
+        "p99": 20.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/2"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 622.592,
+       "p99": 1441.79,
+       "p999": 1835.01,
+       "max": 3010.47
+      },
+      "order_rtt_us": {
+       "p50": 1015.81,
+       "p99": 1900.54
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 3,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 193.5,
+       "p90": 222.5,
+       "p99": 251.1,
+       "max": 1195.1
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 801.9,
+       "p90": 1075.5,
+       "p99": 1503.7,
+       "max": 1889.3
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 803.5,
+       "p90": 1076.8,
+       "p99": 1493.3,
+       "max": 1888.4
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -767.7,
+       "p90": -690.8,
+       "p99": -652.4,
+       "max": -606.1
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -3.2,
+       "p90": 49.4,
+       "p99": 600.6,
+       "max": 1844.9
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 1013.0,
+       "p90": 1318.6,
+       "p99": 1760.5,
+       "max": 2903.9
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 88.6,
+       "p90": 111.4,
+       "p99": 137.2,
+       "max": 776.5
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 986.3,
+       "p90": 1291.0,
+       "p99": 1790.0,
+       "max": 3206.3
+      },
+      "last": {
+       "n": 2000,
+       "p50": 999.5,
+       "p90": 1303.2,
+       "p99": 1805.6,
+       "max": 3218.9
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 37.1,
+       "p90": 47.2,
+       "p99": 59.1,
+       "max": 1234.8
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 766.8,
+       "p90": 1029.5,
+       "p99": 1513.1,
+       "max": 2978.3
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.806,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 669502,
+       "wall": {
+        "n": 669502,
+        "p50": 2.8,
+        "p90": 10.5,
+        "p99": 36.3,
+        "max": 669.0
+       },
+       "ready": {
+        "n": 669502,
+        "p50": 2.0,
+        "p90": 6.0,
+        "p99": 22.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/3"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 622.592,
+       "p99": 1376.26,
+       "p999": 1835.01,
+       "max": 3218.87
+      },
+      "order_rtt_us": {
+       "p50": 983.04,
+       "p99": 1703.94
+      },
+      "deliveries": 3000000
+     }
+    }
+   ],
+   "run": 48747434143,
+   "commit": "deeff5bfa75e16b780f8a10760d7b89968d3e537",
+   "round": 2,
+   "scored": {
+    "u1000": [
+     {
+      "repeat": 1,
+      "sendto_p50_us": 763.4,
+      "sendto_cpu_p50_us": 764.6,
+      "readers_p50_us": 17.9,
+      "rtt_p50_us": 980.5,
+      "u100_sendto_p50_us": 182.4,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1668.5,
+      "delivery_p99_us": 1179.65,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 42.65,
+      "p3_sendto_share_of_rtt": 0.779,
+      "p4_u1000_over_u100": 4.19,
+      "p5_cpu_share": 1.002
+     },
+     {
+      "repeat": 2,
+      "sendto_p50_us": 812.6,
+      "sendto_cpu_p50_us": 814.2,
+      "readers_p50_us": -8.9,
+      "rtt_p50_us": 1023.2,
+      "u100_sendto_p50_us": 222.4,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1875.7,
+      "delivery_p99_us": 1441.79,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": null,
+      "p3_sendto_share_of_rtt": 0.794,
+      "p4_u1000_over_u100": 3.65,
+      "p5_cpu_share": 1.002
+     },
+     {
+      "repeat": 3,
+      "sendto_p50_us": 801.9,
+      "sendto_cpu_p50_us": 803.5,
+      "readers_p50_us": -3.2,
+      "rtt_p50_us": 1013.0,
+      "u100_sendto_p50_us": 178.8,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1790.0,
+      "delivery_p99_us": 1376.26,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": null,
+      "p3_sendto_share_of_rtt": 0.792,
+      "p4_u1000_over_u100": 4.48,
+      "p5_cpu_share": 1.002
+     }
+    ],
+    "sendto_p50_us_median_of_runs": 801.9,
+    "all_complete": true,
+    "unmatched": 0,
+    "rules_1_5_unscored": {
+     "1": true,
+     "2": true,
+     "3": true,
+     "4": false,
+     "5": true
+    }
+   }
+  },
+  {
+   "_source": "scripts/udp_cost_profile.sh",
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "nproc": 4,
+   "utc": "2026-12-11T08:47:53Z",
+   "runs": [
+    {
+     "config": "u100",
+     "repeat": 1,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 192.4,
+       "p90": 218.6,
+       "p99": 259.0,
+       "max": 935.3
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 111.6,
+       "p90": 180.9,
+       "p99": 236.5,
+       "max": 326.4
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 112.4,
+       "p90": 182.1,
+       "p99": 237.8,
+       "max": 322.2
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -83.5,
+       "p90": -71.6,
+       "p99": -63.8,
+       "max": -55.0
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -9.5,
+       "p90": 0.3,
+       "p99": 69.9,
+       "max": 235.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 293.0,
+       "p90": 385.7,
+       "p99": 493.8,
+       "max": 1355.8
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 60.2,
+       "p90": 79.6,
+       "p99": 112.5,
+       "max": 151.6
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 295.0,
+       "p90": 379.3,
+       "p99": 449.6,
+       "max": 1195.4
+      },
+      "last": {
+       "n": 2000,
+       "p50": 296.3,
+       "p90": 380.6,
+       "p99": 451.5,
+       "max": 1196.0
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 33.5,
+       "p90": 43.6,
+       "p99": 55.0,
+       "max": 328.7
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 68.8,
+       "p90": 123.1,
+       "p99": 171.0,
+       "max": 281.5
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.386,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 78778,
+       "wall": {
+        "n": 78778,
+        "p50": 2.9,
+        "p90": 7.4,
+        "p99": 11.8,
+        "max": 87.6
+       },
+       "ready": {
+        "n": 78778,
+        "p50": 2.0,
+        "p90": 5.0,
+        "p99": 8.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/1"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 253.952,
+       "p99": 393.216,
+       "p999": 491.52,
+       "max": 1196
+      },
+      "order_rtt_us": {
+       "p50": 278.528,
+       "p99": 491.52
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 2,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 211.3,
+       "p90": 238.4,
+       "p99": 276.2,
+       "max": 903.2
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 118.2,
+       "p90": 194.9,
+       "p99": 245.6,
+       "max": 339.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 119.2,
+       "p90": 196.5,
+       "p99": 247.0,
+       "max": 340.5
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -86.0,
+       "p90": -70.5,
+       "p99": -61.8,
+       "max": -35.7
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -11.5,
+       "p90": 0.7,
+       "p99": 113.6,
+       "max": 871.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 322.6,
+       "p90": 423.6,
+       "p99": 486.5,
+       "max": 1236.9
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 62.6,
+       "p90": 79.9,
+       "p99": 103.7,
+       "max": 268.0
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 322.5,
+       "p90": 414.2,
+       "p99": 495.6,
+       "max": 1253.7
+      },
+      "last": {
+       "n": 2000,
+       "p50": 323.9,
+       "p90": 415.3,
+       "p99": 497.2,
+       "max": 1255.0
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 35.4,
+       "p90": 46.1,
+       "p99": 167.7,
+       "max": 754.1
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 72.0,
+       "p90": 136.6,
+       "p99": 184.2,
+       "max": 986.0
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.38,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 84272,
+       "wall": {
+        "n": 84272,
+        "p50": 2.7,
+        "p90": 7.2,
+        "p99": 11.9,
+        "max": 102.1
+       },
+       "ready": {
+        "n": 84272,
+        "p50": 2.0,
+        "p90": 5.0,
+        "p99": 7.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/2"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 278.528,
+       "p99": 425.984,
+       "p999": 720.896,
+       "max": 1255.02
+      },
+      "order_rtt_us": {
+       "p50": 311.296,
+       "p99": 475.136
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u100",
+     "repeat": 3,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 188.4,
+       "p90": 212.9,
+       "p99": 251.7,
+       "max": 891.1
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 126.4,
+       "p90": 190.4,
+       "p99": 243.1,
+       "max": 327.5
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 127.5,
+       "p90": 191.7,
+       "p99": 244.3,
+       "max": 328.9
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -96.5,
+       "p90": -73.5,
+       "p99": -66.2,
+       "max": -48.3
+      },
+      "readers": {
+       "n": 2000,
+       "p50": -13.9,
+       "p90": -1.4,
+       "p99": 73.5,
+       "max": 444.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 313.8,
+       "p90": 394.0,
+       "p99": 476.2,
+       "max": 1211.4
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 70.6,
+       "p90": 88.8,
+       "p99": 120.1,
+       "max": 162.0
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 291.8,
+       "p90": 376.8,
+       "p99": 461.8,
+       "max": 1107.1
+      },
+      "last": {
+       "n": 2000,
+       "p50": 305.2,
+       "p90": 378.6,
+       "p99": 466.1,
+       "max": 1108.2
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 32.7,
+       "p90": 43.0,
+       "p99": 69.6,
+       "max": 522.2
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 76.3,
+       "p90": 126.1,
+       "p99": 181.7,
+       "max": 243.6
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.415,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 78409,
+       "wall": {
+        "n": 78409,
+        "p50": 3.1,
+        "p90": 7.6,
+        "p99": 16.2,
+        "max": 107.3
+       },
+       "ready": {
+        "n": 78409,
+        "p50": 2.0,
+        "p90": 5.0,
+        "p99": 7.0,
+        "max": 34.0
+       }
+      },
+      "label": "u100/3"
+     },
+     "fanout": {
+      "subscribers": 100,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 253.952,
+       "p99": 409.6,
+       "p999": 524.288,
+       "max": 1108.24
+      },
+      "order_rtt_us": {
+       "p50": 311.296,
+       "p99": 475.136
+      },
+      "deliveries": 300000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 1,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 175.9,
+       "p90": 197.0,
+       "p99": 222.2,
+       "max": 1216.2
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 679.0,
+       "p90": 726.8,
+       "p99": 796.6,
+       "max": 1149.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 680.4,
+       "p90": 728.1,
+       "p99": 797.7,
+       "max": 1150.9
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -648.2,
+       "p90": -615.5,
+       "p99": -578.7,
+       "max": -529.0
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 48.7,
+       "p90": 83.6,
+       "p99": 589.7,
+       "max": 1373.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 880.7,
+       "p90": 950.6,
+       "p99": 1087.0,
+       "max": 2536.8
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 94.1,
+       "p90": 117.6,
+       "p99": 152.7,
+       "max": 777.5
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 893.9,
+       "p90": 947.9,
+       "p99": 1476.6,
+       "max": 2590.3
+      },
+      "last": {
+       "n": 2000,
+       "p50": 904.4,
+       "p90": 959.8,
+       "p99": 1496.7,
+       "max": 2601.9
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 37.3,
+       "p90": 44.9,
+       "p99": 160.2,
+       "max": 1684.0
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 691.2,
+       "p90": 724.9,
+       "p99": 832.6,
+       "max": 2018.4
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.752,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 289679,
+       "wall": {
+        "n": 289679,
+        "p50": 4.7,
+        "p90": 28.9,
+        "p99": 67.9,
+        "max": 612.5
+       },
+       "ready": {
+        "n": 289679,
+        "p50": 3.0,
+        "p90": 19.0,
+        "p99": 42.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/1"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 524.288,
+       "p99": 917.504,
+       "p999": 1441.79,
+       "max": 2601.87
+      },
+      "order_rtt_us": {
+       "p50": 851.968,
+       "p99": 1048.58
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 2,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 172.7,
+       "p90": 193.2,
+       "p99": 214.0,
+       "max": 1142.4
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 680.9,
+       "p90": 728.9,
+       "p99": 794.3,
+       "max": 1693.8
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 682.3,
+       "p90": 730.1,
+       "p99": 798.3,
+       "max": 1669.0
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -650.7,
+       "p90": -618.3,
+       "p99": -590.9,
+       "max": -549.2
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 44.0,
+       "p90": 78.9,
+       "p99": 543.1,
+       "max": 1862.7
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 881.0,
+       "p90": 945.6,
+       "p99": 1097.5,
+       "max": 2978.8
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 92.0,
+       "p90": 114.6,
+       "p99": 144.3,
+       "max": 822.8
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 890.5,
+       "p90": 940.3,
+       "p99": 1476.4,
+       "max": 2724.6
+      },
+      "last": {
+       "n": 2000,
+       "p50": 901.4,
+       "p90": 951.7,
+       "p99": 1488.0,
+       "max": 2755.7
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 36.5,
+       "p90": 43.8,
+       "p99": 52.8,
+       "max": 937.4
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 690.9,
+       "p90": 723.0,
+       "p99": 818.8,
+       "max": 2478.5
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.759,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 325808,
+       "wall": {
+        "n": 325808,
+        "p50": 4.1,
+        "p90": 26.4,
+        "p99": 60.1,
+        "max": 687.7
+       },
+       "ready": {
+        "n": 325808,
+        "p50": 3.0,
+        "p90": 16.0,
+        "p99": 39.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/2"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 557.056,
+       "p99": 917.504,
+       "p999": 1507.33,
+       "max": 2755.7
+      },
+      "order_rtt_us": {
+       "p50": 851.968,
+       "p99": 1048.58
+      },
+      "deliveries": 3000000
+     }
+    },
+    {
+     "config": "u1000",
+     "repeat": 3,
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "report": {
+      "order": {
+       "n": 2000,
+       "p50": 170.7,
+       "p90": 190.6,
+       "p99": 212.0,
+       "max": 961.4
+      },
+      "sendto": {
+       "n": 2000,
+       "p50": 672.5,
+       "p90": 720.4,
+       "p99": 811.8,
+       "max": 1866.2
+      },
+      "sendto_cpu": {
+       "n": 2000,
+       "p50": 673.6,
+       "p90": 721.7,
+       "p99": 813.0,
+       "max": 1867.6
+      },
+      "packets": {
+       "n": 2000,
+       "p50": 1.0,
+       "p90": 1.0,
+       "p99": 1.0,
+       "max": 1.0
+      },
+      "first_after": {
+       "n": 2000,
+       "p50": -642.5,
+       "p90": -610.1,
+       "p99": -582.5,
+       "max": -507.9
+      },
+      "readers": {
+       "n": 2000,
+       "p50": 42.1,
+       "p90": 79.7,
+       "p99": 597.8,
+       "max": 1865.0
+      },
+      "rtt": {
+       "n": 2000,
+       "p50": 870.3,
+       "p90": 944.4,
+       "p99": 1036.8,
+       "max": 2998.0
+      },
+      "reply": {
+       "n": 2000,
+       "p50": 96.2,
+       "p90": 120.8,
+       "p99": 152.2,
+       "max": 842.0
+      },
+      "p99": {
+       "n": 2000,
+       "p50": 880.7,
+       "p90": 928.2,
+       "p99": 1460.8,
+       "max": 2788.6
+      },
+      "last": {
+       "n": 2000,
+       "p50": 891.4,
+       "p90": 940.4,
+       "p99": 1474.3,
+       "max": 2808.3
+      },
+      "wake": {
+       "n": 2000,
+       "p50": 36.3,
+       "p90": 42.7,
+       "p99": 83.8,
+       "max": 939.1
+      },
+      "drain": {
+       "n": 2000,
+       "p50": 682.4,
+       "p90": 717.8,
+       "p99": 839.6,
+       "max": 2494.3
+      },
+      "orders": 2000,
+      "unmatched": 0,
+      "sendto_share": 0.76,
+      "first_before_send_end": 1.0,
+      "passes": {
+       "n": 362174,
+       "wall": {
+        "n": 362174,
+        "p50": 3.7,
+        "p90": 22.8,
+        "p99": 57.1,
+        "max": 668.6
+       },
+       "ready": {
+        "n": 362174,
+        "p50": 3.0,
+        "p90": 15.0,
+        "p99": 37.0,
+        "max": 334.0
+       }
+      },
+      "label": "u1000/3"
+     },
+     "fanout": {
+      "subscribers": 1000,
+      "udp_threads": 3,
+      "offered_rate": 100,
+      "achieved_rate": null,
+      "complete": true,
+      "udp_gaps": 0,
+      "dropped_subscribers": 0,
+      "latency_us": {
+       "p50": 524.288,
+       "p99": 917.504,
+       "p999": 1507.33,
+       "max": 2808.34
+      },
+      "order_rtt_us": {
+       "p50": 851.968,
+       "p99": 1015.81
+      },
+      "deliveries": 3000000
+     }
+    }
+   ],
+   "run": 48747617122,
+   "commit": "deeff5bfa75e16b780f8a10760d7b89968d3e537",
+   "round": 2,
+   "scored": {
+    "u1000": [
+     {
+      "repeat": 1,
+      "sendto_p50_us": 679.0,
+      "sendto_cpu_p50_us": 680.4,
+      "readers_p50_us": 48.7,
+      "rtt_p50_us": 880.7,
+      "u100_sendto_p50_us": 111.6,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1476.6,
+      "delivery_p99_us": 917.504,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 13.94,
+      "p3_sendto_share_of_rtt": 0.771,
+      "p4_u1000_over_u100": 6.08,
+      "p5_cpu_share": 1.002
+     },
+     {
+      "repeat": 2,
+      "sendto_p50_us": 680.9,
+      "sendto_cpu_p50_us": 682.3,
+      "readers_p50_us": 44.0,
+      "rtt_p50_us": 881.0,
+      "u100_sendto_p50_us": 118.2,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1476.4,
+      "delivery_p99_us": 917.504,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 15.47,
+      "p3_sendto_share_of_rtt": 0.773,
+      "p4_u1000_over_u100": 5.76,
+      "p5_cpu_share": 1.002
+     },
+     {
+      "repeat": 3,
+      "sendto_p50_us": 672.5,
+      "sendto_cpu_p50_us": 673.6,
+      "readers_p50_us": 42.1,
+      "rtt_p50_us": 870.3,
+      "u100_sendto_p50_us": 126.4,
+      "first_before_send_end": 1.0,
+      "order_p99_receipt_p99_us": 1460.8,
+      "delivery_p99_us": 917.504,
+      "orders": 2000,
+      "achieved_rate": 100.0,
+      "complete": true,
+      "u100_complete": true,
+      "p1_sendto_over_readers": 15.97,
+      "p3_sendto_share_of_rtt": 0.773,
+      "p4_u1000_over_u100": 5.32,
+      "p5_cpu_share": 1.002
+     }
+    ],
+    "sendto_p50_us_median_of_runs": 679.0,
+    "all_complete": true,
+    "unmatched": 0,
+    "rules_1_5_unscored": {
+     "1": true,
+     "2": true,
+     "3": true,
+     "4": true,
+     "5": true
+    }
+   }
+  }
+ ]
+}
