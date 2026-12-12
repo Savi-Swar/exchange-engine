@@ -21,12 +21,15 @@
 // --targets are the shards' --binary-port addresses. Like stream mode, one
 // connection per worker with a sender and a reader thread (lg-read-<i>); each
 // request's client_tag is its index, and a response out of order counts as an error.
-// --binary-client shared keeps the same connections, schedule and timestamps but
-// drives them from two threads: one sender (lg-send-0) that sends every
-// connection's message i at the same intended time as the per-symbol threads
-// would, in symbol order, and one reader (lg-read-0) that poll()s all of them.
-// It exists to measure how much of the tail is the client's own threads queueing
-// for the runner's CPUs (DESIGN.md section 17.1).
+// --binary-client shared (the default since 2026-12-12) drives those connections
+// from two threads: one sender (lg-send-0) that sends every connection's message i
+// at the same intended time as the per-symbol threads would, in symbol order, and
+// one reader (lg-read-0) that poll()s all of them. per-symbol (the only client
+// before that date, and every binary result up to binentry-gha-49010323364) gives
+// each connection its own sender and reader. On a 4-vCPU runner shared cut the
+// client's run-queue wait about 400x at the same offered rate (DESIGN.md 17.1).
+// The JSON records binary_client on every run: shared, per-symbol, or none
+// outside binary mode.
 //
 // Routing: symbol s goes to targets[s % N]. One thread per symbol, so the
 // per-symbol order of messages (new before its cancel) is preserved; threads
@@ -82,7 +85,7 @@ struct Args {
   uint64_t loops = 1;
   double progress_s = 0;
   std::string wait = "spin";
-  std::string binary_client = "per-symbol";
+  std::string binary_client;  // binary mode: "shared" unless given; other modes: "none"
 };
 
 std::atomic<uint64_t> g_sent{0}, g_errors{0}, g_rejects{0}, g_accepted{0};
@@ -150,8 +153,14 @@ Args parse(int argc, char** argv) {
   if (a.targets.empty() || a.input.empty()) usage();
   if (a.mode != "unary" && a.mode != "stream" && a.mode != "binary") usage();
   if (a.wait != "spin" && a.wait != "sleep") usage();
-  if (a.binary_client != "per-symbol" && a.binary_client != "shared") usage();
-  if (a.binary_client == "shared" && a.mode != "binary") usage();
+  if (a.mode != "binary") {
+    if (!a.binary_client.empty()) usage();
+    a.binary_client = "none";
+  } else if (a.binary_client.empty()) {
+    a.binary_client = "shared";
+  } else if (a.binary_client != "per-symbol" && a.binary_client != "shared") {
+    usage();
+  }
   if (a.loops == 0 || (a.loops > 1 && a.mode != "unary")) usage();
   return a;
 }

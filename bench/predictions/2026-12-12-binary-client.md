@@ -180,3 +180,11 @@ change first).
 - **The Xeon 6975P-C tail is still unexplained.** There, binary p99 sat above
   gRPC's while p50 halved. No 6975P-C was drawn here: the 6973P-C had binary p99
   of 70 to 82 µs. It stays open.
+
+## Note (2026-12-12, after the outcome)
+
+The base arm's loadgen args above, `--mode binary` with no `--binary-client`,
+selected `per-symbol` when these runs were made. `shared` is now the default, so
+to reproduce the base arm, add `--binary-client per-symbol` to it. Every row of
+the result records the client it ran (`loadgen.binary_client`), and the scorer's
+soundness check requires the right one per arm.

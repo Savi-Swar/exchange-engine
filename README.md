@@ -339,7 +339,8 @@ on three runners of two CPU models.**
 `exchange_server --binary-port` (DESIGN.md section 17) takes 64-byte requests
 over plain TCP and answers each with the event log's own 48-byte events. The A/B
 ran one server with both listeners open, gRPC SubmitStream against
-`loadgen --mode binary`, 6 pairs per rate, half base first, pinned as above, and
+`loadgen --mode binary --binary-client per-symbol` (a sender and a reader thread per
+symbol, the only binary client then), 6 pairs per rate, half base first, pinned as above, and
 a ratio counts only if it holds in both first-arm groups:
 - **Server CPU per order fell on three runners of two CPU models:** to 0.27×
   gRPC's on both Intel Xeon 6975P-C runners (25.1 to 25.7 µs against 6.6 to 7.2 µs

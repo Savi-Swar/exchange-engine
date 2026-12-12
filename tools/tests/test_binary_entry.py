@@ -8,6 +8,7 @@ loadgen --mode binary. Skipped unless the gRPC build exists.
 
 from __future__ import annotations
 
+import json
 import os
 import socket
 import subprocess
@@ -366,3 +367,44 @@ def test_both_binary_clients_give_the_same_shard_log(tmp_path):
 
     assert len(logs["shared"]) > 48 * 4000
     assert by_symbol(logs["shared"]) == by_symbol(logs["per-symbol"])
+
+
+@pytest.mark.parametrize(
+    ("mode", "flags", "expected"),
+    [
+        ("binary", [], "shared"),
+        ("binary", ["--binary-client", "per-symbol"], "per-symbol"),
+        ("stream", [], "none"),
+    ],
+    ids=["binary-default", "binary-per-symbol", "stream"],
+)
+def test_loadgen_records_its_binary_client(tmp_path, mode, flags, expected):
+    """shared is the default binary client since 2026-12-12; every run records which
+    client it used, and modes other than binary record none."""
+    v = Venue(tmp_path)
+    out = tmp_path / "lg.json"
+    port = v.bport if mode == "binary" else v.port
+    r = subprocess.run(
+        [
+            str(LOADGEN),
+            "--targets",
+            f"127.0.0.1:{port}",
+            "--input",
+            str(REPO / "fixtures" / "flow_20k.bin"),
+            "--count",
+            "500",
+            "--mode",
+            mode,
+            *flags,
+            "--rate",
+            "5000",
+            "--json",
+            str(out),
+        ],
+        capture_output=True,
+        timeout=60,
+    )
+    v.close()
+    assert r.returncode == 0, r.stderr.decode()[-2000:]
+    lg = json.loads(out.read_text())
+    assert lg["binary_client"] == expected and lg["errors"] == 0

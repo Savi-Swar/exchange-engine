@@ -1583,8 +1583,9 @@ queueing for the CPUs left to them.
   wait mode and runner, so it says nothing about pinning.
 
 **The client under test (`loadgen --binary-client shared`).**
-- `per-symbol`, the default and what every earlier binary result used: one
-  connection per symbol, each with a sender thread and a reader thread. 8 symbols
+- `per-symbol`, the default until this step and the client every earlier binary
+  result used: one connection per symbol, each with a sender thread and a reader
+  thread. 8 symbols
   make 16 client threads on the client's 2 vCPUs.
 - `shared`: the same connections, driven by one sender thread and one reader
   thread that poll()s all of them.
@@ -1612,3 +1613,10 @@ queueing for the CPUs left to them.
   client.
 - Both arms use binary mode against the same server binary. Base is
   `per-symbol`, change is `shared`. 6 pairs per cell, half base first.
+
+**Outcome and default.** `shared` cut the client's run-queue wait about 400× at an
+identical offered rate and lowered RTT p99 on all three runners, so it is
+loadgen's default in binary mode from 2026-12-12. `--binary-client per-symbol`
+reproduces the earlier results. loadgen's JSON records `binary_client` on every
+run (`none` outside binary mode). Result files from before the change have no
+such field, and all of them used `per-symbol`.
