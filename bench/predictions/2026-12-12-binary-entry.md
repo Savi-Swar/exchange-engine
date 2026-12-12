@@ -149,14 +149,14 @@ run.
   - 7763: gRPC 35.9 to 36.2 µs, binary 12.6 to 13.7 µs.
   - 1 and 2 held by a wide margin.
 - **On the 7763, binary moved the tail by an order of magnitude:**
-  - RTT p99 at 50,000/s was 139, 148, 156, 377, 524 and 1,114 µs, against
+  - RTT p99 at 50,000/s was 139, 147, 156, 377, 524 and 1,114 µs, against
     1,966 to 2,228 µs over gRPC.
   - Machine busy cores were 1.8 to 1.9, against 3.8 to 3.9.
   - The 1,114 µs run (pair 3, base first) had a p99.9 of 3,539 µs, and so did
     the 377 µs run.
   - So 4 missed by one run of six.
 - **On the Xeons, prediction 3 missed in the other direction:** binary's p99 was
-  229 to 328 µs, against 148 to 205 µs over gRPC.
+  229 to 328 µs, against 147 to 205 µs over gRPC.
   - Binary's p50 was half gRPC's: 33 to 37 µs, against 70 to 74 µs.
   - Binary's p99.9 was 344 to 475 µs, against 885 to 2,490 µs.
   - So binary moved the whole distribution down except for a band near p99.
