@@ -334,7 +334,8 @@ at 50,000 orders/s, pinned as above, on the callback path, split the server's
   `bench/predictions/2026-12-10-server-cpu-7763.md`. Result:
   `bench/results/cpubreakdown-gha-48662866680-20261210.json`.
 
-**Binary order entry beside gRPC, on three runners of two CPU models.**
+**Binary order entry beside gRPC cut server CPU per order to 0.27 to 0.37× gRPC's,
+on three runners of two CPU models.**
 `exchange_server --binary-port` (DESIGN.md section 17) takes 64-byte requests
 over plain TCP and answers each with the event log's own 48-byte events. The A/B
 ran one server with both listeners open, gRPC SubmitStream against

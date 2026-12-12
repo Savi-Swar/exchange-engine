@@ -8301,7 +8301,9 @@
   {"context": "fell only to 0.59 to 0.61× of gRPC's", "number": "0.59", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.2.scored.ratios_by_first_arm.change.loadgen_cpu_50k"},
   {"context": "fell only to 0.59 to 0.61× of gRPC's", "number": "0.61", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.2.scored.ratios_by_first_arm.base.loadgen_cpu_50k"},
   {"context": "4 of 6 held on the EPYC 7763, 5 of 6 on each Xeon)", "number": "4", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.2.scored.held_count"},
-  {"context": "4 of 6 held on the EPYC 7763, 5 of 6 on each Xeon)", "number": "5", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.0.scored.held_count"}
+  {"context": "4 of 6 held on the EPYC 7763, 5 of 6 on each Xeon)", "number": "5", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.0.scored.held_count"},
+  {"context": "cut server CPU per order to 0.27 to 0.37× gRPC's", "number": "0.27", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.0.scored.ratios_by_first_arm.base.server_cpu_50k"},
+  {"context": "cut server CPU per order to 0.27 to 0.37× gRPC's", "number": "0.37", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.2.scored.ratios_by_first_arm.base.server_cpu_50k"}
  ],
  "literal": [
   {
