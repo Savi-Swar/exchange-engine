@@ -1506,3 +1506,50 @@ balanced order; `bench/predictions/2026-12-10-own-live-fold.md`).
 - Every repeat favoured the change, in both run orders.
 - End-to-end RTT did not move at the roughly 27,600 msgs/s that runner reached.
 - Old and new replicas were run together (`tools/tests/test_mixed_versions.py`, both directions), and so was a chaos smoke with snapshots every 500 entries.
+
+## 17. Binary order entry (as built, 2026-12-12)
+
+**Why.** On the EPYC 7763 at 50,000 orders/s one shard missed p99 under 1 ms, and
+perf split the server's CPU per order as 18.5 µs kernel, 13.7 µs gRPC and protobuf,
+and 2.1 µs ours (`bench/predictions/2026-12-10-server-cpu-7763.md`). The lever is
+the transport. Venues run a binary order-entry protocol beside FIX for the same
+reason; this is the venue's.
+
+**Wire (EBO1, `src/server/binary_entry.h`).**
+- Little-endian, fixed layouts, length-prefixed so a reader never scans.
+- Header (16 bytes): u32 length (bytes after it), u16 type (1 request, 2 response),
+  u16 flags (0), u64 client_tag (echoed).
+- Request body: the engine's 48-byte `Message` layout, so a request is 64 bytes and
+  needs no translation beyond range checks.
+- Response body: n 48-byte `Event`s in the event log's own layout; n follows from the
+  length. Concatenated, a connection's response bodies are the shard's `events.bin`
+  for those messages (a test checks the bytes).
+- One response per request, in order per connection; a client may pipeline.
+- A request with a wrong length, type or flags, or a kind/side/tif out of range,
+  closes the connection after the requests before it in the same read are answered.
+
+**Server (`src/server/binary_server.h`, `exchange_server --binary-port P
+--binary-threads K`).**
+- An acceptor thread (`bin-accept`) hands connection i to worker i mod K
+  (`bin-work-<i>`), each a poll() loop over its own connections.
+- Per readable connection and pass: one recv of at most 64 KiB, every complete
+  request in it, then one handler call. The handler holds the engine mutex once for
+  the batch and runs the same `apply_locked` as gRPC (log, feed, drop copy), then the
+  worker sends what it can. Never draining a socket to EAGAIN keeps one pipelining
+  client from starving the rest (the FIX gateway's rule).
+- Backpressure: a connection with more than 1 MiB unsent is not read until it
+  drains (counted as paused passes).
+- `--echo` answers with no events and no lock, the transport reference, as for gRPC.
+- Unreplicated shards only: `--binary-port` with `--replicas` exits 2. A replicated
+  binary path needs a commit wait off the worker thread, a deadline and a leader
+  redirect; not built.
+- The gRPC test hooks (`EXCHANGE_TEST_SUBMIT_DELAY_*`) do not apply here.
+
+**Client.** `loadgen --mode binary --targets <binary ports>`: one connection per
+symbol worker, a sender and a reader thread, the tag = the request's index (a
+response out of order ends the connection as errors). `tools/exchange_tools/binentry.py`
+is the Python reference client.
+
+**Limits.** No authentication or session layer (the FIX gateway has those); poll()
+rather than epoll, fine for the tens of connections the venue's front ends open; no
+per-connection rate limit beyond backpressure.

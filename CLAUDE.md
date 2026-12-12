@@ -34,6 +34,12 @@ cd tools && uv run gen-flow ../bench/flow_1m_8sym.bin -n 1000000 -k 8 -s 1 && uv
 cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON && cmake --build build
 ./build/src/server/exchange_server --port 50051 --shard 0 --shards 3 --symbols 24 --log-dir /tmp/s0 [--echo] [--max-order-qty Q --max-notional N --max-position P --max-open-orders K]
 ./build/src/server/loadgen --targets 127.0.0.1:50051,127.0.0.1:50052,127.0.0.1:50053 --input bench/flow_600k_24sym.bin --rate 150000 --warmup 30000 --mode unary|stream
+# binary order entry (EBO1, DESIGN.md 17) beside gRPC on an unreplicated shard; loadgen --mode binary targets that port
+./build/src/server/exchange_server --port 50051 --shard 0 --shards 1 --symbols 8 --log-dir /tmp/s0 --binary-port 50061 [--binary-threads K]
+./build/src/server/loadgen --targets 127.0.0.1:50061 --input bench/flow_600k_8sym.bin --rate 50000 --warmup 30000 --mode binary
+cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as SubmitStream, bytes == events.bin, backpressure
+# gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
+#   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block
 cd tools && uv run e2e --input ../bench/flow_600k_24sym.bin --shards 3 --symbols 24 --rate 150000 --repeat 3 --with-echo --update-readme ../README.md
 # market data: UDP multicast/unicast feed (--md-udp) and gRPC SubscribeMarketData stream
@@ -315,6 +321,13 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   market data, logging and glue by call stack (`--call-graph fp`: build with
   `-DCMAKE_CXX_FLAGS=-fno-omit-frame-pointer`); its rules are tested in
   `tools/tests/test_server_cpu_breakdown.py`. Inlined code counts toward its caller.
+- Binary order entry (`src/server/binary_entry.h` wire, `binary_server.h` loop): a
+  worker reads at most 64 KiB per connection per pass and applies that batch under one
+  hold of `mu_` through `apply_locked`; never drain a socket to EAGAIN there. A
+  connection with over 1 MiB unsent is not read until it drains. The response body
+  is the engine's Event bytes, so a change to `Event` changes the wire (and the test
+  comparing responses with `events.bin` catches it). Unreplicated shards only
+  (`--binary-port` with `--replicas` exits 2); the gRPC test delay hooks do not apply.
 - md_ws_gateway's poll loop builds its pollfd array before accepting; only the
   connections that were polled are read that iteration (a freshly accepted
   connection has no pollfd yet). Websocket tests must use a second account for
