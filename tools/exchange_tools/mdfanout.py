@@ -420,12 +420,30 @@ def ws_gateway_port(client_args: list[str] | None) -> int | None:
     return None
 
 
-def start_ws_gateway(fanout: Path, port: int, a: argparse.Namespace, log: Path):
+def split_gateway_args(client_args: list[str] | None) -> tuple[list[str], list[str]]:
+    """A variant's args split into md_fanout's and md_ws_gateway's: `--gateway-writers
+    K` is for the gateway (its --writers), everything else goes to md_fanout."""
+    out, gw = [], []
+    args = list(client_args or [])
+    i = 0
+    while i < len(args):
+        if args[i] == "--gateway-writers" and i + 1 < len(args):
+            gw += ["--writers", args[i + 1]]
+            i += 2
+        else:
+            out.append(args[i])
+            i += 1
+    return out, gw
+
+
+def start_ws_gateway(
+    fanout: Path, port: int, a: argparse.Namespace, log: Path, extra: list[str] | None = None
+):
     """md_ws_gateway (next to md_fanout) on `port`, reading the shard on a.port.
     The readiness probe is one TCP connect, so clients_served counts it."""
     gw = fanout.parent / "md_ws_gateway"
     cmd = [str(gw), "--port", str(port), "--targets", f"127.0.0.1:{a.port}"]
-    cmd += ["--symbols", str(a.symbols)]
+    cmd += ["--symbols", str(a.symbols), *(extra or [])]
     with log.open("w") as f:
         p = subprocess.Popen(cmd, stderr=f)
     wait_port(port)
@@ -434,14 +452,18 @@ def start_ws_gateway(fanout: Path, port: int, a: argparse.Namespace, log: Path):
 
 def gateway_counts(text: str) -> dict | None:
     """md_ws_gateway's exit line: updates received, frames sent, clients served,
-    clients dropped as slow."""
+    clients dropped as slow, and (since --writers) the writer count."""
     m = re.search(
         r"(\d+) updates received, (\d+) frames sent, (\d+) clients served, (\d+) dropped", text
     )
     if not m:
         return None
     keys = ("updates", "frames_sent", "clients_served", "dropped_slow")
-    return dict(zip(keys, (int(x) for x in m.groups()), strict=True))
+    out = dict(zip(keys, (int(x) for x in m.groups()), strict=True))
+    w = re.search(r"dropped \(slow\), (\d+) writer", text)
+    if w:
+        out["writers"] = int(w.group(1))
+    return out
 
 
 def client_mismatch(r: dict, client_args: list[str]) -> str | None:
@@ -470,6 +492,12 @@ def client_mismatch(r: dict, client_args: list[str]) -> str | None:
         return (
             f"asked for --udp-threads {want['udp_threads']}, md_fanout ran {r.get('udp_threads')!r}"
         )
+    if "--gateway-writers" in client_args:
+        i = client_args.index("--gateway-writers")
+        k = client_args[i + 1] if i + 1 < len(client_args) else None
+        got = (r.get("ws_gateway") or {}).get("writers")
+        if str(got) != k:
+            return f"asked for --gateway-writers {k}, md_ws_gateway ran {got!r}"
     if want["client"] == "ws" and want["ws_threads"] is None:
         want["ws_threads"] = "1"
     if want["client"] == "ws" and str(r.get("ws_threads")) != want["ws_threads"]:
@@ -491,11 +519,12 @@ def run_one(
     procs = start_shards(
         server, 1, a.symbols, a.port, root, "fast", False, server_args_for(client_args)
     )
-    cmd = fanout_cmd(fanout, n, rate, a, root / "out.json", client_args)
+    fanout_args, gw_args = split_gateway_args(client_args)
+    cmd = fanout_cmd(fanout, n, rate, a, root / "out.json", fanout_args)
     gw_port, gw, gw_log = ws_gateway_port(client_args), None, root / "md_ws_gateway.log"
     try:
         if gw_port is not None:
-            gw = start_ws_gateway(fanout, gw_port, a, gw_log)
+            gw = start_ws_gateway(fanout, gw_port, a, gw_log, gw_args)
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         kw = {"gateway_pid": gw.pid} if gw else {}
         sampler = Sampler(procs[0].pid, p.pid, **kw)
@@ -580,6 +609,7 @@ def main(argv: list[str] | None = None) -> int:
                         ok = False
                         continue
                     r["variant"], r["repeat"], r["position"] = name, rep, pos
+                    r["cpu_model"] = machine.get("cpu")  # on every row, for per-model reading
                     r["achieved_rate"] = achieved_rate(r)
                     r["sender_saturated"] = sender_saturated(r)
                     runs.append(r)

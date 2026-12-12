@@ -79,6 +79,7 @@ cd tools && uv run mdfanout --build ../build --subscribers 100,1000 --rate 1000 
 cd tools && uv run mdfanout --build ../build --subscribers 1000 --rate 100 --client-variant 'udp3=--client udp --udp 239.255.0.1:30200 --udp-threads 3' --out /tmp/mdu.json
 # the same over the websocket gateway: mdfanout starts md_ws_gateway on the variant's port for each run
 cd tools && uv run mdfanout --build ../build --subscribers 1000 --rate 100 --client-variant 'ws3=--client ws --ws 127.0.0.1:30300 --ws-threads 3' --out /tmp/mdw.json
+#   --gateway-writers K in a ws variant goes to md_ws_gateway as --writers K (the writer sweep: scripts/ws_writers_score.py)
 gh workflow run fanout -f base_ref=<sha>   # fan-out on one Actions runner, never the Mac; or label a PR `fanout` (this head) / `fanout-ab` (PR base vs head, alternating)
 # soak: hours of steady load, then dropped/duplicated count and replay of every shard log
 cd tools && uv run soak --input ../bench/flow_600k_24sym.bin --shards 3 --rate 2000 --hours 24 --out ../bench/results/soak-$(date -u +%Y%m%dT%H%M%SZ).json
@@ -178,7 +179,11 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
     subscribes to every shard's `SubscribeMarketData` stream, keeps an L2 book per
     symbol, and serves websocket clients (RFC 6455 framed by hand, JSON per frame:
     snapshot_begin/snap/snapshot_end, then l2/trade/heartbeat); slow clients are
-    closed at `--max-buffer-bytes`. No dependency beyond gRPC.
+    closed at `--max-buffer-bytes`. No dependency beyond gRPC. `--writers K`
+    (default 1): the main thread accepts and hands connection i to writer i mod K
+    (thread `ws-write-<i>`, its own poll loop, handshake to live stream); the gRPC
+    reader frames each update once and queues it to every writer under that
+    writer's mutex, one wake per batch.
 
 ## Gotchas
 
@@ -328,9 +333,9 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   is the engine's Event bytes, so a change to `Event` changes the wire (and the test
   comparing responses with `events.bin` catches it). Unreplicated shards only
   (`--binary-port` with `--replicas` exits 2); the gRPC test delay hooks do not apply.
-- md_ws_gateway's poll loop builds its pollfd array before accepting; only the
-  connections that were polled are read that iteration (a freshly accepted
-  connection has no pollfd yet). Websocket tests must use a second account for
+- md_ws_gateway: each writer's poll loop takes its newly handed connections at the
+  top of a pass, and only connections that were polled are read in that pass (a
+  connection handed over mid-pass has no pollfd until the next one). Websocket tests must use a second account for
   the aggressor or self-trade prevention cancels the resting order instead of trading.
 - Auction exchange: bids are sorted by advertiser before the auction because
   arrival order is not reproducible; the log records that order, so `--verify-log`

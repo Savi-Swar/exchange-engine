@@ -816,11 +816,34 @@ EPYCs (0.43 on the Xeon), and the spread from the first subscriber to the last
 grew about tenfold from 100 to 1,000 connections. The order path does not pay:
 order RTT p50 was 0.13 to 0.22 ms, against 0.66 to 1.05 ms beside UDP. Limits:
 one runner's loopback with no network hop, and the clients' reader threads share
-the runner's 4 vCPUs with the gateway. The noted lever is several writer threads
-in the gateway. Prediction (6 of 7 held on every runner; websocket beating gRPC
+the runner's 4 vCPUs with the gateway. Several writer threads in the gateway:
+the next paragraph. Prediction (6 of 7 held on every runner; websocket beating gRPC
 streams missed on every runner) and outcome:
 `bench/predictions/2026-12-11-ws-fanout.md`. Results:
 `bench/results/wsfanout-gha-48857920382-20261211.json`.
+
+**More writer threads in the websocket gateway, on three runners of two CPU models.**
+`md_ws_gateway --writers K` splits the connections over K writer threads; the gRPC
+reader frames each update once and queues it to every writer. Same bench as above:
+1,000 connections at 100 orders/s for 20 s, six variants (1, 2 or 4 writers, 1 or 3
+client reader threads), 4 repeats, with the variant order reversed on every other
+repeat. With 3 client reader threads, two writers cut p99 from 23.07 to 24.12 ms to
+6.03 to 6.29 ms on an AMD EPYC 7763 (0.255 to 0.261× in the two run orders), and
+from 4.19 to 4.72 ms to 2.88 to 3.41 ms on two Intel Xeon 6975P-C runners (0.68 to
+0.71×). Four writers were 0.94 to 1.00× two writers' p99 on every runner: the curve
+flattens at two. The target is still not met: the lowest p99 in any repeat was
+2.75 ms on a Xeon and 5.51 ms on the EPYC 7763, with every update delivered and the order
+sender never saturated. The gateway did not do less work (its CPU with four writers
+was 0.89 to 0.96× one writer's); what shrank was the spread from the first
+subscriber to the last (skew p50 0.43 to 0.59×). With one client reader thread, more
+writers changed little (3.67 to 4.46 ms on the Xeons, 7.86 to 9.44 ms on the EPYC 7763):
+the client was the limit there. At 1,000 orders/s every variant missed, the gateway
+used up to 2.85 cores with four writers, and the runner reached 3.99 busy cores of
+its 4 vCPUs. So the single writer was one limit on this bench, not the only one; the
+next is the clients and the gateway sharing one runner. Prediction (7 of 7 held on
+the EPYC 7763, 6 of 7 on each Xeon: two writers missed the predicted 0.7× in at least one
+run order there) and outcome: `bench/predictions/2026-12-12-ws-writers.md`. Results:
+`bench/results/wswriters-gha-48936715255-20261212.json`.
 
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 
