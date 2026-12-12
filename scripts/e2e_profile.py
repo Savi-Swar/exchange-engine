@@ -32,6 +32,7 @@ import time
 from pathlib import Path
 
 PORT = 50611
+BPORT = 50612  # "{BPORT}" in --base-args/--change-args/--*-loadgen-args becomes this port
 # (wait, server, rate, pinned)
 CELLS = [
     ("spin", "engine", 50000, False),
@@ -150,21 +151,31 @@ def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path, arm: str = "cha
     ]
     if server == "echo":
         scmd.append("--echo")
-    scmd += shlex.split(a.base_args if arm == "base" else a.change_args)
+    scmd += shlex.split(
+        (a.base_args if arm == "base" else a.change_args).replace("{BPORT}", str(BPORT))
+    )
     srv = subprocess.Popen(scmd, stderr=subprocess.DEVNULL)
     try:
         wait_port(PORT)
+        # Per-arm loadgen flags (e.g. --mode binary --targets 127.0.0.1:{BPORT}) replace
+        # the defaults they name: loadgen appends every --targets it is given.
+        extra = shlex.split(
+            (a.base_loadgen_args if arm == "base" else a.change_loadgen_args).replace(
+                "{BPORT}", str(BPORT)
+            )
+        )
+        defaults = {"--targets": f"127.0.0.1:{PORT}", "--mode": "stream"}
+        for k in [k for k in defaults if k in extra]:
+            del defaults[k]
         lcmd = [
             *pre_l,
             str(a.build / "src/server/loadgen"),
-            "--targets",
-            f"127.0.0.1:{PORT}",
+            *[x for kv in defaults.items() for x in kv],
+            *extra,
             "--input",
             str(a.input),
             "--rate",
             str(rate),
-            "--mode",
-            "stream",
             "--warmup",
             str(a.warmup),
             "--wait",
@@ -227,6 +238,8 @@ def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path, arm: str = "cha
         "server_threads": delta(sa, sb, secs),
         "loadgen_threads": delta(la, lb, secs),
         "loadgen": lj,
+        "loadgen_args": lcmd[len(pre_l) + 1 :],
+        "server_args": scmd[len(pre_s) + 1 :],
     }
     if server == "engine" and not perf:
         r = subprocess.run(
@@ -306,13 +319,23 @@ def main() -> int:
         "arm 'base' runs the build's server with these flags)",
     )
     ap.add_argument("--change-args", default="", help="extra exchange_server flags for 'change'")
+    ap.add_argument("--base-loadgen-args", default="", help="A/B: extra loadgen flags for 'base'")
+    ap.add_argument(
+        "--change-loadgen-args", default="", help="A/B: extra loadgen flags for 'change'"
+    )
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     a.build, a.input = a.build.resolve(), a.input.resolve()
     by = {cell_name(c): c for c in CELLS}
     names = [x for x in a.cells.split(",") if x] or list(by)
     rng = random.Random(a.seed)
-    ab = bool(a.base_server or a.base_args or a.change_args)
+    ab = bool(
+        a.base_server
+        or a.base_args
+        or a.change_args
+        or a.base_loadgen_args
+        or a.change_loadgen_args
+    )
     a.base_server = (
         a.base_server.resolve() if a.base_server else a.build / "src/server/exchange_server"
     )
@@ -361,6 +384,8 @@ def main() -> int:
         "ab": ab,
         "base_args": a.base_args,
         "change_args": a.change_args,
+        "base_loadgen_args": a.base_loadgen_args,
+        "change_loadgen_args": a.change_loadgen_args,
         "repeat": a.repeat,
         "symbols": a.symbols,
         "window_start_s": a.window_start,

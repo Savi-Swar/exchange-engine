@@ -49,6 +49,7 @@
 #include "md_publisher.h"
 #include "replica.h"
 #include "rkv/rkv_log_store.h"
+#include "server/binary_server.h"
 #include "server/own_listener.h"
 
 using namespace exchange;
@@ -104,6 +105,10 @@ struct Args {
   // State image version written (src/exchange/shard_image.h): 3, or 2 while a
   // replica set still has builds that read only version 2. Both are read.
   int image_version = 3;
+  // Binary order entry (binary_entry.h, DESIGN.md 17): a TCP port beside gRPC
+  // (0 = off) and its worker threads. Unreplicated shards only.
+  int binary_port = 0;
+  unsigned binary_threads = 1;
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -114,7 +119,7 @@ struct Args {
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] "
                "[--md-udp-publisher thread|inline] [--md-queue-max N] "
                "[--md-fanout-threads N] "
-               "[--id-history N (1..2^30)]\n"
+               "[--id-history N (1..2^30)] [--binary-port P [--binary-threads K (1..64)]]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--snapshot-every N] [--keep-history] "
@@ -145,6 +150,10 @@ Args parse(int argc, char** argv) {
       a.book = next();
     else if (s == "--echo")
       a.echo = true;
+    else if (s == "--binary-port")
+      a.binary_port = std::atoi(next().c_str());
+    else if (s == "--binary-threads")
+      a.binary_threads = static_cast<unsigned>(std::strtoul(next().c_str(), nullptr, 10));
     else if (s == "--max-order-qty")
       a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
     else if (s == "--max-notional")
@@ -212,6 +221,13 @@ Args parse(int argc, char** argv) {
     usage();
   // The fsync flags are the file store's; --store needs a replicated shard.
   if (!a.store.empty() && (!a.replicated() || a.raft_fsync)) usage();
+  if (a.binary_port < 0 || a.binary_port > 65535 || a.binary_threads == 0 || a.binary_threads > 64)
+    usage();
+  if (a.binary_port && a.replicated()) {
+    // A binary request has no deadline, leader redirect or commit wait yet.
+    std::fprintf(stderr, "exchange_server: --binary-port is for unreplicated shards only\n");
+    std::exit(2);
+  }
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
     std::fprintf(stderr,
@@ -515,6 +531,21 @@ class Service final : public ExchangeCallbackBase {
   }
 
   void attach(RaftHost* host) { host_ = host; }
+
+  // Binary order entry (binary_server.h): one connection's batch under one hold of
+  // the engine mutex, one response frame per request, in order. Unreplicated only.
+  // The EXCHANGE_TEST_SUBMIT_DELAY_* hooks are gRPC-only.
+  void binary_batch(const binentry::Request* reqs, size_t n, std::string& out) {
+    if (args_.echo) {  // transport-cost reference, as for gRPC: no lock, no engine
+      for (size_t i = 0; i < n; ++i) binentry::append_response(out, reqs[i].client_tag, nullptr, 0);
+      return;
+    }
+    std::lock_guard<std::mutex> g(mu_);
+    for (size_t i = 0; i < n; ++i) {
+      apply_locked(reqs[i].msg);
+      binentry::append_response(out, reqs[i].client_tag, sink_.events.data(), sink_.events.size());
+    }
+  }
 
   // Called by the Raft loop for every committed entry, on every replica.
   void apply_committed(const Message& m, std::vector<Event>& out) {
@@ -1059,13 +1090,32 @@ int serve(const Args& a) {
     std::fprintf(stderr, "failed to start the gRPC server on %s\n", addr.c_str());
     return 1;
   }
+  std::unique_ptr<exchange::net::BinaryServer> binary;
+  if (a.binary_port) {
+    binary = std::make_unique<exchange::net::BinaryServer>(
+        [&service](const exchange::binentry::Request* r, size_t n, std::string& out) {
+          service.binary_batch(r, n, out);
+        },
+        a.binary_threads);
+    std::string err;
+    if (!binary->bind(a.binary_port, &err)) {
+      std::fprintf(stderr, "failed to bind the binary port %d: %s\n", a.binary_port, err.c_str());
+      server->Shutdown();
+      return 1;
+    }
+  }
   listener.start();
+  if (binary) binary->start();
   if (host) host->start();
   std::fprintf(stderr,
-               "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s, "
+               "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s%s, "
                "callback API only\n",
                a.shard, a.shards, a.symbols, a.book.c_str(), a.echo ? ", ECHO MODE" : "",
                addr.c_str(),
+               a.binary_port ? (", binary order entry on " + std::to_string(a.binary_port) + " (" +
+                                std::to_string(a.binary_threads) + " threads)")
+                                   .c_str()
+                             : "",
                a.replicated() ? (", replica " + std::to_string(a.replica_id) + " of " +
                                  std::to_string(a.replicas.size()))
                                     .c_str()
@@ -1075,6 +1125,17 @@ int serve(const Args& a) {
   while (!g_stop) {
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
     service.flush();
+  }
+  if (binary) {
+    binary->stop();
+    std::fprintf(
+        stderr,
+        "exchange_server: binary order entry: %llu connections, %llu requests, %llu malformed, "
+        "%llu paused passes\n",
+        static_cast<unsigned long long>(binary->connections()),
+        static_cast<unsigned long long>(binary->requests()),
+        static_cast<unsigned long long>(binary->malformed()),
+        static_cast<unsigned long long>(binary->paused()));
   }
   listener.stop();
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));

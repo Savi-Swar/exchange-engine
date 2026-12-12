@@ -2,7 +2,7 @@
 // client-observed latency.
 //
 //   loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N]
-//           [--mode unary|stream] [--warmup W] [--json out.json]
+//           [--mode unary|stream|binary] [--warmup W] [--json out.json]
 //           [--loops K] [--progress-s S] [--wait spin|sleep]
 //
 // --wait: how a sender waits for its next intended send time. spin (default)
@@ -16,6 +16,11 @@
 // p x (largest order id in the file + 1) to every order id, so each pass is a
 // fresh set of orders. --progress-s prints cumulative counters every S seconds.
 //
+// --mode binary: binary order entry (src/server/binary_entry.h) over plain TCP;
+// --targets are the shards' --binary-port addresses. Like stream mode, one
+// connection per worker with a sender and a reader thread (lg-read-<i>); each
+// request's client_tag is its index, and a response out of order counts as an error.
+//
 // Routing: symbol s goes to targets[s % N]. One thread per symbol, so the
 // per-symbol order of messages (new before its cancel) is preserved; threads
 // for different symbols run concurrently. Each thread has its own channel.
@@ -27,10 +32,16 @@
 //                   that offered rate actually experiences; immune to
 //                   coordinated omission)
 #include <grpcpp/grpcpp.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <pthread.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -44,6 +55,7 @@
 #include "exchange.grpc.pb.h"
 #include "exchange/histogram.h"
 #include "exchange/types.h"
+#include "server/binary_entry.h"
 
 using namespace exchange;
 namespace xv1 = exchange::v1;
@@ -78,10 +90,11 @@ void name_thread(const char* kind, int id) {
 }
 
 [[noreturn]] void usage() {
-  std::fprintf(stderr,
-               "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
-               "[--mode unary|stream] [--warmup W] [--json out.json] [--loops K] [--progress-s S] "
-               "[--wait spin|sleep]\n");
+  std::fprintf(
+      stderr,
+      "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
+      "[--mode unary|stream|binary] [--warmup W] [--json out.json] [--loops K] [--progress-s S] "
+      "[--wait spin|sleep]\n");
   std::exit(2);
 }
 
@@ -124,7 +137,7 @@ Args parse(int argc, char** argv) {
       usage();
   }
   if (a.targets.empty() || a.input.empty()) usage();
-  if (a.mode != "unary" && a.mode != "stream") usage();
+  if (a.mode != "unary" && a.mode != "stream" && a.mode != "binary") usage();
   if (a.wait != "spin" && a.wait != "sleep") usage();
   if (a.loops == 0 || (a.loops > 1 && a.mode != "unary")) usage();
   return a;
@@ -309,6 +322,137 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
   out = st;
 }
 
+int connect_tcp(const std::string& target) {
+  const size_t c = target.rfind(':');
+  if (c == std::string::npos) return -1;
+  addrinfo hints{}, *res = nullptr;
+  hints.ai_family = AF_INET;
+  hints.ai_socktype = SOCK_STREAM;
+  if (getaddrinfo(target.substr(0, c).c_str(), target.substr(c + 1).c_str(), &hints, &res) != 0)
+    return -1;
+  int fd = -1;
+  for (int attempt = 0; attempt < 50 && fd < 0; ++attempt) {
+    fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (::connect(fd, res->ai_addr, res->ai_addrlen) != 0) {
+      ::close(fd);
+      fd = -1;
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+  }
+  freeaddrinfo(res);
+  if (fd >= 0) {
+    int one = 1;
+    ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+#ifdef SO_NOSIGPIPE
+    ::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#endif
+  }
+  return fd;
+}
+
+bool send_all(int fd, const char* p, size_t n) {
+  while (n > 0) {
+#ifdef MSG_NOSIGNAL
+    const ssize_t k = ::send(fd, p, n, MSG_NOSIGNAL);
+#else
+    const ssize_t k = ::send(fd, p, n, 0);
+#endif
+    if (k < 0 && errno == EINTR) continue;
+    if (k <= 0) return false;
+    p += k;
+    n -= static_cast<size_t>(k);
+  }
+  return true;
+}
+
+void run_binary(const std::vector<const Message*>& msgs, const std::string& target, int id,
+                double rate, size_t warmup, Clock::time_point start, Stats& out) {
+  name_thread("send", id);
+  Stats st;
+  const int fd = connect_tcp(target);
+  if (fd < 0) {
+    std::fprintf(stderr, "loadgen: cannot connect to %s\n", target.c_str());
+    st.errors = msgs.size();
+    g_errors.fetch_add(msgs.size(), std::memory_order_relaxed);
+    out = st;
+    return;
+  }
+  std::vector<Clock::time_point> intended(msgs.size()), sent_at(msgs.size());
+  std::atomic<size_t> answered{0};
+  std::thread reader([&] {
+    name_thread("read", id);
+    std::string in;
+    std::vector<char> buf(64 * 1024);
+    size_t i = 0;
+    bool broken = false;
+    while (i < msgs.size() && !broken) {
+      const ssize_t n = ::recv(fd, buf.data(), buf.size(), 0);
+      if (n <= 0) break;
+      const auto got = Clock::now();
+      in.append(buf.data(), static_cast<size_t>(n));
+      size_t off = 0;
+      for (;;) {
+        binentry::ResponseView v;
+        size_t used = 0;
+        const auto ps = binentry::parse_response(
+            reinterpret_cast<const unsigned char*>(in.data()) + off, in.size() - off, v, used);
+        if (ps == binentry::Parse::NeedMore) break;
+        if (ps == binentry::Parse::Bad || v.client_tag != i) {
+          broken = true;  // out of order or garbled: the rest counts as errors
+          break;
+        }
+        off += used;
+        uint64_t trades = 0, rejects = 0, accepted = 0;
+        for (size_t k = 0; k < v.events; ++k) {
+          const auto type = static_cast<EventType>(v.first[k * binentry::kBody]);
+          trades += type == EventType::Trade;
+          rejects += type == EventType::Rejected;
+          accepted += type == EventType::Accepted;
+        }
+        g_rejects.fetch_add(rejects, std::memory_order_relaxed);
+        g_accepted.fetch_add(accepted, std::memory_order_relaxed);
+        if (i >= warmup) {
+          st.rtt.record(static_cast<uint64_t>((got - sent_at[i]).count()));
+          const auto rt = got - intended[i];
+          st.response.record(rt.count() > 0 ? static_cast<uint64_t>(rt.count()) : 0);
+          st.events += v.events;
+          st.trades += trades;
+          st.rejects += rejects;
+        }
+        ++i;
+      }
+      in.erase(0, off);
+    }
+    answered = i;
+  });
+  std::string frame;
+  size_t i = 0;
+  for (; i < msgs.size(); ++i) {
+    intended[i] = rate > 0 ? start + std::chrono::nanoseconds(
+                                         static_cast<int64_t>(static_cast<double>(i) * 1e9 / rate))
+                           : Clock::now();
+    if (rate > 0) wait_until(intended[i]);
+    frame.clear();
+    binentry::append_request(frame, *msgs[i], i);
+    sent_at[i] = Clock::now();
+    if (sent_at[i] > intended[i])
+      st.late_ns_max =
+          std::max(st.late_ns_max, static_cast<uint64_t>((sent_at[i] - intended[i]).count()));
+    ++st.sent;
+    g_sent.fetch_add(1, std::memory_order_relaxed);
+    if (!send_all(fd, frame.data(), frame.size())) break;
+  }
+  ::shutdown(fd, SHUT_WR);
+  reader.join();
+  ::close(fd);
+  if (answered < msgs.size()) {
+    const uint64_t missing = msgs.size() - answered;
+    st.errors += missing;
+    g_errors.fetch_add(missing, std::memory_order_relaxed);
+  }
+  out = st;
+}
+
 std::string pct(const LatencyHistogram& h, const char* name) {
   char buf[256];
   std::snprintf(buf, sizeof buf,
@@ -352,8 +496,11 @@ int main(int argc, char** argv) {
     if (a.mode == "unary")
       threads.emplace_back(run_unary, std::cref(list), std::cref(target), id, per_thread_rate,
                            per_thread_warmup, start, a.loops, id_span, std::ref(st));
-    else
+    else if (a.mode == "stream")
       threads.emplace_back(run_stream, std::cref(list), std::cref(target), id, per_thread_rate,
+                           per_thread_warmup, start, std::ref(st));
+    else
+      threads.emplace_back(run_binary, std::cref(list), std::cref(target), id, per_thread_rate,
                            per_thread_warmup, start, std::ref(st));
     ++id;
   }

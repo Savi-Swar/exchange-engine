@@ -329,11 +329,38 @@ at 50,000 orders/s, pinned as above, on the callback path, split the server's
   kernel and gRPC are 93% of the server's CPU per order there, and the engine
   is 3%. The lever this points at is the transport. A length-prefixed binary
   order-entry protocol over plain TCP, beside gRPC as venues run one beside
-  FIX, is the planned next step; it will get its own design and prediction,
-  and it is not built.
+  FIX, is now built and measured: the next paragraph.
 - Expectations (7 of 7 held) and outcome:
   `bench/predictions/2026-12-10-server-cpu-7763.md`. Result:
   `bench/results/cpubreakdown-gha-48662866680-20261210.json`.
+
+**Binary order entry beside gRPC cut server CPU per order to 0.27 to 0.37× gRPC's,
+on three runners of two CPU models.**
+`exchange_server --binary-port` (DESIGN.md section 17) takes 64-byte requests
+over plain TCP and answers each with the event log's own 48-byte events. The A/B
+ran one server with both listeners open, gRPC SubmitStream against
+`loadgen --mode binary`, 6 pairs per rate, half base first, pinned as above, and
+a ratio counts only if it holds in both first-arm groups:
+- **Server CPU per order fell on three runners of two CPU models:** to 0.27 to
+  0.28× gRPC's on both Intel Xeon 6975P-C runners (25.1 to 25.7 µs against 6.6 to 7.2 µs
+  at 50,000/s), and to 0.36 to 0.37× on the AMD EPYC 7763 (35.9 to 36.2 µs against
+  12.6 to 13.7 µs); 0.24 to 0.31× at 25,000/s.
+- **On the EPYC 7763, binary RTT p99 at 50,000/s was 139 to 524 µs in five runs
+  of six and 1,114 µs in the sixth**, against 1,966 to 2,228 µs over gRPC on the
+  same runner, with 1.8 to 1.9 cores busy instead of 3.8 to 3.9. The prediction
+  required every run under 1 ms, so the target is still **missed** there, by
+  one run.
+- **On the Xeons, binary's RTT p99 was higher than gRPC's:** 229 to 328 µs
+  against 147 to 205 µs (1.48 to 1.62×). Its p50 was half (33 to 37 µs against
+  70 to 74 µs) and its p99.9 a fraction (344 to 475 µs against 885 to 2,490 µs).
+  Both transports are well under 1 ms there.
+- **The client is the next suspect on the EPYC 7763:** its threads spent 2.0 to
+  2.3 cores waiting in the run queue on the vCPUs left to them (6.5 over gRPC),
+  and its CPU per order fell only to 0.59 to 0.61× of gRPC's.
+- Prediction (on three runners of two CPU models: 4 of 6 held on the EPYC 7763,
+  5 of 6 on each Xeon) and outcome:
+  `bench/predictions/2026-12-12-binary-entry.md`. Result:
+  `bench/results/binentry-gha-49010323364-20261212.json`.
 
 ### Handoff: ring vs mutex (in process, no gRPC)
 
