@@ -46,6 +46,7 @@ class Stack:
     """A shard and a gateway reading it; md_fanout runs against both."""
 
     def __init__(self, tmp: Path, gateway_args: list[str] | None = None):
+        self.gw_log = tmp / "gw.log"
         self.port, self.ws = free_port(), free_port()
         (tmp / "s0").mkdir()
         self.srv = subprocess.Popen(
@@ -57,7 +58,7 @@ class Stack:
         self.gw = subprocess.Popen(
             [str(GATEWAY), "--port", str(self.ws), "--targets", f"127.0.0.1:{self.port}"]
             + ["--symbols", "4", *(gateway_args or [])],
-            stderr=subprocess.DEVNULL,
+            stderr=self.gw_log.open("w"),
         )
         wait_port(self.ws)
         time.sleep(0.3)  # the gateway's book has the shard's (empty) snapshot
@@ -80,9 +81,9 @@ class Stack:
             proc.wait(timeout=10)
 
 
-@pytest.mark.parametrize("threads", [1, 3])
-def test_every_ws_subscriber_gets_every_update(tmp_path, threads):
-    st = Stack(tmp_path)
+@pytest.mark.parametrize(("threads", "writers"), [(1, 1), (3, 1), (3, 4)])
+def test_every_ws_subscriber_gets_every_update(tmp_path, threads, writers):
+    st = Stack(tmp_path, ["--writers", str(writers)])
     try:
         p, r = st.fanout(tmp_path, 40, ["--ws-threads", str(threads)])
     finally:
@@ -147,10 +148,11 @@ def test_frames_split_across_reads_are_reassembled(tmp_path):
     assert r["deliveries"] == 5 * r["expected_updates_per_subscriber"] > 0
 
 
-def test_a_connection_the_gateway_closes_is_dropped(tmp_path):
+@pytest.mark.parametrize("writers", [1, 3])
+def test_a_connection_the_gateway_closes_is_dropped(tmp_path, writers):
     """--max-buffer-bytes 1: the gateway cuts every client off at the first live
     frame with a close frame; md_fanout counts each as dropped and fails the run."""
-    st = Stack(tmp_path, ["--max-buffer-bytes", "1"])
+    st = Stack(tmp_path, ["--max-buffer-bytes", "1", "--writers", str(writers)])
     try:
         p, r = st.fanout(tmp_path, 10, [])
     finally:
@@ -187,3 +189,27 @@ def test_a_ws_client_that_cannot_upgrade_fails(tmp_path):
         srv.terminate()
         srv.wait(timeout=10)
     assert p.returncode == 1 and "could not upgrade" in p.stderr, p.stderr
+
+
+def test_gateway_writers_must_be_1_to_64():
+    for k in ("0", "65", "x"):
+        p = subprocess.run(
+            [str(GATEWAY), "--port", "1", "--targets", "127.0.0.1:1", "--writers", k],
+            capture_output=True,
+            timeout=10,
+        )
+        assert p.returncode == 2, k
+
+
+def test_connections_are_spread_over_the_writers(tmp_path):
+    """Connection i goes to writer i mod K: 40 subscribers and the one readiness
+    probe that connected (41) over 4 writers is 11, 10, 10, 10."""
+    st = Stack(tmp_path, ["--writers", "4"])
+    try:
+        p, r = st.fanout(tmp_path, 40, ["--ws-threads", "2"])
+    finally:
+        st.close()
+    assert p.returncode == 0, p.stdout + p.stderr
+    line = next(x for x in st.gw_log.read_text().splitlines() if "clients per writer" in x)
+    per = sorted(int(x) for x in line.rsplit(":", 1)[1].split(","))
+    assert per == [10, 10, 10, 11], line

@@ -43,8 +43,10 @@ def wait_port(port: int, timeout: float = 10.0) -> None:
     raise TimeoutError(f"port {port} not open")
 
 
-@pytest.fixture(scope="module")
-def venue(tmp_path_factory):
+# writers=2: the two clients of a test land on different writer threads
+# (connection i on writer i mod K), so both must still see the same sequence.
+@pytest.fixture(scope="module", params=[1, 2], ids=["writers1", "writers2"])
+def venue(tmp_path_factory, request):
     gport, wport = free_port(), free_port()
     shard = subprocess.Popen(
         [
@@ -75,6 +77,8 @@ def venue(tmp_path_factory):
             "2",
             "--depth",
             "5",
+            "--writers",
+            str(request.param),
         ],
         stderr=subprocess.DEVNULL,
     )

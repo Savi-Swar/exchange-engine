@@ -1,7 +1,7 @@
 // md_ws_gateway: market data over websocket for external subscribers.
 //
 //   md_ws_gateway --port 8080 --targets h:p[,h:p...] --symbols N [--depth 10]
-//                 [--max-buffer-bytes 4194304]
+//                 [--max-buffer-bytes 4194304] [--writers 1]
 //
 // In-cluster the feed is UDP (md_udp.h) and the gRPC stream; this gateway is
 // the external leg: it subscribes to every shard's SubscribeMarketData stream,
@@ -13,13 +13,18 @@
 // buffer over --max-buffer-bytes) is closed rather than buffered without bound,
 // the same policy as the gRPC stream.
 //
-// Threads: one gRPC reader per shard pushes JSON lines into a queue; one
-// poll() thread owns every TCP connection, the handshakes, the frames and the
-// fan-out. Readers wake the poll thread through a pipe.
+// Threads: one gRPC reader per shard frames each update once and queues it to
+// every writer. --writers K threads (ws-write-<i>, default 1) each own a share
+// of the connections with their own poll() loop: handshake, snapshot, reads,
+// frames, writes. The main thread only accepts, handing connection i to writer
+// i mod K. Readers and the acceptor wake a writer through its pipe. A client
+// gets its snapshot and then the live stream on its writer's thread, so the
+// order of the two is the same as with one writer.
 //
 // Wire format (one object per frame):
 //   {"t":"snapshot_begin","s":0,"seq":123}
-//   {"t":"snap","s":0,"seq":123,"side":"b","px":100500,"qty":300}  one resting level of the snapshot
+//   {"t":"snap","s":0,"seq":123,"side":"b","px":100500,"qty":300}  one resting level of the
+//   snapshot
 //   {"t":"snapshot_end","s":0,"seq":123}
 //   {"t":"l2","s":0,"seq":124,"side":"b","px":100500,"qty":300}    qty 0 = level removed
 //   {"t":"trade","s":0,"seq":125,"side":"s","px":100500,"qty":100} side = aggressor
@@ -30,6 +35,7 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
+#include <pthread.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -64,11 +70,14 @@ struct Args {
   uint32_t symbols = 1;
   uint32_t depth = 10;
   size_t max_buffer = 4u << 20;
+  int writers = 1;  // threads that own the connections (connection i on writer i mod K)
 };
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
-               "usage: md_ws_gateway --port P --targets h:p[,h:p...] --symbols N [--depth D] [--max-buffer-bytes B]\n");
+               "usage: md_ws_gateway --port P --targets h:p[,h:p...] --symbols N [--depth D] "
+               "[--max-buffer-bytes B] "
+               "[--writers K]\n");
   std::exit(2);
 }
 
@@ -93,9 +102,11 @@ Args parse(int argc, char** argv) {
     } else if (s == "--symbols") a.symbols = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--depth") a.depth = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--max-buffer-bytes") a.max_buffer = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--writers")
+      a.writers = std::atoi(next().c_str());
     else usage();
   }
-  if (a.targets.empty()) usage();
+  if (a.targets.empty() || a.writers < 1 || a.writers > 64) usage();
   return a;
 }
 
@@ -179,29 +190,11 @@ std::string json_update(const xv1::MarketDataUpdate& u) {
   return json_level(type, u.symbol(), u.seq(), u.side(), u.price(), u.qty());
 }
 
-struct Conn {
-  int fd;
-  std::string in;        // bytes read, not yet consumed
-  std::string out;       // bytes to write
-  bool upgraded = false;
-  bool closing = false;
-  std::vector<bool> wants;
-};
-
-// Queue from the gRPC readers to the poll thread: (symbol, json) pairs, or
-// symbol = UINT32_MAX for a heartbeat to every client.
-struct Fanout {
-  std::mutex mu;
-  std::deque<std::pair<uint32_t, std::string>> q;
-  int wake_fd = -1;
-  void push(uint32_t sym, std::string s) {
-    {
-      std::lock_guard<std::mutex> lk(mu);
-      q.emplace_back(sym, std::move(s));
-    }
-    char c = 1;
-    (void)!write(wake_fd, &c, 1);
-  }
+// One update for the writers: framed once by the reader that received it and
+// shared by every writer. sym = UINT32_MAX is a heartbeat for every client.
+struct Item {
+  uint32_t sym;
+  std::shared_ptr<const std::string> frame;
 };
 
 std::string frame_text(const std::string& payload) {
@@ -229,16 +222,19 @@ std::string frame_control(uint8_t opcode, const std::string& payload) {
   return f;
 }
 
+void name_thread(const char* name) {
+#if defined(__APPLE__)
+  pthread_setname_np(name);
+#elif defined(__linux__)
+  pthread_setname_np(pthread_self(), name);
+#endif
+}
+
 class Gateway {
  public:
-  explicit Gateway(Args a) : args_(std::move(a)), books_(a.symbols) {}
+  explicit Gateway(Args a) : args_(std::move(a)), books_(args_.symbols) {}
 
   int run() {
-    int pipefd[2];
-    if (pipe(pipefd) != 0) return 1;
-    fcntl(pipefd[0], F_SETFL, O_NONBLOCK);
-    fanout_.wake_fd = pipefd[1];
-
     int lfd = socket(AF_INET, SOCK_STREAM, 0);
     int one = 1;
     setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
@@ -251,59 +247,161 @@ class Gateway {
       return 1;
     }
     fcntl(lfd, F_SETFL, O_NONBLOCK);
-    std::fprintf(stderr, "md_ws_gateway: ws://0.0.0.0:%d/?symbols=... from %zu shard(s), %u symbols\n", args_.port,
-                 args_.targets.size(), args_.symbols);
-
+    for (int i = 0; i < args_.writers; ++i) {
+      auto w = std::make_unique<Worker>();
+      int pipefd[2];
+      if (pipe(pipefd) != 0) return 1;
+      // Both ends non-blocking: a full pipe already holds a pending wake.
+      fcntl(pipefd[0], F_SETFL, O_NONBLOCK);
+      fcntl(pipefd[1], F_SETFL, O_NONBLOCK);
+      w->wake_r = pipefd[0];
+      w->wake_w = pipefd[1];
+      workers_.push_back(std::move(w));
+    }
+    std::fprintf(
+        stderr,
+        "md_ws_gateway: ws://0.0.0.0:%d/?symbols=... from %zu shard(s), %u symbols, %d writer(s)\n",
+        args_.port, args_.targets.size(), args_.symbols, args_.writers);
+    for (size_t i = 0; i < workers_.size(); ++i)
+      workers_[i]->th = std::thread([this, i] { writer(i); });
     for (const std::string& t : args_.targets) readers_.emplace_back([this, t] { reader(t); });
 
-    std::vector<pollfd> pfds;
+    // This thread only accepts; connection i goes to writer i mod K, which owns
+    // it from then on: handshake, reads, frames, writes, close.
+    size_t next = 0;
     while (!stop_.load()) {
-      pfds.clear();
-      pfds.push_back({lfd, POLLIN, 0});
-      pfds.push_back({pipefd[0], POLLIN, 0});
-      const size_t polled = conns_.size();  // connections accepted below have no pollfd yet
-      for (auto& c : conns_) pfds.push_back({c->fd, static_cast<short>(POLLIN | (c->out.empty() ? 0 : POLLOUT)), 0});
-      int n = poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 100);
-      if (n < 0) continue;
-      if (pfds[0].revents & POLLIN) accept_all(lfd);
-      if (pfds[1].revents & POLLIN) {
-        char buf[256];
-        while (read(pipefd[0], buf, sizeof buf) > 0) {
+      pollfd p{lfd, POLLIN, 0};
+      if (poll(&p, 1, 100) <= 0 || !(p.revents & POLLIN)) continue;
+      for (;;) {
+        int fd = accept(lfd, nullptr, nullptr);
+        if (fd < 0) break;
+        fcntl(fd, F_SETFL, O_NONBLOCK);
+        setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+        Worker& w = *workers_[next++ % workers_.size()];
+        {
+          std::lock_guard<std::mutex> lk(w.mu);
+          w.fresh.push_back(fd);
         }
-        drain_fanout();
-      }
-      for (size_t i = 0; i < polled; ++i) {
-        Conn& c = *conns_[i];
-        short re = pfds[i + 2].revents;
-        if (re & (POLLERR | POLLHUP | POLLNVAL)) c.closing = true;
-        if (!c.closing && (re & POLLIN)) on_readable(c);
-        if (!c.closing && (re & POLLOUT)) flush(c);
-      }
-      // Close what asked to close once its buffer drained (or immediately on error).
-      for (size_t i = 0; i < conns_.size();) {
-        Conn& c = *conns_[i];
-        if (c.closing && c.out.empty()) {
-          close(c.fd);
-          conns_.erase(conns_.begin() + static_cast<long>(i));
-          --clients_;
-        } else {
-          ++i;
-        }
+        w.wake();
       }
     }
-    for (auto& c : conns_) close(c->fd);
+    for (auto& w : workers_) w->wake();
+    for (auto& w : workers_) w->th.join();
     close(lfd);
     for (auto& t : readers_) t.join();
-    std::fprintf(stderr, "md_ws_gateway: %llu updates received, %llu frames sent, %llu clients served, %llu dropped (slow)\n",
-                 static_cast<unsigned long long>(updates_.load()), static_cast<unsigned long long>(frames_),
-                 static_cast<unsigned long long>(served_), static_cast<unsigned long long>(dropped_));
+    uint64_t frames = 0, served = 0, dropped = 0;
+    for (auto& w : workers_) {
+      frames += w->frames;
+      served += w->served;
+      dropped += w->dropped;
+      close(w->wake_r);
+      close(w->wake_w);
+    }
+    std::fprintf(stderr,
+                 "md_ws_gateway: %llu updates received, %llu frames sent, %llu clients served, "
+                 "%llu dropped (slow), "
+                 "%d writer(s)\n",
+                 static_cast<unsigned long long>(updates_.load()),
+                 static_cast<unsigned long long>(frames), static_cast<unsigned long long>(served),
+                 static_cast<unsigned long long>(dropped), args_.writers);
+    std::string per;
+    for (auto& w : workers_) per += (per.empty() ? "" : ",") + std::to_string(w->served);
+    std::fprintf(stderr, "md_ws_gateway: clients per writer: %s\n", per.c_str());
     return 0;
   }
 
   void stop() { stop_.store(true); }
 
  private:
-  // gRPC reader: one shard's stream in, books updated, JSON lines queued.
+  struct Conn {
+    int fd;
+    std::string in;   // bytes read, not yet consumed
+    std::string out;  // bytes to write
+    bool upgraded = false;
+    bool closing = false;
+    std::vector<bool> wants;
+  };
+
+  // A writer thread and what it owns. `mu` guards `q` and `fresh` (filled by the
+  // readers and the acceptor, who then write a byte to the wake pipe); `conns`
+  // and the counters belong to the writer's thread alone.
+  struct Worker {
+    std::thread th;
+    int wake_r = -1, wake_w = -1;
+    std::mutex mu;
+    std::deque<Item> q;
+    std::vector<int> fresh;
+    std::vector<std::unique_ptr<Conn>> conns;
+    uint64_t frames = 0, served = 0, dropped = 0;
+    void wake() {
+      char c = 1;
+      (void)!write(wake_w, &c, 1);
+    }
+  };
+
+  // One writer's poll loop over its own connections. A connection handed over
+  // in a pass has no pollfd until the next one; only polled connections are read.
+  void writer(size_t idx) {
+    char name[16];
+    std::snprintf(name, sizeof name, "ws-write-%zu", idx);
+    name_thread(name);
+    Worker& w = *workers_[idx];
+    std::vector<pollfd> pfds;
+    std::deque<Item> q;
+    std::vector<int> fresh;
+    while (!stop_.load()) {
+      pfds.clear();
+      pfds.push_back({w.wake_r, POLLIN, 0});
+      const size_t polled = w.conns.size();
+      for (auto& c : w.conns)
+        pfds.push_back({c->fd, static_cast<short>(POLLIN | (c->out.empty() ? 0 : POLLOUT)), 0});
+      int n = poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 100);
+      if (n < 0) continue;
+      if (pfds[0].revents & POLLIN) {
+        char buf[256];
+        while (read(w.wake_r, buf, sizeof buf) > 0) {
+        }
+        {
+          std::lock_guard<std::mutex> lk(w.mu);
+          q.swap(w.q);
+          fresh.swap(w.fresh);
+        }
+        for (int fd : fresh) {
+          auto c = std::make_unique<Conn>();
+          c->fd = fd;
+          c->wants.assign(args_.symbols, true);
+          w.conns.push_back(std::move(c));
+          ++w.served;
+        }
+        fresh.clear();
+        drain(w, q);
+        q.clear();
+      }
+      for (size_t i = 0; i < polled; ++i) {
+        Conn& c = *w.conns[i];
+        short re = pfds[i + 1].revents;
+        if (re & (POLLERR | POLLHUP | POLLNVAL)) c.closing = true;
+        if (!c.closing && (re & POLLIN)) on_readable(w, c);
+        if (!c.closing && (re & POLLOUT)) flush(c);
+      }
+      // Close what asked to close once its buffer drained (or immediately on error).
+      for (size_t i = 0; i < w.conns.size();) {
+        Conn& c = *w.conns[i];
+        if (c.closing && c.out.empty()) {
+          close(c.fd);
+          w.conns.erase(w.conns.begin() + static_cast<long>(i));
+        } else {
+          ++i;
+        }
+      }
+    }
+    for (auto& c : w.conns) close(c->fd);
+    std::lock_guard<std::mutex> lk(w.mu);
+    for (int fd : w.fresh) close(fd);
+  }
+
+  // gRPC reader: one shard's stream in, books updated, each update framed once
+  // and queued to every writer.
   void reader(const std::string& target) {
     while (!stop_.load()) {
       // A new channel on every resubscribe, so a restarted shard is reached within the
@@ -324,23 +422,32 @@ class Gateway {
         }
       }
       xv1::MarketDataBatch batch;
+      std::vector<Item> items;
       while (!stop_.load() && stream->Read(&batch)) {
-        std::vector<std::pair<uint32_t, std::string>> lines;
-        lines.reserve(static_cast<size_t>(batch.updates_size()));
+        items.clear();
         {
           std::lock_guard<std::mutex> lk(books_mu_);
           for (const auto& u : batch.updates()) {
             if (u.type() == kHeartbeat) {
-              lines.emplace_back(UINT32_MAX, "{\"t\":\"heartbeat\"}");
+              items.push_back({UINT32_MAX, std::make_shared<const std::string>(
+                                               frame_text("{\"t\":\"heartbeat\"}"))});
               continue;
             }
             if (u.symbol() >= args_.symbols) continue;
             apply_to_book(u);
-            lines.emplace_back(u.symbol(), json_update(u));
+            items.push_back(
+                {u.symbol(), std::make_shared<const std::string>(frame_text(json_update(u)))});
           }
         }
         updates_.fetch_add(static_cast<uint64_t>(batch.updates_size()), std::memory_order_relaxed);
-        for (auto& l : lines) fanout_.push(l.first, std::move(l.second));
+        if (items.empty()) continue;
+        for (auto& w : workers_) {
+          {
+            std::lock_guard<std::mutex> lk(w->mu);
+            w->q.insert(w->q.end(), items.begin(), items.end());
+          }
+          w->wake();
+        }
       }
       if (stop_.load()) break;
       std::fprintf(stderr, "md_ws_gateway: stream from %s ended (%s); reconnecting\n", target.c_str(),
@@ -380,44 +487,24 @@ class Gateway {
     out.push_back(json_marker("snapshot_end", sym, b.seq));
   }
 
-  void accept_all(int lfd) {
-    for (;;) {
-      int fd = accept(lfd, nullptr, nullptr);
-      if (fd < 0) break;
-      fcntl(fd, F_SETFL, O_NONBLOCK);
-      int one = 1;
-      setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
-      auto c = std::make_unique<Conn>();
-      c->fd = fd;
-      c->wants.assign(args_.symbols, true);
-      conns_.push_back(std::move(c));
-      ++clients_;
-      ++served_;
-    }
-  }
-
-  void drain_fanout() {
-    std::deque<std::pair<uint32_t, std::string>> q;
-    {
-      std::lock_guard<std::mutex> lk(fanout_.mu);
-      q.swap(fanout_.q);
-    }
-    for (auto& [sym, json] : q) {
-      const std::string frame = frame_text(json);
-      for (auto& c : conns_) {
+  // Every queued update to every connection of this writer that wants it, then
+  // one write per connection.
+  void drain(Worker& w, const std::deque<Item>& q) {
+    for (const Item& it : q) {
+      for (auto& c : w.conns) {
         if (!c->upgraded || c->closing) continue;
-        if (sym != UINT32_MAX && !c->wants[sym]) continue;
-        c->out += frame;
-        ++frames_;
+        if (it.sym != UINT32_MAX && !c->wants[it.sym]) continue;
+        c->out += *it.frame;
+        ++w.frames;
         if (c->out.size() > args_.max_buffer) {  // slow consumer: cut it off
           c->out.clear();
           c->out = frame_control(0x8, std::string("\x03\xf1", 2) + "slow consumer");  // 1009 message too big
           c->closing = true;
-          ++dropped_;
+          ++w.dropped;
         }
       }
     }
-    for (auto& c : conns_)
+    for (auto& c : w.conns)
       if (!c->out.empty()) flush(*c);
   }
 
@@ -436,7 +523,7 @@ class Gateway {
     }
   }
 
-  void on_readable(Conn& c) {
+  void on_readable(Worker& w, Conn& c) {
     char buf[4096];
     ssize_t n = read(c.fd, buf, sizeof buf);
     if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
@@ -446,13 +533,13 @@ class Gateway {
     }
     if (n < 0) return;
     c.in.append(buf, static_cast<size_t>(n));
-    if (!c.upgraded) handshake(c);
+    if (!c.upgraded)
+      handshake(w, c);
     else
       while (parse_frame(c)) {
       }
   }
-
-  void handshake(Conn& c) {
+  void handshake(Worker& w, Conn& c) {
     size_t end = c.in.find("\r\n\r\n");
     if (end == std::string::npos) {
       if (c.in.size() > 16384) c.closing = true;
@@ -501,7 +588,7 @@ class Gateway {
       if (c.wants[s]) snapshot_json(s, lines);
     for (auto& l : lines) {
       c.out += frame_text(l);
-      ++frames_;
+      ++w.frames;
     }
     flush(c);
   }
@@ -549,10 +636,8 @@ class Gateway {
   std::vector<std::thread> readers_;
   std::mutex books_mu_;
   std::vector<Book> books_;
-  Fanout fanout_;
-  std::vector<std::unique_ptr<Conn>> conns_;
+  std::vector<std::unique_ptr<Worker>> workers_;
   std::atomic<uint64_t> updates_{0};
-  uint64_t frames_ = 0, served_ = 0, dropped_ = 0, clients_ = 0;
 };
 
 Gateway* g_gateway = nullptr;
