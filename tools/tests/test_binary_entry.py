@@ -247,16 +247,10 @@ def test_echo_mode_answers_with_no_events(tmp_path):
         ["--binary-threads", "0"],
         ["--binary-threads", "65"],
         ["--binary-port", "70000"],
-        [
-            "--binary-port",
-            "1",
-            "--replicas",
-            "127.0.0.1:1,127.0.0.1:2,127.0.0.1:3",
-            "--replica-id",
-            "0",
-        ],
+        ["--binary-port", "1", "--binary-commit-timeout-ms", "0"],
+        ["--binary-port", "1", "--binary-commit-timeout-ms", "60001"],
     ],
-    ids=["zero-threads", "too-many-threads", "bad-port", "replicated"],
+    ids=["zero-threads", "too-many-threads", "bad-port", "zero-timeout", "long-timeout"],
 )
 def test_refused_flags(tmp_path, extra):
     (tmp_path / "s0").mkdir()

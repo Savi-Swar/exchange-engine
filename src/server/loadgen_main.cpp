@@ -197,6 +197,7 @@ struct Stats {
   LatencyHistogram response;
   uint64_t sent = 0;
   uint64_t errors = 0;
+  uint64_t status_frames = 0;  // binary: NotLeader/Timeout answers, counted in errors too
   uint64_t events = 0;
   uint64_t trades = 0;
   uint64_t rejects = 0;
@@ -207,6 +208,7 @@ struct Stats {
     response.merge(o.response);
     sent += o.sent;
     errors += o.errors;
+    status_frames += o.status_frames;
     events += o.events;
     trades += o.trades;
     rejects += o.rejects;
@@ -424,6 +426,13 @@ void run_binary(const std::vector<const Message*>& msgs, const std::string& targ
           break;
         }
         off += used;
+        if (v.status) {  // NotLeader or Timeout (replicated shards): an error, no RTT
+          ++st.errors;
+          ++st.status_frames;
+          g_errors.fetch_add(1, std::memory_order_relaxed);
+          ++i;
+          continue;
+        }
         uint64_t trades = 0, rejects = 0, accepted = 0;
         for (size_t k = 0; k < v.events; ++k) {
           const auto type = static_cast<EventType>(v.first[k * binentry::kBody]);
@@ -511,6 +520,13 @@ void read_binary_conn(BinConn& c, std::vector<char>& buf, size_t warmup) {
       break;
     }
     off += used;
+    if (v.status) {  // NotLeader or Timeout (replicated shards): an error, no RTT
+      ++c.st.errors;
+      ++c.st.status_frames;
+      g_errors.fetch_add(1, std::memory_order_relaxed);
+      ++c.answered;
+      continue;
+    }
     uint64_t trades = 0, rejects = 0, accepted = 0;
     for (size_t k = 0; k < v.events; ++k) {
       const auto type = static_cast<EventType>(v.first[k * binentry::kBody]);
@@ -704,6 +720,7 @@ int main(int argc, char** argv) {
   json += "  \"achieved_rate\": " + std::to_string(achieved) + ",\n";
   json += "  \"seconds\": " + std::to_string(seconds) + ",\n";
   json += "  \"errors\": " + std::to_string(total.errors) + ",\n";
+  json += "  \"status_frames\": " + std::to_string(total.status_frames) + ",\n";
   json += "  \"events\": " + std::to_string(total.events) + ",\n";
   json += "  \"trades\": " + std::to_string(total.trades) + ",\n";
   json += "  \"rejects\": " + std::to_string(total.rejects) + ",\n";

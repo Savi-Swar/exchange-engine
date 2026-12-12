@@ -25,6 +25,7 @@ import datetime as dt
 import json
 import os
 import platform
+import random
 import signal
 import statistics
 import struct
@@ -65,6 +66,8 @@ class Group:
         fsync: bool | str,  # True: --raft-fsync; "async": --raft-fsync-async
         snapshot_every: int | None = None,
         users: list[str] | None = None,
+        binary: bool = False,
+        binary_commit_timeout_ms: int | None = None,
     ):
         self.server, self.n, self.symbols, self.root = server, n, symbols, root
         # chaos-soak runs each replica as its own OS user so a firewall rule can
@@ -73,6 +76,9 @@ class Group:
         self.tick_ms, self.fsync, self.snapshot_every = tick_ms, fsync, snapshot_every
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
+        # Binary order entry on every replica (--client binary): replica i's port.
+        self.bports = [free_port() for _ in range(n)] if binary else []
+        self.binary_commit_timeout_ms = binary_commit_timeout_ms
         self.procs: list[subprocess.Popen | None] = [None] * n
         self.stubs = [rpc.ExchangeStub(channel(a)) for a in self.addrs]
 
@@ -105,6 +111,10 @@ class Group:
         cmd.append("--keep-history")
         if self.snapshot_every is not None:
             cmd += ["--snapshot-every", str(self.snapshot_every)]
+        if self.bports:
+            cmd += ["--binary-port", str(self.bports[i])]
+            if self.binary_commit_timeout_ms is not None:
+                cmd += ["--binary-commit-timeout-ms", str(self.binary_commit_timeout_ms)]
         user = self.users[i] if self.users else None
         with open(d / "stderr.log", "ab") as err:
             self.procs[i] = subprocess.Popen(cmd, stderr=err, user=user)
@@ -135,6 +145,16 @@ class Group:
             p.send_signal(signal.SIGKILL)
             p.wait()
             self.procs[i] = None
+
+    def pause(self, i: int) -> None:
+        p = self.procs[i]
+        if p is not None:
+            p.send_signal(signal.SIGSTOP)
+
+    def resume(self, i: int) -> None:
+        p = self.procs[i]
+        if p is not None:
+            p.send_signal(signal.SIGCONT)
 
     def stop_all(self) -> None:
         for p in self.procs:
@@ -260,6 +280,7 @@ def order_for(k: int, symbols: int) -> tuple[int, int, int]:
 # raft::Config's election timeout in ticks (src/raft/raft.h), recorded with each
 # run; a test checks the two agree.
 ELECTION_TIMEOUT_TICKS = (10, 17)
+ISOLATE_MS = (100.0, 300.0)  # --faults mixed: followers paused this long before the kill
 RETRY_WINDOW_S = 6.0
 CLIENT_TIMEOUT_S = 5.0
 
@@ -676,24 +697,62 @@ def run(
     fsync: bool,
     wait_rejoin: bool = True,
     snapshot_every: int | None = None,
+    client_kind: str = "grpc",
+    binary_rate: float = 2000.0,
+    binary_window: int = 64,
+    binary_commit_timeout_ms: int | None = None,
+    seed: int | None = None,
+    faults: str = "kill",
 ) -> dict:
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
         raise SystemExit(f"missing {server}; build with -DEXCHANGE_BUILD_GRPC=ON")
     check_retry_contract(CLIENT_TIMEOUT_S)
+    if client_kind == "binary":
+        from exchange_sdk.chaos_binary import RESEND_LIMIT_S, BinarySubmitter
+
+        check_retry_contract(RESEND_LIMIT_S)
+    # --seed: each gap before a kill and each restart delay is drawn from 0.5x..1.5x
+    # of its flag, so kills land at different points of the commit pipeline.
+    rng = random.Random(seed) if seed is not None else None
+    # --faults mixed: each failure is, with equal odds (seeded), a plain SIGKILL of the
+    # leader or isolate-then-kill: SIGSTOP every follower, let the leader take orders
+    # it cannot commit for ISOLATE_MS (drawn), SIGKILL it, SIGCONT the followers. A
+    # leader that acknowledged before commit loses those acks; a plain kill on
+    # loopback almost never lands between an early ack and replication.
+    if faults not in ("kill", "mixed"):
+        raise SystemExit(f"unknown --faults {faults}")
+    if faults == "mixed" and rng is None:
+        rng = random.Random(0)
     t_start = time.monotonic()
-    g = Group(server, replicas, symbols, root, tick_ms, fsync, snapshot_every)
+    g = Group(
+        server,
+        replicas,
+        symbols,
+        root,
+        tick_ms,
+        fsync,
+        snapshot_every,
+        binary=client_kind == "binary",
+        binary_commit_timeout_ms=binary_commit_timeout_ms,
+    )
     g.start_all()
     first = g.leader()
     if first is None:
         g.stop_all()
         raise SystemExit("no leader elected")
     client = ExchangeClient(["|".join(g.addrs)], account=1, timeout=CLIENT_TIMEOUT_S)
-    sub = Submitter(client, symbols)
+    if client_kind == "binary":
+        sub = BinarySubmitter(
+            g.bports, symbols, order_for, CANCEL_LAG, rate=binary_rate, window=binary_window
+        )
+        sub.target = first
+    else:
+        sub = Submitter(client, symbols)
     load_before = load_avg()
     machine_before = machine_state()
     sub.start()
-    time.sleep(gap)
+    time.sleep(gap * rng.uniform(0.5, 1.5) if rng else gap)
     failovers = []
     for k in range(kills):
         leader = g.leader()
@@ -704,8 +763,17 @@ def run(
         n_before = len(sub.ends)
         live = [i for i in range(replicas) if i != leader]
         counters_before = {i: election_counters(g.info(i, timeout=0.2)) for i in live}
+        isolate_ms = None
+        if faults == "mixed" and rng.random() < 0.5:
+            isolate_ms = round(rng.uniform(*ISOLATE_MS), 1)
+            for i in live:
+                g.pause(i)
+            time.sleep(isolate_ms / 1000)
         t_kill = time.monotonic()
         g.kill(leader)
+        if isolate_ms is not None:
+            for i in live:
+                g.resume(i)
         # Wait for the first success of a call that started after the kill (the client
         # has recovered), and for a live replica to report itself leader of a newer
         # term (the election, as Info shows it: an upper bound by one Info round trip).
@@ -732,6 +800,8 @@ def run(
         failovers.append(
             {
                 "kill": k,
+                "fault": "kill" if isolate_ms is None else "isolate-kill",
+                "isolate_ms": isolate_ms,
                 "killed": leader,
                 "new_leader": new_leader,
                 "t_kill_s": round(t_kill - t_start, 3),
@@ -743,14 +813,18 @@ def run(
                 "rss_mb": g.rss_mb(),
             }
         )
-        time.sleep(restart_after)
+        restart_s = restart_after * rng.uniform(0.5, 1.5) if rng else restart_after
+        failovers[-1]["restart_after_s"] = round(restart_s, 3)
+        time.sleep(restart_s)
         t_restart = time.monotonic()
         g.start(leader)
         ready, reach = reachable_ms(g, client, leader, t_restart)
         failovers[-1]["restart_ready_ms"] = ready
         failovers[-1]["client_reachable_ms"] = reach
         failovers[-1]["rejoin_ms"] = rejoin_ms(g, leader, new_leader) if wait_rejoin else None
-        time.sleep(gap)
+        gap_s = gap * rng.uniform(0.5, 1.5) if rng else gap
+        failovers[-1]["gap_after_s"] = round(gap_s, 3)
+        time.sleep(gap_s)
     time.sleep(1.0)
     sub.stop.set()
     sub.join(timeout=10)
@@ -799,6 +873,27 @@ def run(
         "wall_s": round(time.monotonic() - t_start, 1),
         "replicas": replicas,
         "kills": kills,
+        "client": client_kind,
+        "seed": seed,
+        "faults": faults,
+        "isolate_ms_range": list(ISOLATE_MS) if faults == "mixed" else None,
+        "binary_client": (
+            {
+                "definition": (
+                    "acks are New answers with events (Accepted, or Rejected DuplicateOrder for "
+                    "a resent id); Timeout, NotLeader and requests in flight on a dropped "
+                    "connection are counted apart and resent with the same id; ids unanswered "
+                    "5 s after their first send are abandoned (outcome unknown)"
+                ),
+                "rate": binary_rate,
+                "window": binary_window,
+                "commit_timeout_ms": binary_commit_timeout_ms or 2000,
+                **sub.counts,
+                "abandoned_ids_first": sub.abandoned_ids[:20],
+            }
+            if client_kind == "binary"
+            else None
+        ),
         "kill_detail_definition": (
             "per kill: failover and election ms, and per survivor what it did from just "
             "before the kill to just after the election (chaos.election_trace)"
@@ -806,7 +901,16 @@ def run(
         "kill_detail": [
             {
                 k: f.get(k)
-                for k in ("kill", "killed", "new_leader", "failover_ms", "election_ms", "survivors")
+                for k in (
+                    "kill",
+                    "fault",
+                    "isolate_ms",
+                    "killed",
+                    "new_leader",
+                    "failover_ms",
+                    "election_ms",
+                    "survivors",
+                )
             }
             for f in failovers
             if "t_kill_s" in f
@@ -907,6 +1011,32 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="replica flag: snapshot and compact every N applied entries (server default if unset)",
     )
+    ap.add_argument(
+        "--client",
+        choices=("grpc", "binary"),
+        default="grpc",
+        help="grpc: SDK Submit, one call at a time; binary: pipelined EBO1 on --binary-port",
+    )
+    ap.add_argument("--binary-rate", type=float, default=2000.0, help="binary: new calls/s")
+    ap.add_argument("--binary-window", type=int, default=64, help="binary: requests in flight")
+    ap.add_argument(
+        "--binary-commit-timeout-ms",
+        type=int,
+        default=None,
+        help="binary: the replicas' --binary-commit-timeout-ms (server default 2000)",
+    )
+    ap.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="draw each gap and restart delay from 0.5x..1.5x of its flag with this seed",
+    )
+    ap.add_argument(
+        "--faults",
+        choices=("kill", "mixed"),
+        default="kill",
+        help="mixed: half the failures (seeded) pause every follower 100..300 ms first",
+    )
     ap.add_argument("--logs", default=None)
     ap.add_argument("--out", default=None)
     ap.add_argument(
@@ -930,6 +1060,12 @@ def main(argv: list[str] | None = None) -> int:
         "async" if a.fsync_async else a.fsync,
         not a.no_wait_rejoin,
         a.snapshot_every,
+        a.client,
+        a.binary_rate,
+        a.binary_window,
+        a.binary_commit_timeout_ms,
+        a.seed,
+        a.faults,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:

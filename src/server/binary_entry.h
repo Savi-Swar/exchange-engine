@@ -4,7 +4,8 @@
 // A length-prefixed frame over plain TCP, little-endian, fixed layouts:
 //
 //   header (16 bytes)   u32 length   bytes after this field (12 + body)
-//                       u16 type     1 = order request, 2 = order response
+//                       u16 type     1 = order request, 2 = order response,
+//                                    3 = status (no events; replicated shards only)
 //                       u16 flags    0
 //                       u64 client_tag   echoed back unchanged
 //   request body (48)   the engine's Message layout: u8 kind, u8 side, u8 tif,
@@ -13,9 +14,14 @@
 //   response body       n x 48-byte events, the engine's Event layout: u8 type,
 //                       u8 aux, u16 reserved, u32 symbol, u64 seq, u64 id1,
 //                       u64 id2, i64 price, i64 qty; n = (length - 12) / 48
+//   status body (8)     u32 code, i32 leader (replica index from --replicas, or -1)
+//                       code 1 NotLeader: not applied here; send it to `leader`.
+//                       code 2 Timeout: not committed before the server's deadline;
+//                       the outcome is unknown (it may still commit), so a client
+//                       resends the same order id, which the engine deduplicates.
 //
-// One response per request, in request order on that connection. A client may
-// pipeline. A frame that is not a valid request (wrong length or type, nonzero
+// One response or status per request, in request order on that connection. A
+// client may pipeline. A frame that is not a valid request (wrong length or type, nonzero
 // flags, a kind/side/tif out of range) ends the connection.
 #pragma once
 
@@ -33,6 +39,10 @@ static_assert(std::endian::native == std::endian::little,
 
 inline constexpr uint16_t kTypeRequest = 1;
 inline constexpr uint16_t kTypeResponse = 2;
+inline constexpr uint16_t kTypeStatus = 3;
+inline constexpr uint32_t kStatusNotLeader = 1;
+inline constexpr uint32_t kStatusTimeout = 2;
+inline constexpr size_t kStatusBody = 8;
 inline constexpr size_t kHeader = 16;  // u32 length, u16 type, u16 flags, u64 client_tag
 inline constexpr size_t kBody = 48;    // one Message or one Event
 inline constexpr size_t kRequestFrame = kHeader + kBody;
@@ -123,22 +133,49 @@ inline void append_response(std::string& out, uint64_t client_tag, const Event* 
   for (size_t i = 0; i < n; ++i) store_event(f + kHeader + i * kBody, ev[i]);
 }
 
-// One response frame from the front of [p, p + n): its tag, event count and the
-// first event's bytes. Responses come from the server, so a bad frame is Bad.
+inline void append_status(std::string& out, uint64_t client_tag, uint32_t code, int32_t leader) {
+  unsigned char f[kHeader + kStatusBody];
+  store<uint32_t>(f, static_cast<uint32_t>(sizeof f - 4));
+  store<uint16_t>(f + 4, kTypeStatus);
+  store<uint16_t>(f + 6, 0);
+  store<uint64_t>(f + 8, client_tag);
+  store<uint32_t>(f + kHeader, code);
+  store<int32_t>(f + kHeader + 4, leader);
+  out.append(reinterpret_cast<const char*>(f), sizeof f);
+}
+
+// One response or status frame from the front of [p, p + n): its tag, and either
+// the event count and first event's bytes (status 0) or the status code and
+// leader hint (no events). Frames come from the server, so a bad one is Bad.
 struct ResponseView {
   uint64_t client_tag;
   size_t events;
   const unsigned char* first;
+  uint32_t status = 0;
+  int32_t leader = -1;
 };
 inline Parse parse_response(const unsigned char* p, size_t n, ResponseView& out, size_t& used) {
-  if (n < 4) return Parse::NeedMore;
+  if (n < 6) return Parse::NeedMore;  // length and type first
   const uint32_t len = load<uint32_t>(p);
-  if (len < kHeader - 4 || (len - (kHeader - 4)) % kBody != 0) return Parse::Bad;
+  const uint16_t type = load<uint16_t>(p + 4);
+  if (type == kTypeStatus) {
+    if (len != kHeader - 4 + kStatusBody) return Parse::Bad;
+  } else if (type != kTypeResponse || len < kHeader - 4 || (len - (kHeader - 4)) % kBody != 0) {
+    return Parse::Bad;
+  }
   if (n < 4 + static_cast<size_t>(len)) return Parse::NeedMore;
-  if (load<uint16_t>(p + 4) != kTypeResponse) return Parse::Bad;
   out.client_tag = load<uint64_t>(p + 8);
-  out.events = (len - (kHeader - 4)) / kBody;
   out.first = p + kHeader;
+  if (type == kTypeStatus) {
+    out.events = 0;
+    out.status = load<uint32_t>(p + kHeader);
+    out.leader = load<int32_t>(p + kHeader + 4);
+    if (out.status != kStatusNotLeader && out.status != kStatusTimeout) return Parse::Bad;
+  } else {
+    out.events = (len - (kHeader - 4)) / kBody;
+    out.status = 0;
+    out.leader = -1;
+  }
   used = 4 + static_cast<size_t>(len);
   return Parse::Ok;
 }

@@ -202,6 +202,37 @@ class RaftHost {
     cv_.notify_one();
   }
 
+  // submit() for n messages under one lock and one wake (binary order entry hands
+  // over a connection's whole read at once). make_done(i) gives message i's
+  // completion; on a follower every completion runs here with NotLeader.
+  template <class MakeDone>
+  void submit_batch(const Message* ms, size_t n, std::chrono::milliseconds timeout,
+                    MakeDone&& make_done) {
+    std::vector<std::shared_ptr<Pending>> ps;
+    ps.reserve(n);
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    for (size_t i = 0; i < n; ++i) {
+      auto p = std::make_shared<Pending>();
+      p->payload.assign(reinterpret_cast<const char*>(&ms[i]), sizeof ms[i]);
+      p->deadline = deadline;
+      p->done = make_done(i);
+      ps.push_back(std::move(p));
+    }
+    std::string hint;
+    bool queued = false;
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      if (running_ && snapshot_role_ == raft::Role::Leader) {
+        for (auto& p : ps) proposals_.push_back(std::move(p));
+        queued = true;
+      } else {
+        hint = leader_address_locked();
+      }
+    }
+    if (queued) return cv_.notify_one();
+    for (auto& p : ps) p->done(Result::NotLeader, {}, hint);
+  }
+
   // Metrics (cheap snapshots refreshed by the loop).
   raft::Role role() const { return snapshot_role_; }
   raft::Term term() const { return snapshot_term_; }
