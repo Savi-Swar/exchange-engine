@@ -1,0 +1,303 @@
+"""Binary order entry (exchange_server --binary-port, EBO1) against a real shard.
+
+The same events as gRPC SubmitStream for the same script; the response bytes are
+the shard's own event log; pipelining and frames split across reads; a malformed
+frame closes only its connection; a client that never reads cannot block another;
+loadgen --mode binary. Skipped unless the gRPC build exists.
+"""
+
+from __future__ import annotations
+
+import os
+import socket
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+import grpc
+import pytest
+from exchange_sdk.ports import free_port
+
+from exchange_tools import binentry as be
+from exchange_tools.pb import exchange_pb2 as pb
+from exchange_tools.pb import exchange_pb2_grpc as rpc
+
+REPO = Path(__file__).resolve().parents[2]
+BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
+SERVER = BUILD / "src" / "server" / "exchange_server"
+LOADGEN = BUILD / "src" / "server" / "loadgen"
+
+pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
+
+
+class Venue:
+    def __init__(self, root: Path, extra: list[str] | None = None):
+        self.logs = root / "s0"
+        self.logs.mkdir(parents=True)
+        self.port, self.bport = free_port(), free_port()
+        self.err = root / "stderr.log"
+        self.p = subprocess.Popen(
+            [
+                str(SERVER),
+                "--port",
+                str(self.port),
+                "--shard",
+                "0",
+                "--shards",
+                "1",
+                "--symbols",
+                "2",
+                "--log-dir",
+                str(self.logs),
+                "--binary-port",
+                str(self.bport),
+                *(extra or []),
+            ],
+            stderr=self.err.open("wb"),
+        )
+        self.chan = grpc.insecure_channel(f"127.0.0.1:{self.port}")
+        try:
+            grpc.channel_ready_future(self.chan).result(timeout=10)
+        except grpc.FutureTimeoutError:
+            self.close()
+            raise AssertionError(f"server did not start: {self.err.read_text()[-2000:]}") from None
+        self.stub = rpc.ExchangeStub(self.chan)
+
+    def client(self) -> be.Client:
+        return be.Client("127.0.0.1", self.bport)
+
+    def close(self) -> str:
+        self.chan.close()
+        self.p.terminate()
+        assert self.p.wait(timeout=10) in (0, -15), self.err.read_text()[-2000:]
+        return self.err.read_text()
+
+
+@pytest.fixture
+def venue(tmp_path):
+    v = Venue(tmp_path)
+    yield v
+    v.close()
+
+
+# (kind, symbol, order_id, side, orig, account, price, qty)
+def script() -> list[tuple]:
+    """Rests on both sides of two symbols, crosses (trades), replaces, cancels (one
+    of an unknown id, which is rejected), and asks one Status."""
+    out = []
+    for k in range(60):
+        sym, oid = k % 2, k + 1
+        side = be.BUY if k % 3 else be.SELL
+        out.append((be.NEW, sym, oid, side, 0, 1 + k % 4, 10_000 + (k % 7) - 3, 1 + k % 5))
+        if k % 10 == 9:
+            out.append((be.CANCEL, sym, oid - 2, be.BUY, 0, 1 + k % 4, 0, 0))
+        if k % 15 == 14:
+            out.append((be.REPLACE, sym, 10_000 + k, be.BUY, oid - 1, 1 + k % 4, 9_990, 3))
+    # Far from the market, so it rests: a Replace that succeeds.
+    out.append((be.NEW, 0, 50_000, be.BUY, 0, 9, 1, 2))
+    out.append((be.REPLACE, 0, 50_001, be.BUY, 50_000, 9, 2, 3))
+    out.append((be.CANCEL, 0, 999_999, be.BUY, 0, 1, 0, 0))
+    out.append((be.STATUS, 1, 2, be.BUY, 0, 0, 0, 0))
+    return out
+
+
+def frames(rows: list[tuple]) -> bytes:
+    return b"".join(
+        be.request(k, s, o, side=sd, orig_order_id=og, account=a, price=p, qty=q, tag=1_000 + i)
+        for i, (k, s, o, sd, og, a, p, q) in enumerate(rows)
+    )
+
+
+def proto(rows: list[tuple]) -> list[pb.OrderRequest]:
+    return [
+        pb.OrderRequest(
+            kind=k,
+            symbol=s,
+            order_id=o,
+            side=sd,
+            orig_order_id=og,
+            account=a,
+            price=p,
+            qty=q,
+            client_tag=1_000 + i,
+        )
+        for i, (k, s, o, sd, og, a, p, q) in enumerate(rows)
+    ]
+
+
+def test_binary_gives_the_same_events_as_submit_stream(tmp_path):
+    rows = script()
+    a, b = Venue(tmp_path / "bin"), Venue(tmp_path / "grpc")
+    try:
+        c = a.client()
+        c.send(frames(rows))
+        got_bin = [(t, evs) for t, evs, _ in c.read(len(rows))]
+        c.close()
+        got_grpc = [
+            (
+                r.client_tag,
+                [
+                    be.Event(e.type, e.aux, e.symbol, e.seq, e.id1, e.id2, e.price, e.qty)
+                    for e in r.events
+                ],
+            )
+            for r in b.stub.SubmitStream(iter(proto(rows)), timeout=20)
+        ]
+    finally:
+        a.close()
+        b.close()
+    assert [t for t, _ in got_bin] == [1_000 + i for i in range(len(rows))]
+    assert got_bin == got_grpc
+    kinds = {e.type for _, evs in got_bin for e in evs}
+    assert {0, 1, 2, 3, 4, 5} <= kinds  # accepted, rejected, trade, cancelled, replaced, status
+
+
+def test_response_bytes_are_the_shard_event_log(tmp_path):
+    """Each response body is the engine's 48-byte Events as logged: concatenated in
+    order they equal events.bin."""
+    rows = script()
+    v = Venue(tmp_path)
+    c = v.client()
+    c.send(frames(rows))
+    raw = b"".join(r for _, _, r in c.read(len(rows)))
+    c.close()
+    v.close()
+    assert raw == (v.logs / "events.bin").read_bytes()
+    assert len(raw) > 48 * len(rows)
+
+
+def test_requests_split_one_byte_per_send(venue):
+    data = frames(script()[:8])
+    s = socket.create_connection(("127.0.0.1", venue.bport), timeout=10)
+    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    for i in range(len(data)):
+        s.sendall(data[i : i + 1])
+    c = be.Client.__new__(be.Client)
+    c.sock, c.buf = s, bytearray()
+    assert [t for t, _, _ in c.read(8)] == list(range(1_000, 1_008))
+    s.close()
+
+
+def test_a_malformed_frame_closes_only_its_connection(venue):
+    good = frames(script()[:3])
+    bad = bytearray(be.request(be.NEW, 0, 77, account=1, price=1, qty=1))
+    bad[16] = 9  # kind out of range
+    c = venue.client()
+    c.send(good + bytes(bad) + good)
+    assert [t for t, _, _ in c.read(3)] == [1_000, 1_001, 1_002]  # answered before the close
+    with pytest.raises(ConnectionError):
+        c.read(1)
+    c.close()
+    other = venue.client()
+    other.send(be.request(be.NEW, 1, 500, side=be.SELL, account=2, price=20_000, qty=1, tag=5))
+    assert other.read(1)[0][0] == 5
+    other.close()
+    assert "1 malformed" in venue.close()
+    venue.close = lambda: ""  # already stopped
+
+
+def test_a_client_that_never_reads_does_not_block_another(venue):
+    """200,000 pipelined requests (12.8 MB, about 10 MB of replies) and no reads:
+    the server stops reading that connection past 1 MiB unsent and keeps serving."""
+    flood = socket.create_connection(("127.0.0.1", venue.bport), timeout=30)
+    chunk = b"".join(
+        be.request(be.NEW, 0, 100_000 + i, side=be.BUY, account=3, price=5_000, qty=1, tag=i)
+        for i in range(10_000)
+    )
+
+    def pump():
+        try:
+            for _ in range(20):
+                flood.sendall(chunk)
+        except OSError:
+            pass
+
+    t = threading.Thread(target=pump, daemon=True)
+    t.start()
+    time.sleep(1.0)
+    c = venue.client()
+    t0 = time.monotonic()
+    c.send(be.request(be.NEW, 1, 7, side=be.SELL, account=4, price=20_000, qty=1, tag=42))
+    assert c.read(1)[0][0] == 42
+    assert time.monotonic() - t0 < 2.0
+    c.close()
+    flood.close()
+    t.join(timeout=10)
+    log = venue.close()
+    venue.close = lambda: ""
+    paused = int(log.split(" paused passes")[0].rsplit(" ", 1)[1])
+    assert paused > 0, log[-500:]
+
+
+def test_echo_mode_answers_with_no_events(tmp_path):
+    v = Venue(tmp_path, ["--echo"])
+    c = v.client()
+    c.send(frames(script()[:5]))
+    got = c.read(5)
+    c.close()
+    v.close()
+    assert [(t, evs) for t, evs, _ in got] == [(1_000 + i, []) for i in range(5)]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--binary-threads", "0"],
+        ["--binary-threads", "65"],
+        ["--binary-port", "70000"],
+        [
+            "--binary-port",
+            "1",
+            "--replicas",
+            "127.0.0.1:1,127.0.0.1:2,127.0.0.1:3",
+            "--replica-id",
+            "0",
+        ],
+    ],
+    ids=["zero-threads", "too-many-threads", "bad-port", "replicated"],
+)
+def test_refused_flags(tmp_path, extra):
+    (tmp_path / "s0").mkdir()
+    r = subprocess.run(
+        [str(SERVER), "--port", str(free_port()), "--log-dir", str(tmp_path / "s0"), *extra],
+        capture_output=True,
+        timeout=10,
+    )
+    assert r.returncode == 2, r.stderr.decode()[-1000:]
+
+
+@pytest.mark.parametrize("threads", [1, 3])
+def test_loadgen_binary_mode(tmp_path, threads):
+    """loadgen --mode binary over the fixture flow: every message answered, in order,
+    and the shard's log replays (the e2e check) with the same accepted count."""
+    flow = REPO / "fixtures" / "flow_20k.bin"
+    v = Venue(tmp_path, ["--binary-threads", str(threads)])
+    out = tmp_path / "lg.json"
+    r = subprocess.run(
+        [
+            str(LOADGEN),
+            "--targets",
+            f"127.0.0.1:{v.bport}",
+            "--input",
+            str(flow),
+            "--count",
+            "4000",
+            "--mode",
+            "binary",
+            "--rate",
+            "20000",
+            "--json",
+            str(out),
+        ],
+        capture_output=True,
+        timeout=60,
+    )
+    log = v.close()
+    assert r.returncode == 0, r.stderr.decode()[-2000:]
+    import json
+
+    lg = json.loads(out.read_text())
+    assert lg["mode"] == "binary" and lg["errors"] == 0 and lg["messages"] == 4000
+    assert lg["rtt"]["count"] == 4000
+    assert "4000 requests" in log

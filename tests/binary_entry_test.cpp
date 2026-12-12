@@ -1,0 +1,130 @@
+// EBO1 codec (src/server/binary_entry.h): layouts, round trips, and the frames
+// a server must refuse. No sockets.
+#include "server/binary_entry.h"
+
+#include <gtest/gtest.h>
+
+#include <string>
+
+using namespace exchange;
+namespace be = exchange::binentry;
+
+namespace {
+
+Message sample() {
+  Message m{};
+  m.kind = MsgKind::Replace;
+  m.side = Side::Sell;
+  m.tif = TimeInForce::IOC;
+  m.symbol = 7;
+  m.order_id = 0x0102030405060708ULL;
+  m.orig_order_id = 99;
+  m.account = 4242;
+  m.price = -12345;
+  m.qty = 1000000;
+  return m;
+}
+
+const unsigned char* bytes(const std::string& s) {
+  return reinterpret_cast<const unsigned char*>(s.data());
+}
+
+}  // namespace
+
+TEST(BinaryEntry, RequestRoundTripsAndHasTheDocumentedLayout) {
+  std::string f;
+  be::append_request(f, sample(), 0xAABBCCDDEEFF0011ULL);
+  ASSERT_EQ(f.size(), 64u);
+  EXPECT_EQ(be::load<uint32_t>(bytes(f)), 60u);  // bytes after the length field
+  EXPECT_EQ(be::load<uint16_t>(bytes(f) + 4), be::kTypeRequest);
+  EXPECT_EQ(be::load<uint64_t>(bytes(f) + 8), 0xAABBCCDDEEFF0011ULL);
+  EXPECT_EQ(static_cast<uint8_t>(f[16]), 2);                                // kind = Replace
+  EXPECT_EQ(be::load<uint64_t>(bytes(f) + 16 + 8), 0x0102030405060708ULL);  // order_id
+  EXPECT_EQ(be::load<int64_t>(bytes(f) + 16 + 32), -12345);                 // price
+
+  be::Request r{};
+  size_t used = 0;
+  ASSERT_EQ(be::parse_request(bytes(f), f.size(), r, used), be::Parse::Ok);
+  EXPECT_EQ(used, 64u);
+  EXPECT_EQ(r.client_tag, 0xAABBCCDDEEFF0011ULL);
+  const Message m = sample();
+  EXPECT_EQ(r.msg.kind, m.kind);
+  EXPECT_EQ(r.msg.side, m.side);
+  EXPECT_EQ(r.msg.tif, m.tif);
+  EXPECT_EQ(r.msg.symbol, m.symbol);
+  EXPECT_EQ(r.msg.order_id, m.order_id);
+  EXPECT_EQ(r.msg.orig_order_id, m.orig_order_id);
+  EXPECT_EQ(r.msg.account, m.account);
+  EXPECT_EQ(r.msg.price, m.price);
+  EXPECT_EQ(r.msg.qty, m.qty);
+}
+
+TEST(BinaryEntry, EveryPrefixOfARequestNeedsMore) {
+  std::string f;
+  be::append_request(f, sample(), 1);
+  be::Request r{};
+  size_t used = 0;
+  for (size_t n = 0; n < f.size(); ++n)
+    EXPECT_EQ(be::parse_request(bytes(f), n, r, used), be::Parse::NeedMore) << n;
+}
+
+TEST(BinaryEntry, MalformedRequestsAreRefused) {
+  std::string good;
+  be::append_request(good, sample(), 1);
+  be::Request r{};
+  size_t used = 0;
+  auto refused = [&](size_t at, unsigned char v) {
+    std::string f = good;
+    f[at] = static_cast<char>(v);
+    return be::parse_request(bytes(f), f.size(), r, used) == be::Parse::Bad;
+  };
+  EXPECT_TRUE(refused(0, 61));  // length
+  EXPECT_TRUE(refused(4, 2));   // type: a response
+  EXPECT_TRUE(refused(6, 1));   // flags
+  EXPECT_TRUE(refused(16, 4));  // kind past Status
+  EXPECT_TRUE(refused(17, 2));  // side
+  EXPECT_TRUE(refused(18, 2));  // tif
+  EXPECT_TRUE(refused(19, 1));  // message flags
+  // A bad length is refused before the rest of the frame arrives.
+  const unsigned char big[4] = {0xff, 0, 0, 0};
+  EXPECT_EQ(be::parse_request(big, 4, r, used), be::Parse::Bad);
+}
+
+TEST(BinaryEntry, ResponsesCarryEveryEventInOrder) {
+  Event ev[3]{};
+  for (int i = 0; i < 3; ++i) {
+    ev[i].type = static_cast<EventType>(i);
+    ev[i].aux = static_cast<uint8_t>(10 + i);
+    ev[i].symbol = 5;
+    ev[i].seq = 100u + static_cast<SeqNo>(i);
+    ev[i].id1 = 7;
+    ev[i].id2 = 8;
+    ev[i].price = -3;
+    ev[i].qty = 1LL << 40;
+  }
+  std::string f;
+  be::append_response(f, 77, ev, 3);
+  be::append_response(f, 78, nullptr, 0);
+  ASSERT_EQ(f.size(), 16u + 3 * 48 + 16u);
+  be::ResponseView v{};
+  size_t used = 0;
+  ASSERT_EQ(be::parse_response(bytes(f), f.size(), v, used), be::Parse::Ok);
+  EXPECT_EQ(v.client_tag, 77u);
+  ASSERT_EQ(v.events, 3u);
+  for (size_t i = 0; i < 3; ++i) {
+    const Event e = be::load_event(v.first + i * be::kBody);
+    EXPECT_EQ(e.type, ev[i].type);
+    EXPECT_EQ(e.aux, ev[i].aux);
+    EXPECT_EQ(e.symbol, ev[i].symbol);
+    EXPECT_EQ(e.seq, ev[i].seq);
+    EXPECT_EQ(e.id1, ev[i].id1);
+    EXPECT_EQ(e.id2, ev[i].id2);
+    EXPECT_EQ(e.price, ev[i].price);
+    EXPECT_EQ(e.qty, ev[i].qty);
+  }
+  ASSERT_EQ(be::parse_response(bytes(f) + used, f.size() - used, v, used), be::Parse::Ok);
+  EXPECT_EQ(v.client_tag, 78u);
+  EXPECT_EQ(v.events, 0u);
+  for (size_t n = 0; n < 16 + 3 * 48; ++n)
+    EXPECT_EQ(be::parse_response(bytes(f), n, v, used), be::Parse::NeedMore) << n;
+}
