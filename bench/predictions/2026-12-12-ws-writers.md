@@ -112,3 +112,63 @@ gateway's clients per writer.
   says the single writer was not the whole limit on this bench, and the next
   suspect is the clients' readers sharing the runner.
 - **Then the binary order-entry path,** as planned.
+
+## Outcome (2026-12-12)
+
+Three runners at `e0f60be`, dispatched once, none replaced:
+
+- offload 48936715255, Intel Xeon 6975P-C;
+- 48936727436, AMD EPYC 7763;
+- 48936739500, Intel Xeon 6975P-C.
+
+On each runner, all 48 runs exited 0 and were complete with 0 dropped, at 99.98%
+or more of the offered rate (none sender-saturated). Every row carries
+`cpu_model`, and every gateway reported the writer count its variant asked for.
+Result: `bench/results/wswriters-gha-48936715255-20261212.json`.
+`python3 scripts/ws_writers_score.py check` on it recomputes every `scored`
+block from the raw runs, and they match.
+
+**Held: 7 of 7 on the EPYC 7763, 6 of 7 on each Xeon.**
+
+Cell A (1,000 subscribers at 100 orders/s), `c3` = 3 client reader threads.
+p99 is the range over the 4 repeats; ratios are medians, forward / reverse order.
+
+| Runner           | `w1c3` p99     | `w2c3` p99   | `w4c3` p99   | w2/w1 p99     | w4/w2 p99     | w2/w1 skew    | w4/w1 gateway CPU |
+| ---------------- | -------------- | ------------ | ------------ | ------------- | ------------- | ------------- | ----------------- |
+| Xeon 48936715255 | 4.19–4.46 ms   | 2.88–3.15 ms | 2.75–3.15 ms | 0.712 / 0.682 | 0.957 / 0.978 | 0.569 / 0.561 | 0.912 / 0.886     |
+| 7763 48936727436 | 23.07–24.12 ms | 6.03–6.29 ms | 5.51–6.29 ms | 0.261 / 0.255 | 0.957 / 0.936 | 0.426 / 0.435 | 0.958 / 0.929     |
+| Xeon 48936739500 | 4.46–4.72 ms   | 3.15–3.41 ms | 3.15–3.28 ms | 0.714 / 0.714 | 1.000 / 0.980 | 0.593 / 0.574 | 0.961 / 0.934     |
+
+1. **Two writers help: held on the 7763 (0.26×), missed on both Xeons.** The
+   ratio was 0.682–0.714 there: about 0.7×, but above it in at least one order
+   on each Xeon.
+2. **Flattens at two: held everywhere** (0.936–1.000).
+3. **Target still missed: held everywhere.** The lowest p99 in any repeat was
+   2.75 ms (Xeon) and 5.51 ms (7763).
+4. **Spread shrinks: held everywhere** (0.426–0.593).
+5. **Work does not shrink: held everywhere** (0.886–0.961).
+6. **1,000 orders/s misses: held everywhere.** Every variant missed there.
+7. **Completeness: held everywhere,** at both rates.
+
+Not predicted:
+
+- **With one client reader thread, writers barely mattered.** p99 was 3.67–4.46 ms
+  on the Xeons and 7.86–9.44 ms on the 7763 for 1, 2 and 4 writers, so the single
+  reader was the limit in those variants. On the 7763, `w1c3` (23.07–24.12 ms)
+  was far worse than `w1c1` (8.91–9.44 ms). PR 106 saw the same: three readers
+  starve the one writer of a core.
+- **At 1,000 orders/s four writers made `c1` worse** on every runner. `w4c1` p99
+  was 12.06–15.73, 48.23–54.53 and 13.63–22.02 ms, against 7.60–7.86,
+  19.92–24.12 and 8.13–8.39 ms for `w1c1`. The gateway used as many cores as it
+  had writers (about 2.0 with two, up to 2.85 with four), and the runner reached
+  3.99 busy cores of 4. The demand there is several cores (about 10 µs per
+  connection per order × 1,000 × 1,000/s on the EPYC), more than the runner has
+  once the clients take their share.
+
+Reading: the single writer was a real limit. Splitting it cut p99 to a quarter
+where the writer was saturated (the 7763, 1.0 core) and to about 0.7× where it
+wasn't (the Xeons, 0.41–0.47 cores). It was not the only limit: on 4 vCPUs shared
+with 1,000 clients the curve flattens at two writers, above the target on every
+model. The next suspect is the clients and the gateway sharing one runner, which
+needs clients on other machines to test. As planned, binary order entry comes
+next.
