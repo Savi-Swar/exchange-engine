@@ -1553,3 +1553,62 @@ is the Python reference client.
 **Limits.** No authentication or session layer (the FIX gateway has those); poll()
 rather than epoll, fine for the tens of connections the venue's front ends open; no
 per-connection rate limit beyond backpressure.
+
+### 17.1 Measuring the client's share of the tail (design, 2026-12-12)
+
+**Why.** In the binary order-entry A/B (`bench/predictions/2026-12-12-binary-entry.md`)
+the EPYC 7763 had binary RTT p99 under 1 ms in five 50,000/s runs of six and 1,114 µs
+in the sixth. In the binary runs the client's threads spent 2.0 to 2.3 cores waiting
+in the run queue. The websocket fan-out results also pointed at the client sharing
+the runner. This step measures how much of the tail is the client's own threads
+queueing for the CPUs left to them.
+
+**How the e2e cells are pinned (facts, so nobody re-derives them).**
+- `scripts/e2e_profile.py` pins `-pinned` cells with `taskset`: the server gets
+  cpu 0 and its SMT siblings (`/sys/devices/system/cpu/cpu0/topology/thread_siblings_list`),
+  and loadgen gets the rest. Each process has one physical core of the 4-vCPU runner.
+- The vCPU numbers depend on the CPU model, because sibling numbering differs:
+  - AMD EPYC 7763 and Intel Xeon Platinum 8573C: server `0-1`, client `2,3`.
+  - Intel Xeon 6975P-C: server `0,2`, client `1,3`.
+  - The 7763 and 6975P-C splits are from the binary-entry result files. The
+    8573C split is from the siblings list printed in offload run 49008071109.
+- Every e2e_profile result records the split once per runner (`cpus_split`).
+- The binary-entry 7763 runs already had the server and the client on disjoint
+  physical cores. Pinning is not what differs between their good and bad runs.
+- Unpinned cells (no `-pinned` suffix) run both processes with no affinity.
+- The only unpinned 50,000/s figure in earlier results is not comparable with
+  the pinned ones: one Xeon 8573C runner with a *spinning* client
+  (`--wait spin`), RTT p99 9.96 ms, in PR 95, cited in
+  `bench/predictions/2026-12-10-confirm-50k.md`. It differs in CPU model, client
+  wait mode and runner, so it says nothing about pinning.
+
+**The client under test (`loadgen --binary-client shared`).**
+- `per-symbol`, the default and what every earlier binary result used: one
+  connection per symbol, each with a sender thread and a reader thread. 8 symbols
+  make 16 client threads on the client's 2 vCPUs.
+- `shared`: the same connections, driven by one sender thread and one reader
+  thread that poll()s all of them.
+- **What stays identical:**
+  - Message i of a symbol's connection is intended at `start + i / per-symbol
+    rate`, as before. At each step the sender sends that message on every
+    connection, in symbol order, so the offered rate and each message's intended
+    time are unchanged.
+  - `sent_at` is taken just before the send and the receive time just after the
+    recv, the same points as `per-symbol`.
+  - Each symbol keeps its messages in file order, so each symbol's events are the
+    same. A test checks this per symbol, without the global seq.
+- **What could hide a "better" tail:** a single sender may fall behind its schedule.
+  It shows up three ways, and each is recorded on every row:
+  - response time, from the intended send;
+  - `max_behind_schedule_ns`;
+  - the achieved rate.
+  The client's run-queue wait comes from `/proc` thread schedstat, also per row.
+
+**Cells.**
+- `sleep-engine-50000-pinned`: the cell that missed.
+- `sleep-engine-50000`: the same cell unpinned.
+- `sleep-echo-50000-pinned`: added for this step, the client-alone baseline. Echo
+  answers with no engine work and no lock, so its tail is the transport plus the
+  client.
+- Both arms use binary mode against the same server binary. Base is
+  `per-symbol`, change is `shared`. 6 pairs per cell, half base first.

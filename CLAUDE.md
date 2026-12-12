@@ -38,6 +38,7 @@ cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON && cmake --build build
 ./build/src/server/exchange_server --port 50051 --shard 0 --shards 1 --symbols 8 --log-dir /tmp/s0 --binary-port 50061 [--binary-threads K]
 ./build/src/server/loadgen --targets 127.0.0.1:50061 --input bench/flow_600k_8sym.bin --rate 50000 --warmup 30000 --mode binary
 cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as SubmitStream, bytes == events.bin, backpressure
+#   loadgen --binary-client shared: same connections and schedule from one sender + one poll() reader (DESIGN.md 17.1)
 # gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
 #   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block

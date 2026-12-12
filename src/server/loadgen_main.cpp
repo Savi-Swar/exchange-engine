@@ -4,6 +4,7 @@
 //   loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N]
 //           [--mode unary|stream|binary] [--warmup W] [--json out.json]
 //           [--loops K] [--progress-s S] [--wait spin|sleep]
+//           [--binary-client per-symbol|shared]
 //
 // --wait: how a sender waits for its next intended send time. spin (default)
 // sleeps until 100 us before it and spins the rest; below about 150 us between
@@ -20,6 +21,12 @@
 // --targets are the shards' --binary-port addresses. Like stream mode, one
 // connection per worker with a sender and a reader thread (lg-read-<i>); each
 // request's client_tag is its index, and a response out of order counts as an error.
+// --binary-client shared keeps the same connections, schedule and timestamps but
+// drives them from two threads: one sender (lg-send-0) that sends every
+// connection's message i at the same intended time as the per-symbol threads
+// would, in symbol order, and one reader (lg-read-0) that poll()s all of them.
+// It exists to measure how much of the tail is the client's own threads queueing
+// for the runner's CPUs (DESIGN.md section 17.1).
 //
 // Routing: symbol s goes to targets[s % N]. One thread per symbol, so the
 // per-symbol order of messages (new before its cancel) is preserved; threads
@@ -35,6 +42,7 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
 #include <pthread.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -74,6 +82,7 @@ struct Args {
   uint64_t loops = 1;
   double progress_s = 0;
   std::string wait = "spin";
+  std::string binary_client = "per-symbol";
 };
 
 std::atomic<uint64_t> g_sent{0}, g_errors{0}, g_rejects{0}, g_accepted{0};
@@ -94,7 +103,7 @@ void name_thread(const char* kind, int id) {
       stderr,
       "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
       "[--mode unary|stream|binary] [--warmup W] [--json out.json] [--loops K] [--progress-s S] "
-      "[--wait spin|sleep]\n");
+      "[--wait spin|sleep] [--binary-client per-symbol|shared]\n");
   std::exit(2);
 }
 
@@ -133,12 +142,16 @@ Args parse(int argc, char** argv) {
       a.progress_s = std::atof(next().c_str());
     else if (s == "--wait")
       a.wait = next();
+    else if (s == "--binary-client")
+      a.binary_client = next();
     else
       usage();
   }
   if (a.targets.empty() || a.input.empty()) usage();
   if (a.mode != "unary" && a.mode != "stream" && a.mode != "binary") usage();
   if (a.wait != "spin" && a.wait != "sleep") usage();
+  if (a.binary_client != "per-symbol" && a.binary_client != "shared") usage();
+  if (a.binary_client == "shared" && a.mode != "binary") usage();
   if (a.loops == 0 || (a.loops > 1 && a.mode != "unary")) usage();
   return a;
 }
@@ -453,6 +466,132 @@ void run_binary(const std::vector<const Message*>& msgs, const std::string& targ
   out = st;
 }
 
+// --binary-client shared: one connection per symbol as in run_binary, one sender
+// and one reader for all of them. Message i of connection c is intended at
+// start + i / rate, the per-symbol threads' time, and is sent after the message i
+// of connections before c; sent_at and the receive time are taken at the same
+// points as run_binary (just before the send, just after the recv).
+struct BinConn {
+  const std::vector<const Message*>* msgs = nullptr;
+  int fd = -1;
+  std::vector<Clock::time_point> intended, sent_at;
+  std::string in;
+  size_t answered = 0;
+  bool done = false;
+  Stats st;
+};
+
+void read_binary_conn(BinConn& c, std::vector<char>& buf, size_t warmup) {
+  const ssize_t n = ::recv(c.fd, buf.data(), buf.size(), 0);
+  if (n <= 0) {
+    if (n < 0 && errno == EINTR) return;
+    c.done = true;
+    return;
+  }
+  const auto got = Clock::now();
+  c.in.append(buf.data(), static_cast<size_t>(n));
+  size_t off = 0;
+  for (;;) {
+    binentry::ResponseView v;
+    size_t used = 0;
+    const auto ps = binentry::parse_response(
+        reinterpret_cast<const unsigned char*>(c.in.data()) + off, c.in.size() - off, v, used);
+    if (ps == binentry::Parse::NeedMore) break;
+    if (ps == binentry::Parse::Bad || v.client_tag != c.answered) {
+      c.done = true;  // out of order or garbled: the rest counts as errors
+      break;
+    }
+    off += used;
+    uint64_t trades = 0, rejects = 0, accepted = 0;
+    for (size_t k = 0; k < v.events; ++k) {
+      const auto type = static_cast<EventType>(v.first[k * binentry::kBody]);
+      trades += type == EventType::Trade;
+      rejects += type == EventType::Rejected;
+      accepted += type == EventType::Accepted;
+    }
+    g_rejects.fetch_add(rejects, std::memory_order_relaxed);
+    g_accepted.fetch_add(accepted, std::memory_order_relaxed);
+    const size_t i = c.answered;
+    if (i >= warmup) {
+      c.st.rtt.record(static_cast<uint64_t>((got - c.sent_at[i]).count()));
+      const auto rt = got - c.intended[i];
+      c.st.response.record(rt.count() > 0 ? static_cast<uint64_t>(rt.count()) : 0);
+      c.st.events += v.events;
+      c.st.trades += trades;
+      c.st.rejects += rejects;
+    }
+    ++c.answered;
+  }
+  c.in.erase(0, off);
+  if (c.answered == c.msgs->size()) c.done = true;
+}
+
+void run_binary_shared(std::vector<BinConn>& cs, double rate, size_t warmup,
+                       Clock::time_point start) {
+  name_thread("send", 0);
+  for (auto& c : cs) {
+    c.intended.resize(c.msgs->size());
+    c.sent_at.resize(c.msgs->size());
+    c.done = c.fd < 0 || c.msgs->empty();
+  }
+  std::thread reader([&] {
+    name_thread("read", 0);
+    std::vector<char> buf(64 * 1024);
+    std::vector<pollfd> pfds;
+    std::vector<size_t> which;
+    for (;;) {
+      pfds.clear();
+      which.clear();
+      for (size_t k = 0; k < cs.size(); ++k)
+        if (!cs[k].done) {
+          pfds.push_back({cs[k].fd, POLLIN, 0});
+          which.push_back(k);
+        }
+      if (pfds.empty()) break;
+      if (::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), -1) < 0) {
+        if (errno == EINTR) continue;
+        break;
+      }
+      for (size_t j = 0; j < pfds.size(); ++j)
+        if (pfds[j].revents) read_binary_conn(cs[which[j]], buf, warmup);
+    }
+  });
+  size_t longest = 0;
+  for (auto& c : cs) longest = std::max(longest, c.msgs->size());
+  std::string frame;
+  std::vector<bool> failed(cs.size(), false);
+  for (size_t i = 0; i < longest; ++i) {
+    for (size_t k = 0; k < cs.size(); ++k) {
+      BinConn& c = cs[k];
+      if (c.fd < 0 || failed[k] || i >= c.msgs->size()) continue;
+      c.intended[i] = rate > 0 ? start + std::chrono::nanoseconds(static_cast<int64_t>(
+                                             static_cast<double>(i) * 1e9 / rate))
+                               : Clock::now();
+      if (rate > 0) wait_until(c.intended[i]);
+      frame.clear();
+      binentry::append_request(frame, *(*c.msgs)[i], i);
+      c.sent_at[i] = Clock::now();
+      if (c.sent_at[i] > c.intended[i])
+        c.st.late_ns_max = std::max(c.st.late_ns_max,
+                                    static_cast<uint64_t>((c.sent_at[i] - c.intended[i]).count()));
+      ++c.st.sent;
+      g_sent.fetch_add(1, std::memory_order_relaxed);
+      if (!send_all(c.fd, frame.data(), frame.size())) failed[k] = true;
+    }
+  }
+  for (auto& c : cs)
+    if (c.fd >= 0) ::shutdown(c.fd, SHUT_WR);
+  reader.join();
+  for (auto& c : cs) {
+    if (c.fd >= 0) ::close(c.fd);
+    const uint64_t missing = c.msgs->size() - c.answered;
+    if (missing) {
+      c.st.errors += missing;
+      g_errors.fetch_add(missing, std::memory_order_relaxed);
+    }
+  }
+}
+
 std::string pct(const LatencyHistogram& h, const char* name) {
   char buf[256];
   std::snprintf(buf, sizeof buf,
@@ -490,7 +629,20 @@ int main(int argc, char** argv) {
   std::vector<std::thread> threads;
   auto start = Clock::now() + std::chrono::milliseconds(300);  // let channels connect
   int id = 0;
+  std::vector<BinConn> shared;
+  if (a.mode == "binary" && a.binary_client == "shared") {
+    for (auto& [sym, list] : by_symbol) {
+      BinConn c;
+      c.msgs = &list;
+      c.fd = connect_tcp(a.targets[sym % a.targets.size()]);
+      if (c.fd < 0) std::fprintf(stderr, "loadgen: cannot connect for symbol %u\n", sym);
+      shared.push_back(std::move(c));
+    }
+    threads.emplace_back(run_binary_shared, std::ref(shared), per_thread_rate, per_thread_warmup,
+                         start);
+  }
   for (auto& [sym, list] : by_symbol) {
+    if (!shared.empty()) break;
     const std::string& target = a.targets[sym % a.targets.size()];
     Stats& st = stats[static_cast<size_t>(id)];
     if (a.mode == "unary")
@@ -521,6 +673,7 @@ int main(int argc, char** argv) {
       }
     });
   for (auto& t : threads) t.join();
+  for (size_t k = 0; k < shared.size(); ++k) stats[k] = shared[k].st;
   finished = true;
   if (progress.joinable()) progress.join();
   auto end = Clock::now();
@@ -533,6 +686,7 @@ int main(int argc, char** argv) {
   std::string json = "{\n";
   json += "  \"mode\": \"" + a.mode + "\",\n";
   json += "  \"wait\": \"" + a.wait + "\",\n";
+  json += "  \"binary_client\": \"" + a.binary_client + "\",\n";
   json += "  \"targets\": " + std::to_string(a.targets.size()) + ",\n";
   json += "  \"workers\": " + std::to_string(workers) + ",\n";
   json += "  \"messages\": " + std::to_string(total.sent) + ",\n";
