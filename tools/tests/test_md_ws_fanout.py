@@ -149,10 +149,13 @@ def test_frames_split_across_reads_are_reassembled(tmp_path):
     assert r["deliveries"] == 5 * r["expected_updates_per_subscriber"] > 0
 
 
-def relay_then_reset(listen: socket.socket, upstream: int, stop: threading.Event, after: int):
-    """A TCP proxy that resets each client connection (SO_LINGER 0, then close)
-    once `after` bytes of the gateway's stream have gone through: the client's
-    recv fails with ECONNRESET instead of returning 0."""
+def relay_then_cut(
+    listen: socket.socket, upstream: int, stop: threading.Event, after: int, reset: bool = True
+):
+    """A TCP proxy that ends each client connection once `after` bytes of the
+    gateway's stream have gone through, with no close frame. reset=True: SO_LINGER 0,
+    then close, so the client's recv fails with ECONNRESET. reset=False: a plain
+    close, so the client's recv returns 0 (EOF)."""
 
     def serve(c: socket.socket) -> None:
         u = socket.create_connection(("127.0.0.1", upstream))
@@ -172,7 +175,8 @@ def relay_then_reset(listen: socket.socket, upstream: int, stop: threading.Event
         # still unacknowledged was ignored by macOS's TCP in about 1 run in 4 here
         # (the client socket stayed open, SO_ERROR 0), so md_fanout never saw it.
         time.sleep(0.2)
-        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        if reset:
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
         c.close()
         u.close()
 
@@ -185,14 +189,16 @@ def relay_then_reset(listen: socket.socket, upstream: int, stop: threading.Event
         threading.Thread(target=serve, args=(c,), daemon=True).start()
 
 
-def test_a_reset_connection_is_dropped(tmp_path):
-    """ECONNRESET on a subscriber's socket counts it dropped, like EOF does."""
+@pytest.mark.parametrize("reset", [True, False], ids=["reset", "eof"])
+def test_a_connection_cut_without_a_close_frame_is_dropped(tmp_path, reset):
+    """ECONNRESET or EOF on a subscriber's socket, with no close frame first,
+    counts it dropped."""
     st = Stack(tmp_path)
     lsock = socket.socket()
     lsock.bind(("127.0.0.1", 0))
     lsock.listen(64)
     stop = threading.Event()
-    t = threading.Thread(target=relay_then_reset, args=(lsock, st.ws, stop, 2000), daemon=True)
+    t = threading.Thread(target=relay_then_cut, args=(lsock, st.ws, stop, 2000, reset), daemon=True)
     t.start()
     try:
         p, r = st.fanout(tmp_path, 5, [], ws_port=lsock.getsockname()[1])
@@ -203,6 +209,92 @@ def test_a_reset_connection_is_dropped(tmp_path):
         st.close()
     assert p.returncode == 1, p.stdout + p.stderr
     assert r["dropped_subscribers"] == 5 and not r["complete"], json.dumps(r)
+
+
+def relay_with_long_frames(listen: socket.socket, upstream: int, stop: threading.Event):
+    """A TCP proxy that re-frames the gateway's stream: every text payload is padded
+    with trailing spaces to 300-399 bytes (still valid JSON) and sent with the 16-bit
+    length (126), or on every third frame the 64-bit one (127). The gateway's own
+    frames are all under 126 bytes in these tests."""
+
+    def frames(buf: bytearray):
+        while len(buf) >= 2:
+            n, h = buf[1] & 0x7F, 2
+            if n == 126:
+                if len(buf) < 4:
+                    return
+                n, h = struct.unpack(">H", buf[2:4])[0], 4
+            elif n == 127:
+                if len(buf) < 10:
+                    return
+                n, h = struct.unpack(">Q", buf[2:10])[0], 10
+            if len(buf) < h + n:
+                return
+            yield buf[0], bytes(buf[h : h + n])
+            del buf[: h + n]
+
+    def serve(c: socket.socket) -> None:
+        u = socket.create_connection(("127.0.0.1", upstream))
+        k = 0
+        try:
+            c.settimeout(5)
+            u.sendall(c.recv(65536))  # the upgrade request
+            buf = bytearray()
+            while b"\r\n\r\n" not in buf:
+                buf += u.recv(65536)
+            end = buf.index(b"\r\n\r\n") + 4
+            c.sendall(bytes(buf[:end]))
+            del buf[:end]
+            while not stop.is_set():
+                for b0, payload in frames(buf):
+                    if b0 & 0x0F == 0x1:
+                        payload = payload.ljust(300 + k % 100)
+                    n = len(payload)
+                    if n < 126:
+                        hdr = bytes([b0, n])
+                    elif k % 3 == 2:
+                        hdr = bytes([b0, 127]) + struct.pack(">Q", n)
+                    else:
+                        hdr = bytes([b0, 126]) + struct.pack(">H", n)
+                    c.sendall(hdr + payload)
+                    k += 1
+                b = u.recv(65536)
+                if not b:
+                    break
+                buf += b
+        except OSError:
+            pass
+        finally:
+            c.close()
+            u.close()
+
+    listen.settimeout(0.2)
+    while not stop.is_set():
+        try:
+            c, _ = listen.accept()
+        except TimeoutError:
+            continue
+        threading.Thread(target=serve, args=(c,), daemon=True).start()
+
+
+def test_frames_with_16_and_64_bit_lengths_are_parsed(tmp_path):
+    st = Stack(tmp_path)
+    lsock = socket.socket()
+    lsock.bind(("127.0.0.1", 0))
+    lsock.listen(64)
+    stop = threading.Event()
+    t = threading.Thread(target=relay_with_long_frames, args=(lsock, st.ws, stop), daemon=True)
+    t.start()
+    try:
+        p, r = st.fanout(tmp_path, 5, [], ws_port=lsock.getsockname()[1])
+    finally:
+        stop.set()
+        t.join(timeout=5)
+        lsock.close()
+        st.close()
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert r["complete"] and r["dropped_subscribers"] == 0, json.dumps(r)
+    assert r["deliveries"] == 5 * r["expected_updates_per_subscriber"] > 0
 
 
 @pytest.mark.parametrize("writers", [1, 3])
