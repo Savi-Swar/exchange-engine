@@ -33,6 +33,8 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -41,7 +43,7 @@ import time
 from pathlib import Path
 
 from exchange_tools.bench import git_commit, machine_info
-from exchange_tools.e2e import start_shards, stop_shards
+from exchange_tools.e2e import start_shards, stop_shards, wait_port
 
 REPO = Path(__file__).resolve().parents[2]
 TARGET_P99_US = 2000.0
@@ -88,7 +90,7 @@ def cpu_window(samples: list[dict], start: float, end: float, cores: int) -> dic
     if not win:
         return None
     out: dict = {"samples": len(win), "window_s": round(end - start, 3)}
-    for k in ("server_cores", "client_cores", "machine_cores"):
+    for k in ("server_cores", "client_cores", "gateway_cores", "machine_cores"):
         v = [s[k] for s in win if k in s]
         if v:
             out[k] = round(sum(v) / len(v), 3)
@@ -112,8 +114,11 @@ class Sampler:
         hz: int | None = None,
         cores: int | None = None,
         start: bool = True,
+        gateway_pid: int | None = None,
     ):
         self.pids = {"server": server_pid, "client": client_pid}
+        if gateway_pid is not None:  # md_ws_gateway, for a websocket client variant
+            self.pids["gateway"] = gateway_pid
         self.period = period
         self.samples: list[dict] = []
         self._stop = threading.Event()
@@ -233,7 +238,7 @@ def summarize(runs: list[dict]) -> list[dict]:
         complete = all(r.get("complete") for r in rs)
         p99 = rng("p99")
         cpu = {}
-        for k in ("server_cores", "client_cores", "machine_cores"):
+        for k in ("server_cores", "client_cores", "gateway_cores", "machine_cores"):
             v = [r["cpu"][k] for r in rs if r.get("cpu") and k in r["cpu"]]
             if v:
                 cpu[k] = [min(v), max(v)]
@@ -406,16 +411,50 @@ def server_args_for(client_args: list[str] | None) -> list[str]:
     return []
 
 
+def ws_gateway_port(client_args: list[str] | None) -> int | None:
+    """The md_ws_gateway port a websocket client variant reads (--ws HOST:PORT), or
+    None: run_one starts the gateway there, subscribed to the shard."""
+    if client_args and "--ws" in client_args:
+        i = client_args.index("--ws")
+        return int(client_args[i + 1].rsplit(":", 1)[1])
+    return None
+
+
+def start_ws_gateway(fanout: Path, port: int, a: argparse.Namespace, log: Path):
+    """md_ws_gateway (next to md_fanout) on `port`, reading the shard on a.port.
+    The readiness probe is one TCP connect, so clients_served counts it."""
+    gw = fanout.parent / "md_ws_gateway"
+    cmd = [str(gw), "--port", str(port), "--targets", f"127.0.0.1:{a.port}"]
+    cmd += ["--symbols", str(a.symbols)]
+    with log.open("w") as f:
+        p = subprocess.Popen(cmd, stderr=f)
+    wait_port(port)
+    return p
+
+
+def gateway_counts(text: str) -> dict | None:
+    """md_ws_gateway's exit line: updates received, frames sent, clients served,
+    clients dropped as slow."""
+    m = re.search(
+        r"(\d+) updates received, (\d+) frames sent, (\d+) clients served, (\d+) dropped", text
+    )
+    if not m:
+        return None
+    keys = ("updates", "frames_sent", "clients_served", "dropped_slow")
+    return dict(zip(keys, (int(x) for x in m.groups()), strict=True))
+
+
 def client_mismatch(r: dict, client_args: list[str]) -> str | None:
     """Why a run's md_fanout JSON does not show the client its variant asked for,
     or None. Guards against a variant silently running the default client."""
     if not client_args:
         return None
-    want = {"client": "callback", "cq_threads": None, "udp_threads": None}
+    want = {"client": "callback", "cq_threads": None, "udp_threads": None, "ws_threads": None}
     for flag, key in (
         ("--client", "client"),
         ("--cq-threads", "cq_threads"),
         ("--udp-threads", "udp_threads"),
+        ("--ws-threads", "ws_threads"),
     ):
         if flag in client_args:
             i = client_args.index(flag)
@@ -431,6 +470,10 @@ def client_mismatch(r: dict, client_args: list[str]) -> str | None:
         return (
             f"asked for --udp-threads {want['udp_threads']}, md_fanout ran {r.get('udp_threads')!r}"
         )
+    if want["client"] == "ws" and want["ws_threads"] is None:
+        want["ws_threads"] = "1"
+    if want["client"] == "ws" and str(r.get("ws_threads")) != want["ws_threads"]:
+        return f"asked for --ws-threads {want['ws_threads']}, md_fanout ran {r.get('ws_threads')!r}"
     if want["client"] == "cq" and str(r.get("cq_threads")) != want["cq_threads"]:
         return f"asked for --cq-threads {want['cq_threads']}, md_fanout ran {r.get('cq_threads')!r}"
     return None
@@ -449,14 +492,21 @@ def run_one(
         server, 1, a.symbols, a.port, root, "fast", False, server_args_for(client_args)
     )
     cmd = fanout_cmd(fanout, n, rate, a, root / "out.json", client_args)
+    gw_port, gw, gw_log = ws_gateway_port(client_args), None, root / "md_ws_gateway.log"
     try:
+        if gw_port is not None:
+            gw = start_ws_gateway(fanout, gw_port, a, gw_log)
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        sampler = Sampler(procs[0].pid, p.pid)
+        kw = {"gateway_pid": gw.pid} if gw else {}
+        sampler = Sampler(procs[0].pid, p.pid, **kw)
         try:
             out, err = p.communicate(timeout=a.seconds + 180)
         finally:
             sampler.stop()
     finally:
+        if gw:
+            gw.send_signal(signal.SIGTERM)
+            gw.wait(timeout=15)
         stop_shards(procs)
     text = out + (err if p.returncode != 0 else "")
     if not (root / "out.json").is_file():
@@ -464,6 +514,8 @@ def run_one(
     r = json.loads((root / "out.json").read_text())
     r["exit_code"] = p.returncode
     r["cpu"] = sampler.summary(r)
+    if gw:
+        r["ws_gateway"] = gateway_counts(gw_log.read_text())
     return r, text
 
 

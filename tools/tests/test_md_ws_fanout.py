@@ -1,0 +1,189 @@
+"""md_fanout --client ws against a real shard and md_ws_gateway: every websocket
+subscriber gets every update its orders caused, frames split across reads are
+reassembled, and a connection the gateway closes counts as dropped."""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import socket
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
+SERVER = BUILD / "src" / "server" / "exchange_server"
+FANOUT = BUILD / "src" / "server" / "md_fanout"
+GATEWAY = BUILD / "src" / "server" / "md_ws_gateway"
+
+pytestmark = pytest.mark.skipif(
+    not (SERVER.exists() and FANOUT.exists() and GATEWAY.exists()), reason="needs the gRPC build"
+)
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait_port(port: int) -> None:
+    for _ in range(200):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+            return
+        except OSError:
+            time.sleep(0.05)
+    raise AssertionError(f"port {port} never opened")
+
+
+class Stack:
+    """A shard and a gateway reading it; md_fanout runs against both."""
+
+    def __init__(self, tmp: Path, gateway_args: list[str] | None = None):
+        self.port, self.ws = free_port(), free_port()
+        (tmp / "s0").mkdir()
+        self.srv = subprocess.Popen(
+            [str(SERVER), "--port", str(self.port), "--shards", "1", "--symbols", "4"]
+            + ["--log-dir", str(tmp / "s0")],
+            stderr=subprocess.DEVNULL,
+        )
+        wait_port(self.port)
+        self.gw = subprocess.Popen(
+            [str(GATEWAY), "--port", str(self.ws), "--targets", f"127.0.0.1:{self.port}"]
+            + ["--symbols", "4", *(gateway_args or [])],
+            stderr=subprocess.DEVNULL,
+        )
+        wait_port(self.ws)
+        time.sleep(0.3)  # the gateway's book has the shard's (empty) snapshot
+
+    def fanout(self, tmp: Path, n: int, extra: list[str], ws_port: int | None = None) -> tuple:
+        out = tmp / "f.json"
+        p = subprocess.run(
+            [str(FANOUT), "--target", f"127.0.0.1:{self.port}", "--subscribers", str(n)]
+            + ["--rate", "200", "--seconds", "1", "--client", "ws"]
+            + ["--ws", f"127.0.0.1:{ws_port or self.ws}", "--json", str(out), *extra],
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        return p, json.loads(out.read_text()) if out.is_file() else None
+
+    def close(self) -> None:
+        for proc in (self.gw, self.srv):
+            proc.terminate()
+            proc.wait(timeout=10)
+
+
+@pytest.mark.parametrize("threads", [1, 3])
+def test_every_ws_subscriber_gets_every_update(tmp_path, threads):
+    st = Stack(tmp_path)
+    try:
+        p, r = st.fanout(tmp_path, 40, ["--ws-threads", str(threads)])
+    finally:
+        st.close()
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert r["client"] == "ws" and r["ws_threads"] == threads
+    assert r["complete"] and r["dropped_subscribers"] == 0 and r["ws_closed"] == 0
+    assert r["expected_updates_per_subscriber"] > 0
+    assert r["deliveries"] == 40 * r["expected_updates_per_subscriber"]
+    # each connection also got its snapshot frames (4 symbols, begin and end each)
+    assert r["ws_frames"] >= r["deliveries"] + 40 * 8
+
+
+def relay_one_byte_at_a_time(listen: socket.socket, upstream: int, stop: threading.Event):
+    """A TCP proxy that forwards the gateway's bytes one send() per byte, so frames
+    reach md_fanout split across many reads."""
+
+    def pump(src: socket.socket, dst: socket.socket, chunk: int) -> None:
+        try:
+            while not stop.is_set():
+                b = src.recv(65536)
+                if not b:
+                    break
+                for i in range(0, len(b), chunk):
+                    dst.sendall(b[i : i + chunk])
+        except OSError:
+            pass
+        finally:
+            for s in (src, dst):
+                with contextlib.suppress(OSError):
+                    s.shutdown(socket.SHUT_RDWR)
+
+    listen.settimeout(0.2)
+    while not stop.is_set():
+        try:
+            c, _ = listen.accept()
+        except TimeoutError:
+            continue
+        c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        u = socket.create_connection(("127.0.0.1", upstream))
+        threading.Thread(target=pump, args=(c, u, 65536), daemon=True).start()
+        threading.Thread(target=pump, args=(u, c, 1), daemon=True).start()
+
+
+def test_frames_split_across_reads_are_reassembled(tmp_path):
+    st = Stack(tmp_path)
+    lsock = socket.socket()
+    lsock.bind(("127.0.0.1", 0))
+    lsock.listen(64)
+    stop = threading.Event()
+    t = threading.Thread(target=relay_one_byte_at_a_time, args=(lsock, st.ws, stop), daemon=True)
+    t.start()
+    try:
+        p, r = st.fanout(tmp_path, 5, [], ws_port=lsock.getsockname()[1])
+    finally:
+        stop.set()
+        t.join(timeout=5)
+        lsock.close()
+        st.close()
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert r["complete"] and r["dropped_subscribers"] == 0
+    assert r["deliveries"] == 5 * r["expected_updates_per_subscriber"] > 0
+
+
+def test_a_connection_the_gateway_closes_is_dropped(tmp_path):
+    """--max-buffer-bytes 1: the gateway cuts every client off at the first live
+    frame with a close frame; md_fanout counts each as dropped and fails the run."""
+    st = Stack(tmp_path, ["--max-buffer-bytes", "1"])
+    try:
+        p, r = st.fanout(tmp_path, 10, [])
+    finally:
+        st.close()
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert r["ws_closed"] == 10, r
+    assert r["dropped_subscribers"] == 10 and not r["complete"], r
+
+
+def test_a_ws_client_needs_a_gateway_address():
+    for argv in (["--client", "ws"], ["--ws", "127.0.0.1:1"], ["--client", "ws", "--ws", "x"]):
+        assert subprocess.run([str(FANOUT), *argv], capture_output=True).returncode == 2
+
+
+def test_a_ws_client_that_cannot_upgrade_fails(tmp_path):
+    port = free_port()
+    (tmp_path / "s0").mkdir()
+    srv = subprocess.Popen(
+        [str(SERVER), "--port", str(port), "--shards", "1", "--symbols", "4"]
+        + ["--log-dir", str(tmp_path / "s0")],
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        wait_port(port)
+        # the shard's gRPC port speaks HTTP/2, not a websocket upgrade
+        p = subprocess.run(
+            [str(FANOUT), "--target", f"127.0.0.1:{port}", "--subscribers", "1"]
+            + ["--client", "ws", "--ws", f"127.0.0.1:{port}"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    finally:
+        srv.terminate()
+        srv.wait(timeout=10)
+    assert p.returncode == 1 and "could not upgrade" in p.stderr, p.stderr

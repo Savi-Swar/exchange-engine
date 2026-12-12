@@ -657,8 +657,8 @@ shard log still replays byte-identically with market data enabled. `mdsub`
 reports gaps and reorders on the UDP feed.
 
 **Status of the fan-out target: not met over gRPC; over UDP multicast on one runner, met on
-two of three CPU models** (the pre-registered target, every runner, missed on the AMD EPYC
-9V45. UDP: the last paragraph of this section. gRPC: see the end of this section: in the timing trace the
+two of three CPU models; not met over the websocket gateway** (the pre-registered UDP target, every runner, missed on the AMD EPYC
+9V45. UDP and websocket: the last paragraphs of this section. gRPC: see the end of this section: in the timing trace the
 largest stage was the server's write pass to the 1,000 streams, and a client at about half the
 CPU cost lowered p99 to 4.1 ms at best, at 100 orders/s).
 
@@ -775,6 +775,26 @@ are a loopback artifact and an upper bound. Prediction (five of six held on ever
 scored runner, the RTT p99 one on two of four), outcome and the departure:
 `bench/predictions/2026-12-11-udp-publisher.md`. Results:
 `bench/results/udppub-gha-48824014187-20261211.json`.
+
+**Over the websocket gateway, on three runners of three CPU models.** The external
+leg, `md_ws_gateway` (one gRPC stream from the shard, one poll() thread that writes
+every connection), read by 1,000 websocket connections in one process
+(`md_fanout --client ws`, 3 reader threads on epoll), at 100 orders/s for 20 s,
+3 repeats, alternating with the gRPC `cq` client and the UDP client on the same
+runner. The target is not met over websocket: p99 4.46 ms on an Intel Xeon
+6975P-C, 23.07 to 24.12 ms on an AMD EPYC 7763 and 10.49 to 15.20 ms on an AMD
+EPYC 9V74, every update delivered. That is above the gRPC client on the same
+runners (4.06 to 7.08 ms) and far above UDP (0.98 to 1.38 ms). The gateway's one
+writer thread is the limit: the gateway process used 0.95 to 1.01 cores on the
+EPYCs (0.43 on the Xeon), and the spread from the first subscriber to the last
+grew about tenfold from 100 to 1,000 connections. The order path does not pay:
+order RTT p50 was 0.13 to 0.22 ms, against 0.66 to 1.05 ms beside UDP. Limits:
+one runner's loopback with no network hop, and the clients' reader threads share
+the runner's 4 vCPUs with the gateway. The noted lever is several writer threads
+in the gateway. Prediction (6 of 7 held on every runner; websocket beating gRPC
+streams missed on every runner) and outcome:
+`bench/predictions/2026-12-11-ws-fanout.md`. Results:
+`bench/results/wsfanout-gha-48857920382-20261211.json`.
 
 FIX 4.4 gateway (session layer in `src/fix/`, acceptor in `src/server/fix_gateway_main.cpp`):
 

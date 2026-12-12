@@ -34,8 +34,17 @@
 // elsewhere). Latency is measured the same way. UDP has no snapshot and no
 // retransmission: a gap in a socket's packet sequence counts as that
 // subscriber dropped, so a run with any loss is INCOMPLETE.
+//
+// --client ws --ws HOST:PORT reads the external leg: N websocket connections to
+// md_ws_gateway (which subscribes to the shard's gRPC stream and serves every
+// client from one poll() thread), read by --ws-threads threads (connection i on
+// thread i mod T; epoll on Linux, poll elsewhere). A connection is ready once
+// it has every symbol's snapshot; latency is measured the same way, from each
+// l2 or trade frame's engine sequence. A close frame from the gateway (its slow
+// consumer cut-off), EOF or a malformed frame counts as that subscriber dropped.
 #include <fcntl.h>
 #include <grpcpp/grpcpp.h>
+#include <netinet/tcp.h>
 #include <sys/resource.h>
 #if defined(__linux__)
 #include <sys/epoll.h>
@@ -56,6 +65,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <unordered_map>
 #include <vector>
@@ -84,18 +94,21 @@ struct Args {
   std::string
       trace;  // per update: send, Submit return, first/p50/p99/last receive (steady_clock ns)
   std::string udp_passes;           // per UDP reader pass: thread, wake, sockets ready, end (CSV)
-  std::string client = "callback";  // or "cq", "udp"
+  std::string client = "callback";  // or "cq", "udp", "ws"
   int cq_threads = 1;
   std::string udp;  // GROUP:PORT of the shard's --md-udp feed (--client udp)
   int udp_threads = 1;
+  std::string ws;  // HOST:PORT of md_ws_gateway (--client ws)
+  int ws_threads = 1;
 };
 
 [[noreturn]] void usage() {
-  std::fprintf(stderr,
-               "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
-               "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
-               "[--client callback|cq|udp] [--cq-threads T] [--udp GROUP:PORT] [--udp-threads T] "
-               "[--udp-passes out.csv]\n");
+  std::fprintf(
+      stderr,
+      "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
+      "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
+      "[--client callback|cq|udp|ws] [--cq-threads T] [--udp GROUP:PORT] [--udp-threads T] "
+      "[--udp-passes out.csv] [--ws HOST:PORT] [--ws-threads T]\n");
   std::exit(2);
 }
 
@@ -126,11 +139,18 @@ Args parse(int argc, char** argv) {
       a.udp_threads = std::atoi(next().c_str());
     else if (s == "--udp-passes")
       a.udp_passes = next();
+    else if (s == "--ws")
+      a.ws = next();
+    else if (s == "--ws-threads")
+      a.ws_threads = std::atoi(next().c_str());
     else usage();
   }
   if (a.subscribers < 1 || a.channels < 1 || a.rate <= 0 || a.seconds <= 0 || a.symbols == 0) usage();
-  if ((a.client != "callback" && a.client != "cq" && a.client != "udp") || a.cq_threads < 1)
+  if ((a.client != "callback" && a.client != "cq" && a.client != "udp" && a.client != "ws") ||
+      a.cq_threads < 1)
     usage();
+  if ((a.client == "ws") != !a.ws.empty() || a.ws_threads < 1) usage();
+  if (a.client == "ws" && a.ws.find(':') == std::string::npos) usage();
   if ((a.client == "udp") != !a.udp.empty() || a.udp_threads < 1) usage();
   if (!a.udp_passes.empty() && a.client != "udp") usage();
   if (a.client == "udp" && a.udp.find(':') == std::string::npos) usage();
@@ -326,6 +346,139 @@ class UdpSub {
   uint64_t last_seq_ = 0, packets_ = 0, gaps_ = 0, reordered_ = 0, malformed_ = 0;
 };
 
+// --client ws: one websocket connection to md_ws_gateway. The constructor connects
+// and does the HTTP upgrade blocking (5 s receive timeout); after that the socket is
+// non-blocking and its thread drains it on every readiness event, like UdpSub.
+// Frames from the server are unmasked; the client sends nothing after the upgrade.
+class WsSub {
+ public:
+  WsSub(const std::string& host, int port, uint32_t symbols, std::atomic<int>* ready)
+      : rec_(ready), symbols_(symbols) {
+    fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(static_cast<uint16_t>(port));
+    ::inet_pton(AF_INET, host.c_str(), &addr.sin_addr);
+    if (fd_ < 0 || ::connect(fd_, reinterpret_cast<const sockaddr*>(&addr), sizeof addr) != 0)
+      return;
+    int one = 1;
+    ::setsockopt(fd_, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+    timeval tv{5, 0};
+    ::setsockopt(fd_, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    const std::string req = "GET / HTTP/1.1\r\nHost: " + host +
+                            "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                            "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                            "Sec-WebSocket-Version: 13\r\n\r\n";
+    for (size_t off = 0; off < req.size();) {
+      const ssize_t n = ::send(fd_, req.data() + off, req.size() - off, 0);
+      if (n <= 0) return;
+      off += static_cast<size_t>(n);
+    }
+    std::string got;
+    char buf[4096];
+    size_t end;
+    while ((end = got.find("\r\n\r\n")) == std::string::npos) {
+      const ssize_t n = ::recv(fd_, buf, sizeof buf, 0);
+      if (n <= 0 || got.size() > 16384) return;
+      got.append(buf, static_cast<size_t>(n));
+    }
+    if (got.rfind("HTTP/1.1 101", 0) != 0) return;
+    in_ = got.substr(end + 4);  // frames that came with the response (the snapshot)
+    ok_ = ::fcntl(fd_, F_SETFL, ::fcntl(fd_, F_GETFL) | O_NONBLOCK) == 0;
+    if (ok_) parse(now_ns());
+  }
+  ~WsSub() {
+    if (fd_ >= 0) ::close(fd_);
+  }
+  WsSub(const WsSub&) = delete;
+  WsSub& operator=(const WsSub&) = delete;
+  bool ok() const { return ok_; }
+  int fd() const { return fd_; }
+  void drain() {
+    char buf[65536];
+    for (;;) {
+      const ssize_t n = ::recv(fd_, buf, sizeof buf, 0);
+      if (n == 0) eof_ = true;
+      if (n <= 0) return;
+      in_.append(buf, static_cast<size_t>(n));
+      parse(now_ns());
+    }
+  }
+  // A close from the gateway (slow consumer), EOF or a bad frame: updates missed.
+  void settle() { rec_.dropped_ = closed_ || eof_ || malformed_ > 0; }
+  const Recorder& rec() const { return rec_; }
+  uint64_t frames() const { return frames_; }
+  bool closed() const { return closed_; }
+
+ private:
+  // Every complete frame in in_, stamped with the receive time of the read that
+  // completed it.
+  void parse(int64_t t) {
+    size_t off = 0;
+    for (;;) {
+      const size_t avail = in_.size() - off;
+      if (avail < 2) break;
+      const auto* p = reinterpret_cast<const uint8_t*>(in_.data() + off);
+      const uint8_t opcode = p[0] & 0x0f;
+      uint64_t len = p[1] & 0x7f;
+      size_t hdr = 2;
+      if (p[1] & 0x80) {  // a server must not mask
+        ++malformed_;
+        off = in_.size();
+        break;
+      }
+      if (len == 126) {
+        if (avail < 4) break;
+        len = static_cast<uint64_t>(p[2]) << 8 | p[3];
+        hdr = 4;
+      } else if (len == 127) {
+        if (avail < 10) break;
+        len = 0;
+        for (int i = 0; i < 8; ++i) len = len << 8 | p[2 + i];
+        hdr = 10;
+      }
+      if (avail < hdr + len) break;
+      const std::string_view payload(in_.data() + off + hdr, static_cast<size_t>(len));
+      off += hdr + static_cast<size_t>(len);
+      ++frames_;
+      if (opcode == 0x1)
+        on_text(payload, t);
+      else if (opcode == 0x8)
+        closed_ = true;
+    }
+    in_.erase(0, off);
+  }
+  // {"t":"l2"|"trade"|"snapshot_end"|...,"s":0,"seq":123,...}
+  void on_text(std::string_view j, int64_t t) {
+    const size_t a = j.find("\"t\":\"");
+    if (a == std::string_view::npos) {
+      ++malformed_;
+      return;
+    }
+    const std::string_view type = j.substr(a + 5, j.find('"', a + 5) - (a + 5));
+    if (type == "l2" || type == "trade") {
+      const size_t s = j.find("\"seq\":");
+      if (s == std::string_view::npos) {
+        ++malformed_;
+        return;
+      }
+      rec_.arrivals_.push_back({std::strtoull(j.data() + s + 6, nullptr, 10), t});
+    } else if (type == "snapshot_end" && ++snaps_ == symbols_ && !rec_.got_first_) {
+      rec_.got_first_ = true;
+      rec_.ready_->fetch_add(1);
+    }
+  }
+
+  int fd_ = -1;
+  bool ok_ = false;
+  Recorder rec_;
+  uint32_t symbols_;
+  uint32_t snaps_ = 0;
+  std::string in_;
+  bool closed_ = false, eof_ = false;
+  uint64_t frames_ = 0, malformed_ = 0;
+};
+
 // One reader pass (--udp-passes): when the thread's wait returned, how many of its
 // sockets were ready, and when it had drained them all.
 struct UdpPass {
@@ -334,12 +487,14 @@ struct UdpPass {
 };
 
 // One reader thread for its sockets until `stop`; then one last drain of each.
-// With `passes`, each wait that returned ready sockets is recorded.
-void udp_loop(std::vector<UdpSub*> subs, const std::atomic<bool>* stop,
-              std::vector<UdpPass>* passes) {
+// With `passes`, each wait that returned ready sockets is recorded. Sub is UdpSub
+// or WsSub (fd() and drain()).
+template <class Sub>
+void reader_loop(std::vector<Sub*> subs, const std::atomic<bool>* stop,
+                 std::vector<UdpPass>* passes) {
 #if defined(__linux__)
   const int ep = ::epoll_create1(0);
-  for (UdpSub* s : subs) {
+  for (Sub* s : subs) {
     epoll_event ev{};
     ev.events = EPOLLIN;
     ev.data.ptr = s;
@@ -349,13 +504,13 @@ void udp_loop(std::vector<UdpSub*> subs, const std::atomic<bool>* stop,
   while (!stop->load(std::memory_order_relaxed)) {
     const int n = ::epoll_wait(ep, evs.data(), static_cast<int>(evs.size()), 50);
     const int64_t t_wake = passes && n > 0 ? now_ns() : 0;
-    for (int i = 0; i < n; ++i) static_cast<UdpSub*>(evs[static_cast<size_t>(i)].data.ptr)->drain();
+    for (int i = 0; i < n; ++i) static_cast<Sub*>(evs[static_cast<size_t>(i)].data.ptr)->drain();
     if (passes && n > 0) passes->push_back({t_wake, now_ns(), n});
   }
   ::close(ep);
 #else
   std::vector<pollfd> pfds;
-  for (UdpSub* s : subs) pfds.push_back({s->fd(), POLLIN, 0});
+  for (Sub* s : subs) pfds.push_back({s->fd(), POLLIN, 0});
   while (!stop->load(std::memory_order_relaxed)) {
     const int n = ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 50);
     if (n <= 0) continue;
@@ -365,7 +520,7 @@ void udp_loop(std::vector<UdpSub*> subs, const std::atomic<bool>* stop,
     if (passes) passes->push_back({t_wake, now_ns(), n});
   }
 #endif
-  for (UdpSub* s : subs) s->drain();
+  for (Sub* s : subs) s->drain();
 }
 
 double cpu_s_self() {
@@ -408,13 +563,35 @@ int main(int argc, char** argv) {
   std::vector<std::thread> udp_threads;
   std::atomic<bool> udp_stop{false};
   std::vector<std::vector<UdpPass>> udp_passes(static_cast<size_t>(a.udp_threads));
+  std::vector<std::unique_ptr<WsSub>> ws_subs;
   const auto t_sub = Clock::now();
-  if (a.client == "udp") {
+  if (a.client == "udp" || a.client == "ws") {  // one descriptor per subscriber
     rlimit nofile{};
     if (::getrlimit(RLIMIT_NOFILE, &nofile) == 0 && nofile.rlim_cur < nofile.rlim_max) {
       nofile.rlim_cur = std::min<rlim_t>(nofile.rlim_max, 65536);
       ::setrlimit(RLIMIT_NOFILE, &nofile);
     }
+  }
+  if (a.client == "ws") {
+    const auto c = a.ws.rfind(':');
+    const std::string host = a.ws.substr(0, c);
+    const int port = std::atoi(a.ws.c_str() + c + 1);
+    for (int i = 0; i < a.subscribers; ++i) {
+      ws_subs.push_back(std::make_unique<WsSub>(host, port, a.symbols, &ready));
+      if (!ws_subs.back()->ok()) {
+        std::fprintf(stderr, "ws subscriber %d could not upgrade at %s: %s\n", i, a.ws.c_str(),
+                     std::strerror(errno));
+        return 1;
+      }
+    }
+    for (int th = 0; th < a.ws_threads; ++th) {
+      std::vector<WsSub*> mine;
+      for (size_t i = static_cast<size_t>(th); i < ws_subs.size();
+           i += static_cast<size_t>(a.ws_threads))
+        mine.push_back(ws_subs[i].get());
+      udp_threads.emplace_back(reader_loop<WsSub>, std::move(mine), &udp_stop, nullptr);
+    }
+  } else if (a.client == "udp") {
     const auto c = a.udp.rfind(':');
     const std::string group = a.udp.substr(0, c);
     const int port = std::atoi(a.udp.c_str() + c + 1);
@@ -433,7 +610,7 @@ int main(int argc, char** argv) {
         mine.push_back(udp_subs[i].get());
       auto* pv = a.udp_passes.empty() ? nullptr : &udp_passes[static_cast<size_t>(th)];
       if (pv) pv->reserve(1 << 16);
-      udp_threads.emplace_back(udp_loop, std::move(mine), &udp_stop, pv);
+      udp_threads.emplace_back(reader_loop<UdpSub>, std::move(mine), &udp_stop, pv);
     }
   } else if (a.client == "cq") {
     cq_subs.reserve(static_cast<size_t>(a.subscribers));
@@ -527,6 +704,7 @@ int main(int argc, char** argv) {
         pf << th << "," << p.t_wake << "," << p.t_end << "," << p.ready << "\n";
   }
   for (auto& s : udp_subs) s->settle();
+  for (auto& s : ws_subs) s->settle();
   for (auto& s : subs) s->cancel();
   for (auto& s : cq_subs) s->cancel();
   for (auto& s : subs) s->wait();
@@ -543,6 +721,12 @@ int main(int argc, char** argv) {
   for (const auto& s : subs) recs.push_back(&s->rec());
   for (const auto& s : cq_subs) recs.push_back(&s->rec());
   for (const auto& s : udp_subs) recs.push_back(&s->rec());
+  for (const auto& s : ws_subs) recs.push_back(&s->rec());
+  uint64_t ws_frames = 0, ws_closed = 0;
+  for (const auto& s : ws_subs) {
+    ws_frames += s->frames();
+    ws_closed += s->closed();
+  }
   uint64_t udp_packets = 0, udp_gaps = 0;
   for (const auto& s : udp_subs) {
     udp_packets += s->packets();
@@ -601,7 +785,11 @@ int main(int argc, char** argv) {
       "md_fanout (%s client, %d threads): %d subscribers (%.2f s to subscribe), %llu orders at "
       "%.0f/s offered in %.2f s, "
       "%llu errors, load %.1f -> %.1f\n",
-      a.client.c_str(), a.client == "cq" ? a.cq_threads : (a.client == "udp" ? a.udp_threads : 0),
+      a.client.c_str(),
+      a.client == "cq"    ? a.cq_threads
+      : a.client == "udp" ? a.udp_threads
+      : a.client == "ws"  ? a.ws_threads
+                          : 0,
       a.subscribers, subscribe_s, static_cast<unsigned long long>(n), a.rate, drive_s,
       static_cast<unsigned long long>(errors), load_before, load_after);
   std::printf("  order send to subscriber receive: p50 %.1f p99 %.1f p99.9 %.1f max %.1f us over %llu deliveries\n",
@@ -622,6 +810,8 @@ int main(int argc, char** argv) {
       << "\", \"cq_threads\": " << (a.client == "cq" ? a.cq_threads : 0)
       << ", \"udp_threads\": " << (a.client == "udp" ? a.udp_threads : 0)
       << ", \"udp_packets\": " << udp_packets << ", \"udp_gaps\": " << udp_gaps
+      << ", \"ws_threads\": " << (a.client == "ws" ? a.ws_threads : 0)
+      << ", \"ws_frames\": " << ws_frames << ", \"ws_closed\": " << ws_closed
       << ", \"offered_rate\": " << a.rate << ", \"orders\": " << n << ", \"drive_s\": " << drive_s
       << ", \"drive_t0_mono_s\": " << std::fixed << std::setprecision(6) << drive_t0
       << ", \"drive_t1_mono_s\": " << drive_t1 << std::defaultfloat << std::setprecision(6)

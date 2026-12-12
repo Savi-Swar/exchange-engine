@@ -517,3 +517,41 @@ def test_run_one_starts_the_shard_with_the_udp_feed(tmp_path, monkeypatch):
     a = argparse.Namespace(port=5, channels=10, seconds=1, symbols=4)
     mdfanout.run_one(Path("/x/srv"), fake, 10, 100, a, ["--client", "udp", "--udp", "239.1.2.3:9"])
     assert started[0][-1] == ["--md-udp", "239.1.2.3:9"]
+
+
+def test_a_ws_variant_starts_a_gateway_on_its_port():
+    from exchange_tools.mdfanout import server_args_for, ws_gateway_port
+
+    args = ["--client", "ws", "--ws", "127.0.0.1:30811", "--ws-threads", "2"]
+    assert ws_gateway_port(args) == 30811
+    assert server_args_for(args) == []  # the shard needs no flag: the gateway reads gRPC
+    assert ws_gateway_port(["--client", "udp", "--udp", "239.1.1.1:5"]) is None
+    assert ws_gateway_port(None) is None
+
+
+def test_client_mismatch_checks_the_ws_reader_threads():
+    from exchange_tools.mdfanout import client_mismatch
+
+    args = ["--client", "ws", "--ws", "127.0.0.1:1"]
+    assert client_mismatch({"client": "ws", "ws_threads": 1}, args) is None
+    assert client_mismatch({"client": "ws", "ws_threads": 3}, args) is not None
+    three = [*args, "--ws-threads", "3"]
+    assert client_mismatch({"client": "ws", "ws_threads": 3}, three) is None
+    assert client_mismatch({"client": "udp", "udp_threads": 3}, three) is not None
+
+
+def test_gateway_counts_reads_the_exit_line():
+    from exchange_tools.mdfanout import gateway_counts
+
+    line = (
+        "md_ws_gateway: ws://0.0.0.0:1/?symbols=... from 1 shard(s), 4 symbols\n"
+        "md_ws_gateway: 196 updates received, 3260 frames sent, 21 clients served, "
+        "0 dropped (slow)\n"
+    )
+    assert gateway_counts(line) == {
+        "updates": 196,
+        "frames_sent": 3260,
+        "clients_served": 21,
+        "dropped_slow": 0,
+    }
+    assert gateway_counts("crashed") is None
