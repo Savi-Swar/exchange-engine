@@ -111,3 +111,72 @@ Confidence:
 - **If 1 holds and 3 misses:** the client's queueing is ruled out as the cause of
   the last run over 1 ms. The next suspect is the server's poll() wake-up, which
   is already unexplained on the Xeons.
+
+## Outcome (2026-12-12)
+
+**Runs.** Three dispatches at 298fd61, made after this file was pushed:
+- 49017094821: Intel Xeon 6973P-C, split `0-1` / `2,3`.
+- 49017108176: AMD EPYC 7763, split `0-1` / `2,3`.
+- 49017121986: AMD EPYC 9V45, split `0-1` / `2,3`.
+
+Each finished in full: rc 0, 36 rows, and the 16 binary tests passed on the
+runner. None was replaced, and no other measured run was made. The result is
+`bench/results/binclient-gha-49017094821-20261212.json`, and `check` reports
+"scored blocks match".
+
+**Scores.** 7 of 7 on every runner.
+
+| | Xeon 6973P-C | EPYC 7763 | EPYC 9V45 |
+|---|---|---|---|
+| 1. client run-queue wait in P, ≤ 0.25× | 0.003 / 0.002 | 0.002 / 0.002 | 0.002 / 0.003 |
+| 2. response p99 in P, ≤ 1.0× | 1.000 / 1.000 | 0.719 / 0.719 | 0.386 / 0.947 |
+| 3. `shared` p99 < 1 ms in every P run | 70 µs, all 6 | 70 to 82 µs | 45 to 66 µs |
+| 4. RTT p99 in P, ≤ bound | 0.850 / 0.850 (≤ 1.0) | 0.529 / 0.559 (contended, ≤ 0.8) | 0.207 / 0.781 (≤ 1.0) |
+| 5. echo p99 < 1 ms, every run, both clients | 61 to 74 µs | 59 to 119 µs | 39 to 246 µs |
+| 6. `shared` unpinned median ≥ pinned | 74 ≥ 70 µs | 131 ≥ 74 µs | 61 ≥ 49 µs |
+| 7. every run sound | 36 of 36 | 36 of 36 | 36 of 36 |
+
+Ratios are `shared` over `per-symbol`, given per first-arm group (base first /
+change first).
+
+**Guards.**
+- Achieved over offered rate was 0.99226 to 0.9923 in every row of both arms.
+- The response-time ratio stayed at 1.0× or below, so the lower RTT tail did not
+  come from a sender falling behind.
+
+**What the numbers say.**
+- **`shared` removes the client's queueing and lowers the tail.**
+  - The client's run-queue wait fell from 1.1 to 2.1 cores (per-symbol, P) to at
+    most 0.009.
+  - Its CPU per order fell from 13.7–23.6 µs to 9.0–15.5 µs.
+  - On the 7763, RTT p99 in P fell from 131 to 148 µs to 70 to 82 µs.
+- **On this EPYC 7763 runner the default per-symbol client also met the target in
+  every P run** (131 to 148 µs). It did so with the same run-queue wait as the
+  binary-entry 7763 runner (49010355490):
+  - binary-entry runner: 2.04 to 2.32 cores; runs at 139, 148, 156, 377, 524 and
+    1,114 µs.
+  - this runner: 2.04 to 2.10 cores, all runs under 148 µs.
+  - Server CPU per order was the same on both: 12.6 to 13.7 µs against 12.5 to
+    12.9 µs.
+  So the client's queueing roughly doubles the 7763's p99, but it does not
+  explain the binary-entry run over 1 ms: the same client and the same queueing
+  gave no slow run on another runner.
+- **This file's "What follows" said a held 3 on the 7763 would mean the miss was
+  harness contention.** That inference assumed the per-symbol client would
+  reproduce the miss here, and it did not. 3 held, but the conclusion does not
+  follow. Neither README claims harness contention, and the md_fanout thread
+  check it would have needed does not apply.
+
+**What follows.**
+- **README:** a paragraph reporting the shared client's effect per model.
+  - It states that on a second EPYC 7763 runner both clients met p99 under 1 ms
+    in every 50,000/s run.
+  - The binary-entry miss stays as recorded: one run in six on one runner.
+- **The 7763's status at 50,000/s over binary order entry is mixed.**
+  - Across two runners the per-symbol client was under 1 ms in 11 runs of 12.
+    The shared client was under 1 ms in 6 of 6 on one runner.
+  - Calling the target met on that model needs more runners. The next confirmation
+    batch should draw several 7763s with the shared client, prediction first.
+- **The Xeon 6975P-C tail is still unexplained.** There, binary p99 sat above
+  gRPC's while p50 halved. No 6975P-C was drawn here: the 6973P-C had binary p99
+  of 70 to 82 µs. It stays open.
