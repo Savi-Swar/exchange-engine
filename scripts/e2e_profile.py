@@ -12,7 +12,7 @@ With --perf, one more run per listed cell records `perf record -g` on both
 processes over the window (its latencies are perturbed and not scored).
 
 With --replicas N (N >= 3, unpinned cells only) each run starts a Raft group of
-N replicas of the shard instead (replica i on PORT + i, binary port BPORT + i),
+N replicas of the shard instead (replica i on PORT + i, binary port REPL_BPORT + i),
 waits for a leader, and points loadgen at the leader ({BPORT} in the loadgen
 args becomes the leader's binary port). Every row then records each replica's
 threads (CPU and run-queue wait, role) and the client's, and the log check waits
@@ -43,6 +43,18 @@ PORT = 50611
 BPORT = (
     50612  # "{BPORT}" in --base-args/--change-args/--*-loadgen-args becomes this port
 )
+# Replicated runs: replica i serves gRPC on PORT + i and binary on REPL_BPORT + i.
+# The two ranges must not overlap (BPORT + i would be replica i + 1's gRPC port).
+REPL_BPORT = 50711
+
+
+def replica_ports(n: int) -> tuple[list[int], list[int]]:
+    grpc_ports = [PORT + i for i in range(n)]
+    bin_ports = [REPL_BPORT + i for i in range(n)]
+    assert not set(grpc_ports) & set(bin_ports), "replica port ranges overlap"
+    return grpc_ports, bin_ports
+
+
 # (wait, server, rate, pinned)
 CELLS = [
     ("spin", "engine", 50000, False),
@@ -148,7 +160,7 @@ def wait_port(port: int) -> None:
             if s.connect_ex(("127.0.0.1", port)) == 0:
                 return
         time.sleep(0.05)
-    raise SystemExit("server did not listen")
+    raise SystemExit(f"server did not listen on port {port}")
 
 
 def info(port: int, timeout: float = 0.3):
@@ -199,7 +211,8 @@ def run_replicated(
     wait, server, rate, pinned = c
     n = a.replicas
     d = Path(tempfile.mkdtemp(dir=work))
-    addrs = ",".join(f"127.0.0.1:{PORT + i}" for i in range(n))
+    gports, bports = replica_ports(n)
+    addrs = ",".join(f"127.0.0.1:{p}" for p in gports)
     procs, scmds = [], []
     for i in range(n):
         (d / f"r{i}").mkdir()
@@ -219,7 +232,7 @@ def run_replicated(
             addrs,
             "--replica-id",
             str(i),
-            *shlex.split(extra_args.replace("{BPORT}", str(BPORT + i))),
+            *shlex.split(extra_args.replace("{BPORT}", str(bports[i]))),
         ]
         scmds.append(scmd)
         procs.append(subprocess.Popen(scmd, stderr=(d / f"r{i}.err").open("wb")))
@@ -229,7 +242,7 @@ def run_replicated(
         lead = leader_of(n)
         extra = shlex.split(
             (a.base_loadgen_args if arm == "base" else a.change_loadgen_args).replace(
-                "{BPORT}", str(BPORT + lead)
+                "{BPORT}", str(bports[lead])
             )
         )
         defaults = {"--targets": f"127.0.0.1:{PORT + lead}", "--mode": "stream"}
