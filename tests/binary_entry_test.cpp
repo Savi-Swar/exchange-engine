@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include <string>
+#include <vector>
 
 using namespace exchange;
 namespace be = exchange::binentry;
@@ -73,10 +74,12 @@ TEST(BinaryEntry, MalformedRequestsAreRefused) {
   be::append_request(good, sample(), 1);
   be::Request r{};
   size_t used = 0;
+  // A byte vector, not a copied std::string: GCC 13's -Wstringop-overflow reads a
+  // write into a string copy as a write past the 32-byte string object.
   auto refused = [&](size_t at, unsigned char v) {
-    std::string f = good;
-    f[at] = static_cast<char>(v);
-    return be::parse_request(bytes(f), f.size(), r, used) == be::Parse::Bad;
+    std::vector<unsigned char> f(good.begin(), good.end());
+    f.at(at) = v;
+    return be::parse_request(f.data(), f.size(), r, used) == be::Parse::Bad;
   };
   EXPECT_TRUE(refused(0, 61));  // length
   EXPECT_TRUE(refused(4, 2));   // type: a response
