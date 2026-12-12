@@ -331,6 +331,7 @@ class UdpSub {
       rec_.on_updates(upd_, t);
     }
   }
+  bool done() const { return false; }  // a datagram socket has no end of stream
   // Loss of any kind means this subscriber missed updates.
   void settle() { rec_.dropped_ = gaps_ > 0 || reordered_ > 0 || malformed_ > 0; }
   const Recorder& rec() const { return rec_; }
@@ -399,13 +400,19 @@ class WsSub {
     for (;;) {
       const ssize_t n = ::recv(fd_, buf, sizeof buf, 0);
       if (n == 0) eof_ = true;
+      if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
+        err_ = true;  // e.g. a reset
       if (n <= 0) return;
       in_.append(buf, static_cast<size_t>(n));
       parse(now_ns());
     }
   }
-  // A close from the gateway (slow consumer), EOF or a bad frame: updates missed.
-  void settle() { rec_.dropped_ = closed_ || eof_ || malformed_ > 0; }
+  // EOF or a socket error: nothing more will arrive, so its reader stops polling it
+  // (the descriptor would stay readable and spin the loop).
+  bool done() const { return eof_ || err_; }
+  // A close from the gateway (slow consumer), EOF, a socket error or a bad frame:
+  // updates missed.
+  void settle() { rec_.dropped_ = closed_ || eof_ || err_ || malformed_ > 0; }
   const Recorder& rec() const { return rec_; }
   uint64_t frames() const { return frames_; }
   bool closed() const { return closed_; }
@@ -441,6 +448,13 @@ class WsSub {
       const std::string_view payload(in_.data() + off + hdr, static_cast<size_t>(len));
       off += hdr + static_cast<size_t>(len);
       ++frames_;
+      // md_ws_gateway never fragments a message (FIN set, no continuation frames);
+      // a fragment is counted as malformed, so a server that does shows up as a
+      // dropped subscriber instead of being misread.
+      if (!(p[0] & 0x80) || opcode == 0x0) {
+        ++malformed_;
+        continue;
+      }
       if (opcode == 0x1)
         on_text(payload, t);
       else if (opcode == 0x8)
@@ -475,7 +489,7 @@ class WsSub {
   uint32_t symbols_;
   uint32_t snaps_ = 0;
   std::string in_;
-  bool closed_ = false, eof_ = false;
+  bool closed_ = false, eof_ = false, err_ = false;
   uint64_t frames_ = 0, malformed_ = 0;
 };
 
@@ -504,7 +518,11 @@ void reader_loop(std::vector<Sub*> subs, const std::atomic<bool>* stop,
   while (!stop->load(std::memory_order_relaxed)) {
     const int n = ::epoll_wait(ep, evs.data(), static_cast<int>(evs.size()), 50);
     const int64_t t_wake = passes && n > 0 ? now_ns() : 0;
-    for (int i = 0; i < n; ++i) static_cast<Sub*>(evs[static_cast<size_t>(i)].data.ptr)->drain();
+    for (int i = 0; i < n; ++i) {
+      Sub* s = static_cast<Sub*>(evs[static_cast<size_t>(i)].data.ptr);
+      s->drain();
+      if (s->done()) ::epoll_ctl(ep, EPOLL_CTL_DEL, s->fd(), nullptr);
+    }
     if (passes && n > 0) passes->push_back({t_wake, now_ns(), n});
   }
   ::close(ep);
@@ -516,11 +534,15 @@ void reader_loop(std::vector<Sub*> subs, const std::atomic<bool>* stop,
     if (n <= 0) continue;
     const int64_t t_wake = passes ? now_ns() : 0;
     for (size_t i = 0; i < pfds.size(); ++i)
-      if (pfds[i].revents & POLLIN) subs[i]->drain();
+      if (pfds[i].revents & (POLLIN | POLLHUP | POLLERR)) {
+        subs[i]->drain();
+        if (subs[i]->done()) pfds[i].fd = -1;  // poll() skips a negative descriptor
+      }
     if (passes) passes->push_back({t_wake, now_ns(), n});
   }
 #endif
-  for (Sub* s : subs) s->drain();
+  for (Sub* s : subs)
+    if (!s->done()) s->drain();
 }
 
 double cpu_s_self() {

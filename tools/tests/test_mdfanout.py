@@ -555,3 +555,33 @@ def test_gateway_counts_reads_the_exit_line():
         "dropped_slow": 0,
     }
     assert gateway_counts("crashed") is None
+
+
+def test_gateway_writers_go_to_the_gateway_not_md_fanout():
+    from exchange_tools.mdfanout import split_gateway_args
+
+    args = ["--client", "ws", "--ws", "127.0.0.1:1", "--gateway-writers", "4", "--ws-threads", "3"]
+    fanout, gw = split_gateway_args(args)
+    assert fanout == ["--client", "ws", "--ws", "127.0.0.1:1", "--ws-threads", "3"]
+    assert gw == ["--writers", "4"]
+    assert split_gateway_args(None) == ([], [])
+
+
+def test_client_mismatch_checks_the_gateway_writer_count():
+    from exchange_tools.mdfanout import client_mismatch
+
+    args = ["--client", "ws", "--ws", "127.0.0.1:1", "--gateway-writers", "2"]
+    ok = {"client": "ws", "ws_threads": 1, "ws_gateway": {"writers": 2}}
+    assert client_mismatch(ok, args) is None
+    assert client_mismatch({**ok, "ws_gateway": {"writers": 1}}, args) is not None
+    assert client_mismatch({**ok, "ws_gateway": None}, args) is not None
+
+
+def test_gateway_counts_reads_the_writer_count():
+    from exchange_tools.mdfanout import gateway_counts
+
+    line = (
+        "md_ws_gateway: 5 updates received, 9 frames sent, 3 clients served, "
+        "0 dropped (slow), 4 writer(s)\n"
+    )
+    assert gateway_counts(line)["writers"] == 4

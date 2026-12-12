@@ -8218,7 +8218,47 @@
   {"context": "order RTT p50 was 0.13 to 0.22 ms", "number": "0.22", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.1.scored.order_rtt_p50_ms_median_A.ws3"},
   {"context": "against 0.66 to 1.05 ms beside UDP", "number": "0.66", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.order_rtt_p50_ms_median_A.udp3"},
   {"context": "against 0.66 to 1.05 ms beside UDP", "number": "1.05", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.1.scored.order_rtt_p50_ms_median_A.udp3"},
-  {"context": "Prediction (6 of 7 held on every runner", "number": "6", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.held_count"}
+  {"context": "Prediction (6 of 7 held on every runner", "number": "6", "file": "bench/results/wsfanout-gha-48857920382-20261211.json", "path": "runners.0.scored.held_count"},
+  {"context": "Same bench as above: 1,000 connections", "number": "1,000", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.runs.0.subscribers"},
+  {"context": "1,000 connections at 100 orders/s for 20 s", "number": "100", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.offered_rates.0"},
+  {"context": "1,000 connections at 100 orders/s for 20 s", "number": "20", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.seconds"},
+  {"context": "six variants (1, 2 or 4 writers", "number": "1,", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.runs.0.ws_gateway.writers"},
+  {"context": "six variants (1, 2 or 4 writers", "number": "2", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.runs.1.ws_gateway.writers"},
+  {"context": "six variants (1, 2 or 4 writers", "number": "4", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.runs.2.ws_gateway.writers"},
+  {"context": "4 writers, 1 or 3 client reader threads)", "number": "1", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.runs.0.ws_threads"},
+  {"context": "4 writers, 1 or 3 client reader threads)", "number": "3", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.runs.4.ws_threads"},
+  {"context": "client reader threads), 4 repeats", "number": "4", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.repeats"},
+  {"context": "With 3 client reader threads, two writers", "number": "3", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.runs.4.ws_threads"},
+  {"context": "cut p99 from 23.07 to 24.12 ms", "number": "23.07", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.cells.w1c3_100.p99_ms.2"},
+  {"context": "cut p99 from 23.07 to 24.12 ms", "number": "24.12", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.cells.w1c3_100.p99_ms.0"},
+  {"context": "6.03 to 6.29 ms on an AMD EPYC 7763", "number": "6.03", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.cells.w2c3_100.p99_ms.1"},
+  {"context": "6.03 to 6.29 ms on an AMD EPYC 7763", "number": "6.29", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.cells.w2c3_100.p99_ms.0"},
+  {"context": "(0.255 to 0.261× in the two run orders)", "number": "0.255", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.ratios_by_order.reverse.p99_w2_over_w1_c3"},
+  {"context": "(0.255 to 0.261× in the two run orders)", "number": "0.261", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.ratios_by_order.forward.p99_w2_over_w1_c3"},
+  {"context": "from 4.19 to 4.72 ms to 2.88 to 3.41 ms on two Intel Xeon", "number": "4.19", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.scored.cells.w1c3_100.p99_ms.2"},
+  {"context": "from 4.19 to 4.72 ms to 2.88 to 3.41 ms on two Intel Xeon", "number": "4.72", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.2.scored.cells.w1c3_100.p99_ms.0"},
+  {"context": "from 4.19 to 4.72 ms to 2.88 to 3.41 ms on two Intel Xeon", "number": "2.88", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.scored.cells.w2c3_100.p99_ms.1"},
+  {"context": "from 4.19 to 4.72 ms to 2.88 to 3.41 ms on two Intel Xeon", "number": "3.41", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.2.scored.cells.w2c3_100.p99_ms.1"},
+  {"context": "runners (0.68 to 0.71×)", "number": "0.68", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.scored.ratios_by_order.reverse.p99_w2_over_w1_c3"},
+  {"context": "runners (0.68 to 0.71×)", "number": "0.71", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.2.scored.ratios_by_order.forward.p99_w2_over_w1_c3"},
+  {"context": "Four writers were 0.94 to 1.00× two writers' p99", "number": "0.94", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.ratios_by_order.reverse.p99_w4_over_w2_c3"},
+  {"context": "Four writers were 0.94 to 1.00× two writers' p99", "number": "1.00", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.2.scored.ratios_by_order.forward.p99_w4_over_w2_c3"},
+  {"context": "2.75 ms on a Xeon and 5.51 ms on the EPYC 7763", "number": "2.75", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.scored.cells.w4c3_100.p99_ms.2"},
+  {"context": "2.75 ms on a Xeon and 5.51 ms on the EPYC 7763", "number": "5.51", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.cells.w4c3_100.p99_ms.2"},
+  {"context": "was 0.89 to 0.96× one writer's", "number": "0.89", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.scored.ratios_by_order.reverse.gw_cores_w4_over_w1_c3"},
+  {"context": "was 0.89 to 0.96× one writer's", "number": "0.96", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.2.scored.ratios_by_order.forward.gw_cores_w4_over_w1_c3"},
+  {"context": "(skew p50 0.43 to 0.59×)", "number": "0.43", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.ratios_by_order.forward.skew_w2_over_w1_c3"},
+  {"context": "(skew p50 0.43 to 0.59×)", "number": "0.59", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.2.scored.ratios_by_order.forward.skew_w2_over_w1_c3"},
+  {"context": "(3.67 to 4.46 ms on the Xeons, 7.86 to 9.44 ms", "number": "3.67", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.scored.cells.w1c1_100.p99_ms.2"},
+  {"context": "(3.67 to 4.46 ms on the Xeons, 7.86 to 9.44 ms", "number": "4.46", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.scored.cells.w4c1_100.p99_ms.0"},
+  {"context": "(3.67 to 4.46 ms on the Xeons, 7.86 to 9.44 ms", "number": "7.86", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.cells.w2c1_100.p99_ms.1"},
+  {"context": "(3.67 to 4.46 ms on the Xeons, 7.86 to 9.44 ms", "number": "9.44", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.cells.w1c1_100.p99_ms.2"},
+  {"context": "At 1,000 orders/s every variant missed", "number": "1,000", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.offered_rates.1"},
+  {"context": "used up to 2.85 cores with four writers", "number": "2.85", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.cells.w4c1_1000.gateway_cores.2"},
+  {"context": "reached 3.99 busy cores of its 4 vCPUs", "number": "3.99", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.cells.w4c3_1000.machine_cores.0"},
+  {"context": "reached 3.99 busy cores of its 4 vCPUs", "number": "4", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.result.machine.cores"},
+  {"context": "Prediction (7 of 7 held on the EPYC 7763", "number": "7", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.1.scored.held_count"},
+  {"context": "6 of 7 on each Xeon", "number": "6", "file": "bench/results/wswriters-gha-48936715255-20261212.json", "path": "runners.0.scored.held_count"}
  ],
  "literal": [
   {
@@ -9899,7 +9939,13 @@
   {"context": "Intel Xeon\n6975P-C", "number": "6975", "reason": "part of the CPU model name"},
   {"context": "AMD EPYC 7763 and", "number": "7763", "reason": "part of the CPU model name"},
   {"context": "share\nthe runner's 4 vCPUs", "number": "4", "reason": "GitHub ubuntu-24.04 runner: nproc printed 4 in each offload log"},
-  {"context": "(6 of 7 held on every runner", "number": "7", "reason": "the prediction file lists 7 predictions"}
+  {"context": "(6 of 7 held on every runner", "number": "7", "reason": "the prediction file lists 7 predictions"},
+  {"context": "Prediction (7 of 7 held on the EPYC 7763, 6 of 7", "number": "7", "reason": "the prediction file has seven numbered predictions"},
+  {"context": "missed the predicted 0.7× in at least one run order", "number": "0.7", "reason": "prediction 1's threshold in bench/predictions/2026-12-12-ws-writers.md"},
+  {"context": "6.29 ms on an AMD EPYC 7763 (0.255", "number": "7763", "reason": "part of the CPU model name"},
+  {"context": "5.51 ms on the EPYC 7763, with every update", "number": "7763,", "reason": "part of the CPU model name"},
+  {"context": "9.44 ms on the EPYC 7763): the client", "number": "7763", "reason": "part of the CPU model name"},
+  {"context": "held on the EPYC 7763, 6 of 7 on each Xeon", "number": "7763,", "reason": "part of the CPU model name"}
  ],
  "cross_machine": [
   {
@@ -9968,7 +10014,8 @@
    ],
    "reason": "UDP publisher A/B: each ratio is thread over inline on the same runner; figures are ranges over all runners of a round; no comparison between models is made"
   },
-  {"label": "on three runners of three CPU models", "models": ["Intel(R) Xeon(R) 6975P-C", "AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor"], "reason": "websocket fan-out: one full run per runner; the paragraph names each CPU beside its own websocket p99; the gRPC, UDP, gateway CPU and RTT figures are ranges over the three runners, not comparisons between models"}
+  {"label": "on three runners of three CPU models", "models": ["Intel(R) Xeon(R) 6975P-C", "AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor"], "reason": "websocket fan-out: one full run per runner; the paragraph names each CPU beside its own websocket p99; the gRPC, UDP, gateway CPU and RTT figures are ranges over the three runners, not comparisons between models"},
+  {"label": "on three runners of two CPU models", "models": ["Intel(R) Xeon(R) 6975P-C", "AMD EPYC 7763 64-Core Processor"], "reason": "websocket writer sweep: one full run per runner (two Xeon 6975P-C, one EPYC 7763); the paragraph names the CPU beside each p99; ratios are within one runner, and ranges over runners are labelled by model"}
  ],
  "site_literal": [
   {
