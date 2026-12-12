@@ -8,6 +8,7 @@ import contextlib
 import json
 import os
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -146,6 +147,62 @@ def test_frames_split_across_reads_are_reassembled(tmp_path):
     assert p.returncode == 0, p.stdout + p.stderr
     assert r["complete"] and r["dropped_subscribers"] == 0
     assert r["deliveries"] == 5 * r["expected_updates_per_subscriber"] > 0
+
+
+def relay_then_reset(listen: socket.socket, upstream: int, stop: threading.Event, after: int):
+    """A TCP proxy that resets each client connection (SO_LINGER 0, then close)
+    once `after` bytes of the gateway's stream have gone through: the client's
+    recv fails with ECONNRESET instead of returning 0."""
+
+    def serve(c: socket.socket) -> None:
+        u = socket.create_connection(("127.0.0.1", upstream))
+        sent = 0
+        try:
+            c.settimeout(5)
+            u.sendall(c.recv(65536))  # the upgrade request
+            while sent < after and not stop.is_set():
+                b = u.recv(65536)
+                if not b:
+                    break
+                c.sendall(b)
+                sent += len(b)
+        except OSError:
+            pass
+        # Let every forwarded byte reach the client first: a reset sent with data
+        # still unacknowledged was ignored by macOS's TCP in about 1 run in 4 here
+        # (the client socket stayed open, SO_ERROR 0), so md_fanout never saw it.
+        time.sleep(0.2)
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        c.close()
+        u.close()
+
+    listen.settimeout(0.2)
+    while not stop.is_set():
+        try:
+            c, _ = listen.accept()
+        except TimeoutError:
+            continue
+        threading.Thread(target=serve, args=(c,), daemon=True).start()
+
+
+def test_a_reset_connection_is_dropped(tmp_path):
+    """ECONNRESET on a subscriber's socket counts it dropped, like EOF does."""
+    st = Stack(tmp_path)
+    lsock = socket.socket()
+    lsock.bind(("127.0.0.1", 0))
+    lsock.listen(64)
+    stop = threading.Event()
+    t = threading.Thread(target=relay_then_reset, args=(lsock, st.ws, stop, 2000), daemon=True)
+    t.start()
+    try:
+        p, r = st.fanout(tmp_path, 5, [], ws_port=lsock.getsockname()[1])
+    finally:
+        stop.set()
+        t.join(timeout=5)
+        lsock.close()
+        st.close()
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert r["dropped_subscribers"] == 5 and not r["complete"], json.dumps(r)
 
 
 @pytest.mark.parametrize("writers", [1, 3])
