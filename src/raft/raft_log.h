@@ -170,9 +170,10 @@ inline bool write_log(const std::string& path, Index base_index, Term base_term,
 
 constexpr uint64_t kSnapMagic = 0x31504E5354464152ull;  // "RAFTSNP1"
 
-inline bool write_snapshot(const std::string& path, const Snapshot& s, bool fsync_it) {
-  const std::string tmp = path + ".tmp";
-  FILE* f = std::fopen(tmp.c_str(), "wb");
+// Writes a snapshot file at `path` itself (no temporary file): for a path that
+// is not yet the snapshot, which the caller renames into place.
+inline bool write_snapshot_file(const std::string& path, const Snapshot& s, bool fsync_it) {
+  FILE* f = std::fopen(path.c_str(), "wb");
   if (!f) return false;
   const uint64_t len = s.data.size();
   uint32_t crc = crc32c(&s.index, sizeof s.index);
@@ -184,7 +185,12 @@ inline bool write_snapshot(const std::string& path, const Snapshot& s, bool fsyn
   std::fwrite(&len, sizeof len, 1, f);
   std::fwrite(&crc, sizeof crc, 1, f);
   if (len) std::fwrite(s.data.data(), 1, s.data.size(), f);
-  return sync_and_close(f, fsync_it) && replace_file(tmp, path, fsync_it);
+  return sync_and_close(f, fsync_it);
+}
+
+inline bool write_snapshot(const std::string& path, const Snapshot& s, bool fsync_it) {
+  const std::string tmp = path + ".tmp";
+  return write_snapshot_file(tmp, s, fsync_it) && replace_file(tmp, path, fsync_it);
 }
 
 struct LoadedSnapshot {

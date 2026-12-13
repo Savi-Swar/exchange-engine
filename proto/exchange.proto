@@ -109,6 +109,9 @@ message InfoResponse {
   uint64 snapshot_save_max_us = 34;
   uint64 log_rewrite_max_us = 35;
   uint64 log_append_max_us = 36;
+  // The image thread's schedule: this replica takes its images at the indexes
+  // congruent to this modulo --snapshot-every (0 with --image-on-loop).
+  uint64 image_phase = 37;
 }
 
 message MarketDataRequest {

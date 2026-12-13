@@ -35,12 +35,16 @@
 // ImageCopy set, the image is not made on the loop. An image thread keeps a
 // second copy of the state machine: the loop hands it every committed entry after
 // applying it (one locked push per pass), and every image it restores or
-// installs. When the copy has applied `snapshot_every` entries past its last
-// image, the thread serializes the copy at exactly that index, stages the file
-// with the store (LogStore::stage_snapshot) and posts the image; the loop's next
-// pass compacts the log to that index, and persist() publishes the staged file.
-// The image's index trails the applied index by the queue and the serialization.
-// `ReplicaConfig::image_on_loop` (--image-on-loop) keeps the old path.
+// installs. At each index of this replica's schedule (raft/image_schedule.h:
+// every `snapshot_every` entries, at a phase that differs per replica, so that
+// one replica of a group works on an image at a time) the thread serializes the
+// copy at exactly that index, has the store sync and publish the file
+// (LogStore::publish_snapshot) and posts the image. The loop's next pass
+// compacts the log to that index and hands the erased entries back to the
+// thread to free; persist() then finds the snapshot stored and rewrites the log.
+// The image's index trails the applied index by the queue, the serialization
+// and the file's sync. `ReplicaConfig::image_on_loop` (--image-on-loop) keeps
+// the old path, on the old schedule.
 #pragma once
 
 #include <fcntl.h>
@@ -70,6 +74,7 @@
 #include "exchange/types.h"
 #include "raft/file_log_store.h"
 #include "raft/host_clock.h"
+#include "raft/image_schedule.h"
 #include "raft/log_store.h"
 #include "raft/raft.h"
 #include "server/channel_args.h"
@@ -96,6 +101,9 @@ struct ReplicaConfig {
   uint64_t snapshot_every = 0;  // applied entries between snapshots (0 = never compact)
   // Make the image on the loop (TakeSnapshot) even when an ImageCopy is set.
   bool image_on_loop = false;
+  // The image copy's schedule: images at the indexes congruent to this modulo
+  // snapshot_every. Unset: raft::default_image_phase(id, replicas, snapshot_every).
+  std::optional<uint64_t> image_phase;
   raft::Config raft;
 };
 
@@ -167,11 +175,16 @@ class RaftHost {
   // Before start(). Used unless cfg.image_on_loop or snapshot_every == 0.
   void set_image_copy(ImageCopy c) { copy_ = std::move(c); }
   bool image_on_loop() const { return !use_copy_; }
+  uint64_t image_phase() const { return image_phase_; }
 
   void start() {
     use_copy_ = copy_.apply && copy_.restore && copy_.take && !cfg_.image_on_loop &&
                 cfg_.snapshot_every > 0;
     if (use_copy_) {
+      image_phase_ = (cfg_.image_phase ? *cfg_.image_phase
+                                       : raft::default_image_phase(cfg_.id, cfg_.replicas.size(),
+                                                                   cfg_.snapshot_every)) %
+                     cfg_.snapshot_every;
       const char* v = std::getenv("EXCHANGE_TEST_IMAGE_VERIFY");
       verify_images_ = v && *v == '1' && copy_.verify;
       image_thread_ = std::thread([this] { image_loop(); });
@@ -664,7 +677,13 @@ class RaftHost {
     const uint64_t lag = node_->last_applied() - s->index;
     snapshot_bytes_ = s->data.size();
     const auto tc = std::chrono::steady_clock::now();
-    node_->compact(s->index, std::move(s->data));
+    std::vector<raft::Entry> erased;  // about snapshot_every heap blocks: freed by the image thread
+    node_->compact(s->index, std::move(s->data), &erased);
+    {
+      std::lock_guard<std::mutex> g(img_mu_);
+      img_garbage_.push_back(std::move(erased));
+    }
+    img_cv_.notify_one();
     note_max(image_compact_max_us_, tc);
     ++snapshots_taken_;
     image_lag_max_ = std::max<uint64_t>(image_lag_max_, lag);
@@ -704,16 +723,20 @@ class RaftHost {
 #else
     pthread_setname_np(pthread_self(), "raft-image");
 #endif
-    raft::Index applied = 0, base = 0;
+    raft::Index applied = 0;
     raft::Term term = 0;
+    raft::Index due = raft::next_image_index(0, cfg_.snapshot_every, image_phase_);
     std::vector<ImageWork> batch;
+    std::vector<std::vector<raft::Entry>> garbage;
     for (;;) {
       {
         std::unique_lock<std::mutex> lk(img_mu_);
-        img_cv_.wait(lk, [&] { return img_stop_ || !img_q_.empty(); });
+        img_cv_.wait(lk, [&] { return img_stop_ || !img_q_.empty() || !img_garbage_.empty(); });
         if (img_stop_) return;
         batch.swap(img_q_);
+        garbage.swap(img_garbage_);
       }
+      garbage.clear();  // the entries the loop's compaction erased are freed here
       for (auto& w : batch) {
         if (w.image) {  // the loop restored or installed this image
           if (!copy_.restore(*w.image)) {
@@ -723,8 +746,9 @@ class RaftHost {
                 cfg_.id, static_cast<unsigned long long>(w.index));
             std::exit(3);
           }
-          applied = base = w.index;
+          applied = w.index;
           term = w.term;
+          due = raft::next_image_index(applied, cfg_.snapshot_every, image_phase_);
           continue;
         }
         if (w.index <= applied) continue;
@@ -735,14 +759,17 @@ class RaftHost {
         }
         applied = w.index;
         term = w.term;
-        if (applied < base + cfg_.snapshot_every) continue;
+        if (applied < due) continue;
+        due = raft::next_image_index(applied, cfg_.snapshot_every, image_phase_);
         const auto t0 = std::chrono::steady_clock::now();
         std::string image = copy_.take();
         const auto us = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
                                                   std::chrono::steady_clock::now() - t0)
                                                   .count());
         if (us > snapshot_max_us_) snapshot_max_us_ = us;  // only this thread writes it here
-        if (store_) store_->stage_snapshot(applied, term, image);
+        // Synced and stored before the loop hears of it: the loop's own share is
+        // then the compaction and the log rewrite, with the disk done with the image.
+        if (store_) store_->publish_snapshot(applied, term, image);
         {
           std::lock_guard<std::mutex> g(img_mu_);
           img_ready_ = raft::Snapshot{applied, term,
@@ -750,7 +777,6 @@ class RaftHost {
         }
         img_ready_flag_ = true;
         cv_.notify_one();
-        base = applied;
       }
       batch.clear();
     }
@@ -836,10 +862,12 @@ class RaftHost {
   };
   ImageCopy copy_;
   bool use_copy_ = false, verify_images_ = false;
+  uint64_t image_phase_ = 0;  // set in start(), before the threads
   std::thread image_thread_;
   std::mutex img_mu_;
   std::condition_variable img_cv_;
   std::vector<ImageWork> img_q_;
+  std::vector<std::vector<raft::Entry>> img_garbage_;  // under img_mu_: erased log entries to free
   bool img_stop_ = false;
   std::optional<raft::Snapshot> img_ready_;
   std::atomic<bool> img_ready_flag_{false};

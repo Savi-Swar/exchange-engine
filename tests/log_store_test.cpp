@@ -155,66 +155,105 @@ TEST(FileLogStore, ASnapshotAndTheLogAfterItAreLoadedTogether) {
   expect_log(ps.log, 7, 11, [](raft::Index) { return 1u; });
 }
 
-// The image thread (replica.h) stages an image; save_snapshot() of the same
-// index and term then publishes that file, whatever bytes it is passed, and
-// leaves no staged file behind.
-TEST(FileLogStore, ASavedSnapshotPublishesTheImageStagedForItsIndex) {
-  const auto o = in_fresh_dir("logstore_staged");
+// The image thread (replica.h) publishes an image itself: raft.snap holds it
+// once publish_snapshot() returns, and no staged file is left. A stop before
+// the loop compacts loses nothing: the next process loads the image and the
+// entries after it from a log that still starts at zero.
+TEST(FileLogStore, APublishedImageIsTheSnapshotBeforeAnySave) {
+  const auto o = in_fresh_dir("logstore_published");
   const std::filesystem::path dir(o.dir);
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.append(entries(1, 1, 10), 0, 10);
+    EXPECT_TRUE(s.publish_snapshot(6, 1, "image at 6"));
+    EXPECT_TRUE(std::filesystem::exists(dir / "raft.snap"));
+    EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap.6.staged"));
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 6u);
+  EXPECT_EQ(ps.snapshot_term, 1u);
+  EXPECT_EQ(ps.snapshot, "image at 6");
+  expect_log(ps.log, 7, 10, [](raft::Index) { return 1u; });
+}
+
+// The loop's save_snapshot() of an image that is already published writes
+// nothing: the file keeps the bytes publish_snapshot() wrote.
+TEST(FileLogStore, ASaveOfThePublishedImageWritesNothing) {
+  const auto o = in_fresh_dir("logstore_published_save");
   {
     raft::FileLogStore s(o);
     (void)s.load();
     std::vector<raft::Entry> log = entries(1, 1, 10);
     s.append(log, 0, 10);
-    EXPECT_TRUE(s.stage_snapshot(6, 1, "staged image at 6"));
-    EXPECT_TRUE(std::filesystem::exists(dir / "raft.snap.6.staged"));
-    EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap"));  // staged is not saved
-    s.save_snapshot(6, 1, "");
-    EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap.6.staged"));
+    s.publish_snapshot(6, 1, "published image at 6");
+    s.save_snapshot(6, 1, "not these bytes");
     log.erase(log.begin(), log.begin() + 6);
     s.replace_log(6, 1, log);
   }
   raft::FileLogStore s(o);
   const raft::PersistentState ps = s.load();
   EXPECT_EQ(ps.snapshot_index, 6u);
-  EXPECT_EQ(ps.snapshot, "staged image at 6");
+  EXPECT_EQ(ps.snapshot, "published image at 6");
   expect_log(ps.log, 7, 10, [](raft::Index) { return 1u; });
 }
 
-// A staged image of another index or term is not what save_snapshot() was
-// asked for: it writes the bytes it was given.
-TEST(FileLogStore, ASnapshotOfAnotherIndexOrTermIgnoresTheStagedImage) {
-  for (const auto& [index, term] : {std::pair<raft::Index, raft::Term>{7, 1}, {6, 2}}) {
-    const auto o = in_fresh_dir("logstore_staged_other");
-    {
-      raft::FileLogStore s(o);
-      (void)s.load();
-      std::vector<raft::Entry> log = entries(1, 1, 6);
-      add(log, 2, 7, 10);
-      s.append(log, 0, 10);
-      s.stage_snapshot(6, 1, "staged image at 6");
-      s.save_snapshot(index, term, "image as given");
-    }
+// An image installed from the leader (save_snapshot on the loop) may land
+// while the image thread is still writing an older one of its own. The older
+// one is dropped, in either order of arrival, and so is an older save.
+TEST(FileLogStore, AnOlderImageNeverReplacesANewerOne) {
+  const auto o = in_fresh_dir("logstore_published_older");
+  const std::filesystem::path dir(o.dir);
+  {
     raft::FileLogStore s(o);
-    const raft::PersistentState ps = s.load();
-    EXPECT_EQ(ps.snapshot_index, index);
-    EXPECT_EQ(ps.snapshot, "image as given");
+    (void)s.load();
+    std::vector<raft::Entry> log = entries(1, 1, 6);
+    add(log, 2, 7, 12);
+    s.append(log, 0, 12);
+    s.save_snapshot(9, 2, "installed at 9");
+    EXPECT_TRUE(s.publish_snapshot(6, 1, "own image at 6"));  // supported, and dropped
+    EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap.6.staged"));
+    EXPECT_EQ(raft::read_snapshot(s.snap_path()).snapshot->data, "installed at 9");
+    s.publish_snapshot(11, 2, "own image at 11");
+    s.save_snapshot(9, 2, "installed at 9");  // a save older than the file
+    EXPECT_EQ(raft::read_snapshot(s.snap_path()).snapshot->data, "own image at 11");
+    s.save_snapshot(12, 2, "installed at 12");  // and a newer one is written
   }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 12u);
+  EXPECT_EQ(ps.snapshot_term, 2u);
+  EXPECT_EQ(ps.snapshot, "installed at 12");
 }
 
-// Only the newest staged image is kept, and load() removes one a crash left.
-TEST(FileLogStore, StagedImagesNeverSavedAreRemoved) {
+// What was loaded counts as published: an image at or below it is dropped.
+TEST(FileLogStore, AnImageAtOrBelowTheLoadedSnapshotIsDropped) {
+  const auto o = in_fresh_dir("logstore_published_loaded");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.append(entries(1, 1, 10), 0, 10);
+    s.publish_snapshot(8, 1, "image at 8");
+  }
+  raft::FileLogStore s(o);
+  (void)s.load();
+  s.publish_snapshot(8, 1, "another image at 8");
+  s.publish_snapshot(5, 1, "image at 5");
+  EXPECT_EQ(raft::read_snapshot(s.snap_path()).snapshot->data, "image at 8");
+}
+
+// load() removes a staged file that a crash left: it was never published.
+TEST(FileLogStore, AStagedFileLeftByACrashIsRemoved) {
   const auto o = in_fresh_dir("logstore_staged_stale");
   const std::filesystem::path dir(o.dir);
   {
     raft::FileLogStore s(o);
     (void)s.load();
     s.append(entries(1, 1, 10), 0, 10);
-    s.stage_snapshot(4, 1, "at 4");
-    s.stage_snapshot(8, 1, "at 8");
-    EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap.4.staged"));
-    EXPECT_TRUE(std::filesystem::exists(dir / "raft.snap.8.staged"));
   }
+  ASSERT_TRUE(
+      raft::write_snapshot_file((dir / "raft.snap.8.staged").string(), {8, 1, "at 8"}, false));
   raft::FileLogStore s(o);
   const raft::PersistentState ps = s.load();
   EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap.8.staged"));

@@ -1230,6 +1230,45 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
     check_image_path(tmp_path, image)
 
 
+@pytest.mark.parametrize(
+    "phase,want",
+    [
+        pytest.param([], [0, 13, 26], id="staggered"),
+        pytest.param(["--image-phase", "0"], [0, 0, 0], id="phase-0"),
+    ],
+)
+def test_replicas_take_their_images_at_their_own_phase(tmp_path, phase, want):
+    """--snapshot-every 40 on the image thread: replica i of 3 takes its images at
+    the indexes congruent to i * 40 // 3 modulo 40, so no two replicas work on an
+    image at the same index. --image-phase 0 on every replica puts them all back at
+    the multiples of 40. Every image is still checked against the live state."""
+    c = image_cluster(tmp_path, ["--snapshot-every", "40", *phase], [])
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()  # wait out the first election
+        assert [c.answer(i).image_phase for i in range(3)] == want
+        for k in range(1, 161):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        wait_for(
+            lambda: all(x.snapshots_taken >= 2 for x in answered(c)),
+            "a replica took fewer than 2 images",
+            c,
+        )
+        own = 0
+        for i in range(3):
+            x = c.answer(i)
+            if x.snapshots_installed:  # then its image may be the leader's
+                continue
+            assert x.snapshot_index % 40 == want[i], f"replica {i}: {x.snapshot_index}"
+            own += 1
+        assert own >= 2  # the leader, at least, installs nothing
+    finally:
+        c.stop()
+    check_image_path(tmp_path, [])
+
+
 @IMAGE_PATHS
 @FSYNC_MODES
 def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fsync, image):

@@ -43,11 +43,13 @@ class LogStore {
   virtual void save_snapshot(Index index, Term term, const std::string& image) = 0;
 
   // Optional, and the one method that may run on another thread than the rest
-  // (the host's image thread, replica.h): write `image` aside so that a later
-  // save_snapshot() of the same index and term only publishes it. False: not
-  // supported, and save_snapshot() writes the image itself. A staged image that
-  // is never saved is discarded by the next stage_snapshot() or load().
-  virtual bool stage_snapshot(Index index, Term term, const std::string& image) {
+  // (the host's image thread, replica.h): store `image` as the snapshot now,
+  // unless the store already holds one at or past `index` (one installed from
+  // the leader in the meantime), in which case it is dropped. The image is of
+  // applied entries, so the log may still start below it; load() accepts that.
+  // A later save_snapshot() of the same index and term writes nothing. False:
+  // not supported, and save_snapshot() writes the image itself.
+  virtual bool publish_snapshot(Index index, Term term, const std::string& image) {
     (void)index;
     (void)term;
     (void)image;

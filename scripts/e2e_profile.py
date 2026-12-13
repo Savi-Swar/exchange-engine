@@ -245,6 +245,7 @@ RAFT_FIELDS = (
     "snapshot_save_max_us",
     "log_rewrite_max_us",
     "log_append_max_us",
+    "image_phase",
 )
 
 

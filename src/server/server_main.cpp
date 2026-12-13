@@ -109,6 +109,10 @@ struct Args {
   // Serialize the state image on the Raft loop, as before 2026-12-13, instead of
   // on the image thread from a second copy of the state (replica.h).
   bool image_on_loop = false;
+  // The image thread takes this replica's images at the indexes congruent to
+  // this modulo --snapshot-every. Unset: spread over the group by replica id
+  // (raft/image_schedule.h), so that one replica works on an image at a time.
+  std::optional<uint64_t> image_phase;
   // Binary order entry (binary_entry.h, DESIGN.md 17): a TCP port beside gRPC
   // (0 = off) and its worker threads. On a replicated shard each request is a Raft
   // proposal answered when it commits, or with a status frame (NotLeader with the
@@ -131,7 +135,7 @@ struct Args {
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--snapshot-every N] [--keep-history] "
-               "[--image-version 2|3] [--image-on-loop] "
+               "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
   std::exit(2);
 }
@@ -206,6 +210,8 @@ Args parse(int argc, char** argv) {
       a.store = next();
     else if (s == "--snapshot-every")
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--image-phase")
+      a.image_phase = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
       a.keep_history = true;
     else if (s == "--image-on-loop")
@@ -719,6 +725,7 @@ class Service final : public ExchangeCallbackBase {
       r->set_image_loop_max_us(host_->image_loop_max_us());
       r->set_image_lag_max(host_->image_lag_max());
       r->set_image_on_loop(host_->image_on_loop());
+      r->set_image_phase(host_->image_phase());
       r->set_image_flush_max_us(host_->image_flush_max_us());
       r->set_image_compact_max_us(host_->image_compact_max_us());
       r->set_snapshot_save_max_us(host_->snapshot_save_max_us());
@@ -1123,6 +1130,7 @@ int serve(const Args& a) {
     rc.fsync_async = a.raft_fsync_async;
     rc.snapshot_every = a.snapshot_every;
     rc.image_on_loop = a.image_on_loop;
+    rc.image_phase = a.image_phase;
     if (!a.store.empty()) {
       auto url = rkv::parse_store_url(a.store);
       if (!url) {

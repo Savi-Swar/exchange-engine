@@ -13,10 +13,14 @@
 // cannot be opened for append: without the file nothing would be written, and
 // the replica would go on acknowledging entries that are in no log.
 //
-// Not thread-safe: one caller (the Raft loop), except stage_snapshot(), which
-// the image thread calls: it writes raft.snap.<index>.staged, synced under
-// `fsync`, and save_snapshot() of that index renames it over raft.snap. No gRPC
-// here, so the store is tested in the plain build (tests/log_store_test.cpp).
+// Not thread-safe: one caller (the Raft loop), except publish_snapshot(), which
+// the image thread calls. It writes raft.snap.<index>.staged, syncs it whatever
+// `fsync` says, and renames it over raft.snap unless a snapshot at or past that
+// index is already there. The sync comes first because, on ext4, a rename over
+// an existing file starts the new file's write-out inside the call; synced, the
+// rename is short, and the log rewrite the loop does next finds the disk done
+// with the image. No gRPC here, so the store is tested in the plain build
+// (tests/log_store_test.cpp).
 #pragma once
 
 #include <fcntl.h>
@@ -83,7 +87,7 @@ class FileLogStore : public LogStore {
   std::string staged_path(Index index) const {
     return o_.dir + "/raft.snap." + std::to_string(index) + ".staged";
   }
-  // Staged images a crash left behind: never saved, so never part of the state.
+  // Staged images a crash left behind: never published, so never part of the state.
   void remove_staged() {
     std::error_code ec;
     for (const auto& f : std::filesystem::directory_iterator(o_.dir, ec)) {
@@ -164,6 +168,11 @@ class FileLogStore : public LogStore {
       ps.snapshot_term = st;
       ps.snapshot = std::move(snap.snapshot->data);
     }
+    {
+      std::lock_guard<std::mutex> g(snap_mu_);
+      snap_index_ = si;
+      snap_term_ = st;
+    }
     if (loaded.base_index != si &&  // crashed between writing raft.snap and rewriting raft.log
         !write_log(log_path(), si, st, ps.log, o_.fsync)) {
       std::perror("rewrite raft.log");
@@ -194,33 +203,37 @@ class FileLogStore : public LogStore {
     }
   }
 
+  // Writes nothing when raft.snap already holds this snapshot (the image thread
+  // published it) or a newer one: the file is then ahead of the log's base,
+  // which load() accepts.
   void save_snapshot(Index index, Term term, const std::string& image) override {
-    {
-      std::lock_guard<std::mutex> g(staged_mu_);
-      if (staged_ && staged_->first == index && staged_->second == term) {
-        const std::string staged = staged_path(index);
-        staged_.reset();
-        if (!replace_file(staged, snap_path(), o_.fsync)) {
-          std::perror("publish raft.snap");
-          std::abort();
-        }
-        return;
-      }
-    }
+    std::lock_guard<std::mutex> g(snap_mu_);
+    if (index < snap_index_ || (index == snap_index_ && term == snap_term_)) return;
     if (!write_snapshot(snap_path(), {index, term, image}, o_.fsync)) {
       std::perror("write raft.snap");
       std::abort();
     }
+    snap_index_ = index;
+    snap_term_ = term;
   }
 
-  bool stage_snapshot(Index index, Term term, const std::string& image) override {
-    if (!write_snapshot(staged_path(index), {index, term, image}, o_.fsync)) {
+  bool publish_snapshot(Index index, Term term, const std::string& image) override {
+    const std::string staged = staged_path(index);
+    if (!write_snapshot_file(staged, {index, term, image}, true)) {
       std::perror("write a staged raft.snap");
       std::abort();
     }
-    std::lock_guard<std::mutex> g(staged_mu_);
-    if (staged_ && staged_->first != index) std::remove(staged_path(staged_->first).c_str());
-    staged_ = std::make_pair(index, term);
+    std::lock_guard<std::mutex> g(snap_mu_);
+    if (index <= snap_index_) {  // a newer one was installed while this was written
+      std::remove(staged.c_str());
+      return true;
+    }
+    if (!replace_file(staged, snap_path(), o_.fsync)) {
+      std::perror("publish raft.snap");
+      std::abort();
+    }
+    snap_index_ = index;
+    snap_term_ = term;
     return true;
   }
 
@@ -308,8 +321,9 @@ class FileLogStore : public LogStore {
 
   Options o_;
   FILE* log_file_ = nullptr;
-  std::mutex staged_mu_;                          // stage_snapshot() runs on the image thread
-  std::optional<std::pair<Index, Term>> staged_;  // under staged_mu_
+  std::mutex snap_mu_;    // publish_snapshot() runs on the image thread
+  Index snap_index_ = 0;  // what raft.snap holds; under snap_mu_
+  Term snap_term_ = 0;
   std::unique_ptr<LogSyncer> syncer_;  // set exactly with fsync and fsync_async
   std::function<void()> on_durable_;   // set before the syncer starts
   int sync_file_fd_ = -1;              // the syncer thread's descriptor of raft.log

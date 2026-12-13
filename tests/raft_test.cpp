@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "raft/image_schedule.h"
 #include "raft_sim.h"
 
 using raftsim::Params;
@@ -875,9 +876,14 @@ TEST(Raft, CompactKeepsTermsAndRefusesUnappliedEntries) {
   const auto term = n.last_log_term();
   n.compact(last + 5, "too far");  // beyond what was applied: ignored
   EXPECT_EQ(n.snapshot_index(), 0u);
-  n.compact(6, "first six");
+  std::vector<raft::Entry> erased;  // handed back in place of being freed
+  n.compact(6, "first six", &erased);
+  ASSERT_GE(erased.size(), 6u);
+  for (raft::Index i = 1; i <= 6; ++i) EXPECT_EQ(erased[i - 1].index, i);
   EXPECT_EQ(n.snapshot_index(), 6u);
   EXPECT_EQ(n.persistent().log.size(), last - 6);
+  EXPECT_EQ(n.persistent().log.front().index, 7u);
+  EXPECT_EQ(n.persistent().log.back().index, last);
   EXPECT_EQ(n.last_log_index(), last);
   EXPECT_EQ(n.last_log_term(), term);
   EXPECT_EQ(n.persistent().snapshot, "first six");
@@ -992,4 +998,35 @@ TEST(Raft, CommitNeedsNoTickAfterTheLeaderIsElected) {
     ASSERT_FALSE(c.empty());
     EXPECT_EQ(c.back().index, *idx);
   }
+}
+
+// Images are staggered across a group: replica i of n takes its images at the
+// indexes congruent to i * every / n modulo every (raft/image_schedule.h).
+TEST(ImageSchedule, ReplicasOfAGroupGetEvenlySpacedPhases) {
+  EXPECT_EQ(raft::default_image_phase(0, 3, 100000), 0u);
+  EXPECT_EQ(raft::default_image_phase(1, 3, 100000), 33333u);
+  EXPECT_EQ(raft::default_image_phase(2, 3, 100000), 66666u);
+  EXPECT_EQ(raft::default_image_phase(4, 5, 40), 32u);
+  EXPECT_EQ(raft::default_image_phase(0, 1, 40), 0u);
+  EXPECT_EQ(raft::default_image_phase(2, 0, 40), 0u);  // no group
+  EXPECT_EQ(raft::default_image_phase(2, 3, 0), 0u);   // no images
+}
+
+TEST(ImageSchedule, TheNextImageIsTheFirstIndexAtThePhasePastTheLast) {
+  EXPECT_EQ(raft::next_image_index(0, 40, 0), 40u);  // never index 0
+  EXPECT_EQ(raft::next_image_index(40, 40, 0), 80u);
+  EXPECT_EQ(raft::next_image_index(79, 40, 0), 80u);
+  EXPECT_EQ(raft::next_image_index(0, 40, 13), 13u);
+  EXPECT_EQ(raft::next_image_index(12, 40, 13), 13u);
+  EXPECT_EQ(raft::next_image_index(13, 40, 13), 53u);  // strictly past the last one
+  EXPECT_EQ(raft::next_image_index(14, 40, 13), 53u);
+  EXPECT_EQ(raft::next_image_index(7, 40, 53), 13u);  // a phase counts modulo every
+  for (uint64_t every : {1u, 7u, 40u})
+    for (uint64_t phase = 0; phase < every; ++phase)
+      for (uint64_t after = 0; after < 3 * every; ++after) {
+        const uint64_t next = raft::next_image_index(after, every, phase);
+        EXPECT_GT(next, after);
+        EXPECT_LE(next - after, every);
+        EXPECT_EQ(next % every, phase);
+      }
 }

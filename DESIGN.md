@@ -1731,20 +1731,39 @@ images off; `bench/predictions/2026-12-12-binary-replicated.md`).
   is the image `Service::snapshot()` would write there.
 - The loop hands the image thread every committed entry after applying it (one
   locked push per pass), and any image it restores or installs, in log order.
-- When the copy has applied `--snapshot-every` entries past its last image, the
-  thread serializes the copy at exactly that index and stages the file with the
-  store (`LogStore::stage_snapshot`; the file store writes
-  `raft.snap.<index>.staged`, synced under `--raft-fsync`). Then it posts the image.
-- The loop's next pass flushes the server's logs, compacts the Raft log to that
-  index and, on the pass after, persists: `save_snapshot` of a staged index renames
-  the staged file over `raft.snap`, then the log is rewritten as before. An image
-  whose index the log has already passed (an image installed meanwhile) is dropped.
-- `--image-on-loop` keeps the old path. With `--snapshot-every 0` there is no copy.
+- **Schedule.** Replica `i` of `n` takes its images at the indexes congruent to
+  `i * snapshot_every / n` modulo `--snapshot-every` (`src/raft/image_schedule.h`;
+  `--image-phase N` sets the phase by hand). The replicas of a group therefore work
+  on an image one at a time. A follower's pause does not delay a commit, because the
+  leader and the other follower are a quorum, so a commit waits only on the leader's
+  own image.
+- **The thread publishes the file.** At a scheduled index it serializes the copy at
+  exactly that index and hands the image to the store
+  (`LogStore::publish_snapshot`). The file store writes `raft.snap.<index>.staged`,
+  syncs it whatever `--raft-fsync` says, and renames it over `raft.snap`. Then the
+  thread posts the image to the loop.
+  - The sync comes before the rename because, on ext4, a rename over an existing
+    file starts the new file's write-out inside the call. With three replicas
+    publishing at once that call took up to 153 ms on the loop.
+  - The store drops an image at or below the snapshot it already holds, so an image
+    installed from the leader meanwhile is never replaced by an older one.
+  - `raft.snap` is then ahead of the log's base until the loop rewrites the log.
+    `FileLogStore::load` accepts that and drops the entries the image covers, so a
+    stop in between loses nothing.
+- **The loop's share.** Its next pass flushes the server's logs and compacts the
+  Raft log to that index. The erased entries (about `--snapshot-every` heap blocks)
+  go back to the image thread to be freed. On the pass after, `persist()` finds the
+  snapshot already stored and rewrites the log. An image whose index the log has
+  already passed (an image installed meanwhile) is dropped.
+- `--image-on-loop` keeps the old path, every `--snapshot-every` entries on every
+  replica. With `--snapshot-every 0` there is no copy.
 
 **Costs.** Every replica applies each entry twice and holds its state twice. The
-image's index trails the applied index by the queue plus the serialization, so
-compaction keeps that many more entries. Installing an image (a follower whose next
-entry was compacted away) still restores it on that follower's loop.
+image's index trails the applied index by the queue, the serialization and the
+file's sync, so compaction keeps that many more entries. Every image is synced to
+disk even with fsync off. Replicas hold different image indexes; a follower that
+needs an install gets the leader's own image. Installing an image (a follower whose
+next entry was compacted away) still restores it on that follower's loop.
 
 **Checks.** `EXCHANGE_TEST_IMAGE_VERIFY=1` (tests only) makes the loop check each
 image the thread hands over: the image restored into a scratch copy, plus the
