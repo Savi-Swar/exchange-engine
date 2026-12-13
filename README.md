@@ -342,8 +342,8 @@ ran one server with both listeners open, gRPC SubmitStream against
 `loadgen --mode binary --binary-client per-symbol` (a sender and a reader thread per
 symbol, the only binary client then), 6 pairs per rate, half base first, pinned as above, and
 a ratio counts only if it holds in both first-arm groups:
-- **Server CPU per order fell on three runners of two CPU models:** to 0.27×
-  gRPC's on both Intel Xeon 6975P-C runners (25.1 to 25.7 µs against 6.6 to 7.2 µs
+- **Server CPU per order fell on three runners of two CPU models:** to 0.27 to
+  0.28× gRPC's on both Intel Xeon 6975P-C runners (25.1 to 25.7 µs against 6.6 to 7.2 µs
   at 50,000/s), and to 0.36 to 0.37× on the AMD EPYC 7763 (35.9 to 36.2 µs against
   12.6 to 13.7 µs); 0.24 to 0.31× at 25,000/s.
 - **On the EPYC 7763, binary RTT p99 at 50,000/s was 139 to 524 µs in five runs
@@ -352,7 +352,7 @@ a ratio counts only if it holds in both first-arm groups:
   required every run under 1 ms, so the target is still **missed** there, by
   one run.
 - **On the Xeons, binary's RTT p99 was higher than gRPC's:** 229 to 328 µs
-  against 148 to 205 µs (1.48 to 1.62×). Its p50 was half (33 to 37 µs against
+  against 147 to 205 µs (1.48 to 1.62×). Its p50 was half (33 to 37 µs against
   70 to 74 µs) and its p99.9 a fraction (344 to 475 µs against 885 to 2,490 µs).
   Both transports are well under 1 ms there.
 - **The client is the next suspect on the EPYC 7763:** its threads spent 2.0 to
@@ -372,11 +372,11 @@ Both arms kept the offered rate, and the shared client's response-time p99
 never rose:
 - **The client's run-queue wait fell from 1.1 to 2.1 cores to at most 0.01**
   on one runner each of three CPU models, and the pinned RTT p99 at 50,000/s
-  fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 148 µs against 70 to 82 µs),
+  fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs),
   0.85× on the Intel Xeon 6973P-C and 0.21 to 0.78× on the AMD EPYC 9V45.
 - **On this EPYC 7763 runner both clients met p99 under 1 ms in every
-  50,000/s run.** The default client did so with the same 2.0 to 2.1 cores of
-  run-queue wait as on the runner where one run in six missed. The client's
+  50,000/s run.** The per-symbol client did so with 2.0 to 2.1 cores of
+  run-queue wait, against 2.0 to 2.3 on the runner where one run in six missed. The client's
   queueing roughly doubles the tail there, but it does not explain that miss,
   which stays a difference between runners.
 - Prediction (7 of 7 held on each runner) and outcome:

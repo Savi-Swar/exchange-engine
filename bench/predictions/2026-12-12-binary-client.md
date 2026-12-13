@@ -149,13 +149,13 @@ change first).
   - The client's run-queue wait fell from 1.1 to 2.1 cores (per-symbol, P) to at
     most 0.009.
   - Its CPU per order fell from 13.7–23.6 µs to 9.0–15.5 µs.
-  - On the 7763, RTT p99 in P fell from 131 to 148 µs to 70 to 82 µs.
+  - On the 7763, RTT p99 in P fell from 131 to 147 µs to 70 to 82 µs.
 - **On this EPYC 7763 runner the default per-symbol client also met the target in
-  every P run** (131 to 148 µs). It did so with the same run-queue wait as the
+  every P run** (131 to 147 µs). Its run-queue wait was inside the range of the
   binary-entry 7763 runner (49010355490):
-  - binary-entry runner: 2.04 to 2.32 cores; runs at 139, 148, 156, 377, 524 and
+  - binary-entry runner: 2.04 to 2.32 cores; runs at 139, 147, 156, 377, 524 and
     1,114 µs.
-  - this runner: 2.04 to 2.10 cores, all runs under 148 µs.
+  - this runner: 2.04 to 2.10 cores, all runs at most 147 µs.
   - Server CPU per order was the same on both: 12.6 to 13.7 µs against 12.5 to
     12.9 µs.
   So the client's queueing roughly doubles the 7763's p99, but it does not
