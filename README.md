@@ -1143,7 +1143,7 @@ per batch of answers (6 of 6 held). Predictions and outcomes:
 - 0.56 to 0.66 ms on an EPYC 9V45;
 - 1.31 to 1.38 ms on an EPYC 7763, which was CPU-starved (3.62 of 4 cores busy).
 
-The EPYC 7763's p99 was 71 to 419 ms. The leader serializes a snapshot image on its
+Every p99 missed: 71 to 419 ms on the EPYC 7763, 92 to 336 ms on the EPYC 9V45. The leader serializes a snapshot image on its
 loop every 100,000 entries, and a lagging follower installs it; that sets the tail.
 Replicated gRPC SubmitStream carried only 2,145 orders/s (EPYC 7763) to 8,353 (EPYC
 9V45) of the 25,000 offered. So the per-order CPU ratios against gRPC (binary 0.16 to 0.17x

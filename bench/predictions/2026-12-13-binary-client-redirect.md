@@ -104,3 +104,8 @@ Held 6 of 6. The campaign ran at d9b895e on offload 49082075045 and 49082085710 
 - **Scope:** this is binary failover as the harness's binary client (`chaos_binary`)
   sees it. The SDK ships no binary client that follows a leader: loadgen's binary
   client targets one replica, and `ExchangeClient` is gRPC.
+- **Timeline cuts and R6:** 228 of the 1,000 client timelines had more than 40
+  events and were cut to their first and last 20. Each elided span (from the event
+  before the cut to the event after it) was at most 56.7 ms, with a median of 8.1 ms.
+  So no gap over 100 ms after a NotLeader(-1) can hide in a cut, and R6 holds as
+  stated. The largest visible such gap was 38.4 ms.

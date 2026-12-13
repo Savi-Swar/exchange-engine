@@ -8477,14 +8477,14 @@
    "path": "runners.0.cells.tick50.scored.binary_25k_median_busy_cores"
   },
   {
-   "context": "p99 was 71 to",
+   "context": "missed: 71 to",
    "number": "71",
    "file": "bench/results/binrepl-ab-gha-49056379841-20261213.json",
    "path": "runners.0.cells.tick50.scored.cells.sleep-engine-25000.change.rtt_p99_us.0",
    "scale": 0.001
   },
   {
-   "context": "to 419 ms. The leader",
+   "context": "to 419 ms on the EPYC 7763, 92",
    "number": "419",
    "file": "bench/results/binrepl-ab-gha-49056379841-20261213.json",
    "path": "runners.0.cells.tick50.scored.cells.sleep-engine-25000.change.rtt_p99_us.5",
@@ -8539,6 +8539,20 @@
    "number": "65.9",
    "file": "bench/results/soaks-kills1000-47753044131.json",
    "path": "failover_median_ms_per_run.0"
+  },
+  {
+   "context": "7763, 92 to 336 ms",
+   "number": "92",
+   "file": "bench/results/binrepl-ab-gha-49056379841-20261213.json",
+   "path": "runners.1.cells.tick50.scored.cells.sleep-engine-25000.change.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "to 336 ms on the EPYC 9V45. The leader",
+   "number": "336",
+   "file": "bench/results/binrepl-ab-gha-49056379841-20261213.json",
+   "path": "runners.1.cells.tick50.scored.cells.sleep-engine-25000.change.rtt_p99_us.5",
+   "scale": 0.001
   }
  ],
  "literal": [
@@ -10313,8 +10327,8 @@
    "reason": "the runner's vCPU count"
   },
   {
-   "context": "The EPYC 7763's p99",
-   "number": "7763",
+   "context": "419 ms on the EPYC 7763, 92 to",
+   "number": "7763,",
    "reason": "part of the CPU model name"
   },
   {
