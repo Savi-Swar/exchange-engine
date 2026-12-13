@@ -402,3 +402,84 @@ def test_loadgen_records_its_binary_client(tmp_path, mode, flags, expected):
     assert r.returncode == 0, r.stderr.decode()[-2000:]
     lg = json.loads(out.read_text())
     assert lg["binary_client"] == expected and lg["errors"] == 0
+
+
+class SilentServer:
+    """Accepts binary connections and reads every request, but never answers and
+    never closes: a server that lost answers."""
+
+    def __init__(self):
+        self.sock = socket.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(64)
+        self.port = self.sock.getsockname()[1]
+        self.conns: list[socket.socket] = []
+        self.stop = False
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while not self.stop:
+            try:
+                c, _ = self.sock.accept()
+            except OSError:
+                return
+            self.conns.append(c)
+            threading.Thread(target=self._drain, args=(c,), daemon=True).start()
+
+    @staticmethod
+    def _drain(c):
+        try:
+            while c.recv(65536):
+                pass
+        except OSError:
+            pass
+
+    def close(self):
+        self.stop = True
+        self.sock.close()
+        for c in self.conns:
+            c.close()
+
+
+@pytest.mark.parametrize("client", ["per-symbol", "shared"])
+def test_loadgen_gives_up_on_a_silent_binary_connection(tmp_path, client):
+    """A server that never answers and never closes: loadgen closes the connections
+    out after --binary-stall-s, counts every request as an error and every
+    connection as stalled, and exits nonzero instead of waiting for ever."""
+    srv = SilentServer()
+    out = tmp_path / "lg.json"
+    try:
+        t0 = time.monotonic()
+        r = subprocess.run(
+            [
+                str(LOADGEN),
+                "--targets",
+                f"127.0.0.1:{srv.port}",
+                "--input",
+                str(REPO / "fixtures" / "flow_20k.bin"),
+                "--count",
+                "2000",
+                "--mode",
+                "binary",
+                "--binary-client",
+                client,
+                "--rate",
+                "20000",
+                "--binary-stall-s",
+                "1",
+                "--json",
+                str(out),
+            ],
+            capture_output=True,
+            timeout=30,
+        )
+        took = time.monotonic() - t0
+    finally:
+        srv.close()
+    assert r.returncode == 1, r.stderr.decode()[-2000:]
+    lg = json.loads(out.read_text())
+    conns = len(srv.conns)
+    assert conns >= 1
+    assert lg["binary_stalled_connections"] == conns
+    assert lg["errors"] == 2000 and lg["rtt"]["count"] == 0
+    assert took < 10, took

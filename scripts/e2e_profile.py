@@ -187,6 +187,17 @@ def leader_of(n: int, timeout: float = 15.0) -> int:
     raise SystemExit("no single leader")
 
 
+def stderr_tails(d: Path, n: int) -> list[list[str]]:
+    """The last lines each replica wrote to stderr (for hang reports)."""
+    out = []
+    for i in range(n):
+        f = d / f"r{i}.err"  # run_replicated's replica stderr
+        out.append(
+            f.read_text(errors="replace").splitlines()[-6:] if f.exists() else []
+        )
+    return out
+
+
 def wait_converged(n: int, timeout: float = 30.0) -> bool:
     end = time.monotonic() + timeout
     while time.monotonic() < end:
@@ -317,7 +328,18 @@ def run_replicated(
         time.sleep(a.window)
         rb, lb, mb = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         secs = time.monotonic() - t0
-        rc = lg.wait()
+        try:
+            rc = lg.wait(timeout=a.loadgen_timeout)
+        except subprocess.TimeoutExpired:
+            # A hang, not a slow run: say where, with what each replica last said.
+            lg.kill()
+            lg.wait()
+            reader.join()
+            raise SystemExit(
+                f"HANG phase=loadgen arm={arm} cell={cell_name(c)}: loadgen still running after "
+                f"{a.loadgen_timeout:.0f} s; raft {raft_info(n)}; stderr {stderr_tails(d, n)}; "
+                f"loadgen stderr {''.join(err)[-500:]}"
+            ) from None
         reader.join()
         if rc not in (0, 1):
             raise SystemExit(f"loadgen failed: {''.join(err)}")
@@ -329,8 +351,21 @@ def run_replicated(
     finally:
         for p in procs:
             p.terminate()
-        for p in procs:
-            p.wait()
+        hung = []
+        for i, p in enumerate(procs):
+            try:
+                p.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                hung.append(i)
+                p.kill()
+                p.wait()
+        if hung:
+            # SIGTERM ignored for 30 s: a shutdown that does not finish is a finding.
+            print(
+                f"HANG phase=shutdown arm={arm} cell={cell_name(c)}: replicas {hung} still up 30 s "
+                f"after SIGTERM (killed); stderr {stderr_tails(d, n)}",
+                flush=True,
+            )
     ncpu = os.cpu_count() or 1
     reps = [
         {
@@ -371,6 +406,7 @@ def run_replicated(
         "server_args": scmds[lead][1:],
         "converged": converged,
         "raft_converged": raft_converged,
+        "shutdown_hung": hung,  # replicas still up 30 s after SIGTERM (then killed)
     }
     if server == "engine":
         ok = converged
@@ -613,6 +649,12 @@ def main() -> int:
     ap.add_argument("--warmup", type=int, default=30000)
     ap.add_argument("--window-start", type=float, default=3.0)
     ap.add_argument("--window", type=float, default=6.0)
+    ap.add_argument(
+        "--loadgen-timeout",
+        type=float,
+        default=1800.0,
+        help="replicated runs: seconds before a loadgen still running is a hang (killed, reported)",
+    )
     ap.add_argument("--perf", default="spin-engine-50000,sleep-engine-50000")
     ap.add_argument("--seed", type=int, default=20261211)
     ap.add_argument(
