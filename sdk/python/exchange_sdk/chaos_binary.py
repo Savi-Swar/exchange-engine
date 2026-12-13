@@ -95,6 +95,7 @@ class BinarySubmitter(threading.Thread):
         self._sock: socket.socket | None = None
         self._buf = bytearray()
         self.target = 0
+        self._conn_target = -1  # the replica the open connection goes to (event labels)
         # (monotonic time, what, detail): connects, failed connects, NotLeader
         # answers and dropped connections, newest kept. chaos slices each failure's
         # stretch out of it (client_timeline) to show where recovery time went.
@@ -126,7 +127,7 @@ class BinarySubmitter(threading.Thread):
         self._retry.append(op)
 
     def _drop_connection(self, why: str) -> None:
-        self.events.append((time.monotonic(), "drop", f"{why} r{self.target}"))
+        self.events.append((time.monotonic(), "drop", f"{why} r{self._conn_target}"))
         if self._sock is not None:
             self._sock.close()
             self._sock = None
@@ -150,6 +151,7 @@ class BinarySubmitter(threading.Thread):
         s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         s.setblocking(False)
         self._sock = s
+        self._conn_target = self.target
         self.counts["connects"] += 1
         self.events.append((time.monotonic(), "connect", f"r{self.target}"))
         return True
@@ -202,12 +204,12 @@ class BinarySubmitter(threading.Thread):
         if isinstance(ans, be.Status):
             if ans.code == be.TIMEOUT:
                 self.counts["timeout"] += 1
-                self.events.append((time.monotonic(), "timeout", f"r{self.target}"))
+                self.events.append((time.monotonic(), "timeout", f"r{self._conn_target}"))
                 self._record(op, False, "Timeout")
             else:
                 self.counts["not_leader"] += 1
                 self._record(op, False, f"NotLeader/{ans.leader}")
-                ev = f"from r{self.target} -> {ans.leader}"
+                ev = f"from r{self._conn_target} -> {ans.leader}"
                 if not self.events or self.events[-1][1:] != ("not_leader", ev):
                     self.events.append((time.monotonic(), "not_leader", ev))
                 if ans.leader >= 0 and ans.leader != self.target:
