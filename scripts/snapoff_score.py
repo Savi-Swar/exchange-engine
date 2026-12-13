@@ -2,6 +2,7 @@
 """Score the state image off the Raft loop.
 
 bench/predictions/2026-12-13-image-off-loop.md
+bench/predictions/2026-12-13-image-publish-off-loop.md (the same claims, rerun)
 
   snapoff_score.py build OUT.json COMMIT DOC LOG [LOG...]   offload logs -> result
   snapoff_score.py check RESULT.json                         recompute `scored`
@@ -13,6 +14,11 @@ arm `base` runs --image-on-loop (the state image serialized on the Raft loop), a
 `change` the image thread. Cells: sleep-engine-25000 (scored) and sleep-engine-50000
 (data). A ratio holds on a runner only if it holds in each first-arm group, on that
 group's medians. Written before any measured run.
+
+For the second prediction, before any run of it: a log may carry a second result
+between ==AB_JSON_BEGIN stagger and ==AB_JSON_END (base --image-phase 0, change the
+default, 25,000/s only). It is stored with its summary and ratios as data and takes no
+part in the verdicts. The cell summary also lists the loop's longest single steps.
 """
 
 from __future__ import annotations
@@ -84,6 +90,21 @@ def taken_or_installed(r: dict, key: str) -> list[int]:
     ]
 
 
+STEPS = (
+    "image_compact_max_us",
+    "snapshot_save_max_us",
+    "log_rewrite_max_us",
+    "log_append_max_us",
+)
+
+
+def step_max_ms(rs: list[dict], key: str) -> list[float] | None:
+    """Per run, a loop step's longest time over the replicas (None: not recorded)."""
+    if not any(v is not None for r in rs for v in after(r, key)):
+        return None
+    return sorted(round(max(v or 0 for v in after(r, key)) / 1e3, 2) for r in rs)
+
+
 def sound(r: dict) -> bool:
     lg = r["loadgen"]
     on_loop = after(r, "image_on_loop")
@@ -137,6 +158,7 @@ def cell_summary(result: dict, cell: str) -> dict:
             "image_lag_max": sorted(
                 max(v or 0 for v in after(r, "image_lag_max")) for r in rs
             ),
+            "loop_step_max_ms": {k: step_max_ms(rs, k) for k in STEPS},
             "leader_images": sorted(leader_images(r) for r in rs),
             "images_taken_per_replica": [
                 taken_or_installed(r, "snapshots_taken") for r in rs
@@ -207,6 +229,25 @@ def score(result: dict) -> dict:
     }
 
 
+def stagger_summary(result: dict) -> dict:
+    """The stagger A/B (data): base --image-phase 0, change staggered images."""
+    ratios = {
+        f: {
+            "rtt_p99_25": ratio(result, C25, rtt_p99, f),
+            "rtt_p50_25": ratio(result, C25, rtt_p50, f),
+            "replicas_cpu_25": ratio(result, C25, replicas_us, f),
+        }
+        for f in ("base", "change")
+    }
+    return {
+        "cells": {C25: cell_summary(result, C25)},
+        "ratios_by_first_arm": {
+            f: {k: None if v is None else round(v, 3) for k, v in d.items()}
+            for f, d in ratios.items()
+        },
+    }
+
+
 def model_of(text: str) -> str:
     m = re.search(r"^MODEL: (.+)$", text, re.M)
     if not m:
@@ -233,6 +274,14 @@ def main(argv: list[str]) -> int:
                 "result": result,
                 "scored": score(result),
             }
+            stagger = re.findall(
+                r"==AB_JSON_BEGIN stagger\n(.*?)\n==AB_JSON_END", text, re.S
+            )
+            if len(stagger) > 1:
+                raise SystemExit(f"{log}: {len(stagger)} stagger results, want 0 or 1")
+            if stagger:
+                x["stagger_result"] = json.loads(stagger[0])
+                x["stagger"] = stagger_summary(x["stagger_result"])
             s = x["scored"]
             print(
                 x["run"],
@@ -246,7 +295,15 @@ def main(argv: list[str]) -> int:
         return 0
     if len(argv) == 2 and argv[0] == "check":
         d = json.loads(Path(argv[1]).read_text())
-        bad = [x["run"] for x in d["runners"] if score(x["result"]) != x["scored"]]
+        bad = [
+            x["run"]
+            for x in d["runners"]
+            if score(x["result"]) != x["scored"]
+            or (
+                "stagger_result" in x
+                and stagger_summary(x["stagger_result"]) != x.get("stagger")
+            )
+        ]
         print("scored blocks match" if not bad else f"MISMATCH in {bad}")
         return 1 if bad else 0
     print(__doc__, file=sys.stderr)

@@ -213,3 +213,56 @@ def test_build_and_check_round_trip(tmp_path):
     d["runners"][0]["scored"]["held_count"] = 6
     out.write_text(json.dumps(d))
     assert ss.main(["check", str(out)]) == 1
+
+
+def stagger_result():
+    rows = []
+    for p in range(ss.PAIRS):
+        first = first_of(p)
+        for arm in ("base", "change"):
+            r = row(ss.C25, arm, p, first)
+            r["loadgen"]["rtt"]["p99_ns"] = 20_000_000 if arm == "base" else 5_000_000
+            for x in r["raft_after"]:
+                x["image_on_loop"] = False  # both arms run the image thread
+                x["log_rewrite_max_us"] = 4_000 if arm == "base" else 2_500
+            rows.append(r)
+    return {"rows": rows}
+
+
+def test_the_stagger_block_is_stored_as_data_and_checked(tmp_path):
+    log = tmp_path / "456" / "o1" / "offload.log"
+    log.parent.mkdir(parents=True)
+    log.write_text(
+        "MODEL: AMD EPYC 7763\n==AB_JSON_BEGIN tick50\n"
+        + json.dumps(result())
+        + "\n==AB_JSON_END\n==AB_JSON_BEGIN stagger\n"
+        + json.dumps(stagger_result())
+        + "\n==AB_JSON_END\n"
+    )
+    out = tmp_path / "r.json"
+    assert ss.main(["build", str(out), "abc", "doc", str(log)]) == 0
+    x = json.loads(out.read_text())["runners"][0]
+    assert x["scored"]["held_count"] == 7  # the stagger rows took no part
+    assert x["stagger"]["ratios_by_first_arm"]["change"]["rtt_p99_25"] == 0.25
+    steps = x["stagger"]["cells"][ss.C25]["change"]["loop_step_max_ms"]
+    assert steps["log_rewrite_max_us"] == [2.5] * ss.PAIRS
+    assert steps["snapshot_save_max_us"] is None  # never recorded in these rows
+    assert ss.main(["check", str(out)]) == 0
+    d = json.loads(out.read_text())
+    d["runners"][0]["stagger"]["ratios_by_first_arm"]["change"]["rtt_p99_25"] = 0.2
+    out.write_text(json.dumps(d))
+    assert ss.main(["check", str(out)]) == 1
+
+
+def test_two_stagger_blocks_are_refused(tmp_path):
+    log = tmp_path / "789" / "o1" / "offload.log"
+    log.parent.mkdir(parents=True)
+    block = "==AB_JSON_BEGIN stagger\n" + json.dumps(stagger_result()) + "\n==AB_JSON_END\n"
+    log.write_text(
+        "MODEL: x\n==AB_JSON_BEGIN tick50\n"
+        + json.dumps(result())
+        + "\n==AB_JSON_END\n"
+        + block * 2
+    )
+    with pytest.raises(SystemExit):
+        ss.main(["build", str(tmp_path / "r.json"), "abc", "doc", str(log)])

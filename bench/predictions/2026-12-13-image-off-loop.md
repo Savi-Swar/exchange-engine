@@ -152,3 +152,86 @@ CPU model, tick and busy cores.
 
 Nothing for this change. The numbers above are from runs recorded in the 2026-12-12
 prediction's outcome.
+
+## Outcome (2026-12-13): missed. 6 of 7, 4 of 7 and 4 of 7
+
+Measured at 94dffd8, the first commit after this file that adds the change and passes
+the offload CI-equivalent (offload 49133019914). Three runners, none replaced. Result:
+`bench/results/snapoff-ab-gha-49136040826-20261213.json`
+(`scripts/snapoff_score.py check` recomputes the verdicts).
+
+All rows are 25,000 orders/s. Ratios are change over base, by first arm (base first,
+then change first).
+
+| Runner (offload run)       | Held   | Base RTT p99      | Change RTT p99    | p99 ratio    | Change loop time on one image |
+| -------------------------- | ------ | ----------------- | ----------------- | ------------ | ----------------------------- |
+| Xeon 6975P-C (49136040826) | 6 of 7 | 88.1 to 125.8 ms  | 4.7 to 7.9 ms     | 0.051, 0.058 | 14.4 to 20.1 ms               |
+| EPYC 7763 (49136055600)    | 4 of 7 | 117.4 to 402.7 ms | 22.0 to 46.1 ms   | 0.095, 0.306 | 20.0 to 29.4 ms               |
+| EPYC 9V74 (49136069534)    | 4 of 7 | 75.5 to 419.4 ms  | 100.7 to 838.9 ms | 2.571, 1.931 | 122.8 to 504.9 ms             |
+
+- **S1 missed on two runners.** It held on the Xeon. On the EPYC 7763 the change-first
+  group was 0.306. On the EPYC 9V74 the change was worse than base in both groups.
+- **S2 missed on two runners.** Change runs under 25 ms: 6 of 6 on the Xeon, 2 of 6 on
+  the EPYC 7763, 0 of 6 on the EPYC 9V74.
+- **S3 missed on every runner.** The loop still spent 14.4 to 504.9 ms on one image.
+  One change run of 18 was at or under 15 ms.
+- **S4 held:** the leader took 5 images in every change run.
+- **S5 held:** 12 of 12 runs sound on each runner.
+- **S6 held:** the p50 ratio was 1.000 to 1.071.
+- **S7 held:** the replicas' CPU per order ratio was 1.008 to 1.023.
+
+### Why S3 missed
+
+The loop no longer serializes the image. It still publishes it: the rename of the
+staged file over `raft.snap`, then the log rewrite, then the next pass. A diagnostic at
+299cf82 added the loop's longest single steps to Info and ran 3 pairs per runner on 3
+more runners (`bench/results/snapoff-steps-gha-49137612837-20261213.json`, not a
+scored run). Change arm, per replica, longest step:
+
+| Runner (offload run)              | RTT p99           | Rename of the image | Log rewrite     | Compaction     |
+| --------------------------------- | ----------------- | ------------------- | --------------- | -------------- |
+| Xeon Platinum 8573C (49137612837) | 243.3 to 302.0 ms | 38.3 to 153.2 ms    | 13.7 to 49.7 ms | 3.5 to 9.5 ms  |
+| EPYC 7763 (49137628972)           | 16.8 to 27.3 ms   | 3.5 to 5.1 ms       | 3.2 to 7.7 ms   | 6.4 to 10.8 ms |
+| EPYC 7763 (49137644438)           | 30.4 to 52.4 ms   | 4.1 to 12.3 ms      | 3.0 to 9.2 ms   | 6.7 to 10.0 ms |
+
+- **The rename.** The image thread writes the staged file without syncing it (fsync is
+  off in these runs). On ext4 a rename over an existing file starts the write-out of
+  the new file inside the rename call. All three replicas do that at the same index,
+  about 38 MB at once, and on a slow disk the call waits. A file-operation probe
+  (`scripts/disk_ops_probe.py`; offload 49138919976, 49138933392 and 49138947526)
+  timed the same rename alone on an idle runner: 1.1 to 5.6 ms. The same image synced
+  first took 2.7 to 11.0 ms to sync on two runners and 41.4 to 310.2 ms on the EPYC
+  9V74's disk, and its rename then took under 1.4 ms.
+- **The log rewrite** follows the rename at once, against the same busy disk. Alone on
+  an idle runner it took 0.4 to 0.8 ms, with one 44.4 ms outlier on the EPYC 9V74.
+- **The compaction** erases about 100,000 log entries, each with its own heap block.
+  This is the cause the prediction named for an S3 miss, and it is the smallest of the
+  three.
+
+### Data
+
+- **Serialization moved to the image thread.** `snapshot_max_us` was 68.2 to 114.4 ms
+  there in change runs and 36.9 to 85.0 ms on the loop in base runs.
+- **`image_lag_max`** was 1,961 to 3,529 entries. The prediction said about 1,250.
+- **Installs.** Base: 26 images installed, in 12 of 18 runs. Change: none in 18 runs.
+  The change's log keeps the entries after its image's index, which trails the applied
+  index, so a follower a little behind still finds its next entry.
+- **Peak resident memory per replica** (median): base 134.9, 154.3 and 173.6 MB on the
+  three runners; change 199.1, 199.1 and 201.4 MB.
+- **Busy cores** in change runs (median): 3.39, 3.65 and 3.57 of 4.
+- **The 50,000/s cell** had an election in 34 of 36 runs, so no latency is read from it.
+
+### Disclosed
+
+A functional smoke ran before the measured runs (offload 49133105079, 94dffd8, EPYC
+9V45): 30,000 orders, `--snapshot-every 5000`, one pair, to check that the new fields
+reach the row. `e2e_profile.py` reads `/proc` and cannot run on the development Mac.
+It ran after this file was pushed and changed nothing in it. Its two runs: base p99
+369.1 ms, change 5.8 ms.
+
+### What follows
+
+The change is not merged on this result. The fix and its prediction are in
+`bench/predictions/2026-12-13-image-publish-off-loop.md`: the image thread syncs and
+publishes the image file itself, replicas take their images at different indexes, and
+the erased entries are freed off the loop. It reruns these seven claims.
