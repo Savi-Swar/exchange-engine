@@ -219,6 +219,8 @@ RAFT_FIELDS = (
     "snapshot_index",
     "snapshots_taken",
     "snapshots_installed",
+    "snapshot_max_us",
+    "snapshot_bytes",
     "step_failures",
     "appends_coalesced",
 )
