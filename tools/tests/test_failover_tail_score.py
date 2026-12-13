@@ -102,3 +102,11 @@ def test_the_committed_campaign_files_match_their_scores():
         "redirect-campaign-gha-49082075045-20261213.json",
     ):
         assert ft.main(["check", str(REPO / "bench/results" / name)]) == 0, name
+
+
+def test_r4_bound_is_450ms(monkeypatch):
+    ms = fast()
+    ms[3] = 450.0
+    assert held(campaign(ms), monkeypatch)["R4_max_at_most_450ms"]
+    ms[3] = 450.1
+    assert not held(campaign(ms), monkeypatch)["R4_max_at_most_450ms"]

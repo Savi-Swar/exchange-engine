@@ -8477,7 +8477,7 @@
    "path": "runners.0.cells.tick50.scored.binary_25k_median_busy_cores"
   },
   {
-   "context": "missed: 71 to",
+   "context": "target: 71 to",
    "number": "71",
    "file": "bench/results/binrepl-ab-gha-49056379841-20261213.json",
    "path": "runners.0.cells.tick50.scored.cells.sleep-engine-25000.change.rtt_p99_us.0",
@@ -10350,6 +10350,11 @@
    "context": "0.17x on the EPYC 7763, 0.35",
    "number": "7763,",
    "reason": "part of the CPU model name"
+  },
+  {
+   "context": "missed the 1 ms target",
+   "number": "1",
+   "reason": "the 1 ms RTT p99 target of claims 5 and 8 in bench/predictions/2026-12-12-binary-replicated.md, not a measurement"
   }
  ],
  "cross_machine": [

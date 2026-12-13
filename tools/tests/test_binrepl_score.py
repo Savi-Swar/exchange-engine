@@ -288,3 +288,31 @@ def test_the_committed_result_files_match_their_scores():
         "redirect-campaign-gha-49082075045-20261213.json",
     ):
         assert bs.main(["check", str(REPO / "bench/results" / name)]) == 0, name
+
+
+def _leader_cpu(cpu: float) -> dict:
+    over = {}
+    for p in range(6):
+        r = row(bs.C25, "change", p, "base" if p % 2 == 0 else "change")
+        r["server_threads"] = {"total": {"cpu": cpu, "runq_wait": 0.1}}
+        over[(bs.C25, "change", p)] = r
+    return bs.score_ab(result(over))
+
+
+def test_claim_2_bound_is_0_6x():
+    s = _leader_cpu(0.48)  # 0.48 / 0.8 = 0.6
+    assert s["ratios_by_first_arm"]["base"]["leader_cpu_25"] == 0.6
+    assert s["held"]["2_leader_cpu_per_order_25k_at_most_0.6x"]
+    s = _leader_cpu(0.488)  # 0.61
+    assert not s["held"]["2_leader_cpu_per_order_25k_at_most_0.6x"]
+
+
+def test_claim_6_target_is_500us():
+    r = row(bs.C25, "change", 1, "change", p99=499_999)
+    assert bs.score_ab(result({(bs.C25, "change", 1): r}))["held"][
+        "6_binary_rtt_p99_25k_under_500us_every_run"
+    ]
+    r = row(bs.C25, "change", 1, "change", p99=500_000)
+    assert not bs.score_ab(result({(bs.C25, "change", 1): r}))["held"][
+        "6_binary_rtt_p99_25k_under_500us_every_run"
+    ]
