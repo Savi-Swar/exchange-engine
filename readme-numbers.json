@@ -8694,16 +8694,16 @@
    "path": "runners.0.stagger.ratios_by_first_arm.base.rtt_p99_25"
   },
   {
-   "context": "gave a p99 of 1.25 to 1.44 ms. A Xeon",
+   "context": "gave a p99 of 1.25 to 1.57 ms over their twelve runs",
    "number": "1.25",
    "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
    "path": "runners.1.scored.cells.sleep-engine-25000.change.rtt_p99_ms.0"
   },
   {
-   "context": "gave a p99 of 1.25 to 1.44 ms. A Xeon",
-   "number": "1.44",
+   "context": "gave a p99 of 1.25 to 1.57 ms over their twelve runs",
+   "number": "1.57",
    "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
-   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+   "path": "runners.2.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.5"
   },
   {
    "context": "new path: 2.2 to",
@@ -8793,6 +8793,102 @@
    "number": "6.55",
    "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
    "path": "runners.2.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms",
+   "number": "1.31",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms",
+   "number": "1.57",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.0.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms",
+   "number": "3.41",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms",
+   "number": "4.19",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "path: 104.9 to 268.4 ms) and an EPYC 9V74 2.36 to 48.2 ms",
+   "number": "104.9",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.base.rtt_p99_ms.0"
+  },
+  {
+   "context": "path: 104.9 to 268.4 ms) and an EPYC 9V74 2.36 to 48.2 ms",
+   "number": "268.4",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.base.rtt_p99_ms.5"
+  },
+  {
+   "context": "path: 104.9 to 268.4 ms) and an EPYC 9V74 2.36 to 48.2 ms",
+   "number": "2.36",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.1.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "path: 104.9 to 268.4 ms) and an EPYC 9V74 2.36 to 48.2 ms",
+   "number": "48.2",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.1.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "209.7 to 486.5 ms). A fourth runner",
+   "number": "209.7",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.1.scored.cells.sleep-engine-25000.base.rtt_p99_ms.0"
+  },
+  {
+   "context": "209.7 to 486.5 ms). A fourth runner",
+   "number": "486.5",
+   "file": "bench/results/snapoff3-rerun-gha-49160625233-20261213.json",
+   "path": "runners.1.scored.cells.sleep-engine-25000.base.rtt_p99_ms.5"
+  },
+  {
+   "context": "its log shows 2.1, 58.7, 92.3 and 100.7 ms on the new path beside 130.0 to",
+   "number": "2.1",
+   "file": "bench/results/snapoff3-killed-gha-49160651918-20261213.json",
+   "path": "runners.0.rows.0.rtt_p99_ms"
+  },
+  {
+   "context": "its log shows 2.1, 58.7, 92.3 and 100.7 ms on the new path beside 130.0 to",
+   "number": "58.7",
+   "file": "bench/results/snapoff3-killed-gha-49160651918-20261213.json",
+   "path": "runners.0.rows.9.rtt_p99_ms"
+  },
+  {
+   "context": "its log shows 2.1, 58.7, 92.3 and 100.7 ms on the new path beside 130.0 to",
+   "number": "92.3",
+   "file": "bench/results/snapoff3-killed-gha-49160651918-20261213.json",
+   "path": "runners.0.rows.7.rtt_p99_ms"
+  },
+  {
+   "context": "its log shows 2.1, 58.7, 92.3 and 100.7 ms on the new path beside 130.0 to",
+   "number": "100.7",
+   "file": "bench/results/snapoff3-killed-gha-49160651918-20261213.json",
+   "path": "runners.0.rows.2.rtt_p99_ms"
+  },
+  {
+   "context": "its log shows 2.1, 58.7, 92.3 and 100.7 ms on the new path beside 130.0 to",
+   "number": "130.0",
+   "file": "bench/results/snapoff3-killed-gha-49160651918-20261213.json",
+   "path": "runners.0.rows.8.rtt_p99_ms"
+  },
+  {
+   "context": "453.0 ms on the old one",
+   "number": "453.0",
+   "file": "bench/results/snapoff3-killed-gha-49160651918-20261213.json",
+   "path": "runners.0.rows.3.rtt_p99_ms"
   }
  ],
  "literal": [
@@ -10670,6 +10766,21 @@
    "context": "6.55 ms on the Xeon Platinum 8370C",
    "number": "8370",
    "reason": "part of a CPU model name"
+  },
+  {
+   "context": "history before the image (DESIGN.md 17.3; replicated",
+   "number": "17.3",
+   "reason": "a section number"
+  },
+  {
+   "context": "a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms",
+   "number": "6975",
+   "reason": "part of a CPU model name"
+  },
+  {
+   "context": "a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms",
+   "number": "7763",
+   "reason": "part of a CPU model name"
   }
  ],
  "cross_machine": [
@@ -10792,6 +10903,16 @@
     "INTEL(R) XEON(R) PLATINUM 8573C"
    ],
    "reason": "the paragraph names the CPU beside each range; the slow-disk runner is set beside the others to show the limit"
+  },
+  {
+   "label": "twelve runs of the new path per runner",
+   "models": [
+    "Intel(R) Xeon(R) 6975P-C",
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor"
+   ],
+   "reason": "the sentence names the CPU beside each range; each old-path range is the same runner's"
   }
  ],
  "site_literal": [

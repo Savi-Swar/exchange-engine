@@ -1165,13 +1165,25 @@ for one image fell from 84.2 to 123.9 ms to 3.5 to 8.6 ms. The costs: p50 rose b
 yet.
 
 Three more runners, run after the outcome and not scored against it, show the limit.
-Two more Xeon 6975P-C runners gave a p99 of 1.25 to 1.44 ms. A Xeon Platinum 8573C
+Two more Xeon 6975P-C runners gave a p99 of 1.25 to 1.57 ms over their twelve runs
+each of the new path. A Xeon Platinum 8573C
 with a slow disk gave 2.2 to 369.1 ms over its twelve runs of the new path: 2.2 to
 37.7 ms in the main A/B and 3.15 to 369.1 ms in the stagger A/B's staggered arm, which
 is the same configuration run again (old path, its sound runs: 318.8 to 536.9 ms).
 There the loop's own log rewrite still took up to 93.2 ms and its log appends up to
-93.5 ms, waiting on the disk. Moving those writes off the loop is the next change. No
-EPYC runner was assigned in the six dispatches.
+93.5 ms, waiting on the disk.
+
+Review then found one fault, fixed before the merge: the image was stored before the
+server's own logs were flushed, so a replica killed in between lost its input and
+event history before the image (DESIGN.md 17.3; replicated state was not affected).
+The same command ran again on the fixed commit, unscored, twelve runs of the new path
+per runner: a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms (old
+path: 104.9 to 268.4 ms) and an EPYC 9V74 2.36 to 48.2 ms (old path, its sound runs:
+209.7 to 486.5 ms). A fourth runner, an EPYC 9V45, was shut down by its host after
+four pairs: its log shows 2.1, 58.7, 92.3 and 100.7 ms on the new path beside 130.0 to
+453.0 ms on the old one. So a tail of tens of milliseconds remains on some machines.
+Where the step times exist it is the loop's log rewrite or its appends; moving those
+writes off the loop is the next change.
 
 It took two predictions. The first change, the image thread alone, missed: the loop
 still renamed the image file and rewrote its log, and on one runner its p99 was worse

@@ -1,0 +1,195 @@
+{
+ "_doc": "bench/predictions/2026-12-13-image-publish-off-loop.md, addendum. One of the reruns at 61e41c2 after review. The runner's step was ended with exit code 143 (SIGTERM from outside the command) 4 min 44 s into the measurement, before e2e_profile.py wrote its result, so no result JSON exists. These are the lines its job log printed per finished run, transcribed with their timestamps; `rows` parses them. No loop times, no soundness fields. Not scored.",
+ "commit": "61e41c22e47f2f4b613db67157d246c53e505591",
+ "runners": [
+  {
+   "run": "49160651918",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "exit_code": 143,
+   "log_lines": [
+    {
+     "time": "2026-12-13T20:37:01.4416235Z",
+     "line": "BUILD_OK"
+    },
+    {
+     "time": "2026-12-13T20:37:01.4431346Z",
+     "line": "61e41c22e47f2f4b613db67157d246c53e505591"
+    },
+    {
+     "time": "2026-12-13T20:37:01.4452890Z",
+     "line": "MODEL: AMD EPYC 9V45 96-Core Processor"
+    },
+    {
+     "time": "2026-12-13T20:37:06.8065875Z",
+     "line": "== tick50"
+    },
+    {
+     "time": "2026-12-13T20:37:34.6429190Z",
+     "line": "change sleep-engine-25000 x3: achieved 24,804 rtt p99 2097 us; errors 0; busy 3.369 cores; loadgen cpu 0.26 runq 0.28; replicas cpu 3.04 runq 3.74 (leader 1.55/1.78)"
+    },
+    {
+     "time": "2026-12-13T20:38:02.2113659Z",
+     "line": "base sleep-engine-25000 x3: achieved 24,807 rtt p99 301990 us; errors 0; busy 3.255 cores; loadgen cpu 0.26 runq 0.26; replicas cpu 2.91 runq 3.33 (leader 1.53/1.62)"
+    },
+    {
+     "time": "2026-12-13T20:38:30.1999762Z",
+     "line": "change sleep-engine-25000 x3: achieved 24,807 rtt p99 100663 us; errors 0; busy 3.245 cores; loadgen cpu 0.25 runq 0.28; replicas cpu 2.92 runq 3.63 (leader 1.51/1.73)"
+    },
+    {
+     "time": "2026-12-13T20:38:57.8668721Z",
+     "line": "base sleep-engine-25000 x3: achieved 24,807 rtt p99 452985 us; errors 0; busy 3.306 cores; loadgen cpu 0.26 runq 0.28; replicas cpu 2.96 runq 3.39 (leader 1.54/1.65)"
+    },
+    {
+     "time": "2026-12-13T20:39:13.2570930Z",
+     "line": "base sleep-engine-50000 x3: achieved 49,368 rtt p99 385876 us; errors 0; busy 3.324 cores; loadgen cpu 0.40 runq 0.36; replicas cpu 2.83 runq 3.29 (leader 1.73/1.71)"
+    },
+    {
+     "time": "2026-12-13T20:39:29.0630303Z",
+     "line": "change sleep-engine-50000 x3: achieved 49,602 rtt p99 6554 us; errors 0; busy 3.517 cores; loadgen cpu 0.41 runq 0.42; replicas cpu 3.05 runq 4.24 (leader 1.69/2.11)"
+    },
+    {
+     "time": "2026-12-13T20:39:56.9529535Z",
+     "line": "base sleep-engine-25000 x3: achieved 24,805 rtt p99 184549 us; errors 0; busy 3.312 cores; loadgen cpu 0.27 runq 0.28; replicas cpu 2.97 runq 3.43 (leader 1.55/1.67)"
+    },
+    {
+     "time": "2026-12-13T20:40:24.8361713Z",
+     "line": "change sleep-engine-25000 x3: achieved 24,805 rtt p99 92275 us; errors 0; busy 3.28 cores; loadgen cpu 0.27 runq 0.29; replicas cpu 2.94 runq 3.69 (leader 1.53/1.76)"
+    },
+    {
+     "time": "2026-12-13T20:40:52.5599534Z",
+     "line": "base sleep-engine-25000 x3: achieved 24,807 rtt p99 130023 us; errors 0; busy 3.295 cores; loadgen cpu 0.26 runq 0.27; replicas cpu 2.95 runq 3.37 (leader 1.53/1.65)"
+    },
+    {
+     "time": "2026-12-13T20:41:20.5042365Z",
+     "line": "change sleep-engine-25000 x3: achieved 24,805 rtt p99 58720 us; errors 0; busy 3.266 cores; loadgen cpu 0.26 runq 0.28; replicas cpu 2.94 runq 3.64 (leader 1.54/1.76)"
+    },
+    {
+     "time": "2026-12-13T20:41:51.1121140Z",
+     "line": "Process completed with exit code 143."
+    }
+   ],
+   "rows": [
+    {
+     "arm": "change",
+     "cell": "sleep-engine-25000",
+     "achieved_rate": 24804,
+     "rtt_p99_us": 2097,
+     "rtt_p99_ms": 2.1,
+     "errors": 0,
+     "machine_busy_cores": 3.369,
+     "replicas_cpu_cores": 3.04,
+     "replicas_runq_cores": 3.74,
+     "time": "2026-12-13T20:37:34.6429190Z"
+    },
+    {
+     "arm": "base",
+     "cell": "sleep-engine-25000",
+     "achieved_rate": 24807,
+     "rtt_p99_us": 301990,
+     "rtt_p99_ms": 302.0,
+     "errors": 0,
+     "machine_busy_cores": 3.255,
+     "replicas_cpu_cores": 2.91,
+     "replicas_runq_cores": 3.33,
+     "time": "2026-12-13T20:38:02.2113659Z"
+    },
+    {
+     "arm": "change",
+     "cell": "sleep-engine-25000",
+     "achieved_rate": 24807,
+     "rtt_p99_us": 100663,
+     "rtt_p99_ms": 100.7,
+     "errors": 0,
+     "machine_busy_cores": 3.245,
+     "replicas_cpu_cores": 2.92,
+     "replicas_runq_cores": 3.63,
+     "time": "2026-12-13T20:38:30.1999762Z"
+    },
+    {
+     "arm": "base",
+     "cell": "sleep-engine-25000",
+     "achieved_rate": 24807,
+     "rtt_p99_us": 452985,
+     "rtt_p99_ms": 453.0,
+     "errors": 0,
+     "machine_busy_cores": 3.306,
+     "replicas_cpu_cores": 2.96,
+     "replicas_runq_cores": 3.39,
+     "time": "2026-12-13T20:38:57.8668721Z"
+    },
+    {
+     "arm": "base",
+     "cell": "sleep-engine-50000",
+     "achieved_rate": 49368,
+     "rtt_p99_us": 385876,
+     "rtt_p99_ms": 385.9,
+     "errors": 0,
+     "machine_busy_cores": 3.324,
+     "replicas_cpu_cores": 2.83,
+     "replicas_runq_cores": 3.29,
+     "time": "2026-12-13T20:39:13.2570930Z"
+    },
+    {
+     "arm": "change",
+     "cell": "sleep-engine-50000",
+     "achieved_rate": 49602,
+     "rtt_p99_us": 6554,
+     "rtt_p99_ms": 6.6,
+     "errors": 0,
+     "machine_busy_cores": 3.517,
+     "replicas_cpu_cores": 3.05,
+     "replicas_runq_cores": 4.24,
+     "time": "2026-12-13T20:39:29.0630303Z"
+    },
+    {
+     "arm": "base",
+     "cell": "sleep-engine-25000",
+     "achieved_rate": 24805,
+     "rtt_p99_us": 184549,
+     "rtt_p99_ms": 184.5,
+     "errors": 0,
+     "machine_busy_cores": 3.312,
+     "replicas_cpu_cores": 2.97,
+     "replicas_runq_cores": 3.43,
+     "time": "2026-12-13T20:39:56.9529535Z"
+    },
+    {
+     "arm": "change",
+     "cell": "sleep-engine-25000",
+     "achieved_rate": 24805,
+     "rtt_p99_us": 92275,
+     "rtt_p99_ms": 92.3,
+     "errors": 0,
+     "machine_busy_cores": 3.28,
+     "replicas_cpu_cores": 2.94,
+     "replicas_runq_cores": 3.69,
+     "time": "2026-12-13T20:40:24.8361713Z"
+    },
+    {
+     "arm": "base",
+     "cell": "sleep-engine-25000",
+     "achieved_rate": 24807,
+     "rtt_p99_us": 130023,
+     "rtt_p99_ms": 130.0,
+     "errors": 0,
+     "machine_busy_cores": 3.295,
+     "replicas_cpu_cores": 2.95,
+     "replicas_runq_cores": 3.37,
+     "time": "2026-12-13T20:40:52.5599534Z"
+    },
+    {
+     "arm": "change",
+     "cell": "sleep-engine-25000",
+     "achieved_rate": 24805,
+     "rtt_p99_us": 58720,
+     "rtt_p99_ms": 58.7,
+     "errors": 0,
+     "machine_busy_cores": 3.266,
+     "replicas_cpu_cores": 2.94,
+     "replicas_runq_cores": 3.64,
+     "time": "2026-12-13T20:41:20.5042365Z"
+    }
+   ]
+  }
+ ]
+}

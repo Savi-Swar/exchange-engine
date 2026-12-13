@@ -1800,7 +1800,9 @@ time on one image it took), the loop's longest single steps
 **What is left on the loop.** The log rewrite after each image (3.2 to 7.5 ms in
 those runs) is now the largest step. On a slow disk it is the tail: a fourth runner,
 run after the outcome, had rewrites of up to 118.8 ms and log appends of up to
-93.5 ms, and a p99 of 2.2 to 369.1 ms over its twelve runs of this path. The image file's sync is the
+93.5 ms, and a p99 of 2.2 to 369.1 ms over its twelve runs of this path. In the
+reruns at the merged commit an EPYC 9V74 had rewrites of up to 110.9 ms and one run
+with a p99 of 48.2 ms. The image file's sync is the
 likely cause (it commits the filesystem's journal, and the loop's writes wait behind
 it); that is not tested. Moving the rewrite off needs a new log file per image, with
 the old one removed off the loop.

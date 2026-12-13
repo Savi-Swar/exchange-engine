@@ -273,3 +273,92 @@ runner of the first A/B, was not retested.
   and the appends still stop the loop for up to 118.8 ms. That needs the rewrite
   off the loop (a new log file per image, the old one removed elsewhere) and appends
   that do not wait on the image's sync. It gets its own prediction.
+
+## Addendum (2026-12-13, after review): a fix, and reruns at the merged commit
+
+Review of b83ffd6 (the verifier session, before the merge) found a crash window, so
+the merged commit is not the measured one. Nothing above this heading was changed.
+
+### The fix
+
+- **What was wrong.** A restart from an image keeps the prefix of the server's
+  `input.bin` and `events.bin` that the image covers, and starts a new segment if the
+  files are shorter. At b83ffd6 the image thread stored `raft.snap` first, and the
+  loop flushed those files afterwards. A replica killed in between restarted with
+  its history before the image gone. The reviewer reproduced it in 8 of 8 kills at
+  that point. Replicated state was not affected.
+- **What changed (61e41c2).** The image thread has the server flush its logs before
+  it stores the image. The flush took at most 0.26 ms in the scored change runs,
+  where it was on the loop.
+- **Test.** `test_a_stop_right_after_an_image_is_stored_keeps_the_logs_it_covers`
+  stops a replica with `_Exit` right after its first image is stored and checks the
+  restart. Four hand mutants (no flush, flush after the store, a server hook that
+  flushes nothing, schedule not reset after a restore) failed it in 3 of 3 runs each.
+
+### Reruns at 61e41c2 (not scored against this prediction)
+
+The same command ran on three runners at 61e41c2. The commit message of 61e41c2
+states the expectation before the runs: the claims that held at b83ffd6 hold again on
+the Xeon 6975P-C and the Xeon Platinum 8370C. One runner was shut down mid-run, and a
+fourth was dispatched in its place. All four are reported. Result:
+`bench/results/snapoff3-rerun-gha-49160625233-20261213.json`. "New path" below is the
+change arm of the main A/B plus the staggered arm of the stagger A/B, twelve runs of
+one configuration.
+
+| Runner (offload run)       | Held   | Old path RTT p99  | New path RTT p99, main A/B | New path, all twelve runs | Loop time on one image, main A/B |
+| -------------------------- | ------ | ----------------- | -------------------------- | ------------------------- | -------------------------------- |
+| Xeon 6975P-C (49160625233) | 7 of 7 | 71.3 to 134.2 ms  | 1.31 to 1.44 ms            | 1.31 to 1.57 ms           | 3.73 to 7.37 ms                  |
+| EPYC 9V74 (49160638807)    | 5 of 7 | 209.7 to 486.5 ms | 2.49 to 4.19 ms            | 2.36 to 48.2 ms           | 5.65 to 108.42 ms                |
+| EPYC 7763 (49163937700)    | 7 of 7 | 104.9 to 268.4 ms | 3.41 to 4.19 ms            | 3.41 to 4.19 ms           | 6.09 to 12.18 ms                 |
+
+- **The expectation held where it could be checked:** the Xeon 6975P-C gave 7 of 7
+  again. No Xeon Platinum 8370C was assigned.
+- **The two EPYC models are the ones the first A/B missed on.** The EPYC 7763 held 7
+  of 7. On the EPYC 9V74 the first change was worse than the old path; here the p99
+  ratio was 0.013 and 0.012.
+- **EPYC 9V74, S3 would miss:** three change runs spent 18.1, 34.2 and 108.4 ms of
+  loop time on one image, each of them one log rewrite. Their p99 was 4.19, 2.62 and
+  2.88 ms. In the staggered arm of the stagger A/B, four of six runs had a rewrite of
+  76.0 to 110.9 ms, and one of those had a p99 of 48.2 ms.
+- **EPYC 9V74, S5 would miss, in the base arm:** one base run had an election and
+  reached 98.2% of the offered rate (its p99 was 436.2 ms).
+- **The image thread's flush** took 0.02 to 0.16 ms in the change runs.
+
+**The runner that was shut down (offload 49160651918, EPYC 9V45).** Its step ended
+with exit code 143, a SIGTERM from outside the command, 4 min 44 s into the
+measurement. `e2e_profile.py` writes its result at the end, so there is no result
+JSON, no loop time and no soundness check. Its job log had printed these runs, kept
+in `bench/results/snapoff3-killed-gha-49160651918-20261213.json`:
+
+| Pair | Old path RTT p99 | New path RTT p99 |
+| ---- | ---------------- | ---------------- |
+| 1    | 302.0 ms         | 2.1 ms           |
+| 2    | 453.0 ms         | 100.7 ms         |
+| 3    | 184.5 ms         | 92.3 ms          |
+| 4    | 130.0 ms         | 58.7 ms          |
+
+The new path was lower in each pair, but three of four runs had a p99 of 58.7 to
+100.7 ms. Without the loop's step times the cause is not known. The replicas waited
+for a CPU more than they ran (3.63 to 3.74 cores of wait against 2.92 to 3.04 of
+CPU).
+
+### Corrections to the outcome above
+
+- "Merged on this result" was written before the merge and before the review. The
+  merged commit is 61e41c2 plus this addendum.
+- "No EPYC runner was assigned in these six dispatches" stands for those six. Three
+  EPYC runners were assigned in the reruns above.
+- The README gave the slow-disk Xeon Platinum 8573C as 2.2 to 37.7 ms, which is the
+  main A/B's change arm only. Over its twelve runs of the new path it is 2.2 to
+  369.1 ms. The README now says so.
+
+### What the reruns add
+
+- On five of the six CPU models seen, every finished run of the new path has a lower
+  p99 than every old-path run on the same runner. The exception is the Xeon Platinum
+  8573C: the new path reached 369.1 ms in its stagger A/B, and the old path's sound
+  runs were 318.8 to 536.9 ms.
+- A tail of tens of milliseconds remains on some machines: the slow-disk Xeon
+  Platinum 8573C, one EPYC 9V74 run, and the EPYC 9V45 that was shut down. Where the
+  step times exist, the stop is the loop's log rewrite or its appends. That is the
+  next change, with its own prediction.
