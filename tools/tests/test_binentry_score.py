@@ -88,3 +88,42 @@ def test_check_catches_an_edited_row(tmp_path):
     d["runners"][0]["result"]["rows"][0]["loadgen"]["rtt"]["p99_ns"] += 10_000
     p.write_text(json.dumps(d))
     assert bs.main(["check", str(p)]) == 1
+
+
+def test_a_run_short_of_99_percent_of_the_offered_rate_is_unsound():
+    lo = bs.CELLS[1]
+    r = row(lo, "base", 2, "base")
+    r["loadgen"]["achieved_rate"] = 0.985 * r["loadgen"]["offered_rate"]
+    assert not bs.score(result({(lo, "base", 2): r}))["held"]["6_every_run_sound"]
+
+
+def test_perf_rows_are_not_scored():
+    # A perf run (perturbed latencies) appended to the binary arm would flip the
+    # 50k median and the every-run target if it were counted.
+    res = result()
+    hi = bs.CELLS[0]
+    for _ in range(7):
+        p = row(hi, "change", 99, "base", srv=5.0, p99=5_000_000)
+        p["perf"] = True
+        res["rows"].append(p)
+    s = bs.score(res)
+    assert s["held_count"] == 6, s["held"]
+
+
+def test_the_every_run_target_needs_six_binary_runs():
+    res = result()
+    hi = bs.CELLS[0]
+    drop = next(
+        i
+        for i, r in enumerate(res["rows"])
+        if r["cell"] == hi and r["arm"] == "change" and r["pair"] == 5
+    )
+    del res["rows"][drop]
+    held = bs.score(res)["held"]
+    assert not held["4_binary_rtt_p99_under_1ms_at_50k_every_run"]
+
+
+def test_soundness_needs_all_24_rows():
+    res = result()
+    res["rows"].pop()
+    assert not bs.score(res)["held"]["6_every_run_sound"]

@@ -131,3 +131,21 @@ TEST(BinaryEntry, ResponsesCarryEveryEventInOrder) {
   for (size_t n = 0; n < 16 + 3 * 48; ++n)
     EXPECT_EQ(be::parse_response(bytes(f), n, v, used), be::Parse::NeedMore) << n;
 }
+
+TEST(BinaryEntry, MalformedResponsesAreRefused) {
+  Event ev{};
+  std::string f;
+  be::append_response(f, 5, &ev, 1);
+  be::ResponseView v{};
+  size_t used = 0;
+  ASSERT_EQ(be::parse_response(bytes(f), f.size(), v, used), be::Parse::Ok);
+  // A body that is not whole events: the length after the header is not a multiple of 48.
+  std::vector<unsigned char> g(f.begin(), f.end());
+  g.push_back(0);
+  g.at(0) = static_cast<unsigned char>(g.at(0) + 1);
+  EXPECT_EQ(be::parse_response(g.data(), g.size(), v, used), be::Parse::Bad);
+  // A request frame where a response belongs.
+  std::vector<unsigned char> h(f.begin(), f.end());
+  h.at(4) = 1;
+  EXPECT_EQ(be::parse_response(h.data(), h.size(), v, used), be::Parse::Bad);
+}
