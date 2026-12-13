@@ -10,6 +10,16 @@
 // without reading cannot grow the server's memory or starve the others. A
 // malformed frame (binentry::Parse::Bad) closes the connection after the requests
 // before it in the same read are answered.
+//
+// Replicated shards construct it with an AsyncHandler instead: the handler starts
+// each request (a Raft proposal) and returns, and each request is finished later,
+// exactly once, by `finish` from any thread (the Raft loop). A connection's
+// responses are released in request order whatever order they finish in: one that
+// finishes early waits in `Ordered::early`. Released frames reach the worker
+// through its wake pipe. A connection with kMaxInFlight requests started and not
+// yet released is not read until some are. When a connection closes, requests
+// still in flight run to their end with no one to answer (a Raft entry may still
+// commit), which is what a client sees as a dropped connection: outcome unknown.
 #pragma once
 
 #include <fcntl.h>
@@ -25,9 +35,11 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -42,9 +54,51 @@ class BinaryServer {
   using Handler = std::function<void(const binentry::Request* reqs, size_t n, std::string& out)>;
   static constexpr size_t kReadChunk = 64 * 1024;
   static constexpr size_t kMaxOut = 1 << 20;
+  static constexpr uint64_t kMaxInFlight = 4096;  // async: started, not yet released
+
+  // One connection's responses in an async server.
+  struct Ordered {
+    std::mutex mu;
+    uint64_t issued = 0;                    // requests started (worker thread only)
+    std::atomic<uint64_t> released{0};      // requests whose response is in `ready` or sent
+    std::map<uint64_t, std::string> early;  // finished before an earlier request
+    std::string ready;                      // released frames the worker has not taken
+    std::atomic<bool> has_ready{false};
+    bool closed = false;
+    int wake_w = -1;  // the owning worker's wake pipe
+  };
+  // Starts requests first .. first + n - 1 of connection `to`; each must later be
+  // passed to finish() exactly once (possibly before this returns).
+  using AsyncHandler = std::function<void(const binentry::Request* reqs, size_t n,
+                                          const std::shared_ptr<Ordered>& to, uint64_t first)>;
 
   BinaryServer(Handler h, unsigned threads)
       : handler_(std::move(h)), workers_(threads ? threads : 1) {}
+  BinaryServer(AsyncHandler h, unsigned threads)
+      : async_(std::move(h)), workers_(threads ? threads : 1) {}
+
+  // Any thread: request `seq` of `to` is answered with `frame` (one response or
+  // status frame). Released at once if every earlier request already was.
+  static void finish(const std::shared_ptr<Ordered>& to, uint64_t seq, std::string_view frame) {
+    std::lock_guard<std::mutex> g(to->mu);
+    if (to->closed) return;
+    uint64_t next = to->released.load(std::memory_order_relaxed);
+    if (seq != next) {
+      to->early.emplace(seq, std::string(frame));
+      return;
+    }
+    to->ready.append(frame);
+    ++next;
+    for (auto it = to->early.begin(); it != to->early.end() && it->first == next;
+         it = to->early.erase(it), ++next)
+      to->ready += it->second;
+    to->released.store(next, std::memory_order_relaxed);
+    // Under the lock: the worker marks `closed` before its pipe can go away.
+    if (!to->has_ready.exchange(true)) {
+      const char c = 0;
+      (void)!::write(to->wake_w, &c, 1);
+    }
+  }
   ~BinaryServer() { stop(); }
   BinaryServer(const BinaryServer&) = delete;
   BinaryServer& operator=(const BinaryServer&) = delete;
@@ -112,8 +166,34 @@ class BinaryServer {
     std::string in, out;
     size_t out_off = 0;
     bool dead = false;
+    bool eof = false;                // the client shut down its sending side; answers still go out
+    std::shared_ptr<Ordered> ord{};  // async servers only
     size_t pending() const { return out.size() - out_off; }
+    // Every request answered and every answer sent.
+    bool idle() const {
+      return pending() == 0 &&
+             (!ord || (ord->issued == ord->released.load(std::memory_order_relaxed) &&
+                       !ord->has_ready.load()));
+    }
+    bool readable() const {
+      return !eof && pending() < kMaxOut &&
+             (!ord || ord->issued - ord->released.load(std::memory_order_relaxed) < kMaxInFlight);
+    }
   };
+  // Marks a connection's responses closed: finish() drops them from now on.
+  static void close_ordered(Conn& c) {
+    if (!c.ord) return;
+    std::lock_guard<std::mutex> g(c.ord->mu);
+    c.ord->closed = true;
+  }
+  // Moves released frames into the connection's send buffer.
+  static void take_ready(Conn& c) {
+    if (!c.ord || !c.ord->has_ready.load()) return;
+    std::lock_guard<std::mutex> g(c.ord->mu);
+    c.out += c.ord->ready;
+    c.ord->ready.clear();
+    c.ord->has_ready.store(false);
+  }
   struct Worker {
     std::thread th;
     int wake_r = -1, wake_w = -1;
@@ -183,6 +263,7 @@ class BinaryServer {
     if (c.pending() == 0) {
       c.out.clear();
       c.out_off = 0;
+      if (c.eof && c.idle()) c.dead = true;  // half-closed and nothing left to answer
     } else if (c.out_off > kMaxOut) {
       c.out.erase(0, c.out_off);
       c.out_off = 0;
@@ -193,7 +274,10 @@ class BinaryServer {
   void on_readable(Conn& c, std::vector<binentry::Request>& reqs, std::vector<char>& buf) {
     const ssize_t n = ::recv(c.fd, buf.data(), buf.size(), 0);
     if (n == 0) {
-      c.dead = true;
+      // No more requests. A replicated shard may still owe answers (a client that
+      // half-closes after its last send reads them): close once they are sent.
+      c.eof = true;
+      if (c.idle()) c.dead = true;
       return;
     }
     if (n < 0) {
@@ -220,7 +304,14 @@ class BinaryServer {
     c.in.erase(0, off);
     if (!reqs.empty()) {
       requests_ += reqs.size();
-      handler_(reqs.data(), reqs.size(), c.out);
+      if (async_) {
+        const uint64_t first = c.ord->issued;
+        c.ord->issued += reqs.size();
+        async_(reqs.data(), reqs.size(), c.ord, first);
+        take_ready(c);  // what finished inline (a follower's NotLeader)
+      } else {
+        handler_(reqs.data(), reqs.size(), c.out);
+      }
     }
     flush(c);
     if (bad) {
@@ -247,7 +338,7 @@ class BinaryServer {
       pfds.push_back({w.wake_r, POLLIN, 0});
       for (auto& c : conns) {
         short ev = 0;
-        if (c->pending() < kMaxOut)
+        if (c->readable())
           ev |= POLLIN;
         else
           ++paused_;
@@ -266,18 +357,35 @@ class BinaryServer {
         }
         // Appended after the polled ones: pfds[i + 1] still matches conns[i].
         const size_t polled = conns.size();
-        for (int fd : fresh) conns.push_back(std::make_unique<Conn>(Conn{fd, {}, {}}));
+        for (int fd : fresh) {
+          conns.push_back(std::make_unique<Conn>(Conn{fd, {}, {}}));
+          if (async_) {
+            conns.back()->ord = std::make_shared<Ordered>();
+            conns.back()->ord->wake_w = w.wake_w;
+          }
+        }
         fresh.clear();
+        // Responses released since the last pass (the wake may have been for them).
+        for (size_t i = 0; i < polled; ++i) {
+          take_ready(*conns[i]);
+          if (conns[i]->pending() > 0 && !conns[i]->dead) flush(*conns[i]);
+        }
         serve(conns, pfds, polled, reqs, buf);
       } else {
         serve(conns, pfds, conns.size(), reqs, buf);
       }
       std::erase_if(conns, [](const std::unique_ptr<Conn>& c) {
-        if (c->dead) ::close(c->fd);
+        if (c->dead) {
+          close_ordered(*c);
+          ::close(c->fd);
+        }
         return c->dead;
       });
     }
-    for (auto& c : conns) ::close(c->fd);
+    for (auto& c : conns) {
+      close_ordered(*c);
+      ::close(c->fd);
+    }
     std::lock_guard<std::mutex> g(w.mu);
     for (int fd : w.fresh) ::close(fd);
   }
@@ -299,6 +407,7 @@ class BinaryServer {
   }
 
   Handler handler_;
+  AsyncHandler async_;
   std::vector<std::unique_ptr<Worker>> workers_;
   std::thread acceptor_;
   int lfd_ = -1, stop_r_ = -1, stop_w_ = -1;

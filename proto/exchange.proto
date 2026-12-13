@@ -80,6 +80,19 @@ message InfoResponse {
   uint32 effective_timeout_ticks = 20;         // election timeout in force now (adaptive rule)
   uint64 dropped_ticks = 21;                   // ticks its loop fed late, in passes of more than one tick
   uint64 resting_orders = 22;                  // orders resting in this shard's books now
+  uint64 leader_changes = 23;                  // times this replica saw the leader change
+  // AppendEntries (heartbeats included) received from a leader: the count, the
+  // longest gap between two arrivals, and the longest delay from the leader's loop
+  // producing one to this replica receiving it (same-host steady clock only).
+  uint64 appends_received = 24;
+  uint64 append_gap_max_us = 25;
+  uint64 append_delay_max_us = 26;
+  // The per-peer senders, summed over peers: unary Raft.Step calls that failed or
+  // missed their deadline (the message is not resent; the next proposal or
+  // heartbeat carries its entries), and AppendEntries dropped because a newer one
+  // queued for the same peer subsumed them.
+  uint64 step_failures = 27;
+  uint64 appends_coalesced = 28;
 }
 
 message MarketDataRequest {
@@ -137,6 +150,10 @@ message RaftMessage {
   uint64 match_index = 12;
   uint64 hint_index = 13;
   bytes snapshot = 14;  // InstallSnapshot: the state image (prev_log_index/term = its last entry)
+  // steady_clock ns when the sender's Raft loop produced the message. The receiver
+  // subtracts it from its own steady_clock: meaningful only when both replicas run
+  // on one host (the loopback benchmarks), as a diagnostic, never for decisions.
+  uint64 sent_steady_ns = 15;
 }
 
 message RaftAck {}

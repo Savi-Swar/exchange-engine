@@ -1517,14 +1517,17 @@ reason; this is the venue's.
 
 **Wire (EBO1, `src/server/binary_entry.h`).**
 - Little-endian, fixed layouts, length-prefixed so a reader never scans.
-- Header (16 bytes): u32 length (bytes after it), u16 type (1 request, 2 response),
-  u16 flags (0), u64 client_tag (echoed).
+- Header (16 bytes): u32 length (bytes after it), u16 type (1 request, 2 response,
+  3 status), u16 flags (0), u64 client_tag (echoed).
 - Request body: the engine's 48-byte `Message` layout, so a request is 64 bytes and
   needs no translation beyond range checks.
 - Response body: n 48-byte `Event`s in the event log's own layout; n follows from the
   length. Concatenated, a connection's response bodies are the shard's `events.bin`
   for those messages (a test checks the bytes).
-- One response per request, in order per connection; a client may pipeline.
+- Status body (replicated shards, section 17.2): u32 code and i32 leader. Code 1
+  NotLeader carries the leader's replica index (order in `--replicas`, or -1);
+  code 2 Timeout means not committed before the server's deadline, outcome unknown.
+- One response or status per request, in order per connection; a client may pipeline.
 - A request with a wrong length, type or flags, or a kind/side/tif out of range,
   closes the connection after the requests before it in the same read are answered.
 
@@ -1540,15 +1543,14 @@ reason; this is the venue's.
 - Backpressure: a connection with more than 1 MiB unsent is not read until it
   drains (counted as paused passes).
 - `--echo` answers with no events and no lock, the transport reference, as for gRPC.
-- Unreplicated shards only: `--binary-port` with `--replicas` exits 2. A replicated
-  binary path needs a commit wait off the worker thread, a deadline and a leader
-  redirect; not built.
+- Replicated shards: section 17.2 (built 2026-12-12; before that `--binary-port`
+  with `--replicas` exited 2).
 - The gRPC test hooks (`EXCHANGE_TEST_SUBMIT_DELAY_*`) do not apply here.
 
 **Client.** `loadgen --mode binary --targets <binary ports>`: one connection per
 symbol worker, a sender and a reader thread, the tag = the request's index (a
-response out of order ends the connection as errors). `tools/exchange_tools/binentry.py`
-is the Python reference client.
+response out of order ends the connection as errors). `exchange_sdk/binentry.py`
+(re-exported as `tools/exchange_tools/binentry.py`) is the Python reference client.
 
 **Limits.** No authentication or session layer (the FIX gateway has those); poll()
 rather than epoll, fine for the tens of connections the venue's front ends open; no
@@ -1620,3 +1622,89 @@ loadgen's default in binary mode from 2026-12-12. `--binary-client per-symbol`
 reproduces the earlier results. loadgen's JSON records `binary_client` on every
 run (`none` outside binary mode). Result files from before the change have no
 such field, and all of them used `per-symbol`.
+
+### 17.2 Binary order entry on a replicated shard (as built, 2026-12-12)
+
+**Why.** The roadmap's replicated target is p99 end to end under 500 µs with the
+Raft sequencer ordering every input. A replicated gRPC SubmitStream carries one
+order in flight per stream, so each stream's rate is bounded by the commit round
+trip, and every order still pays gRPC's server cost. Binary entry pipelines, and
+costs the leader 0.27 to 0.37x gRPC's CPU per order unreplicated (section 17).
+
+**Server.**
+- `BinaryServer` gets an async mode (`AsyncHandler`). A worker hands a
+  connection's whole read to `RaftHost::submit_batch` (one lock and one wake for the
+  batch) and returns to its poll loop. Each proposal's completion runs on the Raft
+  loop and calls `BinaryServer::finish(conn, seq, frame)`.
+- Answers are released in request order per connection: one that finishes early
+  waits in `Ordered::early`. Released frames go to the worker through its wake pipe,
+  at most one wake per batch of releases.
+- Answers: on commit, the committed events (the same bytes every replica logs); on a
+  follower, NotLeader with the leader's index, at once, on the worker thread; past
+  `--binary-commit-timeout-ms` (default 2000, 1..60000), Timeout. A Timeout is not a
+  failure: the entry may still commit. A client resends the same order id, and the
+  engine's id history deduplicates it within its retry window (6 s), answering
+  Rejected DuplicateOrder if the original committed.
+- At most 4,096 requests started and not yet released per connection; a connection
+  at that limit is not read.
+- A half-closed connection (the client shut down its sending side) is kept until
+  every started request is answered and sent. loadgen half-closes after its last
+  send; the first version closed on EOF and dropped answers still waiting to commit.
+- When a connection closes, its requests in flight run on with no one to answer.
+
+**Chaos client (`chaos --client binary`, `exchange_sdk/chaos_binary.py`).**
+- Pipelined: up to `--binary-window` requests in flight at `--binary-rate` new
+  calls per second, to the replica it believes leads; cancels each acknowledged
+  order 64 acknowledgements later, as the gRPC client does.
+- An acknowledgement is a New answered with events: Accepted, or Rejected
+  DuplicateOrder for a resent id (already in the log). NotLeader, Timeout and a
+  request in flight on a dropped connection are counted apart and resent with the
+  same id. An id unanswered 5 s after its first send is abandoned (outcome
+  unknown) and never counted as acknowledged. 5 s is inside the 6 s retry window.
+- `chaos.verify` checks every acknowledged id against the stitched committed
+  history of every replica, as for the gRPC client.
+
+**Faults (`chaos --faults mixed`).** A plain SIGKILL of the leader almost never
+lands between an early acknowledgement and replication on loopback: the leader
+sends each entry in the same pass it appends it. A hand mutant that acknowledged on
+append, before commit, lost no acknowledged order in 8 plain kills. `--faults
+mixed` makes half the failures (seeded) isolate-then-kill: SIGSTOP every follower,
+let the leader take orders it cannot commit for 100 to 300 ms, SIGKILL it, SIGCONT
+the followers. The same mutant lost 1,412 acknowledged orders in 8 mixed failures;
+the real build lost none.
+
+**Measurement harness.** `scripts/e2e_profile.py --replicas 3` starts a Raft group
+per run, finds the leader, and points loadgen at it. Every row records CPU and
+run-queue wait per replica and for the client, the machine's busy cores, the leader
+before and after the run, convergence, and that every replica's log replays and the
+logs are identical. Three replicas and a client on one 4-vCPU runner is CPU-starved
+by construction; results are labelled with the busy cores they ran at.
+`scripts/chaos_campaign.py` runs chaos over a list of seeds and prints each result
+into the offload log.
+
+**Ticks, elections and a starved runner (found 2026-12-12).** On a 4-vCPU runner
+with three replicas and a client, every 25,000/s run lost its leader mid-run
+(diagnostic run 49035962738). Late Raft loop passes climbed before each election,
+and runs on a 10-core Mac kept their leader. The default tick (5 ms; elections
+after 10 to 17 ticks without a heartbeat) is shorter than the scheduling delay
+there. Three things follow:
+- **The tick drives heartbeats and election timers only.** `Node::propose` sends
+  AppendEntries at once, an AppendEntriesResp advances commit and sends the next
+  window, and the host's loop wakes on proposals and inbound messages.
+  `Raft.CommitNeedsNoTickAfterTheLeaderIsElected` commits 50 proposals with no tick
+  between. So `--raft-tick-ms 50` (elections after 500 to 850 ms) changes failure
+  detection, not commit latency. For scale, etcd defaults to a 100 ms heartbeat and
+  a 1,000 ms election timeout.
+- **Diagnostics.** Info reports leader changes, AppendEntries received, the longest
+  gap between two AppendEntries of one term, and the longest delay from the leader's
+  loop producing one to the follower receiving it. That delay is taken from a
+  steady-clock stamp in each RaftMessage (`sent_steady_ns`) and is meaningful only
+  when sender and receiver share a host. `e2e_profile --replicas` records these per
+  replica before and after each run, and a term change marks the run
+  (`elections_during_run`).
+- **loadgen counting.** `errors` is every request sent and never answered with
+  events, `status_frames` (binary NotLeader or Timeout) are counted apart, and
+  `streams_failed` counts gRPC streams ended with a non-OK status. Before this, a
+  stream the server ended (its redirect when leadership moves: UNAVAILABLE plus the
+  leader's address) counted as one error however many orders it left unanswered.
+  No committed result was affected: none had a stream-mode error.

@@ -1108,6 +1108,48 @@ add up across runners rather than one cluster's wall time. Status:
 | `chaos-ab`: fsync on the Raft loop against fsync off it (`--raft-fsync-async`), on commit `58303b5`: 10 runners, each with 0.4 h of faults each way in one job | with fsync on the loop, 758 elections that no fault caused, on 5 of the 10 runners, and 2 down windows in 14,430; with fsync off the loop, on the same runners, 0 such elections and 0 down windows in 14,441. One runner had 701 of the 758. Its disk probe took over 50 ms for 622 fsyncs in that half and for 683 in its other half, which had no election, so the disk was as slow both times. 0 acknowledged orders lost and 0 accepted twice in the 20 halves; the two halves of a runner acknowledged at most 1.24% apart. Predicted before the run (`bench/predictions/2026-12-08-fsync-off-loop.md`, with what the prediction got wrong). Limits: one runner carries most of the effect. 14,441 windows with none down would bound availability above 99.979% at 95% if windows were independent; they are not (down windows cluster by runner), so the real bound is lower, and the windows alone do not separate the two modes: the result rests on the elections. The long soak was re-run with fsync off the loop afterwards (next row). Result: `bench/results/soaks-chaos-ab-48079182533.json`. |
 | `chaos48` with fsync off the Raft loop (`--raft-fsync-async`), on commit `31e6ecb`: 10 segments of 4.8 h, run in two waves of 5 because of Actions concurrency | passed: 48.01 h of faults over the segments, 27,003 faults (5,399 of them leader kills); availability 1.0, with 0 down windows in 172,823 and a single outage (1.012 s, during a partition). Durability beside it: 0 of 16,805,802 acknowledged orders lost, 0 accepted twice, replica logs identical and replaying, so no replica holds orders in a different order. Those checks cannot see a power loss: no injected fault can lose an unsynced write, and power loss is tested only in the simulator. Elections with no fault did not stop entirely: 13 over the run, at most 5 in a segment, none costing a down window. Predicted before the run (`bench/predictions/2026-12-09-chaos48-async.md`); every prediction held. Limits: one run, and it is 46 commits after `0e0aaa3`, so the flag is not the only change from the run above; 0 down windows in 172,823 would bound availability above 99.998% at 95% only if windows were independent, and they are not. Result: `bench/results/soaks-chaos48-48359006636.json`. |
 
+
+### Binary order entry on a replicated shard
+
+**Failover with a pipelined binary client, on 4 runners of 3 CPU models.** Each run
+was 3-replica Raft: local processes, fsync off, a 5 ms tick. A client offered 5,000
+calls/s (new orders and their cancels, about half each) with up to 256 in flight.
+There were 1,000 induced failures on two EPYC 7763 runners, one Xeon 6975P-C and one
+EPYC 9V45. Of these, 508 were isolate-then-kill (the followers paused 100 to 300 ms
+first); the rest were plain leader kills. Failover median 72.5 ms, p99 115.7 ms,
+max 165.2 ms; 5,157,090 acknowledged orders: 0 lost, 0 accepted twice; every run's
+logs were identical across replicas and replayed.
+
+Failover is timed from the kill to the first success of a call sent after it. It was
+measured with the chaos harness's leader-following binary client
+(`sdk/python/exchange_sdk/chaos_binary.py`); the SDK ships no binary client that
+follows a leader. Result: `bench/results/redirect-campaign-gha-49082075045-20261213.json`.
+
+For comparison, the SDK's gRPC client recovered in a median of 65.5 to 65.9 ms in the
+Failover tail runs above: plain kills only, a lighter load, other runners. Binary
+failover is not faster than gRPC's.
+
+**The fix.** The first campaign on this setup, on 4 runners of 4 CPU models, was as safe (7 of 7 held), but
+its failover p90 was 553.8 ms, and 300 of 1,000 failovers took over 300 ms. A follower
+that knew no leader yet answered every request in flight with NotLeader. The client
+slept 2 ms per answer, for up to 256 answers, before moving on. It now redirects once
+per batch of answers (6 of 6 held). Predictions and outcomes:
+`bench/predictions/2026-12-12-binary-replicated.md` and
+`bench/predictions/2026-12-13-binary-client-redirect.md`. Result:
+`bench/results/binrepl-campaign-gha-49056414081-20261213.json`.
+
+**Latency, replicated, on one 4-vCPU runner (each range is from one runner).** At
+25,000 orders/s with a 50 ms Raft tick, binary RTT p50 was:
+- 0.56 to 0.66 ms on an EPYC 9V45;
+- 1.31 to 1.38 ms on an EPYC 7763, which was CPU-starved (3.62 of 4 cores busy).
+
+Every p99 missed the 1 ms target: 71 to 419 ms on the EPYC 7763, 92 to 336 ms on the EPYC 9V45. The leader serializes a snapshot image on its
+loop every 100,000 entries, and a lagging follower installs it; that sets the tail.
+Replicated gRPC SubmitStream carried only 2,145 orders/s (EPYC 7763) to 8,353 (EPYC
+9V45) of the 25,000 offered. So the per-order CPU ratios against gRPC (binary 0.16 to 0.17x
+on the EPYC 7763, 0.35 to 0.39x on the EPYC 9V45) compare against an arm that fell behind.
+Result: `bench/results/binrepl-ab-gha-49056379841-20261213.json`.
+
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 
 ## Limits

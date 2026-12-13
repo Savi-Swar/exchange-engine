@@ -106,9 +106,12 @@ struct Args {
   // replica set still has builds that read only version 2. Both are read.
   int image_version = 3;
   // Binary order entry (binary_entry.h, DESIGN.md 17): a TCP port beside gRPC
-  // (0 = off) and its worker threads. Unreplicated shards only.
+  // (0 = off) and its worker threads. On a replicated shard each request is a Raft
+  // proposal answered when it commits, or with a status frame (NotLeader with the
+  // leader's replica index, or Timeout after binary_commit_timeout_ms).
   int binary_port = 0;
   unsigned binary_threads = 1;
+  int binary_commit_timeout_ms = 2000;
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -119,7 +122,8 @@ struct Args {
                "[--log-dir DIR] [--book fast|map] [--echo] [--md-udp HOST:PORT] "
                "[--md-udp-publisher thread|inline] [--md-queue-max N] "
                "[--md-fanout-threads N] "
-               "[--id-history N (1..2^30)] [--binary-port P [--binary-threads K (1..64)]]\n"
+               "[--id-history N (1..2^30)] [--binary-port P [--binary-threads K (1..64)] "
+               "[--binary-commit-timeout-ms MS (replicated, 1..60000)]]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--snapshot-every N] [--keep-history] "
@@ -154,6 +158,8 @@ Args parse(int argc, char** argv) {
       a.binary_port = std::atoi(next().c_str());
     else if (s == "--binary-threads")
       a.binary_threads = static_cast<unsigned>(std::strtoul(next().c_str(), nullptr, 10));
+    else if (s == "--binary-commit-timeout-ms")
+      a.binary_commit_timeout_ms = std::atoi(next().c_str());
     else if (s == "--max-order-qty")
       a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
     else if (s == "--max-notional")
@@ -223,11 +229,7 @@ Args parse(int argc, char** argv) {
   if (!a.store.empty() && (!a.replicated() || a.raft_fsync)) usage();
   if (a.binary_port < 0 || a.binary_port > 65535 || a.binary_threads == 0 || a.binary_threads > 64)
     usage();
-  if (a.binary_port && a.replicated()) {
-    // A binary request has no deadline, leader redirect or commit wait yet.
-    std::fprintf(stderr, "exchange_server: --binary-port is for unreplicated shards only\n");
-    std::exit(2);
-  }
+  if (a.binary_commit_timeout_ms < 1 || a.binary_commit_timeout_ms > 60000) usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
     std::fprintf(stderr,
@@ -547,6 +549,43 @@ class Service final : public ExchangeCallbackBase {
     }
   }
 
+  // Binary order entry on a replicated shard: every request of the batch becomes a
+  // proposal, answered from the Raft loop when it commits (its events), or with a
+  // status frame: NotLeader (the leader's index in --replicas, -1 if unknown) or
+  // Timeout (not committed within --binary-commit-timeout-ms; outcome unknown).
+  // The server releases a connection's answers in request order.
+  void binary_batch_replicated(const binentry::Request* reqs, size_t n,
+                               const std::shared_ptr<net::BinaryServer::Ordered>& to,
+                               uint64_t first) {
+    std::vector<Message> ms(n);
+    for (size_t i = 0; i < n; ++i) ms[i] = reqs[i].msg;
+    host_->submit_batch(
+        ms.data(), n, std::chrono::milliseconds(args_.binary_commit_timeout_ms),
+        [&](size_t i) -> RaftHost::Done {
+          return [this, to, seq = first + i, tag = reqs[i].client_tag](
+                     RaftHost::Result r, std::vector<Event>&& events, const std::string& leader) {
+            std::string f;
+            switch (r) {
+              case RaftHost::Result::Applied:
+                binentry::append_response(f, tag, events.data(), events.size());
+                break;
+              case RaftHost::Result::NotLeader:
+                binentry::append_status(f, tag, binentry::kStatusNotLeader, replica_index(leader));
+                break;
+              case RaftHost::Result::Timeout:
+                binentry::append_status(f, tag, binentry::kStatusTimeout, -1);
+                break;
+            }
+            net::BinaryServer::finish(to, seq, f);
+          };
+        });
+  }
+  int32_t replica_index(const std::string& addr) const {
+    for (size_t i = 0; i < args_.replicas.size(); ++i)
+      if (args_.replicas[i] == addr) return static_cast<int32_t>(i);
+    return -1;
+  }
+
   // Called by the Raft loop for every committed entry, on every replica.
   void apply_committed(const Message& m, std::vector<Event>& out) {
     std::lock_guard<std::mutex> g(mu_);
@@ -647,6 +686,12 @@ class Service final : public ExchangeCallbackBase {
       r->set_last_fired_timeout_ticks(host_->last_fired_timeout());
       r->set_effective_timeout_ticks(host_->effective_timeout());
       r->set_dropped_ticks(host_->dropped_ticks());
+      r->set_leader_changes(host_->leader_changes());
+      r->set_appends_received(host_->appends_received());
+      r->set_append_gap_max_us(host_->append_gap_max_us());
+      r->set_append_delay_max_us(host_->append_delay_max_us());
+      r->set_step_failures(host_->send_failures());
+      r->set_appends_coalesced(host_->coalesced());
     } else {
       r->set_role("standalone");
     }
@@ -1091,12 +1136,22 @@ int serve(const Args& a) {
     return 1;
   }
   std::unique_ptr<exchange::net::BinaryServer> binary;
-  if (a.binary_port) {
+  if (a.binary_port && host) {
     binary = std::make_unique<exchange::net::BinaryServer>(
-        [&service](const exchange::binentry::Request* r, size_t n, std::string& out) {
-          service.binary_batch(r, n, out);
-        },
+        exchange::net::BinaryServer::AsyncHandler(
+            [&service](const exchange::binentry::Request* r, size_t n,
+                       const std::shared_ptr<exchange::net::BinaryServer::Ordered>& to,
+                       uint64_t first) { service.binary_batch_replicated(r, n, to, first); }),
         a.binary_threads);
+  } else if (a.binary_port) {
+    binary = std::make_unique<exchange::net::BinaryServer>(
+        exchange::net::BinaryServer::Handler(
+            [&service](const exchange::binentry::Request* r, size_t n, std::string& out) {
+              service.binary_batch(r, n, out);
+            }),
+        a.binary_threads);
+  }
+  if (binary) {
     std::string err;
     if (!binary->bind(a.binary_port, &err)) {
       std::fprintf(stderr, "failed to bind the binary port %d: %s\n", a.binary_port, err.c_str());

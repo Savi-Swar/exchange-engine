@@ -86,10 +86,15 @@ struct Args {
   double progress_s = 0;
   std::string wait = "spin";
   std::string binary_client;  // binary mode: "shared" unless given; other modes: "none"
+  double binary_stall_s = 30;  // binary: give up on a connection this long silent after sending
 };
 
 std::atomic<uint64_t> g_sent{0}, g_errors{0}, g_rejects{0}, g_accepted{0};
 bool g_wait_sleep = false;  // --wait sleep
+// --binary-stall-s: once every request on a binary connection is sent, a connection
+// the server stays silent on for this long is closed out (its unanswered requests
+// count as errors, the connection as stalled) instead of waiting for ever.
+std::chrono::nanoseconds g_binary_stall{std::chrono::seconds(30)};
 
 void name_thread(const char* kind, int id) {
   char name[16];
@@ -106,7 +111,7 @@ void name_thread(const char* kind, int id) {
       stderr,
       "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
       "[--mode unary|stream|binary] [--warmup W] [--json out.json] [--loops K] [--progress-s S] "
-      "[--wait spin|sleep] [--binary-client per-symbol|shared]\n");
+      "[--wait spin|sleep] [--binary-client per-symbol|shared] [--binary-stall-s S]\n");
   std::exit(2);
 }
 
@@ -147,6 +152,8 @@ Args parse(int argc, char** argv) {
       a.wait = next();
     else if (s == "--binary-client")
       a.binary_client = next();
+    else if (s == "--binary-stall-s")
+      a.binary_stall_s = std::atof(next().c_str());
     else
       usage();
   }
@@ -196,7 +203,13 @@ struct Stats {
   LatencyHistogram rtt;
   LatencyHistogram response;
   uint64_t sent = 0;
+  // Requests sent and never answered with events: a transport or protocol failure,
+  // or a stream the server ended (stream mode counts every order after the last
+  // answer). Status frames are not errors.
   uint64_t errors = 0;
+  uint64_t status_frames = 0;   // binary: NotLeader/Timeout answers (replicated shards)
+  uint64_t streams_failed = 0;  // stream: streams that ended with a non-OK status
+  uint64_t stalled = 0;         // binary: connections closed out after --binary-stall-s of silence
   uint64_t events = 0;
   uint64_t trades = 0;
   uint64_t rejects = 0;
@@ -207,6 +220,9 @@ struct Stats {
     response.merge(o.response);
     sent += o.sent;
     errors += o.errors;
+    status_frames += o.status_frames;
+    streams_failed += o.streams_failed;
+    stalled += o.stalled;
     events += o.events;
     trades += o.trades;
     rejects += o.rejects;
@@ -307,6 +323,7 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
   Stats st;
   // Responses come back in request order; the reader indexes into these.
   std::vector<Clock::time_point> intended(msgs.size()), sent_at(msgs.size());
+  size_t answered = 0;
   std::thread reader([&] {
     name_thread("read", id);
     xv1::OrderResponse resp;
@@ -317,6 +334,7 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
       if (i < msgs.size()) account(st, resp, i >= warmup, intended[i], sent_at[i], got);
       ++i;
     }
+    answered = std::min(i, msgs.size());
   });
   xv1::OrderRequest req;
   for (size_t i = 0; i < msgs.size(); ++i) {
@@ -332,15 +350,18 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
           std::max(st.late_ns_max, static_cast<uint64_t>((sent_at[i] - intended[i]).count()));
     ++st.sent;
     g_sent.fetch_add(1, std::memory_order_relaxed);
-    if (!stream->Write(req)) {
-      st.errors += msgs.size() - i;
-      break;
-    }
+    if (!stream->Write(req)) break;  // the stream is gone: the rest is unanswered below
   }
   stream->WritesDone();
   reader.join();
   grpc::Status s = stream->Finish();
-  if (!s.ok()) ++st.errors;
+  if (!s.ok()) ++st.streams_failed;
+  // A stream the server ended (e.g. leadership moved, which it signals with
+  // UNAVAILABLE and the leader's address) leaves every later order unanswered;
+  // those are errors, not one error per stream.
+  const uint64_t missing = msgs.size() - answered;
+  st.errors += missing;
+  g_errors.fetch_add(missing, std::memory_order_relaxed);
   out = st;
 }
 
@@ -401,16 +422,28 @@ void run_binary(const std::vector<const Message*>& msgs, const std::string& targ
   }
   std::vector<Clock::time_point> intended(msgs.size()), sent_at(msgs.size());
   std::atomic<size_t> answered{0};
+  std::atomic<bool> sent_all{false};
+  timeval tv{1, 0};  // recv wakes every second to check for a stall
+  ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
   std::thread reader([&] {
     name_thread("read", id);
     std::string in;
     std::vector<char> buf(64 * 1024);
     size_t i = 0;
     bool broken = false;
+    auto last_heard = Clock::now();
     while (i < msgs.size() && !broken) {
       const ssize_t n = ::recv(fd, buf.data(), buf.size(), 0);
+      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+        if (sent_all.load() && Clock::now() - last_heard > g_binary_stall) {
+          st.stalled = 1;
+          break;
+        }
+        continue;
+      }
       if (n <= 0) break;
       const auto got = Clock::now();
+      last_heard = got;
       in.append(buf.data(), static_cast<size_t>(n));
       size_t off = 0;
       for (;;) {
@@ -424,6 +457,11 @@ void run_binary(const std::vector<const Message*>& msgs, const std::string& targ
           break;
         }
         off += used;
+        if (v.status) {  // NotLeader or Timeout (replicated shards): counted, no RTT
+          ++st.status_frames;
+          ++i;
+          continue;
+        }
         uint64_t trades = 0, rejects = 0, accepted = 0;
         for (size_t k = 0; k < v.events; ++k) {
           const auto type = static_cast<EventType>(v.first[k * binentry::kBody]);
@@ -464,6 +502,7 @@ void run_binary(const std::vector<const Message*>& msgs, const std::string& targ
     g_sent.fetch_add(1, std::memory_order_relaxed);
     if (!send_all(fd, frame.data(), frame.size())) break;
   }
+  sent_all = true;
   ::shutdown(fd, SHUT_WR);
   reader.join();
   ::close(fd);
@@ -511,6 +550,11 @@ void read_binary_conn(BinConn& c, std::vector<char>& buf, size_t warmup) {
       break;
     }
     off += used;
+    if (v.status) {  // NotLeader or Timeout (replicated shards): counted, no RTT
+      ++c.st.status_frames;
+      ++c.answered;
+      continue;
+    }
     uint64_t trades = 0, rejects = 0, accepted = 0;
     for (size_t k = 0; k < v.events; ++k) {
       const auto type = static_cast<EventType>(v.first[k * binentry::kBody]);
@@ -543,11 +587,13 @@ void run_binary_shared(std::vector<BinConn>& cs, double rate, size_t warmup,
     c.sent_at.resize(c.msgs->size());
     c.done = c.fd < 0 || c.msgs->empty();
   }
+  std::atomic<bool> sent_all{false};
   std::thread reader([&] {
     name_thread("read", 0);
     std::vector<char> buf(64 * 1024);
     std::vector<pollfd> pfds;
     std::vector<size_t> which;
+    auto last_heard = Clock::now();
     for (;;) {
       pfds.clear();
       which.clear();
@@ -557,12 +603,22 @@ void run_binary_shared(std::vector<BinConn>& cs, double rate, size_t warmup,
           which.push_back(k);
         }
       if (pfds.empty()) break;
-      if (::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), -1) < 0) {
+      const int r = ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 1000);
+      if (r < 0) {
         if (errno == EINTR) continue;
         break;
       }
+      if (r > 0) last_heard = Clock::now();
       for (size_t j = 0; j < pfds.size(); ++j)
         if (pfds[j].revents) read_binary_conn(cs[which[j]], buf, warmup);
+      if (sent_all.load() && Clock::now() - last_heard > g_binary_stall) {
+        for (size_t k : which)
+          if (!cs[k].done) {
+            cs[k].st.stalled = 1;
+            cs[k].done = true;
+          }
+        break;
+      }
     }
   });
   size_t longest = 0;
@@ -588,6 +644,7 @@ void run_binary_shared(std::vector<BinConn>& cs, double rate, size_t warmup,
       if (!send_all(c.fd, frame.data(), frame.size())) failed[k] = true;
     }
   }
+  sent_all = true;
   for (auto& c : cs)
     if (c.fd >= 0) ::shutdown(c.fd, SHUT_WR);
   reader.join();
@@ -620,6 +677,7 @@ std::string pct(const LatencyHistogram& h, const char* name) {
 int main(int argc, char** argv) {
   Args a = parse(argc, argv);
   g_wait_sleep = a.wait == "sleep";
+  g_binary_stall = std::chrono::nanoseconds(static_cast<int64_t>(a.binary_stall_s * 1e9));
   std::vector<Message> msgs = read_input(a.input, a.count);
   // Group by symbol, preserving order within each symbol.
   std::map<SymbolId, std::vector<const Message*>> by_symbol;
@@ -704,6 +762,9 @@ int main(int argc, char** argv) {
   json += "  \"achieved_rate\": " + std::to_string(achieved) + ",\n";
   json += "  \"seconds\": " + std::to_string(seconds) + ",\n";
   json += "  \"errors\": " + std::to_string(total.errors) + ",\n";
+  json += "  \"status_frames\": " + std::to_string(total.status_frames) + ",\n";
+  json += "  \"streams_failed\": " + std::to_string(total.streams_failed) + ",\n";
+  json += "  \"binary_stalled_connections\": " + std::to_string(total.stalled) + ",\n";
   json += "  \"events\": " + std::to_string(total.events) + ",\n";
   json += "  \"trades\": " + std::to_string(total.trades) + ",\n";
   json += "  \"rejects\": " + std::to_string(total.rejects) + ",\n";
@@ -736,5 +797,5 @@ int main(int argc, char** argv) {
   } else {
     std::fputs(json.c_str(), stdout);
   }
-  return total.errors ? 1 : 0;
+  return total.errors || total.status_frames || total.streams_failed || total.stalled ? 1 : 0;
 }

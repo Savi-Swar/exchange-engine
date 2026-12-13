@@ -11,6 +11,14 @@ cores over the same window. Cells run in a seeded random order, R repeats each.
 With --perf, one more run per listed cell records `perf record -g` on both
 processes over the window (its latencies are perturbed and not scored).
 
+With --replicas N (N >= 3, unpinned cells only) each run starts a Raft group of
+N replicas of the shard instead (replica i on PORT + i, binary port REPL_BPORT + i),
+waits for a leader, and points loadgen at the leader ({BPORT} in the loadgen
+args becomes the leader's binary port). Every row then records each replica's
+threads (CPU and run-queue wait, role) and the client's, and the log check waits
+for the replicas to converge, replays each replica's input and requires every
+replica's event log to be identical.
+
     cd tools && uv run python ../scripts/e2e_profile.py --build ../build \\
         --input ../bench/flow_600k_8sym.bin --symbols 8 --repeat 3 --out /tmp/prof.json
 """
@@ -32,7 +40,21 @@ import time
 from pathlib import Path
 
 PORT = 50611
-BPORT = 50612  # "{BPORT}" in --base-args/--change-args/--*-loadgen-args becomes this port
+BPORT = (
+    50612  # "{BPORT}" in --base-args/--change-args/--*-loadgen-args becomes this port
+)
+# Replicated runs: replica i serves gRPC on PORT + i and binary on REPL_BPORT + i.
+# The two ranges must not overlap (BPORT + i would be replica i + 1's gRPC port).
+REPL_BPORT = 50711
+
+
+def replica_ports(n: int) -> tuple[list[int], list[int]]:
+    grpc_ports = [PORT + i for i in range(n)]
+    bin_ports = [REPL_BPORT + i for i in range(n)]
+    assert not set(grpc_ports) & set(bin_ports), "replica port ranges overlap"
+    return grpc_ports, bin_ports
+
+
 # (wait, server, rate, pinned)
 CELLS = [
     ("spin", "engine", 50000, False),
@@ -44,7 +66,12 @@ CELLS = [
     ("spin", "engine", 50000, True),
     ("sleep", "engine", 50000, True),
     ("sleep", "engine", 25000, True),
-    ("sleep", "echo", 50000, True),  # client-alone baseline, pinned like the engine cells
+    (
+        "sleep",
+        "echo",
+        50000,
+        True,
+    ),  # client-alone baseline, pinned like the engine cells
 ]
 
 
@@ -55,7 +82,11 @@ def cell_name(c: tuple) -> str:
 
 def cpus_split() -> tuple[str, str]:
     """Server on cpu 0 and its hyperthread siblings, loadgen on the rest."""
-    sib = Path("/sys/devices/system/cpu/cpu0/topology/thread_siblings_list").read_text().strip()
+    sib = (
+        Path("/sys/devices/system/cpu/cpu0/topology/thread_siblings_list")
+        .read_text()
+        .strip()
+    )
     s: set[int] = set()
     for part in sib.split(","):
         a, _, b = part.partition("-")
@@ -75,8 +106,12 @@ def threads(pid: int) -> dict[int, dict]:
             comm = (t / "comm").read_text().strip()
             run_ns, wait_ns, slices = map(int, (t / "schedstat").read_text().split())
             st = (t / "status").read_text()
-            vol = int(re.search(r"^voluntary_ctxt_switches:\s+(\d+)", st, re.M).group(1))
-            inv = int(re.search(r"^nonvoluntary_ctxt_switches:\s+(\d+)", st, re.M).group(1))
+            vol = int(
+                re.search(r"^voluntary_ctxt_switches:\s+(\d+)", st, re.M).group(1)
+            )
+            inv = int(
+                re.search(r"^nonvoluntary_ctxt_switches:\s+(\d+)", st, re.M).group(1)
+            )
         except (OSError, AttributeError, ValueError):
             continue
         out[int(t.name)] = {
@@ -110,7 +145,8 @@ def delta(a: dict[int, dict], b: dict[int, dict], secs: float) -> dict:
         g["vol"] += y["vol"] - x["vol"]
         g["inv"] += y["inv"] - x["inv"]
     tot = {
-        k: sum(g[k] for g in groups.values()) for k in ("threads", "cpu", "runq_wait", "vol", "inv")
+        k: sum(g[k] for g in groups.values())
+        for k in ("threads", "cpu", "runq_wait", "vol", "inv")
     }
     for g in [*groups.values(), tot]:
         g["cpu"] = round(g["cpu"], 4)
@@ -124,12 +160,349 @@ def wait_port(port: int) -> None:
             if s.connect_ex(("127.0.0.1", port)) == 0:
                 return
         time.sleep(0.05)
-    raise SystemExit("server did not listen")
+    raise SystemExit(f"server did not listen on port {port}")
 
 
-def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path, arm: str = "change") -> dict:
+def info(port: int, timeout: float = 0.3):
+    """Info from the server on port, or None (replicated runs only)."""
+    import grpc
+    from exchange_sdk.pb import exchange_pb2 as pb
+    from exchange_sdk.pb import exchange_pb2_grpc as rpc
+
+    try:
+        with grpc.insecure_channel(f"127.0.0.1:{port}") as ch:
+            return rpc.ExchangeStub(ch).Info(pb.InfoRequest(), timeout=timeout)
+    except grpc.RpcError:
+        return None
+
+
+def leader_of(n: int, timeout: float = 15.0) -> int:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        roles = [info(PORT + i) for i in range(n)]
+        ls = [i for i, x in enumerate(roles) if x is not None and x.role == "leader"]
+        if len(ls) == 1:
+            return ls[0]
+        time.sleep(0.05)
+    raise SystemExit("no single leader")
+
+
+def stderr_tails(d: Path, n: int) -> list[list[str]]:
+    """The last lines each replica wrote to stderr (for hang reports)."""
+    out = []
+    for i in range(n):
+        f = d / f"r{i}.err"  # run_replicated's replica stderr
+        out.append(
+            f.read_text(errors="replace").splitlines()[-6:] if f.exists() else []
+        )
+    return out
+
+
+def wait_converged(n: int, timeout: float = 30.0) -> bool:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        xs = [info(PORT + i) for i in range(n)]
+        if all(x is not None for x in xs) and len({x.commit_index for x in xs}) == 1:
+            time.sleep(
+                0.5
+            )  # applied entries reach the log files (flushed every 200 ms)
+            return True
+        time.sleep(0.05)
+    return False
+
+
+RAFT_FIELDS = (
+    "role",
+    "term",
+    "leader_changes",
+    "pre_vote_rounds",
+    "dropped_ticks",
+    "effective_timeout_ticks",
+    "appends_received",
+    "append_gap_max_us",
+    "append_delay_max_us",
+    # Since 2026-12-13 (after the binary-replicated A/B): what a replica applied and
+    # holds, whether it took or installed a state image (an installed image makes
+    # its logs a suffix), and its sender's failed Step calls and coalesced appends.
+    "commit_index",
+    "messages",
+    "events",
+    "snapshot_index",
+    "snapshots_taken",
+    "snapshots_installed",
+    "snapshot_max_us",
+    "snapshot_bytes",
+    "step_failures",
+    "appends_coalesced",
+)
+
+
+def raft_info(n: int) -> list[dict | None]:
+    """Each replica's Raft counters (since its start; append delay is same-host only)."""
+    out = []
+    for i in range(n):
+        x = info(PORT + i, timeout=1.0)
+        out.append(None if x is None else {k: getattr(x, k) for k in RAFT_FIELDS})
+    return out
+
+
+def elections(before: list[dict | None], after: list[dict | None]) -> int | None:
+    """Term advance over the run (the highest term any replica saw), or None if a
+    replica did not answer Info at either end."""
+    if any(x is None for x in before + after):
+        return None
+    return max(x["term"] for x in after) - max(x["term"] for x in before)
+
+
+def run_replicated(
+    a: argparse.Namespace,
+    c: tuple,
+    work: Path,
+    arm: str,
+    server_bin: Path,
+    extra_args: str,
+) -> dict:
     wait, server, rate, pinned = c
-    server_bin = a.base_server if arm == "base" else a.build / "src/server/exchange_server"
+    n = a.replicas
+    d = Path(tempfile.mkdtemp(dir=work))
+    gports, bports = replica_ports(n)
+    addrs = ",".join(f"127.0.0.1:{p}" for p in gports)
+    procs, scmds = [], []
+    for i in range(n):
+        (d / f"r{i}").mkdir()
+        scmd = [
+            str(server_bin),
+            "--port",
+            str(PORT + i),
+            "--shard",
+            "0",
+            "--shards",
+            "1",
+            "--symbols",
+            str(a.symbols),
+            "--log-dir",
+            str(d / f"r{i}"),
+            "--replicas",
+            addrs,
+            "--replica-id",
+            str(i),
+            *shlex.split(extra_args.replace("{BPORT}", str(bports[i]))),
+        ]
+        scmds.append(scmd)
+        procs.append(subprocess.Popen(scmd, stderr=(d / f"r{i}.err").open("wb")))
+    try:
+        for i in range(n):
+            wait_port(PORT + i)
+        lead = leader_of(n)
+        raft_before = raft_info(n)
+        extra = shlex.split(
+            (a.base_loadgen_args if arm == "base" else a.change_loadgen_args).replace(
+                "{BPORT}", str(bports[lead])
+            )
+        )
+        defaults = {"--targets": f"127.0.0.1:{PORT + lead}", "--mode": "stream"}
+        for k in [k for k in defaults if k in extra]:
+            del defaults[k]
+        lcmd = [
+            str(a.build / "src/server/loadgen"),
+            *[x for kv in defaults.items() for x in kv],
+            *extra,
+            "--input",
+            str(a.input),
+            "--rate",
+            str(rate),
+            "--warmup",
+            str(a.warmup),
+            "--wait",
+            wait,
+            "--json",
+            str(d / "lg.json"),
+        ]
+        lg = subprocess.Popen(lcmd, stderr=subprocess.PIPE, text=True)
+        err: list[str] = []
+        reader = threading.Thread(target=lambda: err.append(lg.stderr.read()))
+        reader.start()
+        time.sleep(a.window_start)
+        ra, la, ma = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
+        t0 = time.monotonic()
+        time.sleep(a.window)
+        rb, lb, mb = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
+        secs = time.monotonic() - t0
+        try:
+            rc = lg.wait(timeout=a.loadgen_timeout)
+        except subprocess.TimeoutExpired:
+            # A hang, not a slow run: say where, with what each replica last said.
+            lg.kill()
+            lg.wait()
+            reader.join()
+            raise SystemExit(
+                f"HANG phase=loadgen arm={arm} cell={cell_name(c)}: loadgen still running after "
+                f"{a.loadgen_timeout:.0f} s; raft {raft_info(n)}; stderr {stderr_tails(d, n)}; "
+                f"loadgen stderr {''.join(err)[-500:]}"
+            ) from None
+        reader.join()
+        if rc not in (0, 1):
+            raise SystemExit(f"loadgen failed: {''.join(err)}")
+        lj = json.loads((d / "lg.json").read_text())
+        lead_after = leader_of(n)
+        raft_after = raft_info(n)
+        converged = wait_converged(n)
+        raft_converged = raft_info(n)  # after commit indexes agree (diagnostic)
+    finally:
+        for p in procs:
+            p.terminate()
+        hung = []
+        for i, p in enumerate(procs):
+            try:
+                p.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                hung.append(i)
+                p.kill()
+                p.wait()
+        if hung:
+            # SIGTERM ignored for 30 s: a shutdown that does not finish is a finding.
+            print(
+                f"HANG phase=shutdown arm={arm} cell={cell_name(c)}: replicas {hung} still up 30 s "
+                f"after SIGTERM (killed); stderr {stderr_tails(d, n)}",
+                flush=True,
+            )
+    ncpu = os.cpu_count() or 1
+    reps = [
+        {
+            "replica": i,
+            "role": "leader" if i == lead else "follower",
+            **delta(ra[i], rb[i], secs),
+        }
+        for i in range(n)
+    ]
+    tot = {
+        k: round(sum(r["total"][k] for r in reps), 4)
+        for k in ("threads", "cpu", "runq_wait")
+    }
+    row = {
+        "cell": cell_name(c),
+        "arm": arm,
+        "wait": wait,
+        "server": server,
+        "rate": rate,
+        "pinned": pinned,
+        "perf": False,
+        "replicas": n,
+        "leader": lead,
+        "leader_after": lead_after,
+        # Raft counters before loadgen started and after it finished, per replica:
+        # a term change or leader change in between means the run saw an election.
+        "raft_before": raft_before,
+        "raft_after": raft_after,
+        "elections_during_run": elections(raft_before, raft_after),
+        "window_s": round(secs, 3),
+        "machine_busy_cores": round((mb[0] - ma[0]) / max(1, mb[1] - ma[1]) * ncpu, 3),
+        "server_threads": reps[lead],  # the leader's, as in unreplicated rows
+        "replica_threads": reps,
+        "replicas_total": tot,
+        "loadgen_threads": delta(la, lb, secs),
+        "loadgen": lj,
+        "loadgen_args": lcmd[1:],
+        "server_args": scmds[lead][1:],
+        "converged": converged,
+        "raft_converged": raft_converged,
+        "shutdown_hung": hung,  # replicas still up 30 s after SIGTERM (then killed)
+    }
+    if server == "engine":
+        ok = converged
+        evs = []
+        detail = []
+        for i in range(n):
+            r = subprocess.run(
+                [
+                    str(a.build / "src/replay/replay"),
+                    str(d / f"r{i}/input.bin"),
+                    "--out",
+                    str(d / f"re{i}.bin"),
+                ],
+                capture_output=True,
+            )
+            e = (d / f"r{i}/events.bin").read_bytes()
+            re = (d / f"re{i}.bin").read_bytes() if (d / f"re{i}.bin").exists() else b""
+            ok = ok and r.returncode == 0 and re == e
+            evs.append(e)
+            # Why a replica's log does or does not replay: a follower that installed
+            # the leader's image keeps only a suffix (logs.base), which replay from an
+            # empty book cannot reproduce; that is not a divergence.
+            detail.append(
+                {
+                    "replay_rc": r.returncode,
+                    "replay_stderr": r.stderr.decode(errors="replace")[-300:],
+                    "input_bytes": (d / f"r{i}/input.bin").stat().st_size,
+                    "events_bytes": len(e),
+                    "replayed_bytes": len(re),
+                    "replay_equal": re == e,
+                    "logs_base": (d / f"r{i}/logs.base").exists(),
+                    "events_equal_r0": e == evs[0],
+                    "events_prefix_of_r0": evs[0].startswith(e) or e.startswith(evs[0]),
+                    "events_suffix_of_r0": evs[0].endswith(e) or e.endswith(evs[0]),
+                }
+            )
+        # Replaying each replica's log from an empty book: a replica that installed
+        # the leader's image holds a suffix and fails this without any divergence
+        # (offload 49072419053). Kept for comparison with rows before 2026-12-13.
+        row["log_reproduced_from_zero"] = ok and all(e == evs[0] for e in evs)
+        row["log_check"] = detail
+        # The campaign's check (exchange_sdk.chaos.verify): one history stitched from
+        # every replica's segments at their logs.base offsets, every segment equal to
+        # it where it lies, no gap, and the stitched input replayed from message 0
+        # gives the stitched events.
+        from exchange_sdk import chaos
+
+        v = chaos.verify(d, n, [], a.build / "src/replay/replay", a.symbols)
+        row["log_check_stitched"] = {
+            k: v[k]
+            for k in (
+                "applied_messages",
+                "inputs_prefix_consistent",
+                "inputs_identical_across_replicas",
+                "events_identical_across_replicas",
+                "lagging_replicas",
+                "partial_history_replicas",
+                "history_gaps",
+                "logs_replay_identically",
+            )
+        }
+        row["log_check_definition"] = "stitched (chaos.verify), since 2026-12-13"
+        row["log_reproduced"] = bool(
+            converged
+            and v["inputs_identical_across_replicas"]
+            and v["events_identical_across_replicas"]
+            and not v["history_gaps"]["inputs"]
+            and not v["history_gaps"]["events"]
+            and v["logs_replay_identically"] is True
+        )
+    t = row["loadgen"]
+    lt = row["loadgen_threads"]["total"]
+    print(
+        f"{arm} {row['cell']} x{n}: achieved {t['achieved_rate']:,.0f} rtt p99 "
+        f"{t['rtt']['p99_ns'] / 1e3:.0f} us; errors {t['errors']}; busy "
+        f"{row['machine_busy_cores']} cores; loadgen cpu {lt['cpu']:.2f} runq "
+        f"{lt['runq_wait']:.2f}; replicas cpu {tot['cpu']:.2f} runq {tot['runq_wait']:.2f} "
+        f"(leader {reps[lead]['total']['cpu']:.2f}/{reps[lead]['total']['runq_wait']:.2f})",
+        flush=True,
+    )
+    return row
+
+
+def run(
+    a: argparse.Namespace, c: tuple, perf: bool, work: Path, arm: str = "change"
+) -> dict:
+    wait, server, rate, pinned = c
+    server_bin = (
+        a.base_server if arm == "base" else a.build / "src/server/exchange_server"
+    )
+    if a.replicas > 1:
+        if pinned or perf or server != "engine":
+            raise SystemExit("--replicas: unpinned engine cells only, no --perf")
+        return run_replicated(
+            a, c, work, arm, server_bin, a.base_args if arm == "base" else a.change_args
+        )
     d = Path(tempfile.mkdtemp(dir=work))
     (d / "log").mkdir()
     pre_s, pre_l = [], []
@@ -278,7 +651,11 @@ def run(a: argparse.Namespace, c: tuple, perf: bool, work: Path, arm: str = "cha
                 capture_output=True,
                 text=True,
             )
-            rep[k] = [ln for ln in p.stdout.splitlines() if ln.strip() and not ln.startswith("#")]
+            rep[k] = [
+                ln
+                for ln in p.stdout.splitlines()
+                if ln.strip() and not ln.startswith("#")
+            ]
         row["perf_report"] = rep
     t = row["loadgen"]
     lt, st = row["loadgen_threads"]["total"], row["server_threads"]["total"]
@@ -304,9 +681,17 @@ def main() -> int:
     ap.add_argument("--warmup", type=int, default=30000)
     ap.add_argument("--window-start", type=float, default=3.0)
     ap.add_argument("--window", type=float, default=6.0)
+    ap.add_argument(
+        "--loadgen-timeout",
+        type=float,
+        default=1800.0,
+        help="replicated runs: seconds before a loadgen still running is a hang (killed, reported)",
+    )
     ap.add_argument("--perf", default="spin-engine-50000,sleep-engine-50000")
     ap.add_argument("--seed", type=int, default=20261211)
-    ap.add_argument("--cells", default="", help="comma-separated cell names (default: all)")
+    ap.add_argument(
+        "--cells", default="", help="comma-separated cell names (default: all)"
+    )
     ap.add_argument(
         "--base-server",
         type=Path,
@@ -319,13 +704,27 @@ def main() -> int:
         help="A/B: extra exchange_server flags for arm 'base' (with no --base-server, "
         "arm 'base' runs the build's server with these flags)",
     )
-    ap.add_argument("--change-args", default="", help="extra exchange_server flags for 'change'")
-    ap.add_argument("--base-loadgen-args", default="", help="A/B: extra loadgen flags for 'base'")
     ap.add_argument(
-        "--change-loadgen-args", default="", help="A/B: extra loadgen flags for 'change'"
+        "--change-args", default="", help="extra exchange_server flags for 'change'"
+    )
+    ap.add_argument(
+        "--base-loadgen-args", default="", help="A/B: extra loadgen flags for 'base'"
+    )
+    ap.add_argument(
+        "--change-loadgen-args",
+        default="",
+        help="A/B: extra loadgen flags for 'change'",
+    )
+    ap.add_argument(
+        "--replicas",
+        type=int,
+        default=1,
+        help="N >= 3: each run is a Raft group of N replicas; loadgen targets the leader",
     )
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
+    if a.replicas != 1 and a.replicas < 3:
+        raise SystemExit("--replicas must be 1 or at least 3")
     a.build, a.input = a.build.resolve(), a.input.resolve()
     by = {cell_name(c): c for c in CELLS}
     names = [x for x in a.cells.split(",") if x] or list(by)
@@ -338,7 +737,9 @@ def main() -> int:
         or a.change_loadgen_args
     )
     a.base_server = (
-        a.base_server.resolve() if a.base_server else a.build / "src/server/exchange_server"
+        a.base_server.resolve()
+        if a.base_server
+        else a.build / "src/server/exchange_server"
     )
     if ab:
         # One pair per (cell, repeat); half the pairs of each cell run base first.
@@ -388,6 +789,7 @@ def main() -> int:
         "base_loadgen_args": a.base_loadgen_args,
         "change_loadgen_args": a.change_loadgen_args,
         "repeat": a.repeat,
+        "replicas": a.replicas,
         "symbols": a.symbols,
         "window_start_s": a.window_start,
         "window_s": a.window,

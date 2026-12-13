@@ -71,6 +71,10 @@ scripts/lock-gate.sh cmake --build build -j2
 # replicated shard: 3 replicas of shard 0 (Raft over gRPC), then the chaos harness
 for i in 0 1 2; do ./build/src/server/exchange_server --port 5008$((i+1)) --shard 0 --shards 1 --symbols 2 --log-dir /tmp/r$i --replicas 127.0.0.1:50081,127.0.0.1:50082,127.0.0.1:50083 --replica-id $i & done
 cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/results/chaos-$(date -u +%Y%m%dT%H%M%SZ).json
+#   --client binary (pipelined EBO1 on every replica's --binary-port) --faults mixed (half the failures
+#   SIGSTOP the followers 100-300 ms before the kill: what catches ack-before-commit) --seed N
+cd sdk/python && uv run python ../../scripts/chaos_campaign.py --build ../../build --seeds 1,2,3 --kills 50 -- --client binary --faults mixed
+# replicated A/B: scripts/e2e_profile.py --replicas 3 (loadgen at the leader, CPU/run-queue per replica); scored by scripts/binrepl_score.py
 # cross-zone failover study on the Raft simulator (simulated time, seed 42; README block via readme-check)
 ./build/tests/raft_zone_study --failures 1000 --json bench/results/zones-sim-$(date -u +%Y%m%dT%H%M%SZ).json
 # market data fan-out: N gRPC subscribers, latency from intended send to receipt (roadmap: 1,000 at p99 < 2 ms)
@@ -332,8 +336,21 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   hold of `mu_` through `apply_locked`; never drain a socket to EAGAIN there. A
   connection with over 1 MiB unsent is not read until it drains. The response body
   is the engine's Event bytes, so a change to `Event` changes the wire (and the test
-  comparing responses with `events.bin` catches it). Unreplicated shards only
-  (`--binary-port` with `--replicas` exits 2); the gRPC test delay hooks do not apply.
+  comparing responses with `events.bin` catches it). The gRPC test delay hooks do not apply.
+  On a replicated shard (DESIGN.md 17.2) the worker hands a read to
+  `RaftHost::submit_batch` and returns; answers come from the Raft loop through
+  `BinaryServer::finish`, released in request order per connection (`Ordered`), and a
+  follower answers a status frame (NotLeader + leader index) at once. A Timeout status
+  (`--binary-commit-timeout-ms`) is outcome unknown, never a reject: resend the same id.
+  A half-closed connection stays open until every started request is answered; never
+  close on EOF while `Ordered` has requests in flight (loadgen half-closes after its
+  last send). The Python client is `exchange_sdk/binentry.py` (tools re-exports it).
+- loadgen's `errors` = requests never answered with events (stream mode counts every
+  order after a failed stream's last answer); `status_frames` and `streams_failed` are
+  separate and also make loadgen exit 1. On a 4-vCPU runner a 3-replica group at the
+  default 5 ms Raft tick loses its leader under 25,000/s; replicated latency is
+  measured at `--raft-tick-ms 50` (the tick gates heartbeats and elections only,
+  DESIGN.md 17.2), with `elections_during_run` on every e2e row.
 - md_ws_gateway: each writer's poll loop takes its newly handed connections at the
   top of a pass, and only connections that were polled are read in that pass (a
   connection handed over mid-pass has no pollfd until the next one). Websocket tests must use a second account for

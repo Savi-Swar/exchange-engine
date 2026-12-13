@@ -945,3 +945,51 @@ TEST(Raft, AnInstalledSnapshotDoesNotCommitTheEntriesKeptAfterIt) {
 }
 
 }  // namespace
+
+namespace {
+
+// Deliver every queued message (and what the deliveries produce) with no tick
+// between: only message handling and proposals advance the nodes.
+void pump(std::vector<raft::Node>& ns) {
+  for (bool any = true; any;) {
+    any = false;
+    for (auto& n : ns)
+      for (auto& m : n.take_outbound()) {
+        any = true;
+        ns[m.to].handle(m);
+      }
+  }
+}
+
+}  // namespace
+
+// DESIGN.md 17.2: the host's tick (--raft-tick-ms) drives heartbeats and election
+// timers only. A proposal is sent at once and commits on the followers' answers, so
+// a longer tick does not delay a commit.
+TEST(Raft, CommitNeedsNoTickAfterTheLeaderIsElected) {
+  std::vector<raft::Node> ns;
+  for (raft::NodeId i = 0; i < 3; ++i) {
+    std::vector<raft::NodeId> peers;
+    for (raft::NodeId j = 0; j < 3; ++j)
+      if (j != i) peers.push_back(j);
+    ns.emplace_back(i, peers, raft::Config{}, 7 + i);
+  }
+  int lead = -1;
+  for (int t = 0; t < 200 && lead < 0; ++t) {
+    for (auto& n : ns) n.tick();
+    pump(ns);
+    for (size_t i = 0; i < ns.size(); ++i)
+      if (ns[i].role() == raft::Role::Leader) lead = static_cast<int>(i);
+  }
+  ASSERT_GE(lead, 0);
+  auto& l = ns[static_cast<size_t>(lead)];
+  for (int k = 0; k < 50; ++k) {
+    const auto idx = l.propose("order" + std::to_string(k));
+    ASSERT_TRUE(idx);
+    pump(ns);  // no tick
+    ASSERT_EQ(l.commit_index(), *idx) << k;
+    const auto c = l.take_committed();
+    ASSERT_FALSE(c.empty());
+    EXPECT_EQ(c.back().index, *idx);
+  }
+}

@@ -174,9 +174,25 @@ class RaftHost {
     m.entries.reserve(static_cast<size_t>(pm.entries_size()));
     for (const auto& e : pm.entries()) m.entries.push_back({e.term(), e.index(), e.payload()});
     m.snapshot = pm.snapshot();
+    const auto now = std::chrono::steady_clock::now();
     {
       std::lock_guard<std::mutex> g(mu_);
-      inbound_.push_back({std::move(m), std::chrono::steady_clock::now()});
+      if (m.type == raft::MsgType::AppendEntries) {
+        const auto ns = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
+        if (pm.sent_steady_ns() != 0 && ns > pm.sent_steady_ns())
+          append_delay_max_us_ =
+              std::max<uint64_t>(append_delay_max_us_, (ns - pm.sent_steady_ns()) / 1000);
+        // Gaps within one leader's term only: across terms the gap holds an
+        // election, or a stretch when this replica led.
+        if (last_append_ns_ != 0 && m.term == last_append_term_ && ns > last_append_ns_)
+          append_gap_max_us_ =
+              std::max<uint64_t>(append_gap_max_us_, (ns - last_append_ns_) / 1000);
+        last_append_ns_ = ns;
+        last_append_term_ = m.term;
+        ++appends_received_;
+      }
+      inbound_.push_back({std::move(m), now});
     }
     cv_.notify_one();
   }
@@ -202,6 +218,37 @@ class RaftHost {
     cv_.notify_one();
   }
 
+  // submit() for n messages under one lock and one wake (binary order entry hands
+  // over a connection's whole read at once). make_done(i) gives message i's
+  // completion; on a follower every completion runs here with NotLeader.
+  template <class MakeDone>
+  void submit_batch(const Message* ms, size_t n, std::chrono::milliseconds timeout,
+                    MakeDone&& make_done) {
+    std::vector<std::shared_ptr<Pending>> ps;
+    ps.reserve(n);
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    for (size_t i = 0; i < n; ++i) {
+      auto p = std::make_shared<Pending>();
+      p->payload.assign(reinterpret_cast<const char*>(&ms[i]), sizeof ms[i]);
+      p->deadline = deadline;
+      p->done = make_done(i);
+      ps.push_back(std::move(p));
+    }
+    std::string hint;
+    bool queued = false;
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      if (running_ && snapshot_role_ == raft::Role::Leader) {
+        for (auto& p : ps) proposals_.push_back(std::move(p));
+        queued = true;
+      } else {
+        hint = leader_address_locked();
+      }
+    }
+    if (queued) return cv_.notify_one();
+    for (auto& p : ps) p->done(Result::NotLeader, {}, hint);
+  }
+
   // Metrics (cheap snapshots refreshed by the loop).
   raft::Role role() const { return snapshot_role_; }
   raft::Term term() const { return snapshot_term_; }
@@ -212,6 +259,11 @@ class RaftHost {
   }
   uint64_t applied() const { return applied_; }
   uint64_t leader_changes() const { return leader_changes_; }
+  // AppendEntries arrivals at this replica (see InfoResponse): count, longest gap
+  // between two, longest produced-to-received delay (same host only).
+  uint64_t appends_received() const { return appends_received_; }
+  uint64_t append_gap_max_us() const { return append_gap_max_us_; }
+  uint64_t append_delay_max_us() const { return append_delay_max_us_; }
   uint64_t coalesced() const { return coalesced_; }
   uint64_t send_failures() const { return send_failures_; }
   raft::Index snapshot_index() const { return snapshot_index_; }
@@ -240,10 +292,15 @@ class RaftHost {
     p.done(Result::NotLeader, {},
            l && *l < cfg_.replicas.size() ? cfg_.replicas[*l] : std::string());
   }
+  // A message for a peer and when the loop produced it (steady_clock ns).
+  struct Outbound {
+    raft::Message m;
+    uint64_t produced_ns = 0;
+  };
   struct PeerQueue {
     std::mutex mu;
     std::condition_variable cv;
-    std::deque<raft::Message> q;
+    std::deque<Outbound> q;
   };
 
   std::string leader_address_locked() const {
@@ -295,9 +352,11 @@ class RaftHost {
           last = now;
         }
         auto& pq = *peer_queues_[m.to];
+        const auto produced = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
         std::lock_guard<std::mutex> g(pq.mu);
         if (pq.q.size() >= 4096) pq.q.pop_front();
-        pq.q.push_back(std::move(m));
+        pq.q.push_back({std::move(m), produced});
         pq.cv.notify_one();
       }
       // A state image (our own after a restart, or one the leader sent) replaces
@@ -416,7 +475,7 @@ class RaftHost {
     auto last_renew = Clock::now();
     auto& pq = *peer_queues_[peer];
     while (running_) {
-      std::deque<raft::Message> raw;
+      std::deque<Outbound> raw;
       {
         std::unique_lock<std::mutex> lk(pq.mu);
         pq.cv.wait(lk, [&] { return !pq.q.empty() || !running_; });
@@ -428,22 +487,26 @@ class RaftHost {
       // subsumes the rest. If next_index did move, the peer already acknowledged
       // the dropped prefix. Votes and responses are all kept, in order.
       // The same holds for InstallSnapshot: the newest image subsumes older ones.
-      std::deque<raft::Message> batch;
+      std::deque<Outbound> batch;
       size_t last_append = raw.size(), last_image = raw.size();
       for (size_t i = raw.size(); i-- > 0;) {
-        if (raw[i].type == raft::MsgType::AppendEntries && last_append == raw.size()) last_append = i;
-        if (raw[i].type == raft::MsgType::InstallSnapshot && last_image == raw.size()) last_image = i;
+        if (raw[i].m.type == raft::MsgType::AppendEntries && last_append == raw.size())
+          last_append = i;
+        if (raw[i].m.type == raft::MsgType::InstallSnapshot && last_image == raw.size())
+          last_image = i;
       }
       for (size_t i = 0; i < raw.size(); ++i) {
-        if ((raw[i].type == raft::MsgType::AppendEntries && i != last_append) ||
-            (raw[i].type == raft::MsgType::InstallSnapshot && i != last_image)) {
+        if ((raw[i].m.type == raft::MsgType::AppendEntries && i != last_append) ||
+            (raw[i].m.type == raft::MsgType::InstallSnapshot && i != last_image)) {
           ++coalesced_;
           continue;
         }
         batch.push_back(std::move(raw[i]));
       }
-      for (const auto& m : batch) {
+      for (const auto& out : batch) {
+        const raft::Message& m = out.m;
         xv1::RaftMessage pm;
+        pm.set_sent_steady_ns(out.produced_ns);
         pm.set_type(static_cast<uint32_t>(m.type));
         pm.set_from(m.from);
         pm.set_to(m.to);
@@ -565,6 +628,10 @@ class RaftHost {
   std::atomic<raft::Index> snapshot_commit_{0};
   std::optional<raft::NodeId> snapshot_leader_;  // under mu_
   std::atomic<uint64_t> applied_{0}, leader_changes_{0}, send_failures_{0}, rewrites_{0}, coalesced_{0};
+  // Written under mu_ by step(), read without it by Info.
+  std::atomic<uint64_t> appends_received_{0}, append_gap_max_us_{0}, append_delay_max_us_{0};
+  uint64_t last_append_ns_ = 0;      // under mu_
+  raft::Term last_append_term_ = 0;  // under mu_
   std::atomic<raft::Index> snapshot_index_{0};
   std::atomic<uint64_t> snapshots_taken_{0}, snapshots_installed_{0}, snapshot_max_us_{0}, snapshot_bytes_{0};
   std::atomic<uint64_t> pre_vote_rounds_{0}, pre_votes_refused_leader_alive_{0}, dropped_ticks_{0};
