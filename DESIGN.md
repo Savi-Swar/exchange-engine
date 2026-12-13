@@ -1770,6 +1770,30 @@ image the thread hands over: the image restored into a scratch copy, plus the
 committed messages after it, must give the live state's image byte for byte, or the
 replica stops with exit code 3. `tools/tests/test_replication.py` runs the snapshot
 tests on both paths with it on; a hand mutant that dropped the copy's message count
-stopped both replicas at the first image. `Info` reports `image_loop_max_us` (the
-loop's longest time on one image it took), `image_lag_max` and `image_on_loop`; the
-measured A/B is `bench/predictions/2026-12-13-image-off-loop.md`.
+stopped both replicas at the first image. The store's publish rules, the schedule
+and compaction's hand-back have unit tests (`tests/log_store_test.cpp`,
+`tests/raft_test.cpp`), and a replicated test checks each replica's phase; 11 hand
+mutants of them were killed. `Info` reports `image_loop_max_us` (the loop's longest
+time on one image it took), the loop's longest single steps
+(`image_compact_max_us`, `snapshot_save_max_us`, `log_rewrite_max_us`,
+`log_append_max_us`), `image_lag_max`, `image_phase` and `image_on_loop`.
+
+**Result.** It took two predictions.
+
+- `bench/predictions/2026-12-13-image-off-loop.md`: the image thread alone, with the
+  loop still renaming a staged file. Missed: the loop still spent 14.4 to 504.9 ms
+  on one image, and on one of three runners the p99 was worse than the old path's.
+- `bench/predictions/2026-12-13-image-publish-off-loop.md`: the design above. 20 of
+  21 claims held on three 4-vCPU runners at 25,000 orders/s. Binary RTT p99 went from
+  62.9 to 209.7 ms on the old path to 1.25 to 2.36 ms, and the loop's time on one
+  image from 84.2 to 123.9 ms to 3.5 to 8.6 ms. The miss: p50 rose by up to 1.103
+  times against a bound of 1.10. Staggering alone accounts for a 3.4 to 8.9 times
+  lower p99; the rest is the file work leaving the loop.
+
+**What is left on the loop.** The log rewrite after each image (3.2 to 7.5 ms in
+those runs) is now the largest step. On a slow disk it is the tail: a fourth runner,
+run after the outcome, had rewrites of up to 118.8 ms and log appends of up to
+93.5 ms, and a p99 of 2.2 to 37.7 ms in the main A/B. The image file's sync is the
+likely cause (it commits the filesystem's journal, and the loop's writes wait behind
+it); that is not tested. Moving the rewrite off needs a new log file per image, with
+the old one removed off the loop.

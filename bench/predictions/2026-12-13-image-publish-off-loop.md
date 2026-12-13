@@ -148,3 +148,128 @@ The seven claims of the first prediction, with their bounds unchanged:
   49138947526), which runs no server.
 
 Nothing has been run with any part of this change.
+
+## Outcome (2026-12-13): 20 of 21 held. 7 of 7, 6 of 7 and 7 of 7
+
+Measured at b83ffd6, the first commit after this file that adds the change and passes
+the offload CI-equivalent (offload 49144989638). Three runners, none replaced. Result:
+`bench/results/snapoff2-ab-gha-49147481590-20261213.json`
+(`scripts/snapoff_score.py check` recomputes the verdicts and the stagger summary).
+
+All rows are 25,000 orders/s. Ratios are change over base, by first arm (base first,
+then change first).
+
+| Runner (offload run)              | Held   | Base RTT p99      | Change RTT p99  | p99 ratio    | Change loop time on one image |
+| --------------------------------- | ------ | ----------------- | --------------- | ------------ | ----------------------------- |
+| Xeon 6975P-C (49147481590)        | 7 of 7 | 62.9 to 142.6 ms  | 1.25 to 1.44 ms | 0.010, 0.014 | 3.5 to 6.9 ms                 |
+| Xeon 6975P-C (49147495571)        | 6 of 7 | 75.5 to 142.6 ms  | 1.31 to 1.51 ms | 0.011, 0.014 | 4.2 to 7.2 ms                 |
+| Xeon Platinum 8370C (49147509890) | 7 of 7 | 109.1 to 209.7 ms | 2.03 to 2.36 ms | 0.012, 0.010 | 4.0 to 8.6 ms                 |
+
+- **S1 held:** the p99 ratio was 0.010 to 0.014.
+- **S2 held:** 18 of 18 change runs under 25 ms. The highest was 2.36 ms.
+- **S3 held:** the loop spent 3.5 to 8.6 ms on one image, against 84.2 to 123.9 ms on
+  the old path in the same runs.
+- **S4 held:** the leader took 5 or 6 images in every change run.
+- **S5 held:** 12 of 12 runs sound on each runner.
+- **S6 missed on one runner.** On the second Xeon 6975P-C the change-first group's p50
+  ratio was 1.103 against a bound of 1.10 (base-first: 1.069). The other two runners
+  held at 1.033 to 1.080. Change p50 was 0.49 to 0.52 ms on the Xeon 6975P-C runners
+  (base 0.48 to 0.49) and 0.85 to 0.88 ms on the Xeon Platinum 8370C (base 0.82 to
+  0.85). The latency histogram's buckets are 3.4% apart here, so the ratio moves in
+  steps of that size.
+- **S7 held:** the replicas' CPU per order ratio was 1.013 to 1.027.
+
+### The stagger A/B (data)
+
+Both arms run the image thread and the new file path. Base takes images at the same
+index on every replica (`--image-phase 0`); change is the default.
+
+| Runner              | Unstaggered RTT p99 | Staggered RTT p99 | p99 ratio    | p50 ratio    |
+| ------------------- | ------------------- | ----------------- | ------------ | ------------ |
+| Xeon 6975P-C        | 4.06 to 6.03 ms     | 1.25 to 1.51 ms   | 0.292, 0.263 | 1.033, 1.000 |
+| Xeon 6975P-C        | 3.93 to 7.60 ms     | 1.25 to 1.44 ms   | 0.263, 0.239 | 1.000, 0.969 |
+| Xeon Platinum 8370C | 9.96 to 29.36 ms    | 2.10 to 6.55 ms   | 0.112, 0.133 | 1.038, 1.000 |
+
+- The file work off the loop alone brought the loop's time on one image to 5.1 to
+  10.0 ms (unstaggered arm) and the p99 to 3.9 to 29.4 ms.
+- The stagger took the p99 down by another 3.4 to 8.9 times. It did not change the
+  loop's own time (4.2 to 8.1 ms): what it removed is all three replicas stopping and
+  serializing together.
+- One staggered run on the Xeon Platinum 8370C had a 45.1 ms log append on one
+  follower and a p99 of 6.55 ms. The other 17 staggered runs were at or under 2.23 ms.
+- The p50 ratio between these two arms was 0.969 to 1.038, so the p50 cost in S6
+  belongs to the image thread, not to the stagger.
+
+### Data
+
+- **The loop's steps in change runs** (longest per run, over the replicas): log
+  rewrite 3.2 to 7.5 ms, log append 1.1 to 3.5 ms, compaction 0.8 to 2.0 ms, and 0 for
+  the snapshot save. The log rewrite is now the largest. On the old path the
+  snapshot save was 36.7 to 46.8 ms and the compaction 2.9 to 7.5 ms.
+- **Serialization** on the image thread took 53.3 to 66.3 ms per image, one replica
+  at a time. On the old path it took 42.4 to 74.7 ms on the loop.
+- **`image_lag_max`** was 2,375 to 2,815 entries.
+- **Installs.** Base: 22 images installed, in 13 of 18 runs. Change: none in 18 runs.
+- **Peak resident memory per replica** (median): base 150.6, 135.2 and 161.9 MB on the
+  three runners; change 188.2, 188.0 and 189.4 MB.
+- **Busy cores** in change runs (median): 3.41, 3.38 and 3.56 of 4.
+- **RTT p99.9** in change runs: 5.5 to 9.4 ms (base 117.4 to 285.2 ms).
+- **The 50,000/s cell** had an election in 30 of 36 runs, so no latency is read from it.
+
+### After the outcome: three more runners (not scored against this prediction)
+
+All three scored runners were Xeons, and the first A/B's misses were on other
+machines. So the same command ran on three more runners at the same commit after the
+verdict above was fixed. All three are reported. Result:
+`bench/results/snapoff2-extra-gha-49154418003-20261213.json`.
+
+| Runner (offload run)              | Held   | Base RTT p99       | Change RTT p99  | p99 ratio    | Change loop time on one image |
+| --------------------------------- | ------ | ------------------ | --------------- | ------------ | ----------------------------- |
+| Xeon Platinum 8573C (49154418003) | 4 of 7 | 1.8 to 1,073.7 ms  | 2.2 to 37.7 ms  | 0.008, 0.009 | 5.7 to 55.0 ms                |
+| Xeon 6975P-C (49154431028)        | 7 of 7 | 71.3 to 134.2 ms   | 1.25 to 1.38 ms | 0.012, 0.016 | 4.60 to 6.50 ms               |
+| Xeon 6975P-C (49154444169)        | 7 of 7 | 58.7 to 104.9 ms   | 1.31 to 1.44 ms | 0.014, 0.015 | 4.05 to 6.46 ms               |
+
+The Xeon Platinum 8573C is the slow-disk model of the first outcome's diagnostic.
+There:
+
+- **S2 would miss:** 5 of 6 change runs under 25 ms; one at 37.7 ms.
+- **S3 would miss:** 3 of 6 change runs at or under 15 ms. The other three were 18.8,
+  26.7 and 55.0 ms, each of them one log rewrite (18.7, 26.6 and 54.9 ms).
+- **S5 would miss, in the base arm:** one base run had an election (its p99 of 1.8 ms
+  is that run) and one reached 97.9% of the offered rate. The 4 sound base runs had a
+  p99 of 318.8 to 536.9 ms. All 6 change runs were sound.
+- **Log appends stalled too:** up to 40.7 ms, on all three replicas at the same moment
+  (40.7, 40.6 and 40.6 ms in one run). The three replicas share the runner's disk.
+- **Its stagger A/B gives no conclusion.** Both arms use the new file path. Log
+  rewrites took up to 118.8 ms and appends up to 93.5 ms. RTT p99 was 27.3 to 285.2 ms
+  unstaggered and 3.1 to 369.1 ms staggered, and the ratio was 0.034 in one first-arm
+  group and 2.000 in the other.
+- **Likely cause, not tested:** the image file's sync commits the filesystem's
+  journal, and the loop's own writes to its log (the rewrite and the appends) wait
+  behind it. The file-operation probe measured that sync at 2.7 to 11.0 ms on two
+  runners and at 41.4 to 310.2 ms on a slow disk.
+
+No EPYC runner was assigned in these six dispatches. The EPYC 7763, the CPU-starved
+runner of the first A/B, was not retested.
+
+### Disclosed
+
+- A functional smoke ran before the measured runs (offload 49145002464, b83ffd6, Xeon
+  6975P-C): 30,000 orders, `--snapshot-every 5000`, one pair per A/B, to check that
+  both invocations and the new fields work. It ran after this file was pushed.
+- The snapshot tests ran 12 times in a row on a Linux runner at b83ffd6 (offload
+  49145028818, EPYC 9V74): 120 of 120 passed. They were run because 4 of 40 runs of
+  them failed on the development Mac during a load spike (no replica accepted an order
+  for 5 s, once on the old path). 48 alternating runs each of this change and of its
+  parent on the Mac then passed.
+
+### What follows
+
+- **Merged on this result.** No measured runner is worse than the old path, and five
+  of six have a p99 of 1.25 to 2.36 ms.
+- **The README** states the fast-disk result with its runners and the slow-disk
+  runner's numbers beside it.
+- **Next: the loop's own log writes.** On a slow disk the log rewrite after an image
+  and the appends still stop the loop for up to 118.8 ms. That needs the rewrite
+  off the loop (a new log file per image, the old one removed elsewhere) and appends
+  that do not wait on the image's sync. It gets its own prediction.

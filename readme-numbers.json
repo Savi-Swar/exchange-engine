@@ -8553,6 +8553,197 @@
    "file": "bench/results/binrepl-ab-gha-49056379841-20261213.json",
    "path": "runners.1.cells.tick50.scored.cells.sleep-engine-25000.change.rtt_p99_us.5",
    "scale": 0.001
+  },
+  {
+   "context": "- from 62.9 to 142.6 ms down to 1.25",
+   "number": "62.9",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.base.rtt_p99_ms.0"
+  },
+  {
+   "context": "- from 62.9 to 142.6 ms down to 1.25",
+   "number": "142.6",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.base.rtt_p99_ms.5"
+  },
+  {
+   "context": "- from 62.9 to 142.6 ms down to 1.25",
+   "number": "1.25",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "down to 1.25 to 1.44 ms on a Xeon",
+   "number": "1.44",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "- from 75.5 to 142.6 ms down to 1.31",
+   "number": "75.5",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.1.scored.cells.sleep-engine-25000.base.rtt_p99_ms.0"
+  },
+  {
+   "context": "- from 75.5 to 142.6 ms down to 1.31",
+   "number": "142.6",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.1.scored.cells.sleep-engine-25000.base.rtt_p99_ms.5"
+  },
+  {
+   "context": "- from 75.5 to 142.6 ms down to 1.31",
+   "number": "1.31",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.1.scored.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "down to 1.31 to 1.51 ms on a second",
+   "number": "1.51",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.1.scored.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "- from 109.1 to 209.7 ms down to 2.03",
+   "number": "109.1",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.2.result.rows.1.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "- from 109.1 to 209.7 ms down to 2.03",
+   "number": "209.7",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.base.rtt_p99_ms.5"
+  },
+  {
+   "context": "- from 109.1 to 209.7 ms down to 2.03",
+   "number": "2.03",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "down to 2.03 to 2.36 ms on a Xeon",
+   "number": "2.36",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "for one image fell from 84.2 to 123.9 ms to 3.5 to 8.6 ms",
+   "number": "84.2",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.base.image_loop_max_ms.0"
+  },
+  {
+   "context": "for one image fell from 84.2 to 123.9 ms to 3.5 to 8.6 ms",
+   "number": "123.9",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.base.image_loop_max_ms.5"
+  },
+  {
+   "context": "for one image fell from 84.2 to 123.9 ms to 3.5 to 8.6 ms",
+   "number": "3.5",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.image_loop_max_ms.0"
+  },
+  {
+   "context": "for one image fell from 84.2 to 123.9 ms to 3.5 to 8.6 ms",
+   "number": "8.6",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.image_loop_max_ms.5"
+  },
+  {
+   "context": "p50 rose by 1.033 to 1.103 times",
+   "number": "1.033",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.scored.ratios_by_first_arm.base.rtt_p50_25"
+  },
+  {
+   "context": "p50 rose by 1.033 to 1.103 times",
+   "number": "1.103",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.1.scored.ratios_by_first_arm.change.rtt_p50_25"
+  },
+  {
+   "context": "CPU per order by 1.013 to",
+   "number": "1.013",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.1.scored.ratios_by_first_arm.base.replicas_cpu_25"
+  },
+  {
+   "context": "1.027 times, and each replica holds",
+   "number": "1.027",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.scored.ratios_by_first_arm.change.replicas_cpu_25"
+  },
+  {
+   "context": "bound of 1.10 times, at 1.103 on",
+   "number": "1.103",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.1.scored.ratios_by_first_arm.change.rtt_p50_25"
+  },
+  {
+   "context": "the staggered p99 was 0.112 to",
+   "number": "0.112",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.2.stagger.ratios_by_first_arm.base.rtt_p99_25"
+  },
+  {
+   "context": "0.292 times the unstaggered one",
+   "number": "0.292",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.stagger.ratios_by_first_arm.base.rtt_p99_25"
+  },
+  {
+   "context": "gave a p99 of 1.25 to 1.44 ms. A Xeon",
+   "number": "1.25",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.1.scored.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "gave a p99 of 1.25 to 1.44 ms. A Xeon",
+   "number": "1.44",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "with a slow disk gave 2.2 to 37.7 ms",
+   "number": "2.2",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.result.rows.7.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "with a slow disk gave 2.2 to 37.7 ms",
+   "number": "37.7",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.result.rows.19.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "its sound runs: 318.8 to 536.9 ms",
+   "number": "318.8",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.result.rows.8.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "its sound runs: 318.8 to 536.9 ms",
+   "number": "536.9",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.result.rows.1.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "log rewrite still took up to 54.9 ms",
+   "number": "54.9",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.loop_step_max_ms.log_rewrite_max_us.5"
+  },
+  {
+   "context": "40.7 ms, waiting on the disk",
+   "number": "40.7",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.loop_step_max_ms.log_append_max_us.5"
   }
  ],
  "literal": [
@@ -10355,6 +10546,71 @@
    "context": "missed the 1 ms target",
    "number": "1",
    "reason": "the 1 ms RTT p99 target of claims 5 and 8 in bench/predictions/2026-12-12-binary-replicated.md, not a measurement"
+  },
+  {
+   "context": "each range is one runner's 6 runs",
+   "number": "6",
+   "reason": "the 6 runs per arm and rate of the prediction's run plan (PAIRS in scripts/snapoff_score.py), not a measurement"
+  },
+  {
+   "context": "at 25,000 orders/s on three 4-vCPU runners",
+   "number": "25,000",
+   "reason": "the offered rate of the scored cell (sleep-engine-25000), a run parameter"
+  },
+  {
+   "context": "at 25,000 orders/s on three 4-vCPU runners",
+   "number": "4",
+   "reason": "the vCPU count of a GitHub-hosted ubuntu-24.04 runner, not a measurement"
+  },
+  {
+   "context": "1.44 ms on a Xeon 6975P-C;",
+   "number": "6975",
+   "reason": "part of a CPU model name"
+  },
+  {
+   "context": "on a second Xeon 6975P-C;",
+   "number": "6975",
+   "reason": "part of a CPU model name"
+  },
+  {
+   "context": "on a Xeon Platinum 8370C.",
+   "number": "8370",
+   "reason": "part of a CPU model name"
+  },
+  {
+   "context": "No p99 reaches the 1 ms target",
+   "number": "1",
+   "reason": "the 1 ms RTT p99 target of claims 5 and 8 in bench/predictions/2026-12-12-binary-replicated.md, not a measurement"
+  },
+  {
+   "context": "It held 20 of 21 claims",
+   "number": "20",
+   "reason": "7 + 6 + 7 held claims over the three runners (held_count per runner in bench/results/snapoff2-ab-gha-49147481590-20261213.json)"
+  },
+  {
+   "context": "It held 20 of 21 claims",
+   "number": "21",
+   "reason": "7 claims on each of 3 runners"
+  },
+  {
+   "context": "the p50 bound of 1.10 times",
+   "number": "1.10",
+   "reason": "the bound of claim S6 in bench/predictions/2026-12-13-image-publish-off-loop.md, not a measurement"
+  },
+  {
+   "context": "Design: DESIGN.md 17.3.",
+   "number": "17.3",
+   "reason": "a section number"
+  },
+  {
+   "context": "Two more Xeon 6975P-C runners gave",
+   "number": "6975",
+   "reason": "part of a CPU model name"
+  },
+  {
+   "context": "A Xeon Platinum 8573C",
+   "number": "8573",
+   "reason": "part of a CPU model name"
   }
  ],
  "cross_machine": [
@@ -10453,6 +10709,30 @@
     "AMD EPYC 9V45 96-Core Processor"
    ],
    "reason": "the paragraph names the CPU beside each figure; ratios are within one runner"
+  },
+  {
+   "label": "Over the three runners (each ratio is within one runner)",
+   "models": [
+    "Intel(R) Xeon(R) 6975P-C",
+    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+   ],
+   "reason": "ranges span the three runners named in the list above; each before/after pair and each ratio is within one runner"
+  },
+  {
+   "label": "(per runner, over the same three)",
+   "models": [
+    "Intel(R) Xeon(R) 6975P-C",
+    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+   ],
+   "reason": "each ratio is within one runner; the range spans the three runners named in the list above"
+  },
+  {
+   "label": "Three more runners, run after the outcome and not scored against it",
+   "models": [
+    "Intel(R) Xeon(R) 6975P-C",
+    "INTEL(R) XEON(R) PLATINUM 8573C"
+   ],
+   "reason": "the paragraph names the CPU beside each range; the slow-disk runner is set beside the others to show the limit"
   }
  ],
  "site_literal": [

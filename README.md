@@ -1143,11 +1143,43 @@ per batch of answers (6 of 6 held). Predictions and outcomes:
 - 0.56 to 0.66 ms on an EPYC 9V45;
 - 1.31 to 1.38 ms on an EPYC 7763, which was CPU-starved (3.62 of 4 cores busy).
 
-Every p99 missed the 1 ms target: 71 to 419 ms on the EPYC 7763, 92 to 336 ms on the EPYC 9V45. The leader serializes a snapshot image on its
-loop every 100,000 entries, and a lagging follower installs it; that sets the tail.
+Every p99 missed the 1 ms target: 71 to 419 ms on the EPYC 7763, 92 to 336 ms on the EPYC 9V45. The leader serialized a snapshot image on its
+loop every 100,000 entries, and a lagging follower installed it; that set the tail.
 Replicated gRPC SubmitStream carried only 2,145 orders/s (EPYC 7763) to 8,353 (EPYC
 9V45) of the 25,000 offered. So the per-order CPU ratios against gRPC (binary 0.16 to 0.17x
 on the EPYC 7763, 0.35 to 0.39x on the EPYC 9V45) compare against an arm that fell behind.
+
+**The snapshot tail, removed (each range is one runner's 6 runs).** State images now
+come off the Raft loop. An image thread keeps a second copy of the state machine,
+serializes it, and syncs and publishes the image file itself. Replicas take their
+images at different indexes, so a commit waits only on the leader's own image. Against
+the old path in the same runs, at 25,000 orders/s on three 4-vCPU runners, binary RTT
+p99 went:
+- from 62.9 to 142.6 ms down to 1.25 to 1.44 ms on a Xeon 6975P-C;
+- from 75.5 to 142.6 ms down to 1.31 to 1.51 ms on a second Xeon 6975P-C;
+- from 109.1 to 209.7 ms down to 2.03 to 2.36 ms on a Xeon Platinum 8370C.
+
+Over the three runners (each ratio is within one runner), the Raft loop's longest stop
+for one image fell from 84.2 to 123.9 ms to 3.5 to 8.6 ms. The costs: p50 rose by 1.033 to 1.103 times, the replicas' CPU per order by 1.013 to
+1.027 times, and each replica holds its state twice. No p99 reaches the 1 ms target
+yet.
+
+Three more runners, run after the outcome and not scored against it, show the limit.
+Two more Xeon 6975P-C runners gave a p99 of 1.25 to 1.44 ms. A Xeon Platinum 8573C
+with a slow disk gave 2.2 to 37.7 ms (old path, its sound runs: 318.8 to 536.9 ms):
+there the loop's own log rewrite still took up to 54.9 ms and its log appends up to
+40.7 ms, waiting on the disk. Moving those writes off the loop is the next change. No
+EPYC runner was assigned in the six dispatches.
+
+It took two predictions. The first change, the image thread alone, missed: the loop
+still renamed the image file and rewrote its log, and on one runner its p99 was worse
+than the old path's. The second moved the file work off the loop and staggered the
+images. It held 20 of 21 claims; the miss is the p50 bound of 1.10 times, at 1.103 on
+one runner. In a separate A/B of the staggering alone, the staggered p99 was 0.112 to
+0.292 times the unstaggered one (per runner, over the same three).
+Predictions and outcomes: `bench/predictions/2026-12-13-image-off-loop.md` and
+`bench/predictions/2026-12-13-image-publish-off-loop.md`. Result:
+`bench/results/snapoff2-ab-gha-49147481590-20261213.json`. Design: DESIGN.md 17.3.
 Result: `bench/results/binrepl-ab-gha-49056379841-20261213.json`.
 
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).
