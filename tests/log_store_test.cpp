@@ -13,6 +13,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "raft/file_log_store.h"
@@ -152,6 +153,73 @@ TEST(FileLogStore, ASnapshotAndTheLogAfterItAreLoadedTogether) {
   EXPECT_EQ(ps.snapshot_term, 1u);
   EXPECT_EQ(ps.snapshot, "image at 6");
   expect_log(ps.log, 7, 11, [](raft::Index) { return 1u; });
+}
+
+// The image thread (replica.h) stages an image; save_snapshot() of the same
+// index and term then publishes that file, whatever bytes it is passed, and
+// leaves no staged file behind.
+TEST(FileLogStore, ASavedSnapshotPublishesTheImageStagedForItsIndex) {
+  const auto o = in_fresh_dir("logstore_staged");
+  const std::filesystem::path dir(o.dir);
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    std::vector<raft::Entry> log = entries(1, 1, 10);
+    s.append(log, 0, 10);
+    EXPECT_TRUE(s.stage_snapshot(6, 1, "staged image at 6"));
+    EXPECT_TRUE(std::filesystem::exists(dir / "raft.snap.6.staged"));
+    EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap"));  // staged is not saved
+    s.save_snapshot(6, 1, "");
+    EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap.6.staged"));
+    log.erase(log.begin(), log.begin() + 6);
+    s.replace_log(6, 1, log);
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot_index, 6u);
+  EXPECT_EQ(ps.snapshot, "staged image at 6");
+  expect_log(ps.log, 7, 10, [](raft::Index) { return 1u; });
+}
+
+// A staged image of another index or term is not what save_snapshot() was
+// asked for: it writes the bytes it was given.
+TEST(FileLogStore, ASnapshotOfAnotherIndexOrTermIgnoresTheStagedImage) {
+  for (const auto& [index, term] : {std::pair<raft::Index, raft::Term>{7, 1}, {6, 2}}) {
+    const auto o = in_fresh_dir("logstore_staged_other");
+    {
+      raft::FileLogStore s(o);
+      (void)s.load();
+      std::vector<raft::Entry> log = entries(1, 1, 6);
+      add(log, 2, 7, 10);
+      s.append(log, 0, 10);
+      s.stage_snapshot(6, 1, "staged image at 6");
+      s.save_snapshot(index, term, "image as given");
+    }
+    raft::FileLogStore s(o);
+    const raft::PersistentState ps = s.load();
+    EXPECT_EQ(ps.snapshot_index, index);
+    EXPECT_EQ(ps.snapshot, "image as given");
+  }
+}
+
+// Only the newest staged image is kept, and load() removes one a crash left.
+TEST(FileLogStore, StagedImagesNeverSavedAreRemoved) {
+  const auto o = in_fresh_dir("logstore_staged_stale");
+  const std::filesystem::path dir(o.dir);
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    s.append(entries(1, 1, 10), 0, 10);
+    s.stage_snapshot(4, 1, "at 4");
+    s.stage_snapshot(8, 1, "at 8");
+    EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap.4.staged"));
+    EXPECT_TRUE(std::filesystem::exists(dir / "raft.snap.8.staged"));
+  }
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_FALSE(std::filesystem::exists(dir / "raft.snap.8.staged"));
+  EXPECT_EQ(ps.snapshot_index, 0u);
+  expect_log(ps.log, 1, 10, [](raft::Index) { return 1u; });
 }
 
 // The process died after the snapshot was stored and before the log was

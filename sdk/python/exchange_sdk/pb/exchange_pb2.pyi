@@ -86,7 +86,7 @@ class InfoRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class InfoResponse(_message.Message):
-    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index", "snapshot_index", "snapshots_taken", "snapshots_installed", "snapshot_max_us", "snapshot_bytes", "pre_vote_rounds", "pre_votes_refused_leader_alive", "last_fired_timeout_ticks", "effective_timeout_ticks", "dropped_ticks", "resting_orders", "leader_changes", "appends_received", "append_gap_max_us", "append_delay_max_us", "step_failures", "appends_coalesced")
+    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index", "snapshot_index", "snapshots_taken", "snapshots_installed", "snapshot_max_us", "snapshot_bytes", "pre_vote_rounds", "pre_votes_refused_leader_alive", "last_fired_timeout_ticks", "effective_timeout_ticks", "dropped_ticks", "resting_orders", "leader_changes", "appends_received", "append_gap_max_us", "append_delay_max_us", "step_failures", "appends_coalesced", "image_loop_max_us", "image_lag_max", "image_on_loop")
     SHARD_FIELD_NUMBER: _ClassVar[int]
     SHARDS_FIELD_NUMBER: _ClassVar[int]
     SYMBOLS_FIELD_NUMBER: _ClassVar[int]
@@ -115,6 +115,9 @@ class InfoResponse(_message.Message):
     APPEND_DELAY_MAX_US_FIELD_NUMBER: _ClassVar[int]
     STEP_FAILURES_FIELD_NUMBER: _ClassVar[int]
     APPENDS_COALESCED_FIELD_NUMBER: _ClassVar[int]
+    IMAGE_LOOP_MAX_US_FIELD_NUMBER: _ClassVar[int]
+    IMAGE_LAG_MAX_FIELD_NUMBER: _ClassVar[int]
+    IMAGE_ON_LOOP_FIELD_NUMBER: _ClassVar[int]
     shard: int
     shards: int
     symbols: int
@@ -143,7 +146,10 @@ class InfoResponse(_message.Message):
     append_delay_max_us: int
     step_failures: int
     appends_coalesced: int
-    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ..., snapshot_index: _Optional[int] = ..., snapshots_taken: _Optional[int] = ..., snapshots_installed: _Optional[int] = ..., snapshot_max_us: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ..., pre_vote_rounds: _Optional[int] = ..., pre_votes_refused_leader_alive: _Optional[int] = ..., last_fired_timeout_ticks: _Optional[int] = ..., effective_timeout_ticks: _Optional[int] = ..., dropped_ticks: _Optional[int] = ..., resting_orders: _Optional[int] = ..., leader_changes: _Optional[int] = ..., appends_received: _Optional[int] = ..., append_gap_max_us: _Optional[int] = ..., append_delay_max_us: _Optional[int] = ..., step_failures: _Optional[int] = ..., appends_coalesced: _Optional[int] = ...) -> None: ...
+    image_loop_max_us: int
+    image_lag_max: int
+    image_on_loop: bool
+    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ..., snapshot_index: _Optional[int] = ..., snapshots_taken: _Optional[int] = ..., snapshots_installed: _Optional[int] = ..., snapshot_max_us: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ..., pre_vote_rounds: _Optional[int] = ..., pre_votes_refused_leader_alive: _Optional[int] = ..., last_fired_timeout_ticks: _Optional[int] = ..., effective_timeout_ticks: _Optional[int] = ..., dropped_ticks: _Optional[int] = ..., resting_orders: _Optional[int] = ..., leader_changes: _Optional[int] = ..., appends_received: _Optional[int] = ..., append_gap_max_us: _Optional[int] = ..., append_delay_max_us: _Optional[int] = ..., step_failures: _Optional[int] = ..., appends_coalesced: _Optional[int] = ..., image_loop_max_us: _Optional[int] = ..., image_lag_max: _Optional[int] = ..., image_on_loop: _Optional[bool] = ...) -> None: ...
 
 class MarketDataRequest(_message.Message):
     __slots__ = ("symbols", "depth")

@@ -1708,3 +1708,49 @@ there. Three things follow:
   stream the server ended (its redirect when leadership moves: UNAVAILABLE plus the
   leader's address) counted as one error however many orders it left unanswered.
   No committed result was affected: none had a stream-mode error.
+
+### 17.3 The state image off the Raft loop (as built, 2026-12-13)
+
+**Problem.** Every `--snapshot-every` applied entries (100,000 by default) each
+replica's Raft loop serialized its whole state machine under the engine mutex,
+compacted its log, and on the next pass wrote the image file and rewrote the log.
+The loop handles no Raft message meanwhile, and all three replicas reach the same
+index together, so nothing commits until all are done. On a 4-vCPU runner at
+25,000 orders/s that was a 37 to 65 ms serialization of a 12.6 MB image every 4 s,
+and it was the replicated binary p99 (71 to 419 ms against 3.4 to 4.2 ms with
+images off; `bench/predictions/2026-12-12-binary-replicated.md`).
+
+**Design.** A second copy of the state machine on its own thread (`raft-image`,
+`RaftHost::ImageCopy` in `src/server/replica.h`):
+
+- `apply_state` (`src/exchange/shard_state.h`) is the part of the server's apply
+  that changes state: risk engine and books, event sequence, market-data builder.
+  `Service::apply_locked` calls it and then does its side effects (logs, feeds,
+  drop copy). `ShardCopy` calls the same function with no side effects, so a copy
+  fed the same committed messages holds the same state, and its image at an index
+  is the image `Service::snapshot()` would write there.
+- The loop hands the image thread every committed entry after applying it (one
+  locked push per pass), and any image it restores or installs, in log order.
+- When the copy has applied `--snapshot-every` entries past its last image, the
+  thread serializes the copy at exactly that index and stages the file with the
+  store (`LogStore::stage_snapshot`; the file store writes
+  `raft.snap.<index>.staged`, synced under `--raft-fsync`). Then it posts the image.
+- The loop's next pass flushes the server's logs, compacts the Raft log to that
+  index and, on the pass after, persists: `save_snapshot` of a staged index renames
+  the staged file over `raft.snap`, then the log is rewritten as before. An image
+  whose index the log has already passed (an image installed meanwhile) is dropped.
+- `--image-on-loop` keeps the old path. With `--snapshot-every 0` there is no copy.
+
+**Costs.** Every replica applies each entry twice and holds its state twice. The
+image's index trails the applied index by the queue plus the serialization, so
+compaction keeps that many more entries. Installing an image (a follower whose next
+entry was compacted away) still restores it on that follower's loop.
+
+**Checks.** `EXCHANGE_TEST_IMAGE_VERIFY=1` (tests only) makes the loop check each
+image the thread hands over: the image restored into a scratch copy, plus the
+committed messages after it, must give the live state's image byte for byte, or the
+replica stops with exit code 3. `tools/tests/test_replication.py` runs the snapshot
+tests on both paths with it on; a hand mutant that dropped the copy's message count
+stopped both replicas at the first image. `Info` reports `image_loop_max_us` (the
+loop's longest time on one image it took), `image_lag_max` and `image_on_loop`; the
+measured A/B is `bench/predictions/2026-12-13-image-off-loop.md`.

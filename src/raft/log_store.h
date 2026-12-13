@@ -42,6 +42,18 @@ class LogStore {
   // leader). The host calls replace_log() right after it, in the same pass.
   virtual void save_snapshot(Index index, Term term, const std::string& image) = 0;
 
+  // Optional, and the one method that may run on another thread than the rest
+  // (the host's image thread, replica.h): write `image` aside so that a later
+  // save_snapshot() of the same index and term only publishes it. False: not
+  // supported, and save_snapshot() writes the image itself. A staged image that
+  // is never saved is discarded by the next stage_snapshot() or load().
+  virtual bool stage_snapshot(Index index, Term term, const std::string& image) {
+    (void)index;
+    (void)term;
+    (void)image;
+    return false;
+  }
+
   // The log is now exactly `log`, following (base, base_term): a conflict cut
   // it back, or a snapshot compacted it. Durable on return, whatever
   // trailing_durability() says.

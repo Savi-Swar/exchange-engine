@@ -13,8 +13,10 @@
 // cannot be opened for append: without the file nothing would be written, and
 // the replica would go on acknowledging entries that are in no log.
 //
-// Not thread-safe: one caller (the Raft loop). No gRPC here, so the store is
-// tested in the plain build (tests/log_store_test.cpp).
+// Not thread-safe: one caller (the Raft loop), except stage_snapshot(), which
+// the image thread calls: it writes raft.snap.<index>.staged, synced under
+// `fsync`, and save_snapshot() of that index renames it over raft.snap. No gRPC
+// here, so the store is tested in the plain build (tests/log_store_test.cpp).
 #pragma once
 
 #include <fcntl.h>
@@ -25,8 +27,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
@@ -76,6 +80,19 @@ class FileLogStore : public LogStore {
   std::string log_path() const { return o_.dir + "/raft.log"; }
   std::string snap_path() const { return o_.dir + "/raft.snap"; }
   std::string meta_path() const { return o_.dir + "/raft.meta"; }
+  std::string staged_path(Index index) const {
+    return o_.dir + "/raft.snap." + std::to_string(index) + ".staged";
+  }
+  // Staged images a crash left behind: never saved, so never part of the state.
+  void remove_staged() {
+    std::error_code ec;
+    for (const auto& f : std::filesystem::directory_iterator(o_.dir, ec)) {
+      const std::string n = f.path().filename().string();
+      if (n.rfind("raft.snap.", 0) == 0 && n.size() > 7 &&
+          n.compare(n.size() - 7, 7, ".staged") == 0)
+        std::filesystem::remove(f.path(), ec);
+    }
+  }
 
   PersistentState load() override {
     PersistentState ps;
@@ -88,6 +105,7 @@ class FileLogStore : public LogStore {
       }
       std::fclose(f);
     }
+    remove_staged();
     LoadedSnapshot snap = read_snapshot(snap_path());
     if (snap.corrupt) {  // written to a temp file and renamed: damage, not a crash
       std::fprintf(stderr, "replica %u: raft.snap is damaged; refusing to start. Restore this replica "
@@ -177,10 +195,33 @@ class FileLogStore : public LogStore {
   }
 
   void save_snapshot(Index index, Term term, const std::string& image) override {
+    {
+      std::lock_guard<std::mutex> g(staged_mu_);
+      if (staged_ && staged_->first == index && staged_->second == term) {
+        const std::string staged = staged_path(index);
+        staged_.reset();
+        if (!replace_file(staged, snap_path(), o_.fsync)) {
+          std::perror("publish raft.snap");
+          std::abort();
+        }
+        return;
+      }
+    }
     if (!write_snapshot(snap_path(), {index, term, image}, o_.fsync)) {
       std::perror("write raft.snap");
       std::abort();
     }
+  }
+
+  bool stage_snapshot(Index index, Term term, const std::string& image) override {
+    if (!write_snapshot(staged_path(index), {index, term, image}, o_.fsync)) {
+      std::perror("write a staged raft.snap");
+      std::abort();
+    }
+    std::lock_guard<std::mutex> g(staged_mu_);
+    if (staged_ && staged_->first != index) std::remove(staged_path(staged_->first).c_str());
+    staged_ = std::make_pair(index, term);
+    return true;
   }
 
   void replace_log(Index base, Term base_term, const std::vector<Entry>& log) override {
@@ -267,6 +308,8 @@ class FileLogStore : public LogStore {
 
   Options o_;
   FILE* log_file_ = nullptr;
+  std::mutex staged_mu_;                          // stage_snapshot() runs on the image thread
+  std::optional<std::pair<Index, Term>> staged_;  // under staged_mu_
   std::unique_ptr<LogSyncer> syncer_;  // set exactly with fsync and fsync_async
   std::function<void()> on_durable_;   // set before the syncer starts
   int sync_file_fd_ = -1;              // the syncer thread's descriptor of raft.log

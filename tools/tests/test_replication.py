@@ -1094,8 +1094,43 @@ FSYNC_MODES = pytest.mark.parametrize(
 )
 
 
+# Where the image is made (replica.h): by the image thread from a second copy of
+# the state (the default), with every image it hands over checked against the live
+# state (EXCHANGE_TEST_IMAGE_VERIFY), or on the Raft loop (--image-on-loop).
+IMAGE_PATHS = pytest.mark.parametrize(
+    "image",
+    [pytest.param([], id="image-thread"), pytest.param(["--image-on-loop"], id="image-on-loop")],
+)
+VERIFY_IMAGES = {"EXCHANGE_TEST_IMAGE_VERIFY": "1"}
+
+
+def image_cluster(tmp_path: Path, extra: list[str], image: list[str]) -> Cluster:
+    return Cluster(tmp_path, extra=[*extra, *image], env=lambda i: VERIFY_IMAGES)
+
+
+def wait_for(ok, what: str, c: Cluster, timeout: float = 10.0) -> None:
+    """The image thread hands images over a little after the entries they cover."""
+    end = time.time() + timeout
+    while not ok():
+        assert time.time() < end, f"{what}\n{c.diagnose()}"
+        time.sleep(0.02)
+
+
+def check_image_path(tmp_path: Path, image: list[str]) -> None:
+    """Every replica ran the path the test asked for; on the image thread at least
+    one image was checked against the live state, and none failed (a failure stops
+    the replica with exit code 3)."""
+    logs = "".join((tmp_path / f"r{i}" / "stderr.log").read_text() for i in range(3))
+    assert "image verify FAILED" not in logs
+    if image:
+        assert "verified" not in logs
+    else:
+        assert " verified (" in logs, logs[-2000:]
+
+
+@IMAGE_PATHS
 @FSYNC_MODES
-def test_snapshots_compact_install_and_restore(tmp_path, fsync):
+def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
     """--snapshot-every 40: every replica compacts its Raft log into a state image.
     A follower that is down while the leader compacts past it gets the image
     (InstallSnapshot), restores the books from it, and from then on applies the
@@ -1103,11 +1138,12 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync):
     matches the leader's logs at that offset. A full restart then restores every
     replica from its own image and replays only the entries after it, keeping the
     log files byte for byte."""
-    c = Cluster(tmp_path, extra=["--snapshot-every", "40", "--keep-history", *fsync])
+    c = image_cluster(tmp_path, ["--snapshot-every", "40", "--keep-history", *fsync], image)
     for i in range(3):
         c.start(i)
     try:
         c.leader()  # wait out the first election
+        assert all(x.image_on_loop == bool(image) for x in answered(c))
         # symbol k % 2 with side k % 2: buys rest on symbol 0, sells on symbol 1,
         # so the books (and the image) grow; cancels below exercise the restored ids.
         # Leadership can move on a loaded machine (CI run 47419423000 failed here
@@ -1116,15 +1152,18 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync):
             submit_following_leader(c, k)
         c.wait_converged()
         leader = c.leader()
-        infos = answered(c)
-        assert all(x.snapshots_taken >= 1 and x.snapshot_index > 0 for x in infos), infos
+        wait_for(
+            lambda: all(x.snapshots_taken >= 1 and x.snapshot_index > 0 for x in answered(c)),
+            "a replica took no image",
+            c,
+        )
         follower = (leader + 1) % 3
         behind = c.answer(follower).commit_index
         c.kill(follower)
         for k in range(201, 401):
             submit_following_leader(c, k)
-        leader = c.leader()
-        assert c.answer(leader).snapshot_index > behind  # the follower's next entry is gone
+        # The follower's next entry is gone from the leader's log.
+        wait_for(lambda: c.answer(c.leader()).snapshot_index > behind, "no compaction", c)
         c.start(follower)
         c.wait_converged(timeout=15)
         assert c.answer(follower).snapshots_installed >= 1
@@ -1188,14 +1227,16 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync):
         c.stop()
     assert c.logs("input.bin") == inputs, c.explain()
     assert c.logs("events.bin") == events, c.explain()
+    check_image_path(tmp_path, image)
 
 
+@IMAGE_PATHS
 @FSYNC_MODES
-def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fsync):
+def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fsync, image):
     """Without --keep-history a follower that installs the leader's image keeps
     only the segment after it, so disk stays bounded the way memory does; that
     segment still matches the full-history replicas at its base."""
-    c = Cluster(tmp_path, extra=["--snapshot-every", "40", *fsync])
+    c = image_cluster(tmp_path, ["--snapshot-every", "40", *fsync], image)
     for i in range(3):
         c.start(i)
     try:
@@ -1204,9 +1245,11 @@ def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fs
             submit_following_leader(c, k)
         c.wait_converged()
         follower = (c.leader() + 1) % 3
+        behind = c.answer(follower).commit_index
         c.kill(follower)
         for k in range(121, 241):
             submit_following_leader(c, k)
+        wait_for(lambda: c.answer(c.leader()).snapshot_index > behind, "no compaction", c)
         c.start(follower)
         c.wait_converged(timeout=15)
         assert c.answer(follower).snapshots_installed >= 1
@@ -1221,6 +1264,7 @@ def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fs
     ref_ev = (tmp_path / f"r{full}" / "events.bin").read_bytes()
     assert ref_in[bm * 48 :] == (fd / "input.bin").read_bytes()
     assert ref_ev[be * 48 :] == (fd / "events.bin").read_bytes()
+    check_image_path(tmp_path, image)
 
 
 # -- fsync off the Raft loop (--raft-fsync-async) ---------------------------------

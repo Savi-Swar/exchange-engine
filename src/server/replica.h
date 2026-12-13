@@ -30,10 +30,22 @@
 // are replayed. A follower whose next entry was compacted away on the leader
 // receives the image in an InstallSnapshot message (at most one in flight per
 // peer every 200 ms) and restores it the same way.
+//
+// The image copy (DESIGN.md 17.3, the default since 2026-12-13): with an
+// ImageCopy set, the image is not made on the loop. An image thread keeps a
+// second copy of the state machine: the loop hands it every committed entry after
+// applying it (one locked push per pass), and every image it restores or
+// installs. When the copy has applied `snapshot_every` entries past its last
+// image, the thread serializes the copy at exactly that index, stages the file
+// with the store (LogStore::stage_snapshot) and posts the image; the loop's next
+// pass compacts the log to that index, and persist() publishes the staged file.
+// The image's index trails the applied index by the queue and the serialization.
+// `ReplicaConfig::image_on_loop` (--image-on-loop) keeps the old path.
 #pragma once
 
 #include <fcntl.h>
 #include <grpcpp/grpcpp.h>
+#include <pthread.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -82,6 +94,8 @@ struct ReplicaConfig {
   // two fsync settings above, or memory only when `dir` is empty.
   std::shared_ptr<raft::LogStore> store;
   uint64_t snapshot_every = 0;  // applied entries between snapshots (0 = never compact)
+  // Make the image on the loop (TakeSnapshot) even when an ImageCopy is set.
+  bool image_on_loop = false;
   raft::Config raft;
 };
 
@@ -93,6 +107,19 @@ class RaftHost {
   // the state machine with an image; false if it does not parse.
   using TakeSnapshot = std::function<std::string()>;
   using Restore = std::function<bool(const std::string&)>;
+  // The image thread's copy of the state machine (see the header comment). All
+  // but before_compact and verify run on the image thread only.
+  struct ImageCopy {
+    std::function<void(const Message&)> apply;        // one committed message
+    std::function<bool(const std::string&)> restore;  // replace the copy's state
+    std::function<std::string()> take;                // the copy's image now
+    // Loop thread, before it compacts to a copy's image (the server flushes its
+    // logs, which a restart from the image truncates to the lengths it holds).
+    std::function<void()> before_compact;
+    // Test only (EXCHANGE_TEST_IMAGE_VERIFY=1), loop thread: true if the image
+    // with the committed messages after it applied is the live state's image.
+    std::function<bool(const std::string&, const std::vector<Message>&)> verify;
+  };
   enum class Result { Applied, NotLeader, Timeout };
   // Called once with the outcome; events are the entry's (Applied only) and
   // leader is the hint for NotLeader (may be empty).
@@ -137,7 +164,18 @@ class RaftHost {
 
   ~RaftHost() { stop(); }
 
+  // Before start(). Used unless cfg.image_on_loop or snapshot_every == 0.
+  void set_image_copy(ImageCopy c) { copy_ = std::move(c); }
+  bool image_on_loop() const { return !use_copy_; }
+
   void start() {
+    use_copy_ = copy_.apply && copy_.restore && copy_.take && !cfg_.image_on_loop &&
+                cfg_.snapshot_every > 0;
+    if (use_copy_) {
+      const char* v = std::getenv("EXCHANGE_TEST_IMAGE_VERIFY");
+      verify_images_ = v && *v == '1' && copy_.verify;
+      image_thread_ = std::thread([this] { image_loop(); });
+    }
     running_ = true;
     loop_ = std::thread([this] { loop(); });
     if (store_) store_->start([this] { durable_moved(); });
@@ -150,6 +188,12 @@ class RaftHost {
     cv_.notify_all();
     for (auto& q : peer_queues_) q->cv.notify_all();
     if (loop_.joinable()) loop_.join();
+    {
+      std::lock_guard<std::mutex> g(img_mu_);
+      img_stop_ = true;
+    }
+    img_cv_.notify_all();
+    if (image_thread_.joinable()) image_thread_.join();
     if (store_) store_->stop();  // waits for an fsync in flight
     for (auto& t : senders_)
       if (t.joinable()) t.join();
@@ -271,6 +315,11 @@ class RaftHost {
   uint64_t snapshots_installed() const { return snapshots_installed_; }
   uint64_t snapshot_max_us() const { return snapshot_max_us_; }
   uint64_t snapshot_bytes() const { return snapshot_bytes_; }
+  // The longest loop time on one image this replica took (from serialization or
+  // adoption to the end of the persist that wrote it), and the most entries an
+  // adopted image trailed the applied index by (image copy only).
+  uint64_t image_loop_max_us() const { return image_loop_max_us_; }
+  uint64_t image_lag_max() const { return image_lag_max_; }
   // Election diagnostics (raft::Node::ElectionCounters), plus the timeout in
   // force now and the ticks this host's loop fed late (raft::HostClock).
   uint64_t pre_vote_rounds() const { return pre_vote_rounds_; }
@@ -313,12 +362,14 @@ class RaftHost {
     raft::HostClock clock(Clock::now(), std::chrono::milliseconds(cfg_.tick_ms));
     std::vector<raft::HostClock::Inbound> inbound;
     std::vector<std::shared_ptr<Pending>> proposals;
+    std::vector<ImageWork> img_batch;  // for the image thread, pushed once per pass
     std::optional<raft::NodeId> last_leader;
     while (running_) {
       {
         std::unique_lock<std::mutex> lk(mu_);
         cv_.wait_until(lk, clock.next_tick(), [&] {
-          return !inbound_.empty() || !proposals_.empty() || !running_ || durable_moved_;
+          return !inbound_.empty() || !proposals_.empty() || !running_ || durable_moved_ ||
+                 img_ready_flag_;
         });
         inbound.swap(inbound_);
         proposals.swap(proposals_);
@@ -342,8 +393,17 @@ class RaftHost {
       proposals.clear();
       // Persist before anything leaves this node (votes and log entries).
       if (node_->persist_dirty()) {
+        const auto t0 = Clock::now();
+        const bool own =
+            own_image_ && node_->persistent().snapshot_index != persisted_snapshot_index_;
         persist();
         node_->clear_dirty();
+        if (own) {  // this pass wrote the image this replica took: the loop's share of it ends here
+          own_image_ = false;
+          const auto us = static_cast<uint64_t>(
+              std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count());
+          image_loop_max_us_ = std::max<uint64_t>(image_loop_max_us_, image_loop_us_ + us);
+        }
       }
       for (auto& m : node_->take_outbound()) {
         if (m.type == raft::MsgType::InstallSnapshot) {  // heartbeats would resend it every tick
@@ -370,6 +430,13 @@ class RaftHost {
         if (snap->index != restored_own_index_) ++snapshots_installed_;
         snapshot_bytes_ = snap->data.size();
         restored_own_index_ = 0;
+        if (use_copy_) {
+          ImageWork w;
+          w.index = snap->index;
+          w.term = snap->term;
+          w.image = std::make_shared<const std::string>(std::move(snap->data));
+          img_batch.push_back(std::move(w));
+        }
         // Proposals at or below it will never come back as entries here.
         for (auto it = pending_.begin(); it != pending_.end() && it->first <= snap->index;) {
           redirect(*it->second);
@@ -378,6 +445,7 @@ class RaftHost {
       }
       for (auto& e : node_->take_committed()) {
         auto it = pending_.find(e.index);
+        if (use_copy_) img_batch.push_back({e.index, e.term, e.payload, nullptr});
         if (e.payload.size() == sizeof(Message)) {
           Message m;
           std::memcpy(&m, e.payload.data(), sizeof m);
@@ -407,7 +475,15 @@ class RaftHost {
           ++it;
         }
       }
-      if (cfg_.snapshot_every > 0 && take_ &&
+      if (!img_batch.empty()) {
+        {
+          std::lock_guard<std::mutex> g(img_mu_);
+          for (auto& w : img_batch) img_q_.push_back(std::move(w));
+        }
+        img_cv_.notify_one();
+        img_batch.clear();
+      }
+      if (!use_copy_ && cfg_.snapshot_every > 0 && take_ &&
           node_->last_applied() >= node_->snapshot_index() + cfg_.snapshot_every) {
         const auto t0 = Clock::now();
         std::string image = take_();
@@ -417,7 +493,11 @@ class RaftHost {
         snapshot_bytes_ = image.size();
         node_->compact(node_->last_applied(), std::move(image));  // persisted on the next pass
         ++snapshots_taken_;
+        own_image_ = true;
+        image_loop_us_ = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count());
       }
+      if (use_copy_ && img_ready_flag_.exchange(false)) adopt_image();
       snapshot_index_ = node_->snapshot_index();
       // Refresh snapshots for the handler threads.
       {
@@ -547,6 +627,113 @@ class RaftHost {
     }
   }
 
+  // ---- the image copy -----------------------------------------------------
+
+  // Loop thread: the image thread posted an image. Compact to it unless the log
+  // already moved past it (an image installed meanwhile); persisted next pass.
+  void adopt_image() {
+    std::optional<raft::Snapshot> s;
+    {
+      std::lock_guard<std::mutex> g(img_mu_);
+      s.swap(img_ready_);
+    }
+    if (!s || s->index <= node_->snapshot_index() || s->index > node_->last_applied()) return;
+    const auto t0 = std::chrono::steady_clock::now();
+    if (verify_images_) verify_image(*s);
+    if (copy_.before_compact) copy_.before_compact();
+    const uint64_t lag = node_->last_applied() - s->index;
+    snapshot_bytes_ = s->data.size();
+    node_->compact(s->index, std::move(s->data));
+    ++snapshots_taken_;
+    image_lag_max_ = std::max<uint64_t>(image_lag_max_, lag);
+    own_image_ = true;
+    image_loop_us_ = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0)
+            .count());
+  }
+
+  // Test only: the image plus the committed messages after it is the live state.
+  void verify_image(const raft::Snapshot& s) {
+    const auto& ps = node_->persistent();
+    std::vector<Message> after;
+    for (const auto& e : ps.log) {
+      if (e.index <= s.index || e.index > node_->last_applied()) continue;
+      if (e.payload.size() != sizeof(Message)) continue;
+      Message m;
+      std::memcpy(&m, e.payload.data(), sizeof m);
+      after.push_back(m);
+    }
+    if (!copy_.verify(s.data, after)) {
+      std::fprintf(stderr,
+                   "replica %u: image verify FAILED at index %llu (%zu messages after it)\n",
+                   cfg_.id, static_cast<unsigned long long>(s.index), after.size());
+      std::exit(3);
+    }
+    ++images_verified_;
+    std::fprintf(stderr, "replica %u: image at index %llu verified (%zu messages after it)\n",
+                 cfg_.id, static_cast<unsigned long long>(s.index), after.size());
+  }
+
+  // The image thread: applies what the loop hands it to the copy, and images the
+  // copy every snapshot_every entries.
+  void image_loop() {
+#ifdef __APPLE__
+    pthread_setname_np("raft-image");
+#else
+    pthread_setname_np(pthread_self(), "raft-image");
+#endif
+    raft::Index applied = 0, base = 0;
+    raft::Term term = 0;
+    std::vector<ImageWork> batch;
+    for (;;) {
+      {
+        std::unique_lock<std::mutex> lk(img_mu_);
+        img_cv_.wait(lk, [&] { return img_stop_ || !img_q_.empty(); });
+        if (img_stop_) return;
+        batch.swap(img_q_);
+      }
+      for (auto& w : batch) {
+        if (w.image) {  // the loop restored or installed this image
+          if (!copy_.restore(*w.image)) {
+            std::fprintf(
+                stderr,
+                "replica %u: the image copy cannot load the image at index %llu; stopping\n",
+                cfg_.id, static_cast<unsigned long long>(w.index));
+            std::exit(3);
+          }
+          applied = base = w.index;
+          term = w.term;
+          continue;
+        }
+        if (w.index <= applied) continue;
+        if (w.payload.size() == sizeof(Message)) {
+          Message m;
+          std::memcpy(&m, w.payload.data(), sizeof m);
+          copy_.apply(m);
+        }
+        applied = w.index;
+        term = w.term;
+        if (applied < base + cfg_.snapshot_every) continue;
+        const auto t0 = std::chrono::steady_clock::now();
+        std::string image = copy_.take();
+        const auto us = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                                  std::chrono::steady_clock::now() - t0)
+                                                  .count());
+        if (us > snapshot_max_us_) snapshot_max_us_ = us;  // only this thread writes it here
+        if (store_) store_->stage_snapshot(applied, term, image);
+        {
+          std::lock_guard<std::mutex> g(img_mu_);
+          img_ready_ = raft::Snapshot{applied, term,
+                                      std::move(image)};  // a newer one replaces an unread one
+        }
+        img_ready_flag_ = true;
+        cv_.notify_one();
+        base = applied;
+      }
+      batch.clear();
+    }
+  }
+
   // ---- persistence ------------------------------------------------------
 
   void load_persistent() {
@@ -612,6 +799,25 @@ class RaftHost {
   std::vector<std::unique_ptr<xv1::Raft::Stub>> stubs_;
   std::vector<std::unique_ptr<PeerQueue>> peer_queues_;
   std::thread loop_;
+  // The image copy. img_q_, img_stop_ and img_ready_ under img_mu_.
+  struct ImageWork {
+    raft::Index index = 0;
+    raft::Term term = 0;
+    std::string payload;
+    std::shared_ptr<const std::string> image;  // set: replace the copy's state with it
+  };
+  ImageCopy copy_;
+  bool use_copy_ = false, verify_images_ = false;
+  std::thread image_thread_;
+  std::mutex img_mu_;
+  std::condition_variable img_cv_;
+  std::vector<ImageWork> img_q_;
+  bool img_stop_ = false;
+  std::optional<raft::Snapshot> img_ready_;
+  std::atomic<bool> img_ready_flag_{false};
+  bool own_image_ = false;      // loop: the snapshot not yet persisted is one this replica took
+  uint64_t image_loop_us_ = 0;  // loop: its serialization or adoption time
+  std::atomic<uint64_t> image_loop_max_us_{0}, image_lag_max_{0}, images_verified_{0};
   std::vector<std::thread> senders_;
   std::shared_ptr<raft::LogStore> store_;  // null: memory only
   std::atomic<bool> durable_moved_{false};  // the store reported more of the log durable
