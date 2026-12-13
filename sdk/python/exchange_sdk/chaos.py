@@ -195,7 +195,9 @@ def failover_ms(
 
 def client_timeline(sub, t_kill: float, fo_ms: float | None, cap: int = 40) -> list:
     """The binary client's events (connects, failed connects, NotLeader targets,
-    drops) from the kill to its first success after it, in ms since the kill."""
+    drops) from the kill to its first success after it, in ms since the kill: the
+    first and last cap/2 when there are more than cap, with ["...", n] between for
+    the n left out."""
     events = getattr(sub, "events", None)
     if events is None:
         return []
@@ -208,7 +210,10 @@ def client_timeline(sub, t_kill: float, fo_ms: float | None, cap: int = 40) -> l
         except RuntimeError:
             continue
     out = [[round((t - t_kill) * 1000, 1), w, d] for t, w, d in snap if t_kill <= t <= end]
-    return out[:cap]
+    if len(out) <= cap:
+        return out
+    half = cap // 2
+    return out[:half] + [["...", len(out) - 2 * half]] + out[-half:]
 
 
 def summary(xs: list[float | None]) -> dict:

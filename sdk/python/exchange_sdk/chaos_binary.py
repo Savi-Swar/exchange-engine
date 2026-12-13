@@ -96,6 +96,11 @@ class BinarySubmitter(threading.Thread):
         self._buf = bytearray()
         self.target = 0
         self._conn_target = -1  # the replica the open connection goes to (event labels)
+        # A NotLeader(-1) answer (no leader known there yet) in the current batch of
+        # answers: after the batch, move one replica on from the one that answered,
+        # once. Per answer would sleep and rotate 256 times for one window.
+        self._leader_unknown = False
+        self._leader_named = False
         # (monotonic time, what, detail): connects, failed connects, NotLeader
         # answers and dropped connections, newest kept. chaos slices each failure's
         # stretch out of it (client_timeline) to show where recovery time went.
@@ -212,11 +217,13 @@ class BinarySubmitter(threading.Thread):
                 ev = f"from r{self._conn_target} -> {ans.leader}"
                 if not self.events or self.events[-1][1:] != ("not_leader", ev):
                     self.events.append((time.monotonic(), "not_leader", ev))
-                if ans.leader >= 0 and ans.leader != self.target:
-                    self.target = ans.leader
-                elif ans.leader < 0:
-                    self.target = (self.target + 1) % len(self.bports)
-                    time.sleep(0.002)
+                if ans.leader >= 0:
+                    self._leader_named = True
+                    self._leader_unknown = False
+                    if ans.leader != self.target:
+                        self.target = ans.leader
+                elif not self._leader_named:
+                    self._leader_unknown = True
             self._requeue(op)
             return
         evs = ans
@@ -235,6 +242,13 @@ class BinarySubmitter(threading.Thread):
             return
         self.acked.append(op.oid)
         self._resting.append((op.sym, op.oid))
+
+    def next_target(self) -> int:
+        """Where to go after the current batch of answers: one replica on from the one
+        that answered if it knew no leader, else the target as answers left it."""
+        if self._leader_unknown:
+            return (self._conn_target + 1) % len(self.bports)
+        return self.target
 
     def run(self) -> None:
         next_t = time.monotonic()
@@ -267,14 +281,22 @@ class BinarySubmitter(threading.Thread):
                 except ValueError:
                     self._drop_connection("bad frame")
                     continue
+                self._leader_unknown = self._leader_named = False
                 for tag, ans, _raw in answers:
                     op = self._inflight.popleft()
                     assert op.tag == tag, (op.tag, tag)  # one answer per request, in order
                     self._answer(op, ans)
+                no_leader = self._leader_unknown
+                self.target = self.next_target()
+                self._leader_unknown = self._leader_named = False
+            else:
+                no_leader = False
             if self._inflight and time.monotonic() - self._inflight[0].sent > ANSWER_WAIT_S:
                 self._drop_connection("no answer")
             elif self.target != target_before:
                 self._drop_connection("redirected")  # the rest will be NotLeader too
+                if no_leader:
+                    time.sleep(0.002)  # once per redirect while no replica knows a leader
         # Stop: whatever is still in flight gets ANSWER_WAIT_S to be answered.
         end = time.monotonic() + ANSWER_WAIT_S
         while self._inflight and self._sock is not None and time.monotonic() < end:
