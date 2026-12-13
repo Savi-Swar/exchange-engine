@@ -83,6 +83,19 @@ def test_a_row_from_the_wrong_client_is_not_sound():
     assert not bs.score(result(over))["held"]["7_every_run_sound"]
 
 
+def test_a_row_not_in_binary_mode_is_not_sound():
+    r = row(bs.P, "base", 4, "base")
+    r["loadgen"]["mode"] = "stream"
+    assert not bs.score(result({(bs.P, "base", 4): r}))["held"]["7_every_run_sound"]
+
+
+def test_an_engine_run_whose_log_did_not_replay_is_not_sound():
+    r = row(bs.U, "change", 1, "change")
+    assert r["server"] == "engine"
+    r["log_reproduced"] = False
+    assert not bs.score(result({(bs.U, "change", 1): r}))["held"]["7_every_run_sound"]
+
+
 def test_one_shared_run_over_1ms_misses_the_target():
     over = {(bs.P, "change", 5): row(bs.P, "change", 5, "change", p99=1_000_000)}
     assert not bs.score(result(over))["held"]["3_shared_rtt_p99_under_1ms_every_P_run"]
