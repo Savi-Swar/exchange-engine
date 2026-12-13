@@ -443,8 +443,40 @@ def run_replicated(
                     "events_suffix_of_r0": evs[0].endswith(e) or e.endswith(evs[0]),
                 }
             )
-        row["log_reproduced"] = ok and all(e == evs[0] for e in evs)
+        # Replaying each replica's log from an empty book: a replica that installed
+        # the leader's image holds a suffix and fails this without any divergence
+        # (offload 49072419053). Kept for comparison with rows before 2026-12-13.
+        row["log_reproduced_from_zero"] = ok and all(e == evs[0] for e in evs)
         row["log_check"] = detail
+        # The campaign's check (exchange_sdk.chaos.verify): one history stitched from
+        # every replica's segments at their logs.base offsets, every segment equal to
+        # it where it lies, no gap, and the stitched input replayed from message 0
+        # gives the stitched events.
+        from exchange_sdk import chaos
+
+        v = chaos.verify(d, n, [], a.build / "src/replay/replay", a.symbols)
+        row["log_check_stitched"] = {
+            k: v[k]
+            for k in (
+                "applied_messages",
+                "inputs_prefix_consistent",
+                "inputs_identical_across_replicas",
+                "events_identical_across_replicas",
+                "lagging_replicas",
+                "partial_history_replicas",
+                "history_gaps",
+                "logs_replay_identically",
+            )
+        }
+        row["log_check_definition"] = "stitched (chaos.verify), since 2026-12-13"
+        row["log_reproduced"] = bool(
+            converged
+            and v["inputs_identical_across_replicas"]
+            and v["events_identical_across_replicas"]
+            and not v["history_gaps"]["inputs"]
+            and not v["history_gaps"]["events"]
+            and v["logs_replay_identically"] is True
+        )
     t = row["loadgen"]
     lt = row["loadgen_threads"]["total"]
     print(
