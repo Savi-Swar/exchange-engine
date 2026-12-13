@@ -210,6 +210,17 @@ RAFT_FIELDS = (
     "appends_received",
     "append_gap_max_us",
     "append_delay_max_us",
+    # Since 2026-12-13 (after the binary-replicated A/B): what a replica applied and
+    # holds, whether it took or installed a state image (an installed image makes
+    # its logs a suffix), and its sender's failed Step calls and coalesced appends.
+    "commit_index",
+    "messages",
+    "events",
+    "snapshot_index",
+    "snapshots_taken",
+    "snapshots_installed",
+    "step_failures",
+    "appends_coalesced",
 )
 
 
@@ -312,6 +323,7 @@ def run_replicated(
         lead_after = leader_of(n)
         raft_after = raft_info(n)
         converged = wait_converged(n)
+        raft_converged = raft_info(n)  # after commit indexes agree (diagnostic)
     finally:
         for p in procs:
             p.terminate()
@@ -356,10 +368,12 @@ def run_replicated(
         "loadgen_args": lcmd[1:],
         "server_args": scmds[lead][1:],
         "converged": converged,
+        "raft_converged": raft_converged,
     }
     if server == "engine":
         ok = converged
         evs = []
+        detail = []
         for i in range(n):
             r = subprocess.run(
                 [
@@ -371,9 +385,28 @@ def run_replicated(
                 capture_output=True,
             )
             e = (d / f"r{i}/events.bin").read_bytes()
-            ok = ok and r.returncode == 0 and (d / f"re{i}.bin").read_bytes() == e
+            re = (d / f"re{i}.bin").read_bytes() if (d / f"re{i}.bin").exists() else b""
+            ok = ok and r.returncode == 0 and re == e
             evs.append(e)
+            # Why a replica's log does or does not replay: a follower that installed
+            # the leader's image keeps only a suffix (logs.base), which replay from an
+            # empty book cannot reproduce; that is not a divergence.
+            detail.append(
+                {
+                    "replay_rc": r.returncode,
+                    "replay_stderr": r.stderr.decode(errors="replace")[-300:],
+                    "input_bytes": (d / f"r{i}/input.bin").stat().st_size,
+                    "events_bytes": len(e),
+                    "replayed_bytes": len(re),
+                    "replay_equal": re == e,
+                    "logs_base": (d / f"r{i}/logs.base").exists(),
+                    "events_equal_r0": e == evs[0],
+                    "events_prefix_of_r0": evs[0].startswith(e) or e.startswith(evs[0]),
+                    "events_suffix_of_r0": evs[0].endswith(e) or e.endswith(evs[0]),
+                }
+            )
         row["log_reproduced"] = ok and all(e == evs[0] for e in evs)
+        row["log_check"] = detail
     t = row["loadgen"]
     lt = row["loadgen_threads"]["total"]
     print(

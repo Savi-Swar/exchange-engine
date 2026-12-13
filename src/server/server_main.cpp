@@ -690,6 +690,8 @@ class Service final : public ExchangeCallbackBase {
       r->set_appends_received(host_->appends_received());
       r->set_append_gap_max_us(host_->append_gap_max_us());
       r->set_append_delay_max_us(host_->append_delay_max_us());
+      r->set_step_failures(host_->send_failures());
+      r->set_appends_coalesced(host_->coalesced());
     } else {
       r->set_role("standalone");
     }
