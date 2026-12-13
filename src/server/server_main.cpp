@@ -719,6 +719,11 @@ class Service final : public ExchangeCallbackBase {
       r->set_image_loop_max_us(host_->image_loop_max_us());
       r->set_image_lag_max(host_->image_lag_max());
       r->set_image_on_loop(host_->image_on_loop());
+      r->set_image_flush_max_us(host_->image_flush_max_us());
+      r->set_image_compact_max_us(host_->image_compact_max_us());
+      r->set_snapshot_save_max_us(host_->snapshot_save_max_us());
+      r->set_log_rewrite_max_us(host_->log_rewrite_max_us());
+      r->set_log_append_max_us(host_->log_append_max_us());
       r->set_snapshot_bytes(host_->snapshot_bytes());
       r->set_pre_vote_rounds(host_->pre_vote_rounds());
       r->set_pre_votes_refused_leader_alive(host_->pre_votes_refused_leader_alive());

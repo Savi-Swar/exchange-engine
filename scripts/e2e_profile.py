@@ -239,6 +239,12 @@ RAFT_FIELDS = (
     "image_loop_max_us",
     "image_lag_max",
     "image_on_loop",
+    # The loop's longest single step (diagnostics, after the A/B's S3 miss).
+    "image_flush_max_us",
+    "image_compact_max_us",
+    "snapshot_save_max_us",
+    "log_rewrite_max_us",
+    "log_append_max_us",
 )
 
 

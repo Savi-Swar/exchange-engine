@@ -101,6 +101,14 @@ message InfoResponse {
   uint64 image_loop_max_us = 29;
   uint64 image_lag_max = 30;
   bool image_on_loop = 31;
+  // The Raft loop's longest single step, for diagnosis: the server's log flush
+  // before a compaction to an image-thread image, a compaction, a snapshot save, a
+  // log rewrite, and an append of new entries to the store.
+  uint64 image_flush_max_us = 32;
+  uint64 image_compact_max_us = 33;
+  uint64 snapshot_save_max_us = 34;
+  uint64 log_rewrite_max_us = 35;
+  uint64 log_append_max_us = 36;
 }
 
 message MarketDataRequest {

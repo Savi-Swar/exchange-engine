@@ -320,6 +320,14 @@ class RaftHost {
   // adopted image trailed the applied index by (image copy only).
   uint64_t image_loop_max_us() const { return image_loop_max_us_; }
   uint64_t image_lag_max() const { return image_lag_max_; }
+  // The loop's longest single step (diagnostics): the server's log flush before a
+  // compaction to a copy's image, a compaction, a snapshot save, a log rewrite,
+  // and an append of new entries to the store.
+  uint64_t image_flush_max_us() const { return image_flush_max_us_; }
+  uint64_t image_compact_max_us() const { return image_compact_max_us_; }
+  uint64_t snapshot_save_max_us() const { return snapshot_save_max_us_; }
+  uint64_t log_rewrite_max_us() const { return log_rewrite_max_us_; }
+  uint64_t log_append_max_us() const { return log_append_max_us_; }
   // Election diagnostics (raft::Node::ElectionCounters), plus the timeout in
   // force now and the ticks this host's loop fed late (raft::HostClock).
   uint64_t pre_vote_rounds() const { return pre_vote_rounds_; }
@@ -491,7 +499,9 @@ class RaftHost {
             std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count());
         snapshot_max_us_ = std::max<uint64_t>(snapshot_max_us_, us);
         snapshot_bytes_ = image.size();
+        const auto tc = Clock::now();
         node_->compact(node_->last_applied(), std::move(image));  // persisted on the next pass
+        note_max(image_compact_max_us_, tc);
         ++snapshots_taken_;
         own_image_ = true;
         image_loop_us_ = static_cast<uint64_t>(
@@ -627,6 +637,14 @@ class RaftHost {
     }
   }
 
+  // Loop thread: raise a step's longest time to the time since `t0`.
+  static void note_max(std::atomic<uint64_t>& max_us, std::chrono::steady_clock::time_point t0) {
+    const auto us = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0)
+            .count());
+    if (us > max_us) max_us = us;
+  }
+
   // ---- the image copy -----------------------------------------------------
 
   // Loop thread: the image thread posted an image. Compact to it unless the log
@@ -640,10 +658,14 @@ class RaftHost {
     if (!s || s->index <= node_->snapshot_index() || s->index > node_->last_applied()) return;
     const auto t0 = std::chrono::steady_clock::now();
     if (verify_images_) verify_image(*s);
+    const auto tf = std::chrono::steady_clock::now();
     if (copy_.before_compact) copy_.before_compact();
+    note_max(image_flush_max_us_, tf);
     const uint64_t lag = node_->last_applied() - s->index;
     snapshot_bytes_ = s->data.size();
+    const auto tc = std::chrono::steady_clock::now();
     node_->compact(s->index, std::move(s->data));
+    note_max(image_compact_max_us_, tc);
     ++snapshots_taken_;
     image_lag_max_ = std::max<uint64_t>(image_lag_max_, lag);
     own_image_ = true;
@@ -768,7 +790,9 @@ class RaftHost {
     // A new snapshot (compaction or one installed from the leader): store it,
     // then replace the log so that it starts after it.
     if (ps.snapshot_index != persisted_snapshot_index_) {
+      const auto t0 = std::chrono::steady_clock::now();
       store_->save_snapshot(ps.snapshot_index, ps.snapshot_term, ps.snapshot);
+      note_max(snapshot_save_max_us_, t0);
       persisted_snapshot_index_ = ps.snapshot_index;
       persisted_entries_ = ps.log.size() + 1;  // force the replacement below
       persisted_last_term_ = 0;
@@ -777,7 +801,9 @@ class RaftHost {
     bool prefix_ok = ps.log.size() >= persisted_entries_ &&
                      (persisted_entries_ == 0 || ps.log[persisted_entries_ - 1].term == persisted_last_term_);
     if (!prefix_ok) {  // conflict truncated our log, or it was compacted: replace it whole
+      const auto t0 = std::chrono::steady_clock::now();
       store_->replace_log(ps.snapshot_index, ps.snapshot_term, ps.log);
+      note_max(log_rewrite_max_us_, t0);
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
       ++rewrites_;
@@ -785,7 +811,9 @@ class RaftHost {
       return;
     }
     if (ps.log.size() != persisted_entries_) {
+      const auto t0 = std::chrono::steady_clock::now();
       store_->append(ps.log, persisted_entries_, ps.snapshot_index + ps.log.size());
+      note_max(log_append_max_us_, t0);
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.back().term;
     }
@@ -818,6 +846,8 @@ class RaftHost {
   bool own_image_ = false;      // loop: the snapshot not yet persisted is one this replica took
   uint64_t image_loop_us_ = 0;  // loop: its serialization or adoption time
   std::atomic<uint64_t> image_loop_max_us_{0}, image_lag_max_{0}, images_verified_{0};
+  std::atomic<uint64_t> image_flush_max_us_{0}, image_compact_max_us_{0}, snapshot_save_max_us_{0},
+      log_rewrite_max_us_{0}, log_append_max_us_{0};
   std::vector<std::thread> senders_;
   std::shared_ptr<raft::LogStore> store_;  // null: memory only
   std::atomic<bool> durable_moved_{false};  // the store reported more of the log durable
