@@ -345,6 +345,12 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   A half-closed connection stays open until every started request is answered; never
   close on EOF while `Ordered` has requests in flight (loadgen half-closes after its
   last send). The Python client is `exchange_sdk/binentry.py` (tools re-exports it).
+- loadgen's `errors` = requests never answered with events (stream mode counts every
+  order after a failed stream's last answer); `status_frames` and `streams_failed` are
+  separate and also make loadgen exit 1. On a 4-vCPU runner a 3-replica group at the
+  default 5 ms Raft tick loses its leader under 25,000/s; replicated latency is
+  measured at `--raft-tick-ms 50` (the tick gates heartbeats and elections only,
+  DESIGN.md 17.2), with `elections_during_run` on every e2e row.
 - md_ws_gateway: each writer's poll loop takes its newly handed connections at the
   top of a pass, and only connections that were polled are read in that pass (a
   connection handed over mid-pass has no pollfd until the next one). Websocket tests must use a second account for

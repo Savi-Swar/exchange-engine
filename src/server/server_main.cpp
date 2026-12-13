@@ -686,6 +686,10 @@ class Service final : public ExchangeCallbackBase {
       r->set_last_fired_timeout_ticks(host_->last_fired_timeout());
       r->set_effective_timeout_ticks(host_->effective_timeout());
       r->set_dropped_ticks(host_->dropped_ticks());
+      r->set_leader_changes(host_->leader_changes());
+      r->set_appends_received(host_->appends_received());
+      r->set_append_gap_max_us(host_->append_gap_max_us());
+      r->set_append_delay_max_us(host_->append_delay_max_us());
     } else {
       r->set_role("standalone");
     }

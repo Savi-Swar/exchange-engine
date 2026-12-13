@@ -196,8 +196,12 @@ struct Stats {
   LatencyHistogram rtt;
   LatencyHistogram response;
   uint64_t sent = 0;
+  // Requests sent and never answered with events: a transport or protocol failure,
+  // or a stream the server ended (stream mode counts every order after the last
+  // answer). Status frames are not errors.
   uint64_t errors = 0;
-  uint64_t status_frames = 0;  // binary: NotLeader/Timeout answers, counted in errors too
+  uint64_t status_frames = 0;   // binary: NotLeader/Timeout answers (replicated shards)
+  uint64_t streams_failed = 0;  // stream: streams that ended with a non-OK status
   uint64_t events = 0;
   uint64_t trades = 0;
   uint64_t rejects = 0;
@@ -209,6 +213,7 @@ struct Stats {
     sent += o.sent;
     errors += o.errors;
     status_frames += o.status_frames;
+    streams_failed += o.streams_failed;
     events += o.events;
     trades += o.trades;
     rejects += o.rejects;
@@ -309,6 +314,7 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
   Stats st;
   // Responses come back in request order; the reader indexes into these.
   std::vector<Clock::time_point> intended(msgs.size()), sent_at(msgs.size());
+  size_t answered = 0;
   std::thread reader([&] {
     name_thread("read", id);
     xv1::OrderResponse resp;
@@ -319,6 +325,7 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
       if (i < msgs.size()) account(st, resp, i >= warmup, intended[i], sent_at[i], got);
       ++i;
     }
+    answered = std::min(i, msgs.size());
   });
   xv1::OrderRequest req;
   for (size_t i = 0; i < msgs.size(); ++i) {
@@ -334,15 +341,18 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
           std::max(st.late_ns_max, static_cast<uint64_t>((sent_at[i] - intended[i]).count()));
     ++st.sent;
     g_sent.fetch_add(1, std::memory_order_relaxed);
-    if (!stream->Write(req)) {
-      st.errors += msgs.size() - i;
-      break;
-    }
+    if (!stream->Write(req)) break;  // the stream is gone: the rest is unanswered below
   }
   stream->WritesDone();
   reader.join();
   grpc::Status s = stream->Finish();
-  if (!s.ok()) ++st.errors;
+  if (!s.ok()) ++st.streams_failed;
+  // A stream the server ended (e.g. leadership moved, which it signals with
+  // UNAVAILABLE and the leader's address) leaves every later order unanswered;
+  // those are errors, not one error per stream.
+  const uint64_t missing = msgs.size() - answered;
+  st.errors += missing;
+  g_errors.fetch_add(missing, std::memory_order_relaxed);
   out = st;
 }
 
@@ -426,10 +436,8 @@ void run_binary(const std::vector<const Message*>& msgs, const std::string& targ
           break;
         }
         off += used;
-        if (v.status) {  // NotLeader or Timeout (replicated shards): an error, no RTT
-          ++st.errors;
+        if (v.status) {  // NotLeader or Timeout (replicated shards): counted, no RTT
           ++st.status_frames;
-          g_errors.fetch_add(1, std::memory_order_relaxed);
           ++i;
           continue;
         }
@@ -520,10 +528,8 @@ void read_binary_conn(BinConn& c, std::vector<char>& buf, size_t warmup) {
       break;
     }
     off += used;
-    if (v.status) {  // NotLeader or Timeout (replicated shards): an error, no RTT
-      ++c.st.errors;
+    if (v.status) {  // NotLeader or Timeout (replicated shards): counted, no RTT
       ++c.st.status_frames;
-      g_errors.fetch_add(1, std::memory_order_relaxed);
       ++c.answered;
       continue;
     }
@@ -721,6 +727,7 @@ int main(int argc, char** argv) {
   json += "  \"seconds\": " + std::to_string(seconds) + ",\n";
   json += "  \"errors\": " + std::to_string(total.errors) + ",\n";
   json += "  \"status_frames\": " + std::to_string(total.status_frames) + ",\n";
+  json += "  \"streams_failed\": " + std::to_string(total.streams_failed) + ",\n";
   json += "  \"events\": " + std::to_string(total.events) + ",\n";
   json += "  \"trades\": " + std::to_string(total.trades) + ",\n";
   json += "  \"rejects\": " + std::to_string(total.rejects) + ",\n";
@@ -753,5 +760,5 @@ int main(int argc, char** argv) {
   } else {
     std::fputs(json.c_str(), stdout);
   }
-  return total.errors ? 1 : 0;
+  return total.errors || total.status_frames || total.streams_failed ? 1 : 0;
 }

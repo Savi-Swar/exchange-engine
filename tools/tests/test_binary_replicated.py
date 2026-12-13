@@ -187,3 +187,50 @@ def test_loadgen_binary_against_the_leader(tmp_path):
         assert re.read_bytes() == logs[lead]
     finally:
         c.stop()
+
+
+@pytest.mark.parametrize("mode", ["binary", "stream"])
+def test_loadgen_counts_a_follower_refusal_without_hiding_unanswered_orders(tmp_path, mode):
+    """Against a follower nothing commits. Binary: every request is a status frame
+    (counted, not an error). Stream: the server ends each stream with UNAVAILABLE and
+    the leader's address after the first order, and every order is unanswered: all
+    are errors, not one per stream (the replicated smoke at f396c48 showed 8 errors
+    for about 200,000 unanswered orders)."""
+    c = BinCluster(tmp_path)
+    try:
+        lead = c.leader()
+        f = (lead + 1) % 3
+        target = c.bports[f] if mode == "binary" else c.ports[f]
+        out = tmp_path / "lg.json"
+        r = subprocess.run(
+            [
+                str(LOADGEN),
+                "--targets",
+                f"127.0.0.1:{target}",
+                "--input",
+                str(REPO / "fixtures" / "flow_20k.bin"),
+                "--count",
+                "2000",
+                "--mode",
+                mode,
+                "--rate",
+                "4000",
+                "--json",
+                str(out),
+            ],
+            capture_output=True,
+            timeout=120,
+        )
+        lg = json.loads(out.read_text())
+        assert r.returncode == 1, lg
+        if mode == "binary":
+            assert lg["messages"] == 2000, lg
+            assert lg["status_frames"] == 2000 and lg["errors"] == 0, lg
+            assert lg["streams_failed"] == 0, lg
+        else:
+            # Writes fail once a stream is known dead, so few are sent; every
+            # order, sent or not, is unanswered.
+            assert lg["errors"] == 2000 and lg["status_frames"] == 0, lg
+            assert lg["streams_failed"] == lg["workers"] > 0, lg
+    finally:
+        c.stop()

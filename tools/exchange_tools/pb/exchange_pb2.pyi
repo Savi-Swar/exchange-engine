@@ -86,7 +86,7 @@ class InfoRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class InfoResponse(_message.Message):
-    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index", "snapshot_index", "snapshots_taken", "snapshots_installed", "snapshot_max_us", "snapshot_bytes", "pre_vote_rounds", "pre_votes_refused_leader_alive", "last_fired_timeout_ticks", "effective_timeout_ticks", "dropped_ticks", "resting_orders")
+    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index", "snapshot_index", "snapshots_taken", "snapshots_installed", "snapshot_max_us", "snapshot_bytes", "pre_vote_rounds", "pre_votes_refused_leader_alive", "last_fired_timeout_ticks", "effective_timeout_ticks", "dropped_ticks", "resting_orders", "leader_changes", "appends_received", "append_gap_max_us", "append_delay_max_us")
     SHARD_FIELD_NUMBER: _ClassVar[int]
     SHARDS_FIELD_NUMBER: _ClassVar[int]
     SYMBOLS_FIELD_NUMBER: _ClassVar[int]
@@ -109,6 +109,10 @@ class InfoResponse(_message.Message):
     EFFECTIVE_TIMEOUT_TICKS_FIELD_NUMBER: _ClassVar[int]
     DROPPED_TICKS_FIELD_NUMBER: _ClassVar[int]
     RESTING_ORDERS_FIELD_NUMBER: _ClassVar[int]
+    LEADER_CHANGES_FIELD_NUMBER: _ClassVar[int]
+    APPENDS_RECEIVED_FIELD_NUMBER: _ClassVar[int]
+    APPEND_GAP_MAX_US_FIELD_NUMBER: _ClassVar[int]
+    APPEND_DELAY_MAX_US_FIELD_NUMBER: _ClassVar[int]
     shard: int
     shards: int
     symbols: int
@@ -131,7 +135,11 @@ class InfoResponse(_message.Message):
     effective_timeout_ticks: int
     dropped_ticks: int
     resting_orders: int
-    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ..., snapshot_index: _Optional[int] = ..., snapshots_taken: _Optional[int] = ..., snapshots_installed: _Optional[int] = ..., snapshot_max_us: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ..., pre_vote_rounds: _Optional[int] = ..., pre_votes_refused_leader_alive: _Optional[int] = ..., last_fired_timeout_ticks: _Optional[int] = ..., effective_timeout_ticks: _Optional[int] = ..., dropped_ticks: _Optional[int] = ..., resting_orders: _Optional[int] = ...) -> None: ...
+    leader_changes: int
+    appends_received: int
+    append_gap_max_us: int
+    append_delay_max_us: int
+    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ..., snapshot_index: _Optional[int] = ..., snapshots_taken: _Optional[int] = ..., snapshots_installed: _Optional[int] = ..., snapshot_max_us: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ..., pre_vote_rounds: _Optional[int] = ..., pre_votes_refused_leader_alive: _Optional[int] = ..., last_fired_timeout_ticks: _Optional[int] = ..., effective_timeout_ticks: _Optional[int] = ..., dropped_ticks: _Optional[int] = ..., resting_orders: _Optional[int] = ..., leader_changes: _Optional[int] = ..., appends_received: _Optional[int] = ..., append_gap_max_us: _Optional[int] = ..., append_delay_max_us: _Optional[int] = ...) -> None: ...
 
 class MarketDataRequest(_message.Message):
     __slots__ = ("symbols", "depth")
@@ -190,7 +198,7 @@ class RaftEntry(_message.Message):
     def __init__(self, term: _Optional[int] = ..., index: _Optional[int] = ..., payload: _Optional[bytes] = ...) -> None: ...
 
 class RaftMessage(_message.Message):
-    __slots__ = ("type", "to", "term", "last_log_index", "last_log_term", "ok", "prev_log_index", "prev_log_term", "leader_commit", "entries", "match_index", "hint_index", "snapshot")
+    __slots__ = ("type", "to", "term", "last_log_index", "last_log_term", "ok", "prev_log_index", "prev_log_term", "leader_commit", "entries", "match_index", "hint_index", "snapshot", "sent_steady_ns")
     TYPE_FIELD_NUMBER: _ClassVar[int]
     FROM_FIELD_NUMBER: _ClassVar[int]
     TO_FIELD_NUMBER: _ClassVar[int]
@@ -205,6 +213,7 @@ class RaftMessage(_message.Message):
     MATCH_INDEX_FIELD_NUMBER: _ClassVar[int]
     HINT_INDEX_FIELD_NUMBER: _ClassVar[int]
     SNAPSHOT_FIELD_NUMBER: _ClassVar[int]
+    SENT_STEADY_NS_FIELD_NUMBER: _ClassVar[int]
     type: int
     to: int
     term: int
@@ -218,7 +227,8 @@ class RaftMessage(_message.Message):
     match_index: int
     hint_index: int
     snapshot: bytes
-    def __init__(self, type: _Optional[int] = ..., to: _Optional[int] = ..., term: _Optional[int] = ..., last_log_index: _Optional[int] = ..., last_log_term: _Optional[int] = ..., ok: _Optional[bool] = ..., prev_log_index: _Optional[int] = ..., prev_log_term: _Optional[int] = ..., leader_commit: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[RaftEntry, _Mapping]]] = ..., match_index: _Optional[int] = ..., hint_index: _Optional[int] = ..., snapshot: _Optional[bytes] = ..., **kwargs) -> None: ...
+    sent_steady_ns: int
+    def __init__(self, type: _Optional[int] = ..., to: _Optional[int] = ..., term: _Optional[int] = ..., last_log_index: _Optional[int] = ..., last_log_term: _Optional[int] = ..., ok: _Optional[bool] = ..., prev_log_index: _Optional[int] = ..., prev_log_term: _Optional[int] = ..., leader_commit: _Optional[int] = ..., entries: _Optional[_Iterable[_Union[RaftEntry, _Mapping]]] = ..., match_index: _Optional[int] = ..., hint_index: _Optional[int] = ..., snapshot: _Optional[bytes] = ..., sent_steady_ns: _Optional[int] = ..., **kwargs) -> None: ...
 
 class RaftAck(_message.Message):
     __slots__ = ()

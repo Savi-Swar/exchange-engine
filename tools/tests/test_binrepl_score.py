@@ -17,7 +17,7 @@ spec.loader.exec_module(bs)
 SHAPE = {"base": (1.5, 0.8, 900_000), "change": (1.0, 0.3, 300_000)}
 
 
-def row(cell, arm, pair, first, rate=25_000, **kw):
+def row(cell, arm, pair, first, rate=25_000, tick=50, **kw):
     rep, lead, p = SHAPE[arm]
     lg = {
         "mode": "binary" if arm == "change" else "stream",
@@ -25,7 +25,8 @@ def row(cell, arm, pair, first, rate=25_000, **kw):
         "achieved_rate": kw.get("achieved", rate),
         "offered_rate": rate,
         "errors": kw.get("errors", 0),
-        "status_frames": 0,
+        "status_frames": kw.get("status", 0),
+        "streams_failed": 0,
         "rtt": {"p99_ns": kw.get("p99", p), "p50_ns": 50_000, "p999_ns": 2 * p},
         "response_time": {"p99_ns": p},
     }
@@ -37,6 +38,11 @@ def row(cell, arm, pair, first, rate=25_000, **kw):
         "replicas": 3,
         "leader": 0,
         "leader_after": kw.get("leader_after", 0),
+        "elections_during_run": kw.get("elections", 0),
+        "raft_after": [{"append_gap_max_us": kw.get("gap", 20_000), "append_delay_max_us": 900}]
+        * 3,
+        "server_args": ["--binary-port", "50711"]
+        + ([] if tick == 5 else ["--raft-tick-ms", str(tick)]),
         "converged": True,
         "log_reproduced": kw.get("log", True),
         "machine_busy_cores": kw.get("busy", 3.0),
@@ -47,15 +53,50 @@ def row(cell, arm, pair, first, rate=25_000, **kw):
     }
 
 
-def result(over=None):
+def result(over=None, tick=50):
     over = over or {}
     rows = []
     for cell, rate in ((bs.C25, 25_000), (bs.C50, 50_000)):
         for pair in range(6):
             first = "base" if pair % 2 == 0 else "change"
             for arm in ("base", "change"):
-                rows.append(over.get((cell, arm, pair), row(cell, arm, pair, first, rate=rate)))
+                rows.append(
+                    over.get((cell, arm, pair), row(cell, arm, pair, first, rate=rate, tick=tick))
+                )
     return {"rows": rows}
+
+
+def test_an_election_or_the_wrong_tick_makes_a_run_unsound():
+    for kw in ({"elections": 1}, {"tick": 5}, {"status": 3}):
+        r = result({(bs.C25, "base", 0): row(bs.C25, "base", 0, "base", **kw)})
+        assert not bs.score_ab(r)["held"]["7_every_run_sound"], kw
+
+
+def test_the_default_tick_cell_scores_elections_and_their_cause():
+    churn = {
+        (bs.C25, "change", p): row(
+            bs.C25,
+            "change",
+            p,
+            "base" if p % 2 == 0 else "change",
+            tick=5,
+            elections=1,
+            gap=90_000,
+            status=1000,
+        )
+        for p in (1, 4)
+    }
+    s = bs.score_churn(result(churn, tick=5))
+    assert s["held_count"] == 3, s["held"]
+    assert s["runs_with_an_election"][f"{bs.C25}/change"] == 2
+    # An election without a 50 ms gap fails E2; no election at all fails E1 and E2.
+    churn[(bs.C25, "change", 4)]["raft_after"] = [{"append_gap_max_us": 30_000}] * 3
+    h = bs.score_churn(result(churn, tick=5))["held"]
+    assert not h["E2_every_run_with_an_election_had_an_append_gap_of_50ms"]
+    h = bs.score_churn(result(tick=5))["held"]
+    assert not h["E1_an_election_in_some_binary_25k_run"]
+    assert not h["E2_every_run_with_an_election_had_an_append_gap_of_50ms"]
+    assert h["E3_every_run_converged_and_replayed"]
 
 
 def test_the_expected_shape_holds_all_eight():
@@ -176,10 +217,19 @@ def test_campaign_needs_every_run_and_failure():
 def test_build_and_check_round_trip(tmp_path):
     ab = tmp_path / "x" / "y" / "offload.log"
     ab.parent.mkdir(parents=True)
-    ab.write_text("MODEL: Test CPU\n==AB_JSON_BEGIN\n" + json.dumps(result()) + "\n==AB_JSON_END\n")
+    ab.write_text(
+        "MODEL: Test CPU\n"
+        + f"==AB_JSON_BEGIN tick5\n{json.dumps(result(tick=5))}\n==AB_JSON_END\n"
+        + f"==AB_JSON_BEGIN tick50\n{json.dumps(result())}\n==AB_JSON_END\n"
+    )
     out = tmp_path / "ab.json"
     assert bs.main(["ab-build", str(out), "c" * 40, "doc.md", str(ab)]) == 0
     assert bs.main(["check", str(out)]) == 0
+    d = json.loads(out.read_text())
+    assert d["runners"][0]["cells"]["tick50"]["scored"]["held_count"] == 8
+    d["runners"][0]["cells"]["tick5"]["result"]["rows"][0]["elections_during_run"] = 2
+    out.write_text(json.dumps(d))
+    assert bs.main(["check", str(out)]) == 1
     cl = tmp_path / "c" / "d" / "offload.log"
     cl.parent.mkdir(parents=True)
     text = "MODEL: Test CPU\n" + "".join(

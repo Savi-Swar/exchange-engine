@@ -200,6 +200,36 @@ def wait_converged(n: int, timeout: float = 30.0) -> bool:
     return False
 
 
+RAFT_FIELDS = (
+    "role",
+    "term",
+    "leader_changes",
+    "pre_vote_rounds",
+    "dropped_ticks",
+    "effective_timeout_ticks",
+    "appends_received",
+    "append_gap_max_us",
+    "append_delay_max_us",
+)
+
+
+def raft_info(n: int) -> list[dict | None]:
+    """Each replica's Raft counters (since its start; append delay is same-host only)."""
+    out = []
+    for i in range(n):
+        x = info(PORT + i, timeout=1.0)
+        out.append(None if x is None else {k: getattr(x, k) for k in RAFT_FIELDS})
+    return out
+
+
+def elections(before: list[dict | None], after: list[dict | None]) -> int | None:
+    """Term advance over the run (the highest term any replica saw), or None if a
+    replica did not answer Info at either end."""
+    if any(x is None for x in before + after):
+        return None
+    return max(x["term"] for x in after) - max(x["term"] for x in before)
+
+
 def run_replicated(
     a: argparse.Namespace,
     c: tuple,
@@ -240,6 +270,7 @@ def run_replicated(
         for i in range(n):
             wait_port(PORT + i)
         lead = leader_of(n)
+        raft_before = raft_info(n)
         extra = shlex.split(
             (a.base_loadgen_args if arm == "base" else a.change_loadgen_args).replace(
                 "{BPORT}", str(bports[lead])
@@ -279,6 +310,7 @@ def run_replicated(
             raise SystemExit(f"loadgen failed: {''.join(err)}")
         lj = json.loads((d / "lg.json").read_text())
         lead_after = leader_of(n)
+        raft_after = raft_info(n)
         converged = wait_converged(n)
     finally:
         for p in procs:
@@ -309,6 +341,11 @@ def run_replicated(
         "replicas": n,
         "leader": lead,
         "leader_after": lead_after,
+        # Raft counters before loadgen started and after it finished, per replica:
+        # a term change or leader change in between means the run saw an election.
+        "raft_before": raft_before,
+        "raft_after": raft_after,
+        "elections_during_run": elections(raft_before, raft_after),
         "window_s": round(secs, 3),
         "machine_busy_cores": round((mb[0] - ma[0]) / max(1, mb[1] - ma[1]) * ncpu, 3),
         "server_threads": reps[lead],  # the leader's, as in unreplicated rows

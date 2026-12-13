@@ -1681,3 +1681,30 @@ logs are identical. Three replicas and a client on one 4-vCPU runner is CPU-star
 by construction; results are labelled with the busy cores they ran at.
 `scripts/chaos_campaign.py` runs chaos over a list of seeds and prints each result
 into the offload log.
+
+**Ticks, elections and a starved runner (found 2026-12-12).** On a 4-vCPU runner
+with three replicas and a client, every 25,000/s run lost its leader mid-run
+(diagnostic run 49035962738). Late Raft loop passes climbed before each election,
+and runs on a 10-core Mac kept their leader. The default tick (5 ms; elections
+after 10 to 17 ticks without a heartbeat) is shorter than the scheduling delay
+there. Three things follow:
+- **The tick drives heartbeats and election timers only.** `Node::propose` sends
+  AppendEntries at once, an AppendEntriesResp advances commit and sends the next
+  window, and the host's loop wakes on proposals and inbound messages.
+  `Raft.CommitNeedsNoTickAfterTheLeaderIsElected` commits 50 proposals with no tick
+  between. So `--raft-tick-ms 50` (elections after 500 to 850 ms) changes failure
+  detection, not commit latency. For scale, etcd defaults to a 100 ms heartbeat and
+  a 1,000 ms election timeout.
+- **Diagnostics.** Info reports leader changes, AppendEntries received, the longest
+  gap between two AppendEntries of one term, and the longest delay from the leader's
+  loop producing one to the follower receiving it. That delay is taken from a
+  steady-clock stamp in each RaftMessage (`sent_steady_ns`) and is meaningful only
+  when sender and receiver share a host. `e2e_profile --replicas` records these per
+  replica before and after each run, and a term change marks the run
+  (`elections_during_run`).
+- **loadgen counting.** `errors` is every request sent and never answered with
+  events, `status_frames` (binary NotLeader or Timeout) are counted apart, and
+  `streams_failed` counts gRPC streams ended with a non-OK status. Before this, a
+  stream the server ended (its redirect when leadership moves: UNAVAILABLE plus the
+  leader's address) counted as one error however many orders it left unanswered.
+  No committed result was affected: none had a stream-mode error.
