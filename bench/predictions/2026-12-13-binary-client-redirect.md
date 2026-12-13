@@ -72,3 +72,35 @@ runners. A miss on R2 or R6 means the 2 ms sleep was not the whole mechanism.
   10-failure `chaos --client binary --faults mixed` with seed 3 and the fix (0 lost, 0
   duplicate accepts, logs identical and replayed, failovers 52.9 to 89.0 ms). Not a
   measurement and not part of the outcome.
+
+## Outcome (2026-12-13, written after the run)
+
+Held 6 of 6. The campaign ran at d9b895e on offload 49082075045 and 49082085710 (EPYC
+7763), 49082099537 (Xeon 6975P-C) and 49082113612 (EPYC 9V45):
+`bench/results/redirect-campaign-gha-49082075045-20261213.json`, scored by
+`scripts/failover_tail_score.py` (`binrepl_score.py check` matches).
+
+| | Claim | Result | Baseline | Held |
+|---|---|---|---|---|
+| R1 | campaign safety 7 of 7 | 7 of 7: 5,157,090 acknowledged, 0 lost, 0 duplicate accepts | 7 of 7 | yes |
+| R2 | at most 10 of 1,000 over 300 ms | 0 | 300 | yes |
+| R3 | p90 at most 200 ms, p99 at most 350 ms | 92.6 / 115.7 ms | 553.8 / 610.7 ms | yes |
+| R4 | max at most 450 ms | 165.2 ms | 657.7 ms | yes |
+| R5 | median at most 85 ms | 72.5 ms | 90.1 ms | yes |
+| R6 | timelines for all, no stall after NotLeader(-1) | 1,000 timelines, 0 stalls | none | yes |
+
+- **Failover is now the election plus a few ms:** failover minus election had a
+  median of 5.8 ms, p99 15.6 ms and max 51.2 ms. The election alone had a median of
+  66.3 ms and p99 106.0 ms. 36 of 1,000 failovers were over 100 ms, and 1 was over 150 ms.
+- **By fault:**
+  - kill: 492 failovers, median 71.5 ms, p90 87.2 ms, max 123.4 ms;
+  - isolate-kill: 508 failovers, median 73.85 ms, p90 96.9 ms, max 165.2 ms.
+- **By runner:** medians 67.85 to 74.6 ms, p99 95.0 to 119.7 ms.
+- **The fast mode's own tail is gone too:** before the fix, the failovers that recovered
+  within 200 ms of the election still reached a p99 of 254.9 ms. That fits the same
+  per-answer sleep over smaller batches of answers, but no run showed it separately.
+- **Runners:** the baseline's CPUs differ from this run's (GitHub assigns them). Every
+  runner here was under the claims on its own.
+- **Scope:** this is binary failover as the harness's binary client (`chaos_binary`)
+  sees it. The SDK ships no binary client that follows a leader: loadgen's binary
+  client targets one replica, and `ExchangeClient` is gRPC.
