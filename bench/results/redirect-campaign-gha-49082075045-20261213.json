@@ -244766,5 +244766,35 @@
    "C7_no_new_answered_otherwise": true
   },
   "held_count": 7
+ },
+ "tail": {
+  "got": {
+   "n": 1000,
+   "over_300": 0,
+   "median": 72.5,
+   "p90": 92.6,
+   "p99": 115.7,
+   "max": 165.2,
+   "stalls_after_leader_unknown": 0,
+   "failovers_with_timeline": 1000,
+   "campaign_held_count": 7
+  },
+  "baseline": {
+   "n": 1000,
+   "over_300": 300,
+   "median": 90.1,
+   "p90": 553.8,
+   "p99": 610.7,
+   "max": 657.7
+  },
+  "held": {
+   "R1_campaign_safety_7_of_7": true,
+   "R2_at_most_10_of_1000_over_300ms": true,
+   "R3_p90_at_most_200ms_and_p99_at_most_350ms": true,
+   "R4_max_at_most_450ms": true,
+   "R5_median_at_most_85ms": true,
+   "R6_no_stall_after_a_leader_unknown_answer": true
+  },
+  "held_count": 6
  }
 }

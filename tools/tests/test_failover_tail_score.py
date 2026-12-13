@@ -34,3 +34,18 @@ def test_the_baseline_campaign_misses_the_tail_claims():
     assert s["got"]["over_300"] == 300 and s["got"]["p90"] == 553.8
     assert s["held"]["R1_campaign_safety_7_of_7"]
     assert not s["held"]["R2_at_most_10_of_1000_over_300ms"]
+
+
+def test_check_catches_an_edited_tail_block(tmp_path):
+    fo = {"failover_ms": 70.0, "election_ms": 65.0, "client_timeline": [[1.0, "connect", "r0"]]}
+    run = {"failovers": [fo] * 4}
+    d = {"runners": [{"runs": [run]}]}
+    ft.br.score_campaign = lambda runners: {"held_count": 7}
+    p = tmp_path / "c.json"
+    p.write_text(json.dumps(d))
+    assert ft.main(["write", str(p)]) == 0
+    assert ft.main(["check", str(p)]) == 0
+    e = json.loads(p.read_text())
+    e["tail"]["got"]["median"] = 1.0
+    p.write_text(json.dumps(e))
+    assert ft.main(["check", str(p)]) == 1

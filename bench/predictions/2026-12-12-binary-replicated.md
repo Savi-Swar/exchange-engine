@@ -297,3 +297,108 @@ busy cores at or above 3.6 of 4 is called CPU-starved there.
   - It also gives the fault mix, the counts of Timeout and dropped requests that
     were not acknowledgements, and the mutant evidence for why the mix is needed.
   - Any lost ack is a correctness bug: it blocks merging and is reported as such.
+
+## Outcome (2026-12-13, written after the runs)
+
+**Runs:** Part A on offload 49056379841 (EPYC 7763) and 49056391330 (EPYC 9V45),
+`bench/results/binrepl-ab-gha-49056379841-20261213.json`. The third Part A runner,
+49056402322, hit the 3 h job limit inside its eighth row and left no result. It was
+not replaced, because the replacement rule covers only failures before the first run.
+Unbounded waits in e2e_profile and loadgen are now bounded (a66429f), so a hang names
+its phase. Part B on 49056414081, 49056424002, 49056435668 and 49056446408,
+`bench/results/binrepl-campaign-gha-49056414081-20261213.json`. Scores are the frozen
+scorer's (`binrepl_score.py check` matches both files).
+
+### Part A, `tick50`: 3 of 8 (EPYC 7763), 4 of 8 (EPYC 9V45)
+
+| | Claim | EPYC 7763 | EPYC 9V45 |
+|---|---|---|---|
+| 1 | replicas' CPU per order at 25k at most 0.8x | held: 0.16 to 0.17x | held: 0.35 to 0.39x |
+| 2 | leader's CPU per order at 25k at most 0.6x | held: 0.16 to 0.17x | held: 0.34 to 0.37x |
+| 3 | binary at least 99% of offered, every run | missed: one 50k run at 95.1% | held |
+| 4 | RTT p99 at 25k at most 0.5x | held | held |
+| 5 | binary RTT p99 at 25k under 1 ms, every run | missed: 71 to 419 ms | missed: 92 to 336 ms |
+| 6 | under 500 µs, every run | missed | missed |
+| 7 | every run sound | missed: 0 of 24 | missed: 3 of 24 |
+| 8 | binary RTT p99 at 50k under 1 ms, every run | missed: 2.1 to 5.4 s | missed: 252 to 436 ms |
+
+- **gRPC fell behind, so ratios 1, 2 and 4 compare against a saturated arm.**
+  Replicated SubmitStream carried 2,145 to 3,015 orders/s on the EPYC 7763 and 6,738
+  to 8,353 on the EPYC 9V45 against 25,000 offered. Its RTT then measures queueing
+  (p50 26 to 133 s). Binary carried 24,803 to 24,808/s in every 25k run. The
+  ratios hold, but they say "binary keeps up and gRPC does not", not a like-for-like
+  cost.
+- **Binary's median was low and its tail was snapshots.** RTT p50 at 25k was 1.31 to
+  1.38 ms (EPYC 7763; CPU-starved by this file's rule, median busy cores 3.62) and
+  0.56 to 0.66 ms (EPYC 9V45, 3.35). The p99 came from the snapshot every 100,000
+  entries, which the leader serializes on its loop. A diagnostic at 48fb66e (offload
+  49073531203, EPYC 7763, `tick50`, 25k) recorded:
+  - the default `--snapshot-every`: binary p99 109 to 151 ms, image pauses of 37 to
+    65 ms (12.6 MB), 1 or 2 images installed per run, append delays of 55 to 132 ms;
+  - `--snapshot-every 0`: p99 3.4 to 4.2 ms, no images, append delays of 16 to 18 ms.
+
+  At 50k on the EPYC 7763 each binary run also lost its leader (append gaps up to
+  2.4 s, past the 500 to 850 ms timeout).
+- **Why claim 7 missed: the log check, not the logs.** The rule required
+  `log_reproduced`, which replayed each replica's log from zero. A follower that
+  installs a snapshot image keeps only the suffix after it, so the check failed
+  whenever an image was installed. The diagnostic at 1116d75 (offload 49072419053)
+  recorded per replica:
+  - every replica that failed had a log base;
+  - its events were an exact suffix of a full replica's;
+  - all replicas applied the same count.
+
+  That is the evidence of no divergence: suffix-equal events and equal applied
+  counts. The measured rows predate the per-replica record, so the run cannot show
+  this row by row. e2e now uses the campaign's stitched check (`chaos.verify`, since
+  f251333) and keeps the old result as `log_reproduced_from_zero`. On offload
+  49079140224 a row with an installed image has `log_reproduced` True and
+  `log_reproduced_from_zero` False.
+- **Audit:** no published result on main has replicated e2e rows. The 42 replicated
+  results use `chaos.verify`'s stitched check, so nothing published needs a
+  correction.
+
+### Part A, `tick5`: 2 of 3 on both runners
+
+- **E1 held:** every run in both arms at both rates saw an election.
+- **E2 held:** every run with an election had an append gap of at least 50 ms
+  (53.6 to 177.7 ms at 25k).
+- **E3 missed,** for the same reason as claim 7: `log_reproduced` from zero was False
+  in 14 of 24 rows (EPYC 7763) and 19 of 24 (EPYC 9V45).
+
+As the prediction said: on a 4-vCPU runner, a 3-replica group at the default 50 to
+85 ms election timeout loses its leader under this load, after heartbeats delayed
+past 50 ms.
+
+### Part B: 7 of 7
+
+- **1,000 failures** (492 kills, 508 isolate-kills) over 20 runs.
+- **Acknowledged orders:** 0 lost and 0 accepted twice. Every run's logs were
+  identical across replicas, gap-free, and replayed.
+- **Resend paths ran:**
+  - Timeout answers in the 100 ms commit-timeout runs;
+  - resent ids answered DuplicateOrder.
+- **Nothing abandoned,** and no New answered otherwise.
+- **Failover was bimodal:** median 90.1 ms, p90 553.8 ms, max 657.7 ms, 300 of
+  1,000 over 300 ms.
+  - The slow mode recovered 232 to 536 ms after the election, in the harness's
+    binary client. It handled each NotLeader(-1) answer separately, with a 2 ms
+    sleep, across a window of 256.
+  - Snapshot pauses in these runs were at most 4.3 ms, so they were not the cause.
+  - Fixed and measured in `bench/predictions/2026-12-13-binary-client-redirect.md`:
+    0 of 1,000 over 300 ms, median 72.5 ms, p99 115.7 ms, max 165.2 ms.
+
+### The replicated binary test's flake
+
+The flake disclosed above (1 failure in 84 runs) did not recur. 510 more runs of the
+5 tests (170 each on offload 49057919456, EPYC 9V74; 49057930337, EPYC 7763; and
+49057940767, Xeon Platinum 8573C) passed: 1 failure in 594. The cause is unknown, and
+CI keeps the tests as the net.
+
+### What follows
+
+- **Latency (claims 5, 6, 8):** no replicated binary latency claim goes to the
+  README beyond the medians above, labelled with the snapshot tail. The next change is
+  taking the image off the leader's loop, then peer log retention, then pipelined
+  appends, each with its own prediction.
+- **Part B:** the README states the campaign with its conditions.

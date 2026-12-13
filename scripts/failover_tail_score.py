@@ -10,6 +10,7 @@ failover tail after the one-redirect-per-batch fix.
 from __future__ import annotations
 
 import importlib.util
+import itertools
 import json
 import statistics
 import sys
@@ -23,7 +24,14 @@ spec.loader.exec_module(br)
 
 # The 2026-12-13 campaign before the fix (offload 49056414081, 49056424002,
 # 49056435668, 49056446408; bench/results/binrepl-campaign-gha-49056414081-20261213.json).
-BASELINE = {"n": 1000, "over_300": 300, "median": 90.1, "p90": 553.8, "p99": 610.7, "max": 657.7}
+BASELINE = {
+    "n": 1000,
+    "over_300": 300,
+    "median": 90.1,
+    "p90": 553.8,
+    "p99": 610.7,
+    "max": 657.7,
+}
 GAP_MS = 100.0  # a stall after a leader-unknown answer
 
 
@@ -35,7 +43,7 @@ def pct(v: list[float], p: float) -> float:
 def stalls_after_leader_unknown(timeline: list) -> int:
     """Gaps over GAP_MS from a NotLeader(-1) answer to the client's next event."""
     n = 0
-    for a, b in zip(timeline, timeline[1:], strict=False):
+    for a, b in itertools.pairwise(timeline):
         if a[0] == "..." or b[0] == "...":
             continue
         if a[1] == "not_leader" and a[2].endswith("-> -1") and b[0] - a[0] > GAP_MS:
@@ -63,20 +71,39 @@ def score(d: dict) -> dict:
     held = {
         "R1_campaign_safety_7_of_7": camp["held_count"] == 7,
         "R2_at_most_10_of_1000_over_300ms": got["n"] == 1000 and got["over_300"] <= 10,
-        "R3_p90_at_most_200ms_and_p99_at_most_350ms": got["p90"] <= 200 and got["p99"] <= 350,
+        "R3_p90_at_most_200ms_and_p99_at_most_350ms": got["p90"] <= 200
+        and got["p99"] <= 350,
         "R4_max_at_most_450ms": got["max"] <= 450,
         "R5_median_at_most_85ms": got["median"] <= 85,
-        "R6_no_stall_after_a_leader_unknown_answer": with_timeline == got["n"] and stalls == 0,
+        "R6_no_stall_after_a_leader_unknown_answer": with_timeline == got["n"]
+        and stalls == 0,
     }
-    return {"got": got, "baseline": BASELINE, "held": held, "held_count": sum(held.values())}
+    return {
+        "got": got,
+        "baseline": BASELINE,
+        "held": held,
+        "held_count": sum(held.values()),
+    }
 
 
 def main(argv: list[str]) -> int:
+    """<file>: print the score. write <file>: store it in the file as "tail" (the README
+    cites it there). check <file>: the stored "tail" matches a fresh score."""
+    if len(argv) == 2 and argv[0] in ("write", "check"):
+        p = Path(argv[1])
+        d = json.loads(p.read_text())
+        s = score(d)
+        if argv[0] == "check":
+            ok = d.get("tail") == s
+            print("tail block matches" if ok else "tail block MISMATCH")
+            return 0 if ok else 1
+        d["tail"] = s
+        p.write_text(json.dumps(d, indent=1) + "\n")
+        return 0
     if len(argv) != 1:
         print(__doc__)
         return 2
-    s = score(json.loads(Path(argv[0]).read_text()))
-    print(json.dumps(s, indent=1))
+    print(json.dumps(score(json.loads(Path(argv[0]).read_text())), indent=1))
     return 0
 
 
