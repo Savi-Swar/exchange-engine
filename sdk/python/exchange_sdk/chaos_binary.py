@@ -95,6 +95,10 @@ class BinarySubmitter(threading.Thread):
         self._sock: socket.socket | None = None
         self._buf = bytearray()
         self.target = 0
+        # (monotonic time, what, detail): connects, failed connects, NotLeader
+        # answers and dropped connections, newest kept. chaos slices each failure's
+        # stretch out of it (client_timeline) to show where recovery time went.
+        self.events: deque[tuple[float, str, str]] = deque(maxlen=20_000)
 
     # -- bookkeeping --------------------------------------------------------
     def _record(self, op: _Op, ok: bool, outcome: str | None) -> None:
@@ -122,6 +126,7 @@ class BinarySubmitter(threading.Thread):
         self._retry.append(op)
 
     def _drop_connection(self, why: str) -> None:
+        self.events.append((time.monotonic(), "drop", f"{why} r{self.target}"))
         if self._sock is not None:
             self._sock.close()
             self._sock = None
@@ -136,8 +141,9 @@ class BinarySubmitter(threading.Thread):
     def _connect(self) -> bool:
         try:
             s = socket.create_connection(("127.0.0.1", self.bports[self.target]), timeout=0.2)
-        except OSError:
+        except OSError as e:
             self.counts["connect_failures"] += 1
+            self.events.append((time.monotonic(), "connect_failed", f"r{self.target} {e}"))
             self.target = (self.target + 1) % len(self.bports)
             time.sleep(0.005)
             return False
@@ -145,6 +151,7 @@ class BinarySubmitter(threading.Thread):
         s.setblocking(False)
         self._sock = s
         self.counts["connects"] += 1
+        self.events.append((time.monotonic(), "connect", f"r{self.target}"))
         return True
 
     def _next_op(self, now: float) -> _Op | None:
@@ -195,10 +202,14 @@ class BinarySubmitter(threading.Thread):
         if isinstance(ans, be.Status):
             if ans.code == be.TIMEOUT:
                 self.counts["timeout"] += 1
+                self.events.append((time.monotonic(), "timeout", f"r{self.target}"))
                 self._record(op, False, "Timeout")
             else:
                 self.counts["not_leader"] += 1
                 self._record(op, False, f"NotLeader/{ans.leader}")
+                ev = f"from r{self.target} -> {ans.leader}"
+                if not self.events or self.events[-1][1:] != ("not_leader", ev):
+                    self.events.append((time.monotonic(), "not_leader", ev))
                 if ans.leader >= 0 and ans.leader != self.target:
                     self.target = ans.leader
                 elif ans.leader < 0:

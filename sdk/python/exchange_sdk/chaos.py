@@ -193,6 +193,24 @@ def failover_ms(
     return round((min(done) - t_kill) * 1000, 1) if done else None
 
 
+def client_timeline(sub, t_kill: float, fo_ms: float | None, cap: int = 40) -> list:
+    """The binary client's events (connects, failed connects, NotLeader targets,
+    drops) from the kill to its first success after it, in ms since the kill."""
+    events = getattr(sub, "events", None)
+    if events is None:
+        return []
+    end = t_kill + ((fo_ms or 10_000) + 50) / 1000
+    snap: list = []
+    for _ in range(10):  # the client thread appends while this copies
+        try:
+            snap = list(events)
+            break
+        except RuntimeError:
+            continue
+    out = [[round((t - t_kill) * 1000, 1), w, d] for t, w, d in snap if t_kill <= t <= end]
+    return out[:cap]
+
+
 def summary(xs: list[float | None]) -> dict:
     v = sorted(x for x in xs if x is not None)
     if not v:
@@ -763,6 +781,13 @@ def run(
         n_before = len(sub.ends)
         live = [i for i in range(replicas) if i != leader]
         counters_before = {i: election_counters(g.info(i, timeout=0.2)) for i in live}
+        # Where each replica's log stood just before the fault (commit index, applied
+        # messages): a survivor far behind must catch up before the new leader commits.
+        pos_before = {}
+        for i in range(replicas):
+            x = g.info(i, timeout=0.2)
+            pos_before[str(i)] = None if x is None else [x.commit_index, x.messages]
+        commit_before = max((p[0] for p in pos_before.values() if p), default=0)
         isolate_ms = None
         if faults == "mixed" and rng.random() < 0.5:
             isolate_ms = round(rng.uniform(*ISOLATE_MS), 1)
@@ -778,6 +803,8 @@ def run(
         # has recovered), and for a live replica to report itself leader of a newer
         # term (the election, as Info shows it: an upper bound by one Info round trip).
         fo_ms = election_ms = None
+        elected = None  # the new leader, once Info shows it
+        commit_ms = None  # its commit index first past every replica's before the kill
         while (fo_ms is None or election_ms is None) and time.monotonic() - t_kill <= 10:
             n = len(sub.ends)
             if fo_ms is None:
@@ -789,7 +816,12 @@ def run(
                     x = g.info(i, timeout=0.2)
                     if x is not None and x.role == "leader" and x.term > term_before:
                         election_ms = round(1000 * (time.monotonic() - t_kill), 1)
+                        elected = i
                         break
+            if elected is not None and commit_ms is None:
+                x = g.info(elected, timeout=0.2)
+                if x is not None and x.commit_index > commit_before:
+                    commit_ms = round(1000 * (time.monotonic() - t_kill), 1)
             if fo_ms is None or election_ms is None:
                 time.sleep(0.001)
         traces = {
@@ -809,6 +841,9 @@ def run(
                 "term_after": g.info(new_leader).term if new_leader is not None else None,
                 "failover_ms": fo_ms,
                 "election_ms": election_ms,
+                "new_leader_commit_ms": commit_ms,
+                "positions_before": pos_before,
+                "client_timeline": client_timeline(sub, t_kill, fo_ms),
                 "survivors": traces,
                 "rss_mb": g.rss_mb(),
             }
