@@ -180,3 +180,11 @@ run.
   all connections) would show whether the 7763's last run is the client's.
   It gets its own prediction.
 - **Then:** the replicated binary path, as planned.
+
+## Note (2026-12-12, after the binary client A/B)
+
+The binary arm here ran `loadgen --mode binary` with the per-symbol client, a
+sender and a reader thread per symbol, which was then the only binary client.
+From 2026-12-12 loadgen's default binary client is `shared`
+(`bench/predictions/2026-12-12-binary-client.md`). To reproduce these runs, add
+`--binary-client per-symbol` to the change arm's loadgen args.

@@ -339,7 +339,8 @@ on three runners of two CPU models.**
 `exchange_server --binary-port` (DESIGN.md section 17) takes 64-byte requests
 over plain TCP and answers each with the event log's own 48-byte events. The A/B
 ran one server with both listeners open, gRPC SubmitStream against
-`loadgen --mode binary`, 6 pairs per rate, half base first, pinned as above, and
+`loadgen --mode binary --binary-client per-symbol` (a sender and a reader thread per
+symbol, the only binary client then), 6 pairs per rate, half base first, pinned as above, and
 a ratio counts only if it holds in both first-arm groups:
 - **Server CPU per order fell on three runners of two CPU models:** to 0.27 to
   0.28× gRPC's on both Intel Xeon 6975P-C runners (25.1 to 25.7 µs against 6.6 to 7.2 µs
@@ -361,6 +362,26 @@ a ratio counts only if it holds in both first-arm groups:
   5 of 6 on each Xeon) and outcome:
   `bench/predictions/2026-12-12-binary-entry.md`. Result:
   `bench/results/binentry-gha-49010323364-20261212.json`.
+
+**A cheaper binary client, on one runner each of three CPU models.** In the
+binary runs the client's 16 threads (a sender and a reader per symbol) queued
+for the two vCPUs left to them. `loadgen --binary-client shared` drives the same
+connections on the same schedule, with the same timestamps, from one sender and
+one poll() reader; DESIGN.md section 17.1 has the method and the pinning facts.
+Both arms kept the offered rate, and the shared client's response-time p99
+never rose:
+- **The client's run-queue wait fell from 1.1 to 2.1 cores to at most 0.01**
+  on one runner each of three CPU models, and the pinned RTT p99 at 50,000/s
+  fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs),
+  0.85× on the Intel Xeon 6973P-C and 0.21 to 0.78× on the AMD EPYC 9V45.
+- **On this EPYC 7763 runner both clients met p99 under 1 ms in every
+  50,000/s run.** The per-symbol client did so with 2.0 to 2.1 cores of
+  run-queue wait, against 2.0 to 2.3 on the runner where one run in six missed. The client's
+  queueing roughly doubles the tail there, but it does not explain that miss,
+  which stays a difference between runners.
+- Prediction (7 of 7 held on each runner) and outcome:
+  `bench/predictions/2026-12-12-binary-client.md`. Result:
+  `bench/results/binclient-gha-49017094821-20261212.json`.
 
 ### Handoff: ring vs mutex (in process, no gRPC)
 

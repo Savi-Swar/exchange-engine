@@ -44,6 +44,7 @@ CELLS = [
     ("spin", "engine", 50000, True),
     ("sleep", "engine", 50000, True),
     ("sleep", "engine", 25000, True),
+    ("sleep", "echo", 50000, True),  # client-alone baseline, pinned like the engine cells
 ]
 
 

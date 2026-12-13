@@ -8304,7 +8304,24 @@
   {"context": "4 of 6 held on the EPYC 7763, 5 of 6 on each Xeon)", "number": "4", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.2.scored.held_count"},
   {"context": "4 of 6 held on the EPYC 7763, 5 of 6 on each Xeon)", "number": "5", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.0.scored.held_count"},
   {"context": "cut server CPU per order to 0.27 to 0.37× gRPC's", "number": "0.27", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.0.scored.ratios_by_first_arm.base.server_cpu_50k"},
-  {"context": "cut server CPU per order to 0.27 to 0.37× gRPC's", "number": "0.37", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.2.scored.ratios_by_first_arm.base.server_cpu_50k"}
+  {"context": "cut server CPU per order to 0.27 to 0.37× gRPC's", "number": "0.37", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.2.scored.ratios_by_first_arm.base.server_cpu_50k"},
+  {"context": "wait fell from 1.1 to 2.1 cores to at most 0.01", "number": "1.1", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.0.scored.cells.sleep-engine-50000-pinned.base.client_runq_cores.0"},
+  {"context": "wait fell from 1.1 to 2.1 cores to at most 0.01", "number": "2.1", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.scored.cells.sleep-engine-50000-pinned.base.client_runq_cores.5"},
+  {"context": "wait fell from 1.1 to 2.1 cores to at most 0.01", "number": "0.01", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.scored.cells.sleep-engine-50000-pinned.change.client_runq_cores.5"},
+  {"context": "fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs), 0.85× on the Intel Xeon", "number": "0.53", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.scored.ratios_by_first_arm.base.rtt_p99_P"},
+  {"context": "fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs), 0.85× on the Intel Xeon", "number": "0.56", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.scored.ratios_by_first_arm.change.rtt_p99_P"},
+  {"context": "fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs), 0.85× on the Intel Xeon", "number": "131", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.scored.cells.sleep-engine-50000-pinned.base.rtt_p99_us.0"},
+  {"context": "fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs), 0.85× on the Intel Xeon", "number": "147", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.result.rows.9.loadgen.rtt.p99_ns", "scale": 0.001},
+  {"context": "fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs), 0.85× on the Intel Xeon", "number": "70", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.scored.cells.sleep-engine-50000-pinned.change.rtt_p99_us.0"},
+  {"context": "fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs), 0.85× on the Intel Xeon", "number": "82", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.scored.cells.sleep-engine-50000-pinned.change.rtt_p99_us.5"},
+  {"context": "fell to 0.53 to 0.56× on the AMD EPYC 7763 (131 to 147 µs against 70 to 82 µs), 0.85× on the Intel Xeon", "number": "0.85", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.0.scored.ratios_by_first_arm.base.rtt_p99_P"},
+  {"context": "6973P-C and 0.21 to 0.78× on the AMD EPYC 9V45", "number": "0.21", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.2.scored.ratios_by_first_arm.base.rtt_p99_P"},
+  {"context": "6973P-C and 0.21 to 0.78× on the AMD EPYC 9V45", "number": "0.78", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.2.scored.ratios_by_first_arm.change.rtt_p99_P"},
+  {"context": "did so with 2.0 to 2.1 cores of run-queue wait, against 2.0 to 2.3", "number": "2.0", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.scored.cells.sleep-engine-50000-pinned.base.client_runq_cores.0"},
+  {"context": "did so with 2.0 to 2.1 cores of run-queue wait, against 2.0 to 2.3", "number": "2.1", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.1.scored.cells.sleep-engine-50000-pinned.base.client_runq_cores.5"},
+  {"context": "did so with 2.0 to 2.1 cores of run-queue wait, against 2.0 to 2.3", "number": "2.0", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.2.result.rows.0.loadgen_threads.total.runq_wait"},
+  {"context": "did so with 2.0 to 2.1 cores of run-queue wait, against 2.0 to 2.3", "number": "2.3", "file": "bench/results/binentry-gha-49010323364-20261212.json", "path": "runners.2.result.rows.7.loadgen_threads.total.runq_wait"},
+  {"context": "Prediction (7 of 7 held on each runner)", "number": "7", "file": "bench/results/binclient-gha-49017094821-20261212.json", "path": "runners.0.scored.held_count"}
  ],
  "literal": [
   {
@@ -10007,7 +10024,16 @@
   {"context": "next suspect on the EPYC 7763:**", "number": "7763", "reason": "part of the CPU model name"},
   {"context": "4 of 6 held on the EPYC 7763,", "number": "6", "reason": "the prediction file lists 6 predictions"},
   {"context": "4 of 6 held on the EPYC 7763,", "number": "7763,", "reason": "part of the CPU model name"},
-  {"context": "5 of 6 on each Xeon)", "number": "6", "reason": "the prediction file lists 6 predictions"}
+  {"context": "5 of 6 on each Xeon)", "number": "6", "reason": "the prediction file lists 6 predictions"},
+  {"context": "In the binary runs the client's 16 threads", "number": "16", "reason": "loadgen per-symbol: a sender and a reader thread for each of the flow's 8 symbols"},
+  {"context": "DESIGN.md section 17.1 has", "number": "17.1", "reason": "DESIGN.md section number"},
+  {"context": "the pinned RTT p99 at 50,000/s fell", "number": "50,000", "reason": "offered rate of the scored cell (sleep-engine-50000-pinned)"},
+  {"context": "on the AMD EPYC 7763 (131", "number": "7763", "reason": "part of the CPU model name"},
+  {"context": "on the Intel Xeon 6973P-C and", "number": "6973", "reason": "part of the CPU model name"},
+  {"context": "On this EPYC 7763 runner both", "number": "7763", "reason": "part of the CPU model name"},
+  {"context": "both clients met p99 under 1 ms in every", "number": "1", "reason": "the quarter-1 target, p99 under 1 ms"},
+  {"context": "under 1 ms in every 50,000/s run.", "number": "50,000", "reason": "offered rate of the scored cell (sleep-engine-50000-pinned)"},
+  {"context": "Prediction (7 of 7 held", "number": "7", "reason": "the prediction file lists 7 predictions"}
  ],
  "cross_machine": [
   {
@@ -10077,7 +10103,8 @@
    "reason": "UDP publisher A/B: each ratio is thread over inline on the same runner; figures are ranges over all runners of a round; no comparison between models is made"
   },
   {"label": "on three runners of three CPU models", "models": ["Intel(R) Xeon(R) 6975P-C", "AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V74 80-Core Processor"], "reason": "websocket fan-out: one full run per runner; the paragraph names each CPU beside its own websocket p99; the gRPC, UDP, gateway CPU and RTT figures are ranges over the three runners, not comparisons between models"},
-  {"label": "on three runners of two CPU models", "models": ["Intel(R) Xeon(R) 6975P-C", "AMD EPYC 7763 64-Core Processor"], "reason": "two paragraphs, each one full run per runner (two Xeon 6975P-C, one EPYC 7763): the websocket writer sweep, which names the CPU beside each p99, and the binary order entry A/B, which names the CPU beside each range; ratios are within one runner, and ranges over runners are labelled by model"}
+  {"label": "on three runners of two CPU models", "models": ["Intel(R) Xeon(R) 6975P-C", "AMD EPYC 7763 64-Core Processor"], "reason": "two paragraphs, each one full run per runner (two Xeon 6975P-C, one EPYC 7763): the websocket writer sweep, which names the CPU beside each p99, and the binary order entry A/B, which names the CPU beside each range; ratios are within one runner, and ranges over runners are labelled by model"},
+  {"label": "on one runner each of three CPU models", "models": ["Intel(R) Xeon(R) 6973P-C", "AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor"], "reason": "binary client A/B: one full run per runner; every ratio is within one runner, and the bullet names the CPU beside each figure; the run-queue range spans the three runners"}
  ],
  "site_literal": [
   {

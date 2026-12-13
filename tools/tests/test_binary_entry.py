@@ -8,6 +8,7 @@ loadgen --mode binary. Skipped unless the gRPC build exists.
 
 from __future__ import annotations
 
+import json
 import os
 import socket
 import subprocess
@@ -267,8 +268,9 @@ def test_refused_flags(tmp_path, extra):
     assert r.returncode == 2, r.stderr.decode()[-1000:]
 
 
+@pytest.mark.parametrize("client", ["per-symbol", "shared"])
 @pytest.mark.parametrize("threads", [1, 3])
-def test_loadgen_binary_mode(tmp_path, threads):
+def test_loadgen_binary_mode(tmp_path, threads, client):
     """loadgen --mode binary over the fixture flow: every message answered, in order,
     and the shard's log replays (the e2e check) with the same accepted count."""
     flow = REPO / "fixtures" / "flow_20k.bin"
@@ -285,6 +287,8 @@ def test_loadgen_binary_mode(tmp_path, threads):
             "4000",
             "--mode",
             "binary",
+            "--binary-client",
+            client,
             "--rate",
             "20000",
             "--json",
@@ -298,6 +302,109 @@ def test_loadgen_binary_mode(tmp_path, threads):
     import json
 
     lg = json.loads(out.read_text())
-    assert lg["mode"] == "binary" and lg["errors"] == 0 and lg["messages"] == 4000
+    assert lg["mode"] == "binary" and lg["binary_client"] == client
+    assert lg["errors"] == 0 and lg["messages"] == 4000
     assert lg["rtt"]["count"] == 4000
     assert "4000 requests" in log
+
+
+def test_loadgen_shared_client_needs_binary_mode(tmp_path):
+    r = subprocess.run(
+        [
+            str(LOADGEN),
+            "--targets",
+            "127.0.0.1:1",
+            "--input",
+            str(REPO / "fixtures" / "flow_20k.bin"),
+            "--mode",
+            "stream",
+            "--binary-client",
+            "shared",
+        ],
+        capture_output=True,
+        timeout=10,
+    )
+    assert r.returncode != 0 and b"usage" in r.stderr.lower()
+
+
+def test_both_binary_clients_give_the_same_shard_log(tmp_path):
+    """Both clients keep each symbol's messages in file order, so each symbol's
+    events are the same; only the interleaving of symbols (and so the global seq)
+    may differ."""
+    flow = REPO / "fixtures" / "flow_20k.bin"
+    logs = {}
+    for client in ("per-symbol", "shared"):
+        v = Venue(tmp_path / client)
+        r = subprocess.run(
+            [
+                str(LOADGEN),
+                "--targets",
+                f"127.0.0.1:{v.bport}",
+                "--input",
+                str(flow),
+                "--count",
+                "4000",
+                "--mode",
+                "binary",
+                "--binary-client",
+                client,
+                "--rate",
+                "0",
+            ],
+            capture_output=True,
+            timeout=60,
+        )
+        v.close()
+        assert r.returncode == 0, r.stderr.decode()[-2000:]
+        logs[client] = (v.logs / "events.bin").read_bytes()
+
+    def by_symbol(raw: bytes) -> dict[int, list[bytes]]:
+        out: dict[int, list[bytes]] = {}
+        for k in range(0, len(raw), 48):
+            e = raw[k : k + 48]
+            out.setdefault(int.from_bytes(e[4:8], "little"), []).append(e[:8] + e[16:])
+        return out
+
+    assert len(logs["shared"]) > 48 * 4000
+    assert by_symbol(logs["shared"]) == by_symbol(logs["per-symbol"])
+
+
+@pytest.mark.parametrize(
+    ("mode", "flags", "expected"),
+    [
+        ("binary", [], "shared"),
+        ("binary", ["--binary-client", "per-symbol"], "per-symbol"),
+        ("stream", [], "none"),
+    ],
+    ids=["binary-default", "binary-per-symbol", "stream"],
+)
+def test_loadgen_records_its_binary_client(tmp_path, mode, flags, expected):
+    """shared is the default binary client since 2026-12-12; every run records which
+    client it used, and modes other than binary record none."""
+    v = Venue(tmp_path)
+    out = tmp_path / "lg.json"
+    port = v.bport if mode == "binary" else v.port
+    r = subprocess.run(
+        [
+            str(LOADGEN),
+            "--targets",
+            f"127.0.0.1:{port}",
+            "--input",
+            str(REPO / "fixtures" / "flow_20k.bin"),
+            "--count",
+            "500",
+            "--mode",
+            mode,
+            *flags,
+            "--rate",
+            "5000",
+            "--json",
+            str(out),
+        ],
+        capture_output=True,
+        timeout=60,
+    )
+    v.close()
+    assert r.returncode == 0, r.stderr.decode()[-2000:]
+    lg = json.loads(out.read_text())
+    assert lg["binary_client"] == expected and lg["errors"] == 0
