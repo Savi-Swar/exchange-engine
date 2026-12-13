@@ -244,3 +244,47 @@ def test_build_and_check_round_trip(tmp_path):
     d["scored"]["held_count"] = 99
     out2.write_text(json.dumps(d))
     assert bs.main(["check", str(out2)]) == 1
+
+
+def test_claim_1_bound_is_0_8x():
+    over = {}
+    for cell, rate in ((bs.C25, 25_000),):
+        for p in range(6):
+            r = row(cell, "change", p, "base" if p % 2 == 0 else "change", rate=rate)
+            r["replicas_total"] = dict(r["replicas_total"], cpu=1.275)  # 0.85x of base's 1.5
+            over[(cell, "change", p)] = r
+    h = bs.score_ab(result(over))["held"]
+    assert not h["1_replicas_cpu_per_order_25k_at_most_0.8x"]
+
+
+def test_claim_3_needs_99pct_not_95():
+    r = row(bs.C50, "change", 2, "base", rate=50_000, achieved=48_500)  # 97%
+    h = bs.score_ab(result({(bs.C50, "change", 2): r}))["held"]
+    assert not h["3_binary_achieves_99pct_every_run"]
+
+
+def test_claims_5_and_8_target_is_1ms():
+    r = row(bs.C25, "change", 1, "change", p99=1_500_000)
+    h = bs.score_ab(result({(bs.C25, "change", 1): r}))["held"]
+    assert not h["5_binary_rtt_p99_25k_under_1ms_every_run"]
+    r = row(bs.C50, "change", 1, "change", rate=50_000, p99=1_500_000)
+    h = bs.score_ab(result({(bs.C50, "change", 1): r}))["held"]
+    assert not h["8_binary_rtt_p99_50k_under_1ms_every_run"]
+
+
+def test_c2_needs_every_run_and_no_duplicate_accept():
+    rs = runners()
+    rs[1]["runs"].pop()
+    assert not bs.score_campaign(rs)["held"]["C2_no_duplicate_accept"]
+    rs = runners()
+    rs[3]["runs"][0]["check"]["duplicate_accepts"] = 1
+    assert not bs.score_campaign(rs)["held"]["C2_no_duplicate_accept"]
+
+
+def test_the_committed_result_files_match_their_scores():
+    for name in (
+        "binrepl-ab-gha-49056379841-20261213.json",
+        "binrepl-campaign-gha-49056414081-20261213.json",
+        "redirect-campaign-gha-49082075045-20261213.json",
+    ):
+        assert bs.main(["check", str(REPO / "bench/results" / name)]) == 0, name
