@@ -38,7 +38,8 @@
 // installs. At each index of this replica's schedule (raft/image_schedule.h:
 // every `snapshot_every` entries, at a phase that differs per replica, so that
 // one replica of a group works on an image at a time) the thread serializes the
-// copy at exactly that index, has the store sync and publish the file
+// copy at exactly that index, has the server flush its logs
+// (ImageCopy::before_publish), has the store sync and publish the file
 // (LogStore::publish_snapshot) and posts the image. The loop's next pass
 // compacts the log to that index and hands the erased entries back to the
 // thread to free; persist() then finds the snapshot stored and rewrites the log.
@@ -116,14 +117,15 @@ class RaftHost {
   using TakeSnapshot = std::function<std::string()>;
   using Restore = std::function<bool(const std::string&)>;
   // The image thread's copy of the state machine (see the header comment). All
-  // but before_compact and verify run on the image thread only.
+  // but verify run on the image thread only.
   struct ImageCopy {
     std::function<void(const Message&)> apply;        // one committed message
     std::function<bool(const std::string&)> restore;  // replace the copy's state
     std::function<std::string()> take;                // the copy's image now
-    // Loop thread, before it compacts to a copy's image (the server flushes its
-    // logs, which a restart from the image truncates to the lengths it holds).
-    std::function<void()> before_compact;
+    // Before an image is stored (the server flushes its logs: a restart from the
+    // image keeps exactly the prefix of them it covers, so that prefix has to be
+    // in the files before the image is the snapshot). It locks what it needs.
+    std::function<void()> before_publish;
     // Test only (EXCHANGE_TEST_IMAGE_VERIFY=1), loop thread: true if the image
     // with the committed messages after it applied is the live state's image.
     std::function<bool(const std::string&, const std::vector<Message>&)> verify;
@@ -187,6 +189,10 @@ class RaftHost {
                      cfg_.snapshot_every;
       const char* v = std::getenv("EXCHANGE_TEST_IMAGE_VERIFY");
       verify_images_ = v && *v == '1' && copy_.verify;
+      // Test only: stop without flushing anything right after the first image is
+      // stored, the earliest point at which a restart loads it.
+      const char* x = std::getenv("EXCHANGE_TEST_EXIT_AFTER_PUBLISH");
+      exit_after_publish_ = x && *x == '1';
       image_thread_ = std::thread([this] { image_loop(); });
     }
     running_ = true;
@@ -671,9 +677,6 @@ class RaftHost {
     if (!s || s->index <= node_->snapshot_index() || s->index > node_->last_applied()) return;
     const auto t0 = std::chrono::steady_clock::now();
     if (verify_images_) verify_image(*s);
-    const auto tf = std::chrono::steady_clock::now();
-    if (copy_.before_compact) copy_.before_compact();
-    note_max(image_flush_max_us_, tf);
     const uint64_t lag = node_->last_applied() - s->index;
     snapshot_bytes_ = s->data.size();
     const auto tc = std::chrono::steady_clock::now();
@@ -767,9 +770,15 @@ class RaftHost {
                                                   std::chrono::steady_clock::now() - t0)
                                                   .count());
         if (us > snapshot_max_us_) snapshot_max_us_ = us;  // only this thread writes it here
+        // The server's logs first: every message the copy has applied the loop
+        // applied before it, so after this flush the files hold the image's prefix.
+        const auto tf = std::chrono::steady_clock::now();
+        if (copy_.before_publish) copy_.before_publish();
+        note_max(image_flush_max_us_, tf);
         // Synced and stored before the loop hears of it: the loop's own share is
         // then the compaction and the log rewrite, with the disk done with the image.
         if (store_) store_->publish_snapshot(applied, term, image);
+        if (exit_after_publish_) std::_Exit(5);  // test only: a crash at this point
         {
           std::lock_guard<std::mutex> g(img_mu_);
           img_ready_ = raft::Snapshot{applied, term,
@@ -861,7 +870,7 @@ class RaftHost {
     std::shared_ptr<const std::string> image;  // set: replace the copy's state with it
   };
   ImageCopy copy_;
-  bool use_copy_ = false, verify_images_ = false;
+  bool use_copy_ = false, verify_images_ = false, exit_after_publish_ = false;
   uint64_t image_phase_ = 0;  // set in start(), before the threads
   std::thread image_thread_;
   std::mutex img_mu_;

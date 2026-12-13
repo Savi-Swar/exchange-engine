@@ -1269,6 +1269,57 @@ def test_replicas_take_their_images_at_their_own_phase(tmp_path, phase, want):
     check_image_path(tmp_path, [])
 
 
+@FILE_ONLY
+def test_a_stop_right_after_an_image_is_stored_keeps_the_logs_it_covers(tmp_path):
+    """The image thread stores raft.snap itself, so a replica can stop with the image
+    stored and nothing else done about it. A restart from an image keeps the prefix
+    of input.bin and events.bin the image covers, and starts a new segment
+    (logs.base) if the files are shorter: so that prefix is flushed before the image
+    is stored. EXCHANGE_TEST_EXIT_AFTER_PUBLISH stops replica 1 with _Exit, which
+    flushes nothing, right after its first image (index 13 of every 40) is stored.
+    Restarted, it has its whole history, and it takes no image until its next
+    scheduled index."""
+    stop_at_image = {**VERIFY_IMAGES, "EXCHANGE_TEST_EXIT_AFTER_PUBLISH": "1"}
+    c = Cluster(
+        tmp_path,
+        extra=["--snapshot-every", "40"],
+        env=lambda i: stop_at_image if i == 1 else VERIFY_IMAGES,
+    )
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        assert c.answer(1).image_phase == 13
+        k = 0
+        while c.procs[1].poll() is None:
+            assert k < 20, f"replica 1 stored no image in {k} orders\n{c.diagnose()}"
+            k += 1
+            submit_following_leader(c, k)
+            if k >= 11:  # index 13 is near: the image is stored a little after it
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    c.procs[1].wait(timeout=0.5)
+        assert c.procs[1].returncode == 5, c.diagnose()
+        c.procs[1] = None
+        d = tmp_path / "r1"
+        assert (d / "raft.snap").is_file()
+        assert not list(d.glob("raft.snap.*.staged"))
+
+        c.env = lambda i: VERIFY_IMAGES
+        c.start(1)
+        for j in range(k + 1, k + 5):
+            submit_following_leader(c, j)
+        c.wait_converged()
+        x = c.answer(1)
+        assert x.snapshots_installed == 0, c.diagnose()
+        assert log_base(d) == (0, 0), "replica 1 lost the history before its image"
+        # restored at 13, its next image is due at 53: none yet, and none off phase
+        assert (x.snapshot_index, x.snapshots_taken) == (13, 0), c.diagnose()
+        assert x.messages >= k + 4  # counted from the first record, like the files
+        c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
 @IMAGE_PATHS
 @FSYNC_MODES
 def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fsync, image):

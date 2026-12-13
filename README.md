@@ -1166,9 +1166,11 @@ yet.
 
 Three more runners, run after the outcome and not scored against it, show the limit.
 Two more Xeon 6975P-C runners gave a p99 of 1.25 to 1.44 ms. A Xeon Platinum 8573C
-with a slow disk gave 2.2 to 37.7 ms (old path, its sound runs: 318.8 to 536.9 ms):
-there the loop's own log rewrite still took up to 54.9 ms and its log appends up to
-40.7 ms, waiting on the disk. Moving those writes off the loop is the next change. No
+with a slow disk gave 2.2 to 369.1 ms over its twelve runs of the new path: 2.2 to
+37.7 ms in the main A/B and 3.15 to 369.1 ms in the stagger A/B's staggered arm, which
+is the same configuration run again (old path, its sound runs: 318.8 to 536.9 ms).
+There the loop's own log rewrite still took up to 93.2 ms and its log appends up to
+93.5 ms, waiting on the disk. Moving those writes off the loop is the next change. No
 EPYC runner was assigned in the six dispatches.
 
 It took two predictions. The first change, the image thread alone, missed: the loop
@@ -1176,7 +1178,9 @@ still renamed the image file and rewrote its log, and on one runner its p99 was 
 than the old path's. The second moved the file work off the loop and staggered the
 images. It held 20 of 21 claims; the miss is the p50 bound of 1.10 times, at 1.103 on
 one runner. In a separate A/B of the staggering alone, the staggered p99 was 0.112 to
-0.292 times the unstaggered one (per runner, over the same three).
+0.292 times the unstaggered one (per runner, over the same three). Its staggered arm
+is the new path run again: 1.25 to 1.51 ms on the two Xeon 6975P-C runners and 2.1 to
+6.55 ms on the Xeon Platinum 8370C.
 Predictions and outcomes: `bench/predictions/2026-12-13-image-off-loop.md` and
 `bench/predictions/2026-12-13-image-publish-off-loop.md`. Result:
 `bench/results/snapoff2-ab-gha-49147481590-20261213.json`. Design: DESIGN.md 17.3.

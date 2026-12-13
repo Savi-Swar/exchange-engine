@@ -632,7 +632,7 @@ class Service final : public ExchangeCallbackBase {
       return false;
     };
     c.take = [this] { return image_copy_->image(); };
-    c.before_compact = [this] {
+    c.before_publish = [this] {  // image thread
       std::lock_guard<std::mutex> g(mu_);
       logs_.flush();  // a restart from the image keeps the log prefix it covers
     };

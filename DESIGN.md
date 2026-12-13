@@ -1738,8 +1738,8 @@ images off; `bench/predictions/2026-12-12-binary-replicated.md`).
   leader and the other follower are a quorum, so a commit waits only on the leader's
   own image.
 - **The thread publishes the file.** At a scheduled index it serializes the copy at
-  exactly that index and hands the image to the store
-  (`LogStore::publish_snapshot`). The file store writes `raft.snap.<index>.staged`,
+  exactly that index, has the server flush `input.bin` and `events.bin`, and hands
+  the image to the store (`LogStore::publish_snapshot`). The file store writes `raft.snap.<index>.staged`,
   syncs it whatever `--raft-fsync` says, and renames it over `raft.snap`. Then the
   thread posts the image to the loop.
   - The sync comes before the rename because, on ext4, a rename over an existing
@@ -1750,8 +1750,15 @@ images off; `bench/predictions/2026-12-12-binary-replicated.md`).
   - `raft.snap` is then ahead of the log's base until the loop rewrites the log.
     `FileLogStore::load` accepts that and drops the entries the image covers, so a
     stop in between loses nothing.
-- **The loop's share.** Its next pass flushes the server's logs and compacts the
-  Raft log to that index. The erased entries (about `--snapshot-every` heap blocks)
+  - The flush comes before the publish because a restart from an image keeps the
+    prefix of `input.bin` and `events.bin` the image covers, and starts a new
+    segment if the files are shorter than that. The loop applied every message
+    before the copy did, so one flush puts the image's prefix in the files. The
+    first version flushed on the loop, after the rename: a replica killed in
+    between restarted from the image with its history up to it gone (found in
+    review, reproduced 8 of 8 kills at that point; replicated state was not
+    affected).
+- **The loop's share.** Its next pass compacts the Raft log to that index. The erased entries (about `--snapshot-every` heap blocks)
   go back to the image thread to be freed. On the pass after, `persist()` finds the
   snapshot already stored and rewrites the log. An image whose index the log has
   already passed (an image installed meanwhile) is dropped.
@@ -1793,7 +1800,7 @@ time on one image it took), the loop's longest single steps
 **What is left on the loop.** The log rewrite after each image (3.2 to 7.5 ms in
 those runs) is now the largest step. On a slow disk it is the tail: a fourth runner,
 run after the outcome, had rewrites of up to 118.8 ms and log appends of up to
-93.5 ms, and a p99 of 2.2 to 37.7 ms in the main A/B. The image file's sync is the
+93.5 ms, and a p99 of 2.2 to 369.1 ms over its twelve runs of this path. The image file's sync is the
 likely cause (it commits the filesystem's journal, and the loop's writes wait behind
 it); that is not tested. Moving the rewrite off needs a new log file per image, with
 the old one removed off the loop.

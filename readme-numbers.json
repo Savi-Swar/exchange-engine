@@ -8706,14 +8706,14 @@
    "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_p99_ms.5"
   },
   {
-   "context": "with a slow disk gave 2.2 to 37.7 ms",
+   "context": "new path: 2.2 to",
    "number": "2.2",
    "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
    "path": "runners.0.result.rows.7.loadgen.rtt.p99_ns",
    "scale": 1e-06
   },
   {
-   "context": "with a slow disk gave 2.2 to 37.7 ms",
+   "context": "37.7 ms in the main A/B and 3.15 to 369.1 ms",
    "number": "37.7",
    "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
    "path": "runners.0.result.rows.19.loadgen.rtt.p99_ns",
@@ -8734,16 +8734,65 @@
    "scale": 1e-06
   },
   {
-   "context": "log rewrite still took up to 54.9 ms",
-   "number": "54.9",
+   "context": "with a slow disk gave 2.2 to 369.1 ms over its twelve runs",
+   "number": "2.2",
    "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
-   "path": "runners.0.scored.cells.sleep-engine-25000.change.loop_step_max_ms.log_rewrite_max_us.5"
+   "path": "runners.0.result.rows.7.loadgen.rtt.p99_ns",
+   "scale": 1e-06
   },
   {
-   "context": "40.7 ms, waiting on the disk",
-   "number": "40.7",
+   "context": "with a slow disk gave 2.2 to 369.1 ms over its twelve runs",
+   "number": "369.1",
    "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
-   "path": "runners.0.scored.cells.sleep-engine-25000.change.loop_step_max_ms.log_append_max_us.5"
+   "path": "runners.0.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "37.7 ms in the main A/B and 3.15 to 369.1 ms",
+   "number": "3.15",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "37.7 ms in the main A/B and 3.15 to 369.1 ms",
+   "number": "369.1",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "log rewrite still took up to 93.2 ms",
+   "number": "93.2",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.stagger.cells.sleep-engine-25000.change.loop_step_max_ms.log_rewrite_max_us.5"
+  },
+  {
+   "context": "93.5 ms, waiting on the disk",
+   "number": "93.5",
+   "file": "bench/results/snapoff2-extra-gha-49154418003-20261213.json",
+   "path": "runners.0.stagger.cells.sleep-engine-25000.change.loop_step_max_ms.log_append_max_us.5"
+  },
+  {
+   "context": "is the new path run again: 1.25 to 1.51 ms on the two",
+   "number": "1.25",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "is the new path run again: 1.25 to 1.51 ms on the two",
+   "number": "1.51",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.0.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.5"
+  },
+  {
+   "context": "runners and 2.1 to",
+   "number": "2.1",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.2.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.0"
+  },
+  {
+   "context": "6.55 ms on the Xeon Platinum 8370C",
+   "number": "6.55",
+   "file": "bench/results/snapoff2-ab-gha-49147481590-20261213.json",
+   "path": "runners.2.stagger.cells.sleep-engine-25000.change.rtt_p99_ms.5"
   }
  ],
  "literal": [
@@ -10610,6 +10659,16 @@
   {
    "context": "A Xeon Platinum 8573C",
    "number": "8573",
+   "reason": "part of a CPU model name"
+  },
+  {
+   "context": "on the two Xeon 6975P-C runners and 2.1",
+   "number": "6975",
+   "reason": "part of a CPU model name"
+  },
+  {
+   "context": "6.55 ms on the Xeon Platinum 8370C",
+   "number": "8370",
    "reason": "part of a CPU model name"
   }
  ],
