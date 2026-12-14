@@ -2036,7 +2036,10 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
 **What is left.**
 
 - On the EPYC 9V45 one change run's RTT p99.9 was 46.1 ms. What caused it is not
-  measured.
+  measured, and it has not come back. Main's path ran 132 runs with no election
+  and no leader change: 72 in this A/B's change arm and 60 in the rewrite
+  profile below. The 46.1 ms run was the only one at 40 ms or more. The next
+  highest p99.9 was 10.5 ms, and the median 3.0 ms. Listed, not pursued.
 - The log rewrite after each image still runs on the Raft loop. Its parts are now
   timed (`raft/rewrite_profile.h`: Info's `rewrite_*` stages and counters). A
   profile on five runners

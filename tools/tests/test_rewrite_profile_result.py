@@ -104,3 +104,21 @@ def test_the_rewrite_is_too_small_to_matter_for_orders():
     assert [round(v, 3) for v in span(share)] == [0.008, 0.061]
     assert [round(v) for v in span(orders)] == [46, 368]
     assert [round(v, 2) for v in span(p99)] == [0.88, 1.24]
+
+
+def test_the_46ms_p999_did_not_come_back():
+    """DESIGN 17.5: main's path in runs with no election and no leader change,
+    the pipelined A/B's change arm and both arms of this profile."""
+    pipe = json.loads((RESULT.parent / "pipeline-ab-gha-49334040036-20261214.json").read_text())
+    prof = json.loads(RESULT.read_text())
+    p999 = [
+        r["loadgen"]["rtt"]["p999_ns"] / 1e6
+        for d, arms in ((pipe, ("change",)), (prof, ("base", "change")))
+        for x in d["runners"]
+        for r in x["result"]["rows"]
+        if r["arm"] in arms and r["elections_during_run"] == 0 and r["leader"] == r["leader_after"]
+    ]
+    assert len(p999) == 132
+    top = sorted(p999, reverse=True)
+    assert round(top[0], 1) == 46.1 and round(top[1], 1) == 10.5
+    assert round(statistics.median(p999), 1) == 3.0
