@@ -1202,7 +1202,9 @@ Xeon Platinum 8573C. 21 of 23 claims held. Both misses are one run on the Xeon P
 8573C: a follower's log rewrite took 7.56 ms against a bound of 5 ms, which put that
 loop's time on the image at 8.14 ms against a bound of 8 ms. The cost: with fsync off,
 a machine crash can now leave an image file that fails its checksum, and that replica
-refuses to start until it is restored from a peer.
+refuses to start until it is restored from a peer. The rewritten log is not synced
+either: after such a crash it can be short or empty, and the replica then starts from
+its image without the entries the file lost.
 Prediction and outcome: `bench/predictions/2026-12-14-files-without-replace.md`.
 Result: `bench/results/noreplace-ab-gha-49200383330-20261214.json`. Probe:
 `bench/results/disk-stall-gha-49193824789-20261214.json`. Design: DESIGN.md 17.4.

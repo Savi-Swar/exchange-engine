@@ -225,3 +225,20 @@ def test_build_and_check_round_trip(tmp_path, capsys):
     d["runners"][0]["scored"]["held_count"] = 7
     out.write_text(json.dumps(d))
     assert ns.main(["check", str(out)]) == 1
+
+
+def test_a_ratio_with_an_unequal_first_arm_group_does_not_hold():
+    r = result()
+    r["rows"] = [
+        x for x in r["rows"] if not (x["cell"] == C25 and x["arm"] == "change" and x["pair"] == 1)
+    ]
+    s = ns.score(r)
+    assert s["ratios_by_first_arm"]["change"]["rtt_p99_25"] is None
+    assert s["ratios_by_first_arm"]["base"]["rtt_p99_25"] == 1.0
+    assert not s["held"][K["W4"]] and not s["held"][K["W6"]] and not s["held"][K["W7"]]
+
+
+def test_the_committed_result_is_what_the_scorer_gives_on_its_raw_rows():
+    """readme-numbers.json reads the `scored` blocks of this file."""
+    committed = REPO / "bench" / "results" / "noreplace-ab-gha-49200383330-20261214.json"
+    assert ns.main(["check", str(committed)]) == 0

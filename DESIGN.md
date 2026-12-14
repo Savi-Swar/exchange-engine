@@ -1858,6 +1858,13 @@ syncs nothing and renames nothing over an existing file:
   missing its newest entries. Neither is safe: fsync off promises nothing across a
   machine crash, and such a replica has to be restored from a peer. A killed process
   loses nothing, as before.
+- The rewritten `raft.log` is not synced either, and it now takes a free name
+  where it used to be renamed over the old file. After a machine crash it can be
+  short or empty. `load()` does not refuse such a log: an empty file beside a whole
+  image reads as no entries after the image, so the replica starts having lost
+  entries it acknowledged. That is the loss fsync off already allowed for appended
+  entries; here it can reach every entry after the image. Read from the code, not
+  from a crash test: nothing here crashes a machine.
 - An old log file stays in the directory until the image thread's next pass.
 
 **Checks.** `tests/log_store_test.cpp`:

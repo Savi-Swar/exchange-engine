@@ -279,3 +279,25 @@ one run is not measured, and neither is how much of it was the thread waiting fo
 CPU: the runner was 3.4 cores busy of 4. Taking the step off the loop needs a writer
 thread that owns the log file. That is the next change, pipelined appends, with its
 own prediction.
+
+## Addendum (2026-12-14, after the merge as 3778f74)
+
+From the verifier's read of PR 112. The text above is unchanged.
+
+- **The cost covers `raft.log` too.** The costs above name `raft.snap` only. The
+  rewritten `raft.log` is also written with no sync and renamed into a free name, so
+  after a machine crash with fsync off it can be short or empty. `load()` does not
+  refuse that: an empty log beside a whole image reads as no entries after the image,
+  and the replica starts without entries it acknowledged. This is read from the code;
+  no test crashes a machine. README and DESIGN.md 17.4 now say it.
+- **Where "1,543 to 3,159 entries" comes from.** It is each change run's largest
+  `image_lag_max` over the three replicas at 25,000 orders/s
+  (`scored.cells["sleep-engine-25000"].change.image_lag_max` per runner in the
+  result file): how many entries an image trailed the applied index by when the
+  loop took it over, which is about how many entries the rewrite after it writes.
+  It is not a count of entries written, and no field records one.
+- **The `scored` blocks are now checked.** `tools/tests/test_noreplace_score.py`
+  runs `noreplace_score.py check` on the committed result, so the numbers the
+  README reads from `scored` are tied to the raw rows by a test. Another test
+  covers a runner whose first-arm groups are unequal: its ratios are None and the
+  ratio claims do not hold (the scorer already did this; no test said so).
