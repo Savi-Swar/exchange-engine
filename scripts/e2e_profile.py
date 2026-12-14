@@ -254,6 +254,12 @@ RAFT_FIELDS = (
     "entries_built",
     "appends_sent",
     "entries_sent",
+    # Since 2026-12-14 (pipelined appends): which way the replica replicates, the
+    # streams it opened to its peers and the answers its senders merged.
+    "raft_pipeline",
+    "pipe_opens",
+    "answers_merged",
+    "step_calls",
 )
 
 

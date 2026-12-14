@@ -30,6 +30,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <set>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -99,6 +100,13 @@ struct Args {
   // --raft-rename-over: without fsync, sync each image and rename new files over the
   // old ones (the path until 2026-12-14; raft/file_log_store.h).
   bool raft_rename_over = false;
+  // --raft-stop-and-wait: replicate as before 2026-12-14, one unary call at a time
+  // per peer (server/replica.h). Default: pipelined, one stream per peer.
+  bool raft_stop_and_wait = false;
+  // --raft-pipeline-window N: pipelined, the most entries outstanding to one peer
+  // (raft::Config::pipeline_window, 4096). A peer that takes nothing is sent no
+  // more than this before it answers.
+  size_t raft_pipeline_window = 0;
   // --store rkv://h:p,h:p/<ns>[?cluster=N]: the Raft state in an rkv cluster
   // (rkv::RkvLogStore) instead of raft.log/raft.meta/raft.snap in --log-dir.
   std::string store;
@@ -137,7 +145,9 @@ struct Args {
                "[--binary-commit-timeout-ms MS (replicated, 1..60000)]]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
-               "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--snapshot-every N] "
+               "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-stop-and-wait | "
+               "--raft-pipeline-window N (1..1048576)] "
+               "[--snapshot-every N] "
                "[--keep-history] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
@@ -212,7 +222,13 @@ Args parse(int argc, char** argv) {
       a.raft_fsync = a.raft_fsync_async = true;
     else if (s == "--raft-rename-over")
       a.raft_rename_over = true;
-    else if (s == "--store")
+    else if (s == "--raft-stop-and-wait")
+      a.raft_stop_and_wait = true;
+    else if (s == "--raft-pipeline-window") {
+      const long n = std::atol(next().c_str());
+      if (n < 1 || n > (1 << 20)) usage();
+      a.raft_pipeline_window = static_cast<size_t>(n);
+    } else if (s == "--store")
       a.store = next();
     else if (s == "--snapshot-every")
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
@@ -759,6 +775,10 @@ class Service final : public ExchangeCallbackBase {
       r->set_entries_built(host_->entries_built());
       r->set_appends_sent(host_->appends_sent());
       r->set_entries_sent(host_->entries_sent());
+      r->set_raft_pipeline(host_->pipeline());
+      r->set_pipe_opens(host_->pipe_opens());
+      r->set_answers_merged(host_->answers_merged());
+      r->set_step_calls(host_->step_calls());
       r->set_snapshot_bytes(host_->snapshot_bytes());
       r->set_pre_vote_rounds(host_->pre_vote_rounds());
       r->set_pre_votes_refused_leader_alive(host_->pre_votes_refused_leader_alive());
@@ -1127,7 +1147,12 @@ class Service final : public ExchangeCallbackBase {
 
 class RaftService final : public xv1::Raft::CallbackService {
  public:
-  explicit RaftService(RaftHost* h) : host_(h) {}
+  explicit RaftService(RaftHost* h) : host_(h) {
+    // Test only: answer Pipe as a build from before it existed does, so a test
+    // can put such a replica in a group without a second build.
+    const char* v = std::getenv("EXCHANGE_TEST_NO_PIPE");
+    no_pipe_ = v && *v == '1';
+  }
   grpc::ServerUnaryReactor* Step(grpc::CallbackServerContext* ctx, const xv1::RaftMessage* m,
                                  xv1::RaftAck*) override {
     host_->step(*m);  // only enqueues for the Raft loop
@@ -1135,9 +1160,62 @@ class RaftService final : public xv1::Raft::CallbackService {
     r->Finish(grpc::Status::OK);
     return r;
   }
+  // A peer's stream: each message is enqueued as it arrives, in order.
+  grpc::ServerReadReactor<xv1::RaftMessage>* Pipe(grpc::CallbackServerContext* ctx,
+                                                  xv1::RaftAck*) override {
+    return new PipeReader(this, ctx);
+  }
+  // Before the server shuts down: end the peers' streams. A live peer never ends
+  // its own, so Shutdown would wait out its whole deadline for them.
+  void stop() {
+    std::lock_guard<std::mutex> g(mu_);
+    stopping_ = true;
+    for (PipeReader* r : readers_) r->cancel();
+  }
 
  private:
+  class PipeReader final : public grpc::ServerReadReactor<xv1::RaftMessage> {
+   public:
+    PipeReader(RaftService* svc, grpc::CallbackServerContext* ctx) : svc_(svc), ctx_(ctx) {
+      bool stopping;
+      {
+        std::lock_guard<std::mutex> g(svc_->mu_);
+        stopping = svc_->stopping_;
+        if (!stopping) svc_->readers_.insert(this);
+      }
+      if (svc_->no_pipe_) {
+        Finish(grpc::Status(grpc::StatusCode::UNIMPLEMENTED, ""));
+      } else if (stopping) {
+        Finish(grpc::Status(grpc::StatusCode::UNAVAILABLE, "stopping"));
+      } else {
+        StartRead(&m_);
+      }
+    }
+    void cancel() { ctx_->TryCancel(); }  // under svc_->mu_: OnDone has not erased it
+    void OnReadDone(bool ok) override {
+      if (!ok) return Finish(grpc::Status::OK);  // the peer ended it, or it broke
+      svc_->host_->step(m_);
+      StartRead(&m_);
+    }
+    void OnDone() override {
+      {
+        std::lock_guard<std::mutex> g(svc_->mu_);
+        svc_->readers_.erase(this);
+      }
+      delete this;
+    }
+
+   private:
+    RaftService* svc_;
+    grpc::CallbackServerContext* ctx_;
+    xv1::RaftMessage m_;
+  };
+
   RaftHost* host_;
+  bool no_pipe_ = false;
+  std::mutex mu_;
+  bool stopping_ = false;
+  std::set<PipeReader*> readers_;
 };
 
 std::atomic<bool> g_stop{false};
@@ -1157,6 +1235,11 @@ int serve(const Args& a) {
     rc.fsync = a.raft_fsync;
     rc.fsync_async = a.raft_fsync_async;
     rc.rename_over = a.raft_rename_over;
+    rc.pipeline = !a.raft_stop_and_wait;
+    // Test only: how long a stream write may be stopped before the loop cancels it.
+    if (const char* v = std::getenv("EXCHANGE_TEST_PIPE_STUCK_MS"); v && *v)
+      rc.pipe_stuck_ms = std::atoi(v);
+    if (a.raft_pipeline_window) rc.raft.pipeline_window = a.raft_pipeline_window;
     rc.snapshot_every = a.snapshot_every;
     rc.image_on_loop = a.image_on_loop;
     rc.image_phase = a.image_phase;
@@ -1207,6 +1290,13 @@ int serve(const Args& a) {
   b.RegisterService(&service);
   if (raft_service) b.RegisterService(raft_service.get());
   b.SetMaxReceiveMessageSize(1 << 30);  // InstallSnapshot carries the whole state image
+  // Test only: take 1 KiB per stream before the handler reads, and never more
+  // (64 KiB and growing by default), so a test's stopped replica blocks its
+  // peers' stream writes after about twenty orders instead of some megabytes.
+  if (const char* v = std::getenv("EXCHANGE_TEST_SMALL_WINDOWS"); v && *v == '1') {
+    b.AddChannelArgument(GRPC_ARG_HTTP2_STREAM_LOOKAHEAD_BYTES, 1024);
+    b.AddChannelArgument(GRPC_ARG_HTTP2_BDP_PROBE, 0);
+  }
   std::unique_ptr<grpc::Server> server(b.BuildAndStart());
   if (!server) {
     std::fprintf(stderr, "failed to start the gRPC server on %s\n", addr.c_str());
@@ -1270,6 +1360,7 @@ int serve(const Args& a) {
         static_cast<unsigned long long>(binary->paused()));
   }
   listener.stop();
+  if (raft_service) raft_service->stop();
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
   listener.report("exchange_server");
   if (host) {

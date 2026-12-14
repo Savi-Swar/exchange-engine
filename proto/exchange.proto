@@ -130,6 +130,19 @@ message InfoResponse {
   uint64 entries_built = 41;
   uint64 appends_sent = 42;
   uint64 entries_sent = 43;
+  // Which way this replica replicates (server/replica.h). True: pipelined, each
+  // peer is sent only what is new on one stream (Raft.Pipe), without waiting for
+  // the last answer. False: --raft-stop-and-wait, one Step call at a time.
+  bool raft_pipeline = 44;
+  // Pipelined: streams this replica opened to its peers since the start (one per
+  // peer unless one broke or was cancelled), and answers its senders merged into
+  // a neighbour before sending. appends_coalesced counts the AppendEntries they
+  // merged the same way.
+  uint64 pipe_opens = 45;
+  uint64 answers_merged = 46;
+  // Unary Raft.Step calls its senders made: every message on the stop-and-wait
+  // path; pipelined, the state images and what goes to a peer without Pipe.
+  uint64 step_calls = 47;
 }
 
 // One step's durations. hist[0] counts the ones under 1 us, hist[b] the ones in
@@ -173,6 +186,10 @@ message ExecutionBatch {
 // raft::Message; delivery is best effort (Raft tolerates loss and reorder).
 service Raft {
   rpc Step(RaftMessage) returns (RaftAck);
+  // The same messages in order on one call, so that one does not wait for the
+  // answer to the one before it. Nothing is answered until the stream ends. A
+  // state image still goes by Step.
+  rpc Pipe(stream RaftMessage) returns (RaftAck);
 }
 
 message RaftEntry {

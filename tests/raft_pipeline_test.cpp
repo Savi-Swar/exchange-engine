@@ -318,6 +318,123 @@ TEST(RaftPipeline, APeerBehindTheSnapshotGetsTheImageNotOncePerProposal) {
   EXPECT_EQ(indexes(by[2]), range(52, 56));
 }
 
+// Entry 12 is the image's last: it is in the image, not in the log.
+TEST(RaftPipeline, APeerWhoseNextEntryIsTheImagesLastGetsTheImage) {
+  raft::Config cfg = pipelined();
+  cfg.pipeline_window = 10;
+  raft::Node l = replicating(cfg);
+  propose(l, 50);
+  (void)l.take_outbound();  // node 2 is sent 2..11: its next is 12
+  l.handle(ok(l, 1, 51));
+  (void)l.take_outbound();
+  (void)l.take_committed();
+  l.compact(12, "image");
+  auto by = take(l);
+  ASSERT_EQ(by[2].size(), 1u);
+  EXPECT_EQ(by[2][0].type, MsgType::InstallSnapshot);
+  EXPECT_EQ(by[2][0].prev_log_index, 12u);
+
+  // One entry further along it would get entries. Node 1 was sent 2..51.
+  raft::Node m = replicating(cfg);
+  propose(m, 50);
+  (void)m.take_outbound();
+  m.handle(ok(m, 1, 51));
+  m.handle(ok(m, 2, 2));  // node 2's next stays 12; it may be sent up to 12
+  (void)m.take_outbound();
+  (void)m.take_committed();
+  m.compact(11, "image");
+  m.heartbeat_now();
+  by = take(m);
+  ASSERT_EQ(by[2].size(), 1u);
+  EXPECT_EQ(by[2][0].type, MsgType::AppendEntries);
+  EXPECT_EQ(by[2][0].prev_log_index, 12u);
+  EXPECT_TRUE(by[2][0].entries.empty());  // 12 went out before; the window is full
+}
+
+// A peer that rejects from an index below what it once said it held (it lost
+// its disk) is counted from where it is now.
+TEST(RaftPipeline, ARejectionForgetsWhatThePeerSaidItHeld) {
+  raft::Config cfg = pipelined();
+  cfg.pipeline_window = 10;
+  raft::Node l = replicating(cfg);
+  propose(l, 100);  // 2..101
+  (void)l.take_outbound();
+  l.handle(ok(l, 1, 51));
+  (void)l.take_outbound();  // 52..61
+  l.handle(reject(l, 1, 5));
+  auto by = take(l);
+  ASSERT_EQ(by[1].size(), 1u);
+  EXPECT_EQ(by[1][0].prev_log_index, 4u);
+  l.handle(ok(l, 1, 8));
+  by = take(l);
+  EXPECT_EQ(indexes(by[1]), range(9, 18));  // 10 past the 8 it holds, not past 51
+}
+
+// Elected again after losing its seat, a leader knows nothing of what its
+// peers hold: the first message to each is a single one again.
+TEST(RaftPipeline, ALeaderElectedAgainStartsEachPeerOver) {
+  raft::Config cfg = pipelined();
+  cfg.pipeline_window = 10;
+  raft::Node l = replicating(cfg);
+  propose(l, 20);  // 2..21
+  (void)l.take_outbound();
+  l.handle(ok(l, 1, 21));
+  l.handle(reject(l, 2, 5));  // node 2 gets one message at a time and owes an answer
+  (void)l.take_outbound();
+
+  Message higher;  // node 2 claims a later term with a log no better than ours
+  higher.type = MsgType::RequestVote;
+  higher.from = 2;
+  higher.to = 0;
+  higher.term = l.term() + 1;
+  l.handle(higher);
+  ASSERT_EQ(l.role(), raft::Role::Follower);
+  (void)l.take_outbound();
+  for (int t = 0; t < 400 && l.role() != raft::Role::Leader; ++t) {
+    l.tick();
+    for (const Message& m : l.take_outbound()) {
+      if (m.to != 1 || (m.type != MsgType::PreVote && m.type != MsgType::RequestVote)) continue;
+      Message r;
+      r.type = m.type == MsgType::PreVote ? MsgType::PreVoteResp : MsgType::RequestVoteResp;
+      r.from = 1;
+      r.to = 0;
+      r.term = m.term;
+      r.ok = true;
+      l.handle(r);
+      if (l.role() == raft::Role::Leader) break;
+    }
+  }
+  ASSERT_EQ(l.role(), raft::Role::Leader);
+  propose(l, 30);  // after the new term's no-op at 22: 23..52
+  auto by = take(l);
+  for (NodeId p : {1u, 2u}) {
+    ASSERT_EQ(by[p].size(), 1u);  // one message, from the no-op on
+    EXPECT_EQ(by[p][0].prev_log_index, 21u);
+    EXPECT_EQ(indexes(by[p]), range(22, 52));
+  }
+  EXPECT_TRUE(l.take_outbound().empty());
+  // The window counts from what a peer said in this term. (No real peer answers
+  // 5 to a message that named 21; it shows the old term's 21 is forgotten.)
+  l.handle(ok(l, 1, 5));
+  EXPECT_TRUE(l.take_outbound().empty());  // 21 sent, 5 held: 16 outstanding of 10
+  l.handle(ok(l, 1, 30));
+  by = take(l);
+  EXPECT_EQ(indexes(by[1]), range(31, 40));
+}
+
+// A heartbeat that comes before the first pass sends that first message; the
+// pass then has nothing to add.
+TEST(RaftPipeline, AHeartbeatBeforeTheFirstPassIsTheOneMessage) {
+  raft::Node l = leader(pipelined());
+  l.heartbeat_now();
+  auto first = take(l);
+  for (NodeId p : {1u, 2u}) {
+    ASSERT_EQ(first[p].size(), 1u);
+    EXPECT_EQ(indexes(first[p]), range(1, 1));
+  }
+  EXPECT_TRUE(l.take_outbound().empty());
+}
+
 TEST(RaftPipeline, AFollowerBuildsNothing) {
   raft::Node f(1, {0, 1, 2}, pipelined(), 7);
   f.replicate();

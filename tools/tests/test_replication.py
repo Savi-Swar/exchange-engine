@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import os
 import signal
+import socket
 import struct
 import subprocess
 import threading
@@ -52,6 +53,13 @@ def store_url(ns: str) -> str:
 RECONNECT = [("grpc.initial_reconnect_backoff_ms", 100), ("grpc.max_reconnect_backoff_ms", 1000)]
 RECORD = 48  # bytes per input message and per event in input.bin / events.bin
 FRESH = [("grpc.use_local_subchannel_pool", 1)]
+# Replicas replicate pipelined by default (server/replica.h): each peer is sent
+# only what is new, on one stream, without waiting for the last answer. With
+# --raft-stop-and-wait they make one unary call at a time, as before 2026-12-14.
+STOP_AND_WAIT = ["--raft-stop-and-wait"]
+REPLICATION_PATHS = pytest.mark.parametrize(
+    "path", [pytest.param([], id="pipelined"), pytest.param(STOP_AND_WAIT, id="stop-and-wait")]
+)
 
 
 class Cluster:
@@ -839,8 +847,9 @@ def test_raft_entries_stops_at_a_bad_checksum(tmp_path):
     assert raft_entries(f) == (0, [])
 
 
-def test_replicated_shard_survives_leader_kill(tmp_path):
-    c = Cluster(tmp_path)
+@REPLICATION_PATHS
+def test_replicated_shard_survives_leader_kill(tmp_path, path):
+    c = Cluster(tmp_path, extra=path)
     for i in range(3):
         c.start(i)
     try:
@@ -1095,11 +1104,18 @@ FSYNC_MODES = pytest.mark.parametrize(
         pytest.param([], id="no-fsync"),
         pytest.param(["--raft-fsync-async"], id="fsync-off-loop", marks=FILE_ONLY),
         pytest.param(["--raft-rename-over"], id="rename-over", marks=FILE_ONLY),
+        # not an fsync setting: the earlier way of replicating
+        pytest.param(STOP_AND_WAIT, id="stop-and-wait"),
     ],
 )
+SYNCS_AND_RENAMES = {"--raft-fsync-async", "--raft-rename-over"}
 RENAME_PATHS = pytest.mark.parametrize(
     "rename",
-    [pytest.param([], id="swap"), pytest.param(["--raft-rename-over"], id="rename-over")],
+    [
+        pytest.param([], id="swap"),
+        pytest.param(["--raft-rename-over"], id="rename-over"),
+        pytest.param(["--raft-stop-and-wait"], id="stop-and-wait"),
+    ],
 )
 
 
@@ -1163,7 +1179,9 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
     try:
         c.leader()  # wait out the first election
         assert all(x.image_on_loop == bool(image) for x in answered(c))
-        assert all(x.raft_rename_over == bool(fsync) for x in answered(c)), fsync
+        over = bool(SYNCS_AND_RENAMES & set(fsync))
+        assert all(x.raft_rename_over == over for x in answered(c)), fsync
+        assert all(x.raft_pipeline == (fsync != STOP_AND_WAIT) for x in answered(c)), fsync
         # symbol k % 2 with side k % 2: buys rest on symbol 0, sells on symbol 1,
         # so the books (and the image) grow; cancels below exercise the restored ids.
         # Leadership can move on a loaded machine (CI run 47419423000 failed here
@@ -1302,7 +1320,7 @@ def test_a_stop_right_after_an_image_is_stored_keeps_the_logs_it_covers(tmp_path
     flushes nothing, right after its first image (index 13 of every 40) is stored.
     Restarted, it has its whole history, and it takes no image until its next
     scheduled index. Both ways of storing the image: unsynced into a free name, and
-    synced and renamed over (--raft-rename-over)."""
+    synced and renamed over (--raft-rename-over); and both ways of replicating."""
     stop_at_image = {**VERIFY_IMAGES, "EXCHANGE_TEST_EXIT_AFTER_PUBLISH": "1"}
     c = Cluster(
         tmp_path,
@@ -1421,6 +1439,306 @@ def test_info_reports_the_loops_time_per_step(tmp_path):
             else:
                 assert x.entries_built == 0  # a follower's AppendEntries carry nothing
                 assert st["queue"].count == st["commit"].count == 0, (i, st)
+    finally:
+        c.stop()
+
+
+def run_orders(c: Cluster, lead: int, first: int, n: int) -> None:
+    """n orders through the leader, which must keep its seat, then every replica
+    has applied them and nothing is left to send."""
+    for j in range(first, first + n):
+        at, ev = submit_following_leader(c, j, start=lead)
+        assert at == lead and ev is not None, c.diagnose()
+    want = first + n - 1
+    wait_for(lambda: all(x.messages == want for x in answered(c)), "not all applied", c)
+    wait_for(lambda: len({x.commit_index for x in answered(c)}) == 1, "no agreement", c)
+
+
+def burst(c: Cluster, lead: int, first: int, n: int = 50) -> int:
+    """n orders to the leader at once, so that several reach its loop in one pass.
+    Returns the next unused order id."""
+    reqs = [
+        pb.OrderRequest(kind=0, side=k % 2, symbol=k % 2, order_id=k, account=1, price=100, qty=1)
+        for k in range(first, first + n)
+    ]
+    futures = [c.stubs[lead].Submit.future(r, timeout=5.0) for r in reqs]
+    for f in futures:
+        assert f.result().events[0].type == ACCEPTED, c.diagnose()
+    return first + n
+
+
+@REPLICATION_PATHS
+def test_info_reports_which_way_a_replica_replicates(tmp_path, path):
+    """Pipelined, the leader copies each order into one AppendEntries per follower
+    and sends it once: 2 entries per order, one at a time or 50 at once, and no
+    unary call. Stop-and-wait copies the unanswered window again for every order
+    and makes a unary call per message. Counted over a stretch in which no stream
+    was opened and no send failed (the election before it has both)."""
+    c = Cluster(tmp_path, extra=path)
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        run_orders(c, lead, 1, 20)
+        before = answered(c)
+        run_orders(c, lead, 21, 60)
+        nxt = 81
+        for _ in range(4):
+            nxt = burst(c, lead, nxt)
+        k = nxt - 21
+        wait_for(lambda: all(x.messages == nxt - 1 for x in answered(c)), "not all applied", c)
+        wait_for(lambda: len({x.commit_index for x in answered(c)}) == 1, "no agreement", c)
+        after = answered(c)
+        assert [x.raft_pipeline for x in after] == [not path] * 3
+        b, a = before[lead], after[lead]
+        built, sent = a.entries_built - b.entries_built, a.entries_sent - b.entries_sent
+        calls = [y.step_calls - x.step_calls for x, y in zip(before, after, strict=True)]
+        if path:
+            assert all(x.pipe_opens == 0 and x.answers_merged == 0 for x in after)
+            assert built > 2 * k and sent >= 2 * k  # the bursts: windows copied again
+            assert all(n > 0 for n in calls), calls
+            return
+        assert calls == [0, 0, 0]
+        assert all(x.pipe_opens >= 1 for x in after)  # at least the one to the leader
+        quiet = all(
+            (y.pipe_opens, y.step_failures) == (x.pipe_opens, x.step_failures)
+            for x, y in zip(before, after, strict=True)
+        )
+        if quiet:
+            assert (built, sent) == (2 * k, 2 * k), c.diagnose()
+        else:  # a stream was cut (a stalled machine): what it carried is sent again
+            assert built >= 2 * k and sent >= 2 * k
+        for i, x in enumerate(after):
+            if i != lead:
+                assert x.entries_built == 0
+    finally:
+        c.stop()
+
+
+def test_a_sender_merges_the_answers_it_finds_queued(tmp_path):
+    """A follower answers each AppendEntries. Answers that wait together for its
+    sender go out as one (Info.answers_merged). Bursts until one does: it takes two
+    messages from the leader inside one pass of the follower's loop."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        nxt = 1
+        for _ in range(40):
+            nxt = burst(c, lead, nxt)
+            if sum(x.answers_merged for x in answered(c)) > 0:
+                break
+        assert sum(x.answers_merged for x in answered(c)) > 0, c.diagnose()
+        wait_for(lambda: all(x.messages == nxt - 1 for x in answered(c)), "not all applied", c)
+        c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
+def test_replicas_on_both_paths_form_one_group(tmp_path):
+    """One replica on --raft-stop-and-wait with two pipelined ones: whichever leads,
+    the others follow it, across a leader kill and its return."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.extra = STOP_AND_WAIT if i == 0 else []
+        c.start(i)
+    try:
+        lead = c.leader()
+        assert [x.raft_pipeline for x in answered(c)] == [False, True, True]
+        for k in range(1, 101):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        lead = c.leader()
+        c.kill(lead)
+        for k in range(101, 201):
+            submit_following_leader(c, k)
+        c.extra = STOP_AND_WAIT if lead == 0 else []
+        c.start(lead)
+        for k in range(201, 251):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        assert all(x.messages == 250 for x in answered(c)), c.diagnose()
+        c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
+def test_a_peer_without_the_stream_is_sent_unary_calls(tmp_path):
+    """A build from before Raft.Pipe answers it UNIMPLEMENTED
+    (EXCHANGE_TEST_NO_PIPE makes a replica do the same). A follower is restarted
+    as one. The leader notices at its first write to it and sends it Step calls
+    from then on, so it stops opening streams to it; the follower catches up from
+    those calls. Its own messages go by stream: its peers have Pipe."""
+    old: set[int] = set()
+    c = Cluster(tmp_path, env=lambda i: {"EXCHANGE_TEST_NO_PIPE": "1"} if i in old else {})
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        run_orders(c, lead, 1, 10)
+        follower = (lead + 1) % 3
+        c.kill(follower)
+        old.add(follower)
+        for j in range(11, 31):
+            at, ev = submit_following_leader(c, j, start=lead)
+            assert at == lead and ev is not None, c.diagnose()
+        c.start(follower)
+        wait_for(lambda: all(x.messages == 30 for x in answered(c)), "it did not catch up", c)
+        before = answered(c)
+        run_orders(c, lead, 31, 30)
+        after = answered(c)
+        assert after[lead].step_calls >= before[lead].step_calls + 30, c.diagnose()
+        assert after[lead].pipe_opens == before[lead].pipe_opens, c.diagnose()
+        assert after[lead].step_failures == before[lead].step_failures, c.diagnose()
+        assert after[follower].step_calls == 0, c.diagnose()
+        c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
+def call_hist(x) -> list[int]:
+    """Info's histogram of how long each send took (one stream write or one unary
+    call): bucket b counts the ones of 2^(b-1) to 2^b us."""
+    return list({s.name: s for s in x.raft_stages}["call"].hist)
+
+
+HALF_SECOND = 20  # the first bucket whose sends all took 524 ms or longer
+
+
+def test_a_stopped_follower_does_not_hold_the_others_and_catches_up(tmp_path):
+    """SIGSTOP a follower: its process reads nothing, so the leader's stream to it
+    fills and a write stops (after about 1 KiB here, EXCHANGE_TEST_SMALL_WINDOWS;
+    megabytes otherwise). The loop cancels a write that has not returned after
+    100 ms, which counts as a failed send, and the leader keeps committing through
+    the other follower. Running again, the follower catches up."""
+    c = Cluster(tmp_path, env=lambda i: {"EXCHANGE_TEST_SMALL_WINDOWS": "1"})
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        run_orders(c, lead, 1, 20)
+        stopped = (lead + 1) % 3
+        failed = c.answer(lead).step_failures
+        c.procs[stopped].send_signal(signal.SIGSTOP)
+        try:
+            nxt = 21
+            for _ in range(6):
+                nxt = burst(c, lead, nxt)
+            wait_for(
+                lambda: c.answer(lead).step_failures >= failed + 3,
+                "no stopped write was cancelled",
+                c,
+                5.0,
+            )
+            x = c.answer(lead)
+            assert x.role == "leader", c.diagnose()
+            assert sum(call_hist(x)[HALF_SECOND:]) == 0, call_hist(x)
+        finally:
+            c.procs[stopped].send_signal(signal.SIGCONT)
+        wait_for(
+            lambda: all(x.messages == nxt - 1 for x in answered(c)), "it did not catch up", c, 20.0
+        )
+        c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
+def test_a_peer_that_never_answers_its_connection_holds_nothing(tmp_path):
+    """Replica 2's address takes connections and says nothing (a listening socket
+    nobody accepts on). A stream to it cannot open, and the write that waits for it
+    does not return: for 1 s, the connection attempt's limit, without the loop's
+    cancel after 100 ms. With it no send takes half a second, each cancelled one is
+    a failed send, and the two replicas commit."""
+    c = Cluster(tmp_path)
+    silent = socket.socket()
+    silent.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    silent.bind(("127.0.0.1", c.ports[2]))
+    silent.listen(64)
+    for i in (0, 1):
+        c.start(i)
+    try:
+        end = time.time() + 10
+        while True:
+            roles = [c.answer(i).role for i in (0, 1)]
+            if roles.count("leader") == 1:
+                break
+            assert time.time() < end, c.diagnose()
+            time.sleep(0.02)
+        lead = roles.index("leader")
+        failed = c.answer(lead).step_failures
+        nxt = 1
+        t_end = time.time() + 2.5  # more than two connection attempts
+        while time.time() < t_end:
+            nxt = burst(c, lead, nxt, 20)
+            time.sleep(0.05)
+        x = c.answer(lead)
+        assert x.role == "leader", c.diagnose()
+        assert x.step_failures >= failed + 5, c.diagnose()
+        assert sum(call_hist(x)[HALF_SECOND:]) == 0, call_hist(x)
+        wait_for(lambda: c.answer(1 - lead).messages == nxt - 1, "the other is behind", c)
+    finally:
+        c.stop()
+        silent.close()
+
+
+def test_a_replica_stops_while_a_stream_write_is_stopped(tmp_path):
+    """The loop's cancel is set to ten minutes here (EXCHANGE_TEST_PIPE_STUCK_MS),
+    so the leader's write to a stopped follower stays stopped. Told to stop, the
+    leader stops all the same: stop() cancels its senders' streams. (It takes the
+    server's 2 s shutdown deadline: the stopped follower's connection to it does
+    not close.)"""
+    c = Cluster(
+        tmp_path,
+        env=lambda i: {"EXCHANGE_TEST_SMALL_WINDOWS": "1", "EXCHANGE_TEST_PIPE_STUCK_MS": "600000"},
+    )
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        run_orders(c, lead, 1, 20)
+        stopped = (lead + 1) % 3
+        failed = c.answer(lead).step_failures
+        c.procs[stopped].send_signal(signal.SIGSTOP)
+        try:
+            nxt = 21
+            for _ in range(3):
+                nxt = burst(c, lead, nxt)  # each some KiB for a stream that takes 1
+            time.sleep(0.5)
+            x = c.answer(lead)
+            assert x.role == "leader", c.diagnose()
+            assert x.step_failures == failed, c.diagnose()  # nothing cancelled it
+            t0 = time.time()
+            c.procs[lead].send_signal(signal.SIGTERM)
+            assert c.procs[lead].wait(timeout=10) == 0
+            took = time.time() - t0
+            c.procs[lead] = None
+            assert took < 4.0, f"the leader took {took:.2f} s to stop"
+        finally:
+            c.procs[stopped].send_signal(signal.SIGCONT)
+    finally:
+        c.stop()
+
+
+def test_a_replica_stops_promptly_with_its_peers_streams_open(tmp_path):
+    """Each live peer holds a stream open to a replica. The replica ends them when
+    it is told to stop; left alone they would hold the server's shutdown until
+    its 2 s deadline."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        run_orders(c, lead, 1, 10)
+        follower = (lead + 1) % 3
+        t0 = time.time()
+        c.procs[follower].send_signal(signal.SIGTERM)
+        assert c.procs[follower].wait(timeout=10) == 0
+        took = time.time() - t0
+        c.procs[follower] = None
+        assert took < 1.5, f"a follower took {took:.2f} s to stop"
+        run_orders_after = c.leader()
+        submit_following_leader(c, 11, start=run_orders_after)
     finally:
         c.stop()
 
@@ -1597,8 +1915,10 @@ def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_p
     streams were following (restore() resets the shared MdLog): each stream ends with
     the dropped flag instead of jumping to the new state, so its client resubscribes
     and gets a fresh snapshot. The follower is stopped (SIGSTOP, its stream stays
-    connected) while the leader compacts past it, so it can only catch up by image."""
-    c = Cluster(tmp_path, extra=["--snapshot-every", "40"])
+    connected) while the leader compacts past it, so it can only catch up by image:
+    with a window of 8 the leader has sent it at most 8 of the entries it missed.
+    (With the default window all 120 would be waiting in its socket.)"""
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40", "--raft-pipeline-window", "8"])
     for i in range(3):
         c.start(i)
     call = None
@@ -1636,6 +1956,8 @@ def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_p
             c.procs[follower].send_signal(signal.SIGCONT)
         c.wait_converged(timeout=15)
         assert c.answer(follower).snapshots_installed >= 1, c.diagnose()
+        # The image went by a unary call: the only kind a pipelined group makes.
+        assert sum(x.step_calls for x in answered(c)) >= 1, c.diagnose()
         assert ended.wait(5.0), f"the stream outlived the restore: {batches[-5:]}"
         assert batches[-1] == (1, 0), batches[-5:]
         assert all(f == 0 for f, _ in batches[:-1])
@@ -1650,7 +1972,7 @@ def test_an_installed_image_ends_drop_copy_streams_with_the_dropped_flag(tmp_pat
     SubscribeExecutions stream dropped, and the stream's last batch carries flags=1,
     then the stream ends (ExecStream finishes once that batch is written), so the
     client resubscribes instead of following a state that jumped."""
-    c = Cluster(tmp_path, extra=["--snapshot-every", "40"])
+    c = Cluster(tmp_path, extra=["--snapshot-every", "40", "--raft-pipeline-window", "8"])
     for i in range(3):
         c.start(i)
     call = None

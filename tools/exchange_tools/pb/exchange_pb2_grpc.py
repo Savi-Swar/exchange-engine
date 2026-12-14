@@ -298,6 +298,11 @@ class RaftStub:
                 request_serializer=exchange__pb2.RaftMessage.SerializeToString,
                 response_deserializer=exchange__pb2.RaftAck.FromString,
                 _registered_method=True)
+        self.Pipe = channel.stream_unary(
+                '/exchange.v1.Raft/Pipe',
+                request_serializer=exchange__pb2.RaftMessage.SerializeToString,
+                response_deserializer=exchange__pb2.RaftAck.FromString,
+                _registered_method=True)
 
 
 class RaftServicer:
@@ -311,11 +316,25 @@ class RaftServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def Pipe(self, request_iterator, context):
+        """The same messages in order on one call, so that one does not wait for the
+        answer to the one before it. Nothing is answered until the stream ends. A
+        state image still goes by Step.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_RaftServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'Step': grpc.unary_unary_rpc_method_handler(
                     servicer.Step,
+                    request_deserializer=exchange__pb2.RaftMessage.FromString,
+                    response_serializer=exchange__pb2.RaftAck.SerializeToString,
+            ),
+            'Pipe': grpc.stream_unary_rpc_method_handler(
+                    servicer.Pipe,
                     request_deserializer=exchange__pb2.RaftMessage.FromString,
                     response_serializer=exchange__pb2.RaftAck.SerializeToString,
             ),
@@ -347,6 +366,33 @@ class Raft:
             request,
             target,
             '/exchange.v1.Raft/Step',
+            exchange__pb2.RaftMessage.SerializeToString,
+            exchange__pb2.RaftAck.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Pipe(request_iterator,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.stream_unary(
+            request_iterator,
+            target,
+            '/exchange.v1.Raft/Pipe',
             exchange__pb2.RaftMessage.SerializeToString,
             exchange__pb2.RaftAck.FromString,
             options,

@@ -197,9 +197,8 @@ void Node::broadcast_heartbeat() {
     return;
   }
   for (size_t k = 0; k < peers_.size(); ++k) {
-    if (probing_[k] || next_index_[k] <= ps_.snapshot_index) {
+    if (probing_[k]) {
       // Again, whether or not the last one is still unanswered: it may be lost.
-      probing_[k] = 1;
       probe_sent_[k] = 1;
       send_append(peers_[k], true);
     } else if (!replicate_peer(k)) {

@@ -7,6 +7,7 @@ add_executable(exchange_tests
   risk_test.cpp
   raft_test.cpp
   raft_pipeline_test.cpp
+  raft_outbox_test.cpp
   raft_log_test.cpp
   log_store_test.cpp
   stage_stats_test.cpp
