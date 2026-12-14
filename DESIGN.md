@@ -2007,3 +2007,33 @@ and `Info.raft_pipeline` reports which one a replica runs.
     test hook sets the loop's cancel to ten minutes);
   - a replica's stop with its peers' streams open;
   - answers merged by a follower's sender, and an image sent by a unary call.
+- 51 hand mutants of the node and the merge, and 24 of the host, server and flags,
+  were run. All of the first are killed. 22 of the host's are killed; the two left
+  drop the cancel in `pipe_close`, which `stop()` and the watchdog cover anyway.
+
+**Result.** `bench/predictions/2026-12-14-pipelined-appends.md`, written before the
+change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
+`--raft-stop-and-wait` (`bench/results/pipeline-ab-gha-49334040036-20261214.json`).
+
+| Runner              | Base RTT p99   | Change RTT p99 | Commit time | CPU per order |
+| ------------------- | -------------- | -------------- | ----------- | ------------- |
+| Xeon 6975P-C (four) | 1.245–2.097 ms | 0.254–0.328 ms | 0.287–0.307 | 0.588–0.630   |
+| EPYC 9V45           | 2.49–7.078 ms  | 0.655–2.228 ms | 0.200–0.201 | 0.770–0.777   |
+| Xeon Platinum 8370C | 2.621–3.67 ms  | 0.754–1.016 ms | 0.257–0.263 | 0.824–0.826   |
+
+- The last two columns are ratios, change over base, within each runner.
+- The leader copied 2.0 entries per order and sent 2.0 in every change run. The base
+  arm copied 28.4 to 59.6 and sent 4.8 to 7.8.
+- At 50,000 orders/s the change arm kept 99.2% of the offered rate in every run. The
+  base arm, like main's own path in the A/A before it, fell as low as 31.9%.
+- The prediction expected the commit time at 0.5 to 0.6 times base and the CPU per
+  order at 0.90 to 1.00 times. Both fell further. It had priced the waits for the
+  sender, not the CPU of the copies and repeated sends.
+- The Xeon Platinum 8573C that the prediction named was not among the seven runners
+  drawn (one was lost and replaced), so that case is open.
+
+**What is left.**
+
+- On the EPYC 9V45 one change run's RTT p99.9 was 46.1 ms. What caused it is not
+  measured.
+- The log rewrite after each image still runs on the Raft loop.

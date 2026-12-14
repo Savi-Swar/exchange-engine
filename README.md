@@ -22,6 +22,7 @@ leader kills, and shards on Kubernetes.
 | 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day) | **100,050,995 messages, no incident**; every shard log replayed identically, 1,288 account-days reconciled |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
+| Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
 [Results](#results) with its machine, load and commit. [Limits](#limits) says
@@ -1208,6 +1209,31 @@ its image without the entries the file lost.
 Prediction and outcome: `bench/predictions/2026-12-14-files-without-replace.md`.
 Result: `bench/results/noreplace-ab-gha-49200383330-20261214.json`. Probe:
 `bench/results/disk-stall-gha-49193824789-20261214.json`. Design: DESIGN.md 17.4.
+
+**Pipelined replication (each range is one runner's 6 runs).** After the disk work
+above, an order's commit time was replication, not the log. Each follower got one unary
+call at a time, and the leader copied every unanswered entry again for each order.
+Now each follower gets one stream, which the leader writes without waiting for
+answers, and each entry is copied and sent once per follower. Against the previous path
+in the same runs, at 25,000 orders/s on 4-vCPU runners, binary RTT p99 went:
+- from 1.245 to 1.573 ms down to 0.254 to 0.279 ms on a Xeon 6975P-C, and down to 0.262
+  to 0.328 ms on three more Xeon 6975P-C runners;
+- from 2.49 to 7.078 ms down to 0.655 to 2.228 ms on an EPYC 9V45;
+- from 2.621 to 3.67 ms down to 0.754 to 1.016 ms on a Xeon Platinum 8370C.
+
+Each ratio here is within one runner; the ranges are over the six runners, of three
+CPU models. The leader's mean commit time fell to 0.200 to 0.307 of the previous
+path's, and the replicas' CPU per order to 0.588 to 0.826: the copies and repeated
+sends had cost CPU on machines that three replicas and the client share. All 9 claims
+held on each runner. The prediction also named a Xeon Platinum 8573C, the runner the
+last change missed on; none of the seven runners drawn was one, so that case is open.
+At 50,000 orders/s the new path kept 99.2% of the offered rate in every run, with an
+RTT p99 of 0.688 to 2.753 ms, where the previous path fell to as little as 31.9% of
+it. The cost: a message lost with a broken stream is noticed from the rejection of the
+next one rather than from a failed call, and the consensus path has a second mode
+(`--raft-stop-and-wait` keeps the first). Prediction and outcome:
+`bench/predictions/2026-12-14-pipelined-appends.md`. Result:
+`bench/results/pipeline-ab-gha-49334040036-20261214.json`. Design: DESIGN.md 17.5.
 
 It took two predictions. The first change, the image thread alone, missed: the loop
 still renamed the image file and rewrote its log, and on one runner its p99 was worse

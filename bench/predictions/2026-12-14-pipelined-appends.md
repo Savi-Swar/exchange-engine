@@ -206,3 +206,89 @@ are not measured.
 - **Gate:** the test that stops a replica right after it stored an image (61e41c2)
   stays in the replicated suite and runs on both paths, as do the snapshot, chaos and
   log-reproduction tests.
+
+## Outcome (2026-12-14)
+
+The change is bec8bd2: the node's pipelined mode from 2cf9751, the stream transport,
+and both on by default. The result is
+`bench/results/pipeline-ab-gha-49334040036-20261214.json`, scored by
+`scripts/pipeline_score.py` as committed in 240cde1 (unchanged since).
+
+**All 9 claims held on each of the six runners that returned a result**, and each
+ratio held in both first-arm groups.
+
+**Runners.**
+
+- Three were dispatched: offload 49334040036, 49334067574 and 49334096356.
+- 49334067574, an EPYC 9V74, ended with exit code 143 after its last run, before it
+  printed a result. It was replaced once, by 49339559735.
+- None of the three scored runners was a Xeon Platinum 8573C. Three more were
+  dispatched one after another (49341773717, 49344271865, 49347565254), and none of
+  them was one either.
+- **The case the addendum named was not drawn, and it stays open.** There is no result
+  on a Xeon Platinum 8573C.
+
+Each range is one runner's 6 runs per arm at 25,000 orders/s. Each ratio is that
+runner's change median over its base median, lowest and highest of the two
+first-arm groups.
+
+| Runner (offload run)              | Base RTT p99    | Change RTT p99  | Commit        | RTT p50       | RTT p99       | CPU per order |
+| --------------------------------- | --------------- | --------------- | ------------- | ------------- | ------------- | ------------- |
+| Xeon 6975P-C (49334040036)        | 1.245–1.573 ms  | 0.254–0.279 ms  | 0.299–0.302   | 0.328–0.344   | 0.202–0.211   | 0.588–0.591   |
+| Xeon 6975P-C (49334096356)        | 1.311–2.097 ms  | 0.262–0.279 ms  | 0.287–0.307   | 0.339–0.344   | 0.174–0.200   | 0.591–0.597   |
+| EPYC 9V45 (49339559735)           | 2.49–7.078 ms   | 0.655–2.228 ms  | 0.200–0.201   | 0.259         | 0.238–0.262   | 0.770–0.777   |
+| Xeon 6975P-C (49341773717)        | 1.376–1.638 ms  | 0.279–0.295 ms  | 0.292–0.296   | 0.344         | 0.185–0.193   | 0.597–0.608   |
+| Xeon 6975P-C (49344271865)        | 1.507–1.704 ms  | 0.262–0.328 ms  | 0.288–0.294   | 0.324–0.338   | 0.188–0.190   | 0.626–0.630   |
+| Xeon Platinum 8370C (49347565254) | 2.621–3.67 ms   | 0.754–1.016 ms  | 0.257–0.263   | 0.317–0.328   | 0.286–0.302   | 0.824–0.826   |
+
+**Each claim, over all six runners and both groups:**
+
+| Claim | What it bounds                       | Bound          | Result                                                                    |
+| ----- | ------------------------------------ | -------------- | ------------------------------------------------------------------------- |
+| A1    | Entries the leader copies per order  | at most 2.2    | 2.0 in each of the 36 change runs (base: 28.371 to 59.574)                |
+| A2    | Entries its senders send per order   | at most 2.2    | 2.0 in each change run (base: 4.795 to 7.839)                             |
+| A3    | Leader step time per order           | at most 0.75x  | 0.074 to 0.131                                                            |
+| A4    | Followers' wait for the sender       | at most 0.50x  | 0.046 to 0.133                                                            |
+| A5    | Leader mean commit time              | at most 0.75x  | 0.200 to 0.307                                                            |
+| A6    | RTT p50                              | at most 0.85x  | 0.259 to 0.344                                                            |
+| A7    | RTT p99                              | at most 0.90x  | 0.174 to 0.302                                                            |
+| A8    | Replicas' CPU per order              | at most 1.05x  | 0.588 to 0.826                                                            |
+| A9    | Change runs sound, pipelined, no failed send | every run | 36 of 36                                                            |
+
+**Against what was expected (not scored):**
+
+- A5 was expected near 0.5 to 0.6 and came out at 0.200 to 0.307.
+- A6 on the Xeon 6975P-C was expected near 0.6 to 0.7 and came out at 0.324 to 0.344.
+- A8 was expected between 0.90 and 1.00 and came out at 0.588 to 0.826, so CPU per
+  order fell.
+- The RTT p99.9 ratio was 0.273 to 0.403, no worse than base.
+
+The prediction priced the sender's waits. It did not price the CPU that the copies
+and repeated sends took. On 4 vCPUs, shared by three replicas and the client, that CPU
+came back. This is a likely reason; it was not measured on its own.
+
+**Tails left.**
+
+- On the EPYC 9V45 (a model with a slow disk in the last result), one change run had
+  an RTT p99 of 2.228 ms and one had an RTT p99.9 of 46.137 ms. A Xeon 6975P-C base
+  run had the same p99.9.
+- The Raft loop's log rewrite is unchanged, and this change was not expected to touch
+  it.
+
+**50,000 orders/s (data, not scored).** The change arm reached 99.2% of the offered
+rate in all 36 runs, with an RTT p99 of 0.688 to 2.753 ms. The base arm reached 31.9%
+to 99.2%, with an RTT p99 of up to 24.7 s. Main's own path does the same at that rate:
+`bench/results/raft-stages-gha-49303583637-20261214.json`, both arms of an A/A on
+4076c26.
+
+**Gate.**
+
+- The test from 61e41c2 (a stop right after an image is stored) runs on the pipelined
+  path and on `--raft-stop-and-wait`, as do the leader-kill and snapshot tests.
+- A chaos campaign on bec8bd2 (offload 49332791021, a Xeon 6975P-C) ran five seeds of
+  50 failures each, with the binary client and mixed faults (half the kills follow a
+  SIGSTOP of the followers).
+  - No acknowledged order was lost, and no duplicate was accepted.
+  - Inputs were identical across replicas, and there were no extra elections.
+  - The failover median was 68.5 to 71.3 ms per seed.
+- The CI-equivalent for bec8bd2 (offload 49332730780) passed.
