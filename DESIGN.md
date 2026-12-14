@@ -612,6 +612,8 @@ replica, so feeds can be read from followers.
   drains its queue and keeps only the newest AppendEntries (plus every vote and
   response). Before this a restarted replica stayed 4,000 entries behind for
   seconds; after it, replicas converge within the harness's post-run wait.
+  (Since 2026-12-14 this is the `--raft-stop-and-wait` path. By default the core
+  sends each entry once and the sender writes to a stream: section 17.5.)
 - **Failover tail** (2026-12-06; prediction and data in
   `bench/predictions/2026-12-06-failover-tail.md`). Three 1,000-kill runs on
   Actions put the client-observed failover on a ladder (62, 79, 97, 118,
@@ -863,7 +865,7 @@ replica, so feeds can be read from followers.
   is not significant; no extra elections on either side
   (`tools/tests/evidence/raft_wall_time_failover_ab.md`).
 - **Known gaps.** Membership is fixed at start; the transport is unary gRPC
-  rather than a stream; a snapshot serializes under the engine mutex, so a very
+  rather than a stream (a stream since 17.5); a snapshot serializes under the engine mutex, so a very
   large book pauses matching for the time it takes to copy it (measured per
   run in the chaos output). These are the next pieces of the Jun to Aug column.
 
@@ -1858,6 +1860,13 @@ syncs nothing and renames nothing over an existing file:
   missing its newest entries. Neither is safe: fsync off promises nothing across a
   machine crash, and such a replica has to be restored from a peer. A killed process
   loses nothing, as before.
+- The rewritten `raft.log` is not synced either, and it now takes a free name
+  where it used to be renamed over the old file. After a machine crash it can be
+  short or empty. `load()` does not refuse such a log: an empty file beside a whole
+  image reads as no entries after the image, so the replica starts having lost
+  entries it acknowledged. That is the loss fsync off already allowed for appended
+  entries; here it can reach every entry after the image. Read from the code, not
+  from a crash test: nothing here crashes a machine.
 - An old log file stays in the directory until the image thread's next pass.
 
 **Checks.** `tests/log_store_test.cpp`:
@@ -1905,3 +1914,133 @@ after the image to a new file, and renames twice (1.10 to 7.56 ms here; 9 to 46 
 it is slow, and how much is the thread waiting for a CPU, is not measured. Taking it
 off the loop needs a writer thread that owns the log file: pipelined appends, the
 next change.
+
+### 17.5 Pipelined replication (as built, 2026-12-14)
+
+**What the loop's timings said.** 17.4 ended on a writer thread for the log. Before
+building it, `Info.raft_stages` (`src/raft/stage_stats.h`) timed each step of the
+Raft loop and of the peer senders on six runners at 25,000 orders/s
+(`bench/results/raft-stages-gha-49303583637-20261214.json`):
+
+- An order's commit time on the leader was 385.4 to 1,273.5 µs as a run's mean. The
+  leader's own log append took 4.62 to 12.91 µs per call, 0.72% to 1.41% of it. A log
+  rewrite happened 5 or 6 times a run. A writer thread would have bought about 1%.
+- The commit time was replication. Each peer's sender made one unary `Step` call at
+  a time, 165.7 to 465.7 µs each, and a follower's answer waited 140.5 to 591.5 µs on
+  average for that follower's own call in flight.
+- The node copied its whole unanswered window into a new AppendEntries for every
+  proposal: 27.2 to 71.1 entries per order where 2 would do. The sender dropped all
+  but the newest it found queued and still sent each entry 2.3 to 4.0 times.
+
+**Design.** Two parts, on by default; `--raft-stop-and-wait` keeps the earlier path
+and `Info.raft_pipeline` reports which one a replica runs.
+
+- **The node** (`raft::Config::pipeline`, `src/raft/raft.cpp`). A proposal builds no
+  message. `replicate()`, which `take_outbound()` calls once per loop pass, sends each
+  peer the entries from its `next_index` on and moves `next_index` past them without
+  waiting for the answer.
+  - A peer of a new leader, and a peer that rejected, gets one message at a time
+    until it answers one with success: the first message of a term, and the resend
+    from a rejection's hint. A heartbeat repeats that message, in case it was lost.
+  - A rejection that suggests an index at or past `next_index` answers a message
+    sent before `next_index` last moved back. It is ignored: after one lost message
+    every later one is rejected too, and each would otherwise trigger a resend.
+  - At most `pipeline_window` entries (4,096, `--raft-pipeline-window`) are
+    outstanding to one peer, counted from the last index it said it holds.
+  - A heartbeat to a peer with nothing new names the entry before `next_index`. A
+    follower that missed a message does not hold it and rejects, so a loss on an idle
+    group is found within one heartbeat.
+  - Followers are unchanged, and so is the simulator's default: the zone study's
+    output is byte-identical with the switch off.
+- **The transport** (`src/server/replica.h`). `Raft.Pipe` is a client-streaming RPC;
+  each sender keeps one open to its peer and writes AppendEntries, their answers and
+  votes to it in order. A write does not wait for an answer.
+  - What a sender finds queued it merges first (`src/raft/outbox.h`): AppendEntries
+    that follow one another become one message, successful answers of one term
+    become one that states the largest match index among them, and of several
+    rejections the newest is kept. Only neighbours merge.
+  - A stream write can stop for good when the peer reads nothing. The loop cancels
+    a write or an open that has not returned after 100 ms (the unary call's
+    deadline), which counts as a failed send, and the sender opens a new stream with
+    its next message. `stop()` cancels the streams too.
+  - A state image still goes by a unary `Step` call, with its 5 s deadline: a
+    large one could not be written inside the stream's 100 ms. So does everything
+    to a peer that answers `Pipe` with UNIMPLEMENTED, a build from before it.
+    `Info.step_calls` counts the unary calls.
+  - The server ends its peers' inbound streams before it shuts down. A live peer
+    never ends its own, and the shutdown would wait out its 2 s deadline for them.
+
+**Costs.**
+
+- A write that gRPC took is not a message the peer has. With unary calls a lost
+  message was a failed call at once; now the leader learns of it from the rejection
+  of the next message or heartbeat, and resends from the follower's hint.
+- A stopped follower (SIGSTOP) used to be sent nothing it could keep. Now up to
+  `pipeline_window` entries wait in its socket, and it reads them when it runs
+  again. It needs the leader's image only if the leader compacted past what was
+  sent.
+- More code on the consensus path: a second way of sending per peer in the node,
+  and a stream with a watchdog per peer in the host.
+
+**Checks.**
+
+- `tests/raft_pipeline_test.cpp` drives the node by hand: one message per peer per
+  pass, each entry copied once, the window, a rejection and the stale ones after it,
+  the heartbeat, a peer behind the image, a leader elected again.
+- The simulator tests of `tests/raft_test.cpp` run a second time with the switch on
+  (ctest `RaftSimPipelined`): elections, loss, partitions, restarts, snapshots,
+  durable acknowledgements and the chaos run. The simulator delays each message on
+  its own, so messages to one peer overtake each other.
+- `tests/raft_outbox_test.cpp` covers the merge, and that a follower ends with the
+  same log and the leader with the same match index from the merged messages.
+- `tools/tests/test_replication.py`. The leader-kill, snapshot and
+  stop-after-a-stored-image tests run on both paths. New ones:
+  - the counts of both paths: pipelined, exactly 2 entries copied and 2 sent per
+    order, one at a time and 50 at once, and no unary call (`Info.step_calls`);
+  - a group with one replica on each path, across a leader kill;
+  - a follower restarted as a build without `Pipe`, which the leader then sends
+    Step calls;
+  - a stopped follower whose stream fills: the write is cancelled, no send takes
+    half a second, and the follower catches up when it runs again;
+  - a peer address that takes connections and says nothing: the same;
+  - the leader's stop while a write to a stopped follower is still stopped (a
+    test hook sets the loop's cancel to ten minutes);
+  - a replica's stop with its peers' streams open;
+  - answers merged by a follower's sender, and an image sent by a unary call.
+- 51 hand mutants of the node and the merge, and 24 of the host, server and flags,
+  were run. All of the first are killed. 22 of the host's are killed; the two left
+  drop the cancel in `pipe_close`, which `stop()` and the watchdog cover anyway.
+
+**Result.** `bench/predictions/2026-12-14-pipelined-appends.md`, written before the
+change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
+`--raft-stop-and-wait` (`bench/results/pipeline-ab-gha-49334040036-20261214.json`).
+
+| Runner              | Base RTT p99   | Change RTT p99 | Commit time | CPU per order |
+| ------------------- | -------------- | -------------- | ----------- | ------------- |
+| Xeon 6975P-C (four) | 1.245–2.097 ms | 0.254–0.328 ms | 0.287–0.307 | 0.588–0.630   |
+| EPYC 9V45           | 2.49–7.078 ms  | 0.655–2.228 ms | 0.200–0.201 | 0.770–0.777   |
+| Xeon Platinum 8370C | 2.621–3.67 ms  | 0.754–1.016 ms | 0.257–0.263 | 0.824–0.826   |
+
+- The last two columns are ratios, change over base, within each runner.
+- The leader copied 2.0 entries per order and sent 2.0 in every change run. The base
+  arm copied 28.4 to 59.6 and sent 4.8 to 7.8.
+- At 50,000 orders/s the change arm kept 99.2% of the offered rate in every run. The
+  base arm, like main's own path in the A/A before it, fell as low as 31.9%.
+- The prediction expected the commit time at 0.5 to 0.6 times base and the CPU per
+  order at 0.90 to 1.00 times. Both fell further. It had priced the waits for the
+  sender, not the CPU of the copies and repeated sends.
+- The Xeon Platinum 8573C that the prediction named was not among the eight runners
+  that ran the A/B (six scored, one lost and replaced, one single-pair smoke run),
+  so that case is open.
+
+**What is left.**
+
+- On the EPYC 9V45 one change run's RTT p99.9 was 46.1 ms. What caused it is not
+  measured.
+- The log rewrite after each image still runs on the Raft loop.
+- A follower that starts after the election answers NotLeader with no leader (-1)
+  until the leader's channel to it is out of reconnect backoff, on both paths. One
+  hand measurement on an Apple M4 (gRPC 1.85, 10 clusters per path, script not
+  committed) put it at 78 to 236 ms from its port accepting on this path and 0.08
+  to 161 ms with `--raft-stop-and-wait`. The ranges overlap; ten clusters do not
+  show that either path's window is longer. Not measured on a runner.

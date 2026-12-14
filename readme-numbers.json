@@ -9021,6 +9021,170 @@
    "number": "8.14",
    "file": "bench/results/noreplace-ab-gha-49200383330-20261214.json",
    "path": "runners.2.scored.cells.sleep-engine-25000.change.image_loop_max_ms.5"
+  },
+  {
+   "context": "RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's",
+   "number": "0.254",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
+  },
+  {
+   "context": "RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's",
+   "number": "0.328",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.4.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
+  },
+  {
+   "context": "RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's",
+   "number": "0.174",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.1.scored.ratios_by_first_arm.base.rtt_p99_25"
+  },
+  {
+   "context": "RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's",
+   "number": "0.211",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.ratios_by_first_arm.change.rtt_p99_25"
+  },
+  {
+   "context": "from 1.245 to 1.573 ms down to 0.254 to 0.279 ms on a Xeon 6975P-C",
+   "number": "1.245",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.base.rtt_ms.p99.0"
+  },
+  {
+   "context": "from 1.245 to 1.573 ms down to 0.254 to 0.279 ms on a Xeon 6975P-C",
+   "number": "1.573",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.base.rtt_ms.p99.1"
+  },
+  {
+   "context": "from 1.245 to 1.573 ms down to 0.254 to 0.279 ms on a Xeon 6975P-C",
+   "number": "0.254",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
+  },
+  {
+   "context": "from 1.245 to 1.573 ms down to 0.254 to 0.279 ms on a Xeon 6975P-C",
+   "number": "0.279",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
+  },
+  {
+   "context": "and down to 0.262 to 0.328 ms on three more Xeon 6975P-C runners",
+   "number": "0.262",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.1.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
+  },
+  {
+   "context": "and down to 0.262 to 0.328 ms on three more Xeon 6975P-C runners",
+   "number": "0.328",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.4.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
+  },
+  {
+   "context": "from 2.49 to 7.078 ms down to 0.655 to 2.228 ms on an EPYC 9V45",
+   "number": "2.49",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.base.rtt_ms.p99.0"
+  },
+  {
+   "context": "from 2.49 to 7.078 ms down to 0.655 to 2.228 ms on an EPYC 9V45",
+   "number": "7.078",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.base.rtt_ms.p99.1"
+  },
+  {
+   "context": "from 2.49 to 7.078 ms down to 0.655 to 2.228 ms on an EPYC 9V45",
+   "number": "0.655",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
+  },
+  {
+   "context": "from 2.49 to 7.078 ms down to 0.655 to 2.228 ms on an EPYC 9V45",
+   "number": "2.228",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.2.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
+  },
+  {
+   "context": "from 2.621 to 3.67 ms down to 0.754 to 1.016 ms on a Xeon Platinum 8370C",
+   "number": "2.621",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.5.scored.cells.sleep-engine-25000.base.rtt_ms.p99.0"
+  },
+  {
+   "context": "from 2.621 to 3.67 ms down to 0.754 to 1.016 ms on a Xeon Platinum 8370C",
+   "number": "3.67",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.5.scored.cells.sleep-engine-25000.base.rtt_ms.p99.1"
+  },
+  {
+   "context": "from 2.621 to 3.67 ms down to 0.754 to 1.016 ms on a Xeon Platinum 8370C",
+   "number": "0.754",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.5.scored.cells.sleep-engine-25000.change.rtt_ms.p99.0"
+  },
+  {
+   "context": "from 2.621 to 3.67 ms down to 0.754 to 1.016 ms on a Xeon Platinum 8370C",
+   "number": "1.016",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.5.scored.cells.sleep-engine-25000.change.rtt_ms.p99.1"
+  },
+  {
+   "context": "mean commit time fell to 0.200 to 0.307 of the previous path's",
+   "number": "0.200",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.2.scored.ratios_by_first_arm.change.commit_25"
+  },
+  {
+   "context": "mean commit time fell to 0.200 to 0.307 of the previous path's",
+   "number": "0.307",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.1.scored.ratios_by_first_arm.change.commit_25"
+  },
+  {
+   "context": "CPU per order to 0.588 to 0.826",
+   "number": "0.588",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.ratios_by_first_arm.change.replicas_cpu_25"
+  },
+  {
+   "context": "CPU per order to 0.588 to 0.826",
+   "number": "0.826",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.5.scored.ratios_by_first_arm.change.replicas_cpu_25"
+  },
+  {
+   "context": "All 9 claims held on each runner",
+   "number": "9",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.0.scored.claims"
+  },
+  {
+   "context": "kept 99.2% of the offered rate in every run, with an RTT p99 of 0.688 to 2.753 ms",
+   "number": "99.2",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.3.scored.cells.sleep-engine-50000.change.achieved_over_offered.5",
+   "scale": 100
+  },
+  {
+   "context": "kept 99.2% of the offered rate in every run, with an RTT p99 of 0.688 to 2.753 ms",
+   "number": "0.688",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.1.scored.cells.sleep-engine-50000.change.rtt_ms.p99.0"
+  },
+  {
+   "context": "kept 99.2% of the offered rate in every run, with an RTT p99 of 0.688 to 2.753 ms",
+   "number": "2.753",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.2.scored.cells.sleep-engine-50000.change.rtt_ms.p99.1"
+  },
+  {
+   "context": "fell to as little as 31.9% of it",
+   "number": "31.9",
+   "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
+   "path": "runners.5.scored.cells.sleep-engine-50000.base.achieved_over_offered.3",
+   "scale": 100
   }
  ],
  "literal": [
@@ -10958,6 +11122,61 @@
    "context": "Design: DESIGN.md 17.4.",
    "number": "17.4",
    "reason": "a section number"
+  },
+  {
+   "context": "Replicated order entry, 3 Raft replicas",
+   "number": "3",
+   "reason": "the number of replicas in the configuration measured"
+  },
+  {
+   "context": "on one 4 vCPU Actions runner, binary protocol",
+   "number": "4",
+   "reason": "the runner size (vCPUs), a configuration"
+  },
+  {
+   "context": "binary protocol, 25,000 orders/s",
+   "number": "25,000",
+   "reason": "the offered rate of the scored cell, a configuration"
+  },
+  {
+   "context": "on four Xeon 6975P-C runners, 0.174",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "at 25,000 orders/s on 4-vCPU runners, binary RTT",
+   "number": "25,000",
+   "reason": "the offered rate of the scored cell, a configuration"
+  },
+  {
+   "context": "at 25,000 orders/s on 4-vCPU runners, binary RTT",
+   "number": "4",
+   "reason": "the runner size (vCPUs), a configuration"
+  },
+  {
+   "context": "0.279 ms on a Xeon 6975P-C, and",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "on three more Xeon 6975P-C runners",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "also named a Xeon Platinum 8573C",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "At 50,000 orders/s the new path",
+   "number": "50,000",
+   "reason": "the offered rate of the data cell, a configuration"
+  },
+  {
+   "context": "Design: DESIGN.md 17.5.",
+   "number": "17.5",
+   "reason": "a section number"
   }
  ],
  "cross_machine": [
@@ -11098,6 +11317,23 @@
     "INTEL(R) XEON(R) PLATINUM 8573C"
    ],
    "reason": "each range is one runner's six runs, and the sentence names the CPU beside each range"
+  },
+  {
+   "label": "the ranges are over the six runners, of three CPU models",
+   "reason": "each ratio and each rate is within one runner (base and change arms alternate on it); the paragraph states the range over runners of three CPU models, and the list above gives each runner's own RTT p99",
+   "models": [
+    "Intel(R) Xeon(R) 6975P-C",
+    "AMD EPYC 9V45 96-Core Processor",
+    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+   ]
+  },
+  {
+   "label": "on four Xeon 6975P-C runners",
+   "reason": "the headline table lists separate results, each row naming its machine (the matching row the Apple M4, this row the Actions runners); no number is compared across rows",
+   "models": [
+    "Apple M4",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
   }
  ],
  "site_literal": [

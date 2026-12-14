@@ -2,8 +2,20 @@
 //
 // Threads: one Raft loop thread owns the Node (ticks, inbound messages,
 // proposals, persistence, outbound fan-out, applying committed entries); one
-// sender thread per peer drains a bounded queue with short-deadline unary
-// gRPC calls (loss is fine, Raft retries). gRPC handler threads only enqueue.
+// sender thread per peer drains a bounded queue (loss is fine, Raft retries).
+// gRPC handler threads only enqueue.
+//
+// Peer transport. Pipelined (the default, `ReplicaConfig::pipeline`): the node
+// sends each peer only what is new (raft::Config::pipeline) and the sender
+// writes to one client stream per peer (Raft.Pipe), so a message does not wait
+// for the answer to the one before it. What it finds queued it merges first
+// (raft/outbox.h). A write or an open that has not returned after 100 ms is
+// cancelled by the loop and the stream is opened again with the next message,
+// which is what the unary call's deadline does on the other path. A state image
+// goes by a unary Step call either way, and so does everything to a peer whose
+// build has no Pipe. Stop-and-wait (--raft-stop-and-wait): one unary Step call
+// at a time per peer with a 100 ms deadline, and of the AppendEntries queued
+// behind it only the newest is sent.
 //
 // Client path: submit() enqueues a proposal and returns; the loop calls its
 // completion when the entry at that index commits with the same payload, or
@@ -54,6 +66,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -77,7 +90,9 @@
 #include "raft/host_clock.h"
 #include "raft/image_schedule.h"
 #include "raft/log_store.h"
+#include "raft/outbox.h"
 #include "raft/raft.h"
+#include "raft/stage_stats.h"
 #include "server/channel_args.h"
 
 namespace exchange {
@@ -108,6 +123,13 @@ struct ReplicaConfig {
   // The image copy's schedule: images at the indexes congruent to this modulo
   // snapshot_every. Unset: raft::default_image_phase(id, replicas, snapshot_every).
   std::optional<uint64_t> image_phase;
+  // Pipelined replication and a stream per peer (the header comment). Off:
+  // stop-and-wait, as before 2026-12-14. Sets raft.pipeline.
+  bool pipeline = true;
+  // How long a sender may be inside one stream call before the loop cancels it:
+  // the unary call's deadline. (A test sets it long, to stop a replica while a
+  // write is still stopped.)
+  int pipe_stuck_ms = 100;
   raft::Config raft;
 };
 
@@ -162,6 +184,7 @@ class RaftHost {
     // The store makes appended entries durable off this loop: acknowledge and
     // count only what it reports (set_durable() in loop()).
     cfg_.raft.durable_acks = store_ && store_->trailing_durability();
+    cfg_.raft.pipeline = cfg_.pipeline;
     node_ = std::make_unique<raft::Node>(cfg_.id, peers, cfg_.raft, seed);
     load_persistent();
     for (uint32_t i = 0; i < cfg_.replicas.size(); ++i) {
@@ -184,6 +207,7 @@ class RaftHost {
   // Whether the store syncs each image and renames new files over the old ones.
   bool rename_over() const { return store_ && store_->renames_over(); }
   uint64_t image_phase() const { return image_phase_; }
+  bool pipeline() const { return cfg_.pipeline; }
 
   void start() {
     use_copy_ = copy_.apply && copy_.restore && copy_.take && !cfg_.image_on_loop &&
@@ -211,7 +235,13 @@ class RaftHost {
   void stop() {
     if (!running_.exchange(false)) return;
     cv_.notify_all();
-    for (auto& q : peer_queues_) q->cv.notify_all();
+    for (auto& q : peer_queues_) {
+      q->cv.notify_all();
+      // A sender inside a stream write returns now. One that opens a stream after
+      // this sees running_ false under the same lock and does not.
+      std::lock_guard<std::mutex> g(q->pipe_mu);
+      if (q->ctx) q->ctx->TryCancel();
+    }
     if (loop_.joinable()) loop_.join();
     {
       std::lock_guard<std::mutex> g(img_mu_);
@@ -271,7 +301,8 @@ class RaftHost {
   void submit(const Message& m, std::chrono::milliseconds timeout, Done done) {
     auto p = std::make_shared<Pending>();
     p->payload.assign(reinterpret_cast<const char*>(&m), sizeof m);
-    p->deadline = std::chrono::steady_clock::now() + timeout;
+    p->submitted = std::chrono::steady_clock::now();
+    p->deadline = p->submitted + timeout;
     p->done = std::move(done);
     std::string hint;
     {
@@ -295,10 +326,12 @@ class RaftHost {
                     MakeDone&& make_done) {
     std::vector<std::shared_ptr<Pending>> ps;
     ps.reserve(n);
-    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    const auto submitted = std::chrono::steady_clock::now();
+    const auto deadline = submitted + timeout;
     for (size_t i = 0; i < n; ++i) {
       auto p = std::make_shared<Pending>();
       p->payload.assign(reinterpret_cast<const char*>(&ms[i]), sizeof ms[i]);
+      p->submitted = submitted;
       p->deadline = deadline;
       p->done = make_done(i);
       ps.push_back(std::move(p));
@@ -334,6 +367,34 @@ class RaftHost {
   uint64_t append_gap_max_us() const { return append_gap_max_us_; }
   uint64_t append_delay_max_us() const { return append_delay_max_us_; }
   uint64_t coalesced() const { return coalesced_; }
+  // Pipelined path: answers merged into a neighbour before they were sent, and
+  // streams opened (one per peer unless one broke or was cancelled).
+  uint64_t answers_merged() const { return answers_merged_; }
+  uint64_t pipe_opens() const { return pipe_opens_; }
+  // Unary Step calls the senders made (pipelined: images, and a peer without Pipe).
+  uint64_t step_calls() const { return step_calls_; }
+  // AppendEntries the node produced and the entries copied into them, then the
+  // ones a sender put on the wire (the rest were coalesced away). Diagnostics.
+  uint64_t appends_built() const { return appends_built_; }
+  uint64_t entries_built() const { return entries_built_; }
+  uint64_t appends_sent() const { return appends_sent_; }
+  uint64_t entries_sent() const { return entries_sent_; }
+  // The senders' two steps, added up over the peers: count, total, histogram.
+  struct StageSum {
+    uint64_t count = 0, sum_ns = 0;
+    std::array<uint64_t, raft::StageStat::kBuckets> hist{};
+  };
+  StageSum sender_stage(bool call) const {
+    StageSum out;
+    for (const auto& pq : peer_queues_) {
+      if (!pq) continue;
+      const raft::StageStat& s = call ? pq->call : pq->hold;
+      out.count += s.count();
+      out.sum_ns += s.sum_ns();
+      for (std::size_t b = 0; b < raft::StageStat::kBuckets; ++b) out.hist[b] += s.in_bucket(b);
+    }
+    return out;
+  }
   uint64_t send_failures() const { return send_failures_; }
   raft::Index snapshot_index() const { return snapshot_index_; }
   uint64_t snapshots_taken() const { return snapshots_taken_; }
@@ -353,6 +414,8 @@ class RaftHost {
   uint64_t snapshot_save_max_us() const { return snapshot_save_max_us_; }
   uint64_t log_rewrite_max_us() const { return log_rewrite_max_us_; }
   uint64_t log_append_max_us() const { return log_append_max_us_; }
+  // The loop's time per step since the start (raft/stage_stats.h). Diagnostics.
+  const raft::StageStat& stage(raft::Stage s) const { return stages_[static_cast<std::size_t>(s)]; }
   // Election diagnostics (raft::Node::ElectionCounters), plus the timeout in
   // force now and the ticks this host's loop fed late (raft::HostClock).
   uint64_t pre_vote_rounds() const { return pre_vote_rounds_; }
@@ -365,6 +428,7 @@ class RaftHost {
   struct Pending {
     std::string payload;
     std::chrono::steady_clock::time_point deadline;
+    std::chrono::steady_clock::time_point submitted, proposed;  // for the stage timings
     Done done;
   };
   // Loop thread: the client is told to retry elsewhere (hint from the node itself,
@@ -374,16 +438,28 @@ class RaftHost {
     p.done(Result::NotLeader, {},
            l && *l < cfg_.replicas.size() ? cfg_.replicas[*l] : std::string());
   }
-  // A message for a peer and when the loop produced it (steady_clock ns).
-  struct Outbound {
-    raft::Message m;
-    uint64_t produced_ns = 0;
-  };
+  using Outbound = raft::Outbound;
   struct PeerQueue {
     std::mutex mu;
     std::condition_variable cv;
     std::deque<Outbound> q;
+    // Written by this peer's sender thread only (diagnostics): how long a message
+    // it sent had waited since the pass that produced it, and each Step call or
+    // stream write.
+    raft::StageStat hold, call;
+    // The stream's call (pipelined path). The sender thread creates and destroys
+    // it under pipe_mu; stop() and the loop's watchdog cancel it under pipe_mu.
+    std::mutex pipe_mu;
+    std::unique_ptr<grpc::ClientContext> ctx;
+    // steady_clock ns since which the sender has been inside an open, a write or
+    // a close of the stream (0: it is not).
+    std::atomic<int64_t> busy_since_ns{0};
   };
+  static int64_t steady_ns() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+  }
 
   std::string leader_address_locked() const {
     if (snapshot_leader_ && *snapshot_leader_ < cfg_.replicas.size()) return cfg_.replicas[*snapshot_leader_];
@@ -414,6 +490,9 @@ class RaftHost {
       // starts again from nothing).
       if (durable_moved_.exchange(false)) node_->set_durable(store_->durable_index());
       auto now = Clock::now();
+      if (cfg_.pipeline)
+        cancel_stuck_pipes(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
       clock.pass(*node_, inbound, now);
       for (auto& p : proposals) {
         auto idx = node_->propose(p->payload);
@@ -421,9 +500,12 @@ class RaftHost {
           redirect(*p);
           continue;
         }
+        stat(raft::Stage::Queue).add(now - p->submitted);
+        p->proposed = now;
         pending_[*idx] = std::move(p);
       }
       proposals.clear();
+      stat(raft::Stage::Step).add(Clock::now() - now);
       // Persist before anything leaves this node (votes and log entries).
       if (node_->persist_dirty()) {
         const auto t0 = Clock::now();
@@ -438,7 +520,13 @@ class RaftHost {
           image_loop_max_us_ = std::max<uint64_t>(image_loop_max_us_, image_loop_us_ + us);
         }
       }
-      for (auto& m : node_->take_outbound()) {
+      auto outbound = node_->take_outbound();
+      const auto t_send = Clock::now();
+      for (auto& m : outbound) {
+        if (m.type == raft::MsgType::AppendEntries) {
+          ++appends_built_;
+          entries_built_ += m.entries.size();
+        }
         if (m.type == raft::MsgType::InstallSnapshot) {  // heartbeats would resend it every tick
           auto& last = last_image_sent_[m.to];
           if (now - last < std::chrono::milliseconds(200)) continue;
@@ -452,6 +540,7 @@ class RaftHost {
         pq.q.push_back({std::move(m), produced});
         pq.cv.notify_one();
       }
+      if (!outbound.empty()) stat(raft::Stage::Send).add(Clock::now() - t_send);
       // A state image (our own after a restart, or one the leader sent) replaces
       // the state machine before any later entry is applied.
       if (auto snap = node_->take_snapshot()) {
@@ -476,7 +565,9 @@ class RaftHost {
           it = pending_.erase(it);
         }
       }
-      for (auto& e : node_->take_committed()) {
+      auto committed = node_->take_committed();
+      const auto t_apply = Clock::now();
+      for (auto& e : committed) {
         auto it = pending_.find(e.index);
         if (use_copy_) img_batch.push_back({e.index, e.term, e.payload, nullptr});
         if (e.payload.size() == sizeof(Message)) {
@@ -487,6 +578,7 @@ class RaftHost {
           ++applied_;
           if (it != pending_.end()) {
             if (it->second->payload == e.payload) {
+              stat(raft::Stage::Commit).add(t_apply - it->second->proposed);
               it->second->done(Result::Applied, std::move(events), std::string());
             } else {
               redirect(*it->second);  // someone else's entry landed here
@@ -498,6 +590,7 @@ class RaftHost {
           pending_.erase(it);
         }
       }
+      if (!committed.empty()) stat(raft::Stage::Apply).add(Clock::now() - t_apply);
       // Proposals whose client deadline passed: the outcome is unknown (the entry
       // may still commit; it is applied then with no one waiting for it).
       for (auto it = pending_.begin(); it != pending_.end();) {
@@ -552,6 +645,7 @@ class RaftHost {
           last_leader = snapshot_leader_;
         }
       }
+      stat(raft::Stage::Pass).add(Clock::now() - now);
     }
     for (auto& [idx, p] : pending_) redirect(*p);
     pending_.clear();
@@ -581,6 +675,107 @@ class RaftHost {
         grpc::CreateCustomChannel(cfg_.replicas[peer], grpc::InsecureChannelCredentials(), ca));
   }
 
+  // Loop thread, every pass: a sender that has been inside a stream call for
+  // cfg_.pipe_stuck_ms (a peer that takes no more bytes, a connection attempt that
+  // does not end) gets its call cancelled. Its write then fails and it opens a
+  // new stream with the next message.
+  void cancel_stuck_pipes(int64_t now) {
+    for (auto& pq : peer_queues_) {
+      const int64_t since = pq->busy_since_ns.load(std::memory_order_relaxed);
+      if (since == 0 || now - since < int64_t{cfg_.pipe_stuck_ms} * 1'000'000) continue;
+      std::lock_guard<std::mutex> g(pq->pipe_mu);
+      if (pq->ctx && pq->busy_since_ns.load(std::memory_order_relaxed) == since)
+        pq->ctx->TryCancel();
+    }
+  }
+
+  // A sender thread's stream to its peer.
+  struct Pipe {
+    std::unique_ptr<grpc::ClientWriter<xv1::RaftMessage>> w;
+    xv1::RaftAck ack;
+  };
+
+  // Sender thread: end the stream, if there is one, and return its status. With
+  // `cancel` the call is cancelled first (a stream that still works would
+  // otherwise wait for the peer to answer the end of the writes).
+  grpc::Status pipe_close(PeerQueue& pq, Pipe& pipe, bool cancel) {
+    if (!pipe.w) return grpc::Status::OK;
+    pq.busy_since_ns = steady_ns();
+    if (cancel) pq.ctx->TryCancel();
+    grpc::Status st = pipe.w->Finish();
+    pipe.w.reset();
+    {
+      std::lock_guard<std::mutex> g(pq.pipe_mu);
+      pq.ctx.reset();
+    }
+    pq.busy_since_ns = 0;
+    return st;
+  }
+
+  // Sender thread: one message onto the peer's stream, opening it first if there
+  // is none. False: the stream is gone and the message with it; `st` says why.
+  // True says only that gRPC took the message, not that the peer has it.
+  bool pipe_write(uint32_t peer, PeerQueue& pq, Pipe& pipe, const xv1::RaftMessage& pm,
+                  grpc::Status* st) {
+    pq.busy_since_ns = steady_ns();
+    if (!pipe.w) {
+      {
+        std::lock_guard<std::mutex> g(pq.pipe_mu);
+        if (!running_) {
+          pq.busy_since_ns = 0;
+          *st = grpc::Status(grpc::StatusCode::CANCELLED, "stopping");
+          return false;
+        }
+        pq.ctx = std::make_unique<grpc::ClientContext>();
+        pq.ctx->set_wait_for_ready(false);
+      }
+      pipe.ack.Clear();
+      pipe.w = stubs_[peer]->Pipe(pq.ctx.get(), &pipe.ack);
+      ++pipe_opens_;
+    }
+    const bool ok = pipe.w->Write(pm);
+    pq.busy_since_ns = 0;
+    if (ok) return true;
+    *st = pipe_close(pq, pipe, /*cancel=*/false);  // a failed write: the call has ended
+    return false;
+  }
+
+  // Sender thread: one unary Step call.
+  grpc::Status step_unary(uint32_t peer, const xv1::RaftMessage& pm, int deadline_ms) {
+    grpc::ClientContext ctx;
+    ctx.set_deadline(std::chrono::system_clock::now() + std::chrono::milliseconds(deadline_ms));
+    ctx.set_wait_for_ready(false);
+    xv1::RaftAck ack;
+    ++step_calls_;
+    return stubs_[peer]->Step(&ctx, pm, &ack);
+  }
+
+  // Stop-and-wait path. Between two responses from this peer the leader's
+  // next_index does not move, so consecutive AppendEntries carry nested windows
+  // from the same start and the newest one (latest leader_commit, widest window)
+  // subsumes the rest. If next_index did move, the peer already acknowledged
+  // the dropped prefix. Votes and responses are all kept, in order.
+  // The same holds for InstallSnapshot: the newest image subsumes older ones.
+  void keep_newest_append(std::deque<Outbound>& raw) {
+    std::deque<Outbound> batch;
+    size_t last_append = raw.size(), last_image = raw.size();
+    for (size_t i = raw.size(); i-- > 0;) {
+      if (raw[i].m.type == raft::MsgType::AppendEntries && last_append == raw.size())
+        last_append = i;
+      if (raw[i].m.type == raft::MsgType::InstallSnapshot && last_image == raw.size())
+        last_image = i;
+    }
+    for (size_t i = 0; i < raw.size(); ++i) {
+      if ((raw[i].m.type == raft::MsgType::AppendEntries && i != last_append) ||
+          (raw[i].m.type == raft::MsgType::InstallSnapshot && i != last_image)) {
+        ++coalesced_;
+        continue;
+      }
+      batch.push_back(std::move(raw[i]));
+    }
+    raw.swap(batch);
+  }
+
   void sender(uint32_t peer) {
     // channel_args.h kPeerChannelRenewMs: after that long without a success, a new
     // channel (and with it a resolver with no backoff), at most that often.
@@ -589,34 +784,22 @@ class RaftHost {
     std::optional<Clock::time_point> failing_since;
     auto last_renew = Clock::now();
     auto& pq = *peer_queues_[peer];
+    Pipe pipe;
+    // False once the peer answered that it has no Pipe, until its channel is new.
+    bool peer_has_pipe = true;
     while (running_) {
-      std::deque<Outbound> raw;
+      std::deque<Outbound> batch;
       {
         std::unique_lock<std::mutex> lk(pq.mu);
         pq.cv.wait(lk, [&] { return !pq.q.empty() || !running_; });
-        raw.swap(pq.q);
+        batch.swap(pq.q);
       }
-      // Coalesce: between two responses from this peer the leader's next_index
-      // does not move, so consecutive AppendEntries carry nested windows from
-      // the same start and the newest one (latest leader_commit, widest window)
-      // subsumes the rest. If next_index did move, the peer already acknowledged
-      // the dropped prefix. Votes and responses are all kept, in order.
-      // The same holds for InstallSnapshot: the newest image subsumes older ones.
-      std::deque<Outbound> batch;
-      size_t last_append = raw.size(), last_image = raw.size();
-      for (size_t i = raw.size(); i-- > 0;) {
-        if (raw[i].m.type == raft::MsgType::AppendEntries && last_append == raw.size())
-          last_append = i;
-        if (raw[i].m.type == raft::MsgType::InstallSnapshot && last_image == raw.size())
-          last_image = i;
-      }
-      for (size_t i = 0; i < raw.size(); ++i) {
-        if ((raw[i].m.type == raft::MsgType::AppendEntries && i != last_append) ||
-            (raw[i].m.type == raft::MsgType::InstallSnapshot && i != last_image)) {
-          ++coalesced_;
-          continue;
-        }
-        batch.push_back(std::move(raw[i]));
+      if (cfg_.pipeline) {
+        const raft::Merged n = raft::merge_for_stream(batch);
+        coalesced_ += n.appends;
+        answers_merged_ += n.answers;
+      } else {
+        keep_newest_append(batch);
       }
       for (const auto& out : batch) {
         const raft::Message& m = out.m;
@@ -641,12 +824,24 @@ class RaftHost {
           pe->set_payload(e.payload);
         }
         if (!m.snapshot.empty()) pm.set_snapshot(m.snapshot);
-        grpc::ClientContext ctx;
-        ctx.set_deadline(std::chrono::system_clock::now() +
-                         std::chrono::milliseconds(m.snapshot.empty() ? 100 : 5000));
-        ctx.set_wait_for_ready(false);
-        xv1::RaftAck ack;
-        grpc::Status st = stubs_[peer]->Step(&ctx, pm, &ack);
+        if (m.type == raft::MsgType::AppendEntries) {
+          ++appends_sent_;
+          entries_sent_ += m.entries.size();
+        }
+        const auto t_call = Clock::now();
+        pq.hold.add(t_call.time_since_epoch() - std::chrono::nanoseconds(out.produced_ns));
+        const bool image = m.type == raft::MsgType::InstallSnapshot;
+        grpc::Status st;
+        if (cfg_.pipeline && peer_has_pipe && !image) {
+          // An older build has no Pipe: Step calls from the next message on. This
+          // one is a failed send, like the ones the stream took before it said so.
+          if (!pipe_write(peer, pq, pipe, pm, &st) &&
+              st.error_code() == grpc::StatusCode::UNIMPLEMENTED)
+            peer_has_pipe = false;
+        } else {
+          st = step_unary(peer, pm, image ? 5000 : 100);
+        }
+        pq.call.add(Clock::now() - t_call);
         if (st.ok()) {
           failing_since.reset();
         } else {
@@ -654,12 +849,15 @@ class RaftHost {
           auto now = Clock::now();
           if (!failing_since) failing_since = now;
           if (now - *failing_since >= renew_after && now - last_renew >= renew_after) {
+            pipe_close(pq, pipe, /*cancel=*/true);  // it holds the old channel
             renew_channel(peer);
+            peer_has_pipe = true;
             last_renew = now;
           }
         }
       }
     }
+    pipe_close(pq, pipe, /*cancel=*/true);
   }
 
   // Loop thread: raise a step's longest time to the time since `t0`.
@@ -860,6 +1058,7 @@ class RaftHost {
       const auto t0 = std::chrono::steady_clock::now();
       store_->replace_log(ps.snapshot_index, ps.snapshot_term, ps.log);
       note_max(log_rewrite_max_us_, t0);
+      stat(raft::Stage::Rewrite).add(std::chrono::steady_clock::now() - t0);
       drop_replaced_log();
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
@@ -871,6 +1070,7 @@ class RaftHost {
       const auto t0 = std::chrono::steady_clock::now();
       store_->append(ps.log, persisted_entries_, ps.snapshot_index + ps.log.size());
       note_max(log_append_max_us_, t0);
+      stat(raft::Stage::Append).add(std::chrono::steady_clock::now() - t0);
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.back().term;
     }
@@ -923,8 +1123,12 @@ class RaftHost {
   std::atomic<raft::Index> snapshot_commit_{0};
   std::optional<raft::NodeId> snapshot_leader_;  // under mu_
   std::atomic<uint64_t> applied_{0}, leader_changes_{0}, send_failures_{0}, rewrites_{0}, coalesced_{0};
+  std::atomic<uint64_t> appends_built_{0}, entries_built_{0}, appends_sent_{0}, entries_sent_{0};
+  std::atomic<uint64_t> answers_merged_{0}, pipe_opens_{0}, step_calls_{0};
   // Written under mu_ by step(), read without it by Info.
   std::atomic<uint64_t> appends_received_{0}, append_gap_max_us_{0}, append_delay_max_us_{0};
+  std::array<raft::StageStat, static_cast<std::size_t>(raft::Stage::kCount)> stages_;
+  raft::StageStat& stat(raft::Stage s) { return stages_[static_cast<std::size_t>(s)]; }
   uint64_t last_append_ns_ = 0;      // under mu_
   raft::Term last_append_term_ = 0;  // under mu_
   std::atomic<raft::Index> snapshot_index_{0};

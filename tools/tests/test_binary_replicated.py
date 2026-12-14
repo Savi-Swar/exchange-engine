@@ -20,7 +20,7 @@ import time
 import pytest
 from exchange_sdk.ports import free_port
 from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter_messages
-from test_replication import BUILD, REPLAY, REPO, SERVER, Cluster
+from test_replication import BUILD, REPLAY, REPO, SERVER, Cluster, wait_for
 
 from exchange_tools import binentry as be
 
@@ -79,7 +79,13 @@ def test_leader_answers_committed_events_and_followers_redirect(tmp_path):
         assert all(
             evs[0].type == ACCEPTED and evs[0].id1 == 1_000 + k for k, (_, evs, _) in enumerate(got)
         )
-        for f in [i for i in range(3) if i != lead]:
+        # A follower names the leader once a message from it arrived. One that
+        # started listening after the election has none yet for as long as the
+        # leader's channel to it is in reconnect backoff (up to a few hundred ms;
+        # it answers -1 meanwhile), however many orders the other one committed.
+        others = [i for i in range(3) if i != lead]
+        wait_for(lambda: all(c.answer(f).leader == c.addrs[lead] for f in others), "no leader", c)
+        for f in others:
             fc = c.client(f)
             fc.send(b"".join(order(100 + k, 900 + k) for k in range(7)))
             red = fc.read(7)

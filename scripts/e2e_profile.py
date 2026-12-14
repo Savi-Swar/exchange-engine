@@ -248,6 +248,18 @@ RAFT_FIELDS = (
     "image_phase",
     # Since 2026-12-14 (files without replace): which way files take their names.
     "raft_rename_over",
+    # Since 2026-12-14 (the loop's steps): AppendEntries built by the node and put
+    # on the wire by the senders, and the entries in them.
+    "appends_built",
+    "entries_built",
+    "appends_sent",
+    "entries_sent",
+    # Since 2026-12-14 (pipelined appends): which way the replica replicates, the
+    # streams it opened to its peers and the answers its senders merged.
+    "raft_pipeline",
+    "pipe_opens",
+    "answers_merged",
+    "step_calls",
 )
 
 
@@ -267,7 +279,17 @@ def raft_info(n: int) -> list[dict | None]:
     out = []
     for i in range(n):
         x = info(PORT + i, timeout=1.0)
-        out.append(None if x is None else {k: getattr(x, k) for k in RAFT_FIELDS})
+        if x is None:
+            out.append(None)
+            continue
+        d = {k: getattr(x, k) for k in RAFT_FIELDS}
+        # Since 2026-12-14: the loop's time per step (raft/stage_stats.h), since
+        # the replica's start; a run's share is raft_after minus raft_before.
+        d["raft_stages"] = {
+            s.name: {"count": s.count, "sum_ns": s.sum_ns, "hist": list(s.hist)}
+            for s in x.raft_stages
+        }
+        out.append(d)
     return out
 
 

@@ -117,6 +117,41 @@ message InfoResponse {
   // old file (--raft-fsync, or --raft-rename-over). False: nothing is synced and
   // the old file is renamed aside first.
   bool raft_rename_over = 38;
+  // For diagnosis: how long each step of the Raft loop took since the start
+  // (raft/stage_stats.h), in a fixed order: pass, step, append, rewrite, send,
+  // apply, then per proposal on a leader queue and commit, then the peer senders'
+  // two steps added up over the peers: hold (a sent message's wait since the pass
+  // that produced it) and call (one Step call).
+  repeated RaftStage raft_stages = 39;
+  // AppendEntries the node produced and the entries copied into them, and the
+  // ones the senders put on the wire (a sender drops all but the newest
+  // AppendEntries it finds queued: appends_coalesced).
+  uint64 appends_built = 40;
+  uint64 entries_built = 41;
+  uint64 appends_sent = 42;
+  uint64 entries_sent = 43;
+  // Which way this replica replicates (server/replica.h). True: pipelined, each
+  // peer is sent only what is new on one stream (Raft.Pipe), without waiting for
+  // the last answer. False: --raft-stop-and-wait, one Step call at a time.
+  bool raft_pipeline = 44;
+  // Pipelined: streams this replica opened to its peers since the start (one per
+  // peer unless one broke or was cancelled), and answers its senders merged into
+  // a neighbour before sending. appends_coalesced counts the AppendEntries they
+  // merged the same way.
+  uint64 pipe_opens = 45;
+  uint64 answers_merged = 46;
+  // Unary Raft.Step calls its senders made: every message on the stop-and-wait
+  // path; pipelined, the state images and what goes to a peer without Pipe.
+  uint64 step_calls = 47;
+}
+
+// One step's durations. hist[0] counts the ones under 1 us, hist[b] the ones in
+// [2^(b-1), 2^b) us, and the last bucket everything longer.
+message RaftStage {
+  string name = 1;
+  uint64 count = 2;
+  uint64 sum_ns = 3;
+  repeated uint64 hist = 4;
 }
 
 message MarketDataRequest {
@@ -151,6 +186,10 @@ message ExecutionBatch {
 // raft::Message; delivery is best effort (Raft tolerates loss and reorder).
 service Raft {
   rpc Step(RaftMessage) returns (RaftAck);
+  // The same messages in order on one call, so that one does not wait for the
+  // answer to the one before it. Nothing is answered until the stream ends. A
+  // state image still goes by Step.
+  rpc Pipe(stream RaftMessage) returns (RaftAck);
 }
 
 message RaftEntry {

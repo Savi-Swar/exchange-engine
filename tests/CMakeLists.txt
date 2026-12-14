@@ -6,8 +6,11 @@ add_executable(exchange_tests
   engine_test.cpp
   risk_test.cpp
   raft_test.cpp
+  raft_pipeline_test.cpp
+  raft_outbox_test.cpp
   raft_log_test.cpp
   log_store_test.cpp
+  stage_stats_test.cpp
   raft_host_clock_test.cpp
   state_image_test.cpp
   market_data_test.cpp
@@ -36,6 +39,12 @@ include(GoogleTest)
 # under ASan+UBSan on CI takes about 30 s (Raft.ChaosKeepsSafetyInvariants, run 47661419385);
 # 300 s leaves room for throttled local runs (taskpolicy -b).
 gtest_discover_tests(exchange_tests PROPERTIES TIMEOUT 300)
+# The simulator tests again with pipelined replication (raft_sim.h reads the
+# variable): safety, loss, partitions, restarts, snapshots and durable
+# acknowledgements must hold on both paths. One process, so a longer limit.
+add_test(NAME RaftSimPipelined
+  COMMAND exchange_tests --gtest_filter=Raft.*:RaftDurable.* --gtest_brief=1)
+set_tests_properties(RaftSimPipelined PROPERTIES ENVIRONMENT "RAFT_SIM_PIPELINE=1" TIMEOUT 900)
 
 # Cross-zone failover study on the simulator (deterministic; writes JSON).
 add_executable(raft_zone_study raft_zone_study.cpp)

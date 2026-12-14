@@ -9,6 +9,9 @@ Node::Node(NodeId id, std::vector<NodeId> peers, Config cfg, uint64_t seed)
   peers_.erase(std::remove(peers_.begin(), peers_.end(), id_), peers_.end());
   next_index_.assign(peers_.size(), 1);
   match_index_.assign(peers_.size(), 0);
+  probing_.assign(peers_.size(), 1);
+  probe_sent_.assign(peers_.size(), 0);
+  held_index_.assign(peers_.size(), 0);
   reset_election_timer();
 }
 
@@ -157,6 +160,10 @@ void Node::become_leader() {
   leader_ = id_;
   next_index_.assign(peers_.size(), last_log_index() + 1);
   match_index_.assign(peers_.size(), 0);
+  // pipeline: nothing is known about any peer's log yet, so one message each.
+  probing_.assign(peers_.size(), 1);
+  probe_sent_.assign(peers_.size(), 0);
+  held_index_.assign(peers_.size(), 0);
   ticks_since_heartbeat_ = 0;
   // Append a no-op in the new term (Raft section 8): committing it commits
   // every earlier entry already on a majority, which advance_commit() will
@@ -185,7 +192,65 @@ void Node::tick() {
 
 void Node::broadcast_heartbeat() {
   ticks_since_heartbeat_ = 0;
-  for (NodeId p : peers_) send_append(p, true);
+  if (!cfg_.pipeline) {
+    for (NodeId p : peers_) send_append(p, true);
+    return;
+  }
+  for (size_t k = 0; k < peers_.size(); ++k) {
+    if (probing_[k]) {
+      // Again, whether or not the last one is still unanswered: it may be lost.
+      probe_sent_[k] = 1;
+      send_append(peers_[k], true);
+    } else if (!replicate_peer(k)) {
+      // Nothing new for it (or its window is full): the entry before its
+      // next_index, which a follower that missed a message does not hold.
+      out_.push_back(append_to(k));
+    }
+  }
+}
+
+Message Node::append_to(size_t k) const {
+  Message m;
+  m.type = MsgType::AppendEntries;
+  m.from = id_;
+  m.to = peers_[k];
+  m.term = ps_.current_term;
+  m.prev_log_index = next_index_[k] - 1;
+  m.prev_log_term = term_at(next_index_[k] - 1);
+  m.leader_commit = commit_index_;
+  return m;
+}
+
+void Node::replicate() {
+  if (role_ != Role::Leader) return;
+  for (size_t k = 0; k < peers_.size(); ++k) replicate_peer(k);
+}
+
+bool Node::replicate_peer(size_t k) {
+  // The entries it needs were compacted away: the image, then its answer.
+  if (next_index_[k] <= ps_.snapshot_index) probing_[k] = 1;
+  if (probing_[k]) {
+    if (probe_sent_[k]) return false;
+    probe_sent_[k] = 1;
+    send_append(peers_[k], false);
+    return true;
+  }
+  bool built = false;
+  while (next_index_[k] <= last_log_index()) {
+    const Index sent = next_index_[k] - 1;
+    const Index outstanding = sent > held_index_[k] ? sent - held_index_[k] : 0;
+    if (outstanding >= cfg_.pipeline_window) break;
+    const Index room =
+        std::min<Index>(cfg_.pipeline_window - outstanding, cfg_.max_entries_per_append);
+    const Index end = std::min<Index>(last_log_index(), next_index_[k] + room - 1);
+    Message m = append_to(k);
+    m.entries.reserve(static_cast<size_t>(end - next_index_[k] + 1));
+    for (Index i = next_index_[k]; i <= end; ++i) m.entries.push_back(entry(i));
+    out_.push_back(std::move(m));
+    next_index_[k] = end + 1;
+    built = true;
+  }
+  return built;
 }
 
 void Node::send_append(NodeId to, bool heartbeat) {
@@ -228,6 +293,9 @@ std::optional<Index> Node::propose(std::string payload) {
   ps_.log.push_back(std::move(e));
   dirty_ = true;
   if (peers_.empty()) advance_commit();
+  // pipeline: replicate() sends it, once per take_outbound() however many were
+  // proposed; heartbeats keep their own schedule.
+  if (cfg_.pipeline) return last_log_index();
   ticks_since_heartbeat_ = 0;
   for (NodeId p : peers_) send_append(p, false);
   return last_log_index();
@@ -404,12 +472,29 @@ void Node::handle(const Message& m) {
       if (m.ok) {
         if (m.match_index > match_index_[k]) match_index_[k] = m.match_index;
         // hint_index: what the follower holds beyond what it has made durable.
-        next_index_[k] = std::max(next_index_[k], std::max(m.match_index, m.hint_index) + 1);
+        const Index held = std::max(m.match_index, m.hint_index);
+        next_index_[k] = std::max(next_index_[k], held + 1);
         advance_commit();
-        if (next_index_[k] <= last_log_index()) send_append(m.from, false);
+        if (cfg_.pipeline) {
+          // Its log agrees with ours up to `held`: from here on it gets entries
+          // as they come. replicate() sends what it is owed.
+          held_index_[k] = std::max(held_index_[k], held);
+          probing_[k] = 0;
+          probe_sent_[k] = 0;
+        } else if (next_index_[k] <= last_log_index()) {
+          send_append(m.from, false);
+        }
       } else {
+        // pipeline: every message sent names an entry before next_index, and a
+        // rejection suggests an index at or below the one named. One that does
+        // not answers a message from before next_index last moved back: the peer
+        // is being probed from an earlier index already.
+        if (cfg_.pipeline && m.hint_index >= next_index_[k]) break;
         next_index_[k] = std::max<Index>(1, std::min(m.hint_index ? m.hint_index : next_index_[k] - 1,
                                                      next_index_[k] - 1));
+        probing_[k] = 1;
+        probe_sent_[k] = 1;
+        held_index_[k] = std::min(held_index_[k], next_index_[k] - 1);
         send_append(m.from, false);
       }
       break;
