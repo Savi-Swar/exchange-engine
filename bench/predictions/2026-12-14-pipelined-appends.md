@@ -178,3 +178,31 @@ the Xeon 6975P-C or the EPYC 7763 becomes sound at 50,000/s is not predicted.
   clients (server CPU per order 0.27 to 0.37 times gRPC's in that A/B).
 - A8: the message count rose more than the per-message cost fell. Same next step.
 - A9: stop and find out why before reading any latency number.
+
+## Addendum (2026-12-14, before the change exists): the Xeon Platinum 8573C
+
+Written after 240cde1 was pushed and before any code of the change. The text above
+names no runner the change has to improve. This names one.
+
+The Xeon Platinum 8573C is the runner where the last change missed two claims
+(`bench/predictions/2026-12-14-files-without-replace.md`): a follower's log rewrite
+took 7.56 ms, and on main's path its six runs had an RTT p99 of 2.23 to 3.67 ms and a
+p99.9 of 8.13 to 9.44 ms. None of the six timing runners above was one, so its steps
+are not measured.
+
+- **The case the change must improve:** on a Xeon Platinum 8573C runner, A5, A6 and A7
+  hold. A result without them on that runner is a miss of this prediction, whatever
+  the other runners show.
+- **Runners:** if none of the three scored runners is a Xeon Platinum 8573C, up to
+  three more are dispatched, one after another, until one is. Every runner that
+  returns a result is scored and reported; none is dropped. If none of the six is one,
+  the outcome says the named case was not drawn and it stays open.
+- **What this change does not touch:** the rewrite itself. A loop that stops for 7.56
+  ms still stops. What should change is the time after it. At 25,000 orders/s about
+  190 orders arrive during such a stop; today the leader sends them 64 at a time and
+  waits for each answer, and a follower that was stopped is caught up the same way.
+  With the change they go out in the pass after the stop. So RTT p99.9 on that runner
+  is expected lower than base (not scored).
+- **Gate:** the test that stops a replica right after it stored an image (61e41c2)
+  stays in the replicated suite and runs on both paths, as do the snapshot, chaos and
+  log-reproduction tests.
