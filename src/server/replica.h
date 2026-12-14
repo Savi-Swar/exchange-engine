@@ -54,6 +54,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -78,6 +79,7 @@
 #include "raft/image_schedule.h"
 #include "raft/log_store.h"
 #include "raft/raft.h"
+#include "raft/stage_stats.h"
 #include "server/channel_args.h"
 
 namespace exchange {
@@ -271,7 +273,8 @@ class RaftHost {
   void submit(const Message& m, std::chrono::milliseconds timeout, Done done) {
     auto p = std::make_shared<Pending>();
     p->payload.assign(reinterpret_cast<const char*>(&m), sizeof m);
-    p->deadline = std::chrono::steady_clock::now() + timeout;
+    p->submitted = std::chrono::steady_clock::now();
+    p->deadline = p->submitted + timeout;
     p->done = std::move(done);
     std::string hint;
     {
@@ -295,10 +298,12 @@ class RaftHost {
                     MakeDone&& make_done) {
     std::vector<std::shared_ptr<Pending>> ps;
     ps.reserve(n);
-    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    const auto submitted = std::chrono::steady_clock::now();
+    const auto deadline = submitted + timeout;
     for (size_t i = 0; i < n; ++i) {
       auto p = std::make_shared<Pending>();
       p->payload.assign(reinterpret_cast<const char*>(&ms[i]), sizeof ms[i]);
+      p->submitted = submitted;
       p->deadline = deadline;
       p->done = make_done(i);
       ps.push_back(std::move(p));
@@ -353,6 +358,8 @@ class RaftHost {
   uint64_t snapshot_save_max_us() const { return snapshot_save_max_us_; }
   uint64_t log_rewrite_max_us() const { return log_rewrite_max_us_; }
   uint64_t log_append_max_us() const { return log_append_max_us_; }
+  // The loop's time per step since the start (raft/stage_stats.h). Diagnostics.
+  const raft::StageStat& stage(raft::Stage s) const { return stages_[static_cast<std::size_t>(s)]; }
   // Election diagnostics (raft::Node::ElectionCounters), plus the timeout in
   // force now and the ticks this host's loop fed late (raft::HostClock).
   uint64_t pre_vote_rounds() const { return pre_vote_rounds_; }
@@ -365,6 +372,7 @@ class RaftHost {
   struct Pending {
     std::string payload;
     std::chrono::steady_clock::time_point deadline;
+    std::chrono::steady_clock::time_point submitted, proposed;  // for the stage timings
     Done done;
   };
   // Loop thread: the client is told to retry elsewhere (hint from the node itself,
@@ -421,9 +429,12 @@ class RaftHost {
           redirect(*p);
           continue;
         }
+        stat(raft::Stage::Queue).add(now - p->submitted);
+        p->proposed = now;
         pending_[*idx] = std::move(p);
       }
       proposals.clear();
+      stat(raft::Stage::Step).add(Clock::now() - now);
       // Persist before anything leaves this node (votes and log entries).
       if (node_->persist_dirty()) {
         const auto t0 = Clock::now();
@@ -438,7 +449,9 @@ class RaftHost {
           image_loop_max_us_ = std::max<uint64_t>(image_loop_max_us_, image_loop_us_ + us);
         }
       }
-      for (auto& m : node_->take_outbound()) {
+      auto outbound = node_->take_outbound();
+      const auto t_send = Clock::now();
+      for (auto& m : outbound) {
         if (m.type == raft::MsgType::InstallSnapshot) {  // heartbeats would resend it every tick
           auto& last = last_image_sent_[m.to];
           if (now - last < std::chrono::milliseconds(200)) continue;
@@ -452,6 +465,7 @@ class RaftHost {
         pq.q.push_back({std::move(m), produced});
         pq.cv.notify_one();
       }
+      if (!outbound.empty()) stat(raft::Stage::Send).add(Clock::now() - t_send);
       // A state image (our own after a restart, or one the leader sent) replaces
       // the state machine before any later entry is applied.
       if (auto snap = node_->take_snapshot()) {
@@ -476,7 +490,9 @@ class RaftHost {
           it = pending_.erase(it);
         }
       }
-      for (auto& e : node_->take_committed()) {
+      auto committed = node_->take_committed();
+      const auto t_apply = Clock::now();
+      for (auto& e : committed) {
         auto it = pending_.find(e.index);
         if (use_copy_) img_batch.push_back({e.index, e.term, e.payload, nullptr});
         if (e.payload.size() == sizeof(Message)) {
@@ -487,6 +503,7 @@ class RaftHost {
           ++applied_;
           if (it != pending_.end()) {
             if (it->second->payload == e.payload) {
+              stat(raft::Stage::Commit).add(t_apply - it->second->proposed);
               it->second->done(Result::Applied, std::move(events), std::string());
             } else {
               redirect(*it->second);  // someone else's entry landed here
@@ -498,6 +515,7 @@ class RaftHost {
           pending_.erase(it);
         }
       }
+      if (!committed.empty()) stat(raft::Stage::Apply).add(Clock::now() - t_apply);
       // Proposals whose client deadline passed: the outcome is unknown (the entry
       // may still commit; it is applied then with no one waiting for it).
       for (auto it = pending_.begin(); it != pending_.end();) {
@@ -552,6 +570,7 @@ class RaftHost {
           last_leader = snapshot_leader_;
         }
       }
+      stat(raft::Stage::Pass).add(Clock::now() - now);
     }
     for (auto& [idx, p] : pending_) redirect(*p);
     pending_.clear();
@@ -860,6 +879,7 @@ class RaftHost {
       const auto t0 = std::chrono::steady_clock::now();
       store_->replace_log(ps.snapshot_index, ps.snapshot_term, ps.log);
       note_max(log_rewrite_max_us_, t0);
+      stat(raft::Stage::Rewrite).add(std::chrono::steady_clock::now() - t0);
       drop_replaced_log();
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
@@ -871,6 +891,7 @@ class RaftHost {
       const auto t0 = std::chrono::steady_clock::now();
       store_->append(ps.log, persisted_entries_, ps.snapshot_index + ps.log.size());
       note_max(log_append_max_us_, t0);
+      stat(raft::Stage::Append).add(std::chrono::steady_clock::now() - t0);
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.back().term;
     }
@@ -925,6 +946,8 @@ class RaftHost {
   std::atomic<uint64_t> applied_{0}, leader_changes_{0}, send_failures_{0}, rewrites_{0}, coalesced_{0};
   // Written under mu_ by step(), read without it by Info.
   std::atomic<uint64_t> appends_received_{0}, append_gap_max_us_{0}, append_delay_max_us_{0};
+  std::array<raft::StageStat, static_cast<std::size_t>(raft::Stage::kCount)> stages_;
+  raft::StageStat& stat(raft::Stage s) { return stages_[static_cast<std::size_t>(s)]; }
   uint64_t last_append_ns_ = 0;      // under mu_
   raft::Term last_append_term_ = 0;  // under mu_
   std::atomic<raft::Index> snapshot_index_{0};

@@ -117,6 +117,19 @@ message InfoResponse {
   // old file (--raft-fsync, or --raft-rename-over). False: nothing is synced and
   // the old file is renamed aside first.
   bool raft_rename_over = 38;
+  // For diagnosis: how long each step of the Raft loop took since the start
+  // (raft/stage_stats.h), in a fixed order: pass, step, append, rewrite, send,
+  // apply, then per proposal on a leader queue and commit.
+  repeated RaftStage raft_stages = 39;
+}
+
+// One step's durations. hist[0] counts the ones under 1 us, hist[b] the ones in
+// [2^(b-1), 2^b) us, and the last bucket everything longer.
+message RaftStage {
+  string name = 1;
+  uint64 count = 2;
+  uint64 sum_ns = 3;
+  repeated uint64 hist = 4;
 }
 
 message MarketDataRequest {

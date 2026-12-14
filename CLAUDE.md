@@ -75,6 +75,8 @@ cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/r
 #   SIGSTOP the followers 100-300 ms before the kill: what catches ack-before-commit) --seed N
 cd sdk/python && uv run python ../../scripts/chaos_campaign.py --build ../../build --seeds 1,2,3 --kills 50 -- --client binary --faults mixed
 # replicated A/B: scripts/e2e_profile.py --replicas 3 (loadgen at the leader, CPU/run-queue per replica); scored by scripts/binrepl_score.py
+#   each row's raft_before/raft_after carry Info.raft_stages (the Raft loop's time per step, src/raft/stage_stats.h);
+#   scripts/raft_stage_report.py build|check turns an A/A (both arms the same flags) into per-order times and quantiles
 # cross-zone failover study on the Raft simulator (simulated time, seed 42; README block via readme-check)
 ./build/tests/raft_zone_study --failures 1000 --json bench/results/zones-sim-$(date -u +%Y%m%dT%H%M%SZ).json
 # market data fan-out: N gRPC subscribers, latency from intended send to receipt (roadmap: 1,000 at p99 < 2 ms)

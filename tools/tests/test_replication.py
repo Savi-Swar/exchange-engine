@@ -1374,6 +1374,49 @@ def test_the_old_log_is_unlinked_when_nothing_follows_the_image(tmp_path):
         c.stop()
 
 
+STAGES = ["pass", "step", "append", "rewrite", "send", "apply", "queue", "commit"]
+
+
+def test_info_reports_the_loops_time_per_step(tmp_path):
+    """Info.raft_stages: each step of the Raft loop with a count, a total and a
+    histogram. The per-proposal steps (queue, commit) count on the leader only, one
+    per order it answered; every replica appended and applied the orders."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        k = 25
+        for j in range(1, k + 1):
+            at, ev = submit_following_leader(c, j, start=lead)
+            assert at == lead and ev is not None, c.diagnose()
+        wait_for(lambda: len({x.commit_index for x in answered(c)}) == 1, "no agreement", c)
+        wait_for(lambda: all(x.messages == k for x in answered(c)), "not all applied", c)
+        for i in range(3):
+            x = c.answer(i)
+            st = {s.name: s for s in x.raft_stages}
+            assert [s.name for s in x.raft_stages] == STAGES
+            for s in x.raft_stages:
+                assert len(s.hist) == 24 and sum(s.hist) == s.count, (i, s)
+                assert (s.sum_ns > 0) == (s.count > 0), (i, s)
+            # a pass in flight has counted its step and not yet itself
+            assert 0 <= st["step"].count - st["pass"].count <= 1 and st["pass"].count > 0
+            assert st["pass"].sum_ns >= st["append"].sum_ns + st["apply"].sum_ns
+            assert 1 <= st["append"].count <= st["pass"].count
+            assert 1 <= st["apply"].count <= st["pass"].count
+            assert 1 <= st["send"].count <= st["pass"].count
+            assert st["rewrite"].count == 0  # no image, no conflict
+            if i == lead:
+                assert st["queue"].count == st["commit"].count == k, (i, st)
+                # an order waits at least as long for its commit as the leader's
+                # own append of it took
+                assert st["commit"].sum_ns > 0
+            else:
+                assert st["queue"].count == st["commit"].count == 0, (i, st)
+    finally:
+        c.stop()
+
+
 @IMAGE_PATHS
 @FSYNC_MODES
 def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fsync, image):

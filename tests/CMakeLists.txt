@@ -8,6 +8,7 @@ add_executable(exchange_tests
   raft_test.cpp
   raft_log_test.cpp
   log_store_test.cpp
+  stage_stats_test.cpp
   raft_host_clock_test.cpp
   state_image_test.cpp
   market_data_test.cpp

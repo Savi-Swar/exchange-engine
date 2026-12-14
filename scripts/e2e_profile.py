@@ -267,7 +267,17 @@ def raft_info(n: int) -> list[dict | None]:
     out = []
     for i in range(n):
         x = info(PORT + i, timeout=1.0)
-        out.append(None if x is None else {k: getattr(x, k) for k in RAFT_FIELDS})
+        if x is None:
+            out.append(None)
+            continue
+        d = {k: getattr(x, k) for k in RAFT_FIELDS}
+        # Since 2026-12-14: the loop's time per step (raft/stage_stats.h), since
+        # the replica's start; a run's share is raft_after minus raft_before.
+        d["raft_stages"] = {
+            s.name: {"count": s.count, "sum_ns": s.sum_ns, "hist": list(s.hist)}
+            for s in x.raft_stages
+        }
+        out.append(d)
     return out
 
 

@@ -738,6 +738,15 @@ class Service final : public ExchangeCallbackBase {
       r->set_snapshot_save_max_us(host_->snapshot_save_max_us());
       r->set_log_rewrite_max_us(host_->log_rewrite_max_us());
       r->set_log_append_max_us(host_->log_append_max_us());
+      for (std::size_t i = 0; i < static_cast<std::size_t>(raft::Stage::kCount); ++i) {
+        const auto stage = static_cast<raft::Stage>(i);
+        const raft::StageStat& st = host_->stage(stage);
+        auto* out = r->add_raft_stages();
+        out->set_name(raft::stage_name(stage));
+        out->set_count(st.count());
+        out->set_sum_ns(st.sum_ns());
+        for (std::size_t b = 0; b < raft::StageStat::kBuckets; ++b) out->add_hist(st.in_bucket(b));
+      }
       r->set_snapshot_bytes(host_->snapshot_bytes());
       r->set_pre_vote_rounds(host_->pre_vote_rounds());
       r->set_pre_votes_refused_leader_alive(host_->pre_votes_refused_leader_alive());
