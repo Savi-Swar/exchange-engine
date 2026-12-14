@@ -1226,7 +1226,7 @@ CPU models. The leader's mean commit time fell to 0.200 to 0.307 of the previous
 path's, and the replicas' CPU per order to 0.588 to 0.826: the copies and repeated
 sends had cost CPU on machines that three replicas and the client share. All 9 claims
 held on each runner. The prediction also named a Xeon Platinum 8573C, the runner the
-last change missed on; none of the eight runners that ran the change (six scored,
+last change missed on; none of the eight runners that ran the A/B (six scored,
 one lost, one single-pair smoke run) was one, so that case is open.
 At 50,000 orders/s the new path kept 99.2% of the offered rate in every run, with an
 RTT p99 of 0.688 to 2.753 ms, where the previous path fell to as little as 31.9% of

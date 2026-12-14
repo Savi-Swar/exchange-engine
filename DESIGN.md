@@ -2030,7 +2030,7 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
   order at 0.90 to 1.00 times. Both fell further. It had priced the waits for the
   sender, not the CPU of the copies and repeated sends.
 - The Xeon Platinum 8573C that the prediction named was not among the eight runners
-  that ran the change (six scored, one lost and replaced, one single-pair smoke run),
+  that ran the A/B (six scored, one lost and replaced, one single-pair smoke run),
   so that case is open.
 
 **What is left.**
