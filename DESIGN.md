@@ -1708,3 +1708,101 @@ there. Three things follow:
   stream the server ended (its redirect when leadership moves: UNAVAILABLE plus the
   leader's address) counted as one error however many orders it left unanswered.
   No committed result was affected: none had a stream-mode error.
+
+### 17.3 The state image off the Raft loop (as built, 2026-12-13)
+
+**Problem.** Every `--snapshot-every` applied entries (100,000 by default) each
+replica's Raft loop serialized its whole state machine under the engine mutex,
+compacted its log, and on the next pass wrote the image file and rewrote the log.
+The loop handles no Raft message meanwhile, and all three replicas reach the same
+index together, so nothing commits until all are done. On a 4-vCPU runner at
+25,000 orders/s that was a 37 to 65 ms serialization of a 12.6 MB image every 4 s,
+and it was the replicated binary p99 (71 to 419 ms against 3.4 to 4.2 ms with
+images off; `bench/predictions/2026-12-12-binary-replicated.md`).
+
+**Design.** A second copy of the state machine on its own thread (`raft-image`,
+`RaftHost::ImageCopy` in `src/server/replica.h`):
+
+- `apply_state` (`src/exchange/shard_state.h`) is the part of the server's apply
+  that changes state: risk engine and books, event sequence, market-data builder.
+  `Service::apply_locked` calls it and then does its side effects (logs, feeds,
+  drop copy). `ShardCopy` calls the same function with no side effects, so a copy
+  fed the same committed messages holds the same state, and its image at an index
+  is the image `Service::snapshot()` would write there.
+- The loop hands the image thread every committed entry after applying it (one
+  locked push per pass), and any image it restores or installs, in log order.
+- **Schedule.** Replica `i` of `n` takes its images at the indexes congruent to
+  `i * snapshot_every / n` modulo `--snapshot-every` (`src/raft/image_schedule.h`;
+  `--image-phase N` sets the phase by hand). The replicas of a group therefore work
+  on an image one at a time. A follower's pause does not delay a commit, because the
+  leader and the other follower are a quorum, so a commit waits only on the leader's
+  own image.
+- **The thread publishes the file.** At a scheduled index it serializes the copy at
+  exactly that index, has the server flush `input.bin` and `events.bin`, and hands
+  the image to the store (`LogStore::publish_snapshot`). The file store writes `raft.snap.<index>.staged`,
+  syncs it whatever `--raft-fsync` says, and renames it over `raft.snap`. Then the
+  thread posts the image to the loop.
+  - The sync comes before the rename because, on ext4, a rename over an existing
+    file starts the new file's write-out inside the call. With three replicas
+    publishing at once that call took up to 153 ms on the loop.
+  - The store drops an image at or below the snapshot it already holds, so an image
+    installed from the leader meanwhile is never replaced by an older one.
+  - `raft.snap` is then ahead of the log's base until the loop rewrites the log.
+    `FileLogStore::load` accepts that and drops the entries the image covers, so a
+    stop in between loses nothing.
+  - The flush comes before the publish because a restart from an image keeps the
+    prefix of `input.bin` and `events.bin` the image covers, and starts a new
+    segment if the files are shorter than that. The loop applied every message
+    before the copy did, so one flush puts the image's prefix in the files. The
+    first version flushed on the loop, after the rename: a replica killed in
+    between restarted from the image with its history up to it gone (found in
+    review, reproduced 8 of 8 kills at that point; replicated state was not
+    affected).
+- **The loop's share.** Its next pass compacts the Raft log to that index. The erased entries (about `--snapshot-every` heap blocks)
+  go back to the image thread to be freed. On the pass after, `persist()` finds the
+  snapshot already stored and rewrites the log. An image whose index the log has
+  already passed (an image installed meanwhile) is dropped.
+- `--image-on-loop` keeps the old path, every `--snapshot-every` entries on every
+  replica. With `--snapshot-every 0` there is no copy.
+
+**Costs.** Every replica applies each entry twice and holds its state twice. The
+image's index trails the applied index by the queue, the serialization and the
+file's sync, so compaction keeps that many more entries. Every image is synced to
+disk even with fsync off. Replicas hold different image indexes; a follower that
+needs an install gets the leader's own image. Installing an image (a follower whose
+next entry was compacted away) still restores it on that follower's loop.
+
+**Checks.** `EXCHANGE_TEST_IMAGE_VERIFY=1` (tests only) makes the loop check each
+image the thread hands over: the image restored into a scratch copy, plus the
+committed messages after it, must give the live state's image byte for byte, or the
+replica stops with exit code 3. `tools/tests/test_replication.py` runs the snapshot
+tests on both paths with it on; a hand mutant that dropped the copy's message count
+stopped both replicas at the first image. The store's publish rules, the schedule
+and compaction's hand-back have unit tests (`tests/log_store_test.cpp`,
+`tests/raft_test.cpp`), and a replicated test checks each replica's phase; 11 hand
+mutants of them were killed. `Info` reports `image_loop_max_us` (the loop's longest
+time on one image it took), the loop's longest single steps
+(`image_compact_max_us`, `snapshot_save_max_us`, `log_rewrite_max_us`,
+`log_append_max_us`), `image_lag_max`, `image_phase` and `image_on_loop`.
+
+**Result.** It took two predictions.
+
+- `bench/predictions/2026-12-13-image-off-loop.md`: the image thread alone, with the
+  loop still renaming a staged file. Missed: the loop still spent 14.4 to 504.9 ms
+  on one image, and on one of three runners the p99 was worse than the old path's.
+- `bench/predictions/2026-12-13-image-publish-off-loop.md`: the design above. 20 of
+  21 claims held on three 4-vCPU runners at 25,000 orders/s. Binary RTT p99 went from
+  62.9 to 209.7 ms on the old path to 1.25 to 2.36 ms, and the loop's time on one
+  image from 84.2 to 123.9 ms to 3.5 to 8.6 ms. The miss: p50 rose by up to 1.103
+  times against a bound of 1.10. Staggering alone accounts for a 3.4 to 8.9 times
+  lower p99; the rest is the file work leaving the loop.
+
+**What is left on the loop.** The log rewrite after each image (3.2 to 7.5 ms in
+those runs) is now the largest step. On a slow disk it is the tail: a fourth runner,
+run after the outcome, had rewrites of up to 118.8 ms and log appends of up to
+93.5 ms, and a p99 of 2.2 to 369.1 ms over its twelve runs of this path. In the
+reruns at the merged commit an EPYC 9V74 had rewrites of up to 110.9 ms and one run
+with a p99 of 48.2 ms. The image file's sync is the
+likely cause (it commits the filesystem's journal, and the loop's writes wait behind
+it); that is not tested. Moving the rewrite off needs a new log file per image, with
+the old one removed off the loop.

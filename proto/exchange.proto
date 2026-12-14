@@ -71,7 +71,8 @@ message InfoResponse {
   uint64 snapshot_index = 12;       // last entry covered by this replica's snapshot
   uint64 snapshots_taken = 13;      // compactions since start
   uint64 snapshots_installed = 14;  // state images received from a leader since start
-  uint64 snapshot_max_us = 15;      // longest time spent serializing one image (engine paused)
+  uint64 snapshot_max_us =
+      15;  // longest time serializing one image (the loop's, or the image thread's)
   uint64 snapshot_bytes = 16;       // size of the last image taken or installed
   // Election diagnostics, cumulative since start (raft::Node::ElectionCounters).
   uint64 pre_vote_rounds = 17;                 // pre-vote rounds this replica started
@@ -93,6 +94,24 @@ message InfoResponse {
   // queued for the same peer subsumed them.
   uint64 step_failures = 27;
   uint64 appends_coalesced = 28;
+  // State images (replica.h): the longest Raft-loop time on one image this replica
+  // took (serialization or adoption to the end of the persist that wrote it), the
+  // most entries an image from the image thread trailed the applied index by, and
+  // whether images are made on the loop (--image-on-loop) or by the image thread.
+  uint64 image_loop_max_us = 29;
+  uint64 image_lag_max = 30;
+  bool image_on_loop = 31;
+  // For diagnosis. The image thread's longest flush of the server's logs before
+  // it stores an image, then the Raft loop's longest single steps: a compaction, a
+  // snapshot save, a log rewrite, and an append of new entries to the store.
+  uint64 image_flush_max_us = 32;
+  uint64 image_compact_max_us = 33;
+  uint64 snapshot_save_max_us = 34;
+  uint64 log_rewrite_max_us = 35;
+  uint64 log_append_max_us = 36;
+  // The image thread's schedule: this replica takes its images at the indexes
+  // congruent to this modulo --snapshot-every (0 with --image-on-loop).
+  uint64 image_phase = 37;
 }
 
 message MarketDataRequest {

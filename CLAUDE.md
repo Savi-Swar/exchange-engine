@@ -406,7 +406,15 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   from every replica's segments, failing on a gap. Compare only after
   `Info.commit_index` agrees.
   Anything added to the server's state machine must go into `shard_image.h`
-  or a restored replica diverges (`tests/state_image_test.cpp`). The image
+  or a restored replica diverges (`tests/state_image_test.cpp`), and into
+  `apply_state` (`src/exchange/shard_state.h`), not `apply_locked`, or the image
+  thread's copy diverges: images are made off the Raft loop from that copy
+  (DESIGN.md 17.3; `--image-on-loop` is the old path), and
+  `EXCHANGE_TEST_IMAGE_VERIFY=1` checks each one against the live state. That
+  thread also publishes `raft.snap` (synced, then renamed) before the loop
+  compacts, so `raft.snap` can be ahead of `raft.log`'s base, and replicas take
+  their images at different indexes (`--image-phase`, `raft/image_schedule.h`):
+  never assert that replicas share a `snapshot_index`. The image
   version is its magic: `EEXIMAG3` is written; `EEXIMAG2` (builds before
   2026-12-10, with per-order market-data and ownership records) is read through
   a checked migration, and `--image-version 2` writes it for a rolling upgrade

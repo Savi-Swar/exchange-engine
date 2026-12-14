@@ -1143,11 +1143,59 @@ per batch of answers (6 of 6 held). Predictions and outcomes:
 - 0.56 to 0.66 ms on an EPYC 9V45;
 - 1.31 to 1.38 ms on an EPYC 7763, which was CPU-starved (3.62 of 4 cores busy).
 
-Every p99 missed the 1 ms target: 71 to 419 ms on the EPYC 7763, 92 to 336 ms on the EPYC 9V45. The leader serializes a snapshot image on its
-loop every 100,000 entries, and a lagging follower installs it; that sets the tail.
+Every p99 missed the 1 ms target: 71 to 419 ms on the EPYC 7763, 92 to 336 ms on the EPYC 9V45. The leader serialized a snapshot image on its
+loop every 100,000 entries, and a lagging follower installed it; that set the tail.
 Replicated gRPC SubmitStream carried only 2,145 orders/s (EPYC 7763) to 8,353 (EPYC
 9V45) of the 25,000 offered. So the per-order CPU ratios against gRPC (binary 0.16 to 0.17x
 on the EPYC 7763, 0.35 to 0.39x on the EPYC 9V45) compare against an arm that fell behind.
+
+**The snapshot tail, removed (each range is one runner's 6 runs).** State images now
+come off the Raft loop. An image thread keeps a second copy of the state machine,
+serializes it, and syncs and publishes the image file itself. Replicas take their
+images at different indexes, so a commit waits only on the leader's own image. Against
+the old path in the same runs, at 25,000 orders/s on three 4-vCPU runners, binary RTT
+p99 went:
+- from 62.9 to 142.6 ms down to 1.25 to 1.44 ms on a Xeon 6975P-C;
+- from 75.5 to 142.6 ms down to 1.31 to 1.51 ms on a second Xeon 6975P-C;
+- from 109.1 to 209.7 ms down to 2.03 to 2.36 ms on a Xeon Platinum 8370C.
+
+Over the three runners (each ratio is within one runner), the Raft loop's longest stop
+for one image fell from 84.2 to 123.9 ms to 3.5 to 8.6 ms. The costs: p50 rose by 1.033 to 1.103 times, the replicas' CPU per order by 1.013 to
+1.027 times, and each replica holds its state twice. No p99 reaches the 1 ms target
+yet.
+
+Three more runners, run after the outcome and not scored against it, show the limit.
+Two more Xeon 6975P-C runners gave a p99 of 1.25 to 1.57 ms over their twelve runs
+each of the new path. A Xeon Platinum 8573C
+with a slow disk gave 2.2 to 369.1 ms over its twelve runs of the new path: 2.2 to
+37.7 ms in the main A/B and 3.15 to 369.1 ms in the stagger A/B's staggered arm, which
+is the same configuration run again (old path, its sound runs: 318.8 to 536.9 ms).
+There the loop's own log rewrite still took up to 93.2 ms and its log appends up to
+93.5 ms, waiting on the disk.
+
+Review then found one fault, fixed before the merge: the image was stored before the
+server's own logs were flushed, so a replica killed in between lost its input and
+event history before the image (DESIGN.md 17.3; replicated state was not affected).
+The same command ran again on the fixed commit, unscored, twelve runs of the new path
+per runner: a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms (old
+path: 104.9 to 268.4 ms) and an EPYC 9V74 2.36 to 48.2 ms (old path, its sound runs:
+209.7 to 486.5 ms). A fourth runner, an EPYC 9V45, was shut down by its host after
+four pairs: its log shows 2.1, 58.7, 92.3 and 100.7 ms on the new path beside 130.0 to
+453.0 ms on the old one. So a tail of tens of milliseconds remains on some machines.
+Where the step times exist it is the loop's log rewrite or its appends; moving those
+writes off the loop is the next change.
+
+It took two predictions. The first change, the image thread alone, missed: the loop
+still renamed the image file and rewrote its log, and on one runner its p99 was worse
+than the old path's. The second moved the file work off the loop and staggered the
+images. It held 20 of 21 claims; the miss is the p50 bound of 1.10 times, at 1.103 on
+one runner. In a separate A/B of the staggering alone, the staggered p99 was 0.112 to
+0.292 times the unstaggered one (per runner, over the same three). Its staggered arm
+is the new path run again: 1.25 to 1.51 ms on the two Xeon 6975P-C runners and 2.1 to
+6.55 ms on the Xeon Platinum 8370C.
+Predictions and outcomes: `bench/predictions/2026-12-13-image-off-loop.md` and
+`bench/predictions/2026-12-13-image-publish-off-loop.md`. Result:
+`bench/results/snapoff2-ab-gha-49147481590-20261213.json`. Design: DESIGN.md 17.3.
 Result: `bench/results/binrepl-ab-gha-49056379841-20261213.json`.
 
 Kubernetes on kind: see [k8s/README.md](k8s/README.md).

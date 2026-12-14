@@ -515,10 +515,18 @@ void Node::install_snapshot(const Message& m) {
   out_.push_back(std::move(r));
 }
 
-void Node::compact(Index upto, std::string data) {
+void Node::compact(Index upto, std::string data, std::vector<Entry>* erased) {
   if (upto <= ps_.snapshot_index || upto > last_applied_) return;
   const Term t = term_at(upto);
-  ps_.log.erase(ps_.log.begin(), ps_.log.begin() + static_cast<std::ptrdiff_t>(upto - ps_.snapshot_index));
+  const auto first_kept = ps_.log.begin() + static_cast<std::ptrdiff_t>(upto - ps_.snapshot_index);
+  if (erased) {
+    std::vector<Entry> kept(std::make_move_iterator(first_kept),
+                            std::make_move_iterator(ps_.log.end()));
+    ps_.log.swap(kept);
+    *erased = std::move(kept);
+  } else {
+    ps_.log.erase(ps_.log.begin(), first_kept);
+  }
   ps_.snapshot_index = upto;
   ps_.snapshot_term = t;
   ps_.snapshot = std::move(data);

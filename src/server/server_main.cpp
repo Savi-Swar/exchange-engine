@@ -46,6 +46,7 @@
 #include "exchange/risk.h"
 #include "exchange/shard_image.h"
 #include "exchange/shard_meta.h"
+#include "exchange/shard_state.h"
 #include "md_publisher.h"
 #include "replica.h"
 #include "rkv/rkv_log_store.h"
@@ -105,6 +106,13 @@ struct Args {
   // State image version written (src/exchange/shard_image.h): 3, or 2 while a
   // replica set still has builds that read only version 2. Both are read.
   int image_version = 3;
+  // Serialize the state image on the Raft loop, as before 2026-12-13, instead of
+  // on the image thread from a second copy of the state (replica.h).
+  bool image_on_loop = false;
+  // The image thread takes this replica's images at the indexes congruent to
+  // this modulo --snapshot-every. Unset: spread over the group by replica id
+  // (raft/image_schedule.h), so that one replica works on an image at a time.
+  std::optional<uint64_t> image_phase;
   // Binary order entry (binary_entry.h, DESIGN.md 17): a TCP port beside gRPC
   // (0 = off) and its worker threads. On a replicated shard each request is a Raft
   // proposal answered when it commits, or with a status frame (NotLeader with the
@@ -127,7 +135,7 @@ struct Args {
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--snapshot-every N] [--keep-history] "
-               "[--image-version 2|3] "
+               "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
   std::exit(2);
 }
@@ -202,8 +210,12 @@ Args parse(int argc, char** argv) {
       a.store = next();
     else if (s == "--snapshot-every")
       a.snapshot_every = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--image-phase")
+      a.image_phase = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
       a.keep_history = true;
+    else if (s == "--image-on-loop")
+      a.image_on_loop = true;
     else if (s == "--image-version") {
       a.image_version = std::atoi(next().c_str());
       if (a.image_version != 2 && a.image_version != 3) usage();
@@ -604,6 +616,36 @@ class Service final : public ExchangeCallbackBase {
                              ShardCounters{sink_.next_seq() - 1, messages_, events_});
   }
 
+  // The image thread's copy of the state machine (replica.h ImageCopy). It applies
+  // the same committed messages through the same apply_state, so its image at an
+  // index is the image snapshot() would give there.
+  RaftHost::ImageCopy image_copy() {
+    image_copy_ =
+        std::make_unique<ShardCopy<Eng>>(layout(), args_.risk, args_.book_cfg, args_.image_version);
+    RaftHost::ImageCopy c;
+    c.apply = [this](const Message& m) { image_copy_->apply(m); };
+    c.restore = [this](const std::string& image) {
+      std::string why;
+      if (image_copy_->restore(image, &why)) return true;
+      std::fprintf(stderr, "shard %u: the image copy refused a state image: %s\n", args_.shard,
+                   why.c_str());
+      return false;
+    };
+    c.take = [this] { return image_copy_->image(); };
+    c.before_publish = [this] {  // image thread
+      std::lock_guard<std::mutex> g(mu_);
+      logs_.flush();  // a restart from the image keeps the log prefix it covers
+    };
+    c.verify = [this](const std::string& image, const std::vector<Message>& after) {
+      ShardCopy<Eng> scratch(layout(), args_.risk, args_.book_cfg, args_.image_version);
+      std::string why;
+      if (!scratch.restore(image, &why)) return false;
+      for (const auto& m : after) scratch.apply(m);
+      return scratch.image() == snapshot();
+    };
+    return c;
+  }
+
   // Replaces the state machine with an image (on restart, or when the leader
   // sends one because the entries this replica needs were compacted away).
   // Builds the new state aside and swaps it in only if the whole image parses
@@ -680,6 +722,15 @@ class Service final : public ExchangeCallbackBase {
       r->set_snapshots_taken(host_->snapshots_taken());
       r->set_snapshots_installed(host_->snapshots_installed());
       r->set_snapshot_max_us(host_->snapshot_max_us());
+      r->set_image_loop_max_us(host_->image_loop_max_us());
+      r->set_image_lag_max(host_->image_lag_max());
+      r->set_image_on_loop(host_->image_on_loop());
+      r->set_image_phase(host_->image_phase());
+      r->set_image_flush_max_us(host_->image_flush_max_us());
+      r->set_image_compact_max_us(host_->image_compact_max_us());
+      r->set_snapshot_save_max_us(host_->snapshot_save_max_us());
+      r->set_log_rewrite_max_us(host_->log_rewrite_max_us());
+      r->set_log_append_max_us(host_->log_append_max_us());
       r->set_snapshot_bytes(host_->snapshot_bytes());
       r->set_pre_vote_rounds(host_->pre_vote_rounds());
       r->set_pre_votes_refused_leader_alive(host_->pre_votes_refused_leader_alive());
@@ -898,19 +949,12 @@ class Service final : public ExchangeCallbackBase {
   }
 
   // Under mu_: match, log, feed, drop copy. Leaves the events in sink_.
+  // The state change is apply_state (shard_state.h), shared with the image copy.
   void apply_locked(const Message& m) {
-    sink_.clear();
-    engine_.clear_owners(0);  // apply() refills it; a message it never sees has none
-    if (!shard_owns(m.symbol, args_.shard, args_.shards, args_.symbols)) {
-      sink_.rejected(m.symbol, m.order_id, RejectReason::UnknownSymbol);
-    } else {
-      engine_.apply(m, sink_);
-    }
+    apply_state(layout(), engine_, md_, sink_, md_upd_, m);
     logs_.write(m, sink_.events.data(), sink_.events.size());
     ++messages_;
     events_ += sink_.events.size();
-    md_upd_.clear();
-    md_.on_events(m, sink_.events.data(), sink_.events.size(), engine_.owners(), md_upd_);
     if (!md_upd_.empty()) publish_md(m.symbol);
     if (m.symbol < args_.symbols) route_executions(m);
   }
@@ -1029,6 +1073,7 @@ class Service final : public ExchangeCallbackBase {
 
   Args args_;
   RaftHost* host_ = nullptr;
+  std::unique_ptr<ShardCopy<Eng>> image_copy_;  // the image thread's; null on the old path
   std::mutex mu_;
   RiskEngine<Eng> engine_;  // pre-trade checks in front of the matching engine
   EventSink sink_;
@@ -1084,6 +1129,8 @@ int serve(const Args& a) {
     rc.fsync = a.raft_fsync;
     rc.fsync_async = a.raft_fsync_async;
     rc.snapshot_every = a.snapshot_every;
+    rc.image_on_loop = a.image_on_loop;
+    rc.image_phase = a.image_phase;
     if (!a.store.empty()) {
       auto url = rkv::parse_store_url(a.store);
       if (!url) {
@@ -1102,6 +1149,7 @@ int serve(const Args& a) {
         rc, [&service](const Message& m, std::vector<Event>& out) { service.apply_committed(m, out); },
         [&service] { return service.snapshot(); },
         [&service](const std::string& image) { return service.restore(image); });
+    if (!a.image_on_loop && a.snapshot_every > 0) host->set_image_copy(service.image_copy());
     service.attach(host.get());
     raft_service = std::make_unique<RaftService>(host.get());
   }

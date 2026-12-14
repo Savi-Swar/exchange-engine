@@ -234,7 +234,30 @@ RAFT_FIELDS = (
     "snapshot_bytes",
     "step_failures",
     "appends_coalesced",
+    # Since 2026-12-13 (the image-off-the-loop A/B): the loop's longest time on one
+    # image, how far an image-thread image trailed, and which path made images.
+    "image_loop_max_us",
+    "image_lag_max",
+    "image_on_loop",
+    # The loop's longest single step (diagnostics, after the A/B's S3 miss).
+    "image_flush_max_us",
+    "image_compact_max_us",
+    "snapshot_save_max_us",
+    "log_rewrite_max_us",
+    "log_append_max_us",
+    "image_phase",
 )
+
+
+def vm_hwm_kb(pid: int) -> int | None:
+    """Peak resident memory of a process (Linux /proc), or None elsewhere."""
+    try:
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            if line.startswith("VmHWM:"):
+                return int(line.split()[1])
+    except OSError:
+        return None
+    return None
 
 
 def raft_info(n: int) -> list[dict | None]:
@@ -348,6 +371,7 @@ def run_replicated(
         raft_after = raft_info(n)
         converged = wait_converged(n)
         raft_converged = raft_info(n)  # after commit indexes agree (diagnostic)
+        vmhwm = [vm_hwm_kb(p.pid) for p in procs]  # peak resident memory per replica
     finally:
         for p in procs:
             p.terminate()
@@ -407,6 +431,7 @@ def run_replicated(
         "converged": converged,
         "raft_converged": raft_converged,
         "shutdown_hung": hung,  # replicas still up 30 s after SIGTERM (then killed)
+        "replicas_vmhwm_kb": vmhwm,
     }
     if server == "engine":
         ok = converged

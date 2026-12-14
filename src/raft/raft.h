@@ -205,8 +205,11 @@ class Node {
   std::optional<Snapshot> take_snapshot() { return std::exchange(pending_snapshot_, std::nullopt); }
   // Log compaction: the host has applied everything up to `upto` and `data` is
   // its state machine image at that point. Entries up to `upto` are dropped.
-  // Ignored unless snapshot_index() < upto <= last_applied().
-  void compact(Index upto, std::string data);
+  // Ignored unless snapshot_index() < upto <= last_applied(). With `erased` the
+  // dropped entries are not freed here: they are left in it (with the hollow
+  // remains of the kept ones) for the caller to free on another thread, and the
+  // call costs a move of the kept entries.
+  void compact(Index upto, std::string data, std::vector<Entry>* erased = nullptr);
 
   // For tests and metrics.
   size_t peers() const { return peers_.size(); }
