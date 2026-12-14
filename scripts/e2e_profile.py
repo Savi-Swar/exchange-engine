@@ -248,6 +248,12 @@ RAFT_FIELDS = (
     "image_phase",
     # Since 2026-12-14 (files without replace): which way files take their names.
     "raft_rename_over",
+    # Since 2026-12-14 (the loop's steps): AppendEntries built by the node and put
+    # on the wire by the senders, and the entries in them.
+    "appends_built",
+    "entries_built",
+    "appends_sent",
+    "entries_sent",
 )
 
 

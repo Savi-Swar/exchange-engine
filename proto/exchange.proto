@@ -119,8 +119,17 @@ message InfoResponse {
   bool raft_rename_over = 38;
   // For diagnosis: how long each step of the Raft loop took since the start
   // (raft/stage_stats.h), in a fixed order: pass, step, append, rewrite, send,
-  // apply, then per proposal on a leader queue and commit.
+  // apply, then per proposal on a leader queue and commit, then the peer senders'
+  // two steps added up over the peers: hold (a sent message's wait since the pass
+  // that produced it) and call (one Step call).
   repeated RaftStage raft_stages = 39;
+  // AppendEntries the node produced and the entries copied into them, and the
+  // ones the senders put on the wire (a sender drops all but the newest
+  // AppendEntries it finds queued: appends_coalesced).
+  uint64 appends_built = 40;
+  uint64 entries_built = 41;
+  uint64 appends_sent = 42;
+  uint64 entries_sent = 43;
 }
 
 // One step's durations. hist[0] counts the ones under 1 us, hist[b] the ones in

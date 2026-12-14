@@ -339,6 +339,28 @@ class RaftHost {
   uint64_t append_gap_max_us() const { return append_gap_max_us_; }
   uint64_t append_delay_max_us() const { return append_delay_max_us_; }
   uint64_t coalesced() const { return coalesced_; }
+  // AppendEntries the node produced and the entries copied into them, then the
+  // ones a sender put on the wire (the rest were coalesced away). Diagnostics.
+  uint64_t appends_built() const { return appends_built_; }
+  uint64_t entries_built() const { return entries_built_; }
+  uint64_t appends_sent() const { return appends_sent_; }
+  uint64_t entries_sent() const { return entries_sent_; }
+  // The senders' two steps, added up over the peers: count, total, histogram.
+  struct StageSum {
+    uint64_t count = 0, sum_ns = 0;
+    std::array<uint64_t, raft::StageStat::kBuckets> hist{};
+  };
+  StageSum sender_stage(bool call) const {
+    StageSum out;
+    for (const auto& pq : peer_queues_) {
+      if (!pq) continue;
+      const raft::StageStat& s = call ? pq->call : pq->hold;
+      out.count += s.count();
+      out.sum_ns += s.sum_ns();
+      for (std::size_t b = 0; b < raft::StageStat::kBuckets; ++b) out.hist[b] += s.in_bucket(b);
+    }
+    return out;
+  }
   uint64_t send_failures() const { return send_failures_; }
   raft::Index snapshot_index() const { return snapshot_index_; }
   uint64_t snapshots_taken() const { return snapshots_taken_; }
@@ -391,6 +413,9 @@ class RaftHost {
     std::mutex mu;
     std::condition_variable cv;
     std::deque<Outbound> q;
+    // Written by this peer's sender thread only (diagnostics): how long a message
+    // it sent had waited since the pass that produced it, and each Step call.
+    raft::StageStat hold, call;
   };
 
   std::string leader_address_locked() const {
@@ -452,6 +477,10 @@ class RaftHost {
       auto outbound = node_->take_outbound();
       const auto t_send = Clock::now();
       for (auto& m : outbound) {
+        if (m.type == raft::MsgType::AppendEntries) {
+          ++appends_built_;
+          entries_built_ += m.entries.size();
+        }
         if (m.type == raft::MsgType::InstallSnapshot) {  // heartbeats would resend it every tick
           auto& last = last_image_sent_[m.to];
           if (now - last < std::chrono::milliseconds(200)) continue;
@@ -660,12 +689,19 @@ class RaftHost {
           pe->set_payload(e.payload);
         }
         if (!m.snapshot.empty()) pm.set_snapshot(m.snapshot);
+        if (m.type == raft::MsgType::AppendEntries) {
+          ++appends_sent_;
+          entries_sent_ += m.entries.size();
+        }
+        const auto t_call = Clock::now();
+        pq.hold.add(t_call.time_since_epoch() - std::chrono::nanoseconds(out.produced_ns));
         grpc::ClientContext ctx;
         ctx.set_deadline(std::chrono::system_clock::now() +
                          std::chrono::milliseconds(m.snapshot.empty() ? 100 : 5000));
         ctx.set_wait_for_ready(false);
         xv1::RaftAck ack;
         grpc::Status st = stubs_[peer]->Step(&ctx, pm, &ack);
+        pq.call.add(Clock::now() - t_call);
         if (st.ok()) {
           failing_since.reset();
         } else {
@@ -944,6 +980,7 @@ class RaftHost {
   std::atomic<raft::Index> snapshot_commit_{0};
   std::optional<raft::NodeId> snapshot_leader_;  // under mu_
   std::atomic<uint64_t> applied_{0}, leader_changes_{0}, send_failures_{0}, rewrites_{0}, coalesced_{0};
+  std::atomic<uint64_t> appends_built_{0}, entries_built_{0}, appends_sent_{0}, entries_sent_{0};
   // Written under mu_ by step(), read without it by Info.
   std::atomic<uint64_t> appends_received_{0}, append_gap_max_us_{0}, append_delay_max_us_{0};
   std::array<raft::StageStat, static_cast<std::size_t>(raft::Stage::kCount)> stages_;

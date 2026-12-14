@@ -1374,7 +1374,7 @@ def test_the_old_log_is_unlinked_when_nothing_follows_the_image(tmp_path):
         c.stop()
 
 
-STAGES = ["pass", "step", "append", "rewrite", "send", "apply", "queue", "commit"]
+STAGES = ["pass", "step", "append", "rewrite", "send", "apply", "queue", "commit", "hold", "call"]
 
 
 def test_info_reports_the_loops_time_per_step(tmp_path):
@@ -1406,12 +1406,20 @@ def test_info_reports_the_loops_time_per_step(tmp_path):
             assert 1 <= st["apply"].count <= st["pass"].count
             assert 1 <= st["send"].count <= st["pass"].count
             assert st["rewrite"].count == 0  # no image, no conflict
+            # every message a sender put on the wire: one wait, then one call (a
+            # call per peer may be in flight, and a heartbeat may sit in a queue)
+            assert 0 <= st["hold"].count - st["call"].count <= 2 and st["call"].count > 0
+            assert x.appends_sent + x.appends_coalesced <= x.appends_built
+            assert x.entries_sent <= x.entries_built
             if i == lead:
+                # each order reaches each follower at least once
+                assert x.entries_sent >= 2 * k and x.appends_sent >= 2
                 assert st["queue"].count == st["commit"].count == k, (i, st)
                 # an order waits at least as long for its commit as the leader's
                 # own append of it took
                 assert st["commit"].sum_ns > 0
             else:
+                assert x.entries_built == 0  # a follower's AppendEntries carry nothing
                 assert st["queue"].count == st["commit"].count == 0, (i, st)
     finally:
         c.stop()

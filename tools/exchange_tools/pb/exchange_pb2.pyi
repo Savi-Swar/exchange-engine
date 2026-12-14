@@ -86,7 +86,7 @@ class InfoRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class InfoResponse(_message.Message):
-    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index", "snapshot_index", "snapshots_taken", "snapshots_installed", "snapshot_max_us", "snapshot_bytes", "pre_vote_rounds", "pre_votes_refused_leader_alive", "last_fired_timeout_ticks", "effective_timeout_ticks", "dropped_ticks", "resting_orders", "leader_changes", "appends_received", "append_gap_max_us", "append_delay_max_us", "step_failures", "appends_coalesced", "image_loop_max_us", "image_lag_max", "image_on_loop", "image_flush_max_us", "image_compact_max_us", "snapshot_save_max_us", "log_rewrite_max_us", "log_append_max_us", "image_phase", "raft_rename_over", "raft_stages")
+    __slots__ = ("shard", "shards", "symbols", "messages", "events", "last_seq", "replica", "role", "leader", "term", "commit_index", "snapshot_index", "snapshots_taken", "snapshots_installed", "snapshot_max_us", "snapshot_bytes", "pre_vote_rounds", "pre_votes_refused_leader_alive", "last_fired_timeout_ticks", "effective_timeout_ticks", "dropped_ticks", "resting_orders", "leader_changes", "appends_received", "append_gap_max_us", "append_delay_max_us", "step_failures", "appends_coalesced", "image_loop_max_us", "image_lag_max", "image_on_loop", "image_flush_max_us", "image_compact_max_us", "snapshot_save_max_us", "log_rewrite_max_us", "log_append_max_us", "image_phase", "raft_rename_over", "raft_stages", "appends_built", "entries_built", "appends_sent", "entries_sent")
     SHARD_FIELD_NUMBER: _ClassVar[int]
     SHARDS_FIELD_NUMBER: _ClassVar[int]
     SYMBOLS_FIELD_NUMBER: _ClassVar[int]
@@ -126,6 +126,10 @@ class InfoResponse(_message.Message):
     IMAGE_PHASE_FIELD_NUMBER: _ClassVar[int]
     RAFT_RENAME_OVER_FIELD_NUMBER: _ClassVar[int]
     RAFT_STAGES_FIELD_NUMBER: _ClassVar[int]
+    APPENDS_BUILT_FIELD_NUMBER: _ClassVar[int]
+    ENTRIES_BUILT_FIELD_NUMBER: _ClassVar[int]
+    APPENDS_SENT_FIELD_NUMBER: _ClassVar[int]
+    ENTRIES_SENT_FIELD_NUMBER: _ClassVar[int]
     shard: int
     shards: int
     symbols: int
@@ -165,7 +169,11 @@ class InfoResponse(_message.Message):
     image_phase: int
     raft_rename_over: bool
     raft_stages: _containers.RepeatedCompositeFieldContainer[RaftStage]
-    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ..., snapshot_index: _Optional[int] = ..., snapshots_taken: _Optional[int] = ..., snapshots_installed: _Optional[int] = ..., snapshot_max_us: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ..., pre_vote_rounds: _Optional[int] = ..., pre_votes_refused_leader_alive: _Optional[int] = ..., last_fired_timeout_ticks: _Optional[int] = ..., effective_timeout_ticks: _Optional[int] = ..., dropped_ticks: _Optional[int] = ..., resting_orders: _Optional[int] = ..., leader_changes: _Optional[int] = ..., appends_received: _Optional[int] = ..., append_gap_max_us: _Optional[int] = ..., append_delay_max_us: _Optional[int] = ..., step_failures: _Optional[int] = ..., appends_coalesced: _Optional[int] = ..., image_loop_max_us: _Optional[int] = ..., image_lag_max: _Optional[int] = ..., image_on_loop: _Optional[bool] = ..., image_flush_max_us: _Optional[int] = ..., image_compact_max_us: _Optional[int] = ..., snapshot_save_max_us: _Optional[int] = ..., log_rewrite_max_us: _Optional[int] = ..., log_append_max_us: _Optional[int] = ..., image_phase: _Optional[int] = ..., raft_rename_over: _Optional[bool] = ..., raft_stages: _Optional[_Iterable[_Union[RaftStage, _Mapping]]] = ...) -> None: ...
+    appends_built: int
+    entries_built: int
+    appends_sent: int
+    entries_sent: int
+    def __init__(self, shard: _Optional[int] = ..., shards: _Optional[int] = ..., symbols: _Optional[int] = ..., messages: _Optional[int] = ..., events: _Optional[int] = ..., last_seq: _Optional[int] = ..., replica: _Optional[int] = ..., role: _Optional[str] = ..., leader: _Optional[str] = ..., term: _Optional[int] = ..., commit_index: _Optional[int] = ..., snapshot_index: _Optional[int] = ..., snapshots_taken: _Optional[int] = ..., snapshots_installed: _Optional[int] = ..., snapshot_max_us: _Optional[int] = ..., snapshot_bytes: _Optional[int] = ..., pre_vote_rounds: _Optional[int] = ..., pre_votes_refused_leader_alive: _Optional[int] = ..., last_fired_timeout_ticks: _Optional[int] = ..., effective_timeout_ticks: _Optional[int] = ..., dropped_ticks: _Optional[int] = ..., resting_orders: _Optional[int] = ..., leader_changes: _Optional[int] = ..., appends_received: _Optional[int] = ..., append_gap_max_us: _Optional[int] = ..., append_delay_max_us: _Optional[int] = ..., step_failures: _Optional[int] = ..., appends_coalesced: _Optional[int] = ..., image_loop_max_us: _Optional[int] = ..., image_lag_max: _Optional[int] = ..., image_on_loop: _Optional[bool] = ..., image_flush_max_us: _Optional[int] = ..., image_compact_max_us: _Optional[int] = ..., snapshot_save_max_us: _Optional[int] = ..., log_rewrite_max_us: _Optional[int] = ..., log_append_max_us: _Optional[int] = ..., image_phase: _Optional[int] = ..., raft_rename_over: _Optional[bool] = ..., raft_stages: _Optional[_Iterable[_Union[RaftStage, _Mapping]]] = ..., appends_built: _Optional[int] = ..., entries_built: _Optional[int] = ..., appends_sent: _Optional[int] = ..., entries_sent: _Optional[int] = ...) -> None: ...
 
 class RaftStage(_message.Message):
     __slots__ = ("name", "count", "sum_ns", "hist")

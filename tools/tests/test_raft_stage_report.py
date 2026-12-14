@@ -15,7 +15,7 @@ spec = importlib.util.spec_from_file_location(
 rs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rs)
 
-NAMES = ["pass", "step", "append", "rewrite", "send", "apply", "queue", "commit"]
+NAMES = ["pass", "step", "append", "rewrite", "send", "apply", "queue", "commit", "hold", "call"]
 
 
 def stage(count=0, sum_ns=0, at=None):
@@ -27,8 +27,18 @@ def stage(count=0, sum_ns=0, at=None):
     return {"count": count, "sum_ns": sum_ns, "hist": hist}
 
 
-def info(**stages):
-    return {"raft_stages": {n: stages.get(n, stage()) for n in NAMES}}
+def info(counts=None, **stages):
+    return {"raft_stages": {n: stages.get(n, stage()) for n in NAMES}, **(counts or {})}
+
+
+def counts(appends_built, entries_built, appends_sent, entries_sent, coalesced):
+    return {
+        "appends_built": appends_built,
+        "entries_built": entries_built,
+        "appends_sent": appends_sent,
+        "entries_sent": entries_sent,
+        "appends_coalesced": coalesced,
+    }
 
 
 def row(arm="base", pair=0, lead=0, before=None, after=None, **kw):
@@ -66,7 +76,10 @@ LEADER = info(
         "apply": stage(50_000, 1_500_000_000),
         "queue": stage(500_000, 20_000_000_000, at={3: 400_000, 9: 99_000, 12: 1_000}),
         "commit": stage(500_000, 150_000_000_000, at={9: 495_000, 10: 4_500, 12: 500}),
-    }
+        "hold": stage(80_000, 8_000_000_000, at={6: 60_000, 8: 19_900, 11: 100}),
+        "call": stage(80_000, 16_000_000_000, at={8: 79_000, 9: 1_000}),
+    },
+    counts=counts(1_000_000, 9_000_000, 80_000, 1_250_000, 920_000),
 )
 FOLLOWER = info(
     **{
@@ -136,15 +149,56 @@ def test_a_run_is_split_into_the_leader_and_the_followers():
     assert s["rtt_ms"] == {"p50": 0.5, "p99": 1.5, "p999": 4.0}
 
 
+def test_the_senders_steps_and_the_entry_counts_are_per_leader():
+    zero = info(counts=counts(0, 0, 0, 0, 0))
+    s = rs.run_summary(row(before=[zero, zero, zero], after=[LEADER, FOLLOWER, FOLLOWER]))
+    lead = s["leader"]
+    assert lead["mean_us"]["hold"] == 100.0 and lead["mean_us"]["call"] == 200.0
+    assert lead["at_least_1ms"]["hold"] == 100 and lead["at_least_1ms"]["call"] == 0
+    assert lead["hold_us_at_most"] == {"p50": 64, "p99": 256, "p999": 2048}
+    assert lead["call_us_at_most"] == {"p50": 256, "p99": 512, "p999": 512}
+    assert s["leader_entries_per_order"] == {
+        "appends_built": 2.0,
+        "entries_built": 18.0,
+        "appends_sent": 0.16,
+        "entries_sent": 2.5,
+        "appends_coalesced": 1.84,
+    }
+    res = {"rows": [row(before=[zero, zero, zero], after=[LEADER, FOLLOWER, FOLLOWER])]}
+    c = rs.cell_summary(res, rs.C25)
+    assert c["leader_entries_per_order_median"]["entries_built"] == 18.0
+    assert c["leader"]["call_us_at_most"]["p99"] == [512, 512]
+    assert c["follower"]["mean_us_median"]["call"] is None  # this follower sent nothing
+
+
+def test_a_build_without_sender_steps_or_counts_still_reports_the_loop():
+    old = json.loads(json.dumps(LEADER))
+    for k in ("hold", "call"):
+        del old["raft_stages"][k]
+    for k in list(old):
+        if k != "raft_stages":
+            del old[k]
+    s = rs.run_summary(row(after=[old, FOLLOWER, FOLLOWER]))
+    assert s["leader"]["us_per_order"]["append"] == 1.0
+    assert s["leader"]["mean_us"]["call"] is None
+    assert s["leader"]["call_us_at_most"] == {"p50": None, "p99": None, "p999": None}
+    assert s["leader_entries_per_order"] is None
+    c = rs.cell_summary({"rows": [row(after=[old, FOLLOWER, FOLLOWER])]}, rs.C25)
+    assert c["leader_entries_per_order_median"] is None
+
+
 def test_a_run_counts_only_what_it_added():
     half = json.loads(json.dumps(LEADER))
     for st in half["raft_stages"].values():
         st["count"] //= 2
         st["sum_ns"] //= 2
         st["hist"] = [c // 2 for c in st["hist"]]
+    for k in rs.COUNTERS:
+        half[k] //= 2
     zero = info()
     s = rs.run_summary(row(before=[half, zero, zero], after=[LEADER, FOLLOWER, FOLLOWER]))
     assert s["leader"]["passes"] == 50_000 and s["orders"] == 250_000
+    assert s["leader_entries_per_order"]["entries_sent"] == 2.5  # half of both
 
 
 def test_runs_without_stages_or_with_a_new_leader_are_left_out():

@@ -747,6 +747,18 @@ class Service final : public ExchangeCallbackBase {
         out->set_sum_ns(st.sum_ns());
         for (std::size_t b = 0; b < raft::StageStat::kBuckets; ++b) out->add_hist(st.in_bucket(b));
       }
+      for (const bool call : {false, true}) {
+        const auto sum = host_->sender_stage(call);
+        auto* out = r->add_raft_stages();
+        out->set_name(call ? "call" : "hold");
+        out->set_count(sum.count);
+        out->set_sum_ns(sum.sum_ns);
+        for (const uint64_t c : sum.hist) out->add_hist(c);
+      }
+      r->set_appends_built(host_->appends_built());
+      r->set_entries_built(host_->entries_built());
+      r->set_appends_sent(host_->appends_sent());
+      r->set_entries_sent(host_->entries_sent());
       r->set_snapshot_bytes(host_->snapshot_bytes());
       r->set_pre_vote_rounds(host_->pre_vote_rounds());
       r->set_pre_votes_refused_leader_alive(host_->pre_votes_refused_leader_alive());

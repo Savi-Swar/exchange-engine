@@ -13,8 +13,14 @@ A run's share of a step is raft_after minus raft_before (Info is read before the
 load generator starts and after it ends, so the warm-up is in it). Steps: pass (one
 loop pass, wake to wait), step, append, rewrite, send, apply, and per proposal on
 the leader queue (submit to proposed) and commit (proposed to the pass that applied
-it). A histogram bucket b holds durations in [2^(b-1), 2^b) us, so a quantile here is
-the upper edge of its bucket: the true value is at most that and more than half of it.
+it), and from the peer senders hold (a sent message's wait since the pass that
+produced it) and call (one Step call), added up over a replica's peers. A histogram
+bucket b holds durations in [2^(b-1), 2^b) us, so a quantile here is the upper edge
+of its bucket: the true value is at most that and more than half of it.
+
+`entries` counts what the node copied into AppendEntries (built) and what the
+senders put on the wire (sent), per order the leader answered: 2.0 sent is each
+order once to each of two followers.
 """
 
 from __future__ import annotations
@@ -32,6 +38,16 @@ import snapoff_score as ss  # noqa: E402
 C25, C50 = ss.C25, ss.C50
 LOOP_STAGES = ("pass", "step", "append", "rewrite", "send", "apply")
 ORDER_STAGES = ("queue", "commit")
+SENDER_STAGES = ("hold", "call")  # absent in runs of builds before they were timed
+TIMED = (*LOOP_STAGES, *ORDER_STAGES, *SENDER_STAGES)
+COUNTERS = (
+    "appends_built",
+    "entries_built",
+    "appends_sent",
+    "entries_sent",
+    "appends_coalesced",
+)
+EMPTY = {"count": 0, "sum_ns": 0, "hist": []}
 MS_BUCKET = 11  # the first bucket whose durations are all 1.024 ms or longer
 
 
@@ -71,7 +87,16 @@ def long_ones(hist: list[int]) -> int:
     return sum(hist[MS_BUCKET:])
 
 
+def counters(before: dict | None, after: dict | None, orders: int) -> dict | None:
+    """Per order the leader answered; None for a build that did not count them."""
+    b, a = before or {}, after or {}
+    if any(k not in a or k not in b for k in COUNTERS) or not orders:
+        return None
+    return {k: round((a[k] - b[k]) / orders, 3) for k in COUNTERS}
+
+
 def replica_summary(d: dict, orders: int, seconds: float) -> dict:
+    d = {**{k: EMPTY for k in SENDER_STAGES}, **d}
     out = {
         "passes": d["pass"]["count"],
         "busy_share": round(d["pass"]["sum_ns"] / (seconds * 1e9), 4),
@@ -81,14 +106,12 @@ def replica_summary(d: dict, orders: int, seconds: float) -> dict:
         },
         "mean_us": {
             k: round(d[k]["sum_ns"] / d[k]["count"] / 1e3, 3) if d[k]["count"] else None
-            for k in (*LOOP_STAGES, *ORDER_STAGES)
+            for k in TIMED
         },
-        "count": {k: d[k]["count"] for k in (*LOOP_STAGES, *ORDER_STAGES)},
-        "at_least_1ms": {
-            k: long_ones(d[k]["hist"]) for k in (*LOOP_STAGES, *ORDER_STAGES)
-        },
+        "count": {k: d[k]["count"] for k in TIMED},
+        "at_least_1ms": {k: long_ones(d[k]["hist"]) for k in TIMED},
     }
-    for k in ORDER_STAGES:
+    for k in (*ORDER_STAGES, *SENDER_STAGES):
         out[k + "_us_at_most"] = {
             name: quantile_us(d[k]["hist"], q)
             for name, q in (("p50", 0.5), ("p99", 0.99), ("p999", 0.999))
@@ -120,6 +143,9 @@ def run_summary(r: dict) -> dict | None:
         "followers": [
             replica_summary(ds[i], orders, secs) for i in range(n) if i != lead
         ],
+        "leader_entries_per_order": counters(
+            r["raft_before"][lead], r["raft_after"][lead], orders
+        ),
     }
 
 
@@ -156,20 +182,27 @@ def cell_summary(result: dict, cell: str) -> dict:
             "us_per_order_median": {
                 k: med([x["us_per_order"][k] for x in xs]) for k in LOOP_STAGES
             },
-            "mean_us_median": {
-                k: med([x["mean_us"][k] for x in xs])
-                for k in (*LOOP_STAGES, *ORDER_STAGES)
-            },
+            "mean_us_median": {k: med([x["mean_us"][k] for x in xs]) for k in TIMED},
             "at_least_1ms_per_run": {
-                k: spread([x["at_least_1ms"][k] for x in xs])
-                for k in (*LOOP_STAGES, *ORDER_STAGES)
+                k: spread([x["at_least_1ms"][k] for x in xs]) for k in TIMED
             },
         }
+        for k in SENDER_STAGES:
+            out[who][k + "_us_at_most"] = {
+                q: spread([x[k + "_us_at_most"][q] for x in xs])
+                for q in ("p50", "p99", "p999")
+            }
     for k in ORDER_STAGES:
         out["leader"][k + "_us_at_most"] = {
             q: spread([x[k + "_us_at_most"][q] for x in lead])
             for q in ("p50", "p99", "p999")
         }
+    per_order = [s["leader_entries_per_order"] for s in runs]
+    out["leader_entries_per_order_median"] = (
+        None
+        if not per_order or any(x is None for x in per_order)
+        else {k: med([x[k] for x in per_order]) for k in COUNTERS}
+    )
     out["rtt_ms"] = {
         q: spread([s["rtt_ms"][q] for s in runs]) for q in ("p50", "p99", "p999")
     }
