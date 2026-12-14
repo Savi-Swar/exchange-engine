@@ -2037,3 +2037,8 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
 - On the EPYC 9V45 one change run's RTT p99.9 was 46.1 ms. What caused it is not
   measured.
 - The log rewrite after each image still runs on the Raft loop.
+- A follower that starts after the election answers NotLeader with no leader (-1)
+  until the leader's channel to it is out of reconnect backoff. On an Apple M4 (gRPC
+  1.85, 10 clusters each) that took 78 to 236 ms from its port accepting on this
+  path, and 0.08 to 161 ms with `--raft-stop-and-wait`. Not measured on a runner;
+  why this path's window is longer is not known.

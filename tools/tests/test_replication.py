@@ -1588,7 +1588,12 @@ def test_a_peer_without_the_stream_is_sent_unary_calls(tmp_path):
         before = answered(c)
         run_orders(c, lead, 31, 30)
         after = answered(c)
-        assert after[lead].step_calls >= before[lead].step_calls + 30, c.diagnose()
+        # Each new entry went once to each follower, none failed, and no stream was
+        # opened, so the old follower's 30 (it applied them: run_orders) went by
+        # Step calls. Not one call per order: a sender merges the appends it finds
+        # queued behind a call (26 calls carried them in a CI run).
+        assert after[lead].entries_sent == before[lead].entries_sent + 2 * 30, c.diagnose()
+        assert after[lead].step_calls > before[lead].step_calls, c.diagnose()
         assert after[lead].pipe_opens == before[lead].pipe_opens, c.diagnose()
         assert after[lead].step_failures == before[lead].step_failures, c.diagnose()
         assert after[follower].step_calls == 0, c.diagnose()
