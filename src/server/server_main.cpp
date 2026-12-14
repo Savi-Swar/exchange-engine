@@ -96,6 +96,9 @@ struct Args {
   int raft_tick_ms = 5;
   bool raft_fsync = false;
   bool raft_fsync_async = false;  // --raft-fsync-async: fsync off the Raft loop (implies --raft-fsync)
+  // --raft-rename-over: without fsync, sync each image and rename new files over the
+  // old ones (the path until 2026-12-14; raft/file_log_store.h).
+  bool raft_rename_over = false;
   // --store rkv://h:p,h:p/<ns>[?cluster=N]: the Raft state in an rkv cluster
   // (rkv::RkvLogStore) instead of raft.log/raft.meta/raft.snap in --log-dir.
   std::string store;
@@ -134,7 +137,8 @@ struct Args {
                "[--binary-commit-timeout-ms MS (replicated, 1..60000)]]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
-               "[--raft-fsync | --raft-fsync-async] [--snapshot-every N] [--keep-history] "
+               "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--snapshot-every N] "
+               "[--keep-history] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
   std::exit(2);
@@ -206,6 +210,8 @@ Args parse(int argc, char** argv) {
       a.raft_fsync = true;
     else if (s == "--raft-fsync-async")
       a.raft_fsync = a.raft_fsync_async = true;
+    else if (s == "--raft-rename-over")
+      a.raft_rename_over = true;
     else if (s == "--store")
       a.store = next();
     else if (s == "--snapshot-every")
@@ -725,6 +731,7 @@ class Service final : public ExchangeCallbackBase {
       r->set_image_loop_max_us(host_->image_loop_max_us());
       r->set_image_lag_max(host_->image_lag_max());
       r->set_image_on_loop(host_->image_on_loop());
+      r->set_raft_rename_over(host_->rename_over());
       r->set_image_phase(host_->image_phase());
       r->set_image_flush_max_us(host_->image_flush_max_us());
       r->set_image_compact_max_us(host_->image_compact_max_us());
@@ -1128,6 +1135,7 @@ int serve(const Args& a) {
     rc.dir = a.log_dir;
     rc.fsync = a.raft_fsync;
     rc.fsync_async = a.raft_fsync_async;
+    rc.rename_over = a.raft_rename_over;
     rc.snapshot_every = a.snapshot_every;
     rc.image_on_loop = a.image_on_loop;
     rc.image_phase = a.image_phase;

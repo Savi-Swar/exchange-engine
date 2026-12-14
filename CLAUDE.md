@@ -411,8 +411,12 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   thread's copy diverges: images are made off the Raft loop from that copy
   (DESIGN.md 17.3; `--image-on-loop` is the old path), and
   `EXCHANGE_TEST_IMAGE_VERIFY=1` checks each one against the live state. That
-  thread also publishes `raft.snap` (synced, then renamed) before the loop
-  compacts, so `raft.snap` can be ahead of `raft.log`'s base, and replicas take
+  thread also publishes `raft.snap` before the loop compacts, so `raft.snap` can
+  be ahead of `raft.log`'s base. Without `--raft-fsync` the file store syncs
+  nothing and renames nothing over an existing file: the old `raft.snap` or
+  `raft.log` is renamed aside (`raft.snap.old`, `raft.log.old.<n>`), the new one
+  into the free name, and `load()` mends a stop in between (DESIGN.md 17.4;
+  `--raft-rename-over` is the earlier path, for A/Bs). Replicas take
   their images at different indexes (`--image-phase`, `raft/image_schedule.h`):
   never assert that replicas share a `snapshot_index`. The image
   version is its magic: `EEXIMAG3` is written; `EEXIMAG2` (builds before

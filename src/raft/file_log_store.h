@@ -13,19 +13,35 @@
 // cannot be opened for append: without the file nothing would be written, and
 // the replica would go on acknowledging entries that are in no log.
 //
-// Not thread-safe: one caller (the Raft loop), except publish_snapshot(), which
-// the image thread calls. It writes raft.snap.<index>.staged, syncs it whatever
-// `fsync` says, and renames it over raft.snap unless a snapshot at or past that
-// index is already there. The sync comes first because, on ext4, a rename over
-// an existing file starts the new file's write-out inside the call; synced, the
-// rename is short, and the log rewrite the loop does next finds the disk done
-// with the image. No gRPC here, so the store is tested in the plain build
+// Not thread-safe: one caller (the Raft loop), except publish_snapshot() and
+// drop_replaced(), which the image thread calls. publish_snapshot() writes
+// raft.snap.<index>.staged and makes it raft.snap unless a snapshot at or past
+// that index is already there.
+//
+// How a new raft.snap or a rewritten raft.log takes its name:
+//
+// - Without `fsync` (the default): nothing is synced, and nothing is renamed
+//   over an existing file. The old file is renamed aside (raft.snap.old,
+//   raft.log.old.<n>), the new one renamed into the free name, and the old one
+//   unlinked: an image's at once, a log's by drop_replaced(). On ext4 an fsync
+//   of the image stalls the appends of every file on the filesystem, and a
+//   rename over an existing file starts the new file's write-out inside the
+//   call (bench/predictions/2026-12-14-files-without-replace.md). load() mends
+//   a stop between the two renames: a missing file with an old one beside it
+//   is that old one.
+// - With `fsync`, or with `rename_over` (--raft-rename-over, the path until
+//   2026-12-14): the new file is renamed over the old one. An image from
+//   publish_snapshot() is synced first whatever `fsync` says, so that the
+//   rename is short.
+//
+// No gRPC here, so the store is tested in the plain build
 // (tests/log_store_test.cpp).
 #pragma once
 
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
@@ -55,6 +71,9 @@ class FileLogStore : public LogStore {
     uint32_t replica = 0;  // named in the messages of load()
     bool fsync = false;
     bool fsync_async = false;  // with fsync: appended entries are synced by a second thread
+    // Without fsync: sync each published image and rename new files over the
+    // old ones, as before 2026-12-14. With fsync that is what happens anyway.
+    bool rename_over = false;
     // Test only, a slow disk: each fsync of appended entries first sleeps the
     // milliseconds this file holds at that moment (missing or empty: none).
     std::string fsync_delay_file;
@@ -62,6 +81,9 @@ class FileLogStore : public LogStore {
     // then not read). Runs on the syncer thread with fsync_async, else on the
     // caller's.
     std::function<bool(int fd)> sync_appended;
+    // Test only: called between the two renames that put a new file in place,
+    // with "image-aside" or "log-aside" (the old file is aside, the name free).
+    std::function<void(const char* point)> test_point;
   };
 
   explicit FileLogStore(Options o) : o_(std::move(o)) {
@@ -87,6 +109,13 @@ class FileLogStore : public LogStore {
   std::string staged_path(Index index) const {
     return o_.dir + "/raft.snap." + std::to_string(index) + ".staged";
   }
+  std::string old_snap_path() const { return snap_path() + ".old"; }
+  static constexpr const char* kOldLogPrefix = "raft.log.old.";
+  // Whether new files take their names without a sync and without a rename
+  // over an existing file (the top of this file).
+  bool swaps() const { return !o_.fsync && !o_.rename_over; }
+  bool renames_over() const override { return !swaps(); }
+
   // Staged images a crash left behind: never published, so never part of the state.
   void remove_staged() {
     std::error_code ec;
@@ -110,6 +139,7 @@ class FileLogStore : public LogStore {
       std::fclose(f);
     }
     remove_staged();
+    mend_swaps();
     LoadedSnapshot snap = read_snapshot(snap_path());
     if (snap.corrupt) {  // written to a temp file and renamed: damage, not a crash
       std::fprintf(stderr, "replica %u: raft.snap is damaged; refusing to start. Restore this replica "
@@ -209,7 +239,8 @@ class FileLogStore : public LogStore {
   void save_snapshot(Index index, Term term, const std::string& image) override {
     std::lock_guard<std::mutex> g(snap_mu_);
     if (index < snap_index_ || (index == snap_index_ && term == snap_term_)) return;
-    if (!write_snapshot(snap_path(), {index, term, image}, o_.fsync)) {
+    const std::string tmp = snap_path() + ".tmp";
+    if (!write_snapshot_file(tmp, {index, term, image}, o_.fsync) || !put_snapshot(tmp)) {
       std::perror("write raft.snap");
       std::abort();
     }
@@ -219,7 +250,7 @@ class FileLogStore : public LogStore {
 
   bool publish_snapshot(Index index, Term term, const std::string& image) override {
     const std::string staged = staged_path(index);
-    if (!write_snapshot_file(staged, {index, term, image}, true)) {
+    if (!write_snapshot_file(staged, {index, term, image}, !swaps())) {
       std::perror("write a staged raft.snap");
       std::abort();
     }
@@ -228,7 +259,7 @@ class FileLogStore : public LogStore {
       std::remove(staged.c_str());
       return true;
     }
-    if (!replace_file(staged, snap_path(), o_.fsync)) {
+    if (!put_snapshot(staged)) {
       std::perror("publish raft.snap");
       std::abort();
     }
@@ -241,11 +272,24 @@ class FileLogStore : public LogStore {
     if (syncer_) syncer_->replaced();  // nothing known about the old file counts any more
     if (log_file_) std::fclose(log_file_);
     log_file_ = nullptr;
-    if (!write_log(log_path(), base, base_term, log, o_.fsync)) {
+    if (!put_log(base, base_term, log)) {
       std::perror("rewrite raft.log");
       std::abort();
     }
     open_log_for_append();
+  }
+
+  // Unlinks the log files that replace_log() renamed aside. Any thread; cheap
+  // when there are none.
+  void drop_replaced() override {
+    if (!old_logs_pending_.load(std::memory_order_acquire)) return;
+    std::vector<std::string> olds;
+    {
+      std::lock_guard<std::mutex> g(old_logs_mu_);
+      olds.swap(old_logs_);
+      old_logs_pending_.store(false, std::memory_order_release);
+    }
+    for (const std::string& p : olds) std::remove(p.c_str());
   }
 
   void append(const std::vector<Entry>& log, std::size_t from, Index last) override {
@@ -277,6 +321,85 @@ class FileLogStore : public LogStore {
   }
 
  private:
+  void point(const char* name) const {
+    if (o_.test_point) o_.test_point(name);
+  }
+
+  // A stop between the two renames of a swap left an old file and nothing at
+  // the name: the old file is the current one. Old files beside a present one
+  // were only waiting to be unlinked. Of several old logs the highest number
+  // is the newest (a stop before drop_replaced() ran for the earlier ones).
+  void mend_swaps() {
+    std::error_code ec;
+    if (std::filesystem::exists(old_snap_path(), ec)) {
+      if (std::filesystem::exists(snap_path(), ec)) {
+        std::filesystem::remove(old_snap_path(), ec);
+      } else {
+        std::fprintf(stderr, "replica %u: raft.snap was being replaced; keeping the old one\n",
+                     o_.replica);
+        std::filesystem::rename(old_snap_path(), snap_path(), ec);
+        if (ec) {
+          std::fprintf(stderr, "restore raft.snap: %s\n", ec.message().c_str());
+          std::abort();
+        }
+      }
+    }
+    const std::string prefix = kOldLogPrefix;
+    std::vector<std::pair<uint64_t, std::filesystem::path>> olds;
+    for (const auto& f : std::filesystem::directory_iterator(o_.dir, ec)) {
+      const std::string n = f.path().filename().string();
+      if (n.rfind(prefix, 0) != 0) continue;
+      char* end = nullptr;
+      const uint64_t seq = std::strtoull(n.c_str() + prefix.size(), &end, 10);
+      if (end == n.c_str() + prefix.size() || *end != '\0') continue;  // not a name of ours
+      olds.emplace_back(seq, f.path());
+    }
+    if (olds.empty()) return;
+    if (!std::filesystem::exists(log_path(), ec)) {
+      auto newest = olds.begin();
+      for (auto it = olds.begin(); it != olds.end(); ++it)
+        if (it->first > newest->first) newest = it;
+      std::fprintf(stderr, "replica %u: raft.log was being rewritten; keeping the old one\n",
+                   o_.replica);
+      std::filesystem::rename(newest->second, log_path(), ec);
+      if (ec) {
+        std::fprintf(stderr, "restore raft.log: %s\n", ec.message().c_str());
+        std::abort();
+      }
+      olds.erase(newest);
+    }
+    for (const auto& o : olds) std::filesystem::remove(o.second, ec);
+  }
+
+  // With snap_mu_ held: `staged`, a whole snapshot file, becomes raft.snap.
+  bool put_snapshot(const std::string& staged) {
+    if (!swaps()) return replace_file(staged, snap_path(), o_.fsync);
+    if (!move_aside(snap_path(), old_snap_path())) return false;
+    point("image-aside");
+    if (std::rename(staged.c_str(), snap_path().c_str()) != 0) return false;
+    // Under the lock, so that no later swap has given the name to a newer file.
+    std::remove(old_snap_path().c_str());
+    return true;
+  }
+
+  // The log file becomes exactly `log` after (base, base_term). The caller has
+  // closed log_file_.
+  bool put_log(Index base, Term base_term, const std::vector<Entry>& log) {
+    if (!swaps()) return write_log(log_path(), base, base_term, log, o_.fsync);
+    const std::string tmp = log_path() + ".tmp";
+    if (!write_log_file(tmp, base, base_term, log, false)) return false;
+    // A name of its own: the unlink of an earlier old log (drop_replaced(), on
+    // another thread) can then never take this one.
+    const std::string old = o_.dir + "/" + kOldLogPrefix + std::to_string(next_old_log_++);
+    if (!move_aside(log_path(), old)) return false;
+    point("log-aside");
+    if (std::rename(tmp.c_str(), log_path().c_str()) != 0) return false;
+    std::lock_guard<std::mutex> g(old_logs_mu_);
+    old_logs_.push_back(old);
+    old_logs_pending_.store(true, std::memory_order_release);
+    return true;
+  }
+
   void open_log_for_append() {
     log_file_ = std::fopen(log_path().c_str(), "ab");
     if (!log_file_) {
@@ -321,6 +444,10 @@ class FileLogStore : public LogStore {
 
   Options o_;
   FILE* log_file_ = nullptr;
+  uint64_t next_old_log_ = 0;                  // numbers the logs put_log() renames aside
+  std::mutex old_logs_mu_;                     // drop_replaced() runs on the image thread
+  std::vector<std::string> old_logs_;          // under old_logs_mu_: renamed aside, to unlink
+  std::atomic<bool> old_logs_pending_{false};  // old_logs_ is not empty
   std::mutex snap_mu_;    // publish_snapshot() runs on the image thread
   Index snap_index_ = 0;  // what raft.snap holds; under snap_mu_
   Term snap_term_ = 0;

@@ -29,6 +29,8 @@
 #include <unistd.h>
 
 #include <array>
+#include <atomic>
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -133,9 +135,19 @@ inline std::string base_payload(Index base_index, Term base_term) {
 // write succeeds, so both are checked.
 inline bool flush_ok(FILE* f) { return std::fflush(f) == 0 && std::ferror(f) == 0; }
 
+// How many fsyncs the helpers below have asked for in this process, files and
+// directories. For tests: a path that must sync nothing leaves it unchanged.
+inline std::atomic<uint64_t>& fsyncs_asked() {
+  static std::atomic<uint64_t> n{0};
+  return n;
+}
+
 inline bool sync_and_close(FILE* f, bool fsync_it) {
   bool ok = flush_ok(f);
-  if (fsync_it) ok = ::fsync(fileno(f)) == 0 && ok;
+  if (fsync_it) {
+    ++fsyncs_asked();
+    ok = ::fsync(fileno(f)) == 0 && ok;
+  }
   return std::fclose(f) == 0 && ok;
 }
 
@@ -148,6 +160,7 @@ inline bool sync_dir_of(const std::string& path) {
   if (slash != std::string::npos) dir = slash == 0 ? "/" : path.substr(0, slash);
   const int fd = ::open(dir.c_str(), O_RDONLY);
   if (fd < 0) return false;
+  ++fsyncs_asked();
   const bool ok = ::fsync(fd) == 0;
   return ::close(fd) == 0 && ok;
 }
@@ -157,15 +170,31 @@ inline bool replace_file(const std::string& tmp, const std::string& path, bool f
   return std::rename(tmp.c_str(), path.c_str()) == 0 && (!fsync_it || sync_dir_of(path));
 }
 
-// Replaces the log file: header (if base_index > 0) then `entries`.
-inline bool write_log(const std::string& path, Index base_index, Term base_term,
-                      const std::vector<Entry>& entries, bool fsync_it) {
-  const std::string tmp = path + ".tmp";
-  FILE* f = std::fopen(tmp.c_str(), "wb");
+// Takes `path` out of the way, to `aside`, so that a new file can be renamed
+// into a free name. On ext4 a rename over an existing file starts the new
+// file's write-out inside the call and frees the old one there; a rename into
+// a free name does neither. True also when there is no file at `path`.
+inline bool move_aside(const std::string& path, const std::string& aside) {
+  return std::rename(path.c_str(), aside.c_str()) == 0 || errno == ENOENT;
+}
+
+// Writes a whole log file at `path` itself: header (if base_index > 0) then
+// `entries`.
+inline bool write_log_file(const std::string& path, Index base_index, Term base_term,
+                           const std::vector<Entry>& entries, bool fsync_it) {
+  FILE* f = std::fopen(path.c_str(), "wb");
   if (!f) return false;
   if (base_index > 0) append_entry(f, 0, base_payload(base_index, base_term));
   for (const Entry& e : entries) append_entry(f, e.term, e.payload);
-  return sync_and_close(f, fsync_it) && replace_file(tmp, path, fsync_it);
+  return sync_and_close(f, fsync_it);
+}
+
+// Replaces the log file, by a temporary file renamed over it.
+inline bool write_log(const std::string& path, Index base_index, Term base_term,
+                      const std::vector<Entry>& entries, bool fsync_it) {
+  const std::string tmp = path + ".tmp";
+  return write_log_file(tmp, base_index, base_term, entries, fsync_it) &&
+         replace_file(tmp, path, fsync_it);
 }
 
 constexpr uint64_t kSnapMagic = 0x31504E5354464152ull;  // "RAFTSNP1"
