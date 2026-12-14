@@ -307,3 +307,16 @@ to 99.2%, with an RTT p99 of up to 24.7 s. Main's own path does the same at that
   reached 29,480 of the 50,000 offered.
 - **Cause unknown.** The run recorded no memory figures, so a runner starved of memory
   is not ruled out.
+
+## Addendum (2026-12-14): the smoke run, and a second base run below the rate
+
+- **The smoke run.** Offload 49332762280 ran this A/B's harness on the change
+  (bec8bd2), on a Xeon 6975P-C, with `--repeat 1` and the 25,000 orders/s cell only,
+  to check the command and the scorer before the scored runners. It printed binary
+  RTT p99 1.311 ms on the base arm and 0.262 ms on the change arm (one run each).
+  It is not scored: the scorer needs three pairs in each first-arm group, and this
+  run has one pair. It was dispatched after this prediction and the first addendum
+  were committed and pushed (240cde1, de9cdf1). With it, eight runners ran the
+  change: six scored, one lost, and this one. None was a Xeon Platinum 8573C.
+- **Correction to the previous addendum.** Two of the lost runner's 5 base-arm runs at
+  50,000 orders/s fell below the offered rate, not one: 29,480 and 41,707 orders/s.

@@ -2029,8 +2029,9 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
 - The prediction expected the commit time at 0.5 to 0.6 times base and the CPU per
   order at 0.90 to 1.00 times. Both fell further. It had priced the waits for the
   sender, not the CPU of the copies and repeated sends.
-- The Xeon Platinum 8573C that the prediction named was not among the seven runners
-  drawn (one was lost and replaced), so that case is open.
+- The Xeon Platinum 8573C that the prediction named was not among the eight runners
+  that ran the change (six scored, one lost and replaced, one single-pair smoke run),
+  so that case is open.
 
 **What is left.**
 
