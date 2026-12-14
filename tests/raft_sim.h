@@ -8,6 +8,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdlib>
 #include <deque>
 #include <map>
 #include <memory>
@@ -21,13 +22,23 @@
 
 namespace raftsim {
 
+// RAFT_SIM_PIPELINE=1: every simulation that does not say otherwise runs with
+// raft::Config::pipeline on. ctest runs the simulator tests both ways
+// (tests/CMakeLists.txt); the zone study runs with it unset.
+inline raft::Config default_config() {
+  raft::Config cfg;
+  const char* e = std::getenv("RAFT_SIM_PIPELINE");
+  cfg.pipeline = e != nullptr && *e == '1';
+  return cfg;
+}
+
 struct Params {
   size_t nodes = 3;
   uint64_t seed = 1;
   uint32_t min_delay = 1;
   uint32_t max_delay = 3;
   double drop_prob = 0.0;
-  raft::Config cfg{};
+  raft::Config cfg = default_config();
   // Each node compacts its log into a snapshot every this many applied entries
   // (0 = never). The snapshot is the applied (index, payload) list, serialized.
   size_t snapshot_every = 0;

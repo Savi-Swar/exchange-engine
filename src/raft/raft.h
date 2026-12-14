@@ -121,6 +121,18 @@ struct Config {
   // a rewritten log before anything leaves it. Off: every entry counts as
   // durable as soon as it is in the log (the host persists before it sends).
   bool durable_acks = false;
+  // Pipelined replication (bench/predictions/2026-12-14-pipelined-appends.md).
+  // Off: propose() sends every peer everything from its next_index, and
+  // next_index moves when the peer answers, so each proposal copies the whole
+  // unanswered window again. On: propose() sends nothing; replicate(), which
+  // take_outbound() calls, sends each peer only the entries from its next_index
+  // on and moves next_index past them without waiting for the answer. A peer of
+  // a new leader, and a peer that rejected, gets one message at a time (as with
+  // this off, but one per answer, not one per proposal) until it answers a
+  // message with success. At most pipeline_window entries are outstanding to
+  // one peer. Followers behave the same either way.
+  bool pipeline = false;
+  size_t pipeline_window = 4096;
 };
 
 // What must survive a crash. The host persists this when persist_dirty() is
@@ -194,7 +206,12 @@ class Node {
   // this node is not the leader (the host should redirect to leader()).
   std::optional<Index> propose(std::string payload);
 
-  std::vector<Message> take_outbound() { return std::move(out_); }
+  // pipeline: build what each peer is owed now. Leader only; otherwise a no-op.
+  void replicate();
+  std::vector<Message> take_outbound() {
+    if (cfg_.pipeline) replicate();
+    return std::move(out_);
+  }
   // Entries committed since the last call, in index order. Includes the
   // leader no-ops (empty payload); hosts skip those. Call take_snapshot() first:
   // after a restore or an InstallSnapshot the state machine must load the image
@@ -223,6 +240,8 @@ class Node {
   void become_leader();
   void reset_election_timer();
   void send_append(NodeId to, bool heartbeat);
+  Message append_to(size_t k) const;  // an empty AppendEntries at peer k's next_index
+  bool replicate_peer(size_t k);      // pipeline: true if it built a message
   void broadcast_heartbeat();
   void advance_commit();
   // Valid for i == 0, i == snapshot_index and i in (snapshot_index, last_log_index].
@@ -271,6 +290,12 @@ class Node {
   // Leader state, indexed like peers_.
   std::vector<Index> next_index_;
   std::vector<Index> match_index_;
+  // pipeline. probing_: the peer gets one message at a time; probe_sent_: that
+  // message is out and unanswered (a heartbeat sends it again); held_index_: the
+  // last index a successful answer said the peer holds, durable or not.
+  std::vector<uint8_t> probing_;
+  std::vector<uint8_t> probe_sent_;
+  std::vector<Index> held_index_;
 
   std::vector<Message> out_;
 };
