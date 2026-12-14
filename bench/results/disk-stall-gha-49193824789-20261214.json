@@ -1,0 +1,5064 @@
+{
+ "_doc": "scripts/disk_stall_probe.py /tmp 15 on six GitHub-hosted runners (offload, exchange-engine 2689482; the script went in the command as base64, sha256 in probe_sha256). No server runs. Evidence for bench/predictions/2026-12-14-files-without-replace.md. The write_only variant reopens its staged file with O_TRUNC each time, which ext4 treats as a replacement too (it starts the write-out at close), so it is not a clean 'write only' case.",
+ "commit": "2689482c98566b9e3ce46add6326d8784f0893eb",
+ "runs": [
+  {
+   "run": "49193824789",
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "filesystem": [
+    "/dev/root      ext4 151263856 62533328  88714144  42% /",
+    "/dev/nvme0n1p1 on / type ext4 (rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback)"
+   ],
+   "probe_sha256": "4081890a55d530f187db707ad862476271c7c0831d420f3753f0ffa620519276",
+   "slot_seconds": 15.0,
+   "writes_per_appender": [
+    670270,
+    670318,
+    670219
+   ],
+   "slots": [
+    {
+     "variant": "none",
+     "start": 1797212750.220691,
+     "end": 1797212765.220691,
+     "steps": [],
+     "slot": 0,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.123,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.14,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.14,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212767.220691,
+     "end": 1797212782.220691,
+     "steps": [
+      {
+       "write": 3.106,
+       "rewrite": 0.49
+      },
+      {
+       "write": 2.955,
+       "rewrite": 0.433
+      },
+      {
+       "write": 2.906,
+       "rewrite": 0.417
+      },
+      {
+       "write": 3.438,
+       "rewrite": 0.491
+      },
+      {
+       "write": 3.465,
+       "rewrite": 0.407
+      },
+      {
+       "write": 3.514,
+       "rewrite": 0.471
+      },
+      {
+       "write": 3.644,
+       "rewrite": 0.411
+      },
+      {
+       "write": 3.704,
+       "rewrite": 0.413
+      },
+      {
+       "write": 3.512,
+       "rewrite": 0.708
+      },
+      {
+       "write": 3.59,
+       "rewrite": 0.357
+      },
+      {
+       "write": 3.571,
+       "rewrite": 0.499
+      },
+      {
+       "write": 3.799,
+       "rewrite": 0.449
+      }
+     ],
+     "slot": 1,
+     "appends": [
+      {
+       "max_ms": 0.625,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.623,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.625,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.799,
+      "rewrite": 0.708
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212784.220691,
+     "end": 1797212799.220691,
+     "steps": [
+      {
+       "write": 7.63,
+       "fsync": 51.676,
+       "rename": 0.755,
+       "rewrite": 0.34
+      },
+      {
+       "write": 3.722,
+       "fsync": 70.021,
+       "rename": 0.888,
+       "rewrite": 0.325
+      },
+      {
+       "write": 3.645,
+       "fsync": 58.576,
+       "rename": 0.77,
+       "rewrite": 0.338
+      },
+      {
+       "write": 2.879,
+       "fsync": 59.087,
+       "rename": 0.8,
+       "rewrite": 0.324
+      },
+      {
+       "write": 2.844,
+       "fsync": 40.603,
+       "rename": 0.866,
+       "rewrite": 0.295
+      },
+      {
+       "write": 2.873,
+       "fsync": 52.112,
+       "rename": 0.935,
+       "rewrite": 0.301
+      },
+      {
+       "write": 2.922,
+       "fsync": 52.654,
+       "rename": 0.817,
+       "rewrite": 0.311
+      },
+      {
+       "write": 2.849,
+       "fsync": 34.942,
+       "rename": 0.794,
+       "rewrite": 23.805
+      },
+      {
+       "write": 2.807,
+       "fsync": 37.351,
+       "rename": 0.762,
+       "rewrite": 0.322
+      },
+      {
+       "write": 2.918,
+       "fsync": 39.194,
+       "rename": 0.908,
+       "rewrite": 0.366
+      },
+      {
+       "write": 2.94,
+       "fsync": 50.245,
+       "rename": 0.879,
+       "rewrite": 0.327
+      },
+      {
+       "write": 2.908,
+       "fsync": 33.512,
+       "rename": 0.724,
+       "rewrite": 0.349
+      }
+     ],
+     "slot": 2,
+     "appends": [
+      {
+       "max_ms": 0.2,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.199,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.203,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.203,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 7.63,
+      "fsync": 70.021,
+      "rename": 0.935,
+      "rewrite": 23.805
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212801.220691,
+     "end": 1797212816.220691,
+     "steps": [
+      {
+       "write": 2.962,
+       "rename": 1.241,
+       "rewrite": 0.361
+      },
+      {
+       "write": 2.932,
+       "rename": 1.251,
+       "rewrite": 0.339
+      },
+      {
+       "write": 2.896,
+       "rename": 1.37,
+       "rewrite": 0.507
+      },
+      {
+       "write": 2.935,
+       "rename": 1.352,
+       "rewrite": 0.327
+      },
+      {
+       "write": 2.782,
+       "rename": 1.339,
+       "rewrite": 0.296
+      },
+      {
+       "write": 2.885,
+       "rename": 1.367,
+       "rewrite": 0.35
+      },
+      {
+       "write": 2.854,
+       "rename": 1.311,
+       "rewrite": 0.306
+      },
+      {
+       "write": 2.884,
+       "rename": 1.387,
+       "rewrite": 0.316
+      },
+      {
+       "write": 2.877,
+       "rename": 1.361,
+       "rewrite": 0.28
+      },
+      {
+       "write": 2.869,
+       "rename": 1.291,
+       "rewrite": 0.257
+      },
+      {
+       "write": 2.814,
+       "rename": 1.211,
+       "rewrite": 0.323
+      },
+      {
+       "write": 2.819,
+       "rename": 34.035,
+       "rewrite": 108.918
+      }
+     ],
+     "slot": 3,
+     "appends": [
+      {
+       "max_ms": 0.533,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.687,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.607,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.687,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 2.962,
+      "rename": 34.035,
+      "rewrite": 108.918
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212818.220691,
+     "end": 1797212833.220691,
+     "steps": [
+      {
+       "write": 2.901,
+       "rename": 0.049,
+       "unlink": 0.869,
+       "rewrite": 0.331
+      },
+      {
+       "write": 2.881,
+       "rename": 0.045,
+       "unlink": 0.817,
+       "rewrite": 0.307
+      },
+      {
+       "write": 2.89,
+       "rename": 0.046,
+       "unlink": 0.808,
+       "rewrite": 0.329
+      },
+      {
+       "write": 2.917,
+       "rename": 0.049,
+       "unlink": 0.523,
+       "rewrite": 0.386
+      },
+      {
+       "write": 2.921,
+       "rename": 0.054,
+       "unlink": 0.539,
+       "rewrite": 0.364
+      },
+      {
+       "write": 2.89,
+       "rename": 0.045,
+       "unlink": 0.521,
+       "rewrite": 0.358
+      },
+      {
+       "write": 2.86,
+       "rename": 0.047,
+       "unlink": 0.562,
+       "rewrite": 0.361
+      },
+      {
+       "write": 2.99,
+       "rename": 0.048,
+       "unlink": 0.585,
+       "rewrite": 0.359
+      },
+      {
+       "write": 2.837,
+       "rename": 0.046,
+       "unlink": 0.556,
+       "rewrite": 0.37
+      },
+      {
+       "write": 2.926,
+       "rename": 0.047,
+       "unlink": 0.588,
+       "rewrite": 0.381
+      },
+      {
+       "write": 2.964,
+       "rename": 0.045,
+       "unlink": 0.594,
+       "rewrite": 0.361
+      },
+      {
+       "write": 2.847,
+       "rename": 0.047,
+       "unlink": 0.529,
+       "rewrite": 0.399
+      }
+     ],
+     "slot": 4,
+     "appends": [
+      {
+       "max_ms": 0.229,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.229,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 2.99,
+      "rename": 0.054,
+      "unlink": 0.869,
+      "rewrite": 0.399
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212835.220691,
+     "end": 1797212850.220691,
+     "steps": [
+      {
+       "write": 2.846,
+       "rename": 0.038,
+       "unlink": 0.538,
+       "rewrite": 0.381
+      },
+      {
+       "write": 2.816,
+       "rename": 0.042,
+       "unlink": 0.511,
+       "rewrite": 0.368
+      },
+      {
+       "write": 2.794,
+       "rename": 0.039,
+       "unlink": 0.507,
+       "rewrite": 3.423
+      },
+      {
+       "write": 2.88,
+       "rename": 0.037,
+       "unlink": 0.528,
+       "rewrite": 0.359
+      },
+      {
+       "write": 2.872,
+       "rename": 0.039,
+       "unlink": 0.523,
+       "rewrite": 0.344
+      },
+      {
+       "write": 2.916,
+       "rename": 0.038,
+       "unlink": 0.542,
+       "rewrite": 0.376
+      },
+      {
+       "write": 3.975,
+       "rename": 0.038,
+       "unlink": 0.531,
+       "rewrite": 0.373
+      },
+      {
+       "write": 2.872,
+       "rename": 0.047,
+       "unlink": 0.546,
+       "rewrite": 0.417
+      },
+      {
+       "write": 2.819,
+       "rename": 0.053,
+       "unlink": 0.529,
+       "rewrite": 0.466
+      },
+      {
+       "write": 3.039,
+       "rename": 0.049,
+       "unlink": 0.587,
+       "rewrite": 0.394
+      },
+      {
+       "write": 2.929,
+       "rename": 0.047,
+       "unlink": 0.582,
+       "rewrite": 0.422
+      },
+      {
+       "write": 3.014,
+       "rename": 0.052,
+       "unlink": 0.57,
+       "rewrite": 0.444
+      }
+     ],
+     "slot": 5,
+     "appends": [
+      {
+       "max_ms": 0.728,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.802,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.606,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.802,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.975,
+      "rename": 0.053,
+      "unlink": 0.587,
+      "rewrite": 3.423
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212852.220691,
+     "end": 1797212867.220691,
+     "steps": [
+      {
+       "write": 2.908,
+       "rename": 1.07,
+       "rewrite": 1.85
+      },
+      {
+       "write": 2.862,
+       "rename": 1.092,
+       "rewrite": 0.979
+      },
+      {
+       "write": 2.991,
+       "rename": 1.074,
+       "rewrite": 10.876
+      },
+      {
+       "write": 2.964,
+       "rename": 2.029,
+       "rewrite": 0.319
+      },
+      {
+       "write": 2.942,
+       "rename": 1.385,
+       "rewrite": 0.344
+      },
+      {
+       "write": 2.905,
+       "rename": 1.289,
+       "rewrite": 0.406
+      },
+      {
+       "write": 2.835,
+       "rename": 1.285,
+       "rewrite": 2.487
+      },
+      {
+       "write": 2.858,
+       "rename": 1.41,
+       "rewrite": 0.334
+      },
+      {
+       "write": 2.858,
+       "rename": 7.327,
+       "rewrite": 2.315
+      },
+      {
+       "write": 2.833,
+       "rename": 1.463,
+       "rewrite": 0.334
+      },
+      {
+       "write": 2.883,
+       "rename": 1.415,
+       "rewrite": 0.341
+      },
+      {
+       "write": 2.795,
+       "rename": 1.363,
+       "rewrite": 0.329
+      }
+     ],
+     "slot": 6,
+     "appends": [
+      {
+       "max_ms": 0.205,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.161,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.188,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.205,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 2.991,
+      "rename": 7.327,
+      "rewrite": 10.876
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212869.220691,
+     "end": 1797212884.220691,
+     "steps": [
+      {
+       "write": 2.851,
+       "fsync": 41.019,
+       "rename": 0.854,
+       "rewrite": 0.308
+      },
+      {
+       "write": 2.822,
+       "fsync": 57.515,
+       "rename": 0.889,
+       "rewrite": 0.321
+      },
+      {
+       "write": 2.928,
+       "fsync": 47.818,
+       "rename": 1.094,
+       "rewrite": 0.342
+      },
+      {
+       "write": 2.991,
+       "fsync": 40.374,
+       "rename": 0.964,
+       "rewrite": 0.341
+      },
+      {
+       "write": 2.856,
+       "fsync": 32.136,
+       "rename": 0.897,
+       "rewrite": 0.347
+      },
+      {
+       "write": 2.937,
+       "fsync": 44.27,
+       "rename": 0.86,
+       "rewrite": 0.343
+      },
+      {
+       "write": 2.918,
+       "fsync": 37.106,
+       "rename": 0.782,
+       "rewrite": 0.342
+      },
+      {
+       "write": 2.972,
+       "fsync": 79.029,
+       "rename": 0.871,
+       "rewrite": 0.293
+      },
+      {
+       "write": 2.863,
+       "fsync": 52.932,
+       "rename": 0.855,
+       "rewrite": 0.279
+      },
+      {
+       "write": 2.877,
+       "fsync": 53.563,
+       "rename": 0.906,
+       "rewrite": 0.323
+      },
+      {
+       "write": 2.885,
+       "fsync": 52.079,
+       "rename": 0.952,
+       "rewrite": 0.323
+      },
+      {
+       "write": 2.887,
+       "fsync": 36.473,
+       "rename": 0.78,
+       "rewrite": 0.334
+      }
+     ],
+     "slot": 7,
+     "appends": [
+      {
+       "max_ms": 19.599,
+       "over_1ms": 2,
+       "over_10ms": 1
+      },
+      {
+       "max_ms": 19.6,
+       "over_1ms": 2,
+       "over_10ms": 1
+      },
+      {
+       "max_ms": 19.599,
+       "over_1ms": 2,
+       "over_10ms": 1
+      }
+     ],
+     "append_max_ms": 19.6,
+     "appenders_over_10ms": 3,
+     "step_max_ms": {
+      "write": 2.991,
+      "fsync": 79.029,
+      "rename": 1.094,
+      "rewrite": 0.347
+     },
+     "images": 12
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212886.220691,
+     "end": 1797212901.220691,
+     "steps": [
+      {
+       "write": 2.81,
+       "rewrite": 0.415
+      },
+      {
+       "write": 2.824,
+       "rewrite": 0.388
+      },
+      {
+       "write": 2.868,
+       "rewrite": 2.789
+      },
+      {
+       "write": 3.385,
+       "rewrite": 0.481
+      },
+      {
+       "write": 3.485,
+       "rewrite": 0.383
+      },
+      {
+       "write": 3.32,
+       "rewrite": 0.483
+      },
+      {
+       "write": 3.624,
+       "rewrite": 0.423
+      },
+      {
+       "write": 3.676,
+       "rewrite": 0.394
+      },
+      {
+       "write": 3.695,
+       "rewrite": 0.407
+      },
+      {
+       "write": 3.701,
+       "rewrite": 0.383
+      },
+      {
+       "write": 3.686,
+       "rewrite": 0.367
+      },
+      {
+       "write": 4.849,
+       "rewrite": 0.382
+      }
+     ],
+     "slot": 8,
+     "appends": [
+      {
+       "max_ms": 0.161,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.192,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.203,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.203,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.849,
+      "rewrite": 2.789
+     },
+     "images": 12
+    },
+    {
+     "variant": "none",
+     "start": 1797212903.220691,
+     "end": 1797212918.220691,
+     "steps": [],
+     "slot": 9,
+     "appends": [
+      {
+       "max_ms": 0.163,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.166,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.196,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.196,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    }
+   ]
+  },
+  {
+   "run": "49193839308",
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "filesystem": [
+    "/dev/root      ext4 151263856 62533196  88714276  42% /",
+    "/dev/sda1 on / type ext4 (rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback)"
+   ],
+   "probe_sha256": "4081890a55d530f187db707ad862476271c7c0831d420f3753f0ffa620519276",
+   "slot_seconds": 15.0,
+   "writes_per_appender": [
+    641541,
+    641625,
+    641875
+   ],
+   "slots": [
+    {
+     "variant": "none",
+     "start": 1797212758.7918818,
+     "end": 1797212773.7918818,
+     "steps": [],
+     "slot": 0,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.109,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.109,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212775.7918818,
+     "end": 1797212790.7918818,
+     "steps": [
+      {
+       "write": 6.024,
+       "rewrite": 0.926
+      },
+      {
+       "write": 4.282,
+       "rewrite": 0.705
+      },
+      {
+       "write": 4.135,
+       "rewrite": 0.792
+      },
+      {
+       "write": 4.925,
+       "rewrite": 42.161
+      },
+      {
+       "write": 4.626,
+       "rewrite": 47.392
+      },
+      {
+       "write": 4.678,
+       "rewrite": 41.2
+      },
+      {
+       "write": 5.229,
+       "rewrite": 51.148
+      },
+      {
+       "write": 5.063,
+       "rewrite": 20.182
+      },
+      {
+       "write": 5.099,
+       "rewrite": 50.33
+      },
+      {
+       "write": 5.547,
+       "rewrite": 20.429
+      },
+      {
+       "write": 5.059,
+       "rewrite": 20.216
+      },
+      {
+       "write": 5.414,
+       "rewrite": 49.56
+      }
+     ],
+     "slot": 1,
+     "appends": [
+      {
+       "max_ms": 12.114,
+       "over_1ms": 1,
+       "over_10ms": 1
+      },
+      {
+       "max_ms": 13.145,
+       "over_1ms": 1,
+       "over_10ms": 1
+      },
+      {
+       "max_ms": 13.552,
+       "over_1ms": 1,
+       "over_10ms": 1
+      }
+     ],
+     "append_max_ms": 13.552,
+     "appenders_over_10ms": 3,
+     "step_max_ms": {
+      "write": 6.024,
+      "rewrite": 51.148
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212792.7918818,
+     "end": 1797212807.7918818,
+     "steps": [
+      {
+       "write": 4.903,
+       "fsync": 82.941,
+       "rename": 0.847,
+       "rewrite": 0.58
+      },
+      {
+       "write": 6.549,
+       "fsync": 51.038,
+       "rename": 1.042,
+       "rewrite": 0.519
+      },
+      {
+       "write": 5.172,
+       "fsync": 82.113,
+       "rename": 0.787,
+       "rewrite": 0.538
+      },
+      {
+       "write": 4.198,
+       "fsync": 51.109,
+       "rename": 1.288,
+       "rewrite": 0.554
+      },
+      {
+       "write": 4.075,
+       "fsync": 77.841,
+       "rename": 1.043,
+       "rewrite": 7.072
+      },
+      {
+       "write": 4.009,
+       "fsync": 51.077,
+       "rename": 0.911,
+       "rewrite": 0.483
+      },
+      {
+       "write": 4.133,
+       "fsync": 62.309,
+       "rename": 0.99,
+       "rewrite": 0.495
+      },
+      {
+       "write": 4.117,
+       "fsync": 81.79,
+       "rename": 0.776,
+       "rewrite": 0.561
+      },
+      {
+       "write": 4.193,
+       "fsync": 51.033,
+       "rename": 1.295,
+       "rewrite": 0.531
+      },
+      {
+       "write": 4.139,
+       "fsync": 81.974,
+       "rename": 0.928,
+       "rewrite": 0.504
+      },
+      {
+       "write": 4.456,
+       "fsync": 60.909,
+       "rename": 0.856,
+       "rewrite": 0.606
+      },
+      {
+       "write": 4.245,
+       "fsync": 70.718,
+       "rename": 1.015,
+       "rewrite": 0.507
+      }
+     ],
+     "slot": 2,
+     "appends": [
+      {
+       "max_ms": 19.818,
+       "over_1ms": 3,
+       "over_10ms": 2
+      },
+      {
+       "max_ms": 19.761,
+       "over_1ms": 3,
+       "over_10ms": 1
+      },
+      {
+       "max_ms": 20.135,
+       "over_1ms": 3,
+       "over_10ms": 1
+      }
+     ],
+     "append_max_ms": 20.135,
+     "appenders_over_10ms": 3,
+     "step_max_ms": {
+      "write": 6.549,
+      "fsync": 82.941,
+      "rename": 1.295,
+      "rewrite": 7.072
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212809.7918818,
+     "end": 1797212824.7918818,
+     "steps": [
+      {
+       "write": 4.218,
+       "rename": 11.029,
+       "rewrite": 9.761
+      },
+      {
+       "write": 4.115,
+       "rename": 25.845,
+       "rewrite": 9.979
+      },
+      {
+       "write": 4.205,
+       "rename": 11.283,
+       "rewrite": 9.663
+      },
+      {
+       "write": 4.263,
+       "rename": 11.033,
+       "rewrite": 9.819
+      },
+      {
+       "write": 4.151,
+       "rename": 69.037,
+       "rewrite": 0.544
+      },
+      {
+       "write": 4.126,
+       "rename": 20.766,
+       "rewrite": 10.012
+      },
+      {
+       "write": 4.249,
+       "rename": 21.564,
+       "rewrite": 9.995
+      },
+      {
+       "write": 4.038,
+       "rename": 20.723,
+       "rewrite": 10.013
+      },
+      {
+       "write": 4.169,
+       "rename": 11.927,
+       "rewrite": 9.908
+      },
+      {
+       "write": 4.038,
+       "rename": 20.767,
+       "rewrite": 10.16
+      },
+      {
+       "write": 4.02,
+       "rename": 11.505,
+       "rewrite": 9.984
+      },
+      {
+       "write": 3.992,
+       "rename": 40.851,
+       "rewrite": 12.623
+      }
+     ],
+     "slot": 3,
+     "appends": [
+      {
+       "max_ms": 0.198,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.224,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.224,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.263,
+      "rename": 69.037,
+      "rewrite": 12.623
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212826.7918818,
+     "end": 1797212841.7918818,
+     "steps": [
+      {
+       "write": 4.326,
+       "rename": 0.043,
+       "unlink": 1.198,
+       "rewrite": 0.604
+      },
+      {
+       "write": 4.137,
+       "rename": 0.039,
+       "unlink": 1.124,
+       "rewrite": 0.489
+      },
+      {
+       "write": 4.188,
+       "rename": 0.041,
+       "unlink": 1.016,
+       "rewrite": 0.544
+      },
+      {
+       "write": 4.244,
+       "rename": 0.039,
+       "unlink": 0.494,
+       "rewrite": 0.679
+      },
+      {
+       "write": 4.162,
+       "rename": 0.039,
+       "unlink": 0.499,
+       "rewrite": 0.697
+      },
+      {
+       "write": 4.152,
+       "rename": 0.038,
+       "unlink": 0.527,
+       "rewrite": 1.091
+      },
+      {
+       "write": 4.308,
+       "rename": 0.035,
+       "unlink": 0.478,
+       "rewrite": 0.655
+      },
+      {
+       "write": 4.168,
+       "rename": 0.039,
+       "unlink": 0.478,
+       "rewrite": 0.686
+      },
+      {
+       "write": 4.219,
+       "rename": 0.039,
+       "unlink": 0.483,
+       "rewrite": 0.669
+      },
+      {
+       "write": 4.149,
+       "rename": 0.055,
+       "unlink": 0.477,
+       "rewrite": 0.696
+      },
+      {
+       "write": 4.255,
+       "rename": 0.048,
+       "unlink": 0.495,
+       "rewrite": 0.733
+      },
+      {
+       "write": 4.058,
+       "rename": 0.036,
+       "unlink": 0.544,
+       "rewrite": 0.677
+      }
+     ],
+     "slot": 4,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.326,
+      "rename": 0.055,
+      "unlink": 1.198,
+      "rewrite": 1.091
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212843.7918818,
+     "end": 1797212858.7918818,
+     "steps": [
+      {
+       "write": 4.129,
+       "rename": 0.037,
+       "unlink": 0.529,
+       "rewrite": 0.73
+      },
+      {
+       "write": 4.177,
+       "rename": 0.045,
+       "unlink": 0.513,
+       "rewrite": 0.629
+      },
+      {
+       "write": 4.146,
+       "rename": 0.038,
+       "unlink": 0.535,
+       "rewrite": 0.698
+      },
+      {
+       "write": 4.091,
+       "rename": 0.037,
+       "unlink": 0.51,
+       "rewrite": 0.641
+      },
+      {
+       "write": 4.192,
+       "rename": 0.036,
+       "unlink": 0.501,
+       "rewrite": 0.645
+      },
+      {
+       "write": 4.155,
+       "rename": 0.046,
+       "unlink": 0.474,
+       "rewrite": 0.661
+      },
+      {
+       "write": 4.259,
+       "rename": 0.036,
+       "unlink": 0.481,
+       "rewrite": 0.993
+      },
+      {
+       "write": 3.953,
+       "rename": 0.041,
+       "unlink": 0.493,
+       "rewrite": 0.686
+      },
+      {
+       "write": 4.154,
+       "rename": 0.042,
+       "unlink": 0.543,
+       "rewrite": 0.698
+      },
+      {
+       "write": 4.192,
+       "rename": 0.04,
+       "unlink": 0.52,
+       "rewrite": 0.809
+      },
+      {
+       "write": 4.178,
+       "rename": 0.046,
+       "unlink": 0.489,
+       "rewrite": 0.633
+      },
+      {
+       "write": 4.035,
+       "rename": 0.064,
+       "unlink": 0.466,
+       "rewrite": 0.635
+      }
+     ],
+     "slot": 5,
+     "appends": [
+      {
+       "max_ms": 0.535,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.188,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.321,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.535,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.259,
+      "rename": 0.064,
+      "unlink": 0.543,
+      "rewrite": 0.993
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212860.7918818,
+     "end": 1797212875.7918818,
+     "steps": [
+      {
+       "write": 4.069,
+       "rename": 51.996,
+       "rewrite": 8.855
+      },
+      {
+       "write": 4.089,
+       "rename": 51.322,
+       "rewrite": 0.6
+      },
+      {
+       "write": 4.065,
+       "rename": 51.661,
+       "rewrite": 9.268
+      },
+      {
+       "write": 4.368,
+       "rename": 61.363,
+       "rewrite": 0.606
+      },
+      {
+       "write": 4.163,
+       "rename": 50.884,
+       "rewrite": 10.945
+      },
+      {
+       "write": 4.246,
+       "rename": 20.17,
+       "rewrite": 9.968
+      },
+      {
+       "write": 4.125,
+       "rename": 50.928,
+       "rewrite": 9.872
+      },
+      {
+       "write": 4.229,
+       "rename": 11.086,
+       "rewrite": 9.716
+      },
+      {
+       "write": 4.203,
+       "rename": 61.285,
+       "rewrite": 0.644
+      },
+      {
+       "write": 4.107,
+       "rename": 20.82,
+       "rewrite": 9.91
+      },
+      {
+       "write": 4.053,
+       "rename": 52.131,
+       "rewrite": 0.593
+      },
+      {
+       "write": 4.045,
+       "rename": 11.274,
+       "rewrite": 9.608
+      }
+     ],
+     "slot": 6,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.34,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.395,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.395,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.368,
+      "rename": 61.363,
+      "rewrite": 10.945
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212877.7918818,
+     "end": 1797212892.7918818,
+     "steps": [
+      {
+       "write": 4.191,
+       "fsync": 51.183,
+       "rename": 1.049,
+       "rewrite": 0.527
+      },
+      {
+       "write": 4.221,
+       "fsync": 51.354,
+       "rename": 1.044,
+       "rewrite": 0.52
+      },
+      {
+       "write": 4.182,
+       "fsync": 51.491,
+       "rename": 1.089,
+       "rewrite": 0.589
+      },
+      {
+       "write": 4.011,
+       "fsync": 51.181,
+       "rename": 0.921,
+       "rewrite": 0.5
+      },
+      {
+       "write": 4.2,
+       "fsync": 51.312,
+       "rename": 0.863,
+       "rewrite": 0.572
+      },
+      {
+       "write": 4.038,
+       "fsync": 51.1,
+       "rename": 1.001,
+       "rewrite": 0.512
+      },
+      {
+       "write": 4.252,
+       "fsync": 62.266,
+       "rename": 1.048,
+       "rewrite": 0.531
+      },
+      {
+       "write": 4.106,
+       "fsync": 61.857,
+       "rename": 0.966,
+       "rewrite": 0.507
+      },
+      {
+       "write": 4.399,
+       "fsync": 61.976,
+       "rename": 0.84,
+       "rewrite": 0.515
+      },
+      {
+       "write": 4.106,
+       "fsync": 62.199,
+       "rename": 1.097,
+       "rewrite": 7.395
+      },
+      {
+       "write": 4.149,
+       "fsync": 51.221,
+       "rename": 0.98,
+       "rewrite": 0.519
+      },
+      {
+       "write": 4.191,
+       "fsync": 51.065,
+       "rename": 0.851,
+       "rewrite": 0.553
+      }
+     ],
+     "slot": 7,
+     "appends": [
+      {
+       "max_ms": 0.43,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.485,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.385,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.485,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.399,
+      "fsync": 62.266,
+      "rename": 1.097,
+      "rewrite": 7.395
+     },
+     "images": 12
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212894.7918818,
+     "end": 1797212909.7918818,
+     "steps": [
+      {
+       "write": 4.175,
+       "rewrite": 0.743
+      },
+      {
+       "write": 4.235,
+       "rewrite": 0.671
+      },
+      {
+       "write": 3.964,
+       "rewrite": 0.793
+      },
+      {
+       "write": 4.633,
+       "rewrite": 9.954
+      },
+      {
+       "write": 4.995,
+       "rewrite": 10.039
+      },
+      {
+       "write": 4.749,
+       "rewrite": 9.374
+      },
+      {
+       "write": 5.007,
+       "rewrite": 0.629
+      },
+      {
+       "write": 5.168,
+       "rewrite": 0.596
+      },
+      {
+       "write": 5.204,
+       "rewrite": 19.772
+      },
+      {
+       "write": 5.142,
+       "rewrite": 5.777
+      },
+      {
+       "write": 5.141,
+       "rewrite": 9.054
+      },
+      {
+       "write": 5.209,
+       "rewrite": 30.242
+      }
+     ],
+     "slot": 8,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 5.209,
+      "rewrite": 30.242
+     },
+     "images": 12
+    },
+    {
+     "variant": "none",
+     "start": 1797212911.7918818,
+     "end": 1797212926.7918818,
+     "steps": [],
+     "slot": 9,
+     "appends": [
+      {
+       "max_ms": 0.493,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.322,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.239,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.493,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    }
+   ]
+  },
+  {
+   "run": "49193853533",
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "filesystem": [
+    "/dev/root      ext4 151263856 62533220  88714252  42% /",
+    "/dev/sda1 on / type ext4 (rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback)"
+   ],
+   "probe_sha256": "4081890a55d530f187db707ad862476271c7c0831d420f3753f0ffa620519276",
+   "slot_seconds": 15.0,
+   "writes_per_appender": [
+    648658,
+    648317,
+    649375
+   ],
+   "slots": [
+    {
+     "variant": "none",
+     "start": 1797212765.8615985,
+     "end": 1797212780.8615985,
+     "steps": [],
+     "slot": 0,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.117,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.117,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212782.8615985,
+     "end": 1797212797.8615985,
+     "steps": [
+      {
+       "write": 5.69,
+       "rewrite": 0.944
+      },
+      {
+       "write": 3.92,
+       "rewrite": 0.812
+      },
+      {
+       "write": 4.009,
+       "rewrite": 0.803
+      },
+      {
+       "write": 4.545,
+       "rewrite": 5.661
+      },
+      {
+       "write": 4.563,
+       "rewrite": 5.659
+      },
+      {
+       "write": 4.56,
+       "rewrite": 20.28
+      },
+      {
+       "write": 4.81,
+       "rewrite": 4.099
+      },
+      {
+       "write": 6.942,
+       "rewrite": 6.212
+      },
+      {
+       "write": 4.68,
+       "rewrite": 111.283
+      },
+      {
+       "write": 4.906,
+       "rewrite": 24.507
+      },
+      {
+       "write": 4.898,
+       "rewrite": 2.151
+      },
+      {
+       "write": 4.895,
+       "rewrite": 14.578
+      }
+     ],
+     "slot": 1,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.687,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.687,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 6.942,
+      "rewrite": 111.283
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212799.8615985,
+     "end": 1797212814.8615985,
+     "steps": [
+      {
+       "write": 4.978,
+       "fsync": 52.588,
+       "rename": 0.823,
+       "rewrite": 0.558
+      },
+      {
+       "write": 4.911,
+       "fsync": 52.277,
+       "rename": 0.86,
+       "rewrite": 0.549
+      },
+      {
+       "write": 4.962,
+       "fsync": 49.499,
+       "rename": 0.726,
+       "rewrite": 0.768
+      },
+      {
+       "write": 4.017,
+       "fsync": 70.214,
+       "rename": 0.833,
+       "rewrite": 3.421
+      },
+      {
+       "write": 4.029,
+       "fsync": 68.053,
+       "rename": 0.845,
+       "rewrite": 0.529
+      },
+      {
+       "write": 4.046,
+       "fsync": 49.056,
+       "rename": 0.773,
+       "rewrite": 0.498
+      },
+      {
+       "write": 4.02,
+       "fsync": 72.69,
+       "rename": 0.742,
+       "rewrite": 0.498
+      },
+      {
+       "write": 3.925,
+       "fsync": 47.507,
+       "rename": 0.926,
+       "rewrite": 0.503
+      },
+      {
+       "write": 3.946,
+       "fsync": 64.354,
+       "rename": 0.786,
+       "rewrite": 0.467
+      },
+      {
+       "write": 3.923,
+       "fsync": 49.073,
+       "rename": 0.724,
+       "rewrite": 0.493
+      },
+      {
+       "write": 4.159,
+       "fsync": 66.925,
+       "rename": 0.898,
+       "rewrite": 0.485
+      },
+      {
+       "write": 4.063,
+       "fsync": 48.326,
+       "rename": 0.963,
+       "rewrite": 0.494
+      }
+     ],
+     "slot": 2,
+     "appends": [
+      {
+       "max_ms": 1.773,
+       "over_1ms": 1,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 1.774,
+       "over_1ms": 1,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 1.832,
+       "over_1ms": 1,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 1.832,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.978,
+      "fsync": 72.69,
+      "rename": 0.963,
+      "rewrite": 3.421
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212816.8615985,
+     "end": 1797212831.8615985,
+     "steps": [
+      {
+       "write": 4.072,
+       "rename": 48.166,
+       "rewrite": 5.839
+      },
+      {
+       "write": 4.012,
+       "rename": 55.782,
+       "rewrite": 0.475
+      },
+      {
+       "write": 4.093,
+       "rename": 47.368,
+       "rewrite": 1.994
+      },
+      {
+       "write": 3.936,
+       "rename": 45.767,
+       "rewrite": 1.907
+      },
+      {
+       "write": 3.998,
+       "rename": 49.435,
+       "rewrite": 1.906
+      },
+      {
+       "write": 3.957,
+       "rename": 59.761,
+       "rewrite": 1.948
+      },
+      {
+       "write": 4.111,
+       "rename": 48.279,
+       "rewrite": 1.971
+      },
+      {
+       "write": 3.934,
+       "rename": 60.413,
+       "rewrite": 1.737
+      },
+      {
+       "write": 4.017,
+       "rename": 38.374,
+       "rewrite": 2.015
+      },
+      {
+       "write": 4.085,
+       "rename": 33.787,
+       "rewrite": 1.985
+      },
+      {
+       "write": 4.07,
+       "rename": 31.187,
+       "rewrite": 8.017
+      },
+      {
+       "write": 4.038,
+       "rename": 63.31,
+       "rewrite": 2.011
+      }
+     ],
+     "slot": 3,
+     "appends": [
+      {
+       "max_ms": 0.157,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.136,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.157,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.111,
+      "rename": 63.31,
+      "rewrite": 8.017
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212833.8615985,
+     "end": 1797212848.8615985,
+     "steps": [
+      {
+       "write": 4.039,
+       "rename": 0.039,
+       "unlink": 1.024,
+       "rewrite": 0.52
+      },
+      {
+       "write": 3.961,
+       "rename": 0.055,
+       "unlink": 2.164,
+       "rewrite": 0.523
+      },
+      {
+       "write": 3.932,
+       "rename": 0.031,
+       "unlink": 0.834,
+       "rewrite": 0.547
+      },
+      {
+       "write": 3.918,
+       "rename": 0.031,
+       "unlink": 0.492,
+       "rewrite": 0.629
+      },
+      {
+       "write": 3.904,
+       "rename": 0.033,
+       "unlink": 0.496,
+       "rewrite": 0.624
+      },
+      {
+       "write": 4.002,
+       "rename": 0.034,
+       "unlink": 0.489,
+       "rewrite": 0.638
+      },
+      {
+       "write": 3.922,
+       "rename": 0.032,
+       "unlink": 0.497,
+       "rewrite": 0.643
+      },
+      {
+       "write": 3.923,
+       "rename": 0.032,
+       "unlink": 0.507,
+       "rewrite": 0.637
+      },
+      {
+       "write": 3.962,
+       "rename": 0.032,
+       "unlink": 0.505,
+       "rewrite": 0.73
+      },
+      {
+       "write": 3.895,
+       "rename": 0.03,
+       "unlink": 0.489,
+       "rewrite": 0.938
+      },
+      {
+       "write": 3.948,
+       "rename": 0.032,
+       "unlink": 0.462,
+       "rewrite": 3.317
+      },
+      {
+       "write": 4.055,
+       "rename": 0.037,
+       "unlink": 0.496,
+       "rewrite": 0.658
+      }
+     ],
+     "slot": 4,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.429,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.429,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.055,
+      "rename": 0.055,
+      "unlink": 2.164,
+      "rewrite": 3.317
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212850.8615985,
+     "end": 1797212865.8615985,
+     "steps": [
+      {
+       "write": 3.93,
+       "rename": 0.041,
+       "unlink": 0.496,
+       "rewrite": 0.55
+      },
+      {
+       "write": 4.383,
+       "rename": 0.058,
+       "unlink": 0.496,
+       "rewrite": 0.63
+      },
+      {
+       "write": 4.041,
+       "rename": 0.038,
+       "unlink": 0.521,
+       "rewrite": 0.586
+      },
+      {
+       "write": 3.96,
+       "rename": 0.034,
+       "unlink": 0.519,
+       "rewrite": 0.639
+      },
+      {
+       "write": 3.966,
+       "rename": 0.04,
+       "unlink": 0.507,
+       "rewrite": 0.655
+      },
+      {
+       "write": 3.922,
+       "rename": 0.035,
+       "unlink": 0.494,
+       "rewrite": 0.623
+      },
+      {
+       "write": 3.974,
+       "rename": 0.039,
+       "unlink": 0.504,
+       "rewrite": 3.71
+      },
+      {
+       "write": 4.156,
+       "rename": 0.041,
+       "unlink": 0.466,
+       "rewrite": 0.918
+      },
+      {
+       "write": 4.209,
+       "rename": 0.032,
+       "unlink": 0.529,
+       "rewrite": 5.999
+      },
+      {
+       "write": 3.964,
+       "rename": 0.044,
+       "unlink": 0.457,
+       "rewrite": 0.641
+      },
+      {
+       "write": 4.031,
+       "rename": 0.051,
+       "unlink": 0.475,
+       "rewrite": 3.172
+      },
+      {
+       "write": 3.907,
+       "rename": 0.033,
+       "unlink": 0.509,
+       "rewrite": 0.623
+      }
+     ],
+     "slot": 5,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.136,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.246,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.246,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.383,
+      "rename": 0.058,
+      "unlink": 0.529,
+      "rewrite": 5.999
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212867.8615985,
+     "end": 1797212882.8615985,
+     "steps": [
+      {
+       "write": 3.953,
+       "rename": 63.652,
+       "rewrite": 3.648
+      },
+      {
+       "write": 3.889,
+       "rename": 59.255,
+       "rewrite": 9.709
+      },
+      {
+       "write": 3.848,
+       "rename": 50.88,
+       "rewrite": 5.726
+      },
+      {
+       "write": 3.861,
+       "rename": 56.948,
+       "rewrite": 1.375
+      },
+      {
+       "write": 3.996,
+       "rename": 68.311,
+       "rewrite": 0.528
+      },
+      {
+       "write": 4.02,
+       "rename": 37.578,
+       "rewrite": 1.996
+      },
+      {
+       "write": 3.912,
+       "rename": 40.558,
+       "rewrite": 0.978
+      },
+      {
+       "write": 4.323,
+       "rename": 19.175,
+       "rewrite": 4.039
+      },
+      {
+       "write": 3.935,
+       "rename": 21.125,
+       "rewrite": 1.978
+      },
+      {
+       "write": 3.956,
+       "rename": 24.881,
+       "rewrite": 1.907
+      },
+      {
+       "write": 3.947,
+       "rename": 27.737,
+       "rewrite": 3.863
+      },
+      {
+       "write": 3.986,
+       "rename": 41.087,
+       "rewrite": 1.97
+      }
+     ],
+     "slot": 6,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.323,
+      "rename": 68.311,
+      "rewrite": 9.709
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212884.8615985,
+     "end": 1797212899.8615985,
+     "steps": [
+      {
+       "write": 3.98,
+       "fsync": 52.936,
+       "rename": 1.139,
+       "rewrite": 0.517
+      },
+      {
+       "write": 3.929,
+       "fsync": 50.146,
+       "rename": 1.012,
+       "rewrite": 0.529
+      },
+      {
+       "write": 3.907,
+       "fsync": 49.905,
+       "rename": 1.012,
+       "rewrite": 0.742
+      },
+      {
+       "write": 4.001,
+       "fsync": 57.941,
+       "rename": 0.921,
+       "rewrite": 0.484
+      },
+      {
+       "write": 4.041,
+       "fsync": 67.464,
+       "rename": 0.957,
+       "rewrite": 0.496
+      },
+      {
+       "write": 3.901,
+       "fsync": 52.808,
+       "rename": 0.914,
+       "rewrite": 0.49
+      },
+      {
+       "write": 4.313,
+       "fsync": 248.096,
+       "rename": 1.032,
+       "rewrite": 0.841
+      },
+      {
+       "write": 3.99,
+       "fsync": 66.366,
+       "rename": 0.85,
+       "rewrite": 0.518
+      },
+      {
+       "write": 3.955,
+       "fsync": 68.896,
+       "rename": 0.896,
+       "rewrite": 0.591
+      },
+      {
+       "write": 3.912,
+       "fsync": 68.401,
+       "rename": 0.933,
+       "rewrite": 0.499
+      },
+      {
+       "write": 3.885,
+       "fsync": 61.698,
+       "rename": 0.825,
+       "rewrite": 0.545
+      },
+      {
+       "write": 3.882,
+       "fsync": 68.864,
+       "rename": 0.861,
+       "rewrite": 0.543
+      }
+     ],
+     "slot": 7,
+     "appends": [
+      {
+       "max_ms": 5.291,
+       "over_1ms": 3,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 136.623,
+       "over_1ms": 6,
+       "over_10ms": 1
+      },
+      {
+       "max_ms": 17.661,
+       "over_1ms": 4,
+       "over_10ms": 1
+      }
+     ],
+     "append_max_ms": 136.623,
+     "appenders_over_10ms": 2,
+     "step_max_ms": {
+      "write": 4.313,
+      "fsync": 248.096,
+      "rename": 1.139,
+      "rewrite": 0.841
+     },
+     "images": 12
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212901.8615985,
+     "end": 1797212916.8615985,
+     "steps": [
+      {
+       "write": 4.07,
+       "rewrite": 0.754
+      },
+      {
+       "write": 4.023,
+       "rewrite": 0.656
+      },
+      {
+       "write": 4.032,
+       "rewrite": 0.79
+      },
+      {
+       "write": 4.401,
+       "rewrite": 6.165
+      },
+      {
+       "write": 4.441,
+       "rewrite": 42.761
+      },
+      {
+       "write": 4.361,
+       "rewrite": 64.491
+      },
+      {
+       "write": 4.896,
+       "rewrite": 18.803
+      },
+      {
+       "write": 4.771,
+       "rewrite": 4.163
+      },
+      {
+       "write": 4.841,
+       "rewrite": 19.621
+      },
+      {
+       "write": 4.863,
+       "rewrite": 21.386
+      },
+      {
+       "write": 4.74,
+       "rewrite": 18.325
+      },
+      {
+       "write": 4.932,
+       "rewrite": 21.323
+      }
+     ],
+     "slot": 8,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.932,
+      "rewrite": 64.491
+     },
+     "images": 12
+    },
+    {
+     "variant": "none",
+     "start": 1797212918.8615985,
+     "end": 1797212933.8615985,
+     "steps": [],
+     "slot": 9,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    }
+   ]
+  },
+  {
+   "run": "49193867866",
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "filesystem": [
+    "/dev/root      ext4 151263856 62533208  88714264  42% /",
+    "/dev/sda1 on / type ext4 (rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback)"
+   ],
+   "probe_sha256": "4081890a55d530f187db707ad862476271c7c0831d420f3753f0ffa620519276",
+   "slot_seconds": 15.0,
+   "writes_per_appender": [
+    643508,
+    643472,
+    643750
+   ],
+   "slots": [
+    {
+     "variant": "none",
+     "start": 1797212773.8814156,
+     "end": 1797212788.8814156,
+     "steps": [],
+     "slot": 0,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212790.8814156,
+     "end": 1797212805.8814156,
+     "steps": [
+      {
+       "write": 3.779,
+       "rewrite": 0.456
+      },
+      {
+       "write": 3.524,
+       "rewrite": 0.479
+      },
+      {
+       "write": 3.416,
+       "rewrite": 0.37
+      },
+      {
+       "write": 4.404,
+       "rewrite": 4.557
+      },
+      {
+       "write": 4.028,
+       "rewrite": 3.407
+      },
+      {
+       "write": 3.797,
+       "rewrite": 3.031
+      },
+      {
+       "write": 4.07,
+       "rewrite": 2.555
+      },
+      {
+       "write": 4.326,
+       "rewrite": 2.572
+      },
+      {
+       "write": 3.984,
+       "rewrite": 2.629
+      },
+      {
+       "write": 4.304,
+       "rewrite": 2.882
+      },
+      {
+       "write": 4.182,
+       "rewrite": 2.705
+      },
+      {
+       "write": 4.05,
+       "rewrite": 2.531
+      }
+     ],
+     "slot": 1,
+     "appends": [
+      {
+       "max_ms": 0.974,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.683,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.341,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.974,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.404,
+      "rewrite": 4.557
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212807.8814156,
+     "end": 1797212822.8814156,
+     "steps": [
+      {
+       "write": 4.234,
+       "fsync": 4.602,
+       "rename": 0.766,
+       "rewrite": 0.337
+      },
+      {
+       "write": 3.942,
+       "fsync": 3.655,
+       "rename": 0.793,
+       "rewrite": 0.471
+      },
+      {
+       "write": 5.037,
+       "fsync": 4.737,
+       "rename": 0.784,
+       "rewrite": 0.437
+      },
+      {
+       "write": 3.698,
+       "fsync": 3.749,
+       "rename": 0.824,
+       "rewrite": 0.335
+      },
+      {
+       "write": 3.427,
+       "fsync": 6.007,
+       "rename": 0.699,
+       "rewrite": 0.327
+      },
+      {
+       "write": 3.513,
+       "fsync": 3.536,
+       "rename": 0.82,
+       "rewrite": 0.257
+      },
+      {
+       "write": 3.646,
+       "fsync": 6.177,
+       "rename": 0.776,
+       "rewrite": 0.347
+      },
+      {
+       "write": 3.188,
+       "fsync": 5.155,
+       "rename": 0.726,
+       "rewrite": 0.352
+      },
+      {
+       "write": 3.286,
+       "fsync": 3.644,
+       "rename": 0.731,
+       "rewrite": 0.263
+      },
+      {
+       "write": 3.345,
+       "fsync": 4.072,
+       "rename": 0.721,
+       "rewrite": 0.312
+      },
+      {
+       "write": 3.347,
+       "fsync": 4.201,
+       "rename": 0.912,
+       "rewrite": 0.344
+      },
+      {
+       "write": 3.481,
+       "fsync": 3.852,
+       "rename": 0.786,
+       "rewrite": 0.324
+      }
+     ],
+     "slot": 2,
+     "appends": [
+      {
+       "max_ms": 0.383,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.37,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.444,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.444,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 5.037,
+      "fsync": 6.177,
+      "rename": 0.912,
+      "rewrite": 0.471
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212824.8814156,
+     "end": 1797212839.8814156,
+     "steps": [
+      {
+       "write": 3.334,
+       "rename": 3.292,
+       "rewrite": 0.296
+      },
+      {
+       "write": 3.323,
+       "rename": 3.165,
+       "rewrite": 0.35
+      },
+      {
+       "write": 3.328,
+       "rename": 3.297,
+       "rewrite": 0.363
+      },
+      {
+       "write": 3.552,
+       "rename": 3.85,
+       "rewrite": 0.291
+      },
+      {
+       "write": 3.44,
+       "rename": 3.381,
+       "rewrite": 0.335
+      },
+      {
+       "write": 3.554,
+       "rename": 3.633,
+       "rewrite": 0.303
+      },
+      {
+       "write": 3.452,
+       "rename": 3.371,
+       "rewrite": 0.338
+      },
+      {
+       "write": 3.459,
+       "rename": 4.015,
+       "rewrite": 0.281
+      },
+      {
+       "write": 3.434,
+       "rename": 3.214,
+       "rewrite": 0.374
+      },
+      {
+       "write": 3.526,
+       "rename": 4.172,
+       "rewrite": 0.666
+      },
+      {
+       "write": 3.332,
+       "rename": 3.503,
+       "rewrite": 0.419
+      },
+      {
+       "write": 3.486,
+       "rename": 3.728,
+       "rewrite": 0.308
+      }
+     ],
+     "slot": 3,
+     "appends": [
+      {
+       "max_ms": 0.244,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.248,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.164,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.248,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.554,
+      "rename": 4.172,
+      "rewrite": 0.666
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212841.8814156,
+     "end": 1797212856.8814156,
+     "steps": [
+      {
+       "write": 3.594,
+       "rename": 0.043,
+       "unlink": 0.756,
+       "rewrite": 0.366
+      },
+      {
+       "write": 3.456,
+       "rename": 0.041,
+       "unlink": 0.88,
+       "rewrite": 0.392
+      },
+      {
+       "write": 3.824,
+       "rename": 0.04,
+       "unlink": 0.872,
+       "rewrite": 0.414
+      },
+      {
+       "write": 3.398,
+       "rename": 0.05,
+       "unlink": 0.601,
+       "rewrite": 0.418
+      },
+      {
+       "write": 3.749,
+       "rename": 0.049,
+       "unlink": 0.579,
+       "rewrite": 0.427
+      },
+      {
+       "write": 3.554,
+       "rename": 0.039,
+       "unlink": 0.583,
+       "rewrite": 0.344
+      },
+      {
+       "write": 3.517,
+       "rename": 0.071,
+       "unlink": 0.581,
+       "rewrite": 0.445
+      },
+      {
+       "write": 3.295,
+       "rename": 0.041,
+       "unlink": 0.614,
+       "rewrite": 0.403
+      },
+      {
+       "write": 3.259,
+       "rename": 0.037,
+       "unlink": 0.569,
+       "rewrite": 0.412
+      },
+      {
+       "write": 3.521,
+       "rename": 0.037,
+       "unlink": 0.6,
+       "rewrite": 0.395
+      },
+      {
+       "write": 3.219,
+       "rename": 0.037,
+       "unlink": 0.561,
+       "rewrite": 0.423
+      },
+      {
+       "write": 3.298,
+       "rename": 0.052,
+       "unlink": 0.607,
+       "rewrite": 0.335
+      }
+     ],
+     "slot": 4,
+     "appends": [
+      {
+       "max_ms": 0.458,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.458,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.824,
+      "rename": 0.071,
+      "unlink": 0.88,
+      "rewrite": 0.445
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212858.8814156,
+     "end": 1797212873.8814156,
+     "steps": [
+      {
+       "write": 3.317,
+       "rename": 0.038,
+       "unlink": 0.609,
+       "rewrite": 0.365
+      },
+      {
+       "write": 3.247,
+       "rename": 0.039,
+       "unlink": 0.592,
+       "rewrite": 0.386
+      },
+      {
+       "write": 3.266,
+       "rename": 0.038,
+       "unlink": 0.558,
+       "rewrite": 0.449
+      },
+      {
+       "write": 3.538,
+       "rename": 0.04,
+       "unlink": 0.579,
+       "rewrite": 0.465
+      },
+      {
+       "write": 3.382,
+       "rename": 0.038,
+       "unlink": 0.631,
+       "rewrite": 0.391
+      },
+      {
+       "write": 3.639,
+       "rename": 0.038,
+       "unlink": 0.63,
+       "rewrite": 0.366
+      },
+      {
+       "write": 3.31,
+       "rename": 0.053,
+       "unlink": 0.569,
+       "rewrite": 0.472
+      },
+      {
+       "write": 3.26,
+       "rename": 0.055,
+       "unlink": 0.573,
+       "rewrite": 0.432
+      },
+      {
+       "write": 3.232,
+       "rename": 0.036,
+       "unlink": 0.552,
+       "rewrite": 0.351
+      },
+      {
+       "write": 3.388,
+       "rename": 0.038,
+       "unlink": 0.589,
+       "rewrite": 0.433
+      },
+      {
+       "write": 3.262,
+       "rename": 0.038,
+       "unlink": 0.596,
+       "rewrite": 0.399
+      },
+      {
+       "write": 3.273,
+       "rename": 0.038,
+       "unlink": 0.594,
+       "rewrite": 0.48
+      }
+     ],
+     "slot": 5,
+     "appends": [
+      {
+       "max_ms": 0.655,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.813,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.473,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.813,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.639,
+      "rename": 0.055,
+      "unlink": 0.631,
+      "rewrite": 0.48
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212875.8814156,
+     "end": 1797212890.8814156,
+     "steps": [
+      {
+       "write": 3.307,
+       "rename": 1.056,
+       "rewrite": 3.046
+      },
+      {
+       "write": 3.727,
+       "rename": 1.214,
+       "rewrite": 2.932
+      },
+      {
+       "write": 3.445,
+       "rename": 1.123,
+       "rewrite": 2.066
+      },
+      {
+       "write": 3.469,
+       "rename": 3.904,
+       "rewrite": 0.313
+      },
+      {
+       "write": 3.603,
+       "rename": 3.268,
+       "rewrite": 0.378
+      },
+      {
+       "write": 3.547,
+       "rename": 3.436,
+       "rewrite": 0.287
+      },
+      {
+       "write": 3.33,
+       "rename": 4.092,
+       "rewrite": 0.403
+      },
+      {
+       "write": 3.367,
+       "rename": 3.346,
+       "rewrite": 0.306
+      },
+      {
+       "write": 3.262,
+       "rename": 3.5,
+       "rewrite": 0.34
+      },
+      {
+       "write": 3.378,
+       "rename": 3.56,
+       "rewrite": 0.29
+      },
+      {
+       "write": 3.373,
+       "rename": 3.483,
+       "rewrite": 0.341
+      },
+      {
+       "write": 3.238,
+       "rename": 3.554,
+       "rewrite": 0.308
+      }
+     ],
+     "slot": 6,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.35,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.35,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.727,
+      "rename": 4.092,
+      "rewrite": 3.046
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212892.8814156,
+     "end": 1797212907.8814156,
+     "steps": [
+      {
+       "write": 3.457,
+       "fsync": 3.739,
+       "rename": 0.916,
+       "rewrite": 0.348
+      },
+      {
+       "write": 3.293,
+       "fsync": 3.932,
+       "rename": 0.759,
+       "rewrite": 0.258
+      },
+      {
+       "write": 3.542,
+       "fsync": 3.674,
+       "rename": 0.747,
+       "rewrite": 0.365
+      },
+      {
+       "write": 3.549,
+       "fsync": 4.861,
+       "rename": 0.826,
+       "rewrite": 0.297
+      },
+      {
+       "write": 3.646,
+       "fsync": 5.096,
+       "rename": 0.809,
+       "rewrite": 0.27
+      },
+      {
+       "write": 3.333,
+       "fsync": 4.291,
+       "rename": 0.714,
+       "rewrite": 0.295
+      },
+      {
+       "write": 3.43,
+       "fsync": 3.464,
+       "rename": 0.673,
+       "rewrite": 0.296
+      },
+      {
+       "write": 3.704,
+       "fsync": 3.714,
+       "rename": 0.712,
+       "rewrite": 0.279
+      },
+      {
+       "write": 3.457,
+       "fsync": 4.247,
+       "rename": 0.76,
+       "rewrite": 0.488
+      },
+      {
+       "write": 3.401,
+       "fsync": 3.826,
+       "rename": 0.672,
+       "rewrite": 0.303
+      },
+      {
+       "write": 3.435,
+       "fsync": 4.286,
+       "rename": 0.719,
+       "rewrite": 0.309
+      },
+      {
+       "write": 3.727,
+       "fsync": 3.609,
+       "rename": 0.745,
+       "rewrite": 0.299
+      }
+     ],
+     "slot": 7,
+     "appends": [
+      {
+       "max_ms": 0.157,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.248,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.162,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.248,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.727,
+      "fsync": 5.096,
+      "rename": 0.916,
+      "rewrite": 0.488
+     },
+     "images": 12
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212909.8814156,
+     "end": 1797212924.8814156,
+     "steps": [
+      {
+       "write": 3.586,
+       "rewrite": 0.426
+      },
+      {
+       "write": 3.596,
+       "rewrite": 0.38
+      },
+      {
+       "write": 3.448,
+       "rewrite": 0.463
+      },
+      {
+       "write": 3.958,
+       "rewrite": 2.503
+      },
+      {
+       "write": 3.924,
+       "rewrite": 2.669
+      },
+      {
+       "write": 4.239,
+       "rewrite": 3.003
+      },
+      {
+       "write": 4.295,
+       "rewrite": 2.689
+      },
+      {
+       "write": 4.414,
+       "rewrite": 2.806
+      },
+      {
+       "write": 3.857,
+       "rewrite": 2.817
+      },
+      {
+       "write": 4.318,
+       "rewrite": 2.592
+      },
+      {
+       "write": 4.079,
+       "rewrite": 2.553
+      },
+      {
+       "write": 4.176,
+       "rewrite": 2.882
+      }
+     ],
+     "slot": 8,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.414,
+      "rewrite": 3.003
+     },
+     "images": 12
+    },
+    {
+     "variant": "none",
+     "start": 1797212926.8814156,
+     "end": 1797212941.8814156,
+     "steps": [],
+     "slot": 9,
+     "appends": [
+      {
+       "max_ms": 0.52,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.651,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.403,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.651,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    }
+   ]
+  },
+  {
+   "run": "49193882884",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "filesystem": [
+    "/dev/mapper/cow-root ext4 151263856 59174380  92073092  40% /",
+    "/dev/mapper/cow-root on / type ext4 (rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback)"
+   ],
+   "probe_sha256": "4081890a55d530f187db707ad862476271c7c0831d420f3753f0ffa620519276",
+   "slot_seconds": 15.0,
+   "writes_per_appender": [
+    639180,
+    639139,
+    638981
+   ],
+   "slots": [
+    {
+     "variant": "none",
+     "start": 1797212785.9192095,
+     "end": 1797212800.9192095,
+     "steps": [],
+     "slot": 0,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.104,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.104,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212802.9192095,
+     "end": 1797212817.9192095,
+     "steps": [
+      {
+       "write": 4.699,
+       "rewrite": 0.332
+      },
+      {
+       "write": 3.341,
+       "rewrite": 0.269
+      },
+      {
+       "write": 3.38,
+       "rewrite": 0.278
+      },
+      {
+       "write": 3.757,
+       "rewrite": 0.244
+      },
+      {
+       "write": 3.723,
+       "rewrite": 0.257
+      },
+      {
+       "write": 3.728,
+       "rewrite": 0.216
+      },
+      {
+       "write": 3.832,
+       "rewrite": 0.25
+      },
+      {
+       "write": 3.893,
+       "rewrite": 0.225
+      },
+      {
+       "write": 3.779,
+       "rewrite": 0.209
+      },
+      {
+       "write": 3.935,
+       "rewrite": 0.288
+      },
+      {
+       "write": 3.834,
+       "rewrite": 0.256
+      },
+      {
+       "write": 3.707,
+       "rewrite": 0.225
+      }
+     ],
+     "slot": 1,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.699,
+      "rewrite": 0.332
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212819.9192095,
+     "end": 1797212834.9192095,
+     "steps": [
+      {
+       "write": 3.883,
+       "fsync": 5.353,
+       "rename": 0.507,
+       "rewrite": 0.2
+      },
+      {
+       "write": 3.865,
+       "fsync": 2.402,
+       "rename": 0.521,
+       "rewrite": 0.194
+      },
+      {
+       "write": 3.857,
+       "fsync": 5.768,
+       "rename": 0.525,
+       "rewrite": 0.174
+      },
+      {
+       "write": 3.333,
+       "fsync": 5.807,
+       "rename": 0.455,
+       "rewrite": 0.18
+      },
+      {
+       "write": 3.389,
+       "fsync": 2.444,
+       "rename": 0.471,
+       "rewrite": 0.19
+      },
+      {
+       "write": 3.433,
+       "fsync": 2.495,
+       "rename": 0.447,
+       "rewrite": 0.174
+      },
+      {
+       "write": 3.314,
+       "fsync": 2.401,
+       "rename": 0.536,
+       "rewrite": 0.173
+      },
+      {
+       "write": 3.383,
+       "fsync": 2.41,
+       "rename": 0.438,
+       "rewrite": 0.14
+      },
+      {
+       "write": 3.36,
+       "fsync": 2.364,
+       "rename": 0.571,
+       "rewrite": 0.21
+      },
+      {
+       "write": 3.334,
+       "fsync": 2.383,
+       "rename": 0.516,
+       "rewrite": 0.216
+      },
+      {
+       "write": 3.363,
+       "fsync": 2.429,
+       "rename": 0.461,
+       "rewrite": 0.178
+      },
+      {
+       "write": 3.309,
+       "fsync": 2.533,
+       "rename": 0.487,
+       "rewrite": 0.15
+      }
+     ],
+     "slot": 2,
+     "appends": [
+      {
+       "max_ms": 0.103,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.113,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.157,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.157,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.883,
+      "fsync": 5.807,
+      "rename": 0.571,
+      "rewrite": 0.216
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212836.9192095,
+     "end": 1797212851.9192095,
+     "steps": [
+      {
+       "write": 3.334,
+       "rename": 2.475,
+       "rewrite": 0.15
+      },
+      {
+       "write": 3.377,
+       "rename": 2.578,
+       "rewrite": 0.194
+      },
+      {
+       "write": 3.357,
+       "rename": 3.368,
+       "rewrite": 0.185
+      },
+      {
+       "write": 3.333,
+       "rename": 3.311,
+       "rewrite": 0.147
+      },
+      {
+       "write": 3.353,
+       "rename": 3.291,
+       "rewrite": 0.158
+      },
+      {
+       "write": 3.318,
+       "rename": 2.465,
+       "rewrite": 0.163
+      },
+      {
+       "write": 3.353,
+       "rename": 2.902,
+       "rewrite": 0.164
+      },
+      {
+       "write": 3.339,
+       "rename": 2.465,
+       "rewrite": 0.153
+      },
+      {
+       "write": 3.449,
+       "rename": 2.484,
+       "rewrite": 0.147
+      },
+      {
+       "write": 3.322,
+       "rename": 2.508,
+       "rewrite": 0.17
+      },
+      {
+       "write": 3.348,
+       "rename": 4.579,
+       "rewrite": 0.162
+      },
+      {
+       "write": 3.411,
+       "rename": 4.443,
+       "rewrite": 0.161
+      }
+     ],
+     "slot": 3,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.141,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.141,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.449,
+      "rename": 4.579,
+      "rewrite": 0.194
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212853.9192095,
+     "end": 1797212868.9192095,
+     "steps": [
+      {
+       "write": 3.367,
+       "rename": 0.03,
+       "unlink": 0.497,
+       "rewrite": 0.224
+      },
+      {
+       "write": 3.359,
+       "rename": 0.03,
+       "unlink": 0.548,
+       "rewrite": 0.173
+      },
+      {
+       "write": 3.311,
+       "rename": 0.026,
+       "unlink": 0.359,
+       "rewrite": 0.169
+      },
+      {
+       "write": 3.341,
+       "rename": 0.028,
+       "unlink": 0.363,
+       "rewrite": 0.171
+      },
+      {
+       "write": 3.225,
+       "rename": 0.026,
+       "unlink": 0.326,
+       "rewrite": 0.164
+      },
+      {
+       "write": 3.345,
+       "rename": 0.031,
+       "unlink": 0.395,
+       "rewrite": 0.218
+      },
+      {
+       "write": 3.342,
+       "rename": 0.029,
+       "unlink": 0.382,
+       "rewrite": 0.205
+      },
+      {
+       "write": 3.378,
+       "rename": 0.027,
+       "unlink": 0.411,
+       "rewrite": 0.205
+      },
+      {
+       "write": 3.368,
+       "rename": 0.031,
+       "unlink": 0.375,
+       "rewrite": 0.187
+      },
+      {
+       "write": 3.414,
+       "rename": 0.03,
+       "unlink": 0.345,
+       "rewrite": 0.171
+      },
+      {
+       "write": 3.303,
+       "rename": 0.029,
+       "unlink": 0.357,
+       "rewrite": 0.208
+      },
+      {
+       "write": 3.411,
+       "rename": 0.029,
+       "unlink": 0.587,
+       "rewrite": 0.238
+      }
+     ],
+     "slot": 4,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.414,
+      "rename": 0.031,
+      "unlink": 0.587,
+      "rewrite": 0.238
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212870.9192095,
+     "end": 1797212885.9192095,
+     "steps": [
+      {
+       "write": 3.342,
+       "rename": 0.028,
+       "unlink": 0.345,
+       "rewrite": 0.21
+      },
+      {
+       "write": 3.374,
+       "rename": 0.027,
+       "unlink": 0.337,
+       "rewrite": 0.21
+      },
+      {
+       "write": 3.398,
+       "rename": 0.032,
+       "unlink": 0.382,
+       "rewrite": 0.216
+      },
+      {
+       "write": 3.403,
+       "rename": 0.033,
+       "unlink": 0.421,
+       "rewrite": 0.21
+      },
+      {
+       "write": 3.362,
+       "rename": 0.03,
+       "unlink": 0.463,
+       "rewrite": 0.212
+      },
+      {
+       "write": 3.31,
+       "rename": 0.031,
+       "unlink": 0.363,
+       "rewrite": 0.177
+      },
+      {
+       "write": 3.418,
+       "rename": 0.034,
+       "unlink": 0.426,
+       "rewrite": 0.242
+      },
+      {
+       "write": 3.346,
+       "rename": 0.028,
+       "unlink": 0.35,
+       "rewrite": 0.15
+      },
+      {
+       "write": 3.35,
+       "rename": 0.028,
+       "unlink": 0.338,
+       "rewrite": 0.171
+      },
+      {
+       "write": 3.385,
+       "rename": 0.03,
+       "unlink": 0.45,
+       "rewrite": 0.189
+      },
+      {
+       "write": 3.346,
+       "rename": 0.03,
+       "unlink": 0.339,
+       "rewrite": 0.171
+      },
+      {
+       "write": 3.425,
+       "rename": 0.032,
+       "unlink": 0.451,
+       "rewrite": 0.216
+      }
+     ],
+     "slot": 5,
+     "appends": [
+      {
+       "max_ms": 0.154,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.154,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.425,
+      "rename": 0.034,
+      "unlink": 0.463,
+      "rewrite": 0.242
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212887.9192095,
+     "end": 1797212902.9192095,
+     "steps": [
+      {
+       "write": 3.524,
+       "rename": 5.439,
+       "rewrite": 0.183
+      },
+      {
+       "write": 3.408,
+       "rename": 4.609,
+       "rewrite": 0.17
+      },
+      {
+       "write": 3.398,
+       "rename": 4.726,
+       "rewrite": 0.18
+      },
+      {
+       "write": 3.32,
+       "rename": 3.647,
+       "rewrite": 0.159
+      },
+      {
+       "write": 3.324,
+       "rename": 2.408,
+       "rewrite": 0.164
+      },
+      {
+       "write": 3.373,
+       "rename": 2.347,
+       "rewrite": 0.176
+      },
+      {
+       "write": 3.245,
+       "rename": 3.053,
+       "rewrite": 0.19
+      },
+      {
+       "write": 3.407,
+       "rename": 2.378,
+       "rewrite": 0.152
+      },
+      {
+       "write": 3.309,
+       "rename": 2.437,
+       "rewrite": 0.151
+      },
+      {
+       "write": 3.441,
+       "rename": 3.232,
+       "rewrite": 0.178
+      },
+      {
+       "write": 3.422,
+       "rename": 3.285,
+       "rewrite": 0.168
+      },
+      {
+       "write": 3.35,
+       "rename": 2.402,
+       "rewrite": 0.172
+      }
+     ],
+     "slot": 6,
+     "appends": [
+      {
+       "max_ms": 0.165,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.175,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.175,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.524,
+      "rename": 5.439,
+      "rewrite": 0.19
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212904.9192095,
+     "end": 1797212919.9192095,
+     "steps": [
+      {
+       "write": 3.367,
+       "fsync": 3.003,
+       "rename": 0.482,
+       "rewrite": 0.154
+      },
+      {
+       "write": 3.377,
+       "fsync": 3.126,
+       "rename": 0.52,
+       "rewrite": 0.155
+      },
+      {
+       "write": 3.293,
+       "fsync": 2.425,
+       "rename": 0.498,
+       "rewrite": 0.227
+      },
+      {
+       "write": 3.357,
+       "fsync": 5.795,
+       "rename": 0.447,
+       "rewrite": 0.215
+      },
+      {
+       "write": 3.452,
+       "fsync": 2.378,
+       "rename": 0.372,
+       "rewrite": 0.15
+      },
+      {
+       "write": 3.311,
+       "fsync": 5.797,
+       "rename": 0.48,
+       "rewrite": 0.204
+      },
+      {
+       "write": 3.349,
+       "fsync": 2.468,
+       "rename": 0.467,
+       "rewrite": 0.184
+      },
+      {
+       "write": 3.368,
+       "fsync": 5.82,
+       "rename": 0.552,
+       "rewrite": 0.195
+      },
+      {
+       "write": 3.327,
+       "fsync": 5.808,
+       "rename": 0.479,
+       "rewrite": 0.156
+      },
+      {
+       "write": 3.368,
+       "fsync": 2.342,
+       "rename": 0.612,
+       "rewrite": 0.157
+      },
+      {
+       "write": 3.313,
+       "fsync": 5.572,
+       "rename": 0.51,
+       "rewrite": 0.156
+      },
+      {
+       "write": 3.38,
+       "fsync": 2.409,
+       "rename": 0.484,
+       "rewrite": 0.155
+      }
+     ],
+     "slot": 7,
+     "appends": [
+      {
+       "max_ms": 0.148,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.169,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.138,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.169,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.452,
+      "fsync": 5.82,
+      "rename": 0.612,
+      "rewrite": 0.227
+     },
+     "images": 12
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212921.9192095,
+     "end": 1797212936.9192095,
+     "steps": [
+      {
+       "write": 3.395,
+       "rewrite": 0.251
+      },
+      {
+       "write": 3.431,
+       "rewrite": 0.25
+      },
+      {
+       "write": 3.364,
+       "rewrite": 0.228
+      },
+      {
+       "write": 3.871,
+       "rewrite": 0.246
+      },
+      {
+       "write": 3.78,
+       "rewrite": 0.278
+      },
+      {
+       "write": 3.697,
+       "rewrite": 0.216
+      },
+      {
+       "write": 3.676,
+       "rewrite": 0.213
+      },
+      {
+       "write": 3.843,
+       "rewrite": 0.232
+      },
+      {
+       "write": 3.741,
+       "rewrite": 0.242
+      },
+      {
+       "write": 3.946,
+       "rewrite": 0.256
+      },
+      {
+       "write": 3.776,
+       "rewrite": 0.21
+      },
+      {
+       "write": 3.815,
+       "rewrite": 0.272
+      }
+     ],
+     "slot": 8,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.946,
+      "rewrite": 0.278
+     },
+     "images": 12
+    },
+    {
+     "variant": "none",
+     "start": 1797212938.9192095,
+     "end": 1797212953.9192095,
+     "steps": [],
+     "slot": 9,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.144,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.144,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    }
+   ]
+  },
+  {
+   "run": "49193897049",
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "filesystem": [
+    "/dev/mapper/cow-root ext4 151263856 59174364  92073108  40% /",
+    "/dev/mapper/cow-root on / type ext4 (rw,relatime,discard,journal_async_commit,nobarrier,errors=remount-ro,commit=30,data=writeback)"
+   ],
+   "probe_sha256": "4081890a55d530f187db707ad862476271c7c0831d420f3753f0ffa620519276",
+   "slot_seconds": 15.0,
+   "writes_per_appender": [
+    638087,
+    638077,
+    638105
+   ],
+   "slots": [
+    {
+     "variant": "none",
+     "start": 1797212793.0914283,
+     "end": 1797212808.0914283,
+     "steps": [],
+     "slot": 0,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.115,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.115,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212810.0914283,
+     "end": 1797212825.0914283,
+     "steps": [
+      {
+       "write": 4.964,
+       "rewrite": 0.375
+      },
+      {
+       "write": 3.399,
+       "rewrite": 0.288
+      },
+      {
+       "write": 3.412,
+       "rewrite": 0.267
+      },
+      {
+       "write": 3.979,
+       "rewrite": 0.481
+      },
+      {
+       "write": 3.719,
+       "rewrite": 0.218
+      },
+      {
+       "write": 3.82,
+       "rewrite": 0.23
+      },
+      {
+       "write": 3.893,
+       "rewrite": 0.236
+      },
+      {
+       "write": 4.004,
+       "rewrite": 0.224
+      },
+      {
+       "write": 3.95,
+       "rewrite": 0.25
+      },
+      {
+       "write": 3.883,
+       "rewrite": 0.257
+      },
+      {
+       "write": 3.97,
+       "rewrite": 0.27
+      },
+      {
+       "write": 3.831,
+       "rewrite": 0.242
+      }
+     ],
+     "slot": 1,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.321,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.321,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 4.964,
+      "rewrite": 0.481
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212827.0914283,
+     "end": 1797212842.0914283,
+     "steps": [
+      {
+       "write": 3.905,
+       "fsync": 5.167,
+       "rename": 0.538,
+       "rewrite": 0.207
+      },
+      {
+       "write": 3.842,
+       "fsync": 2.374,
+       "rename": 0.436,
+       "rewrite": 0.159
+      },
+      {
+       "write": 3.862,
+       "fsync": 2.401,
+       "rename": 0.44,
+       "rewrite": 0.156
+      },
+      {
+       "write": 3.563,
+       "fsync": 6.026,
+       "rename": 0.483,
+       "rewrite": 0.161
+      },
+      {
+       "write": 3.482,
+       "fsync": 2.312,
+       "rename": 0.433,
+       "rewrite": 0.186
+      },
+      {
+       "write": 3.501,
+       "fsync": 2.338,
+       "rename": 0.515,
+       "rewrite": 0.148
+      },
+      {
+       "write": 3.495,
+       "fsync": 2.321,
+       "rename": 0.428,
+       "rewrite": 0.169
+      },
+      {
+       "write": 3.429,
+       "fsync": 2.395,
+       "rename": 0.462,
+       "rewrite": 0.152
+      },
+      {
+       "write": 3.363,
+       "fsync": 2.451,
+       "rename": 0.465,
+       "rewrite": 0.194
+      },
+      {
+       "write": 3.437,
+       "fsync": 2.542,
+       "rename": 0.494,
+       "rewrite": 0.166
+      },
+      {
+       "write": 3.454,
+       "fsync": 5.687,
+       "rename": 0.448,
+       "rewrite": 0.215
+      },
+      {
+       "write": 3.444,
+       "fsync": 2.379,
+       "rename": 0.385,
+       "rewrite": 0.211
+      }
+     ],
+     "slot": 2,
+     "appends": [
+      {
+       "max_ms": 0.212,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.216,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.222,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.222,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.905,
+      "fsync": 6.026,
+      "rename": 0.538,
+      "rewrite": 0.215
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212844.0914283,
+     "end": 1797212859.0914283,
+     "steps": [
+      {
+       "write": 3.498,
+       "rename": 2.806,
+       "rewrite": 0.2
+      },
+      {
+       "write": 3.452,
+       "rename": 3.36,
+       "rewrite": 0.153
+      },
+      {
+       "write": 3.342,
+       "rename": 3.136,
+       "rewrite": 0.187
+      },
+      {
+       "write": 3.392,
+       "rename": 3.747,
+       "rewrite": 0.325
+      },
+      {
+       "write": 3.572,
+       "rename": 2.502,
+       "rewrite": 0.188
+      },
+      {
+       "write": 3.426,
+       "rename": 3.405,
+       "rewrite": 0.162
+      },
+      {
+       "write": 3.436,
+       "rename": 2.44,
+       "rewrite": 0.189
+      },
+      {
+       "write": 3.445,
+       "rename": 2.499,
+       "rewrite": 0.148
+      },
+      {
+       "write": 3.419,
+       "rename": 2.49,
+       "rewrite": 0.151
+      },
+      {
+       "write": 3.43,
+       "rename": 2.404,
+       "rewrite": 0.14
+      },
+      {
+       "write": 3.444,
+       "rename": 4.035,
+       "rewrite": 0.195
+      },
+      {
+       "write": 3.628,
+       "rename": 4.42,
+       "rewrite": 0.168
+      }
+     ],
+     "slot": 3,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.163,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.144,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.163,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.628,
+      "rename": 4.42,
+      "rewrite": 0.325
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212861.0914283,
+     "end": 1797212876.0914283,
+     "steps": [
+      {
+       "write": 3.893,
+       "rename": 0.034,
+       "unlink": 0.456,
+       "rewrite": 0.176
+      },
+      {
+       "write": 3.397,
+       "rename": 0.029,
+       "unlink": 0.472,
+       "rewrite": 0.173
+      },
+      {
+       "write": 3.479,
+       "rename": 0.027,
+       "unlink": 0.413,
+       "rewrite": 0.195
+      },
+      {
+       "write": 3.428,
+       "rename": 0.03,
+       "unlink": 0.526,
+       "rewrite": 0.178
+      },
+      {
+       "write": 3.434,
+       "rename": 0.027,
+       "unlink": 0.342,
+       "rewrite": 0.174
+      },
+      {
+       "write": 3.471,
+       "rename": 0.032,
+       "unlink": 0.375,
+       "rewrite": 0.188
+      },
+      {
+       "write": 3.544,
+       "rename": 0.03,
+       "unlink": 0.358,
+       "rewrite": 0.178
+      },
+      {
+       "write": 3.598,
+       "rename": 0.038,
+       "unlink": 0.438,
+       "rewrite": 0.228
+      },
+      {
+       "write": 3.421,
+       "rename": 0.03,
+       "unlink": 0.451,
+       "rewrite": 0.214
+      },
+      {
+       "write": 3.48,
+       "rename": 0.03,
+       "unlink": 0.484,
+       "rewrite": 0.214
+      },
+      {
+       "write": 3.476,
+       "rename": 0.028,
+       "unlink": 0.356,
+       "rewrite": 0.213
+      },
+      {
+       "write": 3.414,
+       "rename": 0.03,
+       "unlink": 0.416,
+       "rewrite": 0.185
+      }
+     ],
+     "slot": 4,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.195,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.195,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.893,
+      "rename": 0.038,
+      "unlink": 0.526,
+      "rewrite": 0.228
+     },
+     "images": 12
+    },
+    {
+     "variant": "swap",
+     "start": 1797212878.0914283,
+     "end": 1797212893.0914283,
+     "steps": [
+      {
+       "write": 3.459,
+       "rename": 0.028,
+       "unlink": 0.386,
+       "rewrite": 0.228
+      },
+      {
+       "write": 3.453,
+       "rename": 0.026,
+       "unlink": 0.415,
+       "rewrite": 0.179
+      },
+      {
+       "write": 3.393,
+       "rename": 0.026,
+       "unlink": 0.352,
+       "rewrite": 0.173
+      },
+      {
+       "write": 3.402,
+       "rename": 0.029,
+       "unlink": 0.349,
+       "rewrite": 0.176
+      },
+      {
+       "write": 3.457,
+       "rename": 0.027,
+       "unlink": 0.418,
+       "rewrite": 0.222
+      },
+      {
+       "write": 3.365,
+       "rename": 0.028,
+       "unlink": 0.329,
+       "rewrite": 0.227
+      },
+      {
+       "write": 3.436,
+       "rename": 0.027,
+       "unlink": 0.41,
+       "rewrite": 0.208
+      },
+      {
+       "write": 3.437,
+       "rename": 0.027,
+       "unlink": 0.415,
+       "rewrite": 0.146
+      },
+      {
+       "write": 3.447,
+       "rename": 0.028,
+       "unlink": 0.378,
+       "rewrite": 0.187
+      },
+      {
+       "write": 3.438,
+       "rename": 0.029,
+       "unlink": 0.387,
+       "rewrite": 0.182
+      },
+      {
+       "write": 3.399,
+       "rename": 0.033,
+       "unlink": 0.402,
+       "rewrite": 0.215
+      },
+      {
+       "write": 3.445,
+       "rename": 0.038,
+       "unlink": 0.387,
+       "rewrite": 0.21
+      }
+     ],
+     "slot": 5,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.253,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 2.155,
+       "over_1ms": 1,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 2.155,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.459,
+      "rename": 0.038,
+      "unlink": 0.418,
+      "rewrite": 0.228
+     },
+     "images": 12
+    },
+    {
+     "variant": "replace",
+     "start": 1797212895.0914283,
+     "end": 1797212910.0914283,
+     "steps": [
+      {
+       "write": 3.364,
+       "rename": 3.788,
+       "rewrite": 0.18
+      },
+      {
+       "write": 3.512,
+       "rename": 3.915,
+       "rewrite": 0.157
+      },
+      {
+       "write": 3.421,
+       "rename": 4.715,
+       "rewrite": 0.204
+      },
+      {
+       "write": 3.451,
+       "rename": 4.827,
+       "rewrite": 0.171
+      },
+      {
+       "write": 3.426,
+       "rename": 2.438,
+       "rewrite": 0.169
+      },
+      {
+       "write": 3.712,
+       "rename": 2.657,
+       "rewrite": 0.185
+      },
+      {
+       "write": 3.439,
+       "rename": 2.34,
+       "rewrite": 0.2
+      },
+      {
+       "write": 3.593,
+       "rename": 2.471,
+       "rewrite": 0.167
+      },
+      {
+       "write": 3.454,
+       "rename": 2.344,
+       "rewrite": 0.175
+      },
+      {
+       "write": 3.405,
+       "rename": 2.575,
+       "rewrite": 0.169
+      },
+      {
+       "write": 3.419,
+       "rename": 2.522,
+       "rewrite": 0.187
+      },
+      {
+       "write": 3.466,
+       "rename": 2.451,
+       "rewrite": 0.149
+      }
+     ],
+     "slot": 6,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.712,
+      "rename": 4.827,
+      "rewrite": 0.204
+     },
+     "images": 12
+    },
+    {
+     "variant": "sync_replace",
+     "start": 1797212912.0914283,
+     "end": 1797212927.0914283,
+     "steps": [
+      {
+       "write": 3.479,
+       "fsync": 3.671,
+       "rename": 0.481,
+       "rewrite": 0.198
+      },
+      {
+       "write": 3.355,
+       "fsync": 3.433,
+       "rename": 0.446,
+       "rewrite": 0.186
+      },
+      {
+       "write": 3.38,
+       "fsync": 3.672,
+       "rename": 0.449,
+       "rewrite": 0.178
+      },
+      {
+       "write": 3.468,
+       "fsync": 3.435,
+       "rename": 0.561,
+       "rewrite": 0.201
+      },
+      {
+       "write": 3.364,
+       "fsync": 2.603,
+       "rename": 0.465,
+       "rewrite": 0.213
+      },
+      {
+       "write": 3.447,
+       "fsync": 5.943,
+       "rename": 0.536,
+       "rewrite": 0.165
+      },
+      {
+       "write": 3.41,
+       "fsync": 5.898,
+       "rename": 0.531,
+       "rewrite": 0.162
+      },
+      {
+       "write": 3.416,
+       "fsync": 2.77,
+       "rename": 0.467,
+       "rewrite": 0.146
+      },
+      {
+       "write": 3.534,
+       "fsync": 5.122,
+       "rename": 0.377,
+       "rewrite": 0.159
+      },
+      {
+       "write": 3.434,
+       "fsync": 2.528,
+       "rename": 0.424,
+       "rewrite": 0.184
+      },
+      {
+       "write": 3.461,
+       "fsync": 2.514,
+       "rename": 0.424,
+       "rewrite": 0.181
+      },
+      {
+       "write": 3.555,
+       "fsync": 2.51,
+       "rename": 0.422,
+       "rewrite": 0.199
+      }
+     ],
+     "slot": 7,
+     "appends": [
+      {
+       "max_ms": 0.173,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.18,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.16,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.18,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 3.555,
+      "fsync": 5.943,
+      "rename": 0.561,
+      "rewrite": 0.213
+     },
+     "images": 12
+    },
+    {
+     "variant": "write_only",
+     "start": 1797212929.0914283,
+     "end": 1797212944.0914283,
+     "steps": [
+      {
+       "write": 3.471,
+       "rewrite": 0.253
+      },
+      {
+       "write": 3.505,
+       "rewrite": 0.28
+      },
+      {
+       "write": 5.499,
+       "rewrite": 0.481
+      },
+      {
+       "write": 6.189,
+       "rewrite": 0.285
+      },
+      {
+       "write": 6.766,
+       "rewrite": 0.402
+      },
+      {
+       "write": 5.036,
+       "rewrite": 0.286
+      },
+      {
+       "write": 4.307,
+       "rewrite": 0.296
+      },
+      {
+       "write": 4.773,
+       "rewrite": 0.269
+      },
+      {
+       "write": 4.15,
+       "rewrite": 0.406
+      },
+      {
+       "write": 6.744,
+       "rewrite": 0.338
+      },
+      {
+       "write": 5.526,
+       "rewrite": 0.292
+      },
+      {
+       "write": 4.182,
+       "rewrite": 0.368
+      }
+     ],
+     "slot": 8,
+     "appends": [
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.0,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {
+      "write": 6.766,
+      "rewrite": 0.481
+     },
+     "images": 12
+    },
+    {
+     "variant": "none",
+     "start": 1797212946.0914283,
+     "end": 1797212961.0914283,
+     "steps": [],
+     "slot": 9,
+     "appends": [
+      {
+       "max_ms": 0.168,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      },
+      {
+       "max_ms": 0.0,
+       "over_1ms": 0,
+       "over_10ms": 0
+      }
+     ],
+     "append_max_ms": 0.168,
+     "appenders_over_10ms": 0,
+     "step_max_ms": {},
+     "images": 0
+    }
+   ]
+  }
+ ]
+}
