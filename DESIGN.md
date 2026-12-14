@@ -2038,8 +2038,31 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
 - On the EPYC 9V45 one change run's RTT p99.9 was 46.1 ms. What caused it is not
   measured.
 - The log rewrite after each image still runs on the Raft loop. Its parts are now
-  timed (`raft/rewrite_profile.h`: Info's `rewrite_*` stages and counters), to be
-  profiled on runners before any change to it.
+  timed (`raft/rewrite_profile.h`: Info's `rewrite_*` stages and counters). A
+  profile on five runners
+  (`bench/results/rewrite-profile-gha-49404714310-20261214.json`: an A/A of this
+  path at `--raft-tick-ms 50`, 6 runs per cell per runner, 0 elections) covers
+  1,020 rewrites in 180 replica-runs:
+  - **Writing the entries is most of it.** The `write` part (encoding each
+    record, its CRC32C and four `fwrite`s, into stdio's buffer and the file) is
+    69 to 88% of a rewrite's wall time on every runner, cell and role. A
+    rewrite's mean was 338 to 1,153 µs on the leader and 393 to 1,759 µs on
+    followers, for 976 to 3,099 entries (61 to 194 KiB). All of these are
+    ranges of per-runner medians.
+  - **It does not wait for the disk.** No replica-run averaged more than 0.2
+    voluntary context switches per rewrite. The leader's thread is on CPU for
+    90 to 99% of the rewrite.
+  - **Followers lose the CPU in it.** Their CPU time is 61 to 95% of the wall
+    time, with 0.8 to 6 involuntary switches per rewrite. The loop thread is
+    runnable but another thread has the CPU.
+  - The file operations are small beside the write: create 36 to 77 µs, aside
+    14 to 33, rename 4 to 16, flush 4 to 24, close and open under 10 (medians).
+  What this does not split is the write part's own CPU between the checksum,
+  stdio's per-call cost and the `write` syscalls. The entries a rewrite keeps
+  were written to the old file before, encoded and checksummed, except any
+  appended in the same pass. Copying those bytes instead of encoding them again
+  would remove most of that work, whichever of the three dominates. That is the
+  proposed next change, with its own prediction first.
 - **Dropped: peer log retention** (keeping, on the leader, the entries a lagging
   follower still needs instead of compacting past them). It had been planned after
   this change. In this A/B

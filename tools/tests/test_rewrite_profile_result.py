@@ -1,0 +1,76 @@
+"""The committed log-rewrite profile (bench/results/rewrite-profile-gha-49404714310-20261214.json)
+is what scripts/rewrite_profile_report.py gives on its own raw rows, and DESIGN.md
+17.5's numbers are its ranges."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+RESULT = REPO / "bench" / "results" / "rewrite-profile-gha-49404714310-20261214.json"
+sys.path.insert(0, str(REPO / "scripts"))
+spec = importlib.util.spec_from_file_location(
+    "rewrite_profile_report", REPO / "scripts" / "rewrite_profile_report.py"
+)
+rp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rp)
+CELLS = (rp.C25, rp.C50)
+
+
+def test_every_profile_block_is_the_reports_on_the_raw_rows():
+    assert rp.main(["check", str(RESULT)]) == 0
+
+
+def summaries(who: str) -> list[dict]:
+    d = json.loads(RESULT.read_text())
+    return [x["profile"][c][who] for x in d["runners"] for c in CELLS]
+
+
+def replica_runs() -> list[dict]:
+    d = json.loads(RESULT.read_text())
+    return [
+        rep
+        for x in d["runners"]
+        for c in CELLS
+        for r in x["profile"][c]["runs"]
+        for rep in (r["leader"], *r["followers"])
+    ]
+
+
+def span(xs) -> tuple[float, float]:
+    return min(xs), max(xs)
+
+
+def test_the_numbers_design_quotes():
+    d = json.loads(RESULT.read_text())
+    assert len(d["runners"]) == 5
+    assert all(x["built_commit"] == d["commit"] for x in d["runners"])
+    reps = replica_runs()
+    assert all(r is not None and r["rewrites"] > 0 for r in reps)
+    assert (len(reps), sum(r["rewrites"] for r in reps)) == (180, 1020)
+    runs = [r for x in d["runners"] for c in CELLS for r in x["profile"][c]["runs"]]
+    assert len(runs) == 60 and sum(r["elections"] for r in runs) == 0
+    both = summaries("leader") + summaries("followers")
+    share = [w["parts_us_median"]["write"] / w["wall_us_median"] for w in both]
+    assert [round(100 * v) for v in span(share)] == [69, 88]
+    lead, foll = summaries("leader"), summaries("followers")
+    assert [round(v) for v in span([w["wall_us_median"] for w in lead])] == [338, 1153]
+    assert [round(v) for v in span([w["wall_us_median"] for w in foll])] == [393, 1759]
+    ent = span([w["entries_median"] for w in both])
+    assert round(ent[0]) == 976 and 3098 < ent[1] < 3099.5
+    assert [round(v) for v in span([w["kib_median"] for w in both])] == [61, 194]
+    assert max(r["voluntary_switches"] for r in reps) <= 0.2
+    cpu = lambda ws: [w["cpu_us_median"] / w["wall_us_median"] for w in ws]  # noqa: E731
+    assert [round(100 * v) for v in span(cpu(lead))] == [90, 99]
+    assert [round(100 * v) for v in span(cpu(foll))] == [61, 95]
+    inv = span([w["involuntary_switches_median"] for w in foll])
+    assert round(inv[0], 1) == 0.8 and round(inv[1]) == 6
+    part = lambda p: span([w["parts_us_median"][p] for w in both])  # noqa: E731
+    assert [round(v) for v in part("create")] == [36, 77]
+    assert [round(v) for v in part("aside")] == [14, 33]
+    assert [round(v) for v in part("rename")] == [4, 16]
+    assert [round(v) for v in part("flush")] == [4, 24]
+    assert part("close")[1] < 10 and part("open")[1] < 10
