@@ -201,3 +201,81 @@ installs and elections, peak resident memory, and the 50,000/s cell.
   stalls the appends there. The appends then go to a writer thread, so that a commit
   waits on any two replicas' writes and never on the leader's loop.
 - No slow-disk runner in nine dispatches: W5 is not tested, and the outcome says so.
+
+## Outcome (2026-12-14): 21 of 23 held. 7 of 7, 8 of 8 and 6 of 8
+
+Measured at 57442a1, the first commit after this file that adds the change and passes
+the offload CI-equivalent (offload 49200368882). Result:
+`bench/results/noreplace-ab-gha-49200383330-20261214.json`
+(`scripts/noreplace_score.py check` recomputes the verdicts).
+
+**Runners.** Three were dispatched. One (offload 49200411916) ended after 21 s, before
+building: `apt-get update` got a 403 from packages.microsoft.com. It has no result and
+was replaced once, by 49201447621. Two of the three are slow-disk runners by the rule
+(6 of 6 base runs each), one of them the Xeon Platinum 8573C, so no more were
+dispatched.
+
+All rows are 25,000 orders/s. Ratios are change over base, by first arm (base first,
+then change first).
+
+| Runner (offload run)              | Disk | Held   | Base RTT p99      | Change RTT p99  | p99 ratio    |
+| --------------------------------- | ---- | ------ | ----------------- | --------------- | ------------ |
+| Xeon 6975P-C (49200383330)        | fast | 7 of 7 | 1.25 to 1.51 ms   | 1.18 to 1.44 ms | 1.050, 0.905 |
+| EPYC 9V45 (49200397776)           | slow | 8 of 8 | 2.23 to 536.87 ms | 1.70 to 2.49 ms | 0.008, 0.690 |
+| Xeon Platinum 8573C (49201447621) | slow | 6 of 8 | 2.23 to 167.77 ms | 2.23 to 3.67 ms | 0.588, 0.265 |
+
+The loop's longest steps, base then change:
+
+| Runner              | Log rewrite                         | Append                             | Loop time on one image              |
+| ------------------- | ----------------------------------- | ---------------------------------- | ----------------------------------- |
+| Xeon 6975P-C        | 2.78 to 6.36 → 1.10 to 4.00 ms      | 1.20 to 3.85 → 2.20 to 3.12 ms     | 4.10 to 7.68 → 1.40 to 4.36 ms      |
+| EPYC 9V45           | 4.84 to 418.67 → 1.16 to 3.65 ms    | 8.80 to 217.11 → 0.84 to 3.93 ms   | 5.59 to 418.68 → 1.97 to 4.47 ms    |
+| Xeon Platinum 8573C | 6.89 to 64.88 → 1.41 to 7.56 ms     | 8.33 to 59.23 → 1.76 to 2.96 ms    | 7.52 to 64.94 → 2.08 to 8.14 ms     |
+
+- **W1 missed on the Xeon Platinum 8573C.** One of its six change runs had a log
+  rewrite of 7.56 ms against a bound of 5 ms. It was on a follower; the leader's
+  longest rewrite in that run was 1.45 ms, and the run's p99 was 2.62 ms. Its other
+  five runs were 1.41 to 4.47 ms. The other two runners held (1.10 to 4.00 ms).
+- **W2 held:** the longest append in the 18 change runs was 3.93 ms.
+- **W3 missed on the Xeon Platinum 8573C,** in the same run: 8.14 ms against a bound
+  of 8 ms. Every other change run was 1.40 to 5.78 ms.
+- **W4 held:** the p99 ratio was 0.008 to 1.050.
+- **W5 held on both slow-disk runners:** 12 of 12 change runs under 10 ms, the highest
+  3.67 ms. In the base arm 4 of 6 runs were under 10 ms on each.
+- **W6 held:** the p50 ratio was 0.880 to 1.083.
+- **W7 held:** the replicas' CPU per order ratio was 0.984 to 1.030.
+- **W8 held:** 18 of 18 change runs sound, with 5 or 6 images on the leader. The base
+  arm was sound in 18 of 18 too.
+
+**Expected, not scored:**
+
+- Fast-disk runner, log rewrite under 1.5 ms: not met. It was 1.10 to 4.00 ms, under
+  1.5 ms in 2 of 6 runs.
+- Fast-disk runner, RTT p99.9 lower than base: met. 3.93 to 4.72 ms against 6.29 to
+  7.34 ms (ratios 0.607 and 0.667). RTT p99 was about the same, as expected.
+- Slow-disk runners, RTT p99 of 2 to 5 ms: 1.70 to 3.67 ms. The EPYC 9V45 was under
+  2 ms in 4 of its 6 runs.
+
+**Data:**
+
+- RTT p99.9 on the slow-disk runners: 6.29 to 671.09 ms → 2.88 to 4.98 ms on the EPYC
+  9V45, and 12.06 to 226.49 ms → 8.13 to 9.44 ms on the Xeon Platinum 8573C.
+- The largest replica's peak resident memory was 204 to 209 MB in every change run.
+  In the EPYC 9V45's base arm it reached 333 MB.
+- No replica installed an image and no election happened at 25,000/s, in either arm.
+- 50,000/s:
+  - EPYC 9V45: all six change runs were sound, with a p99 of 4.06 to 24.12 ms. The
+    base arm had 5 of 6 sound and a p99 of 5.77 to 5,368.71 ms.
+  - The two Intel runners are out of CPU at this rate in both arms (elections in 9 of
+    12 runs on each, and no run sound). The change's log rewrite there took 8.98 to
+    12.45 ms on the Xeon 6975P-C and 16.05 to 45.88 ms on the Xeon Platinum 8573C
+    (base: 12.17 to 15.96 ms and 45.05 to 177.17 ms).
+
+**What the misses mean.** The prediction named this case: the rewrite is the largest
+step that is left. It no longer waits on a rename over a file, but the loop still
+closes the log, writes every entry after the image to a new file (1,543 to 3,159
+entries in these change runs) and renames twice. Which of those took 7.56 ms in the
+one run is not measured, and neither is how much of it was the thread waiting for a
+CPU: the runner was 3.4 cores busy of 4. Taking the step off the loop needs a writer
+thread that owns the log file. That is the next change, pipelined appends, with its
+own prediction.

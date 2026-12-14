@@ -1151,7 +1151,7 @@ on the EPYC 7763, 0.35 to 0.39x on the EPYC 9V45) compare against an arm that fe
 
 **The snapshot tail, removed (each range is one runner's 6 runs).** State images now
 come off the Raft loop. An image thread keeps a second copy of the state machine,
-serializes it, and syncs and publishes the image file itself. Replicas take their
+serializes it, and stores the image file itself. Replicas take their
 images at different indexes, so a commit waits only on the leader's own image. Against
 the old path in the same runs, at 25,000 orders/s on three 4-vCPU runners, binary RTT
 p99 went:
@@ -1179,11 +1179,33 @@ event history before the image (DESIGN.md 17.3; replicated state was not affecte
 The same command ran again on the fixed commit, unscored, twelve runs of the new path
 per runner: a Xeon 6975P-C gave 1.31 to 1.57 ms, an EPYC 7763 3.41 to 4.19 ms (old
 path: 104.9 to 268.4 ms) and an EPYC 9V74 2.36 to 48.2 ms (old path, its sound runs:
-209.7 to 486.5 ms). A fourth runner, an EPYC 9V45, was shut down by its host after
+209.7 to 486.5 ms). A fourth runner, an EPYC 9V45, ended early, after
 four pairs: its log shows 2.1, 58.7, 92.3 and 100.7 ms on the new path beside 130.0 to
-453.0 ms on the old one. So a tail of tens of milliseconds remains on some machines.
-Where the step times exist it is the loop's log rewrite or its appends; moving those
-writes off the loop is the next change.
+453.0 ms on the old one. So a tail of tens of milliseconds remained on some machines.
+Where the step times exist it is the loop's log rewrite or its appends.
+
+**The slow-disk tail, removed (each range is one runner's 6 runs).** That tail came
+from two things the image path did to files. It synced each image, which on a slow
+disk stalls the appends of every other file. And it renamed new files over the old
+ones, which on ext4 is slow for the caller. A probe that runs no server showed both.
+With fsync off the store now does neither: the old file is renamed aside and the new
+one into the free name. Against the previous path in the same runs, at 25,000 orders/s
+on three 4-vCPU runners, binary RTT p99 went:
+- from 2.23 to 536.87 ms down to 1.70 to 2.49 ms on an EPYC 9V45 with a slow disk;
+- from 2.23 to 167.77 ms down to 2.23 to 3.67 ms on a Xeon Platinum 8573C with a slow
+  disk;
+- from 1.25 to 1.51 ms to 1.18 to 1.44 ms on a Xeon 6975P-C, whose disk is fast.
+
+The Raft loop's longest log rewrite fell from 4.84 to 418.67 ms to 1.16 to 3.65 ms on
+the slow-disk EPYC 9V45, and from 6.89 to 64.88 ms to 1.41 to 7.56 ms on the slow-disk
+Xeon Platinum 8573C. 21 of 23 claims held. Both misses are one run on the Xeon Platinum
+8573C: a follower's log rewrite took 7.56 ms against a bound of 5 ms, which put that
+loop's time on the image at 8.14 ms against a bound of 8 ms. The cost: with fsync off,
+a machine crash can now leave an image file that fails its checksum, and that replica
+refuses to start until it is restored from a peer.
+Prediction and outcome: `bench/predictions/2026-12-14-files-without-replace.md`.
+Result: `bench/results/noreplace-ab-gha-49200383330-20261214.json`. Probe:
+`bench/results/disk-stall-gha-49193824789-20261214.json`. Design: DESIGN.md 17.4.
 
 It took two predictions. The first change, the image thread alone, missed: the loop
 still renamed the image file and rewrote its log, and on one runner its p99 was worse
@@ -1220,7 +1242,9 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   reaches the OS page cache but not the disk before the replica acknowledges, so
   a machine crash or power loss (not a process kill: the page cache survives
   that) can lose entries it acknowledged, and on restart it can still vote. A
-  committed entry can then be lost. The 1,000-kill runs (the one in this README
+  committed entry can then be lost. The state image is not synced either with fsync
+  off, so after a machine crash a replica can find an image that fails its checksum;
+  it then refuses to start and has to be restored from a peer. The 1,000-kill runs (the one in this README
   and the `kills1000` runs on Actions) had fsync off; the 50-kill runs had it on. The `chaos48`
   fault-injection soak (10 segments of 4.8 h on separate 3-replica runners,
   not one 48-hour cluster) ran with fsync on the loop until the run on `31e6ecb`;
