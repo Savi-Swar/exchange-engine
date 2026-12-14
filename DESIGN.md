@@ -1805,4 +1805,103 @@ reruns at the merged commit an EPYC 9V74 had rewrites of up to 110.9 ms and one 
 with a p99 of 48.2 ms. The image file's sync is the
 likely cause (it commits the filesystem's journal, and the loop's writes wait behind
 it); that is not tested. Moving the rewrite off needs a new log file per image, with
-the old one removed off the loop.
+the old one removed off the loop. (17.4 tested the cause and removed it.)
+
+### 17.4 Files without a sync or a rename over the old one (as built, 2026-12-14)
+
+**Problem.** With the image off the loop (17.3), runners with a slow disk kept a
+tail. On an EPYC 9V74 and a Xeon Platinum 8573C the loop's own log rewrite took up
+to 110.9 ms and its appends up to 93.5 ms, on all three replicas at the same moment
+(they share the runner's disk), so a commit waited.
+
+**Cause, measured first.** `scripts/disk_stall_probe.py` runs no server: three
+processes append to their own files 5,000 times a second and time each `write()`,
+and a fourth stores a 12.6 MB image every 1.3 s in one of several ways. On the three
+slow-disk runners of six (`bench/results/disk-stall-gha-49193824789-20261214.json`):
+
+| How the image is stored                          | Storing it took               | Slots with an append over 10 ms |
+| ------------------------------------------------ | ----------------------------- | ------------------------------- |
+| fsync, then rename over the old one (17.3)       | fsync 62.3 to 248.1 ms        | 3 of 6 (longest 136.6 ms)       |
+| Rename over the old one, no fsync                | rename 7.3 to 69.0 ms         | 0 of 6                          |
+| Old one renamed away, new one into the free name | both renames at most 0.064 ms | 0 of 6                          |
+
+So the image's fsync stalls the appends of every file on the filesystem, and a
+rename over an existing file is slow for its caller (ext4 starts the new file's
+write-out inside the call). 17.3 chose the fsync to make the image's rename short;
+the loop's log rewrite is a rename of the same kind, over a 6.5 MB `raft.log`.
+
+**Design.** Without `--raft-fsync` the file store (`src/raft/file_log_store.h`)
+syncs nothing and renames nothing over an existing file:
+
+- **The image** (image thread). The staged file is written and not synced.
+  `raft.snap` is renamed to `raft.snap.old`, the staged file to `raft.snap`, and the
+  old one is unlinked, all under the store's snapshot lock.
+- **The log rewrite** (Raft loop). `raft.log.tmp` is written, `raft.log` renamed to
+  `raft.log.old.<n>`, and the new file to `raft.log`. The image thread unlinks the
+  old file (`LogStore::drop_replaced`; the loop wakes it with an empty batch of
+  garbage). With `--image-on-loop` the loop unlinks it itself.
+  - Each old log has a name of its own. With one shared name, the unlink of an
+    earlier old log could arrive after a later rewrite had moved the current log to
+    that name, and a stop before the second rename would then leave no log at all.
+- **Restart.** A stop between the two renames leaves an old file and nothing at the
+  name. `load()` takes the old file back (of several old logs the highest number),
+  and removes old files that sit beside a present one.
+- `--raft-rename-over` keeps the path of 17.3 (the image synced, both files renamed
+  over the old ones). `--raft-fsync` always runs it, with its syncs. `Info` reports
+  `raft_rename_over`.
+
+**Costs.**
+
+- After a machine crash with fsync off, `raft.snap` may be a file the kernel had not
+  finished writing. It then fails its checksum and the replica refuses to start,
+  where on the path of 17.3 it started from a whole image and a log that could be
+  missing its newest entries. Neither is safe: fsync off promises nothing across a
+  machine crash, and such a replica has to be restored from a peer. A killed process
+  loses nothing, as before.
+- An old log file stays in the directory until the image thread's next pass.
+
+**Checks.** `tests/log_store_test.cpp`:
+
+- A test hook runs between the two renames. There the directory holds the old file
+  aside and nothing at the name, and a copy of the directory taken at that point
+  loads the old image, or the newest of eleven old logs.
+- `raft::fsyncs_asked()` counts the fsyncs the store asks for. Two images, a saved
+  snapshot and a rewrite ask for none on the default path, 2 with
+  `--raft-rename-over`, and 8 with fsync.
+- Old logs are dropped from a second thread while the log is rewritten 295 times.
+
+`tools/tests/test_replication.py`:
+
+- The snapshot tests run with `--raft-rename-over` as a third mode, check
+  `Info.raft_rename_over`, and wait for the old files to be gone.
+- The stop right after a stored image (17.3) runs on both paths.
+- One test ends the flow at the entry a replica's image is of, so that only the
+  rewrite's own wake-up can get the old log unlinked.
+
+32 hand mutants were killed: 25 of the store by its unit tests, 7 of the host and
+the flag by the replicated tests (3 runs each).
+
+**Result.** `bench/predictions/2026-12-14-files-without-replace.md`, written with the
+probe's numbers and before the change: 21 of 23 claims held on three 4-vCPU runners at
+25,000 orders/s, base `--raft-rename-over`. Two of the three were slow-disk runners by
+the prediction's rule (a log rewrite or an append of 15 ms or more in at least 2 of 6
+base runs; both had one in 6 of 6).
+
+| Runner              | Disk | Base RTT p99      | Change RTT p99  | Log rewrite, base → change       |
+| ------------------- | ---- | ----------------- | --------------- | -------------------------------- |
+| Xeon 6975P-C        | fast | 1.25 to 1.51 ms   | 1.18 to 1.44 ms | 2.78 to 6.36 → 1.10 to 4.00 ms   |
+| EPYC 9V45           | slow | 2.23 to 536.87 ms | 1.70 to 2.49 ms | 4.84 to 418.67 → 1.16 to 3.65 ms |
+| Xeon Platinum 8573C | slow | 2.23 to 167.77 ms | 2.23 to 3.67 ms | 6.89 to 64.88 → 1.41 to 7.56 ms  |
+
+The longest append in the 18 change runs was 3.93 ms (base: up to 217.11 ms). Both
+misses are one run on the Xeon Platinum 8573C: a follower's log rewrite took 7.56 ms
+against a bound of 5 ms, and the loop's time on that image was 8.14 ms against 8 ms.
+On the fast-disk runner the p99 did not move, as predicted, and the p99.9 fell from
+6.29 to 7.34 ms to 3.93 to 4.72 ms.
+
+**What is left on the loop.** The rewrite still closes the log, writes every entry
+after the image to a new file, and renames twice (1.10 to 7.56 ms here; 9 to 46 ms at
+50,000 orders/s on the two runners that are out of CPU at that rate). Which part of
+it is slow, and how much is the thread waiting for a CPU, is not measured. Taking it
+off the loop needs a writer thread that owns the log file: pipelined appends, the
+next change.

@@ -4,13 +4,16 @@
 #include <gtest/gtest.h>
 #include <sys/stat.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <future>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -579,6 +582,257 @@ TEST(FileLogStore, ALogThatEndsBelowTheSnapshotLoadsTheSnapshotAlone) {
   const raft::LoadedLog rewritten = raft::read_log(o.dir + "/raft.log");
   EXPECT_EQ(rewritten.base_index, 5u);
   EXPECT_EQ(rewritten.base_term, 2u);
+}
+
+// ---- files without replace (the default without fsync) ---------------------
+
+// The names in a store's directory, sorted.
+std::vector<std::string> names_in(const std::string& dir) {
+  std::vector<std::string> v;
+  for (const auto& f : std::filesystem::directory_iterator(dir))
+    v.push_back(f.path().filename().string());
+  std::sort(v.begin(), v.end());
+  return v;
+}
+
+// A copy of the directory as it is now: what a process killed here leaves.
+raft::FileLogStore::Options killed_here(const raft::FileLogStore::Options& o, const char* name) {
+  raft::FileLogStore::Options c = in_fresh_dir(name);
+  std::filesystem::copy(o.dir, c.dir, std::filesystem::copy_options::recursive);
+  c.fsync = o.fsync;
+  c.rename_over = o.rename_over;
+  return c;
+}
+
+// Without fsync an image is stored with no sync, and the old image is out of
+// the way before the new one takes the name.
+TEST(FileLogStore, WithoutFsyncAnImageIsStoredWithNoSyncAndNoRenameOverTheOldOne) {
+  auto o = in_fresh_dir("logstore_swap_image");
+  std::vector<std::string> points;
+  std::vector<std::vector<std::string>> seen;
+  std::string old_image;
+  o.test_point = [&](const char* point) {
+    points.emplace_back(point);
+    seen.push_back(names_in(o.dir));
+    const auto old = raft::read_snapshot(o.dir + "/raft.snap.old");
+    old_image = old.snapshot ? old.snapshot->data : "";
+  };
+  raft::FileLogStore s(o);
+  (void)s.load();
+  EXPECT_FALSE(s.renames_over());
+  s.append(entries(1, 1, 12), 0, 12);
+  const uint64_t syncs = raft::fsyncs_asked();
+  s.publish_snapshot(6, 1, "image at 6");
+  ASSERT_EQ(points, (std::vector<std::string>{"image-aside"}));
+  EXPECT_EQ(seen[0], (std::vector<std::string>{"raft.log", "raft.snap.6.staged"}));
+  s.publish_snapshot(9, 1, "image at 9");
+  ASSERT_EQ(points.size(), 2u);
+  // Between the renames: the old image aside, the name free, the new one staged.
+  EXPECT_EQ(seen[1], (std::vector<std::string>{"raft.log", "raft.snap.9.staged", "raft.snap.old"}));
+  EXPECT_EQ(old_image, "image at 6");
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+  EXPECT_EQ(raft::read_snapshot(s.snap_path()).snapshot->data, "image at 9");
+  // A snapshot the loop saves (an install) goes the same way.
+  s.save_snapshot(11, 1, "installed at 11");
+  ASSERT_EQ(points, (std::vector<std::string>(3, "image-aside")));
+  EXPECT_EQ(seen[2], (std::vector<std::string>{"raft.log", "raft.snap.old", "raft.snap.tmp"}));
+  EXPECT_EQ(old_image, "image at 9");
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+  EXPECT_EQ(raft::read_snapshot(s.snap_path()).snapshot->data, "installed at 11");
+  EXPECT_EQ(raft::fsyncs_asked(), syncs) << "nothing on this path is synced";
+}
+
+// --raft-rename-over, and fsync: each published image is synced, and new files
+// are renamed over the old ones (nothing is ever renamed aside).
+TEST(FileLogStore, WithRenameOverOrFsyncImagesAreSyncedAndFilesRenamedOverTheOldOnes) {
+  for (const bool fsync : {false, true}) {
+    auto o = in_fresh_dir(fsync ? "logstore_over_fsync" : "logstore_over");
+    o.fsync = fsync;
+    o.rename_over = !fsync;
+    int points = 0;
+    o.test_point = [&](const char*) { ++points; };
+    raft::FileLogStore s(o);
+    (void)s.load();
+    EXPECT_TRUE(s.renames_over());
+    std::vector<raft::Entry> log = entries(1, 1, 12);
+    s.append(log, 0, 12);
+    uint64_t syncs = raft::fsyncs_asked();
+    s.publish_snapshot(6, 1, "image at 6");
+    s.publish_snapshot(9, 1, "image at 9");
+    // The image file each time, and with fsync its directory too.
+    EXPECT_EQ(raft::fsyncs_asked() - syncs, fsync ? 4u : 2u);
+    syncs = raft::fsyncs_asked();
+    s.save_snapshot(11, 1, "installed at 11");
+    EXPECT_EQ(raft::fsyncs_asked() - syncs, fsync ? 2u : 0u);
+    syncs = raft::fsyncs_asked();
+    log.erase(log.begin(), log.begin() + 11);
+    s.replace_log(11, 1, log);
+    EXPECT_EQ(raft::fsyncs_asked() - syncs, fsync ? 2u : 0u);
+    EXPECT_EQ(points, 0);
+    EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+    s.drop_replaced();  // nothing to drop, and harmless
+    raft::FileLogStore again(o);
+    const raft::PersistentState ps = again.load();
+    EXPECT_EQ(ps.snapshot, "installed at 11");
+    expect_log(ps.log, 12, 12, [](raft::Index) { return 1u; });
+  }
+}
+
+// A process killed between the two renames of an image leaves the old image
+// under its old name and nothing at raft.snap. The old image is the snapshot.
+TEST(FileLogStore, AStopBetweenTheTwoRenamesOfAnImageKeepsTheOldImage) {
+  auto o = in_fresh_dir("logstore_swap_image_stop");
+  std::optional<raft::FileLogStore::Options> killed;
+  int n = 0;
+  o.test_point = [&](const char*) {
+    if (++n == 2) killed = killed_here(o, "logstore_swap_image_stop_killed");
+  };
+  raft::FileLogStore s(o);
+  (void)s.load();
+  s.append(entries(1, 1, 12), 0, 12);
+  s.publish_snapshot(6, 1, "image at 6");
+  s.publish_snapshot(9, 1, "image at 9");
+  ASSERT_TRUE(killed);
+  ASSERT_FALSE(std::filesystem::exists(killed->dir + "/raft.snap"));
+  raft::FileLogStore after(*killed);
+  const raft::PersistentState ps = after.load();
+  EXPECT_EQ(ps.snapshot_index, 6u);
+  EXPECT_EQ(ps.snapshot, "image at 6");
+  expect_log(ps.log, 7, 12, [](raft::Index) { return 1u; });
+  EXPECT_EQ(names_in(killed->dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+  // And the store goes on from there.
+  after.publish_snapshot(9, 1, "image at 9 again");
+  EXPECT_EQ(raft::read_snapshot(after.snap_path()).snapshot->data, "image at 9 again");
+}
+
+// Without fsync a rewritten log takes its name the same way, and the old file
+// waits under a name of its own until drop_replaced().
+TEST(FileLogStore, WithoutFsyncARewrittenLogIsNotRenamedOverTheOldOne) {
+  auto o = in_fresh_dir("logstore_swap_log");
+  std::vector<std::vector<std::string>> seen;
+  o.test_point = [&](const char* point) {
+    EXPECT_STREQ(point, "log-aside");
+    seen.push_back(names_in(o.dir));
+  };
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    std::vector<raft::Entry> log = entries(1, 1, 10);
+    s.append(log, 0, 10);
+    const uint64_t syncs = raft::fsyncs_asked();
+    log.erase(log.begin(), log.begin() + 6);
+    s.replace_log(6, 1, log);
+    ASSERT_EQ(seen.size(), 1u);
+    EXPECT_EQ(seen[0], (std::vector<std::string>{"raft.log.old.0", "raft.log.tmp"}));
+    EXPECT_EQ(raft::read_log(o.dir + "/raft.log.old.0").entries.size(), 10u);
+    EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.log.old.0"}));
+    EXPECT_EQ(raft::read_log(s.log_path()).base_index, 6u);
+    s.drop_replaced();
+    EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log"}));
+    // Entries appended after the rewrite land in the new file.
+    add(log, 2, 11, 12);
+    s.append(log, 4, 12);
+    // The next old log gets a name no earlier one had.
+    log.erase(log.begin(), log.begin() + 2);
+    s.replace_log(8, 1, log);
+    EXPECT_EQ(seen[1], (std::vector<std::string>{"raft.log.old.1", "raft.log.tmp"}));
+    s.drop_replaced();
+    s.drop_replaced();
+    EXPECT_EQ(raft::fsyncs_asked(), syncs) << "nothing on this path is synced";
+  }
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log"}));
+  // No snapshot file here, so read the log itself.
+  const raft::LoadedLog l = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(l.base_index, 8u);
+  ASSERT_EQ(l.entries.size(), 4u);
+  EXPECT_EQ(l.entries.back().payload, "e12");
+  EXPECT_EQ(l.entries.back().term, 2u);
+}
+
+// A process killed between the two renames of a log rewrite leaves old logs
+// and no raft.log. The newest old log is the log: here the eleventh, so that
+// the numbers are compared as numbers. A file that only looks like one is left
+// alone.
+TEST(FileLogStore, AStopBetweenTheTwoRenamesOfALogRewriteKeepsTheNewestOldLog) {
+  auto o = in_fresh_dir("logstore_swap_log_stop");
+  std::optional<raft::FileLogStore::Options> killed;
+  int n = 0;
+  o.test_point = [&](const char*) {
+    if (++n == 12) killed = killed_here(o, "logstore_swap_log_stop_killed");
+  };
+  raft::FileLogStore s(o);
+  (void)s.load();
+  std::vector<raft::Entry> log = entries(1, 1, 10);
+  s.append(log, 0, 10);
+  s.publish_snapshot(6, 1, "image at 6");   // point 1
+  for (raft::Index i = 11; i <= 20; ++i) {  // ten rewrites that nobody tidies up after
+    add(log, 1, i, i);
+    s.replace_log(0, 0, log);
+  }
+  {
+    std::ofstream(o.dir + "/raft.log.old.99x") << "not a log";
+  }
+  log.erase(log.begin(), log.begin() + 6);
+  s.replace_log(6, 1, log);  // point 12: killed with raft.log.old.0 to .10 and no raft.log
+  ASSERT_TRUE(killed);
+  ASSERT_FALSE(std::filesystem::exists(killed->dir + "/raft.log"));
+  ASSERT_TRUE(std::filesystem::exists(killed->dir + "/raft.log.old.10"));
+  ASSERT_TRUE(std::filesystem::exists(killed->dir + "/raft.log.old.9"));
+  raft::FileLogStore after(*killed);
+  raft::PersistentState ps = after.load();
+  EXPECT_EQ(ps.snapshot_index, 6u);
+  expect_log(ps.log, 7, 20, [](raft::Index) { return 1u; });  // .old.9 ends at 19
+  EXPECT_EQ(names_in(killed->dir),
+            (std::vector<std::string>{"raft.log", "raft.log.old.99x", "raft.snap"}));
+  EXPECT_EQ(raft::read_log(after.log_path()).base_index, 6u);
+  add(ps.log, 2, 21, 21);
+  after.append(ps.log, 14, 21);
+  raft::FileLogStore again(*killed);
+  expect_log(again.load().log, 7, 21, [](raft::Index i) { return i <= 20 ? 1u : 2u; });
+}
+
+// Old files beside a present file were only waiting to be unlinked.
+TEST(FileLogStore, OldFilesBesideAPresentFileAreRemovedOnLoad) {
+  auto o = in_fresh_dir("logstore_swap_leftovers");
+  {
+    raft::FileLogStore s(o);
+    (void)s.load();
+    std::vector<raft::Entry> log = entries(1, 1, 10);
+    s.append(log, 0, 10);
+    s.publish_snapshot(6, 1, "image at 6");
+    log.erase(log.begin(), log.begin() + 6);
+    s.replace_log(6, 1, log);  // and no drop_replaced(): the process stops first
+  }
+  ASSERT_TRUE(raft::write_snapshot_file(o.dir + "/raft.snap.old", {3, 1, "image at 3"}, false));
+  ASSERT_EQ(names_in(o.dir),
+            (std::vector<std::string>{"raft.log", "raft.log.old.0", "raft.snap", "raft.snap.old"}));
+  raft::FileLogStore s(o);
+  const raft::PersistentState ps = s.load();
+  EXPECT_EQ(ps.snapshot, "image at 6");
+  expect_log(ps.log, 7, 10, [](raft::Index) { return 1u; });
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+}
+
+// drop_replaced() runs on another thread than the rewrites (the image thread).
+TEST(FileLogStore, OldLogsAreDroppedFromAnotherThreadWhileTheLogIsRewritten) {
+  auto o = in_fresh_dir("logstore_swap_threads");
+  raft::FileLogStore s(o);
+  (void)s.load();
+  std::vector<raft::Entry> log = entries(1, 1, 5);
+  s.append(log, 0, 5);
+  std::atomic<bool> stop{false};
+  std::thread dropper([&] {
+    while (!stop) s.drop_replaced();
+  });
+  for (raft::Index i = 6; i <= 300; ++i) {
+    add(log, 1, i, i);
+    s.replace_log(0, 0, log);
+  }
+  stop = true;
+  dropper.join();
+  s.drop_replaced();
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log"}));
+  EXPECT_EQ(raft::read_log(s.log_path()).entries.size(), 300u);
 }
 
 // A log based at the snapshot's index with another term: the index is committed,

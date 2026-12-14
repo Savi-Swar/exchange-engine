@@ -362,3 +362,13 @@ CPU).
   Platinum 8573C, one EPYC 9V74 run, and the EPYC 9V45 that was shut down. Where the
   step times exist, the stop is the loop's log rewrite or its appends. That is the
   next change, with its own prediction.
+
+## Corrections (2026-12-14)
+
+Two slips in the addendum above, found in review after it was pushed. The text above
+is unchanged.
+
+- "76.0 to 110.9 ms" should read 75.9 to 110.9 ms.
+- The EPYC 9V45 runner "that was shut down": its command ended with exit status 143
+  after four pairs and uploaded nothing. That its host shut it down is an inference,
+  not something the logs show.

@@ -65,6 +65,14 @@ class LogStore {
   // log.back(). Durable on return unless trailing_durability().
   virtual void append(const std::vector<Entry>& log, std::size_t from, Index last) = 0;
 
+  // Optional: remove whatever replace_log() left to remove (files it renamed
+  // aside). The host calls it off its loop where it can, after a rewrite; any
+  // thread, and cheap when there is nothing.
+  virtual void drop_replaced() {}
+  // For reports: whether the store syncs each published image and renames new
+  // files over the old ones (FileLogStore with fsync or --raft-rename-over).
+  virtual bool renames_over() const { return false; }
+
   // Trailing durability (raft::Config::durable_acks): append() returns once the
   // entries are written, and the store makes them durable afterwards, off the
   // host's loop. durable_index() is how far that has got in the current log (0:

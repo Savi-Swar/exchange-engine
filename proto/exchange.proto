@@ -112,6 +112,11 @@ message InfoResponse {
   // The image thread's schedule: this replica takes its images at the indexes
   // congruent to this modulo --snapshot-every (0 with --image-on-loop).
   uint64 image_phase = 37;
+  // How the replica's files take their names (raft/file_log_store.h). True: each
+  // stored image is synced, and an image or a rewritten log is renamed over the
+  // old file (--raft-fsync, or --raft-rename-over). False: nothing is synced and
+  // the old file is renamed aside first.
+  bool raft_rename_over = 38;
 }
 
 message MarketDataRequest {

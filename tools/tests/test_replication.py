@@ -1085,13 +1085,32 @@ def log_base(d: Path) -> tuple[int, int]:
 # raft.log, which is where the host has to forget what it knew about syncs of the
 # old file (raft::SyncLedger). Nothing here cuts the power, so these show that the
 # path runs and converges, not that it is durable.
+#
+# Without fsync the file store puts a new raft.snap or raft.log in place with no
+# sync and no rename over the old file (raft/file_log_store.h); with
+# --raft-rename-over it keeps the earlier path, which --raft-fsync always runs.
 FSYNC_MODES = pytest.mark.parametrize(
     "fsync",
     [
         pytest.param([], id="no-fsync"),
         pytest.param(["--raft-fsync-async"], id="fsync-off-loop", marks=FILE_ONLY),
+        pytest.param(["--raft-rename-over"], id="rename-over", marks=FILE_ONLY),
     ],
 )
+RENAME_PATHS = pytest.mark.parametrize(
+    "rename",
+    [pytest.param([], id="swap"), pytest.param(["--raft-rename-over"], id="rename-over")],
+)
+
+
+def old_files(tmp_path: Path) -> list[str]:
+    """Files the store renamed aside and has not unlinked yet, over the 3 replicas."""
+    return [
+        str(p)
+        for i in range(3)
+        for pattern in ("raft.snap.old", "raft.log.old.*")
+        for p in (tmp_path / f"r{i}").glob(pattern)
+    ]
 
 
 # Where the image is made (replica.h): by the image thread from a second copy of
@@ -1144,6 +1163,7 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
     try:
         c.leader()  # wait out the first election
         assert all(x.image_on_loop == bool(image) for x in answered(c))
+        assert all(x.raft_rename_over == bool(fsync) for x in answered(c)), fsync
         # symbol k % 2 with side k % 2: buys rest on symbol 0, sells on symbol 1,
         # so the books (and the image) grow; cancels below exercise the restored ids.
         # Leadership can move on a loaded machine (CI run 47419423000 failed here
@@ -1157,6 +1177,8 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
             "a replica took no image",
             c,
         )
+        # The old raft.snap and raft.log are unlinked a little after the swap.
+        wait_for(lambda: not old_files(tmp_path), "old files were left behind", c)
         follower = (leader + 1) % 3
         behind = c.answer(follower).commit_index
         c.kill(follower)
@@ -1270,7 +1292,8 @@ def test_replicas_take_their_images_at_their_own_phase(tmp_path, phase, want):
 
 
 @FILE_ONLY
-def test_a_stop_right_after_an_image_is_stored_keeps_the_logs_it_covers(tmp_path):
+@RENAME_PATHS
+def test_a_stop_right_after_an_image_is_stored_keeps_the_logs_it_covers(tmp_path, rename):
     """The image thread stores raft.snap itself, so a replica can stop with the image
     stored and nothing else done about it. A restart from an image keeps the prefix
     of input.bin and events.bin the image covers, and starts a new segment
@@ -1278,11 +1301,12 @@ def test_a_stop_right_after_an_image_is_stored_keeps_the_logs_it_covers(tmp_path
     is stored. EXCHANGE_TEST_EXIT_AFTER_PUBLISH stops replica 1 with _Exit, which
     flushes nothing, right after its first image (index 13 of every 40) is stored.
     Restarted, it has its whole history, and it takes no image until its next
-    scheduled index."""
+    scheduled index. Both ways of storing the image: unsynced into a free name, and
+    synced and renamed over (--raft-rename-over)."""
     stop_at_image = {**VERIFY_IMAGES, "EXCHANGE_TEST_EXIT_AFTER_PUBLISH": "1"}
     c = Cluster(
         tmp_path,
-        extra=["--snapshot-every", "40"],
+        extra=["--snapshot-every", "40", *rename],
         env=lambda i: stop_at_image if i == 1 else VERIFY_IMAGES,
     )
     for i in range(3):
@@ -1303,6 +1327,7 @@ def test_a_stop_right_after_an_image_is_stored_keeps_the_logs_it_covers(tmp_path
         d = tmp_path / "r1"
         assert (d / "raft.snap").is_file()
         assert not list(d.glob("raft.snap.*.staged"))
+        assert not (d / "raft.snap.old").exists()
 
         c.env = lambda i: VERIFY_IMAGES
         c.start(1)
@@ -1316,6 +1341,35 @@ def test_a_stop_right_after_an_image_is_stored_keeps_the_logs_it_covers(tmp_path
         assert (x.snapshot_index, x.snapshots_taken) == (13, 0), c.diagnose()
         assert x.messages >= k + 4  # counted from the first record, like the files
         c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
+@FILE_ONLY
+def test_the_old_log_is_unlinked_when_nothing_follows_the_image(tmp_path):
+    """After an image the loop rewrites raft.log into a free name and leaves the old
+    file to the image thread. That thread otherwise wakes for new entries, so the
+    rewrite has to wake it: here replica 1's image (index 13 of every 40) is of the
+    last entry the group commits, and nothing follows it."""
+    c = image_cluster(tmp_path, ["--snapshot-every", "40"], [])
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        k = 0
+        while True:
+            wait_for(lambda: len({x.commit_index for x in answered(c)}) == 1, "no agreement", c)
+            at = c.answer(1).commit_index
+            if at % 40 == 13:
+                break
+            assert k < 100, f"the commit index never stood at replica 1's phase\n{c.diagnose()}"
+            k += 1
+            submit_following_leader(c, k)
+        wait_for(lambda: c.answer(1).snapshot_index == at, "replica 1 took no image", c)
+        d = tmp_path / "r1"
+        wait_for(lambda: not list(d.glob("raft.log.old.*")), "the old log was left behind", c, 5.0)
+        assert log_base(d) == (0, 0)
+        assert c.answer(1).commit_index == at, "an entry followed the image"
     finally:
         c.stop()
 

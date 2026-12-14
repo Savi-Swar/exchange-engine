@@ -96,6 +96,9 @@ struct ReplicaConfig {
   // term, the vote, a snapshot and a rewritten log are still synced by the loop
   // before anything leaves.
   bool fsync_async = false;
+  // Without fsync: sync each stored image and rename new files over the old
+  // ones (raft::FileLogStore::Options::rename_over), as before 2026-12-14.
+  bool rename_over = false;
   // Where the Raft state is kept. Unset: raft::FileLogStore on `dir` with the
   // two fsync settings above, or memory only when `dir` is empty.
   std::shared_ptr<raft::LogStore> store;
@@ -149,6 +152,7 @@ class RaftHost {
       o.replica = cfg_.id;
       o.fsync = cfg_.fsync;
       o.fsync_async = cfg_.fsync_async;
+      o.rename_over = cfg_.rename_over;
       // Test only, a slow disk: each fsync of appended entries first sleeps the
       // milliseconds this file holds at that moment (missing or empty: none), so a
       // test can slow one replica's disk while the group runs.
@@ -177,6 +181,8 @@ class RaftHost {
   // Before start(). Used unless cfg.image_on_loop or snapshot_every == 0.
   void set_image_copy(ImageCopy c) { copy_ = std::move(c); }
   bool image_on_loop() const { return !use_copy_; }
+  // Whether the store syncs each image and renames new files over the old ones.
+  bool rename_over() const { return store_ && store_->renames_over(); }
   uint64_t image_phase() const { return image_phase_; }
 
   void start() {
@@ -740,6 +746,7 @@ class RaftHost {
         garbage.swap(img_garbage_);
       }
       garbage.clear();  // the entries the loop's compaction erased are freed here
+      if (store_) store_->drop_replaced();  // and the log file its rewrite renamed aside
       for (auto& w : batch) {
         if (w.image) {  // the loop restored or installed this image
           if (!copy_.restore(*w.image)) {
@@ -814,6 +821,20 @@ class RaftHost {
 
   // What changed since the last pass goes to the store, before anything leaves
   // this node. The store ends the process if it cannot keep a change.
+  // The store may have renamed the old log file aside. Unlinking it is the
+  // image thread's work when there is one (an empty batch of garbage wakes it).
+  void drop_replaced_log() {
+    if (!use_copy_) {
+      store_->drop_replaced();
+      return;
+    }
+    {
+      std::lock_guard<std::mutex> g(img_mu_);
+      img_garbage_.emplace_back();
+    }
+    img_cv_.notify_one();
+  }
+
   void persist() {
     if (!store_) return;
     const auto& ps = node_->persistent();
@@ -839,6 +860,7 @@ class RaftHost {
       const auto t0 = std::chrono::steady_clock::now();
       store_->replace_log(ps.snapshot_index, ps.snapshot_term, ps.log);
       note_max(log_rewrite_max_us_, t0);
+      drop_replaced_log();
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
       ++rewrites_;

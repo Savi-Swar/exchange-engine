@@ -246,6 +246,8 @@ RAFT_FIELDS = (
     "log_rewrite_max_us",
     "log_append_max_us",
     "image_phase",
+    # Since 2026-12-14 (files without replace): which way files take their names.
+    "raft_rename_over",
 )
 
 
