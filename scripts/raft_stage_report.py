@@ -243,9 +243,12 @@ def main(argv: list[str]) -> int:
             result = json.loads(cells[0])
             if result["base_args"] != result["change_args"]:
                 raise SystemExit(f"{log}: the arms differ, this is not an A/A")
+            built = re.search(r"^BUILD_OK\n([0-9a-f]{40})$", text, re.M)
             x = {
                 "run": p.parent.parent.name,
                 "cpu_model": ss.model_of(text),
+                # the commit the runner built (printed after its build), if it said
+                "built_commit": built.group(1) if built else None,
                 "result": result,
                 "stages": summarize(result),
             }
@@ -258,8 +261,10 @@ def main(argv: list[str]) -> int:
                 c["leader"]["us_per_order_median"],
             )
             runners.append(x)
-        d = {"_doc": doc, "commit": commit, "runners": runners}
-        out.write_text(json.dumps(d, indent=1) + "\n")
+        # One line per runner: the histograms make an indented file five times larger.
+        lines = [json.dumps(x, separators=(",", ":")) for x in runners]
+        head = json.dumps({"_doc": doc, "commit": commit}, indent=1)[:-2]
+        out.write_text(head + ',\n "runners": [\n' + ",\n".join(lines) + "\n ]\n}\n")
         return 0
     if len(argv) == 2 and argv[0] == "check":
         d = json.loads(Path(argv[1]).read_text())

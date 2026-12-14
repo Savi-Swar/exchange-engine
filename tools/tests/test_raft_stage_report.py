@@ -235,13 +235,17 @@ def test_a_cell_reports_medians_and_spreads_over_its_runs():
 def test_build_and_check_round_trip(tmp_path, capsys):
     log = tmp_path / "77" / "o1" / "offload.log"
     log.parent.mkdir(parents=True)
-    body = "MODEL: AMD EPYC 7763\n==AB_JSON_BEGIN tick50\n{}\n==AB_JSON_END\n"
+    sha = "ab" * 20
+    body = (
+        f"BUILD_OK\n{sha}\nMODEL: AMD EPYC 7763\n" + "==AB_JSON_BEGIN tick50\n{}\n==AB_JSON_END\n"
+    )
     log.write_text(body.format(json.dumps(result())))
     out = tmp_path / "r.json"
     assert rs.main(["build", str(out), "abc", "doc", str(log)]) == 0
     assert "12 of 12 runs" in capsys.readouterr().out
     d = json.loads(out.read_text())
-    assert d["runners"][0]["run"] == "77"
+    assert d["runners"][0]["run"] == "77" and d["runners"][0]["built_commit"] == sha
+    assert (d["_doc"], d["commit"]) == ("doc", "abc")
     assert rs.main(["check", str(out)]) == 0
     d["runners"][0]["stages"]["cells"][rs.C25]["leader"]["us_per_order_median"]["append"] = 9
     out.write_text(json.dumps(d))
