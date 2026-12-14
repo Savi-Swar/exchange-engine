@@ -292,3 +292,18 @@ to 99.2%, with an RTT p99 of up to 24.7 s. Main's own path does the same at that
   - Inputs were identical across replicas, and there were no extra elections.
   - The failover median was 68.5 to 71.3 ms per seed.
 - The CI-equivalent for bec8bd2 (offload 49332730780) passed.
+
+## Addendum to the outcome (2026-12-14): the lost runner's rounds
+
+- **Correction.** The outcome says 49334067574 ended "after its last run". Its job log
+  shows 23 of its 24 rounds. The runner was terminated during the 24th, the sixth
+  base-arm run at 50,000 orders/s.
+- **Its rounds, as data.** The 23 logged rounds are in
+  `bench/results/pipeline-ab-lost-gha-49334067574-20261214.json`. They carry no stage
+  timings or replica counters, so they are not scored. On that EPYC 9V74 at 25,000
+  orders/s, binary RTT p99 was 2.49 to 3.015 ms in its 6 base runs and 0.721 to 1.18 ms
+  in its 6 change runs. At 50,000 orders/s the change arm's 6 runs had 1.18 to 1.638 ms
+  at the full rate. The base arm's 5 runs had 23.069 ms to 8.6 s, and one of them
+  reached 29,480 of the 50,000 offered.
+- **Cause unknown.** The run recorded no memory figures, so a runner starved of memory
+  is not ruled out.
