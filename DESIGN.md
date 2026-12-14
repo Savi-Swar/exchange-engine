@@ -2058,11 +2058,16 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
   - The file operations are small beside the write: create 36 to 77 µs, aside
     14 to 33, rename 4 to 16, flush 4 to 24, close and open under 10 (medians).
   What this does not split is the write part's own CPU between the checksum,
-  stdio's per-call cost and the `write` syscalls. The entries a rewrite keeps
-  were written to the old file before, encoded and checksummed, except any
-  appended in the same pass. Copying those bytes instead of encoding them again
-  would remove most of that work, whichever of the three dominates. That is the
-  proposed next change, with its own prediction first.
+  stdio's per-call cost and the `write` syscalls.
+  **Not changed: too small to matter for orders.** The leader's rewrites take
+  0.008% to 0.061% of each run's time. Only 46 to 368 of a run's 600,000 orders
+  arrive while one is running (each run's rewrite time times its achieved rate).
+  Identical arms of this A/A already differ by 0.88 to 1.24x in RTT p99 (ratio of
+  per-runner medians). Removing the rewrite whole could not show in p99, and
+  could hardly show in p99.9.
+  One change stays listed, unbuilt: copying the kept entries' bytes from the
+  old file instead of encoding them again. They were written there before,
+  encoded and checksummed, except any appended in the same pass.
 - **Dropped: peer log retention** (keeping, on the leader, the entries a lagging
   follower still needs instead of compacting past them). It had been planned after
   this change. In this A/B

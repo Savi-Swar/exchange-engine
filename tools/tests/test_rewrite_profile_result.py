@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import statistics
 import sys
 from pathlib import Path
 
@@ -74,3 +75,32 @@ def test_the_numbers_design_quotes():
     assert [round(v) for v in part("rename")] == [4, 16]
     assert [round(v) for v in part("flush")] == [4, 24]
     assert part("close")[1] < 10 and part("open")[1] < 10
+
+
+def test_the_rewrite_is_too_small_to_matter_for_orders():
+    """DESIGN 17.5's reason for not changing it: the leader's rewrite time per run,
+    the orders that arrive during it, and the A/A's own spread in RTT p99."""
+    d = json.loads(RESULT.read_text())
+    share, orders, p99 = [], [], []
+    for x in d["runners"]:
+        rows = x["result"]["rows"]
+        for row in rows:
+            lead = row["leader"]
+            st = rp.rs.delta(row["raft_before"][lead], row["raft_after"][lead])
+            sec = st["rewrite"]["sum_ns"] / 1e9
+            share.append(100 * sec / row["loadgen"]["seconds"])
+            orders.append(sec * row["loadgen"]["achieved_rate"])
+            assert row["loadgen"]["messages"] == 600_000
+        for c in CELLS:
+            med = {
+                arm: statistics.median(
+                    r["loadgen"]["rtt"]["p99_ns"]
+                    for r in rows
+                    if r["cell"] == c and r["arm"] == arm
+                )
+                for arm in ("base", "change")
+            }
+            p99.append(med["change"] / med["base"])
+    assert [round(v, 3) for v in span(share)] == [0.008, 0.061]
+    assert [round(v) for v in span(orders)] == [46, 368]
+    assert [round(v, 2) for v in span(p99)] == [0.88, 1.24]
