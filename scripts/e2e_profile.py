@@ -260,7 +260,58 @@ RAFT_FIELDS = (
     "pipe_opens",
     "answers_merged",
     "step_calls",
+    # Since 2026-12-14 (the rewrite's parts, raft/rewrite_profile.h): what the log
+    # rewrites wrote and how often their thread waited or lost the CPU. The parts'
+    # times are in raft_stages (rewrite_close .. rewrite_open, rewrite_cpu).
+    "rewrite_entries",
+    "rewrite_bytes",
+    "rewrite_voluntary_switches",
+    "rewrite_involuntary_switches",
 )
+
+
+class MemSampler:
+    """The machine's MemAvailable (/proc/meminfo, kB), read every `every` s on a
+    thread while a run's load generator runs: the lowest seen, and how many reads.
+    None on a machine without /proc."""
+
+    def __init__(self, every: float = 0.25):
+        self.every, self.min_kb, self.total_kb, self.samples = every, None, None, 0
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._loop, daemon=True)
+
+    @staticmethod
+    def read() -> tuple[int, int] | None:
+        try:
+            lines = Path("/proc/meminfo").read_text().splitlines()
+            info = dict(ln.split(":", 1) for ln in lines if ":" in ln)
+            avail = int(info["MemAvailable"].split()[0])
+            return avail, int(info["MemTotal"].split()[0])
+        except (OSError, KeyError, ValueError):
+            return None
+
+    def _loop(self) -> None:
+        while True:
+            r = self.read()
+            if r is not None:
+                avail, self.total_kb = r
+                self.min_kb = avail if self.min_kb is None else min(self.min_kb, avail)
+                self.samples += 1
+            if self._stop.wait(self.every):
+                return
+
+    def start(self) -> MemSampler:
+        self._t.start()
+        return self
+
+    def stop(self) -> dict:
+        self._stop.set()
+        self._t.join()
+        return {
+            "mem_available_min_kb": self.min_kb,
+            "mem_total_kb": self.total_kb,
+            "mem_samples": self.samples,
+        }
 
 
 def vm_hwm_kb(pid: int) -> int | None:
@@ -366,6 +417,7 @@ def run_replicated(
             str(d / "lg.json"),
         ]
         lg = subprocess.Popen(lcmd, stderr=subprocess.PIPE, text=True)
+        mem = MemSampler().start()
         err: list[str] = []
         reader = threading.Thread(target=lambda: err.append(lg.stderr.read()))
         reader.start()
@@ -388,6 +440,7 @@ def run_replicated(
                 f"loadgen stderr {''.join(err)[-500:]}"
             ) from None
         reader.join()
+        memory = mem.stop()
         if rc not in (0, 1):
             raise SystemExit(f"loadgen failed: {''.join(err)}")
         lj = json.loads((d / "lg.json").read_text())
@@ -456,6 +509,8 @@ def run_replicated(
         "raft_converged": raft_converged,
         "shutdown_hung": hung,  # replicas still up 30 s after SIGTERM (then killed)
         "replicas_vmhwm_kb": vmhwm,
+        # Since 2026-12-14: the machine's lowest MemAvailable while loadgen ran.
+        **memory,
     }
     if server == "engine":
         ok = converged
@@ -818,6 +873,9 @@ def main() -> int:
                 row["pair"], row["first"] = pair, first
             rows.append(row)
             a.out.write_text(json.dumps({"partial": True, "rows": rows}, indent=1))
+            # Also into the job log, one line per run: a runner that is killed
+            # uploads no file, and its log keeps every run finished before.
+            print("ROUND_JSON " + json.dumps(row, separators=(",", ":")), flush=True)
         for n in [x for x in a.perf.split(",") if x]:
             rows.append(run(a, by[n], True, Path(w)))
     cpu = next(

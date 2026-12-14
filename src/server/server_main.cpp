@@ -771,6 +771,23 @@ class Service final : public ExchangeCallbackBase {
         out->set_sum_ns(sum.sum_ns);
         for (const uint64_t c : sum.hist) out->add_hist(c);
       }
+      if (const raft::RewriteProfile* rp = host_->rewrite_profile()) {
+        for (std::size_t i = 0; i < static_cast<std::size_t>(raft::RewritePart::kCount); ++i) {
+          const auto part = static_cast<raft::RewritePart>(i);
+          const raft::StageStat& st = rp->part(part);
+          auto* out = r->add_raft_stages();
+          out->set_name(raft::rewrite_part_name(part));
+          out->set_count(st.count());
+          out->set_sum_ns(st.sum_ns());
+          for (std::size_t b = 0; b < raft::StageStat::kBuckets; ++b)
+            out->add_hist(st.in_bucket(b));
+        }
+        r->set_rewrite_entries(rp->entries.load(std::memory_order_relaxed));
+        r->set_rewrite_bytes(rp->bytes.load(std::memory_order_relaxed));
+        r->set_rewrite_voluntary_switches(rp->voluntary_switches.load(std::memory_order_relaxed));
+        r->set_rewrite_involuntary_switches(
+            rp->involuntary_switches.load(std::memory_order_relaxed));
+      }
       r->set_appends_built(host_->appends_built());
       r->set_entries_built(host_->entries_built());
       r->set_appends_sent(host_->appends_sent());

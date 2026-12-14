@@ -2037,7 +2037,19 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
 
 - On the EPYC 9V45 one change run's RTT p99.9 was 46.1 ms. What caused it is not
   measured.
-- The log rewrite after each image still runs on the Raft loop.
+- The log rewrite after each image still runs on the Raft loop. Its parts are now
+  timed (`raft/rewrite_profile.h`: Info's `rewrite_*` stages and counters), to be
+  profiled on runners before any change to it.
+- **Dropped: peer log retention** (keeping, on the leader, the entries a lagging
+  follower still needs instead of compacting past them). It had been planned after
+  this change. In this A/B
+  (`bench/results/pipeline-ab-gha-49334040036-20261214.json`) the 72 runs of this
+  path, six runners by two cells by six, had 0 image installs and 0 elections at
+  25,000 and at 50,000 orders/s. On the previous path every install (1 to 4 in a
+  run, at 50,000 orders/s only) came in a run that also had an election.
+  Retention would matter only for a follower down long enough for the leader to
+  compact past it. Its catch-up works today by installing the image; nothing
+  measured here waits on it.
 - A follower that starts after the election answers NotLeader with no leader (-1)
   until the leader's channel to it is out of reconnect backoff, on both paths. One
   hand measurement on an Apple M4 (gRPC 1.85, 10 clusters per path, script not
