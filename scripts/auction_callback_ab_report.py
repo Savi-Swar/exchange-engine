@@ -13,6 +13,11 @@ the 40,000 and 80,000 rounds), the server's cores in that round, the most
 process and thread creations per auction over its rounds, errors, and the log
 replay. Per runner, each prediction is scored as written: ratios per pair,
 grouped by which arm ran first.
+
+A log whose arms are all pair 9 is the unscored load-generator thread cell: each
+arm ran 80,000 and 160,000/s offered at 64, 128 and 256 threads. Its rows go to
+`unscored_threads`, with the rate against threads / RTT p50 (Little's law: equal
+when every load-generator call is in flight).
 """
 
 from __future__ import annotations
@@ -107,10 +112,38 @@ def summarize(arm_results: list[dict]) -> dict:
     }
 
 
+def thread_rows(arm_results: list[dict]) -> list[dict]:
+    rows = []
+    for x in arm_results:
+        replay = x["result"].get("log_replay") or {}
+        for r in x["result"]["rounds"]:
+            if r["layer"] != "grpc":
+                continue
+            p50 = r["rtt_us"]["p50"]
+            rows.append(
+                {
+                    "arm": x["arm"],
+                    "threads": r["threads"],
+                    "offered_per_s": r["offered_per_s"],
+                    "achieved_per_s": r["achieved_per_s"],
+                    "threads_over_p50_per_s": round(r["threads"] / (p50 / 1e6), 1),
+                    "rtt_p50_us": p50,
+                    "rtt_p99_us": r["rtt_us"]["p99"],
+                    "server_cpu_cores": r["server_cpu_cores"],
+                    "loadgen_cpu_cores": r["loadgen_cpu_cores"],
+                    "machine_busy_cores": r["machine_busy_cores"],
+                    "server_cpu_us_per_auction": r["server_cpu_us_per_auction"],
+                    "errors": (r["errors"] or 0) + (1 if r["rc"] != 0 else 0),
+                    "replay_identical": replay.get("identical") is True,
+                }
+            )
+    return rows
+
+
 def main(argv: list[str]) -> int:
     if len(argv) >= 5 and argv[0] == "build":
         out, commit, doc, logs = Path(argv[1]), argv[2], argv[3], argv[4:]
-        runners = []
+        runners, cells = [], []
         for log in logs:
             p = Path(log)
             text = p.read_text(errors="replace")
@@ -121,7 +154,9 @@ def main(argv: list[str]) -> int:
                 {"pair": int(k), "arm": a, "result": json.loads(b)}
                 for k, a, b in blocks
             ]
-            if sorted((x["pair"], x["arm"]) for x in arm_results) != [
+            arms_seen = sorted((x["pair"], x["arm"]) for x in arm_results)
+            cell = arms_seen == [(9, "base"), (9, "change")]
+            if not cell and arms_seen != [
                 (k, a) for k in range(3) for a in ("base", "change")
             ]:
                 raise SystemExit(f"{log}: want 3 pairs of base and change")
@@ -138,13 +173,24 @@ def main(argv: list[str]) -> int:
                 "base_commit": base.group(1) if base else None,
                 "command_rc": int(rc[-1]) if rc else None,
                 "arm_results": arm_results,
-                "summary": summarize(arm_results),
             }
+            if cell:
+                x["rows"] = thread_rows(arm_results)
+                cells.append(x)
+                continue
+            x["summary"] = summarize(arm_results)
             print(x["run"], x["cpu_model"], json.dumps(x["summary"]["score"]))
             runners.append(x)
-        lines = [json.dumps(x, separators=(",", ":")) for x in runners]
+
+        def block(xs):
+            return ",\n".join(json.dumps(x, separators=(",", ":")) for x in xs)
+
         head = json.dumps({"_doc": doc, "commit": commit}, indent=1)[:-2]
-        out.write_text(head + ',\n "runners": [\n' + ",\n".join(lines) + "\n ]\n}\n")
+        out.write_text(
+            head
+            + f',\n "runners": [\n{block(runners)}\n ],'
+            + f'\n "unscored_threads": [\n{block(cells)}\n ]\n}}\n'
+        )
         return 0
     if len(argv) == 2 and argv[0] == "check":
         d = json.loads(Path(argv[1]).read_text())
@@ -152,6 +198,10 @@ def main(argv: list[str]) -> int:
             x["run"]
             for x in d["runners"]
             if summarize(x["arm_results"]) != x["summary"]
+        ] + [
+            x["run"]
+            for x in d.get("unscored_threads", [])
+            if thread_rows(x["arm_results"]) != x["rows"]
         ]
         print("summaries match" if not bad else f"MISMATCH in {bad}")
         return 1 if bad else 0

@@ -366,6 +366,15 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   replays it exactly. A bidder's connection setup counts against `tmax`; the
   exchange starts connecting at registration, and the Python test waits for a
   bidder to be ready before registering it.
+  `auction_server` has no sync gRPC method (since 2026-12-15, DESIGN.md 11.2):
+  `Auction::CallbackService`, no reflection plugin, exit 1 at start if a sync
+  method appears. Each auction is a `PendingAuction` settled exactly once
+  (`claim()` under its mutex) by the last bidder callback, the `DeadlineTimer`
+  thread (deadline + 5 ms, weak pointer) or the handler; `TryCancel` runs with
+  no lock held, and nothing blocks a callback thread.
+  `scripts/auction_ceiling.py --verify-log` replays the server's log after the
+  gRPC rounds; `scripts/auction_callback_ab_report.py build|check` scores the
+  callback A/B.
 - `-Werror` with `-Wconversion -Wsign-conversion` is on. Cast explicitly.
 - Never commit `bench/*.bin` (gitignored); `bench/results/*.json` are committed.
   `site/` is generated (gitignored); the Pages workflow rebuilds it from the

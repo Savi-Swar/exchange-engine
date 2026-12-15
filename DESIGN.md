@@ -1012,7 +1012,72 @@ channel, and its CPU is counted separately.
   roadmap file is not changed here.
 - **Next.** `bench/predictions/2026-12-15-auction-callback.md`: the service on
   the callback API, with its predicted change in CPU per auction and ceiling,
-  and the restatement of the 1M/s target.
+  and the restatement of the 1M/s target. Done: section 11.2.
+
+### 11.2 The service on the callback API (2026-12-15)
+
+`auction_server` registers `Auction::CallbackService`, so no gRPC method is
+sync, and the server exits 1 at start if one is (`has_synchronous_methods()`).
+The reflection plugin is gone with it, as in the exchange.
+
+- **One auction.** `RunAuction` returns a `ServerUnaryReactor`. Shared state
+  (`PendingAuction`) holds the request, the response, one call per bidder and a
+  count of calls still out. The count starts at 1 for the handler itself.
+- **Settling once.** `settle` runs exactly once, from whichever comes first:
+  - the last bidder's callback;
+  - a `DeadlineTimer` thread at the deadline plus 5 ms, which holds only a
+    weak pointer;
+  - the handler, when no call was started or all came back while it fanned out.
+
+  `claim()` under the auction's mutex decides which. `settle` judges each call
+  under that mutex, then runs `TryCancel` on the late ones with no lock held (a
+  cancel can run that call's callback inline), then runs the auction and logs
+  it as before and calls `Finish`.
+- **Tests.** `tools/tests/test_auction_service.py` passes unchanged (timeouts,
+  breaker, pacing cap, log replay). On Linux a new check finds no
+  `grpcpp_sync_ser` thread after every method has run.
+
+**Measured**
+(`bench/results/callback-auction-ab-gha-49619212732-20261215.json`;
+`scripts/auction_callback_ab_report.py check` recomputes it). Three offload
+runners each ran 3 pairs of the sync server (base) and this one (change), with
+the first arm alternating. The runners were an EPYC 7763 and two Xeon 6975P-C.
+`auction_ceiling.py` ran at 20,000, 40,000 and 80,000/s offered, with 64
+load-generator threads.
+
+- **Prediction score.** Six of seven held on every runner. Prediction 5 (the
+  server passing 2.10 cores) missed.
+- **Server CPU per auction at 20,000/s.** 0.5473 to 0.6504 of the base's, over
+  all 9 pairs: 40.4 to 65.3 µs against 73.5 to 100.6 µs.
+- **Ceiling.** 1.4376 to 1.6624 times the base's: 34,029 to 48,885/s against
+  20,610 to 33,684/s.
+- **RTT p99 at 20,000/s.** 0.3749 to 0.6759 of the base's (median over pairs).
+- **Thread churn.** Gone: at most 0.001 processes and threads created per
+  auction, against 0.2553 to 0.4258.
+- **Answers.** No errors, and all 18 log replays identical.
+
+**What limits it now.**
+
+- **Not the server's CPU.** At the change's ceiling the server used 1.188 to
+  1.217 cores, and gRPC's two callback threads (`nexting_thread`) 0.853 to 0.928
+  cores together. The machine was 2.96 to 3.11 of 4 CPUs busy.
+- **All calls in flight.** The rate was 0.95 to 0.99 of 64 ÷ RTT p50, so every
+  load-generator call was in flight.
+- **More client threads do not lift it.** An unscored cell (runs 49620505896,
+  Xeon 6975P-C, and 49620531214, EPYC 9V45) ran 64, 128 and 256 threads at
+  80,000 and 160,000/s offered.
+  - The change's best rate rose at most 7.4% (Xeon: 50,321 → 54,053/s).
+  - RTT p50 grew 3.6 to 4.4 times.
+  - So a stage that uses no more CPU saturates. The candidates are the two
+    callback threads (one of them may carry most of the 0.9 cores) and the
+    load generator's one channel. They are not told apart yet: that needs a
+    per-thread CPU split and a load generator with several channels.
+- **Runner type matters.** The EPYC 9V45 runner reached 68,916/s at 64 threads
+  and 72,044/s at 128, over the 50,000/s the prediction expected as a ceiling
+  (pinned on the scored runners, where it held).
+- **The 1M/s target.** The cheapest server plus load-generator CPU per auction
+  measured was 38.9 µs, so 4 CPUs carry about 100,000/s at most. The
+  restatement in section 11.1 stands.
 
 ## 12. Pre-trade risk (as built)
 

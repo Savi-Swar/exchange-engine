@@ -22,7 +22,9 @@ def rnd(offered, achieved, cpu=60.0, cores=1.9, forks=0.3, rtt=900, errors=0, rc
     return {
         "layer": "grpc", "offered_per_s": offered, "achieved_per_s": achieved,
         "server_cpu_us_per_auction": cpu, "server_cpu_cores": cores,
-        "forks_per_auction": forks, "rtt_us": {"p99": rtt}, "errors": errors, "rc": rc,
+        "forks_per_auction": forks, "rtt_us": {"p50": 1_280, "p99": rtt},
+        "errors": errors, "rc": rc, "threads": 64, "loadgen_cpu_cores": 1.7,
+        "machine_busy_cores": 3.0,
     }  # fmt: skip
 
 
@@ -118,3 +120,23 @@ def test_build_check_and_refusals(tmp_path):
     xs[0]["result"]["partial"] = True
     with pytest.raises(SystemExit, match="partial"):
         ab.main(["build", str(out), "c", "d", log(tmp_path, "7", xs)])
+
+
+def test_the_thread_cell_is_kept_apart_and_checked(tmp_path):
+    cell = [
+        {"pair": 9, "arm": a, "result": arm(a == "change", 48_000.0)} for a in ("base", "change")
+    ]
+    out = tmp_path / "r.json"
+    logs = [log(tmp_path, "9", arms()), log(tmp_path, "5", cell)]
+    assert ab.main(["build", str(out), "c" * 40, "doc", *logs]) == 0
+    d = json.loads(out.read_text())
+    assert [x["run"] for x in d["runners"]] == ["9"]
+    (c,) = d["unscored_threads"]
+    assert c["run"] == "5" and "summary" not in c and len(c["rows"]) == 6
+    row = next(r for r in c["rows"] if r["arm"] == "change" and r["offered_per_s"] == 40_000)
+    assert row["achieved_per_s"] == 48_000.0 and row["threads_over_p50_per_s"] == 50_000.0
+    assert row["replay_identical"] is True and row["errors"] == 0
+    assert ab.main(["check", str(out)]) == 0
+    c["rows"][0]["achieved_per_s"] = 1.0
+    out.write_text(json.dumps(d))
+    assert ab.main(["check", str(out)]) == 1

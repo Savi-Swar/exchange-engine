@@ -109,3 +109,71 @@ can hold:
 
 The roadmap file is not edited here. The restatement is a proposal for the
 roadmap's owner.
+
+## Outcome (2026-12-15)
+
+Result: `bench/results/callback-auction-ab-gha-49619212732-20261215.json`;
+`scripts/auction_callback_ab_report.py check` recomputes every summary, and
+`tools/tests/test_auction_callback_result.py` pins the figures below.
+
+- **Commits.** Change `fd4ba88` (the server change is `7da8abb`; the commits after
+  it add the log replay to `auction_ceiling.py` and the report). Base `f41ceb2`,
+  the head of PR 115, whose `src/` and `proto/` are the same as this branch's
+  merge base `5af7d97`. Both were built Release on the same runner in the same
+  job.
+- **Runs.** Three offload runs, each a full A/B: EPYC 7763 (49619212732) and
+  Xeon 6975P-C (49619240461, 49619267006). Every command ended rc=0 by its log's
+  `--- rc=` line, in 145 to 170 s.
+
+Score, the same on each of the three runners:
+
+1. **The churn is gone: held.** The change created at most 0.001 processes and
+   threads per auction in every round; the base created at least 0.2553.
+2. **Server CPU per auction falls: held.** At 20,000/s, change ÷ base was 0.5473
+   to 0.6504 over all 9 pairs (point estimate 0.70; pin 0.85). The change's CPU
+   per auction there was 40.4 to 65.3 µs, the base's 73.5 to 100.6 µs.
+3. **The ceiling rises: held.** Change ÷ base ceiling was 1.4376 to 1.6624 over
+   all 9 pairs (point estimate 1.3; pin 1.15). The change's ceiling was 34,029
+   to 48,885/s, the base's 20,610 to 33,684/s.
+4. **It stays under 50,000/s: held on the scored runners only.** The scored
+   maximum was 48,885/s, on Xeon. The unscored cell below reached 68,916/s on
+   an EPYC 9V45 runner at the same 64 threads. So the 50,000/s line was a
+   property of these runner types, not of the transport.
+5. **The 2-core stop lifts: missed.** At its ceiling the change's server used
+   1.188 to 1.217 cores, fewer than the base's 1.952 to 2.008. The server is no
+   longer the busy part: gRPC's two callback threads (`nexting_thread`) used
+   0.853 to 0.928 cores together at 40,000/s and up, and the machine had about
+   one CPU idle (2.96 to 3.11 of 4 busy).
+6. **No latency cost: held.** The change's RTT p99 at 20,000/s, as a median
+   over pairs, was 0.3749 to 0.6759 of the base's.
+7. **Same answers: held.** No round in either arm had an error, and all 18 log
+   replays printed `identical`.
+
+The run order did not matter: the worst ratio in each first-arm group passes
+each pin on each runner (the report's `*_by_first_arm` fields).
+
+**What limits the change, the unscored thread cell.** At every ceiling above,
+the rate is 0.95 to 0.99 of 64 ÷ the RTT p50, so all 64 load-generator calls
+are in flight. Two more runs (49620505896 on Xeon 6975P-C, 49620531214 on EPYC
+9V45) ran one base and one change arm at 80,000 and 160,000/s offered with 64,
+128 and 256 threads, to see whether the 64 threads were the limit. They were
+not:
+
+- On Xeon the change's best rate went 50,321 → 52,707 → 54,053/s as threads
+  doubled twice, while its RTT p50 went 1,245 → 2,359 → 4,456 µs.
+- On EPYC 9V45 it went 68,916 → 72,044 → 63,829/s, RTT p50 884 → 1,703 →
+  3,801 µs.
+- The base rose by at most 5% (34,198 → 35,801/s on Xeon), and on EPYC 9V45 fell
+  7% at 256 threads (39,547 → 36,807/s).
+- The change's server stayed at 1.05 to 1.23 cores in every round.
+
+More calls in flight mostly wait longer, so some stage saturates without using
+more of the machine. The two callback threads at under 0.93 cores together, or
+the load generator's own client (1.7 to 1.9 cores, one channel), are the
+candidates. This run does not tell them apart; a per-thread CPU split and a
+load generator with several channels would.
+
+**Cost at the change's ceiling.** The machine spent 62.0 to 91.2 µs of CPU per
+auction (busy cores ÷ rate), the server 24.4 to 35.1 µs of it. At the cheapest,
+4 CPUs carry about 64,000 auctions/s. The restatement stands: 1M/s through the
+service over unary gRPC is not a 4-CPU number.
