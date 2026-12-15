@@ -61,11 +61,14 @@
 #include "raft/log_syncer.h"
 #include "raft/raft.h"
 #include "raft/raft_log.h"
+#include "raft/rewrite_profile.h"
 
 namespace raft {
 
 class FileLogStore : public LogStore {
  public:
+  using Clock = std::chrono::steady_clock;
+
   struct Options {
     std::string dir;
     uint32_t replica = 0;  // named in the messages of load()
@@ -269,15 +272,25 @@ class FileLogStore : public LogStore {
   }
 
   void replace_log(Index base, Term base_term, const std::vector<Entry>& log) override {
+    const ThreadUsage u0 = ThreadUsage::now();
     if (syncer_) syncer_->replaced();  // nothing known about the old file counts any more
+    auto t = Clock::now();
     if (log_file_) std::fclose(log_file_);
     log_file_ = nullptr;
-    if (!put_log(base, base_term, log)) {
+    t = lap(RewritePart::Close, t);
+    if (!put_log(base, base_term, log, t)) {
       std::perror("rewrite raft.log");
       std::abort();
     }
     open_log_for_append();
+    lap(RewritePart::Open, t);
+    const ThreadUsage u1 = ThreadUsage::now();
+    profile_.part(RewritePart::Cpu).add(u1.cpu - u0.cpu);
+    RewriteProfile::bump(profile_.voluntary_switches, u1.voluntary - u0.voluntary);
+    RewriteProfile::bump(profile_.involuntary_switches, u1.involuntary - u0.involuntary);
   }
+
+  const RewriteProfile* rewrite_profile() const override { return &profile_; }
 
   // Unlinks the log files that replace_log() renamed aside. Any thread; cheap
   // when there are none.
@@ -384,20 +397,47 @@ class FileLogStore : public LogStore {
 
   // The log file becomes exactly `log` after (base, base_term). The caller has
   // closed log_file_.
-  bool put_log(Index base, Term base_term, const std::vector<Entry>& log) {
-    if (!swaps()) return write_log(log_path(), base, base_term, log, o_.fsync);
+  // `t` is when the rewrite's previous part ended; each part's time is added to
+  // profile_ on the swap path (raft/rewrite_profile.h). The other paths' whole
+  // write counts as `write`.
+  bool put_log(Index base, Term base_term, const std::vector<Entry>& log, Clock::time_point& t) {
+    if (!swaps()) {
+      const bool ok = write_log(log_path(), base, base_term, log, o_.fsync);
+      t = lap(RewritePart::Write, t);
+      return ok;
+    }
     const std::string tmp = log_path() + ".tmp";
-    if (!write_log_file(tmp, base, base_term, log, false)) return false;
+    // write_log_file(tmp, base, base_term, log, false), part by part.
+    FILE* f = std::fopen(tmp.c_str(), "wb");
+    if (!f) return false;
+    t = lap(RewritePart::Create, t);
+    if (base > 0) append_entry(f, 0, base_payload(base, base_term));
+    for (const Entry& e : log) append_entry(f, e.term, e.payload);
+    const long bytes = std::ftell(f);
+    t = lap(RewritePart::Write, t);
+    if (!sync_and_close(f, false)) return false;
+    t = lap(RewritePart::Flush, t);
+    RewriteProfile::bump(profile_.entries, log.size());
+    if (bytes > 0) RewriteProfile::bump(profile_.bytes, static_cast<uint64_t>(bytes));
     // A name of its own: the unlink of an earlier old log (drop_replaced(), on
     // another thread) can then never take this one.
     const std::string old = o_.dir + "/" + kOldLogPrefix + std::to_string(next_old_log_++);
     if (!move_aside(log_path(), old)) return false;
+    t = lap(RewritePart::Aside, t);
     point("log-aside");
     if (std::rename(tmp.c_str(), log_path().c_str()) != 0) return false;
+    t = lap(RewritePart::Rename, t);
     std::lock_guard<std::mutex> g(old_logs_mu_);
     old_logs_.push_back(old);
     old_logs_pending_.store(true, std::memory_order_release);
     return true;
+  }
+
+  // Adds the time since t0 to a part of the rewrite; returns now.
+  Clock::time_point lap(RewritePart p, Clock::time_point t0) {
+    const auto now = Clock::now();
+    profile_.part(p).add(now - t0);
+    return now;
   }
 
   void open_log_for_append() {
@@ -445,6 +485,7 @@ class FileLogStore : public LogStore {
   Options o_;
   FILE* log_file_ = nullptr;
   uint64_t next_old_log_ = 0;                  // numbers the logs put_log() renames aside
+  RewriteProfile profile_;                     // replace_log's parts; read by Info
   std::mutex old_logs_mu_;                     // drop_replaced() runs on the image thread
   std::vector<std::string> old_logs_;          // under old_logs_mu_: renamed aside, to unlink
   std::atomic<bool> old_logs_pending_{false};  // old_logs_ is not empty

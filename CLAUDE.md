@@ -77,6 +77,11 @@ cd sdk/python && uv run python ../../scripts/chaos_campaign.py --build ../../bui
 # replicated A/B: scripts/e2e_profile.py --replicas 3 (loadgen at the leader, CPU/run-queue per replica); scored by scripts/binrepl_score.py
 #   each row's raft_before/raft_after carry Info.raft_stages (the Raft loop's time per step, src/raft/stage_stats.h);
 #   scripts/raft_stage_report.py build|check turns an A/A (both arms the same flags) into per-order times and quantiles
+#   scripts/rewrite_profile_report.py build|check does the same for the log rewrite's parts
+#     (Info raft_stages rewrite_close..rewrite_open, rewrite_cpu; raft/rewrite_profile.h):
+#     mean wall, CPU and not-running time per rewrite, entries and KiB written, context switches.
+#   e2e_profile.py prints each finished run as a ROUND_JSON line (a killed runner keeps them in its
+#     job log) and records the machine's lowest MemAvailable during the run.
 #   pipelined replication A/B: base arm adds --raft-stop-and-wait to --base-args; scored by scripts/pipeline_score.py build|check
 # cross-zone failover study on the Raft simulator (simulated time, seed 42; README block via readme-check)
 ./build/tests/raft_zone_study --failures 1000 --json bench/results/zones-sim-$(date -u +%Y%m%dT%H%M%SZ).json

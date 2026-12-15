@@ -2197,8 +2197,56 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
 **What is left.**
 
 - On the EPYC 9V45 one change run's RTT p99.9 was 46.1 ms. What caused it is not
-  measured.
-- The log rewrite after each image still runs on the Raft loop.
+  measured, and it has not come back. Main's path ran 132 runs with no election
+  and no leader change: 72 in this A/B's change arm and 60 in the rewrite
+  profile below. The 46.1 ms run was the only one at 40 ms or more. The next
+  highest p99.9 was 10.5 ms, and the median 3.0 ms. Listed, not pursued.
+- The log rewrite after each image still runs on the Raft loop. Its parts are now
+  timed (`raft/rewrite_profile.h`: Info's `rewrite_*` stages and counters). A
+  profile on five runners
+  (`bench/results/rewrite-profile-gha-49404714310-20261214.json`: an A/A of this
+  path at `--raft-tick-ms 50`, 6 runs per cell per runner, 0 elections) covers
+  1,020 rewrites in 180 replica-runs. Unless a range says otherwise, it spans
+  the medians of 20 groups (runner by cell by role), each the median over that
+  group's replica-runs:
+  - **Writing the entries is most of it.** The `write` part (encoding each
+    record, its CRC32C and four `fwrite`s, into stdio's buffer and the file) is
+    69 to 88% of a rewrite's wall time in every group (median write over
+    median wall). A rewrite's mean was 338 to 1,153 µs on the leader and 393
+    to 1,759 µs on followers, for 976 to 3,099 entries (61 to 194 KiB).
+  - **It does not wait for the disk.** No replica-run averaged more than 0.2
+    voluntary context switches per rewrite (this one is the largest single
+    replica-run). The leader's thread is on CPU for 90 to 99% of the rewrite
+    (medians); single replica-runs span 84 to 100%.
+  - **Followers lose the CPU in it.** Their CPU time is 61 to 95% of the wall
+    time, with 0.8 to 6 involuntary switches per rewrite (medians). Single
+    replica-runs span 37 to 100%, and up to 16 involuntary switches. The loop
+    thread is runnable but another thread has the CPU.
+  - The file operations are small beside the write: create 36 to 77 µs, aside
+    14 to 33, rename 4 to 16, flush 4 to 24, close and open under 10 (medians).
+  - The seven parts are 78 to 100% of the loop's own time for the step in every
+    replica-run; the rest is the call around them.
+  What this does not split is the write part's own CPU between the checksum,
+  stdio's per-call cost and the `write` syscalls.
+  **Not changed: too small to matter for orders.** The leader's rewrites take
+  0.008% to 0.061% of each run's time. Only 46 to 368 of a run's 600,000 orders
+  arrive while one is running (each run's rewrite time times its achieved rate).
+  Identical arms of this A/A already differ by 0.88 to 1.24x in RTT p99 (ratio of
+  the arms' medians, per runner and cell). Removing the rewrite whole could not show in p99, and
+  could hardly show in p99.9.
+  One change stays listed, unbuilt: copying the kept entries' bytes from the
+  old file instead of encoding them again. They were written there before,
+  encoded and checksummed, except any appended in the same pass.
+- **Dropped: peer log retention** (keeping, on the leader, the entries a lagging
+  follower still needs instead of compacting past them). It had been planned after
+  this change. In this A/B
+  (`bench/results/pipeline-ab-gha-49334040036-20261214.json`) the 72 runs of this
+  path, six runners by two cells by six, had 0 image installs and 0 elections at
+  25,000 and at 50,000 orders/s. On the previous path every install (1 to 4 in a
+  run, at 50,000 orders/s only) came in a run that also had an election.
+  Retention would matter only for a follower down long enough for the leader to
+  compact past it. Its catch-up works today by installing the image; nothing
+  measured here waits on it.
 - A follower that starts after the election answers NotLeader with no leader (-1)
   until the leader's channel to it is out of reconnect backoff, on both paths. One
   hand measurement on an Apple M4 (gRPC 1.85, 10 clusters per path, script not

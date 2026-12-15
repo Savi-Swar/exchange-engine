@@ -92,6 +92,7 @@
 #include "raft/log_store.h"
 #include "raft/outbox.h"
 #include "raft/raft.h"
+#include "raft/rewrite_profile.h"
 #include "raft/stage_stats.h"
 #include "server/channel_args.h"
 
@@ -206,6 +207,10 @@ class RaftHost {
   bool image_on_loop() const { return !use_copy_; }
   // Whether the store syncs each image and renames new files over the old ones.
   bool rename_over() const { return store_ && store_->renames_over(); }
+  // The store's timings of each part of a log rewrite; null if it keeps none.
+  const raft::RewriteProfile* rewrite_profile() const {
+    return store_ ? store_->rewrite_profile() : nullptr;
+  }
   uint64_t image_phase() const { return image_phase_; }
   bool pipeline() const { return cfg_.pipeline; }
 

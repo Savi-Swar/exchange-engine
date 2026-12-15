@@ -137,6 +137,101 @@ TEST(FileLogStore, AReplacedLogIsWhatTheNextStoreLoads) {
   expect_log(s.load().log, 1, 7, [](raft::Index i) { return i <= 4 ? 1u : 2u; });
 }
 
+uint64_t part_count(const raft::RewriteProfile& p, raft::RewritePart part) {
+  return p.part(part).count();
+}
+
+TEST(FileLogStore, EachRewriteTimesEveryPartOfTheSwapOnce) {
+  const auto o = in_fresh_dir("logstore_rewrite_parts");
+  raft::FileLogStore s(o);
+  (void)s.load();
+  const raft::RewriteProfile* p = s.rewrite_profile();
+  ASSERT_NE(p, nullptr);
+  std::vector<raft::Entry> log = entries(1, 1, 10);
+  s.append(log, 0, 10);
+  using P = raft::RewritePart;
+  for (std::size_t i = 0; i < static_cast<std::size_t>(P::kCount); ++i)
+    EXPECT_EQ(part_count(*p, static_cast<P>(i)), 0u) << raft::rewrite_part_name(static_cast<P>(i));
+  // An image at 6: the log after it is 7..10, under the image's header.
+  log.erase(log.begin(), log.begin() + 6);
+  s.replace_log(6, 1, log);
+  log.erase(log.begin(), log.begin() + 2);  // and one at 8: 9..10
+  s.replace_log(8, 1, log);
+  for (std::size_t i = 0; i < static_cast<std::size_t>(P::kCount); ++i)
+    EXPECT_EQ(part_count(*p, static_cast<P>(i)), 2u) << raft::rewrite_part_name(static_cast<P>(i));
+  EXPECT_EQ(p->entries.load(), 4u + 2u);
+  // The bytes are those of the files as written: the file at the path now is
+  // the second one.
+  const auto now_bytes = std::filesystem::file_size(o.dir + "/raft.log");
+  EXPECT_GT(p->bytes.load(), 2 * now_bytes - 1);
+  EXPECT_GT(now_bytes, 0u);
+  // Every part's time is in the total: no part is counted twice or left out.
+  uint64_t parts_ns = 0;
+  for (P part : {P::Close, P::Create, P::Write, P::Flush, P::Aside, P::Rename, P::Open})
+    parts_ns += p->part(part).sum_ns();
+  EXPECT_GT(parts_ns, 0u);
+}
+
+// Each part's time lands in its own lap. A log of a few MB makes the entries'
+// write the largest part by far: stdio's buffer holds a few KiB, so `flush`
+// (fclose of the new file) writes at most that much. CPU time is the rewrite
+// thread's own: with a second thread spinning through the whole rewrite, a
+// process-wide clock would count both threads and exceed the wall time.
+TEST(FileLogStore, ARewritesTimesLandInTheirOwnParts) {
+  const auto o = in_fresh_dir("logstore_rewrite_laps");
+  raft::FileLogStore s(o);
+  (void)s.load();
+  constexpr raft::Index kN = 8000;
+  std::vector<raft::Entry> log;
+  for (raft::Index i = 1; i <= kN; ++i) log.push_back({1, i, std::string(512, 'x')});
+  s.append(log, 0, kN);
+  std::atomic<bool> stop{false}, spinning{false};
+  std::thread spinner([&] {
+    spinning = true;
+    volatile uint64_t n = 0;
+    while (!stop.load(std::memory_order_relaxed)) n = n + 1;
+  });
+  while (!spinning) std::this_thread::yield();
+  const auto t0 = std::chrono::steady_clock::now();
+  s.replace_log(0, 0, log);
+  const auto wall = static_cast<uint64_t>(
+      std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0)
+          .count());
+  stop = true;
+  spinner.join();
+  const raft::RewriteProfile& p = *s.rewrite_profile();
+  using P = raft::RewritePart;
+  const auto ns = [&](P part) { return p.part(part).sum_ns(); };
+  EXPECT_GT(ns(P::Write), ns(P::Flush));
+  EXPECT_GT(ns(P::Write), ns(P::Create));
+  EXPECT_GT(ns(P::Write), ns(P::Close) + ns(P::Aside) + ns(P::Rename) + ns(P::Open));
+  uint64_t parts = 0;
+  for (P part : {P::Close, P::Create, P::Write, P::Flush, P::Aside, P::Rename, P::Open})
+    parts += ns(part);
+  EXPECT_LE(parts, wall);
+  EXPECT_GT(parts, wall / 2);
+  // The thread's CPU time covers the write (mostly CPU work) and not the spinner.
+  EXPECT_GT(ns(P::Cpu), parts / 10);
+  EXPECT_LE(ns(P::Cpu), wall + 1'000'000);
+}
+
+TEST(FileLogStore, OnTheRenameOverPathTheWholeWriteIsOnePart) {
+  auto o = in_fresh_dir("logstore_rewrite_parts_over");
+  o.rename_over = true;
+  raft::FileLogStore s(o);
+  (void)s.load();
+  std::vector<raft::Entry> log = entries(1, 1, 4);
+  s.append(log, 0, 4);
+  s.replace_log(0, 0, log);
+  const raft::RewriteProfile& p = *s.rewrite_profile();
+  using P = raft::RewritePart;
+  for (P part : {P::Close, P::Write, P::Open, P::Cpu})
+    EXPECT_EQ(part_count(p, part), 1u) << raft::rewrite_part_name(part);
+  for (P part : {P::Create, P::Flush, P::Aside, P::Rename})
+    EXPECT_EQ(part_count(p, part), 0u) << raft::rewrite_part_name(part);
+  EXPECT_EQ(p.entries.load(), 0u);  // counted on the swap path only
+}
+
 TEST(FileLogStore, ASnapshotAndTheLogAfterItAreLoadedTogether) {
   const auto o = in_fresh_dir("logstore_snapshot");
   {

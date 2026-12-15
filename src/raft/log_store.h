@@ -23,6 +23,8 @@
 
 namespace raft {
 
+struct RewriteProfile;  // raft/rewrite_profile.h
+
 class LogStore {
  public:
   virtual ~LogStore() = default;
@@ -72,6 +74,9 @@ class LogStore {
   // For reports: whether the store syncs each published image and renames new
   // files over the old ones (FileLogStore with fsync or --raft-rename-over).
   virtual bool renames_over() const { return false; }
+  // For reports: the time of each part of replace_log(), if the store times them
+  // (FileLogStore does on its default path; raft/rewrite_profile.h).
+  virtual const RewriteProfile* rewrite_profile() const { return nullptr; }
 
   // Trailing durability (raft::Config::durable_acks): append() returns once the
   // entries are written, and the store makes them durable afterwards, off the

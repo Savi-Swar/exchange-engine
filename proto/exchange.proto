@@ -143,6 +143,14 @@ message InfoResponse {
   // Unary Raft.Step calls its senders made: every message on the stop-and-wait
   // path; pipelined, the state images and what goes to a peer without Pipe.
   uint64 step_calls = 47;
+  // A log rewrite's parts are in raft_stages as rewrite_close .. rewrite_open
+  // and rewrite_cpu (the thread's CPU time; raft/rewrite_profile.h). Over all
+  // rewrites: the entries and bytes written, and the thread's context switches
+  // (voluntary: it waited; involuntary: it was runnable and lost the CPU; Linux).
+  uint64 rewrite_entries = 48;
+  uint64 rewrite_bytes = 49;
+  uint64 rewrite_voluntary_switches = 50;
+  uint64 rewrite_involuntary_switches = 51;
 }
 
 // One step's durations. hist[0] counts the ones under 1 us, hist[b] the ones in
