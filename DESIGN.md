@@ -1018,7 +1018,11 @@ channel, and its CPU is counted separately.
 ### 11.2 The service on the callback API (2026-12-15)
 
 `auction_server` registers `Auction::CallbackService`, so no gRPC method is
-sync, and the server exits 1 at start if one is (`has_synchronous_methods()`).
+sync. The generated class makes every method of the service a callback method,
+including one added to the proto later, so the start-up check
+(`has_synchronous_methods()`, exit 1) cannot fire for it; it would only if the
+service moved to a sync or mixed base class. The checks that matter are the
+Linux test for a `grpcpp_sync_ser` thread and the thread churn measured below.
 The reflection plugin is gone with it, as in the exchange.
 
 - **One auction.** `RunAuction` returns a `ServerUnaryReactor`. Shared state
@@ -1031,12 +1035,25 @@ The reflection plugin is gone with it, as in the exchange.
   - the handler, when no call was started or all came back while it fanned out.
 
   `claim()` under the auction's mutex decides which. `settle` judges each call
-  under that mutex, then runs `TryCancel` on the late ones with no lock held (a
-  cancel can run that call's callback inline), then runs the auction and logs
-  it as before and calls `Finish`.
+  under that mutex, then runs `TryCancel` on the late ones with no lock held,
+  then runs the auction and logs it as before and calls `Finish`. Cancelling
+  outside the lock is a precaution: if a cancel ran that call's callback
+  inline, the callback would take the same mutex. That gRPC does so is not
+  confirmed (see Limits below).
 - **Tests.** `tools/tests/test_auction_service.py` passes unchanged (timeouts,
   breaker, pacing cap, log replay). On Linux a new check finds no
   `grpcpp_sync_ser` thread after every method has run.
+  `tools/tests/test_auction_deadline_timer.py` covers the timer path. There,
+  `AUCTION_TEST_RPC_DEADLINE_EXTRA_MS` (test only) gives each bidder RPC a
+  deadline 2 s after the auction's, so only the timer can settle an auction on
+  time while a 600 ms bidder's call is still open. The test checks each reply
+  comes within tmax + 250 ms, the first 5 auctions time that bidder out, its
+  breaker opens, later auctions answer, and the log replays identically.
+  `bidder_sim` counts calls cancelled under it, and every call to the slow
+  bidder must be cancelled before its answer. Server mutants that arm no timer,
+  fire it 2 s late, never cancel, or judge an open call as answered fail it.
+  One that cancels under the auction's lock passes: no gRPC build here runs the
+  callback inline.
 
 **Measured**
 (`bench/results/callback-auction-ab-gha-49619212732-20261215.json`;
@@ -1046,8 +1063,10 @@ the first arm alternating. The runners were an EPYC 7763 and two Xeon 6975P-C.
 `auction_ceiling.py` ran at 20,000, 40,000 and 80,000/s offered, with 64
 load-generator threads.
 
-- **Prediction score.** Six of seven held on every runner. Prediction 5 (the
-  server passing 2.10 cores) missed.
+- **Prediction score.** Six of seven held on every scored runner. Prediction 5
+  (the server passing 2.10 cores) missed. Prediction 4 (a ceiling under
+  50,000/s) held on the scored runners; the unscored EPYC 9V45 run below
+  contradicts it.
 - **Server CPU per auction at 20,000/s.** 0.5473 to 0.6504 of the base's, over
   all 9 pairs: 40.4 to 65.3 µs against 73.5 to 100.6 µs.
 - **Ceiling.** 1.4376 to 1.6624 times the base's: 34,029 to 48,885/s against
@@ -1077,8 +1096,25 @@ load-generator threads.
   and 72,044/s at 128, over the 50,000/s the prediction expected as a ceiling
   (pinned on the scored runners, where it held).
 - **The 1M/s target.** The cheapest server plus load-generator CPU per auction
-  measured was 38.9 µs, so 4 CPUs carry about 100,000/s at most. The
-  restatement in section 11.1 stands.
+  measured was 38.9 µs, in the unscored EPYC 9V45 run (49620531214), so 4 CPUs
+  carry about 100,000/s at most. On the 3 scored runners the whole machine's
+  CPU per auction at the change's ceiling was at least 62.0 µs, about
+  64,000/s on 4 CPUs. The restatement in section 11.1 stands.
+
+**Limits.**
+
+- **An unexplained hang.** An early build of this server, which ran
+  `TryCancel` under the auction's lock, once failed
+  `test_auction_service.py` with 7 DEADLINE_EXCEEDED at the client. The build
+  with the cancel outside the lock then passed it 42 runs in a row, and the
+  sync base 30 of 30. The cause is not confirmed: a build with the cancel moved
+  back under the lock passed it 12 of 12, the verifier's probe (timer at the
+  auction's start plus `TryCancel` under the lock, gRPC 1.85.4 on macOS, one
+  run) answered every call, and the lock mutant passes the timer test.
+- **Bidders.** The A/B used in-process bidders only (`--local-bidders`), so no
+  auction called a remote bidder. It measures the sync server's per-call
+  threads going away, not the fan-out under load.
+- **Not run.** The server under TSan or ASan with remote bidders.
 
 ## 12. Pre-trade risk (as built)
 

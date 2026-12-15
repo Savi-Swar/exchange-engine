@@ -207,3 +207,65 @@ handled.
    the same work. If an arm achieves under 98% of 20,000/s in that round, the
    report flags it (`fixed_rate_kept`), and item 2 is void for that pair. Every
    arm achieved 19,952/s or more, so no pair was void.
+
+## Note on the outcome (2026-12-15, after review)
+
+The pushed prediction left four things open. The verifier raised them; its
+message reached this work only after the runs had been dispatched:
+
+- the statistic a first-arm group uses (items 2 and 3);
+- whether a ceiling is per arm run or taken over an arm's runs (items 3 and 4);
+- the runner count ("at least two") and what to do after a failed dispatch;
+- what to do when an arm does not keep 20,000/s (item 2).
+
+The addendum above gives the readings the scoring used. They were chosen after
+the pushed text, not in it. Every reasonable reading is scored below on the 3
+scored runners (49619212732 EPYC 7763; 49619240461 and 49619267006 Xeon
+6975P-C). No reading changes the score.
+
+1. **First-arm group statistic.** Pins: item 2 at most 0.85, item 3 at least
+   1.15. Readings, base-first and change-first groups, per runner:
+   - Worst pair (used). CPU 0.6484 and 0.6504, 0.5493 and 0.5944, 0.6118 and
+     0.5915. Ceiling 1.6608 and 1.6511, 1.4376 and 1.4528, 1.4630 and 1.5129.
+   - Median of the pair ratios. CPU 0.6481 and 0.6504, 0.5483 and 0.5944,
+     0.5895 and 0.5915. Ceiling 1.6616 and 1.6511, 1.4525 and 1.4528, 1.4661
+     and 1.5129.
+   - Ratio of the arms' medians. CPU 0.6481 and 0.6504, 0.5483 and 0.5944,
+     0.5897 and 0.5915. Ceiling 1.6616 and 1.6511, 1.4524 and 1.4528, 1.4661
+     and 1.5129.
+   The change-first group is one pair, so all three readings agree there.
+2. **Ceiling per run or over runs.** The prediction fixes "the best of the
+   40,000 and 80,000 rounds"; open is whether a ratio is per pair or over an
+   arm's three runs. Item 3, per runner:
+   - Per pair (used): worst 1.6511, 1.4376, 1.4630.
+   - Best change run ÷ best base run: 1.6612, 1.4513, 1.5055.
+   - Median change ÷ median base: 1.6620, 1.4528, 1.4702.
+   - Counting the 20,000/s round too: the same as per pair, worst 1.6511,
+     1.4376, 1.4630.
+   Item 4 (under 50,000/s): the change's best run is 34,340.3, 48,884.8 and
+   48,342.6/s, so it holds under every reading on the scored runners. The
+   unscored EPYC 9V45 thread cell (49620531214) is not the scored protocol: 64
+   to 256 threads at 80,000 and 160,000/s offered. It reached 68,916/s at 64
+   threads and 72,044/s at 128, so on that runner type item 4 does not hold. The
+   outcome says so.
+3. **Runner count.** Three runners were dispatched and all three scored. Every
+   runner passes items 1, 2, 3, 4, 6 and 7 on its own and misses 5 on its own,
+   so any two of the three give the same score.
+4. **An arm under 20,000/s.** Every arm achieved 19,952.5/s or more at 20,000/s
+   offered, at least 99.76%. Any floor up to 99.7% voids no pair. Read literally
+   as "at least 20,000/s", 15 of the 18 arms fall up to 47.5 auctions per
+   second short, every one of the 9 pairs has such an arm, and item 2 would
+   have no pair to score. The 0.98 floor in
+   `scripts/auction_callback_ab_report.py` was set after the pushed prediction.
+   It was committed in fa2908b at 18:48:01Z. The three scored runs ran from
+   18:47:33Z to 18:50:43Z, and their logs were downloaded at 18:53Z, so it was
+   set before any of this A/B's results were read. It was not set blind to the
+   data, though: PR 115's ceiling run had shown the sync server at 19,965/s at
+   20,000/s offered on EPYC 7763 (49431849633).
+
+Which runs each cost figure uses. "4 CPUs carry about 64,000 auctions/s" above
+is the 3 scored runners: the whole machine's CPU per auction at the change's
+ceiling, at least 62.0 µs. The README and DESIGN 11.2's "about 100,000/s" is
+the unscored EPYC 9V45 run: its cheapest round of server plus load-generator
+CPU, 38.9 µs. The 72,044/s there is one unscored change arm, one run, change
+first, at 128 threads.

@@ -367,11 +367,18 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   exchange starts connecting at registration, and the Python test waits for a
   bidder to be ready before registering it.
   `auction_server` has no sync gRPC method (since 2026-12-15, DESIGN.md 11.2):
-  `Auction::CallbackService`, no reflection plugin, exit 1 at start if a sync
-  method appears. Each auction is a `PendingAuction` settled exactly once
+  `Auction::CallbackService`, no reflection plugin. Its start-up
+  `has_synchronous_methods()` check cannot fire for that class (every method,
+  new ones too, is a callback method); the Linux `grpcpp_sync_ser` test is the
+  real check. Each auction is a `PendingAuction` settled exactly once
   (`claim()` under its mutex) by the last bidder callback, the `DeadlineTimer`
   thread (deadline + 5 ms, weak pointer) or the handler; `TryCancel` runs with
-  no lock held, and nothing blocks a callback thread.
+  no lock held (a precaution: an inline callback would take the auction's
+  mutex, not confirmed to happen), and nothing blocks a callback thread.
+  `AUCTION_TEST_RPC_DEADLINE_EXTRA_MS` (test only) moves the bidder RPC
+  deadlines later so the timer settles with calls open
+  (`tools/tests/test_auction_deadline_timer.py`); `bidder_sim` returns early
+  when its call is cancelled and reports `N cancelled` at exit.
   `scripts/auction_ceiling.py --verify-log` replays the server's log after the
   gRPC rounds; `scripts/auction_callback_ab_report.py build|check` scores the
   callback A/B.

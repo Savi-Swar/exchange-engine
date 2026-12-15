@@ -9265,30 +9265,6 @@
    "path": "runners.0.summary.inproc.one_process_per_s"
   },
   {
-   "context": "Measured 34,029 to 72,044/s on the gRPC callback server",
-   "number": "34,029",
-   "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
-   "path": "runners.0.arm_results.2.result.rounds.2.achieved_per_s"
-  },
-  {
-   "context": "Measured 34,029 to 72,044/s on the gRPC callback server",
-   "number": "72,044",
-   "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
-   "path": "unscored_threads.1.rows.3.achieved_per_s"
-  },
-  {
-   "context": "up from 21,994 to 35,579/s on the earlier sync server on 9 runners",
-   "number": "21,994",
-   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
-   "path": "runners.2.summary.grpc.ceiling_per_s"
-  },
-  {
-   "context": "up from 21,994 to 35,579/s on the earlier sync server on 9 runners",
-   "number": "35,579",
-   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
-   "path": "runners.7.summary.grpc.ceiling_per_s"
-  },
-  {
    "context": "24 to 35 µs at the ceiling on the 3 A/B runners",
    "number": "24",
    "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
@@ -9410,6 +9386,48 @@
   },
   {
    "context": "4 CPUs carry about 100,000/s",
+   "number": "4",
+   "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+   "path": "runners.0.arm_results.0.result.cpus"
+  },
+  {
+   "context": "ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s",
+   "number": "34,029",
+   "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+   "path": "runners.0.arm_results.2.result.rounds.2.achieved_per_s"
+  },
+  {
+   "context": "ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s",
+   "number": "48,885",
+   "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+   "path": "runners.1.arm_results.1.result.rounds.2.achieved_per_s"
+  },
+  {
+   "context": "ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s",
+   "number": "1.44",
+   "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+   "path": "runners.1.summary.score.ceiling_ratio_per_pair.2"
+  },
+  {
+   "context": "ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s",
+   "number": "1.66",
+   "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+   "path": "runners.0.summary.score.ceiling_ratio_per_pair.2"
+  },
+  {
+   "context": "ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s",
+   "number": "20,610",
+   "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+   "path": "runners.0.summary.arms.1-base.ceiling_per_s"
+  },
+  {
+   "context": "ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s",
+   "number": "33,684",
+   "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
+   "path": "runners.1.summary.arms.2-base.ceiling_per_s"
+  },
+  {
+   "context": "puts 4 CPUs at about 64,000/s",
    "number": "4",
    "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
    "path": "runners.0.arm_results.0.result.cpus"
@@ -11437,11 +11455,6 @@
    "reason": "4 CPUs / 38.9 µs (the cheapest server plus load-generator CPU per auction measured on the callback server, run 49620531214) = 102,8xx, rounded down; pinned by tools/tests/test_auction_callback_result.py"
   },
   {
-   "context": "up from 21,994 to 35,579/s on the earlier sync server on 9 runners",
-   "number": "9",
-   "reason": "the number of runners in the ceiling result file; pinned by tools/tests/test_auction_ceiling_result.py"
-  },
-  {
    "context": "24 to 35 µs at the ceiling on the 3 A/B runners",
    "number": "3",
    "reason": "the number of scored runners in the callback A/B result; pinned by tools/tests/test_auction_callback_result.py"
@@ -11477,14 +11490,34 @@
    "reason": "4 CPUs / 38.9 µs = 102,8xx, rounded down; pinned by tools/tests/test_auction_callback_result.py"
   },
   {
-   "context": "so 1M/s through the service is still a fleet number",
-   "number": "1",
-   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
-  },
-  {
    "context": "DESIGN.md section 11.2",
    "number": "11.2",
    "reason": "a section number"
+  },
+  {
+   "context": "On the 3 A/B runners the gRPC callback server",
+   "number": "3",
+   "reason": "the number of scored runners in the callback A/B result; pinned by tools/tests/test_auction_callback_result.py"
+  },
+  {
+   "context": "on one CPU on 9 runners",
+   "number": "9",
+   "reason": "the number of runners in the ceiling result file; pinned by tools/tests/test_auction_ceiling_result.py"
+  },
+  {
+   "context": "On the 3 A/B runners the whole machine",
+   "number": "3",
+   "reason": "the number of scored runners in the callback A/B result; pinned by tools/tests/test_auction_callback_result.py"
+  },
+  {
+   "context": "puts 4 CPUs at about 64,000/s",
+   "number": "64,000",
+   "reason": "4 CPUs / 62.0 µs (the smallest machine CPU per auction at the change's ceiling on the 3 A/B runners) = 64,5xx, rounded down; pinned by tools/tests/test_auction_callback_result.py"
+  },
+  {
+   "context": "Either way 1M/s through",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
   }
  ],
  "cross_machine": [
@@ -11656,7 +11689,7 @@
   },
   {
    "label": "on 9 runners",
-   "reason": "each headline row names its own machine; the auction row's ranges span the four runner types of its ceiling run and are not compared with the other rows",
+   "reason": "each headline row names its own machine; the auction row's core range spans the four runner types of its ceiling run (on 9 runners), its callback-vs-sync figures are change over base on the same 3 A/B runners (EPYC 7763, Xeon 6975P-C), and its one EPYC 9V45 figure is named as that unscored run; none is compared across models",
    "models": [
     "Apple M4",
     "AMD EPYC 7763 64-Core Processor",
