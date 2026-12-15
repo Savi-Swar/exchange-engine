@@ -165,3 +165,20 @@ def test_derived_figures_the_docs_quote():
         }
         rises.append(max(best.values()) / best[64])
     assert 1.07 < max(rises) < 1.08
+
+
+def test_cpu_fields_agree_with_each_other_in_every_round():
+    """Independent fields cross-check the CPU accounting in all 78 rounds, as the
+    verifier did on the ceiling result: CPU per auction x completed / wall equals
+    the cores figure within 0.0005 (server and load generator), and the machine's
+    busy cores are within -0.01 to +0.2 of server plus load generator."""
+    rounds = [r for x in R + CELLS for a in x["arm_results"] for r in a["result"]["rounds"]]
+    assert len(rounds) == 78
+    for r in rounds:
+        for cores, per in (
+            ("server_cpu_cores", "server_cpu_us_per_auction"),
+            ("loadgen_cpu_cores", "loadgen_cpu_us_per_auction"),
+        ):
+            assert abs(r[per] * r["ok"] / r["wall_s"] / 1e6 - r[cores]) <= 0.0005, r
+        rest = r["machine_busy_cores"] - r["server_cpu_cores"] - r["loadgen_cpu_cores"]
+        assert -0.01 <= rest <= 0.2, r
