@@ -103,6 +103,9 @@ scripts/gen-py-stubs.sh
 ./build/src/server/auction_loadgen --verify-log /tmp/auc/auctions.bin --seed 1     # replays the exchange log: identical or DIFFERENT
 ./build/src/server/auction_loadgen --inproc 20 --count 5000000                     # core-only auctions/s, no gRPC (benchmark: quiet machine)
 cd tools && uv run pytest -q tests/test_auction_service.py                          # timeouts, breaker, pacing cap, replay
+# auction throughput by layer (Linux runners; offload): in-process core x P processes, then the gRPC
+#   front end (--local-bidders) per offered rate and loadgen thread count, with server/loadgen/machine CPU
+python3 scripts/auction_ceiling.py --build build --out /tmp/ceil.json --rates 10000,40000,160000 --threads 16,64
 # README numbers: generated blocks must match committed JSON, every other number declared
 cd tools && uv run readme-check            # --update rewrites the pacing and chaos blocks from bench/results
 # soak summaries (bench/results/soaks-kills1000-<run>.json, soaks-chaos-ab-<run>.json): recompute from the run

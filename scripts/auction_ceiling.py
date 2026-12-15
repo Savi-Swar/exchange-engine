@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Where the auction service's throughput stops, layer by layer, with every
+process's CPU (Linux runners; the CPU figures need /proc).
+
+  auction_ceiling.py --build BUILD --out OUT.json [--layer inproc|grpc|both]
+
+Layer `inproc`: P copies of `auction_loadgen --inproc K` at once, P = 1 to the
+CPU count. Each is the auction core alone (the Auctioneer with K synthetic
+bidders, one thread, no RPC). Aggregate = every copy's auctions over the
+group's wall time: the core sharded one process per core.
+
+Layer `grpc`: one `auction_server --local-bidders K` (the gRPC front end, the
+auction under its mutex and the log append; no bidder round trip) driven by
+`auction_loadgen` at each offered rate in --rates with --threads blocking
+threads. Per round: the achieved rate, errors, RTT, the CPU of the server
+(/proc/<pid>/stat over the round), of the load generator (its rusage from
+wait4) and of the whole machine (/proc/stat), each as cores busy and per
+auction, so a ceiling can be put on the layer that hit it.
+
+Every round is appended to --out as it finishes and printed as one ROUND_JSON
+line, so a killed job still leaves its rounds in the log. The lowest
+MemAvailable during each round and the server's peak RSS are recorded.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+TICK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
+
+
+def cpu_model() -> str:
+    try:
+        for ln in Path("/proc/cpuinfo").read_text().splitlines():
+            if ln.startswith("model name"):
+                return ln.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or platform.machine()
+
+
+def proc_cpu_s(pid: int) -> float | None:
+    """utime + stime of a live process, all its threads, in seconds."""
+    try:
+        f = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        return (int(f[11]) + int(f[12])) / TICK
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def machine_cpu() -> tuple[float, float] | None:
+    """(busy, total) jiffies over all CPUs."""
+    try:
+        f = [
+            int(x) for x in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:]
+        ]
+        idle = f[3] + f[4]
+        return float(sum(f) - idle), float(sum(f))
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def busy_cores(before, after) -> float | None:
+    if before is None or after is None or after[1] == before[1]:
+        return None
+    return round((after[0] - before[0]) / (after[1] - before[1]) * os.cpu_count(), 3)
+
+
+def vm_hwm_kb(pid: int) -> int | None:
+    try:
+        for ln in Path(f"/proc/{pid}/status").read_text().splitlines():
+            if ln.startswith("VmHWM:"):
+                return int(ln.split()[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+class MemSampler:
+    """The lowest MemAvailable (kB) while running; None without /proc."""
+
+    def __init__(self, every: float = 0.25):
+        self.every, self.min_kb, self.samples = every, None, 0
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._loop, daemon=True)
+
+    def _loop(self) -> None:
+        while True:
+            try:
+                for ln in Path("/proc/meminfo").read_text().splitlines():
+                    if ln.startswith("MemAvailable:"):
+                        v = int(ln.split()[1])
+                        self.min_kb = v if self.min_kb is None else min(self.min_kb, v)
+                        self.samples += 1
+            except (OSError, ValueError):
+                pass
+            if self._stop.wait(self.every):
+                return
+
+    def __enter__(self) -> MemSampler:
+        self._t.start()
+        return self
+
+    def __exit__(self, *_) -> None:
+        self._stop.set()
+        self._t.join()
+
+
+def wait_rusage(p: subprocess.Popen, timeout: float) -> tuple[int, float]:
+    """Wait for a child and return (exit code, user + system CPU seconds)."""
+    end = time.time() + timeout
+    while True:
+        pid, status, ru = os.wait4(p.pid, os.WNOHANG)
+        if pid:
+            p.returncode = os.waitstatus_to_exitcode(status)
+            return p.returncode, ru.ru_utime + ru.ru_stime
+        if time.time() > end:
+            p.kill()
+            pid, status, ru = os.wait4(p.pid, 0)
+            p.returncode = os.waitstatus_to_exitcode(status)
+            return -9, ru.ru_utime + ru.ru_stime
+        time.sleep(0.02)
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def wait_listening(port: int, timeout: float = 10.0) -> None:
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                return
+        except OSError:
+            time.sleep(0.05)
+    raise SystemExit(f"nothing listening on {port}")
+
+
+class Out:
+    def __init__(self, path: Path, head: dict):
+        self.path, self.doc = path, {**head, "partial": True, "rounds": []}
+
+    def add(self, row: dict) -> None:
+        self.doc["rounds"].append(row)
+        self.path.write_text(json.dumps(self.doc, indent=1))
+        print("ROUND_JSON " + json.dumps(row, separators=(",", ":")), flush=True)
+
+    def done(self) -> None:
+        self.doc["partial"] = False
+        self.path.write_text(json.dumps(self.doc, indent=1))
+
+
+def inproc_round(a, procs: int, work: Path) -> dict:
+    lg = a.build / "src/server/auction_loadgen"
+    m0 = machine_cpu()
+    with MemSampler() as mem:
+        t0 = time.monotonic()
+        ps = [
+            subprocess.Popen(
+                [
+                    str(lg),
+                    "--inproc",
+                    str(a.bidders),
+                    "--count",
+                    str(a.inproc_count),
+                    "--seed",
+                    str(i + 1),
+                    "--json",
+                    str(work / f"inproc{i}.json"),
+                ],
+                stdout=subprocess.DEVNULL,
+            )
+            for i in range(procs)
+        ]
+        res = [wait_rusage(p, a.timeout) for p in ps]
+        wall = time.monotonic() - t0
+    m1 = machine_cpu()
+    each = [json.loads((work / f"inproc{i}.json").read_text()) for i in range(procs)]
+    total = sum(e["auctions"] for e in each)
+    return {
+        "layer": "inproc",
+        "processes": procs,
+        "bidders": a.bidders,
+        "auctions": total,
+        "wall_s": round(wall, 4),
+        "aggregate_per_s": round(total / wall, 1),
+        "per_process_per_s": [round(e["auctions_per_s"], 1) for e in each],
+        "rcs": [r[0] for r in res],
+        "process_cpu_s": [round(r[1], 4) for r in res],
+        "cpu_us_per_auction": round(1e6 * sum(r[1] for r in res) / total, 4),
+        "machine_busy_cores": busy_cores(m0, m1),
+        "mem_available_min_kb": mem.min_kb,
+        "mem_samples": mem.samples,
+    }
+
+
+def grpc_rounds(a, out: Out, work: Path) -> None:
+    port = free_port()
+    logdir = work / "auc"
+    logdir.mkdir(exist_ok=True)
+    server = subprocess.Popen(
+        [
+            str(a.build / "src/server/auction_server"),
+            "--port",
+            str(port),
+            "--local-bidders",
+            str(a.bidders),
+            "--log-dir",
+            str(logdir),
+            "--seed",
+            "1",
+        ],
+        stderr=open(work / "server.err", "w"),
+    )
+    try:
+        wait_listening(port)
+        for rep in range(a.repeat):
+            for threads in a.threads:
+                for rate in a.rates:
+                    out.add(grpc_round(a, server.pid, port, rate, threads, rep, work))
+                    if server.poll() is not None:
+                        raise SystemExit(f"auction_server exited {server.returncode}")
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+def grpc_round(
+    a, spid: int, port: int, rate: int, threads: int, rep: int, work: Path
+) -> dict:
+    count = max(1000, int(rate * a.seconds))
+    j = work / f"lg-{rate}-{threads}-{rep}.json"
+    cmd = [
+        str(a.build / "src/server/auction_loadgen"),
+        "--target",
+        f"127.0.0.1:{port}",
+        "--rate",
+        str(rate),
+        "--count",
+        str(count),
+        "--threads",
+        str(threads),
+        "--json",
+        str(j),
+    ]
+    s0, m0 = proc_cpu_s(spid), machine_cpu()
+    with MemSampler() as mem:
+        t0 = time.monotonic()
+        lg = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        rc, lg_cpu = wait_rusage(lg, a.timeout)
+        wall = time.monotonic() - t0
+    s1, m1 = proc_cpu_s(spid), machine_cpu()
+    err = lg.stderr.read().decode(errors="replace")[-300:] if lg.stderr else ""
+    r = json.loads(j.read_text()) if j.exists() else {}
+    ok = r.get("ok", 0)
+    srv = None if s0 is None or s1 is None else s1 - s0
+    per = lambda c: round(1e6 * c / ok, 3) if c is not None and ok else None
+    return {
+        "layer": "grpc",
+        "rep": rep,
+        "offered_per_s": rate,
+        "threads": threads,
+        "bidders": a.bidders,
+        "rc": rc,
+        "stderr_tail": err if rc else "",
+        "sent": r.get("sent"),
+        "ok": ok,
+        "errors": r.get("errors"),
+        "achieved_per_s": r.get("auctions_per_s"),
+        "loadgen_seconds": r.get("seconds"),
+        "rtt_us": r.get("rtt_us"),
+        "response_us": r.get("response_us"),
+        "wall_s": round(wall, 4),
+        "server_cpu_cores": None if srv is None else round(srv / wall, 3),
+        "loadgen_cpu_cores": round(lg_cpu / wall, 3),
+        "server_cpu_us_per_auction": per(srv),
+        "loadgen_cpu_us_per_auction": per(lg_cpu),
+        "machine_busy_cores": busy_cores(m0, m1),
+        "server_vmhwm_kb": vm_hwm_kb(spid),
+        "mem_available_min_kb": mem.min_kb,
+        "mem_samples": mem.samples,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--build", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--layer", choices=("inproc", "grpc", "both"), default="both")
+    ap.add_argument("--bidders", type=int, default=20)
+    ap.add_argument("--inproc-count", type=int, default=5_000_000)
+    ap.add_argument(
+        "--max-processes", type=int, default=0, help="inproc: up to (0 = CPUs)"
+    )
+    ap.add_argument("--rates", default="5000,10000,20000,40000,80000,160000")
+    ap.add_argument(
+        "--threads", default="64", help="comma-separated loadgen thread counts"
+    )
+    ap.add_argument(
+        "--seconds", type=float, default=5.0, help="grpc: offered seconds per round"
+    )
+    ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument("--timeout", type=float, default=120.0, help="per process")
+    a = ap.parse_args(argv)
+    a.build = a.build.resolve()
+    a.rates = [int(x) for x in a.rates.split(",") if x]
+    a.threads = [int(x) for x in a.threads.split(",") if x]
+    ncpu = os.cpu_count() or 1
+    out = Out(
+        a.out,
+        {
+            "cpu_model": cpu_model(),
+            "cpus": ncpu,
+            "args": {
+                k: (str(v) if isinstance(v, Path) else v) for k, v in vars(a).items()
+            },
+        },
+    )
+    with tempfile.TemporaryDirectory() as td:
+        work = Path(td)
+        if a.layer in ("inproc", "both"):
+            for p in range(1, (a.max_processes or ncpu) + 1):
+                out.add(inproc_round(a, p, work))
+        if a.layer in ("grpc", "both"):
+            grpc_rounds(a, out, work)
+    out.done()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

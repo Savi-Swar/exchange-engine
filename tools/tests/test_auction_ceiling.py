@@ -1,0 +1,68 @@
+"""scripts/auction_ceiling.py: one round per layer on the real binaries (skipped
+without the gRPC build), and its helpers."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
+spec = importlib.util.spec_from_file_location(
+    "auction_ceiling", REPO / "scripts" / "auction_ceiling.py"
+)
+ac = importlib.util.module_from_spec(spec)
+sys.modules["auction_ceiling"] = ac
+spec.loader.exec_module(ac)
+
+HAVE = (BUILD / "src/server/auction_server").exists() and (
+    BUILD / "src/server/auction_loadgen"
+).exists()
+
+
+def test_busy_cores_is_the_busy_share_times_the_cpus(monkeypatch):
+    monkeypatch.setattr(ac.os, "cpu_count", lambda: 4)
+    assert ac.busy_cores((100.0, 1000.0), (400.0, 1400.0)) == 3.0
+    assert ac.busy_cores(None, (1.0, 2.0)) is None
+    assert ac.busy_cores((1.0, 2.0), (1.0, 2.0)) is None
+
+
+def test_each_round_is_written_as_it_finishes(tmp_path, capsys):
+    out = ac.Out(tmp_path / "o.json", {"cpu_model": "x"})
+    out.add({"layer": "grpc", "ok": 1})
+    d = json.loads((tmp_path / "o.json").read_text())
+    assert d["partial"] is True and d["rounds"] == [{"layer": "grpc", "ok": 1}]
+    assert capsys.readouterr().out.startswith('ROUND_JSON {"layer":"grpc"')
+    out.add({"layer": "grpc", "ok": 2})
+    out.done()
+    d = json.loads((tmp_path / "o.json").read_text())
+    assert d["partial"] is False and [r["ok"] for r in d["rounds"]] == [1, 2]
+
+
+@pytest.mark.skipif(not HAVE, reason="needs the gRPC build in build/")
+def test_one_round_of_each_layer(tmp_path):
+    out = tmp_path / "c.json"
+    rc = ac.main(
+        [
+            "--build", str(BUILD), "--out", str(out), "--max-processes", "2",
+            "--inproc-count", "20000", "--rates", "1000", "--threads", "4", "--seconds", "1",
+        ]
+    )  # fmt: skip
+    assert rc == 0
+    d = json.loads(out.read_text())
+    assert d["partial"] is False and d["cpus"] >= 1
+    inproc = [r for r in d["rounds"] if r["layer"] == "inproc"]
+    assert [r["processes"] for r in inproc] == [1, 2]
+    assert all(r["rcs"] == [0] * r["processes"] for r in inproc)
+    assert inproc[1]["auctions"] == 40000 and inproc[1]["aggregate_per_s"] > 0
+    (g,) = [r for r in d["rounds"] if r["layer"] == "grpc"]
+    assert g["rc"] == 0 and g["ok"] == g["sent"] == 1000 and g["errors"] == 0
+    # The load generator's CPU comes from wait4, on every platform.
+    assert g["loadgen_cpu_us_per_auction"] > 0
+    if sys.platform.startswith("linux"):
+        assert g["server_cpu_us_per_auction"] > 0 and g["machine_busy_cores"] > 0
