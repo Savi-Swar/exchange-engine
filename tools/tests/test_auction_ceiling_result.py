@@ -118,3 +118,38 @@ def test_the_design_profile_figures():
         if "GraphCycles::GetId" in line
     ]
     assert len(get_id) == 6 and span(get_id) == (2.56, 4.39)
+
+
+def test_runners_models_commits_and_each_four_process_aggregate():
+    """Each run's CPU model and built commit, the file's top commit, and every
+    four-process aggregate, not only the quoted range (mutants F4, F6, F7, F12)."""
+    x7, xf, xb = (
+        "5793832e5ab9ed3a2c6811d8752836277bdf2adb",
+        "f63b2df5b393da207e074df4c3081200a9c6da06",
+        "bbb1e26ec59ac79b4ad4f6505573cd913e45f316",
+    )
+    xeon, v74, e7763, v45 = (
+        "Intel(R) Xeon(R) 6975P-C",
+        "AMD EPYC 9V74 80-Core Processor",
+        "AMD EPYC 7763 64-Core Processor",
+        "AMD EPYC 9V45 96-Core Processor",
+    )
+    assert D["commit"] == xb
+    assert [(x["run"], x["result"]["cpu_model"], x["built_commit"]) for x in R] == [
+        ("49431811810", xeon, x7),
+        ("49431831453", v74, x7),
+        ("49431849633", e7763, x7),
+        ("49431868595", xeon, x7),
+        ("49433928441", xeon, xf),
+        ("49433947667", xeon, xf),
+        ("49433967898", xeon, xf),
+        ("49435326685", v45, xb),
+        ("49435346234", xeon, xb),
+    ]
+    assert [x["summary"]["inproc"]["aggregate_per_s"] for x in SWEEP] == [
+        5082185.5,
+        4384160.5,
+        3659833.6,
+        5119711.4,
+    ]
+    assert all(x["summary"]["inproc"]["processes"] == 4 for x in SWEEP)
