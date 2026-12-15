@@ -50,7 +50,8 @@ def test_one_round_of_each_layer(tmp_path):
     rc = ac.main(
         [
             "--build", str(BUILD), "--out", str(out), "--max-processes", "2",
-            "--inproc-count", "20000", "--rates", "1000", "--threads", "4", "--seconds", "1", "--verify-log",
+            "--inproc-count", "20000", "--rates", "1000", "--threads", "4", "--seconds", "1",
+            "--verify-log",
         ]
     )  # fmt: skip
     assert rc == 0
