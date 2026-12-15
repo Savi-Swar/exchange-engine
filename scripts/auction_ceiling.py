@@ -69,6 +69,17 @@ def machine_cpu() -> tuple[float, float] | None:
         return None
 
 
+def machine_forks() -> int | None:
+    """Processes and threads created since boot, machine-wide (/proc/stat)."""
+    try:
+        for line in Path("/proc/stat").read_text().splitlines():
+            if line.startswith("processes "):
+                return int(line.split()[1])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def busy_cores(before, after) -> float | None:
     if before is None or after is None or after[1] == before[1]:
         return None
@@ -319,6 +330,7 @@ def grpc_round(
     profile = f"{rate}:{threads}" in a.perf_at and rep == 0
     pdata = work / f"perf-{rate}-{threads}.data"
     s0, m0, th0 = proc_cpu_s(spid), machine_cpu(), threads_cpu(spid)
+    f0 = machine_forks()
     with MemSampler() as mem:
         t0 = time.monotonic()
         lg = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -350,6 +362,9 @@ def grpc_round(
         if perf is not None:
             perf.wait(timeout=a.perf_seconds + 30)
     s1, m1, th1 = proc_cpu_s(spid), machine_cpu(), threads_cpu(spid)
+    f1 = machine_forks()
+    # Includes the load generator's own process and its --threads threads.
+    forks = None if f0 is None or f1 is None else f1 - f0
     err = lg.stderr.read().decode(errors="replace")[-300:] if lg.stderr else ""
     r = json.loads(j.read_text()) if j.exists() else {}
     ok = r.get("ok", 0)
@@ -379,6 +394,8 @@ def grpc_round(
         "server_cpu_us_per_auction": per(srv),
         "loadgen_cpu_us_per_auction": per(lg_cpu),
         "machine_busy_cores": busy_cores(m0, m1),
+        "machine_forks": forks,
+        "forks_per_auction": round(forks / ok, 4) if forks is not None and ok else None,
         "server_threads": threads_delta(th0, th1, wall),
         "perf": None
         if not profile

@@ -78,3 +78,13 @@ def test_threads_delta_is_cores_per_thread_name():
         "new": {"threads": 1, "cores": 1.0},
     }
     assert ac.threads_delta(None, after, 2.0) is None
+
+
+def test_machine_forks_reads_the_processes_line(monkeypatch, tmp_path):
+    stat = tmp_path / "stat"
+    stat.write_text("cpu  1 2 3 4 5 6 7 8\nctxt 99\nprocesses 12345\nprocs_running 2\n")
+    real = ac.Path
+    monkeypatch.setattr(ac, "Path", lambda p: stat if p == "/proc/stat" else real(p))
+    assert ac.machine_forks() == 12345
+    stat.write_text("cpu  1 2 3 4\n")
+    assert ac.machine_forks() is None
