@@ -69,7 +69,7 @@ target_link_libraries(fix_gateway PRIVATE exchange exchange_proto Threads::Threa
 
 # Auction service: exchange, reference bidder, load generator, log replay.
 add_executable(auction_server ${CMAKE_SOURCE_DIR}/src/auction/auction_server_main.cpp)
-target_link_libraries(auction_server PRIVATE auction auction_proto gRPC::grpc++_reflection Threads::Threads)
+target_link_libraries(auction_server PRIVATE auction auction_proto Threads::Threads)
 
 add_executable(bidder_sim ${CMAKE_SOURCE_DIR}/src/auction/bidder_sim_main.cpp)
 target_link_libraries(bidder_sim PRIVATE auction_proto Threads::Threads)
