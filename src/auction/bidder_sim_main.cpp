@@ -92,13 +92,16 @@ class BidderService final : public av1::Bidder::Service {
   // Sleeps up to `ms`, returning early (true) if the exchange cancels the call
   // or its deadline passes; such calls are counted in `cancelled`.
   bool wait_or_cancelled(grpc::ServerContext* ctx, uint32_t ms) {
+    using Dur = std::chrono::steady_clock::duration;
     const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
-    while (std::chrono::steady_clock::now() < end) {
+    for (auto now = std::chrono::steady_clock::now(); now < end;
+         now = std::chrono::steady_clock::now()) {
       if (ctx->IsCancelled()) {
         cancelled_.fetch_add(1, std::memory_order_relaxed);
         return true;
       }
-      std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      // Steps of at most 2 ms, never past `end`, so the delay is not lengthened.
+      std::this_thread::sleep_for(std::min<Dur>(std::chrono::milliseconds(2), end - now));
     }
     return false;
   }

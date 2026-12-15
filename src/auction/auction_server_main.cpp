@@ -410,7 +410,10 @@ class Service final : public av1::Auction::CallbackService {
           std::lock_guard<std::mutex> lk(p->mu);
           go = p->claim();
         }
-        if (go) settle(*p);
+        if (go) {
+          settled_by_timer_.fetch_add(1, std::memory_order_relaxed);
+          settle(*p);
+        }
       });
     }
     bool go = false;
@@ -569,6 +572,8 @@ class Service final : public av1::Auction::CallbackService {
     std::fprintf(stderr, "auction_server: %llu auctions, %llu sold, revenue %lld micros, day %llu, %zu bidders\n",
                  static_cast<unsigned long long>(seq_), static_cast<unsigned long long>(sold_),
                  static_cast<long long>(revenue_), static_cast<unsigned long long>(day_), bidders_.size());
+    std::fprintf(stderr, "auction_server: %llu settled by the deadline timer\n",
+                 static_cast<unsigned long long>(settled_by_timer_.load()));
   }
 
  private:
@@ -580,6 +585,7 @@ class Service final : public av1::Auction::CallbackService {
   AuctionLog log_;
   uint64_t seq_ = 0, sold_ = 0, day_ = 0;
   auction::Micros revenue_ = 0;
+  std::atomic<uint64_t> settled_by_timer_{0};  // auctions the timer claimed (summary line)
   DeadlineTimer timer_;  // last: its thread may settle auctions until it is joined
 };
 

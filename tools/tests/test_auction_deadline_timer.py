@@ -34,7 +34,8 @@ SERVER, BIDDER, LOADGEN = BIN / "auction_server", BIN / "bidder_sim", BIN / "auc
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
 
 TMAX_MS = 30
-SLOW_MS = 600  # the slow bidder's delay: well past tmax, well before the RPC deadline
+SLOW_MS = 600
+STEADY_MS = 5  # the slow bidder's delay: well past tmax, well before the RPC deadline
 EXTRA_MS = 2000
 AUCTIONS = 24
 
@@ -42,11 +43,14 @@ AUCTIONS = 24
 class Venue:
     def __init__(self, log_dir: Path):
         self.log_dir = log_dir
-        self.ports = [free_port(), free_port()]
-        self.errs = [log_dir / "fast.err", log_dir / "slow.err"]
+        self.ports = [free_port(), free_port(), free_port()]
+        self.errs = [log_dir / "fast.err", log_dir / "slow.err", log_dir / "steady.err"]
         specs = [
             ["--mean-micros", "1000000", "--participation", "1", "--seed", "1"],
             ["--mean-micros", "1500000", "--delay-ms", str(SLOW_MS), "--seed", "2"],
+            # Answers in time after a short wait: it must count no cancel, which
+            # pins bidder_sim's counter (a counter that counted every wait fails).
+            ["--mean-micros", "800000", "--delay-ms", str(STEADY_MS), "--seed", "3"],
         ]
         # Each child gets its own copy of the descriptor; ours closes at once.
         self.procs = []
@@ -131,8 +135,15 @@ def test_cancels_reach_the_slow_bidder_and_the_log_replays(venue, runs):
     time.sleep((SLOW_MS + 400) / 1000)
     venue.server.terminate()
     venue.server.wait(timeout=10)
-    assert "TEST bidder RPC deadlines are 2000 ms" in (venue.log_dir / "server.err").read_text()
-    fast_err, slow_err = venue.stop_bidders()
+    server_err = (venue.log_dir / "server.err").read_text()
+    assert "TEST bidder RPC deadlines are 2000 ms" in server_err
+    # The timer, not a call's own deadline, settled each auction that asked the
+    # slow bidder (a server that ignored the test hook would settle none of them).
+    t = re.search(r"auction_server: (\d+) settled by the deadline timer", server_err)
+    assert t and int(t.group(1)) == slow.requests, server_err
+    fast_err, slow_err, steady_err = venue.stop_bidders()
+    s = re.search(r"(\d+) requests, \d+ bids, \d+ dropped, (\d+) cancelled", steady_err)
+    assert s and int(s.group(1)) == st.auctions and int(s.group(2)) == 0, steady_err
     m = re.search(r"(\d+) requests, \d+ bids, \d+ dropped, (\d+) cancelled", slow_err)
     assert m, slow_err
     # Every call the exchange made to the slow bidder was cancelled at the

@@ -1050,12 +1050,18 @@ The reflection plugin is gone with it, as in the exchange.
   comes within tmax + 250 ms, the first 5 auctions time that bidder out, its
   breaker opens, later auctions answer, and the log replays identically.
   `bidder_sim` counts calls cancelled under it, and every call to the slow
-  bidder must be cancelled before its answer. Server mutants that arm no timer,
-  fire it 2 s late, never cancel, or judge an open call as answered fail it.
-  One that cancels under the auction's lock passes: no gRPC build here runs the
-  callback inline.
+  bidder must be cancelled before its answer. The server must also report that
+  the timer settled every auction that asked the slow bidder, and a 5 ms
+  bidder that answers in time must report no cancel. Server mutants that arm
+  no timer, fire it 2 s late, never cancel, or judge an open call as answered
+  fail it. One that cancels under the auction's lock passes: in the builds
+  tried (macOS, gRPC 1.85.4) it did not hang. Whether some gRPC build runs the
+  callback inline is not known.
 
-**Measured**
+**Measured**. The A/B measured the server built at fd4ba88 (the result
+records the built commit). The merged server differs from it in the
+test-only deadline term (0 unless `AUCTION_TEST_RPC_DEADLINE_EXTRA_MS` is
+set), a count of timer-settled auctions printed at exit, and comments
 (`bench/results/callback-auction-ab-gha-49619212732-20261215.json`;
 `scripts/auction_callback_ab_report.py check` recomputes it). Three offload
 runners each ran 3 pairs of the sync server (base) and this one (change), with
