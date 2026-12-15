@@ -177,3 +177,33 @@ load generator with several channels would.
 auction (busy cores ÷ rate), the server 24.4 to 35.1 µs of it. At the cheapest,
 4 CPUs carry about 64,000 auctions/s. The restatement stands: 1M/s through the
 service over unary gRPC is not a 4-CPU number.
+
+## Addendum (2026-12-15, after the A/B ran)
+
+The verifier asked for four rules the text above leaves open. This addendum is
+written after the A/B in PR 116 ran and was scored, so it cannot pre-register
+them. It records the rule the scoring applied in each case, and whether another
+reading would have changed the outcome. Items 1, 2 and 4 are what
+`scripts/auction_callback_ab_report.py` computes; it was written while the runs
+were in flight, before any result was read. Item 3 is how the runs were
+handled.
+
+1. **The statistic a first-arm group uses (items 2 and 3).** Every pair in the
+   group must pass: the group's worst pair ratio is compared with the pin (the
+   highest change ÷ base CPU per auction for item 2, the lowest ceiling ratio
+   for item 3). With 3 pairs, the base-first group has 2 pairs and the
+   change-first group 1. No reading changes the result: every one of the 9
+   pairs passed both pins.
+2. **What "ceiling" is taken over.** Per arm, the higher achieved rate of its
+   40,000/s and 80,000/s rounds; the 20,000/s round never counts. The ratio is
+   taken per pair, change arm over base arm.
+3. **Runner count and a failed dispatch.** Three runners, dispatched in a row.
+   A dispatch whose command rc (the log's `--- rc=` line) is not 0, or whose log
+   lacks all 3 pairs, is reported and replaced by a fresh dispatch. The scored
+   runners are the first three complete ones. All three dispatched runs ended
+   rc=0 with all 3 pairs, so the rule was not used. Runs made after the scoring
+   (the thread cell) are reported and not scored.
+4. **An arm that does not keep 20,000/s.** Item 2 compares CPU per auction at
+   the same work. If an arm achieves under 98% of 20,000/s in that round, the
+   report flags it (`fixed_rate_kept`), and item 2 is void for that pair. Every
+   arm achieved 19,952/s or more, so no pair was void.

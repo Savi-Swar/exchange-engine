@@ -86,11 +86,11 @@ def test_profile_fields_come_from_the_rounds_that_have_them():
     assert "perf" not in rep.summarize(result([grpc(1.0)]))
 
 
-def log(tmp_path, name, *results, built="a" * 40):
+def log(tmp_path, name, *results, built="a" * 40, rc=0):
     p = tmp_path / name / "x" / "offload.log"
     p.parent.mkdir(parents=True)
     body = "".join(f"==CEIL_JSON_BEGIN\n{json.dumps(r)}\n==CEIL_JSON_END\n" for r in results)
-    p.write_text(f"BUILD_OK\n{built}\nMODEL: X\n{body}--- rc=0 seconds=9\n")
+    p.write_text(f"BUILD_OK\n{built}\nMODEL: X\n{body}--- rc={rc} seconds=9\n")
     return str(p)
 
 
@@ -115,3 +115,12 @@ def test_build_refuses_two_results_or_a_partial_one(tmp_path):
     partial = log(tmp_path, "2", {**r, "partial": True})
     with pytest.raises(SystemExit, match="partial"):
         rep.main(["build", str(tmp_path / "o.json"), "c", "d", partial])
+
+
+def test_build_records_the_commands_rc_from_the_log(tmp_path):
+    """A job whose command failed keeps its rc (mutant R25: rc always 0)."""
+    out = tmp_path / "r.json"
+    bad = log(tmp_path, "222", result([grpc(30_000.0)]), rc=1)
+    assert rep.main(["build", str(out), "c" * 40, "doc", bad]) == 0
+    (x,) = json.loads(out.read_text())["runners"]
+    assert x["command_rc"] == 1

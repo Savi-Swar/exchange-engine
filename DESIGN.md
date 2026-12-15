@@ -1003,7 +1003,8 @@ channel, and its CPU is counted separately.
     cores with 0.6 to 0.9 of a CPU idle.
 - **Not measured.** A load generator with several channels, clients on another
   machine, and batched calls (many auctions per RPC).
-- **Target, restated (accepted 2026-12-15).** The roadmap's original target,
+- **Target, restated (accepted 2026-12-15 by the control session that runs this
+  work; Savi, who owns the roadmap, has not confirmed it yet).** The roadmap's original target,
   1M auctions/s through the service, is not reachable over unary gRPC on a
   4-CPU runner: at most about 48,000/s by the measured CPU cost. It is restated
   in two parts. In process, the target is 1M/s per core, and it is met at
