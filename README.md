@@ -23,7 +23,7 @@ leader kills, and shards on Kubernetes.
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day) | **100,050,995 messages, no incident**; every shard log replayed identically, 1,288 account-days reconciled |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
-| Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 48,000/s by measured CPU cost, and 21,994 to 35,579/s measured on 9 runners. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU, plus the service's throughput per runner with its server CPU per auction, 52 to 86 µs ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json); see Auction service) |
+| Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 9 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service) |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
 [Results](#results) with its machine, load and commit. [Limits](#limits) says
@@ -663,14 +663,38 @@ roadmap's target of 1M auctions/s aggregate (a target for late 2027). The servic
 gRPC does not, and on a small machine it cannot. On 4-CPU GitHub runners
 ([result](bench/results/ceiling-auction-gha-49431811810-20261215.json), from
 `scripts/auction_ceiling.py`), one process of the core ran 1,356,080 to
-1,831,483 auctions/s. The gRPC service levelled off at 21,994 to 35,579/s
-across 9 runners, with no errors. At that ceiling each auction cost 52 to 86 µs
+1,831,483 auctions/s. The gRPC service, then a sync gRPC server, levelled off
+at 21,994 to 35,579/s across 9 runners, with no errors. At that ceiling each auction cost 52 to 86 µs
 of server CPU and 31 to 59 µs of load-generator CPU, while the core's own share
 is 0.54 to 0.73 µs. The limit sits in the gRPC layer, one unary call per
 auction, not in the engine. At the cheapest cost measured, all 4 CPUs would
 carry about 48,000 auctions/s, so 1M/s over unary gRPC is out of reach here by
-construction; the roadmap number holds for the core in process. The profile and
-the next change are in DESIGN.md section 11.1.
+construction; the roadmap number holds for the core in process. The profile is
+in DESIGN.md section 11.1.
+
+The service now runs on gRPC's callback API, so no gRPC thread is held while
+an auction waits for its bidders. The A/B below used in-process bidders only,
+so it measures the sync server's per-call threads going away, not the fan-out
+to remote bidders under load
+([A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json),
+`bench/predictions/2026-12-15-auction-callback.md`). On 3 A/B runners (EPYC 7763
+and two Xeon 6975P-C), each against the sync server in the same job with the
+run order alternated, server CPU per auction at 20,000/s fell to 0.55 to 0.65 of
+the sync server's, and the ceiling rose 1.44 to 1.66 times, to 34,029 to
+48,885/s. RTT p99 at 20,000/s fell to 0.37 to 0.68 of the sync server's. The
+sync server's thread churn (0.26 to 0.43 threads created per auction) went to at
+most 0.001, and every log replay was identical.
+
+The server is no longer the busy part: at the ceiling it used 1.19 to 1.22
+cores, with about one CPU of the 4 idle. Doubling the load generator's 64
+threads twice raised the rate at most 8% while RTT p50 more than tripled, so a
+stage that does not use more CPU sets the limit. It is either gRPC's two
+callback threads or the one-channel load generator, not yet told apart. One
+unscored run on an EPYC 9V45 reached 72,044/s (one change arm, change first).
+At that run's cheapest round (38.9 µs of server and client CPU per auction),
+4 CPUs carry about 100,000/s. On the 3 A/B runners the whole machine's CPU per
+auction at the ceiling puts 4 CPUs at about 64,000/s. Either way 1M/s through
+the service is a fleet number. DESIGN.md section 11.2.
 
 Design and limits: [DESIGN.md](DESIGN.md) section 11.
 

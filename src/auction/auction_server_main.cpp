@@ -5,10 +5,16 @@
 //                  [--pacing-interval 1000] [--breaker-failures 5] [--breaker-ms 1000]
 //                  [--log-dir DIR] [--seed 1]
 //
+// Every method is on the gRPC callback API, and the server refuses to start if
+// a registered service has a sync method: gRPC's sync server started and ended
+// a thread per call under load (DESIGN.md 11.1).
+//
 // One RunAuction call: ask every registered bidder for a price in parallel
-// (gRPC callback API, one deadline per call = tmax), wait until all answered
-// or the deadline passed, then run the second-price auction with budget pacing
-// under one mutex (the deterministic part) and append the auction to the log:
+// (gRPC callback API, one deadline per call = tmax). No gRPC thread waits for
+// them: the auction is settled by the last bidder's answer or by a deadline
+// timer at tmax plus a 5 ms grace, whichever comes first. Settling runs the
+// second-price auction with budget pacing under one mutex (the deterministic
+// part) and appends the auction to the log:
 // the bids that took part, in advertiser order, and the outcome. The log
 // replays through a fresh Auctioneer to the same outcomes (auction_loadgen
 // --verify-log), which is how the service checks its own work.
@@ -21,7 +27,6 @@
 // `--local-bidders N` registers N in-process synthetic bidders (lognormal
 // prices, no RPC) so the exchange's own throughput can be measured apart from
 // the network round trip to real bidders.
-#include <grpcpp/ext/proto_server_reflection_plugin.h>
 #include <grpcpp/grpcpp.h>
 
 #include <algorithm>
@@ -33,8 +38,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <queue>
 #include <shared_mutex>
 #include <string>
 #include <thread>
@@ -63,6 +70,10 @@ struct Args {
   uint32_t breaker_ms = 1000;
   std::string log_dir;
   uint64_t seed = 1;
+  // Test only (AUCTION_TEST_RPC_DEADLINE_EXTRA_MS): each bidder RPC's deadline is
+  // this much later than the auction's, so the deadline timer settles the auction
+  // with the late calls still in flight (tools/tests/test_auction_deadline_timer.py).
+  uint32_t test_rpc_extra_ms = 0;
 };
 
 [[noreturn]] void usage() {
@@ -101,6 +112,12 @@ Args parse(int argc, char** argv) {
     else if (s == "--log-dir") a.log_dir = next();
     else if (s == "--seed") a.seed = std::strtoull(next().c_str(), nullptr, 10);
     else usage();
+  }
+  if (const char* e = std::getenv("AUCTION_TEST_RPC_DEADLINE_EXTRA_MS")) {
+    a.test_rpc_extra_ms = static_cast<uint32_t>(std::atoi(e));
+    std::fprintf(stderr,
+                 "auction_server: TEST bidder RPC deadlines are %u ms after the auction's\n",
+                 a.test_rpc_extra_ms);
   }
   return a;
 }
@@ -178,11 +195,80 @@ struct Call {
   Clock::time_point arrived{};  // when the callback ran; an OK answer after the deadline is late
 };
 
-struct FanOut {
+// One RunAuction in flight. Shared by its bidder callbacks; the deadline timer
+// holds it weakly. Exactly one of them settles it (`settled`, under `mu`).
+struct PendingAuction {
+  const av1::AuctionRequest* req = nullptr;  // valid until the reactor finishes
+  av1::AuctionResponse* resp = nullptr;
+  grpc::ServerUnaryReactor* reactor = nullptr;
+  Clock::time_point t0{}, deadline{};
+  uint32_t asked = 0;  // remote bidders called
   std::mutex mu;
-  std::condition_variable cv;
-  size_t pending = 0;
+  size_t pending = 1;  // calls in flight, plus one held while they are being started
+  bool settled = false;
   std::vector<std::unique_ptr<Call>> calls;
+
+  // Under `mu`: true for the one caller that is to settle this auction.
+  bool claim() {
+    if (settled) return false;
+    settled = true;
+    return true;
+  }
+};
+
+// One thread that runs each task at its time. The tasks here are deadline
+// checks; one that finds its auction settled (or gone) does nothing.
+class DeadlineTimer {
+ public:
+  DeadlineTimer() : thread_([this] { loop(); }) {}
+  ~DeadlineTimer() {
+    {
+      std::lock_guard<std::mutex> lk(mu_);
+      stop_ = true;
+    }
+    cv_.notify_all();
+    thread_.join();
+  }
+  void at(Clock::time_point when, std::function<void()> task) {
+    {
+      std::lock_guard<std::mutex> lk(mu_);
+      q_.push(Item{when, next_++, std::move(task)});
+    }
+    cv_.notify_all();
+  }
+
+ private:
+  struct Item {
+    Clock::time_point when;
+    uint64_t order;
+    std::function<void()> task;
+    bool operator>(const Item& o) const { return when != o.when ? when > o.when : order > o.order; }
+  };
+  void loop() {
+    std::unique_lock<std::mutex> lk(mu_);
+    while (!stop_) {
+      if (q_.empty()) {
+        cv_.wait(lk);
+        continue;
+      }
+      const Clock::time_point when = q_.top().when;
+      if (Clock::now() < when) {
+        cv_.wait_until(lk, when);
+        continue;
+      }
+      std::function<void()> task = std::move(const_cast<Item&>(q_.top()).task);
+      q_.pop();
+      lk.unlock();
+      task();
+      lk.lock();
+    }
+  }
+  std::mutex mu_;
+  std::condition_variable cv_;
+  std::priority_queue<Item, std::vector<Item>, std::greater<>> q_;
+  uint64_t next_ = 0;
+  bool stop_ = false;
+  std::thread thread_;  // last: starts after the members above exist
 };
 
 // Append-only auction log: 'R' register(advertiser u32, budget i64) and
@@ -229,7 +315,7 @@ class AuctionLog {
   std::ofstream f_;
 };
 
-class Service final : public av1::Auction::Service {
+class Service final : public av1::Auction::CallbackService {
  public:
   Service(Args a)
       : args_(std::move(a)),
@@ -260,68 +346,112 @@ class Service final : public av1::Auction::Service {
     return id;
   }
 
-  grpc::Status RunAuction(grpc::ServerContext*, const av1::AuctionRequest* req, av1::AuctionResponse* resp) override {
-    const auto t0 = Clock::now();
+  grpc::ServerUnaryReactor* RunAuction(grpc::CallbackServerContext* ctx,
+                                       const av1::AuctionRequest* req,
+                                       av1::AuctionResponse* resp) override {
+    auto a = std::make_shared<PendingAuction>();
+    a->req = req;
+    a->resp = resp;
+    a->reactor = ctx->DefaultReactor();
+    a->t0 = Clock::now();
     const uint32_t tmax = req->tmax_ms() ? req->tmax_ms() : args_.tmax_ms;
-    const auto deadline = t0 + std::chrono::milliseconds(tmax);
-    const auto rpc_deadline = std::chrono::system_clock::now() + std::chrono::milliseconds(tmax);  // gRPC wants system_clock
-    std::vector<auction::Bid> bids;
-    uint32_t asked = 0, received = 0, timed_out = 0;
-
-    std::shared_lock<std::shared_mutex> rl(bidders_mu_);
-    // 1. Fan out to remote bidders.
-    auto fo = std::make_shared<FanOut>();
-    for (auto& bp : bidders_) {
-      BidderConn& b = *bp;
-      if (!b.stub) continue;
-      if (!b.allow(t0, args_.breaker_ms)) continue;
-      ++asked;
-      b.requests.fetch_add(1, std::memory_order_relaxed);
-      auto call = std::make_unique<Call>();
-      call->bidder = &b;
-      call->ctx.set_deadline(rpc_deadline);
-      call->req.set_id(req->id());
-      *call->req.mutable_imp() = req->imp();
-      call->req.set_site_domain(req->site_domain());
-      call->req.set_user_id(req->user_id());
-      call->req.set_tmax_ms(tmax);
-      call->req.set_advertiser(b.advertiser);
-      Call* c = call.get();
-      {
-        std::lock_guard<std::mutex> lk(fo->mu);
-        fo->calls.push_back(std::move(call));
-        ++fo->pending;
+    a->deadline = a->t0 + std::chrono::milliseconds(tmax);
+    const auto rpc_deadline =
+        std::chrono::system_clock::now() +
+        std::chrono::milliseconds(tmax + args_.test_rpc_extra_ms);  // gRPC wants system_clock
+    {
+      // 1. Fan out to remote bidders. Each answer may settle the auction; the
+      //    `pending` count starts at one so none can while calls are still
+      //    being started.
+      std::shared_lock<std::shared_mutex> rl(bidders_mu_);
+      for (auto& bp : bidders_) {
+        BidderConn& b = *bp;
+        if (!b.stub) continue;
+        if (!b.allow(a->t0, args_.breaker_ms)) continue;
+        ++a->asked;
+        b.requests.fetch_add(1, std::memory_order_relaxed);
+        auto call = std::make_unique<Call>();
+        call->bidder = &b;
+        call->ctx.set_deadline(rpc_deadline);
+        call->req.set_id(req->id());
+        *call->req.mutable_imp() = req->imp();
+        call->req.set_site_domain(req->site_domain());
+        call->req.set_user_id(req->user_id());
+        call->req.set_tmax_ms(tmax);
+        call->req.set_advertiser(b.advertiser);
+        Call* c = call.get();
+        {
+          std::lock_guard<std::mutex> lk(a->mu);
+          a->calls.push_back(std::move(call));
+          ++a->pending;
+        }
+        b.stub->async()->Bid(&c->ctx, &c->req, &c->resp, [this, a, c](grpc::Status st) {
+          bool go = false;
+          {
+            std::lock_guard<std::mutex> lk(a->mu);
+            c->status = std::move(st);
+            c->arrived = Clock::now();
+            c->done = true;
+            go = --a->pending == 0 && a->claim();
+          }
+          if (go) settle(*a);
+        });
       }
-      b.stub->async()->Bid(&c->ctx, &c->req, &c->resp, [fo, c](grpc::Status s) {
-        std::lock_guard<std::mutex> lk(fo->mu);
-        c->status = std::move(s);
-        c->arrived = Clock::now();
-        c->done = true;
-        --fo->pending;
-        fo->cv.notify_all();
+    }
+    // 2. The deadline: gRPC fails the late calls at tmax itself; the timer, 5 ms
+    //    later, settles the auction if that status has not been delivered yet.
+    if (a->asked > 0) {
+      std::weak_ptr<PendingAuction> w = a;
+      timer_.at(a->deadline + std::chrono::milliseconds(5), [this, w] {
+        std::shared_ptr<PendingAuction> p = w.lock();
+        if (!p) return;
+        bool go = false;
+        {
+          std::lock_guard<std::mutex> lk(p->mu);
+          go = p->claim();
+        }
+        if (go) {
+          settled_by_timer_.fetch_add(1, std::memory_order_relaxed);
+          settle(*p);
+        }
       });
     }
-    // 2. Wait for all answers or the deadline (gRPC fails the calls at the
-    //    deadline itself; the small grace covers its delivery of that status).
-    //    The wait can end later than asked, so each call is judged by when it
-    //    arrived, not by whether it is done now (call_outcome.h).
+    bool go = false;
     {
-      std::unique_lock<std::mutex> lk(fo->mu);
-      fo->cv.wait_until(lk, deadline + std::chrono::milliseconds(5), [&] { return fo->pending == 0; });
-      for (auto& cp : fo->calls) {
+      std::lock_guard<std::mutex> lk(a->mu);
+      go = --a->pending == 0 && a->claim();
+    }
+    if (go) settle(*a);  // no remote bidder called, or all already answered
+    return a->reactor;
+  }
+
+  // Runs once per auction, from whichever of the last answer, the deadline timer
+  // or the handler itself claimed it.
+  void settle(PendingAuction& a) {
+    std::vector<auction::Bid> bids;
+    uint32_t asked = a.asked, received = 0, timed_out = 0;
+    // Each call is judged by when it arrived, not by whether it is done now
+    // (call_outcome.h); a call still in flight is timed out, then cancelled
+    // outside the lock. That is a precaution: if a cancel ran the call's
+    // callback on this thread, the callback would take `a.mu`. It is not
+    // confirmed that gRPC does that (DESIGN.md 11.2, limits).
+    std::vector<Call*> in_flight;
+    {
+      std::lock_guard<std::mutex> lk(a.mu);
+      for (auto& cp : a.calls) {
         Call& c = *cp;
         BidderConn& b = *c.bidder;
-        if (!c.done) c.ctx.TryCancel();
-        const auto outcome =
-            auction::classify_call(c.done, c.status.ok(),
-                                   c.status.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED, c.arrived, deadline);
+        if (!c.done) in_flight.push_back(&c);
+        const auto outcome = auction::classify_call(
+            c.done, c.status.ok(), c.status.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED,
+            c.arrived, a.deadline);
         if (outcome == auction::CallOutcome::TimedOut) {
           ++timed_out;
           b.timeouts.fetch_add(1, std::memory_order_relaxed);
-          b.failure(t0, args_.breaker_failures, args_.breaker_ms);
+          b.failure(a.t0, args_.breaker_failures, args_.breaker_ms);
         } else if (outcome == auction::CallOutcome::Failed) {
           b.errors.fetch_add(1, std::memory_order_relaxed);
-          b.failure(t0, args_.breaker_failures, args_.breaker_ms);
+          b.failure(a.t0, args_.breaker_failures, args_.breaker_ms);
         } else {
           b.success();
           if (c.resp.price_micros() > 0) {
@@ -332,13 +462,16 @@ class Service final : public av1::Auction::Service {
         }
       }
     }
+    for (Call* c : in_flight) c->ctx.TryCancel();  // the calls outlive this: `a` owns them
     // 3. The deterministic part: local bidders draw, bids are ordered by
     //    advertiser (arrival order is not reproducible), the auction runs, the
     //    log records what the auction saw.
+    const av1::AuctionRequest* req = a.req;
     const auction::Micros reserve = req->imp().bidfloor_micros();
     auction::AuctionResult r;
     uint64_t seq;
     {
+      std::shared_lock<std::shared_mutex> rl(bidders_mu_);
       std::lock_guard<std::mutex> lk(engine_mu_);
       for (auto& bp : bidders_) {
         BidderConn& b = *bp;
@@ -367,6 +500,7 @@ class Service final : public av1::Auction::Service {
         ++day_;
       }
     }
+    av1::AuctionResponse* resp = a.resp;
     resp->set_id(req->id());
     resp->set_sold(r.sold);
     resp->set_winner(r.winner);
@@ -378,11 +512,26 @@ class Service final : public av1::Auction::Service {
     resp->set_admitted(r.admitted);
     resp->set_seq(seq);
     resp->set_client_tag(req->client_tag());
-    return grpc::Status::OK;
+    a.reactor->Finish(grpc::Status::OK);  // req and resp are not touched after this
   }
 
-  grpc::Status RegisterBidder(grpc::ServerContext*, const av1::RegisterRequest* req,
-                              av1::RegisterResponse* resp) override {
+  grpc::ServerUnaryReactor* RegisterBidder(grpc::CallbackServerContext* ctx,
+                                           const av1::RegisterRequest* req,
+                                           av1::RegisterResponse* resp) override {
+    grpc::ServerUnaryReactor* re = ctx->DefaultReactor();
+    re->Finish(register_bidder(req, resp));
+    return re;
+  }
+
+  grpc::ServerUnaryReactor* Stats(grpc::CallbackServerContext* ctx, const av1::StatsRequest*,
+                                  av1::StatsResponse* resp) override {
+    grpc::ServerUnaryReactor* re = ctx->DefaultReactor();
+    stats(resp);
+    re->Finish(grpc::Status::OK);
+    return re;
+  }
+
+  grpc::Status register_bidder(const av1::RegisterRequest* req, av1::RegisterResponse* resp) {
     if (req->address().empty()) return {grpc::StatusCode::INVALID_ARGUMENT, "address required"};
     if (req->advertiser() != 0) return {grpc::StatusCode::INVALID_ARGUMENT, "advertiser ids are assigned by the exchange"};
     auction::Micros budget = req->daily_budget_micros() > 0 ? req->daily_budget_micros() : args_.budget;
@@ -390,7 +539,7 @@ class Service final : public av1::Auction::Service {
     return grpc::Status::OK;
   }
 
-  grpc::Status Stats(grpc::ServerContext*, const av1::StatsRequest*, av1::StatsResponse* resp) override {
+  void stats(av1::StatsResponse* resp) {
     std::shared_lock<std::shared_mutex> rl(bidders_mu_);
     std::lock_guard<std::mutex> lk(engine_mu_);
     resp->set_auctions(seq_);
@@ -415,7 +564,6 @@ class Service final : public av1::Auction::Service {
       s->set_pacing_bp(adv.pacing_bp);
       s->set_circuit_open(b.is_open());
     }
-    return grpc::Status::OK;
   }
 
   void summary() {
@@ -424,6 +572,8 @@ class Service final : public av1::Auction::Service {
     std::fprintf(stderr, "auction_server: %llu auctions, %llu sold, revenue %lld micros, day %llu, %zu bidders\n",
                  static_cast<unsigned long long>(seq_), static_cast<unsigned long long>(sold_),
                  static_cast<long long>(revenue_), static_cast<unsigned long long>(day_), bidders_.size());
+    std::fprintf(stderr, "auction_server: %llu settled by the deadline timer\n",
+                 static_cast<unsigned long long>(settled_by_timer_.load()));
   }
 
  private:
@@ -435,6 +585,8 @@ class Service final : public av1::Auction::Service {
   AuctionLog log_;
   uint64_t seq_ = 0, sold_ = 0, day_ = 0;
   auction::Micros revenue_ = 0;
+  std::atomic<uint64_t> settled_by_timer_{0};  // auctions the timer claimed (summary line)
+  DeadlineTimer timer_;  // last: its thread may settle auctions until it is joined
 };
 
 std::atomic<bool> g_stop{false};
@@ -459,7 +611,6 @@ int main(int argc, char** argv) {
     service.add_bidder(addr, budget, false, 0);
   }
 
-  grpc::reflection::InitProtoReflectionServerBuilderPlugin();
   grpc::ServerBuilder b;
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
   exchange::net::OwnListener listener;  // own accept loop: see server/own_listener.h
@@ -470,6 +621,15 @@ int main(int argc, char** argv) {
     return 1;
   }
   listener.attach(b);
+  // Auction::CallbackService makes every method of the service, including one
+  // added to the proto later, a callback method, so this cannot fire for it;
+  // it would if the service were changed to a sync or mixed base. The real
+  // checks are tools/tests/test_auction_service.py (no grpcpp_sync_ser thread
+  // on Linux) and the A/B's thread churn.
+  if (service.has_synchronous_methods()) {
+    std::fprintf(stderr, "auction_server: a registered service has a sync method\n");
+    return 1;
+  }
   b.RegisterService(&service);
   std::unique_ptr<grpc::Server> server = b.BuildAndStart();
   if (!server) {

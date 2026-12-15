@@ -194,6 +194,20 @@ def test_register_bidder_rpc_adds_a_live_bidder(venue, results):
         p.wait(timeout=5)
 
 
+@pytest.mark.skipif(not Path("/proc/self/task").is_dir(), reason="Linux /proc only")
+def test_no_sync_server_thread_after_every_method(venue, results):
+    """Every method is on the callback API. gRPC starts its sync-server threads
+    (grpcpp_sync_ser) only for a service with a sync method, so none may exist
+    after RunAuction (the results), RegisterBidder and Stats have run."""
+    venue.stats()
+    with pytest.raises(grpc.RpcError) as e:
+        venue.stub.RegisterBidder(pb.RegisterRequest(address=""), timeout=5)
+    assert e.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+    task = Path(f"/proc/{venue.server.pid}/task")
+    names = [(t / "comm").read_text().strip() for t in task.iterdir()]
+    assert "grpcpp_sync_ser" not in names, sorted(set(names))
+
+
 def test_log_replays_to_identical_outcomes(venue, results):
     # Stats before shutdown; the server flushes the log on SIGTERM.
     st = venue.stats()

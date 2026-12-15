@@ -89,7 +89,25 @@ class BidderService final : public av1::Bidder::Service {
  public:
   explicit BidderService(Args a) : args_(a), rng_{a.seed} {}
 
-  grpc::Status Bid(grpc::ServerContext*, const av1::BidRequest* req, av1::BidResponse* resp) override {
+  // Sleeps up to `ms`, returning early (true) if the exchange cancels the call
+  // or its deadline passes; such calls are counted in `cancelled`.
+  bool wait_or_cancelled(grpc::ServerContext* ctx, uint32_t ms) {
+    using Dur = std::chrono::steady_clock::duration;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
+    for (auto now = std::chrono::steady_clock::now(); now < end;
+         now = std::chrono::steady_clock::now()) {
+      if (ctx->IsCancelled()) {
+        cancelled_.fetch_add(1, std::memory_order_relaxed);
+        return true;
+      }
+      // Steps of at most 2 ms, never past `end`, so the delay is not lengthened.
+      std::this_thread::sleep_for(std::min<Dur>(std::chrono::milliseconds(2), end - now));
+    }
+    return false;
+  }
+
+  grpc::Status Bid(grpc::ServerContext* ctx, const av1::BidRequest* req,
+                   av1::BidResponse* resp) override {
     requests_.fetch_add(1, std::memory_order_relaxed);
     double u_drop, u_part, z, u_jit;
     {
@@ -103,12 +121,12 @@ class BidderService final : public av1::Bidder::Service {
     if (u_drop < args_.drop_prob) {
       // Hang past the exchange's deadline, then answer into the void.
       dropped_.fetch_add(1, std::memory_order_relaxed);
-      std::this_thread::sleep_for(std::chrono::milliseconds(req->tmax_ms() + 50));
+      if (wait_or_cancelled(ctx, req->tmax_ms() + 50)) return grpc::Status::CANCELLED;
       resp->set_price_micros(0);
       return grpc::Status::OK;
     }
     const uint32_t wait = args_.delay_ms + static_cast<uint32_t>(u_jit * static_cast<double>(args_.jitter_ms));
-    if (wait) std::this_thread::sleep_for(std::chrono::milliseconds(wait));
+    if (wait && wait_or_cancelled(ctx, wait)) return grpc::Status::CANCELLED;
     if (u_part >= args_.participation) {
       resp->set_price_micros(0);
       return grpc::Status::OK;
@@ -121,16 +139,18 @@ class BidderService final : public av1::Bidder::Service {
   }
 
   void summary() const {
-    std::fprintf(stderr, "bidder_sim: %llu requests, %llu bids, %llu dropped\n",
-                 static_cast<unsigned long long>(requests_.load()), static_cast<unsigned long long>(bids_.load()),
-                 static_cast<unsigned long long>(dropped_.load()));
+    std::fprintf(stderr, "bidder_sim: %llu requests, %llu bids, %llu dropped, %llu cancelled\n",
+                 static_cast<unsigned long long>(requests_.load()),
+                 static_cast<unsigned long long>(bids_.load()),
+                 static_cast<unsigned long long>(dropped_.load()),
+                 static_cast<unsigned long long>(cancelled_.load()));
   }
 
  private:
   Args args_;
   std::mutex mu_;
   Rng rng_;
-  std::atomic<uint64_t> requests_{0}, bids_{0}, dropped_{0};
+  std::atomic<uint64_t> requests_{0}, bids_{0}, dropped_{0}, cancelled_{0};
 };
 
 std::atomic<bool> g_stop{false};

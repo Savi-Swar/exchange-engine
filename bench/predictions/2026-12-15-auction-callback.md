@@ -110,6 +110,74 @@ can hold:
 The roadmap file is not edited here. The restatement is a proposal for the
 roadmap's owner.
 
+## Outcome (2026-12-15)
+
+Result: `bench/results/callback-auction-ab-gha-49619212732-20261215.json`;
+`scripts/auction_callback_ab_report.py check` recomputes every summary, and
+`tools/tests/test_auction_callback_result.py` pins the figures below.
+
+- **Commits.** Change `fd4ba88` (the server change is `7da8abb`; the commits after
+  it add the log replay to `auction_ceiling.py` and the report). Base `f41ceb2`,
+  the head of PR 115, whose `src/` and `proto/` are the same as this branch's
+  merge base `5af7d97`. Both were built Release on the same runner in the same
+  job.
+- **Runs.** Three offload runs, each a full A/B: EPYC 7763 (49619212732) and
+  Xeon 6975P-C (49619240461, 49619267006). Every command ended rc=0 by its log's
+  `--- rc=` line, in 145 to 170 s.
+
+Score, the same on each of the three runners:
+
+1. **The churn is gone: held.** The change created at most 0.001 processes and
+   threads per auction in every round; the base created at least 0.2553.
+2. **Server CPU per auction falls: held.** At 20,000/s, change ÷ base was 0.5473
+   to 0.6504 over all 9 pairs (point estimate 0.70; pin 0.85). The change's CPU
+   per auction there was 40.4 to 65.3 µs, the base's 73.5 to 100.6 µs.
+3. **The ceiling rises: held.** Change ÷ base ceiling was 1.4376 to 1.6624 over
+   all 9 pairs (point estimate 1.3; pin 1.15). The change's ceiling was 34,029
+   to 48,885/s, the base's 20,610 to 33,684/s.
+4. **It stays under 50,000/s: held on the scored runners only.** The scored
+   maximum was 48,885/s, on Xeon. The unscored cell below reached 68,916/s on
+   an EPYC 9V45 runner at the same 64 threads. So the 50,000/s line was a
+   property of these runner types, not of the transport.
+5. **The 2-core stop lifts: missed.** At its ceiling the change's server used
+   1.188 to 1.217 cores, fewer than the base's 1.952 to 2.008. The server is no
+   longer the busy part: gRPC's two callback threads (`nexting_thread`) used
+   0.853 to 0.928 cores together at 40,000/s and up, and the machine had about
+   one CPU idle (2.96 to 3.11 of 4 busy).
+6. **No latency cost: held.** The change's RTT p99 at 20,000/s, as a median
+   over pairs, was 0.3749 to 0.6759 of the base's.
+7. **Same answers: held.** No round in either arm had an error, and all 18 log
+   replays printed `identical`.
+
+The run order did not matter: the worst ratio in each first-arm group passes
+each pin on each runner (the report's `*_by_first_arm` fields).
+
+**What limits the change, the unscored thread cell.** At every ceiling above,
+the rate is 0.95 to 0.99 of 64 ÷ the RTT p50, so all 64 load-generator calls
+are in flight. Two more runs (49620505896 on Xeon 6975P-C, 49620531214 on EPYC
+9V45) ran one base and one change arm at 80,000 and 160,000/s offered with 64,
+128 and 256 threads, to see whether the 64 threads were the limit. They were
+not:
+
+- On Xeon the change's best rate went 50,321 → 52,707 → 54,053/s as threads
+  doubled twice, while its RTT p50 went 1,245 → 2,359 → 4,456 µs.
+- On EPYC 9V45 it went 68,916 → 72,044 → 63,829/s, RTT p50 884 → 1,703 →
+  3,801 µs.
+- The base rose by at most 5% (34,198 → 35,801/s on Xeon), and on EPYC 9V45 fell
+  7% at 256 threads (39,547 → 36,807/s).
+- The change's server stayed at 1.05 to 1.23 cores in every round.
+
+More calls in flight mostly wait longer, so some stage saturates without using
+more of the machine. The two callback threads at under 0.93 cores together, or
+the load generator's own client (1.7 to 1.9 cores, one channel), are the
+candidates. This run does not tell them apart; a per-thread CPU split and a
+load generator with several channels would.
+
+**Cost at the change's ceiling.** The machine spent 62.0 to 91.2 µs of CPU per
+auction (busy cores ÷ rate), the server 24.4 to 35.1 µs of it. At the cheapest,
+4 CPUs carry about 64,000 auctions/s. The restatement stands: 1M/s through the
+service over unary gRPC is not a 4-CPU number.
+
 ## Addendum (2026-12-15, after the A/B ran)
 
 The verifier asked for four rules the text above leaves open. This addendum is
@@ -139,3 +207,73 @@ handled.
    the same work. If an arm achieves under 98% of 20,000/s in that round, the
    report flags it (`fixed_rate_kept`), and item 2 is void for that pair. Every
    arm achieved 19,952/s or more, so no pair was void.
+
+## Note on the outcome (2026-12-15, after review)
+
+The pushed prediction left four things open. The verifier raised them; its
+message reached this work only after the runs had been dispatched:
+
+- the statistic a first-arm group uses (items 2 and 3);
+- whether a ceiling is per arm run or taken over an arm's runs (items 3 and 4);
+- the runner count ("at least two") and what to do after a failed dispatch;
+- what to do when an arm does not keep 20,000/s (item 2).
+
+The addendum above gives the readings the scoring used. They were chosen after
+the pushed text, not in it. Every reasonable reading is scored below on the 3
+scored runners (49619212732 EPYC 7763; 49619240461 and 49619267006 Xeon
+6975P-C). No reading changes the score.
+
+1. **First-arm group statistic.** Pins: item 2 at most 0.85, item 3 at least
+   1.15. Readings, base-first and change-first groups, per runner:
+   - Worst pair (used). CPU 0.6484 and 0.6504, 0.5493 and 0.5944, 0.6118 and
+     0.5915. Ceiling 1.6608 and 1.6511, 1.4376 and 1.4528, 1.4630 and 1.5129.
+   - Median of the pair ratios. CPU 0.6481 and 0.6504, 0.5483 and 0.5944,
+     0.5895 and 0.5915. Ceiling 1.6616 and 1.6511, 1.4525 and 1.4528, 1.4661
+     and 1.5129.
+   - Ratio of the arms' medians. CPU 0.6481 and 0.6504, 0.5483 and 0.5944,
+     0.5897 and 0.5915. Ceiling 1.6616 and 1.6511, 1.4524 and 1.4528, 1.4661
+     and 1.5129.
+   The change-first group is one pair, so all three readings agree there.
+2. **Ceiling per run or over runs.** The prediction fixes "the best of the
+   40,000 and 80,000 rounds"; open is whether a ratio is per pair or over an
+   arm's three runs. Item 3, per runner:
+   - Per pair (used): worst 1.6511, 1.4376, 1.4630.
+   - Best change run ÷ best base run: 1.6612, 1.4513, 1.5055.
+   - Median change ÷ median base: 1.6620, 1.4528, 1.4702.
+   - Counting the 20,000/s round too: the same as per pair, worst 1.6511,
+     1.4376, 1.4630.
+   Item 4 (under 50,000/s): the change's best run is 34,340.3, 48,884.8 and
+   48,342.6/s, so it holds under every reading on the scored runners. The
+   unscored EPYC 9V45 thread cell (49620531214) is not the scored protocol: 64
+   to 256 threads at 80,000 and 160,000/s offered. It reached 68,916/s at 64
+   threads and 72,044/s at 128, so on that runner type item 4 does not hold. The
+   outcome says so.
+3. **Runner count.** Three runners were dispatched and all three scored. Every
+   runner passes items 1, 2, 3, 4, 6 and 7 on its own and misses 5 on its own,
+   so any two of the three give the same score.
+4. **An arm under 20,000/s.** Every arm achieved 19,952.5/s or more at 20,000/s
+   offered, at least 99.76%. Any floor up to 99.7% voids no pair. Read literally
+   as "at least 20,000/s", 15 of the 18 arms fall up to 47.5 auctions per
+   second short, every one of the 9 pairs has such an arm, and item 2 would
+   have no pair to score. The 0.98 floor in
+   `scripts/auction_callback_ab_report.py` was set after the pushed prediction.
+   It was committed in fa2908b at 18:48:01Z. The three scored runs ran from
+   18:47:33Z to 18:50:43Z, and their logs were downloaded at 18:53Z, so it was
+   set before any of this A/B's results were read. It was not set blind to the
+   data, though: PR 115's ceiling run had shown the sync server at 19,965/s at
+   20,000/s offered on EPYC 7763 (49431849633).
+
+Which runs each cost figure uses. "4 CPUs carry about 64,000 auctions/s" above
+is the 3 scored runners: the whole machine's CPU per auction at the change's
+ceiling, at least 62.0 µs. The README and DESIGN 11.2's "about 100,000/s" is
+the unscored EPYC 9V45 run: its cheapest round of server plus load-generator
+CPU, 38.9 µs. The 72,044/s there is one unscored change arm, one run, change
+first, at 128 threads.
+
+**Correction (2026-12-15).** Item 4 above says the 0.98 floor was set "before
+any of this A/B's results were read". The record shows less. fa2908b's commit
+time, 18:48:01Z, falls inside the scored runs' window (18:47:33Z to
+18:50:43Z), and the commit was first pushed at 19:07:24Z, after the runs ended.
+So the record shows only that the floor was not pushed before the data. That
+it was written before the logs were read rests on this session's own account.
+The same holds for the addendum's sentence about the report script.

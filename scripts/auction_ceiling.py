@@ -229,6 +229,10 @@ class Out:
         self.path.write_text(json.dumps(self.doc, indent=1))
         print("ROUND_JSON " + json.dumps(row, separators=(",", ":")), flush=True)
 
+    def set(self, key: str, value) -> None:
+        self.doc[key] = value
+        self.path.write_text(json.dumps(self.doc, indent=1))
+
     def done(self) -> None:
         self.doc["partial"] = False
         self.path.write_text(json.dumps(self.doc, indent=1))
@@ -307,6 +311,34 @@ def grpc_rounds(a, out: Out, work: Path) -> None:
     finally:
         server.terminate()
         server.wait(timeout=10)
+    if a.verify_log:
+        out.set("log_replay", verify_log(a, logdir / "auctions.bin"))
+
+
+def verify_log(a, log: Path) -> dict:
+    """Replays the server's auction log through a fresh Auctioneer (seed 1, as
+    the server ran): `identical` when every outcome matches."""
+    r = subprocess.run(
+        [
+            str(a.build / "src/server/auction_loadgen"),
+            "--verify-log",
+            str(log),
+            "--seed",
+            "1",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=a.timeout,
+    )
+    last = (r.stdout.strip().splitlines() or [""])[-1]
+    return {
+        "rc": r.returncode,
+        "identical": r.returncode == 0
+        and "identical" in r.stdout
+        and "DIFFERENT" not in r.stdout,
+        "last_line": last[-300:],
+        "log_bytes": log.stat().st_size if log.exists() else None,
+    }
 
 
 def grpc_round(
@@ -434,6 +466,11 @@ def main(argv: list[str] | None = None) -> int:
         help="grpc cells RATE:THREADS to sample with perf (sudo)",
     )
     ap.add_argument("--perf-seconds", type=float, default=3.0)
+    ap.add_argument(
+        "--verify-log",
+        action="store_true",
+        help="grpc: replay the server's auction log after the rounds",
+    )
     ap.add_argument("--timeout", type=float, default=120.0, help="per process")
     a = ap.parse_args(argv)
     a.build = a.build.resolve()

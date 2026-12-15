@@ -51,6 +51,7 @@ def test_one_round_of_each_layer(tmp_path):
         [
             "--build", str(BUILD), "--out", str(out), "--max-processes", "2",
             "--inproc-count", "20000", "--rates", "1000", "--threads", "4", "--seconds", "1",
+            "--verify-log",
         ]
     )  # fmt: skip
     assert rc == 0
@@ -62,6 +63,9 @@ def test_one_round_of_each_layer(tmp_path):
     assert inproc[1]["auctions"] == 40000 and inproc[1]["aggregate_per_s"] > 0
     (g,) = [r for r in d["rounds"] if r["layer"] == "grpc"]
     assert g["rc"] == 0 and g["ok"] == g["sent"] == 1000 and g["errors"] == 0
+    replay = d["log_replay"]
+    assert replay["rc"] == 0 and replay["identical"] is True, replay
+    assert "1000 auctions replayed, 0 mismatches: identical" in replay["last_line"]
     # The load generator's CPU comes from wait4, on every platform.
     assert g["loadgen_cpu_us_per_auction"] > 0
     if sys.platform.startswith("linux"):
