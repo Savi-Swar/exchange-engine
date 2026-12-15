@@ -49,6 +49,13 @@ def test_the_numbers_design_quotes():
     d = json.loads(RESULT.read_text())
     assert len(d["runners"]) == 5
     assert all(x["built_commit"] == d["commit"] for x in d["runners"])
+    # An A/A at tick 50: on every runner both arms ran the same flags.
+    for x in d["runners"]:
+        res = x["result"]
+        assert res["base_args"] == res["change_args"], x["run"]
+        assert "--raft-tick-ms 50" in res["change_args"], x["run"]
+        assert "--raft-stop-and-wait" not in res["change_args"], x["run"]
+        assert res["base_loadgen_args"] == res["change_loadgen_args"], x["run"]
     reps = replica_runs()
     assert all(r is not None and r["rewrites"] > 0 for r in reps)
     assert (len(reps), sum(r["rewrites"] for r in reps)) == (180, 1020)
@@ -69,6 +76,31 @@ def test_the_numbers_design_quotes():
     assert [round(100 * v) for v in span(cpu(foll))] == [61, 95]
     inv = span([w["involuntary_switches_median"] for w in foll])
     assert round(inv[0], 1) == 0.8 and round(inv[1]) == 6
+    # Single replica-runs, beside the medians.
+    one = lambda rs, k: span([r[k] for r in rs])  # noqa: E731
+    lead_runs = [r["leader"] for x in d["runners"] for c in CELLS for r in x["profile"][c]["runs"]]
+    foll_runs = [
+        f
+        for x in d["runners"]
+        for c in CELLS
+        for r in x["profile"][c]["runs"]
+        for f in r["followers"]
+    ]
+    lcpu = [r["cpu_us"] / r["wall_us"] for r in lead_runs]
+    fcpu = [r["cpu_us"] / r["wall_us"] for r in foll_runs]
+    assert [round(100 * v) for v in span(lcpu)] == [84, 100]
+    assert [round(100 * v) for v in span(fcpu)] == [37, 100]
+    assert one(reps, "involuntary_switches")[1] == 16
+    # The seven parts against the loop's own time for the step, per replica-run.
+    cover = []
+    for x in d["runners"]:
+        for row in x["result"]["rows"]:
+            for b, a in zip(row["raft_before"], row["raft_after"], strict=True):
+                st = rp.rs.delta(b, a)
+                timed = sum(st["rewrite_" + p]["sum_ns"] for p in rp.PARTS)
+                cover.append(timed / st["rewrite"]["sum_ns"])
+    assert len(cover) == 180
+    assert [round(100 * v) for v in span(cover)] == [78, 100]
     part = lambda p: span([w["parts_us_median"][p] for w in both])  # noqa: E731
     assert [round(v) for v in part("create")] == [36, 77]
     assert [round(v) for v in part("aside")] == [14, 33]

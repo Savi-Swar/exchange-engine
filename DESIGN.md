@@ -2045,28 +2045,33 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
   profile on five runners
   (`bench/results/rewrite-profile-gha-49404714310-20261214.json`: an A/A of this
   path at `--raft-tick-ms 50`, 6 runs per cell per runner, 0 elections) covers
-  1,020 rewrites in 180 replica-runs:
+  1,020 rewrites in 180 replica-runs. Unless a range says otherwise, it spans
+  the medians of 20 groups (runner by cell by role), each the median over that
+  group's replica-runs:
   - **Writing the entries is most of it.** The `write` part (encoding each
     record, its CRC32C and four `fwrite`s, into stdio's buffer and the file) is
-    69 to 88% of a rewrite's wall time on every runner, cell and role. A
-    rewrite's mean was 338 to 1,153 µs on the leader and 393 to 1,759 µs on
-    followers, for 976 to 3,099 entries (61 to 194 KiB). All of these are
-    ranges of per-runner medians.
+    69 to 88% of a rewrite's wall time in every group (median write over
+    median wall). A rewrite's mean was 338 to 1,153 µs on the leader and 393
+    to 1,759 µs on followers, for 976 to 3,099 entries (61 to 194 KiB).
   - **It does not wait for the disk.** No replica-run averaged more than 0.2
-    voluntary context switches per rewrite. The leader's thread is on CPU for
-    90 to 99% of the rewrite.
+    voluntary context switches per rewrite (this one is the largest single
+    replica-run). The leader's thread is on CPU for 90 to 99% of the rewrite
+    (medians); single replica-runs span 84 to 100%.
   - **Followers lose the CPU in it.** Their CPU time is 61 to 95% of the wall
-    time, with 0.8 to 6 involuntary switches per rewrite. The loop thread is
-    runnable but another thread has the CPU.
+    time, with 0.8 to 6 involuntary switches per rewrite (medians). Single
+    replica-runs span 37 to 100%, and up to 16 involuntary switches. The loop
+    thread is runnable but another thread has the CPU.
   - The file operations are small beside the write: create 36 to 77 µs, aside
     14 to 33, rename 4 to 16, flush 4 to 24, close and open under 10 (medians).
+  - The seven parts are 78 to 100% of the loop's own time for the step in every
+    replica-run; the rest is the call around them.
   What this does not split is the write part's own CPU between the checksum,
   stdio's per-call cost and the `write` syscalls.
   **Not changed: too small to matter for orders.** The leader's rewrites take
   0.008% to 0.061% of each run's time. Only 46 to 368 of a run's 600,000 orders
   arrive while one is running (each run's rewrite time times its achieved rate).
   Identical arms of this A/A already differ by 0.88 to 1.24x in RTT p99 (ratio of
-  per-runner medians). Removing the rewrite whole could not show in p99, and
+  the arms' medians, per runner and cell). Removing the rewrite whole could not show in p99, and
   could hardly show in p99.9.
   One change stays listed, unbuilt: copying the kept entries' bytes from the
   old file instead of encoding them again. They were written there before,

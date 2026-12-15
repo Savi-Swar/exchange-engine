@@ -1185,7 +1185,13 @@ def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename):
                 assert all(st[p].count == n for p in SWAP_PARTS), i
                 # Every rewrite starts its file with the image's 32-byte header.
                 assert x.rewrite_bytes >= 32 * n, (i, x.rewrite_bytes, n)
-            assert 0 < sum(st[p].sum_ns for p in parts) <= st["rewrite"].sum_ns, (i, parts)
+            # The parts are the store's whole rewrite: on the runners they were 78% to
+            # 100% of the loop's time for the step (the rest is the call around them).
+            timed, loop = sum(st[p].sum_ns for p in parts), st["rewrite"].sum_ns
+            assert loop // 4 <= timed <= loop, (i, parts, timed, loop)
+            # The thread's own CPU time: some, and never more than the wall time.
+            cpu = st["rewrite_cpu"].sum_ns
+            assert 0 < cpu <= loop + n * 100_000, (i, cpu, loop)
     finally:
         c.stop()
 

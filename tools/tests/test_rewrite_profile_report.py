@@ -135,3 +135,65 @@ def test_build_refuses_an_ab(tmp_path):
     log.write_text(log_text(res))
     with pytest.raises(SystemExit, match="not an A/A"):
         rp.main(["build", str(tmp_path / "r.json"), "c", "doc", str(log)])
+
+
+def plus(a: dict, b: dict) -> dict:
+    """Info b's stages and counters added on top of a's: a later reading."""
+    st = {}
+    for k, x in a["raft_stages"].items():
+        y = b["raft_stages"][k]
+        hist = [p + q for p, q in zip(x["hist"], y["hist"], strict=True)]
+        st[k] = {
+            "count": x["count"] + y["count"],
+            "sum_ns": x["sum_ns"] + y["sum_ns"],
+            "hist": hist,
+        }
+    return {"raft_stages": st, **{k: a[k] + b[k] for k in rp.COUNTERS}}
+
+
+def test_a_run_counts_only_what_happened_during_it():
+    """Info's counters and stages run from the replica's start: a run's share is
+    the reading after it minus the one before."""
+    before = info(
+        3,
+        9000,
+        {"write": 8000},
+        7000,
+        rewrite_entries=900,
+        rewrite_bytes=90_000,
+        rewrite_voluntary_switches=30,
+        rewrite_involuntary_switches=60,
+    )
+    during = info(
+        2,
+        1000,
+        {"write": 600},
+        800,
+        rewrite_entries=400,
+        rewrite_bytes=4096,
+        rewrite_voluntary_switches=2,
+        rewrite_involuntary_switches=4,
+    )
+    p = rp.replica_profile(before, plus(before, during))
+    assert p["rewrites"] == 2 and p["wall_us"] == 1000 and p["cpu_us"] == 800
+    assert p["parts_us"]["write"] == 600
+    assert p["entries"] == 200 and p["kib"] == 2
+    assert p["voluntary_switches"] == 1 and p["involuntary_switches"] == 2
+
+
+def test_a_run_keeps_its_elections_and_leader_change():
+    r = row(C25)
+    assert rp.run_profile(r)["elections"] == 0
+    assert rp.run_profile(r)["leader_changed"] is False
+    r["elections_during_run"], r["leader_after"] = 2, 1
+    p = rp.run_profile(r)
+    assert p["elections"] == 2 and p["leader_changed"] is True
+
+
+def test_build_refuses_a_log_with_two_results(tmp_path):
+    res = {"base_args": "x", "change_args": "x", "rows": []}
+    log = tmp_path / "1" / "o" / "offload.log"
+    log.parent.mkdir(parents=True)
+    log.write_text(log_text(res) + log_text(res))
+    with pytest.raises(SystemExit, match="2 tick50 results"):
+        rp.main(["build", str(tmp_path / "r.json"), "c", "doc", str(log)])

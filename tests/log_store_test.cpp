@@ -172,6 +172,49 @@ TEST(FileLogStore, EachRewriteTimesEveryPartOfTheSwapOnce) {
   EXPECT_GT(parts_ns, 0u);
 }
 
+// Each part's time lands in its own lap. A log of a few MB makes the entries'
+// write the largest part by far: stdio's buffer holds a few KiB, so `flush`
+// (fclose of the new file) writes at most that much. CPU time is the rewrite
+// thread's own: with a second thread spinning through the whole rewrite, a
+// process-wide clock would count both threads and exceed the wall time.
+TEST(FileLogStore, ARewritesTimesLandInTheirOwnParts) {
+  const auto o = in_fresh_dir("logstore_rewrite_laps");
+  raft::FileLogStore s(o);
+  (void)s.load();
+  constexpr raft::Index kN = 8000;
+  std::vector<raft::Entry> log;
+  for (raft::Index i = 1; i <= kN; ++i) log.push_back({1, i, std::string(512, 'x')});
+  s.append(log, 0, kN);
+  std::atomic<bool> stop{false}, spinning{false};
+  std::thread spinner([&] {
+    spinning = true;
+    volatile uint64_t n = 0;
+    while (!stop.load(std::memory_order_relaxed)) n = n + 1;
+  });
+  while (!spinning) std::this_thread::yield();
+  const auto t0 = std::chrono::steady_clock::now();
+  s.replace_log(0, 0, log);
+  const auto wall = static_cast<uint64_t>(
+      std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0)
+          .count());
+  stop = true;
+  spinner.join();
+  const raft::RewriteProfile& p = *s.rewrite_profile();
+  using P = raft::RewritePart;
+  const auto ns = [&](P part) { return p.part(part).sum_ns(); };
+  EXPECT_GT(ns(P::Write), ns(P::Flush));
+  EXPECT_GT(ns(P::Write), ns(P::Create));
+  EXPECT_GT(ns(P::Write), ns(P::Close) + ns(P::Aside) + ns(P::Rename) + ns(P::Open));
+  uint64_t parts = 0;
+  for (P part : {P::Close, P::Create, P::Write, P::Flush, P::Aside, P::Rename, P::Open})
+    parts += ns(part);
+  EXPECT_LE(parts, wall);
+  EXPECT_GT(parts, wall / 2);
+  // The thread's CPU time covers the write (mostly CPU work) and not the spinner.
+  EXPECT_GT(ns(P::Cpu), parts / 10);
+  EXPECT_LE(ns(P::Cpu), wall + 1'000'000);
+}
+
 TEST(FileLogStore, OnTheRenameOverPathTheWholeWriteIsOnePart) {
   auto o = in_fresh_dir("logstore_rewrite_parts_over");
   o.rename_over = true;
