@@ -9245,6 +9245,48 @@
    "number": "4",
    "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
    "path": "runners.0.result.cpus"
+  },
+  {
+   "context": "over unary gRPC on a 4-CPU runner",
+   "number": "4",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.0.result.cpus"
+  },
+  {
+   "context": "and 21,994 to 35,579/s measured on 9 runners",
+   "number": "21,994",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.grpc.ceiling_per_s"
+  },
+  {
+   "context": "and 21,994 to 35,579/s measured on 9 runners",
+   "number": "35,579",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.7.summary.grpc.ceiling_per_s"
+  },
+  {
+   "context": "at 1,356,080 to 1,831,483/s on one CPU",
+   "number": "1,356,080",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.inproc.one_process_per_s"
+  },
+  {
+   "context": "at 1,356,080 to 1,831,483/s on one CPU",
+   "number": "1,831,483",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.0.summary.inproc.one_process_per_s"
+  },
+  {
+   "context": "server CPU per auction, 52 to 86 µs",
+   "number": "52",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.7.summary.grpc.server_cpu_us_per_auction"
+  },
+  {
+   "context": "server CPU per auction, 52 to 86 µs",
+   "number": "86",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.grpc.server_cpu_us_per_auction"
   }
  ],
  "literal": [
@@ -11252,6 +11294,26 @@
    "context": "DESIGN.md section 11.1",
    "number": "11.1",
    "reason": "a section number"
+  },
+  {
+   "context": "the roadmap's target of 1M auctions/s through the service",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "at most about 48,000/s by measured CPU cost",
+   "number": "48,000",
+   "reason": "4 CPUs / 82.8 µs (the cheapest server plus load-generator CPU per auction in the ceiling result) = 48,309, rounded down; pinned by tools/tests/test_auction_ceiling_result.py"
+  },
+  {
+   "context": "and 21,994 to 35,579/s measured on 9 runners",
+   "number": "9",
+   "reason": "the number of runners in the ceiling result file; pinned by tools/tests/test_auction_ceiling_result.py"
+  },
+  {
+   "context": "as 1M/s per core in process",
+   "number": "1",
+   "reason": "the restated target, not a measurement"
   }
  ],
  "cross_machine": [
@@ -11413,6 +11475,17 @@
   {
    "label": "4-CPU GitHub runners",
    "reason": "the paragraph opens with the Mac's core number (Apple M4, said as on the Mac); the figures after it are ranges over the runner types, named as 4-CPU GitHub runners, and are not compared with the Mac's",
+   "models": [
+    "Apple M4",
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "on 9 runners",
+   "reason": "each headline row names its own machine; the auction row's ranges span the four runner types of its ceiling run and are not compared with the other rows",
    "models": [
     "Apple M4",
     "AMD EPYC 7763 64-Core Processor",

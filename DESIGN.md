@@ -1003,6 +1003,13 @@ channel, and its CPU is counted separately.
     cores with 0.6 to 0.9 of a CPU idle.
 - **Not measured.** A load generator with several channels, clients on another
   machine, and batched calls (many auctions per RPC).
+- **Target, restated (accepted 2026-12-15).** The roadmap's original target,
+  1M auctions/s through the service, is not reachable over unary gRPC on a
+  4-CPU runner: at most about 48,000/s by the measured CPU cost. It is restated
+  in two parts. In process, the target is 1M/s per core, and it is met at
+  1,356,080 to 1,831,483/s. For the service, the report is its throughput per
+  runner with its server CPU per auction, and no 1M/s target applies. The career
+  roadmap file is not changed here.
 - **Next.** `bench/predictions/2026-12-15-auction-callback.md`: the service on
   the callback API, with its predicted change in CPU per auction and ceiling,
   and the restatement of the 1M/s target.
