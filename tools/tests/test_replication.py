@@ -1151,6 +1151,51 @@ def wait_for(ok, what: str, c: Cluster, timeout: float = 10.0) -> None:
         time.sleep(0.02)
 
 
+SWAP_PARTS = ("rewrite_create", "rewrite_write", "rewrite_flush", "rewrite_aside", "rewrite_rename")
+
+
+@pytest.mark.parametrize(
+    "rename", [pytest.param([], id="swap"), pytest.param(["--raft-rename-over"], id="rename-over")]
+)
+def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename):
+    """--snapshot-every 40: each image is followed by a rewrite of the log (the
+    loop's `rewrite` step). The store times its parts (raft/rewrite_profile.h):
+    each rewrite closes, writes and opens once, and its thread's CPU time is taken
+    once; on the default path (the swap) it also creates, flushes and renames twice
+    and counts what it wrote. The parts lie inside the loop's own time for the step."""
+    c = image_cluster(tmp_path, ["--snapshot-every", "40", *rename], [])
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        run_orders(c, c.leader(), 1, 200)
+        wait_for(lambda: all(x.snapshots_taken >= 1 for x in answered(c)), "no image", c)
+        for i, x in enumerate(answered(c)):
+            st = {s.name: s for s in x.raft_stages}
+            n = st["rewrite"].count
+            assert n >= 1, (i, n)
+            for name in ("rewrite_close", "rewrite_write", "rewrite_open", "rewrite_cpu"):
+                assert st[name].count == n, (i, name, st[name].count, n)
+            if rename:  # the whole write is one part, and nothing is counted
+                parts = ("rewrite_close", "rewrite_write", "rewrite_open")
+                assert all(st[p].count == 0 for p in SWAP_PARTS if p != "rewrite_write"), i
+                assert x.rewrite_entries == 0 and x.rewrite_bytes == 0, i
+            else:
+                parts = ("rewrite_close", "rewrite_open", *SWAP_PARTS)
+                assert all(st[p].count == n for p in SWAP_PARTS), i
+                # Every rewrite starts its file with the image's 32-byte header.
+                assert x.rewrite_bytes >= 32 * n, (i, x.rewrite_bytes, n)
+            # The parts are the store's whole rewrite: on the runners they were 78% to
+            # 100% of the loop's time for the step (the rest is the call around them).
+            timed, loop = sum(st[p].sum_ns for p in parts), st["rewrite"].sum_ns
+            assert loop // 4 <= timed <= loop, (i, parts, timed, loop)
+            # The thread's own CPU time: some, and never more than the wall time.
+            cpu = st["rewrite_cpu"].sum_ns
+            assert 0 < cpu <= loop + n * 100_000, (i, cpu, loop)
+    finally:
+        c.stop()
+
+
 def check_image_path(tmp_path: Path, image: list[str]) -> None:
     """Every replica ran the path the test asked for; on the image thread at least
     one image was checked against the live state, and none failed (a failure stops
@@ -1393,6 +1438,10 @@ def test_the_old_log_is_unlinked_when_nothing_follows_the_image(tmp_path):
 
 
 STAGES = ["pass", "step", "append", "rewrite", "send", "apply", "queue", "commit", "hold", "call"]
+# A replica with a log directory also reports its store's parts of each rewrite.
+REWRITE_PARTS = [
+    f"rewrite_{p}" for p in ("close", "create", "write", "flush", "aside", "rename", "open", "cpu")
+]
 
 
 def test_info_reports_the_loops_time_per_step(tmp_path):
@@ -1413,7 +1462,7 @@ def test_info_reports_the_loops_time_per_step(tmp_path):
         for i in range(3):
             x = c.answer(i)
             st = {s.name: s for s in x.raft_stages}
-            assert [s.name for s in x.raft_stages] == STAGES
+            assert [s.name for s in x.raft_stages] == STAGES + REWRITE_PARTS
             for s in x.raft_stages:
                 assert len(s.hist) == 24 and sum(s.hist) == s.count, (i, s)
                 assert (s.sum_ns > 0) == (s.count > 0), (i, s)
