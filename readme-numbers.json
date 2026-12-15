@@ -235,18 +235,6 @@
    "path": "core.0.aggregate_per_s"
   },
   {
-   "context": "the highest rate measured is 49,996/s",
-   "number": "49,996",
-   "file": "bench/results/auction-20261204T022136Z.json",
-   "path": "service.2.auctions_per_s"
-  },
-  {
-   "context": "started at a load average of 12.83",
-   "number": "12.83",
-   "file": "bench/results/auction-20261204T022136Z.json",
-   "path": "machine.state.load_avg.0"
-  },
-  {
    "context": "Two 50-kill runs with fsync on",
    "number": "50",
    "file": "bench/results/chaos-20261204T145025Z-fsync.json",
@@ -9185,6 +9173,120 @@
    "file": "bench/results/pipeline-ab-gha-49334040036-20261214.json",
    "path": "runners.5.scored.cells.sleep-engine-50000.base.achieved_over_offered.3",
    "scale": 100
+  },
+  {
+   "context": "On 4-CPU GitHub runners",
+   "number": "4",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.0.result.cpus"
+  },
+  {
+   "context": "ran 1,356,080 to 1,831,483 auctions/s",
+   "number": "1,356,080",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.inproc.one_process_per_s"
+  },
+  {
+   "context": "ran 1,356,080 to 1,831,483 auctions/s",
+   "number": "1,831,483",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.0.summary.inproc.one_process_per_s"
+  },
+  {
+   "context": "levelled off at 21,994 to 35,579/s",
+   "number": "21,994",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.grpc.ceiling_per_s"
+  },
+  {
+   "context": "levelled off at 21,994 to 35,579/s",
+   "number": "35,579",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.7.summary.grpc.ceiling_per_s"
+  },
+  {
+   "context": "cost 52 to 86 µs of server CPU",
+   "number": "52",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.7.summary.grpc.server_cpu_us_per_auction"
+  },
+  {
+   "context": "cost 52 to 86 µs of server CPU",
+   "number": "86",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.grpc.server_cpu_us_per_auction"
+  },
+  {
+   "context": "31 to 59 µs of load-generator CPU",
+   "number": "31",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.7.summary.grpc.loadgen_cpu_us_per_auction"
+  },
+  {
+   "context": "31 to 59 µs of load-generator CPU",
+   "number": "59",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.grpc.loadgen_cpu_us_per_auction"
+  },
+  {
+   "context": "own share is 0.54 to 0.73 µs",
+   "number": "0.54",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.0.summary.inproc.one_process_cpu_us_per_auction"
+  },
+  {
+   "context": "own share is 0.54 to 0.73 µs",
+   "number": "0.73",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.inproc.one_process_cpu_us_per_auction"
+  },
+  {
+   "context": "all 4 CPUs would carry",
+   "number": "4",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.0.result.cpus"
+  },
+  {
+   "context": "over unary gRPC on a 4-CPU runner",
+   "number": "4",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.0.result.cpus"
+  },
+  {
+   "context": "and 21,994 to 35,579/s measured on 9 runners",
+   "number": "21,994",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.grpc.ceiling_per_s"
+  },
+  {
+   "context": "and 21,994 to 35,579/s measured on 9 runners",
+   "number": "35,579",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.7.summary.grpc.ceiling_per_s"
+  },
+  {
+   "context": "at 1,356,080 to 1,831,483/s on one CPU",
+   "number": "1,356,080",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.inproc.one_process_per_s"
+  },
+  {
+   "context": "at 1,356,080 to 1,831,483/s on one CPU",
+   "number": "1,831,483",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.0.summary.inproc.one_process_per_s"
+  },
+  {
+   "context": "server CPU per auction, 52 to 86 µs",
+   "number": "52",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.7.summary.grpc.server_cpu_us_per_auction"
+  },
+  {
+   "context": "server CPU per auction, 52 to 86 µs",
+   "number": "86",
+   "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json",
+   "path": "runners.2.summary.grpc.server_cpu_us_per_auction"
   }
  ],
  "literal": [
@@ -10017,11 +10119,6 @@
    "context": "target of 1M auctions/s aggregate (a target for late 2027)",
    "number": "2027",
    "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
-  },
-  {
-   "context": "about 20 times under it",
-   "number": "20",
-   "reason": "1,000,000 / 49,996 (the two numbers before it), rounded"
   },
   {
    "context": "maximum 152.8 ms, 26 of 50 under 100 ms",
@@ -11177,6 +11274,46 @@
    "context": "Design: DESIGN.md 17.5.",
    "number": "17.5",
    "reason": "a section number"
+  },
+  {
+   "context": "across 9 runners",
+   "number": "9",
+   "reason": "the number of runners in the ceiling result file; pinned by tools/tests/test_auction_ceiling_result.py"
+  },
+  {
+   "context": "carry about 48,000 auctions/s",
+   "number": "48,000",
+   "reason": "4 CPUs / 82.8 µs (the cheapest server plus load-generator CPU per auction in the ceiling result) = 48,309, rounded down; pinned by tools/tests/test_auction_ceiling_result.py"
+  },
+  {
+   "context": "so 1M/s over unary gRPC",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "DESIGN.md section 11.1",
+   "number": "11.1",
+   "reason": "a section number"
+  },
+  {
+   "context": "the roadmap's target of 1M auctions/s through the service",
+   "number": "1",
+   "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "at most about 48,000/s by measured CPU cost",
+   "number": "48,000",
+   "reason": "4 CPUs / 82.8 µs (the cheapest server plus load-generator CPU per auction in the ceiling result) = 48,309, rounded down; pinned by tools/tests/test_auction_ceiling_result.py"
+  },
+  {
+   "context": "and 21,994 to 35,579/s measured on 9 runners",
+   "number": "9",
+   "reason": "the number of runners in the ceiling result file; pinned by tools/tests/test_auction_ceiling_result.py"
+  },
+  {
+   "context": "as 1M/s per core in process",
+   "number": "1",
+   "reason": "the restated target, not a measurement"
   }
  ],
  "cross_machine": [
@@ -11332,6 +11469,28 @@
    "reason": "the headline table lists separate results, each row naming its machine (the matching row the Apple M4, this row the Actions runners); no number is compared across rows",
    "models": [
     "Apple M4",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "4-CPU GitHub runners",
+   "reason": "the paragraph opens with the Mac's core number (Apple M4, said as on the Mac); the figures after it are ranges over the runner types, named as 4-CPU GitHub runners, and are not compared with the Mac's",
+   "models": [
+    "Apple M4",
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "on 9 runners",
+   "reason": "each headline row names its own machine; the auction row's ranges span the four runner types of its ceiling run and are not compared with the other rows",
+   "models": [
+    "Apple M4",
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
     "Intel(R) Xeon(R) 6975P-C"
    ]
   }
