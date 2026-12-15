@@ -75,6 +75,67 @@ def busy_cores(before, after) -> float | None:
     return round((after[0] - before[0]) / (after[1] - before[1]) * os.cpu_count(), 3)
 
 
+def threads_cpu(pid: int) -> dict[str, list] | None:
+    """{thread name: [threads, CPU seconds]} over a live process's threads."""
+    out: dict[str, list] = {}
+    try:
+        tasks = list(Path(f"/proc/{pid}/task").iterdir())
+    except OSError:
+        return None
+    for t in tasks:
+        try:
+            raw = (t / "stat").read_text()
+            name = raw[raw.index("(") + 1 : raw.rindex(")")]
+            f = raw.rsplit(")", 1)[1].split()
+            cpu = (int(f[11]) + int(f[12])) / TICK
+        except (OSError, ValueError, IndexError):
+            continue
+        g = out.setdefault(name, [0, 0.0])
+        g[0] += 1
+        g[1] += cpu
+    return out
+
+
+def threads_delta(before, after, wall: float) -> dict | None:
+    """Per thread name: the threads at the end and the cores they used meanwhile."""
+    if before is None or after is None:
+        return None
+    return {
+        k: {
+            "threads": v[0],
+            "cores": round((v[1] - before.get(k, [0, 0.0])[1]) / wall, 3),
+        }
+        for k, v in sorted(after.items())
+    }
+
+
+def perf_report(data: Path, sort: str, limit: int = 40) -> list[str]:
+    r = subprocess.run(
+        [
+            "sudo",
+            "-n",
+            "perf",
+            "report",
+            "-i",
+            str(data),
+            "--stdio",
+            "--no-children",
+            "--sort",
+            sort,
+            "--percent-limit",
+            "0.5",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    lines = [
+        ln.rstrip()
+        for ln in r.stdout.splitlines()
+        if ln.strip() and not ln.startswith("#")
+    ]
+    return lines[:limit]
+
+
 def vm_hwm_kb(pid: int) -> int | None:
     try:
         for ln in Path(f"/proc/{pid}/status").read_text().splitlines():
@@ -255,18 +316,48 @@ def grpc_round(
         "--json",
         str(j),
     ]
-    s0, m0 = proc_cpu_s(spid), machine_cpu()
+    profile = f"{rate}:{threads}" in a.perf_at and rep == 0
+    pdata = work / f"perf-{rate}-{threads}.data"
+    s0, m0, th0 = proc_cpu_s(spid), machine_cpu(), threads_cpu(spid)
     with MemSampler() as mem:
         t0 = time.monotonic()
         lg = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        perf = None
+        if profile:  # after the load settles, a few seconds of the server's samples
+            time.sleep(1.0)
+            perf = subprocess.Popen(
+                [
+                    "sudo",
+                    "-n",
+                    "perf",
+                    "record",
+                    "-q",
+                    "-F",
+                    "999",
+                    "-p",
+                    str(spid),
+                    "-o",
+                    str(pdata),
+                    "--",
+                    "sleep",
+                    str(a.perf_seconds),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         rc, lg_cpu = wait_rusage(lg, a.timeout)
         wall = time.monotonic() - t0
-    s1, m1 = proc_cpu_s(spid), machine_cpu()
+        if perf is not None:
+            perf.wait(timeout=a.perf_seconds + 30)
+    s1, m1, th1 = proc_cpu_s(spid), machine_cpu(), threads_cpu(spid)
     err = lg.stderr.read().decode(errors="replace")[-300:] if lg.stderr else ""
     r = json.loads(j.read_text()) if j.exists() else {}
     ok = r.get("ok", 0)
     srv = None if s0 is None or s1 is None else s1 - s0
-    per = lambda c: round(1e6 * c / ok, 3) if c is not None and ok else None
+
+    def per(c: float | None) -> float | None:
+        return round(1e6 * c / ok, 3) if c is not None and ok else None
+
     return {
         "layer": "grpc",
         "rep": rep,
@@ -288,6 +379,14 @@ def grpc_round(
         "server_cpu_us_per_auction": per(srv),
         "loadgen_cpu_us_per_auction": per(lg_cpu),
         "machine_busy_cores": busy_cores(m0, m1),
+        "server_threads": threads_delta(th0, th1, wall),
+        "perf": None
+        if not profile
+        else {
+            "rc": perf.returncode,
+            "by_dso": perf_report(pdata, "dso") if pdata.exists() else [],
+            "by_sym": perf_report(pdata, "dso,sym") if pdata.exists() else [],
+        },
         "server_vmhwm_kb": vm_hwm_kb(spid),
         "mem_available_min_kb": mem.min_kb,
         "mem_samples": mem.samples,
@@ -312,11 +411,18 @@ def main(argv: list[str] | None = None) -> int:
         "--seconds", type=float, default=5.0, help="grpc: offered seconds per round"
     )
     ap.add_argument("--repeat", type=int, default=1)
+    ap.add_argument(
+        "--perf-at",
+        default="",
+        help="grpc cells RATE:THREADS to sample with perf (sudo)",
+    )
+    ap.add_argument("--perf-seconds", type=float, default=3.0)
     ap.add_argument("--timeout", type=float, default=120.0, help="per process")
     a = ap.parse_args(argv)
     a.build = a.build.resolve()
     a.rates = [int(x) for x in a.rates.split(",") if x]
     a.threads = [int(x) for x in a.threads.split(",") if x]
+    a.perf_at = sorted(x for x in a.perf_at.split(",") if x)
     ncpu = os.cpu_count() or 1
     out = Out(
         a.out,

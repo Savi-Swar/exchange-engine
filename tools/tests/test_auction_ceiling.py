@@ -66,3 +66,15 @@ def test_one_round_of_each_layer(tmp_path):
     assert g["loadgen_cpu_us_per_auction"] > 0
     if sys.platform.startswith("linux"):
         assert g["server_cpu_us_per_auction"] > 0 and g["machine_busy_cores"] > 0
+
+
+def test_threads_delta_is_cores_per_thread_name():
+    before = {"grpcpp_sync_ser": [4, 10.0], "auction_server": [1, 1.0]}
+    after = {"grpcpp_sync_ser": [6, 16.0], "auction_server": [1, 1.5], "new": [1, 2.0]}
+    d = ac.threads_delta(before, after, 2.0)
+    assert d == {
+        "auction_server": {"threads": 1, "cores": 0.25},
+        "grpcpp_sync_ser": {"threads": 6, "cores": 3.0},
+        "new": {"threads": 1, "cores": 1.0},
+    }
+    assert ac.threads_delta(None, after, 2.0) is None
