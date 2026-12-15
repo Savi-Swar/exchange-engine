@@ -269,3 +269,11 @@ ceiling, at least 62.0 µs. The README and DESIGN 11.2's "about 100,000/s" is
 the unscored EPYC 9V45 run: its cheapest round of server plus load-generator
 CPU, 38.9 µs. The 72,044/s there is one unscored change arm, one run, change
 first, at 128 threads.
+
+**Correction (2026-12-15).** Item 4 above says the 0.98 floor was set "before
+any of this A/B's results were read". The record shows less. fa2908b's commit
+time, 18:48:01Z, falls inside the scored runs' window (18:47:33Z to
+18:50:43Z), and the commit was first pushed at 19:07:24Z, after the runs ended.
+So the record shows only that the floor was not pushed before the data. That
+it was written before the logs were read rests on this session's own account.
+The same holds for the addendum's sentence about the report script.
