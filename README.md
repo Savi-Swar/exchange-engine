@@ -657,12 +657,19 @@ Exchange over gRPC: one `auction_server`, `auction_loadgen` with 64 synchronous 
 | 4 bidder_sim over gRPC | 10,000 | 9,998 | 2621 µs | 4194 µs | 5242 µs | 0 | 0 | identical |
 <!-- auction:end -->
 
-The core alone, at 2,365,811 auctions/s in one process, clears the roadmap's
-target of 1M auctions/s aggregate (a target for late 2027). The service over
-gRPC does not: the highest rate measured is 49,996/s, about 20 times under it,
-and that run started at a load average of 12.83. The exchange kept up with every rate offered, with no bidder timeouts,
-errors or replay differences; where it saturates is not measured yet (the
-highest rate in the table is the ceiling of the run, not of the exchange).
+The core alone, at 2,365,811 auctions/s in one process on the Mac, clears the
+roadmap's target of 1M auctions/s aggregate (a target for late 2027). The service over
+gRPC does not, and on a small machine it cannot. On 4-CPU GitHub runners
+([result](bench/results/ceiling-auction-gha-49431811810-20261215.json), from
+`scripts/auction_ceiling.py`), one process of the core ran 1,356,080 to
+1,831,483 auctions/s. The gRPC service levelled off at 21,994 to 35,579/s
+across 9 runners, with no errors. At that ceiling each auction cost 52 to 86 µs
+of server CPU and 31 to 59 µs of load-generator CPU, while the core's own share
+is 0.54 to 0.73 µs. The limit sits in the gRPC layer, one unary call per
+auction, not in the engine. At the cheapest cost measured, all 4 CPUs would
+carry about 48,000 auctions/s, so 1M/s over unary gRPC is out of reach here by
+construction; the roadmap number holds for the core in process. The profile and
+the next change are in DESIGN.md section 11.1.
 
 Design and limits: [DESIGN.md](DESIGN.md) section 11.
 

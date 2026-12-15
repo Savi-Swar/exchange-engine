@@ -955,6 +955,58 @@ gRPC service, second-price clearing with budget pacing (section 10).
   multi-slot requests, no exchange-side bid shading, fixed bidder set per
   process apart from `RegisterBidder`.
 
+### 11.1 Throughput ceiling by layer (2026-12-15)
+
+Measured with `scripts/auction_ceiling.py` on nine 4-CPU GitHub runners
+(Xeon 6975P-C on six, EPYC 7763, EPYC 9V74 and EPYC 9V45 on one each). The
+result is `bench/results/ceiling-auction-gha-49431811810-20261215.json`, and
+`scripts/auction_ceiling_report.py check` recomputes its summaries. The server
+had 20 local bidders. The load generator ran on the same runner, over one
+channel, and its CPU is counted separately.
+
+- **In process, the core.** One process ran 1,356,080 to 1,831,483 auctions/s
+  at 0.54 to 0.73 µs of CPU per auction. Four processes ran 3,659,834 to
+  5,119,711/s together (the four sweep runners). The roadmap's 1M/s is met on
+  one CPU.
+- **Over gRPC.** The ceiling, the best round without errors, was 21,994 to
+  35,579/s, and all 122 rounds had no errors. For each load-generator thread
+  count, offering more than 40,000/s raised the rate by at most 8%. At the
+  ceiling:
+  - the server used 1.85 to 2.01 cores and the load generator 1.08 to 1.30;
+  - the machine was 3.1 to 3.4 of 4 CPUs busy;
+  - each auction cost 52 to 86 µs of server CPU plus 31 to 59 µs of
+    load-generator CPU, 82.8 to 145.0 µs in all.
+
+  No round's server went past 2.03 cores.
+- **Where the limit sits: the gRPC layer, not the engine.** On each sweep runner
+  the core's CPU per auction is under 1% of the server's. In perf samples of the
+  server at 10,000 and 80,000/s offered (3 runners), `auction_server`'s own code
+  is under perf's 0.5% cut every time. Of the samples:
+  - the kernel takes 35.6 to 41.5%;
+  - gRPC (libgrpc, libgpr) takes 35.2 to 42.8%;
+  - Abseil takes 12.6 to 15.9%, of which 2.6 to 4.4% is `GraphCycles::GetId`
+    (Abseil's mutex deadlock detection).
+- **By construction.** At the cheapest server-plus-client cost measured
+  (82.8 µs), all 4 CPUs carry at most about 48,000 auctions/s. The server alone,
+  at 52 µs, would carry about 76,600/s. 1M/s over one unary call per auction
+  needs 52 to 86 server cores plus the clients' cores.
+- **Thread churn.** The service is the last sync gRPC server in the repository
+  (the exchange moved off sync in `bench/predictions/2026-12-11-no-sync-grpc.md`).
+  It runs with gRPC's default of 1 to 2 polling threads per completion queue.
+  - Threads still alive at a round's end used 15 to 24% of the server's CPU, so
+    the rest went to threads that started and ended within the round.
+  - The machine created 0.24 to 0.44 processes and threads per auction (two
+    runners, /proc/stat `processes`), in step with the auctions served.
+  - That fits the sync server spawning a thread when its pollers are busy and
+    ending it after, and the kernel's share (scheduler and futex symbols on top).
+    It is not confirmed inside gRPC. It may also be why the server stops near 2
+    cores with 0.6 to 0.9 of a CPU idle.
+- **Not measured.** A load generator with several channels, clients on another
+  machine, and batched calls (many auctions per RPC).
+- **Next.** `bench/predictions/2026-12-15-auction-callback.md`: the service on
+  the callback API, with its predicted change in CPU per auction and ceiling,
+  and the restatement of the 1M/s target.
+
 ## 12. Pre-trade risk (as built)
 
 `RiskEngine<Eng>` (`src/exchange/risk.h`) wraps the matching engine: before a
