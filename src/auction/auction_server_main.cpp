@@ -70,6 +70,10 @@ struct Args {
   uint32_t breaker_ms = 1000;
   std::string log_dir;
   uint64_t seed = 1;
+  // Test only (AUCTION_TEST_RPC_DEADLINE_EXTRA_MS): each bidder RPC's deadline is
+  // this much later than the auction's, so the deadline timer settles the auction
+  // with the late calls still in flight (tools/tests/test_auction_deadline_timer.py).
+  uint32_t test_rpc_extra_ms = 0;
 };
 
 [[noreturn]] void usage() {
@@ -108,6 +112,12 @@ Args parse(int argc, char** argv) {
     else if (s == "--log-dir") a.log_dir = next();
     else if (s == "--seed") a.seed = std::strtoull(next().c_str(), nullptr, 10);
     else usage();
+  }
+  if (const char* e = std::getenv("AUCTION_TEST_RPC_DEADLINE_EXTRA_MS")) {
+    a.test_rpc_extra_ms = static_cast<uint32_t>(std::atoi(e));
+    std::fprintf(stderr,
+                 "auction_server: TEST bidder RPC deadlines are %u ms after the auction's\n",
+                 a.test_rpc_extra_ms);
   }
   return a;
 }
@@ -346,7 +356,9 @@ class Service final : public av1::Auction::CallbackService {
     a->t0 = Clock::now();
     const uint32_t tmax = req->tmax_ms() ? req->tmax_ms() : args_.tmax_ms;
     a->deadline = a->t0 + std::chrono::milliseconds(tmax);
-    const auto rpc_deadline = std::chrono::system_clock::now() + std::chrono::milliseconds(tmax);  // gRPC wants system_clock
+    const auto rpc_deadline =
+        std::chrono::system_clock::now() +
+        std::chrono::milliseconds(tmax + args_.test_rpc_extra_ms);  // gRPC wants system_clock
     {
       // 1. Fan out to remote bidders. Each answer may settle the auction; the
       //    `pending` count starts at one so none can while calls are still
@@ -417,8 +429,9 @@ class Service final : public av1::Auction::CallbackService {
     uint32_t asked = a.asked, received = 0, timed_out = 0;
     // Each call is judged by when it arrived, not by whether it is done now
     // (call_outcome.h); a call still in flight is timed out, then cancelled
-    // outside the lock: cancelling can run that call's callback at once, on
-    // this thread, and the callback takes `a.mu`.
+    // outside the lock. That is a precaution: if a cancel ran the call's
+    // callback on this thread, the callback would take `a.mu`. It is not
+    // confirmed that gRPC does that (DESIGN.md 11.2, limits).
     std::vector<Call*> in_flight;
     {
       std::lock_guard<std::mutex> lk(a.mu);
@@ -602,7 +615,11 @@ int main(int argc, char** argv) {
     return 1;
   }
   listener.attach(b);
-  // No sync method on this server: a method added later fails here.
+  // Auction::CallbackService makes every method of the service, including one
+  // added to the proto later, a callback method, so this cannot fire for it;
+  // it would if the service were changed to a sync or mixed base. The real
+  // checks are tools/tests/test_auction_service.py (no grpcpp_sync_ser thread
+  // on Linux) and the A/B's thread churn.
   if (service.has_synchronous_methods()) {
     std::fprintf(stderr, "auction_server: a registered service has a sync method\n");
     return 1;
