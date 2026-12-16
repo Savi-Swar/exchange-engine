@@ -96,6 +96,7 @@
 #include "raft/stage_stats.h"
 #include "server/channel_args.h"
 #include "server/order_trace.h"
+#include "server/raft_tcp.h"
 
 namespace exchange {
 
@@ -132,6 +133,10 @@ struct ReplicaConfig {
   // the unary call's deadline. (A test sets it long, to stop a replica while a
   // write is still stopped.)
   int pipe_stuck_ms = 100;
+  // Pipelined only: one address per replica (index = node id) to send Raft
+  // messages over plain TCP instead of the Raft.Pipe stream (server/raft_tcp.h;
+  // state images still go by Step). Empty: the gRPC stream.
+  std::vector<std::string> tcp;
   raft::Config raft;
 };
 
@@ -197,7 +202,11 @@ class RaftHost {
       stubs_.emplace_back();
       renew_channel(i);
     }
-    for (size_t i = 0; i < cfg_.replicas.size(); ++i) peer_queues_.push_back(std::make_unique<PeerQueue>());
+    for (size_t i = 0; i < cfg_.replicas.size(); ++i) {
+      peer_queues_.push_back(std::make_unique<PeerQueue>());
+      if (use_tcp() && i != cfg_.id)
+        peer_queues_.back()->tcp = std::make_unique<raft_tcp::Sender>(cfg_.tcp[i]);
+    }
     last_image_sent_.resize(cfg_.replicas.size());
   }
 
@@ -231,6 +240,9 @@ class RaftHost {
       exit_after_publish_ = x && *x == '1';
       image_thread_ = std::thread([this] { image_loop(); });
     }
+    if (use_tcp() &&
+        !tcp_listener_.start(cfg_.tcp[cfg_.id], [this](const xv1::RaftMessage& m) { step(m); }))
+      std::exit(2);
     running_ = true;
     loop_ = std::thread([this] { loop(); });
     if (store_) store_->start([this] { durable_moved(); });
@@ -247,7 +259,9 @@ class RaftHost {
       // this sees running_ false under the same lock and does not.
       std::lock_guard<std::mutex> g(q->pipe_mu);
       if (q->ctx) q->ctx->TryCancel();
+      if (q->tcp) q->tcp->stop();
     }
+    tcp_listener_.stop();  // no step() after this
     if (loop_.joinable()) loop_.join();
     {
       std::lock_guard<std::mutex> g(img_mu_);
@@ -388,6 +402,14 @@ class RaftHost {
   // streams opened (one per peer unless one broke or was cancelled).
   uint64_t answers_merged() const { return answers_merged_; }
   uint64_t pipe_opens() const { return pipe_opens_; }
+  bool use_tcp() const { return cfg_.pipeline && !cfg_.tcp.empty(); }
+  uint64_t tcp_connects() const {
+    uint64_t n = 0;
+    for (const auto& q : peer_queues_)
+      if (q->tcp) n += q->tcp->connects();
+    return n;
+  }
+  uint64_t tcp_accepted() const { return tcp_listener_.accepted(); }
   // Unary Step calls the senders made (pipelined: images, and a peer without Pipe).
   uint64_t step_calls() const { return step_calls_; }
   // AppendEntries the node produced and the entries copied into them, then the
@@ -480,6 +502,9 @@ class RaftHost {
     // steady_clock ns since which the sender has been inside an open, a write or
     // a close of the stream (0: it is not).
     std::atomic<int64_t> busy_since_ns{0};
+    // --raft-tcp: the connection to this peer (null for this replica and on the
+    // gRPC path). Used by the sender thread; the loop's watchdog and stop() abort it.
+    std::unique_ptr<raft_tcp::Sender> tcp;
   };
   static int64_t steady_ns() {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -741,8 +766,9 @@ class RaftHost {
       const int64_t since = pq->busy_since_ns.load(std::memory_order_relaxed);
       if (since == 0 || now - since < int64_t{cfg_.pipe_stuck_ms} * 1'000'000) continue;
       std::lock_guard<std::mutex> g(pq->pipe_mu);
-      if (pq->ctx && pq->busy_since_ns.load(std::memory_order_relaxed) == since)
-        pq->ctx->TryCancel();
+      if (pq->busy_since_ns.load(std::memory_order_relaxed) != since) continue;
+      if (pq->ctx) pq->ctx->TryCancel();
+      if (pq->tcp) pq->tcp->abort();
     }
   }
 
@@ -845,6 +871,15 @@ class RaftHost {
     Pipe pipe;
     // False once the peer answered that it has no Pipe, until its channel is new.
     bool peer_has_pipe = true;
+    // --raft-tcp: the frames of one batch, written with one send after the loop
+    // below, and what the order trace records for each.
+    std::string tcp_out;
+    struct TcpSent {
+      uint8_t type;
+      uint64_t index, entries;
+      int64_t produced_ns;
+    };
+    std::vector<TcpSent> tcp_sent;
     while (running_) {
       std::deque<Outbound> batch;
       {
@@ -889,6 +924,13 @@ class RaftHost {
         const auto t_call = Clock::now();
         pq.hold.add(t_call.time_since_epoch() - std::chrono::nanoseconds(out.produced_ns));
         const bool image = m.type == raft::MsgType::InstallSnapshot;
+        if (pq.tcp && !image) {
+          raft_tcp::append_frame(pm, &tcp_out);
+          if (order_trace() && traced(m.type))
+            tcp_sent.push_back({static_cast<uint8_t>(m.type), trace_index(m), m.entries.size(),
+                                static_cast<int64_t>(out.produced_ns)});
+          continue;
+        }
         grpc::Status st;
         if (cfg_.pipeline && peer_has_pipe && !image) {
           // An older build has no Pipe: Step calls from the next message on. This
@@ -923,6 +965,33 @@ class RaftHost {
             last_renew = now;
           }
         }
+      }
+      if (!tcp_out.empty()) {
+        // The whole batch in one send; a failure loses all of it, as a broken
+        // stream loses what it took.
+        const auto t_call = Clock::now();
+        pq.busy_since_ns = OrderTrace::ns(t_call);
+        const bool ok = pq.tcp->send(tcp_out, cfg_.pipe_stuck_ms);
+        pq.busy_since_ns = 0;
+        const auto t_end = Clock::now();
+        pq.call.add(t_end - t_call);
+        if (auto* tr = order_trace())
+          for (const auto& x : tcp_sent)
+            tr->add({TraceKind::Out,
+                     x.type,
+                     static_cast<uint16_t>(peer),
+                     0,
+                     x.index,
+                     x.entries,
+                     {x.produced_ns, OrderTrace::ns(t_call), OrderTrace::ns(t_end), 0, 0}});
+        if (ok) {
+          failing_since.reset();
+        } else {
+          ++send_failures_;
+          if (!failing_since) failing_since = t_end;
+        }
+        tcp_out.clear();
+        tcp_sent.clear();
       }
     }
     pipe_close(pq, pipe, /*cancel=*/true);
@@ -1189,6 +1258,7 @@ class RaftHost {
   std::atomic<uint64_t> applied_{0}, leader_changes_{0}, send_failures_{0}, rewrites_{0}, coalesced_{0};
   std::atomic<uint64_t> appends_built_{0}, entries_built_{0}, appends_sent_{0}, entries_sent_{0};
   std::atomic<uint64_t> answers_merged_{0}, pipe_opens_{0}, step_calls_{0};
+  raft_tcp::Listener tcp_listener_;  // --raft-tcp only
   // Written under mu_ by step(), read without it by Info.
   std::atomic<uint64_t> appends_received_{0}, append_gap_max_us_{0}, append_delay_max_us_{0};
   std::array<raft::StageStat, static_cast<std::size_t>(raft::Stage::kCount)> stages_;

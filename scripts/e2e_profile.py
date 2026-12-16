@@ -49,6 +49,9 @@ BPORT = (
 # Replicated runs: replica i serves gRPC on PORT + i and binary on REPL_BPORT + i.
 # The two ranges must not overlap (BPORT + i would be replica i + 1's gRPC port).
 REPL_BPORT = 50711
+# "{RTCP}" in a replicated arm's args becomes every replica's --raft-tcp address,
+# replica i on REPL_TCP_PORT + i (exchange_server --raft-tcp, since 2026-12-16).
+REPL_TCP_PORT = 50911
 
 
 def replica_ports(n: int) -> tuple[list[int], list[int]]:
@@ -270,6 +273,9 @@ RAFT_FIELDS = (
     "rewrite_bytes",
     "rewrite_voluntary_switches",
     "rewrite_involuntary_switches",
+    # Since 2026-12-16 (--raft-tcp, DESIGN.md 17.7): connections opened and accepted.
+    "raft_tcp_connects",
+    "raft_tcp_accepted",
 )
 
 
@@ -388,7 +394,11 @@ def run_replicated(
             addrs,
             "--replica-id",
             str(i),
-            *shlex.split(extra_args.replace("{BPORT}", str(bports[i]))),
+            *shlex.split(
+                extra_args.replace("{BPORT}", str(bports[i])).replace(
+                    "{RTCP}", ",".join(f"127.0.0.1:{REPL_TCP_PORT + j}" for j in range(n))
+                )
+            ),
         ]
         scmds.append(scmd)
         procs.append(subprocess.Popen(scmd, stderr=(d / f"r{i}.err").open("wb")))

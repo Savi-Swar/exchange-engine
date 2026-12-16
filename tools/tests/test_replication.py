@@ -57,8 +57,20 @@ FRESH = [("grpc.use_local_subchannel_pool", 1)]
 # only what is new, on one stream, without waiting for the last answer. With
 # --raft-stop-and-wait they make one unary call at a time, as before 2026-12-14.
 STOP_AND_WAIT = ["--raft-stop-and-wait"]
+# Pipelined over plain TCP instead of the Raft.Pipe stream (server/raft_tcp.h); the
+# Cluster puts its replicas' TCP addresses in place of {RTCP}.
+TCP = ["--raft-tcp", "{RTCP}"]
 REPLICATION_PATHS = pytest.mark.parametrize(
-    "path", [pytest.param([], id="pipelined"), pytest.param(STOP_AND_WAIT, id="stop-and-wait")]
+    "path",
+    [
+        pytest.param([], id="pipelined"),
+        pytest.param(STOP_AND_WAIT, id="stop-and-wait"),
+        pytest.param(TCP, id="tcp"),
+    ],
+)
+# The two pipelined transports, for tests of what a stopped or silent peer does.
+TRANSPORTS = pytest.mark.parametrize(
+    "transport", [pytest.param([], id="grpc"), pytest.param(TCP, id="tcp")]
 )
 
 
@@ -68,6 +80,7 @@ class Cluster:
         self.env = env  # replica index -> extra environment for that replica
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
+        self.tcp_ports = [free_port() for _ in range(n)]  # used only with TCP
         self.procs: list[subprocess.Popen | None] = [None] * n
         self.stubs = [rpc.ExchangeStub(grpc.insecure_channel(a, RECONNECT)) for a in self.addrs]
         self.store = ["--store", store_url(f"t{uuid.uuid4().hex[:16]}")] if STORE else []
@@ -92,7 +105,10 @@ class Cluster:
                 ",".join(self.addrs),
                 "--replica-id",
                 str(i),
-                *self.extra,
+                *[
+                    x.replace("{RTCP}", ",".join(f"127.0.0.1:{p}" for p in self.tcp_ports))
+                    for x in self.extra
+                ],
                 *self.store,
             ],
             stderr=(d / "stderr.log").open("ab"),  # kept for failure messages (tail)
@@ -1538,19 +1554,25 @@ def test_info_reports_which_way_a_replica_replicates(tmp_path, path):
         wait_for(lambda: all(x.messages == nxt - 1 for x in answered(c)), "not all applied", c)
         wait_for(lambda: len({x.commit_index for x in answered(c)}) == 1, "no agreement", c)
         after = answered(c)
-        assert [x.raft_pipeline for x in after] == [not path] * 3
+        assert [x.raft_pipeline for x in after] == [path != STOP_AND_WAIT] * 3
         b, a = before[lead], after[lead]
         built, sent = a.entries_built - b.entries_built, a.entries_sent - b.entries_sent
         calls = [y.step_calls - x.step_calls for x, y in zip(before, after, strict=True)]
-        if path:
+        if path == STOP_AND_WAIT:
             assert all(x.pipe_opens == 0 and x.answers_merged == 0 for x in after)
             assert built > 2 * k and sent >= 2 * k  # the bursts: windows copied again
             assert all(n > 0 for n in calls), calls
             return
         assert calls == [0, 0, 0]
-        assert all(x.pipe_opens >= 1 for x in after)  # at least the one to the leader
+        if path == TCP:  # no stream; a connection to each peer instead
+            assert all(x.pipe_opens == 0 for x in after)
+            assert all(x.raft_tcp_connects >= 1 and x.raft_tcp_accepted >= 1 for x in after)
+        else:
+            assert all(x.pipe_opens >= 1 for x in after)  # at least the one to the leader
+            assert all(x.raft_tcp_connects == 0 == x.raft_tcp_accepted for x in after)
         quiet = all(
-            (y.pipe_opens, y.step_failures) == (x.pipe_opens, x.step_failures)
+            (y.pipe_opens, y.raft_tcp_connects, y.step_failures)
+            == (x.pipe_opens, x.raft_tcp_connects, x.step_failures)
             for x, y in zip(before, after, strict=True)
         )
         if quiet:
@@ -1564,11 +1586,12 @@ def test_info_reports_which_way_a_replica_replicates(tmp_path, path):
         c.stop()
 
 
-def test_a_sender_merges_the_answers_it_finds_queued(tmp_path):
+@TRANSPORTS
+def test_a_sender_merges_the_answers_it_finds_queued(tmp_path, transport):
     """A follower answers each AppendEntries. Answers that wait together for its
     sender go out as one (Info.answers_merged). Bursts until one does: it takes two
     messages from the leader inside one pass of the follower's loop."""
-    c = Cluster(tmp_path)
+    c = Cluster(tmp_path, extra=transport)
     for i in range(3):
         c.start(i)
     try:
@@ -1660,13 +1683,18 @@ def call_hist(x) -> list[int]:
 HALF_SECOND = 20  # the first bucket whose sends all took 524 ms or longer
 
 
-def test_a_stopped_follower_does_not_hold_the_others_and_catches_up(tmp_path):
+@TRANSPORTS
+def test_a_stopped_follower_does_not_hold_the_others_and_catches_up(tmp_path, transport):
     """SIGSTOP a follower: its process reads nothing, so the leader's stream to it
     fills and a write stops (after about 1 KiB here, EXCHANGE_TEST_SMALL_WINDOWS;
     megabytes otherwise). The loop cancels a write that has not returned after
     100 ms, which counts as a failed send, and the leader keeps committing through
-    the other follower. Running again, the follower catches up."""
-    c = Cluster(tmp_path, env=lambda i: {"EXCHANGE_TEST_SMALL_WINDOWS": "1"})
+    the other follower. Running again, the follower catches up.
+
+    Over TCP no write stops here: the pipeline window holds the unanswered
+    entries to a few KiB, which the sockets take (the abort of a send that does
+    not return is tested in tests/raft_tcp_test.cpp). The rest holds the same."""
+    c = Cluster(tmp_path, extra=transport, env=lambda i: {"EXCHANGE_TEST_SMALL_WINDOWS": "1"})
     for i in range(3):
         c.start(i)
     try:
@@ -1679,12 +1707,13 @@ def test_a_stopped_follower_does_not_hold_the_others_and_catches_up(tmp_path):
             nxt = 21
             for _ in range(6):
                 nxt = burst(c, lead, nxt)
-            wait_for(
-                lambda: c.answer(lead).step_failures >= failed + 3,
-                "no stopped write was cancelled",
-                c,
-                5.0,
-            )
+            if transport != TCP:
+                wait_for(
+                    lambda: c.answer(lead).step_failures >= failed + 3,
+                    "no stopped write was cancelled",
+                    c,
+                    5.0,
+                )
             x = c.answer(lead)
             assert x.role == "leader", c.diagnose()
             assert sum(call_hist(x)[HALF_SECOND:]) == 0, call_hist(x)
@@ -1736,7 +1765,8 @@ def test_a_peer_that_never_answers_its_connection_holds_nothing(tmp_path):
         silent.close()
 
 
-def test_a_replica_stops_while_a_stream_write_is_stopped(tmp_path):
+@TRANSPORTS
+def test_a_replica_stops_while_a_stream_write_is_stopped(tmp_path, transport):
     """The loop's cancel is set to ten minutes here (EXCHANGE_TEST_PIPE_STUCK_MS),
     so the leader's write to a stopped follower stays stopped. Told to stop, the
     leader stops all the same: stop() cancels its senders' streams. (It takes the
@@ -1744,6 +1774,7 @@ def test_a_replica_stops_while_a_stream_write_is_stopped(tmp_path):
     not close.)"""
     c = Cluster(
         tmp_path,
+        extra=transport,
         env=lambda i: {"EXCHANGE_TEST_SMALL_WINDOWS": "1", "EXCHANGE_TEST_PIPE_STUCK_MS": "600000"},
     )
     for i in range(3):
@@ -1774,11 +1805,12 @@ def test_a_replica_stops_while_a_stream_write_is_stopped(tmp_path):
         c.stop()
 
 
-def test_a_replica_stops_promptly_with_its_peers_streams_open(tmp_path):
+@TRANSPORTS
+def test_a_replica_stops_promptly_with_its_peers_streams_open(tmp_path, transport):
     """Each live peer holds a stream open to a replica. The replica ends them when
     it is told to stop; left alone they would hold the server's shutdown until
     its 2 s deadline."""
-    c = Cluster(tmp_path)
+    c = Cluster(tmp_path, extra=transport)
     for i in range(3):
         c.start(i)
     try:

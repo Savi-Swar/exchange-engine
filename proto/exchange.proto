@@ -151,6 +151,11 @@ message InfoResponse {
   uint64 rewrite_bytes = 49;
   uint64 rewrite_voluntary_switches = 50;
   uint64 rewrite_involuntary_switches = 51;
+  // --raft-tcp (server/raft_tcp.h): connections this replica's senders opened to
+  // its peers, and peer connections it accepted, since the start. Both 0 on the
+  // gRPC path.
+  uint64 raft_tcp_connects = 52;
+  uint64 raft_tcp_accepted = 53;
 }
 
 // One step's durations. hist[0] counts the ones under 1 us, hist[b] the ones in

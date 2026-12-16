@@ -83,6 +83,10 @@ cd sdk/python && uv run python ../../scripts/chaos_campaign.py --build ../../bui
 #   e2e_profile.py prints each finished run as a ROUND_JSON line (a killed runner keeps them in its
 #     job log) and records the machine's lowest MemAvailable during the run.
 #   pipelined replication A/B: base arm adds --raft-stop-and-wait to --base-args; scored by scripts/pipeline_score.py build|check
+#   per-order hop times (DESIGN.md 17.6): change args add --order-trace, change loadgen args --trace {TRACE};
+#     rows get order_trace; scripts/order_trace_profile.py build|check. --perf CELL with --replicas: perf -a -g,
+#     rows get perf_split (scripts/perf_kernel_split.py build|check)
+#   Raft over plain TCP (DESIGN.md 17.7): --raft-tcp {RTCP} (replica i on 127.0.0.1:50911+i); tests: TCP in test_replication.py
 # cross-zone failover study on the Raft simulator (simulated time, seed 42; README block via readme-check)
 ./build/tests/raft_zone_study --failures 1000 --json bench/results/zones-sim-$(date -u +%Y%m%dT%H%M%SZ).json
 # market data fan-out: N gRPC subscribers, latency from intended send to receipt (roadmap: 1,000 at p99 < 2 ms)
