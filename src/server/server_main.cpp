@@ -111,6 +111,10 @@ struct Args {
   // (raft::Config::pipeline_window, 4096). A peer that takes nothing is sent no
   // more than this before it answers.
   size_t raft_pipeline_window = 0;
+  // --raft-log-reserve N: reserve room for N log entries at the start and after
+  // every compaction, so the log does not double while under N
+  // (raft::Config::log_reserve; bench/predictions/2026-12-16-raft-log-growth.md).
+  size_t raft_log_reserve = 0;
   // --raft-tcp: one address per replica for Raft over plain TCP (raft_tcp.h).
   // Without it each replica's is its --replicas address with the port + 1000.
   // Every replica listens on its own; --raft-transport says how it sends: tcp
@@ -160,6 +164,7 @@ struct Args {
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-stop-and-wait | "
                "--raft-pipeline-window N (1..1048576)] [--raft-transport tcp|grpc] "
+               "[--raft-log-reserve N] "
                "[--raft-tcp h:p,h:p,h:p (default: each --replicas port + 1000)] "
                "[--snapshot-every N] "
                "[--keep-history] [--order-trace] "
@@ -246,6 +251,10 @@ Args parse(int argc, char** argv) {
       const long n = std::atol(next().c_str());
       if (n < 1 || n > (1 << 20)) usage();
       a.raft_pipeline_window = static_cast<size_t>(n);
+    } else if (s == "--raft-log-reserve") {
+      const long long n = std::atoll(next().c_str());
+      if (n < 0 || n > (1LL << 26)) usage();
+      a.raft_log_reserve = static_cast<size_t>(n);
     } else if (s == "--store")
       a.store = next();
     else if (s == "--snapshot-every")
@@ -839,6 +848,8 @@ class Service final : public ExchangeCallbackBase {
       r->set_step_calls(host_->step_calls());
       r->set_raft_tcp_connects(host_->tcp_connects());
       r->set_raft_tcp_accepted(host_->tcp_accepted());
+      r->set_raft_log_deque(raft::kEntryLogIsDeque);
+      r->set_raft_log_reserve(host_->log_reserve());
       r->set_raft_send_busy_ms(host_->send_busy_ms());
       r->set_snapshot_bytes(host_->snapshot_bytes());
       r->set_pre_vote_rounds(host_->pre_vote_rounds());
@@ -1307,6 +1318,7 @@ int serve(const Args& a) {
     if (const char* v = std::getenv("EXCHANGE_TEST_TCP_USER_TIMEOUT_MS"); v && *v)
       rc.tcp_opts.user_timeout_ms = std::atoi(v);
     if (a.raft_pipeline_window) rc.raft.pipeline_window = a.raft_pipeline_window;
+    rc.raft.log_reserve = a.raft_log_reserve;
     rc.snapshot_every = a.snapshot_every;
     rc.image_on_loop = a.image_on_loop;
     rc.image_phase = a.image_phase;

@@ -219,6 +219,7 @@ class RaftHost {
 
   // Before start(). Used unless cfg.image_on_loop or snapshot_every == 0.
   void set_image_copy(ImageCopy c) { copy_ = std::move(c); }
+  std::size_t log_reserve() const { return cfg_.raft.log_reserve; }
   bool image_on_loop() const { return !use_copy_; }
   // Whether the store syncs each image and renames new files over the old ones.
   bool rename_over() const { return store_ && store_->renames_over(); }
@@ -1040,7 +1041,7 @@ class RaftHost {
     const uint64_t lag = node_->last_applied() - s->index;
     snapshot_bytes_ = s->data.size();
     const auto tc = std::chrono::steady_clock::now();
-    std::vector<raft::Entry> erased;  // about snapshot_every heap blocks: freed by the image thread
+    raft::EntryLog erased;  // about snapshot_every heap blocks: freed by the image thread
     node_->compact(s->index, std::move(s->data), &erased);
     {
       std::lock_guard<std::mutex> g(img_mu_);
@@ -1086,7 +1087,7 @@ class RaftHost {
     raft::Term term = 0;
     raft::Index due = raft::next_image_index(0, cfg_.snapshot_every, image_phase_);
     std::vector<ImageWork> batch;
-    std::vector<std::vector<raft::Entry>> garbage;
+    std::vector<raft::EntryLog> garbage;
     for (;;) {
       {
         std::unique_lock<std::mutex> lk(img_mu_);
@@ -1250,7 +1251,7 @@ class RaftHost {
   std::mutex img_mu_;
   std::condition_variable img_cv_;
   std::vector<ImageWork> img_q_;
-  std::vector<std::vector<raft::Entry>> img_garbage_;  // under img_mu_: erased log entries to free
+  std::vector<raft::EntryLog> img_garbage_;  // under img_mu_: erased log entries to free
   bool img_stop_ = false;
   std::optional<raft::Snapshot> img_ready_;
   std::atomic<bool> img_ready_flag_{false};

@@ -61,11 +61,11 @@ class LogStore {
   // The log is now exactly `log`, following (base, base_term): a conflict cut
   // it back, or a snapshot compacted it. Durable on return, whatever
   // trailing_durability() says.
-  virtual void replace_log(Index base, Term base_term, const std::vector<Entry>& log) = 0;
+  virtual void replace_log(Index base, Term base_term, const EntryLog& log) = 0;
 
   // log[from..] are new behind what the store holds; `last` is the index of
   // log.back(). Durable on return unless trailing_durability().
-  virtual void append(const std::vector<Entry>& log, std::size_t from, Index last) = 0;
+  virtual void append(const EntryLog& log, std::size_t from, Index last) = 0;
 
   // Optional: remove whatever replace_log() left to remove (files it renamed
   // aside). The host calls it off its loop where it can, after a rewrite; any

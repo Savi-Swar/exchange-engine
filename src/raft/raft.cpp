@@ -12,7 +12,16 @@ Node::Node(NodeId id, std::vector<NodeId> peers, Config cfg, uint64_t seed)
   probing_.assign(peers_.size(), 1);
   probe_sent_.assign(peers_.size(), 0);
   held_index_.assign(peers_.size(), 0);
+  reserve_log(ps_.log);
   reset_election_timer();
+}
+
+void Node::reserve_log(EntryLog& log) const {
+#ifdef EXCHANGE_RAFT_LOG_DEQUE
+  (void)log;  // a deque grows by blocks: nothing to reserve
+#else
+  if (cfg_.log_reserve > log.capacity()) log.reserve(cfg_.log_reserve);
+#endif
 }
 
 uint64_t Node::rng() {
@@ -25,6 +34,7 @@ uint64_t Node::rng() {
 
 void Node::restore(PersistentState s) {
   ps_ = std::move(s);
+  reserve_log(ps_.log);
   dirty_ = false;
   durable_index_ = last_log_index();  // it came from disk
   matched_ = 0;
@@ -575,7 +585,8 @@ void Node::install_snapshot(const Message& m) {
     return;
   }
   // Keep our entries after the snapshot only if the log agrees at its last entry.
-  std::vector<Entry> tail;
+  EntryLog tail;
+  reserve_log(tail);
   if (idx < last_log_index() && term_at(idx) == m.prev_log_term)
     tail.assign(ps_.log.begin() + static_cast<std::ptrdiff_t>(idx - ps_.snapshot_index),
                 ps_.log.end());
@@ -600,13 +611,15 @@ void Node::install_snapshot(const Message& m) {
   out_.push_back(std::move(r));
 }
 
-void Node::compact(Index upto, std::string data, std::vector<Entry>* erased) {
+void Node::compact(Index upto, std::string data, EntryLog* erased) {
   if (upto <= ps_.snapshot_index || upto > last_applied_) return;
   const Term t = term_at(upto);
   const auto first_kept = ps_.log.begin() + static_cast<std::ptrdiff_t>(upto - ps_.snapshot_index);
   if (erased) {
-    std::vector<Entry> kept(std::make_move_iterator(first_kept),
-                            std::make_move_iterator(ps_.log.end()));
+    EntryLog kept;
+    reserve_log(kept);
+    kept.insert(kept.end(), std::make_move_iterator(first_kept),
+                std::make_move_iterator(ps_.log.end()));
     ps_.log.swap(kept);
     *erased = std::move(kept);
   } else {

@@ -160,6 +160,10 @@ message InfoResponse {
   // if none is): a stream write or call, or a TCP connect or send. The loop's
   // watchdog ends one at pipe_stuck_ms; tests read this to know a send is stuck.
   uint64 raft_send_busy_ms = 54;
+  // The in-memory Raft log (raft::EntryLog): a std::deque in a build with
+  // -DEXCHANGE_RAFT_LOG_DEQUE=ON, else a std::vector; and --raft-log-reserve.
+  bool raft_log_deque = 55;
+  uint64 raft_log_reserve = 56;
 }
 
 // One step's durations. hist[0] counts the ones under 1 us, hist[b] the ones in

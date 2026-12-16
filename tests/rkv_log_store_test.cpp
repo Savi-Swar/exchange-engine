@@ -34,8 +34,8 @@ rkv::RkvLogStore::Options options(const KvServer& s, std::size_t chunk = 16) {
   return o;
 }
 
-std::vector<raft::Entry> entries(raft::Term term, raft::Index first, raft::Index last) {
-  std::vector<raft::Entry> v;
+raft::EntryLog entries(raft::Term term, raft::Index first, raft::Index last) {
+  raft::EntryLog v;
   for (raft::Index i = first; i <= last; ++i) {
     std::string p = "e" + std::to_string(i);
     p.push_back('\0');  // payloads are binary
@@ -44,7 +44,7 @@ std::vector<raft::Entry> entries(raft::Term term, raft::Index first, raft::Index
   return v;
 }
 
-void add(std::vector<raft::Entry>& log, raft::Term term, raft::Index first, raft::Index last) {
+void add(raft::EntryLog& log, raft::Term term, raft::Index first, raft::Index last) {
   for (auto& e : entries(term, first, last)) log.push_back(std::move(e));
 }
 
@@ -117,13 +117,13 @@ TEST(RkvLogStore, MetaRoundTripIncludingAVoteForNodeZero) {
 
 TEST(RkvLogStore, LogAndSnapshotRoundTrip) {
   KvServer s;
-  std::vector<raft::Entry> log = entries(1, 1, 9);
+  raft::EntryLog log = entries(1, 1, 9);
   log.push_back({2, 10, ""});  // a leader no-op
   {
     rkv::RkvLogStore st(options(s));
     st.load();
     // As the host calls it: log[from..] is new and log.back() has index `last`.
-    const std::vector<raft::Entry> head(log.begin(), log.begin() + 5);
+    const raft::EntryLog head(log.begin(), log.begin() + 5);
     st.append(head, 0, 5);
     st.append(log, 5, 10);
   }
@@ -140,7 +140,7 @@ TEST(RkvLogStore, LogAndSnapshotRoundTrip) {
     rkv::RkvLogStore st(options(s));
     auto before = st.load();
     st.save_snapshot(6, 1, img);
-    std::vector<raft::Entry> rest(before.log.begin() + 6, before.log.end());
+    raft::EntryLog rest(before.log.begin() + 6, before.log.end());
     st.replace_log(6, 1, rest);
   }
   ps = load_fresh(s);
@@ -205,7 +205,7 @@ TEST(RkvLogStore, ConflictDeletesTheStaleTailTopDownBeforeAnyPut) {
   auto old = entries(1, 1, 10);
   st.append(old, 0, 10);
   const std::size_t mark = s.applied_count();
-  std::vector<raft::Entry> next = entries(1, 1, 6);
+  raft::EntryLog next = entries(1, 1, 6);
   add(next, 3, 7, 9);
   st.replace_log(0, 0, next);
   const auto ms = s.applied();
@@ -438,7 +438,7 @@ TEST(RkvLogStoreDeathTest, AnEntryOverTheFrameLimitAborts) {
   o.client.max_frame = 200;
   rkv::RkvLogStore st(std::move(o));
   st.load();
-  std::vector<raft::Entry> log{{1, 1, std::string(300, 'x')}};
+  raft::EntryLog log{{1, 1, std::string(300, 'x')}};
   EXPECT_DEATH(st.append(log, 0, 1), "too_large");
 }
 
