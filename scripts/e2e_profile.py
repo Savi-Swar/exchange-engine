@@ -41,6 +41,10 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import numpy as np
 
 PORT = 50611
 BPORT = (
@@ -326,6 +330,202 @@ class MemSampler:
         }
 
 
+# /proc/stat's per-CPU fields, in its order (jiffies since boot).
+CPU_FIELDS = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal")
+
+
+def cpu_stat() -> dict[str, list[int]] | None:
+    """/proc/stat's "cpu" (all CPUs) and "cpuN" lines: the CPU_FIELDS counters.
+    None on a machine without /proc."""
+    try:
+        lines = Path("/proc/stat").read_text().splitlines()
+    except OSError:
+        return None
+    out = {}
+    for ln in lines:
+        if not ln.startswith("cpu"):
+            continue
+        f = ln.split()
+        out[f[0]] = [int(x) for x in f[1 : 1 + len(CPU_FIELDS)]]
+    return out
+
+
+class CpuSampler:
+    """/proc/stat read every `every` s on a thread through a run's window, each read
+    stamped with time.monotonic_ns() (CLOCK_MONOTONIC, the clock of loadgen's
+    --trace times on Linux). Steal is time the hypervisor ran something else while
+    this guest wanted the CPU: machine_busy() counts it as busy, this splits it out."""
+
+    def __init__(self, every: float = 0.1):
+        self.every = every
+        self.samples: list[tuple[int, dict[str, list[int]]]] = []
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._loop, daemon=True)
+
+    def _loop(self) -> None:
+        while True:
+            st = cpu_stat()
+            if st is not None:
+                self.samples.append((time.monotonic_ns(), st))
+            if self._stop.wait(self.every):
+                return
+
+    def start(self) -> CpuSampler:
+        self._t.start()
+        return self
+
+    def stop(self) -> list[tuple[int, dict[str, list[int]]]]:
+        self._stop.set()
+        self._t.join()
+        st = cpu_stat()
+        if st is not None:
+            self.samples.append((time.monotonic_ns(), st))
+        return self.samples
+
+
+def cpu_shares(a: list[int], b: list[int]) -> dict[str, float]:
+    """Each CPU_FIELDS counter's share of the time between two reads of one line."""
+    d = [y - x for x, y in zip(a, b, strict=True)]
+    tot = sum(d)
+    return {k: (v / tot if tot > 0 else 0.0) for k, v in zip(CPU_FIELDS, d, strict=True)}
+
+
+def cpu_breakdown(samples: list[tuple[int, dict[str, list[int]]]]) -> dict | None:
+    """The window's CPU time by kind, first read to last: the machine's in cores
+    ("busy" = user+nice+system+irq+softirq, steal apart) and each CPU's as shares."""
+    if len(samples) < 2:
+        return None
+    (_, a), (_, b) = samples[0], samples[-1]
+    names = sorted((k for k in b if k != "cpu" and k in a), key=lambda k: int(k[3:]))
+    ncpu = len(names)
+
+    def kinds(sh: dict[str, float], scale: float) -> dict[str, float]:
+        busy = sh["user"] + sh["nice"] + sh["system"] + sh["irq"] + sh["softirq"]
+        return {
+            **{k: round(v * scale, 4) for k, v in sh.items()},
+            "busy": round(busy * scale, 4),
+        }
+
+    return {
+        "cores": kinds(cpu_shares(a["cpu"], b["cpu"]), ncpu),
+        "per_cpu": [{"cpu": int(k[3:]), **kinds(cpu_shares(a[k], b[k]), 1.0)} for k in names],
+        "samples": len(samples),
+        "every_s": round((samples[-1][0] - samples[0][0]) / 1e9 / (len(samples) - 1), 4),
+    }
+
+
+def rank(x: np.ndarray) -> np.ndarray:
+    """Average ranks (ties share their mean rank)."""
+    import numpy as np  # only for these summaries (the order trace's too)
+
+    order = np.argsort(x, kind="stable")
+    r = np.empty(len(x), float)
+    xs = x[order]
+    i = 0
+    while i < len(x):
+        j = i
+        while j + 1 < len(x) and xs[j + 1] == xs[i]:
+            j += 1
+        r[order[i : j + 1]] = (i + j) / 2.0
+        i = j + 1
+    return r
+
+
+def spearman(x: np.ndarray, y: np.ndarray) -> float | None:
+    import numpy as np
+
+    if len(x) < 3:
+        return None
+    rx, ry = rank(np.asarray(x, float)), rank(np.asarray(y, float))
+    if rx.std() == 0 or ry.std() == 0:
+        return None
+    return round(float(np.corrcoef(rx, ry)[0, 1]), 4)
+
+
+STEAL_BIN_CORES = 0.05  # an interval "with steal": at least this many cores stolen
+
+
+def cpu_timeline(samples: list[tuple[int, dict[str, list[int]]]], sent, got) -> dict | None:
+    """The window cut at the sampler's reads: per interval, cores stolen and cores
+    busy, and the RTT of the orders sent in it (client trace times, ns). Then
+    whether the slow orders came when steal was high: the rank correlation of
+    each interval's steal with its p99, and the share of the orders at or over
+    the window's p99 sent in intervals with steal against the share of all
+    orders sent in them."""
+    import numpy as np  # only for these summaries (the order trace's too)
+
+    if len(samples) < 2:
+        return None
+    names = [k for k in samples[0][1] if k != "cpu"]
+    ncpu = len(names)
+    sent, got = np.asarray(sent, np.int64), np.asarray(got, np.int64)
+    t0, t1 = samples[0][0], samples[-1][0]
+    keep = (sent >= t0) & (sent < t1) & (got > sent)
+    sent, rtt = sent[keep], (got[keep] - sent[keep]) / 1e3
+    if len(rtt) == 0:
+        return None
+    p99 = float(np.percentile(rtt, 99))
+    edges = np.array([t for t, _ in samples], np.int64)
+    which = np.searchsorted(edges, sent, side="right") - 1
+    rows = []
+    for i in range(len(samples) - 1):
+        (_, a), (_, b) = samples[i], samples[i + 1]
+        sh = cpu_shares(a["cpu"], b["cpu"])
+        busy = sh["user"] + sh["nice"] + sh["system"] + sh["irq"] + sh["softirq"]
+        per = [cpu_shares(a[k], b[k])["steal"] for k in names]
+        r = rtt[which == i]
+        rows.append(
+            {
+                "t_ms": round((samples[i][0] - t0) / 1e6, 1),
+                "steal_cores": round(sh["steal"] * ncpu, 4),
+                "steal_max_cpu": round(max(per), 4),
+                "busy_cores": round(busy * ncpu, 4),
+                "orders": int(len(r)),
+                "p50_us": round(float(np.percentile(r, 50)), 1) if len(r) else None,
+                "p99_us": round(float(np.percentile(r, 99)), 1) if len(r) else None,
+                "max_us": round(float(r.max()), 1) if len(r) else None,
+                "over_p99": int((r >= p99).sum()),
+            }
+        )
+    full = [x for x in rows if x["orders"] >= 100]
+    steal = np.array([x["steal_cores"] for x in full])
+    with_steal = [x for x in rows if x["steal_cores"] >= STEAL_BIN_CORES]
+    n_all = sum(x["orders"] for x in rows)
+    n_tail = sum(x["over_p99"] for x in rows)
+    return {
+        "intervals": rows,
+        "orders": n_all,
+        "rtt_p99_us": round(p99, 1),
+        "steal_cores_mean": round(float(np.mean([x["steal_cores"] for x in rows])), 4),
+        "steal_cores_max": round(max(x["steal_cores"] for x in rows), 4),
+        "spearman_steal_p99": spearman(steal, np.array([x["p99_us"] for x in full])),
+        "spearman_busy_p99": spearman(
+            np.array([x["busy_cores"] for x in full]), np.array([x["p99_us"] for x in full])
+        ),
+        "intervals_with_steal": len(with_steal),
+        "steal_bin_cores": STEAL_BIN_CORES,
+        "share_of_orders_in_steal_intervals": round(
+            sum(x["orders"] for x in with_steal) / n_all, 4
+        ),
+        "share_of_tail_in_steal_intervals": round(
+            sum(x["over_p99"] for x in with_steal) / n_tail, 4
+        )
+        if n_tail
+        else None,
+    }
+
+
+def client_trace_times(path: Path):
+    """loadgen --trace's (sent, got) per order after its warmup, or None."""
+    if not path.exists():
+        return None
+    import order_trace_report as otr
+
+    c, head = otr.read(path, otr.CLIENT_MAGIC, otr.CLIENT_DT)
+    c = c[c["seq"] >= head[3]]
+    return c["sent"], c["got"]
+
+
 def vm_hwm_kb(pid: int) -> int | None:
     """Peak resident memory of a process (Linux /proc), or None elsewhere."""
     try:
@@ -441,6 +641,7 @@ def run_replicated(
         reader.start()
         time.sleep(a.window_start)
         ra, la, ma = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
+        cpus = CpuSampler(a.cpu_sample_ms / 1000.0).start()
         t0 = time.monotonic()
         if perf:
             # The whole machine (every replica, loadgen, the kernel's softirq work),
@@ -466,6 +667,7 @@ def run_replicated(
             )
         else:
             time.sleep(a.window)
+        cpu_samples = cpus.stop()
         rb, lb, mb = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         secs = time.monotonic() - t0
         try:
@@ -512,6 +714,10 @@ def run_replicated(
     # each replica wrote it at SIGTERM. Summarized here and the files deleted (each
     # is tens of MB, and the run directory lives until the whole job ends).
     order_trace = None
+    timeline = None
+    ct = client_trace_times(d / "lg-trace.bin")
+    if ct is not None:
+        timeline = cpu_timeline(cpu_samples, *ct)
     tfiles = [d / f"r{i}" / "order-trace.bin" for i in range(n)]
     if (d / "lg-trace.bin").exists() and all(f.exists() for f in tfiles):
         import order_trace_report
@@ -551,6 +757,11 @@ def run_replicated(
         "elections_during_run": elections(raft_before, raft_after),
         "window_s": round(secs, 3),
         "machine_busy_cores": round((mb[0] - ma[0]) / max(1, mb[1] - ma[1]) * ncpu, 3),
+        # Since 2026-12-16: the window's CPU time by kind, steal apart (machine_busy_cores
+        # above counts steal as busy), and, with loadgen --trace {TRACE}, per sampler
+        # interval the steal and the RTT of the orders sent in it.
+        "cpu_breakdown": cpu_breakdown(cpu_samples),
+        "cpu_timeline": timeline,
         "server_threads": reps[lead],  # the leader's, as in unreplicated rows
         "replica_threads": reps,
         "replicas_total": tot,
@@ -936,6 +1147,13 @@ def main() -> int:
         type=int,
         default=1,
         help="N >= 3: each run is a Raft group of N replicas; loadgen targets the leader",
+    )
+    ap.add_argument(
+        "--cpu-sample-ms",
+        type=float,
+        default=100.0,
+        help="replicated runs: /proc/stat read every this many ms through the window "
+        "(cpu_breakdown; cpu_timeline with loadgen --trace {TRACE})",
     )
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
