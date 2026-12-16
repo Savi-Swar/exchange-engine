@@ -90,3 +90,64 @@ Not measured: which cores (P or E) any thread ran on.
   client's threads on 4 performance cores), not the engine.
 - **Claim 2 fails while echo stays under 1 ms:** the shards' own cost. The shard
   cores and claim 5 say how much.
+
+## Outcome (2026-12-16)
+
+Run as written, six runs in the stated order, between 23:37:03Z and 23:39:45Z on the M4
+under a HARD bench lock and on AC power: `bench/results/m4-3shard-binary-20261216.json`,
+scored by `scripts/m4_3shard_score.py build|check` (its `scored` block). The build was
+65b4bf8's code; the branch adds only this file and the script (7963fa9). The input was
+generated for the run with the command above and is not committed (`bench/*.bin`).
+
+| Arm    | Runs | RTT p50 (µs) | RTT p99 (µs)   | RTT p99.9 (µs)   | Response p99 (µs) | Busiest loadgen thread | Shard cores    |
+| ------ | ---- | ------------ | -------------- | ---------------- | ----------------- | ---------------------- | -------------- |
+| engine | 3    | 57.3         | 131.1 to 155.6 | 204.8 to 5,767.2 | 163.8 to 196.6    | 0.996 to 0.999         | 0.266 to 0.361 |
+| echo   | 3    | 45.1 to 55.3 | 98.3 to 139.3  | 163.8 to 819.2   | 118.8 to 180.2    | 0.997 to 0.999         | 0.188 to 0.332 |
+
+Claims:
+
+1. **Held.** Errors 0, status frames 0, 99.62% of 150,000/s achieved in every run, and
+   every engine run's three shard logs replayed to the same events.
+2. **Held.** Engine RTT p99 131.1 to 155.6 µs, under 1,000 µs in all three engine runs.
+3. **Held.** Engine response-time p99 163.8 to 196.6 µs.
+4. **Failed in all six runs.** The busiest loadgen thread used 0.996 to 0.999 of a core.
+   The claim could not have held at this rate: loadgen's sender spins whenever its next
+   send is under about 150 µs away (`--wait spin`, the default, `loadgen_main.cpp`
+   header), and at 150,000/s on one sender sends are about 7 µs apart. So the thread's CPU
+   says nothing about headroom here; the prediction should have used `--wait sleep` or a
+   different headroom measure. It stands as failed.
+5. **Held.** Median engine RTT p99 139.3 µs over median echo 110.6 µs: 1.259.
+
+Saturation, by the prediction's three tests, run by run: the busiest-thread test fires in
+all six runs (the spin above), the achieved-rate and response-time tests in none
+(response p99 at most 1.353 times RTT p99). By the prediction's wording the client was
+saturated in every run, on the thread test alone.
+
+Per "What would mean what": claims 1 and 2 hold, so the 3-shard cell meets RTT p99 under
+1 ms on one M4 with the binary protocol, and the README gets that result, labelled binary
+and one machine. The gRPC miss from 2026-12-04 (125.8 ms) stands as measured: this run did
+not measure gRPC.
+
+Recorded, not claimed:
+- Shard CPU per message sent (all three shards' CPU over the 3,000,000 messages, warmup
+  included): 6.497 to 6.563 µs in engine runs, 4.133 to 6.023 µs in echo runs.
+- The loadgen's second-busiest thread: 0.308 to 0.333 of a core (engine), 0.262 to 0.283
+  (echo).
+- Echo run 2 is the outlier: its shards used 0.188 to 0.199 cores against 0.253 to 0.332
+  in the other echo runs, and it had the lowest RTT p99 (98.3 µs). XProtect was at 98.6%
+  of a core when it ended. Why its shards used less was not measured.
+- Engine run 1's RTT p99.9 was 5,767.2 µs against 204.8 and 245.8 µs in the other engine
+  runs; its p99 (139.3 µs) was not affected. Not explained.
+- The loadgen sender fell up to 1.27 to 7.54 ms behind its schedule at some point in each
+  run (`max_behind_schedule_ns`), though response p99 stayed under 200 µs.
+
+Machine:
+- The cool-down gate was met before all six runs (1.5 to 8.0 s, 0.4 to 1.2 cores busy
+  before each run). The 1-minute load was 3.65 to 4.81 before the runs; other sessions'
+  processes were running. Claude's renderer used 2.07 cores before the first run, and a
+  Python process 0.65 and XProtect 0.99 cores after the last two.
+- Swap used 2,353 MB throughout (unchanged), free memory 69 to 70%, AC power every run.
+- **:8000 was down throughout.** guarded stopped the search demo when the HARD lock
+  appeared (23:36:54Z, per the control session). Its process still held the port at the
+  first run, at 0.0 cores; no listener was there for runs 2 to 6. **:8790 was up** in all
+  six runs, at 0.0 cores.
