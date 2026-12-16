@@ -113,3 +113,51 @@ the EPYC 9V45 was at 2.42 to 2.51 cores (49707008501: p99 492 and 1,245 µs in i
 runs without perf), not as idle as the 6975P-C. If 6 turns out wrong in the good direction the
 target is met on that model; if claims 2 and 3 fail while 1 holds, the latency is not
 CPU-bound the way this prediction assumes.
+
+## Outcome (2026-12-16)
+
+Run as written on twelve runners, every one reported, all built 0d36ef8:
+`bench/results/rafttcp-ab-gha-49711686121-20261216.json` (`scripts/raft_tcp_score.py
+build|check`). Six Xeon 6975P-C, two Xeon Platinum 8573C, two EPYC 9V74, one EPYC 7763,
+one EPYC 9V45. The first four runners drew no EPYC 7763 or 9V45, so eight more were
+dispatched until both had come up; no runner was left out.
+
+RTT p99 per runner model, every run of the model (loadgen's histogram), µs:
+
+| Runner model             | Runners | Base (gRPC stream) | Change (TCP)   |
+| ------------------------ | ------- | ------------------ | -------------- |
+| Xeon 6975P-C             | 6       | 254.0 to 311.3     | 172.0 to 196.6 |
+| Xeon Platinum 8573C      | 2       | 376.8 to 1,015.8   | 229.4 to 278.5 |
+| EPYC 9V74                | 2       | 655.4 to 852.0     | 262.1 to 311.3 |
+| EPYC 7763                | 1       | 1,310.7 to 1,572.9 | 688.1 to 852.0 |
+| EPYC 9V45                | 1       | 720.9 to 1,114.1   | 327.7 to 1,048.6 |
+
+Claims, each ratio per runner and per first arm:
+
+1. **Held on 12 of 12.** Replicas' CPU per order 0.558 to 0.736 times base.
+2. **Held on 5 of 6** non-6975P-C runners (p99 0.348 to 0.604 times base). **Missed on
+   the EPYC 9V45**: 0.554 in its base-first pairs, 1.00 in its change-first pairs.
+3. **Held on 6 of 6** (p50 0.474 to 0.704 times base).
+4. **Held on 6 of 6** Xeon 6975P-C runners (p99 0.611 to 0.706 times base; every change
+   run under 500 µs).
+5. **Held on 12 of 12**: errors 0, status frames 0, no election, the same leader
+   throughout, logs replayed to the same events, every replica on its arm's transport
+   (TCP connections and no stream in the change arm, the reverse in the base arm).
+6. **Wrong in the good direction on 4 of 6, right on 2.** The target is met in every
+   run on both Xeon Platinum 8573C and both EPYC 9V74 runners (change p99 at most
+   311.3 µs). It is not met on the EPYC 7763 (688.1 to 852.0 µs, inside the expected
+   0.6 to 0.9 ms) or the EPYC 9V45.
+
+The EPYC 9V45 is the case this prediction said it would not explain: claim 1 held
+there (0.672 and 0.728) and claim 2 did not. Its change runs had only 1.665 to 1.937
+cores busy, below the 6975P-C's base arm, yet a p99 of up to 1,048.6 µs and p99.9 of
+1.8 to 6.3 ms, and both arms' slowest orders took 3.5 to 51.6 ms. That tail is not
+CPU queueing. What it is was not measured here; hypervisor steal time is one
+candidate, and the harness does not record it separately (it counts as busy).
+
+The EPYC 7763 is still CPU-bound: 2.815 to 2.861 cores busy in the change arm against
+3.531 to 3.581 in the base arm.
+
+Correction (2026-12-16): the Run section says base ran first "in pairs 1, 3, 5". The
+harness (`e2e_profile.py`) puts base first in half of the pairs, 3 of 6, but shuffles
+which; the scoring by first arm is as written.

@@ -2341,4 +2341,26 @@ merge, stopped-follower and both stop tests over TCP too, and
 `test_binary_replicated.py` the binary loadgen run, checking the logs replay to
 the same events.
 
-**Result.** Pending: the A/B of `bench/predictions/2026-12-16-raft-over-tcp.md`.
+Nine hand mutants of the transport and its wiring were run: all killed. Two of them
+(no abort from the watchdog, none from `stop()`) survived until a test with a TCP peer
+that never reads was added.
+
+**Result.** `bench/predictions/2026-12-16-raft-over-tcp.md`, written before the change:
+twelve runners at 25,000 orders/s against the gRPC stream
+(`bench/results/rafttcp-ab-gha-49711686121-20261216.json`).
+
+| Runner model             | Runners | Base RTT p99, µs   | Change RTT p99, µs |
+| ------------------------ | ------- | ------------------ | ------------------ |
+| Xeon 6975P-C             | 6       | 254.0 to 311.3     | 172.0 to 196.6     |
+| Xeon Platinum 8573C      | 2       | 376.8 to 1,015.8   | 229.4 to 278.5     |
+| EPYC 9V74                | 2       | 655.4 to 852.0     | 262.1 to 311.3     |
+| EPYC 7763                | 1       | 1,310.7 to 1,572.9 | 688.1 to 852.0     |
+| EPYC 9V45                | 1       | 720.9 to 1,114.1   | 327.7 to 1,048.6   |
+
+- The replicas' CPU per order fell to 0.558 to 0.736 of the stream's on every runner,
+  in both run orders, and RTT p50 to 0.474 to 0.704.
+- The 500 µs p99 target holds in every run on three models. The EPYC 7763 is still
+  CPU-bound (2.815 to 2.861 cores busy in the change arm).
+- On the EPYC 9V45 the p99 ratio was 1.00 in the pairs that ran TCP first, with the
+  machine 1.665 to 1.937 cores busy. Its tail is not CPU queueing; not measured further.
+- `--raft-tcp` stays opt-in for now: the default path is unchanged by this PR.

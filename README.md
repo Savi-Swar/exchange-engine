@@ -1268,6 +1268,27 @@ next one rather than from a failed call, and the consensus path has a second mod
 `bench/predictions/2026-12-14-pipelined-appends.md`. Result:
 `bench/results/pipeline-ab-gha-49334040036-20261214.json`. Design: DESIGN.md 17.5.
 
+**Raft over plain TCP (each range spans every run of that CPU model).** A per-order
+trace and a perf profile of the path above showed the gRPC transport between replicas
+taking about half the machine's CPU per order. With `--raft-tcp` the replicas send each
+other length-prefixed protobuf frames, one TCP connection per peer. Against the gRPC
+stream in the same runs, at 25,000 orders/s on 4-vCPU runners, binary RTT p99 went:
+- from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners;
+- from 0.377 to 1.016 ms down to 0.229 to 0.279 ms on two Xeon Platinum 8573C runners;
+- from 0.655 to 0.852 ms down to 0.262 to 0.311 ms on two EPYC 9V74 runners;
+- from 1.311 to 1.573 ms down to 0.688 to 0.852 ms on an EPYC 7763;
+- from 0.721 to 1.114 ms to 0.328 to 1.049 ms on an EPYC 9V45.
+
+So the 0.5 ms p99 target now holds in every run on three of the five CPU models, and
+not on the EPYC 7763 or the 9V45. Across all twelve runners, of five CPU models, the
+replicas' CPU per order fell to 0.558 to 0.736 of the stream's, and RTT p50 to 0.474 to
+0.704, in both run orders. The EPYC 9V45 is the miss: in its pairs that ran the TCP
+arm first, the p99 ratio was 1.00, with the machine only 1.665 to 1.937 cores busy. Its
+tail is not CPU queueing, and what it is has not been measured. Prediction and
+outcome: `bench/predictions/2026-12-16-raft-over-tcp.md`. Result:
+`bench/results/rafttcp-ab-gha-49711686121-20261216.json`. Design: DESIGN.md 17.6
+(the trace and the profile) and 17.7.
+
 It took two predictions. The first change, the image thread alone, missed: the loop
 still renamed the image file and rewrote its log, and on one runner its p99 was worse
 than the old path's. The second moved the file work off the loop and staggered the
