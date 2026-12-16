@@ -446,6 +446,67 @@ STEAL_BIN_CORES = 0.05  # an interval "with steal": at least this many cores sto
 
 
 GAP_BIN_US = 100  # a clock_gap gap this long or longer marks an interval / an order
+STALL_US = 1000  # an interval whose slowest order took this long or longer is a stall
+IMAGE_FIELDS = ("snapshots_taken", "rewrite_entries")
+
+
+class ImagePoller:
+    """Each replica's image and log-rewrite counters (Info) every `every` s on a
+    thread, one channel per replica kept open, each read stamped with
+    time.monotonic_ns(): when an image or a rewrite finished, within one poll."""
+
+    def __init__(self, ports: list[int], every: float = 0.1):
+        self.ports, self.every = ports, every
+        self.polls: list[tuple[int, list[tuple[int, ...] | None]]] = []
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._loop, daemon=True)
+
+    def _loop(self) -> None:
+        import grpc
+        from exchange_sdk.pb import exchange_pb2 as pb
+        from exchange_sdk.pb import exchange_pb2_grpc as rpc
+
+        chans = [grpc.insecure_channel(f"127.0.0.1:{p}") for p in self.ports]
+        stubs = [rpc.ExchangeStub(c) for c in chans]
+        try:
+            while True:
+                row = []
+                for st in stubs:
+                    try:
+                        x = st.Info(pb.InfoRequest(), timeout=0.3)
+                        row.append(tuple(getattr(x, k) for k in IMAGE_FIELDS))
+                    except grpc.RpcError:
+                        row.append(None)
+                self.polls.append((time.monotonic_ns(), row))
+                if self._stop.wait(self.every):
+                    return
+        finally:
+            for c in chans:
+                c.close()
+
+    def start(self) -> ImagePoller:
+        self._t.start()
+        return self
+
+    def stop(self) -> list[tuple[int, list[tuple[int, ...] | None]]]:
+        self._stop.set()
+        self._t.join()
+        return self.polls
+
+
+def image_events(polls, lead: int) -> list[dict]:
+    """From ImagePoller's reads: each image or rewrite a replica finished between two
+    reads, as {"t0", "t1" (the reads' ns), "replica", "role", "kind"}."""
+    out = []
+    for (ta, ra), (tb, rb) in zip(polls, polls[1:], strict=False):
+        for i, (x, y) in enumerate(zip(ra, rb, strict=True)):
+            if x is None or y is None:
+                continue
+            for k, kind in enumerate(("image", "rewrite")):
+                if y[k] > x[k]:
+                    role = "leader" if i == lead else "follower"
+                    out.append({"t0": ta, "t1": tb, "replica": i, "role": role, "kind": kind})
+    return out
 
 
 def read_gaps(path: Path):
@@ -518,8 +579,41 @@ def gap_summary(gaps, t0: int, t1: int, sent, got, rtt, p99: float) -> dict:
     return out
 
 
+def image_summary(rows: list[dict]) -> dict:
+    """Stall intervals (slowest order >= STALL_US) against the images and rewrites
+    that finished in them or in the interval before (an image takes tens of ms;
+    a poll can land on either side): how many stalls had one, by replica role,
+    against the share of all intervals that had one."""
+
+    def near(i: int) -> list[dict]:
+        return rows[i]["images"] + (rows[i - 1]["images"] if i > 0 else [])
+
+    stalls = [i for i, x in enumerate(rows) if (x["max_us"] or 0) >= STALL_US]
+    with_any = [i for i in range(len(rows)) if near(i)]
+    by = {}
+    for i in stalls:
+        kinds = {(e["kind"], e["role"]) for e in near(i)}
+        key = ",".join(sorted(f"{k}:{r}" for k, r in kinds)) or "none"
+        by[key] = by.get(key, 0) + 1
+    tail = sum(x["over_p99"] for x in rows)
+    return {
+        "stall_us": STALL_US,
+        "stall_intervals": len(stalls),
+        "stall_intervals_near_image_or_rewrite": sum(1 for i in stalls if near(i)),
+        "stall_intervals_by_event": by,
+        "share_of_intervals_near_image_or_rewrite": round(len(with_any) / len(rows), 4),
+        "share_of_tail_in_stall_intervals": round(
+            sum(rows[i]["over_p99"] for i in stalls) / tail, 4
+        )
+        if tail
+        else None,
+        "stall_offsets_ms": [rows[i]["t_ms"] for i in stalls],
+        "events": sum(len(x["images"]) for x in rows),
+    }
+
+
 def cpu_timeline(
-    samples: list[tuple[int, dict[str, list[int]]]], sent, got, gaps=None
+    samples: list[tuple[int, dict[str, list[int]]]], sent, got, gaps=None, images=None
 ) -> dict | None:
     """The window cut at the sampler's reads: per interval, cores stolen and cores
     busy, and the RTT of the orders sent in it (client trace times, ns). Then
@@ -573,6 +667,13 @@ def cpu_timeline(
                 "over_p99": int((r >= p99).sum()),
             }
         )
+        if images is not None:
+            lo, hi = samples[i][0], samples[i + 1][0]
+            rows[-1]["images"] = [
+                {k: e[k] for k in ("replica", "role", "kind")}
+                for e in images
+                if e["t1"] > lo and e["t0"] < hi
+            ]
         if gaps is not None:
             g = gwhich == i
             rows[-1]["gap_us"] = round(float(gaps[1][g].sum()) / 1e3, 1)
@@ -609,6 +710,8 @@ def cpu_timeline(
         if n_tail
         else None,
     }
+    if images is not None:
+        out["images"] = image_summary(rows)
     if gaps is not None:
         out["clock_gap"] = gap_summary(gaps, t0, t1, sent, got, rtt, p99)
         out["spearman_gap_unswitched_p99"] = spearman(
@@ -747,6 +850,11 @@ def run_replicated(
         time.sleep(a.window_start)
         ra, la, ma = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         cpus = CpuSampler(a.cpu_sample_ms / 1000.0).start()
+        poller = (
+            ImagePoller([PORT + i for i in range(n)], a.image_poll_ms / 1000.0).start()
+            if a.image_poll_ms > 0
+            else None
+        )
         probe = None
         if a.clock_gap_bin and arm in a.clock_gap_arms.split(","):
             # One spinning thread pinned to one CPU for the window: it takes that
@@ -787,6 +895,7 @@ def run_replicated(
         else:
             time.sleep(a.window)
         cpu_samples = cpus.stop()
+        polls = poller.stop() if poller is not None else None
         rb, lb, mb = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         secs = time.monotonic() - t0
         try:
@@ -840,7 +949,8 @@ def run_replicated(
         gaps = read_gaps(d / "gaps.csv")
     ct = client_trace_times(d / "lg-trace.bin")
     if ct is not None:
-        timeline = cpu_timeline(cpu_samples, *ct, gaps=gaps)
+        images = image_events(polls, lead) if polls is not None else None
+        timeline = cpu_timeline(cpu_samples, *ct, gaps=gaps, images=images)
     tfiles = [d / f"r{i}" / "order-trace.bin" for i in range(n)]
     if (d / "lg-trace.bin").exists() and all(f.exists() for f in tfiles):
         import order_trace_report
@@ -1285,6 +1395,13 @@ def main() -> int:
         "the window in the --clock-gap-arms arms, its gaps put on cpu_timeline",
     )
     ap.add_argument("--clock-gap-arms", default="change")
+    ap.add_argument(
+        "--image-poll-ms",
+        type=float,
+        default=0.0,
+        help="replicated runs: read each replica's image and rewrite counters this often "
+        "through the window (0: off); cpu_timeline marks each interval's images by role",
+    )
     ap.add_argument("--clock-gap-cpu", type=int, default=-1, help="default: the last CPU")
     ap.add_argument("--clock-gap-us", type=float, default=50.0)
     ap.add_argument("--out", type=Path, required=True)

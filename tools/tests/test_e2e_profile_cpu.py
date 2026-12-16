@@ -166,3 +166,49 @@ def test_unswitched_gaps_in_the_slow_interval_mark_the_tail():
     # Each 400 us gap meets its slow order and the next one (sent 400 us later): 100 of 800.
     assert cg["unswitched"]["share_of_orders_overlapping_100us"] == 0.125
     assert tl["spearman_gap_unswitched_p99"] > 0.7
+
+
+def test_image_events_name_the_replica_and_its_role():
+    polls = [
+        (0, [(0, 0), (0, 0), (0, 0)]),
+        (100, [(0, 0), (1, 0), None]),
+        (200, [(1, 5), (1, 0), (0, 0)]),
+        (300, [(1, 5), (1, 0), (1, 0)]),
+    ]
+    ev = ep.image_events(polls, lead=0)
+    assert ev == [
+        {"t0": 0, "t1": 100, "replica": 1, "role": "follower", "kind": "image"},
+        {"t0": 100, "t1": 200, "replica": 0, "role": "leader", "kind": "image"},
+        {"t0": 100, "t1": 200, "replica": 0, "role": "leader", "kind": "rewrite"},
+        {"t0": 200, "t1": 300, "replica": 2, "role": "follower", "kind": "image"},
+    ]
+
+
+def test_stall_intervals_are_matched_with_the_images_beside_them():
+    samples, sent, got = timeline_case()
+    # A follower's image finishes in interval 2 (the stall: 2 ms orders); a leader's
+    # rewrite in interval 0, where nothing is slow.
+    images = [
+        {"t0": 210 * MS, "t1": 290 * MS, "replica": 2, "role": "follower", "kind": "image"},
+        {"t0": 10 * MS, "t1": 20 * MS, "replica": 0, "role": "leader", "kind": "rewrite"},
+    ]
+    tl = ep.cpu_timeline(samples, sent, got, images=images)
+    iv = tl["intervals"]
+    assert iv[2]["images"] == [{"replica": 2, "role": "follower", "kind": "image"}]
+    assert iv[0]["images"] == [{"replica": 0, "role": "leader", "kind": "rewrite"}]
+    assert iv[1]["images"] == [] and iv[3]["images"] == []
+    im = tl["images"]
+    assert im["stall_intervals"] == 1 and im["stall_offsets_ms"] == [200.0]
+    assert im["stall_intervals_near_image_or_rewrite"] == 1
+    assert im["stall_intervals_by_event"] == {"image:follower": 1}
+    # Intervals 0, 1 (the one after the rewrite), 2 and 3 (after the image): all four.
+    assert im["share_of_intervals_near_image_or_rewrite"] == 1.0
+    assert im["share_of_tail_in_stall_intervals"] == 1.0
+    assert im["events"] == 2
+
+
+def test_a_stall_with_no_image_near_it_is_counted_as_none():
+    samples, sent, got = timeline_case()
+    tl = ep.cpu_timeline(samples, sent, got, images=[])
+    assert tl["images"]["stall_intervals_by_event"] == {"none": 1}
+    assert tl["images"]["stall_intervals_near_image_or_rewrite"] == 0
