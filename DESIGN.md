@@ -2267,3 +2267,142 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
   committed) put it at 78 to 236 ms from its port accepting on this path and 0.08
   to 161 ms with `--raft-stop-and-wait`. The ranges overlap; ten clusters do not
   show that either path's window is longer. Not measured on a runner.
+
+### 17.6 Where a replicated order's time goes (as built, 2026-12-16)
+
+Diagnostics only, off by default. They answer where the 0.655 to 2.228 ms of replicated
+RTT p99 goes on runners other than the Xeon 6975P-C, which met the 500 µs target
+already.
+
+- **The order trace.** `exchange_server --order-trace` (needs `--replicas` and
+  `--log-dir`) records, per replica, 64-byte records into a fixed buffer
+  (`src/server/order_trace.h`, 8M records; past that they are counted as dropped)
+  and writes `<log-dir>/order-trace.bin` at exit. Times are `steady_clock` ns, the
+  same clock in every process on one machine. Records: each applied entry on the
+  leader (submitted, proposed, the committing pass, applied, with its connection's
+  symbol and the request's sequence), each Raft message a sender wrote (produced,
+  write start, write end), each one a replica received (sent, received) and the
+  loop pass that handled it, and each flush of the binary worker. `loadgen --trace
+  FILE` (binary shared client) writes each answered request's send and receive
+  times. `scripts/order_trace_report.py` joins them into 14 hops per order that sum
+  to its RTT exactly: to the leader, the worker's queue, the leader's hold before
+  the append left, its write, to the follower, the follower's wake, hold and write
+  of its answer, back to the leader, the leader's wake, apply, to the worker, the
+  send, to the client. The follower's chain follows the first append that carried
+  the entry; the committing answer is the earliest received with a match index at
+  or past it among those the committing pass took. `e2e_profile.py` puts it in
+  each row (`order_trace`) when the arm's args carry it (`{TRACE}` in loadgen's).
+- **The CPU split.** `e2e_profile.py --perf CELL` with `--replicas` runs one more
+  run of the cell under `perf record -a -g` and classifies every sample
+  (`scripts/perf_kernel_split.py`): role, thread group, and user library, syscall
+  (scheduler, network or other work under it), softirq or other kernel. The Raft
+  loop and sender threads are named `raft-loop` and `raft-send-<peer>` for this.
+- **Result.** `bench/results/ordertrace-gha-49702672507-20261216.json` (24 traced
+  runs on four runners, every order attributed) and
+  `bench/results/perfsplit-gha-49708441460-20261216.json` (four runners); read in
+  `bench/predictions/2026-12-16-raft-over-tcp.md`. On the EPYC 7763 and 9V74 the
+  median order already takes 540 to 631 µs and every thread hand-off costs 3 to 10
+  times what it does on the 6975P-C: the machine is 3.3 to 3.6 of 4 cores busy. The
+  gRPC Raft transport is 53% to 55% of all the machine's CPU per order. Tracing
+  raised loadgen's p99 1.03 to 1.06 times.
+
+### 17.7 Raft messages over plain TCP (as built, 2026-12-16)
+
+`exchange_server --raft-tcp ADDR,ADDR,...` (one per replica, in `--replicas`
+order; pipelined path only) sends every Raft message but state images over one
+plain TCP connection per peer instead of the `Raft.Pipe` stream
+(`src/server/raft_tcp.h`).
+
+- A frame is a 4-byte little-endian length and the same `RaftMessage` protobuf.
+  The sender writes everything it took from its queue, after the merge, in one
+  `send`. A reader thread per accepted connection (`raft-tcp-read`) parses frames
+  and calls `RaftHost::step`, as the gRPC handler does; a frame over 64 MiB or one
+  that does not parse ends the connection.
+- Messages go one way on a connection, as on the stream: a replica's answers go on
+  its own connection to the peer.
+- Failure is handled as on the stream: a connect is bounded by `pipe_stuck_ms`,
+  the loop's watchdog `shutdown`s a socket whose send has not returned after
+  100 ms (a failed send), the next message connects again, and `stop()` refuses
+  new connects. Loss is fine: the leader learns of it from the next rejection.
+- Order holds per connection only. After an aborted send the old connection's
+  reader can still be handing on frames it had buffered while the new connection
+  delivers, so a message can arrive after a later one (the verifier's abort storm:
+  4% to 24% of messages; none broken, none twice). Raft takes a reordered append
+  (`raft::Node` checks every append against its log).
+- State images still go by the unary `Step` call. Within one sender pass the
+  frames are sent after an image found in the same batch; Raft takes messages out
+  of order.
+- `Info.raft_tcp_connects` and `raft_tcp_accepted` count the connections.
+  `Info.raft_send_busy_ms` (either transport, added after the A/B) is the age of
+  the oldest send still in progress, so a test can tell a send is stuck.
+- Without the flag nothing changes. `EXCHANGE_TEST_SMALL_WINDOWS=1` also sets 4 KiB
+  socket buffers on this path. A stopped follower does not stop a write here: the
+  pipeline window bounds the unanswered entries to a few KiB, which the sockets
+  hold.
+
+**Checks.** `tests/raft_tcp_test.cpp`: frames (whole, partial, too long, not
+parsing), messages in order across a clean reconnect, a bad or too-long frame ending
+its connection and only it, a connect bounded by its timeout and ended by `abort()`
+or `stop()` (to an address where it hangs: a full accept queue on Linux, TEST-NET-1
+on macOS), `abort()` and `stop()` ending a send into a socket nobody reads, no
+connect after `stop()`, ended readers reaped, a listener stopping with a peer
+connected. `tools/tests/test_replication.py` runs the leader-kill, path-count,
+merge, stopped-follower, both stop tests and the two image-install tests over TCP
+too (the image goes by Step), `--raft-tcp`'s usage errors, and a peer that never
+reads: the watchdog ends its stopped sends, and with the watchdog off a send stays
+stopped (`raft_send_busy_ms` over a second) until `stop()` ends it.
+`test_binary_replicated.py` runs the binary loadgen over TCP. All check the logs
+replay to the same events.
+
+Hand mutants of `raft_tcp.h`, `replica.h` and `server_main.cpp`: my 16 and the
+verifier's 24. The verifier's nine survivors (at 9d91c32) were rerun against the
+tests above. Seven are now killed:
+- `Sender::stop()` and `abort()` without the shutdown, an abort during connect
+  ignored, a bad frame not ending its connection, readers never reaped: by
+  `raft_tcp_test`;
+- the host's `stop()` not stopping its TCP senders: by the never-reads `[stop]`
+  test, 3 of 3 runs (it now waits for a send stuck a second first);
+- images in TCP frames: by the TCP image tests (no `Step` call seen);
+- the address count unchecked: by the usage test.
+
+Two survive, and have no test. The connect bound replaced by 600 s: the loop's
+watchdog ends a stuck connect at the same `pipe_stuck_ms`, so only `raft_tcp_test`
+pins the bound, at the `Sender`. The host's `stop()` leaving the listener running:
+`~Listener` stops it at exit, and "no `step()` after `stop()`" is untested. The
+`[stop]` test alone can still pass with `Sender::stop()` not shutting the socket (1
+of 3 runs): the stuck send sometimes ends by itself after SIGTERM. `tools/tests/test_raft_tcp_score.py` tests each bound of
+the scorer at its edge and that the committed result is its output on the raw rows.
+
+**Limits** (while the flag is opt-in).
+
+- The port has no authentication, as the gRPC Raft port has none. A frame's 4-byte
+  length makes the reader size its buffer for the whole frame before the body
+  arrives, so one connection can make a replica allocate up to 64 MiB.
+- No TCP keepalive or `TCP_USER_TIMEOUT`. With little traffic, sends to a peer that
+  has silently gone away fit in the socket buffer, so the watchdog never fires;
+  after the path heals the old connection resumes at the kernel's next
+  retransmission, not at once.
+- The connect's name lookup (`getaddrinfo`) is not bounded by the connect timeout
+  (the addresses are numeric in every test and run), and the listening socket is
+  blocking: on macOS a connection reset between `poll` and `accept` could hold
+  `stop()` until the next connection.
+
+**Result.** `bench/predictions/2026-12-16-raft-over-tcp.md`, written before the change:
+twelve runners at 25,000 orders/s against the gRPC stream
+(`bench/results/rafttcp-ab-gha-49711686121-20261216.json`).
+
+| Runner model             | Runners | Base RTT p99, µs   | Change RTT p99, µs |
+| ------------------------ | ------- | ------------------ | ------------------ |
+| Xeon 6975P-C             | 6       | 254.0 to 311.3     | 172.0 to 196.6     |
+| Xeon Platinum 8573C      | 2       | 376.8 to 1,015.8   | 229.4 to 278.5     |
+| EPYC 9V74                | 2       | 655.4 to 852.0     | 262.1 to 311.3     |
+| EPYC 7763                | 1       | 1,310.7 to 1,572.9 | 688.1 to 852.0     |
+| EPYC 9V45                | 1       | 720.9 to 1,114.1   | 327.7 to 1,048.6   |
+
+- The replicas' CPU per order fell to 0.558 to 0.736 of the stream's on every runner,
+  in both run orders, and RTT p50 to 0.474 to 0.704.
+- The 500 µs p99 target holds in every run on three models. The EPYC 7763 is still
+  CPU-bound (2.815 to 2.861 cores busy in the change arm).
+- On the EPYC 9V45 the p99 ratio was 1.00 in the pairs that ran TCP first, with the
+  machine 1.665 to 1.937 cores busy. Its tail is not CPU queueing; not measured further.
+- `--raft-tcp` stays opt-in for now: the default path is unchanged by this PR.

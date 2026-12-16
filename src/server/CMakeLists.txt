@@ -95,3 +95,12 @@ if(EXCHANGE_BUILD_TESTS)
   include(GoogleTest)
   gtest_discover_tests(peer_channel_args_test PROPERTIES TIMEOUT 60)
 endif()
+
+# Raft over plain TCP (raft_tcp.h): framing, a connection, and abort() of a send
+# that does not return. Needs the generated RaftMessage, hence here.
+if(EXCHANGE_BUILD_TESTS)
+  add_executable(raft_tcp_test ${CMAKE_SOURCE_DIR}/tests/raft_tcp_test.cpp)
+  target_link_libraries(raft_tcp_test PRIVATE exchange exchange_proto Threads::Threads GTest::gtest_main)
+  target_compile_options(raft_tcp_test PRIVATE -Wno-sign-conversion -Wno-conversion)
+  gtest_discover_tests(raft_tcp_test PROPERTIES TIMEOUT 60)
+endif()

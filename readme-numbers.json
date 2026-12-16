@@ -9431,6 +9431,188 @@
    "number": "4",
    "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json",
    "path": "runners.0.arm_results.0.result.cpus"
+  },
+  {
+   "context": "from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners",
+   "number": "0.254",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.5.scored.arms.base.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners",
+   "number": "0.311",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.6.scored.arms.base.rtt_p99_us.3",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners",
+   "number": "0.172",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.5.scored.arms.change.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners",
+   "number": "0.197",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.6.scored.arms.change.rtt_p99_us.5",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.377 to 1.016 ms down to 0.229 to 0.279 ms on two Xeon Platinum 8573C runners",
+   "number": "0.377",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.0.scored.arms.base.rtt_p99_us.5",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.377 to 1.016 ms down to 0.229 to 0.279 ms on two Xeon Platinum 8573C runners",
+   "number": "1.016",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.10.scored.arms.base.rtt_p99_us.4",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.377 to 1.016 ms down to 0.229 to 0.279 ms on two Xeon Platinum 8573C runners",
+   "number": "0.229",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.0.scored.arms.change.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.377 to 1.016 ms down to 0.229 to 0.279 ms on two Xeon Platinum 8573C runners",
+   "number": "0.279",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.10.scored.arms.change.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.655 to 0.852 ms down to 0.262 to 0.311 ms on two EPYC 9V74 runners",
+   "number": "0.655",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.2.scored.arms.base.rtt_p99_us.5",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.655 to 0.852 ms down to 0.262 to 0.311 ms on two EPYC 9V74 runners",
+   "number": "0.852",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.4.scored.arms.base.rtt_p99_us.4",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.655 to 0.852 ms down to 0.262 to 0.311 ms on two EPYC 9V74 runners",
+   "number": "0.262",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.2.scored.arms.change.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.655 to 0.852 ms down to 0.262 to 0.311 ms on two EPYC 9V74 runners",
+   "number": "0.311",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.4.scored.arms.change.rtt_p99_us.3",
+   "scale": 0.001
+  },
+  {
+   "context": "from 1.311 to 1.573 ms down to 0.688 to 0.852 ms on an EPYC 7763",
+   "number": "1.311",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.8.scored.arms.base.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "from 1.311 to 1.573 ms down to 0.688 to 0.852 ms on an EPYC 7763",
+   "number": "1.573",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.8.scored.arms.base.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "from 1.311 to 1.573 ms down to 0.688 to 0.852 ms on an EPYC 7763",
+   "number": "0.688",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.8.scored.arms.change.rtt_p99_us.4",
+   "scale": 0.001
+  },
+  {
+   "context": "from 1.311 to 1.573 ms down to 0.688 to 0.852 ms on an EPYC 7763",
+   "number": "0.852",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.8.scored.arms.change.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.721 to 1.114 ms to 0.328 to 1.049 ms on an EPYC 9V45",
+   "number": "0.721",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.7.scored.arms.base.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.721 to 1.114 ms to 0.328 to 1.049 ms on an EPYC 9V45",
+   "number": "1.114",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.7.scored.arms.base.rtt_p99_us.3",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.721 to 1.114 ms to 0.328 to 1.049 ms on an EPYC 9V45",
+   "number": "0.328",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.7.scored.arms.change.rtt_p99_us.4",
+   "scale": 0.001
+  },
+  {
+   "context": "from 0.721 to 1.114 ms to 0.328 to 1.049 ms on an EPYC 9V45",
+   "number": "1.049",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.7.scored.arms.change.rtt_p99_us.5",
+   "scale": 0.001
+  },
+  {
+   "context": "the replicas' CPU per order fell to 0.558 to 0.736 of the stream's, and RTT p50 to 0.474 to 0.704, in both run orders",
+   "number": "0.558",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.10.scored.ratios_by_first_arm.change.replicas_cpu"
+  },
+  {
+   "context": "the replicas' CPU per order fell to 0.558 to 0.736 of the stream's, and RTT p50 to 0.474 to 0.704, in both run orders",
+   "number": "0.736",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.8.scored.ratios_by_first_arm.change.replicas_cpu"
+  },
+  {
+   "context": "the replicas' CPU per order fell to 0.558 to 0.736 of the stream's, and RTT p50 to 0.474 to 0.704, in both run orders",
+   "number": "0.474",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.8.scored.ratios_by_first_arm.change.rtt_p50"
+  },
+  {
+   "context": "the replicas' CPU per order fell to 0.558 to 0.736 of the stream's, and RTT p50 to 0.474 to 0.704, in both run orders",
+   "number": "0.704",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.7.scored.ratios_by_first_arm.change.rtt_p50"
+  },
+  {
+   "context": "the p99 ratio was 1.00, with the machine only 1.665 to 1.937 cores busy",
+   "number": "1.00",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.7.scored.ratios_by_first_arm.change.rtt_p99"
+  },
+  {
+   "context": "the p99 ratio was 1.00, with the machine only 1.665 to 1.937 cores busy",
+   "number": "1.665",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.7.scored.arms.change.machine_busy_cores.1"
+  },
+  {
+   "context": "the p99 ratio was 1.00, with the machine only 1.665 to 1.937 cores busy",
+   "number": "1.937",
+   "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "path": "runners.7.scored.arms.change.machine_busy_cores.3"
   }
  ],
  "literal": [
@@ -11518,6 +11700,41 @@
    "context": "Either way 1M/s through",
    "number": "1",
    "reason": "roadmap target (~/Projects/career/roadmap-2027.md section 2), not a measurement"
+  },
+  {
+   "context": "0.172 to 0.197 ms on six Xeon 6975P-C runners",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "0.279 ms on two Xeon Platinum 8573C runners",
+   "number": "8573",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "0.852 ms on an EPYC 7763",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "not on the EPYC 7763 or the 9V45",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "So the 0.5 ms p99 target",
+   "number": "0.5",
+   "reason": "the roadmap's target (replicated RTT p99 under 500 us), not a measurement"
+  },
+  {
+   "context": "Design: DESIGN.md 17.6 (the trace and the profile) and 17.7",
+   "number": "17.6",
+   "reason": "a section number"
+  },
+  {
+   "context": "Design: DESIGN.md 17.6 (the trace and the profile) and 17.7",
+   "number": "17.7",
+   "reason": "a section number"
   }
  ],
  "cross_machine": [
@@ -11713,6 +11930,17 @@
    "models": [
     "AMD EPYC 7763 64-Core Processor",
     "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "Across all twelve runners, of five CPU models",
+   "reason": "the Raft-over-TCP A/B's ratios (change over base, within each runner and run order) are given as one range over all its runners: each ratio is within one runner, and the range shows how far they spread across the models",
+   "models": [
+    "Intel(R) Xeon(R) 6975P-C",
+    "INTEL(R) XEON(R) PLATINUM 8573C",
+    "AMD EPYC 9V74 80-Core Processor",
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor"
    ]
   }
  ],

@@ -87,6 +87,9 @@ struct Args {
   std::string wait = "spin";
   std::string binary_client;  // binary mode: "shared" unless given; other modes: "none"
   double binary_stall_s = 30;  // binary: give up on a connection this long silent after sending
+  // Binary shared client: each request's send and answer times (steady_clock ns) to
+  // this file, the client half of the order trace (server/order_trace.h).
+  std::string trace;
 };
 
 std::atomic<uint64_t> g_sent{0}, g_errors{0}, g_rejects{0}, g_accepted{0};
@@ -111,7 +114,8 @@ void name_thread(const char* kind, int id) {
       stderr,
       "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
       "[--mode unary|stream|binary] [--warmup W] [--json out.json] [--loops K] [--progress-s S] "
-      "[--wait spin|sleep] [--binary-client per-symbol|shared] [--binary-stall-s S]\n");
+      "[--wait spin|sleep] [--binary-client per-symbol|shared] [--binary-stall-s S] "
+      "[--trace FILE (binary shared)]\n");
   std::exit(2);
 }
 
@@ -154,6 +158,8 @@ Args parse(int argc, char** argv) {
       a.binary_client = next();
     else if (s == "--binary-stall-s")
       a.binary_stall_s = std::atof(next().c_str());
+    else if (s == "--trace")
+      a.trace = next();
     else
       usage();
   }
@@ -168,6 +174,7 @@ Args parse(int argc, char** argv) {
   } else if (a.binary_client != "per-symbol" && a.binary_client != "shared") {
     usage();
   }
+  if (!a.trace.empty() && a.binary_client != "shared") usage();
   if (a.loops == 0 || (a.loops > 1 && a.mode != "unary")) usage();
   return a;
 }
@@ -522,7 +529,9 @@ void run_binary(const std::vector<const Message*>& msgs, const std::string& targ
 struct BinConn {
   const std::vector<const Message*>* msgs = nullptr;
   int fd = -1;
+  SymbolId sym = 0;
   std::vector<Clock::time_point> intended, sent_at;
+  std::vector<Clock::time_point> got_at;  // --trace only: answer received (events, not status)
   std::string in;
   size_t answered = 0;
   bool done = false;
@@ -565,6 +574,7 @@ void read_binary_conn(BinConn& c, std::vector<char>& buf, size_t warmup) {
     g_rejects.fetch_add(rejects, std::memory_order_relaxed);
     g_accepted.fetch_add(accepted, std::memory_order_relaxed);
     const size_t i = c.answered;
+    if (!c.got_at.empty()) c.got_at[i] = got;
     if (i >= warmup) {
       c.st.rtt.record(static_cast<uint64_t>((got - c.sent_at[i]).count()));
       const auto rt = got - c.intended[i];
@@ -580,11 +590,12 @@ void read_binary_conn(BinConn& c, std::vector<char>& buf, size_t warmup) {
 }
 
 void run_binary_shared(std::vector<BinConn>& cs, double rate, size_t warmup,
-                       Clock::time_point start) {
+                       Clock::time_point start, bool trace) {
   name_thread("send", 0);
   for (auto& c : cs) {
     c.intended.resize(c.msgs->size());
     c.sent_at.resize(c.msgs->size());
+    if (trace) c.got_at.resize(c.msgs->size());
     c.done = c.fd < 0 || c.msgs->empty();
   }
   std::atomic<bool> sent_all{false};
@@ -658,6 +669,35 @@ void run_binary_shared(std::vector<BinConn>& cs, double rate, size_t warmup,
   }
 }
 
+// --trace: header {magic, record size, records, warmup per connection}, then one
+// record per request answered with events: {symbol, 0, sequence number on its
+// connection (its client tag), sent ns, answered ns} (steady_clock).
+int64_t ns_since_epoch(Clock::time_point t) {
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count();
+}
+
+bool write_trace(const std::string& path, const std::vector<BinConn>& cs, size_t warmup) {
+  struct Rec {
+    uint32_t sym, pad;
+    uint64_t seq;
+    int64_t sent, got;
+  };
+  static_assert(sizeof(Rec) == 32);
+  std::vector<Rec> recs;
+  for (const auto& c : cs)
+    for (size_t i = 0; i < c.got_at.size(); ++i)
+      if (c.got_at[i] != Clock::time_point{})
+        recs.push_back({c.sym, 0, i, ns_since_epoch(c.sent_at[i]), ns_since_epoch(c.got_at[i])});
+  std::FILE* f = std::fopen(path.c_str(), "wb");
+  if (!f) return false;
+  const uint64_t head[4] = {0x31494C43'44524F45ULL /* "EORDCLI1" */, sizeof(Rec), recs.size(),
+                            warmup};
+  bool ok = std::fwrite(head, sizeof head, 1, f) == 1;
+  if (ok && !recs.empty())
+    ok = std::fwrite(recs.data(), sizeof(Rec), recs.size(), f) == recs.size();
+  return std::fclose(f) == 0 && ok;
+}
+
 std::string pct(const LatencyHistogram& h, const char* name) {
   char buf[256];
   std::snprintf(buf, sizeof buf,
@@ -701,12 +741,13 @@ int main(int argc, char** argv) {
     for (auto& [sym, list] : by_symbol) {
       BinConn c;
       c.msgs = &list;
+      c.sym = sym;
       c.fd = connect_tcp(a.targets[sym % a.targets.size()]);
       if (c.fd < 0) std::fprintf(stderr, "loadgen: cannot connect for symbol %u\n", sym);
       shared.push_back(std::move(c));
     }
     threads.emplace_back(run_binary_shared, std::ref(shared), per_thread_rate, per_thread_warmup,
-                         start);
+                         start, !a.trace.empty());
   }
   for (auto& [sym, list] : by_symbol) {
     if (!shared.empty()) break;
@@ -741,6 +782,10 @@ int main(int argc, char** argv) {
     });
   for (auto& t : threads) t.join();
   for (size_t k = 0; k < shared.size(); ++k) stats[k] = shared[k].st;
+  if (!a.trace.empty() && !write_trace(a.trace, shared, per_thread_warmup)) {
+    std::perror(a.trace.c_str());
+    return 1;
+  }
   finished = true;
   if (progress.joinable()) progress.join();
   auto end = Clock::now();

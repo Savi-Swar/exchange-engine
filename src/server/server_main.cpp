@@ -52,6 +52,7 @@
 #include "replica.h"
 #include "rkv/rkv_log_store.h"
 #include "server/binary_server.h"
+#include "server/order_trace.h"
 #include "server/own_listener.h"
 
 using namespace exchange;
@@ -107,6 +108,8 @@ struct Args {
   // (raft::Config::pipeline_window, 4096). A peer that takes nothing is sent no
   // more than this before it answers.
   size_t raft_pipeline_window = 0;
+  // --raft-tcp: one address per replica, Raft messages over plain TCP (raft_tcp.h).
+  std::vector<std::string> raft_tcp;
   // --store rkv://h:p,h:p/<ns>[?cluster=N]: the Raft state in an rkv cluster
   // (rkv::RkvLogStore) instead of raft.log/raft.meta/raft.snap in --log-dir.
   std::string store;
@@ -114,6 +117,9 @@ struct Args {
   // Keep the log segment a snapshot install replaces (audit and chaos runs);
   // off by default, so disk stays bounded like memory.
   bool keep_history = false;
+  // Diagnostics: per-order timing records, written to <log-dir>/order-trace.bin at
+  // shutdown (server/order_trace.h). Replicated shards with binary order entry.
+  bool order_trace = false;
   // State image version written (src/exchange/shard_image.h): 3, or 2 while a
   // replica set still has builds that read only version 2. Both are read.
   int image_version = 3;
@@ -146,9 +152,9 @@ struct Args {
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-stop-and-wait | "
-               "--raft-pipeline-window N (1..1048576)] "
+               "--raft-pipeline-window N (1..1048576)] [--raft-tcp h:p,h:p,h:p] "
                "[--snapshot-every N] "
-               "[--keep-history] "
+               "[--keep-history] [--order-trace] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
   std::exit(2);
@@ -203,13 +209,14 @@ Args parse(int argc, char** argv) {
       a.md_queue_max = static_cast<size_t>(std::strtoull(next().c_str(), nullptr, 10));
     else if (s == "--md-fanout-threads")
       a.md_fanout_threads = static_cast<unsigned>(std::strtoul(next().c_str(), nullptr, 10));
-    else if (s == "--replicas") {
+    else if (s == "--replicas" || s == "--raft-tcp") {
+      auto& list = s == "--replicas" ? a.replicas : a.raft_tcp;
       std::string t = next();
       size_t pos = 0;
       while (pos <= t.size()) {
         size_t c = t.find(',', pos);
         if (c == std::string::npos) c = t.size();
-        a.replicas.push_back(t.substr(pos, c - pos));
+        list.push_back(t.substr(pos, c - pos));
         pos = c + 1;
       }
     } else if (s == "--replica-id")
@@ -236,6 +243,8 @@ Args parse(int argc, char** argv) {
       a.image_phase = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
       a.keep_history = true;
+    else if (s == "--order-trace")
+      a.order_trace = true;
     else if (s == "--image-on-loop")
       a.image_on_loop = true;
     else if (s == "--image-version") {
@@ -258,6 +267,10 @@ Args parse(int argc, char** argv) {
       a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN)
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo))
+    usage();
+  // --raft-tcp: one address per replica, and only on the pipelined path.
+  if (!a.raft_tcp.empty() &&
+      (!a.replicated() || a.raft_tcp.size() != a.replicas.size() || a.raft_stop_and_wait))
     usage();
   // The fsync flags are the file store's; --store needs a replicated shard.
   if (!a.store.empty() && (!a.replicated() || a.raft_fsync)) usage();
@@ -612,7 +625,8 @@ class Service final : public ExchangeCallbackBase {
             }
             net::BinaryServer::finish(to, seq, f);
           };
-        });
+        },
+        first);
   }
   int32_t replica_index(const std::string& addr) const {
     for (size_t i = 0; i < args_.replicas.size(); ++i)
@@ -796,6 +810,9 @@ class Service final : public ExchangeCallbackBase {
       r->set_pipe_opens(host_->pipe_opens());
       r->set_answers_merged(host_->answers_merged());
       r->set_step_calls(host_->step_calls());
+      r->set_raft_tcp_connects(host_->tcp_connects());
+      r->set_raft_tcp_accepted(host_->tcp_accepted());
+      r->set_raft_send_busy_ms(host_->send_busy_ms());
       r->set_snapshot_bytes(host_->snapshot_bytes());
       r->set_pre_vote_rounds(host_->pre_vote_rounds());
       r->set_pre_votes_refused_leader_alive(host_->pre_votes_refused_leader_alive());
@@ -1253,6 +1270,7 @@ int serve(const Args& a) {
     rc.fsync_async = a.raft_fsync_async;
     rc.rename_over = a.raft_rename_over;
     rc.pipeline = !a.raft_stop_and_wait;
+    rc.tcp = a.raft_tcp;
     // Test only: how long a stream write may be stopped before the loop cancels it.
     if (const char* v = std::getenv("EXCHANGE_TEST_PIPE_STUCK_MS"); v && *v)
       rc.pipe_stuck_ms = std::atoi(v);
@@ -1281,6 +1299,16 @@ int serve(const Args& a) {
     if (!a.image_on_loop && a.snapshot_every > 0) host->set_image_copy(service.image_copy());
     service.attach(host.get());
     raft_service = std::make_unique<RaftService>(host.get());
+  }
+  // Before any thread that records starts; written after every one has stopped.
+  std::unique_ptr<exchange::OrderTrace> trace;
+  if (a.order_trace) {
+    if (!host || a.log_dir.empty()) {
+      std::fprintf(stderr, "exchange_server: --order-trace needs --replicas and --log-dir\n");
+      return 2;
+    }
+    trace = std::make_unique<exchange::OrderTrace>(size_t{1} << 23);  // 8M records, 512 MiB
+    exchange::order_trace_slot() = trace.get();
   }
   grpc::EnableDefaultHealthCheckService(true);
   grpc::ServerBuilder b;
@@ -1391,6 +1419,15 @@ int serve(const Args& a) {
                  static_cast<unsigned long long>(host->send_failures()));
   }
   service.flush();
+  if (trace) {
+    exchange::order_trace_slot() = nullptr;
+    const std::string path = a.log_dir + "/order-trace.bin";
+    const bool ok = trace->write(path);
+    std::fprintf(stderr, "exchange_server: order trace: %llu records, %llu dropped, %s %s\n",
+                 static_cast<unsigned long long>(trace->recorded()),
+                 static_cast<unsigned long long>(trace->dropped()),
+                 ok ? "written to" : "FAILED to write", path.c_str());
+  }
   std::fprintf(stderr, "exchange_server shard %u stopped\n", a.shard);
   return 0;
 }

@@ -14,7 +14,10 @@ processes over the window (its latencies are perturbed and not scored).
 With --replicas N (N >= 3, unpinned cells only) each run starts a Raft group of
 N replicas of the shard instead (replica i on PORT + i, binary port REPL_BPORT + i),
 waits for a leader, and points loadgen at the leader ({BPORT} in the loadgen
-args becomes the leader's binary port). Every row then records each replica's
+args becomes the leader's binary port; {TRACE} becomes the run's client trace
+file: with exchange_server --order-trace in the server args and loadgen --trace
+{TRACE}, the row gets `order_trace`, scripts/order_trace_report.py's summary of
+where each order's time went, hop by hop). Every row then records each replica's
 threads (CPU and run-queue wait, role) and the client's, and the log check waits
 for the replicas to converge, replays each replica's input and requires every
 replica's event log to be identical.
@@ -46,6 +49,9 @@ BPORT = (
 # Replicated runs: replica i serves gRPC on PORT + i and binary on REPL_BPORT + i.
 # The two ranges must not overlap (BPORT + i would be replica i + 1's gRPC port).
 REPL_BPORT = 50711
+# "{RTCP}" in a replicated arm's args becomes every replica's --raft-tcp address,
+# replica i on REPL_TCP_PORT + i (exchange_server --raft-tcp, since 2026-12-16).
+REPL_TCP_PORT = 50911
 
 
 def replica_ports(n: int) -> tuple[list[int], list[int]]:
@@ -267,6 +273,9 @@ RAFT_FIELDS = (
     "rewrite_bytes",
     "rewrite_voluntary_switches",
     "rewrite_involuntary_switches",
+    # Since 2026-12-16 (--raft-tcp, DESIGN.md 17.7): connections opened and accepted.
+    "raft_tcp_connects",
+    "raft_tcp_accepted",
 )
 
 
@@ -359,6 +368,7 @@ def run_replicated(
     arm: str,
     server_bin: Path,
     extra_args: str,
+    perf: bool = False,
 ) -> dict:
     wait, server, rate, pinned = c
     n = a.replicas
@@ -384,7 +394,11 @@ def run_replicated(
             addrs,
             "--replica-id",
             str(i),
-            *shlex.split(extra_args.replace("{BPORT}", str(bports[i]))),
+            *shlex.split(
+                extra_args.replace("{BPORT}", str(bports[i])).replace(
+                    "{RTCP}", ",".join(f"127.0.0.1:{REPL_TCP_PORT + j}" for j in range(n))
+                )
+            ),
         ]
         scmds.append(scmd)
         procs.append(subprocess.Popen(scmd, stderr=(d / f"r{i}.err").open("wb")))
@@ -393,10 +407,11 @@ def run_replicated(
             wait_port(PORT + i)
         lead = leader_of(n)
         raft_before = raft_info(n)
+        # {TRACE}: the client half of the order trace (loadgen --trace {TRACE}).
         extra = shlex.split(
-            (a.base_loadgen_args if arm == "base" else a.change_loadgen_args).replace(
-                "{BPORT}", str(bports[lead])
-            )
+            (a.base_loadgen_args if arm == "base" else a.change_loadgen_args)
+            .replace("{BPORT}", str(bports[lead]))
+            .replace("{TRACE}", str(d / "lg-trace.bin"))
         )
         defaults = {"--targets": f"127.0.0.1:{PORT + lead}", "--mode": "stream"}
         for k in [k for k in defaults if k in extra]:
@@ -424,7 +439,30 @@ def run_replicated(
         time.sleep(a.window_start)
         ra, la, ma = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         t0 = time.monotonic()
-        time.sleep(a.window)
+        if perf:
+            # The whole machine (every replica, loadgen, the kernel's softirq work),
+            # with call stacks: split afterwards by process, thread and library, and
+            # kernel time by syscall (scripts/perf_kernel_split.py).
+            subprocess.run(
+                [
+                    "sudo",
+                    "perf",
+                    "record",
+                    "-q",
+                    "-a",
+                    "-g",
+                    "-F",
+                    "999",
+                    "-o",
+                    str(d / "perf.data"),
+                    "--",
+                    "sleep",
+                    str(a.window),
+                ],
+                stderr=subprocess.DEVNULL,
+            )
+        else:
+            time.sleep(a.window)
         rb, lb, mb = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         secs = time.monotonic() - t0
         try:
@@ -467,6 +505,18 @@ def run_replicated(
                 f"after SIGTERM (killed); stderr {stderr_tails(d, n)}",
                 flush=True,
             )
+    # The order trace (exchange_server --order-trace plus loadgen --trace {TRACE}):
+    # each replica wrote it at SIGTERM. Summarized here and the files deleted (each
+    # is tens of MB, and the run directory lives until the whole job ends).
+    order_trace = None
+    tfiles = [d / f"r{i}" / "order-trace.bin" for i in range(n)]
+    if (d / "lg-trace.bin").exists() and all(f.exists() for f in tfiles):
+        import order_trace_report
+
+        order_trace = order_trace_report.report(d / "lg-trace.bin", tfiles)
+        order_trace["worst"] = order_trace["worst"][:5]
+    for f in [d / "lg-trace.bin", *tfiles]:
+        f.unlink(missing_ok=True)
     ncpu = os.cpu_count() or 1
     reps = [
         {
@@ -487,7 +537,7 @@ def run_replicated(
         "server": server,
         "rate": rate,
         "pinned": pinned,
-        "perf": False,
+        "perf": perf,
         "replicas": n,
         "leader": lead,
         "leader_after": lead_after,
@@ -512,6 +562,50 @@ def run_replicated(
         # Since 2026-12-14: the machine's lowest MemAvailable while loadgen ran.
         **memory,
     }
+    if order_trace is not None:
+        row["order_trace"] = order_trace  # since 2026-12-16 (scripts/order_trace_report.py)
+    if perf:
+        # Share of all samples on the machine by process, thread and library
+        # (leaf frames; [kernel.kallsyms] is the kernel working for that thread).
+        p = subprocess.run(
+            [
+                "sudo",
+                "perf",
+                "report",
+                "-i",
+                str(d / "perf.data"),
+                "--stdio",
+                "--no-children",
+                "--sort",
+                "pid,comm,dso",
+                "--percent-limit",
+                "0.2",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        row["perf_report"] = {
+            "by_pid_comm_dso": [
+                ln for ln in p.stdout.splitlines() if ln.strip() and not ln.startswith("#")
+            ],
+            "pids": {
+                str(procs[i].pid): f"replica {i} ({'leader' if i == lead else 'follower'})"
+                for i in range(n)
+            }
+            | {str(lg.pid): "loadgen"},
+        }
+        import perf_kernel_split
+
+        ps = subprocess.run(
+            ["sudo", "perf", "script", "-F", "pid,tid,comm,ip,sym,dso", "-i", str(d / "perf.data")],
+            capture_output=True,
+            text=True,
+        )
+        roles = {str(procs[i].pid): "leader" if i == lead else "follower" for i in range(n)}
+        roles[str(lg.pid)] = "loadgen"
+        # Since 2026-12-16: [role, thread group, kind, detail, samples], most first.
+        row["perf_split"] = perf_kernel_split.rows(perf_kernel_split.split(ps.stdout, roles))
+        (d / "perf.data").unlink(missing_ok=True)
     if server == "engine":
         ok = converged
         evs = []
@@ -591,6 +685,15 @@ def run_replicated(
         f"(leader {reps[lead]['total']['cpu']:.2f}/{reps[lead]['total']['runq_wait']:.2f})",
         flush=True,
     )
+    if order_trace is not None:
+        tl = order_trace["tail"].get("hops", {})
+        top = sorted(tl.items(), key=lambda kv: -kv[1]["share_of_rtt"])[:4]
+        print(
+            f"  order trace: {order_trace['attributed']}/{order_trace['orders']} attributed; "
+            f"tail (rtt >= {order_trace['rtt_us']['p99']} us) "
+            + ", ".join(f"{h} {v['share_of_rtt']:.2f}" for h, v in top),
+            flush=True,
+        )
     return row
 
 
@@ -602,10 +705,16 @@ def run(
         a.base_server if arm == "base" else a.build / "src/server/exchange_server"
     )
     if a.replicas > 1:
-        if pinned or perf or server != "engine":
-            raise SystemExit("--replicas: unpinned engine cells only, no --perf")
+        if pinned or server != "engine":
+            raise SystemExit("--replicas: unpinned engine cells only")
         return run_replicated(
-            a, c, work, arm, server_bin, a.base_args if arm == "base" else a.change_args
+            a,
+            c,
+            work,
+            arm,
+            server_bin,
+            a.base_args if arm == "base" else a.change_args,
+            perf,
         )
     d = Path(tempfile.mkdtemp(dir=work))
     (d / "log").mkdir()
