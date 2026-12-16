@@ -492,7 +492,17 @@ class RaftHost {
     return "";
   }
 
+  // Thread names (diagnostics: e2e_profile.py groups CPU and run-queue wait by them).
+  static void name_thread(const std::string& name) {
+#ifdef __APPLE__
+    pthread_setname_np(name.c_str());
+#else
+    pthread_setname_np(pthread_self(), name.c_str());
+#endif
+  }
+
   void loop() {
+    name_thread("raft-loop");
     using Clock = std::chrono::steady_clock;
     raft::HostClock clock(Clock::now(), std::chrono::milliseconds(cfg_.tick_ms));
     std::vector<raft::HostClock::Inbound> inbound;
@@ -824,6 +834,7 @@ class RaftHost {
   }
 
   void sender(uint32_t peer) {
+    name_thread("raft-send-" + std::to_string(peer));
     // channel_args.h kPeerChannelRenewMs: after that long without a success, a new
     // channel (and with it a resolver with no backoff), at most that often.
     using Clock = std::chrono::steady_clock;
@@ -982,11 +993,7 @@ class RaftHost {
   // The image thread: applies what the loop hands it to the copy, and images the
   // copy every snapshot_every entries.
   void image_loop() {
-#ifdef __APPLE__
-    pthread_setname_np("raft-image");
-#else
-    pthread_setname_np(pthread_self(), "raft-image");
-#endif
+    name_thread("raft-image");
     raft::Index applied = 0;
     raft::Term term = 0;
     raft::Index due = raft::next_image_index(0, cfg_.snapshot_every, image_phase_);

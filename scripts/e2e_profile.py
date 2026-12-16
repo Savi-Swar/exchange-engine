@@ -362,6 +362,7 @@ def run_replicated(
     arm: str,
     server_bin: Path,
     extra_args: str,
+    perf: bool = False,
 ) -> dict:
     wait, server, rate, pinned = c
     n = a.replicas
@@ -428,7 +429,28 @@ def run_replicated(
         time.sleep(a.window_start)
         ra, la, ma = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         t0 = time.monotonic()
-        time.sleep(a.window)
+        if perf:
+            # The whole machine (every replica, loadgen, the kernel's softirq work),
+            # leaf samples only: split afterwards by process, thread and library.
+            subprocess.run(
+                [
+                    "sudo",
+                    "perf",
+                    "record",
+                    "-q",
+                    "-a",
+                    "-F",
+                    "999",
+                    "-o",
+                    str(d / "perf.data"),
+                    "--",
+                    "sleep",
+                    str(a.window),
+                ],
+                stderr=subprocess.DEVNULL,
+            )
+        else:
+            time.sleep(a.window)
         rb, lb, mb = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         secs = time.monotonic() - t0
         try:
@@ -503,7 +525,7 @@ def run_replicated(
         "server": server,
         "rate": rate,
         "pinned": pinned,
-        "perf": False,
+        "perf": perf,
         "replicas": n,
         "leader": lead,
         "leader_after": lead_after,
@@ -530,6 +552,37 @@ def run_replicated(
     }
     if order_trace is not None:
         row["order_trace"] = order_trace  # since 2026-12-16 (scripts/order_trace_report.py)
+    if perf:
+        # Share of all samples on the machine by process, thread and library
+        # (leaf frames; [kernel.kallsyms] is the kernel working for that thread).
+        p = subprocess.run(
+            [
+                "sudo",
+                "perf",
+                "report",
+                "-i",
+                str(d / "perf.data"),
+                "--stdio",
+                "--no-children",
+                "--sort",
+                "pid,comm,dso",
+                "--percent-limit",
+                "0.2",
+            ],
+            capture_output=True,
+            text=True,
+        )
+        row["perf_report"] = {
+            "by_pid_comm_dso": [
+                ln for ln in p.stdout.splitlines() if ln.strip() and not ln.startswith("#")
+            ],
+            "pids": {
+                str(procs[i].pid): f"replica {i} ({'leader' if i == lead else 'follower'})"
+                for i in range(n)
+            }
+            | {str(lg.pid): "loadgen"},
+        }
+        (d / "perf.data").unlink(missing_ok=True)
     if server == "engine":
         ok = converged
         evs = []
@@ -629,10 +682,16 @@ def run(
         a.base_server if arm == "base" else a.build / "src/server/exchange_server"
     )
     if a.replicas > 1:
-        if pinned or perf or server != "engine":
-            raise SystemExit("--replicas: unpinned engine cells only, no --perf")
+        if pinned or server != "engine":
+            raise SystemExit("--replicas: unpinned engine cells only")
         return run_replicated(
-            a, c, work, arm, server_bin, a.base_args if arm == "base" else a.change_args
+            a,
+            c,
+            work,
+            arm,
+            server_bin,
+            a.base_args if arm == "base" else a.change_args,
+            perf,
         )
     d = Path(tempfile.mkdtemp(dir=work))
     (d / "log").mkdir()
