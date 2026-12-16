@@ -2493,20 +2493,33 @@ four round files into `bench/results/tail-9v45-summary-20261216.json`.
 **What the tail is.** On the default path (images on, no probe: 30 runs on 9V45
 runners), the machine was 1.61 to 1.90 cores busy, and the median 100 ms interval's
 p99 was 188 to 251 µs. Each window had 5 to 17 stall intervals, and they held 26% to
-100% of the window's slowest 1% of orders. In the per-order trace (round 3), the
-`queue` hop is 15% to 88% of the tail's time: submit to the leader's Raft loop
-proposing the order. So the loop stops for milliseconds, and orders queue behind it.
+100% of the window's slowest 1% of orders. One run's window p99 was 49,491.6 µs, from
+one stall of about 49 ms. The per-order trace (round 3, 12 runs on one 9V45) splits
+the tail's time by hop:
+- Images on: `queue` (submit to the leader's Raft loop proposing the order) is the
+  largest hop in all 6 runs, but at 0.88 of the tail's time in one and 0.18 to 0.23
+  in the other five.
+- Images off: `follower_wake` (a follower's loop waking to take the leader's
+  message) is the largest hop in all 6 runs, at 0.40 to 0.50, and `queue` is 0.15
+  to 0.17.
+
+So the tail is Raft loops, the leader's or a follower's, not running for
+milliseconds while orders wait on them.
 
 **Ruled out.**
 - Steal: the `/proc/stat` steal counter stayed 0 since boot on every 9V45, 9V74,
   8573C and 7763 runner. Only Xeon 6975P-C runners count it, at most 31 jiffies.
-- Hypervisor pauses: the probe thread saw no gap without its own context switch
-  longer than 157.9 µs. Such gaps added up to at most 0.014% of the time, and no
-  tail order overlapped one of 100 µs or more.
+- Hypervisor pauses: on the 9V45 (6 runs) the probe thread saw no gap without its
+  own context switch longer than 157.9 µs. Such gaps added up to at most 0.014% of
+  the time, and no tail order overlapped one of 100 µs or more. Other models had
+  longer ones (369.1 µs on a 6975P-C, 792.5 µs on the 8573C), and no tail order
+  overlapped any of them either.
 - CPU saturation: under two cores busy, with idle CPUs throughout.
 - Images as the p99 driver: 68% of intervals with an image had a stall, against
   33% of all intervals. But only 38% of stalls had an image beside them (27% by
-  chance), and with images off the window p99's median went from 394.2 to 383.1 µs.
+  chance). With images off, the window p99 ran 260.7 to 636.9 µs, against 208.6 to
+  968.7 µs with them on, on the same runners. Paired by run, off / on was 0.39 to
+  2.08, median 1.06, and off was lower in 6 of 12 pairs.
 - File writes: round 4 put every replica's logs on tmpfs. No 9V45 was drawn;
   medians per model, tmpfs against ext4:
   - EPYC 7763 (6 runs each): 17.5 against 17.5 stall intervals, p99 716.9 against 695.0 µs.
@@ -2515,20 +2528,32 @@ proposing the order. So the loop stops for milliseconds, and orders queue behind
 
   The loop's Step passes over 1 ms came to 7.42 per replica per run on tmpfs and
   7.39 on ext4. Writeback was under way in at most 58% of a run's stall intervals
-  on ext4, and in up to 100% on tmpfs, where it can only be other files' (tmpfs pages are never written back).
+  on ext4, and in up to 100% on tmpfs, where it can only be other files' (tmpfs
+  pages are never written back).
 
 **Found: the log vector's growth.** With images off (round 3), every runner had a
 stall about 2.5 s into the window. In 14 of the 16 images-off rows, its slowest
 order was the 16,384th order of a symbol (5.8 to 8.1 ms). With 8 symbols that is
 about log entry 131,072 = 2^17. `raft::Node` keeps its log in a `std::vector<Entry>`,
-and `propose` (timed as the loop's Step stage) appends to it. Every replica had two
-or three Step passes of 4 ms or more per images-off run, and at most one per
-images-on run. Those are the doublings past 2^17, 2^18 and 2^19 entries: each moves
-the whole log. With images on, compaction (17.3) keeps the log under 2^17. But it
-moves only the kept tail into a new vector, so the vector regrows through 2^16
-every cycle. Step passes over 1 ms came to 6.5 to 7.4 per replica per run with
-images on, about one per image cycle. That matches, but no timestamps tie those
-passes to the doublings.
+and `propose` on the leader and AppendEntries on a follower append to it, inside the
+loop's Step stage. Each doubling moves the whole log in one pass, and the Step
+histograms show it as a ladder. In images-off runs, each power-of-two bucket from
+256 µs to 16.384 ms holds a pass in 88% to 100% of replica-runs: one doubling per
+bucket, each twice the last. (The histogram's buckets are powers of two in µs, so "1
+ms" below is 1.024 ms and "4 ms" is 4.096 ms.) Passes of 4 ms or more were two or
+three per images-off replica-run: the doublings past 2^18 and 2^19, by their size.
+The doubling past 2^17 usually falls in the 2 to 4 ms bucket. The fixed stall's 5.8
+to 8.1 ms fits the leader and then a follower doubling in turn (inference). With
+images on, there was at most one 4 ms pass per replica-run on ext4; one tmpfs
+replica-run had two.
+
+With images on, compaction (17.3) keeps the log under 2^17. But it moves only the
+kept tail into a new vector, whose capacity is that tail's size: the entries since
+the image's index, a few hundred (reading, not measured). From there the vector
+doubles again, seven or eight times before the next image, and the last of those
+moves between half and all of the 100,000 entries between images. Step passes over 1 ms came to 6.5 to 7.4 per replica
+per run with images on, about one per image cycle. That fits, but no timestamps tie
+those passes to the doublings.
 
 **What remains.** Most 9V45 stall intervals line up with neither an image nor a
 doubling we can see, and nothing measured here explains them. Next candidate: a
