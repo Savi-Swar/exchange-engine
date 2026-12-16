@@ -14,10 +14,9 @@
 
 #include <array>
 #include <cstdint>
-#include <deque>
 #include <optional>
-#include <string>
 #include <utility>
+#include <string>
 #include <vector>
 
 namespace raft {
@@ -134,27 +133,11 @@ struct Config {
   // one peer. Followers behave the same either way.
   bool pipeline = false;
   size_t pipeline_window = 4096;
-  // Room for this many entries is reserved in the log at the start, after a
-  // restore, a compaction and an image install, so a log that stays under it
-  // never doubles (vector log only; 0 = none; --raft-log-reserve).
-  size_t log_reserve = 0;
 };
 
 // What must survive a crash. The host persists this when persist_dirty() is
 // true (after every handle()/propose() that changes it) and restores it on
 // restart. Kept simple: whole-state persistence; a real store appends.
-// The in-memory log. A std::vector by default: it doubles when full, moving every
-// entry in one loop pass (DESIGN.md 17.8). With -DEXCHANGE_RAFT_LOG_DEQUE=ON (the
-// A/B of bench/predictions/2026-12-16-raft-log-growth.md) a std::deque, which
-// grows by blocks and never moves an entry.
-#ifdef EXCHANGE_RAFT_LOG_DEQUE
-using EntryLog = std::deque<Entry>;
-inline constexpr bool kEntryLogIsDeque = true;
-#else
-using EntryLog = std::vector<Entry>;
-inline constexpr bool kEntryLogIsDeque = false;
-#endif
-
 struct PersistentState {
   Term current_term = 0;
   std::optional<NodeId> voted_for;
@@ -162,7 +145,7 @@ struct PersistentState {
   Index snapshot_index = 0;
   Term snapshot_term = 0;
   std::string snapshot;
-  EntryLog log;  // log[i].index == snapshot_index + i + 1
+  std::vector<Entry> log;  // log[i].index == snapshot_index + i + 1
 };
 
 class Node {
@@ -243,21 +226,12 @@ class Node {
   // dropped entries are not freed here: they are left in it (with the hollow
   // remains of the kept ones) for the caller to free on another thread, and the
   // call costs a move of the kept entries.
-  void compact(Index upto, std::string data, EntryLog* erased = nullptr);
-  // The log's capacity (entries; the vector log only, else 0), for tests.
-  size_t log_capacity() const {
-#ifdef EXCHANGE_RAFT_LOG_DEQUE
-    return 0;
-#else
-    return ps_.log.capacity();
-#endif
-  }
+  void compact(Index upto, std::string data, std::vector<Entry>* erased = nullptr);
 
   // For tests and metrics.
   size_t peers() const { return peers_.size(); }
 
  private:
-  void reserve_log(EntryLog& log) const;
   size_t quorum() const { return (peers_.size() + 1) / 2 + 1; }
   void become_follower(Term t, std::optional<NodeId> leader);
   void become_candidate();

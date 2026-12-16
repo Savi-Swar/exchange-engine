@@ -110,3 +110,9 @@ def test_claim_5_wants_the_doublings_gone_in_every_replica():
     assert lgs.score_images_off(off(2))["claim_5_doublings_vanish"] is False
     assert lgs.score_images_off(off(0, base_4ms=1))["claim_5_doublings_vanish"] is False
     assert lgs.score_images_off(off(0, change_seq=16383))["claim_5_doublings_vanish"] is False
+
+
+def test_the_committed_summary_is_what_the_committed_result_gives():
+    """The committed pair: an edit to either file, or to a verdict rule, fails here."""
+    src = REPO / "bench" / "results" / "loggrow-ab-gha-49815716716-20261216.json"
+    assert lgs.main(["loggrow_score.py", "check", str(src)]) == 0

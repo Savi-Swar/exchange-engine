@@ -135,24 +135,28 @@ on were the log doubling, and reserving room removes them. Whether that moves th
 - The 9V45 (6 pairs): change p99 254.0 to 294.9 µs against base 254.0 to 376.8 µs,
   which held claim 3. Stall intervals went from 8 to 16 to 8 to 14, at 0.857 in both
   run orders, missing claim 2's 0.85.
-- The 8573C missed claim 4 on p99 at 1.226, in its base-first order with a single pair.
+- The 8573C missed claim 4 in its base-first order, with a single pair, on both
+  bounds: p99 at 1.226 and CPU per order at 1.046.
 
 **What follows.** Claim 1 is an every-runner claim, and it failed for both arms:
 reserve missed on 1 of 12 runners and the deque on 2 of 3. The rule above says
 "neither change is kept, whatever claims 2 and 3 do", so neither becomes the
-default. Both stay as off-by-default A/B options, like the repository's other
-measured paths: `--raft-log-reserve N` and `-DEXCHANGE_RAFT_LOG_DEQUE=ON`.
+default. The rule's alternative to becoming the default is "the other is removed", so
+both arms are removed from the tree: `--raft-log-reserve N`, the
+`EXCHANGE_RAFT_LOG_DEQUE` build option, the `raft::EntryLog` alias and Info fields
+55 and 56. They stay at commit 065831e, where this run built them.
 
 The rule's reason does not fit reserve's miss. The miss was one order's single pair
 at 0.526, while the 1 ms Step passes fell to 2 to 10 per run against 17 to 26 on
 every runner. So the doublings were most of the images-on 1 ms passes, and 17.8's
 hypothesis holds for them. What is untested is the part the change is for: the
 9V45's stalls and p99 (claims 2 and 3). Making reserve the default needs a new
-prediction that draws a 9V45, not a reading of this one.
+prediction that draws a 9V45, not a reading of this one, starting from 065831e.
 
 Corrections to the text above, which stays as pushed:
 - The images-on vector does not regrow through powers of two. Compaction sizes the
   kept tail to itself, so its capacity doubles from that size, 7 to 8 times per
   image cycle (DESIGN.md 17.8).
-- Claims 1, 2 and 4 are written as per-runner bounds, but most non-9V45 runners
-  ran 1 pair per order, so one pair decides a runner's order there.
+- Claims 1 and 4 are written as per-runner bounds, but all 14 runners other than the
+  9V45 ran 1 pair per order, so one pair decides a runner's order there. Claim 2
+  applies only to 9V45 runners (3 pairs per order).

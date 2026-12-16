@@ -34,18 +34,18 @@ raft::FileLogStore::Options in_fresh_dir(const char* name) {
   return o;
 }
 
-raft::EntryLog entries(raft::Term term, raft::Index first, raft::Index last) {
-  raft::EntryLog v;
+std::vector<raft::Entry> entries(raft::Term term, raft::Index first, raft::Index last) {
+  std::vector<raft::Entry> v;
   for (raft::Index i = first; i <= last; ++i) v.push_back({term, i, "e" + std::to_string(i)});
   return v;
 }
 
-void add(raft::EntryLog& log, raft::Term term, raft::Index first, raft::Index last) {
+void add(std::vector<raft::Entry>& log, raft::Term term, raft::Index first, raft::Index last) {
   for (auto& e : entries(term, first, last)) log.push_back(std::move(e));
 }
 
 // The log holds first..last with these payloads, and `term_of` gives each term.
-void expect_log(const raft::EntryLog& log, raft::Index first, raft::Index last,
+void expect_log(const std::vector<raft::Entry>& log, raft::Index first, raft::Index last,
                 const std::function<raft::Term(raft::Index)>& term_of) {
   ASSERT_EQ(log.size(), last - first + 1);
   for (size_t i = 0; i < log.size(); ++i) {
@@ -77,7 +77,7 @@ TEST(FileLogStore, ANewDirectoryLoadsEmpty) {
 
 TEST(FileLogStore, WhatWasSavedIsLoadedByTheNextStore) {
   const auto o = in_fresh_dir("logstore_roundtrip");
-  raft::EntryLog log;
+  std::vector<raft::Entry> log;
   {
     raft::FileLogStore s(o);
     (void)s.load();
@@ -125,7 +125,7 @@ TEST(FileLogStore, AReplacedLogIsWhatTheNextStoreLoads) {
   {
     raft::FileLogStore s(o);
     (void)s.load();
-    raft::EntryLog log = entries(1, 1, 10);
+    std::vector<raft::Entry> log = entries(1, 1, 10);
     s.append(log, 0, 10);
     log.resize(4);
     add(log, 2, 5, 6);
@@ -147,7 +147,7 @@ TEST(FileLogStore, EachRewriteTimesEveryPartOfTheSwapOnce) {
   (void)s.load();
   const raft::RewriteProfile* p = s.rewrite_profile();
   ASSERT_NE(p, nullptr);
-  raft::EntryLog log = entries(1, 1, 10);
+  std::vector<raft::Entry> log = entries(1, 1, 10);
   s.append(log, 0, 10);
   using P = raft::RewritePart;
   for (std::size_t i = 0; i < static_cast<std::size_t>(P::kCount); ++i)
@@ -182,7 +182,7 @@ TEST(FileLogStore, ARewritesTimesLandInTheirOwnParts) {
   raft::FileLogStore s(o);
   (void)s.load();
   constexpr raft::Index kN = 8000;
-  raft::EntryLog log;
+  std::vector<raft::Entry> log;
   for (raft::Index i = 1; i <= kN; ++i) log.push_back({1, i, std::string(512, 'x')});
   s.append(log, 0, kN);
   std::atomic<bool> stop{false}, spinning{false};
@@ -220,7 +220,7 @@ TEST(FileLogStore, OnTheRenameOverPathTheWholeWriteIsOnePart) {
   o.rename_over = true;
   raft::FileLogStore s(o);
   (void)s.load();
-  raft::EntryLog log = entries(1, 1, 4);
+  std::vector<raft::Entry> log = entries(1, 1, 4);
   s.append(log, 0, 4);
   s.replace_log(0, 0, log);
   const raft::RewriteProfile& p = *s.rewrite_profile();
@@ -237,7 +237,7 @@ TEST(FileLogStore, ASnapshotAndTheLogAfterItAreLoadedTogether) {
   {
     raft::FileLogStore s(o);
     (void)s.load();
-    raft::EntryLog log = entries(1, 1, 10);
+    std::vector<raft::Entry> log = entries(1, 1, 10);
     s.append(log, 0, 10);
     s.save_snapshot(6, 1, "image at 6");
     log.erase(log.begin(), log.begin() + 6);
@@ -283,7 +283,7 @@ TEST(FileLogStore, ASaveOfThePublishedImageWritesNothing) {
   {
     raft::FileLogStore s(o);
     (void)s.load();
-    raft::EntryLog log = entries(1, 1, 10);
+    std::vector<raft::Entry> log = entries(1, 1, 10);
     s.append(log, 0, 10);
     s.publish_snapshot(6, 1, "published image at 6");
     s.save_snapshot(6, 1, "not these bytes");
@@ -306,7 +306,7 @@ TEST(FileLogStore, AnOlderImageNeverReplacesANewerOne) {
   {
     raft::FileLogStore s(o);
     (void)s.load();
-    raft::EntryLog log = entries(1, 1, 6);
+    std::vector<raft::Entry> log = entries(1, 1, 6);
     add(log, 2, 7, 12);
     s.append(log, 0, 12);
     s.save_snapshot(9, 2, "installed at 9");
@@ -396,7 +396,7 @@ TEST(FileLogStore, WithFsyncOnTheCallerEveryAppendIsSyncedBeforeItReturns) {
   raft::FileLogStore s(o);
   (void)s.load();
   EXPECT_FALSE(s.trailing_durability());
-  raft::EntryLog log = entries(1, 1, 3);
+  std::vector<raft::Entry> log = entries(1, 1, 3);
   s.append(log, 0, 3);
   EXPECT_EQ(syncs.load(), 1);
   add(log, 1, 4, 4);
@@ -448,7 +448,7 @@ TEST(FileLogStore, ASyncOfTheOldFileCountsForNothingInAReplacedLog) {
   raft::FileLogStore s(o);
   (void)s.load();
   s.start([] {});
-  raft::EntryLog log = entries(1, 1, 100);
+  std::vector<raft::Entry> log = entries(1, 1, 100);
   s.append(log, 0, 100);
   ASSERT_TRUE(soon([&] { return syncs.load() == 1; }));
   log.resize(40);
@@ -494,7 +494,7 @@ TEST(FileLogStore, AfterAReplaceTheSyncerSyncsTheFileNowAtThePath) {
   raft::FileLogStore s(o);
   (void)s.load();
   s.start([] {});
-  raft::EntryLog log = entries(1, 1, 3);
+  std::vector<raft::Entry> log = entries(1, 1, 3);
   s.append(log, 0, 3);
   ASSERT_TRUE(soon([&] { return s.durable_index() == 3; }));
   const ino_t before = inode_of_path(s.log_path());
@@ -548,7 +548,7 @@ TEST(FileLogStore, WithoutFsyncNothingTrailsEvenWhenTheAsyncOptionIsSet) {
 // threads of the tests above.
 raft::FileLogStore::Options with_files(const char* name, const raft::Snapshot* snap,
                                        raft::Index base, raft::Term base_term,
-                                       const raft::EntryLog& log) {
+                                       const std::vector<raft::Entry>& log) {
   auto o = in_fresh_dir(name);
   if (snap && !raft::write_snapshot(o.dir + "/raft.snap", *snap, false))
     ADD_FAILURE() << "raft.snap";
@@ -651,7 +651,7 @@ TEST(FileLogStore, AStopBetweenAnInstalledSnapshotAndTheLogRewriteKeepsALaterTer
   {
     raft::FileLogStore s(o);
     (void)s.load();
-    raft::EntryLog log = entries(1, 1, 5);
+    std::vector<raft::Entry> log = entries(1, 1, 5);
     add(log, 2, 6, 8);
     s.append(log, 0, 8);
     s.save_snapshot(5, 1, "leader image at 5");
@@ -749,7 +749,7 @@ TEST(FileLogStore, WithRenameOverOrFsyncImagesAreSyncedAndFilesRenamedOverTheOld
     raft::FileLogStore s(o);
     (void)s.load();
     EXPECT_TRUE(s.renames_over());
-    raft::EntryLog log = entries(1, 1, 12);
+    std::vector<raft::Entry> log = entries(1, 1, 12);
     s.append(log, 0, 12);
     uint64_t syncs = raft::fsyncs_asked();
     s.publish_snapshot(6, 1, "image at 6");
@@ -812,7 +812,7 @@ TEST(FileLogStore, WithoutFsyncARewrittenLogIsNotRenamedOverTheOldOne) {
   {
     raft::FileLogStore s(o);
     (void)s.load();
-    raft::EntryLog log = entries(1, 1, 10);
+    std::vector<raft::Entry> log = entries(1, 1, 10);
     s.append(log, 0, 10);
     const uint64_t syncs = raft::fsyncs_asked();
     log.erase(log.begin(), log.begin() + 6);
@@ -857,7 +857,7 @@ TEST(FileLogStore, AStopBetweenTheTwoRenamesOfALogRewriteKeepsTheNewestOldLog) {
   };
   raft::FileLogStore s(o);
   (void)s.load();
-  raft::EntryLog log = entries(1, 1, 10);
+  std::vector<raft::Entry> log = entries(1, 1, 10);
   s.append(log, 0, 10);
   s.publish_snapshot(6, 1, "image at 6");   // point 1
   for (raft::Index i = 11; i <= 20; ++i) {  // ten rewrites that nobody tidies up after
@@ -892,7 +892,7 @@ TEST(FileLogStore, OldFilesBesideAPresentFileAreRemovedOnLoad) {
   {
     raft::FileLogStore s(o);
     (void)s.load();
-    raft::EntryLog log = entries(1, 1, 10);
+    std::vector<raft::Entry> log = entries(1, 1, 10);
     s.append(log, 0, 10);
     s.publish_snapshot(6, 1, "image at 6");
     log.erase(log.begin(), log.begin() + 6);
@@ -913,7 +913,7 @@ TEST(FileLogStore, OldLogsAreDroppedFromAnotherThreadWhileTheLogIsRewritten) {
   auto o = in_fresh_dir("logstore_swap_threads");
   raft::FileLogStore s(o);
   (void)s.load();
-  raft::EntryLog log = entries(1, 1, 5);
+  std::vector<raft::Entry> log = entries(1, 1, 5);
   s.append(log, 0, 5);
   std::atomic<bool> stop{false};
   std::thread dropper([&] {

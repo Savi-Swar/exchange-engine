@@ -2561,46 +2561,50 @@ doubling we can see, and nothing measured here explains them. Next candidate: a
 log that does not move its entries when it grows (chunks or a deque). It is cheap,
 and its prediction bounds the loop's Step time per image cycle and the 9V45 p99.
 
-### 17.9 Room for the log, or a log that never moves (A/B, 2026-12-16)
+### 17.9 Room for the log, or a log that never moves (A/B, 2026-12-16; neither kept)
 
 17.8 found that the Raft log's `std::vector` doubles in one loop pass. With images off it
 doubles without bound; with images on it doubles again after every compaction. Two arms
 went against today's vector (`bench/predictions/2026-12-16-raft-log-growth.md`, written
 first; result `bench/results/loggrow-ab-gha-49815716716-20261216.json`, scored by
-`scripts/loggrow_score.py`):
+`scripts/loggrow_score.py`). Both were built at commit 065831e, and both were removed
+afterwards (below):
 
-- **Reserve** (`--raft-log-reserve N`, `raft::Config::log_reserve`, off by default): the
-  node reserves room for N entries at the start, after a restore, after each compaction
-  and after an image install (`Node::reserve_log`). The run used N = 200,000, twice
-  `--snapshot-every`. A log that stays under N never doubles.
-- **Deque** (`-DEXCHANGE_RAFT_LOG_DEQUE=ON`): `raft::EntryLog`, the type of
-  `PersistentState::log` and of every `LogStore` signature, becomes a `std::deque<Entry>`.
-  A deque never moves an entry. Compaction still moves the kept tail into a new deque and
-  hands the old one to the image thread to free.
+- **Reserve** (`--raft-log-reserve N`, off by default): the node reserved room for N
+  entries at the start, after a restore, after each compaction and after an image
+  install. The run used N = 200,000, twice `--snapshot-every`. A log that stays under N
+  never doubles.
+- **Deque** (`-DEXCHANGE_RAFT_LOG_DEQUE=ON`): the log's type, everywhere it was held or
+  passed, became a `std::deque<Entry>`, which never moves an entry. Compaction still
+  moved the kept tail into a new deque and handed the old one to the image thread.
 
 The scores, per claim, as runners held:
 
-| Claim                                  | Reserve (12 runners)  | Deque (3 runners)      |
-| -------------------------------------- | --------------------- | ---------------------- |
-| Step passes ≥ 1 ms at most 0.50x       | 11 of 12              | 1 of 3                 |
-| No harm: CPU ≤ 1.03x, p99 ≤ 1.10x      | 11 of 12              | 2 of 3                 |
-| 9V45: stall intervals ≤ 0.85x          | not tested (no 9V45)  | 0 of 1 (0.857)         |
-| 9V45: p99 ≤ 1.00x, every run ≤ 500 µs  | not tested            | 1 of 1                 |
-| Images off: no doublings, no 2^17 stall | (not run)            | 3 of 3                 |
+| Claim                                   | Reserve (12 runners) | Deque (3 runners) |
+| --------------------------------------- | -------------------- | ----------------- |
+| Step passes ≥ 1 ms at most 0.50x        | 11 of 12             | 1 of 3            |
+| No harm: CPU ≤ 1.03x, p99 ≤ 1.10x       | 11 of 12             | 2 of 3            |
+| 9V45: stall intervals ≤ 0.85x           | not tested (no 9V45) | 0 of 1 (0.857)    |
+| 9V45: p99 ≤ 1.00x, every run ≤ 500 µs   | not tested           | 1 of 1            |
+| Images off: no doublings, no 2^17 stall | (not run)            | 3 of 3            |
 
 Reserve's two misses and the deque's no-harm miss were each one runner, decided by a
-single pair in one run order (runners other than the 9V45 ran one pair per order):
+single pair in one run order. Every runner but the 9V45 ran one pair per order.
 - Reserve, Step passes: a 6975P-C at 0.526x.
 - Reserve, no harm: a 6973P-C's CPU at 1.047x.
-- Deque, no harm: the 8573C's p99 at 1.226x.
+- Deque, no harm: the 8573C, in its base-first pair, at p99 1.226x and CPU 1.046x.
 
-The deque's Step-pass misses were in both run orders on the 9V45 (0.538x, 0.478x
-over 3 pairs each) and on the 6975P-C (0.8x, 0.7x).
+The deque's Step-pass misses: on the 9V45 in the base-first order only (0.538x over 3
+pairs; change-first 0.478x held), and on the 6975P-C in both orders (0.8x, 0.7x).
 
 With reserve, the 1 ms Step passes fell from 17 to 26 per run to 2 to 10. So most of
 them were the doublings. With the deque, 5 to 16 passes per run remained, and nothing
-measured here says what they are. Claim 1 was an every-runner claim and failed for
-both arms (reserve on 1 runner, the deque on 2). The prediction's rule for that is
-that neither is kept, so both stay off by default as A/B options. Whether reserve
-moves the EPYC 9V45's tail was not tested: no 9V45 was drawn in 12 runners. Making it
-the default needs a new prediction that draws one.
+measured here says what they are.
+
+Claim 1 was an every-runner claim and failed for both arms (reserve on 1 runner, the
+deque on 2). The prediction's rule for that is that neither change is kept, and its
+alternative to becoming the default is removal. So both arms were removed: the flag,
+the build option, the log-type alias, the Info fields (55, 56) and their tests.
+Whether reserve moves the EPYC 9V45's tail was not tested, because no 9V45 was drawn
+in 12 runners. Bringing it back needs a new prediction that draws one, starting from
+065831e.

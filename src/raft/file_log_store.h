@@ -271,7 +271,7 @@ class FileLogStore : public LogStore {
     return true;
   }
 
-  void replace_log(Index base, Term base_term, const EntryLog& log) override {
+  void replace_log(Index base, Term base_term, const std::vector<Entry>& log) override {
     const ThreadUsage u0 = ThreadUsage::now();
     if (syncer_) syncer_->replaced();  // nothing known about the old file counts any more
     auto t = Clock::now();
@@ -305,7 +305,7 @@ class FileLogStore : public LogStore {
     for (const std::string& p : olds) std::remove(p.c_str());
   }
 
-  void append(const EntryLog& log, std::size_t from, Index last) override {
+  void append(const std::vector<Entry>& log, std::size_t from, Index last) override {
     for (std::size_t i = from; i < log.size(); ++i) append_entry(log_file_, log[i].term, log[i].payload);
     // A write that failed must not be acknowledged: the fsync after it would
     // succeed over a file that lacks the entries.
@@ -400,7 +400,7 @@ class FileLogStore : public LogStore {
   // `t` is when the rewrite's previous part ended; each part's time is added to
   // profile_ on the swap path (raft/rewrite_profile.h). The other paths' whole
   // write counts as `write`.
-  bool put_log(Index base, Term base_term, const EntryLog& log, Clock::time_point& t) {
+  bool put_log(Index base, Term base_term, const std::vector<Entry>& log, Clock::time_point& t) {
     if (!swaps()) {
       const bool ok = write_log(log_path(), base, base_term, log, o_.fsync);
       t = lap(RewritePart::Write, t);

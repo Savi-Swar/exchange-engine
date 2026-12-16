@@ -12,12 +12,6 @@ endif()
 option(EXCHANGE_BUILD_TESTS "Build unit tests" ON)
 option(EXCHANGE_BUILD_GRPC "Build the gRPC server and load generator" OFF)
 option(EXCHANGE_WERROR "Treat warnings as errors" ON)
-# The Raft log as a std::deque instead of a std::vector (raft/raft.h EntryLog;
-# bench/predictions/2026-12-16-raft-log-growth.md).
-option(EXCHANGE_RAFT_LOG_DEQUE "Raft in-memory log as std::deque" OFF)
-if(EXCHANGE_RAFT_LOG_DEQUE)
-  add_compile_definitions(EXCHANGE_RAFT_LOG_DEQUE)
-endif()
 
 add_library(exchange_warnings INTERFACE)
 target_compile_options(exchange_warnings INTERFACE

@@ -181,7 +181,7 @@ inline bool move_aside(const std::string& path, const std::string& aside) {
 // Writes a whole log file at `path` itself: header (if base_index > 0) then
 // `entries`.
 inline bool write_log_file(const std::string& path, Index base_index, Term base_term,
-                           const EntryLog& entries, bool fsync_it) {
+                           const std::vector<Entry>& entries, bool fsync_it) {
   FILE* f = std::fopen(path.c_str(), "wb");
   if (!f) return false;
   if (base_index > 0) append_entry(f, 0, base_payload(base_index, base_term));
@@ -191,7 +191,7 @@ inline bool write_log_file(const std::string& path, Index base_index, Term base_
 
 // Replaces the log file, by a temporary file renamed over it.
 inline bool write_log(const std::string& path, Index base_index, Term base_term,
-                      const EntryLog& entries, bool fsync_it) {
+                      const std::vector<Entry>& entries, bool fsync_it) {
   const std::string tmp = path + ".tmp";
   return write_log_file(tmp, base_index, base_term, entries, fsync_it) &&
          replace_file(tmp, path, fsync_it);

@@ -1351,8 +1351,20 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         assert all(c.answer(i).snapshot_index > 0 for i in range(3))
     finally:
         c.stop()
-    assert c.logs("input.bin") == inputs, c.explain()
-    assert c.logs("events.bin") == events, c.explain()
+    # A replica keeps its segment unless the restarted leader could only send it an
+    # image: one stopped without the last entries, which the leader's own image
+    # already covers (CI run 49835060980: r2 stopped at term 4 without entry 493,
+    # r1 restored an image at 493 and led). That one's new segment is the logs from
+    # its new base.
+    after_in, after_ev = c.logs("input.bin"), c.logs("events.bin")
+    after = [log_base(tmp_path / f"r{i}") for i in range(3)]
+    for i in range(3):
+        if after[i] == bases[i]:
+            assert after_in[i] == inputs[i] and after_ev[i] == events[i], c.explain()
+        else:
+            assert ref_in[after[i][0] * 48 :] == after_in[i], c.explain()
+            assert ref_ev[after[i][1] * 48 :] == after_ev[i], c.explain()
+    assert sum(after[i] == bases[i] for i in range(3)) >= 2, (bases, after)
     check_image_path(tmp_path, image)
 
 

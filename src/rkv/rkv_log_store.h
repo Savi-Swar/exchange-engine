@@ -96,8 +96,8 @@ class RkvLogStore : public raft::LogStore {
   raft::PersistentState load() override;
   void save_meta(raft::Term term, const std::optional<raft::NodeId>& voted_for) override;
   void save_snapshot(raft::Index index, raft::Term term, const std::string& image) override;
-  void replace_log(raft::Index base, raft::Term base_term, const raft::EntryLog& log) override;
-  void append(const raft::EntryLog& log, std::size_t from, raft::Index last) override;
+  void replace_log(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) override;
+  void append(const std::vector<raft::Entry>& log, std::size_t from, raft::Index last) override;
 
   // Keys, for tests and tools.
   std::string prefix() const { return prefix_; }

@@ -375,10 +375,7 @@ TEST(RaftDurable, ARestoredLogIsDurable) {
   raft::Node f = durable_follower();
   raft::PersistentState ps;
   ps.current_term = 1;
-  {
-    auto v = entries_of(1, 1, 5);
-    ps.log.assign(v.begin(), v.end());
-  }
+  ps.log = entries_of(1, 1, 5);
   f.restore(ps);
   EXPECT_EQ(f.durable_index(), 5u);
   f.handle(append_from(1, 1, 5, 1, {}));
@@ -879,7 +876,7 @@ TEST(Raft, CompactKeepsTermsAndRefusesUnappliedEntries) {
   const auto term = n.last_log_term();
   n.compact(last + 5, "too far");  // beyond what was applied: ignored
   EXPECT_EQ(n.snapshot_index(), 0u);
-  raft::EntryLog erased;  // handed back in place of being freed
+  std::vector<raft::Entry> erased;  // handed back in place of being freed
   n.compact(6, "first six", &erased);
   ASSERT_GE(erased.size(), 6u);
   for (raft::Index i = 1; i <= 6; ++i) EXPECT_EQ(erased[i - 1].index, i);
@@ -902,61 +899,6 @@ TEST(Raft, CompactKeepsTermsAndRefusesUnappliedEntries) {
   ASSERT_EQ(c.size(), 1u);
   EXPECT_EQ(c[0].payload, "after");
   EXPECT_EQ(c[0].index, last + 1);
-}
-
-// --raft-log-reserve (raft::Config::log_reserve): room for that many entries at
-// the start, after a restore and after every compaction, so a log that stays
-// under it never doubles (DESIGN.md 17.8: a doubling moves every entry in one loop
-// pass). The deque log never moves an entry at all.
-TEST(Raft, LogReserveKeepsTheLogFromMovingAfterCompaction) {
-  if constexpr (raft::kEntryLogIsDeque) GTEST_SKIP() << "vector log only";
-  raft::Config cfg;
-  cfg.log_reserve = 1000;
-  raft::Node n(0, {0}, cfg, 1);
-  EXPECT_GE(n.log_capacity(), 1000u);
-  for (int t = 0; t < 30 && n.role() != raft::Role::Leader; ++t) n.tick();
-  ASSERT_EQ(n.role(), raft::Role::Leader);
-  n.propose(pay(0));
-  const raft::Entry* first = &n.persistent().log.front();
-  for (int i = 1; i < 900; ++i) n.propose(pay(i));
-  EXPECT_EQ(&n.persistent().log.front(), first);  // 900+ entries, never moved
-  (void)n.take_committed();
-  raft::EntryLog erased;
-  n.compact(600, "image", &erased);
-  EXPECT_GE(n.log_capacity(), 1000u);  // the kept tail starts with room again
-  ASSERT_FALSE(n.persistent().log.empty());
-  first = &n.persistent().log.front();
-  for (int i = 0; i < 600; ++i) n.propose(pay(i));
-  EXPECT_EQ(&n.persistent().log.front(), first);
-  raft::Node m(0, {0}, cfg, 2);
-  m.restore(n.persistent());
-  EXPECT_GE(m.log_capacity(), 1000u);
-  // Without it the kept tail is sized to itself, as before.
-  raft::Node z(0, {0}, raft::Config{}, 1);
-  for (int t = 0; t < 30 && z.role() != raft::Role::Leader; ++t) z.tick();
-  for (int i = 0; i < 100; ++i) z.propose(pay(i));
-  (void)z.take_committed();
-  z.compact(90, "image", &erased);
-  EXPECT_LT(z.log_capacity(), 100u);
-}
-
-TEST(Raft, DequeLogNeverMovesAnEntry) {
-  if constexpr (!raft::kEntryLogIsDeque) GTEST_SKIP() << "deque log only";
-  raft::Node n(0, {0}, raft::Config{}, 1);
-  for (int t = 0; t < 30 && n.role() != raft::Role::Leader; ++t) n.tick();
-  ASSERT_EQ(n.role(), raft::Role::Leader);
-  for (int i = 0; i < 10; ++i) n.propose(pay(i));
-  const raft::Index tenth_index = n.last_log_index();  // after the leader's no-op
-  const raft::Entry* tenth = &n.persistent().log.back();
-  for (int i = 0; i < 100000; ++i) n.propose(pay(i));  // past 2^16: a vector would have moved
-  EXPECT_EQ(&n.persistent().log[tenth_index - 1], tenth);
-  (void)n.take_committed();
-  raft::EntryLog erased;
-  n.compact(5, "image", &erased);
-  // Compaction moves the kept tail (small) into a new deque and hands the old one,
-  // with the erased entries, to the caller: the tail is the same entries.
-  EXPECT_EQ(n.persistent().log[tenth_index - 6].index, tenth_index);
-  EXPECT_EQ(n.persistent().log[tenth_index - 6].payload, pay(9));
 }
 
 // A follower's entries after an installed snapshot are its own until an

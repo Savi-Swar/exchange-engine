@@ -123,7 +123,7 @@ TEST(RaftLog, BitFlipBeforeTheLastRecordIsCorruption) {
 
 TEST(RaftLog, CompactedLogStartsAtItsBaseAndKeepsAppending) {
   auto path = tmp_log("raftlog_base.bin");
-  raft::EntryLog tail = {{3, 101, "x"}, {4, 102, ""}};
+  std::vector<raft::Entry> tail = {{3, 101, "x"}, {4, 102, ""}};
   ASSERT_TRUE(raft::write_log(path, 100, 3, tail, false));
   append(path, 4, "after");
   auto r = raft::read_log(path);
@@ -169,7 +169,7 @@ TEST(RaftLog, SnapshotFileRoundTripsAndRefusesDamage) {
 // synced path still lands the file and that each failure is reported.
 TEST(RaftLog, ADurableReplaceSyncsTheDirectoryAndReportsFailure) {
   auto path = tmp_log("raftlog_durable.bin");
-  raft::EntryLog tail = {{1, 1, "a"}, {1, 2, "b"}};
+  std::vector<raft::Entry> tail = {{1, 1, "a"}, {1, 2, "b"}};
   ASSERT_TRUE(raft::write_log(path, 0, 0, tail, true));
   EXPECT_EQ(raft::read_log(path).entries.size(), 2u);
   EXPECT_FALSE(std::filesystem::exists(path + ".tmp"));

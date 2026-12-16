@@ -283,10 +283,6 @@ RAFT_FIELDS = (
     # Since 2026-12-16 (--raft-tcp, DESIGN.md 17.7): connections opened and accepted.
     "raft_tcp_connects",
     "raft_tcp_accepted",
-    # Since 2026-12-16 (bench/predictions/2026-12-16-raft-log-growth.md): the
-    # in-memory log's layout and --raft-log-reserve.
-    "raft_log_deque",
-    "raft_log_reserve",
 )
 
 
