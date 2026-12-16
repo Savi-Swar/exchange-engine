@@ -232,6 +232,7 @@ def build(prices_path: Path = PRICES) -> dict:
         "committed runs on GitHub Actions runners. Not a GKE bill: nothing ran on GKE. "
         "scripts/cost_model.py build|check; see its docstring and DESIGN.md section 18.",
         "prices": rel(prices_path),
+        "prices_used": p,
         "target_per_million": TARGET,
         "sizings": {
             "used": "CPU requested = CPU used",

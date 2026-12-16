@@ -9757,7 +9757,45 @@
    "number": "16",
    "file": "bench/results/tail-9v45-summary-20261216.json",
    "path": "seq_16383_stall.images_off_rows"
-  }
+  },
+  {"context": "ap's under $0.50 | **$0.0021** for", "number": "0.0021", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_total_per_million.max"},
+  {"context": "shard at 50,000/s, **$0.0058** for", "number": "0.0058", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_total_per_million.max"},
+  {"context": "licas at 25,000/s, **$0.076** for", "number": "0.076", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_total_per_million.max"},
+  {"context": "competition venue at 897 to 94", "number": "897", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.rate.min"},
+  {"context": "ition venue at 897 to 940 messa", "number": "940", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.rate.max"},
+  {"context": "urpose class's rules (250m CPU", "number": "250", "file": "bench/results/cost-per-million-20261216.json", "path": "prices_used.autopilot_general_purpose_rules.min_vcpu_per_pod", "scale": 1000.0},
+  {"context": "s rules (250m CPU and 512 MiB a", "number": "512", "file": "bench/results/cost-per-million-20261216.json", "path": "prices_used.autopilot_general_purpose_rules.min_gib_per_pod", "scale": 1024.0},
+  {"context": "MiB at least per pod, 1 to 6.", "number": "1", "file": "bench/results/cost-per-million-20261216.json", "path": "prices_used.autopilot_general_purpose_rules.min_gib_per_vcpu"},
+  {"context": "t least per pod, 1 to 6.5 GiB p", "number": "6.5", "file": "bench/results/cost-per-million-20261216.json", "path": "prices_used.autopilot_general_purpose_rules.max_gib_per_vcpu"},
+  {"context": "for client traffic ($0.125 per h", "number": "0.125", "file": "bench/results/cost-per-million-20261216.json", "path": "fixed_per_hour"},
+  {"context": "y, 50,000/s offered | 18 | 7.6", "number": "18", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.rows"},
+  {"context": ",000/s offered | 18 | 7.6 to 15", "number": "7.6", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.cpu_us_per_message.min"},
+  {"context": "offered | 18 | 7.6 to 15.2 | $0.", "number": "15.2", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.cpu_us_per_message.max"},
+  {"context": "| 18 | 7.6 to 15.2 | $0.0018 to 0.", "number": "0.0018", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.used_total_per_million.min"},
+  {"context": "to 15.2 | $0.0018 to 0.0019 | $0.", "number": "0.0019", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.used_total_per_million.max"},
+  {"context": ".0019 | $0.0019 to 0.", "number": "0.0019", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_total_per_million.min"},
+  {"context": "o 0.0019 | $0.0019 to 0.0021 | 33", "number": "0.0021", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_total_per_million.max"},
+  {"context": "| $0.0019 to 0.0021 | 33 to 37", "number": "33", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_fixed_share.min", "scale": 100.0},
+  {"context": "019 to 0.0021 | 33 to 37% | |", "number": "37", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_fixed_share.max", "scale": 100.0},
+  {"context": "y, 25,000/s offered | 72 | 41.", "number": "72", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.rows"},
+  {"context": ",000/s offered | 72 | 41.8 to 91", "number": "41.8", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.cpu_us_per_message.min"},
+  {"context": "ffered | 72 | 41.8 to 91.2 | $0.", "number": "91.2", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.cpu_us_per_message.max"},
+  {"context": "72 | 41.8 to 91.2 | $0.0039 to 0.", "number": "0.0039", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.used_total_per_million.min"},
+  {"context": "to 91.2 | $0.0039 to 0.0045 | $0.", "number": "0.0045", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.used_total_per_million.max"},
+  {"context": "$0.0039 to 0.0045 | $0.0044 to 0.", "number": "0.0044", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_total_per_million.min"},
+  {"context": "o 0.0045 | $0.0044 to 0.0058 | 24", "number": "0.0058", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_total_per_million.max"},
+  {"context": "| $0.0044 to 0.0058 | 24 to 32", "number": "24", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_fixed_share.min", "scale": 100.0},
+  {"context": "044 to 0.0058 | 24 to 32% | |", "number": "32", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.replicated.summary.half_busy_fixed_share.max", "scale": 100.0},
+  {"context": "s), one row per day | 7 | 790", "number": "7", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.rows"},
+  {"context": "one row per day | 7 | 790 to 1,", "number": "790", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.cpu_us_per_message.min"},
+  {"context": "per day | 7 | 790 to 1,374 | $0.", "number": "1,374", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.cpu_us_per_message.max"},
+  {"context": "| 7 | 790 to 1,374 | $0.057 to 0.", "number": "0.057", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.used_total_per_million.min"},
+  {"context": "to 1,374 | $0.057 to 0.060 | $0.", "number": "0.060", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.used_total_per_million.max"},
+  {"context": "| $0.057 to 0.060 | $0.062 to 0.", "number": "0.062", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_total_per_million.min"},
+  {"context": "to 0.060 | $0.062 to 0.076 | 51", "number": "0.076", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_total_per_million.max"},
+  {"context": "0 | $0.062 to 0.076 | 51 to 62", "number": "51", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.min", "scale": 100.0},
+  {"context": ".062 to 0.076 | 51 to 62% | Ev", "number": "62", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.venue.summary.half_busy_fixed_share.max", "scale": 100.0},
+  {"context": "r million below about 69 messa", "number": "69", "file": "bench/results/cost-per-million-20261216.json", "path": "fixed_only_reaches_target_below_rate"}
  ],
  "literal": [
   {
@@ -11924,7 +11962,30 @@
    "context": "doubled past 262,144 and 524,288 entries",
    "number": "524,288",
    "reason": "2^19, a capacity the log vector passes in a 600,000-order run (DESIGN.md 17.8)"
-  }
+  },
+  {"context": "the roadmap's under $0.50 | **$", "number": "0.50", "reason": "the roadmap's target: under $0.50 per million orders on GKE"},
+  {"context": "21** for one shard at 50,000/s, **", "number": "50,000", "reason": "the offered rate of the priced shard runs (cell sleep-engine-50000 of bench/results/binclient-gha-49017094821-20261212.json)"},
+  {"context": "00/s, **$0.0058** for 3 Raft", "number": "3", "reason": "a count fixed by the setup: 3 Raft replicas, or the competition's 3 shards"},
+  {"context": "or 3 Raft replicas at 25,000/s, **", "number": "25,000", "reason": "the offered rate of the priced replicated runs (cell sleep-engine-25000 of bench/results/rafttcp-ab-gha-49711686121-20261216.json)"},
+  {"context": "models; pods sized at 50% CPU)", "number": "50", "reason": "the second sizing's definition: pods at 50% CPU request twice the CPU used"},
+  {"context": "n messages (estimate, 2026-12-16", "number": "2026", "reason": "part of a date"},
+  {"context": "r us-central1 read on 2026-12-16", "number": "2026", "reason": "part of a date"},
+  {"context": "CPU used, and pods at 50% CPU", "number": "50", "reason": "the second sizing's definition: pods at 50% CPU request twice the CPU used"},
+  {"context": "es. DESIGN.md section 18 has t", "number": "18", "reason": "a DESIGN.md section number"},
+  {"context": "per million, pods at 50% CPU", "number": "50", "reason": "the second sizing's definition: pods at 50% CPU request twice the CPU used"},
+  {"context": "Fixed costs' share at 50% CPU", "number": "50", "reason": "the second sizing's definition: pods at 50% CPU request twice the CPU used"},
+  {"context": "shard, binary entry, 50,000/s off", "number": "50,000", "reason": "the offered rate of the priced shard runs (cell sleep-engine-50000 of bench/results/binclient-gha-49017094821-20261212.json)"},
+  {"context": ".0021 | 33 to 37% | | 3 Raft", "number": "3", "reason": "a count fixed by the setup: 3 Raft replicas, or the competition's 3 shards"},
+  {"context": "er TCP, binary entry, 25,000/s off", "number": "25,000", "reason": "the offered rate of the priced replicated runs (cell sleep-engine-25000 of bench/results/rafttcp-ab-gha-49711686121-20261216.json)"},
+  {"context": "| Competition venue (3 shard", "number": "3", "reason": "a count fixed by the setup: 3 Raft replicas, or the competition's 3 shards"},
+  {"context": "under the roadmap's $0.50 per m", "number": "0.50", "reason": "the roadmap's target: under $0.50 per million orders on GKE"},
+  {"context": "and they alone pass $0.50 per m", "number": "0.50", "reason": "the roadmap's target: under $0.50 per million orders on GKE"},
+  {"context": "plication bytes count 48 bytes", "number": "48", "reason": "sizeof(Event) and sizeof(Message), the 48-byte payload of one message (src/exchange/types.h)"},
+  {"context": "er message to each of 2 follo", "number": "2", "reason": "a 3-replica group has 2 followers"},
+  {"context": "he class's floor. The 24-hour", "number": "24", "reason": "the soak's length in hours, as named in Limits"},
+  {"context": "memory grow to about 0.9 GB, m", "number": "0.9", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json)"},
+  {"context": "p are priced alone; a 10-shard", "number": "10", "reason": "the roadmap's 10-shard venue"},
+  {"context": "- The GKE free tier ($74.40 a mon", "number": "74.40", "reason": "GKE free tier credit per billing account per month, from https://cloud.google.com/kubernetes-engine/pricing on 2026-12-16 (bench/prices/gcp-us-central1-20261216.json free_tier_credit_month); a price, not a measurement"}
  ],
  "cross_machine": [
   {
@@ -12139,7 +12200,9 @@
     "AMD EPYC 7763 64-Core Processor",
     "AMD EPYC 9V45 96-Core Processor"
    ]
-  }
+  },
+  {"label": "runners of six CPU models", "reason": "the cost estimate prices each run's own CPU per message; the shard runs (EPYC 7763, EPYC 9V45, Xeon 6973P-C) and the replicated runs (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C) are given as ranges over every run, and the text names that the runners differ", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C"]},
+  {"label": "worst run of each, on Actions runners of six CPU models", "reason": "the headline table gives each result in its own row with the machine it ran on; the cost row's three numbers are each the worst run of one workload's own runs (shard and replicated on Actions runners of six CPU models, the competition venue on runners whose model was not recorded), and no row's number is compared with another row's", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "Apple M4", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C"]}
  ],
  "site_literal": [
   {

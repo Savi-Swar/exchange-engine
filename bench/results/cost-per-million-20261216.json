@@ -1,6 +1,39 @@
 {
  "_doc": "Cost per million messages (orders, cancels and replaces) on GKE Autopilot, estimated: list prices from bench/prices/ applied to the CPU and memory measured in committed runs on GitHub Actions runners. Not a GKE bill: nothing ran on GKE. scripts/cost_model.py build|check; see its docstring and DESIGN.md section 18.",
  "prices": "bench/prices/gcp-us-central1-20261216.json",
+ "prices_used": {
+  "_doc": "Google Cloud list prices read from the public pricing pages on 2026-12-16, region Iowa (us-central1), on-demand (no committed-use discount, no Spot), USD. Inputs to scripts/cost_model.py; nothing here was billed.",
+  "retrieved": "2026-12-16",
+  "region": "us-central1",
+  "currency": "USD",
+  "sources": {
+   "gke": "https://cloud.google.com/kubernetes-engine/pricing",
+   "autopilot_requests": "https://cloud.google.com/kubernetes-engine/docs/concepts/autopilot-resource-requests",
+   "load_balancing": "https://cloud.google.com/load-balancing/pricing",
+   "network": "https://cloud.google.com/vpc/network-pricing"
+  },
+  "autopilot_general_purpose": {
+   "vcpu_hour": 0.0445,
+   "gib_hour": 0.0049225
+  },
+  "autopilot_balanced": {
+   "vcpu_hour": 0.0645,
+   "gib_hour": 0.0071354
+  },
+  "cluster_fee_hour": 0.1,
+  "free_tier_credit_month": 74.4,
+  "forwarding_rule_hour": 0.025,
+  "lb_data_in_gib": 0.008,
+  "lb_data_out_gib": 0.008,
+  "inter_zone_gib": 0.01,
+  "autopilot_general_purpose_rules": {
+   "min_vcpu_per_pod": 0.25,
+   "min_gib_per_pod": 0.5,
+   "min_gib_per_vcpu": 1.0,
+   "max_gib_per_vcpu": 6.5,
+   "note": "General-purpose class: CPU:memory between 1:1 and 1:6.5 vCPU:GiB; 250m CPU and 512 MiB minimum on clusters without bursting (50m and 52 MiB with bursting). Autopilot raises the smaller resource to fit the ratio."
+  }
+ },
  "target_per_million": 0.5,
  "sizings": {
   "used": "CPU requested = CPU used",
