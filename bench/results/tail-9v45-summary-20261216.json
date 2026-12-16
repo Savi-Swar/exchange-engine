@@ -1,0 +1,264 @@
+{
+ "_doc": "Outcome numbers of the EPYC 9V45 tail study, computed by scripts/tail_study_report.py from the four rounds named in 'rounds' (DESIGN.md 17.8). A stall interval is a 100 ms interval whose slowest order took 1 ms or more. 'default path' rows: images on, no clock-gap probe in the run.",
+ "rounds": {
+  "1": "cputimeline-gha-49798002827-20261216.json",
+  "2": "cputimeline-r2-gha-49801909372-20261216.json",
+  "3": "cputimeline-r3-gha-49806167192-20261216.json",
+  "4": "cputimeline-r4-gha-49807640469-20261216.json"
+ },
+ "steal_since_boot_max_by_model": {
+  "AMD EPYC 7763 64-Core Processor": 0,
+  "AMD EPYC 9V45 96-Core Processor": 0,
+  "AMD EPYC 9V74 80-Core Processor": 0,
+  "INTEL(R) XEON(R) PLATINUM 8573C": 0,
+  "Intel(R) Xeon(R) 6975P-C": 31
+ },
+ "v45_default": {
+  "rows": 30,
+  "busy_cores": [
+   1.61,
+   1.9
+  ],
+  "steal_cores_max": 0.0,
+  "window_p99_us": [
+   208.6,
+   49491.6
+  ],
+  "median_interval_p99_us": [
+   188.2,
+   251.0
+  ],
+  "stall_intervals_per_window": [
+   5,
+   17
+  ],
+  "slowest_order_us_max": 105095.2,
+  "share_of_tail_in_stall_intervals": [
+   0.26,
+   1.0
+  ]
+ },
+ "v45_images": {
+  "rows": 18,
+  "share_of_image_intervals_with_stall": 0.68,
+  "base_rate_stall_or_stall_before": 0.33,
+  "share_of_stalls_near_image_or_rewrite": 0.38,
+  "base_rate_near_image_or_rewrite": 0.27
+ },
+ "v45_images_off_pair_ratio": {
+  "pairs": 12,
+  "range": [
+   0.39,
+   2.08
+  ],
+  "median": 1.06,
+  "pairs_off_lower": 6
+ },
+ "v45_images_off": {
+  "on": {
+   "rows": 12,
+   "stall_intervals_per_window": [
+    5,
+    17
+   ],
+   "window_p99_us": [
+    208.6,
+    968.7
+   ],
+   "window_p99_us_median": 394.2
+  },
+  "off": {
+   "rows": 12,
+   "stall_intervals_per_window": [
+    2,
+    11
+   ],
+   "window_p99_us": [
+    260.7,
+    636.9
+   ],
+   "window_p99_us_median": 383.1
+  }
+ },
+ "clock_gap_unswitched_by_model": {
+  "AMD EPYC 9V45 96-Core Processor": {
+   "rows": 6,
+   "max_us": 157.9,
+   "tail_overlapping_100us_max": 0.0
+  },
+  "INTEL(R) XEON(R) PLATINUM 8573C": {
+   "rows": 2,
+   "max_us": 792.5,
+   "tail_overlapping_100us_max": 0.0
+  },
+  "Intel(R) Xeon(R) 6975P-C": {
+   "rows": 2,
+   "max_us": 369.1,
+   "tail_overlapping_100us_max": 0.0
+  }
+ },
+ "v45_clock_gap": {
+  "rows": 6,
+  "unswitched_gap_max_us": 157.9,
+  "unswitched_time_share_max": 0.00014,
+  "tail_orders_overlapping_unswitched_100us_max": 0.0
+ },
+ "seq_16383_stall": {
+  "images_off_rows": 16,
+  "images_off_rows_with_it": 14,
+  "images_on_rows": 16,
+  "images_on_rows_with_it": 0,
+  "rtt_us": [
+   5754.3,
+   8114.8
+  ]
+ },
+ "v45_tail_hops": {
+  "images_off": {
+   "rows": 6,
+   "queue_share": [
+    0.15,
+    0.17
+   ],
+   "follower_wake_share": [
+    0.4,
+    0.5
+   ],
+   "largest_hop": {
+    "follower_wake": 6
+   },
+   "rows_with_queue_share_under_quarter": 6
+  },
+  "images_on": {
+   "rows": 6,
+   "queue_share": [
+    0.18,
+    0.88
+   ],
+   "follower_wake_share": [
+    0.0,
+    0.07
+   ],
+   "largest_hop": {
+    "queue": 6
+   },
+   "rows_with_queue_share_under_quarter": 5
+  }
+ },
+ "images_off_step_ladder": {
+  "256_to_512_us": {
+   "min": 1,
+   "max": 6,
+   "replica_runs": 48,
+   "share_with_one_or_more": 1.0
+  },
+  "512_to_1024_us": {
+   "min": 0,
+   "max": 3,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.88
+  },
+  "1024_to_2048_us": {
+   "min": 0,
+   "max": 2,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.96
+  },
+  "2048_to_4096_us": {
+   "min": 0,
+   "max": 2,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.98
+  },
+  "4096_to_8192_us": {
+   "min": 0,
+   "max": 2,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.94
+  },
+  "8192_to_16384_us": {
+   "min": 0,
+   "max": 2,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.96
+  }
+ },
+ "step_passes_per_replica_run": {
+  "round3_images_off_ext4": {
+   "replica_runs": 48,
+   "ge_1ms_mean": 4.27,
+   "ge_4ms_range": [
+    2,
+    3
+   ]
+  },
+  "round3_images_on_ext4": {
+   "replica_runs": 48,
+   "ge_1ms_mean": 6.48,
+   "ge_4ms_range": [
+    0,
+    1
+   ]
+  },
+  "round4_images_on_ext4": {
+   "replica_runs": 36,
+   "ge_1ms_mean": 7.39,
+   "ge_4ms_range": [
+    0,
+    1
+   ]
+  },
+  "round4_images_on_tmpfs": {
+   "replica_runs": 36,
+   "ge_1ms_mean": 7.42,
+   "ge_4ms_range": [
+    0,
+    2
+   ]
+  }
+ },
+ "tmpfs": {
+  "AMD EPYC 7763 64-Core Processor": {
+   "ext4": {
+    "rows": 6,
+    "stall_intervals_median": 17.5,
+    "window_p99_us_median": 695.0,
+    "share_of_stall_intervals_with_writeback_max": 0.2105
+   },
+   "tmpfs": {
+    "rows": 6,
+    "stall_intervals_median": 17.5,
+    "window_p99_us_median": 716.9,
+    "share_of_stall_intervals_with_writeback_max": 0.1429
+   }
+  },
+  "INTEL(R) XEON(R) PLATINUM 8573C": {
+   "ext4": {
+    "rows": 2,
+    "stall_intervals_median": 11.0,
+    "window_p99_us_median": 442.8,
+    "share_of_stall_intervals_with_writeback_max": 0.5833
+   },
+   "tmpfs": {
+    "rows": 2,
+    "stall_intervals_median": 11.0,
+    "window_p99_us_median": 417.8,
+    "share_of_stall_intervals_with_writeback_max": 1.0
+   }
+  },
+  "Intel(R) Xeon(R) 6975P-C": {
+   "ext4": {
+    "rows": 4,
+    "stall_intervals_median": 7.5,
+    "window_p99_us_median": 185.8,
+    "share_of_stall_intervals_with_writeback_max": 0.1429
+   },
+   "tmpfs": {
+    "rows": 4,
+    "stall_intervals_median": 6.0,
+    "window_p99_us_median": 199.7,
+    "share_of_stall_intervals_with_writeback_max": 0.3333
+   }
+  }
+ }
+}
