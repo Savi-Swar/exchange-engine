@@ -5,18 +5,15 @@ file documents provenance and how to regenerate them.
 
 ## LOBSTER AMZN 2012-06-21, level 10 (NASDAQ ITCH reconstruction)
 
-Free sample from https://lobsterdata.com (Sample Files). The site's download
-links are behind its web app; the same files are mirrored (Git LFS) in
-github.com/kpetridis24/lobsim `sample_data/`, which is where the fetch below
-pulls from. 269,748 messages for one full trading day (09:30 to 16:00).
+The data comes from LOBSTER, https://lobsterdata.com. Obtain it from LOBSTER
+directly, under LOBSTER's own terms of use; this repository does not host,
+mirror or link to copies elsewhere, and commits nothing derived from it (the
+converted `.bin` stays under the gitignored `data/lobster/`). The day used here
+is 269,748 messages for one full trading day (09:30 to 16:00). With LOBSTER's
+two CSV files for it in `data/lobster/`:
 
 ```bash
-mkdir -p data/lobster && cd data/lobster
-for f in message orderbook; do
-  curl -sSL -o AMZN_2012-06-21_34200000_57600000_${f}_10.csv \
-    https://media.githubusercontent.com/media/kpetridis24/lobsim/HEAD/sample_data/AMZN_2012-06-21_34200000_57600000_${f}_10.csv
-done
-cd ../../tools
+cd tools
 uv run lobster ../data/lobster/AMZN_2012-06-21_34200000_57600000_message_10.csv \
   --orderbook ../data/lobster/AMZN_2012-06-21_34200000_57600000_orderbook_10.csv \
   --out ../data/lobster/amzn_2012-06-21.bin

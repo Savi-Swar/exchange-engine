@@ -12,6 +12,7 @@
 #include <fstream>
 #include <functional>
 #include <future>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -177,42 +178,68 @@ TEST(FileLogStore, EachRewriteTimesEveryPartOfTheSwapOnce) {
 // (fclose of the new file) writes at most that much. CPU time is the rewrite
 // thread's own: with a second thread spinning through the whole rewrite, a
 // process-wide clock would count both threads and exceed the wall time.
+// A metadata step can wait on the filesystem: renaming the old log aside took 62
+// and 81 ms behind other processes' fsyncs (2 of 300 rewrites, EPYC 7763 in the CI
+// image, 2026-12-16), against a 15 ms write. A wait only adds to a lap, so the
+// order of the parts is checked on each part's shortest lap over kRewrites
+// rewrites; what must hold for every rewrite is checked on every rewrite.
 TEST(FileLogStore, ARewritesTimesLandInTheirOwnParts) {
   const auto o = in_fresh_dir("logstore_rewrite_laps");
   raft::FileLogStore s(o);
   (void)s.load();
   constexpr raft::Index kN = 8000;
+  constexpr int kRewrites = 5;
   std::vector<raft::Entry> log;
   for (raft::Index i = 1; i <= kN; ++i) log.push_back({1, i, std::string(512, 'x')});
   s.append(log, 0, kN);
-  std::atomic<bool> stop{false}, spinning{false};
-  std::thread spinner([&] {
-    spinning = true;
-    volatile uint64_t n = 0;
-    while (!stop.load(std::memory_order_relaxed)) n = n + 1;
-  });
-  while (!spinning) std::this_thread::yield();
-  const auto t0 = std::chrono::steady_clock::now();
-  s.replace_log(0, 0, log);
-  const auto wall = static_cast<uint64_t>(
-      std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0)
-          .count());
-  stop = true;
-  spinner.join();
-  const raft::RewriteProfile& p = *s.rewrite_profile();
   using P = raft::RewritePart;
+  constexpr P kParts[] = {P::Close, P::Create, P::Write, P::Flush, P::Aside, P::Rename, P::Open};
+  const raft::RewriteProfile& p = *s.rewrite_profile();
   const auto ns = [&](P part) { return p.part(part).sum_ns(); };
-  EXPECT_GT(ns(P::Write), ns(P::Flush));
-  EXPECT_GT(ns(P::Write), ns(P::Create));
-  EXPECT_GT(ns(P::Write), ns(P::Close) + ns(P::Aside) + ns(P::Rename) + ns(P::Open));
-  uint64_t parts = 0;
-  for (P part : {P::Close, P::Create, P::Write, P::Flush, P::Aside, P::Rename, P::Open})
-    parts += ns(part);
-  EXPECT_LE(parts, wall);
-  EXPECT_GT(parts, wall / 2);
-  // The thread's CPU time covers the write (mostly CPU work) and not the spinner.
-  EXPECT_GT(ns(P::Cpu), parts / 10);
-  EXPECT_LE(ns(P::Cpu), wall + 1'000'000);
+  std::map<P, uint64_t> shortest;
+  uint64_t best_wall = UINT64_MAX, best_parts = 0, best_cpu = 0;
+  for (int r = 0; r < kRewrites; ++r) {
+    std::map<P, uint64_t> before;
+    for (P part : kParts) before[part] = ns(part);
+    const uint64_t cpu_before = ns(P::Cpu);
+    std::atomic<bool> stop{false}, spinning{false};
+    std::thread spinner([&] {
+      spinning = true;
+      volatile uint64_t n = 0;
+      while (!stop.load(std::memory_order_relaxed)) n = n + 1;
+    });
+    while (!spinning) std::this_thread::yield();
+    const auto t0 = std::chrono::steady_clock::now();
+    s.replace_log(0, 0, log);
+    const auto wall = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0)
+            .count());
+    stop = true;
+    spinner.join();
+    uint64_t parts = 0;
+    for (P part : kParts) {
+      const uint64_t lap = ns(part) - before[part];
+      parts += lap;
+      shortest[part] = r == 0 ? lap : std::min(shortest[part], lap);
+    }
+    const uint64_t cpu = ns(P::Cpu) - cpu_before;
+    // The laps lie inside the rewrite, and the CPU time is this thread's alone.
+    EXPECT_LE(parts, wall) << "rewrite " << r;
+    EXPECT_LE(cpu, wall + 1'000'000) << "rewrite " << r;
+    if (wall < best_wall) {
+      best_wall = wall;
+      best_parts = parts;
+      best_cpu = cpu;
+    }
+  }
+  EXPECT_GT(shortest[P::Write], shortest[P::Flush]);
+  EXPECT_GT(shortest[P::Write], shortest[P::Create]);
+  EXPECT_GT(shortest[P::Write],
+            shortest[P::Close] + shortest[P::Aside] + shortest[P::Rename] + shortest[P::Open]);
+  // On the least disturbed rewrite the laps cover most of it, and the thread's
+  // CPU time covers the write (mostly CPU work).
+  EXPECT_GT(best_parts, best_wall / 2);
+  EXPECT_GT(best_cpu, best_parts / 10);
 }
 
 TEST(FileLogStore, OnTheRenameOverPathTheWholeWriteIsOnePart) {

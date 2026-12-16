@@ -1,0 +1,6506 @@
+{
+ "_doc": "Cost per million messages (orders, cancels and replaces) and per million new orders on GKE Autopilot, estimated: list prices from bench/prices/ applied to the CPU and memory measured in committed runs on GitHub Actions runners. Not a GKE bill: nothing ran on GKE. scripts/cost_model.py build|check; see its docstring and DESIGN.md section 18.",
+ "prices": "bench/prices/gcp-us-central1-20261216.json",
+ "prices_used": {
+  "_doc": "Google Cloud list prices read from the public pricing pages on 2026-12-16, region Iowa (us-central1), on-demand (no committed-use discount, no Spot), USD. Inputs to scripts/cost_model.py; nothing here was billed.",
+  "retrieved": "2026-12-16",
+  "region": "us-central1",
+  "currency": "USD",
+  "sources": {
+   "gke": "https://cloud.google.com/kubernetes-engine/pricing",
+   "autopilot_requests": "https://cloud.google.com/kubernetes-engine/docs/concepts/autopilot-resource-requests",
+   "load_balancing": "https://cloud.google.com/load-balancing/pricing",
+   "network": "https://cloud.google.com/vpc/network-pricing",
+   "disks": "https://cloud.google.com/compute/disks-image-pricing"
+  },
+  "autopilot_general_purpose": {
+   "vcpu_hour": 0.0445,
+   "gib_hour": 0.0049225
+  },
+  "autopilot_balanced": {
+   "vcpu_hour": 0.0645,
+   "gib_hour": 0.0071354
+  },
+  "autopilot_ephemeral_gib_hour": 0.0001389,
+  "cluster_fee_hour": 0.1,
+  "free_tier_credit_month": 74.4,
+  "forwarding_rule_hour": 0.025,
+  "lb_data_in_gib": 0.008,
+  "lb_data_out_gib": 0.008,
+  "inter_zone_gib": 0.01,
+  "internet_egress_north_america_gib": 0.12,
+  "internet_egress_note": "Premium Tier data transfer out from Iowa to North America, the 1 to 1,024 GiB per month tier (the first GiB a month is free, 0.11 and 0.08 above 1 and 10 TiB); ingress is free",
+  "pd_balanced_gib_hour": 0.000136986,
+  "autopilot_general_purpose_rules": {
+   "min_vcpu_per_pod": 0.25,
+   "min_gib_per_pod": 0.5,
+   "min_gib_per_vcpu": 1.0,
+   "max_gib_per_vcpu": 6.5,
+   "vcpu_increment": 0.25,
+   "default_ephemeral_gib_per_container": 1.0,
+   "note": "General-purpose class: CPU:memory between 1:1 and 1:6.5 vCPU:GiB; 250m CPU and 512 MiB minimum on clusters without bursting (50m and 52 MiB with bursting). Autopilot raises the smaller resource to fit the ratio. Without bursting it rounds CPU requests up to the nearest 0.25 vCPU. Containers that request no ephemeral storage get 1 GiB, billed at autopilot_ephemeral_gib_hour."
+  }
+ },
+ "target_per_million_new_orders": 0.5,
+ "sizings": {
+  "used": "CPU requested = CPU used",
+  "half_busy": "CPU requested = 2 x CPU used (pods at 50% CPU)"
+ },
+ "log_retention_hours": 24.0,
+ "flow_new_orders": {
+  "messages": 600000,
+  "new_orders": 438266
+ },
+ "fixed_per_hour": 0.125,
+ "fixed_only_reaches_target_below_rate": 69.444444,
+ "venue_client_kb_per_message_to_target": 1.973046,
+ "workloads": {
+  "shard": {
+   "source": "bench/results/binclient-gha-49017094821-20261212.json",
+   "what": "one unreplicated shard, binary entry with the shared client (the default), 50,000 orders/s offered, 8 symbols; one pod: the server process",
+   "summary": {
+    "rows": 18,
+    "pods": 1,
+    "cpu_model": [
+     "AMD EPYC 7763 64-Core Processor",
+     "AMD EPYC 9V45 96-Core Processor",
+     "Intel(R) Xeon(R) 6973P-C"
+    ],
+    "rate": {
+     "min": 49614.50804,
+     "max": 49614.93724
+    },
+    "messages_per_new_order": {
+     "min": 1.369032,
+     "max": 1.369032
+    },
+    "cpu_us_per_message": {
+     "min": 7.598565,
+     "max": 15.15075
+    },
+    "used_compute_per_million": {
+     "min": 0.000138,
+     "max": 0.000277
+    },
+    "used_total_per_million": {
+     "min": 0.009987,
+     "max": 0.010126
+    },
+    "used_total_per_million_new_orders": {
+     "min": 0.013673,
+     "max": 0.013863
+    },
+    "used_compute_share": {
+     "min": 0.013852,
+     "max": 0.027326
+    },
+    "used_fixed_share": {
+     "min": 0.069114,
+     "max": 0.070072
+    },
+    "used_data_share": {
+     "min": 0.872603,
+     "max": 0.884691
+    },
+    "used_storage_share": {
+     "min": 0.030956,
+     "max": 0.031385
+    },
+    "used_gib_requested": {
+     "min": 0.5,
+     "max": 1.0
+    },
+    "half_busy_compute_per_million": {
+     "min": 0.000277,
+     "max": 0.000484
+    },
+    "half_busy_total_per_million": {
+     "min": 0.010126,
+     "max": 0.010333
+    },
+    "half_busy_total_per_million_new_orders": {
+     "min": 0.013863,
+     "max": 0.014147
+    },
+    "half_busy_compute_share": {
+     "min": 0.027326,
+     "max": 0.046861
+    },
+    "half_busy_fixed_share": {
+     "min": 0.067726,
+     "max": 0.069114
+    },
+    "half_busy_data_share": {
+     "min": 0.855079,
+     "max": 0.872604
+    },
+    "half_busy_storage_share": {
+     "min": 0.030335,
+     "max": 0.030956
+    },
+    "half_busy_gib_requested": {
+     "min": 1.0,
+     "max": 1.75
+    }
+   },
+   "rows": [
+    {
+     "run": "49017094821",
+     "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.4012,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.676992,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.4012,
+     "cpu_us_per_message": 8.086317,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.696092,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578194,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070071,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.696092,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578194,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872603,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017094821",
+     "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.4035,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.801087,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.4035,
+     "cpu_us_per_message": 8.132654,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.697111,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578198,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070071,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.697111,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578198,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872604,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017094821",
+     "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.3827,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.50804,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.3827,
+     "cpu_us_per_message": 7.71347,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.694703,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055987,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578189,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070072,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.694703,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055987,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578189,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872603,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017094821",
+     "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+     "pair": 6,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.3902,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.701748,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.3902,
+     "cpu_us_per_message": 7.864604,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.696295,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578195,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070071,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.696295,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578195,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872603,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017094821",
+     "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+     "pair": 8,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.3887,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.740186,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.3887,
+     "cpu_us_per_message": 7.834365,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.696611,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578197,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070071,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.696611,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578197,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872604,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017094821",
+     "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+     "pair": 17,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.377,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.634201,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.377,
+     "cpu_us_per_message": 7.598565,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.69574,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578193,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070072,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.69574,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578193,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872603,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017108176",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.7506,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.733614,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.7506,
+     "cpu_us_per_message": 15.128571,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.696557,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578196,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872604,
+       "storage_share": 0.030956
+      },
+      "half_busy": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 407.696557,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578196,
+       "compute_per_million": 0.000484,
+       "total_per_million": 0.010333,
+       "total_per_million_new_orders": 0.014147,
+       "compute_share": 0.046861,
+       "fixed_share": 0.067726,
+       "data_share": 0.855079,
+       "storage_share": 0.030335
+      }
+     }
+    },
+    {
+     "run": "49017108176",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.7406,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.694962,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.7406,
+     "cpu_us_per_message": 14.927029,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.75,
+       "gib_requested": 0.75,
+       "disk_gib": 407.696239,
+       "compute_per_hour": 0.037067,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578195,
+       "compute_per_million": 0.000208,
+       "total_per_million": 0.010057,
+       "total_per_million_new_orders": 0.013768,
+       "compute_share": 0.020636,
+       "fixed_share": 0.069589,
+       "data_share": 0.878606,
+       "storage_share": 0.031169
+      },
+      "half_busy": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.5,
+       "disk_gib": 407.696239,
+       "compute_per_hour": 0.074134,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578195,
+       "compute_per_million": 0.000415,
+       "total_per_million": 0.010264,
+       "total_per_million_new_orders": 0.014052,
+       "compute_share": 0.040437,
+       "fixed_share": 0.068182,
+       "data_share": 0.860842,
+       "storage_share": 0.030539
+      }
+     }
+    },
+    {
+     "run": "49017108176",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.7159,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.746935,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.7159,
+     "cpu_us_per_message": 14.429178,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.75,
+       "gib_requested": 0.75,
+       "disk_gib": 407.696666,
+       "compute_per_hour": 0.037067,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578197,
+       "compute_per_million": 0.000208,
+       "total_per_million": 0.010057,
+       "total_per_million_new_orders": 0.013768,
+       "compute_share": 0.020636,
+       "fixed_share": 0.069589,
+       "data_share": 0.878606,
+       "storage_share": 0.031169
+      },
+      "half_busy": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.5,
+       "disk_gib": 407.696666,
+       "compute_per_hour": 0.074134,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578197,
+       "compute_per_million": 0.000415,
+       "total_per_million": 0.010264,
+       "total_per_million_new_orders": 0.014052,
+       "compute_share": 0.040437,
+       "fixed_share": 0.068182,
+       "data_share": 0.860842,
+       "storage_share": 0.030539
+      }
+     }
+    },
+    {
+     "run": "49017108176",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 6,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.7517,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.705925,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.7517,
+     "cpu_us_per_message": 15.15075,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.696329,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578195,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872603,
+       "storage_share": 0.030956
+      },
+      "half_busy": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 407.696329,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578195,
+       "compute_per_million": 0.000484,
+       "total_per_million": 0.010333,
+       "total_per_million_new_orders": 0.014147,
+       "compute_share": 0.046861,
+       "fixed_share": 0.067726,
+       "data_share": 0.855079,
+       "storage_share": 0.030335
+      }
+     }
+    },
+    {
+     "run": "49017108176",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 8,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.7247,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.75407,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.7247,
+     "cpu_us_per_message": 14.606542,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.75,
+       "gib_requested": 0.75,
+       "disk_gib": 407.696725,
+       "compute_per_hour": 0.037067,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578197,
+       "compute_per_million": 0.000208,
+       "total_per_million": 0.010057,
+       "total_per_million_new_orders": 0.013768,
+       "compute_share": 0.020636,
+       "fixed_share": 0.069589,
+       "data_share": 0.878606,
+       "storage_share": 0.031169
+      },
+      "half_busy": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.5,
+       "disk_gib": 407.696725,
+       "compute_per_hour": 0.074134,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578197,
+       "compute_per_million": 0.000415,
+       "total_per_million": 0.010264,
+       "total_per_million_new_orders": 0.014052,
+       "compute_share": 0.040437,
+       "fixed_share": 0.068182,
+       "data_share": 0.860842,
+       "storage_share": 0.030539
+      }
+     }
+    },
+    {
+     "run": "49017108176",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 17,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.7453,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.759416,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.7453,
+     "cpu_us_per_message": 15.02174,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.75,
+       "gib_requested": 0.75,
+       "disk_gib": 407.696769,
+       "compute_per_hour": 0.037067,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578197,
+       "compute_per_million": 0.000208,
+       "total_per_million": 0.010057,
+       "total_per_million_new_orders": 0.013768,
+       "compute_share": 0.020636,
+       "fixed_share": 0.069589,
+       "data_share": 0.878606,
+       "storage_share": 0.031169
+      },
+      "half_busy": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.5,
+       "disk_gib": 407.696769,
+       "compute_per_hour": 0.074134,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578197,
+       "compute_per_million": 0.000415,
+       "total_per_million": 0.010264,
+       "total_per_million_new_orders": 0.014052,
+       "compute_share": 0.040437,
+       "fixed_share": 0.068182,
+       "data_share": 0.860842,
+       "storage_share": 0.030539
+      }
+     }
+    },
+    {
+     "run": "49017121986",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.5002,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.828936,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.5002,
+     "cpu_us_per_message": 10.081663,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.75,
+       "gib_requested": 0.75,
+       "disk_gib": 407.69734,
+       "compute_per_hour": 0.037067,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578199,
+       "compute_per_million": 0.000208,
+       "total_per_million": 0.010057,
+       "total_per_million_new_orders": 0.013768,
+       "compute_share": 0.020636,
+       "fixed_share": 0.069589,
+       "data_share": 0.878606,
+       "storage_share": 0.031169
+      },
+      "half_busy": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.25,
+       "disk_gib": 407.69734,
+       "compute_per_hour": 0.061778,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578199,
+       "compute_per_million": 0.000346,
+       "total_per_million": 0.010195,
+       "total_per_million_new_orders": 0.013957,
+       "compute_share": 0.033926,
+       "fixed_share": 0.068645,
+       "data_share": 0.866683,
+       "storage_share": 0.030746
+      }
+     }
+    },
+    {
+     "run": "49017121986",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.4713,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.870644,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.4713,
+     "cpu_us_per_message": 9.499168,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.697683,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578201,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070071,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.697683,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578201,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872604,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017121986",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.4606,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.93724,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.4606,
+     "cpu_us_per_message": 9.283495,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.69823,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578203,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070071,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.69823,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.578203,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872604,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017121986",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 6,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.4695,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.837256,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.4695,
+     "cpu_us_per_message": 9.462895,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.697409,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.5782,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070071,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.697409,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.5782,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872604,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017121986",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 8,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.4781,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.836867,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.4781,
+     "cpu_us_per_message": 9.63623,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.697405,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.5782,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070071,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.697405,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.5782,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872604,
+       "storage_share": 0.030956
+      }
+     }
+    },
+    {
+     "run": "49017121986",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 17,
+     "pods": [
+      {
+       "name": "server",
+       "cores": 0.4726,
+       "peak_gib": null,
+       "log_bytes_per_message": 102.1204
+      }
+     ],
+     "rate": 49614.862123,
+     "events_per_message": 1.127508,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.369032,
+     "cores": 0.4726,
+     "cpu_us_per_message": 9.525372,
+     "priced": {
+      "used": {
+       "vcpu_requested": 0.5,
+       "gib_requested": 0.5,
+       "disk_gib": 407.697613,
+       "compute_per_hour": 0.024711,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.5782,
+       "compute_per_million": 0.000138,
+       "total_per_million": 0.009987,
+       "total_per_million_new_orders": 0.013673,
+       "compute_share": 0.013852,
+       "fixed_share": 0.070071,
+       "data_share": 0.884691,
+       "storage_share": 0.031385
+      },
+      "half_busy": {
+       "vcpu_requested": 1.0,
+       "gib_requested": 1.0,
+       "disk_gib": 407.697613,
+       "compute_per_hour": 0.049422,
+       "storage_per_hour": 0.055988,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 1.5782,
+       "compute_per_million": 0.000277,
+       "total_per_million": 0.010126,
+       "total_per_million_new_orders": 0.013863,
+       "compute_share": 0.027326,
+       "fixed_share": 0.069114,
+       "data_share": 0.872604,
+       "storage_share": 0.030956
+      }
+     }
+    }
+   ]
+  },
+  "replicated": {
+   "source": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
+   "what": "one shard as 3 Raft replicas over plain TCP (the default), binary entry, 25,000 orders/s offered, 8 symbols; one pod per replica process",
+   "summary": {
+    "rows": 72,
+    "pods": 3,
+    "cpu_model": [
+     "AMD EPYC 7763 64-Core Processor",
+     "AMD EPYC 9V45 96-Core Processor",
+     "AMD EPYC 9V74 80-Core Processor",
+     "INTEL(R) XEON(R) PLATINUM 8573C",
+     "Intel(R) Xeon(R) 6975P-C"
+    ],
+    "rate": {
+     "min": 24804.563883,
+     "max": 24807.558433
+    },
+    "messages_per_new_order": {
+     "min": 1.369032,
+     "max": 1.369032
+    },
+    "cpu_us_per_message": {
+     "min": 41.797745,
+     "max": 91.182975
+    },
+    "used_compute_per_million": {
+     "min": 0.000719,
+     "max": 0.001384
+    },
+    "used_total_per_million": {
+     "min": 0.013232,
+     "max": 0.013897
+    },
+    "used_total_per_million_new_orders": {
+     "min": 0.018116,
+     "max": 0.019025
+    },
+    "used_compute_share": {
+     "min": 0.054359,
+     "max": 0.099557
+    },
+    "used_fixed_share": {
+     "min": 0.10072,
+     "max": 0.105784
+    },
+    "used_data_share": {
+     "min": 0.700158,
+     "max": 0.735304
+    },
+    "used_storage_share": {
+     "min": 0.099564,
+     "max": 0.104562
+    },
+    "used_gib_requested": {
+     "min": 1.75,
+     "max": 2.5
+    },
+    "half_busy_compute_per_million": {
+     "min": 0.001245,
+     "max": 0.002629
+    },
+    "half_busy_total_per_million": {
+     "min": 0.013758,
+     "max": 0.015142
+    },
+    "half_busy_total_per_million_new_orders": {
+     "min": 0.018836,
+     "max": 0.02073
+    },
+    "half_busy_compute_share": {
+     "min": 0.090501,
+     "max": 0.173603
+    },
+    "half_busy_fixed_share": {
+     "min": 0.092437,
+     "max": 0.101741
+    },
+    "half_busy_data_share": {
+     "min": 0.642582,
+     "max": 0.707201
+    },
+    "half_busy_storage_share": {
+     "min": 0.091377,
+     "max": 0.100566
+    },
+    "half_busy_gib_requested": {
+     "min": 2.25,
+     "max": 4.75
+    }
+   },
+   "rows": [
+    {
+     "run": "49711686121",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2643,
+       "peak_gib": 0.200462,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2559,
+       "peak_gib": 0.179821,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.7048,
+       "peak_gib": 0.18391,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24806.675436,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.225,
+     "cpu_us_per_message": 49.381869,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 898.966286,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.123562,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86892,
+       "compute_per_million": 0.000968,
+       "total_per_million": 0.013482,
+       "total_per_million_new_orders": 0.018457,
+       "compute_share": 0.071837,
+       "fixed_share": 0.103823,
+       "data_share": 0.721711,
+       "storage_share": 0.102629
+      },
+      "half_busy": {
+       "vcpu_requested": 3.0,
+       "gib_requested": 3.0,
+       "disk_gib": 898.966286,
+       "compute_per_hour": 0.148267,
+       "storage_per_hour": 0.123562,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86892,
+       "compute_per_million": 0.00166,
+       "total_per_million": 0.014173,
+       "total_per_million_new_orders": 0.019404,
+       "compute_share": 0.117138,
+       "fixed_share": 0.098756,
+       "data_share": 0.686486,
+       "storage_share": 0.09762
+      }
+     }
+    },
+    {
+     "run": "49711686121",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.7131,
+       "peak_gib": 0.201447,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2591,
+       "peak_gib": 0.180264,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2585,
+       "peak_gib": 0.184841,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.477525,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.2307,
+     "cpu_us_per_message": 49.610042,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995353,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000968,
+       "total_per_million": 0.013482,
+       "total_per_million_new_orders": 0.018457,
+       "compute_share": 0.071835,
+       "fixed_share": 0.10382,
+       "data_share": 0.721715,
+       "storage_share": 0.10263
+      },
+      "half_busy": {
+       "vcpu_requested": 3.0,
+       "gib_requested": 3.0,
+       "disk_gib": 898.995353,
+       "compute_per_hour": 0.148267,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.00166,
+       "total_per_million": 0.014173,
+       "total_per_million_new_orders": 0.019404,
+       "compute_share": 0.117135,
+       "fixed_share": 0.098753,
+       "data_share": 0.686491,
+       "storage_share": 0.097621
+      }
+     }
+    },
+    {
+     "run": "49711686121",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2594,
+       "peak_gib": 0.199875,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2504,
+       "peak_gib": 0.179482,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.6931,
+       "peak_gib": 0.184326,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.442172,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.2029,
+     "cpu_us_per_message": 48.489481,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 898.994072,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.000968,
+       "total_per_million": 0.013482,
+       "total_per_million_new_orders": 0.018457,
+       "compute_share": 0.071835,
+       "fixed_share": 0.10382,
+       "data_share": 0.721715,
+       "storage_share": 0.10263
+      },
+      "half_busy": {
+       "vcpu_requested": 3.0,
+       "gib_requested": 3.0,
+       "disk_gib": 898.994072,
+       "compute_per_hour": 0.148267,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.00166,
+       "total_per_million": 0.014173,
+       "total_per_million_new_orders": 0.019404,
+       "compute_share": 0.117135,
+       "fixed_share": 0.098753,
+       "data_share": 0.686491,
+       "storage_share": 0.097621
+      }
+     }
+    },
+    {
+     "run": "49711686121",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.7202,
+       "peak_gib": 0.200855,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2639,
+       "peak_gib": 0.179848,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2654,
+       "peak_gib": 0.183552,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.426275,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.2495,
+     "cpu_us_per_message": 50.367982,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 898.993496,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.000968,
+       "total_per_million": 0.013482,
+       "total_per_million_new_orders": 0.018457,
+       "compute_share": 0.071835,
+       "fixed_share": 0.10382,
+       "data_share": 0.721715,
+       "storage_share": 0.10263
+      },
+      "half_busy": {
+       "vcpu_requested": 3.0,
+       "gib_requested": 3.0,
+       "disk_gib": 898.993496,
+       "compute_per_hour": 0.148267,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.00166,
+       "total_per_million": 0.014173,
+       "total_per_million_new_orders": 0.019404,
+       "compute_share": 0.117135,
+       "fixed_share": 0.098753,
+       "data_share": 0.686491,
+       "storage_share": 0.097621
+      }
+     }
+    },
+    {
+     "run": "49711686121",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2623,
+       "peak_gib": 0.199932,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6997,
+       "peak_gib": 0.179783,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2555,
+       "peak_gib": 0.183521,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.446113,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.2175,
+     "cpu_us_per_message": 49.078006,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 898.994215,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.000968,
+       "total_per_million": 0.013482,
+       "total_per_million_new_orders": 0.018457,
+       "compute_share": 0.071835,
+       "fixed_share": 0.10382,
+       "data_share": 0.721715,
+       "storage_share": 0.10263
+      },
+      "half_busy": {
+       "vcpu_requested": 3.0,
+       "gib_requested": 3.0,
+       "disk_gib": 898.994215,
+       "compute_per_hour": 0.148267,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.00166,
+       "total_per_million": 0.014173,
+       "total_per_million_new_orders": 0.019404,
+       "compute_share": 0.117135,
+       "fixed_share": 0.098753,
+       "data_share": 0.686491,
+       "storage_share": 0.097621
+      }
+     }
+    },
+    {
+     "run": "49711686121",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2812,
+       "peak_gib": 0.200172,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2712,
+       "peak_gib": 0.180061,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.7413,
+       "peak_gib": 0.184654,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24806.974428,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.2937,
+     "cpu_us_per_message": 52.150656,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 898.977121,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.123564,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868931,
+       "compute_per_million": 0.000968,
+       "total_per_million": 0.013482,
+       "total_per_million_new_orders": 0.018457,
+       "compute_share": 0.071836,
+       "fixed_share": 0.103822,
+       "data_share": 0.721713,
+       "storage_share": 0.102629
+      },
+      "half_busy": {
+       "vcpu_requested": 3.0,
+       "gib_requested": 3.0,
+       "disk_gib": 898.977121,
+       "compute_per_hour": 0.148267,
+       "storage_per_hour": 0.123564,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868931,
+       "compute_per_million": 0.00166,
+       "total_per_million": 0.014173,
+       "total_per_million_new_orders": 0.019404,
+       "compute_share": 0.117137,
+       "fixed_share": 0.098755,
+       "data_share": 0.686488,
+       "storage_share": 0.09762
+      }
+     }
+    },
+    {
+     "run": "49711704207",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.607,
+       "peak_gib": 0.203442,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2365,
+       "peak_gib": 0.182602,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2263,
+       "peak_gib": 0.182518,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.408103,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0698,
+     "cpu_us_per_message": 43.124215,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.992837,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735303,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.992837,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.7072,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711704207",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.614,
+       "peak_gib": 0.20269,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2381,
+       "peak_gib": 0.182503,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2288,
+       "peak_gib": 0.182201,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.34338,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0809,
+     "cpu_us_per_message": 43.571776,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.990492,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.05436,
+       "fixed_share": 0.105775,
+       "data_share": 0.735303,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.990492,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101733,
+       "data_share": 0.7072,
+       "storage_share": 0.100565
+      }
+     }
+    },
+    {
+     "run": "49711704207",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.241,
+       "peak_gib": 0.203281,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.5954,
+       "peak_gib": 0.18298,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2271,
+       "peak_gib": 0.182522,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.500403,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0635,
+     "cpu_us_per_message": 42.870099,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.996182,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.996182,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711704207",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2412,
+       "peak_gib": 0.203075,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2265,
+       "peak_gib": 0.182632,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.6012,
+       "peak_gib": 0.182346,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.494099,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0689,
+     "cpu_us_per_message": 43.087786,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995954,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995954,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711704207",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2409,
+       "peak_gib": 0.20298,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.5952,
+       "peak_gib": 0.183014,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2254,
+       "peak_gib": 0.182465,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.470496,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0615,
+     "cpu_us_per_message": 42.78953,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995098,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995098,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711704207",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2469,
+       "peak_gib": 0.203056,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6053,
+       "peak_gib": 0.18259,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2321,
+       "peak_gib": 0.182114,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.509877,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0843,
+     "cpu_us_per_message": 43.708538,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.996525,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.996525,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711721889",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3689,
+       "peak_gib": 0.202705,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.3438,
+       "peak_gib": 0.182041,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 1.0406,
+       "peak_gib": 0.186047,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.475729,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7533,
+     "cpu_us_per_message": 70.676276,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995288,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.995288,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095944,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49711721889",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 1.046,
+       "peak_gib": 0.203083,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.3616,
+       "peak_gib": 0.182312,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.3377,
+       "peak_gib": 0.186096,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.413992,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7453,
+     "cpu_us_per_message": 70.353968,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.993051,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.7072,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.993051,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095944,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49711721889",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3676,
+       "peak_gib": 0.202839,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 1.041,
+       "peak_gib": 0.182407,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.3411,
+       "peak_gib": 0.186085,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.451727,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7497,
+     "cpu_us_per_message": 70.531227,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.994418,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.7072,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.994418,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095944,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49711721889",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3672,
+       "peak_gib": 0.20182,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 1.0392,
+       "peak_gib": 0.182281,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.34,
+       "peak_gib": 0.186157,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.461425,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7464,
+     "cpu_us_per_message": 70.398175,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.994769,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.994769,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095944,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49711721889",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3667,
+       "peak_gib": 0.20285,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.3381,
+       "peak_gib": 0.182152,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 1.038,
+       "peak_gib": 0.185944,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.40717,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7428,
+     "cpu_us_per_message": 70.253211,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.992803,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.7072,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.992803,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095944,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49711721889",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3623,
+       "peak_gib": 0.202602,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.3376,
+       "peak_gib": 0.182312,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 1.0325,
+       "peak_gib": 0.186054,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.44698,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7324,
+     "cpu_us_per_message": 69.833869,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.994246,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.7072,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.994246,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095944,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49711739019",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.6101,
+       "peak_gib": 0.202946,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2422,
+       "peak_gib": 0.18261,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2312,
+       "peak_gib": 0.182747,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.384759,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0835,
+     "cpu_us_per_message": 43.67651,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.991991,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868945,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.05436,
+       "fixed_share": 0.105775,
+       "data_share": 0.735303,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.991991,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868945,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101733,
+       "data_share": 0.7072,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711739019",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.6036,
+       "peak_gib": 0.202953,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2329,
+       "peak_gib": 0.183002,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2237,
+       "peak_gib": 0.184547,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.469965,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0602,
+     "cpu_us_per_message": 42.737127,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995079,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995079,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711739019",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2389,
+       "peak_gib": 0.203079,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2228,
+       "peak_gib": 0.182606,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.6002,
+       "peak_gib": 0.182594,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.470728,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0619,
+     "cpu_us_per_message": 42.805654,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995107,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995107,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711739019",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.236,
+       "peak_gib": 0.203182,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2211,
+       "peak_gib": 0.182648,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.5917,
+       "peak_gib": 0.182735,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.530401,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0488,
+     "cpu_us_per_message": 42.277485,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.997269,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013232,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.997269,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711739019",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2405,
+       "peak_gib": 0.202686,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6024,
+       "peak_gib": 0.183037,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2255,
+       "peak_gib": 0.182281,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.502598,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0684,
+     "cpu_us_per_message": 43.067616,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.996262,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.996262,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49711739019",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.24,
+       "peak_gib": 0.203148,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.5979,
+       "peak_gib": 0.182743,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2246,
+       "peak_gib": 0.182159,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.545787,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0625,
+     "cpu_us_per_message": 42.82971,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.997827,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868951,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013232,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.997827,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868951,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49715115535",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3651,
+       "peak_gib": 0.202358,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.3376,
+       "peak_gib": 0.182354,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 1.0346,
+       "peak_gib": 0.186005,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.453237,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7373,
+     "cpu_us_per_message": 70.031373,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.994473,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.7072,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.994473,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095944,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49715115535",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 1.045,
+       "peak_gib": 0.202755,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.3583,
+       "peak_gib": 0.182346,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.3376,
+       "peak_gib": 0.185764,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.469584,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7409,
+     "cpu_us_per_message": 70.176444,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995065,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.995065,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095944,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49715115535",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 1.0455,
+       "peak_gib": 0.203049,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.361,
+       "peak_gib": 0.181885,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.3381,
+       "peak_gib": 0.185841,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.431697,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7446,
+     "cpu_us_per_message": 70.3257,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.993692,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.7072,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.993692,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095944,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49715115535",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3612,
+       "peak_gib": 0.202728,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 1.0306,
+       "peak_gib": 0.183353,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.3344,
+       "peak_gib": 0.186184,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.513792,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7262,
+     "cpu_us_per_message": 69.583757,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.996667,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.996667,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142253,
+       "fixed_share": 0.095943,
+       "data_share": 0.66696,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49715115535",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 1.0449,
+       "peak_gib": 0.202648,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.3614,
+       "peak_gib": 0.182091,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.3375,
+       "peak_gib": 0.186035,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.359392,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7438,
+     "cpu_us_per_message": 70.293657,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.991072,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101733,
+       "data_share": 0.7072,
+       "storage_share": 0.100565
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.991072,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014588,
+       "total_per_million_new_orders": 0.019972,
+       "compute_share": 0.142254,
+       "fixed_share": 0.095944,
+       "data_share": 0.666959,
+       "storage_share": 0.094843
+      }
+     }
+    },
+    {
+     "run": "49715115535",
+     "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3674,
+       "peak_gib": 0.202713,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 1.0409,
+       "peak_gib": 0.181988,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.3382,
+       "peak_gib": 0.186081,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24804.563883,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.7465,
+     "cpu_us_per_message": 70.41043,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.889766,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123552,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868846,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013759,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.09051,
+       "fixed_share": 0.101742,
+       "data_share": 0.707185,
+       "storage_share": 0.100563
+      },
+      "half_busy": {
+       "vcpu_requested": 3.75,
+       "gib_requested": 3.75,
+       "disk_gib": 898.889766,
+       "compute_per_hour": 0.185334,
+       "storage_per_hour": 0.123552,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868846,
+       "compute_per_million": 0.002075,
+       "total_per_million": 0.014589,
+       "total_per_million_new_orders": 0.019973,
+       "compute_share": 0.142266,
+       "fixed_share": 0.095952,
+       "data_share": 0.666941,
+       "storage_share": 0.094841
+      }
+     }
+    },
+    {
+     "run": "49715132313",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2317,
+       "peak_gib": 0.202778,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2159,
+       "peak_gib": 0.182308,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.5893,
+       "peak_gib": 0.185001,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.558433,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0369,
+     "cpu_us_per_message": 41.797745,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.998285,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868951,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013232,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.998285,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868951,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49715132313",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2382,
+       "peak_gib": 0.202835,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.5988,
+       "peak_gib": 0.182476,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2243,
+       "peak_gib": 0.182739,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.523747,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0613,
+     "cpu_us_per_message": 42.781376,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.997028,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013232,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.997028,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49715132313",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2399,
+       "peak_gib": 0.202492,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2219,
+       "peak_gib": 0.18232,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.5999,
+       "peak_gib": 0.182659,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24804.868006,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0617,
+     "cpu_us_per_message": 42.802082,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.900787,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123554,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868857,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054364,
+       "fixed_share": 0.105784,
+       "data_share": 0.735291,
+       "storage_share": 0.10456
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.900787,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123554,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868857,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013759,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090509,
+       "fixed_share": 0.101741,
+       "data_share": 0.707186,
+       "storage_share": 0.100564
+      }
+     }
+    },
+    {
+     "run": "49715132313",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.239,
+       "peak_gib": 0.202854,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.5979,
+       "peak_gib": 0.182766,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2236,
+       "peak_gib": 0.182171,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.535975,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0605,
+     "cpu_us_per_message": 42.749107,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.997471,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013232,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.997471,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49715132313",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2373,
+       "peak_gib": 0.202526,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2236,
+       "peak_gib": 0.18285,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.5998,
+       "peak_gib": 0.182144,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.553811,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0607,
+     "cpu_us_per_message": 42.757138,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.998117,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868951,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013232,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.998117,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868951,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49715132313",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.241,
+       "peak_gib": 0.203423,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6008,
+       "peak_gib": 0.18261,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.226,
+       "peak_gib": 0.182686,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.481503,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0678,
+     "cpu_us_per_message": 43.043467,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995497,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995497,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49715149686",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2528,
+       "peak_gib": 0.203209,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2379,
+       "peak_gib": 0.180515,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.6129,
+       "peak_gib": 0.182652,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.477104,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.1036,
+     "cpu_us_per_message": 44.486587,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995338,
+       "compute_per_hour": 0.075364,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000844,
+       "total_per_million": 0.013357,
+       "total_per_million_new_orders": 0.018286,
+       "compute_share": 0.063179,
+       "fixed_share": 0.104788,
+       "data_share": 0.728446,
+       "storage_share": 0.103587
+      },
+      "half_busy": {
+       "vcpu_requested": 2.5,
+       "gib_requested": 2.5,
+       "disk_gib": 898.995338,
+       "compute_per_hour": 0.123556,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001384,
+       "total_per_million": 0.013897,
+       "total_per_million_new_orders": 0.019025,
+       "compute_share": 0.099556,
+       "fixed_share": 0.100719,
+       "data_share": 0.70016,
+       "storage_share": 0.099564
+      }
+     }
+    },
+    {
+     "run": "49715149686",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.6164,
+       "peak_gib": 0.202961,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2464,
+       "peak_gib": 0.182796,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2396,
+       "peak_gib": 0.182354,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.491869,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.1024,
+     "cpu_us_per_message": 44.438189,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995873,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995873,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49715149686",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2515,
+       "peak_gib": 0.202484,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2362,
+       "peak_gib": 0.180489,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.6101,
+       "peak_gib": 0.182434,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24805.154211,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0978,
+     "cpu_us_per_message": 44.256931,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.75,
+       "disk_gib": 898.911159,
+       "compute_per_hour": 0.075364,
+       "storage_per_hour": 0.123555,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868867,
+       "compute_per_million": 0.000844,
+       "total_per_million": 0.013357,
+       "total_per_million_new_orders": 0.018287,
+       "compute_share": 0.063183,
+       "fixed_share": 0.104797,
+       "data_share": 0.728435,
+       "storage_share": 0.103585
+      },
+      "half_busy": {
+       "vcpu_requested": 2.5,
+       "gib_requested": 2.5,
+       "disk_gib": 898.911159,
+       "compute_per_hour": 0.123556,
+       "storage_per_hour": 0.123555,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868867,
+       "compute_per_million": 0.001384,
+       "total_per_million": 0.013897,
+       "total_per_million_new_orders": 0.019025,
+       "compute_share": 0.099564,
+       "fixed_share": 0.100727,
+       "data_share": 0.700147,
+       "storage_share": 0.099563
+      }
+     }
+    },
+    {
+     "run": "49715149686",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2649,
+       "peak_gib": 0.203724,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6295,
+       "peak_gib": 0.181843,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2506,
+       "peak_gib": 0.182793,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.448496,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.145,
+     "cpu_us_per_message": 46.155492,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 898.994301,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.000968,
+       "total_per_million": 0.013482,
+       "total_per_million_new_orders": 0.018457,
+       "compute_share": 0.071835,
+       "fixed_share": 0.10382,
+       "data_share": 0.721715,
+       "storage_share": 0.10263
+      },
+      "half_busy": {
+       "vcpu_requested": 3.0,
+       "gib_requested": 3.0,
+       "disk_gib": 898.994301,
+       "compute_per_hour": 0.148267,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.00166,
+       "total_per_million": 0.014173,
+       "total_per_million_new_orders": 0.019404,
+       "compute_share": 0.117135,
+       "fixed_share": 0.098753,
+       "data_share": 0.686491,
+       "storage_share": 0.097621
+      }
+     }
+    },
+    {
+     "run": "49715149686",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2689,
+       "peak_gib": 0.203083,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6383,
+       "peak_gib": 0.181232,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2539,
+       "peak_gib": 0.182865,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.423439,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.1611,
+     "cpu_us_per_message": 46.804538,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 898.993393,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.000968,
+       "total_per_million": 0.013482,
+       "total_per_million_new_orders": 0.018457,
+       "compute_share": 0.071835,
+       "fixed_share": 0.10382,
+       "data_share": 0.721715,
+       "storage_share": 0.10263
+      },
+      "half_busy": {
+       "vcpu_requested": 3.0,
+       "gib_requested": 3.0,
+       "disk_gib": 898.993393,
+       "compute_per_hour": 0.148267,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.00166,
+       "total_per_million": 0.014173,
+       "total_per_million_new_orders": 0.019404,
+       "compute_share": 0.117135,
+       "fixed_share": 0.098753,
+       "data_share": 0.686491,
+       "storage_share": 0.097621
+      }
+     }
+    },
+    {
+     "run": "49715149686",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.6277,
+       "peak_gib": 0.203098,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2535,
+       "peak_gib": 0.179195,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2437,
+       "peak_gib": 0.182499,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.492139,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.1249,
+     "cpu_us_per_message": 45.345172,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995882,
+       "compute_per_hour": 0.075364,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.000844,
+       "total_per_million": 0.013357,
+       "total_per_million_new_orders": 0.018286,
+       "compute_share": 0.063179,
+       "fixed_share": 0.104788,
+       "data_share": 0.728446,
+       "storage_share": 0.103587
+      },
+      "half_busy": {
+       "vcpu_requested": 2.75,
+       "gib_requested": 2.75,
+       "disk_gib": 898.995882,
+       "compute_per_hour": 0.135912,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.001522,
+       "total_per_million": 0.014035,
+       "total_per_million_new_orders": 0.019214,
+       "compute_share": 0.108432,
+       "fixed_share": 0.099727,
+       "data_share": 0.693258,
+       "storage_share": 0.098583
+      }
+     }
+    },
+    {
+     "run": "49715168113",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3102,
+       "peak_gib": 0.201641,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.8667,
+       "peak_gib": 0.181053,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2824,
+       "peak_gib": 0.184124,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.482478,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.4593,
+     "cpu_us_per_message": 58.824994,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.995532,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081263,
+       "fixed_share": 0.102766,
+       "data_share": 0.714384,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.25,
+       "gib_requested": 3.25,
+       "disk_gib": 898.995532,
+       "compute_per_hour": 0.160623,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001799,
+       "total_per_million": 0.014312,
+       "total_per_million_new_orders": 0.019593,
+       "compute_share": 0.12567,
+       "fixed_share": 0.097799,
+       "data_share": 0.679855,
+       "storage_share": 0.096677
+      }
+     }
+    },
+    {
+     "run": "49715168113",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2847,
+       "peak_gib": 0.201874,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2575,
+       "peak_gib": 0.180523,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.8327,
+       "peak_gib": 0.183609,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.476344,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.3749,
+     "cpu_us_per_message": 55.422808,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.99531,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081263,
+       "fixed_share": 0.102766,
+       "data_share": 0.714384,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.25,
+       "gib_requested": 3.25,
+       "disk_gib": 898.99531,
+       "compute_per_hour": 0.160623,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001799,
+       "total_per_million": 0.014312,
+       "total_per_million_new_orders": 0.019593,
+       "compute_share": 0.12567,
+       "fixed_share": 0.097799,
+       "data_share": 0.679855,
+       "storage_share": 0.096677
+      }
+     }
+    },
+    {
+     "run": "49715168113",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2864,
+       "peak_gib": 0.201569,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2604,
+       "peak_gib": 0.18042,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.8419,
+       "peak_gib": 0.184738,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.462366,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.3887,
+     "cpu_us_per_message": 55.979124,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.994804,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081263,
+       "fixed_share": 0.102766,
+       "data_share": 0.714384,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.25,
+       "gib_requested": 3.25,
+       "disk_gib": 898.994804,
+       "compute_per_hour": 0.160623,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001799,
+       "total_per_million": 0.014312,
+       "total_per_million_new_orders": 0.019593,
+       "compute_share": 0.12567,
+       "fixed_share": 0.097799,
+       "data_share": 0.679855,
+       "storage_share": 0.096677
+      }
+     }
+    },
+    {
+     "run": "49715168113",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.3343,
+       "peak_gib": 0.203255,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.945,
+       "peak_gib": 0.181145,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.3091,
+       "peak_gib": 0.185322,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24805.239379,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.5884,
+     "cpu_us_per_message": 64.034859,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.914245,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123555,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86887,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018647,
+       "compute_share": 0.081269,
+       "fixed_share": 0.102773,
+       "data_share": 0.714372,
+       "storage_share": 0.101585
+      },
+      "half_busy": {
+       "vcpu_requested": 3.5,
+       "gib_requested": 3.5,
+       "disk_gib": 898.914245,
+       "compute_per_hour": 0.172979,
+       "storage_per_hour": 0.123555,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86887,
+       "compute_per_million": 0.001937,
+       "total_per_million": 0.01445,
+       "total_per_million_new_orders": 0.019783,
+       "compute_share": 0.13405,
+       "fixed_share": 0.096869,
+       "data_share": 0.673332,
+       "storage_share": 0.095749
+      }
+     }
+    },
+    {
+     "run": "49715168113",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.8799,
+       "peak_gib": 0.201778,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.3031,
+       "peak_gib": 0.18066,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2807,
+       "peak_gib": 0.183784,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.367871,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.4637,
+     "cpu_us_per_message": 59.002632,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.991379,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081263,
+       "fixed_share": 0.102766,
+       "data_share": 0.714384,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.5,
+       "gib_requested": 3.5,
+       "disk_gib": 898.991379,
+       "compute_per_hour": 0.172979,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.001937,
+       "total_per_million": 0.01445,
+       "total_per_million_new_orders": 0.019783,
+       "compute_share": 0.134041,
+       "fixed_share": 0.096862,
+       "data_share": 0.673345,
+       "storage_share": 0.095751
+      }
+     }
+    },
+    {
+     "run": "49715168113",
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.334,
+       "peak_gib": 0.201458,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.3068,
+       "peak_gib": 0.180851,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.9444,
+       "peak_gib": 0.185757,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.458676,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.5852,
+     "cpu_us_per_message": 63.900137,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.99467,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081263,
+       "fixed_share": 0.102766,
+       "data_share": 0.714384,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.5,
+       "gib_requested": 3.5,
+       "disk_gib": 898.99467,
+       "compute_per_hour": 0.172979,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001937,
+       "total_per_million": 0.01445,
+       "total_per_million_new_orders": 0.019783,
+       "compute_share": 0.134041,
+       "fixed_share": 0.096862,
+       "data_share": 0.673346,
+       "storage_share": 0.095751
+      }
+     }
+    },
+    {
+     "run": "49716667556",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.4975,
+       "peak_gib": 0.201565,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 1.2913,
+       "peak_gib": 0.181797,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.4732,
+       "peak_gib": 0.184437,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.262536,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 2.262,
+     "cpu_us_per_message": 91.182975,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.5,
+       "gib_requested": 2.5,
+       "disk_gib": 898.987562,
+       "compute_per_hour": 0.123556,
+       "storage_per_hour": 0.123565,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868941,
+       "compute_per_million": 0.001384,
+       "total_per_million": 0.013897,
+       "total_per_million_new_orders": 0.019025,
+       "compute_share": 0.099557,
+       "fixed_share": 0.10072,
+       "data_share": 0.700159,
+       "storage_share": 0.099564
+      },
+      "half_busy": {
+       "vcpu_requested": 4.75,
+       "gib_requested": 4.75,
+       "disk_gib": 898.987562,
+       "compute_per_hour": 0.234757,
+       "storage_per_hour": 0.123565,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868941,
+       "compute_per_million": 0.002629,
+       "total_per_million": 0.015142,
+       "total_per_million_new_orders": 0.02073,
+       "compute_share": 0.173603,
+       "fixed_share": 0.092438,
+       "data_share": 0.642583,
+       "storage_share": 0.091377
+      }
+     }
+    },
+    {
+     "run": "49716667556",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.4938,
+       "peak_gib": 0.2015,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.4704,
+       "peak_gib": 0.181133,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 1.2881,
+       "peak_gib": 0.184303,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.361865,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 2.2523,
+     "cpu_us_per_message": 90.791597,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.5,
+       "gib_requested": 2.5,
+       "disk_gib": 898.991162,
+       "compute_per_hour": 0.123556,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.001384,
+       "total_per_million": 0.013897,
+       "total_per_million_new_orders": 0.019025,
+       "compute_share": 0.099557,
+       "fixed_share": 0.10072,
+       "data_share": 0.700159,
+       "storage_share": 0.099564
+      },
+      "half_busy": {
+       "vcpu_requested": 4.75,
+       "gib_requested": 4.75,
+       "disk_gib": 898.991162,
+       "compute_per_hour": 0.234757,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.002629,
+       "total_per_million": 0.015142,
+       "total_per_million_new_orders": 0.02073,
+       "compute_share": 0.173602,
+       "fixed_share": 0.092437,
+       "data_share": 0.642583,
+       "storage_share": 0.091377
+      }
+     }
+    },
+    {
+     "run": "49716667556",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 1.2984,
+       "peak_gib": 0.201336,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.489,
+       "peak_gib": 0.181194,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.4727,
+       "peak_gib": 0.184158,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.254545,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 2.2601,
+     "cpu_us_per_message": 91.106414,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.5,
+       "gib_requested": 2.5,
+       "disk_gib": 898.987272,
+       "compute_per_hour": 0.123556,
+       "storage_per_hour": 0.123565,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86894,
+       "compute_per_million": 0.001384,
+       "total_per_million": 0.013897,
+       "total_per_million_new_orders": 0.019025,
+       "compute_share": 0.099557,
+       "fixed_share": 0.10072,
+       "data_share": 0.700159,
+       "storage_share": 0.099564
+      },
+      "half_busy": {
+       "vcpu_requested": 4.75,
+       "gib_requested": 4.75,
+       "disk_gib": 898.987272,
+       "compute_per_hour": 0.234757,
+       "storage_per_hour": 0.123565,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86894,
+       "compute_per_million": 0.002629,
+       "total_per_million": 0.015142,
+       "total_per_million_new_orders": 0.02073,
+       "compute_share": 0.173603,
+       "fixed_share": 0.092438,
+       "data_share": 0.642583,
+       "storage_share": 0.091377
+      }
+     }
+    },
+    {
+     "run": "49716667556",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 1.2995,
+       "peak_gib": 0.201565,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.4733,
+       "peak_gib": 0.181618,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.4572,
+       "peak_gib": 0.18462,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.300233,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 2.23,
+     "cpu_us_per_message": 89.892894,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.5,
+       "gib_requested": 2.5,
+       "disk_gib": 898.988928,
+       "compute_per_hour": 0.123556,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868942,
+       "compute_per_million": 0.001384,
+       "total_per_million": 0.013897,
+       "total_per_million_new_orders": 0.019025,
+       "compute_share": 0.099557,
+       "fixed_share": 0.10072,
+       "data_share": 0.700159,
+       "storage_share": 0.099564
+      },
+      "half_busy": {
+       "vcpu_requested": 4.75,
+       "gib_requested": 4.75,
+       "disk_gib": 898.988928,
+       "compute_per_hour": 0.234757,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868942,
+       "compute_per_million": 0.002629,
+       "total_per_million": 0.015142,
+       "total_per_million_new_orders": 0.02073,
+       "compute_share": 0.173603,
+       "fixed_share": 0.092438,
+       "data_share": 0.642583,
+       "storage_share": 0.091377
+      }
+     }
+    },
+    {
+     "run": "49716667556",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 1.2949,
+       "peak_gib": 0.201256,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.4739,
+       "peak_gib": 0.181129,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.4624,
+       "peak_gib": 0.184307,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.166481,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 2.2312,
+     "cpu_us_per_message": 89.941751,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.5,
+       "gib_requested": 2.5,
+       "disk_gib": 898.984081,
+       "compute_per_hour": 0.123556,
+       "storage_per_hour": 0.123565,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868937,
+       "compute_per_million": 0.001384,
+       "total_per_million": 0.013897,
+       "total_per_million_new_orders": 0.019025,
+       "compute_share": 0.099557,
+       "fixed_share": 0.10072,
+       "data_share": 0.700158,
+       "storage_share": 0.099564
+      },
+      "half_busy": {
+       "vcpu_requested": 4.75,
+       "gib_requested": 4.75,
+       "disk_gib": 898.984081,
+       "compute_per_hour": 0.234757,
+       "storage_per_hour": 0.123565,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868937,
+       "compute_per_million": 0.002629,
+       "total_per_million": 0.015142,
+       "total_per_million_new_orders": 0.02073,
+       "compute_share": 0.173603,
+       "fixed_share": 0.092438,
+       "data_share": 0.642582,
+       "storage_share": 0.091377
+      }
+     }
+    },
+    {
+     "run": "49716667556",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 1.3034,
+       "peak_gib": 0.201588,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.4853,
+       "peak_gib": 0.181423,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.4711,
+       "peak_gib": 0.184479,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.20586,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 2.2598,
+     "cpu_us_per_message": 91.094499,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.5,
+       "gib_requested": 2.5,
+       "disk_gib": 898.985508,
+       "compute_per_hour": 0.123556,
+       "storage_per_hour": 0.123565,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868939,
+       "compute_per_million": 0.001384,
+       "total_per_million": 0.013897,
+       "total_per_million_new_orders": 0.019025,
+       "compute_share": 0.099557,
+       "fixed_share": 0.10072,
+       "data_share": 0.700158,
+       "storage_share": 0.099564
+      },
+      "half_busy": {
+       "vcpu_requested": 4.75,
+       "gib_requested": 4.75,
+       "disk_gib": 898.985508,
+       "compute_per_hour": 0.234757,
+       "storage_per_hour": 0.123565,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868939,
+       "compute_per_million": 0.002629,
+       "total_per_million": 0.015142,
+       "total_per_million_new_orders": 0.02073,
+       "compute_share": 0.173603,
+       "fixed_share": 0.092438,
+       "data_share": 0.642582,
+       "storage_share": 0.091377
+      }
+     }
+    },
+    {
+     "run": "49716687417",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2492,
+       "peak_gib": 0.202717,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2327,
+       "peak_gib": 0.182365,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.6173,
+       "peak_gib": 0.182556,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.528123,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0992,
+     "cpu_us_per_message": 44.30913,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.997187,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013232,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.997187,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.86895,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49716687417",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2486,
+       "peak_gib": 0.203148,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.613,
+       "peak_gib": 0.18285,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.233,
+       "peak_gib": 0.182472,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.474769,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0946,
+     "cpu_us_per_message": 44.123798,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995253,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995253,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49716687417",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.6238,
+       "peak_gib": 0.202629,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2462,
+       "peak_gib": 0.182961,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2363,
+       "peak_gib": 0.182446,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.48453,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.1063,
+     "cpu_us_per_message": 44.595412,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995607,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995607,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49716687417",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2456,
+       "peak_gib": 0.203423,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6128,
+       "peak_gib": 0.183174,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2342,
+       "peak_gib": 0.185188,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24806.586875,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0926,
+     "cpu_us_per_message": 44.044753,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.963077,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123562,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868917,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054361,
+       "fixed_share": 0.105778,
+       "data_share": 0.7353,
+       "storage_share": 0.104561
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.963077,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123562,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868917,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090504,
+       "fixed_share": 0.101735,
+       "data_share": 0.707196,
+       "storage_share": 0.100565
+      }
+     }
+    },
+    {
+     "run": "49716687417",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2485,
+       "peak_gib": 0.203243,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2316,
+       "peak_gib": 0.182964,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.6106,
+       "peak_gib": 0.182442,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.326325,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0907,
+     "cpu_us_per_message": 43.96685,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.989874,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868943,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.05436,
+       "fixed_share": 0.105776,
+       "data_share": 0.735303,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.989874,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868943,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101733,
+       "data_share": 0.7072,
+       "storage_share": 0.100565
+      }
+     }
+    },
+    {
+     "run": "49716687417",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2496,
+       "peak_gib": 0.203148,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2368,
+       "peak_gib": 0.182556,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.6146,
+       "peak_gib": 0.18259,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.462038,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.101,
+     "cpu_us_per_message": 44.381807,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.994792,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.994792,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49716708536",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.7589,
+       "peak_gib": 0.201775,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2814,
+       "peak_gib": 0.180904,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2799,
+       "peak_gib": 0.184177,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.334991,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.3202,
+     "cpu_us_per_message": 53.218131,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.990188,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868943,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081263,
+       "fixed_share": 0.102766,
+       "data_share": 0.714384,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.25,
+       "gib_requested": 3.25,
+       "disk_gib": 898.990188,
+       "compute_per_hour": 0.160623,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868943,
+       "compute_per_million": 0.001799,
+       "total_per_million": 0.014312,
+       "total_per_million_new_orders": 0.019593,
+       "compute_share": 0.12567,
+       "fixed_share": 0.097799,
+       "data_share": 0.679854,
+       "storage_share": 0.096677
+      }
+     }
+    },
+    {
+     "run": "49716708536",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2909,
+       "peak_gib": 0.200996,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.7631,
+       "peak_gib": 0.180843,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2854,
+       "peak_gib": 0.184429,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24806.782781,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.3394,
+     "cpu_us_per_message": 53.993297,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.970176,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123563,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868924,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081265,
+       "fixed_share": 0.102768,
+       "data_share": 0.714381,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.25,
+       "gib_requested": 3.25,
+       "disk_gib": 898.970176,
+       "compute_per_hour": 0.160623,
+       "storage_per_hour": 0.123563,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868924,
+       "compute_per_million": 0.001799,
+       "total_per_million": 0.014312,
+       "total_per_million_new_orders": 0.019593,
+       "compute_share": 0.125672,
+       "fixed_share": 0.097801,
+       "data_share": 0.679851,
+       "storage_share": 0.096676
+      }
+     }
+    },
+    {
+     "run": "49716708536",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2864,
+       "peak_gib": 0.201118,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2767,
+       "peak_gib": 0.181053,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.7549,
+       "peak_gib": 0.184811,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.406889,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.318,
+     "cpu_us_per_message": 53.129293,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.992793,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081263,
+       "fixed_share": 0.102766,
+       "data_share": 0.714384,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.25,
+       "gib_requested": 3.25,
+       "disk_gib": 898.992793,
+       "compute_per_hour": 0.160623,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868946,
+       "compute_per_million": 0.001799,
+       "total_per_million": 0.014312,
+       "total_per_million_new_orders": 0.019593,
+       "compute_share": 0.12567,
+       "fixed_share": 0.097799,
+       "data_share": 0.679854,
+       "storage_share": 0.096677
+      }
+     }
+    },
+    {
+     "run": "49716708536",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.7567,
+       "peak_gib": 0.201977,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2756,
+       "peak_gib": 0.180885,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.274,
+       "peak_gib": 0.184467,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.381778,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.3063,
+     "cpu_us_per_message": 52.657713,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.991883,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868945,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081263,
+       "fixed_share": 0.102766,
+       "data_share": 0.714384,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.25,
+       "gib_requested": 3.25,
+       "disk_gib": 898.991883,
+       "compute_per_hour": 0.160623,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868945,
+       "compute_per_million": 0.001799,
+       "total_per_million": 0.014312,
+       "total_per_million_new_orders": 0.019593,
+       "compute_share": 0.12567,
+       "fixed_share": 0.097799,
+       "data_share": 0.679854,
+       "storage_share": 0.096677
+      }
+     }
+    },
+    {
+     "run": "49716708536",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2856,
+       "peak_gib": 0.200722,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.747,
+       "peak_gib": 0.180721,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2763,
+       "peak_gib": 0.184078,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.386009,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.3089,
+     "cpu_us_per_message": 52.762512,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 1.75,
+       "disk_gib": 898.992036,
+       "compute_per_hour": 0.086489,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868945,
+       "compute_per_million": 0.000968,
+       "total_per_million": 0.013482,
+       "total_per_million_new_orders": 0.018457,
+       "compute_share": 0.071835,
+       "fixed_share": 0.103821,
+       "data_share": 0.721715,
+       "storage_share": 0.10263
+      },
+      "half_busy": {
+       "vcpu_requested": 3.0,
+       "gib_requested": 3.0,
+       "disk_gib": 898.992036,
+       "compute_per_hour": 0.148267,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868945,
+       "compute_per_million": 0.00166,
+       "total_per_million": 0.014173,
+       "total_per_million_new_orders": 0.019404,
+       "compute_share": 0.117135,
+       "fixed_share": 0.098753,
+       "data_share": 0.686491,
+       "storage_share": 0.097621
+      }
+     }
+    },
+    {
+     "run": "49716708536",
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2864,
+       "peak_gib": 0.200748,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.7559,
+       "peak_gib": 0.181068,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2809,
+       "peak_gib": 0.184299,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.367251,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.3232,
+     "cpu_us_per_message": 53.338993,
+     "priced": {
+      "used": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.0,
+       "disk_gib": 898.991357,
+       "compute_per_hour": 0.098845,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.001107,
+       "total_per_million": 0.01362,
+       "total_per_million_new_orders": 0.018646,
+       "compute_share": 0.081263,
+       "fixed_share": 0.102766,
+       "data_share": 0.714384,
+       "storage_share": 0.101587
+      },
+      "half_busy": {
+       "vcpu_requested": 3.25,
+       "gib_requested": 3.25,
+       "disk_gib": 898.991357,
+       "compute_per_hour": 0.160623,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868944,
+       "compute_per_million": 0.001799,
+       "total_per_million": 0.014312,
+       "total_per_million_new_orders": 0.019593,
+       "compute_share": 0.12567,
+       "fixed_share": 0.097799,
+       "data_share": 0.679854,
+       "storage_share": 0.096677
+      }
+     }
+    },
+    {
+     "run": "49716729052",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 0,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2489,
+       "peak_gib": 0.202835,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2312,
+       "peak_gib": 0.182537,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.6184,
+       "peak_gib": 0.182266,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24806.484395,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.0985,
+     "cpu_us_per_message": 44.282776,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.959363,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123562,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868913,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054361,
+       "fixed_share": 0.105779,
+       "data_share": 0.735299,
+       "storage_share": 0.104561
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.959363,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123562,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868913,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090504,
+       "fixed_share": 0.101736,
+       "data_share": 0.707195,
+       "storage_share": 0.100565
+      }
+     }
+    },
+    {
+     "run": "49716729052",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 1,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.261,
+       "peak_gib": 0.203396,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6297,
+       "peak_gib": 0.181568,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2456,
+       "peak_gib": 0.182533,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.475553,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.1363,
+     "cpu_us_per_message": 45.804741,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995281,
+       "compute_per_hour": 0.075364,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000844,
+       "total_per_million": 0.013357,
+       "total_per_million_new_orders": 0.018286,
+       "compute_share": 0.063179,
+       "fixed_share": 0.104788,
+       "data_share": 0.728446,
+       "storage_share": 0.103587
+      },
+      "half_busy": {
+       "vcpu_requested": 2.75,
+       "gib_requested": 2.75,
+       "disk_gib": 898.995281,
+       "compute_per_hour": 0.135912,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001522,
+       "total_per_million": 0.014035,
+       "total_per_million_new_orders": 0.019214,
+       "compute_share": 0.108432,
+       "fixed_share": 0.099727,
+       "data_share": 0.693258,
+       "storage_share": 0.098583
+      }
+     }
+    },
+    {
+     "run": "49716729052",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 2,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.637,
+       "peak_gib": 0.203262,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2567,
+       "peak_gib": 0.181,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2462,
+       "peak_gib": 0.182842,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.497527,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.1399,
+     "cpu_us_per_message": 45.949818,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.75,
+       "disk_gib": 898.996078,
+       "compute_per_hour": 0.075364,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.000844,
+       "total_per_million": 0.013357,
+       "total_per_million_new_orders": 0.018286,
+       "compute_share": 0.063179,
+       "fixed_share": 0.104788,
+       "data_share": 0.728446,
+       "storage_share": 0.103587
+      },
+      "half_busy": {
+       "vcpu_requested": 2.75,
+       "gib_requested": 2.75,
+       "disk_gib": 898.996078,
+       "compute_per_hour": 0.135912,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.001522,
+       "total_per_million": 0.014035,
+       "total_per_million_new_orders": 0.019214,
+       "compute_share": 0.108432,
+       "fixed_share": 0.099727,
+       "data_share": 0.693258,
+       "storage_share": 0.098583
+      }
+     }
+    },
+    {
+     "run": "49716729052",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 3,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.6349,
+       "peak_gib": 0.203575,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.2574,
+       "peak_gib": 0.180996,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2457,
+       "peak_gib": 0.182613,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.432313,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.138,
+     "cpu_us_per_message": 45.873349,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.5,
+       "gib_requested": 1.75,
+       "disk_gib": 898.993714,
+       "compute_per_hour": 0.075364,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.000844,
+       "total_per_million": 0.013357,
+       "total_per_million_new_orders": 0.018286,
+       "compute_share": 0.063179,
+       "fixed_share": 0.104789,
+       "data_share": 0.728446,
+       "storage_share": 0.103587
+      },
+      "half_busy": {
+       "vcpu_requested": 2.75,
+       "gib_requested": 2.75,
+       "disk_gib": 898.993714,
+       "compute_per_hour": 0.135912,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868947,
+       "compute_per_million": 0.001522,
+       "total_per_million": 0.014035,
+       "total_per_million_new_orders": 0.019214,
+       "compute_share": 0.108432,
+       "fixed_share": 0.099727,
+       "data_share": 0.693258,
+       "storage_share": 0.098583
+      }
+     }
+    },
+    {
+     "run": "49716729052",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 4,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2451,
+       "peak_gib": 0.203163,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6133,
+       "peak_gib": 0.181358,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.2336,
+       "peak_gib": 0.182598,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.503676,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.092,
+     "cpu_us_per_message": 44.018939,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.996301,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.996301,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123567,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868949,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090501,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    },
+    {
+     "run": "49716729052",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "pair": 5,
+     "pods": [
+      {
+       "name": "replica0",
+       "cores": 0.2479,
+       "peak_gib": 0.203239,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica1",
+       "cores": 0.6031,
+       "peak_gib": 0.18272,
+       "log_bytes_per_message": 150.1204
+      },
+      {
+       "name": "replica2",
+       "cores": 0.235,
+       "peak_gib": 0.182793,
+       "log_bytes_per_message": 150.1204
+      }
+     ],
+     "rate": 24807.480113,
+     "events_per_message": 1.127508,
+     "replication_followers": 2,
+     "messages_per_new_order": 1.369032,
+     "cores": 1.086,
+     "cpu_us_per_message": 43.777119,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 1.75,
+       "disk_gib": 898.995447,
+       "compute_per_hour": 0.064239,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.000719,
+       "total_per_million": 0.013233,
+       "total_per_million_new_orders": 0.018116,
+       "compute_share": 0.054359,
+       "fixed_share": 0.105775,
+       "data_share": 0.735304,
+       "storage_share": 0.104562
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.25,
+       "disk_gib": 898.995447,
+       "compute_per_hour": 0.111201,
+       "storage_per_hour": 0.123566,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.868948,
+       "compute_per_million": 0.001245,
+       "total_per_million": 0.013758,
+       "total_per_million_new_orders": 0.018836,
+       "compute_share": 0.090502,
+       "fixed_share": 0.101732,
+       "data_share": 0.707201,
+       "storage_share": 0.100566
+      }
+     }
+    }
+   ]
+  },
+  "venue": {
+   "source": "bench/results/week-48311845440.json",
+   "what": "the competition week's venue per day: 3 shards, the FIX gateway and the websocket gateway under 200 bots over gRPC, FIX and websocket; one pod per process, each from its own CPU over the day",
+   "summary": {
+    "rows": 7,
+    "pods": 5,
+    "cpu_model": null,
+    "rate": {
+     "min": 897.476783,
+     "max": 940.334469
+    },
+    "messages_per_new_order": {
+     "min": 1.578032,
+     "max": 1.578032
+    },
+    "cpu_us_per_message": {
+     "min": 790.085592,
+     "max": 1373.399858
+    },
+    "used_compute_per_million": {
+     "min": 0.020844,
+     "max": 0.027912
+    },
+    "used_total_per_million": {
+     "min": 0.059705,
+     "max": 0.06711
+    },
+    "used_total_per_million_new_orders": {
+     "min": 0.094217,
+     "max": 0.105901
+    },
+    "used_compute_share": {
+     "min": 0.349111,
+     "max": 0.415916
+    },
+    "used_fixed_share": {
+     "min": 0.57638,
+     "max": 0.642401
+    },
+    "used_data_share": {
+     "min": 0.0,
+     "max": 0.0
+    },
+    "used_storage_share": {
+     "min": 0.007583,
+     "max": 0.008492
+    },
+    "used_gib_requested": {
+     "min": 2.5,
+     "max": 2.5
+    },
+    "half_busy_compute_per_million": {
+     "min": 0.031084,
+     "max": 0.042447
+    },
+    "half_busy_total_per_million": {
+     "min": 0.069946,
+     "max": 0.081645
+    },
+    "half_busy_total_per_million_new_orders": {
+     "min": 0.110377,
+     "max": 0.128838
+    },
+    "half_busy_compute_share": {
+     "min": 0.444406,
+     "max": 0.519899
+    },
+    "half_busy_fixed_share": {
+     "min": 0.473786,
+     "max": 0.548345
+    },
+    "half_busy_data_share": {
+     "min": 0.0,
+     "max": 0.0
+    },
+    "half_busy_storage_share": {
+     "min": 0.006233,
+     "max": 0.007249
+    },
+    "half_busy_gib_requested": {
+     "min": 2.5,
+     "max": 3.0
+    }
+   },
+   "rows": [
+    {
+     "run": "48311845440",
+     "cpu_model": null,
+     "pair": 0,
+     "pods": [
+      {
+       "name": "shard0",
+       "cores": 0.236763,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard1",
+       "cores": 0.236251,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard2",
+       "cores": 0.163289,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "fix_gateway",
+       "cores": 0.06747,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      },
+      {
+       "name": "ws_gateway",
+       "cores": 0.149632,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      }
+     ],
+     "rate": 904.190283,
+     "events_per_message": null,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.578032,
+     "cores": 0.853405,
+     "cpu_us_per_message": 943.833675,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 2.5,
+       "disk_gib": 6.984655,
+       "compute_per_hour": 0.067931,
+       "storage_per_hour": 0.001651,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.020869,
+       "total_per_million": 0.059778,
+       "total_per_million_new_orders": 0.094332,
+       "compute_share": 0.349113,
+       "fixed_share": 0.642401,
+       "data_share": 0.0,
+       "storage_share": 0.008486
+      },
+      "half_busy": {
+       "vcpu_requested": 2.25,
+       "gib_requested": 2.5,
+       "disk_gib": 6.984655,
+       "compute_per_hour": 0.112431,
+       "storage_per_hour": 0.001651,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.03454,
+       "total_per_million": 0.073449,
+       "total_per_million_new_orders": 0.115905,
+       "compute_share": 0.470261,
+       "fixed_share": 0.522832,
+       "data_share": 0.0,
+       "storage_share": 0.006907
+      }
+     }
+    },
+    {
+     "run": "48311845440",
+     "cpu_model": null,
+     "pair": 1,
+     "pods": [
+      {
+       "name": "shard0",
+       "cores": 0.20413,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard1",
+       "cores": 0.206252,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard2",
+       "cores": 0.135926,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "fix_gateway",
+       "cores": 0.063689,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      },
+      {
+       "name": "ws_gateway",
+       "cores": 0.113905,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      }
+     ],
+     "rate": 905.296335,
+     "events_per_message": null,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.578032,
+     "cores": 0.723901,
+     "cpu_us_per_message": 799.629014,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 2.5,
+       "disk_gib": 6.993199,
+       "compute_per_hour": 0.067931,
+       "storage_per_hour": 0.001652,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.020844,
+       "total_per_million": 0.059705,
+       "total_per_million_new_orders": 0.094217,
+       "compute_share": 0.349111,
+       "fixed_share": 0.642397,
+       "data_share": 0.0,
+       "storage_share": 0.008492
+      },
+      "half_busy": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.5,
+       "disk_gib": 6.993199,
+       "compute_per_hour": 0.101306,
+       "storage_per_hour": 0.001652,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.031084,
+       "total_per_million": 0.069946,
+       "total_per_million_new_orders": 0.110377,
+       "compute_share": 0.444406,
+       "fixed_share": 0.548345,
+       "data_share": 0.0,
+       "storage_share": 0.007249
+      }
+     }
+    },
+    {
+     "run": "48311845440",
+     "cpu_model": null,
+     "pair": 2,
+     "pods": [
+      {
+       "name": "shard0",
+       "cores": 0.253609,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard1",
+       "cores": 0.252584,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard2",
+       "cores": 0.170267,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "fix_gateway",
+       "cores": 0.076742,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      },
+      {
+       "name": "ws_gateway",
+       "cores": 0.138179,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      }
+     ],
+     "rate": 940.334469,
+     "events_per_message": null,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.578032,
+     "cores": 0.89138,
+     "cpu_us_per_message": 947.939002,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 2.5,
+       "disk_gib": 7.26386,
+       "compute_per_hour": 0.090181,
+       "storage_per_hour": 0.00169,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.02664,
+       "total_per_million": 0.064064,
+       "total_per_million_new_orders": 0.101096,
+       "compute_share": 0.415829,
+       "fixed_share": 0.57638,
+       "data_share": 0.0,
+       "storage_share": 0.007791
+      },
+      "half_busy": {
+       "vcpu_requested": 2.75,
+       "gib_requested": 3.0,
+       "disk_gib": 7.26386,
+       "compute_per_hour": 0.137142,
+       "storage_per_hour": 0.00169,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.040512,
+       "total_per_million": 0.077937,
+       "total_per_million_new_orders": 0.122987,
+       "compute_share": 0.51981,
+       "fixed_share": 0.473786,
+       "data_share": 0.0,
+       "storage_share": 0.006404
+      }
+     }
+    },
+    {
+     "run": "48311845440",
+     "cpu_model": null,
+     "pair": 3,
+     "pods": [
+      {
+       "name": "shard0",
+       "cores": 0.353864,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard1",
+       "cores": 0.353921,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard2",
+       "cores": 0.24071,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "fix_gateway",
+       "cores": 0.093144,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      },
+      {
+       "name": "ws_gateway",
+       "cores": 0.189242,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      }
+     ],
+     "rate": 907.706133,
+     "events_per_message": null,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.578032,
+     "cores": 1.230881,
+     "cpu_us_per_message": 1356.034745,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 2.5,
+       "disk_gib": 7.011814,
+       "compute_per_hour": 0.090181,
+       "storage_per_hour": 0.001655,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.027597,
+       "total_per_million": 0.066357,
+       "total_per_million_new_orders": 0.104713,
+       "compute_share": 0.415896,
+       "fixed_share": 0.576472,
+       "data_share": 0.0,
+       "storage_share": 0.007633
+      },
+      "half_busy": {
+       "vcpu_requested": 2.75,
+       "gib_requested": 3.0,
+       "disk_gib": 7.011814,
+       "compute_per_hour": 0.137142,
+       "storage_per_hour": 0.001655,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.041969,
+       "total_per_million": 0.080728,
+       "total_per_million_new_orders": 0.127391,
+       "compute_share": 0.519878,
+       "fixed_share": 0.473848,
+       "data_share": 0.0,
+       "storage_share": 0.006274
+      }
+     }
+    },
+    {
+     "run": "48311845440",
+     "cpu_model": null,
+     "pair": 4,
+     "pods": [
+      {
+       "name": "shard0",
+       "cores": 0.354482,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard1",
+       "cores": 0.354804,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard2",
+       "cores": 0.241571,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "fix_gateway",
+       "cores": 0.092622,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      },
+      {
+       "name": "ws_gateway",
+       "cores": 0.189116,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      }
+     ],
+     "rate": 897.476783,
+     "events_per_message": null,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.578032,
+     "cores": 1.232594,
+     "cpu_us_per_message": 1373.399858,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 2.5,
+       "disk_gib": 6.932795,
+       "compute_per_hour": 0.090181,
+       "storage_per_hour": 0.001644,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.027912,
+       "total_per_million": 0.06711,
+       "total_per_million_new_orders": 0.105901,
+       "compute_share": 0.415916,
+       "fixed_share": 0.576501,
+       "data_share": 0.0,
+       "storage_share": 0.007583
+      },
+      "half_busy": {
+       "vcpu_requested": 2.75,
+       "gib_requested": 3.0,
+       "disk_gib": 6.932795,
+       "compute_per_hour": 0.137142,
+       "storage_per_hour": 0.001644,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.042447,
+       "total_per_million": 0.081645,
+       "total_per_million_new_orders": 0.128838,
+       "compute_share": 0.519899,
+       "fixed_share": 0.473868,
+       "data_share": 0.0,
+       "storage_share": 0.006233
+      }
+     }
+    },
+    {
+     "run": "48311845440",
+     "cpu_model": null,
+     "pair": 5,
+     "pods": [
+      {
+       "name": "shard0",
+       "cores": 0.201625,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard1",
+       "cores": 0.204747,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard2",
+       "cores": 0.133154,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "fix_gateway",
+       "cores": 0.062132,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      },
+      {
+       "name": "ws_gateway",
+       "cores": 0.113596,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      }
+     ],
+     "rate": 905.285913,
+     "events_per_message": null,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.578032,
+     "cores": 0.715253,
+     "cpu_us_per_message": 790.085592,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.25,
+       "gib_requested": 2.5,
+       "disk_gib": 6.993118,
+       "compute_per_hour": 0.067931,
+       "storage_per_hour": 0.001652,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.020844,
+       "total_per_million": 0.059706,
+       "total_per_million_new_orders": 0.094218,
+       "compute_share": 0.349111,
+       "fixed_share": 0.642397,
+       "data_share": 0.0,
+       "storage_share": 0.008492
+      },
+      "half_busy": {
+       "vcpu_requested": 2.0,
+       "gib_requested": 2.5,
+       "disk_gib": 6.993118,
+       "compute_per_hour": 0.101306,
+       "storage_per_hour": 0.001652,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.031085,
+       "total_per_million": 0.069947,
+       "total_per_million_new_orders": 0.110378,
+       "compute_share": 0.444406,
+       "fixed_share": 0.548345,
+       "data_share": 0.0,
+       "storage_share": 0.007249
+      }
+     }
+    },
+    {
+     "run": "48311845440",
+     "cpu_model": null,
+     "pair": 6,
+     "pods": [
+      {
+       "name": "shard0",
+       "cores": 0.291971,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard1",
+       "cores": 0.294727,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "shard2",
+       "cores": 0.201876,
+       "peak_gib": null,
+       "log_bytes_per_message": 32.0
+      },
+      {
+       "name": "fix_gateway",
+       "cores": 0.081422,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      },
+      {
+       "name": "ws_gateway",
+       "cores": 0.149759,
+       "peak_gib": null,
+       "log_bytes_per_message": 0.0
+      }
+     ],
+     "rate": 902.110223,
+     "events_per_message": null,
+     "replication_followers": 0,
+     "messages_per_new_order": 1.578032,
+     "cores": 1.019755,
+     "cpu_us_per_message": 1130.410356,
+     "priced": {
+      "used": {
+       "vcpu_requested": 1.75,
+       "gib_requested": 2.5,
+       "disk_gib": 6.968587,
+       "compute_per_hour": 0.090181,
+       "storage_per_hour": 0.001649,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.027769,
+       "total_per_million": 0.066766,
+       "total_per_million_new_orders": 0.105359,
+       "compute_share": 0.415907,
+       "fixed_share": 0.576488,
+       "data_share": 0.0,
+       "storage_share": 0.007605
+      },
+      "half_busy": {
+       "vcpu_requested": 2.75,
+       "gib_requested": 3.0,
+       "disk_gib": 6.968587,
+       "compute_per_hour": 0.137142,
+       "storage_per_hour": 0.001649,
+       "fixed_per_hour": 0.125,
+       "data_per_hour": 0.0,
+       "compute_per_million": 0.042229,
+       "total_per_million": 0.081227,
+       "total_per_million_new_orders": 0.128178,
+       "compute_share": 0.51989,
+       "fixed_share": 0.473859,
+       "data_share": 0.0,
+       "storage_share": 0.006252
+      }
+     }
+    }
+   ]
+  }
+ },
+ "worst_total_per_million": 0.081645,
+ "worst_total_per_million_new_orders": 0.128838,
+ "target_met_in_every_row": true
+}

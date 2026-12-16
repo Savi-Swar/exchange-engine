@@ -1,0 +1,34 @@
+{
+  "_doc": "Google Cloud list prices read from the public pricing pages on 2026-12-16, region Iowa (us-central1), on-demand (no committed-use discount, no Spot), USD. Inputs to scripts/cost_model.py; nothing here was billed.",
+  "retrieved": "2026-12-16",
+  "region": "us-central1",
+  "currency": "USD",
+  "sources": {
+    "gke": "https://cloud.google.com/kubernetes-engine/pricing",
+    "autopilot_requests": "https://cloud.google.com/kubernetes-engine/docs/concepts/autopilot-resource-requests",
+    "load_balancing": "https://cloud.google.com/load-balancing/pricing",
+    "network": "https://cloud.google.com/vpc/network-pricing",
+    "disks": "https://cloud.google.com/compute/disks-image-pricing"
+  },
+  "autopilot_general_purpose": {"vcpu_hour": 0.0445, "gib_hour": 0.0049225},
+  "autopilot_balanced": {"vcpu_hour": 0.0645, "gib_hour": 0.0071354},
+  "autopilot_ephemeral_gib_hour": 0.0001389,
+  "cluster_fee_hour": 0.10,
+  "free_tier_credit_month": 74.40,
+  "forwarding_rule_hour": 0.025,
+  "lb_data_in_gib": 0.008,
+  "lb_data_out_gib": 0.008,
+  "inter_zone_gib": 0.01,
+  "internet_egress_north_america_gib": 0.12,
+  "internet_egress_note": "Premium Tier data transfer out from Iowa to North America, the 1 to 1,024 GiB per month tier (the first GiB a month is free, 0.11 and 0.08 above 1 and 10 TiB); ingress is free",
+  "pd_balanced_gib_hour": 0.000136986,
+  "autopilot_general_purpose_rules": {
+    "min_vcpu_per_pod": 0.25,
+    "min_gib_per_pod": 0.5,
+    "min_gib_per_vcpu": 1.0,
+    "max_gib_per_vcpu": 6.5,
+    "vcpu_increment": 0.25,
+    "default_ephemeral_gib_per_container": 1.0,
+    "note": "General-purpose class: CPU:memory between 1:1 and 1:6.5 vCPU:GiB; 250m CPU and 512 MiB minimum on clusters without bursting (50m and 52 MiB with bursting). Autopilot raises the smaller resource to fit the ratio. Without bursting it rounds CPU requests up to the nearest 0.25 vCPU. Containers that request no ephemeral storage get 1 GiB, billed at autopilot_ephemeral_gib_hour."
+  }
+}

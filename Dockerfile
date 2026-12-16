@@ -1,6 +1,8 @@
 # Build and run one exchange shard. Multi-stage: the runtime image carries only
 # the server binary and the gRPC/protobuf shared libraries it links against.
-FROM ubuntu:24.04 AS build
+# ubuntu:24.04 from Google's Docker Hub mirror (the same digest as docker.io): anonymous
+# Hub pulls from shared runner IPs hit Hub's rate limit (429 on 2026-12-16, twice).
+FROM mirror.gcr.io/library/ubuntu:24.04 AS build
 # apt-install.sh retries the update+install and checks every package landed.
 COPY scripts/apt-install.sh /usr/local/bin/apt-install
 # ca-certificates: cmake/fetch_deps.cmake verifies TLS (and the archive's hash).
@@ -42,7 +44,7 @@ RUN cd tools && uv sync --frozen && cd ../sdk/python && uv sync --frozen
 # Tests that load a report script from scripts/ (the grpc-build job has the checkout).
 COPY scripts scripts
 
-FROM ubuntu:24.04
+FROM mirror.gcr.io/library/ubuntu:24.04
 COPY scripts/apt-install.sh /usr/local/bin/apt-install
 RUN apt-install libgrpc++1.51t64 libprotobuf32t64 \
     && useradd -r -u 10001 exchange && mkdir -p /data && chown exchange /data
