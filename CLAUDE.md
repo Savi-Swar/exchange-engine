@@ -116,6 +116,9 @@ cd tools && uv run pytest -q tests/test_auction_service.py                      
 # auction throughput by layer (Linux runners; offload): in-process core x P processes, then the gRPC
 #   front end (--local-bidders) per offered rate and loadgen thread count, with server/loadgen/machine CPU
 python3 scripts/auction_ceiling.py --build build --out /tmp/ceil.json --rates 10000,40000,160000 --threads 16,64
+# cost per million messages on GKE Autopilot, estimated from committed runs' CPU and the list prices in
+# bench/prices/ (DESIGN.md 18; nothing runs on GKE): rewrite or check bench/results/cost-per-million-*.json
+python3 scripts/cost_model.py build|check
 # README numbers: generated blocks must match committed JSON, every other number declared
 cd tools && uv run readme-check            # --update rewrites the pacing and chaos blocks from bench/results
 # soak summaries (bench/results/soaks-kills1000-<run>.json, soaks-chaos-ab-<run>.json): recompute from the run
