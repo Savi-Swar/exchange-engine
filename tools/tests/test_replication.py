@@ -1777,10 +1777,13 @@ def test_a_tcp_peer_that_never_reads_holds_nothing(tmp_path, stuck_ms):
     failed send, and the next one connects again: failures keep coming, no send
     takes half a second, and the two replicas commit. With the watchdog set to ten
     minutes the send stays stopped (Info.raft_send_busy_ms shows it), and told to
-    stop the leader stops all the same: stop() aborts its senders' connections."""
+    stop the leader stops all the same: stop() aborts its senders' connections.
+    (So does TCP_USER_TIMEOUT: on Linux a peer that reads nothing for its 2 s is
+    dropped, so [stop] sets it to ten minutes too.)"""
     env = {"EXCHANGE_TEST_SMALL_WINDOWS": "1"}
     if stuck_ms:
         env["EXCHANGE_TEST_PIPE_STUCK_MS"] = str(stuck_ms)
+        env["EXCHANGE_TEST_TCP_USER_TIMEOUT_MS"] = str(stuck_ms)
     c = Cluster(tmp_path, extra=TCP, env=lambda i: env)
     silent = [silent_listener(c.ports[2]), silent_listener(c.tcp_ports[2], 4096)]
     for i in (0, 1):

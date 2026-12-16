@@ -1302,6 +1302,10 @@ int serve(const Args& a) {
     // Test only: how long a stream write may be stopped before the loop cancels it.
     if (const char* v = std::getenv("EXCHANGE_TEST_PIPE_STUCK_MS"); v && *v)
       rc.pipe_stuck_ms = std::atoi(v);
+    // Test only: TCP_USER_TIMEOUT of the Raft TCP connections. On Linux it also ends a
+    // connection whose peer has read nothing (a zero window) for that long.
+    if (const char* v = std::getenv("EXCHANGE_TEST_TCP_USER_TIMEOUT_MS"); v && *v)
+      rc.tcp_opts.user_timeout_ms = std::atoi(v);
     if (a.raft_pipeline_window) rc.raft.pipeline_window = a.raft_pipeline_window;
     rc.snapshot_every = a.snapshot_every;
     rc.image_on_loop = a.image_on_loop;

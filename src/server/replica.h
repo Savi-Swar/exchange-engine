@@ -140,6 +140,8 @@ struct ReplicaConfig {
   // Pipelined only: send this replica's Raft messages over TCP to those addresses
   // (state images still go by Step). False: the Raft.Pipe stream.
   bool tcp_send = true;
+  // Keepalive and user timeout of every Raft TCP connection, both ends.
+  raft_tcp::Options tcp_opts;
   raft::Config raft;
 };
 
@@ -208,7 +210,7 @@ class RaftHost {
     for (size_t i = 0; i < cfg_.replicas.size(); ++i) {
       peer_queues_.push_back(std::make_unique<PeerQueue>());
       if (use_tcp() && i != cfg_.id)
-        peer_queues_.back()->tcp = std::make_unique<raft_tcp::Sender>(cfg_.tcp[i]);
+        peer_queues_.back()->tcp = std::make_unique<raft_tcp::Sender>(cfg_.tcp[i], cfg_.tcp_opts);
     }
     last_image_sent_.resize(cfg_.replicas.size());
   }
@@ -244,7 +246,8 @@ class RaftHost {
       image_thread_ = std::thread([this] { image_loop(); });
     }
     if (!cfg_.tcp.empty() &&
-        !tcp_listener_.start(cfg_.tcp[cfg_.id], [this](const xv1::RaftMessage& m) { step(m); }))
+        !tcp_listener_.start(
+            cfg_.tcp[cfg_.id], [this](const xv1::RaftMessage& m) { step(m); }, cfg_.tcp_opts))
       std::exit(2);
     running_ = true;
     loop_ = std::thread([this] { loop(); });

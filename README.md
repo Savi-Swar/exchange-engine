@@ -29,6 +29,15 @@ Each number comes from committed JSON in `bench/results/`, shown in full under
 [Results](#results) with its machine, load and commit. [Limits](#limits) says
 what they do not cover.
 
+Which transport the replicas used: every replicated result in this README except the
+TCP chaos soak (soak table) was measured before Raft over plain TCP became the default
+(`--raft-transport`). Runs on commits before pipelined replication (#113, `5af7d97`) sent
+Raft messages as unary gRPC `Step` calls, one at a time per peer: the chaos and kill
+soaks, failover, the Kubernetes runs and the binary order entry campaign. Runs from
+#113 until the change sent them on one gRPC `Raft.Pipe` stream per peer, including the
+headline RTT row above. The Raft-over-TCP A/B measured both: its base arm is the
+stream, its change arm TCP. Unreplicated results send no Raft messages.
+
 ## Quickstart
 
 ```bash

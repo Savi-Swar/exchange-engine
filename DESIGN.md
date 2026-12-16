@@ -2334,7 +2334,11 @@ of the flag works; `test_replicas_on_both_transports_form_one_group`).
   unanswered drop it) and `TCP_USER_TIMEOUT` 2 s (`TCP_RXT_CONNDROPTIME` on macOS,
   whole seconds): a peer that goes silent without closing is dropped about 2 s
   after a send, or about 4 s into an idle read, so the next message reconnects
-  and a reader thread does not wait forever.
+  and a reader thread does not wait forever. On Linux the user timeout also
+  covers zero-window probes: a peer that reads nothing for 2 s (a stopped
+  process, a full reader) is dropped too, which the first CI-equivalent run
+  showed by ending the stuck send the never-reads `[stop]` test holds open
+  (`EXCHANGE_TEST_TCP_USER_TIMEOUT_MS` lengthens it there).
 - A numeric host is parsed in place. A name is looked up (`getaddrinfo`) on a
   helper thread waited for at most the connect's bound; a late answer is kept for
   the next connect, and a slow or failed lookup falls back to the last answer
