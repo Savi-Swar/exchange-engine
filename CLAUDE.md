@@ -86,7 +86,8 @@ cd sdk/python && uv run python ../../scripts/chaos_campaign.py --build ../../bui
 #   per-order hop times (DESIGN.md 17.6): change args add --order-trace, change loadgen args --trace {TRACE};
 #     rows get order_trace; scripts/order_trace_profile.py build|check. --perf CELL with --replicas: perf -a -g,
 #     rows get perf_split (scripts/perf_kernel_split.py build|check)
-#   Raft over plain TCP (DESIGN.md 17.7): --raft-tcp {RTCP} (replica i on 127.0.0.1:50911+i); tests: TCP in test_replication.py
+#   Raft over plain TCP (DESIGN.md 17.7), the default since 2026-12-16: --raft-tcp {RTCP} (replica i on 127.0.0.1:50911+i),
+#     else each replica's port + 1000; the gRPC stream arm adds --raft-transport grpc. Tests: TCP / GRPC in test_replication.py
 # cross-zone failover study on the Raft simulator (simulated time, seed 42; README block via readme-check)
 ./build/tests/raft_zone_study --failures 1000 --json bench/results/zones-sim-$(date -u +%Y%m%dT%H%M%SZ).json
 # market data fan-out: N gRPC subscribers, latency from intended send to receipt (roadmap: 1,000 at p99 < 2 ms)
@@ -451,9 +452,14 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   pipelined (DESIGN.md 17.5): the node sends a peer entries without waiting
   for its answers (`raft::Config::pipeline`, off by default in the simulator;
   ctest `RaftSimPipelined` runs the simulator tests with it on), and the host
-  writes them to one `Raft.Pipe` stream per peer, merging what is queued
-  (`src/raft/outbox.h`). `--raft-stop-and-wait` is the earlier path, for A/Bs;
-  a replicated test that depends on the path takes `REPLICATION_PATHS`. A
+  sends them, merging what is queued (`src/raft/outbox.h`), over one plain TCP
+  connection per peer (DESIGN.md 17.7; the default since 2026-12-16) or with
+  `--raft-transport grpc` on one `Raft.Pipe` stream per peer.
+  `--raft-stop-and-wait` is the earlier path, for A/Bs; a replicated test that
+  depends on the path takes `REPLICATION_PATHS` (tcp, grpc, stop-and-wait) or
+  `TRANSPORTS`. The test `Cluster` gives every replica `--raft-tcp` on free
+  ports (`raft_tcp=False` leaves it to derive port + 1000); chaos and chaos-soak
+  take `--raft-transport`, and the soak's partition drops both ports. A
   stopped follower now catches up from what was already written to its socket:
   a test that needs an image install passes `--raft-pipeline-window 8`, and
   one that needs a stream write to block sets `EXCHANGE_TEST_SMALL_WINDOWS=1`

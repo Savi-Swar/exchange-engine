@@ -307,8 +307,10 @@ class Nemesis:
         subprocess.run(["iptables", "-w", op, *rule], check=True, capture_output=True)
 
     def partition(self, i: int) -> None:
+        # Both of replica i's ports: gRPC (Raft.Pipe, Step, clients) and Raft TCP.
         rules = [
             ["INPUT", "-p", "tcp", "--dport", str(self.g.ports[i]), "-j", "DROP"],
+            ["INPUT", "-p", "tcp", "--dport", str(self.g.tcp_ports[i]), "-j", "DROP"],
             ["OUTPUT", "-m", "owner", "--uid-owner", self.g.users[i], "-j", "DROP"],
         ]
         for r in rules:
@@ -427,7 +429,17 @@ def run(a: argparse.Namespace) -> dict:
         raise SystemExit("no fault can run here")
 
     fsync = "async" if a.fsync_async else a.fsync
-    g = Group(server, a.replicas, a.symbols, root, a.tick_ms, fsync, a.snapshot_every, users)
+    g = Group(
+        server,
+        a.replicas,
+        a.symbols,
+        root,
+        a.tick_ms,
+        fsync,
+        a.snapshot_every,
+        users,
+        raft_transport=a.raft_transport,
+    )
     nem = Nemesis(g, root)
     # What an fsync costs in each replica's log directory before anything runs.
     fsync_before = []
@@ -617,6 +629,7 @@ def run(a: argparse.Namespace) -> dict:
             "tick_ms": a.tick_ms,
             "election_timeout_ms": [a.tick_ms * t for t in ELECTION_TIMEOUT_TICKS],
             "fsync": fsync,
+            "raft_transport": a.raft_transport,
             "rate": a.rate,
             "restart_after": a.restart_after,
             "snapshot_every": a.snapshot_every,
@@ -865,6 +878,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fsync", action="store_true")
     ap.add_argument(
         "--fsync-async", action="store_true", help="fsync off the Raft loop (--raft-fsync-async)"
+    )
+    ap.add_argument(
+        "--raft-transport",
+        choices=("tcp", "grpc"),
+        default="tcp",
+        help="how replicas send Raft messages (exchange_server --raft-transport)",
     )
     ap.add_argument("--rate", type=float, default=200.0, help="client calls per second at most")
     ap.add_argument("--restart-after", type=float, default=0.5)

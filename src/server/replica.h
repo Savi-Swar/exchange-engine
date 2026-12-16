@@ -133,10 +133,13 @@ struct ReplicaConfig {
   // the unary call's deadline. (A test sets it long, to stop a replica while a
   // write is still stopped.)
   int pipe_stuck_ms = 100;
-  // Pipelined only: one address per replica (index = node id) to send Raft
-  // messages over plain TCP instead of the Raft.Pipe stream (server/raft_tcp.h;
-  // state images still go by Step). Empty: the gRPC stream.
+  // One Raft-over-TCP address per replica (index = node id; server/raft_tcp.h).
+  // This replica listens on its own whenever the list is given, on either path,
+  // so a peer sending over TCP reaches it. Empty: no TCP at all.
   std::vector<std::string> tcp;
+  // Pipelined only: send this replica's Raft messages over TCP to those addresses
+  // (state images still go by Step). False: the Raft.Pipe stream.
+  bool tcp_send = true;
   raft::Config raft;
 };
 
@@ -240,7 +243,7 @@ class RaftHost {
       exit_after_publish_ = x && *x == '1';
       image_thread_ = std::thread([this] { image_loop(); });
     }
-    if (use_tcp() &&
+    if (!cfg_.tcp.empty() &&
         !tcp_listener_.start(cfg_.tcp[cfg_.id], [this](const xv1::RaftMessage& m) { step(m); }))
       std::exit(2);
     running_ = true;
@@ -402,7 +405,7 @@ class RaftHost {
   // streams opened (one per peer unless one broke or was cancelled).
   uint64_t answers_merged() const { return answers_merged_; }
   uint64_t pipe_opens() const { return pipe_opens_; }
-  bool use_tcp() const { return cfg_.pipeline && !cfg_.tcp.empty(); }
+  bool use_tcp() const { return cfg_.pipeline && cfg_.tcp_send && !cfg_.tcp.empty(); }
   uint64_t tcp_connects() const {
     uint64_t n = 0;
     for (const auto& q : peer_queues_)

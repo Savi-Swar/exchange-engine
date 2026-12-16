@@ -1271,7 +1271,9 @@ next one rather than from a failed call, and the consensus path has a second mod
 **Raft over plain TCP (each range spans every run of that CPU model).** A per-order
 trace and a perf profile of the path above showed the gRPC transport between replicas
 taking about half the machine's CPU per order. With `--raft-tcp` the replicas send each
-other length-prefixed protobuf frames, one TCP connection per peer. Against the gRPC
+other length-prefixed protobuf frames, one TCP connection per peer. This is now the
+default (`--raft-transport grpc` keeps the stream), after capping the frame length and
+adding keepalive, a send timeout and a bounded name lookup (see the design notes below). Against the gRPC
 stream in the same runs, at 25,000 orders/s on 4-vCPU runners, binary RTT p99 went:
 - from 0.254 to 0.311 ms down to 0.172 to 0.197 ms on six Xeon 6975P-C runners;
 - from 0.377 to 1.016 ms down to 0.229 to 0.279 ms on two Xeon Platinum 8573C runners;

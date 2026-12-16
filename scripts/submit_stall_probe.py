@@ -34,15 +34,22 @@ from exchange_sdk.ports import free_port
 SLOW_US = 20_000
 
 
-def start(server: Path, root: Path, replicated: bool) -> tuple[list[subprocess.Popen], str]:
+def start(
+    server: Path, root: Path, replicated: bool
+) -> tuple[list[subprocess.Popen], str]:
     n = 3 if replicated else 1
     ports = [free_port() for _ in range(n)]
     addrs = [f"127.0.0.1:{p}" for p in ports]
+    tcp = ",".join(f"127.0.0.1:{free_port()}" for _ in range(n))  # --raft-tcp
     procs = []
     for i, port in enumerate(ports):
         d = root / f"r{i}"
         d.mkdir(parents=True)
-        extra = ["--replicas", ",".join(addrs), "--replica-id", str(i)] if replicated else []
+        extra = (
+            ["--replicas", ",".join(addrs), "--replica-id", str(i), "--raft-tcp", tcp]
+            if replicated
+            else []
+        )
         procs.append(
             subprocess.Popen(
                 [
