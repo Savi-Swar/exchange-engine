@@ -49,7 +49,7 @@ if [ "$docker" = 1 ]; then
     echo "gRPC $(dpkg-query -W -f="\${Version}" "libgrpc++1.51t64") on $(. /etc/os-release; echo "$PRETTY_NAME")"
     cd /src/tools
     # shellcheck disable=SC2086
-    uv run --frozen pytest -q -p no:cacheprovider $SUITES >/tmp/py.log 2>&1 || { tail -60 /tmp/py.log; exit 1; }
+    uv run --frozen pytest -q -rfE -p no:cacheprovider $SUITES >/tmp/py.log 2>&1 || { tail -60 /tmp/py.log; exit 1; }
     tail -1 /tmp/py.log
     cd /src/sdk/python
     uv run --frozen compete --build /src/build --shards 2 --symbols 4 --bots 6 --seconds 5 --out /tmp/compete.json >/tmp/compete.log 2>&1 \
@@ -77,10 +77,25 @@ trap 'rm -rf "$tmp"' EXIT
 BUILD=build gate fast map
 ./build/tests/raft_zone_study --failures 50 --json "$tmp/zones.json" >/dev/null && echo "zone study ok"
 
+# pytest with failing tests named: -rfE gives one FAILED/ERROR line per test in
+# the short summary, printed whole on failure; on success only the last line.
+pytest_named() {
+  local log="$tmp/pytest-$1.log"
+  if uv run pytest -q -rfE >"$log" 2>&1; then
+    tail -1 "$log"
+  else
+    if grep -q 'short test summary info' "$log"; then
+      sed -n '/short test summary info/,$p' "$log"
+    else
+      tail -40 "$log"
+    fi
+    return 1
+  fi
+}
 if [ "$python" = 1 ]; then
   echo "== python: tools and sdk (ruff + pytest)"
-  (cd tools && uv run ruff check . && uv run ruff format --check . && uv run readme-check | tail -1 && uv run pytest -q 2>&1 | tail -1)
-  (cd sdk/python && uv run ruff check . && uv run ruff format --check . && uv run pytest -q 2>&1 | tail -1)
+  (cd tools && uv run ruff check . && uv run ruff format --check . && uv run readme-check | tail -1 && pytest_named tools)
+  (cd sdk/python && uv run ruff check . && uv run ruff format --check . && pytest_named sdk)
 fi
 if [ "$smoke" = 1 ]; then
   echo "== grpc smokes: end-to-end log determinism, competition, chaos"

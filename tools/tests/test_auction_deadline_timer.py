@@ -34,8 +34,8 @@ SERVER, BIDDER, LOADGEN = BIN / "auction_server", BIN / "bidder_sim", BIN / "auc
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
 
 TMAX_MS = 30
-SLOW_MS = 600
-STEADY_MS = 5  # the slow bidder's delay: well past tmax, well before the RPC deadline
+SLOW_MS = 600  # the slow bidder's delay: well past tmax, well before the RPC deadline
+STEADY_MS = 5  # the steady bidder's delay: well inside tmax
 EXTRA_MS = 2000
 AUCTIONS = 24
 

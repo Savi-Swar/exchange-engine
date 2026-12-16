@@ -1056,12 +1056,20 @@ The reflection plugin is gone with it, as in the exchange.
   no timer, fire it 2 s late, never cancel, or judge an open call as answered
   fail it. One that cancels under the auction's lock passes: in the builds
   tried (macOS, gRPC 1.85.4) it did not hang. Whether some gRPC build runs the
-  callback inline is not known.
+  callback inline is not known. Without the hook, `test_auction_service.py`
+  checks the other side: each bidder RPC carries the auction's own deadline,
+  so gRPC fails late calls first and the timer settles at most half of the
+  auctions with a timeout (1 to 2 of 13 in three macOS runs). A server that
+  gave the calls a later deadline left them to the timer (14 timer settles in
+  the module's run, against 13 auctions with a timeout among the first 80) and
+  failed it.
 
 **Measured**. The A/B measured the server built at fd4ba88 (the result
 records the built commit). The merged server differs from it in the
 test-only deadline term (0 unless `AUCTION_TEST_RPC_DEADLINE_EXTRA_MS` is
-set), a count of timer-settled auctions printed at exit, and comments
+set), a count of timer-settled auctions printed at exit, and comments.
+`bidder_sim` differs too (it returns early on a cancel and counts it), but the
+A/B never ran it: its bidders were in-process
 (`bench/results/callback-auction-ab-gha-49619212732-20261215.json`;
 `scripts/auction_callback_ab_report.py check` recomputes it). Three offload
 runners each ran 3 pairs of the sync server (base) and this one (change), with

@@ -8,6 +8,7 @@ Skipped unless the gRPC build exists.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -63,6 +64,8 @@ class Venue:
         for port in self.ports:  # bidders up before the exchange dials them
             grpc.channel_ready_future(grpc.insecure_channel(f"127.0.0.1:{port}")).result(timeout=10)
         self.port = free_port()
+        # The server's own lines (its exit summary) go to a file for the replay test.
+        self.server_err = open(log_dir / "server.err", "w")  # noqa: SIM115 (closed in stop)
         bidders = ",".join(
             [
                 f"127.0.0.1:{self.ports[0]}",
@@ -88,7 +91,7 @@ class Venue:
                 "--seed",
                 "7",
             ],
-            stderr=subprocess.DEVNULL,
+            stderr=self.server_err,
         )
         self.chan = grpc.insecure_channel(f"127.0.0.1:{self.port}")
         grpc.channel_ready_future(self.chan).result(timeout=10)
@@ -109,6 +112,7 @@ class Venue:
     def stop(self):
         self.server.terminate()
         self.server.wait(timeout=5)
+        self.server_err.close()
         for p in self.procs:
             p.terminate()
             p.wait(timeout=5)
@@ -222,6 +226,16 @@ def test_log_replays_to_identical_outcomes(venue, results):
     assert out.returncode == 0, out.stdout + out.stderr
     assert "0 mismatches: identical" in out.stdout
     assert f"{st.auctions} auctions replayed" in out.stdout
+    # Without the test hook each bidder RPC carries the auction's own deadline,
+    # so gRPC fails a late call at tmax and its callback settles the auction
+    # before the timer (tmax + 5 ms) fires. A server that gave the calls a later
+    # deadline would leave every such auction to the timer and still pass the
+    # tests above. Half is slack for a slow runner delivering gRPC's status late.
+    server_err = (venue.log_dir / "server.err").read_text()
+    t = re.search(r"auction_server: (\d+) settled by the deadline timer", server_err)
+    late = sum(1 for r in results if r.bids_timed_out)
+    assert t and late >= 5, (server_err, late)
+    assert int(t.group(1)) * 2 <= late, (int(t.group(1)), late)
     # Restart so the fixture teardown finds a live process to terminate.
     venue.server = subprocess.Popen(["sleep", "60"])
     time.sleep(0)
