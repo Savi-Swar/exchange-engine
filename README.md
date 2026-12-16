@@ -23,7 +23,7 @@ leader kills, and shards on Kubernetes.
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day) | **100,050,995 messages, no incident**; every shard log replayed identically, 1,288 account-days reconciled |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
-| Unreplicated order entry, 3 shards at 50,000 orders/s each plus the client on one Apple M4 over loopback, binary protocol | RTT p99 **131.1 to 155.6 µs** in all 3 runs, under the 1 ms target, with every shard log replayed identically; over gRPC the same cell is 125.8 ms (see Three shards over binary order entry) |
+| Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 125.8 ms, not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
 | Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 9 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service) |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
@@ -210,9 +210,17 @@ client and the shards on one machine over loopback.
   replayed to the same events.
 - **Over gRPC it is not met:** that is still the 125.8 ms above, which this run did
   not remeasure.
-- **What it does not show:** the client's headroom. Its sender thread used a full
-  core in every run because it spins between sends at this rate. One engine run's
-  RTT p99.9 was 5.8 ms, not explained.
+- **The client was saturated** by the prediction's own test: its one sender thread
+  used 0.996 to 0.999 of a core in every run. That thread spins between sends at
+  this rate, so the figure does not separate work from waiting, and the run does
+  not show how much headroom the client had.
+- **Its schedule did not slip by the 0.4% shortfall.** The achieved rate counts the
+  run from the first intended send until every connection closed: 20.077 s against
+  a 20 s schedule, in every run. No order was sent more than 7.54 ms late, so at
+  least 69.4 ms of the 76.9 ms past the schedule came after the last send. Response
+  time is measured from each order's intended send, so the lateness there was is
+  inside the 163.8 to 196.6 µs above.
+- One engine run's RTT p99.9 was 5.8 ms, not explained.
 - Prediction (4 held, 1 failed) and outcome:
   `bench/predictions/2026-12-16-m4-three-shards-binary.md`. Result:
   `bench/results/m4-3shard-binary-20261216.json`.

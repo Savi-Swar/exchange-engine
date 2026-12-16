@@ -32,7 +32,8 @@ def row(arm, run, *, p99=150_000, resp=180_000, busiest=0.5, achieved=149_500.0,
             "errors": kw.get("errors", 0),
             "status_frames": kw.get("status", 0),
             "messages": 3_000_000,
-            "max_behind_schedule_ns": 1_000_000,
+            "seconds": kw.get("seconds", 20.05),
+            "max_behind_schedule_ns": kw.get("behind", 1_000_000),
             "rtt": {"p50_ns": 50_000, "p99_ns": p99, "p999_ns": 2 * p99},
             "response_time": {"p50_ns": 60_000, "p99_ns": resp, "p999_ns": 2 * resp},
         },
@@ -140,6 +141,16 @@ def test_busiest_thread_is_the_largest_of_any_order():
 
 def test_shard_cpu_per_message_is_total_over_messages_sent():
     assert ms.score(result())["runs"][0]["shard_cpu_us_per_message"] == 6.0
+
+
+def test_run_end_splits_the_time_past_the_schedule():
+    # 3,000,000 at 150,000/s is a 20 s schedule; 20.1 s is 100 ms past it, and a send
+    # at most 2.5 ms late leaves at least 97.5 ms after the last send
+    d = result({("echo", 1): {"seconds": 20.1, "behind": 2_500_000}})
+    e = ms.score(d)["run_end"]
+    assert e["past_schedule_ms"] == [50.0, 100.0]
+    assert e["max_behind_schedule_ms"] == [1.0, 2.5]
+    assert e["after_last_send_ms"] == [49.0, 97.5]
 
 
 def test_committed_result_is_the_scorers_output():

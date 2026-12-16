@@ -151,3 +151,22 @@ Machine:
   appeared (23:36:54Z, per the control session). Its process still held the port at the
   first run, at 0.0 cores; no listener was there for runs 2 to 6. **:8790 was up** in all
   six runs, at 0.0 cores.
+
+Addendum (2026-12-16, after control's review): **the 99.62% is not schedule slip.**
+- The achieved rate is messages over loadgen's `seconds`, which runs from the first
+  intended send until every thread has joined: 20.077 s in every run, against a
+  20.000 s schedule (3,000,000 at 150,000/s). That is 76.9 ms past the schedule's end in
+  all six runs, to within 25 µs.
+- No order was sent more than 1.27 to 7.54 ms late (`max_behind_schedule_ns`, every
+  order). So at least 69.4 ms of the 76.9 ms came after the last send: draining the
+  last responses and closing 24 connections.
+- Response time is measured from each order's intended send, so whatever lateness there
+  was is inside the response p99 (163.8 to 196.6 µs, engine runs) and does not make the
+  open-loop p99 look better than it was. The RTT figures leave it out by definition.
+- The client was saturated by the prediction's thread test in every run, and the run
+  does not show its headroom. Within this run it kept to its schedule. Whether a
+  heavier load would have pushed it off schedule was not measured.
+- The README row says binary protocol, single host, the client on the same machine and
+  its full sender core, and that the roadmap's gRPC target is not met.
+
+`scored.run_end` in the result holds these figures.

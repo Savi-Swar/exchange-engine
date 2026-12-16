@@ -64,6 +64,15 @@ def per_run(r: dict, offered: float) -> dict:
         "response_p99_us": us(resp["p99_ns"]),
         "response_over_rtt_p99": round(resp["p99_ns"] / rtt["p99_ns"], 3),
         "max_behind_schedule_ms": round(lg["max_behind_schedule_ns"] / 1e6, 2),
+        "seconds": lg["seconds"],
+        # the run's clock (first intended send to the last thread's join) past the
+        # schedule's end (messages / offered), and the part of it that came after the
+        # last send at the latest (no send was later than max_behind_schedule)
+        "past_schedule_ms": round((lg["seconds"] - lg["messages"] / offered) * 1e3, 1),
+        "after_last_send_ms": round(
+            (lg["seconds"] - lg["messages"] / offered) * 1e3 - lg["max_behind_schedule_ns"] / 1e6,
+            1,
+        ),
         "busiest_thread_cores": threads[0],
         "second_thread_cores": threads[1],
         "shard_cores": r["shard_cores"],
@@ -121,6 +130,10 @@ def score(d: dict) -> dict:
             for k in ("busiest_thread", "achieved_rate", "response_time")
         },
         "ranges": {"engine": ranges(eng), "echo": ranges(ech)},
+        "run_end": {
+            k: span([x[k] for x in runs])
+            for k in ("seconds", "past_schedule_ms", "max_behind_schedule_ms", "after_last_send_ms")
+        },
         "runs": runs,
         "machine": {
             "quiet_gate_met_runs": sum(r["cool_down"]["quiet_gate_met"] for r in rows),
