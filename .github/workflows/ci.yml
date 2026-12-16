@@ -134,6 +134,16 @@ jobs:
       - name: Configure with gRPC
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
       - run: cmake --build build
+      # raft_tcp_test needs gRPC's generated RaftMessage, so no other job builds it
+      # natively; here it also runs the silent-peer test (sudo iptables drops a
+      # connection's packets; keepalive and TCP_USER_TIMEOUT must end it).
+      - name: Raft over TCP unit tests, with the silent-peer drop (sudo iptables)
+        env:
+          EXCHANGE_REQUIRE_IPTABLES: "1"
+        run: |
+          cmake -S . -B build-raft-tcp -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=ON
+          cmake --build build-raft-tcp --target raft_tcp_test
+          ./build-raft-tcp/src/server/raft_tcp_test
       - name: End-to-end smoke (1 shard, 20k messages) and log determinism
         run: |
           mkdir -p /tmp/shard0

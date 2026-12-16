@@ -481,16 +481,21 @@ TEST(RaftTcp, AHostNameIsLookedUp) {
   l.stop();
 }
 
-// Linux with passwordless sudo only (CI's gRPC job): iptables drops every packet
+// Linux with passwordless sudo only (CI's gRPC job, which sets
+// EXCHANGE_REQUIRE_IPTABLES=1 so a skip there fails): iptables drops every packet
 // to and from the listener's port, so the peer goes silent without closing. With
 // short keepalive and user-timeout settings both ends drop the connection: the
 // sender's next sends fail, and the reader ends.
 TEST(RaftTcp, ASilentPeerIsDroppedOnBothEnds) {
+  const bool required = std::getenv("EXCHANGE_REQUIRE_IPTABLES") != nullptr;
 #ifndef __linux__
+  ASSERT_FALSE(required) << "EXCHANGE_REQUIRE_IPTABLES set off Linux";
   GTEST_SKIP() << "Linux only (iptables)";
 #else
-  if (std::system("sudo -n iptables -L -n >/dev/null 2>&1") != 0)
+  if (std::system("sudo -n iptables -L -n >/dev/null 2>&1") != 0) {
+    ASSERT_FALSE(required) << "EXCHANGE_REQUIRE_IPTABLES set, but no passwordless sudo iptables";
     GTEST_SKIP() << "needs passwordless sudo iptables";
+  }
   const int port = free_port();
   const std::string p = std::to_string(port);
   const rt::Options o{1000, 1, 1, 2};
@@ -512,7 +517,10 @@ TEST(RaftTcp, ASilentPeerIsDroppedOnBothEnds) {
   ASSERT_EQ(std::system(add.c_str()), 0);
   struct Undo {
     std::string cmd;
-    ~Undo() { (void)std::system(cmd.c_str()); }
+    ~Undo() {
+      const int rc = std::system(cmd.c_str());  // warn_unused_result: (void) is not enough
+      static_cast<void>(rc);
+    }
   } undo{del};
   const auto t0 = std::chrono::steady_clock::now();
   bool failed = false;

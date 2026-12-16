@@ -384,6 +384,9 @@ class Listener {
         fd_ >= 0 && ::bind(fd_, res->ai_addr, res->ai_addrlen) == 0 && ::listen(fd_, 16) == 0;
     ::freeaddrinfo(res);
     if (!ok) return fail(addr, std::strerror(errno));
+    // Non-blocking: a connection reset between poll() and accept() makes accept()
+    // return EAGAIN instead of waiting for the next connection (and stop()).
+    ::fcntl(fd_, F_SETFL, ::fcntl(fd_, F_GETFL) | O_NONBLOCK);
     acceptor_ = std::thread([this] { accept_loop(); });
     return true;
   }
@@ -467,10 +470,12 @@ class Listener {
         if (c >= 0) ::close(c);
         return;
       }
-      if (c < 0) {  // EINTR, ECONNABORTED, EMFILE...: the next poll, a little later
+      if (c < 0) {  // EAGAIN, EINTR, ECONNABORTED, EMFILE...: the next poll, a little later
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
         continue;
       }
+      // A blocking read: macOS hands on the listener's O_NONBLOCK, Linux does not.
+      ::fcntl(c, F_SETFL, ::fcntl(c, F_GETFL) & ~O_NONBLOCK);
       no_delay(c);
       small_buffers(c);
       keep_alive(c, opts_);
