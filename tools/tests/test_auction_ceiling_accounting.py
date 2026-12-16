@@ -84,6 +84,16 @@ def test_grpc_round_cores_and_cpu_per_auction(monkeypatch, tmp_path):
     monkeypatch.setattr(ac.os, "cpu_count", lambda: 4)
     monkeypatch.setattr(ac.subprocess, "Popen", FakePopen)
     monkeypatch.setattr(ac, "wait_rusage", lambda p, t: (0, 3.0))
+    # proc_stat() would read the real /proc/stat (and the clock) on Linux: feed it
+    stat = iter(
+        [
+            {"t": 99.9, "rows": {"cpu": [600, 0, 400, 3000, 0, 0, 0, 0, 0, 0],
+                                 "cpu0": [150, 0, 100, 750, 0, 0, 0, 0, 0, 0]}},
+            {"t": 104.1, "rows": {"cpu": [800, 0, 500, 3100, 0, 0, 0, 0, 0, 0],
+                                  "cpu0": [200, 0, 120, 780, 0, 0, 0, 0, 0, 0]}},
+        ]
+    )  # fmt: skip
+    monkeypatch.setattr(ac, "proc_stat", lambda: next(stat))
     monkeypatch.setattr(ac.time, "monotonic", Clock(100.0, 104.0))
     r = ac.grpc_round(args(tmp_path), 4242, 1, 2000, 8, 0, tmp_path)
     assert (r["rc"], r["ok"], r["wall_s"]) == (0, 8000, 4.0)
@@ -92,6 +102,36 @@ def test_grpc_round_cores_and_cpu_per_auction(monkeypatch, tmp_path):
     assert r["loadgen_cpu_us_per_auction"] == 375.0
     assert r["machine_busy_cores"] == 3.0
     assert (r["machine_forks"], r["forks_per_auction"]) == (2000, 0.25)
+    w = r["machine_stat"]
+    assert (w["read0_s"], w["load_end_s"], w["read1_s"]) == (-0.1, 4.0, 4.1)
+    assert (w["cpu_delta"]["user"], w["cpu_delta"]["system"], w["cpu_delta"]["idle"]) == (
+        200, 100, 100,
+    )  # fmt: skip
+    assert w["per_cpu_busy"] == {"cpu0": 70}
+
+
+def test_machine_cpu_and_proc_stat_read_a_fake_proc_stat(monkeypatch, tmp_path):
+    """busy = every field but idle and iowait; total = all of them."""
+    stat = tmp_path / "stat"
+    stat.write_text(
+        "cpu  10 1 5 100 4 2 3 0 0 0\n"
+        "cpu0 6 1 3 50 2 1 2 0 0 0\n"
+        "cpu1 4 0 2 50 2 1 1 0 0 0\n"
+        "intr 1 2 3\nprocesses 77\n"
+    )
+    real = ac.Path
+    monkeypatch.setattr(ac, "Path", lambda p: stat if p == "/proc/stat" else real(p))
+    assert ac.machine_cpu() == (21.0, 125.0)  # 10+1+5+2+3 busy of 125
+    monkeypatch.setattr(ac.time, "monotonic", lambda: 42.0)
+    snap = ac.proc_stat()
+    assert snap["t"] == 42.0 and set(snap["rows"]) == {"cpu", "cpu0", "cpu1"}
+    assert snap["rows"]["cpu1"] == [4, 0, 2, 50, 2, 1, 1, 0, 0, 0]
+    # machine busy cores over a window from two such reads, 2 CPUs
+    monkeypatch.setattr(ac.os, "cpu_count", lambda: 2)
+    assert ac.busy_cores((21.0, 125.0), (71.0, 225.0)) == 1.0
+    assert ac.busy_cores((21.0, 125.0), (21.0, 125.0)) is None
+    stat.write_text("intr 1\n")
+    assert ac.machine_cpu() is None and ac.proc_stat() is None
 
 
 def test_inproc_round_counts_every_process(monkeypatch, tmp_path):
