@@ -136,6 +136,20 @@ bool ended_within(int fd, int ms) {
   return ::recv(fd, &c, 1, 0) <= 0;
 }
 
+// Waits up to 1 s for `result` to leave -1. If it does not (the send is still
+// stuck), closes `silent`: the kernel resets the connection it holds unaccepted,
+// so the send returns and the caller's join ends instead of hanging.
+void settle(std::atomic<int>& result, int& silent) {
+  const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+  while (result.load() == -1 && std::chrono::steady_clock::now() < end)
+    std::this_thread::sleep_for(Ms(5));
+  if (result.load() == -1) {
+    ADD_FAILURE() << "the send did not return within 1 s";
+    ::close(silent);
+    silent = -1;
+  }
+}
+
 // Collects the terms a Listener hands on.
 struct Got {
   std::mutex mu;
@@ -225,19 +239,18 @@ TEST(RaftTcp, MessagesArriveInOrderAcrossAReconnect) {
 
 TEST(RaftTcp, AbortEndsASendThatDoesNotReturn) {
   int port = 0;
-  const int silent = listen_silent(&port, 4096);  // takes the connection, reads nothing
+  int silent = listen_silent(&port, 4096);  // takes the connection, reads nothing
   rt::Sender s("127.0.0.1:" + std::to_string(port));
   const std::string big(64 << 20, 'x');
   std::atomic<int> result{-1};
   std::thread t([&] { result = s.send(big, 1000) ? 1 : 0; });
   std::this_thread::sleep_for(std::chrono::milliseconds(200));
   EXPECT_EQ(result.load(), -1);  // still inside send
-  const auto t0 = std::chrono::steady_clock::now();
   s.abort();
+  settle(result, silent);
   t.join();
   EXPECT_EQ(result.load(), 0);
-  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(1));
-  ::close(silent);
+  if (silent >= 0) ::close(silent);
 }
 
 // A frame that does not parse, or announces more than kMaxFrame, ends its
@@ -294,7 +307,7 @@ TEST(RaftTcp, AConnectIsBoundedByItsTimeout) {
   close_all(fds);
 }
 
-// abort() and stop() from another thread end a connect that would wait a minute.
+// abort() and stop() from another thread end a connect that would wait 5 s.
 class EndsAConnect : public ::testing::TestWithParam<bool> {};
 
 TEST_P(EndsAConnect, FromAnotherThread) {
@@ -305,7 +318,7 @@ TEST_P(EndsAConnect, FromAnotherThread) {
   std::string batch;
   rt::append_frame(msg(1, 1), &batch);
   std::atomic<int> result{-1};
-  std::thread t([&] { result = s.send(batch, 60'000) ? 1 : 0; });
+  std::thread t([&] { result = s.send(batch, 5'000) ? 1 : 0; });
   std::this_thread::sleep_for(Ms(200));
   EXPECT_EQ(result.load(), -1);  // still connecting
   const auto t0 = std::chrono::steady_clock::now();
@@ -325,21 +338,20 @@ INSTANTIATE_TEST_SUITE_P(RaftTcp, EndsAConnect, ::testing::Values(false, true),
 
 TEST(RaftTcp, StopEndsASendThatDoesNotReturnAndRefusesTheNext) {
   int port = 0;
-  const int silent = listen_silent(&port, 4096);  // takes the connection, reads nothing
+  int silent = listen_silent(&port, 4096);  // takes the connection, reads nothing
   rt::Sender s("127.0.0.1:" + std::to_string(port));
   const std::string big(64 << 20, 'x');
   std::atomic<int> result{-1};
   std::thread t([&] { result = s.send(big, 1000) ? 1 : 0; });
   std::this_thread::sleep_for(Ms(200));
   EXPECT_EQ(result.load(), -1);  // still inside send
-  const auto t0 = std::chrono::steady_clock::now();
   s.stop();
+  settle(result, silent);
   t.join();
   EXPECT_EQ(result.load(), 0);
-  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(1));
   EXPECT_FALSE(s.send("x", 1000));
   EXPECT_EQ(s.connects(), 1u);
-  ::close(silent);
+  if (silent >= 0) ::close(silent);
 }
 
 TEST(RaftTcp, ReadersThatEndedAreReapedAtTheNextAccept) {

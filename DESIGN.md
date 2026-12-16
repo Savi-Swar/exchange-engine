@@ -2354,9 +2354,23 @@ stopped (`raft_send_busy_ms` over a second) until `stop()` ends it.
 `test_binary_replicated.py` runs the binary loadgen over TCP. All check the logs
 replay to the same events.
 
-Nine hand mutants of the transport and its wiring were run: all killed. Two of them
-(no abort from the watchdog, none from `stop()`) survived until a test with a TCP peer
-that never reads was added. `tools/tests/test_raft_tcp_score.py` tests each bound of
+Hand mutants of `raft_tcp.h`, `replica.h` and `server_main.cpp`: my 16 and the
+verifier's 24. The verifier's nine survivors (at 9d91c32) were rerun against the
+tests above. Seven are now killed:
+- `Sender::stop()` and `abort()` without the shutdown, an abort during connect
+  ignored, a bad frame not ending its connection, readers never reaped: by
+  `raft_tcp_test`;
+- the host's `stop()` not stopping its TCP senders: by the never-reads `[stop]`
+  test, 3 of 3 runs (it now waits for a send stuck a second first);
+- images in TCP frames: by the TCP image tests (no `Step` call seen);
+- the address count unchecked: by the usage test.
+
+Two survive, and have no test. The connect bound replaced by 600 s: the loop's
+watchdog ends a stuck connect at the same `pipe_stuck_ms`, so only `raft_tcp_test`
+pins the bound, at the `Sender`. The host's `stop()` leaving the listener running:
+`~Listener` stops it at exit, and "no `step()` after `stop()`" is untested. The
+`[stop]` test alone can still pass with `Sender::stop()` not shutting the socket (1
+of 3 runs): the stuck send sometimes ends by itself after SIGTERM. `tools/tests/test_raft_tcp_score.py` tests each bound of
 the scorer at its edge and that the committed result is its output on the raw rows.
 
 **Limits** (while the flag is opt-in).
