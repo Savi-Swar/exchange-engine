@@ -234,3 +234,11 @@ def test_stall_intervals_name_their_slowest_orders():
     top = iv[2]["slowest"]
     assert len(top) == 3 and all(x["rtt_us"] == 2000.0 for x in top)
     assert all((x["seq"] - 400) % 4 == 0 and x["sym"] == x["seq"] % 8 for x in top)
+
+
+def test_the_filesystem_of_a_path_is_its_longest_mount():
+    m = "/dev/root / ext4 rw 0 0\ntmpfs /dev/shm tmpfs rw 0 0\n/dev/sdb1 /mnt ext4 rw 0 0\n"
+    assert ep.fs_type(Path("/dev/shm/x/y"), m) == "tmpfs"
+    assert ep.fs_type(Path("/dev/shmx"), m) == "ext4"
+    assert ep.fs_type(Path("/tmp/a"), m) == "ext4"
+    assert ep.fs_type(Path("/"), "") is None

@@ -764,6 +764,27 @@ def client_trace_times(path: Path):
     return c["sent"], c["got"], (c["sym"], c["seq"])
 
 
+def fs_type(path: Path, mounts: str | None = None) -> str | None:
+    """The filesystem type /proc/mounts gives for the mount holding `path` (the
+    longest mount point that is a prefix of it), or None without /proc."""
+    if mounts is None:
+        try:
+            mounts = Path("/proc/mounts").read_text()
+        except OSError:
+            return None
+    p = str(Path(path).resolve())
+    best, kind = "", None
+    for ln in mounts.splitlines():
+        f = ln.split()
+        if len(f) < 3:
+            continue
+        mp = f[1]
+        inside = p == mp or p.startswith(mp.rstrip("/") + "/")
+        if inside and len(mp) >= len(best):
+            best, kind = mp, f[2]
+    return kind
+
+
 def vm_hwm_kb(pid: int) -> int | None:
     """Peak resident memory of a process (Linux /proc), or None elsewhere."""
     try:
@@ -1425,6 +1446,8 @@ def main() -> int:
         "the window in the --clock-gap-arms arms, its gaps put on cpu_timeline",
     )
     ap.add_argument("--clock-gap-arms", default="change")
+    ap.add_argument("--base-work-dir", type=Path, help="A/B: arm 'base' runs (log dirs) here")
+    ap.add_argument("--change-work-dir", type=Path, help="A/B: arm 'change' runs here")
     ap.add_argument(
         "--image-poll-ms",
         type=float,
@@ -1477,7 +1500,11 @@ def main() -> int:
     rows = []
     with tempfile.TemporaryDirectory() as w:
         for n, arm, pair, first in runs:
-            row = run(a, by[n], False, Path(w), arm)
+            # --base-work-dir / --change-work-dir: that arm's run directories (the
+            # replicas' log dirs) go there, e.g. tmpfs against the runner's disk.
+            wd = Path(getattr(a, f"{arm}_work_dir", None) or w)
+            row = run(a, by[n], False, wd, arm)
+            row["work_fs"] = fs_type(wd)
             if pair is not None:
                 row["pair"], row["first"] = pair, first
             rows.append(row)
