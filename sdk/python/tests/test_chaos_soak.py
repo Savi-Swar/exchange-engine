@@ -7,6 +7,8 @@ from exchange_sdk.chaos_soak import (
     availability,
     available_faults,
     converge,
+    isolation,
+    isolation_summary,
     merge_segments,
     plan,
 )
@@ -397,3 +399,52 @@ def test_an_ab_compares_the_two_halves_of_each_runner_only():
     r0 = m["by_runner"][0]
     assert r0["segment"] == 0 and r0["sync"]["quiet_elections_per_hour"] == 600.0
     assert r0["sync"]["dropped_ticks"] == 6 and r0["async"]["fsync_probe"]["over_50ms"] == 2
+
+
+class _Info:
+    def __init__(self, commit_index: int, term: int = 3):
+        self.commit_index, self.term = commit_index, term
+
+
+def test_a_partition_that_holds_moves_nothing_on_the_cut_off_replica():
+    x = isolation(_Info(50), _Info(50), [_Info(50), _Info(49)], [_Info(90), _Info(90)])
+    assert x == {
+        "observed": True,
+        "others_advanced": True,
+        "commit_delta": 0,
+        "term_delta": 0,
+        "leaked": False,
+    }
+
+
+def test_a_commit_on_the_cut_off_replica_is_a_leak():
+    # legacy partition: the new leader's appends reach it over Raft TCP
+    x = isolation(_Info(50, 3), _Info(51, 4), [_Info(50)], [_Info(60)])
+    assert x["leaked"] and x["commit_delta"] == 1 and x["term_delta"] == 1
+
+
+def test_an_unobserved_partition_is_no_check_and_no_leak():
+    x = isolation(None, _Info(70), [_Info(50)], [_Info(60)])
+    assert not x["observed"] and not x["leaked"] and x["commit_delta"] is None
+    x = isolation(_Info(50), _Info(50), [_Info(50), None], [None, _Info(50)])
+    assert x["observed"] and not x["others_advanced"]  # nothing committed meanwhile
+
+
+def test_isolation_summary_counts_checked_and_leaked_partitions():
+    evs = [
+        {"fault": "partition", "isolation": isolation(_Info(1), _Info(1), [_Info(1)], [_Info(5)])},
+        {"fault": "partition", "isolation": isolation(_Info(1), _Info(2), [_Info(1)], [_Info(5)])},
+        {"fault": "partition", "isolation": isolation(_Info(1), _Info(1), [_Info(1)], [_Info(1)])},
+        {"fault": "partition", "isolation": isolation(None, None, [_Info(1)], [_Info(5)])},
+        {"fault": "pause"},
+    ]
+    s = isolation_summary(evs, legacy=False)
+    assert s == {
+        "rules": "gRPC and Raft TCP ports",
+        "partitions": 4,
+        "observed": 3,
+        "checked": 2,
+        "leaked": 1,
+        "term_moved": 0,
+    }
+    assert isolation_summary([], legacy=True)["rules"] == "gRPC port only (legacy)"
