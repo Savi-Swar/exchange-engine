@@ -1,0 +1,1060 @@
+{
+ "_doc": "Scores of bench/predictions/2026-12-16-raft-log-growth.md, computed by scripts/loggrow_score.py from the result file beside this one. 'claims' counts, per arm and claim, the runners it applies to and those it holds on.",
+ "claims": {
+  "R": {
+   "1": {
+    "runners": 12,
+    "holds_on": 11
+   },
+   "2": {
+    "runners": 0,
+    "holds_on": 0
+   },
+   "3": {
+    "runners": 0,
+    "holds_on": 0
+   },
+   "4": {
+    "runners": 12,
+    "holds_on": 11
+   },
+   "6": {
+    "runners": 12,
+    "holds_on": 12
+   }
+  },
+  "D": {
+   "1": {
+    "runners": 3,
+    "holds_on": 1
+   },
+   "2": {
+    "runners": 1,
+    "holds_on": 0
+   },
+   "3": {
+    "runners": 1,
+    "holds_on": 1
+   },
+   "4": {
+    "runners": 3,
+    "holds_on": 2
+   },
+   "6": {
+    "runners": 3,
+    "holds_on": 3
+   },
+   "5": {
+    "runners": 3,
+    "holds_on": 3
+   },
+   "6_images_off": {
+    "runners": 3,
+    "holds_on": 3
+   }
+  }
+ },
+ "runners": [
+  {
+   "run": "49815716716",
+   "rc": 0,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      21,
+      24
+     ],
+     "change": [
+      2,
+      5
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      18,
+      20
+     ],
+     "change": [
+      17,
+      21
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      720.9,
+      720.9
+     ],
+     "change": [
+      753.7,
+      786.4
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.238,
+     "change": 0.083
+    },
+    "ratio_stall_intervals": {
+     "base": 1.167,
+     "change": 0.85
+    },
+    "ratio_rtt_p99": {
+     "base": 1.091,
+     "change": 1.045
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.006,
+     "change": 0.995
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49815812757",
+   "rc": 0,
+   "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+   "kind": "D",
+   "deque": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      22,
+      24
+     ],
+     "change": [
+      11,
+      12
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      15,
+      15
+     ],
+     "change": [
+      8,
+      9
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      254.0,
+      278.5
+     ],
+     "change": [
+      262.1,
+      311.3
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.5,
+     "change": 0.5
+    },
+    "ratio_stall_intervals": {
+     "base": 0.6,
+     "change": 0.533
+    },
+    "ratio_rtt_p99": {
+     "base": 1.226,
+     "change": 0.941
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.046,
+     "change": 1.004
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": false,
+    "claim_6_sound": true
+   },
+   "deque_images_off": {
+    "pairs": 2,
+    "step_4ms_per_replica": {
+     "base": [
+      [
+       2,
+       2,
+       2
+      ],
+      [
+       3,
+       2,
+       3
+      ]
+     ],
+     "change": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    "rows_with_2_17_stall": {
+     "base": 2,
+     "change": 0
+    },
+    "claim_5_doublings_vanish": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49815907300",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      18,
+      20
+     ],
+     "change": [
+      5,
+      8
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      8,
+      8
+     ],
+     "change": [
+      2,
+      2
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      188.4,
+      196.6
+     ],
+     "change": [
+      180.2,
+      188.4
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.25,
+     "change": 0.444
+    },
+    "ratio_stall_intervals": {
+     "base": 0.25,
+     "change": 0.25
+    },
+    "ratio_rtt_p99": {
+     "base": 0.958,
+     "change": 0.957
+    },
+    "ratio_cpu_per_order": {
+     "base": 0.99,
+     "change": 1.007
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49817058030",
+   "rc": 0,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "kind": "D",
+   "deque": {
+    "pairs": 6,
+    "step_1ms_per_run": {
+     "base": [
+      13,
+      16,
+      16,
+      19,
+      23,
+      24
+     ],
+     "change": [
+      5,
+      7,
+      11,
+      11,
+      12,
+      13
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      8,
+      11,
+      14,
+      14,
+      15,
+      16
+     ],
+     "change": [
+      8,
+      9,
+      12,
+      12,
+      13,
+      14
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      254.0,
+      262.1,
+      278.5,
+      278.5,
+      327.7,
+      376.8
+     ],
+     "change": [
+      254.0,
+      262.1,
+      262.1,
+      278.5,
+      278.5,
+      294.9
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.538,
+     "change": 0.478
+    },
+    "ratio_stall_intervals": {
+     "base": 0.857,
+     "change": 0.857
+    },
+    "ratio_rtt_p99": {
+     "base": 0.941,
+     "change": 0.941
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.022,
+     "change": 0.982
+    },
+    "claim_1_step_1ms_at_most_0.50": false,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true,
+    "claim_2_stall_intervals_at_most_0.85": false,
+    "claim_3_p99_ratio_1.00_and_every_change_run_500us": true
+   },
+   "deque_images_off": {
+    "pairs": 2,
+    "step_4ms_per_replica": {
+     "base": [
+      [
+       2,
+       2,
+       2
+      ],
+      [
+       2,
+       2,
+       2
+      ]
+     ],
+     "change": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    },
+    "rows_with_2_17_stall": {
+     "base": 2,
+     "change": 0
+    },
+    "claim_5_doublings_vanish": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49817160459",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      17,
+      20
+     ],
+     "change": [
+      4,
+      7
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      5,
+      6
+     ],
+     "change": [
+      2,
+      3
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      188.4,
+      188.4
+     ],
+     "change": [
+      188.4,
+      196.6
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.35,
+     "change": 0.235
+    },
+    "ratio_stall_intervals": {
+     "base": 0.4,
+     "change": 0.5
+    },
+    "ratio_rtt_p99": {
+     "base": 1.043,
+     "change": 1.0
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.021,
+     "change": 0.984
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49817264580",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kind": "D",
+   "deque": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      20,
+      20
+     ],
+     "change": [
+      14,
+      16
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      8,
+      9
+     ],
+     "change": [
+      4,
+      5
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      196.6,
+      196.6
+     ],
+     "change": [
+      196.6,
+      204.8
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.8,
+     "change": 0.7
+    },
+    "ratio_stall_intervals": {
+     "base": 0.444,
+     "change": 0.625
+    },
+    "ratio_rtt_p99": {
+     "base": 1.042,
+     "change": 1.0
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.015,
+     "change": 0.989
+    },
+    "claim_1_step_1ms_at_most_0.50": false,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   },
+   "deque_images_off": {
+    "pairs": 2,
+    "step_4ms_per_replica": {
+     "base": [
+      [
+       2,
+       2,
+       2
+      ],
+      [
+       2,
+       2,
+       2
+      ]
+     ],
+     "change": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    "rows_with_2_17_stall": {
+     "base": 2,
+     "change": 0
+    },
+    "claim_5_doublings_vanish": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49822831560",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      19,
+      23
+     ],
+     "change": [
+      4,
+      10
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      7,
+      8
+     ],
+     "change": [
+      2,
+      5
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      188.4,
+      213.0
+     ],
+     "change": [
+      188.4,
+      196.6
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.174,
+     "change": 0.526
+    },
+    "ratio_stall_intervals": {
+     "base": 0.25,
+     "change": 0.714
+    },
+    "ratio_rtt_p99": {
+     "base": 0.885,
+     "change": 1.043
+    },
+    "ratio_cpu_per_order": {
+     "base": 0.971,
+     "change": 1.015
+    },
+    "claim_1_step_1ms_at_most_0.50": false,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49822930581",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6973P-C",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      24,
+      25
+     ],
+     "change": [
+      4,
+      8
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      6,
+      7
+     ],
+     "change": [
+      4,
+      5
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      278.5,
+      278.5
+     ],
+     "change": [
+      278.5,
+      294.9
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.333,
+     "change": 0.16
+    },
+    "ratio_stall_intervals": {
+     "base": 0.571,
+     "change": 0.833
+    },
+    "ratio_rtt_p99": {
+     "base": 1.0,
+     "change": 1.059
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.009,
+     "change": 1.047
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": false,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49823028052",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      17,
+      23
+     ],
+     "change": [
+      5,
+      8
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      5,
+      6
+     ],
+     "change": [
+      3,
+      4
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      188.4,
+      188.4
+     ],
+     "change": [
+      180.2,
+      196.6
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.217,
+     "change": 0.471
+    },
+    "ratio_stall_intervals": {
+     "base": 0.6,
+     "change": 0.667
+    },
+    "ratio_rtt_p99": {
+     "base": 0.957,
+     "change": 1.043
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.0,
+     "change": 1.016
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49823127966",
+   "rc": 0,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      22,
+      26
+     ],
+     "change": [
+      5,
+      6
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      13,
+      18
+     ],
+     "change": [
+      7,
+      11
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      655.4,
+      688.1
+     ],
+     "change": [
+      688.1,
+      753.7
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.192,
+     "change": 0.273
+    },
+    "ratio_stall_intervals": {
+     "base": 0.611,
+     "change": 0.538
+    },
+    "ratio_rtt_p99": {
+     "base": 1.095,
+     "change": 1.05
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.009,
+     "change": 1.002
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49824406635",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      19,
+      22
+     ],
+     "change": [
+      4,
+      6
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      7,
+      7
+     ],
+     "change": [
+      3,
+      4
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      188.4,
+      196.6
+     ],
+     "change": [
+      188.4,
+      196.6
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.182,
+     "change": 0.316
+    },
+    "ratio_stall_intervals": {
+     "base": 0.571,
+     "change": 0.429
+    },
+    "ratio_rtt_p99": {
+     "base": 0.958,
+     "change": 1.043
+    },
+    "ratio_cpu_per_order": {
+     "base": 0.982,
+     "change": 1.009
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49824504194",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      19,
+      21
+     ],
+     "change": [
+      5,
+      7
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      4,
+      7
+     ],
+     "change": [
+      4,
+      5
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      188.4,
+      196.6
+     ],
+     "change": [
+      188.4,
+      196.6
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.263,
+     "change": 0.333
+    },
+    "ratio_stall_intervals": {
+     "base": 1.25,
+     "change": 0.571
+    },
+    "ratio_rtt_p99": {
+     "base": 0.958,
+     "change": 1.043
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.016,
+     "change": 0.991
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49824608239",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      18,
+      21
+     ],
+     "change": [
+      5,
+      5
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      9,
+      13
+     ],
+     "change": [
+      5,
+      8
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      278.5,
+      344.1
+     ],
+     "change": [
+      262.1,
+      262.1
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.238,
+     "change": 0.278
+    },
+    "ratio_stall_intervals": {
+     "base": 0.889,
+     "change": 0.385
+    },
+    "ratio_rtt_p99": {
+     "base": 0.762,
+     "change": 0.941
+    },
+    "ratio_cpu_per_order": {
+     "base": 0.938,
+     "change": 0.993
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49824710317",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      19,
+      21
+     ],
+     "change": [
+      5,
+      6
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      7,
+      7
+     ],
+     "change": [
+      0,
+      3
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      188.4,
+      188.4
+     ],
+     "change": [
+      180.2,
+      180.2
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.286,
+     "change": 0.263
+    },
+    "ratio_stall_intervals": {
+     "base": 0.429,
+     "change": 0.0
+    },
+    "ratio_rtt_p99": {
+     "base": 0.957,
+     "change": 0.957
+    },
+    "ratio_cpu_per_order": {
+     "base": 0.994,
+     "change": 0.997
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  },
+  {
+   "run": "49824807790",
+   "rc": 0,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "kind": "R",
+   "reserve": {
+    "pairs": 2,
+    "step_1ms_per_run": {
+     "base": [
+      18,
+      22
+     ],
+     "change": [
+      5,
+      6
+     ]
+    },
+    "stall_intervals": {
+     "base": [
+      6,
+      6
+     ],
+     "change": [
+      2,
+      4
+     ]
+    },
+    "rtt_p99_us": {
+     "base": [
+      188.4,
+      196.6
+     ],
+     "change": [
+      188.4,
+      188.4
+     ]
+    },
+    "ratio_step_1ms": {
+     "base": 0.278,
+     "change": 0.273
+    },
+    "ratio_stall_intervals": {
+     "base": 0.667,
+     "change": 0.333
+    },
+    "ratio_rtt_p99": {
+     "base": 1.0,
+     "change": 0.958
+    },
+    "ratio_cpu_per_order": {
+     "base": 1.009,
+     "change": 0.97
+    },
+    "claim_1_step_1ms_at_most_0.50": true,
+    "claim_4_no_harm_cpu_1.03_p99_1.10": true,
+    "claim_6_sound": true
+   }
+  }
+ ]
+}

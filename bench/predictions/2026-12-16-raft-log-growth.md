@@ -93,3 +93,54 @@ what images-off showed.
   images-on 9V45 runs, 2 of 36 base runs were at 500 µs or more (213 to 524 µs).
   The README's 17.7 runner reached 1.049 ms. One runner like that, with a stall
   this change does not touch, fails claim 3 on its own.
+
+## Outcome (2026-12-16)
+
+The run is 15 runners at 065831e, all rc 0. Result:
+`bench/results/loggrow-ab-gha-49815716716-20261216.json`. Scores:
+`...-summary.json` beside it, from `scripts/loggrow_score.py build|check`.
+
+- **Reserve (R):** 12 runners: 8 Xeon 6975P-C, 1 Xeon 6973P-C, 1 Xeon Platinum 8370C,
+  2 EPYC 7763. None drew a 9V45, and the prediction's limit of 12 runners was reached.
+- **Deque (D):** 3 runners: 1 EPYC 9V45, 1 Xeon 6975P-C, 1 Xeon Platinum 8573C.
+
+| #   | Claim                                   | R                                | D                         |
+| --- | --------------------------------------- | -------------------------------- | ------------------------- |
+| 1   | Step passes ≥ 1 ms: at most 0.50        | **fails**: holds on 11 of 12     | **fails**: holds on 1 of 3 |
+| 2   | 9V45 stall intervals: at most 0.85      | not tested (no 9V45)             | **fails**: 0.857, 0.857   |
+| 3   | 9V45 p99: ratio ≤ 1.00, every run ≤ 500 | not tested (no 9V45)             | holds                     |
+| 4   | No harm: CPU ≤ 1.03, p99 ≤ 1.10         | **fails**: holds on 11 of 12     | **fails**: holds on 2 of 3 |
+| 5   | Images off: the doublings vanish        | (not run)                        | holds on 3 of 3           |
+| 6   | Sound runs                              | holds on 12 of 12                | holds on 3 of 3           |
+
+**Reserve.**
+- Claim 1: the Step passes of 1 ms or more fell from 17 to 26 per run to 2 to 10. The
+  per-order ratios ran 0.083 to 0.526. The one miss is 0.526, on a 6975P-C
+  (49822831560), in the change-first order: its single pair went 19 to 10.
+- Claim 4: the one miss is CPU per order at 1.047, on the 6973P-C (49822930581), also
+  change-first with a single pair. Across all 12 runners, CPU ran 0.938 to 1.047 and
+  p99 0.762 to 1.095. Stall intervals ran 0.0 to 1.25, at or under 0.85 in 21 of the 24
+  run orders.
+
+So the mechanism holds where it was tested: most of the 1 ms Step passes with images
+on were the log doubling, and reserving room removes them. Whether that moves the
+9V45's p99 is still open, because no 9V45 was drawn.
+
+**Deque.**
+- Images off (claim 5): every base replica had 2 or 3 Step passes of 4 ms or more, and
+  every change replica 0 or 1. The 2^17 stall was in all 6 base rows and in no change row.
+- Images on: the deque removed fewer 1 ms Step passes than reserve (per-order ratios
+  0.478 to 0.8; 5 to 16 passes left per run, against reserve's 2 to 10). What the
+  remaining passes are was not measured.
+- The 9V45 (6 pairs): change p99 254.0 to 294.9 µs against base 254.0 to 376.8 µs,
+  which held claim 3. Stall intervals went from 8 to 16 to 8 to 14, at 0.857 in both
+  run orders, missing claim 2's 0.85.
+- The 8573C missed claim 4 on p99 at 1.226, in its base-first order with a single pair.
+
+**What follows.** By the rule above, reserve becomes the default and the deque option
+is removed, in a PR of their own. Reserve held claims 1 and 4 on 11 of 12 runners
+against the deque's 1 and 2 of 3, and it is the smaller change. The 9V45 bound
+(claims 2 and 3) was never tested for reserve. It goes to the next 9V45 a run draws,
+not to this outcome. The images-off doublings (claim 5) remain with reserve, which
+does nothing there. Images are on by default, so the shipped path never grows the log
+without bound.
