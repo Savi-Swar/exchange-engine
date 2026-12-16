@@ -581,15 +581,22 @@ def gap_summary(gaps, t0: int, t1: int, sent, got, rtt, p99: float) -> dict:
 
 def image_summary(rows: list[dict]) -> dict:
     """Stall intervals (slowest order >= STALL_US) against the images and rewrites
-    that finished in them or in the interval before (an image takes tens of ms;
-    a poll can land on either side): how many stalls had one, by replica role,
-    against the share of all intervals that had one."""
+    that finished in them or in the interval on either side (an image takes tens
+    of ms and is seen at the next poll, so one that stalls interval i finishes in
+    i or i + 1): how many stalls had one, by replica role, against the share of
+    all intervals that had one. And the other way: how many images had a stall
+    in their interval or the one before."""
 
     def near(i: int) -> list[dict]:
-        return rows[i]["images"] + (rows[i - 1]["images"] if i > 0 else [])
+        return [e for j in (i - 1, i, i + 1) if 0 <= j < len(rows) for e in rows[j]["images"]]
 
-    stalls = [i for i, x in enumerate(rows) if (x["max_us"] or 0) >= STALL_US]
+    def stalled(i: int) -> bool:
+        return (rows[i]["max_us"] or 0) >= STALL_US
+
+    stalls = [i for i in range(len(rows)) if stalled(i)]
     with_any = [i for i in range(len(rows)) if near(i)]
+    imaged = [i for i, x in enumerate(rows) if any(e["kind"] == "image" for e in x["images"])]
+    stall_or_before = [i for i in range(len(rows)) if stalled(i) or (i > 0 and stalled(i - 1))]
     by = {}
     for i in stalls:
         kinds = {(e["kind"], e["role"]) for e in near(i)}
@@ -608,12 +615,24 @@ def image_summary(rows: list[dict]) -> dict:
         if tail
         else None,
         "stall_offsets_ms": [rows[i]["t_ms"] for i in stalls],
+        "image_intervals": len(imaged),
+        "image_intervals_with_stall": sum(
+            1 for i in imaged if stalled(i) or (i > 0 and stalled(i - 1))
+        ),
+        "share_of_intervals_with_stall_or_stall_before": round(
+            len(stall_or_before) / len(rows), 4
+        ),
         "events": sum(len(x["images"]) for x in rows),
     }
 
 
 def cpu_timeline(
-    samples: list[tuple[int, dict[str, list[int]]]], sent, got, gaps=None, images=None
+    samples: list[tuple[int, dict[str, list[int]]]],
+    sent,
+    got,
+    gaps=None,
+    images=None,
+    ids=None,
 ) -> dict | None:
     """The window cut at the sampler's reads: per interval, cores stolen and cores
     busy, and the RTT of the orders sent in it (client trace times, ns). Then
@@ -632,6 +651,8 @@ def cpu_timeline(
     t0, t1 = samples[0][0], samples[-1][0]
     keep = (sent >= t0) & (sent < t1) & (got > sent)
     sent, got = sent[keep], got[keep]
+    if ids is not None:
+        ids = (np.asarray(ids[0])[keep], np.asarray(ids[1])[keep])
     rtt = (got - sent) / 1e3
     if len(rtt) == 0:
         return None
@@ -667,6 +688,15 @@ def cpu_timeline(
                 "over_p99": int((r >= p99).sum()),
             }
         )
+        if ids is not None and len(r) and r.max() >= STALL_US:
+            # The interval's three slowest orders, by (symbol, per-symbol seq): the
+            # same orders stalling in every run would point at the input.
+            sel = np.flatnonzero(which == i)
+            top = sel[np.argsort(rtt[sel])[::-1][:3]]
+            rows[-1]["slowest"] = [
+                {"sym": int(ids[0][j]), "seq": int(ids[1][j]), "rtt_us": round(float(rtt[j]), 1)}
+                for j in top
+            ]
         if images is not None:
             lo, hi = samples[i][0], samples[i + 1][0]
             rows[-1]["images"] = [
@@ -724,14 +754,14 @@ def cpu_timeline(
 
 
 def client_trace_times(path: Path):
-    """loadgen --trace's (sent, got) per order after its warmup, or None."""
+    """loadgen --trace's (sent, got, (sym, seq)) per order after its warmup, or None."""
     if not path.exists():
         return None
     import order_trace_report as otr
 
     c, head = otr.read(path, otr.CLIENT_MAGIC, otr.CLIENT_DT)
     c = c[c["seq"] >= head[3]]
-    return c["sent"], c["got"]
+    return c["sent"], c["got"], (c["sym"], c["seq"])
 
 
 def vm_hwm_kb(pid: int) -> int | None:
@@ -950,7 +980,7 @@ def run_replicated(
     ct = client_trace_times(d / "lg-trace.bin")
     if ct is not None:
         images = image_events(polls, lead) if polls is not None else None
-        timeline = cpu_timeline(cpu_samples, *ct, gaps=gaps, images=images)
+        timeline = cpu_timeline(cpu_samples, ct[0], ct[1], gaps=gaps, images=images, ids=ct[2])
     tfiles = [d / f"r{i}" / "order-trace.bin" for i in range(n)]
     if (d / "lg-trace.bin").exists() and all(f.exists() for f in tfiles):
         import order_trace_report

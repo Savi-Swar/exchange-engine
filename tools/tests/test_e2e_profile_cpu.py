@@ -201,8 +201,11 @@ def test_stall_intervals_are_matched_with_the_images_beside_them():
     assert im["stall_intervals"] == 1 and im["stall_offsets_ms"] == [200.0]
     assert im["stall_intervals_near_image_or_rewrite"] == 1
     assert im["stall_intervals_by_event"] == {"image:follower": 1}
-    # Intervals 0, 1 (the one after the rewrite), 2 and 3 (after the image): all four.
+    # Intervals 0, 1 (beside the rewrite), 1, 2 and 3 (beside the image): all four.
     assert im["share_of_intervals_near_image_or_rewrite"] == 1.0
+    assert im["image_intervals"] == 1 and im["image_intervals_with_stall"] == 1
+    # The stall is interval 2: intervals 2 and 3 have it in them or just before.
+    assert im["share_of_intervals_with_stall_or_stall_before"] == 0.5
     assert im["share_of_tail_in_stall_intervals"] == 1.0
     assert im["events"] == 2
 
@@ -212,3 +215,22 @@ def test_a_stall_with_no_image_near_it_is_counted_as_none():
     tl = ep.cpu_timeline(samples, sent, got, images=[])
     assert tl["images"]["stall_intervals_by_event"] == {"none": 1}
     assert tl["images"]["stall_intervals_near_image_or_rewrite"] == 0
+
+
+def test_an_image_finishing_after_its_stall_still_counts():
+    samples, sent, got = timeline_case()
+    images = [{"t0": 310 * MS, "t1": 390 * MS, "replica": 1, "role": "leader", "kind": "image"}]
+    im = ep.cpu_timeline(samples, sent, got, images=images)["images"]
+    assert im["stall_intervals_by_event"] == {"image:leader": 1}
+    assert im["image_intervals_with_stall"] == 1
+
+
+def test_stall_intervals_name_their_slowest_orders():
+    samples, sent, got = timeline_case()
+    sym = np.arange(len(sent)) % 8
+    seq = np.arange(len(sent))
+    iv = ep.cpu_timeline(samples, sent, got, ids=(sym, seq))["intervals"]
+    assert "slowest" not in iv[0] and "slowest" not in iv[1]
+    top = iv[2]["slowest"]
+    assert len(top) == 3 and all(x["rtt_us"] == 2000.0 for x in top)
+    assert all((x["seq"] - 400) % 4 == 0 and x["sym"] == x["seq"] % 8 for x in top)
