@@ -156,6 +156,10 @@ message InfoResponse {
   // gRPC path.
   uint64 raft_tcp_connects = 52;
   uint64 raft_tcp_accepted = 53;
+  // How long the oldest send to a peer still in progress has been going, in ms (0
+  // if none is): a stream write or call, or a TCP connect or send. The loop's
+  // watchdog ends one at pipe_stuck_ms; tests read this to know a send is stuck.
+  uint64 raft_send_busy_ms = 54;
 }
 
 // One step's durations. hist[0] counts the ones under 1 us, hist[b] the ones in

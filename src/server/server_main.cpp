@@ -812,6 +812,7 @@ class Service final : public ExchangeCallbackBase {
       r->set_step_calls(host_->step_calls());
       r->set_raft_tcp_connects(host_->tcp_connects());
       r->set_raft_tcp_accepted(host_->tcp_accepted());
+      r->set_raft_send_busy_ms(host_->send_busy_ms());
       r->set_snapshot_bytes(host_->snapshot_bytes());
       r->set_pre_vote_rounds(host_->pre_vote_rounds());
       r->set_pre_votes_refused_leader_alive(host_->pre_votes_refused_leader_alive());

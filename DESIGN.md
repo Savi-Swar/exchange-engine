@@ -2323,7 +2323,9 @@ plain TCP connection per peer instead of the `Raft.Pipe` stream
 - Failure is handled as on the stream: a connect is bounded by `pipe_stuck_ms`,
   the loop's watchdog `shutdown`s a socket whose send has not returned after
   100 ms (a failed send), the next message connects again, and `stop()` refuses
-  new connects. Loss is fine: the leader learns of it from the next rejection.
+  new connects. A connect polls in 10 ms slices and checks for an abort between
+  them, since a shutdown does not wake a connecting socket's poll on macOS (added
+  after the A/B, 2026-12-16; the connect is off the measured path). Loss is fine: the leader learns of it from the next rejection.
 - Order holds per connection only. After an aborted send the old connection's
   reader can still be handing on frames it had buffered while the new connection
   delivers, so a message can arrive after a later one (the verifier's abort storm:
@@ -2333,18 +2335,26 @@ plain TCP connection per peer instead of the `Raft.Pipe` stream
   frames are sent after an image found in the same batch; Raft takes messages out
   of order.
 - `Info.raft_tcp_connects` and `raft_tcp_accepted` count the connections.
+  `Info.raft_send_busy_ms` (either transport, added after the A/B) is the age of
+  the oldest send still in progress, so a test can tell a send is stuck.
 - Without the flag nothing changes. `EXCHANGE_TEST_SMALL_WINDOWS=1` also sets 4 KiB
   socket buffers on this path. A stopped follower does not stop a write here: the
   pipeline window bounds the unanswered entries to a few KiB, which the sockets
   hold.
 
 **Checks.** `tests/raft_tcp_test.cpp`: frames (whole, partial, too long, not
-parsing), messages in order across a clean reconnect, `abort()` ending a send into a
-socket nobody reads, no connect after `stop()`, a listener stopping with a peer
+parsing), messages in order across a clean reconnect, a bad or too-long frame ending
+its connection and only it, a connect bounded by its timeout and ended by `abort()`
+or `stop()` (to an address where it hangs: a full accept queue on Linux, TEST-NET-1
+on macOS), `abort()` and `stop()` ending a send into a socket nobody reads, no
+connect after `stop()`, ended readers reaped, a listener stopping with a peer
 connected. `tools/tests/test_replication.py` runs the leader-kill, path-count,
-merge, stopped-follower and both stop tests over TCP too, and
-`test_binary_replicated.py` the binary loadgen run, checking the logs replay to
-the same events.
+merge, stopped-follower, both stop tests and the two image-install tests over TCP
+too (the image goes by Step), `--raft-tcp`'s usage errors, and a peer that never
+reads: the watchdog ends its stopped sends, and with the watchdog off a send stays
+stopped (`raft_send_busy_ms` over a second) until `stop()` ends it.
+`test_binary_replicated.py` runs the binary loadgen over TCP. All check the logs
+replay to the same events.
 
 Nine hand mutants of the transport and its wiring were run: all killed. Two of them
 (no abort from the watchdog, none from `stop()`) survived until a test with a TCP peer

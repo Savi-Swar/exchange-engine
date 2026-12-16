@@ -1120,8 +1120,10 @@ FSYNC_MODES = pytest.mark.parametrize(
         pytest.param([], id="no-fsync"),
         pytest.param(["--raft-fsync-async"], id="fsync-off-loop", marks=FILE_ONLY),
         pytest.param(["--raft-rename-over"], id="rename-over", marks=FILE_ONLY),
-        # not an fsync setting: the earlier way of replicating
+        # not fsync settings: the earlier way of replicating, and Raft over TCP
+        # (whose images still go by the unary Step call)
         pytest.param(STOP_AND_WAIT, id="stop-and-wait"),
+        pytest.param(TCP, id="tcp"),
     ],
 )
 SYNCS_AND_RENAMES = {"--raft-fsync-async", "--raft-rename-over"}
@@ -1268,6 +1270,11 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         c.start(follower)
         c.wait_converged(timeout=15)
         assert c.answer(follower).snapshots_installed >= 1
+        if fsync == TCP:  # the image went by Step, everything else by TCP
+            xs = answered(c)
+            assert sum(x.step_calls for x in xs) >= 1, c.diagnose()
+            assert all(x.pipe_opens == 0 for x in xs), c.diagnose()
+            assert c.answer(follower).raft_tcp_accepted >= 1, c.diagnose()
         # Cancels of orders placed before the image: the restored books know them.
         for k in range(1, 41):
             cancel = pb.OrderRequest(kind=1, symbol=k % 2, order_id=k, account=1)
@@ -1749,8 +1756,8 @@ def test_a_tcp_peer_that_never_reads_holds_nothing(tmp_path, stuck_ms):
     send stops. With the loop's watchdog the stopped send is ended after 100 ms, a
     failed send, and the next one connects again: failures keep coming, no send
     takes half a second, and the two replicas commit. With the watchdog set to ten
-    minutes the send stays stopped, and told to stop the leader stops all the same:
-    stop() aborts its senders' connections."""
+    minutes the send stays stopped (Info.raft_send_busy_ms shows it), and told to
+    stop the leader stops all the same: stop() aborts its senders' connections."""
     env = {"EXCHANGE_TEST_SMALL_WINDOWS": "1"}
     if stuck_ms:
         env["EXCHANGE_TEST_PIPE_STUCK_MS"] = str(stuck_ms)
@@ -1773,6 +1780,12 @@ def test_a_tcp_peer_that_never_reads_holds_nothing(tmp_path, stuck_ms):
         while time.time() < t_end:
             nxt = burst(c, lead, nxt, 20)
             time.sleep(0.05)
+        if stuck_ms:  # until a send to replica 2 has been stopped for a second
+            t_end = time.time() + 20.0
+            while c.answer(lead).raft_send_busy_ms < 1000:
+                assert time.time() < t_end, "no send stopped: " + c.diagnose()
+                nxt = burst(c, lead, nxt, 50)
+                time.sleep(0.05)
         x = c.answer(lead)
         assert x.role == "leader", c.diagnose()
         wait_for(lambda: c.answer(1 - lead).messages == nxt - 1, "the other is behind", c)
@@ -1782,6 +1795,7 @@ def test_a_tcp_peer_that_never_reads_holds_nothing(tmp_path, stuck_ms):
             assert sum(call_hist(x)[HALF_SECOND:]) == 0, call_hist(x)
             return
         assert x.step_failures == failed, c.diagnose()  # nothing ended the stopped send
+        assert c.answer(lead).raft_send_busy_ms >= 1000, c.diagnose()  # still stopped
         t0 = time.time()
         c.procs[lead].send_signal(signal.SIGTERM)
         assert c.procs[lead].wait(timeout=10) == 0
@@ -1792,6 +1806,29 @@ def test_a_tcp_peer_that_never_reads_holds_nothing(tmp_path, stuck_ms):
         c.stop()
         for s in silent:
             s.close()
+
+
+@pytest.mark.parametrize(
+    "tcp,extra",
+    [
+        pytest.param("127.0.0.1:1,127.0.0.1:2", [], id="two-for-three"),
+        pytest.param("127.0.0.1:1,127.0.0.1:2,127.0.0.1:3,127.0.0.1:4", [], id="four"),
+        pytest.param("127.0.0.1:1,127.0.0.1:2,127.0.0.1:3", STOP_AND_WAIT, id="stop-and-wait"),
+    ],
+)
+def test_raft_tcp_needs_one_address_per_replica_and_the_pipelined_path(tmp_path, tcp, extra):
+    """--raft-tcp takes one address per --replicas entry, on the pipelined path only;
+    anything else is a usage error (exit 2) before the server binds."""
+    reps = "127.0.0.1:50991,127.0.0.1:50992,127.0.0.1:50993"
+    p = subprocess.run(
+        [str(SERVER), "--port", "50991", "--shard", "0", "--shards", "1", "--symbols", "2",
+         "--log-dir", str(tmp_path), "--replicas", reps, "--replica-id", "0",
+         "--raft-tcp", tcp, *extra],
+        capture_output=True, text=True, timeout=10,
+    )  # fmt: skip
+    assert p.returncode == 2, p.stderr[-500:]
+    assert "usage: exchange_server" in p.stderr
+    assert not (tmp_path / "raft.log").exists()
 
 
 def test_a_peer_that_never_answers_its_connection_holds_nothing(tmp_path):

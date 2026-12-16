@@ -21,6 +21,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -196,8 +197,27 @@ class Sender {
     int rc = ::connect(s, res->ai_addr, res->ai_addrlen);
     ::freeaddrinfo(res);
     if (rc != 0 && errno == EINPROGRESS) {
-      pollfd p{s, POLLOUT, 0};
-      rc = ::poll(&p, 1, connect_ms) == 1 ? 0 : -1;
+      // In slices, checking aborted_: a shutdown does not wake a connecting
+      // socket's poll on macOS, so abort() and stop() are seen here instead.
+      const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(connect_ms);
+      rc = -1;
+      for (;;) {
+        {
+          std::lock_guard<std::mutex> g(mu_);
+          if (aborted_) break;
+        }
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              end - std::chrono::steady_clock::now())
+                              .count();
+        if (left <= 0) break;
+        pollfd p{s, POLLOUT, 0};
+        const int n = ::poll(&p, 1, static_cast<int>(std::min<long long>(left, 10)));
+        if (n == 1) {
+          rc = 0;
+          break;
+        }
+        if (n < 0 && errno != EINTR) break;
+      }
       int err = 0;
       socklen_t len = sizeof err;
       if (rc == 0 && (::getsockopt(s, SOL_SOCKET, SO_ERROR, &err, &len) != 0 || err != 0)) rc = -1;
@@ -281,6 +301,11 @@ class Listener {
   ~Listener() { stop(); }
 
   uint64_t accepted() const { return accepted_; }
+  // Connections held, ended ones not yet reaped included (tests: reaping).
+  size_t held() {
+    std::lock_guard<std::mutex> g(mu_);
+    return conns_.size();
+  }
 
  private:
   struct Conn {

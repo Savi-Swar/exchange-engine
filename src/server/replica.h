@@ -410,6 +410,16 @@ class RaftHost {
     return n;
   }
   uint64_t tcp_accepted() const { return tcp_listener_.accepted(); }
+  // The age of the oldest send to a peer still in progress, in ms (0: none).
+  uint64_t send_busy_ms() const {
+    const int64_t now = steady_ns();
+    int64_t oldest = 0;
+    for (const auto& q : peer_queues_) {
+      const int64_t since = q->busy_since_ns.load(std::memory_order_relaxed);
+      if (since != 0 && now > since) oldest = std::max(oldest, now - since);
+    }
+    return static_cast<uint64_t>(oldest / 1'000'000);
+  }
   // Unary Step calls the senders made (pipelined: images, and a peer without Pipe).
   uint64_t step_calls() const { return step_calls_; }
   // AppendEntries the node produced and the entries copied into them, then the

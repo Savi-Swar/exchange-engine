@@ -1,9 +1,13 @@
-// server/raft_tcp.h: frames, one connection end to end, and a send that does not
-// return until it is aborted.
+// server/raft_tcp.h: frames, one connection end to end, a bad frame ending its
+// connection, a connect or send that does not return until it times out, is
+// aborted or the sender stops, and readers reaped.
 #include "server/raft_tcp.h"
 
+#include <arpa/inet.h>
+#include <fcntl.h>
 #include <gtest/gtest.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -55,6 +59,104 @@ int free_port() {
   ::close(listen_silent(&port, 0));
   return port;
 }
+
+using Ms = std::chrono::milliseconds;
+
+// A connect to ip:port that has not completed after `ms` (a non-blocking socket,
+// left open); -1 if it completed or failed.
+int pending_connect(const char* ip, int port, int ms) {
+  const int s = ::socket(AF_INET, SOCK_STREAM, 0);
+  ::fcntl(s, F_SETFL, ::fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+  sockaddr_in a{};
+  a.sin_family = AF_INET;
+  ::inet_pton(AF_INET, ip, &a.sin_addr);
+  a.sin_port = htons(static_cast<uint16_t>(port));
+  if (::connect(s, reinterpret_cast<sockaddr*>(&a), sizeof a) == 0 || errno != EINPROGRESS) {
+    ::close(s);
+    return -1;
+  }
+  pollfd p{s, POLLOUT, 0};
+  if (::poll(&p, 1, ms) != 0) {
+    ::close(s);
+    return -1;
+  }
+  return s;
+}
+
+// An address a connect to neither completes nor fails for a while; "" if none was
+// found. First a loopback listener whose accept queue is full (Linux drops the
+// SYNs); macOS resets those instead, so then TEST-NET-1 (192.0.2.1, RFC 5737,
+// never routed), where the SYN goes unanswered. `fds`: sockets to close after.
+std::string hanging_addr(std::vector<int>* fds) {
+  int port = 0;
+  fds->push_back(listen_silent(&port, 0));
+  ::listen(fds->front(), 1);
+  for (int i = 0; i < 16; ++i) {
+    const int s = pending_connect("127.0.0.1", port, 200);
+    if (s >= 0) {
+      fds->push_back(s);
+      return "127.0.0.1:" + std::to_string(port);
+    }
+    // completed into the queue (or reset): fill the queue with one more, kept
+    const int keep = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    a.sin_port = htons(static_cast<uint16_t>(port));
+    ::fcntl(keep, F_SETFL, ::fcntl(keep, F_GETFL, 0) | O_NONBLOCK);
+    (void)::connect(keep, reinterpret_cast<sockaddr*>(&a), sizeof a);
+    fds->push_back(keep);
+  }
+  const int s = pending_connect("192.0.2.1", 9, 300);
+  if (s < 0) return "";
+  ::close(s);
+  return "192.0.2.1:9";
+}
+
+void close_all(const std::vector<int>& fds) {
+  for (int f : fds) ::close(f);
+}
+
+// A raw client connection to 127.0.0.1:port.
+int raw_connect(int port) {
+  const int s = ::socket(AF_INET, SOCK_STREAM, 0);
+  sockaddr_in a{};
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  a.sin_port = htons(static_cast<uint16_t>(port));
+  EXPECT_EQ(::connect(s, reinterpret_cast<sockaddr*>(&a), sizeof a), 0);
+  return s;
+}
+
+// True if the peer ends the connection within `ms` (a read returns 0 or fails).
+bool ended_within(int fd, int ms) {
+  pollfd p{fd, POLLIN, 0};
+  if (::poll(&p, 1, ms) != 1) return false;
+  char c;
+  return ::recv(fd, &c, 1, 0) <= 0;
+}
+
+// Collects the terms a Listener hands on.
+struct Got {
+  std::mutex mu;
+  std::condition_variable cv;
+  std::vector<uint64_t> terms;
+  rt::Listener::OnMessage on() {
+    return [this](const RaftMessage& m) {
+      std::lock_guard<std::mutex> g(mu);
+      terms.push_back(m.term());
+      cv.notify_all();
+    };
+  }
+  bool wait_for(size_t n) {
+    std::unique_lock<std::mutex> lk(mu);
+    return cv.wait_for(lk, std::chrono::seconds(5), [&] { return terms.size() >= n; });
+  }
+  std::vector<uint64_t> now() {
+    std::lock_guard<std::mutex> g(mu);
+    return terms;
+  }
+};
 
 TEST(RaftTcp, FramesParseWholeAndLeaveAPartialOne) {
   std::string buf;
@@ -136,6 +238,128 @@ TEST(RaftTcp, AbortEndsASendThatDoesNotReturn) {
   EXPECT_EQ(result.load(), 0);
   EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(1));
   ::close(silent);
+}
+
+// A frame that does not parse, or announces more than kMaxFrame, ends its
+// connection: nothing after it on that connection is handed on, and the
+// listener takes the next connection.
+class BadFrame : public ::testing::TestWithParam<int> {};
+
+TEST_P(BadFrame, EndsItsConnectionAndOnlyIt) {
+  const int port = free_port();
+  const std::string addr = "127.0.0.1:" + std::to_string(port);
+  Got got;
+  rt::Listener l;
+  ASSERT_TRUE(l.start(addr, got.on()));
+  const int c = raw_connect(port);
+  std::string bytes;
+  rt::append_frame(msg(1, 1), &bytes);
+  if (GetParam() == 0) {
+    const unsigned char bad[6] = {2, 0, 0, 0, 0xff, 0xff};  // a truncated varint key
+    bytes.append(reinterpret_cast<const char*>(bad), sizeof bad);
+  } else {
+    const unsigned char huge[4] = {0x01, 0x00, 0x00, 0x04};  // 64 MiB + 1
+    bytes.append(reinterpret_cast<const char*>(huge), sizeof huge);
+  }
+  rt::append_frame(msg(2, 1), &bytes);
+  ASSERT_EQ(::send(c, bytes.data(), bytes.size(), 0), static_cast<ssize_t>(bytes.size()));
+  ASSERT_TRUE(got.wait_for(1));
+  EXPECT_TRUE(ended_within(c, 2000));
+  ::close(c);
+  rt::Sender s(addr);
+  std::string next;
+  rt::append_frame(msg(3, 1), &next);
+  ASSERT_TRUE(s.send(next, 1000));
+  ASSERT_TRUE(got.wait_for(2));
+  EXPECT_EQ(got.now(), (std::vector<uint64_t>{1, 3}));
+  l.stop();
+}
+
+INSTANTIATE_TEST_SUITE_P(RaftTcp, BadFrame, ::testing::Values(0, 1),
+                         [](const auto& i) { return i.param == 0 ? "NotParsing" : "TooLong"; });
+
+TEST(RaftTcp, AConnectIsBoundedByItsTimeout) {
+  std::vector<int> fds;
+  const std::string addr = hanging_addr(&fds);
+  ASSERT_FALSE(addr.empty()) << "no address left a connect pending";
+  rt::Sender s(addr);
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  const auto t0 = std::chrono::steady_clock::now();
+  EXPECT_FALSE(s.send(batch, 150));
+  const auto took = std::chrono::steady_clock::now() - t0;
+  EXPECT_GE(took, Ms(100));
+  EXPECT_LT(took, Ms(1000));
+  EXPECT_EQ(s.connects(), 0u);
+  close_all(fds);
+}
+
+// abort() and stop() from another thread end a connect that would wait a minute.
+class EndsAConnect : public ::testing::TestWithParam<bool> {};
+
+TEST_P(EndsAConnect, FromAnotherThread) {
+  std::vector<int> fds;
+  const std::string addr = hanging_addr(&fds);
+  ASSERT_FALSE(addr.empty()) << "no address left a connect pending";
+  rt::Sender s(addr);
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  std::atomic<int> result{-1};
+  std::thread t([&] { result = s.send(batch, 60'000) ? 1 : 0; });
+  std::this_thread::sleep_for(Ms(200));
+  EXPECT_EQ(result.load(), -1);  // still connecting
+  const auto t0 = std::chrono::steady_clock::now();
+  if (GetParam())
+    s.stop();
+  else
+    s.abort();
+  t.join();
+  EXPECT_EQ(result.load(), 0);
+  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(1));
+  EXPECT_EQ(s.connects(), 0u);
+  close_all(fds);
+}
+
+INSTANTIATE_TEST_SUITE_P(RaftTcp, EndsAConnect, ::testing::Values(false, true),
+                         [](const auto& i) { return i.param ? "Stop" : "Abort"; });
+
+TEST(RaftTcp, StopEndsASendThatDoesNotReturnAndRefusesTheNext) {
+  int port = 0;
+  const int silent = listen_silent(&port, 4096);  // takes the connection, reads nothing
+  rt::Sender s("127.0.0.1:" + std::to_string(port));
+  const std::string big(64 << 20, 'x');
+  std::atomic<int> result{-1};
+  std::thread t([&] { result = s.send(big, 1000) ? 1 : 0; });
+  std::this_thread::sleep_for(Ms(200));
+  EXPECT_EQ(result.load(), -1);  // still inside send
+  const auto t0 = std::chrono::steady_clock::now();
+  s.stop();
+  t.join();
+  EXPECT_EQ(result.load(), 0);
+  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(1));
+  EXPECT_FALSE(s.send("x", 1000));
+  EXPECT_EQ(s.connects(), 1u);
+  ::close(silent);
+}
+
+TEST(RaftTcp, ReadersThatEndedAreReapedAtTheNextAccept) {
+  const std::string addr = "127.0.0.1:" + std::to_string(free_port());
+  Got got;
+  rt::Listener l;
+  ASSERT_TRUE(l.start(addr, got.on()));
+  rt::Sender s(addr);
+  for (uint64_t t = 1; t <= 20; ++t) {
+    std::string batch;
+    rt::append_frame(msg(t, 1), &batch);
+    ASSERT_TRUE(s.send(batch, 1000));
+    ASSERT_TRUE(got.wait_for(t));
+    s.close();
+    std::this_thread::sleep_for(Ms(20));  // the reader sees the close and ends
+  }
+  EXPECT_EQ(l.accepted(), 20u);
+  EXPECT_LE(l.held(), 2u);  // the last one, and at most one not yet seen to end
+  l.stop();
+  EXPECT_EQ(l.held(), 0u);
 }
 
 TEST(RaftTcp, NoConnectAfterStop) {
