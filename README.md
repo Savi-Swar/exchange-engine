@@ -1305,12 +1305,12 @@ intervals. With images on, the largest part of the slowest orders' time is waiti
 the leader's Raft loop to propose them; with images off, it is a follower's loop
 waking. Turning images off did not lower p99: the window p99 ran 260.7 to 636.9 µs
 with images off and 208.6 to 968.7 µs with them on, on the same runners. On three
-other CPU models (no 9V45 was drawn), moving the replicas' logs to tmpfs did not
-lower stalls or p99 either. One cause was found: the loop's in-memory log is a
-`std::vector`. With images off, every replica's loop paused 4 ms or more two or three
-times a run as that vector doubled past 262,144 and 524,288 entries, and the slowest
-order of the run's fixed stall arrived as it doubled past 131,072. The rest is not
-explained. Prediction and
+other CPU models (no 9V45 was drawn), moving the replicas' logs to tmpfs made no
+consistent difference to stalls or p99 either. One cause was found: the loop's
+in-memory log is a `std::vector`. With images off, every replica's loop paused 4 ms or
+more two or three times a run as that vector doubled past 262,144 and 524,288
+entries, and in 14 of 16 runs the slowest order of the fixed stall arrived as it
+doubled past 131,072. The rest is not explained. Prediction and
 outcome: `bench/predictions/2026-12-16-raft-over-tcp.md`. Result:
 `bench/results/rafttcp-ab-gha-49711686121-20261216.json`. Design: DESIGN.md 17.6
 (the trace and the profile) and 17.7.

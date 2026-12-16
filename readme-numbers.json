@@ -9745,6 +9745,18 @@
    "number": "968.7",
    "file": "bench/results/tail-9v45-summary-20261216.json",
    "path": "v45_images_off.on.window_p99_us.1"
+  },
+  {
+   "context": "in 14 of 16 runs the slowest order",
+   "number": "14",
+   "file": "bench/results/tail-9v45-summary-20261216.json",
+   "path": "seq_16383_stall.images_off_rows_with_it"
+  },
+  {
+   "context": "in 14 of 16 runs the slowest order",
+   "number": "16",
+   "file": "bench/results/tail-9v45-summary-20261216.json",
+   "path": "seq_16383_stall.images_off_rows"
   }
  ],
  "literal": [
@@ -11899,7 +11911,7 @@
    "reason": "the Step histogram bucket bound tail_study_report.py counts from (step_passes_per_replica_run.ge_4ms_range: 2 to 3 with images off)"
   },
   {
-   "context": "as it doubled past 131,072",
+   "context": "doubled past 131,072. The rest",
    "number": "131,072",
    "reason": "2^17, the capacity the log vector passes at the stall (the 16,384th order of each of 8 symbols: seq_16383_stall)"
   },

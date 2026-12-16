@@ -102,6 +102,9 @@ def build() -> dict:
             [median_interval_p99(x["cpu_timeline"]["intervals"]) for x in v]
         ),
         "stall_intervals_per_window": rng([stalls(x["cpu_timeline"]["intervals"]) for x in v], 0),
+        "slowest_order_us_max": max(
+            (iv["max_us"] or 0) for x in v for iv in x["cpu_timeline"]["intervals"]
+        ),
         "share_of_tail_in_stall_intervals": rng(
             [ep.image_summary(_with_images(x))["share_of_tail_in_stall_intervals"] for x in v],
             2,

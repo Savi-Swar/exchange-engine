@@ -32,6 +32,7 @@
    5,
    17
   ],
+  "slowest_order_us_max": 105095.2,
   "share_of_tail_in_stall_intervals": [
    0.26,
    1.0

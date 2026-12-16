@@ -2493,8 +2493,9 @@ four round files into `bench/results/tail-9v45-summary-20261216.json`.
 **What the tail is.** On the default path (images on, no probe: 30 runs on 9V45
 runners), the machine was 1.61 to 1.90 cores busy, and the median 100 ms interval's
 p99 was 188 to 251 µs. Each window had 5 to 17 stall intervals, and they held 26% to
-100% of the window's slowest 1% of orders. One run's window p99 was 49,491.6 µs, from
-one stall of about 49 ms. The per-order trace (round 3, 12 runs on one 9V45) splits
+100% of the window's slowest 1% of orders. One run's window p99 was 49,491.6 µs: a single stall
+of about 105 ms (its slowest order took 105,095.2 µs) held all of that window's
+slowest 1%. The per-order trace (round 3, 12 runs on one 9V45) splits
 the tail's time by hop:
 - Images on: `queue` (submit to the leader's Raft loop proposing the order) is the
   largest hop in all 6 runs, but at 0.88 of the tail's time in one and 0.18 to 0.23
