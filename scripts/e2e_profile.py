@@ -168,7 +168,7 @@ def syscall_counts(text: str, where: dict[int, tuple[str, str]]) -> dict:
         m = re.match(r"^(.*)-(\d+)$", f[0].strip())
         if not m:
             continue
-        role, group = where.get(int(m.group(2)), ("other", re.sub(r"[-_]?\d+$", "", m.group(1))))
+        role, group = where.get(int(m.group(2)), ("other", group_of(m.group(1))))
         name = f[3].split("sys_enter_", 1)[1].strip()
         g = out.setdefault(role, {}).setdefault(group, {})
         g[name] = g.get(name, 0) + int(f[1])
@@ -1186,9 +1186,10 @@ def run_replicated(
         where = {}
         for i, p in enumerate(procs):
             for tid, t in rb[i].items():
-                where[tid] = ("leader" if i == lead else "follower", re.sub(r"[-_]?\d+$", "", t["comm"]))
+                role = "leader" if i == lead else "follower"
+                where[tid] = (role, group_of(t["comm"]))
         for tid, t in lb.items():
-            where[tid] = ("loadgen", re.sub(r"[-_]?\d+$", "", t["comm"]))
+            where[tid] = ("loadgen", group_of(t["comm"]))
         try:
             text = (d / "syscalls.csv").read_text()
         except OSError:
