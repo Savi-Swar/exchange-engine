@@ -445,7 +445,82 @@ def spearman(x: np.ndarray, y: np.ndarray) -> float | None:
 STEAL_BIN_CORES = 0.05  # an interval "with steal": at least this many cores stolen
 
 
-def cpu_timeline(samples: list[tuple[int, dict[str, list[int]]]], sent, got) -> dict | None:
+GAP_BIN_US = 100  # a clock_gap gap this long or longer marks an interval / an order
+
+
+def read_gaps(path: Path):
+    """scripts/clock_gap.c's output: (start_ns, len_ns, switched) arrays and its
+    trailer ({"reads", "cpu", "threshold_ns"}), or None if it wrote nothing."""
+    import numpy as np
+
+    if not path.exists():
+        return None
+    rows, meta = [], {}
+    for ln in path.read_text().splitlines():
+        if ln.startswith("#"):
+            f = ln[1:].split()
+            meta = {f[i]: int(f[i + 1]) for i in range(0, len(f) - 1, 2)}
+        elif ln:
+            rows.append([int(x) for x in ln.split(",")])
+    a = np.array(rows, np.int64).reshape(-1, 3)
+    return a[:, 0], a[:, 1], a[:, 2].astype(bool), meta
+
+
+def overlaps(sent, got, gs, ge) -> np.ndarray:
+    """Per order: does [sent, got) overlap any gap [gs, ge)? Gaps from one thread
+    are disjoint and in order, so their ends are sorted too."""
+    import numpy as np
+
+    if len(gs) == 0:
+        return np.zeros(len(sent), bool)
+    i = np.searchsorted(ge, sent, side="right")
+    ok = i < len(gs)
+    out = np.zeros(len(sent), bool)
+    out[ok] = gs[i[ok]] < got[ok]
+    return out
+
+
+def gap_summary(gaps, t0: int, t1: int, sent, got, rtt, p99: float) -> dict:
+    """The probe's gaps inside the window: how many and how long, split by whether
+    the guest scheduler switched the probe out, and whether the window's slow
+    orders overlap a long unswitched gap more often than all orders do."""
+    import numpy as np
+
+    gs, gl, gsw, meta = gaps
+    k = (gs >= t0) & (gs < t1)
+    gs, gl, gsw = gs[k], gl[k], gsw[k]
+    ge = gs + gl
+    secs = (t1 - t0) / 1e9
+    edges = [50, 100, 200, 500, 1000, 5000]
+
+    def hist(x):
+        us = x / 1e3
+        return {
+            f"{lo}-{hi}us" if hi else f"{lo}us+": int(((us >= lo) & (us < (hi or np.inf))).sum())
+            for lo, hi in zip(edges, [*edges[1:], None], strict=True)
+        }
+
+    tail = rtt >= p99
+    out = {k: meta.get(k) for k in ("cpu", "reads", "threshold_ns")}
+    for name, m in (("switched", gsw), ("unswitched", ~gsw)):
+        long_ = m & (gl >= GAP_BIN_US * 1000)
+        ov = overlaps(sent, got, gs[long_], ge[long_])
+        out[name] = {
+            "gaps": int(m.sum()),
+            "time_share": round(float(gl[m].sum()) / 1e9 / secs, 5),
+            "max_us": round(float(gl[m].max()) / 1e3, 1) if m.any() else None,
+            "by_length": hist(gl[m]),
+            f"share_of_orders_overlapping_{GAP_BIN_US}us": round(float(ov.mean()), 4),
+            f"share_of_tail_overlapping_{GAP_BIN_US}us": round(float(ov[tail].mean()), 4)
+            if tail.any()
+            else None,
+        }
+    return out
+
+
+def cpu_timeline(
+    samples: list[tuple[int, dict[str, list[int]]]], sent, got, gaps=None
+) -> dict | None:
     """The window cut at the sampler's reads: per interval, cores stolen and cores
     busy, and the RTT of the orders sent in it (client trace times, ns). Then
     whether the slow orders came when steal was high: the rank correlation of
@@ -462,12 +537,16 @@ def cpu_timeline(samples: list[tuple[int, dict[str, list[int]]]], sent, got) -> 
     sent, got = np.asarray(sent, np.int64), np.asarray(got, np.int64)
     t0, t1 = samples[0][0], samples[-1][0]
     keep = (sent >= t0) & (sent < t1) & (got > sent)
-    sent, rtt = sent[keep], (got[keep] - sent[keep]) / 1e3
+    sent, got = sent[keep], got[keep]
+    rtt = (got - sent) / 1e3
     if len(rtt) == 0:
         return None
     p99 = float(np.percentile(rtt, 99))
     edges = np.array([t for t, _ in samples], np.int64)
     which = np.searchsorted(edges, sent, side="right") - 1
+    if gaps is not None:
+        gwhich = np.searchsorted(edges, gaps[0], side="right") - 1
+        gnosw = ~gaps[2]
     rows = []
     for i in range(len(samples) - 1):
         (_, a), (_, b) = samples[i], samples[i + 1]
@@ -494,12 +573,19 @@ def cpu_timeline(samples: list[tuple[int, dict[str, list[int]]]], sent, got) -> 
                 "over_p99": int((r >= p99).sum()),
             }
         )
+        if gaps is not None:
+            g = gwhich == i
+            rows[-1]["gap_us"] = round(float(gaps[1][g].sum()) / 1e3, 1)
+            rows[-1]["gap_unswitched_us"] = round(float(gaps[1][g & gnosw].sum()) / 1e3, 1)
+            rows[-1]["gap_unswitched_max_us"] = (
+                round(float(gaps[1][g & gnosw].max()) / 1e3, 1) if (g & gnosw).any() else 0.0
+            )
     full = [x for x in rows if x["orders"] >= 100]
     steal = np.array([x["steal_cores"] for x in full])
     with_steal = [x for x in rows if x["steal_cores"] >= STEAL_BIN_CORES]
     n_all = sum(x["orders"] for x in rows)
     n_tail = sum(x["over_p99"] for x in rows)
-    return {
+    out = {
         "intervals": rows,
         "orders": n_all,
         "rtt_p99_us": round(p99, 1),
@@ -523,6 +609,15 @@ def cpu_timeline(samples: list[tuple[int, dict[str, list[int]]]], sent, got) -> 
         if n_tail
         else None,
     }
+    if gaps is not None:
+        out["clock_gap"] = gap_summary(gaps, t0, t1, sent, got, rtt, p99)
+        out["spearman_gap_unswitched_p99"] = spearman(
+            np.array([x["gap_unswitched_us"] for x in full]), np.array([x["p99_us"] for x in full])
+        )
+        out["spearman_gap_p99"] = spearman(
+            np.array([x["gap_us"] for x in full]), np.array([x["p99_us"] for x in full])
+        )
+    return out
 
 
 def client_trace_times(path: Path):
@@ -652,6 +747,20 @@ def run_replicated(
         time.sleep(a.window_start)
         ra, la, ma = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         cpus = CpuSampler(a.cpu_sample_ms / 1000.0).start()
+        probe = None
+        if a.clock_gap_bin and arm in a.clock_gap_arms.split(","):
+            # One spinning thread pinned to one CPU for the window: it takes that
+            # CPU's share from the group, so it runs in one arm only.
+            probe_cpu = a.clock_gap_cpu if a.clock_gap_cpu >= 0 else (os.cpu_count() or 1) - 1
+            probe = subprocess.Popen(
+                [
+                    str(a.clock_gap_bin),
+                    str(probe_cpu),
+                    str(a.window + 0.5),
+                    str(d / "gaps.csv"),
+                    str(int(a.clock_gap_us * 1000)),
+                ]
+            )
         t0 = time.monotonic()
         if perf:
             # The whole machine (every replica, loadgen, the kernel's softirq work),
@@ -725,9 +834,13 @@ def run_replicated(
     # is tens of MB, and the run directory lives until the whole job ends).
     order_trace = None
     timeline = None
+    gaps = None
+    if probe is not None:
+        probe.wait(timeout=60)
+        gaps = read_gaps(d / "gaps.csv")
     ct = client_trace_times(d / "lg-trace.bin")
     if ct is not None:
-        timeline = cpu_timeline(cpu_samples, *ct)
+        timeline = cpu_timeline(cpu_samples, *ct, gaps=gaps)
     tfiles = [d / f"r{i}" / "order-trace.bin" for i in range(n)]
     if (d / "lg-trace.bin").exists() and all(f.exists() for f in tfiles):
         import order_trace_report
@@ -1165,6 +1278,15 @@ def main() -> int:
         help="replicated runs: /proc/stat read every this many ms through the window "
         "(cpu_breakdown; cpu_timeline with loadgen --trace {TRACE})",
     )
+    ap.add_argument(
+        "--clock-gap-bin",
+        type=Path,
+        help="replicated runs: scripts/clock_gap.c built; runs pinned to one CPU through "
+        "the window in the --clock-gap-arms arms, its gaps put on cpu_timeline",
+    )
+    ap.add_argument("--clock-gap-arms", default="change")
+    ap.add_argument("--clock-gap-cpu", type=int, default=-1, help="default: the last CPU")
+    ap.add_argument("--clock-gap-us", type=float, default=50.0)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     if a.replicas != 1 and a.replicas < 3:

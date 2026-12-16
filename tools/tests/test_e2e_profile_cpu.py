@@ -116,3 +116,53 @@ def test_cpu_stat_reads_this_machine_or_none():
         return
     assert "cpu" in st and "cpu0" in st
     assert all(len(v) == len(ep.CPU_FIELDS) for v in st.values())
+
+
+def test_clock_gap_output_is_read_with_its_trailer(tmp_path):
+    p = tmp_path / "gaps.csv"
+    p.write_text("100,60000,0\n500000,250000,1\n# reads 123 cpu 3 threshold_ns 50000\n")
+    gs, gl, sw, meta = ep.read_gaps(p)
+    assert list(gs) == [100, 500000] and list(gl) == [60000, 250000]
+    assert list(sw) == [False, True]
+    assert meta == {"reads": 123, "cpu": 3, "threshold_ns": 50000}
+    none = write(tmp_path / "none.csv", "# reads 9 cpu 0 threshold_ns 1\n")
+    gs, gl, sw, meta = ep.read_gaps(none)
+    assert len(gs) == 0 and meta["reads"] == 9
+    assert ep.read_gaps(tmp_path / "missing.csv") is None
+
+
+def write(p, text):
+    p.write_text(text)
+    return p
+
+
+def test_an_order_overlaps_a_gap_only_if_their_spans_meet():
+    gs, ge = np.array([10, 100]), np.array([20, 150])
+    sent = np.array([0, 0, 21, 95, 150, 160])
+    got = np.array([10, 11, 99, 101, 170, 170])
+    assert list(ep.overlaps(sent, got, gs, ge)) == [False, True, False, True, False, False]
+    assert not ep.overlaps(sent, got, gs[:0], ge[:0]).any()
+
+
+def test_unswitched_gaps_in_the_slow_interval_mark_the_tail():
+    samples, sent, got = timeline_case()
+    # Interval 2 (200-300 ms): 400 us unswitched gaps over the slow orders; interval 0:
+    # a 300 us gap the scheduler made (switched). Plus a short one under 100 us.
+    starts = [i * 100 * MS + k * 400_000 + 50_000 for i in (2,) for k in range(0, 200, 4)]
+    gs = np.array([10 * MS, 50 * MS] + starts, np.int64)
+    gl = np.array([300_000, 70_000] + [400_000] * len(starts), np.int64)
+    sw = np.array([True, False] + [False] * len(starts))
+    tl = ep.cpu_timeline(samples, sent, got, gaps=(gs, gl, sw, {"cpu": 1, "reads": 5}))
+    iv = tl["intervals"]
+    assert iv[0]["gap_us"] == pytest.approx(370.0) and iv[0]["gap_unswitched_us"] == 70.0
+    assert iv[2]["gap_unswitched_us"] == pytest.approx(400.0 * len(starts))
+    assert iv[2]["gap_unswitched_max_us"] == 400.0 and iv[1]["gap_unswitched_max_us"] == 0.0
+    cg = tl["clock_gap"]
+    assert cg["cpu"] == 1
+    assert cg["switched"]["gaps"] == 1 and cg["switched"]["by_length"]["200-500us"] == 1
+    assert cg["unswitched"]["gaps"] == 1 + len(starts)
+    assert cg["unswitched"]["by_length"]["50-100us"] == 1
+    assert cg["unswitched"]["share_of_tail_overlapping_100us"] == 1.0
+    # Each 400 us gap meets its slow order and the next one (sent 400 us later): 100 of 800.
+    assert cg["unswitched"]["share_of_orders_overlapping_100us"] == 0.125
+    assert tl["spearman_gap_unswitched_p99"] > 0.7
