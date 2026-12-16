@@ -455,6 +455,12 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   sends them, merging what is queued (`src/raft/outbox.h`), over one plain TCP
   connection per peer (DESIGN.md 17.7; the default since 2026-12-16) or with
   `--raft-transport grpc` on one `Raft.Pipe` stream per peer.
+  `--raft-log-reserve N` (`raft::Config::log_reserve`, off by default) reserves room
+  for N log entries at the start and after every compaction or image install, so the
+  in-memory log does not double in a loop pass; `-DEXCHANGE_RAFT_LOG_DEQUE=ON` makes the
+  log a `std::deque` (DESIGN.md 17.9, A/B arms). The log's type is `raft::EntryLog`:
+  code that holds or passes the log uses it, never `std::vector<Entry>`, or the deque
+  build breaks (CI builds the vector only; ctest the deque build too after a change).
   `--raft-stop-and-wait` is the earlier path, for A/Bs; a replicated test that
   depends on the path takes `REPLICATION_PATHS` (tcp, grpc, stop-and-wait) or
   `TRANSPORTS`. The test `Cluster` gives every replica `--raft-tcp` on free

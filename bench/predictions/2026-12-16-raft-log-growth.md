@@ -137,10 +137,22 @@ on were the log doubling, and reserving room removes them. Whether that moves th
   run orders, missing claim 2's 0.85.
 - The 8573C missed claim 4 on p99 at 1.226, in its base-first order with a single pair.
 
-**What follows.** By the rule above, reserve becomes the default and the deque option
-is removed, in a PR of their own. Reserve held claims 1 and 4 on 11 of 12 runners
-against the deque's 1 and 2 of 3, and it is the smaller change. The 9V45 bound
-(claims 2 and 3) was never tested for reserve. It goes to the next 9V45 a run draws,
-not to this outcome. The images-off doublings (claim 5) remain with reserve, which
-does nothing there. Images are on by default, so the shipped path never grows the log
-without bound.
+**What follows.** Claim 1 is an every-runner claim, and it failed for both arms:
+reserve missed on 1 of 12 runners and the deque on 2 of 3. The rule above says
+"neither change is kept, whatever claims 2 and 3 do", so neither becomes the
+default. Both stay as off-by-default A/B options, like the repository's other
+measured paths: `--raft-log-reserve N` and `-DEXCHANGE_RAFT_LOG_DEQUE=ON`.
+
+The rule's reason does not fit reserve's miss. The miss was one order's single pair
+at 0.526, while the 1 ms Step passes fell to 2 to 10 per run against 17 to 26 on
+every runner. So the doublings were most of the images-on 1 ms passes, and 17.8's
+hypothesis holds for them. What is untested is the part the change is for: the
+9V45's stalls and p99 (claims 2 and 3). Making reserve the default needs a new
+prediction that draws a 9V45, not a reading of this one.
+
+Corrections to the text above, which stays as pushed:
+- The images-on vector does not regrow through powers of two. Compaction sizes the
+  kept tail to itself, so its capacity doubles from that size, 7 to 8 times per
+  image cycle (DESIGN.md 17.8).
+- Claims 1, 2 and 4 are written as per-runner bounds, but most non-9V45 runners
+  ran 1 pair per order, so one pair decides a runner's order there.
