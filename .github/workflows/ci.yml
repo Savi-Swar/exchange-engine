@@ -212,8 +212,8 @@ jobs:
       - name: Binary chaos smoke (pipelined EBO1 client through 3 leader kills, every ack in the log)
         working-directory: sdk/python
         run: uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --client binary --seed 1 --faults mixed --out /tmp/chaos-bin.json && python3 -c "import json; d=json.load(open('/tmp/chaos-bin.json')); c=d['check']; print(json.dumps(c), json.dumps(d['binary_client'])); assert c['lost_acknowledged'] == 0 and c['duplicate_accepts'] == 0 and c['logs_replay_identically'] and d['binary_client']['acked_new'] > 0, c"
-      - name: Auction service (timeouts, circuit breaker, pacing, log replay)
+      - name: Auction service (timeouts, circuit breaker, pacing, log replay, deadline timer)
         working-directory: tools
-        run: uv run pytest -q tests/test_auction_service.py
+        run: uv run pytest -q -rfE tests/test_auction_service.py tests/test_auction_deadline_timer.py
       - name: Docker image builds
         run: docker build -t exchange-engine:ci .
