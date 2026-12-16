@@ -3,6 +3,7 @@
 // (BinaryServer::finish, src/server/binary_server.h) over a pipe.
 #include "server/binary_entry.h"
 
+#include <fcntl.h>
 #include <gtest/gtest.h>
 #include <unistd.h>
 
@@ -205,6 +206,40 @@ TEST(BinaryServer, FinishReleasesInRequestOrderAndWakesOnce) {
   BS::finish(o, 4, "e");
   EXPECT_EQ(o->ready, "abcd");
   EXPECT_EQ(o->released.load(), 4u);
+  ::close(p[0]);
+  ::close(p[1]);
+}
+
+TEST(BinaryServer, DeferredWakesWakeEachConnectionOnceAtTheFlush) {
+  using BS = exchange::net::BinaryServer;
+  int p[2];
+  ASSERT_EQ(::pipe(p), 0);
+  ASSERT_EQ(::fcntl(p[0], F_SETFL, O_NONBLOCK), 0);
+  auto a = std::make_shared<BS::Ordered>();
+  auto b = std::make_shared<BS::Ordered>();
+  auto gone = std::make_shared<BS::Ordered>();
+  for (auto* o : {a.get(), b.get(), gone.get()}) {
+    o->wake_w = p[1];
+    o->issued = 8;
+  }
+  char buf[16];
+  BS::defer_wakes();
+  BS::finish(a, 0, "a0");
+  BS::finish(a, 1, "a1");
+  BS::finish(b, 0, "b0");
+  BS::finish(gone, 0, "g0");
+  EXPECT_EQ(a->ready, "a0a1");                   // released at once, only the wake waits
+  EXPECT_EQ(::read(p[0], buf, sizeof buf), -1);  // no wake yet
+  {
+    std::lock_guard<std::mutex> g(gone->mu);
+    gone->closed = true;  // closed before the flush: its worker is not woken
+  }
+  BS::flush_wakes();
+  EXPECT_EQ(::read(p[0], buf, sizeof buf), 2);  // a and b, once each
+  // The flush ended the deferral: the next finish wakes at once, as before.
+  a->has_ready.store(false);
+  BS::finish(a, 2, "a2");
+  EXPECT_EQ(::read(p[0], buf, sizeof buf), 1);
   ::close(p[0]);
   ::close(p[1]);
 }

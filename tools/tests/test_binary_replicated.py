@@ -154,8 +154,11 @@ def test_timeout_is_not_an_ack_and_a_resend_is_deduplicated(tmp_path):
 
 
 @TRANSPORTS
-def test_loadgen_binary_against_the_leader(tmp_path, transport):
-    c = BinCluster(tmp_path, transport)
+@pytest.mark.parametrize("wake", ["each", "pass"])
+def test_loadgen_binary_against_the_leader(tmp_path, transport, wake):
+    # --binary-wake pass: the Raft loop wakes the worker once per pass (deferred
+    # wakes); every answer must still arrive, in order, with the committed events.
+    c = BinCluster(tmp_path, [*transport, "--binary-wake", wake])
     try:
         lead = c.leader()
         out = tmp_path / "lg.json"

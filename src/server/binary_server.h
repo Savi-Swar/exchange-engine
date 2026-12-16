@@ -96,9 +96,30 @@ class BinaryServer {
     to->released.store(next, std::memory_order_relaxed);
     // Under the lock: the worker marks `closed` before its pipe can go away.
     if (!to->has_ready.exchange(true)) {
+      if (deferring()) {
+        deferred().push_back(to);
+      } else {
+        const char c = 0;
+        (void)!::write(to->wake_w, &c, 1);
+      }
+    }
+  }
+  // A thread that finishes many requests in a row (the Raft loop applying a
+  // commit, --binary-wake pass) defers the workers' wakes: between defer_wakes()
+  // and flush_wakes() finish() only records a connection that needs one, and
+  // flush_wakes() then wakes each once, so its released frames leave in one send
+  // instead of one per request. Per thread; flush_wakes() ends the deferral.
+  static void defer_wakes() { deferring() = true; }
+  static void flush_wakes() {
+    deferring() = false;
+    auto& d = deferred();
+    for (const auto& to : d) {
+      std::lock_guard<std::mutex> g(to->mu);
+      if (to->closed) continue;
       const char c = 0;
       (void)!::write(to->wake_w, &c, 1);
     }
+    d.clear();
   }
   ~BinaryServer() { stop(); }
   BinaryServer(const BinaryServer&) = delete;
@@ -208,6 +229,15 @@ class BinaryServer {
       (void)!::write(wake_w, &c, 1);
     }
   };
+
+  static bool& deferring() {
+    thread_local bool on = false;
+    return on;
+  }
+  static std::vector<std::shared_ptr<Ordered>>& deferred() {
+    thread_local std::vector<std::shared_ptr<Ordered>> v;
+    return v;
+  }
 
   static bool fail(std::string* err, const char* what) {
     if (err) *err = std::string(what) + ": " + std::strerror(errno);

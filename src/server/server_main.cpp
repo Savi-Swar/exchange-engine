@@ -144,6 +144,10 @@ struct Args {
   int binary_port = 0;
   unsigned binary_threads = 1;
   int binary_commit_timeout_ms = 2000;
+  // Replicated: when the Raft loop wakes a binary worker for released answers.
+  // "each": at the first answer a worker has not taken (before 2026-12-16);
+  // "pass": once per loop pass, after the pass's last completion.
+  std::string binary_wake = "each";
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -155,7 +159,8 @@ struct Args {
                "[--md-udp-publisher thread|inline] [--md-queue-max N] "
                "[--md-fanout-threads N] "
                "[--id-history N (1..2^30)] [--binary-port P [--binary-threads K (1..64)] "
-               "[--binary-commit-timeout-ms MS (replicated, 1..60000)]]\n"
+               "[--binary-commit-timeout-ms MS (replicated, 1..60000)] "
+               "[--binary-wake each|pass (replicated)]]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-stop-and-wait | "
@@ -196,6 +201,8 @@ Args parse(int argc, char** argv) {
       a.binary_threads = static_cast<unsigned>(std::strtoul(next().c_str(), nullptr, 10));
     else if (s == "--binary-commit-timeout-ms")
       a.binary_commit_timeout_ms = std::atoi(next().c_str());
+    else if (s == "--binary-wake")
+      a.binary_wake = next();
     else if (s == "--max-order-qty")
       a.risk.max_order_qty = std::strtoll(next().c_str(), nullptr, 10);
     else if (s == "--max-notional")
@@ -304,6 +311,7 @@ Args parse(int argc, char** argv) {
   if (a.binary_port < 0 || a.binary_port > 65535 || a.binary_threads == 0 || a.binary_threads > 64)
     usage();
   if (a.binary_commit_timeout_ms < 1 || a.binary_commit_timeout_ms > 60000) usage();
+  if (a.binary_wake != "each" && a.binary_wake != "pass") usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
     std::fprintf(stderr,
@@ -1299,6 +1307,10 @@ int serve(const Args& a) {
     rc.pipeline = !a.raft_stop_and_wait;
     rc.tcp = a.raft_tcp;
     rc.tcp_send = a.raft_transport != "grpc";
+    if (a.binary_wake == "pass") {
+      rc.completions_begin = [] { net::BinaryServer::defer_wakes(); };
+      rc.completions_end = [] { net::BinaryServer::flush_wakes(); };
+    }
     // Test only: how long a stream write may be stopped before the loop cancels it.
     if (const char* v = std::getenv("EXCHANGE_TEST_PIPE_STUCK_MS"); v && *v)
       rc.pipe_stuck_ms = std::atoi(v);
