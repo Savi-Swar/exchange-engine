@@ -431,7 +431,8 @@ def run_replicated(
         t0 = time.monotonic()
         if perf:
             # The whole machine (every replica, loadgen, the kernel's softirq work),
-            # leaf samples only: split afterwards by process, thread and library.
+            # with call stacks: split afterwards by process, thread and library, and
+            # kernel time by syscall (scripts/perf_kernel_split.py).
             subprocess.run(
                 [
                     "sudo",
@@ -439,6 +440,7 @@ def run_replicated(
                     "record",
                     "-q",
                     "-a",
+                    "-g",
                     "-F",
                     "999",
                     "-o",
@@ -582,6 +584,17 @@ def run_replicated(
             }
             | {str(lg.pid): "loadgen"},
         }
+        import perf_kernel_split
+
+        ps = subprocess.run(
+            ["sudo", "perf", "script", "-F", "pid,tid,comm,ip,sym,dso", "-i", str(d / "perf.data")],
+            capture_output=True,
+            text=True,
+        )
+        roles = {str(procs[i].pid): "leader" if i == lead else "follower" for i in range(n)}
+        roles[str(lg.pid)] = "loadgen"
+        # Since 2026-12-16: [role, thread group, kind, detail, samples], most first.
+        row["perf_split"] = perf_kernel_split.rows(perf_kernel_split.split(ps.stdout, roles))
         (d / "perf.data").unlink(missing_ok=True)
     if server == "engine":
         ok = converged
