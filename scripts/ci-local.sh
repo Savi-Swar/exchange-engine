@@ -26,6 +26,23 @@ for a in "$@"; do
   esac
 done
 
+# logged NAME CMD...: the whole output goes to /tmp/ci-local-NAME.log, never through a pipe
+# (a `| tail` hid which test failed and how). On success print the summary line;
+# on failure print every line that is not a passing test (ctest --output-on-failure
+# puts each failing test's output there), say where the log is, and return CMD's rc.
+logged() {
+  local log="/tmp/ci-local-$1.log" rc=0
+  shift
+  "$@" >"$log" 2>&1 || rc=$?
+  if [ "$rc" = 0 ]; then
+    grep -m1 '% tests passed' "$log" || tail -1 "$log"
+    return 0
+  fi
+  grep -v -E '^ *[0-9]+/[0-9]+ Test +#[0-9]+: .* Passed ' "$log" || true
+  echo "FAILED (rc=$rc): $*; whole log: $log"
+  return "$rc"
+}
+
 if [ "$docker" = 1 ]; then
   echo "== Linux GCC build with tests, -Werror (Docker build stage)"
   docker build --target build \
@@ -34,7 +51,7 @@ if [ "$docker" = 1 ]; then
     -t exchange-engine:ci-build . >/tmp/ci-local-docker.log 2>&1 || {
       tail -40 /tmp/ci-local-docker.log; echo "Linux build FAILED"; exit 1; }
   echo "== Linux ctest"
-  docker run --rm exchange-engine:ci-build ctest --test-dir build --output-on-failure -j"$CMAKE_BUILD_PARALLEL_LEVEL" | tail -3
+  logged linux-ctest docker run --rm exchange-engine:ci-build ctest --test-dir build --output-on-failure -j"$CMAKE_BUILD_PARALLEL_LEVEL"
   echo "== Linux gRPC Python suites (grpc-build job's pytest list + compete smoke, in Docker)"
   docker build --target pytest \
     --build-arg EXCHANGE_WERROR=ON --build-arg EXCHANGE_BUILD_TESTS=ON \
@@ -63,7 +80,7 @@ fi
 echo "== local Release build + ctest"
 cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON >/dev/null
 cmake --build build 2>&1 | grep -E "error|warning" && { echo "local build has warnings/errors"; exit 1; } || true
-ctest --test-dir build -j"$CMAKE_BUILD_PARALLEL_LEVEL" 2>&1 | tail -1
+logged ctest ctest --test-dir build --output-on-failure -j"$CMAKE_BUILD_PARALLEL_LEVEL"
 gate() {  # determinism gate: byte-identical event log vs the committed hash
   local want; want=$(cat fixtures/flow_20k.events.sha256)
   for book in "$@"; do
@@ -94,7 +111,7 @@ pytest_named() {
 }
 if [ "$python" = 1 ]; then
   echo "== python: tools and sdk (ruff + pytest)"
-  (cd tools && uv run ruff check . && uv run ruff format --check . && uv run readme-check | tail -1 && pytest_named tools)
+  (cd tools && uv run ruff check . && uv run ruff format --check . && logged readme-check uv run readme-check && pytest_named tools)
   (cd sdk/python && uv run ruff check . && uv run ruff format --check . && pytest_named sdk)
 fi
 if [ "$smoke" = 1 ]; then
@@ -132,7 +149,7 @@ if [ "$asan" = 1 ]; then
   cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" >/dev/null
   cmake --build build-asan >/dev/null
-  ctest --test-dir build-asan -j"$CMAKE_BUILD_PARALLEL_LEVEL" 2>&1 | tail -1
+  logged asan-ctest ctest --test-dir build-asan --output-on-failure -j"$CMAKE_BUILD_PARALLEL_LEVEL"
   BUILD=build-asan gate fast
   echo "== ThreadSanitizer on the log syncer (build-tsan/)"
   cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=Debug \
