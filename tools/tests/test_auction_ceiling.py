@@ -77,6 +77,8 @@ def test_one_round_of_each_layer(tmp_path):
         assert g["machine_busy_cores"] is not None and g["machine_busy_cores"] >= 0
         w = g["machine_stat"]
         assert w["read0_s"] <= 0 <= w["load_end_s"] <= w["read1_s"], w
+        # the load's end is the call site's, not t0's: at least the generator's own run
+        assert w["load_end_s"] >= g["loadgen_seconds"] and w["load_end_s"] == g["wall_s"], w
         assert sum(w["cpu_delta"].values()) > 0 and w["per_cpu_busy"]
         assert all(k.startswith("cpu") and v >= 0 for k, v in w["per_cpu_busy"].items())
 
