@@ -99,3 +99,59 @@ bring a box at 3.0 to 3.1 cores busy under it. I expect every 7763 change run ab
 
 If claims 1, 3, 5 and 6 hold, `pass` becomes the default in this PR and `each` stays as
 the earlier path for A/Bs.
+
+## Outcome (2026-12-16)
+
+The run is 8 runners at 4f8b998, all rc 0: 5 Xeon 6975P-C, 2 EPYC 7763 and 1 EPYC 9V45.
+The first 8 jobs drew both EPYC 7763 runners, so no 7763-only jobs followed. Result:
+`bench/results/binwake-ab-gha-49837980341-20261216.json`. Scores: `...-summary.json`
+beside it, from `scripts/binwake_score.py build|check`.
+
+| #   | Claim                                       | Runners | Held on |
+| --- | ------------------------------------------- | ------- | ------- |
+| 1   | `bin-work` `sendto` per order ≤ 0.60 (pass) | 8       | 0       |
+| 2   | Raft loop `write` ratio ≤ 0.80              | 8       | 0       |
+| 3   | Replicas' CPU per order ratio ≤ 0.97        | 8       | 1       |
+| 4   | EPYC 7763 RTT p99 ratio ≤ 0.95              | 2       | 0       |
+| 5   | No harm: p50 ≤ 1.05, p99 ≤ 1.10             | 8       | 1       |
+| 6   | Sound runs                                  | 8       | 8       |
+
+**Claim 1 failed on every runner, so the mechanism was wrong.**
+- The leader's `bin-work` made 0.87 to 1.01 `sendto` calls per order with `pass`, and
+  0.92 to 1.01 with `each` (every row of the `--syscalls` pass).
+- What did change was the wake pipe. The worker's `read` calls, which drain it, fell
+  from 0.44 to 0.53 per order to 0.31 to 0.36.
+- What did not change is why the worker runs. The worker's `recvfrom` stayed at 0.96 to
+  1.01 per order in both arms, because the paced client sends every order on its own
+  (`lg-send` `sendto` at 1.01 per order).
+- Each request the worker reads is a pass of its loop, and a pass sends whatever answers
+  are ready. So the answers ride on the client's requests, one send per order, whatever
+  the Raft loop does with the pipe.
+- The Raft loop's `write` calls were 1.21 to 1.43 per order with `each` and 1.17 to 1.44
+  with `pass`. Ratios ran 0.957 to 1.020.
+
+**CPU and latency.**
+- On the 6975P-C and the 9V45, replica CPU per order did not move: ratios 0.984 to
+  1.012.
+- On both EPYC 7763 runners it fell 2.5 to 4.1%: 0.959 and 0.967 on 49838293010, which
+  held claim 3, and 0.975 and 0.971 on 49843097803, which missed 0.97 in its base-first
+  order. That is less than 4 µs of about 89 µs per order.
+- The 7763's p99 did not fall. It was 1.000 in both orders on 49838293010, and 1.167
+  then 0.978 on 49843097803 (688 to 803 µs, then 737 to 721 µs).
+- RTT p50 rose with `pass` on every model: ratios 1.018 to 1.070, and above 1.05 in at
+  least one order on 7 of 8 runners. Waiting for the end of the pass delays the first
+  answers of a batch, as "What would mean what" put it.
+- The 9V45's p99 ratios were 0.906 and 0.708. That runner still missed claim 5 on p50
+  (1.062 in both orders).
+
+**What follows.**
+- Claims 1, 3 and 5 failed, so `pass` does not become the default.
+- "What would mean what" gives two readings that apply here. Claim 1 failing means "the
+  mechanism above is wrong", and claim 5 failing means "the change is not kept".
+- So `--binary-wake` and the deferred wake are removed, as the log-growth arms were
+  (bench/predictions/2026-12-16-raft-log-growth.md). They stay at 4f8b998.
+- `e2e_profile.py --syscalls` stays: it is what showed the mechanism wrong.
+- The 7763's remaining per-order costs are the client's own paced sends and each
+  answer's `sendto` on the leader. A change that sends fewer answers has to batch on
+  the request side (the client) or delay answers on purpose. Either one changes what
+  the benchmark measures, so it needs its own prediction.

@@ -142,11 +142,6 @@ struct ReplicaConfig {
   bool tcp_send = true;
   // Keepalive and user timeout of every Raft TCP connection, both ends.
   raft_tcp::Options tcp_opts;
-  // Called on the Raft loop at the start of each pass and after the pass's last
-  // completion (proposals refused, entries applied, deadlines passed). Binary entry
-  // defers its workers' wakes between them (--binary-wake pass,
-  // BinaryServer::defer_wakes/flush_wakes). Empty: nothing.
-  std::function<void()> completions_begin, completions_end;
   raft::Config raft;
 };
 
@@ -565,7 +560,6 @@ class RaftHost {
         inbound.swap(inbound_);
         proposals.swap(proposals_);
       }
-      if (cfg_.completions_begin) cfg_.completions_begin();
       // The store made more of the log durable: acknowledge and count it. Before
       // this pass's messages are handled, while the log is still exactly what the
       // last persist() wrote: a conflict handled below may replace entries the
@@ -705,7 +699,6 @@ class RaftHost {
           ++it;
         }
       }
-      if (cfg_.completions_end) cfg_.completions_end();
       if (!img_batch.empty()) {
         {
           std::lock_guard<std::mutex> g(img_mu_);

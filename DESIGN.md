@@ -2560,3 +2560,34 @@ those passes to the doublings.
 doubling we can see, and nothing measured here explains them. Next candidate: a
 log that does not move its entries when it grows (chunks or a deque). It is cheap,
 and its prediction bounds the loop's Step time per image cycle and the 9V45 p99.
+
+### 17.10 One binary wake per Raft pass (A/B, 2026-12-16; not kept)
+
+After 17.7, the EPYC 7763 is the one model still near CPU-bound at 25,000 orders/s with
+three replicas and the client on a 4-vCPU runner. In this A/B's base arm (8 runs on two
+7763 runners), 2.77 to 2.79 cores were busy and RTT p99 ran 655 to 786 µs.
+`e2e_profile.py --syscalls` counted each thread's system calls over the window.
+The leader's binary worker made about one `sendto` per order on every model, and the
+client's reader one `recvfrom`. Loopback `sendto` was 33 to 34 µs of the machine's 117 µs
+of CPU per order (perf on two 7763 runners, 49827863580 and 49828073649; the
+prediction records those numbers, and their raw output is not committed).
+
+The guess (`bench/predictions/2026-12-16-binary-wake-per-pass.md`, written first) was
+that the Raft loop wakes the worker once per committed entry, because `finish` writes
+the wake pipe whenever the worker has taken the previous answers. `--binary-wake pass`
+(commit 4f8b998) deferred those writes to the end of the loop pass, one per connection.
+
+It did not batch the sends: the worker still made 0.87 to 1.01 `sendto` calls per order
+(8 runners: 5 Xeon 6975P-C, 2 EPYC 7763, 1 EPYC 9V45;
+`bench/results/binwake-ab-gha-49837980341-20261216.json`, `scripts/binwake_score.py`).
+
+- Pipe drains did fall, from 0.44 to 0.53 per order to 0.31 to 0.36.
+- The worker's passes are driven by the client's requests, not by the pipe. The paced
+  client sends each order alone, so the worker reads 0.96 to 1.01 times per order, and
+  each pass sends whatever answers are ready.
+- Replica CPU fell 2.5 to 4.1% on the 7763 only. RTT p50 rose 1.018 to 1.070x, by more
+  than 5% in at least one run order on 7 of 8 runners.
+
+Claims 1, 3 and 5 failed, so the flag was removed. Fewer answer sends would need batching
+on the client's side, or answers delayed on purpose. Either changes what the benchmark
+measures and needs its own prediction.

@@ -86,6 +86,9 @@ cd sdk/python && uv run python ../../scripts/chaos_campaign.py --build ../../bui
 #   per-order hop times (DESIGN.md 17.6): change args add --order-trace, change loadgen args --trace {TRACE};
 #     rows get order_trace; scripts/order_trace_profile.py build|check. --perf CELL with --replicas: perf -a -g,
 #     rows get perf_split (scripts/perf_kernel_split.py build|check)
+#   --syscalls (instead of --perf): perf stat counts sendto/recvfrom/write/read/poll/futex/... per thread
+#     over the window; rows get syscalls.counts[role][thread group][call] (role leader|follower|loadgen).
+#     Calls per order = count / (achieved_rate x window_s). The 7763 wake A/B: scripts/binwake_score.py build|check
 #   Raft over plain TCP (DESIGN.md 17.7), the default since 2026-12-16: --raft-tcp {RTCP} (replica i on 127.0.0.1:50911+i),
 #     else each replica's port + 1000; the gRPC stream arm adds --raft-transport grpc. Tests: TCP / GRPC in test_replication.py
 # cross-zone failover study on the Raft simulator (simulated time, seed 42; README block via readme-check)

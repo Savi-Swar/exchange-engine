@@ -1,0 +1,518 @@
+{
+ "commit": "4f8b998f4a8d055de30fb691642ad874dba83c69",
+ "runners": [
+  {
+   "run": 49837980341,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "by_first_arm": {
+    "base": {
+     "bin_sendto_per_order": {
+      "base": 1.007,
+      "change": 1.007
+     },
+     "loop_write_ratio": 1.007,
+     "replicas_cpu_us": [
+      46.897,
+      46.663
+     ],
+     "replicas_cpu_ratio": 0.995,
+     "p50_ratio": 1.033,
+     "p99_us": [
+      204.8,
+      217.088
+     ],
+     "p99_ratio": 1.06
+    },
+    "change": {
+     "bin_sendto_per_order": {
+      "base": 1.007,
+      "change": 1.011
+     },
+     "loop_write_ratio": 1.006,
+     "replicas_cpu_us": [
+      45.833,
+      46.024
+     ],
+     "replicas_cpu_ratio": 1.004,
+     "p50_ratio": 1.069,
+     "p99_us": [
+      200.704,
+      212.992
+     ],
+     "p99_ratio": 1.061
+    }
+   },
+   "machine_busy_cores": [
+    1.32,
+    1.34,
+    1.343,
+    1.352,
+    1.355,
+    1.361,
+    1.367,
+    1.406
+   ],
+   "held": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": null,
+    "5": false,
+    "6": true
+   }
+  },
+  {
+   "run": 49838085194,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "by_first_arm": {
+    "base": {
+     "bin_sendto_per_order": {
+      "base": 1.006,
+      "change": 1.005
+     },
+     "loop_write_ratio": 0.994,
+     "replicas_cpu_us": [
+      44.305,
+      43.6
+     ],
+     "replicas_cpu_ratio": 0.984,
+     "p50_ratio": 1.018,
+     "p99_us": [
+      188.416,
+      196.608
+     ],
+     "p99_ratio": 1.043
+    },
+    "change": {
+     "bin_sendto_per_order": {
+      "base": 1.007,
+      "change": 1.007
+     },
+     "loop_write_ratio": 1.004,
+     "replicas_cpu_us": [
+      44.625,
+      44.664
+     ],
+     "replicas_cpu_ratio": 1.001,
+     "p50_ratio": 1.036,
+     "p99_us": [
+      192.512,
+      200.704
+     ],
+     "p99_ratio": 1.043
+    }
+   },
+   "machine_busy_cores": [
+    1.262,
+    1.263,
+    1.284,
+    1.285,
+    1.291,
+    1.298,
+    1.305,
+    1.308
+   ],
+   "held": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": null,
+    "5": true,
+    "6": true
+   }
+  },
+  {
+   "run": 49838186738,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "by_first_arm": {
+    "base": {
+     "bin_sendto_per_order": {
+      "base": 1.006,
+      "change": 1.006
+     },
+     "loop_write_ratio": 1.0,
+     "replicas_cpu_us": [
+      45.871,
+      45.974
+     ],
+     "replicas_cpu_ratio": 1.002,
+     "p50_ratio": 1.07,
+     "p99_us": [
+      200.704,
+      200.704
+     ],
+     "p99_ratio": 1.0
+    },
+    "change": {
+     "bin_sendto_per_order": {
+      "base": 1.006,
+      "change": 1.007
+     },
+     "loop_write_ratio": 1.003,
+     "replicas_cpu_us": [
+      47.26,
+      47.431
+     ],
+     "replicas_cpu_ratio": 1.004,
+     "p50_ratio": 1.05,
+     "p99_us": [
+      200.704,
+      217.088
+     ],
+     "p99_ratio": 1.082
+    }
+   },
+   "machine_busy_cores": [
+    1.261,
+    1.32,
+    1.342,
+    1.355,
+    1.372,
+    1.375,
+    1.383,
+    1.399
+   ],
+   "held": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": null,
+    "5": false,
+    "6": true
+   }
+  },
+  {
+   "run": 49838293010,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "by_first_arm": {
+    "base": {
+     "bin_sendto_per_order": {
+      "base": 0.948,
+      "change": 0.933
+     },
+     "loop_write_ratio": 0.992,
+     "replicas_cpu_us": [
+      88.458,
+      85.571
+     ],
+     "replicas_cpu_ratio": 0.967,
+     "p50_ratio": 1.029,
+     "p99_us": [
+      671.744,
+      671.744
+     ],
+     "p99_ratio": 1.0
+    },
+    "change": {
+     "bin_sendto_per_order": {
+      "base": 0.952,
+      "change": 0.917
+     },
+     "loop_write_ratio": 0.979,
+     "replicas_cpu_us": [
+      88.565,
+      84.925
+     ],
+     "replicas_cpu_ratio": 0.959,
+     "p50_ratio": 1.059,
+     "p99_us": [
+      655.36,
+      655.36
+     ],
+     "p99_ratio": 1.0
+    }
+   },
+   "machine_busy_cores": [
+    2.682,
+    2.699,
+    2.708,
+    2.714,
+    2.774,
+    2.785,
+    2.79,
+    2.793
+   ],
+   "held": {
+    "1": false,
+    "2": false,
+    "3": true,
+    "4": false,
+    "5": false,
+    "6": true
+   }
+  },
+  {
+   "run": 49840615034,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "by_first_arm": {
+    "base": {
+     "bin_sendto_per_order": {
+      "base": 1.006,
+      "change": 1.006
+     },
+     "loop_write_ratio": 1.01,
+     "replicas_cpu_us": [
+      52.41,
+      52.238
+     ],
+     "replicas_cpu_ratio": 0.997,
+     "p50_ratio": 1.062,
+     "p99_us": [
+      217.088,
+      196.608
+     ],
+     "p99_ratio": 0.906
+    },
+    "change": {
+     "bin_sendto_per_order": {
+      "base": 1.005,
+      "change": 1.006
+     },
+     "loop_write_ratio": 1.005,
+     "replicas_cpu_us": [
+      51.98,
+      52.081
+     ],
+     "replicas_cpu_ratio": 1.002,
+     "p50_ratio": 1.062,
+     "p99_us": [
+      266.24,
+      188.416
+     ],
+     "p99_ratio": 0.708
+    }
+   },
+   "machine_busy_cores": [
+    1.532,
+    1.56,
+    1.562,
+    1.572,
+    1.574,
+    1.587,
+    1.597,
+    1.601
+   ],
+   "held": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": null,
+    "5": false,
+    "6": true
+   }
+  },
+  {
+   "run": 49840719942,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "by_first_arm": {
+    "base": {
+     "bin_sendto_per_order": {
+      "base": 1.007,
+      "change": 1.004
+     },
+     "loop_write_ratio": 0.996,
+     "replicas_cpu_us": [
+      46.522,
+      47.083
+     ],
+     "replicas_cpu_ratio": 1.012,
+     "p50_ratio": 1.069,
+     "p99_us": [
+      200.704,
+      212.992
+     ],
+     "p99_ratio": 1.061
+    },
+    "change": {
+     "bin_sendto_per_order": {
+      "base": 1.007,
+      "change": 1.012
+     },
+     "loop_write_ratio": 1.01,
+     "replicas_cpu_us": [
+      45.924,
+      46.018
+     ],
+     "replicas_cpu_ratio": 1.002,
+     "p50_ratio": 1.052,
+     "p99_us": [
+      200.704,
+      208.896
+     ],
+     "p99_ratio": 1.041
+    }
+   },
+   "machine_busy_cores": [
+    1.287,
+    1.338,
+    1.353,
+    1.357,
+    1.377,
+    1.391,
+    1.407,
+    1.419
+   ],
+   "held": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": null,
+    "5": false,
+    "6": true
+   }
+  },
+  {
+   "run": 49843097803,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "by_first_arm": {
+    "base": {
+     "bin_sendto_per_order": {
+      "base": 0.935,
+      "change": 0.874
+     },
+     "loop_write_ratio": 0.957,
+     "replicas_cpu_us": [
+      89.12,
+      86.918
+     ],
+     "replicas_cpu_ratio": 0.975,
+     "p50_ratio": 1.056,
+     "p99_us": [
+      688.128,
+      802.816
+     ],
+     "p99_ratio": 1.167
+    },
+    "change": {
+     "bin_sendto_per_order": {
+      "base": 0.918,
+      "change": 0.932
+     },
+     "loop_write_ratio": 1.02,
+     "replicas_cpu_us": [
+      89.23,
+      86.626
+     ],
+     "replicas_cpu_ratio": 0.971,
+     "p50_ratio": 1.028,
+     "p99_us": [
+      737.28,
+      720.896
+     ],
+     "p99_ratio": 0.978
+    }
+   },
+   "machine_busy_cores": [
+    2.705,
+    2.732,
+    2.761,
+    2.769,
+    2.773,
+    2.785,
+    2.786,
+    2.791
+   ],
+   "held": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": false,
+    "5": false,
+    "6": true
+   }
+  },
+  {
+   "run": 49843203702,
+   "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+   "by_first_arm": {
+    "base": {
+     "bin_sendto_per_order": {
+      "base": 1.006,
+      "change": 1.005
+     },
+     "loop_write_ratio": 1.0,
+     "replicas_cpu_us": [
+      44.807,
+      44.884
+     ],
+     "replicas_cpu_ratio": 1.002,
+     "p50_ratio": 1.054,
+     "p99_us": [
+      192.512,
+      200.704
+     ],
+     "p99_ratio": 1.043
+    },
+    "change": {
+     "bin_sendto_per_order": {
+      "base": 1.007,
+      "change": 1.007
+     },
+     "loop_write_ratio": 1.0,
+     "replicas_cpu_us": [
+      45.505,
+      45.174
+     ],
+     "replicas_cpu_ratio": 0.993,
+     "p50_ratio": 1.053,
+     "p99_us": [
+      192.512,
+      204.8
+     ],
+     "p99_ratio": 1.064
+    }
+   },
+   "machine_busy_cores": [
+    1.275,
+    1.281,
+    1.287,
+    1.292,
+    1.304,
+    1.318,
+    1.322,
+    1.347
+   ],
+   "held": {
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": null,
+    "5": false,
+    "6": true
+   }
+  }
+ ],
+ "claims": {
+  "1": {
+   "runners": 8,
+   "held_on": 0,
+   "holds": false
+  },
+  "2": {
+   "runners": 8,
+   "held_on": 0,
+   "holds": false
+  },
+  "3": {
+   "runners": 8,
+   "held_on": 1,
+   "holds": false
+  },
+  "4": {
+   "runners": 2,
+   "held_on": 0,
+   "holds": false
+  },
+  "5": {
+   "runners": 8,
+   "held_on": 1,
+   "holds": false
+  },
+  "6": {
+   "runners": 8,
+   "held_on": 8,
+   "holds": true
+  }
+ },
+ "pass_becomes_default": false
+}
