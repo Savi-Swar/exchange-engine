@@ -2617,6 +2617,9 @@ project spends no money, so this is an estimate: the CPU and memory that committ
 priced at GKE's published list prices. `scripts/cost_model.py build|check` writes and checks
 `bench/results/cost-per-million-20261216.json`; the prices, with their source pages, are in
 `bench/prices/gcp-us-central1-20261216.json` (us-central1, on-demand, read 2026-12-16).
+The README's price table gives each price with its source page and retrieval date, and its
+sizing assumptions list (node type, utilisation headroom, replicas, clients excluded) states
+what each number assumes; every figure there is a range over runs and over the two sizings.
 
 **What is priced.** Three groups of committed runs, every run of each, no selection:
 - one unreplicated shard with binary entry at 50,000 orders/s offered (the shared-client arm of

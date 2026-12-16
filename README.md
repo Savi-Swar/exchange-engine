@@ -24,7 +24,7 @@ leader kills, and shards on Kubernetes.
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
 | Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 9 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service) |
-| Cost per million messages on GKE Autopilot, estimated: measured CPU priced at GKE's list prices (nothing ran on GKE) against the roadmap's under $0.50 | **$0.0021** for one shard at 50,000/s, **$0.0058** for 3 Raft replicas at 25,000/s, **$0.076** for the whole competition venue at 897 to 940 messages/s (worst run of each, on Actions runners of six CPU models; pods sized at 50% CPU) |
+| Cost per million messages on GKE Autopilot: an estimate from measured CPU, not a GKE run, against the roadmap's under $0.50 | **$0.0018 to $0.0021** for one shard at 50,000/s, **$0.0039 to $0.0058** for 3 Raft replicas at 25,000/s, **$0.057 to $0.076** for the whole competition venue at 897 to 940 messages/s (every run, on Actions runners of six CPU models; CPU requested at 1x to 2x the CPU used; list prices retrieved 2026-12-16; clients excluded) |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
 [Results](#results) with its machine, load and commit. [Limits](#limits) says
@@ -708,28 +708,52 @@ the service is a fleet number. DESIGN.md section 11.2.
 
 Design and limits: [DESIGN.md](DESIGN.md) section 11.
 
-### Cost per million messages (estimate, 2026-12-16)
+### Cost per million messages: an estimate from measured CPU, not a GKE run
 
-Nothing here ran on GKE, and no money was spent. `scripts/cost_model.py` takes the CPU that committed
-runs on Actions runners of six CPU models used, the message rate they achieved and, where recorded, their peak memory, turns them into
-GKE Autopilot Pod requests under the general-purpose class's rules (250m CPU and 512 MiB at least
-per pod, 1 to 6.5 GiB per vCPU), and prices them at Google's list prices for us-central1 read on
-2026-12-16 (`bench/prices/gcp-us-central1-20261216.json`, sources inside). On top of the pods: the
-cluster fee and one forwarding rule for client traffic ($0.125 per hour together), load-balancer data in
-and out at the binary protocol's frame sizes, and inter-zone transfer for replication. Two sizings:
-pods that request exactly the CPU used, and pods at 50% CPU (twice the CPU used). Messages are orders,
-cancels and replaces. DESIGN.md section 18 has the method.
+Nothing here ran on GKE, and no money was spent. `scripts/cost_model.py` takes the CPU, and where
+recorded the peak memory, that committed runs used on Actions runners of six CPU models, with the
+message rate they achieved, turns them into GKE Autopilot Pod requests, and prices those at
+Google's list prices. Messages are orders, cancels and replaces. DESIGN.md section 18 has the method.
 
-| Workload (runs on Actions runners of six CPU models) | Runs | CPU per message (µs) | $ per million, CPU requested = used | $ per million, pods at 50% CPU | Fixed costs' share at 50% CPU |
+**Prices.** Google Cloud list prices for us-central1 (Iowa), on demand, in US dollars, retrieved
+2026-12-16 from the pages linked below. The values are kept in
+`bench/prices/gcp-us-central1-20261216.json`, and a test checks this table against that file.
+
+| Item | Price | Source page |
+|---|---|---|
+| Autopilot Pod vCPU, general-purpose class | $0.0445 per vCPU-hour | [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) |
+| Autopilot Pod memory, general-purpose class | $0.0049225 per GiB-hour | [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) |
+| Cluster management fee, one cluster | $0.10 per hour | [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) |
+| GKE free tier credit (not subtracted here) | $74.40 per month | [GKE pricing](https://cloud.google.com/kubernetes-engine/pricing) |
+| Smallest Pod, general-purpose class without bursting | 250m vCPU and 512 MiB | [Autopilot resource requests](https://cloud.google.com/kubernetes-engine/docs/concepts/autopilot-resource-requests) |
+| Memory per vCPU, general-purpose class | 1 to 6.5 GiB | [Autopilot resource requests](https://cloud.google.com/kubernetes-engine/docs/concepts/autopilot-resource-requests) |
+| Forwarding rule for client traffic | $0.025 per hour | [Load balancing pricing](https://cloud.google.com/load-balancing/pricing) |
+| Load balancer data processed | $0.008 per GiB in, $0.008 per GiB out | [Load balancing pricing](https://cloud.google.com/load-balancing/pricing) |
+| Data between zones of one region (replication) | $0.01 per GiB | [Network pricing](https://cloud.google.com/vpc/network-pricing) |
+
+**Sizing assumptions.**
+- Node type: none. Autopilot bills each Pod's requested vCPU and memory in the general-purpose
+  compute class and picks the machines itself, so no node pool and no unused node capacity are priced.
+- Pods: one per venue process. An unreplicated shard is 1 Pod, a Raft group 3
+  (one per replica), the competition venue 5 (3 shards, the FIX gateway and the websocket gateway).
+- Replicas: the one-shard row is a single copy with no failover; the Raft row is the replicated shard.
+- Utilisation headroom, the two ends of each range: CPU requested = CPU used (Pods 100% busy) and
+  CPU requested = 2 x CPU used (Pods at 50% CPU). Memory requested is the largest of the
+  measured peak, 1 GiB per requested vCPU and 512 MiB.
+- Clients: excluded. The load generator and the bots are the customers' machines. Their traffic is
+  priced where it crosses the load balancer, in the binary runs only.
+- Fixed costs: one cluster fee and one forwarding rule per venue, charged in full to that venue.
+
+| Workload (runs on Actions runners of six CPU models) | Runs | CPU per message (µs) | $ per million, Pods 100% busy | $ per million, Pods at 50% CPU | Fixed costs' share at 50% CPU |
 |---|---|---|---|---|---|
-| One shard, binary entry, 50,000/s offered | 18 | 7.6 to 15.2 | $0.0018 to 0.0019 | $0.0019 to 0.0021 | 33 to 37% |
-| 3 Raft replicas over TCP, binary entry, 25,000/s offered | 72 | 41.8 to 91.2 | $0.0039 to 0.0045 | $0.0044 to 0.0058 | 24 to 32% |
-| Competition venue (3 shards, FIX and websocket gateways), one row per day | 7 | 790 to 1,374 | $0.057 to 0.060 | $0.062 to 0.076 | 51 to 62% |
+| One shard, binary entry, 50,000/s offered | 18 | 7.6 to 15.2 | $0.0018 to $0.0019 | $0.0019 to $0.0021 | 33 to 37% |
+| 3 Raft replicas over TCP, binary entry, 25,000/s offered | 72 | 41.8 to 91.2 | $0.0039 to $0.0045 | $0.0044 to $0.0058 | 24 to 32% |
+| Competition venue (3 shards, FIX and websocket gateways), one row per day | 7 | 790 to 1,374 | $0.057 to $0.060 | $0.062 to $0.076 | 51 to 62% |
 
-Every run, on Actions runners of six CPU models, is under the roadmap's $0.50 per million in both sizings, on these list prices. Compute is
-less than half of every run's cost. At the competition's rate the cluster fee and forwarding rule are over half the cost,
-and they alone pass $0.50 per million below about 69 messages/s: what a venue costs per order depends
-mostly on how busy it is, not on the engine.
+Every run, on Actions runners of six CPU models, is under the roadmap's $0.50 per million at
+both ends of its range. Compute is less than half of every run's cost. At the competition's rate the
+cluster fee and forwarding rule are over half the cost, and they alone pass $0.50 per million below
+about 69 messages/s: what a venue costs per order depends mostly on how busy it is, not on the engine.
 
 What this estimate leaves out:
 - It is not a bill. The CPU was measured on GitHub Actions runners (the shard and replica runs on
@@ -738,11 +762,10 @@ What this estimate leaves out:
 - The competition venue's client traffic (gRPC, FIX and websocket bytes) is not priced; only the
   binary runs' frame sizes are. Replication bytes count 48 bytes of payload per message to each of
   2 followers, a lower bound that leaves out framing.
-- The shard runs recorded no memory, so their pods get the class's floor. The 24-hour soak saw a
+- The shard runs recorded no memory, so their Pods get the class's floor. The 24-hour soak saw a
   shard's memory grow to about 0.9 GB, more than that floor gives some of these runs (see Limits).
-- One shard and one Raft group are priced alone; a 10-shard venue would add pods, not fixed costs.
-- Clients (the load generator, the bots) are not counted: they are the customers' machines.
-- The GKE free tier ($74.40 a month, one zonal or Autopilot cluster's fee) is not subtracted.
+- One shard and one Raft group are priced alone; a 10-shard venue would add Pods, not fixed costs.
+- The free tier credit and committed-use or Spot discounts are not applied; each would lower every number.
 
 ## How to run
 

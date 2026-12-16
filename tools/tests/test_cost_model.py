@@ -120,3 +120,53 @@ def test_fixed_costs_alone_reach_the_target_below_about_69_messages_a_second():
     doc = json.loads(cm.OUT.read_text())
     assert doc["fixed_per_hour"] == pytest.approx(0.125)
     assert doc["fixed_only_reaches_target_below_rate"] == pytest.approx(69.444444)
+
+
+# README's price table: (row label start, [(price file path, scale)], source key in "sources")
+PRICE_ROWS = [
+    ("Autopilot Pod vCPU", [("autopilot_general_purpose.vcpu_hour", 1)], "gke"),
+    ("Autopilot Pod memory", [("autopilot_general_purpose.gib_hour", 1)], "gke"),
+    ("Cluster management fee", [("cluster_fee_hour", 1)], "gke"),
+    ("GKE free tier credit", [("free_tier_credit_month", 1)], "gke"),
+    (
+        "Smallest Pod",
+        [
+            ("autopilot_general_purpose_rules.min_vcpu_per_pod", 1000),
+            ("autopilot_general_purpose_rules.min_gib_per_pod", 1024),
+        ],
+        "autopilot_requests",
+    ),
+    (
+        "Memory per vCPU",
+        [
+            ("autopilot_general_purpose_rules.min_gib_per_vcpu", 1),
+            ("autopilot_general_purpose_rules.max_gib_per_vcpu", 1),
+        ],
+        "autopilot_requests",
+    ),
+    ("Forwarding rule", [("forwarding_rule_hour", 1)], "load_balancing"),
+    ("Load balancer data", [("lb_data_in_gib", 1), ("lb_data_out_gib", 1)], "load_balancing"),
+    ("Data between zones", [("inter_zone_gib", 1)], "network"),
+]
+
+
+def test_the_readme_price_table_matches_the_price_file():
+    import re
+
+    readme = (REPO / "README.md").read_text()
+    table = readme.split("**Prices.**", 1)[1].split("**Sizing assumptions.**", 1)[0]
+    assert PRICES["retrieved"] in table
+    rows = [line for line in table.splitlines() if line.startswith("| ") and "---" not in line]
+    assert len(rows) == len(PRICE_ROWS) + 1  # the header
+    for label, paths, source in PRICE_ROWS:
+        (line,) = [r for r in rows if r.startswith(f"| {label}")]
+        _, _, price, page, _ = line.split("|")
+        shown = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", price)]
+        want = []
+        for path, scale in paths:
+            v = PRICES
+            for k in path.split("."):
+                v = v[k]
+            want.append(round(v * scale, 9))
+        assert shown == want, (label, shown, want)
+        assert f"({PRICES['sources'][source]})" in page, label
