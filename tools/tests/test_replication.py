@@ -57,30 +57,46 @@ FRESH = [("grpc.use_local_subchannel_pool", 1)]
 # only what is new, on one stream, without waiting for the last answer. With
 # --raft-stop-and-wait they make one unary call at a time, as before 2026-12-14.
 STOP_AND_WAIT = ["--raft-stop-and-wait"]
-# Pipelined over plain TCP instead of the Raft.Pipe stream (server/raft_tcp.h); the
-# Cluster puts its replicas' TCP addresses in place of {RTCP}.
-TCP = ["--raft-tcp", "{RTCP}"]
+# Pipelined, a replica sends its Raft messages over plain TCP by default
+# (server/raft_tcp.h; the Cluster gives every replica --raft-tcp with free ports),
+# or with --raft-transport grpc on the Raft.Pipe stream, the default before
+# 2026-12-16. Every replica listens on its TCP address whichever way it sends.
+TCP: list[str] = []
+GRPC = ["--raft-transport", "grpc"]
 REPLICATION_PATHS = pytest.mark.parametrize(
     "path",
     [
-        pytest.param([], id="pipelined"),
-        pytest.param(STOP_AND_WAIT, id="stop-and-wait"),
         pytest.param(TCP, id="tcp"),
+        pytest.param(GRPC, id="grpc"),
+        pytest.param(STOP_AND_WAIT, id="stop-and-wait"),
     ],
 )
 # The two pipelined transports, for tests of what a stopped or silent peer does.
 TRANSPORTS = pytest.mark.parametrize(
-    "transport", [pytest.param([], id="grpc"), pytest.param(TCP, id="tcp")]
+    "transport", [pytest.param(GRPC, id="grpc"), pytest.param(TCP, id="tcp")]
 )
 
 
+def over_tcp(args: list[str]) -> bool:
+    """Whether a replica started with `args` sends its Raft messages over TCP."""
+    return "--raft-stop-and-wait" not in args and "grpc" not in args
+
+
 class Cluster:
-    def __init__(self, root: Path, n: int = 3, extra: list[str] | None = None, env=None):
+    def __init__(
+        self,
+        root: Path,
+        n: int = 3,
+        extra: list[str] | None = None,
+        env=None,
+        raft_tcp: bool = True,
+    ):
         self.root, self.n, self.extra = root, n, extra or []
+        self.raft_tcp = raft_tcp  # False: each replica derives its own (port + 1000)
         self.env = env  # replica index -> extra environment for that replica
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
-        self.tcp_ports = [free_port() for _ in range(n)]  # used only with TCP
+        self.tcp_ports = [free_port() for _ in range(n)]  # --raft-tcp
         self.procs: list[subprocess.Popen | None] = [None] * n
         self.stubs = [rpc.ExchangeStub(grpc.insecure_channel(a, RECONNECT)) for a in self.addrs]
         self.store = ["--store", store_url(f"t{uuid.uuid4().hex[:16]}")] if STORE else []
@@ -105,10 +121,12 @@ class Cluster:
                 ",".join(self.addrs),
                 "--replica-id",
                 str(i),
-                *[
-                    x.replace("{RTCP}", ",".join(f"127.0.0.1:{p}" for p in self.tcp_ports))
-                    for x in self.extra
-                ],
+                *self.extra,
+                *(
+                    []
+                    if "--raft-tcp" in self.extra or not self.raft_tcp
+                    else ["--raft-tcp", ",".join(f"127.0.0.1:{p}" for p in self.tcp_ports)]
+                ),
                 *self.store,
             ],
             stderr=(d / "stderr.log").open("ab"),  # kept for failure messages (tail)
@@ -1120,10 +1138,10 @@ FSYNC_MODES = pytest.mark.parametrize(
         pytest.param([], id="no-fsync"),
         pytest.param(["--raft-fsync-async"], id="fsync-off-loop", marks=FILE_ONLY),
         pytest.param(["--raft-rename-over"], id="rename-over", marks=FILE_ONLY),
-        # not fsync settings: the earlier way of replicating, and Raft over TCP
-        # (whose images still go by the unary Step call)
+        # not fsync settings: the earlier ways of replicating (the default, Raft
+        # over TCP, sends images by the unary Step call)
         pytest.param(STOP_AND_WAIT, id="stop-and-wait"),
-        pytest.param(TCP, id="tcp"),
+        pytest.param(GRPC, id="grpc"),
     ],
 )
 SYNCS_AND_RENAMES = {"--raft-fsync-async", "--raft-rename-over"}
@@ -1270,7 +1288,7 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         c.start(follower)
         c.wait_converged(timeout=15)
         assert c.answer(follower).snapshots_installed >= 1
-        if fsync == TCP:  # the image went by Step, everything else by TCP
+        if over_tcp(fsync):  # the image went by Step, everything else by TCP
             xs = answered(c)
             assert sum(x.step_calls for x in xs) >= 1, c.diagnose()
             assert all(x.pipe_opens == 0 for x in xs), c.diagnose()
@@ -1571,7 +1589,7 @@ def test_info_reports_which_way_a_replica_replicates(tmp_path, path):
             assert all(n > 0 for n in calls), calls
             return
         assert calls == [0, 0, 0]
-        if path == TCP:  # no stream; a connection to each peer instead
+        if over_tcp(path):  # no stream; a connection to each peer instead
             assert all(x.pipe_opens == 0 for x in after)
             assert all(x.raft_tcp_connects >= 1 and x.raft_tcp_accepted >= 1 for x in after)
         else:
@@ -1650,7 +1668,9 @@ def test_a_peer_without_the_stream_is_sent_unary_calls(tmp_path):
     from then on, so it stops opening streams to it; the follower catches up from
     those calls. Its own messages go by stream: its peers have Pipe."""
     old: set[int] = set()
-    c = Cluster(tmp_path, env=lambda i: {"EXCHANGE_TEST_NO_PIPE": "1"} if i in old else {})
+    c = Cluster(
+        tmp_path, extra=GRPC, env=lambda i: {"EXCHANGE_TEST_NO_PIPE": "1"} if i in old else {}
+    )
     for i in range(3):
         c.start(i)
     try:
@@ -1714,7 +1734,7 @@ def test_a_stopped_follower_does_not_hold_the_others_and_catches_up(tmp_path, tr
             nxt = 21
             for _ in range(6):
                 nxt = burst(c, lead, nxt)
-            if transport != TCP:
+            if not over_tcp(transport):
                 wait_for(
                     lambda: c.answer(lead).step_failures >= failed + 3,
                     "no stopped write was cancelled",
@@ -1757,10 +1777,13 @@ def test_a_tcp_peer_that_never_reads_holds_nothing(tmp_path, stuck_ms):
     failed send, and the next one connects again: failures keep coming, no send
     takes half a second, and the two replicas commit. With the watchdog set to ten
     minutes the send stays stopped (Info.raft_send_busy_ms shows it), and told to
-    stop the leader stops all the same: stop() aborts its senders' connections."""
+    stop the leader stops all the same: stop() aborts its senders' connections.
+    (So does TCP_USER_TIMEOUT: on Linux a peer that reads nothing for its 2 s is
+    dropped, so [stop] sets it to ten minutes too.)"""
     env = {"EXCHANGE_TEST_SMALL_WINDOWS": "1"}
     if stuck_ms:
         env["EXCHANGE_TEST_PIPE_STUCK_MS"] = str(stuck_ms)
+        env["EXCHANGE_TEST_TCP_USER_TIMEOUT_MS"] = str(stuck_ms)
     c = Cluster(tmp_path, extra=TCP, env=lambda i: env)
     silent = [silent_listener(c.ports[2]), silent_listener(c.tcp_ports[2], 4096)]
     for i in (0, 1):
@@ -1813,12 +1836,19 @@ def test_a_tcp_peer_that_never_reads_holds_nothing(tmp_path, stuck_ms):
     [
         pytest.param("127.0.0.1:1,127.0.0.1:2", [], id="two-for-three"),
         pytest.param("127.0.0.1:1,127.0.0.1:2,127.0.0.1:3,127.0.0.1:4", [], id="four"),
-        pytest.param("127.0.0.1:1,127.0.0.1:2,127.0.0.1:3", STOP_AND_WAIT, id="stop-and-wait"),
+        pytest.param(
+            "127.0.0.1:1,127.0.0.1:2,127.0.0.1:3",
+            ["--raft-transport", "tcp", *STOP_AND_WAIT],
+            id="tcp-stop-and-wait",
+        ),
+        pytest.param("127.0.0.1:1,127.0.0.1:2,127.0.0.1:3", ["--raft-transport", "udp"], id="udp"),
+        pytest.param("127.0.0.1:1,127.0.0.1:2,127.0.0.1:3", ["--raft-transport"], id="no-value"),
     ],
 )
 def test_raft_tcp_needs_one_address_per_replica_and_the_pipelined_path(tmp_path, tcp, extra):
-    """--raft-tcp takes one address per --replicas entry, on the pipelined path only;
-    anything else is a usage error (exit 2) before the server binds."""
+    """--raft-tcp takes one address per --replicas entry; --raft-transport is tcp or
+    grpc, and tcp needs the pipelined path. Anything else is a usage error (exit 2)
+    before the server binds."""
     reps = "127.0.0.1:50991,127.0.0.1:50992,127.0.0.1:50993"
     p = subprocess.run(
         [str(SERVER), "--port", "50991", "--shard", "0", "--shards", "1", "--symbols", "2",
@@ -1831,13 +1861,121 @@ def test_raft_tcp_needs_one_address_per_replica_and_the_pipelined_path(tmp_path,
     assert not (tmp_path / "raft.log").exists()
 
 
+def test_stop_and_wait_is_still_allowed_with_raft_tcp_listening(tmp_path):
+    """--raft-stop-and-wait with --raft-tcp (the Cluster passes it to every replica)
+    starts: the replica listens on its TCP address and sends by unary calls."""
+    c = Cluster(tmp_path, extra=STOP_AND_WAIT)
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        run_orders(c, lead, 1, 10)
+        xs = answered(c)
+        assert all(not x.raft_pipeline and x.raft_tcp_connects == 0 for x in xs), c.diagnose()
+    finally:
+        c.stop()
+
+
+@pytest.mark.parametrize("port", ["65000", "0"])
+def test_without_raft_tcp_a_port_with_no_room_for_1000_more_is_refused(tmp_path, port):
+    """Without --raft-tcp each replica's TCP port is its --replicas port + 1000; when
+    that is past 65535 (or the port is not a number) the server says so and exits 2
+    before it binds."""
+    reps = f"127.0.0.1:{port},127.0.0.1:50992,127.0.0.1:50993"
+    p = subprocess.run(
+        [str(SERVER), "--port", "50991", "--shard", "0", "--shards", "1", "--symbols", "2",
+         "--log-dir", str(tmp_path), "--replicas", reps, "--replica-id", "1"],
+        capture_output=True, text=True, timeout=10,
+    )  # fmt: skip
+    assert p.returncode == 2, p.stderr[-500:]
+    assert f"--replicas 127.0.0.1:{port}: no Raft TCP port" in p.stderr
+    assert "give --raft-tcp" in p.stderr
+    assert not (tmp_path / "raft.log").exists()
+
+
+def ports_with_room(n: int) -> list[int]:
+    """n free ports p whose p + 1000 is free too (the derived Raft TCP port)."""
+    while True:
+        ps = [free_port() for _ in range(n)]
+        ok = True
+        for p in ps:
+            if p + 1000 > 65535:
+                ok = False
+                continue
+            with socket.socket() as s:
+                try:
+                    s.bind(("127.0.0.1", p + 1000))
+                except OSError:
+                    ok = False
+        if ok and len(set(ps) | {p + 1000 for p in ps}) == 2 * n:
+            return ps
+
+
+def test_without_raft_tcp_each_replica_listens_on_its_port_plus_1000(tmp_path):
+    """The default: no --raft-tcp, so each replica derives its Raft TCP address from
+    its --replicas address (port + 1000), sends over TCP and accepts its peers'
+    connections there."""
+    c = Cluster(tmp_path, raft_tcp=False)
+    c.ports = ports_with_room(3)
+    c.addrs = [f"127.0.0.1:{p}" for p in c.ports]
+    c.stubs = [rpc.ExchangeStub(grpc.insecure_channel(a, RECONNECT)) for a in c.addrs]
+    for i in range(3):
+        c.start(i)
+    try:
+        lead = c.leader()
+        run_orders(c, lead, 1, 20)
+        wait_for(lambda: all(x.messages == 20 for x in answered(c)), "not all applied", c)
+        xs = answered(c)
+        assert all(x.raft_pipeline and x.pipe_opens == 0 for x in xs), c.diagnose()
+        assert all(x.raft_tcp_connects >= 1 and x.raft_tcp_accepted >= 1 for x in xs), c.diagnose()
+        for p in c.ports:  # each derived port is held by its replica
+            with socket.socket() as s, pytest.raises(OSError):
+                s.bind(("127.0.0.1", p + 1000))
+        c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
+def test_replicas_on_both_transports_form_one_group(tmp_path):
+    """One replica on --raft-transport grpc with two on TCP (a rolling change of
+    the default): every replica listens on TCP and serves Raft.Pipe, so whichever
+    leads, the others follow it, across a leader kill and its return."""
+    c = Cluster(tmp_path)
+    for i in range(3):
+        c.extra = GRPC if i == 0 else []
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 101):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        lead = c.leader()
+        c.kill(lead)
+        for k in range(101, 201):
+            submit_following_leader(c, k)
+        c.extra = GRPC if lead == 0 else []
+        c.start(lead)
+        for k in range(201, 251):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        xs = answered(c)
+        assert all(x.messages == 250 for x in xs), c.diagnose()
+        assert xs[0].raft_tcp_connects == 0, c.diagnose()  # it sent by stream only
+        assert all(x.raft_tcp_connects >= 1 for x in xs[1:]), c.diagnose()
+        assert xs[0].raft_tcp_accepted >= 1, c.diagnose()  # and took its peers' TCP
+        c.committed_logs_agree()
+    finally:
+        c.stop()
+
+
 def test_a_peer_that_never_answers_its_connection_holds_nothing(tmp_path):
     """Replica 2's address takes connections and says nothing (a listening socket
     nobody accepts on). A stream to it cannot open, and the write that waits for it
     does not return: for 1 s, the connection attempt's limit, without the loop's
     cancel after 100 ms. With it no send takes half a second, each cancelled one is
-    a failed send, and the two replicas commit."""
-    c = Cluster(tmp_path)
+    a failed send, and the two replicas commit. (gRPC: the TCP case is
+    test_a_tcp_peer_that_never_reads_holds_nothing.)"""
+    c = Cluster(tmp_path, extra=GRPC)
     silent = socket.socket()
     silent.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     silent.bind(("127.0.0.1", c.ports[2]))

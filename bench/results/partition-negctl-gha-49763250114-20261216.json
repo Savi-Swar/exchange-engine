@@ -1,0 +1,3173 @@
+{
+ "what": "chaos-soak partition check, negative control: short partition-only soaks (--faults partition, --hours 0.06, seed 7, 3 replicas, Raft over TCP) on one runner each, under each set of iptables rules. A leak: the cut-off replica's commit index (read on 127.0.0.2) moved between 0.5 s in and the end of a partition while the others' did.",
+ "expect": "leaky (gRPC port only) flagged, rc != 0; full and legacy rc 0",
+ "source": "JSON blocks printed between ==NEG_JSON_BEGIN/END in the offload logs (~/Projects/.offload/<run>/); the soak's own commit field there is the offload repo's SHA, so commit is taken from the log's BUILD_OK line",
+ "note_first_run": "run 49758907784 (EPYC 7763, 62553cc) labelled the old rules 'legacy' and the new 'tcp': the legacy and full rules of the later flag. Its log rc 2 is the script counting the two legacy runs that did not leak, which it then expected to; they did not, so a leaky control was added (run 49763250114, Xeon 6975P-C)",
+ "runs": [
+  {
+   "offload_run": 49758907784,
+   "commit": "62553cc07dd3c279f63bf17f06bfaccc4afb4b50",
+   "log_rc": 2,
+   "rules_flag": "--partition-legacy (gRPC port + every packet sent)",
+   "modes": [
+    {
+     "mode": "legacy",
+     "rc": 0,
+     "commit": "ee3b19a",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "config": {
+      "hours": 0.06,
+      "seed": 7,
+      "segment": 0,
+      "replicas": 3,
+      "symbols": 2,
+      "tick_ms": 5,
+      "election_timeout_ms": [
+       50,
+       85
+      ],
+      "fsync": false,
+      "raft_transport": "tcp",
+      "partition_legacy": true,
+      "rate": 200.0,
+      "restart_after": 0.5,
+      "snapshot_every": null,
+      "faults_wanted": [
+       "partition"
+      ],
+      "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols; each acknowledged order cancelled 64 acknowledgements later"
+     },
+     "partition_isolation": {
+      "rules": "gRPC port only (legacy)",
+      "partitions": 26,
+      "observed": 26,
+      "checked": 26,
+      "leaked": 0,
+      "term_moved": 0
+     },
+     "incidents": [],
+     "incident_free": true,
+     "fault_count": 26,
+     "check": {
+      "applied_messages": 43976,
+      "acknowledged": 22020,
+      "lost_acknowledged": 0,
+      "retried_duplicate_rejects": 0,
+      "duplicate_accepts": 0,
+      "inputs_prefix_consistent": true,
+      "inputs_identical_across_replicas": true,
+      "lagging_replicas": [],
+      "events_identical_across_replicas": true,
+      "history_gaps": {
+       "inputs": [],
+       "events": []
+      },
+      "segments_per_replica": [
+       1,
+       1,
+       1
+      ],
+      "partial_history_replicas": [],
+      "logs_replay_identically": true,
+      "anomalies": [],
+      "anomalies_not_traced": 0
+     },
+     "isolation_events": [
+      {
+       "n": 1,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 3.46,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 2,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.66,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 3,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 4.87,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 4,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 1.14,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 5,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 2.3,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 6,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.7,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 7,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 5.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 8,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.89,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 9,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 0.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 10,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 11,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.81,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 12,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 4.86,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 13,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 1.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 14,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 0.95,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 15,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.6,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 16,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.99,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 17,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 18,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 6.35,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 19,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 20,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.97,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 21,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 7.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 22,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 23,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.5,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 24,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 7.72,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 25,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.8,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 26,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.71,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      }
+     ]
+    },
+    {
+     "mode": "tcp",
+     "rc": 0,
+     "commit": "ee3b19a",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "config": {
+      "hours": 0.06,
+      "seed": 7,
+      "segment": 0,
+      "replicas": 3,
+      "symbols": 2,
+      "tick_ms": 5,
+      "election_timeout_ms": [
+       50,
+       85
+      ],
+      "fsync": false,
+      "raft_transport": "tcp",
+      "partition_legacy": false,
+      "rate": 200.0,
+      "restart_after": 0.5,
+      "snapshot_every": null,
+      "faults_wanted": [
+       "partition"
+      ],
+      "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols; each acknowledged order cancelled 64 acknowledgements later"
+     },
+     "partition_isolation": {
+      "rules": "gRPC and Raft TCP ports",
+      "partitions": 25,
+      "observed": 25,
+      "checked": 25,
+      "leaked": 0,
+      "term_moved": 0
+     },
+     "incidents": [],
+     "incident_free": true,
+     "fault_count": 25,
+     "check": {
+      "applied_messages": 43990,
+      "acknowledged": 22027,
+      "lost_acknowledged": 0,
+      "retried_duplicate_rejects": 0,
+      "duplicate_accepts": 0,
+      "inputs_prefix_consistent": true,
+      "inputs_identical_across_replicas": true,
+      "lagging_replicas": [],
+      "events_identical_across_replicas": true,
+      "history_gaps": {
+       "inputs": [],
+       "events": []
+      },
+      "segments_per_replica": [
+       1,
+       1,
+       1
+      ],
+      "partial_history_replicas": [],
+      "logs_replay_identically": true,
+      "anomalies": [],
+      "anomalies_not_traced": 0
+     },
+     "isolation_events": [
+      {
+       "n": 1,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 3.46,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 2,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.66,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 3,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 4.87,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 4,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 1.14,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 5,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 2.3,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 6,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.7,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 7,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 5.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 8,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.89,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 9,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 0.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 10,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 11,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.81,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 12,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 4.86,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 13,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 1.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 14,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 0.95,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 15,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.6,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 16,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.99,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 17,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 18,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 6.35,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 19,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 20,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.97,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 21,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 7.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 22,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 23,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.5,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 24,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 7.72,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 25,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.8,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      }
+     ]
+    },
+    {
+     "mode": "tcp-again",
+     "rc": 0,
+     "commit": "ee3b19a",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "config": {
+      "hours": 0.06,
+      "seed": 7,
+      "segment": 0,
+      "replicas": 3,
+      "symbols": 2,
+      "tick_ms": 5,
+      "election_timeout_ms": [
+       50,
+       85
+      ],
+      "fsync": false,
+      "raft_transport": "tcp",
+      "partition_legacy": false,
+      "rate": 200.0,
+      "restart_after": 0.5,
+      "snapshot_every": null,
+      "faults_wanted": [
+       "partition"
+      ],
+      "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols; each acknowledged order cancelled 64 acknowledgements later"
+     },
+     "partition_isolation": {
+      "rules": "gRPC and Raft TCP ports",
+      "partitions": 26,
+      "observed": 26,
+      "checked": 26,
+      "leaked": 0,
+      "term_moved": 0
+     },
+     "incidents": [],
+     "incident_free": true,
+     "fault_count": 26,
+     "check": {
+      "applied_messages": 42739,
+      "acknowledged": 21402,
+      "lost_acknowledged": 0,
+      "retried_duplicate_rejects": 0,
+      "duplicate_accepts": 0,
+      "inputs_prefix_consistent": true,
+      "inputs_identical_across_replicas": true,
+      "lagging_replicas": [],
+      "events_identical_across_replicas": true,
+      "history_gaps": {
+       "inputs": [],
+       "events": []
+      },
+      "segments_per_replica": [
+       1,
+       1,
+       1
+      ],
+      "partial_history_replicas": [],
+      "logs_replay_identically": true,
+      "anomalies": [],
+      "anomalies_not_traced": 0
+     },
+     "isolation_events": [
+      {
+       "n": 1,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 3.46,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 2,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.66,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 3,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 4.87,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 4,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 1.14,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 5,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 2.3,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 6,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.7,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 7,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 5.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 8,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.89,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 9,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 0.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 10,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 11,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 2.81,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 12,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 4.86,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 13,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 1.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 14,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 0.95,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 15,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.6,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 16,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.99,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 17,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 18,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 6.35,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 19,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 20,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.97,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 21,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 7.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 22,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 23,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.5,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 24,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 7.72,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 25,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 4.8,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 26,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 5.71,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      }
+     ]
+    },
+    {
+     "mode": "legacy-again",
+     "rc": 0,
+     "commit": "ee3b19a",
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "config": {
+      "hours": 0.06,
+      "seed": 7,
+      "segment": 0,
+      "replicas": 3,
+      "symbols": 2,
+      "tick_ms": 5,
+      "election_timeout_ms": [
+       50,
+       85
+      ],
+      "fsync": false,
+      "raft_transport": "tcp",
+      "partition_legacy": true,
+      "rate": 200.0,
+      "restart_after": 0.5,
+      "snapshot_every": null,
+      "faults_wanted": [
+       "partition"
+      ],
+      "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols; each acknowledged order cancelled 64 acknowledgements later"
+     },
+     "partition_isolation": {
+      "rules": "gRPC port only (legacy)",
+      "partitions": 27,
+      "observed": 27,
+      "checked": 27,
+      "leaked": 0,
+      "term_moved": 0
+     },
+     "incidents": [],
+     "incident_free": true,
+     "fault_count": 27,
+     "check": {
+      "applied_messages": 44799,
+      "acknowledged": 22432,
+      "lost_acknowledged": 0,
+      "retried_duplicate_rejects": 0,
+      "duplicate_accepts": 0,
+      "inputs_prefix_consistent": true,
+      "inputs_identical_across_replicas": true,
+      "lagging_replicas": [],
+      "events_identical_across_replicas": true,
+      "history_gaps": {
+       "inputs": [],
+       "events": []
+      },
+      "segments_per_replica": [
+       1,
+       1,
+       1
+      ],
+      "partial_history_replicas": [],
+      "logs_replay_identically": true,
+      "anomalies": [],
+      "anomalies_not_traced": 0
+     },
+     "isolation_events": [
+      {
+       "n": 1,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 3.46,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 2,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.66,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 3,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 4.87,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 4,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 1.14,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 5,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 2.3,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 6,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.7,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 7,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 5.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 8,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.89,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 9,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 0.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 10,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 11,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 2.81,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 12,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 4.86,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 13,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 1.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 14,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 0.95,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 15,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.6,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 16,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.99,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 17,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 18,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 6.35,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 19,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 20,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.97,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 21,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 7.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 22,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 23,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.5,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 24,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 7.72,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 25,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.8,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 26,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 5.71,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 27,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 6.48,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "offload_run": 49763250114,
+   "commit": "eb3711068eccc8a378b1446e41e8e42c1e90fbf2",
+   "log_rc": 0,
+   "rules_flag": "--partition-rules",
+   "modes": [
+    {
+     "mode": "leaky",
+     "rc": 1,
+     "commit": "eb37110",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "config": {
+      "hours": 0.06,
+      "seed": 7,
+      "segment": 0,
+      "replicas": 3,
+      "symbols": 2,
+      "tick_ms": 5,
+      "election_timeout_ms": [
+       50,
+       85
+      ],
+      "fsync": false,
+      "raft_transport": "tcp",
+      "partition_rules": "leaky",
+      "rate": 200.0,
+      "restart_after": 0.5,
+      "snapshot_every": null,
+      "faults_wanted": [
+       "partition"
+      ],
+      "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols; each acknowledged order cancelled 64 acknowledgements later"
+     },
+     "partition_isolation": {
+      "rules": "leaky",
+      "dropped": "gRPC port only (negative control: Raft over TCP goes through)",
+      "partitions": 24,
+      "observed": 24,
+      "checked": 14,
+      "leaked": 14,
+      "term_moved": 0
+     },
+     "incidents": [
+      "partition leaked: 14 of 24"
+     ],
+     "incident_free": false,
+     "fault_count": 24,
+     "check": {
+      "applied_messages": 27883,
+      "acknowledged": 13971,
+      "lost_acknowledged": 0,
+      "retried_duplicate_rejects": 1,
+      "duplicate_accepts": 0,
+      "inputs_prefix_consistent": true,
+      "inputs_identical_across_replicas": true,
+      "lagging_replicas": [],
+      "events_identical_across_replicas": true,
+      "history_gaps": {
+       "inputs": [],
+       "events": []
+      },
+      "segments_per_replica": [
+       1,
+       1,
+       1
+      ],
+      "partial_history_replicas": [],
+      "logs_replay_identically": true,
+      "anomalies": [],
+      "anomalies_not_traced": 0
+     },
+     "isolation_events": [
+      {
+       "n": 1,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 3.46,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 2,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 6.66,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 3,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 4.87,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 854,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 4,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 1.14,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 5,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 2.3,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 6,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 6.7,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 7,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 5.23,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 8,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 4.89,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 858,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 9,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 0.85,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 10,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 609,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 11,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.81,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 442,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 12,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 4.86,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 13,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 1.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 126,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 14,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 0.95,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 71,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 15,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.6,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 999,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 16,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.99,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 679,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 17,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 440,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 18,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 6.35,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 1151,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 19,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 431,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 20,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.97,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 1074,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 21,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 7.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 1450,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 22,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 608,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 23,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.5,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 24,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.72,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      }
+     ]
+    },
+    {
+     "mode": "full",
+     "rc": 0,
+     "commit": "eb37110",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "config": {
+      "hours": 0.06,
+      "seed": 7,
+      "segment": 0,
+      "replicas": 3,
+      "symbols": 2,
+      "tick_ms": 5,
+      "election_timeout_ms": [
+       50,
+       85
+      ],
+      "fsync": false,
+      "raft_transport": "tcp",
+      "partition_rules": "full",
+      "rate": 200.0,
+      "restart_after": 0.5,
+      "snapshot_every": null,
+      "faults_wanted": [
+       "partition"
+      ],
+      "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols; each acknowledged order cancelled 64 acknowledgements later"
+     },
+     "partition_isolation": {
+      "rules": "full",
+      "dropped": "gRPC and Raft TCP ports, and every packet the replica sends",
+      "partitions": 26,
+      "observed": 26,
+      "checked": 26,
+      "leaked": 0,
+      "term_moved": 0
+     },
+     "incidents": [],
+     "incident_free": true,
+     "fault_count": 26,
+     "check": {
+      "applied_messages": 43691,
+      "acknowledged": 21878,
+      "lost_acknowledged": 0,
+      "retried_duplicate_rejects": 0,
+      "duplicate_accepts": 0,
+      "inputs_prefix_consistent": true,
+      "inputs_identical_across_replicas": true,
+      "lagging_replicas": [],
+      "events_identical_across_replicas": true,
+      "history_gaps": {
+       "inputs": [],
+       "events": []
+      },
+      "segments_per_replica": [
+       1,
+       1,
+       1
+      ],
+      "partial_history_replicas": [],
+      "logs_replay_identically": true,
+      "anomalies": [],
+      "anomalies_not_traced": 0
+     },
+     "isolation_events": [
+      {
+       "n": 1,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 3.46,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 2,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.66,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 3,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 4.87,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 4,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 1.14,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 5,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 2.3,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 6,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.7,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 7,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 5.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 8,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.89,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 9,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 0.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 10,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 11,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.81,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 12,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 4.86,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 13,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 1.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 14,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 0.95,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 15,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.6,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 16,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.99,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 17,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 18,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 6.35,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 19,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 20,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.97,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 21,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 7.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 22,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 23,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.5,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 24,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 7.72,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 25,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.8,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 26,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.71,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      }
+     ]
+    },
+    {
+     "mode": "legacy",
+     "rc": 0,
+     "commit": "eb37110",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "config": {
+      "hours": 0.06,
+      "seed": 7,
+      "segment": 0,
+      "replicas": 3,
+      "symbols": 2,
+      "tick_ms": 5,
+      "election_timeout_ms": [
+       50,
+       85
+      ],
+      "fsync": false,
+      "raft_transport": "tcp",
+      "partition_rules": "legacy",
+      "rate": 200.0,
+      "restart_after": 0.5,
+      "snapshot_every": null,
+      "faults_wanted": [
+       "partition"
+      ],
+      "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols; each acknowledged order cancelled 64 acknowledgements later"
+     },
+     "partition_isolation": {
+      "rules": "legacy",
+      "dropped": "gRPC port and every packet the replica sends (before 2026-12-16)",
+      "partitions": 25,
+      "observed": 25,
+      "checked": 25,
+      "leaked": 0,
+      "term_moved": 0
+     },
+     "incidents": [],
+     "incident_free": true,
+     "fault_count": 25,
+     "check": {
+      "applied_messages": 43849,
+      "acknowledged": 21957,
+      "lost_acknowledged": 0,
+      "retried_duplicate_rejects": 0,
+      "duplicate_accepts": 0,
+      "inputs_prefix_consistent": true,
+      "inputs_identical_across_replicas": true,
+      "lagging_replicas": [],
+      "events_identical_across_replicas": true,
+      "history_gaps": {
+       "inputs": [],
+       "events": []
+      },
+      "segments_per_replica": [
+       1,
+       1,
+       1
+      ],
+      "partial_history_replicas": [],
+      "logs_replay_identically": true,
+      "anomalies": [],
+      "anomalies_not_traced": 0
+     },
+     "isolation_events": [
+      {
+       "n": 1,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 3.46,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 2,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.66,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 3,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 4.87,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 4,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 1.14,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 5,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 2.3,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 6,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.7,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 7,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 5.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 8,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.89,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 9,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 0.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 10,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 11,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 2.81,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 12,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 4.86,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 13,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 1.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 14,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 0.95,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 15,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.6,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 16,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.99,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 17,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 18,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 6.35,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 19,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 20,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.97,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 21,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 7.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 22,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 23,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.5,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 24,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 7.72,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 25,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.8,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      }
+     ]
+    },
+    {
+     "mode": "leaky-again",
+     "rc": 1,
+     "commit": "eb37110",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "config": {
+      "hours": 0.06,
+      "seed": 7,
+      "segment": 0,
+      "replicas": 3,
+      "symbols": 2,
+      "tick_ms": 5,
+      "election_timeout_ms": [
+       50,
+       85
+      ],
+      "fsync": false,
+      "raft_transport": "tcp",
+      "partition_rules": "leaky",
+      "rate": 200.0,
+      "restart_after": 0.5,
+      "snapshot_every": null,
+      "faults_wanted": [
+       "partition"
+      ],
+      "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols; each acknowledged order cancelled 64 acknowledgements later"
+     },
+     "partition_isolation": {
+      "rules": "leaky",
+      "dropped": "gRPC port only (negative control: Raft over TCP goes through)",
+      "partitions": 25,
+      "observed": 25,
+      "checked": 15,
+      "leaked": 15,
+      "term_moved": 0
+     },
+     "incidents": [
+      "partition leaked: 15 of 25"
+     ],
+     "incident_free": false,
+     "fault_count": 25,
+     "check": {
+      "applied_messages": 29512,
+      "acknowledged": 14786,
+      "lost_acknowledged": 0,
+      "retried_duplicate_rejects": 0,
+      "duplicate_accepts": 0,
+      "inputs_prefix_consistent": true,
+      "inputs_identical_across_replicas": true,
+      "lagging_replicas": [],
+      "events_identical_across_replicas": true,
+      "history_gaps": {
+       "inputs": [],
+       "events": []
+      },
+      "segments_per_replica": [
+       1,
+       1,
+       1
+      ],
+      "partial_history_replicas": [],
+      "logs_replay_identically": true,
+      "anomalies": [],
+      "anomalies_not_traced": 0
+     },
+     "isolation_events": [
+      {
+       "n": 1,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 3.46,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 2,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 6.66,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 3,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 4.87,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 854,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 4,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 1.14,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 5,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 2.3,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 6,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 6.7,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 7,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 5.23,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 8,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 4.89,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 858,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 9,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 0.85,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 10,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 609,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 11,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.81,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 442,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 12,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 4.86,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 13,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 1.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 126,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 14,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 0.95,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 70,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 15,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.6,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 1000,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 16,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.99,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 678,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 17,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 440,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 18,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 6.35,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 1150,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 19,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 441,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 20,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 5.97,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 1074,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 21,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 7.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 1450,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 22,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 608,
+       "term_delta": 0,
+       "leaked": true
+      },
+      {
+       "n": 23,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.5,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 24,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 7.72,
+       "observed": true,
+       "others_advanced": false,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 25,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 4.8,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 840,
+       "term_delta": 0,
+       "leaked": true
+      }
+     ]
+    },
+    {
+     "mode": "full-again",
+     "rc": 0,
+     "commit": "eb37110",
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "config": {
+      "hours": 0.06,
+      "seed": 7,
+      "segment": 0,
+      "replicas": 3,
+      "symbols": 2,
+      "tick_ms": 5,
+      "election_timeout_ms": [
+       50,
+       85
+      ],
+      "fsync": false,
+      "raft_transport": "tcp",
+      "partition_rules": "full",
+      "rate": 200.0,
+      "restart_after": 0.5,
+      "snapshot_every": null,
+      "faults_wanted": [
+       "partition"
+      ],
+      "flow": "limit orders of qty 1 at 96..104 on both sides of 2 symbols; each acknowledged order cancelled 64 acknowledgements later"
+     },
+     "partition_isolation": {
+      "rules": "full",
+      "dropped": "gRPC and Raft TCP ports, and every packet the replica sends",
+      "partitions": 26,
+      "observed": 26,
+      "checked": 26,
+      "leaked": 0,
+      "term_moved": 0
+     },
+     "incidents": [],
+     "incident_free": true,
+     "fault_count": 26,
+     "check": {
+      "applied_messages": 42375,
+      "acknowledged": 21220,
+      "lost_acknowledged": 0,
+      "retried_duplicate_rejects": 0,
+      "duplicate_accepts": 0,
+      "inputs_prefix_consistent": true,
+      "inputs_identical_across_replicas": true,
+      "lagging_replicas": [],
+      "events_identical_across_replicas": true,
+      "history_gaps": {
+       "inputs": [],
+       "events": []
+      },
+      "segments_per_replica": [
+       1,
+       1,
+       2
+      ],
+      "partial_history_replicas": [
+       2
+      ],
+      "logs_replay_identically": true,
+      "anomalies": [],
+      "anomalies_not_traced": 0
+     },
+     "isolation_events": [
+      {
+       "n": 1,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 3.46,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 2,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.66,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 3,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 4.87,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 4,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 1.14,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 5,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 2.3,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 6,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 6.7,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 7,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 5.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 8,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 4.89,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 9,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 0.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 10,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 11,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 2.81,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 12,
+       "target": 0,
+       "was_leader": true,
+       "hold_s": 4.86,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 13,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 1.23,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 14,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 0.95,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 15,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 5.6,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 16,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 3.99,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 17,
+       "target": 1,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 18,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 6.35,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 19,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 2.75,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 20,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 5.97,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 21,
+       "target": 2,
+       "was_leader": true,
+       "hold_s": 7.85,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 22,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 3.64,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 23,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 7.5,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 24,
+       "target": 0,
+       "was_leader": false,
+       "hold_s": 7.72,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 25,
+       "target": 2,
+       "was_leader": false,
+       "hold_s": 4.8,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      },
+      {
+       "n": 26,
+       "target": 1,
+       "was_leader": true,
+       "hold_s": 5.71,
+       "observed": true,
+       "others_advanced": true,
+       "commit_delta": 0,
+       "term_delta": 0,
+       "leaked": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "summary_by_rules": {
+  "legacy": {
+   "runs": 3,
+   "runs_rc_nonzero": 0,
+   "partitions": 78,
+   "checked": 78,
+   "leaked": 0
+  },
+  "full": {
+   "runs": 4,
+   "runs_rc_nonzero": 0,
+   "partitions": 103,
+   "checked": 103,
+   "leaked": 0
+  },
+  "leaky": {
+   "runs": 2,
+   "runs_rc_nonzero": 2,
+   "partitions": 49,
+   "checked": 29,
+   "leaked": 29
+  }
+ }
+}

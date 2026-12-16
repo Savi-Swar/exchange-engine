@@ -25,6 +25,7 @@ spec:
   selector: {app: shard0}
   ports:
     - {name: grpc, port: 50051, targetPort: 50051}
+    - {name: raft-tcp, port: 51051, targetPort: 51051}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -68,6 +69,12 @@ spec:
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           # Ordinal = replica id; every replica gets the same peer list in the same order.
+          # Raft messages go over plain TCP on each peer's port + 1000 (51051), the
+          # default since 2026-12-16; --raft-transport grpc sends them on 50051 instead.
+          # Upgrading pods from a build before that: add --raft-transport grpc here
+          # until every pod runs the new build (an older build has no TCP listener,
+          # and a mixed group then loses a replica's worth of fault tolerance), then
+          # remove it (DESIGN.md 17.7).
           args:
             - >-
               exec exchange_server --port 50051 --shard 0 --shards 1 --symbols 24 --log-dir /data
@@ -75,6 +82,7 @@ spec:
               --replica-id "${HOSTNAME##*-}"
           ports:
             - {name: grpc, containerPort: 50051}
+            - {name: raft-tcp, containerPort: 51051}
           resources:
             requests: {cpu: "1", memory: 512Mi}
             limits: {cpu: "2", memory: 1Gi}

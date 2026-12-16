@@ -9,6 +9,11 @@
 //
 // Loss is fine (Raft retries), so neither side retries a frame: a failed connect,
 // send or read ends the connection and the next message opens a new one.
+//
+// Limits (DESIGN.md 17.7): a frame is at most kMaxFrame; every connection has TCP
+// keepalive and a user timeout, so a peer that goes silent is dropped on both
+// ends; a host name is looked up on a helper thread, waited for no longer than
+// the connect's own bound.
 #pragma once
 
 #include <arpa/inet.h>
@@ -24,6 +29,7 @@
 #include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -39,9 +45,47 @@
 
 namespace exchange::raft_tcp {
 
-// The largest frame a reader accepts. State images do not come this way (they go
-// by the unary Step call); an AppendEntries carries at most the pipeline window.
-inline constexpr uint32_t kMaxFrame = 64u << 20;
+// The largest frame either end accepts: 1 MiB. State images do not come this way
+// (they go by the unary Step call); the largest message that does is an
+// AppendEntries of raft::kMaxMergedEntries (1,024) entries of one 48-byte order,
+// about 75 KiB (raft_tcp_test pins it under kMaxFrame / 8). A reader allocates at
+// most this much for one connection.
+inline constexpr uint32_t kMaxFrame = 1u << 20;
+
+// Per-connection TCP settings: how long sent data may go unacknowledged
+// (TCP_USER_TIMEOUT on Linux, TCP_RXT_CONNDROPTIME in whole seconds on macOS), and
+// keepalive probes on an idle connection (first after `keepalive_idle_s`, then
+// every `keepalive_intvl_s`, dropped after `keepalive_cnt` unanswered). Defaults:
+// a silent peer is dropped about 2 s after a send, or 4 s into an idle read.
+struct Options {
+  int user_timeout_ms = 2000;
+  int keepalive_idle_s = 1;
+  int keepalive_intvl_s = 1;
+  int keepalive_cnt = 3;
+};
+
+inline void keep_alive(int fd, const Options& o) {
+  int one = 1;
+  setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &one, sizeof one);
+#ifdef TCP_KEEPIDLE
+  setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &o.keepalive_idle_s, sizeof(int));
+#elif defined(TCP_KEEPALIVE)
+  setsockopt(fd, IPPROTO_TCP, TCP_KEEPALIVE, &o.keepalive_idle_s, sizeof(int));
+#endif
+#ifdef TCP_KEEPINTVL
+  setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &o.keepalive_intvl_s, sizeof(int));
+#endif
+#ifdef TCP_KEEPCNT
+  setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &o.keepalive_cnt, sizeof(int));
+#endif
+#ifdef TCP_USER_TIMEOUT
+  const unsigned ut = static_cast<unsigned>(o.user_timeout_ms);
+  setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &ut, sizeof ut);
+#elif defined(TCP_RXT_CONNDROPTIME)
+  const int secs = (o.user_timeout_ms + 999) / 1000;
+  setsockopt(fd, IPPROTO_TCP, TCP_RXT_CONNDROPTIME, &secs, sizeof secs);
+#endif
+}
 
 // Split "host:port"; false if there is no port.
 inline bool split_addr(const std::string& a, std::string* host, std::string* port) {
@@ -78,9 +122,11 @@ inline constexpr int kSendFlags = MSG_NOSIGNAL;
 inline constexpr int kSendFlags = 0;
 #endif
 
-// Append one frame for `m` to `out`.
-inline void append_frame(const exchange::v1::RaftMessage& m, std::string* out) {
+// Append one frame for `m` to `out`; false (and nothing appended) if `m` is over
+// kMaxFrame, which no reader would take.
+inline bool append_frame(const exchange::v1::RaftMessage& m, std::string* out) {
   const size_t n = m.ByteSizeLong();
+  if (n > kMaxFrame) return false;
   const size_t at = out->size();
   out->resize(at + 4 + n);
   const auto len = static_cast<uint32_t>(n);
@@ -90,7 +136,100 @@ inline void append_frame(const exchange::v1::RaftMessage& m, std::string* out) {
   p[2] = static_cast<unsigned char>(len >> 16);
   p[3] = static_cast<unsigned char>(len >> 24);
   (void)m.SerializeWithCachedSizesToArray(p + 4);
+  return true;
 }
+
+// host:port to a socket address. A numeric host is parsed here. A name is looked
+// up (`lookup`, getaddrinfo by default) on a helper thread that is waited for at
+// most `ms`: a lookup still running then is left to finish, and its answer is
+// kept for the next call, which also falls back to the last answer that worked.
+class Resolver {
+ public:
+  struct Addr {
+    sockaddr_storage sa{};
+    socklen_t len = 0;
+  };
+  using Lookup = std::function<bool(const std::string& host, const std::string& port, Addr*)>;
+
+  static bool getaddrinfo_lookup(const std::string& host, const std::string& port, Addr* out) {
+    addrinfo hints{};
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    addrinfo* res = nullptr;
+    if (::getaddrinfo(host.c_str(), port.c_str(), &hints, &res) != 0 || !res) return false;
+    std::memcpy(&out->sa, res->ai_addr, res->ai_addrlen);
+    out->len = res->ai_addrlen;
+    ::freeaddrinfo(res);
+    return true;
+  }
+
+  Resolver(std::string addr, Lookup lookup)
+      : addr_(std::move(addr)),
+        lookup_(lookup ? std::move(lookup) : Lookup(getaddrinfo_lookup)),
+        st_(std::make_shared<State>()) {}
+
+  bool resolve(int ms, Addr* out) {
+    std::string host, port;
+    if (!split_addr(addr_, &host, &port)) return false;
+    if (numeric(host, port, out)) return true;
+    std::unique_lock<std::mutex> lk(st_->mu);
+    if (!st_->running) {
+      st_->running = true;
+      const uint64_t gen = ++st_->started;
+      std::thread([st = st_, lookup = lookup_, host, port, gen] {
+        Addr a;
+        const bool ok = lookup(host, port, &a);
+        std::lock_guard<std::mutex> g(st->mu);
+        st->running = false;
+        st->finished = gen;
+        if (ok) {
+          st->last = a;
+          st->have = true;
+        }
+        st->cv.notify_all();
+      }).detach();
+    }
+    const uint64_t want = st_->started;
+    st_->cv.wait_for(lk, std::chrono::milliseconds(ms), [&] { return st_->finished >= want; });
+    if (!st_->have) return false;  // a failed or slow lookup: the last good answer
+    *out = st_->last;
+    return true;
+  }
+
+ private:
+  struct State {
+    std::mutex mu;
+    std::condition_variable cv;
+    bool running = false, have = false;
+    uint64_t started = 0, finished = 0;
+    Addr last;
+  };
+
+  static bool numeric(const std::string& host, const std::string& port, Addr* out) {
+    char* end = nullptr;
+    const unsigned long p = std::strtoul(port.c_str(), &end, 10);
+    if (port.empty() || *end || p > 65535) return false;
+    auto* v4 = reinterpret_cast<sockaddr_in*>(&out->sa);
+    auto* v6 = reinterpret_cast<sockaddr_in6*>(&out->sa);
+    if (::inet_pton(AF_INET, host.c_str(), &v4->sin_addr) == 1) {
+      v4->sin_family = AF_INET;
+      v4->sin_port = htons(static_cast<uint16_t>(p));
+      out->len = sizeof(sockaddr_in);
+      return true;
+    }
+    if (::inet_pton(AF_INET6, host.c_str(), &v6->sin6_addr) == 1) {
+      v6->sin6_family = AF_INET6;
+      v6->sin6_port = htons(static_cast<uint16_t>(p));
+      out->len = sizeof(sockaddr_in6);
+      return true;
+    }
+    return false;
+  }
+
+  std::string addr_;
+  Lookup lookup_;
+  std::shared_ptr<State> st_;
+};
 
 // Parse every whole frame at the front of buf[0, n), calling on(message) for each.
 // Returns the bytes consumed, or -1 for a frame that is too long or does not parse.
@@ -116,7 +255,8 @@ inline long parse_frames(const char* buf, size_t n,
 // send that does not return.
 class Sender {
  public:
-  explicit Sender(std::string addr) : addr_(std::move(addr)) {}
+  explicit Sender(std::string addr, Options opts = {}, Resolver::Lookup lookup = nullptr)
+      : opts_(opts), resolver_(std::move(addr), std::move(lookup)) {}
   ~Sender() { close(); }
 
   // Write all of `bytes`, connecting first if there is no connection.
@@ -168,23 +308,14 @@ class Sender {
   }
 
   bool connect(int connect_ms) {
-    std::string host, port;
-    if (!split_addr(addr_, &host, &port)) return false;
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    addrinfo* res = nullptr;
-    if (::getaddrinfo(host.c_str(), port.c_str(), &hints, &res) != 0 || !res) return false;
-    const int s = ::socket(res->ai_family, SOCK_STREAM, 0);
-    if (s < 0) {
-      ::freeaddrinfo(res);
-      return false;
-    }
+    Resolver::Addr ra;
+    if (!resolver_.resolve(connect_ms, &ra)) return false;
+    const int s = ::socket(ra.sa.ss_family, SOCK_STREAM, 0);
+    if (s < 0) return false;
     {
       std::lock_guard<std::mutex> g(mu_);
       if (stopped_) {
         ::close(s);
-        ::freeaddrinfo(res);
         return false;
       }
       fd_ = s;
@@ -193,8 +324,7 @@ class Sender {
     small_buffers(s);
     const int fl = ::fcntl(s, F_GETFL, 0);
     ::fcntl(s, F_SETFL, fl | O_NONBLOCK);
-    int rc = ::connect(s, res->ai_addr, res->ai_addrlen);
-    ::freeaddrinfo(res);
+    int rc = ::connect(s, reinterpret_cast<const sockaddr*>(&ra.sa), ra.len);
     if (rc != 0 && errno == EINPROGRESS) {
       pollfd p{s, POLLOUT, 0};
       rc = ::poll(&p, 1, connect_ms) == 1 ? 0 : -1;
@@ -213,11 +343,13 @@ class Sender {
     }
     ::fcntl(s, F_SETFL, fl & ~O_NONBLOCK);
     no_delay(s);
+    keep_alive(s, opts_);
     ++connects_;
     return true;
   }
 
-  std::string addr_;
+  Options opts_;
+  Resolver resolver_;
   std::mutex mu_;
   int fd_ = -1;
   bool aborted_ = false;
@@ -231,8 +363,9 @@ class Listener {
   using OnMessage = std::function<void(const exchange::v1::RaftMessage&)>;
 
   // Binds and listens; false (with the reason on stderr) if it cannot.
-  bool start(const std::string& addr, OnMessage on) {
+  bool start(const std::string& addr, OnMessage on, Options opts = {}) {
     on_ = std::move(on);
+    opts_ = opts;
     std::string host, port;
     if (!split_addr(addr, &host, &port)) return fail(addr, "no port");
     addrinfo hints{};
@@ -251,6 +384,9 @@ class Listener {
         fd_ >= 0 && ::bind(fd_, res->ai_addr, res->ai_addrlen) == 0 && ::listen(fd_, 16) == 0;
     ::freeaddrinfo(res);
     if (!ok) return fail(addr, std::strerror(errno));
+    // Non-blocking: a connection reset between poll() and accept() makes accept()
+    // return EAGAIN instead of waiting for the next connection (and stop()).
+    ::fcntl(fd_, F_SETFL, ::fcntl(fd_, F_GETFL) | O_NONBLOCK);
     acceptor_ = std::thread([this] { accept_loop(); });
     return true;
   }
@@ -285,6 +421,13 @@ class Listener {
   size_t held() {
     std::lock_guard<std::mutex> g(mu_);
     return conns_.size();
+  }
+  // Connections whose reader is still running (tests: a dropped peer).
+  size_t live() {
+    std::lock_guard<std::mutex> g(mu_);
+    size_t n = 0;
+    for (const auto& c : conns_) n += !c->done;
+    return n;
   }
 
  private:
@@ -327,12 +470,15 @@ class Listener {
         if (c >= 0) ::close(c);
         return;
       }
-      if (c < 0) {  // EINTR, ECONNABORTED, EMFILE...: the next poll, a little later
+      if (c < 0) {  // EAGAIN, EINTR, ECONNABORTED, EMFILE...: the next poll, a little later
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
         continue;
       }
+      // A blocking read: macOS hands on the listener's O_NONBLOCK, Linux does not.
+      ::fcntl(c, F_SETFL, ::fcntl(c, F_GETFL) & ~O_NONBLOCK);
       no_delay(c);
       small_buffers(c);
+      keep_alive(c, opts_);
       ++accepted_;
       reap_locked();
       auto conn = std::make_unique<Conn>();
@@ -385,6 +531,7 @@ class Listener {
   }
 
   OnMessage on_;
+  Options opts_;
   int fd_ = -1;
   std::mutex mu_;
   bool stopping_ = false;

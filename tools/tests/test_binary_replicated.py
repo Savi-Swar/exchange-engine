@@ -20,7 +20,7 @@ import time
 import pytest
 from exchange_sdk.ports import free_port
 from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter_messages
-from test_replication import BUILD, REPLAY, REPO, SERVER, TRANSPORTS, Cluster, wait_for
+from test_replication import BUILD, REPLAY, REPO, SERVER, TRANSPORTS, Cluster, over_tcp, wait_for
 
 from exchange_tools import binentry as be
 
@@ -192,7 +192,7 @@ def test_loadgen_binary_against_the_leader(tmp_path, transport):
             capture_output=True,
         )
         assert re.read_bytes() == logs[lead]
-        if transport:  # over TCP: no stream opened, each replica connected to its peers
+        if over_tcp(transport):  # no stream opened, each replica connected to its peers
             xs = [c.answer(i) for i in range(3)]
             assert all(x.pipe_opens == 0 and x.raft_tcp_connects >= 1 for x in xs), xs
     finally:

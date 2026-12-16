@@ -133,10 +133,15 @@ struct ReplicaConfig {
   // the unary call's deadline. (A test sets it long, to stop a replica while a
   // write is still stopped.)
   int pipe_stuck_ms = 100;
-  // Pipelined only: one address per replica (index = node id) to send Raft
-  // messages over plain TCP instead of the Raft.Pipe stream (server/raft_tcp.h;
-  // state images still go by Step). Empty: the gRPC stream.
+  // One Raft-over-TCP address per replica (index = node id; server/raft_tcp.h).
+  // This replica listens on its own whenever the list is given, on either path,
+  // so a peer sending over TCP reaches it. Empty: no TCP at all.
   std::vector<std::string> tcp;
+  // Pipelined only: send this replica's Raft messages over TCP to those addresses
+  // (state images still go by Step). False: the Raft.Pipe stream.
+  bool tcp_send = true;
+  // Keepalive and user timeout of every Raft TCP connection, both ends.
+  raft_tcp::Options tcp_opts;
   raft::Config raft;
 };
 
@@ -205,7 +210,7 @@ class RaftHost {
     for (size_t i = 0; i < cfg_.replicas.size(); ++i) {
       peer_queues_.push_back(std::make_unique<PeerQueue>());
       if (use_tcp() && i != cfg_.id)
-        peer_queues_.back()->tcp = std::make_unique<raft_tcp::Sender>(cfg_.tcp[i]);
+        peer_queues_.back()->tcp = std::make_unique<raft_tcp::Sender>(cfg_.tcp[i], cfg_.tcp_opts);
     }
     last_image_sent_.resize(cfg_.replicas.size());
   }
@@ -240,8 +245,9 @@ class RaftHost {
       exit_after_publish_ = x && *x == '1';
       image_thread_ = std::thread([this] { image_loop(); });
     }
-    if (use_tcp() &&
-        !tcp_listener_.start(cfg_.tcp[cfg_.id], [this](const xv1::RaftMessage& m) { step(m); }))
+    if (!cfg_.tcp.empty() &&
+        !tcp_listener_.start(
+            cfg_.tcp[cfg_.id], [this](const xv1::RaftMessage& m) { step(m); }, cfg_.tcp_opts))
       std::exit(2);
     running_ = true;
     loop_ = std::thread([this] { loop(); });
@@ -402,7 +408,7 @@ class RaftHost {
   // streams opened (one per peer unless one broke or was cancelled).
   uint64_t answers_merged() const { return answers_merged_; }
   uint64_t pipe_opens() const { return pipe_opens_; }
-  bool use_tcp() const { return cfg_.pipeline && !cfg_.tcp.empty(); }
+  bool use_tcp() const { return cfg_.pipeline && cfg_.tcp_send && !cfg_.tcp.empty(); }
   uint64_t tcp_connects() const {
     uint64_t n = 0;
     for (const auto& q : peer_queues_)
@@ -935,7 +941,10 @@ class RaftHost {
         pq.hold.add(t_call.time_since_epoch() - std::chrono::nanoseconds(out.produced_ns));
         const bool image = m.type == raft::MsgType::InstallSnapshot;
         if (pq.tcp && !image) {
-          raft_tcp::append_frame(pm, &tcp_out);
+          if (!raft_tcp::append_frame(pm, &tcp_out)) {  // over kMaxFrame: never sent
+            ++send_failures_;
+            continue;
+          }
           if (order_trace() && traced(m.type))
             tcp_sent.push_back({static_cast<uint8_t>(m.type), trace_index(m), m.entries.size(),
                                 static_cast<int64_t>(out.produced_ns)});

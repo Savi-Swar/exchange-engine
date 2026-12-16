@@ -6696,6 +6696,108 @@
    "path": "availability.windows"
   },
   {
+   "context": "shortened to 2 segments of 0.5 h",
+   "number": "2",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "segments"
+  },
+  {
+   "context": "shortened to 2 segments of 0.5 h",
+   "number": "0.5",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "workflow_run.inputs.chaos_hours"
+  },
+  {
+   "context": "passed: 1.0 h of faults over the segments",
+   "number": "1.0",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "hours"
+  },
+  {
+   "context": "over the segments, 581 faults",
+   "number": "581",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "fault_count"
+  },
+  {
+   "context": "581 faults (105 of them leader kills",
+   "number": "105",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "by_fault.kill_leader.count"
+  },
+  {
+   "context": "leader kills, 129 partitions)",
+   "number": "129",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "by_fault.partition.count"
+  },
+  {
+   "context": "129 partitions); availability 1.0, with",
+   "number": "1.0",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "availability.availability"
+  },
+  {
+   "context": "availability 1.0, with 0 down windows in 3,611",
+   "number": "0",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "availability.windows_down"
+  },
+  {
+   "context": "0 down windows in 3,611;",
+   "number": "3,611",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "availability.windows"
+  },
+  {
+   "context": "3,611; 0 of 354,036 acknowledged",
+   "number": "0",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "lost_acknowledged"
+  },
+  {
+   "context": "3,611; 0 of 354,036 acknowledged",
+   "number": "354,036",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "acknowledged"
+  },
+  {
+   "context": "orders lost, 0 accepted twice, replica logs identical and replaying. Each partition",
+   "number": "0",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "duplicate_accepts"
+  },
+  {
+   "context": "and in all 129 its commit index",
+   "number": "129",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "partition_isolation.checked"
+  },
+  {
+   "context": "while the others' moved (0 leaks)",
+   "number": "0",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "partition_isolation.leaked"
+  },
+  {
+   "context": "the check flagged all 29 partitions",
+   "number": "29",
+   "file": "bench/results/partition-negctl-gha-49763250114-20261216.json",
+   "path": "summary_by_rules.leaky.leaked"
+  },
+  {
+   "context": "leaked in 0 of 78:",
+   "number": "0",
+   "file": "bench/results/partition-negctl-gha-49763250114-20261216.json",
+   "path": "summary_by_rules.legacy.leaked"
+  },
+  {
+   "context": "leaked in 0 of 78:",
+   "number": "78",
+   "file": "bench/results/partition-negctl-gha-49763250114-20261216.json",
+   "path": "summary_by_rules.legacy.checked"
+  },
+  {
    "context": "): 7 days of 200 bots",
    "number": "7",
    "file": "bench/results/week-48311845440.json",
@@ -11735,9 +11837,32 @@
    "context": "Design: DESIGN.md 17.6 (the trace and the profile) and 17.7",
    "number": "17.7",
    "reason": "a section number"
+  },
+  {
+   "context": "two runners, an EPYC 7763 and a Xeon 6975P-C",
+   "number": "7763",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "two runners, an EPYC 7763 and a Xeon 6975P-C",
+   "number": "6975",
+   "reason": "part of the CPU model name"
+  },
+  {
+   "context": "both segments ran on EPYC 7763 runners",
+   "number": "7763",
+   "reason": "part of the CPU model name"
   }
  ],
  "cross_machine": [
+  {
+   "label": "on two runners, an EPYC 7763 and a Xeon 6975P-C, counted together",
+   "reason": "the partition check's negative control counts leaks per rule set; whether a partition leaks depends on the iptables rules, not the CPU, and the text names both runners; the soak beside it ran on EPYC 7763 only",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
   {
    "label": "on the slower runner of the next paragraph",
    "reason": "PR 84's A/B (AMD EPYC 9V45) is set beside the encode-once A/B's base arm (AMD EPYC 7763) only to say the 1,000 orders/s cell depends on the runner type; the text names the runners' difference and the achieved order rates",

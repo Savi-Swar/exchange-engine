@@ -51,6 +51,9 @@ BPORT = (
 REPL_BPORT = 50711
 # "{RTCP}" in a replicated arm's args becomes every replica's --raft-tcp address,
 # replica i on REPL_TCP_PORT + i (exchange_server --raft-tcp, since 2026-12-16).
+# Without it a server from 2026-12-16 on sends Raft over TCP on its gRPC port +
+# 1000 (51611 + i here); "--raft-transport grpc" in an arm's args selects the
+# Raft.Pipe stream, the default before.
 REPL_TCP_PORT = 50911
 
 

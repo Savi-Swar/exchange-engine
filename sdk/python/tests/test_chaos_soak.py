@@ -7,6 +7,8 @@ from exchange_sdk.chaos_soak import (
     availability,
     available_faults,
     converge,
+    isolation,
+    isolation_summary,
     merge_segments,
     plan,
 )
@@ -397,3 +399,81 @@ def test_an_ab_compares_the_two_halves_of_each_runner_only():
     r0 = m["by_runner"][0]
     assert r0["segment"] == 0 and r0["sync"]["quiet_elections_per_hour"] == 600.0
     assert r0["sync"]["dropped_ticks"] == 6 and r0["async"]["fsync_probe"]["over_50ms"] == 2
+
+
+class _Info:
+    def __init__(self, commit_index: int, term: int = 3):
+        self.commit_index, self.term = commit_index, term
+
+
+def test_a_partition_that_holds_moves_nothing_on_the_cut_off_replica():
+    x = isolation(_Info(50), _Info(50), [_Info(50), _Info(49)], [_Info(90), _Info(90)])
+    assert x == {
+        "observed": True,
+        "others_advanced": True,
+        "commit_delta": 0,
+        "term_delta": 0,
+        "leaked": False,
+    }
+
+
+def test_a_commit_on_the_cut_off_replica_is_a_leak():
+    # legacy partition: the new leader's appends reach it over Raft TCP
+    x = isolation(_Info(50, 3), _Info(51, 4), [_Info(50)], [_Info(60)])
+    assert x["leaked"] and x["commit_delta"] == 1 and x["term_delta"] == 1
+
+
+def test_an_unobserved_partition_is_no_check_and_no_leak():
+    x = isolation(None, _Info(70), [_Info(50)], [_Info(60)])
+    assert not x["observed"] and not x["leaked"] and x["commit_delta"] is None
+    x = isolation(_Info(50), _Info(50), [_Info(50), None], [None, _Info(50)])
+    assert x["observed"] and not x["others_advanced"]  # nothing committed meanwhile
+
+
+def test_isolation_summary_counts_checked_and_leaked_partitions():
+    evs = [
+        {"fault": "partition", "isolation": isolation(_Info(1), _Info(1), [_Info(1)], [_Info(5)])},
+        {"fault": "partition", "isolation": isolation(_Info(1), _Info(2), [_Info(1)], [_Info(5)])},
+        {"fault": "partition", "isolation": isolation(_Info(1), _Info(1), [_Info(1)], [_Info(1)])},
+        {"fault": "partition", "isolation": isolation(None, None, [_Info(1)], [_Info(5)])},
+        {"fault": "pause"},
+    ]
+    s = isolation_summary(evs)
+    assert s == {
+        "rules": "full",
+        "dropped": "gRPC and Raft TCP ports, and every packet the replica sends",
+        "partitions": 4,
+        "observed": 3,
+        "checked": 2,
+        "leaked": 1,
+        "term_moved": 0,
+    }
+    assert isolation_summary([], "leaky")["dropped"].startswith("gRPC port only")
+
+
+class _G:
+    ports, tcp_ports, users = [5001, 5002], [6001, 6002], ["u0", "u1"]
+
+
+def _partition_rules(kind: str) -> list[list[str]]:
+    from exchange_sdk import chaos_soak
+
+    n = chaos_soak.Nemesis.__new__(chaos_soak.Nemesis)
+    n.g, n.rules_kind, n.rules, n.observers = _G(), kind, [], []
+    got: list[list[str]] = []
+    n._ipt = lambda op, r: got.append([op, *r])  # type: ignore[method-assign]
+    n.partition(1)
+    return got
+
+
+def test_each_partition_rule_set_drops_what_it_says():
+    full, legacy, leaky = (_partition_rules(k) for k in ("full", "legacy", "leaky"))
+    drop_tcp = ["-I", "INPUT", "-p", "tcp", "--dport", "6002", "-j", "DROP"]
+    drop_out = ["-I", "OUTPUT", "-m", "owner", "--uid-owner", "u1", "-j", "DROP"]
+    drop_grpc = ["-I", "INPUT", "-p", "tcp", "--dport", "5002", "-j", "DROP"]
+    assert drop_tcp in full and drop_out in full and drop_grpc in full
+    assert drop_tcp not in legacy and drop_out in legacy and drop_grpc in legacy
+    assert drop_tcp not in leaky and drop_out not in leaky and drop_grpc in leaky
+    for r in (full, legacy, leaky):  # the observer's ACCEPTs are inserted last: first
+        assert r[-2][1:4] == ["INPUT", "-d", "127.0.0.2"] and r[-2][-1] == "ACCEPT"
+        assert r[-1][1:4] == ["OUTPUT", "-s", "127.0.0.2"] and r[-1][-1] == "ACCEPT"

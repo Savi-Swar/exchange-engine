@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 from test_replication import (
+    GRPC,
     SERVER,
     Cluster,
     accepted_counts,
@@ -75,6 +76,9 @@ class MixedCluster(Cluster):
                 str(i),
                 *self.extra,
                 *self.flags[i],
+                # A build from before 2026-12-16 has no Raft TCP listener: the new
+                # one must send on the gRPC stream (DESIGN.md 17.7, upgrading).
+                *(GRPC if self.binaries[i] == SERVER else []),
             ],
             stderr=(d / "stderr.log").open("ab"),
         )

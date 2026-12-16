@@ -60,6 +60,9 @@ namespace xv1 = exchange::v1;
 
 namespace {
 
+// Without --raft-tcp a replica's Raft TCP port is its --replicas port + this.
+constexpr int kRaftTcpPortOffset = 1000;
+
 struct Args {
   int port = 50051;
   uint32_t shard = 0;
@@ -108,8 +111,12 @@ struct Args {
   // (raft::Config::pipeline_window, 4096). A peer that takes nothing is sent no
   // more than this before it answers.
   size_t raft_pipeline_window = 0;
-  // --raft-tcp: one address per replica, Raft messages over plain TCP (raft_tcp.h).
+  // --raft-tcp: one address per replica for Raft over plain TCP (raft_tcp.h).
+  // Without it each replica's is its --replicas address with the port + 1000.
+  // Every replica listens on its own; --raft-transport says how it sends: tcp
+  // (the default on the pipelined path) or grpc (the Raft.Pipe stream).
   std::vector<std::string> raft_tcp;
+  std::string raft_transport;  // "", "tcp" or "grpc"
   // --store rkv://h:p,h:p/<ns>[?cluster=N]: the Raft state in an rkv cluster
   // (rkv::RkvLogStore) instead of raft.log/raft.meta/raft.snap in --log-dir.
   std::string store;
@@ -152,7 +159,8 @@ struct Args {
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-stop-and-wait | "
-               "--raft-pipeline-window N (1..1048576)] [--raft-tcp h:p,h:p,h:p] "
+               "--raft-pipeline-window N (1..1048576)] [--raft-transport tcp|grpc] "
+               "[--raft-tcp h:p,h:p,h:p (default: each --replicas port + 1000)] "
                "[--snapshot-every N] "
                "[--keep-history] [--order-trace] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
@@ -231,7 +239,10 @@ Args parse(int argc, char** argv) {
       a.raft_rename_over = true;
     else if (s == "--raft-stop-and-wait")
       a.raft_stop_and_wait = true;
-    else if (s == "--raft-pipeline-window") {
+    else if (s == "--raft-transport") {
+      a.raft_transport = next();
+      if (a.raft_transport != "tcp" && a.raft_transport != "grpc") usage();
+    } else if (s == "--raft-pipeline-window") {
       const long n = std::atol(next().c_str());
       if (n < 1 || n > (1 << 20)) usage();
       a.raft_pipeline_window = static_cast<size_t>(n);
@@ -268,10 +279,26 @@ Args parse(int argc, char** argv) {
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo))
     usage();
-  // --raft-tcp: one address per replica, and only on the pipelined path.
-  if (!a.raft_tcp.empty() &&
-      (!a.replicated() || a.raft_tcp.size() != a.replicas.size() || a.raft_stop_and_wait))
+  // --raft-tcp: one address per replica. --raft-transport tcp needs the pipelined path.
+  if (!a.raft_tcp.empty() && (!a.replicated() || a.raft_tcp.size() != a.replicas.size())) usage();
+  if (!a.raft_transport.empty() &&
+      (!a.replicated() || (a.raft_transport == "tcp" && a.raft_stop_and_wait)))
     usage();
+  if (a.replicated() && a.raft_tcp.empty()) {
+    for (const auto& r : a.replicas) {
+      std::string host, port;
+      const long p = exchange::raft_tcp::split_addr(r, &host, &port) ? std::atol(port.c_str()) : 0;
+      if (p < 1 || p + kRaftTcpPortOffset > 65535) {
+        std::fprintf(stderr,
+                     "exchange_server: --replicas %s: no Raft TCP port %ld + %d; give --raft-tcp\n",
+                     r.c_str(), p, kRaftTcpPortOffset);
+        std::exit(2);
+      }
+      const bool v6 = host.find(':') != std::string::npos;
+      a.raft_tcp.push_back((v6 ? "[" + host + "]" : host) + ":" +
+                           std::to_string(p + kRaftTcpPortOffset));
+    }
+  }
   // The fsync flags are the file store's; --store needs a replicated shard.
   if (!a.store.empty() && (!a.replicated() || a.raft_fsync)) usage();
   if (a.binary_port < 0 || a.binary_port > 65535 || a.binary_threads == 0 || a.binary_threads > 64)
@@ -1271,9 +1298,14 @@ int serve(const Args& a) {
     rc.rename_over = a.raft_rename_over;
     rc.pipeline = !a.raft_stop_and_wait;
     rc.tcp = a.raft_tcp;
+    rc.tcp_send = a.raft_transport != "grpc";
     // Test only: how long a stream write may be stopped before the loop cancels it.
     if (const char* v = std::getenv("EXCHANGE_TEST_PIPE_STUCK_MS"); v && *v)
       rc.pipe_stuck_ms = std::atoi(v);
+    // Test only: TCP_USER_TIMEOUT of the Raft TCP connections. On Linux it also ends a
+    // connection whose peer has read nothing (a zero window) for that long.
+    if (const char* v = std::getenv("EXCHANGE_TEST_TCP_USER_TIMEOUT_MS"); v && *v)
+      rc.tcp_opts.user_timeout_ms = std::atoi(v);
     if (a.raft_pipeline_window) rc.raft.pipeline_window = a.raft_pipeline_window;
     rc.snapshot_every = a.snapshot_every;
     rc.image_on_loop = a.image_on_loop;

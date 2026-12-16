@@ -68,6 +68,7 @@ class Group:
         users: list[str] | None = None,
         binary: bool = False,
         binary_commit_timeout_ms: int | None = None,
+        raft_transport: str = "tcp",
     ):
         self.server, self.n, self.symbols, self.root = server, n, symbols, root
         # chaos-soak runs each replica as its own OS user so a firewall rule can
@@ -76,6 +77,10 @@ class Group:
         self.tick_ms, self.fsync, self.snapshot_every = tick_ms, fsync, snapshot_every
         self.ports = [free_port() for _ in range(n)]
         self.addrs = [f"127.0.0.1:{p}" for p in self.ports]
+        # Raft over TCP (exchange_server --raft-tcp): replica i listens on
+        # tcp_ports[i] whichever way it sends; "grpc" sends on the Raft.Pipe stream.
+        self.raft_transport = raft_transport
+        self.tcp_ports = [free_port() for _ in range(n)]
         # Binary order entry on every replica (--client binary): replica i's port.
         self.bports = [free_port() for _ in range(n)] if binary else []
         self.binary_commit_timeout_ms = binary_commit_timeout_ms
@@ -103,6 +108,10 @@ class Group:
             str(i),
             "--raft-tick-ms",
             str(self.tick_ms),
+            "--raft-tcp",
+            ",".join(f"127.0.0.1:{p}" for p in self.tcp_ports),
+            "--raft-transport",
+            self.raft_transport,
         ]
         if self.fsync:
             cmd.append("--raft-fsync-async" if self.fsync == "async" else "--raft-fsync")
@@ -726,6 +735,7 @@ def run(
     binary_commit_timeout_ms: int | None = None,
     seed: int | None = None,
     faults: str = "kill",
+    raft_transport: str = "tcp",
 ) -> dict:
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
@@ -758,6 +768,7 @@ def run(
         snapshot_every,
         binary=client_kind == "binary",
         binary_commit_timeout_ms=binary_commit_timeout_ms,
+        raft_transport=raft_transport,
     )
     g.start_all()
     first = g.leader()
@@ -914,6 +925,7 @@ def run(
         "replicas": replicas,
         "kills": kills,
         "client": client_kind,
+        "raft_transport": raft_transport,
         "seed": seed,
         "faults": faults,
         "isolate_ms_range": list(ISOLATE_MS) if faults == "mixed" else None,
@@ -1046,6 +1058,12 @@ def main(argv: list[str] | None = None) -> int:
         "--fsync-async", action="store_true", help="fsync off the Raft loop (--raft-fsync-async)"
     )
     ap.add_argument(
+        "--raft-transport",
+        choices=("tcp", "grpc"),
+        default="tcp",
+        help="how replicas send Raft messages (exchange_server --raft-transport)",
+    )
+    ap.add_argument(
         "--snapshot-every",
         type=int,
         default=None,
@@ -1106,6 +1124,7 @@ def main(argv: list[str] | None = None) -> int:
         a.binary_commit_timeout_ms,
         a.seed,
         a.faults,
+        a.raft_transport,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:

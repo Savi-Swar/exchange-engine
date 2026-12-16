@@ -2306,18 +2306,52 @@ already.
   gRPC Raft transport is 53% to 55% of all the machine's CPU per order. Tracing
   raised loadgen's p99 1.03 to 1.06 times.
 
-### 17.7 Raft messages over plain TCP (as built, 2026-12-16)
+### 17.7 Raft messages over plain TCP (as built, 2026-12-16; the default since the next PR)
 
-`exchange_server --raft-tcp ADDR,ADDR,...` (one per replica, in `--replicas`
-order; pipelined path only) sends every Raft message but state images over one
-plain TCP connection per peer instead of the `Raft.Pipe` stream
-(`src/server/raft_tcp.h`).
+A pipelined replica sends every Raft message but state images over one plain TCP
+connection per peer instead of the `Raft.Pipe` stream (`src/server/raft_tcp.h`).
+This is the default; `--raft-transport grpc` sends on the stream, as before.
+`--raft-tcp ADDR,ADDR,...` (one per replica, in `--replicas` order) gives the
+addresses; without it each is the replica's `--replicas` address with the port +
+1000 (a port with no room is a startup error that says to give `--raft-tcp`).
+Every replica listens on its own TCP address whichever way it sends, and serves
+`Raft.Pipe` too, so replicas on either transport form one group (a rolling change
+of the flag works; `test_replicas_on_both_transports_form_one_group`).
+`--raft-stop-and-wait` sends by unary calls and still listens;
+`--raft-transport tcp` with it is a usage error. In Kubernetes
+(`k8s/replicated.yaml`) the pods also expose 51051.
 
 - A frame is a 4-byte little-endian length and the same `RaftMessage` protobuf.
   The sender writes everything it took from its queue, after the merge, in one
   `send`. A reader thread per accepted connection (`raft-tcp-read`) parses frames
-  and calls `RaftHost::step`, as the gRPC handler does; a frame over 64 MiB or one
-  that does not parse ends the connection.
+  and calls `RaftHost::step`, as the gRPC handler does; a frame over `kMaxFrame`
+  (1 MiB) or one that does not parse ends the connection. The largest message
+  that goes this way is an AppendEntries of `raft::kMaxMergedEntries` (1,024)
+  merged entries of one 48-byte order each, about 75 KiB with every field at its
+  widest; a test pins it under an eighth of the cap. A message over the cap is
+  never framed (`append_frame` refuses it; a failed send).
+- Both ends set `SO_KEEPALIVE` (first probe after 1 s idle, then every 1 s, 3
+  unanswered drop it) and `TCP_USER_TIMEOUT` 2 s (`TCP_RXT_CONNDROPTIME` on macOS,
+  whole seconds): a peer that goes silent without closing is dropped about 2 s
+  after a send, or a few seconds into an idle read (on Linux the user timeout
+  also caps the keepalive probes: about 2 to 3 s; up to about 4 s by the probe
+  count), so the next message reconnects and a reader thread does not wait
+  forever. On Linux the user timeout also
+  covers zero-window probes: a peer that reads nothing for 2 s (a stopped
+  process, a full reader) is dropped too, which the first CI-equivalent run
+  showed by ending the stuck send the never-reads `[stop]` test holds open
+  (`EXCHANGE_TEST_TCP_USER_TIMEOUT_MS` lengthens it there).
+- A numeric host is parsed in place. A name is looked up (`getaddrinfo`) on a
+  helper thread waited for at most the connect's bound; a late answer is kept for
+  the next connect, and a slow or failed lookup falls back to the last answer
+  that worked (an address that changed behind a slow resolver costs one failed
+  connect). One lookup runs at a time per peer. Every connect looks the name up
+  again, so a peer whose address moves is followed. A host-name connect can take
+  up to twice the connect bound (the lookup wait, then the connect itself).
+- The listening socket is non-blocking: a connection reset between `poll` and
+  `accept` is an `EAGAIN`, not a wait for the next connection. This one has no
+  test: the reset has to land between the two calls, which no test here can
+  arrange (the verifier's mutant without it passed every test).
 - Messages go one way on a connection, as on the stream: a replica's answers go on
   its own connection to the peer.
 - Failure is handled as on the stream: a connect is bounded by `pipe_stuck_ms`,
@@ -2335,7 +2369,7 @@ plain TCP connection per peer instead of the `Raft.Pipe` stream
 - `Info.raft_tcp_connects` and `raft_tcp_accepted` count the connections.
   `Info.raft_send_busy_ms` (either transport, added after the A/B) is the age of
   the oldest send still in progress, so a test can tell a send is stuck.
-- Without the flag nothing changes. `EXCHANGE_TEST_SMALL_WINDOWS=1` also sets 4 KiB
+- `EXCHANGE_TEST_SMALL_WINDOWS=1` also sets 4 KiB
   socket buffers on this path. A stopped follower does not stop a write here: the
   pipeline window bounds the unanswered entries to a few KiB, which the sockets
   hold.
@@ -2373,19 +2407,48 @@ pins the bound, at the `Sender`. The host's `stop()` leaving the listener runnin
 of 3 runs): the stuck send sometimes ends by itself after SIGTERM. `tools/tests/test_raft_tcp_score.py` tests each bound of
 the scorer at its edge and that the committed result is its output on the raw rows.
 
-**Limits** (while the flag is opt-in).
+**Chaos over TCP.** Before the flip the chaos soak was rerun with TCP as the default
+(soaks run 49763333273 at `eb37110`: the `chaos48` faults with fsync off the loop, 2
+segments of 0.5 h on EPYC 7763 runners): 581 faults, 0 of 354,036 acknowledged orders
+lost, 0 accepted twice, logs identical and replaying, 0 down windows. The soak's
+partition now drops the Raft TCP port too and checks each partition: the cut-off
+replica's Info, read on 127.0.0.2 (an address the rules let through and no peer
+uses), must show no commit-index movement from 0.5 s in to the end while the others'
+moves; 129 of 129 held. The rules from before already cut Raft over TCP in practice,
+since they drop every packet the replica sends (ACKs and SYN-ACKs too): 0 leaks in 78
+partitions. Rules that drop only the gRPC port, the negative control, leaked in all 29
+partitions that could be checked (`bench/results/partition-negctl-gha-49763250114-20261216.json`).
 
-- The port has no authentication, as the gRPC Raft port has none. A frame's 4-byte
-  length makes the reader size its buffer for the whole frame before the body
-  arrives, so one connection can make a replica allocate up to 64 MiB.
-- No TCP keepalive or `TCP_USER_TIMEOUT`. With little traffic, sends to a peer that
-  has silently gone away fit in the socket buffer, so the watchdog never fires;
-  after the path heals the old connection resumes at the kernel's next
-  retransmission, not at once.
-- The connect's name lookup (`getaddrinfo`) is not bounded by the connect timeout
-  (the addresses are numeric in every test and run), and the listening socket is
-  blocking: on macOS a connection reset between `poll` and `accept` could hold
-  `stop()` until the next connection.
+**Limits.** The four listed while the flag was opt-in are closed above, before it
+became the default: a 64 MiB frame (now 1 MiB), no keepalive or user timeout, an
+unbounded name lookup, a blocking listening socket. Their checks, in
+`raft_tcp_test`: the largest append under an eighth of the cap and an oversized
+message refused; a frame of exactly the cap awaited, one byte more refused; a
+lookup that takes 1.5 s bounded by a 150 ms connect, its answer used by a later
+one, and one lookup at a time; a name whose address moves followed at the next
+connect, and behind a slow lookup after one failed connect; a host name
+connecting; and, on Linux with
+passwordless sudo (CI's grpc-build job, where a skip fails), iptables dropping a
+connection's packets until the sender's sends fail and the reader ends, each
+within 10 s. What stays:
+
+- The port has no authentication, as the gRPC Raft port has none; anyone who can
+  reach it can make a replica hold 1 MiB per connection, and can send it Raft
+  messages.
+- The keepalive and timeout values are fixed (`raft_tcp::Options` defaults), not
+  flags.
+- **Upgrading a running group** from a build before this one: an older build has
+  no Raft TCP listener and a new one does not fall back, so a new replica on the
+  default sends its Raft messages (all but images) to a port nobody listens on.
+  The verifier's probe: with two new replicas and one old, or one new and two
+  old, the group commits while all three are up, but after one more replica is
+  killed nothing commits with two of three up, and an old follower started
+  behind two new ones gets the image by gRPC and then stays behind. Upgrade with
+  `--raft-transport grpc` on every new replica until every replica runs the new
+  build, then drop the flag one replica at a time (a mixed-transport group of new
+  builds works: `test_replicas_on_both_transports_form_one_group`).
+  `tools/tests/test_mixed_versions.py` passes the flag to the new build.
+- Ordering holds per connection only (above).
 
 **Result.** `bench/predictions/2026-12-16-raft-over-tcp.md`, written before the change:
 twelve runners at 25,000 orders/s against the gRPC stream
