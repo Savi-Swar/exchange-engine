@@ -2333,8 +2333,10 @@ of the flag works; `test_replicas_on_both_transports_form_one_group`).
 - Both ends set `SO_KEEPALIVE` (first probe after 1 s idle, then every 1 s, 3
   unanswered drop it) and `TCP_USER_TIMEOUT` 2 s (`TCP_RXT_CONNDROPTIME` on macOS,
   whole seconds): a peer that goes silent without closing is dropped about 2 s
-  after a send, or about 4 s into an idle read, so the next message reconnects
-  and a reader thread does not wait forever. On Linux the user timeout also
+  after a send, or a few seconds into an idle read (on Linux the user timeout
+  also caps the keepalive probes: about 2 to 3 s; up to about 4 s by the probe
+  count), so the next message reconnects and a reader thread does not wait
+  forever. On Linux the user timeout also
   covers zero-window probes: a peer that reads nothing for 2 s (a stopped
   process, a full reader) is dropped too, which the first CI-equivalent run
   showed by ending the stuck send the never-reads `[stop]` test holds open
@@ -2343,9 +2345,13 @@ of the flag works; `test_replicas_on_both_transports_form_one_group`).
   helper thread waited for at most the connect's bound; a late answer is kept for
   the next connect, and a slow or failed lookup falls back to the last answer
   that worked (an address that changed behind a slow resolver costs one failed
-  connect). One lookup runs at a time per peer.
+  connect). One lookup runs at a time per peer. Every connect looks the name up
+  again, so a peer whose address moves is followed. A host-name connect can take
+  up to twice the connect bound (the lookup wait, then the connect itself).
 - The listening socket is non-blocking: a connection reset between `poll` and
-  `accept` is an `EAGAIN`, not a wait for the next connection.
+  `accept` is an `EAGAIN`, not a wait for the next connection. This one has no
+  test: the reset has to land between the two calls, which no test here can
+  arrange (the verifier's mutant without it passed every test).
 - Messages go one way on a connection, as on the stream: a replica's answers go on
   its own connection to the peer.
 - Failure is handled as on the stream: a connect is bounded by `pipe_stuck_ms`,
@@ -2419,7 +2425,9 @@ unbounded name lookup, a blocking listening socket. Their checks, in
 `raft_tcp_test`: the largest append under an eighth of the cap and an oversized
 message refused; a frame of exactly the cap awaited, one byte more refused; a
 lookup that takes 1.5 s bounded by a 150 ms connect, its answer used by a later
-one, and one lookup at a time; a host name connecting; and, on Linux with
+one, and one lookup at a time; a name whose address moves followed at the next
+connect, and behind a slow lookup after one failed connect; a host name
+connecting; and, on Linux with
 passwordless sudo (CI's grpc-build job, where a skip fails), iptables dropping a
 connection's packets until the sender's sends fail and the reader ends, each
 within 10 s. What stays:
@@ -2429,6 +2437,17 @@ within 10 s. What stays:
   messages.
 - The keepalive and timeout values are fixed (`raft_tcp::Options` defaults), not
   flags.
+- **Upgrading a running group** from a build before this one: an older build has
+  no Raft TCP listener and a new one does not fall back, so a new replica on the
+  default sends its Raft messages (all but images) to a port nobody listens on.
+  The verifier's probe: with two new replicas and one old, or one new and two
+  old, the group commits while all three are up, but after one more replica is
+  killed nothing commits with two of three up, and an old follower started
+  behind two new ones gets the image by gRPC and then stays behind. Upgrade with
+  `--raft-transport grpc` on every new replica until every replica runs the new
+  build, then drop the flag one replica at a time (a mixed-transport group of new
+  builds works: `test_replicas_on_both_transports_form_one_group`).
+  `tools/tests/test_mixed_versions.py` passes the flag to the new build.
 - Ordering holds per connection only (above).
 
 **Result.** `bench/predictions/2026-12-16-raft-over-tcp.md`, written before the change:

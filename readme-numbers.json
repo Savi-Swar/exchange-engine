@@ -6774,6 +6774,12 @@
    "path": "partition_isolation.checked"
   },
   {
+   "context": "while the others' moved (0 leaks)",
+   "number": "0",
+   "file": "bench/results/soaks-chaos-tcp-49763333273.json",
+   "path": "partition_isolation.leaked"
+  },
+  {
    "context": "the check flagged all 29 partitions",
    "number": "29",
    "file": "bench/results/partition-negctl-gha-49763250114-20261216.json",

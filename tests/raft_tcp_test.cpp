@@ -467,6 +467,72 @@ TEST(RaftTcp, ASlowLookupIsBoundedByTheConnectTimeout) {
   l.stop();
 }
 
+void loopback_at(int port, rt::Resolver::Addr* a) {
+  auto* v4 = reinterpret_cast<sockaddr_in*>(&a->sa);
+  v4->sin_family = AF_INET;
+  v4->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  v4->sin_port = htons(static_cast<uint16_t>(port));
+  a->len = sizeof(sockaddr_in);
+}
+
+// A name that moves (a pod restarted with a new address): every connect looks it
+// up again, so the next connect after the move goes to the new address.
+TEST(RaftTcp, ANameThatMovesIsFollowedAtTheNextConnect) {
+  const int pa = free_port(), pb = free_port();
+  Got ga, gb;
+  rt::Listener la, lb;
+  ASSERT_TRUE(la.start("127.0.0.1:" + std::to_string(pa), ga.on()));
+  ASSERT_TRUE(lb.start("127.0.0.1:" + std::to_string(pb), gb.on()));
+  std::atomic<int> lookups{0};
+  rt::Sender s("replica-2.example:1", {},
+               [&](const std::string&, const std::string&, rt::Resolver::Addr* a) {
+                 loopback_at(++lookups == 1 ? pa : pb, a);
+                 return true;
+               });
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(ga.wait_for(1));
+  s.close();  // the connection ends (as after a failed send)
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(gb.wait_for(1));
+  EXPECT_EQ(lookups.load(), 2);
+  EXPECT_EQ(s.connects(), 2u);
+  EXPECT_EQ(ga.now().size(), 1u);
+  la.stop();
+  lb.stop();
+}
+
+// The same move behind a slow lookup costs one failed connect: the connect that
+// cannot wait for the new answer falls back to the old address (gone: refused),
+// and the one after it has the new answer.
+TEST(RaftTcp, ANameThatMovesBehindASlowLookupCostsOneFailedConnect) {
+  const int pa = free_port(), pb = free_port();
+  Got ga, gb;
+  rt::Listener la, lb;
+  ASSERT_TRUE(la.start("127.0.0.1:" + std::to_string(pa), ga.on()));
+  ASSERT_TRUE(lb.start("127.0.0.1:" + std::to_string(pb), gb.on()));
+  std::atomic<int> lookups{0};
+  rt::Sender s("replica-2.example:1", {},
+               [&](const std::string&, const std::string&, rt::Resolver::Addr* a) {
+                 if (++lookups > 1) std::this_thread::sleep_for(Ms(400));
+                 loopback_at(lookups == 1 ? pa : pb, a);
+                 return true;
+               });
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(ga.wait_for(1));
+  la.stop();  // the old address is gone
+  s.close();
+  EXPECT_FALSE(s.send(batch, 150));  // lookup still running: the old address, refused
+  std::this_thread::sleep_for(Ms(600));
+  ASSERT_TRUE(s.send(batch, 150));  // the new answer arrived meanwhile
+  ASSERT_TRUE(gb.wait_for(1));
+  EXPECT_EQ(s.connects(), 2u);
+  lb.stop();
+}
+
 TEST(RaftTcp, AHostNameIsLookedUp) {
   const int port = free_port();
   Got got;

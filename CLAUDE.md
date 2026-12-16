@@ -459,7 +459,9 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   depends on the path takes `REPLICATION_PATHS` (tcp, grpc, stop-and-wait) or
   `TRANSPORTS`. The test `Cluster` gives every replica `--raft-tcp` on free
   ports (`raft_tcp=False` leaves it to derive port + 1000); chaos and chaos-soak
-  take `--raft-transport`, and the soak's partition drops both ports. A
+  take `--raft-transport`, and the soak's partition drops both ports. A build
+  before 2026-12-16 has no TCP listener: a test or deploy mixing it with a new
+  build gives the new one `--raft-transport grpc` (`test_mixed_versions.py` does). A
   stopped follower now catches up from what was already written to its socket:
   a test that needs an image install passes `--raft-pipeline-window 8`, and
   one that needs a stream write to block sets `EXCHANGE_TEST_SMALL_WINDOWS=1`
