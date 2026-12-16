@@ -92,3 +92,24 @@ def test_machine_forks_reads_the_processes_line(monkeypatch, tmp_path):
     assert ac.machine_forks() == 12345
     stat.write_text("cpu  1 2 3 4\n")
     assert ac.machine_forks() is None
+
+
+def test_stat_window_reports_read_times_fields_and_per_cpu_busy():
+    p0 = {
+        "t": 10.0,
+        "rows": {
+            "cpu": [1, 0, 1, 100, 0, 0, 0, 0, 0, 0],
+            "cpu0": [1, 0, 1, 50, 0, 0, 0, 0, 0, 0],
+            "cpu1": [0, 0, 0, 50, 0, 0, 0, 0, 0, 0],
+        },
+    }
+    p1 = {"t": 11.5, "rows": {"cpu": [5, 0, 3, 300, 2, 1, 0, 0, 0, 0],
+                              "cpu0": [4, 0, 2, 150, 1, 1, 0, 0, 0, 0],
+                              "cpu1": [1, 0, 1, 150, 1, 0, 0, 0, 0, 0]}}  # fmt: skip
+    w = ac.stat_window(p0, p1, 10.1, 11.4)
+    assert w["read0_s"] == -0.1 and w["load_end_s"] == 1.3 and w["read1_s"] == 1.4
+    assert w["cpu_delta"]["user"] == 4 and w["cpu_delta"]["idle"] == 200
+    assert w["cpu_delta"]["iowait"] == 2 and w["cpu_delta"]["irq"] == 1
+    # busy per CPU leaves out idle and iowait: cpu0 3+1+1 = 5, cpu1 1+1 = 2
+    assert w["per_cpu_busy"] == {"cpu0": 5, "cpu1": 2}
+    assert ac.stat_window(None, p1, 0.0, 1.0) is None
