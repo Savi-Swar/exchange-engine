@@ -17,8 +17,12 @@ leader's, wait 1 to 5 s, repeat. The faults:
   user (`--users`). Its Info stays readable on 127.0.0.2 (every peer and client
   uses 127.0.0.1), and the partition is checked: from 0.5 s in to its end, the
   cut-off replica's commit index must not move while the others' does (a leak is
-  an incident). `--partition-legacy` drops only the gRPC port, as before Raft
-  went over TCP by default, to show that the check sees the leak.
+  an incident). `--partition-rules` picks the rules: `full` (the default, above);
+  `legacy`, the rules before Raft went over TCP by default (no Raft TCP port rule;
+  TCP still cannot carry anything, since every packet the replica sends, ACKs
+  and SYN-ACKs included, is dropped); `leaky`, the negative control, which drops
+  only packets to the gRPC port, so Raft over TCP goes both ways and the check
+  must report a leak.
 - disk: the replica's log filesystem is frozen (`fsfreeze`) for 0.5 to 8 s, so its
   writes block where they are. Linux, root; each replica's log dir must be its own
   mount (the workflow makes a loop-device ext4 per replica).
@@ -78,6 +82,11 @@ OBSERVER = "127.0.0.2"
 # What was already in the cut-off replica's sockets is read within this; the check
 # starts after it.
 PARTITION_SETTLE_S = 0.5
+PARTITION_RULES = {
+    "full": "gRPC and Raft TCP ports, and every packet the replica sends",
+    "legacy": "gRPC port and every packet the replica sends (before 2026-12-16)",
+    "leaky": "gRPC port only (negative control: Raft over TCP goes through)",
+}
 ROOT_FAULTS = {"partition", "disk"}
 
 
@@ -311,9 +320,11 @@ def plan(faults: list[str], seed: int, n: int, replicas: int) -> list[tuple[str,
 class Nemesis:
     """Injects and heals faults on a Group. Everything it changes it undoes in heal_all."""
 
-    def __init__(self, g: Group, root: Path, legacy_partition: bool = False):
+    def __init__(self, g: Group, root: Path, rules: str = "full"):
         self.g, self.root = g, root
-        self.legacy = legacy_partition
+        if rules not in PARTITION_RULES:
+            raise ValueError(f"partition rules {rules!r}")
+        self.rules_kind = rules
         self.observers = [rpc.ExchangeStub(channel(f"{OBSERVER}:{p}")) for p in g.ports]
         self.rules: list[list[str]] = []
         self.frozen: set[int] = set()
@@ -323,14 +334,20 @@ class Nemesis:
         subprocess.run(["iptables", "-w", op, *rule], check=True, capture_output=True)
 
     def partition(self, i: int) -> None:
-        # Both of replica i's ports: gRPC (Raft.Pipe, Step, clients) and Raft TCP
-        # (legacy: the gRPC port only, which lets Raft over TCP in). Inserted with
-        # -I, so the last two rules come first: the observer's Info reads.
+        # full: both of replica i's ports, gRPC (Raft.Pipe, Step, clients) and Raft
+        # TCP, and everything its user sends. legacy: no Raft TCP port rule. leaky:
+        # the gRPC port only. Inserted with -I, so the observer's ACCEPTs (last)
+        # come first.
         port, tport, user = str(self.g.ports[i]), str(self.g.tcp_ports[i]), self.g.users[i]
+        k = self.rules_kind
         rules = [
             ["INPUT", "-p", "tcp", "--dport", port, "-j", "DROP"],
-            *([] if self.legacy else [["INPUT", "-p", "tcp", "--dport", tport, "-j", "DROP"]]),
-            ["OUTPUT", "-m", "owner", "--uid-owner", user, "-j", "DROP"],
+            *([["INPUT", "-p", "tcp", "--dport", tport, "-j", "DROP"]] if k == "full" else []),
+            *(
+                []
+                if k == "leaky"
+                else [["OUTPUT", "-m", "owner", "--uid-owner", user, "-j", "DROP"]]
+            ),
             ["INPUT", "-d", OBSERVER, "-p", "tcp", "--dport", port, "-j", "ACCEPT"],
             ["OUTPUT", "-s", OBSERVER, "-m", "owner", "--uid-owner", user, "-j", "ACCEPT"],
         ]
@@ -409,10 +426,11 @@ def isolation(cut_before, cut_after, rest_before: list, rest_after: list) -> dic
     }
 
 
-def isolation_summary(events: list[dict], legacy: bool) -> dict:
+def isolation_summary(events: list[dict], rules: str = "full") -> dict:
     xs = [e["isolation"] for e in events if "isolation" in e]
     return {
-        "rules": "gRPC port only (legacy)" if legacy else "gRPC and Raft TCP ports",
+        "rules": rules,
+        "dropped": PARTITION_RULES[rules],
         "partitions": len(xs),
         "observed": sum(x["observed"] for x in xs),
         "checked": sum(x["observed"] and x["others_advanced"] for x in xs),
@@ -501,7 +519,7 @@ def run(a: argparse.Namespace) -> dict:
         users,
         raft_transport=a.raft_transport,
     )
-    nem = Nemesis(g, root, a.partition_legacy)
+    nem = Nemesis(g, root, a.partition_rules)
     # What an fsync costs in each replica's log directory before anything runs.
     fsync_before = []
     for i in range(a.replicas):
@@ -667,7 +685,7 @@ def run(a: argparse.Namespace) -> dict:
         incidents.append("history gap")
     if conv is None:
         incidents.append("replicas did not converge after the run")
-    iso = isolation_summary(events, a.partition_legacy)
+    iso = isolation_summary(events, a.partition_rules)
     if iso["leaked"]:
         incidents.append(f"partition leaked: {iso['leaked']} of {iso['partitions']}")
     if iso["observed"] < iso["partitions"]:
@@ -707,7 +725,7 @@ def run(a: argparse.Namespace) -> dict:
             "election_timeout_ms": [a.tick_ms * t for t in ELECTION_TIMEOUT_TICKS],
             "fsync": fsync,
             "raft_transport": a.raft_transport,
-            "partition_legacy": a.partition_legacy,
+            "partition_rules": a.partition_rules,
             "rate": a.rate,
             "restart_after": a.restart_after,
             "snapshot_every": a.snapshot_every,
@@ -971,9 +989,10 @@ def main(argv: list[str] | None = None) -> int:
         help="how replicas send Raft messages (exchange_server --raft-transport)",
     )
     ap.add_argument(
-        "--partition-legacy",
-        action="store_true",
-        help="partition drops only the gRPC port (before 2026-12-16): the negative control",
+        "--partition-rules",
+        choices=sorted(PARTITION_RULES),
+        default="full",
+        help="what a partition drops: full; legacy (before 2026-12-16); leaky (negative control)",
     )
     ap.add_argument("--rate", type=float, default=200.0, help="client calls per second at most")
     ap.add_argument("--restart-after", type=float, default=0.5)

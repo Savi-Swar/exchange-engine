@@ -438,13 +438,42 @@ def test_isolation_summary_counts_checked_and_leaked_partitions():
         {"fault": "partition", "isolation": isolation(None, None, [_Info(1)], [_Info(5)])},
         {"fault": "pause"},
     ]
-    s = isolation_summary(evs, legacy=False)
+    s = isolation_summary(evs)
     assert s == {
-        "rules": "gRPC and Raft TCP ports",
+        "rules": "full",
+        "dropped": "gRPC and Raft TCP ports, and every packet the replica sends",
         "partitions": 4,
         "observed": 3,
         "checked": 2,
         "leaked": 1,
         "term_moved": 0,
     }
-    assert isolation_summary([], legacy=True)["rules"] == "gRPC port only (legacy)"
+    assert isolation_summary([], "leaky")["dropped"].startswith("gRPC port only")
+
+
+class _G:
+    ports, tcp_ports, users = [5001, 5002], [6001, 6002], ["u0", "u1"]
+
+
+def _partition_rules(kind: str) -> list[list[str]]:
+    from exchange_sdk import chaos_soak
+
+    n = chaos_soak.Nemesis.__new__(chaos_soak.Nemesis)
+    n.g, n.rules_kind, n.rules, n.observers = _G(), kind, [], []
+    got: list[list[str]] = []
+    n._ipt = lambda op, r: got.append([op, *r])  # type: ignore[method-assign]
+    n.partition(1)
+    return got
+
+
+def test_each_partition_rule_set_drops_what_it_says():
+    full, legacy, leaky = (_partition_rules(k) for k in ("full", "legacy", "leaky"))
+    drop_tcp = ["-I", "INPUT", "-p", "tcp", "--dport", "6002", "-j", "DROP"]
+    drop_out = ["-I", "OUTPUT", "-m", "owner", "--uid-owner", "u1", "-j", "DROP"]
+    drop_grpc = ["-I", "INPUT", "-p", "tcp", "--dport", "5002", "-j", "DROP"]
+    assert drop_tcp in full and drop_out in full and drop_grpc in full
+    assert drop_tcp not in legacy and drop_out in legacy and drop_grpc in legacy
+    assert drop_tcp not in leaky and drop_out not in leaky and drop_grpc in leaky
+    for r in (full, legacy, leaky):  # the observer's ACCEPTs are inserted last: first
+        assert r[-2][1:4] == ["INPUT", "-d", "127.0.0.2"] and r[-2][-1] == "ACCEPT"
+        assert r[-1][1:4] == ["OUTPUT", "-s", "127.0.0.2"] and r[-1][-1] == "ACCEPT"
