@@ -267,3 +267,29 @@ def test_writeback_is_put_on_intervals_and_matched_with_stalls():
     tl = ep.cpu_timeline(samples, sent, got, mem=[None, *mem[1:]])
     assert "writeback_kb_max" not in tl["intervals"][0]
     assert tl["writeback"]["intervals"] == 3
+
+
+def test_syscall_counts_group_threads_by_role():
+    text = "\n".join(
+        [
+            "# started on Wed Dec 16",
+            "",
+            "raft-loop-101,500,,syscalls:sys_enter_futex,6000000000,100.00,,",
+            "raft-send-1-102,300,,syscalls:sys_enter_sendto,6000000000,100.00,,",
+            "raft-send-2-103,200,,syscalls:sys_enter_sendto,6000000000,100.00,,",
+            "lg-send-201,150000,,syscalls:sys_enter_sendto,6000000000,100.00,,",
+            "bash-999,7,,syscalls:sys_enter_read,6000000000,100.00,,",
+            "raft-loop-101,<not counted>,,syscalls:sys_enter_poll,0,0.00,,",
+        ]
+    )
+    where = {
+        101: ("leader", "raft-loop"),
+        102: ("leader", "raft-send"),
+        103: ("leader", "raft-send"),
+        201: ("loadgen", "lg-send"),
+    }
+    assert ep.syscall_counts(text, where) == {
+        "leader": {"raft-loop": {"futex": 500}, "raft-send": {"sendto": 500}},
+        "loadgen": {"lg-send": {"sendto": 150000}},
+        "other": {"bash": {"read": 7}},
+    }

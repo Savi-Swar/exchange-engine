@@ -137,6 +137,44 @@ def threads(pid: int) -> dict[int, dict]:
     return out
 
 
+# Since 2026-12-16 (--syscalls): system calls counted per thread over the window
+# by `perf stat` on the syscall-entry tracepoints of the replicas and loadgen.
+SYSCALLS = (
+    "sendto",
+    "recvfrom",
+    "sendmsg",
+    "recvmsg",
+    "write",
+    "writev",
+    "read",
+    "futex",
+    "poll",
+    "epoll_wait",
+    "fdatasync",
+    "fsync",
+)
+
+
+def syscall_counts(text: str, where: dict[int, tuple[str, str]]) -> dict:
+    """`perf stat -x, --per-thread` output -> {role: {thread group: {syscall: n}}}.
+
+    `where` maps a thread id to (role, thread group); a line's first field is
+    "<comm>-<tid>". Threads not in `where` go to role "other"."""
+    out: dict = {}
+    for ln in text.splitlines():
+        f = ln.split(",")
+        if len(f) < 4 or not f[1].strip().isdigit() or "sys_enter_" not in f[3]:
+            continue
+        m = re.match(r"^(.*)-(\d+)$", f[0].strip())
+        if not m:
+            continue
+        role, group = where.get(int(m.group(2)), ("other", re.sub(r"[-_]?\d+$", "", m.group(1))))
+        name = f[3].split("sys_enter_", 1)[1].strip()
+        g = out.setdefault(role, {}).setdefault(group, {})
+        g[name] = g.get(name, 0) + int(f[1])
+    return out
+
+
 def machine_busy() -> tuple[int, int]:
     f = Path("/proc/stat").read_text().splitlines()[0].split()[1:]
     v = list(map(int, f))
@@ -1000,6 +1038,28 @@ def run_replicated(
                 ],
                 stderr=subprocess.DEVNULL,
             )
+        elif a.syscalls:
+            pids = [p.pid for p in procs] + [lg.pid]
+            subprocess.run(
+                [
+                    "sudo",
+                    "perf",
+                    "stat",
+                    "-x,",
+                    "--per-thread",
+                    "-p",
+                    ",".join(map(str, pids)),
+                    "-o",
+                    str(d / "syscalls.csv"),
+                    "-e",
+                    ",".join(f"syscalls:sys_enter_{x}" for x in SYSCALLS),
+                    "--",
+                    "sleep",
+                    str(a.window),
+                ],
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
         else:
             time.sleep(a.window)
         cpu_samples = cpus.stop()
@@ -1122,6 +1182,21 @@ def run_replicated(
     }
     if order_trace is not None:
         row["order_trace"] = order_trace  # since 2026-12-16 (scripts/order_trace_report.py)
+    if a.syscalls and not perf:
+        where = {}
+        for i, p in enumerate(procs):
+            for tid, t in rb[i].items():
+                where[tid] = ("leader" if i == lead else "follower", re.sub(r"[-_]?\d+$", "", t["comm"]))
+        for tid, t in lb.items():
+            where[tid] = ("loadgen", re.sub(r"[-_]?\d+$", "", t["comm"]))
+        try:
+            text = (d / "syscalls.csv").read_text()
+        except OSError:
+            text = ""
+        counts = syscall_counts(text, where)
+        row["syscalls"] = {"window_s": a.window, "counts": counts}
+        if not counts:
+            row["syscalls"]["raw"] = text[:20000]  # nothing parsed: keep what perf wrote
     if perf:
         # Share of all samples on the machine by process, thread and library
         # (leaf frames; [kernel.kallsyms] is the kernel working for that thread).
@@ -1459,6 +1534,11 @@ def main() -> int:
         help="replicated runs: seconds before a loadgen still running is a hang (killed, reported)",
     )
     ap.add_argument("--perf", default="spin-engine-50000,sleep-engine-50000")
+    ap.add_argument(
+        "--syscalls",
+        action="store_true",
+        help="count system calls per thread over each run's window (perf stat, Linux, sudo)",
+    )
     ap.add_argument("--seed", type=int, default=20261211)
     ap.add_argument(
         "--cells", default="", help="comma-separated cell names (default: all)"
