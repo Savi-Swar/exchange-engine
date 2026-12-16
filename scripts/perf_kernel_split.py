@@ -3,6 +3,9 @@
 `perf record -a -g`: samples per (role, thread group, kind, detail).
 
   perf script -F pid,tid,comm,ip,sym,dso -i perf.data | perf_kernel_split.py PIDS.json
+  perf_kernel_split.py build OUT.json COMMIT DOC LOG [LOG...]   (offload logs of e2e_profile
+      --replicas 3 --perf, result between ==AB_JSON_BEGIN perf25 and ==AB_JSON_END)
+  perf_kernel_split.py check OUT.json                           (recompute every summary)
 
 PIDS.json maps a process id to its role ("leader", "follower", "loadgen"); other
 processes are "other". The thread group is the thread name without a trailing
@@ -127,6 +130,84 @@ def rows(c: Counter) -> list[list]:
     return [[*k, n] for k, n in sorted(c.items(), key=lambda kv: -kv[1])]
 
 
+TRANSPORT = ("nexting_thread", "raft-send")
+
+
+def summarize(result: dict) -> dict:
+    """us of machine CPU per order, from the perf row's perf_split: by role, by
+    role and thread group, by kind/detail, and the replicas' Raft transport (gRPC
+    callback threads, which on a replica serve Raft.Pipe, plus the peer senders)."""
+    row = next(r for r in result["rows"] if r.get("perf"))
+    sp = row["perf_split"]
+    busy = row["machine_busy_cores"]
+    rate = row["loadgen"]["achieved_rate"]
+    busy_samples = sum(x[4] for x in sp if x[2] != "idle")
+
+    def us(n: float) -> float:
+        return round(n / busy_samples * busy / rate * 1e6, 2)
+
+    by_role: Counter = Counter()
+    by_thread: Counter = Counter()
+    by_detail: Counter = Counter()
+    transport: Counter = Counter()
+    for role, group, kind, detail, n in sp:
+        if kind == "idle":
+            continue
+        by_role[role] += n
+        by_thread[f"{role}/{group}"] += n
+        by_detail[f"{kind}/{detail}"] += n
+        if role in ("leader", "follower") and group in TRANSPORT:
+            transport[f"{kind}/{detail}"] += n
+    return {
+        "rtt_p99_us": round(row["loadgen"]["rtt"]["p99_ns"] / 1e3, 1),
+        "machine_busy_cores": busy,
+        "cpu_us_per_order": us(busy_samples),
+        "by_role": {k: us(v) for k, v in by_role.most_common()},
+        "by_thread": {k: us(v) for k, v in by_thread.most_common() if us(v) >= 0.5},
+        "by_detail": {k: us(v) for k, v in by_detail.most_common() if us(v) >= 0.5},
+        "raft_transport": {
+            "us_per_order": us(sum(transport.values())),
+            "parts": {k: us(v) for k, v in transport.most_common() if us(v) >= 0.3},
+        },
+    }
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) == 1 and argv[0] != "check":
+        roles = json.loads(Path(argv[0]).read_text())
+        print(json.dumps(rows(split(sys.stdin.read(), roles))))
+        return 0
+    if len(argv) >= 5 and argv[0] == "build":
+        out, commit, doc, logs = Path(argv[1]), argv[2], argv[3], argv[4:]
+        runners = []
+        for log in logs:
+            p = Path(log)
+            text = p.read_text()
+            found = re.findall(r"==AB_JSON_BEGIN perf25\n(.*?)\n==AB_JSON_END", text, re.S)
+            if len(found) != 1 or "--- rc=0" not in text:
+                raise SystemExit(f"{log}: want one perf25 result and rc=0")
+            model = re.search(r"^MODEL: (.+)$", text, re.M)
+            result = json.loads(found[0])
+            x = {
+                "run": p.parent.parent.name,
+                "cpu_model": model.group(1).strip() if model else None,
+                "result": result,
+                "summary": summarize(result),
+            }
+            print(x["run"], x["cpu_model"], x["summary"]["cpu_us_per_order"], "us/order")
+            runners.append(x)
+        lines = [json.dumps(x, separators=(",", ":")) for x in runners]
+        head = json.dumps({"_doc": doc, "commit": commit}, indent=1)[:-2]
+        out.write_text(head + ',\n "runners": [\n' + ",\n".join(lines) + "\n ]\n}\n")
+        return 0
+    if len(argv) == 2 and argv[0] == "check":
+        d = json.loads(Path(argv[1]).read_text())
+        bad = [x["run"] for x in d["runners"] if summarize(x["result"]) != x["summary"]]
+        print("summaries match" if not bad else f"MISMATCH in {bad}")
+        return 1 if bad else 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
 if __name__ == "__main__":
-    roles = json.loads(Path(sys.argv[1]).read_text())
-    print(json.dumps(rows(split(sys.stdin.read(), roles))))
+    raise SystemExit(main(sys.argv[1:]))
