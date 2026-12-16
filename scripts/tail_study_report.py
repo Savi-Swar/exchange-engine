@@ -32,9 +32,7 @@ OUT = RESULTS / "tail-9v45-summary-20261216.json"
 V45 = "AMD EPYC 9V45"
 
 sys.path.insert(0, str(REPO / "scripts"))
-_spec = importlib.util.spec_from_file_location(
-    "e2e_profile", REPO / "scripts" / "e2e_profile.py"
-)
+_spec = importlib.util.spec_from_file_location("e2e_profile", REPO / "scripts" / "e2e_profile.py")
 ep = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ep)
 
@@ -103,14 +101,12 @@ def build() -> dict:
         "median_interval_p99_us": rng(
             [median_interval_p99(x["cpu_timeline"]["intervals"]) for x in v]
         ),
-        "stall_intervals_per_window": rng(
-            [stalls(x["cpu_timeline"]["intervals"]) for x in v], 0
+        "stall_intervals_per_window": rng([stalls(x["cpu_timeline"]["intervals"]) for x in v], 0),
+        "slowest_order_us_max": max(
+            (iv["max_us"] or 0) for x in v for iv in x["cpu_timeline"]["intervals"]
         ),
         "share_of_tail_in_stall_intervals": rng(
-            [
-                ep.image_summary(_with_images(x))["share_of_tail_in_stall_intervals"]
-                for x in v
-            ],
+            [ep.image_summary(_with_images(x))["share_of_tail_in_stall_intervals"] for x in v],
             2,
         ),
     }
@@ -127,18 +123,14 @@ def build() -> dict:
             sum(s["image_intervals_with_stall"] for s in sums) / n_img, 2
         ),
         "base_rate_stall_or_stall_before": round(
-            statistics.mean(
-                s["share_of_intervals_with_stall_or_stall_before"] for s in sums
-            ),
+            statistics.mean(s["share_of_intervals_with_stall_or_stall_before"] for s in sums),
             2,
         ),
         "share_of_stalls_near_image_or_rewrite": round(
             sum(s["stall_intervals_near_image_or_rewrite"] for s in sums) / n_st, 2
         ),
         "base_rate_near_image_or_rewrite": round(
-            statistics.mean(
-                s["share_of_intervals_near_image_or_rewrite"] for s in sums
-            ),
+            statistics.mean(s["share_of_intervals_near_image_or_rewrite"] for s in sums),
             2,
         ),
     }
@@ -149,6 +141,22 @@ def build() -> dict:
         for ru, row in rows(r[k], kind):
             if ru["cpu_model"].startswith(V45):
                 ab["on" if images_on(row) else "off"].append(row)
+    # Same-pair ratio of the images-off arm's window p99 to the images-on arm's.
+    pr_ratio = []
+    for k, kind in ((2, "snap"), (3, None)):
+        for ru in r[k]["runners"]:
+            if (kind is not None and ru.get("kind") != kind) or not ru["cpu_model"].startswith(V45):
+                continue
+            by = {}
+            for row in ru["result"]["rows"]:
+                by.setdefault(row["pair"], {})[images_on(row)] = row["cpu_timeline"]["rtt_p99_us"]
+            pr_ratio += [v[False] / v[True] for v in by.values() if len(v) == 2]
+    out["v45_images_off_pair_ratio"] = {
+        "pairs": len(pr_ratio),
+        "range": rng(pr_ratio, 2),
+        "median": round(statistics.median(pr_ratio), 2),
+        "pairs_off_lower": sum(1 for x in pr_ratio if x < 1),
+    }
     out["v45_images_off"] = {
         arm: {
             "rows": len(xs),
@@ -169,6 +177,21 @@ def build() -> dict:
         for ru, row in rows(r[2], "probe")
         if ru["cpu_model"].startswith(V45) and probed(row)
     ]
+    gm: dict[str, list] = {}
+    for ru, row in rows(r[2], "probe"):
+        if probed(row):
+            g = row["cpu_timeline"]["clock_gap"]["unswitched"]
+            gm.setdefault(ru["cpu_model"], []).append(
+                (g["max_us"] or 0, g["share_of_tail_overlapping_100us"])
+            )
+    out["clock_gap_unswitched_by_model"] = {
+        m: {
+            "rows": len(v),
+            "max_us": max(x[0] for x in v),
+            "tail_overlapping_100us_max": max(x[1] for x in v),
+        }
+        for m, v in sorted(gm.items())
+    }
     out["v45_clock_gap"] = {
         "rows": len(pr),
         "unswitched_gap_max_us": max(g["unswitched"]["max_us"] or 0 for g in pr),
@@ -203,13 +226,32 @@ def build() -> dict:
         "rtt_us": rng(rtts),
     }
 
-    # Where the tail's time goes (round 3, 9V45, both arms): the queue hop's share.
-    q = [
-        row["order_trace"]["tail"]["hops"]["queue"]["share_of_rtt"]
-        for ru, row in rows(r[3])
-        if ru["cpu_model"].startswith(V45)
-    ]
-    out["v45_tail_queue_share"] = rng(q, 2)
+    # Where the tail's time goes (round 3, 9V45): each hop's share of the slowest 1%'s
+    # time, per arm, and which hop is the largest in each row.
+    hops: dict[str, dict] = {}
+    for ru, row in rows(r[3]):
+        if not ru["cpu_model"].startswith(V45):
+            continue
+        h = row["order_trace"]["tail"]["hops"]
+        d = hops.setdefault("images_on" if images_on(row) else "images_off", {"rows": []})
+        d["rows"].append({k: v["share_of_rtt"] for k, v in h.items()})
+    out["v45_tail_hops"] = {
+        arm: {
+            "rows": len(d["rows"]),
+            "queue_share": rng([x["queue"] for x in d["rows"]], 2),
+            "follower_wake_share": rng([x["follower_wake"] for x in d["rows"]], 2),
+            "largest_hop": dict(
+                sorted(
+                    {
+                        k: sum(1 for x in d["rows"] if max(x, key=x.get) == k)
+                        for k in {max(x, key=x.get) for x in d["rows"]}
+                    }.items()
+                )
+            ),
+            "rows_with_queue_share_under_quarter": sum(1 for x in d["rows"] if x["queue"] < 0.25),
+        }
+        for arm, d in sorted(hops.items())
+    }
 
     # The loop's Step stage (inbound messages and proposals through the node, where the
     # log vector grows): passes of 1 ms or more and of 4 ms or more per replica per run.
@@ -227,6 +269,26 @@ def build() -> dict:
             for i in range(len(row["raft_after"])):
                 d["ge_1ms"].append(step_passes(row, i, 11))
                 d["ge_4ms"].append(step_passes(row, i, 13))
+    ladder: dict[int, list[int]] = {}
+    for _, row in rows(r[3]):
+        if images_on(row):
+            continue
+        for i, ra in enumerate(row["raft_after"]):
+            h = ra["raft_stages"]["step"]["hist"]
+            before = row.get("raft_before")
+            hb = before[i]["raft_stages"]["step"]["hist"] if before else [0] * len(h)
+            for b in range(9, 15):
+                ladder.setdefault(b, []).append(h[b] - hb[b])
+    # bucket b holds [2^(b-1), 2^b) us
+    out["images_off_step_ladder"] = {
+        f"{2 ** (b - 1)}_to_{2**b}_us": {
+            "min": min(v),
+            "max": max(v),
+            "replica_runs": len(v),
+            "share_with_one_or_more": round(sum(1 for x in v if x) / len(v), 2),
+        }
+        for b, v in sorted(ladder.items())
+    }
     out["step_passes_per_replica_run"] = {
         key: {
             "replica_runs": len(d["ge_1ms"]),
@@ -240,9 +302,7 @@ def build() -> dict:
     fs: dict[str, dict] = {}
     for ru, row in rows(r[4]):
         m = ru["cpu_model"]
-        d = fs.setdefault(m, {}).setdefault(
-            row["work_fs"], {"stalls": [], "p99": [], "wb": []}
-        )
+        d = fs.setdefault(m, {}).setdefault(row["work_fs"], {"stalls": [], "p99": [], "wb": []})
         d["stalls"].append(stalls(row["cpu_timeline"]["intervals"]))
         d["p99"].append(row["cpu_timeline"]["rtt_p99_us"])
         w = row["cpu_timeline"].get("writeback") or {}
@@ -254,9 +314,7 @@ def build() -> dict:
                 "rows": len(d["p99"]),
                 "stall_intervals_median": statistics.median(d["stalls"]),
                 "window_p99_us_median": round(statistics.median(d["p99"]), 1),
-                "share_of_stall_intervals_with_writeback_max": max(d["wb"])
-                if d["wb"]
-                else None,
+                "share_of_stall_intervals_with_writeback_max": max(d["wb"]) if d["wb"] else None,
             }
             for f, d in sorted(by.items())
         }
@@ -267,9 +325,7 @@ def build() -> dict:
 
 def _with_images(row: dict) -> list[dict]:
     """image_summary needs an 'images' list per interval; round 1 had no poller."""
-    return [
-        {**x, "images": x.get("images", [])} for x in row["cpu_timeline"]["intervals"]
-    ]
+    return [{**x, "images": x.get("images", [])} for x in row["cpu_timeline"]["intervals"]]
 
 
 def main(argv: list[str]) -> int:

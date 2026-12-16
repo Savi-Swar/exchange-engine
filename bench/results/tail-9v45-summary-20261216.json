@@ -32,6 +32,7 @@
    5,
    17
   ],
+  "slowest_order_us_max": 105095.2,
   "share_of_tail_in_stall_intervals": [
    0.26,
    1.0
@@ -43,6 +44,15 @@
   "base_rate_stall_or_stall_before": 0.33,
   "share_of_stalls_near_image_or_rewrite": 0.38,
   "base_rate_near_image_or_rewrite": 0.27
+ },
+ "v45_images_off_pair_ratio": {
+  "pairs": 12,
+  "range": [
+   0.39,
+   2.08
+  ],
+  "median": 1.06,
+  "pairs_off_lower": 6
  },
  "v45_images_off": {
   "on": {
@@ -70,6 +80,23 @@
    "window_p99_us_median": 383.1
   }
  },
+ "clock_gap_unswitched_by_model": {
+  "AMD EPYC 9V45 96-Core Processor": {
+   "rows": 6,
+   "max_us": 157.9,
+   "tail_overlapping_100us_max": 0.0
+  },
+  "INTEL(R) XEON(R) PLATINUM 8573C": {
+   "rows": 2,
+   "max_us": 792.5,
+   "tail_overlapping_100us_max": 0.0
+  },
+  "Intel(R) Xeon(R) 6975P-C": {
+   "rows": 2,
+   "max_us": 369.1,
+   "tail_overlapping_100us_max": 0.0
+  }
+ },
  "v45_clock_gap": {
   "rows": 6,
   "unswitched_gap_max_us": 157.9,
@@ -86,10 +113,76 @@
    8114.8
   ]
  },
- "v45_tail_queue_share": [
-  0.15,
-  0.88
- ],
+ "v45_tail_hops": {
+  "images_off": {
+   "rows": 6,
+   "queue_share": [
+    0.15,
+    0.17
+   ],
+   "follower_wake_share": [
+    0.4,
+    0.5
+   ],
+   "largest_hop": {
+    "follower_wake": 6
+   },
+   "rows_with_queue_share_under_quarter": 6
+  },
+  "images_on": {
+   "rows": 6,
+   "queue_share": [
+    0.18,
+    0.88
+   ],
+   "follower_wake_share": [
+    0.0,
+    0.07
+   ],
+   "largest_hop": {
+    "queue": 6
+   },
+   "rows_with_queue_share_under_quarter": 5
+  }
+ },
+ "images_off_step_ladder": {
+  "256_to_512_us": {
+   "min": 1,
+   "max": 6,
+   "replica_runs": 48,
+   "share_with_one_or_more": 1.0
+  },
+  "512_to_1024_us": {
+   "min": 0,
+   "max": 3,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.88
+  },
+  "1024_to_2048_us": {
+   "min": 0,
+   "max": 2,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.96
+  },
+  "2048_to_4096_us": {
+   "min": 0,
+   "max": 2,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.98
+  },
+  "4096_to_8192_us": {
+   "min": 0,
+   "max": 2,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.94
+  },
+  "8192_to_16384_us": {
+   "min": 0,
+   "max": 2,
+   "replica_runs": 48,
+   "share_with_one_or_more": 0.96
+  }
+ },
  "step_passes_per_replica_run": {
   "round3_images_off_ext4": {
    "replica_runs": 48,
