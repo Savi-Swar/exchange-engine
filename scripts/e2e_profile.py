@@ -350,6 +350,16 @@ def cpu_stat() -> dict[str, list[int]] | None:
     return out
 
 
+def dirty_writeback(text: str | None = None) -> tuple[int, int] | None:
+    """/proc/meminfo's Dirty and Writeback in kB, or None."""
+    try:
+        text = Path("/proc/meminfo").read_text() if text is None else text
+        f = dict(ln.split(":", 1) for ln in text.splitlines() if ":" in ln)
+        return int(f["Dirty"].split()[0]), int(f["Writeback"].split()[0])
+    except (OSError, KeyError, ValueError):
+        return None
+
+
 class CpuSampler:
     """/proc/stat read every `every` s on a thread through a run's window, each read
     stamped with time.monotonic_ns() (CLOCK_MONOTONIC, the clock of loadgen's
@@ -359,14 +369,21 @@ class CpuSampler:
     def __init__(self, every: float = 0.1):
         self.every = every
         self.samples: list[tuple[int, dict[str, list[int]]]] = []
+        # /proc/meminfo's Dirty and Writeback (kB) at each read: page cache waiting
+        # for and under writeback, to tie a stall to the kernel flushing file writes.
+        self.mem: list[tuple[int, int] | None] = []
         self._stop = threading.Event()
         self._t = threading.Thread(target=self._loop, daemon=True)
 
+    def _read(self) -> None:
+        st = cpu_stat()
+        if st is not None:
+            self.samples.append((time.monotonic_ns(), st))
+            self.mem.append(dirty_writeback())
+
     def _loop(self) -> None:
         while True:
-            st = cpu_stat()
-            if st is not None:
-                self.samples.append((time.monotonic_ns(), st))
+            self._read()
             if self._stop.wait(self.every):
                 return
 
@@ -377,9 +394,7 @@ class CpuSampler:
     def stop(self) -> list[tuple[int, dict[str, list[int]]]]:
         self._stop.set()
         self._t.join()
-        st = cpu_stat()
-        if st is not None:
-            self.samples.append((time.monotonic_ns(), st))
+        self._read()
         return self.samples
 
 
@@ -579,6 +594,42 @@ def gap_summary(gaps, t0: int, t1: int, sent, got, rtt, p99: float) -> dict:
     return out
 
 
+def writeback_summary(rows: list[dict]) -> dict:
+    """Stall intervals against the page cache's writeback: the share of stall
+    intervals with pages under writeback at either end against the share of all
+    intervals, the mean Dirty in each, and the rank correlation of each
+    interval's writeback with its p99."""
+    import numpy as np
+
+    have = [x for x in rows if "writeback_kb_max" in x]
+    if not have:
+        return {}
+    st = [x for x in have if (x["max_us"] or 0) >= STALL_US]
+    full = [x for x in have if x["orders"] >= 100]
+
+    def share(xs):
+        return round(sum(1 for x in xs if x["writeback_kb_max"] > 0) / len(xs), 4) if xs else None
+
+    def mean_dirty(xs):
+        return round(float(np.mean([x["dirty_kb"] for x in xs])), 1) if xs else None
+
+    return {
+        "intervals": len(have),
+        "stall_intervals": len(st),
+        "share_of_intervals_with_writeback": share(have),
+        "share_of_stall_intervals_with_writeback": share(st),
+        "dirty_kb_mean": mean_dirty(have),
+        "dirty_kb_mean_in_stalls": mean_dirty(st),
+        "writeback_kb_max": max(x["writeback_kb_max"] for x in have),
+        "spearman_writeback_p99": spearman(
+            np.array([x["writeback_kb_max"] for x in full]), np.array([x["p99_us"] for x in full])
+        ),
+        "spearman_dirty_p99": spearman(
+            np.array([x["dirty_kb"] for x in full]), np.array([x["p99_us"] for x in full])
+        ),
+    }
+
+
 def image_summary(rows: list[dict]) -> dict:
     """Stall intervals (slowest order >= STALL_US) against the images and rewrites
     that finished in them or in the interval on either side (an image takes tens
@@ -633,6 +684,7 @@ def cpu_timeline(
     gaps=None,
     images=None,
     ids=None,
+    mem=None,
 ) -> dict | None:
     """The window cut at the sampler's reads: per interval, cores stolen and cores
     busy, and the RTT of the orders sent in it (client trace times, ns). Then
@@ -688,6 +740,9 @@ def cpu_timeline(
                 "over_p99": int((r >= p99).sum()),
             }
         )
+        if mem is not None and mem[i] is not None and mem[i + 1] is not None:
+            rows[-1]["dirty_kb"] = mem[i + 1][0]
+            rows[-1]["writeback_kb_max"] = max(mem[i][1], mem[i + 1][1])
         if ids is not None and len(r) and r.max() >= STALL_US:
             # The interval's three slowest orders, by (symbol, per-symbol seq): the
             # same orders stalling in every run would point at the input.
@@ -742,6 +797,8 @@ def cpu_timeline(
     }
     if images is not None:
         out["images"] = image_summary(rows)
+    if mem is not None:
+        out["writeback"] = writeback_summary(rows)
     if gaps is not None:
         out["clock_gap"] = gap_summary(gaps, t0, t1, sent, got, rtt, p99)
         out["spearman_gap_unswitched_p99"] = spearman(
@@ -946,6 +1003,7 @@ def run_replicated(
         else:
             time.sleep(a.window)
         cpu_samples = cpus.stop()
+        cpu_mem = cpus.mem
         polls = poller.stop() if poller is not None else None
         rb, lb, mb = [threads(p.pid) for p in procs], threads(lg.pid), machine_busy()
         secs = time.monotonic() - t0
@@ -1001,7 +1059,9 @@ def run_replicated(
     ct = client_trace_times(d / "lg-trace.bin")
     if ct is not None:
         images = image_events(polls, lead) if polls is not None else None
-        timeline = cpu_timeline(cpu_samples, ct[0], ct[1], gaps=gaps, images=images, ids=ct[2])
+        timeline = cpu_timeline(
+            cpu_samples, ct[0], ct[1], gaps=gaps, images=images, ids=ct[2], mem=cpu_mem
+        )
     tfiles = [d / f"r{i}" / "order-trace.bin" for i in range(n)]
     if (d / "lg-trace.bin").exists() and all(f.exists() for f in tfiles):
         import order_trace_report

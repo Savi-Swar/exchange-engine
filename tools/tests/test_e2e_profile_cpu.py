@@ -242,3 +242,28 @@ def test_the_filesystem_of_a_path_is_its_longest_mount():
     assert ep.fs_type(Path("/dev/shmx"), m) == "ext4"
     assert ep.fs_type(Path("/tmp/a"), m) == "ext4"
     assert ep.fs_type(Path("/"), "") is None
+
+
+def test_dirty_and_writeback_are_read_from_meminfo():
+    m = "MemTotal: 100 kB\nDirty:        1234 kB\nWriteback:       56 kB\n"
+    assert ep.dirty_writeback(m) == (1234, 56)
+    assert ep.dirty_writeback("MemTotal: 1 kB\n") is None
+
+
+def test_writeback_is_put_on_intervals_and_matched_with_stalls():
+    samples, sent, got = timeline_case()
+    # Writeback only at the reads around interval 2 (the stall).
+    mem = [(100, 0), (200, 0), (300, 40), (400, 0), (500, 0)]
+    tl = ep.cpu_timeline(samples, sent, got, mem=mem)
+    iv = tl["intervals"]
+    assert [x["writeback_kb_max"] for x in iv] == [0, 40, 40, 0]
+    assert [x["dirty_kb"] for x in iv] == [200, 300, 400, 500]
+    wb = tl["writeback"]
+    assert wb["stall_intervals"] == 1
+    assert wb["share_of_stall_intervals_with_writeback"] == 1.0
+    assert wb["share_of_intervals_with_writeback"] == 0.5
+    assert wb["dirty_kb_mean_in_stalls"] == 400.0 and wb["writeback_kb_max"] == 40
+    # A missing read leaves its intervals out.
+    tl = ep.cpu_timeline(samples, sent, got, mem=[None, *mem[1:]])
+    assert "writeback_kb_max" not in tl["intervals"][0]
+    assert tl["writeback"]["intervals"] == 3
