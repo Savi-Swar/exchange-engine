@@ -2323,9 +2323,7 @@ plain TCP connection per peer instead of the `Raft.Pipe` stream
 - Failure is handled as on the stream: a connect is bounded by `pipe_stuck_ms`,
   the loop's watchdog `shutdown`s a socket whose send has not returned after
   100 ms (a failed send), the next message connects again, and `stop()` refuses
-  new connects. A connect polls in 10 ms slices and checks for an abort between
-  them, since a shutdown does not wake a connecting socket's poll on macOS (added
-  after the A/B, 2026-12-16; the connect is off the measured path). Loss is fine: the leader learns of it from the next rejection.
+  new connects. Loss is fine: the leader learns of it from the next rejection.
 - Order holds per connection only. After an aborted send the old connection's
   reader can still be handing on frames it had buffered while the new connection
   delivers, so a message can arrive after a later one (the verifier's abort storm:

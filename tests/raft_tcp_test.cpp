@@ -377,15 +377,25 @@ TEST(RaftTcp, NoConnectAfterStop) {
 
 TEST(RaftTcp, ListenerStopsWithAPeerConnected) {
   const std::string addr = "127.0.0.1:" + std::to_string(free_port());
+  Got got;
   rt::Listener l;
-  ASSERT_TRUE(l.start(addr, [](const RaftMessage&) {}));
+  ASSERT_TRUE(l.start(addr, got.on()));
   rt::Sender s(addr);
   std::string batch;
   rt::append_frame(msg(1, 1), &batch);
   ASSERT_TRUE(s.send(batch, 1000));
-  const auto t0 = std::chrono::steady_clock::now();
-  l.stop();  // the reader is inside recv on an open connection
-  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(1));
+  ASSERT_TRUE(got.wait_for(1));  // a reader exists, and is back inside recv
+  std::this_thread::sleep_for(Ms(50));
+  std::atomic<bool> done{false};
+  std::thread t([&] {
+    l.stop();
+    done = true;
+  });
+  const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+  while (!done && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for(Ms(5));
+  EXPECT_TRUE(done.load()) << "stop() waited on a reader of an open connection";
+  s.close();  // lets a reader that was not shut down see EOF, so the join ends
+  t.join();
 }
 
 }  // namespace

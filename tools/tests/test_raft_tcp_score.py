@@ -66,12 +66,12 @@ def row(arm, pair, shape=SHAPE, **kw):
         ),
         "loadgen": {
             "mode": v.get("mode", "binary"),
-            "binary_client": "shared",
+            "binary_client": v.get("binary_client", "shared"),
             "achieved_rate": v.get("achieved", 25_000),
             "offered_rate": 25_000,
             "errors": v.get("errors", 0),
             "status_frames": v.get("status_frames", 0),
-            "streams_failed": 0,
+            "streams_failed": v.get("streams_failed", 0),
             "rtt": {"p50_ns": v["p50"], "p99_ns": v["p99"], "p999_ns": 3 * v["p99"]},
         },
     }
@@ -186,6 +186,15 @@ def test_a_group_with_a_run_missing_has_no_ratio_and_holds_nothing():
     assert m["held"][K["C4"]] is False and m["held"][K["C1"]] is False
 
 
+def test_a_base_run_missing_makes_the_run_short_for_claims_5_and_6():
+    """Six change runs but five base runs: not the six pairs claims 5 and 6 need."""
+    fast = both("change", p99=200_000, p50=150_000)
+    s = ts.score(result(fast, drop={("base", 4)}), SLOW)
+    assert s["change_p99_all_under_500us"] is False
+    assert s["held"][K["C5"]] is False
+    assert s["held"][K["C6"]] is True  # "not met" because the run was short
+
+
 def test_a_run_with_no_value_gives_its_group_no_ratio():
     r = result()
     r["rows"][3]["loadgen"]["rtt"]["p99_ns"] = None  # pair 1 (change first), change arm
@@ -209,6 +218,8 @@ def test_a_whole_group_missing_holds_nothing():
         {"achieved": 24_700},  # 98.8% of offered
         {"errors": 1},
         {"status_frames": 1},
+        {"streams_failed": 1},
+        {"binary_client": "per-symbol"},
         {"leader_after": 1},
         {"elections": 1},
         {"converged": False},
@@ -233,6 +244,14 @@ def test_99_percent_achieved_is_sound():
         ("base", {"tcp": 1}, False),  # a TCP connection on the stream arm
         ("base", {"pipes": 0}, False),  # no stream on the stream arm
         ("change", {"after": [{"raft_tcp_connects": 1, "pipe_opens": 0}] * 2}, False),
+        (  # one replica on TCP, the others on neither
+            "change",
+            {
+                "after": [{"raft_tcp_connects": 1, "pipe_opens": 0}]
+                + [{"raft_tcp_connects": 0, "pipe_opens": 0}] * 2
+            },
+            False,
+        ),
         ("change", {"after": [{"pipe_opens": 0}] * 3}, False),  # an older build's Info
         ("change", {"after": [None, *[{"raft_tcp_connects": 1, "pipe_opens": 0}] * 2]}, False),
     ],
@@ -274,6 +293,15 @@ def test_the_score_is_not_changed_by_scoring():
 
 def test_every_scored_block_is_the_scorers_on_the_raw_rows():
     assert ts.main(["check", str(RESULT)]) == 0
+
+
+def test_check_fails_on_a_scored_block_that_is_not_the_scorers(tmp_path, capsys):
+    d = json.loads(RESULT.read_text())
+    d["runners"][3]["scored"]["held_count"] -= 1
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps(d))
+    assert ts.main(["check", str(bad)]) == 1
+    assert d["runners"][3]["run"] in capsys.readouterr().out
 
 
 def test_the_committed_runners_and_verdicts():
