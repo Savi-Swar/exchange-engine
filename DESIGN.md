@@ -2324,6 +2324,11 @@ plain TCP connection per peer instead of the `Raft.Pipe` stream
   the loop's watchdog `shutdown`s a socket whose send has not returned after
   100 ms (a failed send), the next message connects again, and `stop()` refuses
   new connects. Loss is fine: the leader learns of it from the next rejection.
+- Order holds per connection only. After an aborted send the old connection's
+  reader can still be handing on frames it had buffered while the new connection
+  delivers, so a message can arrive after a later one (the verifier's abort storm:
+  4% to 24% of messages; none broken, none twice). Raft takes a reordered append
+  (`raft::Node` checks every append against its log).
 - State images still go by the unary `Step` call. Within one sender pass the
   frames are sent after an image found in the same batch; Raft takes messages out
   of order.
@@ -2334,7 +2339,7 @@ plain TCP connection per peer instead of the `Raft.Pipe` stream
   hold.
 
 **Checks.** `tests/raft_tcp_test.cpp`: frames (whole, partial, too long, not
-parsing), messages in order across a reconnect, `abort()` ending a send into a
+parsing), messages in order across a clean reconnect, `abort()` ending a send into a
 socket nobody reads, no connect after `stop()`, a listener stopping with a peer
 connected. `tools/tests/test_replication.py` runs the leader-kill, path-count,
 merge, stopped-follower and both stop tests over TCP too, and
@@ -2343,7 +2348,22 @@ the same events.
 
 Nine hand mutants of the transport and its wiring were run: all killed. Two of them
 (no abort from the watchdog, none from `stop()`) survived until a test with a TCP peer
-that never reads was added.
+that never reads was added. `tools/tests/test_raft_tcp_score.py` tests each bound of
+the scorer at its edge and that the committed result is its output on the raw rows.
+
+**Limits** (while the flag is opt-in).
+
+- The port has no authentication, as the gRPC Raft port has none. A frame's 4-byte
+  length makes the reader size its buffer for the whole frame before the body
+  arrives, so one connection can make a replica allocate up to 64 MiB.
+- No TCP keepalive or `TCP_USER_TIMEOUT`. With little traffic, sends to a peer that
+  has silently gone away fit in the socket buffer, so the watchdog never fires;
+  after the path heals the old connection resumes at the kernel's next
+  retransmission, not at once.
+- The connect's name lookup (`getaddrinfo`) is not bounded by the connect timeout
+  (the addresses are numeric in every test and run), and the listening socket is
+  blocking: on macOS a connection reset between `poll` and `accept` could hold
+  `stop()` until the next connection.
 
 **Result.** `bench/predictions/2026-12-16-raft-over-tcp.md`, written before the change:
 twelve runners at 25,000 orders/s against the gRPC stream
