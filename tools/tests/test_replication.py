@@ -1727,6 +1727,73 @@ def test_a_stopped_follower_does_not_hold_the_others_and_catches_up(tmp_path, tr
         c.stop()
 
 
+def silent_listener(port: int, rcvbuf: int = 0) -> socket.socket:
+    """A socket listening on 127.0.0.1:port that never accepts: the kernel completes
+    connections and takes bytes into their buffers (rcvbuf, if set, before listen),
+    and nothing reads them."""
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if rcvbuf:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, rcvbuf)
+    s.bind(("127.0.0.1", port))
+    s.listen(64)
+    return s
+
+
+@pytest.mark.parametrize(
+    "stuck_ms", [pytest.param(None, id="watchdog"), pytest.param(600000, id="stop")]
+)
+def test_a_tcp_peer_that_never_reads_holds_nothing(tmp_path, stuck_ms):
+    """--raft-tcp, replica 2's addresses take connections and read nothing (small
+    buffers on both ends). The leader's messages to it fill the connection until a
+    send stops. With the loop's watchdog the stopped send is ended after 100 ms, a
+    failed send, and the next one connects again: failures keep coming, no send
+    takes half a second, and the two replicas commit. With the watchdog set to ten
+    minutes the send stays stopped, and told to stop the leader stops all the same:
+    stop() aborts its senders' connections."""
+    env = {"EXCHANGE_TEST_SMALL_WINDOWS": "1"}
+    if stuck_ms:
+        env["EXCHANGE_TEST_PIPE_STUCK_MS"] = str(stuck_ms)
+    c = Cluster(tmp_path, extra=TCP, env=lambda i: env)
+    silent = [silent_listener(c.ports[2]), silent_listener(c.tcp_ports[2], 4096)]
+    for i in (0, 1):
+        c.start(i)
+    try:
+        end = time.time() + 10
+        while True:
+            roles = [c.answer(i).role for i in (0, 1)]
+            if roles.count("leader") == 1:
+                break
+            assert time.time() < end, c.diagnose()
+            time.sleep(0.02)
+        lead = roles.index("leader")
+        failed = c.answer(lead).step_failures
+        nxt = 1
+        t_end = time.time() + 6.0
+        while time.time() < t_end:
+            nxt = burst(c, lead, nxt, 20)
+            time.sleep(0.05)
+        x = c.answer(lead)
+        assert x.role == "leader", c.diagnose()
+        wait_for(lambda: c.answer(1 - lead).messages == nxt - 1, "the other is behind", c)
+        if stuck_ms is None:
+            assert x.step_failures >= failed + 2, c.diagnose()
+            assert x.raft_tcp_connects >= 3, c.diagnose()  # one to 1 - lead, two or more to 2
+            assert sum(call_hist(x)[HALF_SECOND:]) == 0, call_hist(x)
+            return
+        assert x.step_failures == failed, c.diagnose()  # nothing ended the stopped send
+        t0 = time.time()
+        c.procs[lead].send_signal(signal.SIGTERM)
+        assert c.procs[lead].wait(timeout=10) == 0
+        c.procs[lead] = None
+        took = time.time() - t0
+        assert took < 4.0, f"the leader took {took:.2f} s to stop"
+    finally:
+        c.stop()
+        for s in silent:
+            s.close()
+
+
 def test_a_peer_that_never_answers_its_connection_holds_nothing(tmp_path):
     """Replica 2's address takes connections and says nothing (a listening socket
     nobody accepts on). A stream to it cannot open, and the write that waits for it
