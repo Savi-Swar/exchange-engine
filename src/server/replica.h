@@ -935,7 +935,10 @@ class RaftHost {
         pq.hold.add(t_call.time_since_epoch() - std::chrono::nanoseconds(out.produced_ns));
         const bool image = m.type == raft::MsgType::InstallSnapshot;
         if (pq.tcp && !image) {
-          raft_tcp::append_frame(pm, &tcp_out);
+          if (!raft_tcp::append_frame(pm, &tcp_out)) {  // over kMaxFrame: never sent
+            ++send_failures_;
+            continue;
+          }
           if (order_trace() && traced(m.type))
             tcp_sent.push_back({static_cast<uint8_t>(m.type), trace_index(m), m.entries.size(),
                                 static_cast<int64_t>(out.produced_ns)});

@@ -44,7 +44,12 @@ inline bool follows(const Message& first, const Message& next) {
              (first.entries.empty() ? first.prev_log_term : first.entries.back().term);
 }
 
-inline Merged merge_for_stream(std::deque<Outbound>& q, std::size_t max_entries = 1024) {
+// The most entries merge_for_stream puts in one AppendEntries (raft_tcp.h sizes its
+// frame limit from it).
+inline constexpr std::size_t kMaxMergedEntries = 1024;
+
+inline Merged merge_for_stream(std::deque<Outbound>& q,
+                               std::size_t max_entries = kMaxMergedEntries) {
   Merged n;
   std::deque<Outbound> out;
   for (Outbound& x : q) {

@@ -14,10 +14,14 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdlib>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "raft/outbox.h"
 
 namespace {
 
@@ -271,7 +275,10 @@ TEST_P(BadFrame, EndsItsConnectionAndOnlyIt) {
     const unsigned char bad[6] = {2, 0, 0, 0, 0xff, 0xff};  // a truncated varint key
     bytes.append(reinterpret_cast<const char*>(bad), sizeof bad);
   } else {
-    const unsigned char huge[4] = {0x01, 0x00, 0x00, 0x04};  // 64 MiB + 1
+    const uint32_t n = rt::kMaxFrame + 1;
+    const unsigned char huge[4] = {
+        static_cast<unsigned char>(n), static_cast<unsigned char>(n >> 8),
+        static_cast<unsigned char>(n >> 16), static_cast<unsigned char>(n >> 24)};
     bytes.append(reinterpret_cast<const char*>(huge), sizeof huge);
   }
   rt::append_frame(msg(2, 1), &bytes);
@@ -372,6 +379,155 @@ TEST(RaftTcp, ReadersThatEndedAreReapedAtTheNextAccept) {
   EXPECT_LE(l.held(), 2u);  // the last one, and at most one not yet seen to end
   l.stop();
   EXPECT_EQ(l.held(), 0u);
+}
+
+// The largest message that goes by TCP: an AppendEntries of kMaxMergedEntries
+// entries, each one order (48 bytes), every number at its widest. It must fit the
+// frame limit eight times over; a message over the limit is never framed.
+TEST(RaftTcp, TheLargestAppendIsWellUnderTheFrameLimit) {
+  constexpr uint64_t kTop = std::numeric_limits<uint64_t>::max();
+  RaftMessage m;
+  m.set_type(std::numeric_limits<uint32_t>::max());
+  m.set_from(std::numeric_limits<uint32_t>::max());
+  m.set_to(std::numeric_limits<uint32_t>::max());
+  m.set_term(kTop);
+  m.set_last_log_index(kTop);
+  m.set_last_log_term(kTop);
+  m.set_ok(true);
+  m.set_prev_log_index(kTop);
+  m.set_prev_log_term(kTop);
+  m.set_leader_commit(kTop);
+  m.set_match_index(kTop);
+  m.set_hint_index(kTop);
+  m.set_sent_steady_ns(kTop);
+  for (size_t i = 0; i < raft::kMaxMergedEntries; ++i) {
+    auto* e = m.add_entries();
+    e->set_term(kTop);
+    e->set_index(kTop);
+    e->set_payload(std::string(48, '\xff'));
+  }
+  const size_t framed = m.ByteSizeLong() + 4;
+  EXPECT_LT(framed, rt::kMaxFrame / 8) << framed;
+  std::string out = "x";
+  EXPECT_TRUE(rt::append_frame(m, &out));
+  EXPECT_EQ(out.size(), 1 + framed);
+
+  RaftMessage big;
+  big.set_snapshot(std::string(rt::kMaxFrame, 's'));
+  out = "x";
+  EXPECT_FALSE(rt::append_frame(big, &out));
+  EXPECT_EQ(out, "x");
+}
+
+TEST(RaftTcp, AFrameOfExactlyTheLimitIsAwaitedNotRefused) {
+  RaftMessage scratch;
+  auto on = [](const RaftMessage&) { FAIL(); };
+  const uint32_t n = rt::kMaxFrame;
+  const unsigned char at[5] = {static_cast<unsigned char>(n), static_cast<unsigned char>(n >> 8),
+                               static_cast<unsigned char>(n >> 16),
+                               static_cast<unsigned char>(n >> 24), 0x08};
+  EXPECT_EQ(rt::parse_frames(reinterpret_cast<const char*>(at), sizeof at, on, &scratch), 0);
+}
+
+// A host name is looked up on a helper thread, waited for at most the connect's
+// bound; the answer that arrives later is used by the next connect.
+TEST(RaftTcp, ASlowLookupIsBoundedByTheConnectTimeout) {
+  const int port = free_port();
+  const std::string addr = "127.0.0.1:" + std::to_string(port);
+  Got got;
+  rt::Listener l;
+  ASSERT_TRUE(l.start(addr, got.on()));
+  std::atomic<int> lookups{0};
+  rt::Sender s("replica-2.example:" + std::to_string(port), {},
+               [&, port](const std::string& host, const std::string&, rt::Resolver::Addr* a) {
+                 ++lookups;
+                 EXPECT_EQ(host, "replica-2.example");
+                 std::this_thread::sleep_for(Ms(1500));
+                 auto* v4 = reinterpret_cast<sockaddr_in*>(&a->sa);
+                 v4->sin_family = AF_INET;
+                 v4->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+                 v4->sin_port = htons(static_cast<uint16_t>(port));
+                 a->len = sizeof(sockaddr_in);
+                 return true;
+               });
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  const auto t0 = std::chrono::steady_clock::now();
+  EXPECT_FALSE(s.send(batch, 150));
+  const auto took = std::chrono::steady_clock::now() - t0;
+  EXPECT_GE(took, Ms(100));
+  EXPECT_LT(took, Ms(600));
+  EXPECT_FALSE(s.send(batch, 150));  // the same lookup, still running: not a second one
+  EXPECT_EQ(lookups.load(), 1);
+  std::this_thread::sleep_for(Ms(1500));
+  // A new lookup starts and is slow again, but the first one's answer is there.
+  ASSERT_TRUE(s.send(batch, 150));
+  ASSERT_TRUE(got.wait_for(1));
+  EXPECT_EQ(s.connects(), 1u);
+  l.stop();
+}
+
+TEST(RaftTcp, AHostNameIsLookedUp) {
+  const int port = free_port();
+  Got got;
+  rt::Listener l;
+  // Both ends resolve "localhost" (::1 first on macOS, 127.0.0.1 on most Linux).
+  ASSERT_TRUE(l.start("localhost:" + std::to_string(port), got.on()));
+  rt::Sender s("localhost:" + std::to_string(port));
+  std::string batch;
+  rt::append_frame(msg(7, 1), &batch);
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(got.wait_for(1));
+  l.stop();
+}
+
+// Linux with passwordless sudo only (CI's gRPC job): iptables drops every packet
+// to and from the listener's port, so the peer goes silent without closing. With
+// short keepalive and user-timeout settings both ends drop the connection: the
+// sender's next sends fail, and the reader ends.
+TEST(RaftTcp, ASilentPeerIsDroppedOnBothEnds) {
+#ifndef __linux__
+  GTEST_SKIP() << "Linux only (iptables)";
+#else
+  if (std::system("sudo -n iptables -L -n >/dev/null 2>&1") != 0)
+    GTEST_SKIP() << "needs passwordless sudo iptables";
+  const int port = free_port();
+  const std::string p = std::to_string(port);
+  const rt::Options o{1000, 1, 1, 2};
+  Got got;
+  rt::Listener l;
+  ASSERT_TRUE(l.start("127.0.0.1:" + p, got.on(), o));
+  rt::Sender s("127.0.0.1:" + p, o);
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(got.wait_for(1));
+  EXPECT_EQ(l.live(), 1u);
+  const std::string add = "sudo -n iptables -I INPUT -i lo -p tcp --dport " + p +
+                          " -j DROP && sudo -n iptables -I INPUT -i lo -p tcp --sport " + p +
+                          " -j DROP";
+  const std::string del = "sudo -n iptables -D INPUT -i lo -p tcp --dport " + p +
+                          " -j DROP; sudo -n iptables -D INPUT -i lo -p tcp --sport " + p +
+                          " -j DROP";
+  ASSERT_EQ(std::system(add.c_str()), 0);
+  struct Undo {
+    std::string cmd;
+    ~Undo() { (void)std::system(cmd.c_str()); }
+  } undo{del};
+  const auto t0 = std::chrono::steady_clock::now();
+  bool failed = false;
+  while (!failed && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(15)) {
+    failed = !s.send(batch, 1000);
+    if (!failed) std::this_thread::sleep_for(Ms(100));
+  }
+  EXPECT_TRUE(failed) << "every send for 15 s went into the buffer";
+  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(8));
+  while (l.live() != 0 && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(15))
+    std::this_thread::sleep_for(Ms(50));
+  EXPECT_EQ(l.live(), 0u) << "the reader still waits on a silent peer";
+  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(10));
+  l.stop();
+#endif
 }
 
 TEST(RaftTcp, NoConnectAfterStop) {
