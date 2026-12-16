@@ -69,7 +69,16 @@ def test_one_round_of_each_layer(tmp_path):
     # The load generator's CPU comes from wait4, on every platform.
     assert g["loadgen_cpu_us_per_auction"] > 0
     if sys.platform.startswith("linux"):
-        assert g["server_cpu_us_per_auction"] > 0 and g["machine_busy_cores"] > 0
+        assert g["server_cpu_us_per_auction"] > 0
+        # /proc/stat books busy time by sampling each 10 ms tick, so a round this light can
+        # show no machine busy time at all while the server used ~7 jiffies of CPU (offload
+        # 49918925672; 50 rounds in 49925418474 had aggregate busy 1 to 69 jiffies against
+        # 6 to 9 of server CPU). Check the value is there and the window covers the load.
+        assert g["machine_busy_cores"] is not None and g["machine_busy_cores"] >= 0
+        w = g["machine_stat"]
+        assert w["read0_s"] <= 0 <= w["load_end_s"] <= w["read1_s"], w
+        assert sum(w["cpu_delta"].values()) > 0 and w["per_cpu_busy"]
+        assert all(k.startswith("cpu") and v >= 0 for k, v in w["per_cpu_busy"].items())
 
 
 def test_threads_delta_is_cores_per_thread_name():

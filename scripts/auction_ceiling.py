@@ -127,6 +127,9 @@ def machine_forks() -> int | None:
 
 
 def busy_cores(before, after) -> float | None:
+    """Machine-wide busy cores over a window. /proc/stat samples each CPU's state at every
+    tick, so a light, bursty load is undercounted and can read 0.0 (machine_stat shows the
+    raw counts)."""
     if before is None or after is None or after[1] == before[1]:
         return None
     return round((after[0] - before[0]) / (after[1] - before[1]) * os.cpu_count(), 3)
