@@ -95,6 +95,7 @@
 #include "raft/rewrite_profile.h"
 #include "raft/stage_stats.h"
 #include "server/channel_args.h"
+#include "server/order_trace.h"
 
 namespace exchange {
 
@@ -296,6 +297,14 @@ class RaftHost {
         last_append_term_ = m.term;
         ++appends_received_;
       }
+      if (auto* tr = order_trace(); tr && traced(m.type))
+        tr->add({TraceKind::In,
+                 static_cast<uint8_t>(m.type),
+                 static_cast<uint16_t>(m.from),
+                 0,
+                 trace_index(m),
+                 m.entries.size(),
+                 {static_cast<int64_t>(pm.sent_steady_ns()), OrderTrace::ns(now), 0, 0, 0}});
       inbound_.push_back({std::move(m), now});
     }
     cv_.notify_one();
@@ -326,9 +335,11 @@ class RaftHost {
   // submit() for n messages under one lock and one wake (binary order entry hands
   // over a connection's whole read at once). make_done(i) gives message i's
   // completion; on a follower every completion runs here with NotLeader.
+  // `trace_seq0`: message i's sequence number on its connection is trace_seq0 + i
+  // (only the order trace reads it).
   template <class MakeDone>
   void submit_batch(const Message* ms, size_t n, std::chrono::milliseconds timeout,
-                    MakeDone&& make_done) {
+                    MakeDone&& make_done, uint64_t trace_seq0 = 0) {
     std::vector<std::shared_ptr<Pending>> ps;
     ps.reserve(n);
     const auto submitted = std::chrono::steady_clock::now();
@@ -338,6 +349,7 @@ class RaftHost {
       p->payload.assign(reinterpret_cast<const char*>(&ms[i]), sizeof ms[i]);
       p->submitted = submitted;
       p->deadline = deadline;
+      p->trace_seq = trace_seq0 + i;
       p->done = make_done(i);
       ps.push_back(std::move(p));
     }
@@ -434,8 +446,17 @@ class RaftHost {
     std::string payload;
     std::chrono::steady_clock::time_point deadline;
     std::chrono::steady_clock::time_point submitted, proposed;  // for the stage timings
+    uint64_t trace_seq = 0;  // the order trace's key (with the payload's symbol)
     Done done;
   };
+  // The messages the order trace follows, and the index each one carries.
+  static bool traced(raft::MsgType t) {
+    return t == raft::MsgType::AppendEntries || t == raft::MsgType::AppendEntriesResp;
+  }
+  static uint64_t trace_index(const raft::Message& m) {
+    return m.type == raft::MsgType::AppendEntries ? m.prev_log_index + m.entries.size()
+                                                  : m.match_index;
+  }
   // Loop thread: the client is told to retry elsewhere (hint from the node itself,
   // which may be newer than the handler-thread snapshot).
   void redirect(Pending& p) {
@@ -498,6 +519,16 @@ class RaftHost {
       if (cfg_.pipeline)
         cancel_stuck_pipes(
             std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
+      if (auto* tr = order_trace())
+        for (const auto& in : inbound)
+          if (traced(in.msg.type))
+            tr->add({TraceKind::Handle,
+                     static_cast<uint8_t>(in.msg.type),
+                     static_cast<uint16_t>(in.msg.from),
+                     0,
+                     trace_index(in.msg),
+                     in.msg.entries.size(),
+                     {OrderTrace::ns(in.at), OrderTrace::ns(now), 0, 0, 0}});
       clock.pass(*node_, inbound, now);
       for (auto& p : proposals) {
         auto idx = node_->propose(p->payload);
@@ -585,6 +616,17 @@ class RaftHost {
             if (it->second->payload == e.payload) {
               stat(raft::Stage::Commit).add(t_apply - it->second->proposed);
               it->second->done(Result::Applied, std::move(events), std::string());
+              if (auto* tr = order_trace()) {
+                const Pending& p = *it->second;
+                tr->add({TraceKind::Entry,
+                         0,
+                         0,
+                         m.symbol,
+                         e.index,
+                         p.trace_seq,
+                         {OrderTrace::ns(p.submitted), OrderTrace::ns(p.proposed),
+                          OrderTrace::ns(now), OrderTrace::now_ns(), 0}});
+              }
             } else {
               redirect(*it->second);  // someone else's entry landed here
             }
@@ -846,7 +888,17 @@ class RaftHost {
         } else {
           st = step_unary(peer, pm, image ? 5000 : 100);
         }
-        pq.call.add(Clock::now() - t_call);
+        const auto t_end = Clock::now();
+        pq.call.add(t_end - t_call);
+        if (auto* tr = order_trace(); tr && traced(m.type))
+          tr->add({TraceKind::Out,
+                   static_cast<uint8_t>(m.type),
+                   static_cast<uint16_t>(peer),
+                   0,
+                   trace_index(m),
+                   m.entries.size(),
+                   {static_cast<int64_t>(out.produced_ns), OrderTrace::ns(t_call),
+                    OrderTrace::ns(t_end), 0, 0}});
         if (st.ok()) {
           failing_since.reset();
         } else {

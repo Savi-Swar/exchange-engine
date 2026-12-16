@@ -52,6 +52,7 @@
 #include "replica.h"
 #include "rkv/rkv_log_store.h"
 #include "server/binary_server.h"
+#include "server/order_trace.h"
 #include "server/own_listener.h"
 
 using namespace exchange;
@@ -114,6 +115,9 @@ struct Args {
   // Keep the log segment a snapshot install replaces (audit and chaos runs);
   // off by default, so disk stays bounded like memory.
   bool keep_history = false;
+  // Diagnostics: per-order timing records, written to <log-dir>/order-trace.bin at
+  // shutdown (server/order_trace.h). Replicated shards with binary order entry.
+  bool order_trace = false;
   // State image version written (src/exchange/shard_image.h): 3, or 2 while a
   // replica set still has builds that read only version 2. Both are read.
   int image_version = 3;
@@ -148,7 +152,7 @@ struct Args {
                "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-stop-and-wait | "
                "--raft-pipeline-window N (1..1048576)] "
                "[--snapshot-every N] "
-               "[--keep-history] "
+               "[--keep-history] [--order-trace] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
   std::exit(2);
@@ -236,6 +240,8 @@ Args parse(int argc, char** argv) {
       a.image_phase = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--keep-history")
       a.keep_history = true;
+    else if (s == "--order-trace")
+      a.order_trace = true;
     else if (s == "--image-on-loop")
       a.image_on_loop = true;
     else if (s == "--image-version") {
@@ -612,7 +618,8 @@ class Service final : public ExchangeCallbackBase {
             }
             net::BinaryServer::finish(to, seq, f);
           };
-        });
+        },
+        first);
   }
   int32_t replica_index(const std::string& addr) const {
     for (size_t i = 0; i < args_.replicas.size(); ++i)
@@ -1282,6 +1289,16 @@ int serve(const Args& a) {
     service.attach(host.get());
     raft_service = std::make_unique<RaftService>(host.get());
   }
+  // Before any thread that records starts; written after every one has stopped.
+  std::unique_ptr<exchange::OrderTrace> trace;
+  if (a.order_trace) {
+    if (!host || a.log_dir.empty()) {
+      std::fprintf(stderr, "exchange_server: --order-trace needs --replicas and --log-dir\n");
+      return 2;
+    }
+    trace = std::make_unique<exchange::OrderTrace>(size_t{1} << 23);  // 8M records, 512 MiB
+    exchange::order_trace_slot() = trace.get();
+  }
   grpc::EnableDefaultHealthCheckService(true);
   grpc::ServerBuilder b;
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
@@ -1391,6 +1408,15 @@ int serve(const Args& a) {
                  static_cast<unsigned long long>(host->send_failures()));
   }
   service.flush();
+  if (trace) {
+    exchange::order_trace_slot() = nullptr;
+    const std::string path = a.log_dir + "/order-trace.bin";
+    const bool ok = trace->write(path);
+    std::fprintf(stderr, "exchange_server: order trace: %llu records, %llu dropped, %s %s\n",
+                 static_cast<unsigned long long>(trace->recorded()),
+                 static_cast<unsigned long long>(trace->dropped()),
+                 ok ? "written to" : "FAILED to write", path.c_str());
+  }
   std::fprintf(stderr, "exchange_server shard %u stopped\n", a.shard);
   return 0;
 }

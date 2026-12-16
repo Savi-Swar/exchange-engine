@@ -14,7 +14,10 @@ processes over the window (its latencies are perturbed and not scored).
 With --replicas N (N >= 3, unpinned cells only) each run starts a Raft group of
 N replicas of the shard instead (replica i on PORT + i, binary port REPL_BPORT + i),
 waits for a leader, and points loadgen at the leader ({BPORT} in the loadgen
-args becomes the leader's binary port). Every row then records each replica's
+args becomes the leader's binary port; {TRACE} becomes the run's client trace
+file: with exchange_server --order-trace in the server args and loadgen --trace
+{TRACE}, the row gets `order_trace`, scripts/order_trace_report.py's summary of
+where each order's time went, hop by hop). Every row then records each replica's
 threads (CPU and run-queue wait, role) and the client's, and the log check waits
 for the replicas to converge, replays each replica's input and requires every
 replica's event log to be identical.
@@ -393,10 +396,11 @@ def run_replicated(
             wait_port(PORT + i)
         lead = leader_of(n)
         raft_before = raft_info(n)
+        # {TRACE}: the client half of the order trace (loadgen --trace {TRACE}).
         extra = shlex.split(
-            (a.base_loadgen_args if arm == "base" else a.change_loadgen_args).replace(
-                "{BPORT}", str(bports[lead])
-            )
+            (a.base_loadgen_args if arm == "base" else a.change_loadgen_args)
+            .replace("{BPORT}", str(bports[lead]))
+            .replace("{TRACE}", str(d / "lg-trace.bin"))
         )
         defaults = {"--targets": f"127.0.0.1:{PORT + lead}", "--mode": "stream"}
         for k in [k for k in defaults if k in extra]:
@@ -467,6 +471,18 @@ def run_replicated(
                 f"after SIGTERM (killed); stderr {stderr_tails(d, n)}",
                 flush=True,
             )
+    # The order trace (exchange_server --order-trace plus loadgen --trace {TRACE}):
+    # each replica wrote it at SIGTERM. Summarized here and the files deleted (each
+    # is tens of MB, and the run directory lives until the whole job ends).
+    order_trace = None
+    tfiles = [d / f"r{i}" / "order-trace.bin" for i in range(n)]
+    if (d / "lg-trace.bin").exists() and all(f.exists() for f in tfiles):
+        import order_trace_report
+
+        order_trace = order_trace_report.report(d / "lg-trace.bin", tfiles)
+        order_trace["worst"] = order_trace["worst"][:5]
+    for f in [d / "lg-trace.bin", *tfiles]:
+        f.unlink(missing_ok=True)
     ncpu = os.cpu_count() or 1
     reps = [
         {
@@ -512,6 +528,8 @@ def run_replicated(
         # Since 2026-12-14: the machine's lowest MemAvailable while loadgen ran.
         **memory,
     }
+    if order_trace is not None:
+        row["order_trace"] = order_trace  # since 2026-12-16 (scripts/order_trace_report.py)
     if server == "engine":
         ok = converged
         evs = []
@@ -591,6 +609,15 @@ def run_replicated(
         f"(leader {reps[lead]['total']['cpu']:.2f}/{reps[lead]['total']['runq_wait']:.2f})",
         flush=True,
     )
+    if order_trace is not None:
+        tl = order_trace["tail"].get("hops", {})
+        top = sorted(tl.items(), key=lambda kv: -kv[1]["share_of_rtt"])[:4]
+        print(
+            f"  order trace: {order_trace['attributed']}/{order_trace['orders']} attributed; "
+            f"tail (rtt >= {order_trace['rtt_us']['p99']} us) "
+            + ", ".join(f"{h} {v['share_of_rtt']:.2f}" for h, v in top),
+            flush=True,
+        )
     return row
 
 

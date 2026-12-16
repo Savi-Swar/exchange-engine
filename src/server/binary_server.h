@@ -44,6 +44,7 @@
 #include <vector>
 
 #include "server/binary_entry.h"
+#include "server/order_trace.h"
 
 namespace exchange::net {
 
@@ -168,6 +169,7 @@ class BinaryServer {
     bool dead = false;
     bool eof = false;                // the client shut down its sending side; answers still go out
     std::shared_ptr<Ordered> ord{};  // async servers only
+    uint32_t trace_sym = UINT32_MAX;  // order trace: the symbol of its first request
     size_t pending() const { return out.size() - out_off; }
     // Every request answered and every answer sent.
     bool idle() const {
@@ -186,13 +188,15 @@ class BinaryServer {
     std::lock_guard<std::mutex> g(c.ord->mu);
     c.ord->closed = true;
   }
-  // Moves released frames into the connection's send buffer.
-  static void take_ready(Conn& c) {
-    if (!c.ord || !c.ord->has_ready.load()) return;
+  // Moves released frames into the connection's send buffer. Returns how many
+  // requests are released so far if it moved any, else 0 (the order trace).
+  static uint64_t take_ready(Conn& c) {
+    if (!c.ord || !c.ord->has_ready.load()) return 0;
     std::lock_guard<std::mutex> g(c.ord->mu);
     c.out += c.ord->ready;
     c.ord->ready.clear();
     c.ord->has_ready.store(false);
+    return c.ord->released.load(std::memory_order_relaxed);
   }
   struct Worker {
     std::thread th;
@@ -304,6 +308,7 @@ class BinaryServer {
     c.in.erase(0, off);
     if (!reqs.empty()) {
       requests_ += reqs.size();
+      if (c.trace_sym == UINT32_MAX) c.trace_sym = reqs[0].msg.symbol;
       if (async_) {
         const uint64_t first = c.ord->issued;
         c.ord->issued += reqs.size();
@@ -366,9 +371,21 @@ class BinaryServer {
         }
         fresh.clear();
         // Responses released since the last pass (the wake may have been for them).
+        auto* tr = order_trace();
         for (size_t i = 0; i < polled; ++i) {
-          take_ready(*conns[i]);
+          const int64_t t_take = tr ? OrderTrace::now_ns() : 0;
+          const uint64_t released = take_ready(*conns[i]);
           if (conns[i]->pending() > 0 && !conns[i]->dead) flush(*conns[i]);
+          // The send's end: all of it unless the socket was full (then the rest
+          // goes out on a later POLLOUT, later than this record says).
+          if (tr && released)
+            tr->add({TraceKind::Flush,
+                     0,
+                     0,
+                     conns[i]->trace_sym,
+                     0,
+                     released,
+                     {t_take, OrderTrace::now_ns(), 0, 0, 0}});
         }
         serve(conns, pfds, polled, reqs, buf);
       } else {
