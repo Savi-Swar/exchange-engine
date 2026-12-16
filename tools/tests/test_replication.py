@@ -407,6 +407,23 @@ def raft_entries(path: Path) -> tuple[int, list[tuple[int, bytes]]]:
     return base, out
 
 
+def snapshot_file_index(path: Path) -> int:
+    """raft.snap's index (magic | index | term | len, u64 each; raft/raft_log.h), 0
+    when there is none."""
+    if not path.exists():
+        return 0
+    magic, index = struct.unpack_from("<QQ", path.read_bytes())
+    assert magic == 0x31504E5354464152, path  # "RAFTSNP1"
+    return index
+
+
+def test_snapshot_file_index_reads_the_header(tmp_path):
+    p = tmp_path / "raft.snap"
+    assert snapshot_file_index(p) == 0
+    p.write_bytes(struct.pack("<QQQQI", 0x31504E5354464152, 493, 5, 0, 0))
+    assert snapshot_file_index(p) == 493
+
+
 def classify_raft_logs(
     logs: list[tuple[int, list[tuple[int, bytes]]]], commits: list[int | None]
 ) -> tuple[int, str, int, bool]:
@@ -1342,6 +1359,11 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         capture_output=True,
     )
     assert out.read_bytes() == ref_ev
+    # What each replica holds at the stop: its last raft.log index and its image's.
+    last = [
+        len(e) + b for b, e in (raft_entries(tmp_path / f"r{i}" / "raft.log") for i in range(3))
+    ]
+    snaps = [snapshot_file_index(tmp_path / f"r{i}" / "raft.snap") for i in range(3)]
     # Restart everyone: each restores its own image and replays only the tail.
     for i in range(3):
         c.start(i)
@@ -1351,20 +1373,21 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         assert all(c.answer(i).snapshot_index > 0 for i in range(3))
     finally:
         c.stop()
-    # A replica keeps its segment unless the restarted leader could only send it an
-    # image: one stopped without the last entries, which the leader's own image
-    # already covers (CI run 49835060980: r2 stopped at term 4 without entry 493,
-    # r1 restored an image at 493 and led). That one's new segment is the logs from
+    # Every replica keeps its log files byte for byte, but one case: a replica that
+    # stopped without entries another replica's image already covers can only be
+    # sent that image (CI run 49835060980: r2 stopped with entries to 492, r1
+    # restored its image at 493 and led). That one's new segment is the logs from
     # its new base.
     after_in, after_ev = c.logs("input.bin"), c.logs("events.bin")
     after = [log_base(tmp_path / f"r{i}") for i in range(3)]
     for i in range(3):
         if after[i] == bases[i]:
             assert after_in[i] == inputs[i] and after_ev[i] == events[i], c.explain()
-        else:
-            assert ref_in[after[i][0] * 48 :] == after_in[i], c.explain()
-            assert ref_ev[after[i][1] * 48 :] == after_ev[i], c.explain()
-    assert sum(after[i] == bases[i] for i in range(3)) >= 2, (bases, after)
+            continue
+        behind = [j for j in range(3) if j != i and last[i] < snaps[j]]
+        assert behind, (i, bases, after, last, snaps, c.explain())
+        assert ref_in[after[i][0] * 48 :] == after_in[i], c.explain()
+        assert ref_ev[after[i][1] * 48 :] == after_ev[i], c.explain()
     check_image_path(tmp_path, image)
 
 

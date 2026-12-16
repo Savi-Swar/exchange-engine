@@ -2607,4 +2607,5 @@ alternative to becoming the default is removal. So both arms were removed: the f
 the build option, the log-type alias, the Info fields (55, 56) and their tests.
 Whether reserve moves the EPYC 9V45's tail was not tested, because no 9V45 was drawn
 in 12 runners. Bringing it back needs a new prediction that draws one, starting from
-065831e.
+065831e (off main after the squash merge; reachable from `refs/pull/121/head` and the
+branch `claude/raft-log-growth-precheck`).

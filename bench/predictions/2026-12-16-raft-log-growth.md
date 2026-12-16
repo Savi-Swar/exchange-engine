@@ -144,7 +144,9 @@ reserve missed on 1 of 12 runners and the deque on 2 of 3. The rule above says
 default. The rule's alternative to becoming the default is "the other is removed", so
 both arms are removed from the tree: `--raft-log-reserve N`, the
 `EXCHANGE_RAFT_LOG_DEQUE` build option, the `raft::EntryLog` alias and Info fields
-55 and 56. They stay at commit 065831e, where this run built them.
+55 and 56. They stay at commit 065831e, where this run built them. A squash merge
+leaves that commit off main: it stays reachable from PR 121's head
+(`refs/pull/121/head`) and the branch `claude/raft-log-growth-precheck`.
 
 The rule's reason does not fit reserve's miss. The miss was one order's single pair
 at 0.526, while the 1 ms Step passes fell to 2 to 10 per run against 17 to 26 on
