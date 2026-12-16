@@ -2654,7 +2654,8 @@ competition week). The target is judged per new order, the larger figure.
 **What it shows.** Every run is under $0.50 per million new orders in both sizings: the worst, a
 competition day with pods at 50% CPU, is $0.129 ($0.082 per million messages). In the binary runs
 most of the cost is data transfer, mainly the responses' internet transfer out; at the competition's
-rate the fixed costs are about half and compute most of the rest. A venue that is not busy pays for
+rate the fixed costs are 47 to 55% with pods at 50% CPU and 58 to 64% with pods 100% busy, and compute
+most of the rest. A venue that is not busy pays for
 the fixed costs: $0.125 per hour alone passes $0.50 per million messages below about 69 messages/s.
 
 **What it does not cover.** It is not a bill: the CPU was measured on Actions runners, not on

@@ -286,11 +286,34 @@ def test_what_the_readme_says_the_cost_is_made_of():
                 out_bytes = cm.RESPONSE_HEADER + cm.EVENT_BYTES * r["events_per_message"]
                 egress = msgs_hour * out_bytes / GIB * PRICES["internet_egress_north_america_gib"]
                 assert egress > priced["data_per_hour"] / 2, (name, s)
-    # "At the competition's rate the cluster fee and forwarding rule are about half of it"
-    assert "the cluster fee and forwarding rule are about half of it" in text
-    share = w["venue"]["summary"]["half_busy_fixed_share"]
-    assert share["min"] > 0.4 and share["max"] < 0.6
+    # "At the competition's rate the cluster fee and forwarding rule are A to B% of it with
+    # Pods at 50% CPU and C to D% with Pods 100% busy": both sizings, read from the result
+    half = w["venue"]["summary"]["half_busy_fixed_share"]
+    used = w["venue"]["summary"]["used_fixed_share"]
+    pct = lambda x: f"{x * 100:.0f}"  # noqa: E731
+    assert (
+        f"the cluster fee and forwarding rule are {pct(half['min'])} to {pct(half['max'])}% of it"
+        f" with Pods at 50% CPU and {pct(used['min'])} to {pct(used['max'])}% with Pods 100% busy"
+    ) in text
+    # the README's target sentence is per million new orders, the unit the target is judged in
+    assert "is under the roadmap's $0.50 per million new orders at both ends of its range" in text
     # the worst run named in the text is the worst per million new orders
     worst = doc["worst_total_per_million_new_orders"]
     assert f"with Pods at 50% CPU, is ${worst:.3f}" in text
     assert worst == w["venue"]["summary"]["half_busy_total_per_million_new_orders"]["max"]
+
+
+def test_each_venue_pod_is_its_own_process_over_the_day():
+    week = json.loads((REPO / "bench/results/week-48311845440.json").read_text())
+    got = cm.venue_rows(week, cm.SOURCES["venue"])
+    assert len(got) == len(week["days"])
+    for row, day in zip(got, week["days"], strict=True):
+        wall = day["cpu"]["wall_s"]
+        for pd in row["pods"]:
+            own = day["cpu"]["venue"][pd["name"]]["cpu_s"] / wall
+            assert pd["cores"] == pytest.approx(own), (day["day"], pd["name"])
+        # the FIX gateway uses far less than an even share: it sits on the 250m floor
+        cores = {pd["name"]: pd["cores"] for pd in row["pods"]}
+        assert cores["fix_gateway"] < sum(cores.values()) / len(cores)
+        assert row["rate"] == pytest.approx(day["messages"] / wall)
+        assert row["events_per_message"] is None

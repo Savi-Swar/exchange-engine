@@ -768,8 +768,8 @@ Every run, on runners of six CPU models (shard and replica runs) or of unrecorde
 is under the roadmap's $0.50 per million new orders at both ends of its range; the worst, a competition day
 with Pods at 50% CPU, is $0.129. What the cost is made of differs by workload. In the binary
 runs most of it is data transfer, mainly the responses' internet transfer out. At the competition's
-rate the cluster fee and forwarding rule are about half of it, and they alone pass $0.50 per million
-messages below about 69 messages/s: what a quiet venue costs per order depends mostly on how busy it is, not on the engine.
+rate the cluster fee and forwarding rule are 47 to 55% of it with Pods at 50% CPU and 58 to 64% with
+Pods 100% busy, and they alone pass $0.50 per million messages below about 69 messages/s: what a quiet venue costs per order depends mostly on how busy it is, not on the engine.
 
 What this estimate leaves out:
 - It is not a bill. The CPU was measured on GitHub Actions runners (the shard and replica runs on
