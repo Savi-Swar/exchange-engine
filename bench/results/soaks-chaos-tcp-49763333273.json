@@ -1,0 +1,257 @@
+{
+ "segments": 2,
+ "hours": 1.0,
+ "seeds": [
+  1,
+  2
+ ],
+ "faults": [
+  "disk",
+  "kill_follower",
+  "kill_leader",
+  "partition",
+  "pause"
+ ],
+ "faults_skipped": {},
+ "fault_count": 581,
+ "by_fault": {
+  "kill_leader": {
+   "count": 105,
+   "on_leader": 105
+  },
+  "kill_follower": {
+   "count": 125,
+   "on_leader": 0
+  },
+  "pause": {
+   "count": 109,
+   "on_leader": 31
+  },
+  "partition": {
+   "count": 129,
+   "on_leader": 43
+  },
+  "disk": {
+   "count": 113,
+   "on_leader": 48
+  }
+ },
+ "availability": {
+  "windows": 3611,
+  "windows_down": 0,
+  "availability": 1.0,
+  "calls": 707944,
+  "calls_ok": 707944,
+  "call_success_ratio": 1.0,
+  "outages": 0,
+  "outage_s_total": 0,
+  "outage_s_longest": 0.0
+ },
+ "outages_by_cause": {},
+ "by_segment": [
+  {
+   "segment": 0,
+   "windows": 1805,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 296,
+    "seconds": 884.7,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 296,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0
+    },
+    "dropped_ticks_by_replica": [
+     0,
+     0,
+     0
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 17978,
+    "p50_ms": 0.263,
+    "p99_ms": 1.996,
+    "max_ms": 15.744,
+    "over_10ms": 6,
+    "over_50ms": 0
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.798,
+     "p99_ms": 3.023,
+     "max_ms": 3.507,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.782,
+     "p99_ms": 3.832,
+     "max_ms": 6.358,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.756,
+     "p99_ms": 1.48,
+     "max_ms": 1.661,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  },
+  {
+   "segment": 1,
+   "windows": 1806,
+   "windows_down": 0,
+   "outages": 0,
+   "outage_s_longest": 0.0,
+   "quiet": {
+    "periods": 283,
+    "seconds": 857.4,
+    "elections": 0,
+    "periods_with_election": 0,
+    "with_election": {
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0,
+     "neither": 0
+    },
+    "without_election": {
+     "periods": 283,
+     "loop_late": 0,
+     "leader_loop_late": 0,
+     "slow_fsync": 0
+    },
+    "dropped_ticks_by_replica": [
+     1,
+     1,
+     1
+    ]
+   },
+   "fsync_during": {
+    "interval_s": 0.1,
+    "n": 17989,
+    "p50_ms": 0.258,
+    "p99_ms": 1.12,
+    "max_ms": 12.527,
+    "over_10ms": 27,
+    "over_50ms": 0
+   },
+   "fsync_replica_dirs_before": [
+    {
+     "n": 200,
+     "p50_ms": 0.777,
+     "p99_ms": 2.049,
+     "max_ms": 3.237,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.74,
+     "p99_ms": 1.408,
+     "max_ms": 1.428,
+     "over_10ms": 0,
+     "over_50ms": 0
+    },
+    {
+     "n": 200,
+     "p50_ms": 0.768,
+     "p99_ms": 1.227,
+     "max_ms": 1.554,
+     "over_10ms": 0,
+     "over_50ms": 0
+    }
+   ]
+  }
+ ],
+ "raft_transport": [
+  "tcp"
+ ],
+ "partition_isolation": {
+  "partitions": 129,
+  "observed": 129,
+  "checked": 129,
+  "leaked": 0,
+  "term_moved": 0
+ },
+ "acknowledged": 354036,
+ "lost_acknowledged": 0,
+ "duplicate_accepts": 0,
+ "anomalies": [],
+ "logs_identical_and_replay": true,
+ "incidents": [],
+ "incident_free": true,
+ "commits": [],
+ "jobs": [
+  {
+   "segment": 0,
+   "utc": "2026-12-16T09:54:56+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 1805.2,
+   "machine_before": {
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "load_avg": [
+     1.47,
+     0.52,
+     0.21
+    ],
+    "heavy_processes": []
+   }
+  },
+  {
+   "segment": 1,
+   "utc": "2026-12-16T09:54:56+00:00",
+   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+   "cpus": 4,
+   "runner": null,
+   "wall_s": 1806.1,
+   "machine_before": {
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "load_avg": [
+     1.94,
+     0.81,
+     0.34
+    ],
+    "heavy_processes": []
+   }
+  }
+ ],
+ "workflow_run": {
+  "id": 49763333273,
+  "workflow": "soaks",
+  "head_sha": "eb3711068eccc8a378b1446e41e8e42c1e90fbf2",
+  "ref": "claude/raft-tcp-default-precheck",
+  "inputs": {
+   "suites": "chaos48",
+   "chaos_segments": "2",
+   "chaos_hours": "0.5",
+   "chaos_fsync": "async",
+   "chaos_parallel": "2"
+  },
+  "segment_step_rc": [
+   0,
+   0
+  ],
+  "merge_step": "success",
+  "note": "the segments' commit and runner fields are null (sudo does not pass EXCHANGE_COMMIT and GITHUB_* through; the same in earlier soaks): head_sha is the run's"
+ },
+ "chaos_parallel": 2
+}

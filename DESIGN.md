@@ -2401,6 +2401,18 @@ pins the bound, at the `Sender`. The host's `stop()` leaving the listener runnin
 of 3 runs): the stuck send sometimes ends by itself after SIGTERM. `tools/tests/test_raft_tcp_score.py` tests each bound of
 the scorer at its edge and that the committed result is its output on the raw rows.
 
+**Chaos over TCP.** Before the flip the chaos soak was rerun with TCP as the default
+(soaks run 49763333273 at `eb37110`: the `chaos48` faults with fsync off the loop, 2
+segments of 0.5 h on EPYC 7763 runners): 581 faults, 0 of 354,036 acknowledged orders
+lost, 0 accepted twice, logs identical and replaying, 0 down windows. The soak's
+partition now drops the Raft TCP port too and checks each partition: the cut-off
+replica's Info, read on 127.0.0.2 (an address the rules let through and no peer
+uses), must show no commit-index movement from 0.5 s in to the end while the others'
+moves; 129 of 129 held. The rules from before already cut Raft over TCP in practice,
+since they drop every packet the replica sends (ACKs and SYN-ACKs too): 0 leaks in 78
+partitions. Rules that drop only the gRPC port, the negative control, leaked in all 29
+partitions that could be checked (`bench/results/partition-negctl-gha-49763250114-20261216.json`).
+
 **Limits.** The four listed while the flag was opt-in are closed above, before it
 became the default: a 64 MiB frame (now 1 MiB), no keepalive or user timeout, an
 unbounded name lookup, a blocking listening socket. Their checks, in
