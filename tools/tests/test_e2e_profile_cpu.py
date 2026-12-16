@@ -84,6 +84,8 @@ def test_the_timeline_puts_the_slow_orders_in_the_stolen_interval():
     assert [x["steal_cores"] for x in tl["intervals"]] == [0, 0, 0.5, 0]
     assert tl["intervals"][2]["steal_max_cpu"] == 0.5
     assert tl["intervals"][2]["busy_cores"] == pytest.approx(1.5)
+    assert tl["intervals"][2]["busy_per_cpu"] == [1.0, 0.5]
+    assert tl["intervals"][0]["busy_max_cpu"] == 1.0
     assert tl["intervals_with_steal"] == 1
     assert tl["share_of_orders_in_steal_intervals"] == 0.25
     # The 50 slow orders (2 ms) are the window's p99 and over: all in interval 2.

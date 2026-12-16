@@ -451,7 +451,8 @@ def cpu_timeline(samples: list[tuple[int, dict[str, list[int]]]], sent, got) -> 
     whether the slow orders came when steal was high: the rank correlation of
     each interval's steal with its p99, and the share of the orders at or over
     the window's p99 sent in intervals with steal against the share of all
-    orders sent in them."""
+    orders sent in them. Each interval also has each CPU's busy share (steal
+    apart) and the busiest CPU's, with that one's rank correlation to p99."""
     import numpy as np  # only for these summaries (the order trace's too)
 
     if len(samples) < 2:
@@ -472,7 +473,11 @@ def cpu_timeline(samples: list[tuple[int, dict[str, list[int]]]], sent, got) -> 
         (_, a), (_, b) = samples[i], samples[i + 1]
         sh = cpu_shares(a["cpu"], b["cpu"])
         busy = sh["user"] + sh["nice"] + sh["system"] + sh["irq"] + sh["softirq"]
-        per = [cpu_shares(a[k], b[k])["steal"] for k in names]
+        each = [cpu_shares(a[k], b[k]) for k in names]
+        per = [x["steal"] for x in each]
+        busy_per = [
+            x["user"] + x["nice"] + x["system"] + x["irq"] + x["softirq"] for x in each
+        ]
         r = rtt[which == i]
         rows.append(
             {
@@ -480,6 +485,8 @@ def cpu_timeline(samples: list[tuple[int, dict[str, list[int]]]], sent, got) -> 
                 "steal_cores": round(sh["steal"] * ncpu, 4),
                 "steal_max_cpu": round(max(per), 4),
                 "busy_cores": round(busy * ncpu, 4),
+                "busy_per_cpu": [round(x, 3) for x in busy_per],
+                "busy_max_cpu": round(max(busy_per), 4),
                 "orders": int(len(r)),
                 "p50_us": round(float(np.percentile(r, 50)), 1) if len(r) else None,
                 "p99_us": round(float(np.percentile(r, 99)), 1) if len(r) else None,
@@ -501,6 +508,9 @@ def cpu_timeline(samples: list[tuple[int, dict[str, list[int]]]], sent, got) -> 
         "spearman_steal_p99": spearman(steal, np.array([x["p99_us"] for x in full])),
         "spearman_busy_p99": spearman(
             np.array([x["busy_cores"] for x in full]), np.array([x["p99_us"] for x in full])
+        ),
+        "spearman_busy_max_cpu_p99": spearman(
+            np.array([x["busy_max_cpu"] for x in full]), np.array([x["p99_us"] for x in full])
         ),
         "intervals_with_steal": len(with_steal),
         "steal_bin_cores": STEAL_BIN_CORES,
