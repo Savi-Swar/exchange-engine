@@ -2469,3 +2469,68 @@ twelve runners at 25,000 orders/s against the gRPC stream
 - On the EPYC 9V45 the p99 ratio was 1.00 in the pairs that ran TCP first, with the
   machine 1.665 to 1.937 cores busy. Its tail is not CPU queueing; not measured further.
 - `--raft-tcp` stays opt-in for now: the default path is unchanged by this PR.
+
+### 17.8 The EPYC 9V45 tail (measured, 2026-12-16; no change)
+
+After 17.7, the EPYC 9V45 was the one model that missed 500 µs p99 while its machine
+sat under two of four cores busy. Four measurement-only rounds on Actions runners
+looked for the cause. Each ran the 17.7 group: 3 replicas, binary entry, 25,000
+orders/s, 50 ms tick, a 6 s window. `scripts/e2e_profile.py` added per-100 ms
+timelines from `/proc/stat` (busy and steal per CPU), an optional pinned clock-gap
+probe (`scripts/clock_gap.c`), each replica's image events, and `/proc/meminfo`
+Dirty and Writeback. A stall interval is a 100 ms interval whose slowest order
+took 1 ms or more.
+`scripts/tail_study_report.py build|check` computes every number below from the
+four round files into `bench/results/tail-9v45-summary-20261216.json`.
+
+| Round | Result file                                     | Question                              |
+| ----- | ----------------------------------------------- | ------------------------------------- |
+| 1     | `cputimeline-gha-49798002827-20261216.json`     | steal, per-CPU busy (A/A)             |
+| 2     | `cputimeline-r2-gha-49801909372-20261216.json`  | clock-gap probe; images off           |
+| 3     | `cputimeline-r3-gha-49806167192-20261216.json`  | images off, with the per-order trace  |
+| 4     | `cputimeline-r4-gha-49807640469-20261216.json`  | replicas' logs on tmpfs against ext4  |
+
+**What the tail is.** On the default path (images on, no probe: 30 runs on 9V45
+runners), the machine was 1.61 to 1.90 cores busy, and the median 100 ms interval's
+p99 was 188 to 251 µs. Each window had 5 to 17 stall intervals, and they held 26% to
+100% of the window's slowest 1% of orders. In the per-order trace (round 3), the
+`queue` hop is 15% to 88% of the tail's time: submit to the leader's Raft loop
+proposing the order. So the loop stops for milliseconds, and orders queue behind it.
+
+**Ruled out.**
+- Steal: the `/proc/stat` steal counter stayed 0 since boot on every 9V45, 9V74,
+  8573C and 7763 runner. Only Xeon 6975P-C runners count it, at most 31 jiffies.
+- Hypervisor pauses: the probe thread saw no gap without its own context switch
+  longer than 157.9 µs. Such gaps added up to at most 0.014% of the time, and no
+  tail order overlapped one of 100 µs or more.
+- CPU saturation: under two cores busy, with idle CPUs throughout.
+- Images as the p99 driver: 68% of intervals with an image had a stall, against
+  33% of all intervals. But only 38% of stalls had an image beside them (27% by
+  chance), and with images off the window p99's median went from 394.2 to 383.1 µs.
+- File writes: round 4 put every replica's logs on tmpfs. No 9V45 was drawn;
+  medians per model, tmpfs against ext4:
+  - EPYC 7763 (6 runs each): 17.5 against 17.5 stall intervals, p99 716.9 against 695.0 µs.
+  - Xeon Platinum 8573C (2 each): 11 against 11, p99 417.8 against 442.8 µs.
+  - Xeon 6975P-C (4 each): 6 against 7.5, p99 199.7 against 185.8 µs.
+
+  The loop's Step passes over 1 ms came to 7.42 per replica per run on tmpfs and
+  7.39 on ext4. Writeback was under way in at most 58% of a run's stall intervals
+  on ext4, and in up to 100% on tmpfs, where it can only be other files' (tmpfs pages are never written back).
+
+**Found: the log vector's growth.** With images off (round 3), every runner had a
+stall about 2.5 s into the window. In 14 of the 16 images-off rows, its slowest
+order was the 16,384th order of a symbol (5.8 to 8.1 ms). With 8 symbols that is
+about log entry 131,072 = 2^17. `raft::Node` keeps its log in a `std::vector<Entry>`,
+and `propose` (timed as the loop's Step stage) appends to it. Every replica had two
+or three Step passes of 4 ms or more per images-off run, and at most one per
+images-on run. Those are the doublings past 2^17, 2^18 and 2^19 entries: each moves
+the whole log. With images on, compaction (17.3) keeps the log under 2^17. But it
+moves only the kept tail into a new vector, so the vector regrows through 2^16
+every cycle. Step passes over 1 ms came to 6.5 to 7.4 per replica per run with
+images on, about one per image cycle. That matches, but no timestamps tie those
+passes to the doublings.
+
+**What remains.** Most 9V45 stall intervals line up with neither an image nor a
+doubling we can see, and nothing measured here explains them. Next candidate: a
+log that does not move its entries when it grows (chunks or a deque). It is cheap,
+and its prediction bounds the loop's Step time per image cycle and the 9V45 p99.

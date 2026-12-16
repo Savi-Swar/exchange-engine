@@ -1298,7 +1298,15 @@ not on the EPYC 7763 or the 9V45. Across all twelve runners, of five CPU models,
 replicas' CPU per order fell to 0.558 to 0.736 of the stream's, and RTT p50 to 0.474 to
 0.704, in both run orders. The EPYC 9V45 is the miss: in its pairs that ran the TCP
 arm first, the p99 ratio was 1.00, with the machine only 1.665 to 1.937 cores busy. Its
-tail is not CPU queueing, and what it is has not been measured. Prediction and
+tail is not CPU queueing. A measurement-only study (DESIGN.md 17.8) ruled out steal
+time (none counted) and hypervisor pauses (the longest gap a pinned probe thread saw
+without a context switch was 157.9 µs). The tail sits in a few 100 ms intervals in
+which orders wait for the leader's Raft loop to propose them. Moving the replicas'
+logs to tmpfs did not change it. Turning images off left p99 where it was (window
+median 383.1 against 394.2 µs). One cause was found: the loop's in-memory log is a
+`std::vector`, and with images off every replica's loop paused 4 ms or more two or
+three times a run, when that vector doubled past 131,072 entries. The rest is not
+explained. Prediction and
 outcome: `bench/predictions/2026-12-16-raft-over-tcp.md`. Result:
 `bench/results/rafttcp-ab-gha-49711686121-20261216.json`. Design: DESIGN.md 17.6
 (the trace and the profile) and 17.7.

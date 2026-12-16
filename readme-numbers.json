@@ -9715,6 +9715,24 @@
    "number": "1.937",
    "file": "bench/results/rafttcp-ab-gha-49711686121-20261216.json",
    "path": "runners.7.scored.arms.change.machine_busy_cores.3"
+  },
+  {
+   "context": "without a context switch was 157.9 µs",
+   "number": "157.9",
+   "file": "bench/results/tail-9v45-summary-20261216.json",
+   "path": "v45_clock_gap.unswitched_gap_max_us"
+  },
+  {
+   "context": "median 383.1 against 394.2 µs",
+   "number": "383.1",
+   "file": "bench/results/tail-9v45-summary-20261216.json",
+   "path": "v45_images_off.off.window_p99_us_median"
+  },
+  {
+   "context": "median 383.1 against 394.2 µs",
+   "number": "394.2",
+   "file": "bench/results/tail-9v45-summary-20261216.json",
+   "path": "v45_images_off.on.window_p99_us_median"
   }
  ],
  "literal": [
@@ -11852,6 +11870,26 @@
    "context": "both segments ran on EPYC 7763 runners",
    "number": "7763",
    "reason": "part of the CPU model name"
+  },
+  {
+   "context": "A measurement-only study (DESIGN.md 17.8)",
+   "number": "17.8",
+   "reason": "a section number"
+  },
+  {
+   "context": "tail sits in a few 100 ms intervals",
+   "number": "100",
+   "reason": "the study's interval length (e2e_profile.py --cpu-sample-ms 100)"
+  },
+  {
+   "context": "paused 4 ms or more",
+   "number": "4",
+   "reason": "the Step histogram bucket bound tail_study_report.py counts from (step_passes_per_replica_run.ge_4ms_range: 2 to 3 with images off)"
+  },
+  {
+   "context": "doubled past 131,072 entries",
+   "number": "131,072",
+   "reason": "2^17, the capacity the log vector passes at the stall (the 16,384th order of each of 8 symbols: seq_16383_stall)"
   }
  ],
  "cross_machine": [
