@@ -2610,7 +2610,7 @@ in 12 runners. Bringing it back needs a new prediction that draws one, starting 
 065831e (off main after the squash merge; reachable from `refs/pull/121/head` and the
 branch `claude/raft-log-growth-precheck`).
 
-## 18. Cost per million messages (estimate, 2026-12-16)
+## 18. Cost per million messages and new orders (estimate, 2026-12-16)
 
 The roadmap asks for under $0.50 per million orders on GKE. Nothing has run on GKE, and the
 project spends no money, so this is an estimate: the CPU and memory that committed runs used,
@@ -2618,36 +2618,49 @@ priced at GKE's published list prices. `scripts/cost_model.py build|check` write
 `bench/results/cost-per-million-20261216.json`; the prices, with their source pages, are in
 `bench/prices/gcp-us-central1-20261216.json` (us-central1, on-demand, read 2026-12-16).
 The README's price table gives each price with its source page and retrieval date, and its
-sizing assumptions list (node type, utilisation headroom, replicas, clients excluded) states
+sizing assumptions list (node type, utilisation headroom, replicas, logs, clients excluded) states
 what each number assumes; every figure there is a range over runs and over the two sizings.
 
 **What is priced.** Three groups of committed runs, every run of each, no selection:
 - one unreplicated shard with binary entry at 50,000 orders/s offered (the shared-client arm of
-  `binclient-gha-49017094821`, 18 runs on 3 runners): CPU = the server process;
+  `binclient-gha-49017094821`, 18 runs on 3 runners): one pod, the server process;
 - one shard as 3 Raft replicas over TCP at 25,000/s offered (the TCP arm of
-  `rafttcp-ab-gha-49711686121`, 72 runs on 12 runners): CPU = the 3 replica processes, memory =
-  each replica's peak (VmHWM);
-- the competition week's venue, one row per day (`week-48311845440`, 7 days): CPU = the 3 shards,
-  the FIX gateway and the websocket gateway over the day, at the day's message rate.
+  `rafttcp-ab-gha-49711686121`, 72 runs on 12 runners): one pod per replica, each with its own
+  CPU and peak memory (VmHWM);
+- the competition week's venue, one row per day (`week-48311845440`, 7 days): one pod per process
+  (3 shards, the FIX gateway, the websocket gateway), each from its own CPU over the day, at the
+  day's message rate. The days' runner CPU model was not recorded.
 
-**From a run to dollars.** Each venue process is one Autopilot Pod in the general-purpose class.
-CPU per pod is the run's CPU divided over its pods times the sizing's headroom (1 for "CPU
-requested = used", 2 for "pods at 50% CPU"), at least 250m. Memory per pod is the largest of its
-measured peak, 1 GiB per requested vCPU (the class's lowest ratio) and 512 MiB. Per hour on top:
-the cluster fee ($0.10) and one forwarding rule for client traffic ($0.025); load-balancer data
-in and out ($0.008 per GiB each way) at the binary protocol's sizes, 64 bytes per request and 16 +
-48 per event back, with each run's own events per message; and inter-zone transfer ($0.01 per
-GiB) for replication, 48 bytes of payload per message to each of 2 followers. Dollars per million
-messages = dollars per hour / (messages per hour / 10^6).
+**From a run to dollars.** Each process is one Autopilot Pod in the general-purpose class, sized
+from its own CPU: CPU used times the sizing's headroom (1 for "CPU requested = used", 2 for "pods at
+50% CPU"), at least 250m and rounded up to the next 0.25 vCPU (Autopilot without bursting). An even
+split of a venue's CPU over its pods would hide that the FIX gateway sits on the 250m floor (the
+verifier's PR 122 finding). Memory per pod is the largest of its measured peak, 1 GiB per requested
+vCPU (the class's lowest ratio) and 512 MiB; ephemeral storage is Autopilot's default 1 GiB per pod.
+Per hour on top:
+- the cluster fee ($0.10) and one forwarding rule for client traffic ($0.025);
+- in the binary runs, load-balancer data in and out ($0.008 per GiB each way) and internet data
+  transfer out ($0.12 per GiB, Iowa to North America) at the binary protocol's sizes, 64 bytes per
+  request and 16 + 48 per event back, with each run's own events per message;
+- inter-zone transfer ($0.01 per GiB) for replication, 48 bytes of payload per message to each of
+  2 followers;
+- 24 hours of logs on balanced persistent disk: 48 bytes of input and 48 per event per message,
+  and 48 more of `raft.log` payload on each replica (the venue's shards at one event per message).
+Dollars per million messages = dollars per hour / (messages per hour / 10^6). Messages are orders,
+cancels and replaces; dollars per million new orders multiply that by the input's messages per new
+order (1.369 for `gen-flow -n 600000 -k 8 -s 1`, pinned by a test that regenerates it; 1.578 over the
+competition week). The target is judged per new order, the larger figure.
 
-**What it shows.** Every run is under $0.50 per million in both sizings: the worst, a competition
-day with pods at 50% CPU, is $0.076. The engine's compute is the smaller part everywhere. A venue
-that is not busy pays for the fixed costs: $0.125 per hour alone passes $0.50 per million below
-about 69 messages/s.
+**What it shows.** Every run is under $0.50 per million new orders in both sizings: the worst, a
+competition day with pods at 50% CPU, is $0.129 ($0.082 per million messages). In the binary runs
+most of the cost is data transfer, mainly the responses' internet transfer out; at the competition's
+rate the fixed costs are about half and compute most of the rest. A venue that is not busy pays for
+the fixed costs: $0.125 per hour alone passes $0.50 per million messages below about 69 messages/s.
 
 **What it does not cover.** It is not a bill: the CPU was measured on Actions runners, not on
-Autopilot's machines, and the competition runners' CPU model was not recorded. The competition
-venue's gRPC, FIX and websocket bytes are not priced, and the replication bytes leave out framing.
-The shard runs recorded no memory (they get the floor), and the 24-hour soak saw a shard grow to
-about 0.9 GB. Clients are not counted, nor the free tier. Committed-use and Spot prices would lower
-every number; the Balanced class (in the price file) would raise compute by about 45%.
+Autopilot's machines. The competition venue's gRPC, FIX and websocket bytes were not recorded and are
+not priced; its worst day would reach $0.50 per million new orders at about 1.97 kB of responses per
+message. Replication and log bytes leave out framing. The shard runs recorded no memory (they get the
+ratio and floor), and the 24-hour soak saw a shard grow to about 0.9 GB. Clients are not counted, nor
+the free tier or the first free GiB of transfer. Committed-use and Spot prices would lower every
+number; the Balanced class (in the price file) would raise compute by about 45%.
