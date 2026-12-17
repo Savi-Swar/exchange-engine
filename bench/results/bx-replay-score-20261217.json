@@ -1,0 +1,505 @@
+{
+ "prediction": "bench/predictions/2026-12-17-bx-timed-replay.md",
+ "inproc": "bench/results/bx-inproc-20261217.json",
+ "e2e": "bench/results/m4-3shard-bx-20261217.json",
+ "cpu_model": "Apple M4",
+ "commits": {
+  "inproc": "deeb216fd0b2815c0ea8fe9f3b219e9b422eede6",
+  "e2e": "deeb216fd0b2815c0ea8fe9f3b219e9b422eede6"
+ },
+ "source_dirty": {
+  "inproc": false,
+  "e2e": false
+ },
+ "machine": {
+  "load_1m_before_max": 4.66,
+  "power": [
+   "Now drawing from 'AC Power'"
+  ],
+  "quiet_gate_met": "40 of 40"
+ },
+ "inproc_summary": {
+  "throughput_median": {
+   "bx": 11635592,
+   "synthetic": 6281431
+  },
+  "throughput_range": {
+   "bx": [
+    10546807,
+    12323378
+   ],
+   "synthetic": [
+    5641083,
+    6513878
+   ]
+  },
+  "throughput_processes": {
+   "bx": 11,
+   "synthetic": 11
+  },
+  "latency_runs": {
+   "bx": 9,
+   "synthetic": 9
+  },
+  "latency_ns": {
+   "bx": {
+    "p50_ns": [
+     42,
+     124
+    ],
+    "p99_ns": [
+     208,
+     576
+    ],
+    "p999_ns": [
+     368,
+     4864
+    ]
+   },
+   "synthetic": {
+    "p50_ns": [
+     124,
+     124
+    ],
+    "p99_ns": [
+     368,
+     448
+    ],
+    "p999_ns": [
+     640,
+     896
+    ]
+   }
+  },
+  "latency_median_ns": {
+   "bx": {
+    "p50_ns": 80,
+    "p99_ns": 208,
+    "p999_ns": 448
+   },
+   "synthetic": {
+    "p50_ns": 124,
+    "p99_ns": 416,
+    "p999_ns": 704
+   }
+  },
+  "ranges_overlap": false
+ },
+ "e2e_summary": {
+  "rate": 150000,
+  "blocks": 3,
+  "rows": [
+   {
+    "client": "bx",
+    "arm": "engine",
+    "block": 0,
+    "achieved": 149999.555563,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 22528,
+     "p99_ns": 360448,
+     "p999_ns": 2752512,
+     "max_ns": 39687000
+    },
+    "logs_replay_identical": [
+     true,
+     true,
+     true
+    ],
+    "shard_cores": [
+     0.364,
+     0.313,
+     0.297
+    ],
+    "load_1m_before": 3.83
+   },
+   {
+    "client": "bx",
+    "arm": "echo",
+    "block": 0,
+    "achieved": 149999.486785,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 23552,
+     "p99_ns": 188416,
+     "p999_ns": 3407872,
+     "max_ns": 36523625
+    },
+    "logs_replay_identical": null,
+    "shard_cores": [
+     0.351,
+     0.301,
+     0.286
+    ],
+    "load_1m_before": 3.7
+   },
+   {
+    "client": "synthetic",
+    "arm": "echo",
+    "block": 0,
+    "achieved": 149999.467299,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 24576,
+     "p99_ns": 262144,
+     "p999_ns": 2752512,
+     "max_ns": 11343958
+    },
+    "logs_replay_identical": null,
+    "shard_cores": [
+     0.368,
+     0.366,
+     0.367
+    ],
+    "load_1m_before": 4.08
+   },
+   {
+    "client": "synthetic",
+    "arm": "engine",
+    "block": 0,
+    "achieved": 149999.41703,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 24576,
+     "p99_ns": 237568,
+     "p999_ns": 3538944,
+     "max_ns": 16928750
+    },
+    "logs_replay_identical": [
+     true,
+     true,
+     true
+    ],
+    "shard_cores": [
+     0.396,
+     0.396,
+     0.397
+    ],
+    "load_1m_before": 3.08
+   },
+   {
+    "client": "synthetic",
+    "arm": "engine",
+    "block": 1,
+    "achieved": 149999.402417,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 24576,
+     "p99_ns": 425984,
+     "p999_ns": 3145728,
+     "max_ns": 13680416
+    },
+    "logs_replay_identical": [
+     true,
+     true,
+     true
+    ],
+    "shard_cores": [
+     0.4,
+     0.398,
+     0.399
+    ],
+    "load_1m_before": 4.39
+   },
+   {
+    "client": "synthetic",
+    "arm": "echo",
+    "block": 1,
+    "achieved": 149999.162959,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 24576,
+     "p99_ns": 344064,
+     "p999_ns": 2097152,
+     "max_ns": 57076125
+    },
+    "logs_replay_identical": null,
+    "shard_cores": [
+     0.366,
+     0.365,
+     0.365
+    ],
+    "load_1m_before": 3.87
+   },
+   {
+    "client": "bx",
+    "arm": "echo",
+    "block": 1,
+    "achieved": 149999.465158,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 20480,
+     "p99_ns": 155648,
+     "p999_ns": 1507328,
+     "max_ns": 43259166
+    },
+    "logs_replay_identical": null,
+    "shard_cores": [
+     0.336,
+     0.286,
+     0.27
+    ],
+    "load_1m_before": 3.69
+   },
+   {
+    "client": "bx",
+    "arm": "engine",
+    "block": 1,
+    "achieved": 149999.56355,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 20480,
+     "p99_ns": 63488,
+     "p999_ns": 688128,
+     "max_ns": 4362542
+    },
+    "logs_replay_identical": [
+     true,
+     true,
+     true
+    ],
+    "shard_cores": [
+     0.358,
+     0.303,
+     0.288
+    ],
+    "load_1m_before": 3.6
+   },
+   {
+    "client": "bx",
+    "arm": "engine",
+    "block": 2,
+    "achieved": 149999.594338,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 20480,
+     "p99_ns": 69632,
+     "p999_ns": 278528,
+     "max_ns": 4438000
+    },
+    "logs_replay_identical": [
+     true,
+     true,
+     true
+    ],
+    "shard_cores": [
+     0.36,
+     0.305,
+     0.289
+    ],
+    "load_1m_before": 3.28
+   },
+   {
+    "client": "bx",
+    "arm": "echo",
+    "block": 2,
+    "achieved": 149999.542703,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 19456,
+     "p99_ns": 57344,
+     "p999_ns": 86016,
+     "max_ns": 3685250
+    },
+    "logs_replay_identical": null,
+    "shard_cores": [
+     0.328,
+     0.278,
+     0.264
+    ],
+    "load_1m_before": 3.86
+   },
+   {
+    "client": "synthetic",
+    "arm": "echo",
+    "block": 2,
+    "achieved": 149999.44353,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 21504,
+     "p99_ns": 69632,
+     "p999_ns": 106496,
+     "max_ns": 425250
+    },
+    "logs_replay_identical": null,
+    "shard_cores": [
+     0.339,
+     0.339,
+     0.338
+    ],
+    "load_1m_before": 4.55
+   },
+   {
+    "client": "synthetic",
+    "arm": "engine",
+    "block": 2,
+    "achieved": 149999.572318,
+    "errors": 0,
+    "rtt_ns": {
+     "p50_ns": 22528,
+     "p99_ns": 81920,
+     "p999_ns": 221184,
+     "max_ns": 7231459
+    },
+    "logs_replay_identical": [
+     true,
+     true,
+     true
+    ],
+    "shard_cores": [
+     0.379,
+     0.38,
+     0.381
+    ],
+    "load_1m_before": 4.33
+   }
+  ],
+  "p99_ratio_bx_over_synthetic": {
+   "engine": [
+    1.5172413793103448,
+    0.14903846153846154,
+    0.85
+   ],
+   "echo": [
+    0.71875,
+    0.4523809523809524,
+    0.8235294117647058
+   ]
+  },
+  "synthetic_engine_spread": 5.2,
+  "reading": {
+   "engine": "not distinguishable",
+   "echo": "not distinguishable"
+  },
+  "median_rtt_ns": {
+   "bx_engine": {
+    "p50_ns": 20480,
+    "p99_ns": 69632,
+    "p999_ns": 688128
+   },
+   "bx_echo": {
+    "p50_ns": 20480,
+    "p99_ns": 155648,
+    "p999_ns": 1507328
+   },
+   "synthetic_engine": {
+    "p50_ns": 24576,
+    "p99_ns": 237568,
+    "p999_ns": 3145728
+   },
+   "synthetic_echo": {
+    "p50_ns": 24576,
+    "p99_ns": 262144,
+    "p999_ns": 2097152
+   }
+  },
+  "rtt_range_ns": {
+   "bx_engine": {
+    "p50_ns": [
+     20480,
+     22528
+    ],
+    "p99_ns": [
+     63488,
+     360448
+    ],
+    "p999_ns": [
+     278528,
+     2752512
+    ]
+   },
+   "bx_echo": {
+    "p50_ns": [
+     19456,
+     23552
+    ],
+    "p99_ns": [
+     57344,
+     188416
+    ],
+    "p999_ns": [
+     86016,
+     3407872
+    ]
+   },
+   "synthetic_engine": {
+    "p50_ns": [
+     22528,
+     24576
+    ],
+    "p99_ns": [
+     81920,
+     425984
+    ],
+    "p999_ns": [
+     221184,
+     3538944
+    ]
+   },
+   "synthetic_echo": {
+    "p50_ns": [
+     21504,
+     24576
+    ],
+    "p99_ns": [
+     69632,
+     344064
+    ],
+    "p999_ns": [
+     106496,
+     2752512
+    ]
+   }
+  },
+  "post_hoc_by_start_busy": {
+   "under_1": {
+    "rows": [
+     "bx engine 1",
+     "bx engine 2",
+     "bx echo 2",
+     "synthetic echo 2",
+     "synthetic engine 2"
+    ],
+    "start_busy": [
+     0.5,
+     0.8
+    ],
+    "p99_ns": [
+     57344,
+     81920
+    ]
+   },
+   "1_or_more": {
+    "rows": [
+     "bx engine 0",
+     "bx echo 0",
+     "synthetic echo 0",
+     "synthetic engine 0",
+     "synthetic engine 1",
+     "synthetic echo 1",
+     "bx echo 1"
+    ],
+    "start_busy": [
+     1.4,
+     1.5
+    ],
+    "p99_ns": [
+     155648,
+     425984
+    ]
+   }
+  },
+  "inproc_p99_share_of_rtt_p99": 0.0029871323529411763
+ },
+ "claims": {
+  "A1": true,
+  "A2": false,
+  "A3": false,
+  "A4": true,
+  "B5": true,
+  "B6": true,
+  "B7": false,
+  "B8": false,
+  "B9": true
+ }
+}

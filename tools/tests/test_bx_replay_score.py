@@ -97,6 +97,8 @@ def test_all_claims_hold_on_the_shape_the_prediction_expects(tmp_path):
     assert s["throughput_processes"] == {"bx": 11, "synthetic": 11}
     assert s["latency_runs"] == {"bx": 9, "synthetic": 9}
     assert out["e2e_summary"]["synthetic_engine_spread"] == 1.0
+    assert out["e2e_summary"]["rtt_range_ns"]["bx_engine"]["p99_ns"] == [150_000, 150_000]
+    assert out["e2e_summary"]["rtt_range_ns"]["synthetic_echo"]["p999_ns"] == [200_000, 200_000]
     assert out["e2e_summary"]["reading"] == {"engine": "bx higher", "echo": "not distinguishable"}
 
 
@@ -235,6 +237,21 @@ def test_reading_needs_every_block_beyond_the_synthetic_spread(tmp_path):
         r["loadgen"]["rtt"]["p99_ns"] = 80_000
     s = scored(tmp_path, inproc_doc(), b)["e2e_summary"]
     assert s["reading"]["engine"] == "bx lower"
+
+
+def test_post_hoc_split_by_busy_cores_at_the_start(tmp_path):
+    b = e2e_doc()
+    for r, busy in zip(b["rows"], [1.5] * 12, strict=True):
+        r["cool_down"] = {"waited_s": 1.0, "cpubusy": busy, "quiet_gate_met": True}
+    b["rows"][3]["cool_down"]["cpubusy"] = 0.99
+    b["rows"][3]["loadgen"]["rtt"]["p99_ns"] = 60_000
+    b["rows"][7]["cool_down"]["cpubusy"] = 1.0
+    s = scored(tmp_path, inproc_doc(), b)["e2e_summary"]["post_hoc_by_start_busy"]
+    assert s["under_1"] == {"rows": ["synthetic echo 0"], "start_busy": [0.99, 0.99],
+                            "p99_ns": [60_000, 60_000]}  # fmt: skip
+    assert len(s["1_or_more"]["rows"]) == 11
+    assert s["1_or_more"]["start_busy"] == [1.0, 1.5]
+    assert s["1_or_more"]["p99_ns"] == [100_000, 150_000]
 
 
 def test_check_matches_its_own_build_and_catches_an_edit(tmp_path, capsys):

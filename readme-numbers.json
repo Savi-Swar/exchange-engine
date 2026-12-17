@@ -10315,6 +10315,288 @@
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
    "path": "scored.ranges.cb1conn.engine.rtt_p99_us.1",
    "scale": 0.001
+  },
+  {
+   "context": "Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s",
+   "number": "4,811,565",
+   "file": "bench/results/bx-inproc-20261217.json",
+   "path": "rows.0.replay.messages"
+  },
+  {
+   "context": "Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s",
+   "number": "150,000",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rate"
+  },
+  {
+   "context": "RTT p50 **20.5 to 22.5 µs**, p99 **63.5 to 360.4 µs** in 3 runs",
+   "number": "20.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p50_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p50 **20.5 to 22.5 µs**, p99 **63.5 to 360.4 µs** in 3 runs",
+   "number": "22.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p50_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p50 **20.5 to 22.5 µs**, p99 **63.5 to 360.4 µs** in 3 runs",
+   "number": "63.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p99_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p50 **20.5 to 22.5 µs**, p99 **63.5 to 360.4 µs** in 3 runs",
+   "number": "360.4",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p99_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p50 **20.5 to 22.5 µs**, p99 **63.5 to 360.4 µs** in 3 runs",
+   "number": "3",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.blocks"
+  },
+  {
+   "context": "in process the day runs at 11.6 million messages/s, p99 208 ns per message",
+   "number": "11.6",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.throughput_median.bx",
+   "scale": 1e-06
+  },
+  {
+   "context": "in process the day runs at 11.6 million messages/s, p99 208 ns per message",
+   "number": "208",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.latency_median_ns.bx.p99_ns"
+  },
+  {
+   "context": "converted by (DESIGN.md 5.6) into 4,811,565 records",
+   "number": "4,811,565",
+   "file": "bench/results/bx-inproc-20261217.json",
+   "path": "rows.0.replay.messages"
+  },
+  {
+   "context": "the real day runs at a median 11.6 million messages/s over 11 processes (10.5 to 12.3 million), synthetic flow at 6.28 million (5.64 to 6.51 million)",
+   "number": "11.6",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.throughput_median.bx",
+   "scale": 1e-06
+  },
+  {
+   "context": "the real day runs at a median 11.6 million messages/s over 11 processes (10.5 to 12.3 million), synthetic flow at 6.28 million (5.64 to 6.51 million)",
+   "number": "11",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.throughput_processes.bx"
+  },
+  {
+   "context": "the real day runs at a median 11.6 million messages/s over 11 processes (10.5 to 12.3 million), synthetic flow at 6.28 million (5.64 to 6.51 million)",
+   "number": "10.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.throughput_range.bx.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "the real day runs at a median 11.6 million messages/s over 11 processes (10.5 to 12.3 million), synthetic flow at 6.28 million (5.64 to 6.51 million)",
+   "number": "12.3",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.throughput_range.bx.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "the real day runs at a median 11.6 million messages/s over 11 processes (10.5 to 12.3 million), synthetic flow at 6.28 million (5.64 to 6.51 million)",
+   "number": "6.28",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.throughput_median.synthetic",
+   "scale": 1e-06
+  },
+  {
+   "context": "the real day runs at a median 11.6 million messages/s over 11 processes (10.5 to 12.3 million), synthetic flow at 6.28 million (5.64 to 6.51 million)",
+   "number": "5.64",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.throughput_range.synthetic.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "the real day runs at a median 11.6 million messages/s over 11 processes (10.5 to 12.3 million), synthetic flow at 6.28 million (5.64 to 6.51 million)",
+   "number": "6.51",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.throughput_range.synthetic.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
+   "number": "208",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.latency_median_ns.bx.p99_ns"
+  },
+  {
+   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
+   "number": "448",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.latency_median_ns.bx.p999_ns"
+  },
+  {
+   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
+   "number": "9",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.latency_runs.bx"
+  },
+  {
+   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
+   "number": "416",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.latency_median_ns.synthetic.p99_ns"
+  },
+  {
+   "context": "Per message, p99 208 ns and p99.9 448 ns (medians of 9 runs), against 416 and 704 ns",
+   "number": "704",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.latency_median_ns.synthetic.p999_ns"
+  },
+  {
+   "context": "One real-day run stalled once and its p99.9 was 4,864 ns",
+   "number": "4,864",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "inproc_summary.latency_ns.bx.p999_ns.1"
+  },
+  {
+   "context": "**End to end**, 3 shards at 150,000 orders/s in total",
+   "number": "150,000",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rate"
+  },
+  {
+   "context": "the real day's RTT p50 was 20.5 to 22.5 µs, p99 63.5 to 360.4 µs and p99.9 0.28 to 2.75 ms in 3 runs",
+   "number": "20.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p50_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "the real day's RTT p50 was 20.5 to 22.5 µs, p99 63.5 to 360.4 µs and p99.9 0.28 to 2.75 ms in 3 runs",
+   "number": "22.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p50_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "the real day's RTT p50 was 20.5 to 22.5 µs, p99 63.5 to 360.4 µs and p99.9 0.28 to 2.75 ms in 3 runs",
+   "number": "63.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p99_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "the real day's RTT p50 was 20.5 to 22.5 µs, p99 63.5 to 360.4 µs and p99.9 0.28 to 2.75 ms in 3 runs",
+   "number": "360.4",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p99_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "the real day's RTT p50 was 20.5 to 22.5 µs, p99 63.5 to 360.4 µs and p99.9 0.28 to 2.75 ms in 3 runs",
+   "number": "0.28",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p999_ns.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "the real day's RTT p50 was 20.5 to 22.5 µs, p99 63.5 to 360.4 µs and p99.9 0.28 to 2.75 ms in 3 runs",
+   "number": "2.75",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.bx_engine.p999_ns.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "the real day's RTT p50 was 20.5 to 22.5 µs, p99 63.5 to 360.4 µs and p99.9 0.28 to 2.75 ms in 3 runs",
+   "number": "3",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.blocks"
+  },
+  {
+   "context": "Synthetic flow's p99 was 81.9 to 426.0 µs, a 5.2x spread",
+   "number": "81.9",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.synthetic_engine.p99_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "Synthetic flow's p99 was 81.9 to 426.0 µs, a 5.2x spread",
+   "number": "426.0",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.rtt_range_ns.synthetic_engine.p99_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "Synthetic flow's p99 was 81.9 to 426.0 µs, a 5.2x spread",
+   "number": "5.2",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.synthetic_engine_spread"
+  },
+  {
+   "context": "the 5 runs that started with 0.5 to 0.8 busy cores had p99 57.3 to 81.9 µs, and the 7 that started at 1.4 to 1.5 had 155.6 to 426.0 µs",
+   "number": "0.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.under_1.start_busy.0"
+  },
+  {
+   "context": "the 5 runs that started with 0.5 to 0.8 busy cores had p99 57.3 to 81.9 µs, and the 7 that started at 1.4 to 1.5 had 155.6 to 426.0 µs",
+   "number": "0.8",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.under_1.start_busy.1"
+  },
+  {
+   "context": "the 5 runs that started with 0.5 to 0.8 busy cores had p99 57.3 to 81.9 µs, and the 7 that started at 1.4 to 1.5 had 155.6 to 426.0 µs",
+   "number": "57.3",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.under_1.p99_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "the 5 runs that started with 0.5 to 0.8 busy cores had p99 57.3 to 81.9 µs, and the 7 that started at 1.4 to 1.5 had 155.6 to 426.0 µs",
+   "number": "81.9",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.under_1.p99_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "the 5 runs that started with 0.5 to 0.8 busy cores had p99 57.3 to 81.9 µs, and the 7 that started at 1.4 to 1.5 had 155.6 to 426.0 µs",
+   "number": "1.4",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.1_or_more.start_busy.0"
+  },
+  {
+   "context": "the 5 runs that started with 0.5 to 0.8 busy cores had p99 57.3 to 81.9 µs, and the 7 that started at 1.4 to 1.5 had 155.6 to 426.0 µs",
+   "number": "1.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.1_or_more.start_busy.1"
+  },
+  {
+   "context": "the 5 runs that started with 0.5 to 0.8 busy cores had p99 57.3 to 81.9 µs, and the 7 that started at 1.4 to 1.5 had 155.6 to 426.0 µs",
+   "number": "155.6",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.1_or_more.p99_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "the 5 runs that started with 0.5 to 0.8 busy cores had p99 57.3 to 81.9 µs, and the 7 that started at 1.4 to 1.5 had 155.6 to 426.0 µs",
+   "number": "426.0",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.1_or_more.p99_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "the in-process p99 is 0.30% of the median",
+   "number": "0.30",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.inproc_p99_share_of_rtt_p99",
+   "scale": 100
   }
  ],
  "literal": [
@@ -12688,6 +12970,91 @@
    "context": "62 threads for 24 symbols, which used 5.38 to 5.62 of the M4's 10 cores",
    "number": "10",
    "reason": "the M4's core count, 4 performance + 6 efficiency (the result's cores field)"
+  },
+  {
+   "context": "Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s",
+   "number": "2019",
+   "reason": "the date of Nasdaq's BX ITCH file (20191230.BX_ITCH_50.gz)"
+  },
+  {
+   "context": "Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s",
+   "number": "24",
+   "reason": "the stocks the converter keeps (exchange_tools.itch --top 24)"
+  },
+  {
+   "context": "Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s",
+   "number": "3",
+   "reason": "the shards of the cell (scripts/m4_3shard.py)"
+  },
+  {
+   "context": "A real day: Nasdaq BX, 2019-12-30",
+   "number": "2019",
+   "reason": "the date of Nasdaq's BX ITCH file (20191230.BX_ITCH_50.gz)"
+  },
+  {
+   "context": "The day's order flow for 24 stocks",
+   "number": "24",
+   "reason": "the stocks the converter keeps (exchange_tools.itch --top 24)"
+  },
+  {
+   "context": "(DESIGN.md 5.6)",
+   "number": "5.6",
+   "reason": "a DESIGN.md section number"
+  },
+  {
+   "context": "synthetic messages over 24 symbols",
+   "number": "24",
+   "reason": "the symbols of the synthetic flow (gen-flow -k 24)"
+  },
+  {
+   "context": "Measured 2026-12-17 on the Apple M4",
+   "number": "2026",
+   "reason": "the measurement date"
+  },
+  {
+   "context": "every run started with at most 1.5 busy cores",
+   "number": "1.5",
+   "reason": "the cool-down gate in scripts/m4_3shard.py cool_down (limit 1.5)"
+  },
+  {
+   "context": "(at most 1,277 live orders over its 24 stocks)",
+   "number": "1,277",
+   "reason": "peak live orders in the converter's stats for the day (exchange_tools.itch, PR 130); the data file is not committed"
+  },
+  {
+   "context": "(at most 1,277 live orders over its 24 stocks)",
+   "number": "24",
+   "reason": "the stocks the converter keeps"
+  },
+  {
+   "context": "the 5 runs that started",
+   "number": "5",
+   "reason": "rows listed under post_hoc_by_start_busy.under_1 in bench/results/bx-replay-score-20261217.json"
+  },
+  {
+   "context": "and the 7 that started",
+   "number": "7",
+   "reason": "rows listed under post_hoc_by_start_busy.1_or_more in bench/results/bx-replay-score-20261217.json"
+  },
+  {
+   "context": "the day is replayed at a constant rate, not with its own timing or bursts; 150,000 orders/s is the offered load",
+   "number": "150,000",
+   "reason": "the offered rate of the runs (scripts/m4_3shard.py --rate default)"
+  },
+  {
+   "context": "Prediction (5 of 9 held)",
+   "number": "5",
+   "reason": "claims held, scored in the prediction's outcome"
+  },
+  {
+   "context": "Prediction (5 of 9 held)",
+   "number": "9",
+   "reason": "claims in the prediction"
+  },
+  {
+   "context": "**End to end**, 3 shards at 150,000 orders/s in total",
+   "number": "3",
+   "reason": "the shards of the cell (scripts/m4_3shard.py)"
   }
  ],
  "cross_machine": [

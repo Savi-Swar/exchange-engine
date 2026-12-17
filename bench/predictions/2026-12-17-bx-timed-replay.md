@@ -77,3 +77,48 @@ latency runs) is under 1% of BX's engine RTT p99 (median of its runs).
   the service would run on.
 - B has no server-side trace for an unreplicated shard; A is the server-side
   number, B the end-to-end one.
+
+## Outcome (2026-12-17, written after the runs)
+
+Run 15:07 to 15:37Z on the M4, on AC power, under the HARD lock, at commit
+`deeb216` (C++ as pushed at `a153aca`). All 40 runs started with the cool-down
+gate met (at most 1.5 busy cores); the 1-minute load before them was 2.52 to
+4.66. Results: `bench/results/bx-inproc-20261217.json`,
+`bench/results/m4-3shard-bx-20261217.json`; scored by
+`scripts/bx_replay_score.py` into `bench/results/bx-replay-score-20261217.json`.
+
+**5 of 9 claims held.**
+
+| Claim | Held | Measured |
+|---|---|---|
+| 1 BX throughput at least 1.5x synthetic's, ranges apart | yes | median 11,635,592 vs 6,281,431 messages/s (1.85x); 10,546,807 to 12,323,378 vs 5,641,083 to 6,513,878 |
+| 2 BX p99 and p99.9 below synthetic's in every latency run | no | medians 208 vs 416 ns (p99) and 448 vs 704 ns (p99.9), but one BX run had p99 576 ns and p99.9 4,864 ns, over synthetic's lowest (368 and 640 ns) |
+| 3 BX p99.9 under 1 µs in every latency run | no | 368 to 576 ns in 8 of 9 runs; the ninth stalled once for 10.6 ms (its max) and had 4,864 ns |
+| 4 every BX run gives 4,923,747 events and 112,129 trades | yes | all 42 runs (33 throughput, 9 latency) |
+| 5 sound | yes | 12 of 12 rows: 0 errors, at least 149,999 messages/s achieved; 6 of 6 engine rows' shard logs replay identically |
+| 6 BX engine RTT p99 under 1 ms in every run | yes | 63.5 to 360.4 µs |
+| 7 BX / synthetic engine RTT p99 within 0.67 to 1.5 in each block | no | 1.52, 0.149, 0.85 |
+| 8 the echo rows' ratio within 0.67 to 1.5 in each block | no | 0.72, 0.45, 0.82 |
+| 9 BX in-process p99 under 1% of BX's engine RTT p99 | yes | 208 ns is 0.30% of 69.6 µs |
+
+**The noise floor decides 7 and 8.** The synthetic engine rows' p99 spread
+5.2 times across its 3 runs (81.9 to 426.0 µs), so by the rule above no
+BX-to-synthetic difference end to end is stated, in either arm. Claims 7 and 8
+failed on run-to-run noise, not on a difference between the inputs.
+
+**What the spread follows (not predicted; read after the runs).** Split by the
+busy cores the cool-down last saw before each run: the 5 rows that started at
+0.5 to 0.8 had RTT p99 57.3 to 81.9 µs, and the 7 that started at 1.4 to 1.5
+had 155.6 to 426.0 µs. Both inputs and both arms are in each group. In the
+first group the client's sender was at most 10.5 to 10.7 ms behind its
+schedule; in the second, 13.9 to 97.2 ms. So the end-to-end tail on this
+machine is set by what else is running, and the gate (at most 1.5 busy cores)
+is too loose for a 3-shard tail; a later run should gate near 0.5.
+
+**Numbers to quote.** The real day through 3 shards at 150,000 orders/s in
+total, binary order entry, the client on the same machine: RTT p50 20.5 to
+22.5 µs, p99 63.5 to 360.4 µs, p99.9 0.28 to 2.75 ms over 3 runs, every shard
+log replayed. In process, the server's per-message path runs the day at 11.6
+million messages/s, p99 208 ns. The in-process gap to synthetic is mostly book
+size: the day keeps at most 1,277 live orders over its 24 stocks, while the
+synthetic book only grows (1,544,278 resting at the end).

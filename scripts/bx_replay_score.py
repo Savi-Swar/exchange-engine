@@ -134,6 +134,29 @@ def e2e(d: dict, bx_p99_inproc: float | None) -> tuple[dict, dict]:
             for c in CLIENTS
             for arm in ARMS
         },  # fmt: skip
+        "rtt_range_ns": {
+            f"{c}_{arm}": {
+                k: span(
+                    [r["loadgen"]["rtt"][k] for r in rows if r["client"] == c and r["arm"] == arm]
+                )
+                for k in ("p50_ns", "p99_ns", "p999_ns")
+            }
+            for c in CLIENTS
+            for arm in ARMS
+        },
+        # Not predicted (read after the runs): rows split by the busy cores the cool-down
+        # last saw before the run (scripts/m4_3shard.py cool_down), under 1 or not.
+        "post_hoc_by_start_busy": {
+            name: {
+                "rows": [f"{r['client']} {r['arm']} {r['block']}" for r in grp],
+                "start_busy": span([r["cool_down"]["cpubusy"] for r in grp]) if grp else None,
+                "p99_ns": span([r["loadgen"]["rtt"]["p99_ns"] for r in grp]) if grp else None,
+            }
+            for name, grp in (
+                ("under_1", [r for r in rows if (r["cool_down"] or {}).get("cpubusy", 9) < 1]),
+                ("1_or_more", [r for r in rows if (r["cool_down"] or {}).get("cpubusy", 9) >= 1]),
+            )
+        },
         "inproc_p99_share_of_rtt_p99": (
             bx_p99_inproc / bx_eng_med if bx_p99_inproc is not None and bx_eng_med else None
         ),  # fmt: skip

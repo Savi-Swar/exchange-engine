@@ -1,0 +1,2153 @@
+{
+ "cpu_model": "Apple M4",
+ "cores": {
+  "performance": 4,
+  "efficiency": 6
+ },
+ "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+ "commit": "deeb216fd0b2815c0ea8fe9f3b219e9b422eede6",
+ "source_dirty": false,
+ "input": "flow_4811565_24sym.bin",
+ "symbols": 24,
+ "shards": 3,
+ "rate": 150000,
+ "warmup": 30000,
+ "mode": "binary",
+ "loadgen_args": [],
+ "clients": {
+  "bx": [
+   "--input",
+   "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+   "--pace",
+   "file"
+  ],
+  "synthetic": [
+   "--pace",
+   "file"
+  ]
+ },
+ "order": [
+  [
+   0,
+   "bx",
+   "engine"
+  ],
+  [
+   0,
+   "bx",
+   "echo"
+  ],
+  [
+   0,
+   "synthetic",
+   "echo"
+  ],
+  [
+   0,
+   "synthetic",
+   "engine"
+  ],
+  [
+   1,
+   "synthetic",
+   "engine"
+  ],
+  [
+   1,
+   "synthetic",
+   "echo"
+  ],
+  [
+   1,
+   "bx",
+   "echo"
+  ],
+  [
+   1,
+   "bx",
+   "engine"
+  ],
+  [
+   2,
+   "bx",
+   "engine"
+  ],
+  [
+   2,
+   "bx",
+   "echo"
+  ],
+  [
+   2,
+   "synthetic",
+   "echo"
+  ],
+  [
+   2,
+   "synthetic",
+   "engine"
+  ]
+ ],
+ "rows": [
+  {
+   "arm": "engine",
+   "run": 0,
+   "wall_s": 32.978,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.555563,
+    "seconds": 32.077195,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 4893320,
+    "trades": 111702,
+    "rejects": 415,
+    "max_behind_schedule_ns": 38913125,
+    "loops": 1,
+    "accepted": 2447715,
+    "rtt": {
+     "p50_ns": 22528,
+     "p90_ns": 53248,
+     "p99_ns": 360448,
+     "p999_ns": 2752512,
+     "max_ns": 39687000,
+     "mean_ns": 44240.0,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 22528,
+     "p90_ns": 55296,
+     "p99_ns": 7864320,
+     "p999_ns": 30408704,
+     "max_ns": 40131876,
+     "mean_ns": 241626.5,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    12.01,
+    10.33,
+    9.78
+   ],
+   "shard_cores": [
+    0.364,
+    0.313,
+    0.297
+   ],
+   "loadgen_thread_cores": [
+    0.977,
+    0.735,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.691,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.711,
+   "shard_thread_cores": [
+    [
+     0.365,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.316,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.301,
+     0.001,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.005,
+    "by_name": {
+     "mds": 0.001,
+     "mds_stores": 0.001,
+     "mdworker_shared": 0.004
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.001
+    }
+   },
+   "cool_down": {
+    "waited_s": 1.8,
+    "cpubusy": 1.5,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:26:49Z",
+    "cpubusy": 1.8,
+    "load_1m": 3.83,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "45.1 44592 WindowServer",
+     "30.2 943056 Google Chrome Helper (Aperitif Renderer)",
+     "27.2 122576 Google Chrome Helper (Aperitif)",
+     "5.6 169504 Google Chrome Helper (Aperitif Renderer)",
+     "1.4 152752 Google Chrome Helper (Aperitif Renderer)",
+     "1.2 534272 Google Chrome Helper (Aperitif Renderer)",
+     "1.1 422208 Google Chrome",
+     "1.0 212032 Google Chrome Helper (Aperitif Renderer)",
+     "0.6 11200 VTDecoderXPCService",
+     "0.5 96256 Google Chrome Helper (Aperitif)"
+    ],
+    "memory_free_pct": 55,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:27:23Z",
+    "cpubusy": 1.5,
+    "load_1m": 3.9,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "43.7 864880 Google Chrome Helper (Aperitif Renderer)",
+     "37.3 45072 WindowServer",
+     "21.0 115088 Google Chrome Helper (Aperitif)",
+     "11.1 126016 exchange_server",
+     "6.4 124704 exchange_server",
+     "3.8 160688 Google Chrome Helper (Aperitif Renderer)",
+     "3.3 124560 exchange_server",
+     "2.6 180192 Google Chrome Helper (Aperitif Renderer)",
+     "2.5 16912 bluetoothd",
+     "1.6 21968 Python"
+    ],
+    "memory_free_pct": 55,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "logs_replay_identical": [
+    true,
+    true,
+    true
+   ],
+   "client": "bx",
+   "block": 0
+  },
+  {
+   "arm": "echo",
+   "run": 0,
+   "wall_s": 32.973,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.486785,
+    "seconds": 32.07721,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 0,
+    "trades": 0,
+    "rejects": 0,
+    "max_behind_schedule_ns": 66067751,
+    "loops": 1,
+    "accepted": 0,
+    "rtt": {
+     "p50_ns": 23552,
+     "p90_ns": 57344,
+     "p99_ns": 188416,
+     "p999_ns": 3407872,
+     "max_ns": 36523625,
+     "mean_ns": 44654.1,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 23552,
+     "p90_ns": 63488,
+     "p99_ns": 23068672,
+     "p999_ns": 58720256,
+     "max_ns": 67291959,
+     "mean_ns": 676827.4,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    11.56,
+    9.94,
+    9.42
+   ],
+   "shard_cores": [
+    0.351,
+    0.301,
+    0.286
+   ],
+   "loadgen_thread_cores": [
+    0.964,
+    0.743,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.686,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.706,
+   "shard_thread_cores": [
+    [
+     0.352,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.305,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.291,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.005,
+    "by_name": {
+     "mds": 0.002,
+     "mds_stores": 0.002,
+     "mdworker_shared": 0.001
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.001
+    }
+   },
+   "cool_down": {
+    "waited_s": 8.5,
+    "cpubusy": 1.5,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:27:35Z",
+    "cpubusy": 1.7,
+    "load_1m": 3.7,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "43.4 45088 WindowServer",
+     "30.4 870400 Google Chrome Helper (Aperitif Renderer)",
+     "26.3 114944 Google Chrome Helper (Aperitif)",
+     "4.7 155552 Google Chrome Helper (Aperitif Renderer)",
+     "2.4 109344 Grok Bot",
+     "1.8 180256 Google Chrome Helper (Aperitif Renderer)",
+     "0.9 38992 com.apple.DriverKit-AppleBCMWLAN",
+     "0.8 9728 VTDecoderXPCService",
+     "0.6 150672 claude",
+     "0.5 418720 Google Chrome"
+    ],
+    "memory_free_pct": 56,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:28:10Z",
+    "cpubusy": 1.8,
+    "load_1m": 4.17,
+    "over_half_core": [],
+    "resident_1gb": [
+     {
+      "pid": 27723,
+      "rss_mb": 1064,
+      "pcpu": 28.9,
+      "comm": "Google Chrome Helper (Aperitif Renderer)"
+     }
+    ],
+    "top10": [
+     "33.6 44976 WindowServer",
+     "28.9 1058656 Google Chrome Helper (Aperitif Renderer)",
+     "25.5 118816 Google Chrome Helper (Aperitif)",
+     "11.1 87584 exchange_server",
+     "10.6 209920 Google Chrome Helper (Aperitif Renderer)",
+     "6.0 86800 exchange_server",
+     "3.0 90448 exchange_server",
+     "2.0 120400 Python",
+     "1.9 86256 Grok Bot Helper",
+     "1.3 183104 Google Chrome Helper (Aperitif Renderer)"
+    ],
+    "memory_free_pct": 55,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "client": "bx",
+   "block": 0
+  },
+  {
+   "arm": "echo",
+   "run": 0,
+   "wall_s": 32.944,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.467299,
+    "seconds": 32.077214,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 0,
+    "trades": 0,
+    "rejects": 0,
+    "max_behind_schedule_ns": 34253333,
+    "loops": 1,
+    "accepted": 0,
+    "rtt": {
+     "p50_ns": 24576,
+     "p90_ns": 69632,
+     "p99_ns": 262144,
+     "p999_ns": 2752512,
+     "max_ns": 11343958,
+     "mean_ns": 47118.6,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 24576,
+     "p90_ns": 73728,
+     "p99_ns": 5242880,
+     "p999_ns": 30408704,
+     "max_ns": 37089958,
+     "mean_ns": 229018.8,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    12.12,
+    12.07,
+    12.08
+   ],
+   "shard_cores": [
+    0.368,
+    0.366,
+    0.367
+   ],
+   "loadgen_thread_cores": [
+    0.967,
+    0.79,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.736,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.757,
+   "shard_thread_cores": [
+    [
+     0.372,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.37,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.37,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.007,
+    "by_name": {
+     "mds": 0.002,
+     "mds_stores": 0.001,
+     "mdworker_shared": 0.004
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.001
+    }
+   },
+   "cool_down": {
+    "waited_s": 1.8,
+    "cpubusy": 1.4,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:28:14Z",
+    "cpubusy": 4.6,
+    "load_1m": 4.08,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "39.3 45104 WindowServer",
+     "32.5 956752 Google Chrome Helper (Aperitif Renderer)",
+     "21.3 119104 Google Chrome Helper (Aperitif)",
+     "9.4 210640 Google Chrome Helper (Aperitif Renderer)",
+     "1.4 86496 Grok Bot Helper",
+     "1.3 183136 Google Chrome Helper (Aperitif Renderer)",
+     "1.1 421920 Google Chrome",
+     "0.6 515664 Google Chrome Helper (Aperitif Renderer)",
+     "0.2 13888 locationd",
+     "0.2 38592 com.apple.DriverKit-AppleBCMWLAN"
+    ],
+    "memory_free_pct": 54,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:28:49Z",
+    "cpubusy": 2.0,
+    "load_1m": 4.62,
+    "over_half_core": [],
+    "resident_1gb": [
+     {
+      "pid": 27723,
+      "rss_mb": 1090,
+      "pcpu": 38.2,
+      "comm": "Google Chrome Helper (Aperitif Renderer)"
+     }
+    ],
+    "top10": [
+     "40.8 45184 WindowServer",
+     "38.2 1117152 Google Chrome Helper (Aperitif Renderer)",
+     "33.8 129408 Google Chrome Helper (Aperitif)",
+     "11.3 142480 exchange_server",
+     "11.2 142448 exchange_server",
+     "11.1 142512 exchange_server",
+     "2.5 99968 Google Chrome Helper (Aperitif)",
+     "2.2 462288 Google Chrome",
+     "1.8 188736 Google Chrome Helper (Aperitif Renderer)",
+     "1.3 568432 Google Chrome Helper (Aperitif Renderer)"
+    ],
+    "memory_free_pct": 57,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "client": "synthetic",
+   "block": 0
+  },
+  {
+   "arm": "engine",
+   "run": 0,
+   "wall_s": 32.975,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.41703,
+    "seconds": 32.077225,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 5679637,
+    "trades": 730201,
+    "rejects": 0,
+    "max_behind_schedule_ns": 40514668,
+    "loops": 1,
+    "accepted": 3513257,
+    "rtt": {
+     "p50_ns": 24576,
+     "p90_ns": 63488,
+     "p99_ns": 237568,
+     "p999_ns": 3538944,
+     "max_ns": 16928750,
+     "mean_ns": 49679.5,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 24576,
+     "p90_ns": 65536,
+     "p99_ns": 2228224,
+     "p999_ns": 29360128,
+     "max_ns": 44011918,
+     "mean_ns": 162874.6,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    13.06,
+    13.07,
+    13.09
+   ],
+   "shard_cores": [
+    0.396,
+    0.396,
+    0.397
+   ],
+   "loadgen_thread_cores": [
+    0.981,
+    0.779,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.738,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.76,
+   "shard_thread_cores": [
+    [
+     0.398,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.398,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.398,
+     0.001,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.234,
+    "by_name": {
+     "corespotlightd": 0.23,
+     "mds": 0.001,
+     "mds_stores": 0.001,
+     "mdworker_shared": 0.002
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.001
+    }
+   },
+   "cool_down": {
+    "waited_s": 42.4,
+    "cpubusy": 1.5,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:29:34Z",
+    "cpubusy": 2.2,
+    "load_1m": 3.08,
+    "over_half_core": [],
+    "resident_1gb": [
+     {
+      "pid": 27723,
+      "rss_mb": 1060,
+      "pcpu": 31.9,
+      "comm": "Google Chrome Helper (Aperitif Renderer)"
+     }
+    ],
+    "top10": [
+     "45.1 46496 WindowServer",
+     "31.9 1085664 Google Chrome Helper (Aperitif Renderer)",
+     "26.7 141376 Google Chrome Helper (Aperitif)",
+     "2.6 153472 Google Chrome Helper (Aperitif Renderer)",
+     "1.7 190240 Google Chrome Helper (Aperitif Renderer)",
+     "1.5 630896 Google Chrome Helper (Aperitif Renderer)",
+     "1.0 12000 VTDecoderXPCService",
+     "0.5 470784 Google Chrome",
+     "0.4 103264 Google Chrome Helper (Aperitif)",
+     "0.2 38640 com.apple.DriverKit-AppleBCMWLAN"
+    ],
+    "memory_free_pct": 58,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:30:09Z",
+    "cpubusy": 1.9,
+    "load_1m": 5.02,
+    "over_half_core": [
+     {
+      "pid": 27723,
+      "pcpu": 62.8,
+      "comm": "Google Chrome Helper (Aperitif Renderer)"
+     }
+    ],
+    "resident_1gb": [],
+    "top10": [
+     "62.8 920224 Google Chrome Helper (Aperitif Renderer)",
+     "45.3 46192 WindowServer",
+     "14.7 134816 Google Chrome Helper (Aperitif)",
+     "11.7 95520 exchange_server",
+     "11.7 95568 exchange_server",
+     "11.6 91072 exchange_server",
+     "4.0 100880 Google Chrome Helper (Aperitif)",
+     "3.0 454256 Google Chrome",
+     "2.1 20208 Python",
+     "1.7 38640 com.apple.DriverKit-AppleBCMWLAN"
+    ],
+    "memory_free_pct": 57,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "logs_replay_identical": [
+    true,
+    true,
+    true
+   ],
+   "client": "synthetic",
+   "block": 0
+  },
+  {
+   "arm": "engine",
+   "run": 1,
+   "wall_s": 33.056,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.402417,
+    "seconds": 32.077228,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 5679637,
+    "trades": 730201,
+    "rejects": 0,
+    "max_behind_schedule_ns": 13883625,
+    "loops": 1,
+    "accepted": 3513257,
+    "rtt": {
+     "p50_ns": 24576,
+     "p90_ns": 69632,
+     "p99_ns": 425984,
+     "p999_ns": 3145728,
+     "max_ns": 13680416,
+     "mean_ns": 52443.1,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 24576,
+     "p90_ns": 73728,
+     "p99_ns": 2097152,
+     "p999_ns": 8388608,
+     "max_ns": 15104083,
+     "mean_ns": 98689.3,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    13.23,
+    13.17,
+    13.19
+   ],
+   "shard_cores": [
+    0.4,
+    0.398,
+    0.399
+   ],
+   "loadgen_thread_cores": [
+    0.975,
+    0.782,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.736,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.757,
+   "shard_thread_cores": [
+    [
+     0.404,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.402,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.403,
+     0.001,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.007,
+    "by_name": {
+     "corespotlightd": 0.0,
+     "mds": 0.002,
+     "mds_stores": 0.005
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.001
+    }
+   },
+   "cool_down": {
+    "waited_s": 8.6,
+    "cpubusy": 1.5,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:30:21Z",
+    "cpubusy": 1.9,
+    "load_1m": 4.39,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "46.9 45216 WindowServer",
+     "30.0 1023536 Google Chrome Helper (Aperitif Renderer)",
+     "25.0 125440 Google Chrome Helper (Aperitif)",
+     "4.4 187504 Google Chrome Helper (Aperitif Renderer)",
+     "2.9 136880 Google Chrome Helper (Aperitif Renderer)",
+     "2.5 429504 Google Chrome",
+     "1.5 187568 Google Chrome Helper (Aperitif Renderer)",
+     "1.0 10784 VTDecoderXPCService",
+     "0.9 538016 Google Chrome Helper (Aperitif Renderer)",
+     "0.6 2320 zsh"
+    ],
+    "memory_free_pct": 56,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:30:56Z",
+    "cpubusy": 1.6,
+    "load_1m": 4.78,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "42.5 45296 WindowServer",
+     "32.6 980688 Google Chrome Helper (Aperitif Renderer)",
+     "28.2 124384 Google Chrome Helper (Aperitif)",
+     "8.0 65312 exchange_server",
+     "7.9 64992 exchange_server",
+     "7.9 65136 exchange_server",
+     "6.3 142352 Google Chrome Helper (Aperitif Renderer)",
+     "6.0 39504 homeenergyd",
+     "2.4 184928 Google Chrome Helper (Aperitif Renderer)",
+     "2.3 15936 searchpartyd"
+    ],
+    "memory_free_pct": 55,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "logs_replay_identical": [
+    true,
+    true,
+    true
+   ],
+   "client": "synthetic",
+   "block": 1
+  },
+  {
+   "arm": "echo",
+   "run": 1,
+   "wall_s": 33.031,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.162959,
+    "seconds": 32.077279,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 0,
+    "trades": 0,
+    "rejects": 0,
+    "max_behind_schedule_ns": 97152750,
+    "loops": 1,
+    "accepted": 0,
+    "rtt": {
+     "p50_ns": 24576,
+     "p90_ns": 73728,
+     "p99_ns": 344064,
+     "p999_ns": 2097152,
+     "max_ns": 57076125,
+     "mean_ns": 50107.8,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 25600,
+     "p90_ns": 90112,
+     "p99_ns": 37748736,
+     "p999_ns": 83886080,
+     "max_ns": 98440959,
+     "mean_ns": 902844.2,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    12.08,
+    12.07,
+    12.07
+   ],
+   "shard_cores": [
+    0.366,
+    0.365,
+    0.365
+   ],
+   "loadgen_thread_cores": [
+    0.955,
+    0.779,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.713,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.734,
+   "shard_thread_cores": [
+    [
+     0.37,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.37,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.37,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.006,
+    "by_name": {
+     "corespotlightd": 0.002,
+     "mds": 0.002,
+     "mds_stores": 0.002,
+     "mdworker_shared": 0.0
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.001
+    }
+   },
+   "cool_down": {
+    "waited_s": 22.0,
+    "cpubusy": 1.5,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:31:22Z",
+    "cpubusy": 1.4,
+    "load_1m": 3.87,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "46.5 45216 WindowServer",
+     "35.1 1029216 Google Chrome Helper (Aperitif Renderer)",
+     "23.2 129680 Google Chrome Helper (Aperitif)",
+     "1.8 212176 Google Chrome Helper (Aperitif Renderer)",
+     "1.4 415888 Google Chrome",
+     "1.3 121904 Google Chrome Helper (Aperitif Renderer)",
+     "1.2 10560 VTDecoderXPCService",
+     "0.9 615904 Google Chrome Helper (Aperitif Renderer)",
+     "0.9 99088 Google Chrome Helper (Aperitif)",
+     "0.6 40800 com.apple.DriverKit-AppleBCMWLAN"
+    ],
+    "memory_free_pct": 56,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:31:57Z",
+    "cpubusy": 1.6,
+    "load_1m": 5.16,
+    "over_half_core": [
+     {
+      "pid": 77156,
+      "pcpu": 89.6,
+      "comm": "PerfPowerServices"
+     }
+    ],
+    "resident_1gb": [],
+    "top10": [
+     "114.3 15920 PerfPowerServices",
+     "46.0 61600 WindowServer",
+     "29.6 898832 Google Chrome Helper (Aperitif Renderer)",
+     "28.3 14640 runningboardd",
+     "24.7 123040 Google Chrome Helper (Aperitif)",
+     "9.9 604336 Google Chrome Helper (Aperitif Renderer)",
+     "8.4 16352 exchange_server",
+     "8.3 17696 exchange_server",
+     "8.2 16672 exchange_server",
+     "3.4 437984 Google Chrome"
+    ],
+    "memory_free_pct": 56,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "client": "synthetic",
+   "block": 1
+  },
+  {
+   "arm": "echo",
+   "run": 1,
+   "wall_s": 32.906,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.465158,
+    "seconds": 32.077214,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 0,
+    "trades": 0,
+    "rejects": 0,
+    "max_behind_schedule_ns": 90605209,
+    "loops": 1,
+    "accepted": 0,
+    "rtt": {
+     "p50_ns": 20480,
+     "p90_ns": 47104,
+     "p99_ns": 155648,
+     "p999_ns": 1507328,
+     "max_ns": 43259166,
+     "mean_ns": 34450.7,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 20480,
+     "p90_ns": 49152,
+     "p99_ns": 33554432,
+     "p999_ns": 79691776,
+     "max_ns": 91355501,
+     "mean_ns": 858932.4,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    11.04,
+    9.41,
+    8.88
+   ],
+   "shard_cores": [
+    0.336,
+    0.286,
+    0.27
+   ],
+   "loadgen_thread_cores": [
+    0.976,
+    0.745,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.7,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.721,
+   "shard_thread_cores": [
+    [
+     0.336,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.289,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.274,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.014,
+    "by_name": {
+     "corespotlightd": 0.002,
+     "mds": 0.002,
+     "mds_stores": 0.005,
+     "mdworker_shared": 0.005
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.001
+    }
+   },
+   "cool_down": {
+    "waited_s": 62.9,
+    "cpubusy": 1.5,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:33:02Z",
+    "cpubusy": 1.9,
+    "load_1m": 3.69,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "38.0 60928 WindowServer",
+     "32.5 929760 Google Chrome Helper (Aperitif Renderer)",
+     "30.9 127152 Google Chrome Helper (Aperitif)",
+     "4.1 682656 Google Chrome Helper (Aperitif Renderer)",
+     "3.8 161680 Google Chrome Helper (Aperitif Renderer)",
+     "2.0 230720 Google Chrome Helper (Aperitif Renderer)",
+     "0.9 11696 VTDecoderXPCService",
+     "0.8 2320 zsh",
+     "0.5 78208 Grok Bot Helper",
+     "0.5 41424 com.apple.DriverKit-AppleBCMWLAN"
+    ],
+    "memory_free_pct": 58,
+    "swap": "total = 5120.00M  used = 4308.44M  free = 811.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:33:37Z",
+    "cpubusy": 1.2,
+    "load_1m": 3.89,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "15.1 15920 exchange_server",
+     "9.9 63760 WindowServer",
+     "8.1 15936 exchange_server",
+     "6.0 14976 WallpaperAerialsExtension",
+     "4.0 15856 exchange_server",
+     "3.2 28880 VTDecoderXPCService",
+     "1.8 15904 Python",
+     "0.7 40848 com.apple.DriverKit-AppleBCMWLAN",
+     "0.6 173792 claude",
+     "0.4 16976 airportd"
+    ],
+    "memory_free_pct": 57,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "client": "bx",
+   "block": 1
+  },
+  {
+   "arm": "engine",
+   "run": 1,
+   "wall_s": 32.783,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.56355,
+    "seconds": 32.077193,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 4893320,
+    "trades": 111702,
+    "rejects": 415,
+    "max_behind_schedule_ns": 10597001,
+    "loops": 1,
+    "accepted": 2447715,
+    "rtt": {
+     "p50_ns": 20480,
+     "p90_ns": 36864,
+     "p99_ns": 63488,
+     "p999_ns": 688128,
+     "max_ns": 4362542,
+     "mean_ns": 25540.0,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 20480,
+     "p90_ns": 36864,
+     "p99_ns": 63488,
+     "p999_ns": 819200,
+     "max_ns": 4362584,
+     "mean_ns": 25728.9,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    11.72,
+    9.92,
+    9.43
+   ],
+   "shard_cores": [
+    0.358,
+    0.303,
+    0.288
+   ],
+   "loadgen_thread_cores": [
+    0.999,
+    0.746,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.722,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.745,
+   "shard_thread_cores": [
+    [
+     0.355,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.304,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.291,
+     0.001,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.003,
+    "by_name": {
+     "mds": 0.001,
+     "mds_stores": 0.001,
+     "mdworker_shared": 0.002
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.0
+    }
+   },
+   "cool_down": {
+    "waited_s": 8.4,
+    "cpubusy": 0.6,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:33:48Z",
+    "cpubusy": 0.6,
+    "load_1m": 3.6,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "12.4 63776 WindowServer",
+     "6.4 15040 WallpaperAerialsExtension",
+     "3.3 28928 VTDecoderXPCService",
+     "0.4 518704 Google Chrome Helper (Aperitif Renderer)",
+     "0.3 138752 Google Chrome Helper (Aperitif Renderer)",
+     "0.3 122512 Grok Bot",
+     "0.2 13360 runningboardd",
+     "0.2 458480 Google Chrome",
+     "0.2 40880 com.apple.DriverKit-AppleBCMWLAN",
+     "0.1 3648 corebrightnessd"
+    ],
+    "memory_free_pct": 58,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:34:22Z",
+    "cpubusy": 0.6,
+    "load_1m": 3.47,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "26.8 88864 exchange_server",
+     "14.5 88816 exchange_server",
+     "8.1 61840 WindowServer",
+     "7.3 90560 exchange_server",
+     "5.7 15744 WallpaperAerialsExtension",
+     "2.1 31040 VTDecoderXPCService",
+     "1.0 17824 Python",
+     "0.7 80448 Grok Bot Helper",
+     "0.5 20192 bluetoothd",
+     "0.4 38544 com.apple.DriverKit-AppleBCMWLAN"
+    ],
+    "memory_free_pct": 56,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "logs_replay_identical": [
+    true,
+    true,
+    true
+   ],
+   "client": "bx",
+   "block": 1
+  },
+  {
+   "arm": "engine",
+   "run": 2,
+   "wall_s": 32.851,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.594338,
+    "seconds": 32.077187,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 4893320,
+    "trades": 111702,
+    "rejects": 415,
+    "max_behind_schedule_ns": 10636208,
+    "loops": 1,
+    "accepted": 2447715,
+    "rtt": {
+     "p50_ns": 20480,
+     "p90_ns": 38912,
+     "p99_ns": 69632,
+     "p999_ns": 278528,
+     "max_ns": 4438000,
+     "mean_ns": 25668.8,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 20480,
+     "p90_ns": 38912,
+     "p99_ns": 69632,
+     "p999_ns": 376832,
+     "max_ns": 4438000,
+     "mean_ns": 25874.4,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    11.84,
+    10.02,
+    9.5
+   ],
+   "shard_cores": [
+    0.36,
+    0.305,
+    0.289
+   ],
+   "loadgen_thread_cores": [
+    0.998,
+    0.746,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.722,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.744,
+   "shard_thread_cores": [
+    [
+     0.359,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.307,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.293,
+     0.001,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.008,
+    "by_name": {
+     "mds": 0.001,
+     "mds_stores": 0.007,
+     "mdworker_shared": 0.001
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.001
+    }
+   },
+   "cool_down": {
+    "waited_s": 1.7,
+    "cpubusy": 0.6,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:34:27Z",
+    "cpubusy": 0.7,
+    "load_1m": 3.28,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "12.3 61376 WindowServer",
+     "4.3 15536 WallpaperAerialsExtension",
+     "3.2 31024 VTDecoderXPCService",
+     "0.4 38496 com.apple.DriverKit-AppleBCMWLAN",
+     "0.4 10832 airportd",
+     "0.3 15360 locationd",
+     "0.2 43520 ControlCenter",
+     "0.2 12352 runningboardd",
+     "0.2 1872 clocksyncd",
+     "0.2 143712 claude"
+    ],
+    "memory_free_pct": 55,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:35:02Z",
+    "cpubusy": 0.6,
+    "load_1m": 4.11,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "17.3 75648 exchange_server",
+     "12.7 55408 WindowServer",
+     "9.3 73632 exchange_server",
+     "6.8 60416 loginwindow",
+     "5.9 15552 WallpaperAerialsExtension",
+     "4.6 75792 exchange_server",
+     "2.5 30400 VTDecoderXPCService",
+     "2.1 137520 Python",
+     "0.9 20000 bluetoothd",
+     "0.5 118480 Grok Bot"
+    ],
+    "memory_free_pct": 55,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "logs_replay_identical": [
+    true,
+    true,
+    true
+   ],
+   "client": "bx",
+   "block": 2
+  },
+  {
+   "arm": "echo",
+   "run": 2,
+   "wall_s": 32.806,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.542703,
+    "seconds": 32.077198,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 0,
+    "trades": 0,
+    "rejects": 0,
+    "max_behind_schedule_ns": 10459501,
+    "loops": 1,
+    "accepted": 0,
+    "rtt": {
+     "p50_ns": 19456,
+     "p90_ns": 32768,
+     "p99_ns": 57344,
+     "p999_ns": 86016,
+     "max_ns": 3685250,
+     "mean_ns": 22904.8,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 19456,
+     "p90_ns": 32768,
+     "p99_ns": 59392,
+     "p999_ns": 90112,
+     "max_ns": 3685334,
+     "mean_ns": 23098.8,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    10.75,
+    9.12,
+    8.65
+   ],
+   "shard_cores": [
+    0.328,
+    0.278,
+    0.264
+   ],
+   "loadgen_thread_cores": [
+    0.999,
+    0.759,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.733,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.758,
+   "shard_thread_cores": [
+    [
+     0.326,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.279,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.267,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.235,
+    "by_name": {
+     "corespotlightd": 0.23,
+     "mds": 0.001,
+     "mds_stores": 0.004,
+     "mdworker_shared": 0.0
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.0
+    }
+   },
+   "cool_down": {
+    "waited_s": 1.7,
+    "cpubusy": 0.7,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:35:06Z",
+    "cpubusy": 0.5,
+    "load_1m": 3.86,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "12.8 55408 WindowServer",
+     "5.5 15488 WallpaperAerialsExtension",
+     "3.7 29808 VTDecoderXPCService",
+     "1.8 13696 mds",
+     "1.4 42576 mds_stores",
+     "0.9 50832 Grok Bot Helper",
+     "0.7 10352 mdworker_shared",
+     "0.7 26768 Finder",
+     "0.6 117536 claude",
+     "0.6 8112 mdworker_shared"
+    ],
+    "memory_free_pct": 56,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:35:41Z",
+    "cpubusy": 0.8,
+    "load_1m": 3.98,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "25.8 57840 exchange_server",
+     "13.8 61376 exchange_server",
+     "8.6 49776 WindowServer",
+     "6.9 59376 exchange_server",
+     "5.1 15376 WallpaperAerialsExtension",
+     "2.4 31360 VTDecoderXPCService",
+     "2.4 13616 locationd",
+     "0.8 26288 Finder",
+     "0.7 328720 Python",
+     "0.4 74368 Python"
+    ],
+    "memory_free_pct": 55,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "client": "bx",
+   "block": 2
+  },
+  {
+   "arm": "echo",
+   "run": 2,
+   "wall_s": 32.843,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.44353,
+    "seconds": 32.077219,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 0,
+    "trades": 0,
+    "rejects": 0,
+    "max_behind_schedule_ns": 10687541,
+    "loops": 1,
+    "accepted": 0,
+    "rtt": {
+     "p50_ns": 21504,
+     "p90_ns": 40960,
+     "p99_ns": 69632,
+     "p999_ns": 106496,
+     "max_ns": 425250,
+     "mean_ns": 25505.8,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 21504,
+     "p90_ns": 40960,
+     "p99_ns": 69632,
+     "p999_ns": 106496,
+     "max_ns": 425292,
+     "mean_ns": 25592.5,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    11.15,
+    11.14,
+    11.11
+   ],
+   "shard_cores": [
+    0.339,
+    0.339,
+    0.338
+   ],
+   "loadgen_thread_cores": [
+    0.998,
+    0.794,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.768,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.793,
+   "shard_thread_cores": [
+    [
+     0.341,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.34,
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     0.34,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.002,
+    "by_name": {
+     "corespotlightd": 0.001,
+     "mds": 0.0,
+     "mds_stores": 0.0,
+     "mdworker_shared": 0.001
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.0
+    }
+   },
+   "cool_down": {
+    "waited_s": 8.5,
+    "cpubusy": 0.8,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:35:52Z",
+    "cpubusy": 0.9,
+    "load_1m": 4.55,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "17.2 57808 WindowServer",
+     "5.7 15440 WallpaperAerialsExtension",
+     "3.5 32048 VTDecoderXPCService",
+     "2.3 437680 Google Chrome",
+     "1.4 180448 Google Chrome Helper (Aperitif Renderer)",
+     "1.1 98928 Google Chrome Helper (Aperitif)",
+     "0.8 506240 Google Chrome Helper (Aperitif Renderer)",
+     "0.7 22048 coreaudiod",
+     "0.6 40608 com.apple.DriverKit-AppleBCMWLAN",
+     "0.6 102720 Google Chrome Helper (Aperitif)"
+    ],
+    "memory_free_pct": 56,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:36:27Z",
+    "cpubusy": 0.6,
+    "load_1m": 4.53,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "18.4 142416 exchange_server",
+     "18.1 142416 exchange_server",
+     "18.0 142416 exchange_server",
+     "9.1 58688 WindowServer",
+     "4.2 15536 WallpaperAerialsExtension",
+     "2.3 32912 VTDecoderXPCService",
+     "1.7 97824 Google Chrome Helper (Aperitif)",
+     "0.8 22496 Python",
+     "0.3 13712 locationd",
+     "0.1 2064 clocksyncd"
+    ],
+    "memory_free_pct": 57,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "client": "synthetic",
+   "block": 2
+  },
+  {
+   "arm": "engine",
+   "run": 2,
+   "wall_s": 32.815,
+   "loadgen": {
+    "mode": "binary",
+    "wait": "spin",
+    "binary_client": "shared",
+    "pace": "file",
+    "stream_client": "none",
+    "stream_pacers": 0,
+    "stream_channels": "none",
+    "targets": 3,
+    "workers": 24,
+    "messages": 4811565,
+    "warmup": 30000,
+    "offered_rate": 150000.0,
+    "achieved_rate": 149999.572318,
+    "seconds": 32.077191,
+    "errors": 0,
+    "status_frames": 0,
+    "streams_failed": 0,
+    "binary_stalled_connections": 0,
+    "events": 5679637,
+    "trades": 730201,
+    "rejects": 0,
+    "max_behind_schedule_ns": 10472043,
+    "loops": 1,
+    "accepted": 3513257,
+    "rtt": {
+     "p50_ns": 22528,
+     "p90_ns": 45056,
+     "p99_ns": 81920,
+     "p999_ns": 221184,
+     "max_ns": 7231459,
+     "mean_ns": 28895.1,
+     "count": 4781565
+    },
+    "response_time": {
+     "p50_ns": 22528,
+     "p90_ns": 45056,
+     "p99_ns": 81920,
+     "p999_ns": 262144,
+     "max_ns": 7231584,
+     "mean_ns": 29045.3,
+     "count": 4781565
+    }
+   },
+   "shard_cpu_s": [
+    12.45,
+    12.46,
+    12.51
+   ],
+   "shard_cores": [
+    0.379,
+    0.38,
+    0.381
+   ],
+   "loadgen_thread_cores": [
+    0.999,
+    0.781,
+    0.0
+   ],
+   "loadgen_threads": 3,
+   "loadgen_cores": 1.759,
+   "loadgen_cpu_samples": 32,
+   "loadgen_thread_cores_sum": 1.78,
+   "shard_thread_cores": [
+    [
+     0.381,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.381,
+     0.001,
+     0.0,
+     0.0
+    ],
+    [
+     0.382,
+     0.001,
+     0.0,
+     0.0
+    ]
+   ],
+   "shard_threads": [
+    19,
+    19,
+    19
+   ],
+   "spotlight": {
+    "cores": 0.003,
+    "by_name": {
+     "mds": 0.001,
+     "mds_stores": 0.001,
+     "mdworker_shared": 0.002
+    }
+   },
+   "public_servers": {
+    "8790": {
+     "pids": [
+      74668
+     ],
+     "cores": 0.0
+    },
+    "8000": {
+     "pids": [
+      67817
+     ],
+     "cores": 0.001
+    }
+   },
+   "cool_down": {
+    "waited_s": 1.7,
+    "cpubusy": 0.5,
+    "quiet_gate_met": true
+   },
+   "machine_before": {
+    "time": "2026-12-17T15:36:30Z",
+    "cpubusy": 1.1,
+    "load_1m": 4.33,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "12.7 58736 WindowServer",
+     "5.2 15536 WallpaperAerialsExtension",
+     "3.7 32912 VTDecoderXPCService",
+     "0.9 21952 bluetoothd",
+     "0.5 40688 com.apple.DriverKit-AppleBCMWLAN",
+     "0.4 9296 rapportd",
+     "0.4 22688 sharingd",
+     "0.3 5632 ContinuityCaptureAgent",
+     "0.2 305776 Claude",
+     "0.2 38048 Claude Helper"
+    ],
+    "memory_free_pct": 57,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "machine_after": {
+    "time": "2026-12-17T15:37:05Z",
+    "cpubusy": 0.7,
+    "load_1m": 4.71,
+    "over_half_core": [],
+    "resident_1gb": [],
+    "top10": [
+     "17.8 177008 exchange_server",
+     "17.7 176848 exchange_server",
+     "17.5 176784 exchange_server",
+     "10.7 59712 WindowServer",
+     "4.1 154384 Grok Bot",
+     "4.1 15616 WallpaperAerialsExtension",
+     "2.0 32944 VTDecoderXPCService",
+     "1.9 90256 Grok Bot Helper",
+     "1.0 16320 runningboardd",
+     "0.5 40704 com.apple.DriverKit-AppleBCMWLAN"
+    ],
+    "memory_free_pct": 58,
+    "swap": "total = 5120.00M  used = 4300.44M  free = 819.56M  (encrypted)",
+    "power": "Now drawing from 'AC Power'"
+   },
+   "logs_replay_identical": [
+    true,
+    true,
+    true
+   ],
+   "client": "synthetic",
+   "block": 2
+  }
+ ]
+}
