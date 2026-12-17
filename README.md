@@ -23,6 +23,7 @@ leader kills, and shards on Kubernetes.
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day) | **100,050,995 messages, no incident**; every shard log replayed identically, 1,288 account-days reconciled |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
+| Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 125.8 ms, not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
 | Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 9 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service) |
 | Cost on GKE Autopilot per million new orders: an estimate from measured CPU, not a GKE run, against the roadmap's under $0.50 | **$0.0137 to $0.0141** for one shard at 50,000 messages/s, **$0.0181 to $0.0207** for 3 Raft replicas at 25,000/s, **$0.094 to $0.129** for the whole competition venue at 897 to 940 messages/s (every run: the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded; CPU requested at 1x to 2x the CPU used; list prices retrieved 2026-12-16; clients excluded, the venue's client traffic not priced) |
 
@@ -199,6 +200,33 @@ the replicated path, where every order also waits for a Raft commit. The
 synchronous unary client is concurrency-bound (one request in flight per symbol
 thread).
 
+**Three shards over binary order entry.** The same cell, 3 shards at 50,000
+orders/s each (150,000/s offered, 24 symbols), was measured again on the M4 with
+binary order entry and its shared client (DESIGN.md 17.1) in place of gRPC, the
+client and the shards on one machine over loopback.
+- **The target is met with the binary protocol:** engine RTT p99 131.1 to 155.6 µs
+  and response p99 163.8 to 196.6 µs in 3 runs; the echo server's RTT p99 was 98.3
+  to 139.3 µs in 3 runs between them.
+- **Sound:** every run achieved 99.62% of offered with 0 errors, and every shard log
+  replayed to the same events.
+- **Over gRPC it is not met:** that is still the 125.8 ms above, which this run did
+  not remeasure.
+- **The client was saturated** by the prediction's own test: its one sender thread
+  used 0.996 to 0.999 of a core in every run. That thread spins between sends at
+  this rate, so the figure does not separate work from waiting, and the run does
+  not show how much headroom the client had.
+- **Its schedule did not slip; the 0.4% shortfall is the input's uneven split.**
+  loadgen paces each of the 24 symbols' connections at 6,250 orders/s, and the
+  symbols hold 124,179 to 125,481 messages each, so 14 connections were due to
+  finish before 20 s and the busiest was due to send its last order at 20.077 s. Every run ended
+  0.104 to 0.129 ms after that send was due, and no order was sent more than 7.54 ms
+  late. Response time is measured from each order's intended send, so the lateness
+  there was is inside the 163.8 to 196.6 µs above.
+- One engine run's RTT p99.9 was 5.8 ms, not explained.
+- Prediction (4 held, 1 failed) and outcome:
+  `bench/predictions/2026-12-16-m4-three-shards-binary.md`. Result:
+  `bench/results/m4-3shard-binary-20261216.json`.
+
 **One shard on a runner.** The target is per shard, so one shard with 8 symbols
 (its share of the 3-shard layout) was run alone on an Actions runner
 (`INTEL(R) XEON(R) PLATINUM 8573C`, 4 vCPU), with the client on the same
@@ -269,7 +297,8 @@ runner:
 - **AMD EPYC 7763:** 2,490 to 4,063 µs on its three runners, with 3.9 of 4
   cores busy. **Missed.**
 - All 30 runs had 0 errors, reproduced their logs and achieved 99.2% of
-  offered. The 3-shard cluster at 50,000 orders/s per shard is not shown yet.
+  offered. The 3-shard cluster at 50,000 orders/s per shard was measured later, on
+  the M4 (Three shards over binary order entry).
 - Prediction (3 held, 1 missed, 1 not scored) and outcome:
   `bench/predictions/2026-12-10-confirm-50k.md`. Result:
   `bench/results/confirm50k-gha-48639001259-20261210.json`.

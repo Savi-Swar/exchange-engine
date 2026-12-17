@@ -1,0 +1,1146 @@
+{
+  "cpu_model": "Apple M4",
+  "cores": {
+    "performance": 4,
+    "efficiency": 6
+  },
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "commit": "7963fa9317df89e89b6ce87e98f9115f73d422e2",
+  "input": "flow_3m_24sym.bin",
+  "symbols": 24,
+  "shards": 3,
+  "rate": 150000.0,
+  "warmup": 30000,
+  "order": [
+    "engine",
+    "echo",
+    "echo",
+    "engine",
+    "engine",
+    "echo"
+  ],
+  "rows": [
+    {
+      "arm": "engine",
+      "run": 0,
+      "wall_s": 21.173,
+      "loadgen": {
+        "mode": "binary",
+        "wait": "spin",
+        "binary_client": "shared",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149425.241412,
+        "seconds": 20.076929,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 1267208,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 57344,
+          "p90_ns": 86016,
+          "p99_ns": 131072,
+          "p999_ns": 245760,
+          "max_ns": 3155250,
+          "mean_ns": 63451.1,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 73728,
+          "p90_ns": 102400,
+          "p99_ns": 163840,
+          "p999_ns": 294912,
+          "max_ns": 3181958,
+          "mean_ns": 79887.0,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        5.7,
+        6.36,
+        7.63
+      ],
+      "shard_cores": [
+        0.269,
+        0.3,
+        0.36
+      ],
+      "loadgen_thread_cores": [
+        0.998,
+        0.321,
+        0.0
+      ],
+      "public_servers": {
+        "8790": {
+          "pids": [
+            74668
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [
+            28838
+          ],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 8.0,
+        "cpubusy": 1.5,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-16T23:37:03Z",
+        "cpubusy": 0.8,
+        "load_1m": 4.81,
+        "over_half_core": [
+          {
+            "pid": 27411,
+            "pcpu": 207.3,
+            "comm": "Claude Helper (Renderer)"
+          }
+        ],
+        "resident_1gb": [],
+        "top10": [
+          "207.3 728112 Claude Helper (Renderer)",
+          "8.8 3888 sysmond",
+          "8.0 4816 top",
+          "6.4 193360 claude",
+          "2.1 446480 Claude",
+          "1.8 226416 claude",
+          "1.4 42032 com.apple.DriverKit-AppleBCMWLAN",
+          "0.7 231360 claude",
+          "0.5 206160 claude",
+          "0.5 141104 Grok Bot"
+        ],
+        "memory_free_pct": 69,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-16T23:37:26Z",
+        "cpubusy": 0.4,
+        "load_1m": 4.67,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "4.6 231632 claude",
+          "3.8 86112 WindowServer",
+          "3.6 167696 exchange_server",
+          "2.8 167520 exchange_server",
+          "2.6 167712 exchange_server",
+          "2.5 763072 Claude Helper (Renderer)",
+          "2.2 193872 claude",
+          "2.0 451744 Claude",
+          "0.6 42000 com.apple.DriverKit-AppleBCMWLAN",
+          "0.5 85120 Grok Bot Helper"
+        ],
+        "memory_free_pct": 69,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "arm": "echo",
+      "run": 0,
+      "wall_s": 21.177,
+      "loadgen": {
+        "mode": "binary",
+        "wait": "spin",
+        "binary_client": "shared",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149425.407636,
+        "seconds": 20.076907,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 5665500,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 55296,
+          "p90_ns": 73728,
+          "p99_ns": 139264,
+          "p999_ns": 819200,
+          "max_ns": 6877958,
+          "mean_ns": 61607.3,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 69632,
+          "p90_ns": 90112,
+          "p99_ns": 180224,
+          "p999_ns": 1179648,
+          "max_ns": 7094458,
+          "mean_ns": 79708.5,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        5.35,
+        5.71,
+        6.9
+      ],
+      "shard_cores": [
+        0.253,
+        0.27,
+        0.326
+      ],
+      "loadgen_thread_cores": [
+        0.997,
+        0.283,
+        0.0
+      ],
+      "public_servers": {
+        "8790": {
+          "pids": [
+            74668
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.4,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-16T23:37:30Z",
+        "cpubusy": 0.7,
+        "load_1m": 4.38,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "4.1 451824 Claude",
+          "1.1 194624 claude",
+          "1.0 86032 WindowServer",
+          "1.0 42016 com.apple.DriverKit-AppleBCMWLAN",
+          "0.8 30352 airportd",
+          "0.7 234336 claude",
+          "0.6 763280 Claude Helper (Renderer)",
+          "0.5 52848 ControlCenter",
+          "0.4 240800 claude",
+          "0.4 70208 mds_stores"
+        ],
+        "memory_free_pct": 69,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-16T23:37:53Z",
+        "cpubusy": 0.4,
+        "load_1m": 4.29,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "13.6 4800 top",
+          "3.0 142480 exchange_server",
+          "2.7 142384 exchange_server",
+          "2.3 85600 Grok Bot Helper",
+          "2.2 142544 exchange_server",
+          "1.7 18048 locationd",
+          "1.2 42048 com.apple.DriverKit-AppleBCMWLAN",
+          "0.7 314080 Google Chrome Helper (Aperitif Renderer)",
+          "0.6 221984 claude",
+          "0.5 456976 Claude"
+        ],
+        "memory_free_pct": 70,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      }
+    },
+    {
+      "arm": "echo",
+      "run": 1,
+      "wall_s": 21.174,
+      "loadgen": {
+        "mode": "binary",
+        "wait": "spin",
+        "binary_client": "shared",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149425.416314,
+        "seconds": 20.076906,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 5087125,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 55296,
+          "p90_ns": 69632,
+          "p99_ns": 110592,
+          "p999_ns": 163840,
+          "max_ns": 1370333,
+          "mean_ns": 57830.4,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 69632,
+          "p90_ns": 86016,
+          "p99_ns": 131072,
+          "p999_ns": 204800,
+          "max_ns": 1645959,
+          "mean_ns": 74262.9,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        5.35,
+        5.7,
+        7.02
+      ],
+      "shard_cores": [
+        0.253,
+        0.269,
+        0.332
+      ],
+      "loadgen_thread_cores": [
+        0.999,
+        0.27,
+        0.0
+      ],
+      "public_servers": {
+        "8790": {
+          "pids": [
+            74668
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.3,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-16T23:37:56Z",
+        "cpubusy": 0.4,
+        "load_1m": 4.1,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "0.7 229136 claude",
+          "0.5 100000 Google Chrome Helper (Aperitif)",
+          "0.4 17824 bluetoothd",
+          "0.4 456944 Claude",
+          "0.3 86048 WindowServer",
+          "0.2 54560 ControlCenter",
+          "0.2 213872 claude",
+          "0.2 263136 claude",
+          "0.2 42000 com.apple.DriverKit-AppleBCMWLAN",
+          "0.2 2224 clocksyncd"
+        ],
+        "memory_free_pct": 70,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-16T23:38:19Z",
+        "cpubusy": 0.3,
+        "load_1m": 3.96,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "11.0 216624 claude",
+          "7.3 802896 Claude Helper (Renderer)",
+          "3.1 86144 WindowServer",
+          "2.8 142432 exchange_server",
+          "2.5 454640 Claude",
+          "2.4 142416 exchange_server",
+          "2.3 142400 exchange_server",
+          "0.9 42048 com.apple.DriverKit-AppleBCMWLAN",
+          "0.6 223024 claude",
+          "0.5 20640 mds"
+        ],
+        "memory_free_pct": 69,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      }
+    },
+    {
+      "arm": "engine",
+      "run": 1,
+      "wall_s": 21.183,
+      "loadgen": {
+        "mode": "binary",
+        "wait": "spin",
+        "binary_client": "shared",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149425.332272,
+        "seconds": 20.076917,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 3893250,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 57344,
+          "p90_ns": 77824,
+          "p99_ns": 139264,
+          "p999_ns": 5767168,
+          "max_ns": 17319459,
+          "mean_ns": 77684.6,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 73728,
+          "p90_ns": 98304,
+          "p99_ns": 188416,
+          "p999_ns": 7077888,
+          "max_ns": 18801208,
+          "mean_ns": 97714.8,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        5.64,
+        6.21,
+        7.64
+      ],
+      "shard_cores": [
+        0.266,
+        0.293,
+        0.361
+      ],
+      "loadgen_thread_cores": [
+        0.996,
+        0.308,
+        0.0
+      ],
+      "public_servers": {
+        "8790": {
+          "pids": [
+            74668
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 1.4,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-16T23:38:23Z",
+        "cpubusy": 0.4,
+        "load_1m": 3.72,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "43.8 16512 PerfPowerServices",
+          "3.4 86096 WindowServer",
+          "1.9 454864 Claude",
+          "1.9 88368 Grok Bot Helper",
+          "1.7 42080 com.apple.DriverKit-AppleBCMWLAN",
+          "1.4 16144 runningboardd",
+          "1.2 216640 claude",
+          "1.1 222944 claude",
+          "0.9 263216 claude",
+          "0.6 4272 corebrightnessd"
+        ],
+        "memory_free_pct": 69,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-16T23:38:45Z",
+        "cpubusy": 0.6,
+        "load_1m": 3.88,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "18.2 73152 mds_stores",
+          "8.0 25440 mdworker_shared",
+          "2.8 86112 WindowServer",
+          "2.5 167904 exchange_server",
+          "2.0 167888 exchange_server",
+          "2.0 167872 exchange_server",
+          "1.2 186720 Python",
+          "1.1 460144 Claude",
+          "1.0 23072 python",
+          "0.9 20688 mds"
+        ],
+        "memory_free_pct": 69,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "arm": "engine",
+      "run": 2,
+      "wall_s": 21.173,
+      "loadgen": {
+        "mode": "binary",
+        "wait": "spin",
+        "binary_client": "shared",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149425.431825,
+        "seconds": 20.076904,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "events": 3527360,
+        "trades": 453018,
+        "rejects": 0,
+        "max_behind_schedule_ns": 5122708,
+        "loops": 1,
+        "accepted": 2190669,
+        "rtt": {
+          "p50_ns": 57344,
+          "p90_ns": 90112,
+          "p99_ns": 155648,
+          "p999_ns": 204800,
+          "max_ns": 1373084,
+          "mean_ns": 64047.0,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 73728,
+          "p90_ns": 106496,
+          "p99_ns": 196608,
+          "p999_ns": 245760,
+          "max_ns": 1398750,
+          "mean_ns": 80613.9,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        5.74,
+        6.28,
+        7.65
+      ],
+      "shard_cores": [
+        0.271,
+        0.297,
+        0.361
+      ],
+      "loadgen_thread_cores": [
+        0.999,
+        0.333,
+        0.0
+      ],
+      "public_servers": {
+        "8790": {
+          "pids": [
+            74668
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 1.5,
+        "cpubusy": 0.5,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-16T23:38:49Z",
+        "cpubusy": 0.6,
+        "load_1m": 3.65,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "4.3 29504 coreaudiod",
+          "3.8 86304 WindowServer",
+          "2.0 55136 ControlCenter",
+          "1.5 8016 mediaremoted",
+          "1.2 42080 com.apple.DriverKit-AppleBCMWLAN",
+          "1.1 461392 Claude",
+          "1.1 30400 airportd",
+          "1.0 263840 claude",
+          "0.7 6688 ContinuityCaptureAgent",
+          "0.6 4272 corebrightnessd"
+        ],
+        "memory_free_pct": 69,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-16T23:39:12Z",
+        "cpubusy": 1.4,
+        "load_1m": 4.0,
+        "over_half_core": [
+          {
+            "pid": 66007,
+            "pcpu": 65.4,
+            "comm": "python"
+          }
+        ],
+        "resident_1gb": [],
+        "top10": [
+          "40.9 63984 python",
+          "4.7 40192 Finder",
+          "3.3 85600 WindowServer",
+          "2.4 167520 exchange_server",
+          "2.2 167536 exchange_server",
+          "2.1 74416 python",
+          "2.0 74624 python",
+          "2.0 167680 exchange_server",
+          "1.2 190000 Python",
+          "0.7 245840 python"
+        ],
+        "memory_free_pct": 69,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "logs_replay_identical": [
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "arm": "echo",
+      "run": 2,
+      "wall_s": 21.223,
+      "loadgen": {
+        "mode": "binary",
+        "wait": "spin",
+        "binary_client": "shared",
+        "targets": 3,
+        "workers": 24,
+        "messages": 3000000,
+        "warmup": 30000,
+        "offered_rate": 150000.0,
+        "achieved_rate": 149425.278313,
+        "seconds": 20.076924,
+        "errors": 0,
+        "status_frames": 0,
+        "streams_failed": 0,
+        "binary_stalled_connections": 0,
+        "events": 0,
+        "trades": 0,
+        "rejects": 0,
+        "max_behind_schedule_ns": 7542375,
+        "loops": 1,
+        "accepted": 0,
+        "rtt": {
+          "p50_ns": 45056,
+          "p90_ns": 65536,
+          "p99_ns": 98304,
+          "p999_ns": 163840,
+          "max_ns": 1122792,
+          "mean_ns": 51218.0,
+          "count": 2970000
+        },
+        "response_time": {
+          "p50_ns": 61440,
+          "p90_ns": 81920,
+          "p99_ns": 118784,
+          "p999_ns": 196608,
+          "max_ns": 1333542,
+          "mean_ns": 65798.2,
+          "count": 2970000
+        }
+      },
+      "shard_cpu_s": [
+        4.18,
+        4.22,
+        4.0
+      ],
+      "shard_cores": [
+        0.197,
+        0.199,
+        0.188
+      ],
+      "loadgen_thread_cores": [
+        0.999,
+        0.262,
+        0.0
+      ],
+      "public_servers": {
+        "8790": {
+          "pids": [
+            74668
+          ],
+          "cores": 0.0
+        },
+        "8000": {
+          "pids": [],
+          "cores": 0.0
+        }
+      },
+      "cool_down": {
+        "waited_s": 7.9,
+        "cpubusy": 1.5,
+        "quiet_gate_met": true
+      },
+      "machine_before": {
+        "time": "2026-12-16T23:39:23Z",
+        "cpubusy": 1.2,
+        "load_1m": 3.98,
+        "over_half_core": [],
+        "resident_1gb": [],
+        "top10": [
+          "15.3 66256 python",
+          "11.3 74736 python",
+          "11.1 74928 python",
+          "0.8 85520 WindowServer",
+          "0.7 88608 Grok Bot Helper",
+          "0.4 12320 mDNSResponder",
+          "0.2 457840 Claude",
+          "0.2 42080 com.apple.DriverKit-AppleBCMWLAN",
+          "0.2 245888 python",
+          "0.1 4256 corebrightnessd"
+        ],
+        "memory_free_pct": 69,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      },
+      "machine_after": {
+        "time": "2026-12-16T23:39:45Z",
+        "cpubusy": 1.9,
+        "load_1m": 4.33,
+        "over_half_core": [
+          {
+            "pid": 66154,
+            "pcpu": 98.6,
+            "comm": "XProtectRemediatorDolittle"
+          }
+        ],
+        "resident_1gb": [],
+        "top10": [
+          "98.6 78896 XProtectRemediatorDolittle",
+          "25.2 26512 XProtectRemediatorColdSnap",
+          "10.4 224208 claude",
+          "10.3 775296 Claude Helper (Renderer)",
+          "3.9 458032 Claude",
+          "2.6 85536 WindowServer",
+          "1.8 13568 trustd",
+          "1.3 142432 exchange_server",
+          "1.3 142448 exchange_server",
+          "1.3 142416 exchange_server"
+        ],
+        "memory_free_pct": 70,
+        "swap": "total = 3072.00M  used = 2353.00M  free = 719.00M  (encrypted)",
+        "power": "Now drawing from 'AC Power'"
+      }
+    }
+  ],
+  "scored": {
+    "prediction": "bench/predictions/2026-12-16-m4-three-shards-binary.md",
+    "claims": {
+      "1_sound": true,
+      "2_rtt_p99_under_1ms": true,
+      "3_response_p99_under_2ms": true,
+      "4_busiest_thread_under_0_80": false,
+      "5_engine_over_echo_le_1_5": true
+    },
+    "median_rtt_p99_us": {
+      "engine": 139.3,
+      "echo": 110.6
+    },
+    "engine_over_echo_rtt_p99": 1.259,
+    "runs_saturated_by": {
+      "busiest_thread": 6,
+      "achieved_rate": 0,
+      "response_time": 0
+    },
+    "ranges": {
+      "engine": {
+        "achieved_share": [
+          0.9962,
+          0.9962
+        ],
+        "rtt_p50_us": [
+          57.3,
+          57.3
+        ],
+        "rtt_p99_us": [
+          131.1,
+          155.6
+        ],
+        "rtt_p999_us": [
+          204.8,
+          5767.2
+        ],
+        "response_p99_us": [
+          163.8,
+          196.6
+        ],
+        "busiest_thread_cores": [
+          0.996,
+          0.999
+        ],
+        "second_thread_cores": [
+          0.308,
+          0.333
+        ],
+        "shard_cpu_us_per_message": [
+          6.497,
+          6.563
+        ],
+        "shard_cores": [
+          0.266,
+          0.361
+        ]
+      },
+      "echo": {
+        "achieved_share": [
+          0.9962,
+          0.9962
+        ],
+        "rtt_p50_us": [
+          45.1,
+          55.3
+        ],
+        "rtt_p99_us": [
+          98.3,
+          139.3
+        ],
+        "rtt_p999_us": [
+          163.8,
+          819.2
+        ],
+        "response_p99_us": [
+          118.8,
+          180.2
+        ],
+        "busiest_thread_cores": [
+          0.997,
+          0.999
+        ],
+        "second_thread_cores": [
+          0.262,
+          0.283
+        ],
+        "shard_cpu_us_per_message": [
+          4.133,
+          6.023
+        ],
+        "shard_cores": [
+          0.188,
+          0.332
+        ]
+      }
+    },
+    "schedule": {
+      "per_connection_rate": 6250.0,
+      "messages_per_symbol": [
+        124179,
+        125481
+      ],
+      "nominal_s": 20.0,
+      "first_connection_done_s": 19.86848,
+      "last_scheduled_send_s": 20.0768,
+      "connections_done_before_nominal": 14
+    },
+    "run_end": {
+      "seconds": [
+        20.076904,
+        20.076929
+      ],
+      "after_last_scheduled_send_ms": [
+        0.104,
+        0.129
+      ],
+      "max_behind_schedule_ms": [
+        1.27,
+        7.54
+      ]
+    },
+    "runs": [
+      {
+        "arm": "engine",
+        "run": 0,
+        "sound": true,
+        "achieved_share": 0.9962,
+        "rtt_p50_us": 57.3,
+        "rtt_p99_us": 131.1,
+        "rtt_p999_us": 245.8,
+        "response_p99_us": 163.8,
+        "response_over_rtt_p99": 1.25,
+        "max_behind_schedule_ms": 1.27,
+        "seconds": 20.076929,
+        "after_last_scheduled_send_ms": 0.129,
+        "busiest_thread_cores": 0.998,
+        "second_thread_cores": 0.321,
+        "shard_cores": [
+          0.269,
+          0.3,
+          0.36
+        ],
+        "shard_cpu_us_per_message": 6.563,
+        "rtt_p99_under_target": true,
+        "response_p99_under_limit": true,
+        "thread_has_headroom": false,
+        "saturated_by": {
+          "busiest_thread": true,
+          "achieved_rate": false,
+          "response_time": false
+        }
+      },
+      {
+        "arm": "echo",
+        "run": 0,
+        "sound": true,
+        "achieved_share": 0.9962,
+        "rtt_p50_us": 55.3,
+        "rtt_p99_us": 139.3,
+        "rtt_p999_us": 819.2,
+        "response_p99_us": 180.2,
+        "response_over_rtt_p99": 1.294,
+        "max_behind_schedule_ms": 5.67,
+        "seconds": 20.076907,
+        "after_last_scheduled_send_ms": 0.107,
+        "busiest_thread_cores": 0.997,
+        "second_thread_cores": 0.283,
+        "shard_cores": [
+          0.253,
+          0.27,
+          0.326
+        ],
+        "shard_cpu_us_per_message": 5.987,
+        "rtt_p99_under_target": true,
+        "response_p99_under_limit": true,
+        "thread_has_headroom": false,
+        "saturated_by": {
+          "busiest_thread": true,
+          "achieved_rate": false,
+          "response_time": false
+        }
+      },
+      {
+        "arm": "echo",
+        "run": 1,
+        "sound": true,
+        "achieved_share": 0.9962,
+        "rtt_p50_us": 55.3,
+        "rtt_p99_us": 110.6,
+        "rtt_p999_us": 163.8,
+        "response_p99_us": 131.1,
+        "response_over_rtt_p99": 1.185,
+        "max_behind_schedule_ms": 5.09,
+        "seconds": 20.076906,
+        "after_last_scheduled_send_ms": 0.106,
+        "busiest_thread_cores": 0.999,
+        "second_thread_cores": 0.27,
+        "shard_cores": [
+          0.253,
+          0.269,
+          0.332
+        ],
+        "shard_cpu_us_per_message": 6.023,
+        "rtt_p99_under_target": true,
+        "response_p99_under_limit": true,
+        "thread_has_headroom": false,
+        "saturated_by": {
+          "busiest_thread": true,
+          "achieved_rate": false,
+          "response_time": false
+        }
+      },
+      {
+        "arm": "engine",
+        "run": 1,
+        "sound": true,
+        "achieved_share": 0.9962,
+        "rtt_p50_us": 57.3,
+        "rtt_p99_us": 139.3,
+        "rtt_p999_us": 5767.2,
+        "response_p99_us": 188.4,
+        "response_over_rtt_p99": 1.353,
+        "max_behind_schedule_ms": 3.89,
+        "seconds": 20.076917,
+        "after_last_scheduled_send_ms": 0.117,
+        "busiest_thread_cores": 0.996,
+        "second_thread_cores": 0.308,
+        "shard_cores": [
+          0.266,
+          0.293,
+          0.361
+        ],
+        "shard_cpu_us_per_message": 6.497,
+        "rtt_p99_under_target": true,
+        "response_p99_under_limit": true,
+        "thread_has_headroom": false,
+        "saturated_by": {
+          "busiest_thread": true,
+          "achieved_rate": false,
+          "response_time": false
+        }
+      },
+      {
+        "arm": "engine",
+        "run": 2,
+        "sound": true,
+        "achieved_share": 0.9962,
+        "rtt_p50_us": 57.3,
+        "rtt_p99_us": 155.6,
+        "rtt_p999_us": 204.8,
+        "response_p99_us": 196.6,
+        "response_over_rtt_p99": 1.263,
+        "max_behind_schedule_ms": 5.12,
+        "seconds": 20.076904,
+        "after_last_scheduled_send_ms": 0.104,
+        "busiest_thread_cores": 0.999,
+        "second_thread_cores": 0.333,
+        "shard_cores": [
+          0.271,
+          0.297,
+          0.361
+        ],
+        "shard_cpu_us_per_message": 6.557,
+        "rtt_p99_under_target": true,
+        "response_p99_under_limit": true,
+        "thread_has_headroom": false,
+        "saturated_by": {
+          "busiest_thread": true,
+          "achieved_rate": false,
+          "response_time": false
+        }
+      },
+      {
+        "arm": "echo",
+        "run": 2,
+        "sound": true,
+        "achieved_share": 0.9962,
+        "rtt_p50_us": 45.1,
+        "rtt_p99_us": 98.3,
+        "rtt_p999_us": 163.8,
+        "response_p99_us": 118.8,
+        "response_over_rtt_p99": 1.208,
+        "max_behind_schedule_ms": 7.54,
+        "seconds": 20.076924,
+        "after_last_scheduled_send_ms": 0.124,
+        "busiest_thread_cores": 0.999,
+        "second_thread_cores": 0.262,
+        "shard_cores": [
+          0.197,
+          0.199,
+          0.188
+        ],
+        "shard_cpu_us_per_message": 4.133,
+        "rtt_p99_under_target": true,
+        "response_p99_under_limit": true,
+        "thread_has_headroom": false,
+        "saturated_by": {
+          "busiest_thread": true,
+          "achieved_rate": false,
+          "response_time": false
+        }
+      }
+    ],
+    "machine": {
+      "quiet_gate_met_runs": 6,
+      "cool_down_s": [
+        1.5,
+        8.0
+      ],
+      "cpubusy_before": [
+        0.4,
+        1.2
+      ],
+      "load_1m_before": [
+        3.65,
+        4.81
+      ],
+      "public_8790_listening_runs": 6,
+      "public_8790_cores": [
+        0.0,
+        0.0
+      ],
+      "public_8000_listening_runs": 1,
+      "public_8000_cores": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "input_detail": {
+    "file": "flow_3m_24sym.bin",
+    "bytes": 144000000,
+    "sha256": "a9961146dbf05c7d581b8640bcec2594f956b6cff6de7779edd65512a27382ab",
+    "messages_per_symbol": [
+      124621,
+      125314,
+      125481,
+      125232,
+      124772,
+      125264,
+      125429,
+      124653,
+      125257,
+      125059,
+      125301,
+      124945,
+      124823,
+      124990,
+      124959,
+      124822,
+      125446,
+      124546,
+      124859,
+      124179,
+      125125,
+      124966,
+      124960,
+      124997
+    ]
+  }
+}

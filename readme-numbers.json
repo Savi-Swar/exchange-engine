@@ -9817,7 +9817,205 @@
   {"context": "U ratio and floor give: 0.50 to 1.00", "number": "0.50", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.used_gib_requested.min"},
   {"context": "and floor give: 0.50 to 1.00 GiB at", "number": "1.00", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.used_gib_requested.max"},
   {"context": "1.00 GiB at 100% busy, 1.00 to 1.75", "number": "1.00", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_gib_requested.min"},
-  {"context": "B at 100% busy, 1.00 to 1.75 GiB at", "number": "1.75", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_gib_requested.max"}
+  {"context": "B at 100% busy, 1.00 to 1.75 GiB at", "number": "1.75", "file": "bench/results/cost-per-million-20261216.json", "path": "workloads.shard.summary.half_busy_gib_requested.max"},
+  {
+   "context": "The same cell, 3 shards at 50,000 orders/s each (150,000/s offered, 24 symbols)",
+   "number": "3",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "shards"
+  },
+  {
+   "context": "The same cell, 3 shards at 50,000 orders/s each (150,000/s offered, 24 symbols)",
+   "number": "50,000",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "rate",
+   "scale": 0.3333333333333333
+  },
+  {
+   "context": "The same cell, 3 shards at 50,000 orders/s each (150,000/s offered, 24 symbols)",
+   "number": "150,000",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "rate"
+  },
+  {
+   "context": "The same cell, 3 shards at 50,000 orders/s each (150,000/s offered, 24 symbols)",
+   "number": "24",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "symbols"
+  },
+  {
+   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
+   "number": "131.1",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.rtt_p99_us.0"
+  },
+  {
+   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
+   "number": "155.6",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.rtt_p99_us.1"
+  },
+  {
+   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
+   "number": "163.8",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.response_p99_us.0"
+  },
+  {
+   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
+   "number": "196.6",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.response_p99_us.1"
+  },
+  {
+   "context": "the echo server's RTT p99 was 98.3 to 139.3 µs in 3 runs between them",
+   "number": "98.3",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.echo.rtt_p99_us.0"
+  },
+  {
+   "context": "the echo server's RTT p99 was 98.3 to 139.3 µs in 3 runs between them",
+   "number": "139.3",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.echo.rtt_p99_us.1"
+  },
+  {
+   "context": "every run achieved 99.62% of offered with 0 errors",
+   "number": "99.62",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.achieved_share.0",
+   "scale": 100
+  },
+  {
+   "context": "that is still the 125.8 ms above",
+   "number": "125.8",
+   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+   "path": "summary.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "One engine run's RTT p99.9 was 5.8 ms",
+   "number": "5.8",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.rtt_p999_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**",
+   "number": "3",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "shards"
+  },
+  {
+   "context": "Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**",
+   "number": "50,000",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "rate",
+   "scale": 0.3333333333333333
+  },
+  {
+   "context": "RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically",
+   "number": "131.1",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.rtt_p99_us.0"
+  },
+  {
+   "context": "RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically",
+   "number": "155.6",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.rtt_p99_us.1"
+  },
+  {
+   "context": "where the same cell is 125.8 ms, not met",
+   "number": "125.8",
+   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+   "path": "summary.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "its one sender thread used 0.996 to 0.999 of a core in every run",
+   "number": "0.996",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.busiest_thread_cores.0"
+  },
+  {
+   "context": "its one sender thread used 0.996 to 0.999 of a core in every run",
+   "number": "0.999",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.busiest_thread_cores.1"
+  },
+  {
+   "context": "inside the 163.8 to 196.6 µs above",
+   "number": "163.8",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.response_p99_us.0"
+  },
+  {
+   "context": "inside the 163.8 to 196.6 µs above",
+   "number": "196.6",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.ranges.engine.response_p99_us.1"
+  },
+  {
+   "context": "paces each of the 24 symbols' connections at 6,250 orders/s",
+   "number": "24",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "symbols"
+  },
+  {
+   "context": "paces each of the 24 symbols' connections at 6,250 orders/s",
+   "number": "6,250",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.per_connection_rate"
+  },
+  {
+   "context": "was due to send its last order at 20.077 s",
+   "number": "20.077",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.last_scheduled_send_s"
+  },
+  {
+   "context": "Every run ended 0.104 to 0.129 ms after that send was due, and no order was sent more than 7.54 ms late",
+   "number": "0.104",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.run_end.after_last_scheduled_send_ms.0"
+  },
+  {
+   "context": "Every run ended 0.104 to 0.129 ms after that send was due, and no order was sent more than 7.54 ms late",
+   "number": "0.129",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.run_end.after_last_scheduled_send_ms.1"
+  },
+  {
+   "context": "Every run ended 0.104 to 0.129 ms after that send was due, and no order was sent more than 7.54 ms late",
+   "number": "7.54",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.run_end.max_behind_schedule_ms.1"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections were due to finish before 20 s",
+   "number": "124,179",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.messages_per_symbol.0"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections were due to finish before 20 s",
+   "number": "125,481",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.messages_per_symbol.1"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections were due to finish before 20 s",
+   "number": "14",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.connections_done_before_nominal"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections were due to finish before 20 s",
+   "number": "20",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.nominal_s"
+  }
  ],
  "literal": [
   {
@@ -12055,7 +12253,52 @@
   {"context": ".75 GiB at 50% CPU. The 24-hour so", "number": "24", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30"},
   {"context": "'s memory grow to about 0.9 GB (0.8", "number": "0.9", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30"},
   {"context": "y grow to about 0.9 GB (0.84 GiB; se", "number": "0.84", "reason": "rounded from the 24-hour soak's largest shard, 917 to 929 MB per 4.8 h segment (Limits; bench/results/soaks-soak24*.json); 0.84 GiB = 0.9 GB / 2^30"},
-  {"context": "oup are priced alone; a 10-shard v", "number": "10", "reason": "the roadmap's 10-shard venue"}
+  {"context": "oup are priced alone; a 10-shard v", "number": "10", "reason": "the roadmap's 10-shard venue"},
+  {
+   "context": "its shared client (DESIGN.md 17.1)",
+   "number": "17.1",
+   "reason": "DESIGN.md section number"
+  },
+  {
+   "context": "engine RTT p99 131.1 to 155.6 µs and response p99 163.8 to 196.6 µs in 3 runs",
+   "number": "3",
+   "reason": "the prediction ran 3 engine runs; the range spans all of them (scored.ranges.engine)"
+  },
+  {
+   "context": "the echo server's RTT p99 was 98.3 to 139.3 µs in 3 runs between them",
+   "number": "3",
+   "reason": "the prediction ran 3 echo runs, interleaved with the engine runs (engine, echo, echo, engine, engine, echo); the range spans all of them"
+  },
+  {
+   "context": "every run achieved 99.62% of offered with 0 errors",
+   "number": "0",
+   "reason": "claim 1 held: errors 0 and status frames 0 in all six runs (scored.claims.1_sound, rows[].loadgen.errors)"
+  },
+  {
+   "context": "Prediction (4 held, 1 failed) and outcome",
+   "number": "4",
+   "reason": "claims 1, 2, 3 and 5 held (scored.claims)"
+  },
+  {
+   "context": "Prediction (4 held, 1 failed) and outcome",
+   "number": "1",
+   "reason": "claim 4 failed (scored.claims.4_busiest_thread_under_0_80)"
+  },
+  {
+   "context": "RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically",
+   "number": "3",
+   "reason": "the prediction ran 3 engine runs; claim 2 held in each (scored.claims)"
+  },
+  {
+   "context": "Under 1 ms for binary on a single host only",
+   "number": "1",
+   "reason": "the roadmap target, RTT p99 under 1 ms (claim 2 of the prediction)"
+  },
+  {
+   "context": "did not slip; the 0.4% shortfall is the input's uneven split",
+   "number": "0.4",
+   "reason": "100% minus the 99.62% achieved (scored.ranges.engine.achieved_share), rounded"
+  }
  ],
  "cross_machine": [
   {
