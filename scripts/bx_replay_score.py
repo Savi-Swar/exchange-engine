@@ -150,6 +150,9 @@ def e2e(d: dict, bx_p99_inproc: float | None) -> tuple[dict, dict]:
             name: {
                 "rows": [f"{r['client']} {r['arm']} {r['block']}" for r in grp],
                 "start_busy": span([r["cool_down"]["cpubusy"] for r in grp]) if grp else None,
+                "busy_before_launch": (
+                    span([r["machine_before"]["cpubusy"] for r in grp]) if grp else None
+                ),
                 "p99_ns": span([r["loadgen"]["rtt"]["p99_ns"] for r in grp]) if grp else None,
             }
             for name, grp in (
@@ -201,6 +204,14 @@ def score(inproc_path: Path, e2e_path: Path) -> dict:
             "load_1m_before_max": max(loads),
             "power": power,
             "quiet_gate_met": f"{sum(gate)} of {len(gate)}",
+            # the gate's last reading (cool_down) and the one just before launch
+            # (machine_before, taken after the cool-down): busy cores, every run
+            "cool_down_cpubusy": span(
+                [r["cool_down"]["cpubusy"] for d in (a, b) for r in d["rows"] if r["cool_down"]]
+            ),
+            "cpubusy_before_launch": span(
+                [r["machine_before"]["cpubusy"] for d in (a, b) for r in d["rows"]]
+            ),
         },  # fmt: skip
         "inproc_summary": sa,
         "e2e_summary": sb,

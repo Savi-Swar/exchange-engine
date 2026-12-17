@@ -122,3 +122,21 @@ log replayed. In process, the server's per-message path runs the day at 11.6
 million messages/s, p99 208 ns. The in-process gap to synthetic is mostly book
 size: the day keeps at most 1,277 live orders over its 24 stocks, while the
 synthetic book only grows (1,544,278 resting at the end).
+
+### Addendum (2026-12-17, after Verifier 2's review)
+
+**What was on GitHub before the runs.** Only this prediction (`31388f6`, pushed
+07:11Z) and `loadgen --pace file` (`a153aca`, on the PR branch at 10:25Z). The
+driver and scorer (`ff62ff6`) and the run's commit (`deeb216`, docs) were
+committed locally before the runs but first pushed after them, with the results.
+`de8482a` then changed the scorer after the runs: it added the summary keys
+`rtt_range_ns` and `post_hoc_by_start_busy`, and the review added
+`machine.cool_down_cpubusy`, `machine.cpubusy_before_launch` and
+`busy_before_launch`. Scored with `ff62ff6`'s scorer, the same two result files
+give the same nine claims, and every key both versions have holds the same value.
+
+**Busy cores at the start, two readings.** The gate's last reading (the cool-down)
+was 0.5 to 1.5 busy cores for all 40 runs. The reading taken just after it, right
+before launch, was 0.5 to 4.6, and above 1.5 in 26 of the 40. The post-hoc split
+above uses the cool-down's reading. By the pre-launch reading the two groups are
+0.5 to 1.1 and 1.4 to 4.6, so the split stands either way.

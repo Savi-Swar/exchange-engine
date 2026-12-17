@@ -25,7 +25,7 @@ def load(name: str):
 sc = load("bx_replay_score")
 inproc_runner = load("bx_inproc")
 
-MACHINE = {"load_1m": 1.2, "power": "Now drawing from 'AC Power'"}
+MACHINE = {"load_1m": 1.2, "cpubusy": 1.0, "power": "Now drawing from 'AC Power'"}
 COOL = {"waited_s": 1.0, "cpubusy": 0.4, "quiet_gate_met": True}
 TP = {"bx": 10_000_000, "synthetic": 5_000_000}
 LAT = {"bx": (80, 208, 248), "synthetic": (160, 496, 864)}
@@ -247,11 +247,28 @@ def test_post_hoc_split_by_busy_cores_at_the_start(tmp_path):
     b["rows"][3]["loadgen"]["rtt"]["p99_ns"] = 60_000
     b["rows"][7]["cool_down"]["cpubusy"] = 1.0
     s = scored(tmp_path, inproc_doc(), b)["e2e_summary"]["post_hoc_by_start_busy"]
-    assert s["under_1"] == {"rows": ["synthetic echo 0"], "start_busy": [0.99, 0.99],
-                            "p99_ns": [60_000, 60_000]}  # fmt: skip
+    assert s["under_1"] == {
+        "rows": ["synthetic echo 0"],
+        "start_busy": [0.99, 0.99],
+        "busy_before_launch": [1.0, 1.0],
+        "p99_ns": [60_000, 60_000],
+    }
     assert len(s["1_or_more"]["rows"]) == 11
     assert s["1_or_more"]["start_busy"] == [1.0, 1.5]
     assert s["1_or_more"]["p99_ns"] == [100_000, 150_000]
+
+
+def test_machine_records_the_gate_reading_and_the_one_before_launch(tmp_path):
+    a, b = inproc_doc(), e2e_doc()
+    b["rows"][2]["machine_before"] = {**MACHINE, "cpubusy": 4.6}
+    b["rows"][5]["machine_before"] = {**MACHINE, "cpubusy": 0.5}
+    a["rows"][0]["cool_down"] = {**COOL, "cpubusy": 1.5}
+    b["rows"][5]["cool_down"] = {**COOL, "cpubusy": 0.3}
+    out = scored(tmp_path, a, b)
+    assert out["machine"]["cool_down_cpubusy"] == [0.3, 1.5]
+    assert out["machine"]["cpubusy_before_launch"] == [0.5, 4.6]
+    split = out["e2e_summary"]["post_hoc_by_start_busy"]["under_1"]
+    assert split["busy_before_launch"][1] == 4.6
 
 
 def test_check_matches_its_own_build_and_catches_an_edit(tmp_path, capsys):

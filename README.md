@@ -474,7 +474,8 @@ The day's order flow for 24 stocks from Nasdaq's BX TotalView-ITCH file, convert
 by `exchange_tools.itch` (DESIGN.md 5.6) into 4,811,565 records, against the same
 number of synthetic messages over 24 symbols. The ITCH file is not redistributed;
 `data/README.md` says how to fetch and check it. Measured 2026-12-17 on the Apple M4,
-on AC power, under the HARD bench lock, every run started with at most 1.5 busy cores.
+on AC power, under the HARD bench lock. Every run started after a cool-down reading of
+at most 1.5 busy cores; the reading just before launch was 0.5 to 4.6.
 
 - **In process** (`replay --md`: risk, the engine and the market-data builder, as a
   shard runs them): the real day runs at a median 11.6 million messages/s over 11
@@ -489,9 +490,10 @@ on AC power, under the HARD bench lock, every run started with at most 1.5 busy 
   0.28 to 2.75 ms in 3 runs, and every shard log replayed identically. Synthetic flow's
   p99 was 81.9 to 426.0 µs, a 5.2x spread between runs of one input, so this does not
   tell the two inputs apart.
-- **What the tail follows** (read after the runs, not predicted): the 5 runs that
-  started with 0.5 to 0.8 busy cores had p99 57.3 to 81.9 µs, and the 7 that started
-  at 1.4 to 1.5 had 155.6 to 426.0 µs, with both inputs and both arms in each group.
+- **What the tail follows** (read after the runs, not predicted): the 5 runs whose
+  cool-down ended at 0.5 to 0.8 busy cores (0.5 to 1.1 just before launch) had p99
+  57.3 to 81.9 µs, and the 7 whose cool-down ended at 1.4 to 1.5 (1.4 to 4.6 before
+  launch) had 155.6 to 426.0 µs, with both inputs and both arms in each group.
 - Matching is a small part of it: the in-process p99 is 0.30% of the median
   end-to-end p99.
 - Limits: the converter drops ITCH's timestamps, so the day is replayed at a constant
