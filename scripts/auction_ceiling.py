@@ -69,6 +69,52 @@ def machine_cpu() -> tuple[float, float] | None:
         return None
 
 
+STAT_FIELDS = (
+    "user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal", "guest", "guest_nice",
+)  # fmt: skip
+
+
+def proc_stat() -> dict | None:
+    """The cpu lines of /proc/stat, every field, with the monotonic time they were read."""
+    try:
+        text = Path("/proc/stat").read_text()
+    except OSError:
+        return None
+    t = time.monotonic()
+    rows = {}
+    for line in text.splitlines():
+        if line.startswith("cpu"):
+            name, *vals = line.split()
+            rows[name] = [int(x) for x in vals]
+    return {"t": t, "rows": rows} if "cpu" in rows else None
+
+
+def stat_window(p0: dict | None, p1: dict | None, t0: float, t_end: float) -> dict | None:
+    """What /proc/stat saw over a round: when each read was taken relative to the load's
+    start (t0) and end, the aggregate line's change per field, and each CPU's busy change
+    (all fields but idle and iowait) in jiffies."""
+    if p0 is None or p1 is None:
+        return None
+
+    def delta(name: str) -> list[int] | None:
+        a, b = p0["rows"].get(name), p1["rows"].get(name)
+        return None if a is None or b is None else [y - x for x, y in zip(a, b, strict=False)]
+
+    agg = delta("cpu") or []
+    per = {}
+    for name in sorted(p1["rows"]):
+        d = delta(name)
+        if name != "cpu" and d is not None:
+            per[name] = sum(d) - sum(d[3:5])
+    return {
+        "read0_s": round(p0["t"] - t0, 4),
+        "load_end_s": round(t_end - t0, 4),
+        "read1_s": round(p1["t"] - t0, 4),
+        "cpu_delta": dict(zip(STAT_FIELDS, agg, strict=False)),
+        "per_cpu_busy": per,
+    }
+
+
 def machine_forks() -> int | None:
     """Processes and threads created since boot, machine-wide (/proc/stat)."""
     try:
@@ -81,6 +127,9 @@ def machine_forks() -> int | None:
 
 
 def busy_cores(before, after) -> float | None:
+    """Machine-wide busy cores over a window. /proc/stat samples each CPU's state at every
+    tick, so a light, bursty load is undercounted and can read 0.0 (machine_stat shows the
+    raw counts)."""
     if before is None or after is None or after[1] == before[1]:
         return None
     return round((after[0] - before[0]) / (after[1] - before[1]) * os.cpu_count(), 3)
@@ -362,6 +411,7 @@ def grpc_round(
     profile = f"{rate}:{threads}" in a.perf_at and rep == 0
     pdata = work / f"perf-{rate}-{threads}.data"
     s0, m0, th0 = proc_cpu_s(spid), machine_cpu(), threads_cpu(spid)
+    p0 = proc_stat()
     f0 = machine_forks()
     with MemSampler() as mem:
         t0 = time.monotonic()
@@ -390,10 +440,12 @@ def grpc_round(
                 stderr=subprocess.DEVNULL,
             )
         rc, lg_cpu = wait_rusage(lg, a.timeout)
-        wall = time.monotonic() - t0
+        t_end = time.monotonic()
+        wall = t_end - t0
         if perf is not None:
             perf.wait(timeout=a.perf_seconds + 30)
     s1, m1, th1 = proc_cpu_s(spid), machine_cpu(), threads_cpu(spid)
+    p1 = proc_stat()
     f1 = machine_forks()
     # Includes the load generator's own process and its --threads threads.
     forks = None if f0 is None or f1 is None else f1 - f0
@@ -426,6 +478,7 @@ def grpc_round(
         "server_cpu_us_per_auction": per(srv),
         "loadgen_cpu_us_per_auction": per(lg_cpu),
         "machine_busy_cores": busy_cores(m0, m1),
+        "machine_stat": stat_window(p0, p1, t0, t_end),
         "machine_forks": forks,
         "forks_per_auction": round(forks / ok, 4) if forks is not None and ok else None,
         "server_threads": threads_delta(th0, th1, wall),

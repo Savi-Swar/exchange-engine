@@ -69,7 +69,18 @@ def test_one_round_of_each_layer(tmp_path):
     # The load generator's CPU comes from wait4, on every platform.
     assert g["loadgen_cpu_us_per_auction"] > 0
     if sys.platform.startswith("linux"):
-        assert g["server_cpu_us_per_auction"] > 0 and g["machine_busy_cores"] > 0
+        assert g["server_cpu_us_per_auction"] > 0
+        # /proc/stat books busy time by sampling each 10 ms tick, so a round this light can
+        # show no machine busy time at all while the server used ~7 jiffies of CPU (offload
+        # 49918925672; 50 rounds in 49925418474 had aggregate busy 1 to 69 jiffies against
+        # 6 to 9 of server CPU). Check the value is there and the window covers the load.
+        assert g["machine_busy_cores"] is not None and g["machine_busy_cores"] >= 0
+        w = g["machine_stat"]
+        assert w["read0_s"] <= 0 <= w["load_end_s"] <= w["read1_s"], w
+        # the load's end is the call site's, not t0's: at least the generator's own run
+        assert w["load_end_s"] >= g["loadgen_seconds"] and w["load_end_s"] == g["wall_s"], w
+        assert sum(w["cpu_delta"].values()) > 0 and w["per_cpu_busy"]
+        assert all(k.startswith("cpu") and v >= 0 for k, v in w["per_cpu_busy"].items())
 
 
 def test_threads_delta_is_cores_per_thread_name():
@@ -92,3 +103,24 @@ def test_machine_forks_reads_the_processes_line(monkeypatch, tmp_path):
     assert ac.machine_forks() == 12345
     stat.write_text("cpu  1 2 3 4\n")
     assert ac.machine_forks() is None
+
+
+def test_stat_window_reports_read_times_fields_and_per_cpu_busy():
+    p0 = {
+        "t": 10.0,
+        "rows": {
+            "cpu": [1, 0, 1, 100, 0, 0, 0, 0, 0, 0],
+            "cpu0": [1, 0, 1, 50, 0, 0, 0, 0, 0, 0],
+            "cpu1": [0, 0, 0, 50, 0, 0, 0, 0, 0, 0],
+        },
+    }
+    p1 = {"t": 11.5, "rows": {"cpu": [5, 0, 3, 300, 2, 1, 0, 0, 0, 0],
+                              "cpu0": [4, 0, 2, 150, 1, 1, 0, 0, 0, 0],
+                              "cpu1": [1, 0, 1, 150, 1, 0, 0, 0, 0, 0]}}  # fmt: skip
+    w = ac.stat_window(p0, p1, 10.1, 11.4)
+    assert w["read0_s"] == -0.1 and w["load_end_s"] == 1.3 and w["read1_s"] == 1.4
+    assert w["cpu_delta"]["user"] == 4 and w["cpu_delta"]["idle"] == 200
+    assert w["cpu_delta"]["iowait"] == 2 and w["cpu_delta"]["irq"] == 1
+    # busy per CPU leaves out idle and iowait: cpu0 3+1+1 = 5, cpu1 1+1 = 2
+    assert w["per_cpu_busy"] == {"cpu0": 5, "cpu1": 2}
+    assert ac.stat_window(None, p1, 0.0, 1.0) is None
