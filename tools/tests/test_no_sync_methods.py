@@ -16,11 +16,13 @@ every round. A loaded Mac puts them in some rounds, not every round: 1 to 87 Sub
 over 20 ms in a failing round, most of them 20 to 34 ms, while most rounds stay clean
 (tools/tests/evidence/flakes.md, tools/tests/evidence/nosync_stall_rounds.json).
 
-The limit: a stall that misses any one of the 4 rounds passes. A 90 ms stall once a
-second in the first round only passed. The old single-round test failed on the first
-Submit over 20 ms. test_a_round_detects_an_injected_stall checks that a round sees a
-stall at all (30 ms on every 100th order through EXCHANGE_TEST_SUBMIT_DELAY_MS); that
-a stall in every round fails the test is checked by hand mutants only (PR 127).
+Detection limit: the test catches a stall present in every round, as the gRPC 1.51
+stall was (about once a second for as long as the server ran). It misses a stall that
+clears in any one of the 4 rounds: a 90 ms stall once a second in the first round only
+passed. The old single-round test failed on the first Submit over 20 ms.
+test_a_90_ms_stall_in_every_round_fails_the_check runs the check itself against a
+90 ms stall once a second (the server's EXCHANGE_TEST_SUBMIT_DELAY_* hook on every
+100th order); test_a_round_detects_an_injected_stall runs one round with a 30 ms one.
 Skipped unless the gRPC build exists.
 """
 
@@ -125,23 +127,55 @@ def paced_round(c: ExchangeClient, slow_qty: int = 0) -> list[tuple[int, int]]:
     return [(i, round(us)) for i, us in enumerate(took) if us > LIMIT_US]
 
 
-def test_paced_submits_do_not_stall_with_no_subscriber(shard):
-    c = ready_client(shard)
+def rounds_until_clean(c: ExchangeClient, slow_qty: int = 0) -> list[list[tuple[int, int]]]:
+    """Paced rounds until one has no Submit over LIMIT_US, at most ROUNDS."""
     rounds = []
     while len(rounds) < ROUNDS and (not rounds or rounds[-1]):
-        rounds.append(paced_round(c))
-    c.close()
+        rounds.append(paced_round(c, slow_qty))
+    return rounds
+
+
+def check_no_stall(rounds: list[list[tuple[int, int]]]) -> None:
     assert not rounds[-1], f"every one of {ROUNDS} rounds of {ORDERS} had a Submit over " + (
         f"{LIMIT_US} us: " + "; ".join(f"{len(r)} slow, first {r[:5]}" for r in rounds)
     )
 
 
+def test_paced_submits_do_not_stall_with_no_subscriber(shard):
+    c = ready_client(shard)
+    rounds = rounds_until_clean(c)
+    c.close()
+    check_no_stall(rounds)
+
+
+def stalled_shard(tmp_path, monkeypatch, ms: int) -> Shard:
+    """An unreplicated shard whose qty-7 orders are applied `ms` late (test hook)."""
+    monkeypatch.setenv("EXCHANGE_TEST_SUBMIT_DELAY_MS", str(ms))
+    monkeypatch.setenv("EXCHANGE_TEST_SUBMIT_DELAY_QTY", "7")
+    return Shard(tmp_path, replicated=False)
+
+
+def test_a_90_ms_stall_in_every_round_fails_the_check(tmp_path, monkeypatch):
+    """The stall the test guards against, once a second in every round: all ROUNDS
+    rounds see it and check_no_stall fails (about 20 s)."""
+    s = stalled_shard(tmp_path, monkeypatch, 90)
+    try:
+        c = ready_client(s)
+        rounds = rounds_until_clean(c, slow_qty=7)
+        c.close()
+    finally:
+        s.close()
+    assert len(rounds) == ROUNDS, rounds
+    for r in rounds:
+        assert [i for i, _ in r if i % 100 == 50] == [50, 150, 250, 350, 450], r
+    with pytest.raises(AssertionError, match=f"every one of {ROUNDS} rounds"):
+        check_no_stall(rounds)
+
+
 def test_a_round_detects_an_injected_stall(tmp_path, monkeypatch):
     """One round on an unreplicated shard with a 30 ms stall once a second (the
     server's EXCHANGE_TEST_SUBMIT_DELAY_* hook): every stalled Submit is over LIMIT_US."""
-    monkeypatch.setenv("EXCHANGE_TEST_SUBMIT_DELAY_MS", "30")
-    monkeypatch.setenv("EXCHANGE_TEST_SUBMIT_DELAY_QTY", "7")
-    s = Shard(tmp_path, replicated=False)
+    s = stalled_shard(tmp_path, monkeypatch, 30)
     try:
         c = ready_client(s)
         slow = paced_round(c, slow_qty=7)
