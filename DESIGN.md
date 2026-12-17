@@ -362,10 +362,11 @@ What the conversion loses:
 The data is Nasdaq's. Neither the file nor anything converted from it is
 committed or redistributed here: the `.bin`, the count file and the stats JSON
 stay under the gitignored `data/`, and the tests build every message by hand.
-As of this section the converter has read only the first 2,000,000 messages of
-the real file (`--max-messages`, records discarded): the framing, every length
-and every type were as the specification says. The whole day's counts go into
-`data/README.md` when it has been converted.
+The whole day has been converted (2026-12-17, `data/README.md`): 29,156,757
+messages read with the framing, every length and every type as the specification
+says; 4,811,565 records for the 24 stocks with the most adds. Replayed, they gave
+415 rejects (all `UnknownOrder`, 0.018% of the cancels and replaces): that is how
+often the engine's queue and Nasdaq's disagreed on that day, by this measure.
 
 ## 6. Targets (Dec 2026 to Feb 2027, from the roadmap)
 

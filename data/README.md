@@ -67,7 +67,30 @@ Checked so far (2026-12-16): the first 2,000,000 messages only, with
 `--max-messages 2000000 --out /dev/null` (no records kept). Every message had
 the 2-byte length before it and the length the specification gives for its
 type, no type was unknown, and the prefix held 8,906 stock directory entries.
-The whole file has not been converted yet; its counts belong here once it has.
+
+The whole day, converted 2026-12-17 with the command above (`--top 24`; sha256
+checked; two passes, the first saving the count file):
+
+- **Input:** 29,156,757 ITCH messages. 12,210,139 `A` and 45,058 `F` adds,
+  578,839 `E` and 2,686 `C` executions, 348,198 `X`, 11,821,540 `D`, 1,741,672
+  `U`; 134,385 `P` and 2,241,182 `N` (skipped by type, with the administrative
+  types); 8,906 stock directory entries.
+- **The 24 stocks with the most adds,** as engine symbols 0 to 23: SPY, QQQ, TQQQ,
+  IWM, VXX, IWN, GDX, SQQQ, XLK, UVXY, IWO, XLE, TLT, TZA, XLI, EWZ, IWB, IJH, XLV,
+  XLY, AMD, INTC, SOXL, MSFT. 94,172 to 614,578 records each.
+- **Output:** 4,811,565 records: 2,336,840 New, 2,233,100 Cancel, 130,750 Replace,
+  110,875 IOC takers (one per `E` or `C`). 725 `U` were written as Cancel + New
+  (same price, smaller size), and 811 `C` had an execution price other than the
+  resting price. No order of these stocks was skipped for its price, and no
+  message named an unknown reference. Every other stock's 21,937,292 messages were
+  skipped as `other_symbol`.
+- **Through the engine** (`replay --symbols 24`): 4,923,747 events, 112,129 trades,
+  6,403,990 shares traded, and 415 rejects, all `UnknownOrder`: a cancel or
+  replace of an order the engine had already filled where its queue differed
+  from Nasdaq's. That is 0.018% of the 2,363,850 cancels and replaces (LOBSTER's
+  AMZN day above: 1.9%). The `fast` and `map` books wrote byte-identical event
+  logs.
+
 
 ## Coinbase BTC-USD level-3 capture (attempted)
 
