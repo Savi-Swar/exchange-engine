@@ -249,4 +249,4 @@ Machine:
 - The cool-down gate was met before all 24 runs (1.5 to 21.4 s). Busy cores read
   just before each run: 1.2 to 3.6. The 1-minute load was 7.19 to 22.8: other
   sessions' work, held by the lock during the runs, and the runs themselves.
-- Free memory 61% to 64%, swap used 2,848 MB throughout, AC power every run.
+- Free memory 60% to 64%, swap used 2,848 MB throughout, AC power every run.

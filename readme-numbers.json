@@ -10037,28 +10037,28 @@
    "scale": 0.001
   },
   {
-   "context": "client measured 184.5 to 209.7 ms in the same run, so most of the 125.8 ms recorded on 2026-12-04 was",
+   "context": "client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was",
    "number": "184.5",
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
    "path": "scored.ranges.sync.engine.rtt_p99_us.0",
    "scale": 0.001
   },
   {
-   "context": "client measured 184.5 to 209.7 ms in the same run, so most of the 125.8 ms recorded on 2026-12-04 was",
+   "context": "client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was",
    "number": "209.7",
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
    "path": "scored.ranges.sync.engine.rtt_p99_us.1",
    "scale": 0.001
   },
   {
-   "context": "client measured 184.5 to 209.7 ms in the same run, so most of the 125.8 ms recorded on 2026-12-04 was",
+   "context": "client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was",
    "number": "125.8",
    "file": "bench/results/e2e-2026-12-04T025610+0000.json",
    "path": "summary.rtt_p99_ns",
    "scale": 0.000001
   },
   {
-   "context": "Most of the 125.8 ms above was the load generator",
+   "context": "most of\nthe 125.8 ms above was the load generator",
    "number": "125.8",
    "file": "bench/results/e2e-2026-12-04T025610+0000.json",
    "path": "summary.rtt_p99_ns",
@@ -10196,14 +10196,14 @@
    "path": "scored.median_rtt_p99_us.cb1conn.engine"
   },
   {
-   "context": "Against the echo server its RTT p99 was 0.82 to 1.25 ms",
+   "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
    "number": "0.82",
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
    "path": "scored.ranges.cb1conn.echo.rtt_p99_us.0",
    "scale": 0.001
   },
   {
-   "context": "Against the echo server its RTT p99 was 0.82 to 1.25 ms",
+   "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
    "number": "1.25",
    "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
    "path": "scored.ranges.cb1conn.echo.rtt_p99_us.1",
@@ -10318,6 +10318,21 @@
   }
  ],
  "literal": [
+  {
+   "context": "Without matching (the echo server) 2 of its 3",
+   "number": "2",
+   "reason": "count of the callback client's echo runs under 1 ms: 819.2 and 884.7 us of 819.2, 884.7, 1,245.2 (scored rows, cb1conn echo)"
+  },
+  {
+   "context": "Without matching (the echo server) 2 of its 3",
+   "number": "3",
+   "reason": "the echo runs per client in this run"
+  },
+  {
+   "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
+   "number": "1",
+   "reason": "the roadmap's 1 ms RTT p99 target"
+  },
   {
    "context": "**Where the EPYC 7763's CPU goes.**",
    "number": "7763",
@@ -12605,7 +12620,7 @@
    "reason": "the run has 3 blocks and each client runs once per arm in each (scored.blocks lists 0, 1, 2; the scorer refuses a missing or doubled cell)"
   },
   {
-   "context": "client measured 184.5 to 209.7 ms in the same run, so most of the 125.8 ms recorded on 2026-12-04 was",
+   "context": "client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was",
    "number": "2026",
    "reason": "a date"
   },
