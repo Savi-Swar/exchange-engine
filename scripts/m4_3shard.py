@@ -17,6 +17,15 @@ the public servers on :8790 and :8000 over the run, and the machine before and
 after: 1-min load, processes above half a core and processes with 1 GB or more
 resident. Engine runs replay every shard's input log and compare it with the
 shard's event log byte for byte. macOS only (ps -M, lsof).
+
+--mode stream|unary runs the gRPC client against the shards' gRPC ports instead.
+--client NAME=ARGS (repeatable; ARGS are more loadgen flags, space-separated, may be
+empty) compares client variants: each of --repeat blocks runs every client once, both
+arms, the client order rotated by one per block (a, b, c; b, c, a; ...) and each client's
+arm order alternating from block to block. Rows then carry
+`client` and `block`. Each row also has the loadgen's thread count and total cores,
+and each shard's thread count and four busiest threads (the per-thread lists are
+empty when the process's thread count changed between samples).
 """
 
 from __future__ import annotations
@@ -74,6 +83,20 @@ def thread_cpu(pid: int) -> list[float]:
         if len(ts) >= 2:
             res.append(cpu_seconds(ts[-2]) + cpu_seconds(ts[-1]))
     return res
+
+
+def thread_rates(samples: list[tuple[float, list[float]]]) -> list[float]:
+    """Each thread's share of a core between two ps -M samples, busiest first: from
+    the first sample that has as many threads as the last (a process starts some of
+    its threads late) to the last."""
+    samples = [x for x in samples if x[1]]
+    if len(samples) < 2:
+        return []
+    tb, b0 = samples[-1]
+    ta, a0 = next(x for x in samples if len(x[1]) == len(b0))
+    if tb <= ta:
+        return []
+    return sorted(((b0[i] - a0[i]) / (tb - ta) for i in range(len(b0))), reverse=True)
 
 
 def listening(port: int) -> list[int]:
@@ -166,15 +189,16 @@ def wait_port(port: int, proc: subprocess.Popen, timeout: float = 20) -> None:
     raise RuntimeError(f"port {port} not ready")
 
 
-def run_once(a, arm: str, idx: int, work: Path) -> dict:
+def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> dict:
     server = a.build / "src" / "server" / "exchange_server"
     loadgen = a.build / "src" / "server" / "loadgen"
-    shards, bports = [], []
+    shards, bports, gports = [], [], []
     for i in range(3):
-        d = work / f"{arm}{idx}-s{i}"
+        d = work / f"{client}{arm}{idx}-s{i}"
         d.mkdir()
-        bp = free_port()
-        args = [str(server), "--port", str(free_port()), "--shard", str(i), "--shards", "3",
+        bp, gp = free_port(), free_port()
+        gports.append(gp)
+        args = [str(server), "--port", str(gp), "--shard", str(i), "--shards", "3",
                 "--symbols", str(a.symbols), "--log-dir", str(d), "--binary-port", str(bp)]  # fmt: skip
         if arm == "echo":
             args.append("--echo")
@@ -190,19 +214,26 @@ def run_once(a, arm: str, idx: int, work: Path) -> dict:
         pub_pids = [x for v in public.values() for x in v]
         before = machine(set(pids))
         c0 = proc_cpu(pids + pub_pids)
-        js = work / f"{arm}{idx}-lg.json"
-        lg_args = [str(loadgen), "--targets", ",".join(f"127.0.0.1:{bp}" for bp in bports),
+        js = work / f"{client}{arm}{idx}-lg.json"
+        ports = bports if a.mode == "binary" else gports
+        lg_args = [str(loadgen), "--targets", ",".join(f"127.0.0.1:{p}" for p in ports),
                    "--input", str(a.input), "--rate", str(a.rate), "--warmup", str(a.warmup),
-                   "--mode", "binary", "--binary-client", "shared", "--json", str(js)]  # fmt: skip
+                   "--mode", a.mode, "--json", str(js), *a.loadgen_args, *extra]  # fmt: skip
+        if a.mode == "binary":
+            lg_args += ["--binary-client", "shared"]
         t0 = time.monotonic()
         lg = subprocess.Popen(
             lg_args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
         )
-        samples = []
+        samples, shard_samples, lg_cpu = [], [], []
         while lg.poll() is None:
             ts = thread_cpu(lg.pid)
             if ts:
                 samples.append((time.monotonic(), ts))
+            pc = proc_cpu([lg.pid]).get(lg.pid)
+            if pc is not None:
+                lg_cpu.append((time.monotonic(), pc))
+            shard_samples.append((time.monotonic(), [thread_cpu(p) for p in pids]))
             time.sleep(1.0)
         wall = time.monotonic() - t0
         lg_out = lg.stdout.read()
@@ -219,15 +250,10 @@ def run_once(a, arm: str, idx: int, work: Path) -> dict:
                 p.wait(timeout=20)
             except subprocess.TimeoutExpired:
                 p.kill()
-    threads = []
-    if len(samples) >= 2 and samples[0][0] != samples[-1][0]:
-        # The first sample with every thread the last one has: loadgen starts its
-        # sender and reader after it reads the input.
-        tb, b0 = samples[-1]
-        ta, a0 = next(x for x in samples if len(x[1]) == len(b0))
-        n = min(len(a0), len(b0))
-        if tb > ta:
-            threads = sorted(((b0[i] - a0[i]) / (tb - ta) for i in range(n)), reverse=True)
+    threads = thread_rates(samples)
+    shard_threads = [
+        thread_rates([(t, per[i]) for t, per in shard_samples]) for i in range(len(pids))
+    ]
     row = {
         "arm": arm,
         "run": idx,
@@ -236,6 +262,20 @@ def run_once(a, arm: str, idx: int, work: Path) -> dict:
         "shard_cpu_s": [round(c1[p] - c0[p], 3) for p in pids],
         "shard_cores": [round((c1[p] - c0[p]) / wall, 3) for p in pids],
         "loadgen_thread_cores": [round(x, 3) for x in threads[:4]],
+        "loadgen_threads": len(threads),
+        # The loadgen process's CPU between its first and last 1 s sample (ps time):
+        # every thread, whether or not the per-thread list above could follow it
+        # (gRPC's pool starts and stops threads, and ps -M has no thread ids).
+        "loadgen_cores": (
+            round((lg_cpu[-1][1] - lg_cpu[0][1]) / (lg_cpu[-1][0] - lg_cpu[0][0]), 3)
+            if len(lg_cpu) >= 2
+            else None
+        ),
+        "loadgen_cpu_samples": len(lg_cpu),
+        "loadgen_thread_cores_sum": round(sum(threads), 3),
+        # each shard's four busiest threads over the loadgen's run (ps -M samples)
+        "shard_thread_cores": [[round(x, 3) for x in t[:4]] for t in shard_threads],
+        "shard_threads": [len(t) for t in shard_threads],
         "public_servers": {
             port: {
                 "pids": v,
@@ -253,7 +293,7 @@ def run_once(a, arm: str, idx: int, work: Path) -> dict:
         replay = a.build / "src" / "replay" / "replay"
         same = []
         for i, (_, d) in enumerate(shards):
-            out = work / f"re-{idx}-{i}.bin"
+            out = work / f"re-{client}{idx}-{i}.bin"
             r = subprocess.run([str(replay), str(d / "input.bin"), "--out", str(out)],
                                capture_output=True, text=True)  # fmt: skip
             same.append(
@@ -274,33 +314,75 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--warmup", type=int, default=30000)
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--no-cool-down", dest="cool_down", action="store_false")
+    ap.add_argument("--mode", default="binary", choices=["binary", "stream", "unary"],
+                    help="loadgen --mode; stream and unary use the shards' gRPC ports")  # fmt: skip
+    ap.add_argument("--loadgen-args", default="", help="more loadgen flags, space-separated")
+    ap.add_argument(
+        "--client",
+        action="append",
+        default=[],
+        metavar="NAME=ARGS",
+        help="a client variant: more loadgen flags for its runs (repeatable)",
+    )
     a = ap.parse_args(argv)
     a.build, a.input = a.build.resolve(), a.input.resolve()
-    order = []
-    for k in range(a.repeat):
-        order += ["engine", "echo"] if k % 2 == 0 else ["echo", "engine"]
+    a.loadgen_args = a.loadgen_args.split()
+    clients = {}
+    for c in a.client:
+        name, sep, args = c.partition("=")
+        if not sep or not name.isidentifier() or name in clients:
+            ap.error(f"--client {c!r}: want NAME=ARGS, each NAME once")
+        clients[name] = args.split()
+    a.clients = clients
+    order = client_order(list(clients), a.repeat)
     rows = []
     work = Path(tempfile.mkdtemp(prefix="m4_3shard-"))
     try:
-        count = {"engine": 0, "echo": 0}
-        for arm in order:
-            rows.append(run_once(a, arm, count[arm], work))
-            count[arm] += 1
+        count: dict[tuple[str, str], int] = {}
+        for block, client, arm in order:
+            idx = count.get((client, arm), 0)
+            count[(client, arm)] = idx + 1
+            rows.append(run_once(a, arm, idx, work, client, clients.get(client, ())))
             r = rows[-1]
+            if clients:
+                r["client"], r["block"] = client, block
             lg = r["loadgen"]
-            print(f"{arm} {r['run']}: achieved {lg['achieved_rate']:.0f} rtt p99 "
+            print(f"{client} {arm} {r['run']}: achieved {lg['achieved_rate']:.0f} rtt p99 "
                   f"{lg['rtt']['p99_ns'] / 1e3:.0f} us, shards {r['shard_cores']}, "
-                  f"loadgen threads {r['loadgen_thread_cores']}", flush=True)  # fmt: skip
+                  f"loadgen {r['loadgen_cores']} cores in {r['loadgen_threads']} threads, "
+                  f"busiest {r['loadgen_thread_cores'][:2]}", flush=True)  # fmt: skip
             a.out.write_text(json.dumps(doc(a, order, rows), indent=1) + "\n")
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return 0
 
 
-def doc(a, order: list[str], rows: list[dict]) -> dict:
+def client_order(clients: list[str], repeat: int) -> list[tuple[int, str, str]]:
+    """(block, client, arm) for every run. With no clients: engine, echo, echo,
+    engine, ... as before. With clients: block k runs them rotated left by k, and
+    client number i goes engine then echo in block k if k + i is even, else echo then
+    engine, so a client's arm order alternates from block to block."""
+    out = []
+    for k in range(repeat):
+        if not clients:
+            arms = ("engine", "echo") if k % 2 == 0 else ("echo", "engine")
+            out += [(k, "", arm) for arm in arms]
+            continue
+        rot = clients[k % len(clients) :] + clients[: k % len(clients)]
+        for c in rot:
+            arms = ("engine", "echo") if (k + clients.index(c)) % 2 == 0 else ("echo", "engine")
+            out += [(k, c, arm) for arm in arms]
+    return out
+
+
+def doc(a, order: list[tuple[int, str, str]], rows: list[dict]) -> dict:
     commit = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True
     ).stdout
+    dirty = subprocess.run(
+        ["git", "status", "--porcelain", "--", "src", "proto", "CMakeLists.txt"],
+        capture_output=True, text=True,
+    ).stdout  # fmt: skip
     return {
         "cpu_model": subprocess.run(
             ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True
@@ -323,12 +405,17 @@ def doc(a, order: list[str], rows: list[dict]) -> dict:
         },
         "platform": platform.platform(),
         "commit": commit.strip(),
+        # uncommitted changes under src/, proto/ or CMakeLists.txt when the result was written
+        "source_dirty": bool(dirty.strip()),
         "input": a.input.name,
         "symbols": a.symbols,
         "shards": 3,
         "rate": a.rate,
         "warmup": a.warmup,
-        "order": order,
+        "mode": a.mode,
+        "loadgen_args": a.loadgen_args,
+        "clients": a.clients,
+        "order": [arm for _, _, arm in order] if not a.clients else [list(x) for x in order],
         "rows": rows,
     }
 
