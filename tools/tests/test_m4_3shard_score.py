@@ -162,6 +162,15 @@ def test_schedule_ends_at_the_busiest_symbols_last_message():
     assert sc["messages_per_symbol"] == [124_000, 148_000]
 
 
+def test_a_connection_due_exactly_at_the_nominal_end_is_not_done_before_it():
+    # 125,001 messages end at 125,000 / 6,250 = 20.0 s, the nominal 3,000,000 / 150,000
+    d = result()
+    d["input_detail"]["messages_per_symbol"] = [125_001] + [125_000] * 22 + [124_999]
+    sc = ms.score(d)["schedule"]
+    assert sc["last_scheduled_send_s"] == sc["nominal_s"] == 20.0
+    assert sc["connections_done_before_nominal"] == 23
+
+
 def test_run_end_is_measured_from_the_last_scheduled_send():
     d = result({("echo", 1): {"seconds": 20.1, "behind": 2_500_000}})
     e = ms.score(d)["run_end"]
