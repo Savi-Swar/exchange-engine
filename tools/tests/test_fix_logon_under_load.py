@@ -26,6 +26,7 @@ import pytest
 from exchange_sdk.ports import free_port
 
 from exchange_tools.fixclient import FixClient
+from exchange_tools.procstop import stop
 from tests.test_fix_cert import GATEWAY, SERVER, wait_port
 
 
@@ -96,11 +97,12 @@ def test_a_new_logon_is_answered_while_other_sessions_keep_the_gateway_busy(tmp_
             c.logout()
             c.close()
     finally:
+        killed = []
         if gw is not None:
-            gw.terminate()
-            out, err = gw.communicate(timeout=10)
-        shard.terminate()
-        shard.wait(timeout=5)
+            killed += stop([("fix_gateway", gw)], 10)
+            out, err = gw.communicate()
+        killed += stop([("exchange_server", shard)], 5)
+    assert not killed, killed
     stats = json.loads(out.strip().splitlines()[-1])
     assert stats["rpc_errors"] == 0, err
     assert stats["submits"] >= SESSIONS * ORDERS_EACH

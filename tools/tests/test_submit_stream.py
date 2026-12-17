@@ -18,6 +18,7 @@ from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -55,17 +56,20 @@ class Venue:
             raise AssertionError(f"server did not start: {self.err.read_text()[-2000:]}") from None
         self.stub = rpc.ExchangeStub(self.chan)
 
-    def close(self) -> None:
+    def close(self) -> list[str]:
+        """Stops the server; a line for it if it needed the kill (procstop.stop)."""
         self.chan.close()
-        self.p.terminate()
-        assert self.p.wait(timeout=10) is not None
+        killed = stop([("exchange_server", self.p)], 10)
+        assert self.p.returncode is not None
+        return killed
 
 
 @pytest.fixture
 def venue(tmp_path):
     v = Venue(tmp_path)
     yield v
-    v.close()
+    killed = v.close()
+    assert not killed, killed
     assert v.p.returncode in (0, -15), v.err.read_text()[-2000:]
 
 
@@ -128,7 +132,8 @@ def test_the_stream_gives_the_same_events_as_unary_submit(tmp_path):
             else:
                 out[mode] = [(r.client_tag, events(v.stub.Submit(r, timeout=5))) for r in script()]
         finally:
-            v.close()
+            killed = v.close()
+        assert not killed, killed
     assert out["stream"] == out["unary"]
 
 
@@ -254,13 +259,16 @@ def _startup_line(tmp_path: Path, extra: list[str], port: int) -> str:
         for _ in range(200):
             text = err.read_text(errors="replace")
             if "listening on" in text:
-                return next(ln for ln in text.splitlines() if "listening on" in ln)
+                line = next(ln for ln in text.splitlines() if "listening on" in ln)
+                break
             assert p.poll() is None, text[-2000:]
             time.sleep(0.05)
-        raise AssertionError(f"no startup line: {err.read_text(errors='replace')[-2000:]}")
+        else:
+            raise AssertionError(f"no startup line: {err.read_text(errors='replace')[-2000:]}")
     finally:
-        p.terminate()
-        p.wait(timeout=10)
+        killed = stop([("exchange_server", p)], 10)
+    assert not killed, killed
+    return line
 
 
 @pytest.mark.parametrize("case", ["unreplicated", "replicated"])

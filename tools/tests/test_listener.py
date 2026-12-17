@@ -34,6 +34,8 @@ import grpc
 import pytest
 from exchange_sdk.ports import free_port
 
+from exchange_tools.procstop import stop
+
 REPO = Path(__file__).resolve().parents[2]
 BIN = REPO / "build" / "src" / "server"
 FRESH = [("grpc.use_local_subchannel_pool", 1)]
@@ -100,8 +102,8 @@ def test_a_connection_reset_before_accept_does_not_stop_the_server_accepting(tmp
         assert got == ["ok"] * 3, f"new connections after the reset: {got}\n{log}"
     finally:
         p.send_signal(signal.SIGCONT)
-        p.terminate()
-        p.wait(timeout=10)
+        killed = stop([(name, p)], 10)
+    assert not killed, killed
     err.close()
     log = (tmp_path / "stderr.log").read_text(errors="replace")
     assert "Invalid address" not in log, "gRPC's own listener accepted a connection"

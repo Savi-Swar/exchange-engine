@@ -65,6 +65,7 @@ from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -114,18 +115,17 @@ class Shard:
             for i in range(len(self.procs))
         )
 
-    def close(self) -> None:
-        for p in self.procs:
-            p.terminate()
-        for p in self.procs:
-            p.wait(timeout=15)
+    def close(self) -> list[str]:
+        """Stops every process; a line for each that needed the kill (procstop.stop)."""
+        return stop([(f"exchange_server r{i}", p) for i, p in enumerate(self.procs)], 15)
 
 
 @pytest.fixture(params=["unreplicated", "replicated"])
 def shard(request, tmp_path):
     s = Shard(tmp_path, request.param == "replicated")
     yield s
-    s.close()
+    killed = s.close()
+    assert not killed, killed
     for p in s.procs:
         assert p.returncode in (0, -15), s.stderr()
 

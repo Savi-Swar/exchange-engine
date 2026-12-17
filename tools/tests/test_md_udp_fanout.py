@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from exchange_tools import procstop
+
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
 SERVER = BUILD / "src" / "server" / "exchange_server"
@@ -61,8 +63,8 @@ def test_every_udp_subscriber_gets_every_update(tmp_path, threads):
         assert p.returncode == 0, p.stdout + p.stderr
         r = json.loads(out.read_text())
     finally:
-        srv.terminate()
-        srv.wait(timeout=10)
+        killed = procstop.stop([("exchange_server", srv)], 10)
+    assert not killed, killed
     assert r["client"] == "udp" and r["udp_threads"] == threads
     assert r["complete"] and r["udp_gaps"] == 0 and r["dropped_subscribers"] == 0
     assert r["expected_updates_per_subscriber"] > 0
@@ -119,8 +121,8 @@ def test_a_gap_on_the_feed_drops_the_subscriber(tmp_path):
         stop.set()
         if sender.is_alive():
             sender.join(timeout=5)
-        srv.terminate()
-        srv.wait(timeout=10)
+        killed = procstop.stop([("exchange_server", srv)], 10)
+    assert not killed, killed
     assert r["udp_packets"] > 0, r
     assert r["udp_gaps"] > 0, r
     assert r["dropped_subscribers"] == 10 and not r["complete"], r
@@ -164,8 +166,8 @@ def test_the_udp_traces_join_into_a_cost_report(tmp_path):
         )
         assert p.returncode == 0, p.stdout + p.stderr
     finally:
-        srv.terminate()
-        srv.wait(timeout=10)
+        killed = procstop.stop([("exchange_server", srv)], 10)
+    assert not killed, killed
     r = ucr.report(
         str(tmp_path / "server.csv"), str(tmp_path / "client.csv"), str(tmp_path / "passes.csv")
     )
@@ -222,8 +224,8 @@ def test_a_slow_sendto_holds_submits_only_inline(tmp_path, publisher):
         )
         assert p.returncode == 0, p.stdout + p.stderr  # complete: every update arrived
     finally:
-        srv.terminate()
-        srv.wait(timeout=10)
+        killed = procstop.stop([("exchange_server", srv)], 10)
+    assert not killed, killed
     r = ucr.report(str(tmp_path / "server.csv"), str(tmp_path / "client.csv"))
     assert r["orders"] > 0 and r["unmatched"] == 0, r
     # The sleep ran on the sending side, before the sendto calls, either way.

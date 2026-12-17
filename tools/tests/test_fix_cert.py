@@ -22,6 +22,7 @@ import pytest
 from exchange_sdk.ports import free_port
 
 from exchange_tools.fixclient import FixClient, FixTimeout, fields
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -74,10 +75,10 @@ def venue(tmp_path_factory):
     )
     wait_port(gp)
     yield {"fix_port": gp, "grpc_port": sp, "logdir": logdir}
-    gw.terminate()
-    out, err = gw.communicate(timeout=5)
-    shard.terminate()
-    shard.wait(timeout=5)
+    killed = stop([("fix_gateway", gw)], 5)
+    out, err = gw.communicate()
+    killed += stop([("exchange_server", shard)], 5)
+    assert not killed, (killed, err)
     stats = json.loads(out.strip().splitlines()[-1])
     assert stats["rpc_errors"] == 0, err
     # Every order the gateway forwarded is in the shard's log and replays identically.

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import statistics
 import subprocess
 import sys
@@ -24,6 +23,7 @@ import time
 import pytest
 from test_fix_gateway_shutdown import GATEWAY, SERVER, free_port, shard, wait_port
 
+from exchange_tools import procstop
 from exchange_tools.fixclient import FixClient, FixTimeout
 
 pytestmark = pytest.mark.skipif(
@@ -53,8 +53,9 @@ def gateway(sp: int, gp: int, *flags: str) -> subprocess.Popen:
 
 
 def stop(gw: subprocess.Popen) -> dict:
-    gw.send_signal(signal.SIGTERM)
-    out, _ = gw.communicate(timeout=10)
+    killed = procstop.stop([("fix_gateway", gw)], 10)
+    out, _ = gw.communicate()
+    assert not killed, killed
     return json.loads(out.strip().splitlines()[-1])
 
 

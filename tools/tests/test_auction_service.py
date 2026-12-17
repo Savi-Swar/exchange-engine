@@ -215,8 +215,8 @@ def test_no_sync_server_thread_after_every_method(venue, results):
 def test_log_replays_to_identical_outcomes(venue, results):
     # Stats before shutdown; the server flushes the log on SIGTERM.
     st = venue.stats()
-    venue.server.terminate()
-    venue.server.wait(timeout=5)
+    killed = stop([("auction_server", venue.server)], 5)
+    assert not killed, killed
     out = subprocess.run(
         [str(LOADGEN), "--verify-log", str(venue.log_dir / "auctions.bin"), "--seed", "7"],
         capture_output=True,

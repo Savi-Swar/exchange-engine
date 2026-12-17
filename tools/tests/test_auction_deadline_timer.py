@@ -133,8 +133,8 @@ def test_cancels_reach_the_slow_bidder_and_the_log_replays(venue, runs):
     # exit would cancel any call still open, so only a cancel at the timer counts.
     # Every slow call started under 2 s ago, so none has reached its RPC deadline.
     time.sleep((SLOW_MS + 400) / 1000)
-    venue.server.terminate()
-    venue.server.wait(timeout=10)
+    killed = stop([("auction_server", venue.server)], 10)
+    assert not killed, killed
     server_err = (venue.log_dir / "server.err").read_text()
     assert "TEST bidder RPC deadlines are 2000 ms" in server_err
     # The timer, not a call's own deadline, settled each auction that asked the

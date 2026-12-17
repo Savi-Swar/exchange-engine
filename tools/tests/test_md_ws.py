@@ -22,6 +22,7 @@ from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -84,10 +85,8 @@ def venue(tmp_path_factory, request):
     )
     wait_port(wport)
     yield rpc.ExchangeStub(chan), wport, chan
-    gw.terminate()
-    gw.wait(timeout=5)
-    shard.terminate()
-    shard.wait(timeout=5)
+    killed = stop([("md_ws_gateway", gw)], 5) + stop([("exchange_server", shard)], 5)
+    assert not killed, killed
 
 
 def submit(stub, oid, side, price, qty, symbol=0, account=1):

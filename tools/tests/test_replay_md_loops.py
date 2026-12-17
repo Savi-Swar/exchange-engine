@@ -15,6 +15,7 @@ from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -94,5 +95,5 @@ def test_info_counts_resting_orders(tmp_path):
         submit(kind=1, symbol=1, order_id=2, account=1)  # cancel
         assert resting() == 0
     finally:
-        p.terminate()
-        p.wait(timeout=5)
+        killed = stop([("exchange_server", p)], 5)
+    assert not killed, killed
