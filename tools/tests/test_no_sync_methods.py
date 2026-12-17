@@ -10,8 +10,11 @@ Every method now runs on the callback API; serve() refuses a service with a sync
 method, and on Linux the server has no sync-server thread at all.
 
 Each kind of shard runs: the Python SDK at 100 orders/s for 5 s with no market-data
-or drop-copy subscriber, and no Submit may take more than 20 ms. Skipped unless the
-gRPC build exists.
+or drop-copy subscriber, and no Submit may take more than 20 ms in at least one of up
+to 4 such rounds. The stall came about once a second, so it puts Submits over 20 ms in
+every round; a lone slow Submit from a loaded machine does not (one of 65.7 ms in a
+clean round on a Mac at load 7, tools/tests/evidence/nosync_stall_bound.md). Skipped
+unless the gRPC build exists.
 """
 
 from __future__ import annotations
@@ -39,6 +42,7 @@ pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not fou
 RATE = 100  # orders/s
 ORDERS = 500  # 5 s; the stall came about once a second
 LIMIT_US = 20_000
+ROUNDS = 4  # the test passes at the first round with no Submit over LIMIT_US
 
 
 class Shard:
@@ -98,8 +102,8 @@ def ready_client(shard: Shard) -> ExchangeClient:
             time.sleep(0.1)
 
 
-def test_paced_submits_do_not_stall_with_no_subscriber(shard):
-    c = ready_client(shard)
+def paced_round(c: ExchangeClient) -> list[tuple[int, int]]:
+    """ORDERS Submits at RATE; returns (index, us) of each one over LIMIT_US."""
     took = []
     t0 = time.perf_counter()
     for i in range(ORDERS):
@@ -109,9 +113,18 @@ def test_paced_submits_do_not_stall_with_no_subscriber(shard):
         a = time.perf_counter()
         c.new(symbol=0, side=BUY if i % 2 else SELL, qty=1, price=100)
         took.append((time.perf_counter() - a) * 1e6)
+    return [(i, round(us)) for i, us in enumerate(took) if us > LIMIT_US]
+
+
+def test_paced_submits_do_not_stall_with_no_subscriber(shard):
+    c = ready_client(shard)
+    rounds = []
+    while len(rounds) < ROUNDS and (not rounds or rounds[-1]):
+        rounds.append(paced_round(c))
     c.close()
-    slow = [(i, round(us)) for i, us in enumerate(took) if us > LIMIT_US]
-    assert not slow, f"{len(slow)} of {ORDERS} Submits over {LIMIT_US} us: {slow[:10]}"
+    assert not rounds[-1], f"every one of {ROUNDS} rounds of {ORDERS} had a Submit over " + (
+        f"{LIMIT_US} us: " + "; ".join(f"{len(r)} slow, first {r[:5]}" for r in rounds)
+    )
 
 
 def _stub(shard: Shard, i: int = 0):
