@@ -1,6 +1,10 @@
+import contextlib
 import os
 import shutil
+import signal
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -55,3 +59,73 @@ def replay_bin() -> Path:
     if found:
         return Path(found)
     pytest.skip("replay binary not built (set EXCHANGE_REPLAY or build into ./build)")
+
+
+# A fixture that forgets to stop a server leaves it running after the run, and every
+# test still passes. So after the last teardown any direct child of this process that
+# is still running is killed and fails the run, named by pid and command line. Not
+# counted: a zombie (exited, not waited for), a child that was there before the first
+# test, and the `ps` that lists them.
+_children_at_start: set[int] = set()
+_EXIT_GRACE_S = 2.0  # a child signalled in the last teardown may still be exiting
+
+
+def _running_children() -> dict[int, str] | None:
+    """pid -> command line of each direct child still running; None if ps did not run."""
+    try:
+        ps = subprocess.Popen(
+            ["ps", "-A", "-o", "pid=,ppid=,stat=,args="], stdout=subprocess.PIPE, text=True
+        )
+    except OSError:
+        return None
+    out, _ = ps.communicate()
+    if ps.returncode != 0:
+        return None
+    me, found = str(os.getpid()), {}
+    for line in out.splitlines():
+        f = line.split(None, 3)
+        if len(f) == 4 and f[1] == me and int(f[0]) != ps.pid and not f[2].startswith("Z"):
+            found[int(f[0])] = f[3]
+    return found
+
+
+def pytest_sessionstart(session):
+    _children_at_start.update(_running_children() or {})
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session, exitstatus):
+    reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+
+    def say(title: str, lines: list[str]) -> None:
+        if reporter is None:
+            print(title, *lines, sep="\n", file=sys.stderr)
+            return
+        reporter.ensure_newline()
+        reporter.write_sep("=", title, red=True, bold=True)
+        for line in lines:
+            reporter.write_line(line)
+
+    end = time.monotonic() + _EXIT_GRACE_S
+    while True:
+        now = _running_children()
+        if now is None:
+            say("child processes left running: not checked, ps did not run", [])
+            return
+        left = {pid: cmd for pid, cmd in now.items() if pid not in _children_at_start}
+        if not left or time.monotonic() >= end:
+            break
+        time.sleep(0.1)
+    if not left:
+        return
+    for pid in left:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+        with contextlib.suppress(ChildProcessError):
+            os.waitpid(pid, 0)
+    say(
+        "child processes still running after the last teardown (killed)",
+        [f"pid {pid}: {cmd}" for pid, cmd in sorted(left.items())],
+    )
+    if session.exitstatus in (pytest.ExitCode.OK, pytest.ExitCode.NO_TESTS_COLLECTED):
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
