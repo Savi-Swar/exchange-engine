@@ -412,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--symbols", type=int, default=24)
     ap.add_argument("--blocks", type=int, default=3)
     ap.add_argument("--udp-port", type=int, default=40000)
-    ap.add_argument("--peer-wait-s", type=float, default=600)
+    ap.add_argument("--peer-wait-s", type=float, default=1500)
     a = ap.parse_args(argv)
     if a.role == "client" and not a.input:
         ap.error("--input is required for the client")

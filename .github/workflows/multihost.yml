@@ -16,7 +16,7 @@ jobs:
       matrix:
         role: [shards, client]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       ROLE: ${{ matrix.role }}
       SIDE: ${{ matrix.role == 'shards' && 'a' || 'b' }}
@@ -61,19 +61,25 @@ jobs:
       - name: Fetch the peer's addresses
         run: |
           other=$([ "$ROLE" = shards ] && echo client || echo shards)
-          for i in $(seq 1 120); do
+          # one runner's apt-get can take minutes longer than the other's (6 min 54 s
+          # against 11 s in run 50134457912): wait up to 20 min
+          for i in $(seq 1 240); do
             id=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts" --jq ".artifacts[] | select(.name==\"cell-addr-$other\") | .id" 2>&1) && [ -n "$id" ] && break
             echo "poll $i: ${id:-not yet}"; sleep 5
           done
           test -n "$id" || { echo "peer never uploaded"; exit 1; }
-          gh api "repos/$REPO/actions/artifacts/$id/zip" > peer.zip
-          unzip -o -q peer.zip -d peerdl
+          # a just-listed artifact's zip can 404 for a moment (run 50134457912): retry
+          for j in $(seq 1 20); do
+            if gh api "repos/$REPO/actions/artifacts/$id/zip" > peer.zip 2> zip.err && unzip -o -q peer.zip -d peerdl; then break; fi
+            echo "download $j: $(cat zip.err)"; sleep 3
+          done
+          test -s "peerdl/$PEER.json"
           cp "peerdl/$PEER.json" peer/peer.tmp && mv peer/peer.tmp peer/peer.json
       - name: Wait for the cell
         if: always()
         run: |
           pid=$(cat cell.pid)
-          for _ in $(seq 1 1500); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          for _ in $(seq 1 2400); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
           cat "cell-$ROLE.log"
           test -s "cell-$ROLE.json"
       - uses: actions/upload-artifact@v4
