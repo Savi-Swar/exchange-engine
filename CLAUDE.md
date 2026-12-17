@@ -45,6 +45,12 @@ python3 scripts/m4_grpc_clients_score.py build|check bench/results/m4-3shard-grp
 ./build/src/server/loadgen --targets 127.0.0.1:50061 --input bench/flow_600k_8sym.bin --rate 50000 --warmup 30000 --mode binary
 cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as SubmitStream, bytes == events.bin, backpressure
 #   --binary-client shared (default since 2026-12-12: one sender + one poll() reader) | per-symbol (earlier results; DESIGN.md 17.1)
+#   --pace file (shared client): message n of the input at start + n / rate, symbols interleaved as in the file
+#   (the default paces each symbol at rate / symbols; a real day's symbols have unequal counts)
+# the BX day timed (bench/predictions/2026-12-17-bx-timed-replay.md; HARD lock, AC power): in process, then 3 shards
+python3 scripts/bx_inproc.py --build build --input bx=data/itch/bx_20191230_top24.bin --input synthetic=bench/flow_4811565_24sym.bin --out /tmp/inproc.json
+python3 scripts/m4_3shard.py --build build --input bench/flow_4811565_24sym.bin --out /tmp/e2e.json --client "bx=--input $PWD/data/itch/bx_20191230_top24.bin --pace file" --client "synthetic=--pace file"
+python3 scripts/bx_replay_score.py build|check /tmp/inproc.json /tmp/e2e.json bench/results/bx-replay-score-<date>.json
 # gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
 #   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block
