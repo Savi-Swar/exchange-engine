@@ -51,6 +51,8 @@ cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as Submi
 python3 scripts/bx_inproc.py --build build --input bx=data/itch/bx_20191230_top24.bin --input synthetic=bench/flow_4811565_24sym.bin --out /tmp/inproc.json
 python3 scripts/m4_3shard.py --build build --input bench/flow_4811565_24sym.bin --out /tmp/e2e.json --client "bx=--input data/itch/bx_20191230_top24.bin --pace file" --client "synthetic=--pace file"
 python3 scripts/bx_replay_score.py build|check /tmp/inproc.json /tmp/e2e.json bench/results/bx-replay-score-<date>.json
+#   m4_3shard.py --gate B --gate-cap-s S: wait for at most B busy cores (default 1.5) for up to S s (default 180)
+#   before each run; the quiet-gate BX cell (--gate 0.5 --gate-cap-s 600) is scored by scripts/bx_quiet_score.py build|check
 # gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
 #   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block
