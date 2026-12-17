@@ -105,10 +105,12 @@ agreement counts from its own measurement.
   trades (37,083 shares) had no IOC taker: the engine crossed a converted New or
   Replace where Nasdaq did not trade. One resting order was cancelled by
   self-trade prevention (accounts are a function of the reference number).
-- **Rejects:** 415, all `UnknownOrder`: a cancel of an order a taker had already
-  filled in the wrong place. That is 0.018% of the 2,363,850 cancels and replaces
+- **Rejects:** 415, all `UnknownOrder` and all cancels (`itch_agreement`'s
+  `rejected_order_was`): 227 of orders IOC takers had filled (226 by a taker whose
+  execution named another order) and 188 of orders that crossed on entry and
+  filled. That is 0.018% of the 2,363,850 cancels and replaces
   (LOBSTER's AMZN day above: 1.9%, the same measure). It undercounts disagreement:
-  an order filled in the wrong place causes a reject only if it is later
+  an order filled where Nasdaq did not fill it causes a reject only if it is later
   cancelled.
 
 

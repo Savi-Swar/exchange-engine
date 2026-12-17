@@ -986,7 +986,7 @@ def convert(
 
 
 _EVENT = struct.Struct("<BBHIQQQqq")  # type, aux, reserved, symbol, seq, id1, id2, price, qty
-_EV_TRADE, _EV_CANCELLED = 2, 3
+_EV_REJECTED, _EV_TRADE, _EV_CANCELLED = 1, 2, 3
 _CANCEL_REASONS = {0: "user", 1: "ioc_remainder", 2: "market_remainder", 3: "self_trade"}
 
 
@@ -998,7 +998,10 @@ def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLik
     `other_only` (filled, none of it from that maker), `split_or_partial` (some from
     that maker but not exactly all its shares from it alone) or `unfilled`. Trades
     whose taker is not an IOC taker (a converted New or Replace crossed the book where
-    the venue did not trade) and cancels by reason are counted too.
+    the venue did not trade) and cancels by reason are counted too, and each reject
+    by what had happened to the order it names: filled as a maker by an IOC taker
+    whose execution named another order, or by its own taker, or by an order that
+    crossed on entry; filled on entry itself (it crossed); or never traded.
     """
     expected: dict[int, tuple[int, int]] = {}
     with open(takers_path, "rb") as f:
@@ -1011,6 +1014,9 @@ def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLik
     from_other: Counter[int] = Counter()
     crossed = crossed_shares = trades = 0
     cancels: Counter[str] = Counter()
+    rejected: list[int] = []
+    makers_takers: dict[int, list[int]] = {}
+    takers_seen: set[int] = set()
     with open(events_path, "rb") as f:
         while chunk := f.read(_EVENT.size * 65536):
             if len(chunk) % _EVENT.size:
@@ -1018,6 +1024,8 @@ def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLik
             for typ, aux, _, _, _, id1, id2, _, qty in _EVENT.iter_unpack(chunk):
                 if typ == _EV_TRADE:
                     trades += 1
+                    makers_takers.setdefault(id1, []).append(id2)
+                    takers_seen.add(id2)
                     e = expected.get(id2)
                     if e is None:
                         crossed += 1
@@ -1028,6 +1036,8 @@ def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLik
                         from_other[id2] += qty
                 elif typ == _EV_CANCELLED:
                     cancels[_CANCEL_REASONS.get(aux, str(aux))] += 1
+                elif typ == _EV_REJECTED:
+                    rejected.append(id1)
     kinds = Counter()
     for taker, (_, shares) in expected.items():
         mine, other = from_maker[taker], from_other[taker]
@@ -1039,6 +1049,20 @@ def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLik
             kinds["unfilled"] += 1
         else:
             kinds["split_or_partial"] += 1
+    why: Counter[str] = Counter()
+    for oid in rejected:
+        hit_by = makers_takers.get(oid)
+        if hit_by is not None:
+            if any(t in expected and expected[t][0] != oid for t in hit_by):
+                why["filled_by_a_taker_named_for_another"] += 1
+            elif all(t in expected for t in hit_by):
+                why["filled_by_its_own_taker"] += 1
+            else:
+                why["filled_by_an_order_that_crossed"] += 1
+        elif oid in takers_seen:
+            why["crossed_on_entry"] += 1
+        else:
+            why["never_traded"] += 1
     n = len(expected)
     return {
         "takers": n,
@@ -1048,6 +1072,8 @@ def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLik
         "trades_without_an_ioc_taker": crossed,
         "shares_without_an_ioc_taker": crossed_shares,
         "cancels": dict(sorted(cancels.items())),
+        "rejects": len(rejected),
+        "rejected_order_was": dict(sorted(why.items())),
     }
 
 

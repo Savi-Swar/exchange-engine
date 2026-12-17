@@ -134,7 +134,7 @@ def frame(msgs: list[bytes]) -> bytes:
 def write_input(tmp_path, msgs: list[bytes], gz: bool = False, name: str = "in.itch"):
     p = tmp_path / (name + (".gz" if gz else ""))
     data = frame(msgs)
-    p.write_bytes(gzip.compress(data) if gz else data)
+    p.write_bytes(gzip.compress(data, mtime=0) if gz else data)
     return p
 
 
@@ -713,7 +713,7 @@ def test_gzip_file_of_several_members(tmp_path):
     msgs = three_stocks(Feed())
     data = frame(msgs)
     p = tmp_path / "multi.gz"
-    p.write_bytes(gzip.compress(data[:100]) + gzip.compress(data[100:]))
+    p.write_bytes(gzip.compress(data[:100], mtime=0) + gzip.compress(data[100:], mtime=0))
     stats = itch.convert(p, tmp_path / "o.bin", symbols=["BBB"])
     assert stats["records"] == 7 and stats["messages"] == len(msgs)
 
@@ -777,7 +777,7 @@ def test_truncated_final_message_raises(tmp_path, cut):
 def test_truncated_gzip_raises(tmp_path):
     msgs = three_stocks(Feed())
     p = tmp_path / "cut.gz"
-    p.write_bytes(gzip.compress(frame(msgs))[:-9])
+    p.write_bytes(gzip.compress(frame(msgs), mtime=0)[:-9])
     with pytest.raises(itch.ItchError, match="gzip stream ends early"):
         itch.convert(p, tmp_path / "o.bin", symbols=["AAA"])
 
@@ -1118,6 +1118,8 @@ def test_agreement_classifies_each_taker_against_the_maker_its_execution_named(t
         "trades_without_an_ioc_taker": 1,  # id 4 crossing id 2
         "shares_without_an_ioc_taker": 5,
         "cancels": {"ioc_remainder": 1},  # taker 5's 5 shares
+        "rejects": 1,
+        "rejected_order_was": {"filled_by_a_taker_named_for_another": 1},  # id 1, by taker 3
     }
     assert [e for e in events if e[0] == w.REJECTED and e[5] == 1]  # the cancel of id 1
     # the same through the command line, and refusals of a torn file
@@ -1125,6 +1127,44 @@ def test_agreement_classifies_each_taker_against_the_maker_its_execution_named(t
     takers.write_bytes(takers.read_bytes()[:-1])
     with pytest.raises(itch.ItchError, match="not a whole number"):
         itch.agreement(takers, ev)
+
+
+def test_agreement_gives_each_reject_the_cause_its_order_history_shows(tmp_path):
+    # takers 10..14 were meant for makers 1, 1, 2, 3 and 6; 20 and 21 are News that crossed
+    takers = tmp_path / "t.bin"
+    takers.write_bytes(
+        b"".join(itch.TAKER.pack(t, m, 1) for t, m in ((10, 1), (11, 1), (12, 2), (13, 3), (14, 6)))
+    )
+    ev = [
+        (w.TRADE, 0, 1, 10, 1),  # id 1 filled by its own taker
+        (w.TRADE, 0, 2, 11, 1),  # id 2 filled by a taker named for id 1
+        (w.TRADE, 0, 3, 20, 1),  # id 3 filled by order 20, which crossed on entry
+        (w.TRADE, 0, 5, 12, 1),  # id 5 filled by a taker named for id 2
+        (w.TRADE, 0, 6, 14, 1),  # id 6 partly by its own taker,
+        (w.TRADE, 0, 6, 21, 1),  # and the rest by order 21, which crossed
+        (w.REJECTED, 3, 1, 0, 0),
+        (w.REJECTED, 3, 2, 0, 0),
+        (w.REJECTED, 3, 3, 0, 0),
+        (w.REJECTED, 3, 20, 0, 0),  # crossed on entry
+        (w.REJECTED, 3, 7, 0, 0),  # never traded
+        (w.REJECTED, 3, 5, 0, 0),
+        (w.REJECTED, 3, 6, 0, 0),
+    ]
+    events = tmp_path / "e.bin"
+    events.write_bytes(
+        b"".join(w.pack_event(t, a, 0, i + 1, x, y, 100, q) for i, (t, a, x, y, q) in enumerate(ev))
+    )
+    got = itch.agreement(takers, events)
+    assert got["rejects"] == 7
+    assert got["rejected_order_was"] == {
+        "crossed_on_entry": 1,
+        "filled_by_a_taker_named_for_another": 2,
+        "filled_by_an_order_that_crossed": 2,
+        "filled_by_its_own_taker": 1,
+        "never_traded": 1,
+    }
+    assert got["trades_without_an_ioc_taker"] == 2
+    assert got["kinds"] == {"exact": 2, "other_only": 2, "split_or_partial": 0, "unfilled": 1}
 
 
 def itch_agreement_cli(args: list[str]) -> dict:

@@ -361,9 +361,9 @@ What the conversion loses:
   EVENTS` joins that with the replay's event log: how many takers filled exactly
   that order, only others, partly or not at all, and how many trades had no IOC
   taker at all (a converted New or Replace crossing where the venue did not
-  trade). The replay's reject count is a smaller, later sign of the same thing: a
-  cancel is rejected only when the order the taker wrongly filled is later
-  cancelled.
+  trade), and what each rejected cancel's order went through. The reject count is
+  a smaller, later sign of the same disagreement: a cancel is rejected only when
+  an order filled where the venue did not fill it is later cancelled.
 
 The data is Nasdaq's. Neither the file nor anything converted from it is
 committed or redistributed here: the `.bin`, the count file and the stats JSON
@@ -376,8 +376,9 @@ says; 4,811,565 records for the 24 stocks with the most adds. Replayed:
   303 split or filled partly, 32 filled nothing.
 - 462 trades (37,083 shares) had no IOC taker: the engine crossed a converted New
   or Replace where Nasdaq did not trade.
-- 415 rejects, all `UnknownOrder` (0.018% of the cancels and replaces): cancels of
-  orders a taker had filled in the wrong place.
+- 415 rejects, all `UnknownOrder` (0.018% of the cancels and replaces), all
+  cancels: 227 of orders IOC takers had filled (226 by a taker whose execution
+  named another order) and 188 of orders that crossed on entry and filled.
 
 ## 6. Targets (Dec 2026 to Feb 2027, from the roadmap)
 
