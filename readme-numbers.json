@@ -10621,6 +10621,144 @@
    "number": "4.6",
    "file": "bench/results/bx-replay-score-20261217.json",
    "path": "e2e_summary.post_hoc_by_start_busy.1_or_more.busy_before_launch.1"
+  },
+  {
+   "context": "With every run started on a quiet machine (at most 0.5 busy cores): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "0.5",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "gate.busy_cores"
+  },
+  {
+   "context": "With every run started on a quiet machine (at most 0.5 busy cores): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "69.6",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p99_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "With every run started on a quiet machine (at most 0.5 busy cores): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "73.7",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p99_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "With every run started on a quiet machine (at most 0.5 busy cores): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "155.6",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p999_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "With every run started on a quiet machine (at most 0.5 busy cores): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "229.4",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p999_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "every run started at or under 0.5 busy cores. The real day's RTT p50 was 21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "0.5",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "gate.busy_cores"
+  },
+  {
+   "context": "every run started at or under 0.5 busy cores. The real day's RTT p50 was 21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "21.5",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p50_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "every run started at or under 0.5 busy cores. The real day's RTT p50 was 21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "22.5",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p50_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "every run started at or under 0.5 busy cores. The real day's RTT p50 was 21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "69.6",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p99_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "every run started at or under 0.5 busy cores. The real day's RTT p50 was 21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "73.7",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p99_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "every run started at or under 0.5 busy cores. The real day's RTT p50 was 21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "155.6",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p999_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "every run started at or under 0.5 busy cores. The real day's RTT p50 was 21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "229.4",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.bx_engine.p999_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "The synthetic engine runs now spread 1.09x (94.2 to 102.4 µs)",
+   "number": "1.09",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.synthetic_engine_spread"
+  },
+  {
+   "context": "The synthetic engine runs now spread 1.09x (94.2 to 102.4 µs)",
+   "number": "94.2",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.synthetic_engine.p99_ns.0",
+   "scale": 0.001
+  },
+  {
+   "context": "The synthetic engine runs now spread 1.09x (94.2 to 102.4 µs)",
+   "number": "102.4",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.rtt_range_ns.synthetic_engine.p99_ns.1",
+   "scale": 0.001
+  },
+  {
+   "context": "the real day's p99 was 0.71 to 0.78 of synthetic's with matching and 0.76 to 0.81 without (the echo arm)",
+   "number": "0.71",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.p99_ratio_bx_over_synthetic.engine.0"
+  },
+  {
+   "context": "the real day's p99 was 0.71 to 0.78 of synthetic's with matching and 0.76 to 0.81 without (the echo arm)",
+   "number": "0.78",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.p99_ratio_bx_over_synthetic.engine.2"
+  },
+  {
+   "context": "the real day's p99 was 0.71 to 0.78 of synthetic's with matching and 0.76 to 0.81 without (the echo arm)",
+   "number": "0.76",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.p99_ratio_bx_over_synthetic.echo.2"
+  },
+  {
+   "context": "the real day's p99 was 0.71 to 0.78 of synthetic's with matching and 0.76 to 0.81 without (the echo arm)",
+   "number": "0.81",
+   "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
+   "path": "scored.summary.p99_ratio_bx_over_synthetic.echo.1"
+  },
+  {
+   "context": "(0.5 to 1.1 just before launch)",
+   "number": "0.5",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.under_1.busy_before_launch.0"
+  },
+  {
+   "context": "(1.4 to 4.6 before launch)",
+   "number": "1.4",
+   "file": "bench/results/bx-replay-score-20261217.json",
+   "path": "e2e_summary.post_hoc_by_start_busy.1_or_more.busy_before_launch.0"
   }
  ],
  "literal": [
@@ -13079,6 +13217,26 @@
    "context": "**End to end**, 3 shards at 150,000 orders/s in total",
    "number": "3",
    "reason": "the shards of the cell (scripts/m4_3shard.py)"
+  },
+  {
+   "context": "With every run started on a quiet machine (at most 0.5 busy cores): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "3",
+   "reason": "runs: one per rotated block of the cell"
+  },
+  {
+   "context": "every run started at or under 0.5 busy cores. The real day's RTT p50 was 21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6 to 229.4 µs in 3 runs",
+   "number": "3",
+   "reason": "runs: one per rotated block of the cell"
+  },
+  {
+   "context": "Prediction (6 of 8 held)",
+   "number": "6",
+   "reason": "claims held, scored in the prediction's outcome"
+  },
+  {
+   "context": "Prediction (6 of 8 held)",
+   "number": "8",
+   "reason": "claims in the prediction"
   }
  ],
  "cross_machine": [

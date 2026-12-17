@@ -70,3 +70,45 @@ above. A claim that needs a figure a row did not record is false.
 - **Single host:** one host and one macOS, with the client and the shards on it.
   The converter drops ITCH's timestamps, so this is a constant rate, not the day's
   bursts.
+
+## Outcome (2026-12-17, written after the run)
+
+The watcher found the machine quiet at once and ran 17:23 to 17:32Z on the M4, on
+AC power, under the HARD lock, at commit `74dd238`, the commit that pushed this
+prediction (source clean). Result: `bench/results/m4-3shard-bx-quiet-20261217.json`,
+scored in place by `scripts/bx_quiet_score.py`.
+The binaries were the build PR 133's timed runs used; `git diff 6ec605d 74dd238 -- src
+CMakeLists.txt cmake proto` is empty, so they are this commit's C++. The result's
+`commit` names the checkout the scripts ran from.
+
+**6 of 8 claims held.**
+
+| Claim | Held | Measured |
+|---|---|---|
+| 1 sound | yes | 12 of 12 rows: 0 errors, at least 149,999 messages/s achieved; 6 of 6 engine rows' shard logs replay identically |
+| 2 gate met | yes | cool-down readings 0.2 to 0.5 busy cores, waits 1.7 to 15.2 s; the reading just before launch was 0.2 to 0.8 |
+| 3 every row's p99 within 50 to 100 µs | no | BX 65.5 to 73.7 µs in all 6 rows; synthetic 81.9 to 102.4, and one synthetic engine row was 102.4 |
+| 4 each cell's median p99 within 57 to 82 µs | no | BX engine 73.7, BX echo 65.5; synthetic engine 98.3, synthetic echo 86.0 |
+| 5 synthetic engine spread at most 1.5 | yes | 1.09 (94.2 to 102.4 µs), against 5.2 in PR 133 |
+| 6 BX / synthetic engine p99 within 0.67 to 1.5 per block | yes | 0.71, 0.72, 0.78 |
+| 7 the same for echo | yes | 0.80, 0.81, 0.76 |
+| 8 BX engine p99.9 under 1 ms | yes | 155.6 to 229.4 µs |
+
+**The gate did what PR 133's post-hoc split suggested.** With every run starting at
+or under 0.5 busy cores, the synthetic engine rows spread 1.09x, against 5.2x.
+
+**By the noise rule, BX is lower than synthetic, in both arms.** Every block's ratio
+is below 1 / 1.09: engine 0.71 to 0.78, echo 0.76 to 0.81. The echo rows show the
+same gap without matching, so the cause is outside the engine: the transport, the
+client, or how each input spreads over connections and shards. This run does not say
+which. Claims 3 and 4 failed only on the synthetic side: the band and centre came from
+PR 133's quiet rows, 4 of whose 5 were BX or echo.
+
+**Numbers to quote.** The real day through 3 shards at 150,000 orders/s in total,
+binary order entry, the client on the same M4, the machine quiet (at most 0.5 busy
+cores before each run): RTT p50 21.5 to 22.5 µs, p99 69.6 to 73.7 µs and p99.9 155.6
+to 229.4 µs over 3 runs. Every shard log replayed identically.
+
+**Limits.** This measures the cell on a quiet machine, chosen by the gate. It does
+not cover the machine in daytime use: PR 133's runs at 1.4 to 1.5 busy cores had p99
+up to 426.0 µs.
