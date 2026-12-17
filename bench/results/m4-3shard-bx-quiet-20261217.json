@@ -2843,6 +2843,30 @@
      "busy_before_launch": 0.3
     }
    ],
+   "gate_span": {
+    "waited_s": [
+     1.7,
+     15.2
+    ],
+    "cool_down_cpubusy": [
+     0.2,
+     0.5
+    ],
+    "busy_before_launch": [
+     0.2,
+     0.8
+    ],
+    "busy_before_launch_by_client": {
+     "bx": [
+      0.2,
+      0.3
+     ],
+     "synthetic": [
+      0.2,
+      0.8
+     ]
+    }
+   },
    "median_p99_ns": {
     "bx_engine": 73728,
     "bx_echo": 65536,

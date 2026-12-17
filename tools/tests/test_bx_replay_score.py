@@ -258,6 +258,23 @@ def test_post_hoc_split_by_busy_cores_at_the_start(tmp_path):
     assert s["1_or_more"]["p99_ns"] == [100_000, 150_000]
 
 
+def test_post_hoc_split_leaves_out_rows_without_a_cool_down_reading(tmp_path):
+    b = e2e_doc()
+    for r in b["rows"]:
+        r["cool_down"] = {"waited_s": 1.0, "cpubusy": 0.5, "quiet_gate_met": True}
+    b["rows"][0]["cool_down"] = None  # --no-cool-down
+    b["rows"][1]["cool_down"]["cpubusy"] = None  # no reading
+    b["rows"][2]["machine_before"] = {**MACHINE, "cpubusy": None}  # in a group, no reading
+    b["rows"][0]["loadgen"]["rtt"]["p99_ns"] = 1  # would show in the span if counted
+    s = scored(tmp_path, inproc_doc(), b)["e2e_summary"]["post_hoc_by_start_busy"]
+    assert len(s["under_1"]["rows"]) == 10 and s["1_or_more"]["rows"] == []
+    assert s["under_1"]["start_busy"] == [0.5, 0.5]
+    assert s["under_1"]["busy_before_launch"] == [1.0, 1.0]
+    assert s["under_1"]["p99_ns"][0] > 1
+    assert s["1_or_more"] == {"rows": [], "start_busy": None, "busy_before_launch": None,
+                              "p99_ns": None}  # fmt: skip
+
+
 def test_machine_records_the_gate_reading_and_the_one_before_launch(tmp_path):
     a, b = inproc_doc(), e2e_doc()
     b["rows"][2]["machine_before"] = {**MACHINE, "cpubusy": 4.6}

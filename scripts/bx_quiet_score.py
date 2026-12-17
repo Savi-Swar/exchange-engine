@@ -61,6 +61,15 @@ def score(d: dict) -> dict:
          "limit": g.get("limit"), "busy_before_launch": r["machine_before"].get("cpubusy")}
         for r, g in zip(rows, gate, strict=True)
     ]  # fmt: skip
+    gr = summary["gate_rows"]
+    summary["gate_span"] = {
+        k: brs.known_span([g[k] for g in gr])
+        for k in ("waited_s", "cool_down_cpubusy", "busy_before_launch")
+    }
+    summary["gate_span"]["busy_before_launch_by_client"] = {
+        c: brs.known_span([g["busy_before_launch"] for g in gr if g["client"] == c])
+        for c in brs.CLIENTS
+    }
     summary["median_p99_ns"] = {f"{c}_{a}": statistics.median(v) if v else None
                                 for (c, a), v in p99.items()}  # fmt: skip
     spread = summary["synthetic_engine_spread"]
@@ -75,15 +84,12 @@ def score(d: dict) -> dict:
             and g["cpubusy"] <= GATE
             for g in gate
         ),  # fmt: skip
-        "3": bool(full)
-        and all(50_000 <= x <= 100_000 for v in p99.values() for x in v),
-        "4": bool(full)
-        and all(57_000 <= statistics.median(v) <= 82_000 for v in p99.values()),
+        "3": bool(full) and all(50_000 <= x <= 100_000 for v in p99.values() for x in v),
+        "4": bool(full) and all(57_000 <= statistics.median(v) <= 82_000 for v in p99.values()),
         "5": spread is not None and spread <= 1.5,
         "6": base["B7"],
         "7": base["B8"],
-        "8": bool(bx_eng)
-        and all(r["loadgen"]["rtt"]["p999_ns"] < 1_000_000 for r in bx_eng),
+        "8": bool(bx_eng) and all(r["loadgen"]["rtt"]["p999_ns"] < 1_000_000 for r in bx_eng),
     }
     return {"prediction": PREDICTION, "summary": summary, "claims": claims}
 

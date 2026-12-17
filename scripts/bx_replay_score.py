@@ -221,11 +221,9 @@ def score(inproc_path: Path, e2e_path: Path) -> dict:
             "quiet_gate_met": f"{sum(gate)} of {len(gate)}",
             # the gate's last reading (cool_down) and the one just before launch
             # (machine_before, taken after the cool-down): busy cores, every run
-            "cool_down_cpubusy": span(
-                [r["cool_down"]["cpubusy"] for d in (a, b) for r in d["rows"] if r["cool_down"]]
-            ),
-            "cpubusy_before_launch": span(
-                [r["machine_before"]["cpubusy"] for d in (a, b) for r in d["rows"]]
+            "cool_down_cpubusy": known_span([start_busy(r) for d in (a, b) for r in d["rows"]]),
+            "cpubusy_before_launch": known_span(
+                [(r.get("machine_before") or {}).get("cpubusy") for d in (a, b) for r in d["rows"]]
             ),
         },  # fmt: skip
         "inproc_summary": sa,

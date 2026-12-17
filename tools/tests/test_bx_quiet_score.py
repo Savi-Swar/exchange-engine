@@ -61,6 +61,19 @@ def test_all_hold_on_the_predicted_shape():
     assert s["reading"] == {"engine": "bx lower", "echo": "bx lower"}
 
 
+def test_gate_span_overall_and_by_input():
+    d = doc()
+    cell(d, "synthetic", "engine")[1]["machine_before"]["cpubusy"] = 0.8
+    cell(d, "bx", "echo")[0]["machine_before"]["cpubusy"] = 0.2
+    cell(d, "bx", "engine")[2]["cool_down"]["cpubusy"] = 0.2
+    cell(d, "bx", "engine")[2]["cool_down"]["waited_s"] = 15.2
+    cell(d, "synthetic", "echo")[0]["machine_before"]["cpubusy"] = None
+    g = qs.score(d)["summary"]["gate_span"]
+    assert g["waited_s"] == [15.2, 30.0] and g["cool_down_cpubusy"] == [0.2, 0.4]
+    assert g["busy_before_launch"] == [0.2, 0.8]
+    assert g["busy_before_launch_by_client"] == {"bx": [0.2, 0.6], "synthetic": [0.6, 0.8]}
+
+
 def test_1_soundness_comes_from_the_replay_scorer():
     d = doc()
     d["rows"][4]["loadgen"]["errors"] = 1

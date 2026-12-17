@@ -112,3 +112,27 @@ to 229.4 µs over 3 runs. Every shard log replayed identically.
 **Limits.** This measures the cell on a quiet machine, chosen by the gate. It does
 not cover the machine in daytime use: PR 133's runs at 1.4 to 1.5 busy cores had p99
 up to 426.0 µs.
+
+## Addendum (after Verifier 2's review)
+
+- **What the gate recorded.** Every run started after a cool-down reading of at most
+  0.5 busy cores. The reading taken just before launch was 0.2 to 0.8. It was above
+  0.5 in 2 of 12 rows: synthetic engine in block 1 (0.8) and synthetic echo in block
+  1 (0.6). The BX rows read 0.2 to 0.3 there. So "every run starting at or under 0.5
+  busy cores" above means the cool-down reading. The numbers to quote are BX's, and
+  every BX run was at or under 0.5 both times.
+- **The start.** The watcher did not find the machine quiet at once. Its log, kept
+  locally and not committed, has 14 readings, one a minute, from 17:09:49 to
+  17:23:12Z: 0.2 to 3.0 busy cores. The run started after three readings in a row
+  at 0.2 (17:21:08 to 17:23:12Z).
+- **Inside or outside the engine.** In blocks 0 and 1 the engine ratio (0.71, 0.72)
+  is below the echo ratio (0.80, 0.81). So most of the gap, not all of it, is there
+  without matching: "mostly outside the engine".
+- **Added after the run, claims unchanged:**
+  - `bx_quiet_score.py`'s summary gained `gate_span` (the wait and both readings,
+    overall and per input), which pins the numbers above.
+  - `bx_replay_score.py`'s machine spans skip rows with no reading, as its post-hoc
+    groups already did.
+  - Tests now cover the `--gate` wiring and the no-reading rows.
+- **Inputs.** The result file does not record the two inputs' sha256 values. The
+  in-process file from PR 133 does, for the same files.
