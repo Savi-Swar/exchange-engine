@@ -830,7 +830,7 @@ roadmap's target of 1M auctions/s aggregate (a target for late 2027). The servic
 gRPC does not, and on a small machine it cannot. On 4-CPU GitHub runners
 ([result](bench/results/ceiling-auction-gha-49431811810-20261215.json), from
 `scripts/auction_ceiling.py`), one process of the core ran 1,356,080 to
-1,831,483 auctions/s. The gRPC service, then a sync gRPC server, levelled off
+1,831,483 auctions/s (on the 4 sweep runners). The gRPC service, then a sync gRPC server, levelled off
 at 21,994 to 35,579/s across 9 runners, with no errors. At that ceiling each auction cost 52 to 86 µs
 of server CPU and 31 to 59 µs of load-generator CPU, while the core's own share
 is 0.54 to 0.73 µs. The limit sits in the gRPC layer, one unary call per

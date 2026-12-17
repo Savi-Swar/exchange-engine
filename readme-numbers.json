@@ -13051,6 +13051,11 @@
    "reason": "the runners of the ceiling result file that ran the in-process sweep (summary.inproc); pinned by tools/tests/test_auction_ceiling_result.py (len(SWEEP) == 4)"
   },
   {
+   "context": "auctions/s (on the 4 sweep runners)",
+   "number": "4",
+   "reason": "the runners of the ceiling result file that ran the in-process sweep (summary.inproc); pinned by tools/tests/test_auction_ceiling_result.py (len(SWEEP) == 4)"
+  },
+  {
    "context": "On the 3 A/B runners the whole machine",
    "number": "3",
    "reason": "the number of scored runners in the callback A/B result; pinned by tools/tests/test_auction_callback_result.py"
