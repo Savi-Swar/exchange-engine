@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import time
 
 from exchange_tools.procstop import stop
 
@@ -33,7 +34,9 @@ def alive(pid: int) -> bool:
 def test_a_child_that_ignores_sigterm_is_killed_and_named():
     stuck = child(IGNORES_TERM)
     clean = child("print('ready', flush=True)\nimport time\ntime.sleep(60)\n")
+    t0 = time.monotonic()
     killed = stop([("stuck", stuck), ("clean", clean)], timeout=0.5)
+    assert time.monotonic() - t0 < 3  # the 0.5 s wait, then the kill: not the child's 60 s
     assert killed == [
         f"stuck (pid {stuck.pid}) was still running 0.5 s after SIGTERM and was killed"
     ]
