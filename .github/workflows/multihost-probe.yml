@@ -18,7 +18,7 @@ jobs:
       matrix:
         side: [a, b]
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       SIDE: ${{ matrix.side }}
       PEER: ${{ matrix.side == 'a' && 'b' || 'a' }}
@@ -34,9 +34,10 @@ jobs:
           echo
       - name: start the probe (background)
         run: |
+          sudo apt-get install -y -qq wireguard-tools > /dev/null
           mkdir -p addr peer
           nohup python3 -I scripts/multihost_probe.py --side "$SIDE" --addr-out "addr/$SIDE.json" \
-            --peer-file peer/peer.json --out result.json --seconds 60 --peer-wait-s 360 > probe.log 2>&1 &
+            --peer-file peer/peer.json --out result.json --seconds 60 --peer-wait-s 360 --wg > probe.log 2>&1 &
           for _ in $(seq 1 60); do test -s "addr/$SIDE.json" && break; sleep 1; done
           cat "addr/$SIDE.json"; echo
       - uses: actions/upload-artifact@v4
@@ -57,7 +58,7 @@ jobs:
       - name: wait for the probe's result
         if: always()
         run: |
-          for _ in $(seq 1 150); do test -s result.json && break; sleep 1; done
+          for _ in $(seq 1 360); do test -s result.json && break; sleep 1; done
           cat probe.log
           test -s result.json
       - uses: actions/upload-artifact@v4

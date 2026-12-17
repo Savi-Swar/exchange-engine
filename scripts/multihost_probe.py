@@ -12,6 +12,12 @@ One side per runner (.github/workflows/multihost-probe.yml runs two). Each side:
      times the pongs (round trip, runner to runner);
   5. writes everything to --out (JSON) and prints it as a PROBE_JSON line.
 
+With --wg (needs wireguard-tools and sudo), after the punch each side closes its UDP
+socket and brings up a kernel WireGuard interface on the same port, so the NAT mapping
+the punch opened carries the tunnel (a: 10.99.0.1, b: 10.99.0.2, keys made per run).
+Over the tunnel it measures ICMP ping, TCP ping-pong round trips of 48-byte messages
+(b to a), and TCP bulk throughput of 48-byte messages for 10 s (b to a).
+
 Standard library only. Exit 0 whatever the network allowed: the result is the data.
 """
 
@@ -23,6 +29,7 @@ import os
 import socket
 import statistics
 import struct
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -147,6 +154,124 @@ def punch(sock: socket.socket, peer: tuple[str, int], seconds: float, side: str)
     return out
 
 
+TUNNEL = {"a": "10.99.0.1", "b": "10.99.0.2"}
+ECHO_PORT, SINK_PORT, MSG = 40100, 40101, 48
+
+
+def sh(*cmd: str, inp: str | None = None) -> str:
+    return subprocess.run(cmd, input=inp, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def wg_up(side: str, port: int, key: str, peer: dict) -> dict:
+    other = "b" if side == "a" else "a"
+    with open("/tmp/wg.key", "w") as f:
+        f.write(key + "\n")
+    os.chmod("/tmp/wg.key", 0o600)
+    sh("sudo", "ip", "link", "add", "wg0", "type", "wireguard")
+    sh("sudo", "wg", "set", "wg0", "listen-port", str(port), "private-key", "/tmp/wg.key",
+       "peer", peer["wg_pub"], "endpoint", f"{peer['public_ip']}:{peer['mapped_port']}",
+       "allowed-ips", TUNNEL[other] + "/32", "persistent-keepalive", "1")  # fmt: skip
+    sh("sudo", "ip", "addr", "add", TUNNEL[side] + "/24", "dev", "wg0")
+    sh("sudo", "ip", "link", "set", "wg0", "up")
+    return {"tunnel_ip": TUNNEL[side], "peer_tunnel_ip": TUNNEL[other]}
+
+
+def ping(ip: str) -> dict:
+    out = subprocess.run(["ping", "-c", "200", "-i", "0.05", "-q", ip],
+                         capture_output=True, text=True).stdout  # fmt: skip
+    res = {"raw": out.strip().splitlines()[-2:]}
+    for line in out.splitlines():
+        if "rtt" in line and "=" in line:
+            mn, avg, mx, mdev = line.split("=")[1].split()[0].split("/")
+            res.update(min_ms=float(mn), avg_ms=float(avg), max_ms=float(mx), mdev_ms=float(mdev))
+    return res
+
+
+def tcp_servers(ip: str, done: threading.Event, sink: dict) -> None:
+    """a: echo every 48-byte message back (ping-pong), and count what the sink gets."""
+
+    def echo() -> None:
+        ls = socket.create_server((ip, ECHO_PORT))
+        c, _ = ls.accept()
+        c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        while (d := c.recv(MSG, socket.MSG_WAITALL)) and len(d) == MSG:
+            c.sendall(d)
+
+    def drain() -> None:
+        ls = socket.create_server((ip, SINK_PORT))
+        c, _ = ls.accept()
+        t0, n = time.monotonic(), 0
+        while d := c.recv(1 << 20):
+            n += len(d)
+        sink.update(bytes=n, seconds=round(time.monotonic() - t0, 3))
+        done.set()
+
+    for f in (echo, drain):
+        threading.Thread(target=f, daemon=True).start()
+
+
+def connect(ip: str, port: int, wait_s: float = 60) -> socket.socket:
+    t0 = time.monotonic()
+    while True:
+        try:
+            return socket.create_connection((ip, port), timeout=5)
+        except OSError:
+            if time.monotonic() - t0 > wait_s:
+                raise
+            time.sleep(0.5)
+
+
+def tcp_client(ip: str, n: int = 1000, bulk_s: float = 10) -> dict:
+    """b: n ping-pongs of one 48-byte message, then 48-byte messages as fast as TCP
+    takes them for bulk_s seconds."""
+    c = connect(ip, ECHO_PORT)
+    c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    c.settimeout(10)
+    msg, rtts = b"x" * MSG, []
+    for _ in range(n):
+        t = time.perf_counter()
+        c.sendall(msg)
+        c.recv(MSG, socket.MSG_WAITALL)
+        rtts.append((time.perf_counter() - t) * 1e3)
+    c.close()
+    q = sorted(rtts)
+    out = {"pingpong": {"n": n, "p50_ms": round(statistics.median(q), 3),
+                        "p99_ms": round(q[int(0.99 * len(q))], 3),
+                        "min_ms": round(q[0], 3), "max_ms": round(q[-1], 3)}}  # fmt: skip
+    s = connect(ip, SINK_PORT)
+    block, sent, t0 = msg * 1024, 0, time.monotonic()
+    while time.monotonic() - t0 < bulk_s:
+        s.sendall(block)
+        sent += len(block)
+    s.shutdown(socket.SHUT_WR)
+    s.recv(1)  # the sink closes after it has read everything
+    el = time.monotonic() - t0
+    out["bulk"] = {"bytes": sent, "seconds": round(el, 3), "mb_per_s": round(sent / el / 1e6, 2),
+                   "msgs_per_s": round(sent / MSG / el)}  # fmt: skip
+    return out
+
+
+def wg(side: str, port: int, key: str, peer: dict) -> dict:
+    try:
+        out = wg_up(side, port, key, peer)
+    except subprocess.CalledProcessError as e:
+        return {"error": f"{e.cmd}: {e.stderr}"}
+    try:
+        out["ping"] = ping(out["peer_tunnel_ip"])
+        if side == "a":
+            done, sink = threading.Event(), {}
+            tcp_servers(out["tunnel_ip"], done, sink)
+            out["sink_done"] = done.wait(180)
+            out["sink"] = sink
+        else:
+            out.update(tcp_client(out["peer_tunnel_ip"]))
+    except OSError as e:
+        out["error"] = type(e).__name__ + ": " + str(e)
+    out["wg_show"] = subprocess.run(["sudo", "wg", "show", "wg0", "transfer"],
+                                    capture_output=True, text=True).stdout.strip()  # fmt: skip
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--side", required=True)
@@ -157,7 +282,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tcp-port", type=int, default=40001)
     ap.add_argument("--seconds", type=float, default=60)
     ap.add_argument("--peer-wait-s", type=float, default=300)
+    ap.add_argument("--wg", action="store_true", help="then a WireGuard tunnel over the punch")
     a = ap.parse_args(argv)
+    key = sh("wg", "genkey") if a.wg else None
 
     u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     u.bind(("0.0.0.0", a.udp_port))
@@ -184,7 +311,8 @@ def main(argv: list[str] | None = None) -> int:
           "udp_port": a.udp_port, "tcp_port": a.tcp_port, "stun": maps,
           "public_ip": next(iter(ports))[0] if ports else None,
           "mapped_port": next(iter(ports))[1] if len(ports) == 1 else None,
-          "endpoint_independent_mapping": eim(maps)}  # fmt: skip
+          "endpoint_independent_mapping": eim(maps),
+          "wg_pub": sh("wg", "pubkey", inp=key + "\n") if key else None}  # fmt: skip
     a.addr_out.parent.mkdir(parents=True, exist_ok=True)
     a.addr_out.write_text(json.dumps(me))
 
@@ -205,6 +333,9 @@ def main(argv: list[str] | None = None) -> int:
             result["udp"] = {"error": "peer has no single mapped UDP port"}
         time.sleep(1)  # a peer try still in flight
         result["tcp"]["accepted_from"] = list(accepted)
+        if a.wg and peer.get("wg_pub") and peer.get("mapped_port"):
+            u.close()  # the tunnel takes this port, and with it the punched mapping
+            result["wg"] = wg(a.side, a.udp_port, key, peer)
     a.out.write_text(json.dumps(result, indent=1) + "\n")
     print("PROBE_JSON " + json.dumps(result), flush=True)
     return 0
