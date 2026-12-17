@@ -121,6 +121,23 @@ def test_claim_5_ratio_of_medians():
     assert not claims(bad)["5_engine_over_echo_le_1_5"]
 
 
+def test_claim_3_does_not_score_echo_runs():
+    c = claims(result({("echo", 1): {"resp": 5_000_000}}))
+    assert c["3_response_p99_under_2ms"]
+
+
+@pytest.mark.parametrize("achieved,saturated", [(148_500.0, False), (148_499.0, True)])
+def test_saturation_by_rate_starts_below_99_percent(achieved, saturated):
+    d = result({("echo", 0): {"achieved": achieved}})
+    assert ms.score(d)["runs_saturated_by"]["achieved_rate"] == int(saturated)
+
+
+def test_quiet_gate_counts_only_runs_that_met_it():
+    d = result()
+    d["rows"][2]["cool_down"]["quiet_gate_met"] = False
+    assert ms.score(d)["machine"]["quiet_gate_met_runs"] == 5
+
+
 def test_saturation_tests_are_counted_separately():
     d = result(
         {
