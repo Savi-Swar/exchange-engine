@@ -109,7 +109,7 @@ replayed identically. RTT p50 29.7 to 36.9 µs, p99 0.119 to 0.328 ms.
 | 1 Remote sound | yes | 99.2% of the rate in every remote row, 0 errors, logs identical |
 | 2 Local sound | **no** | 89.6 to 90.8% of the rate (needs 99%); 0 errors, logs identical |
 | 3 Added at p50 within 0 to 1 ms | **no** | -1.31 to +0.57 ms by the scorer; not decidable, see below |
-| 4 Added at p99 at most 5 ms | **no** | 3.28 to 12.63 ms; 3 of 6 rows over 5 ms |
+| 4 Added at p99 at most 5 ms | **no** | 3.28 to 12.63 ms, lower bounds; at least 3 of 6 rows over 5 ms, the other 3 not decidable |
 | 5 Engine and echo not distinguishable at p50 | **no** | equal in blocks 0 and 1; one histogram bucket apart (2.10 ms) in block 2 |
 | 6 Local p99 under 1 ms | yes | 0.119 to 0.328 ms |
 
@@ -119,11 +119,18 @@ Between 2^25 and 2^26 ns (33.6 to 67.1 ms) a bucket is 2.10 ms wide. Every remot
 p50 is 35.65 or 37.75 ms, two adjacent lower bounds. A 0 to 1 ms band (claim 3) and a
 0.5 ms margin (claim 5) cannot be read from those figures. Both verdicts stand as
 scored; the error is in the prediction, which did not check the histogram's resolution
-at a 37 ms RTT. The negative "added" values in claim 3 come from the lower bound, not
-from orders beating the tunnel.
+at a 37 ms RTT. The tunnel's p50 lies inside the RTT's p50 bucket, so the negative
+"added" values in claim 3 say nothing about orders beating the tunnel.
+
+**Claim 4's figures are lower bounds too.** At 42 to 52 ms a bucket is also 2.10 ms
+wide, so each row's added p99 lies between its figure and 2.10 ms more. Three rows are
+over 5 ms whatever the true value (7.11, 7.42 and 12.63 ms at least); the other three
+(3.28, 3.40 and 3.53 ms at least, so under 5.38, 5.50 and 5.63 ms) cannot be decided.
+The verdict, not held, stands; "3 of 6 over" means at least 3. (Corrected after
+Verifier 1's review; the first version of this outcome stated them as exact.)
 
 **Post hoc, not a claim:** the histogram's mean is exact. The mean RTT of each remote
-row minus that row's tunnel p50 was 0.93 to 1.21 ms. That mean includes the tail and
+row minus that row's tunnel p50 was 0.92 to 1.21 ms. That mean includes the tail and
 the tunnel figure is a median, so it is an estimate of what the venue and the client
 add across hosts, not a like-for-like figure.
 

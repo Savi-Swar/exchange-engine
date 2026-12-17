@@ -203,3 +203,22 @@ def test_echo_server_and_pingpong_over_loopback():
     again = cellmod.pingpong("127.0.0.1", port, n=20)  # a second connection is served too
     assert first["n"] == 50 and again["n"] == 20
     assert 0 < first["p50_ms"] <= first["p99_ms"] <= first["max_ms"] < 1000
+
+
+def test_5_checks_the_last_block_too():
+    d = doc()
+    h = rows_of(d, "remote", "echo")[2]  # block 2, the last
+    h["loadgen"]["rtt"]["p50_ns"] = 60_250_000 + 2_000_000  # far outside drift + 0.5 ms
+    c = ms.score(d)["claims"]
+    assert c["5"] is False and c["3"] is False and c["1"] is True
+
+
+RESULT = REPO / "bench/results/multihost-cell-gha-50137987544-20261217.json"
+
+
+def test_the_committed_result_rescores_to_its_claims():
+    d = json.loads(RESULT.read_text())
+    assert ms.main(["check", str(RESULT)]) == 0
+    claims = ms.score(d)["claims"]
+    assert claims == d["scored"]["claims"]
+    assert [k for k, v in claims.items() if v] == ["1", "6"]

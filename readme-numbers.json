@@ -13477,9 +13477,29 @@
    "reason": "loadgen errors in every remote row; claim 1 of the multihost scorer checks it"
   },
   {
-   "context": "the predicted at most 5 ms was not met",
+   "context": "the predicted at most 5 ms was not met in at least 3 of 6 runs",
    "number": "5",
    "reason": "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md"
+  },
+  {
+   "context": "the predicted at most 5 ms was not met in at least 3 of 6 runs",
+   "number": "3",
+   "reason": "remote rows whose added p99 lower bound is already over 5 ms (scored.summary.rows added_p99_ms 12.63, 7.42, 7.11); the other three are lower bounds under 5 ms, undecided"
+  },
+  {
+   "context": "the predicted at most 5 ms was not met in at least 3 of 6 runs",
+   "number": "6",
+   "reason": "remote rows in the multihost result"
+  },
+  {
+   "context": "loadgen's latency buckets are 2.10 ms wide at these round trips",
+   "number": "2.10",
+   "reason": "src/exchange/histogram.h: 16 sub-buckets per power of two, so between 2^25 and 2^26 ns a bucket is 2^21 ns = 2.097 ms"
+  },
+  {
+   "context": "too, each up to 2.10 ms more",
+   "number": "2.10",
+   "reason": "src/exchange/histogram.h: 16 sub-buckets per power of two, so between 2^25 and 2^26 ns a bucket is 2^21 ns = 2.097 ms"
   },
   {
    "context": "One run, 12 rows of 2,000,000",
@@ -13512,17 +13532,17 @@
    "reason": "src/exchange/histogram.h: 16 sub-buckets per power of two, so between 2^25 and 2^26 ns a bucket is 2^21 ns = 2.097 ms"
   },
   {
-   "context": "3 of 6 rows went over the predicted at most 5 ms",
+   "context": "at least 3 of 6 rows went over the predicted at most 5 ms and the other 3 cannot be decided",
    "number": "3",
    "reason": "scored.summary.rows added_p99_ms over 5 in the multihost result: 12.63, 7.42, 7.11"
   },
   {
-   "context": "3 of 6 rows went over the predicted at most 5 ms",
+   "context": "at least 3 of 6 rows went over the predicted at most 5 ms and the other 3 cannot be decided",
    "number": "6",
    "reason": "remote rows in the multihost result"
   },
   {
-   "context": "3 of 6 rows went over the predicted at most 5 ms",
+   "context": "at least 3 of 6 rows went over the predicted at most 5 ms and the other 3 cannot be decided",
    "number": "5",
    "reason": "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md"
   },
