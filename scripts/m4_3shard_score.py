@@ -3,8 +3,11 @@
 
 bench/predictions/2026-12-16-m4-three-shards-binary.md
 
-  m4_3shard_score.py build RESULT.json   add `scored` to the result (scripts/m4_3shard.py's)
-  m4_3shard_score.py check RESULT.json   recompute `scored`, exit 1 on any difference
+  m4_3shard_score.py build RESULT.json [INPUT.bin]   add `scored` to the result
+                                                    (scripts/m4_3shard.py's); with the
+                                                    input, record its hash and messages
+                                                    per symbol as `input_detail` first
+  m4_3shard_score.py check RESULT.json               recompute `scored`, exit 1 on any difference
 
 Claims, as the prediction words them:
   1 sound, every run: errors 0, status frames 0, achieved at least 99% of the offered
@@ -15,13 +18,21 @@ Claims, as the prediction words them:
   5 median engine RTT p99 over median echo RTT p99 at most 1.5
 A run's client is saturated if any of: busiest thread at 0.90 of a core or more,
 achieved under 99% of offered, response p99 over twice RTT p99. Each test is
-recorded on its own. Standard library only.
+recorded on its own.
+
+The schedule (`schedule`, `run_end`): loadgen gives each symbol its own connection,
+paced at offered / symbols, and sends message i of a symbol at start + i / that
+rate, so the schedule ends at the busiest symbol's last message, not at messages /
+offered. Its `seconds` runs from start until every thread has joined.
+Standard library only.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import statistics
+import struct
 import sys
 from pathlib import Path
 
@@ -41,7 +52,41 @@ def span(xs: list[float]) -> list[float]:
     return [min(xs), max(xs)]
 
 
-def per_run(r: dict, offered: float) -> dict:
+MESSAGE_BYTES = 48
+SYMBOL_OFFSET = 4  # Message: kind, side, tif, flags (1 byte each), then uint32 symbol
+
+
+def input_detail(path: Path) -> dict:
+    b = path.read_bytes()
+    counts: dict[int, int] = {}
+    for i in range(0, len(b), MESSAGE_BYTES):
+        sym = struct.unpack_from("<I", b, i + SYMBOL_OFFSET)[0]
+        counts[sym] = counts.get(sym, 0) + 1
+    return {
+        "file": path.name,
+        "bytes": len(b),
+        "sha256": hashlib.sha256(b).hexdigest(),
+        "messages_per_symbol": [counts[k] for k in sorted(counts)],
+    }
+
+
+def schedule(d: dict) -> dict:
+    """When each symbol's connection is due to send its last message."""
+    counts = d["input_detail"]["messages_per_symbol"]
+    per_conn = float(d["rate"]) / len(counts)
+    ends = [(n - 1) / per_conn for n in counts]
+    nominal = sum(counts) / float(d["rate"])
+    return {
+        "per_connection_rate": per_conn,
+        "messages_per_symbol": span(counts),
+        "nominal_s": nominal,
+        "first_connection_done_s": round(min(ends), 6),
+        "last_scheduled_send_s": round(max(ends), 6),
+        "connections_done_before_nominal": sum(e < nominal for e in ends),
+    }
+
+
+def per_run(r: dict, offered: float, last_send_s: float) -> dict:
     lg = r["loadgen"]
     rtt, resp = lg["rtt"], lg["response_time"]
     threads = sorted(r["loadgen_thread_cores"], reverse=True)
@@ -65,14 +110,8 @@ def per_run(r: dict, offered: float) -> dict:
         "response_over_rtt_p99": round(resp["p99_ns"] / rtt["p99_ns"], 3),
         "max_behind_schedule_ms": round(lg["max_behind_schedule_ns"] / 1e6, 2),
         "seconds": lg["seconds"],
-        # the run's clock (first intended send to the last thread's join) past the
-        # schedule's end (messages / offered), and the part of it that came after the
-        # last send at the latest (no send was later than max_behind_schedule)
-        "past_schedule_ms": round((lg["seconds"] - lg["messages"] / offered) * 1e3, 1),
-        "after_last_send_ms": round(
-            (lg["seconds"] - lg["messages"] / offered) * 1e3 - lg["max_behind_schedule_ns"] / 1e6,
-            1,
-        ),
+        # the run's clock (start to the last thread's join) past the last scheduled send
+        "after_last_scheduled_send_ms": round((lg["seconds"] - last_send_s) * 1e3, 3),
         "busiest_thread_cores": threads[0],
         "second_thread_cores": threads[1],
         "shard_cores": r["shard_cores"],
@@ -90,7 +129,8 @@ def per_run(r: dict, offered: float) -> dict:
 
 def score(d: dict) -> dict:
     offered = float(d["rate"])
-    runs = [per_run(r, offered) for r in d["rows"]]
+    sched = schedule(d)
+    runs = [per_run(r, offered, sched["last_scheduled_send_s"]) for r in d["rows"]]
     eng = [x for x in runs if x["arm"] == "engine"]
     ech = [x for x in runs if x["arm"] == "echo"]
     med_eng = statistics.median(x["rtt_p99_us"] for x in eng)
@@ -130,9 +170,10 @@ def score(d: dict) -> dict:
             for k in ("busiest_thread", "achieved_rate", "response_time")
         },
         "ranges": {"engine": ranges(eng), "echo": ranges(ech)},
+        "schedule": sched,
         "run_end": {
             k: span([x[k] for x in runs])
-            for k in ("seconds", "past_schedule_ms", "max_behind_schedule_ms", "after_last_send_ms")
+            for k in ("seconds", "after_last_scheduled_send_ms", "max_behind_schedule_ms")
         },
         "runs": runs,
         "machine": {
@@ -149,9 +190,14 @@ def score(d: dict) -> dict:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) == 2 and argv[0] in ("build", "check"):
+    if 2 <= len(argv) <= 3 and argv[0] in ("build", "check"):
+        if argv[0] == "check" and len(argv) == 3:
+            print(__doc__)
+            return 2
         path = Path(argv[1])
         d = json.loads(path.read_text())
+        if len(argv) == 3:
+            d["input_detail"] = input_detail(Path(argv[2]))
         s = score(d)
         if argv[0] == "build":
             d["scored"] = s

@@ -215,12 +215,13 @@ client and the shards on one machine over loopback.
   used 0.996 to 0.999 of a core in every run. That thread spins between sends at
   this rate, so the figure does not separate work from waiting, and the run does
   not show how much headroom the client had.
-- **Its schedule did not slip by the 0.4% shortfall.** The achieved rate counts the
-  run from the first intended send until every connection closed: 20.077 s against
-  a 20 s schedule, in every run. No order was sent more than 7.54 ms late, so at
-  least 69.4 ms of the 76.9 ms past the schedule came after the last send. Response
-  time is measured from each order's intended send, so the lateness there was is
-  inside the 163.8 to 196.6 µs above.
+- **Its schedule did not slip; the 0.4% shortfall is the input's uneven split.**
+  loadgen paces each of the 24 symbols' connections at 6,250 orders/s, and the
+  symbols hold 124,179 to 125,481 messages each, so 14 connections finished before
+  20 s and the busiest was due to send its last order at 20.077 s. Every run ended
+  0.104 to 0.129 ms after that send was due, and no order was sent more than 7.54 ms
+  late. Response time is measured from each order's intended send, so the lateness
+  there was is inside the 163.8 to 196.6 µs above.
 - One engine run's RTT p99.9 was 5.8 ms, not explained.
 - Prediction (4 held, 1 failed) and outcome:
   `bench/predictions/2026-12-16-m4-three-shards-binary.md`. Result:

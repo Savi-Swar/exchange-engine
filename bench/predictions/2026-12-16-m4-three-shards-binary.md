@@ -170,3 +170,30 @@ Addendum (2026-12-16, after control's review): **the 99.62% is not schedule slip
   its full sender core, and that the roadmap's gRPC target is not met.
 
 `scored.run_end` in the result holds these figures.
+
+Correction to the addendum above (2026-12-16, found by the verifier): **its run-end
+figures are wrong; its conclusion holds.**
+- loadgen gives each of the 24 symbols its own connection, paced at 150,000 / 24 =
+  6,250/s, and sends a symbol's message i at start + i / 6,250 (`per_thread_rate`). So
+  the schedule ends at the busiest symbol's last message, not at 3,000,000 / 150,000 =
+  20.000 s.
+- The input (sha256 a9961146…, 144,000,000 bytes, now recorded in the result's
+  `input_detail`) holds 124,179 to 125,481 messages per symbol. 14 of the 24
+  connections are due to finish before 20.000 s, the first at 19.868 s; the busiest
+  (symbol 2) sends its last message at 20.0768 s.
+- Every run ended 0.104 to 0.129 ms after that last scheduled send: about one round
+  trip. That is why `seconds` repeats to within 25 µs in both arms.
+- So "against a 20 s schedule", "76.9 ms past the schedule", "at least 69.4 ms of it
+  came after the last send" and "draining the last responses and closing 24
+  connections" above are wrong. The 99.62% comes from the uneven split: the offered
+  rate is 150,000/s until the first connection runs out, then tapers.
+- What stands: no order was sent more than 1.27 to 7.54 ms late, and response time
+  (from the intended send) includes that lateness. The schedule did not slip.
+- `scored.schedule` and `scored.run_end` now hold the corrected figures. The scorer
+  reads the per-symbol counts from `input_detail`, which `m4_3shard_score.py build
+  RESULT INPUT.bin` records.
+
+Machine note, from the verifier: during the run window it ran a few short commands on
+this Mac (a restore of five files and a git status at 23:37:46Z, some gh API reads and
+small Python reads of JSON), seconds of single-core CPU in all. Nothing of its was
+under test.

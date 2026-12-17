@@ -9945,30 +9945,6 @@
    "path": "scored.ranges.engine.busiest_thread_cores.1"
   },
   {
-   "context": "20.077 s against a 20 s schedule, in every run",
-   "number": "20.077",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.run_end.seconds.1"
-  },
-  {
-   "context": "No order was sent more than 7.54 ms late, so at least 69.4 ms of the 76.9 ms past the schedule",
-   "number": "7.54",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.run_end.max_behind_schedule_ms.1"
-  },
-  {
-   "context": "No order was sent more than 7.54 ms late, so at least 69.4 ms of the 76.9 ms past the schedule",
-   "number": "69.4",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.run_end.after_last_send_ms.0"
-  },
-  {
-   "context": "No order was sent more than 7.54 ms late, so at least 69.4 ms of the 76.9 ms past the schedule",
-   "number": "76.9",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.run_end.past_schedule_ms.1"
-  },
-  {
    "context": "inside the 163.8 to 196.6 µs above",
    "number": "163.8",
    "file": "bench/results/m4-3shard-binary-20261216.json",
@@ -9979,6 +9955,66 @@
    "number": "196.6",
    "file": "bench/results/m4-3shard-binary-20261216.json",
    "path": "scored.ranges.engine.response_p99_us.1"
+  },
+  {
+   "context": "paces each of the 24 symbols' connections at 6,250 orders/s",
+   "number": "24",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "symbols"
+  },
+  {
+   "context": "paces each of the 24 symbols' connections at 6,250 orders/s",
+   "number": "6,250",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.per_connection_rate"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections finished before 20 s",
+   "number": "124,179",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.messages_per_symbol.0"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections finished before 20 s",
+   "number": "125,481",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.messages_per_symbol.1"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections finished before 20 s",
+   "number": "14",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.connections_done_before_nominal"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections finished before 20 s",
+   "number": "20",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.nominal_s"
+  },
+  {
+   "context": "was due to send its last order at 20.077 s",
+   "number": "20.077",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.last_scheduled_send_s"
+  },
+  {
+   "context": "Every run ended 0.104 to 0.129 ms after that send was due, and no order was sent more than 7.54 ms late",
+   "number": "0.104",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.run_end.after_last_scheduled_send_ms.0"
+  },
+  {
+   "context": "Every run ended 0.104 to 0.129 ms after that send was due, and no order was sent more than 7.54 ms late",
+   "number": "0.129",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.run_end.after_last_scheduled_send_ms.1"
+  },
+  {
+   "context": "Every run ended 0.104 to 0.129 ms after that send was due, and no order was sent more than 7.54 ms late",
+   "number": "7.54",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.run_end.max_behind_schedule_ms.1"
   }
  ],
  "literal": [
@@ -12259,14 +12295,9 @@
    "reason": "the roadmap target, RTT p99 under 1 ms (claim 2 of the prediction)"
   },
   {
-   "context": "did not slip by the 0.4% shortfall",
+   "context": "did not slip; the 0.4% shortfall is the input's uneven split",
    "number": "0.4",
    "reason": "100% minus the 99.62% achieved (scored.ranges.engine.achieved_share), rounded"
-  },
-  {
-   "context": "20.077 s against a 20 s schedule, in every run",
-   "number": "20",
-   "reason": "the schedule: 3,000,000 messages at 150,000/s (the result's rate and messages)"
   }
  ],
  "cross_machine": [

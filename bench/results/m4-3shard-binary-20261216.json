@@ -879,22 +879,29 @@
         ]
       }
     },
+    "schedule": {
+      "per_connection_rate": 6250.0,
+      "messages_per_symbol": [
+        124179,
+        125481
+      ],
+      "nominal_s": 20.0,
+      "first_connection_done_s": 19.86848,
+      "last_scheduled_send_s": 20.0768,
+      "connections_done_before_nominal": 14
+    },
     "run_end": {
       "seconds": [
         20.076904,
         20.076929
       ],
-      "past_schedule_ms": [
-        76.9,
-        76.9
+      "after_last_scheduled_send_ms": [
+        0.104,
+        0.129
       ],
       "max_behind_schedule_ms": [
         1.27,
         7.54
-      ],
-      "after_last_send_ms": [
-        69.4,
-        75.7
       ]
     },
     "runs": [
@@ -910,8 +917,7 @@
         "response_over_rtt_p99": 1.25,
         "max_behind_schedule_ms": 1.27,
         "seconds": 20.076929,
-        "past_schedule_ms": 76.9,
-        "after_last_send_ms": 75.7,
+        "after_last_scheduled_send_ms": 0.129,
         "busiest_thread_cores": 0.998,
         "second_thread_cores": 0.321,
         "shard_cores": [
@@ -941,8 +947,7 @@
         "response_over_rtt_p99": 1.294,
         "max_behind_schedule_ms": 5.67,
         "seconds": 20.076907,
-        "past_schedule_ms": 76.9,
-        "after_last_send_ms": 71.2,
+        "after_last_scheduled_send_ms": 0.107,
         "busiest_thread_cores": 0.997,
         "second_thread_cores": 0.283,
         "shard_cores": [
@@ -972,8 +977,7 @@
         "response_over_rtt_p99": 1.185,
         "max_behind_schedule_ms": 5.09,
         "seconds": 20.076906,
-        "past_schedule_ms": 76.9,
-        "after_last_send_ms": 71.8,
+        "after_last_scheduled_send_ms": 0.106,
         "busiest_thread_cores": 0.999,
         "second_thread_cores": 0.27,
         "shard_cores": [
@@ -1003,8 +1007,7 @@
         "response_over_rtt_p99": 1.353,
         "max_behind_schedule_ms": 3.89,
         "seconds": 20.076917,
-        "past_schedule_ms": 76.9,
-        "after_last_send_ms": 73.0,
+        "after_last_scheduled_send_ms": 0.117,
         "busiest_thread_cores": 0.996,
         "second_thread_cores": 0.308,
         "shard_cores": [
@@ -1034,8 +1037,7 @@
         "response_over_rtt_p99": 1.263,
         "max_behind_schedule_ms": 5.12,
         "seconds": 20.076904,
-        "past_schedule_ms": 76.9,
-        "after_last_send_ms": 71.8,
+        "after_last_scheduled_send_ms": 0.104,
         "busiest_thread_cores": 0.999,
         "second_thread_cores": 0.333,
         "shard_cores": [
@@ -1065,8 +1067,7 @@
         "response_over_rtt_p99": 1.208,
         "max_behind_schedule_ms": 7.54,
         "seconds": 20.076924,
-        "past_schedule_ms": 76.9,
-        "after_last_send_ms": 69.4,
+        "after_last_scheduled_send_ms": 0.124,
         "busiest_thread_cores": 0.999,
         "second_thread_cores": 0.262,
         "shard_cores": [
@@ -1110,5 +1111,36 @@
         0.0
       ]
     }
+  },
+  "input_detail": {
+    "file": "flow_3m_24sym.bin",
+    "bytes": 144000000,
+    "sha256": "a9961146dbf05c7d581b8640bcec2594f956b6cff6de7779edd65512a27382ab",
+    "messages_per_symbol": [
+      124621,
+      125314,
+      125481,
+      125232,
+      124772,
+      125264,
+      125429,
+      124653,
+      125257,
+      125059,
+      125301,
+      124945,
+      124823,
+      124990,
+      124959,
+      124822,
+      125446,
+      124546,
+      124859,
+      124179,
+      125125,
+      124966,
+      124960,
+      124997
+    ]
   }
 }
