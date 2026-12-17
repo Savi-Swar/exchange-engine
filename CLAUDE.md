@@ -136,6 +136,13 @@ cd tools && uv run pytest -q tests/test_auction_service.py                      
 # auction throughput by layer (Linux runners; offload): in-process core x P processes, then the gRPC
 #   front end (--local-bidders) per offered rate and loadgen thread count, with server/loadgen/machine CPU
 python3 scripts/auction_ceiling.py --build build --out /tmp/ceil.json --rates 10000,40000,160000 --threads 16,64
+# binary auction entry (EBA1, DESIGN.md 11.3): in-process bidders only; one client drives S shards, auction i to i mod S
+./build/src/server/auction_server --port 50100 --local-bidders 20 --log-dir /tmp/a0 --seed 101 --binary-port 50110 [--binary-threads K]
+./build/src/server/auction_loadgen --mode binary --targets 127.0.0.1:50110,127.0.0.1:50111 --rate 100000 --count 500000 --responses-dir /tmp/r --json /tmp/b.json
+./build/src/server/auction_loadgen --verify-log /tmp/a0/auctions.bin --responses /tmp/r/responses-0.bin --seed 101   # every answer == the log at its seq
+cd tools && uv run pytest -q tests/test_auction_binary.py   # in order, exactly once, answers == logs, bad frame, refused remote bidders
+# the 1M auctions/s cell (bench/predictions/2026-12-17-auction-1m.md): offload only, scored by scripts/auction_1m_score.py build|check
+~/Projects/bin/offload -t 30 Savi-Swar/exchange-engine <sha> bash scripts/auction_1m_job.sh
 # cost per million messages on GKE Autopilot, estimated from committed runs' CPU and the list prices in
 # bench/prices/ (DESIGN.md 18; nothing runs on GKE): rewrite or check bench/results/cost-per-million-*.json
 python3 scripts/cost_model.py build|check
@@ -423,6 +430,12 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   `scripts/auction_ceiling.py --verify-log` replays the server's log after the
   gRPC rounds; `scripts/auction_callback_ab_report.py build|check` scores the
   callback A/B.
+  Binary auction entry (`--binary-port`, `src/auction/auction_entry.h` on
+  `BasicBinaryServer<Codec>`): a read batch runs under one hold of the locks
+  through `run_locked`, the same deterministic part `settle` uses; change one,
+  change both. It serves in-process bidders only (the server refuses `--bidders`,
+  `RegisterBidder` fails). `counters.json` in the log dir is written at exit; the
+  server's binary port also counts readiness probes as connections.
 - `-Werror` with `-Wconversion -Wsign-conversion` is on. Cast explicitly.
 - Never commit `bench/*.bin` (gitignored); `bench/results/*.json` are committed.
   `site/` is generated (gitignored); the Pages workflow rebuilds it from the

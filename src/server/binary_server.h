@@ -48,11 +48,17 @@
 
 namespace exchange::net {
 
-class BinaryServer {
+// The wire a BasicBinaryServer speaks: its request type, a parser for one frame
+// from the front of a buffer (binentry::Parse), and the symbol the order trace
+// records for a connection. binentry::Codec is order entry (EBO1);
+// auction/auction_entry.h has the auction one (EBA1).
+template <class Codec>
+class BasicBinaryServer {
  public:
+  using Request = typename Codec::Request;
   // Called on a worker thread with one connection's batch, in arrival order.
   // Must append exactly one response frame per request to `out`.
-  using Handler = std::function<void(const binentry::Request* reqs, size_t n, std::string& out)>;
+  using Handler = std::function<void(const Request* reqs, size_t n, std::string& out)>;
   static constexpr size_t kReadChunk = 64 * 1024;
   static constexpr size_t kMaxOut = 1 << 20;
   static constexpr uint64_t kMaxInFlight = 4096;  // async: started, not yet released
@@ -70,12 +76,12 @@ class BinaryServer {
   };
   // Starts requests first .. first + n - 1 of connection `to`; each must later be
   // passed to finish() exactly once (possibly before this returns).
-  using AsyncHandler = std::function<void(const binentry::Request* reqs, size_t n,
+  using AsyncHandler = std::function<void(const Request* reqs, size_t n,
                                           const std::shared_ptr<Ordered>& to, uint64_t first)>;
 
-  BinaryServer(Handler h, unsigned threads)
+  BasicBinaryServer(Handler h, unsigned threads)
       : handler_(std::move(h)), workers_(threads ? threads : 1) {}
-  BinaryServer(AsyncHandler h, unsigned threads)
+  BasicBinaryServer(AsyncHandler h, unsigned threads)
       : async_(std::move(h)), workers_(threads ? threads : 1) {}
 
   // Any thread: request `seq` of `to` is answered with `frame` (one response or
@@ -100,9 +106,9 @@ class BinaryServer {
       (void)!::write(to->wake_w, &c, 1);
     }
   }
-  ~BinaryServer() { stop(); }
-  BinaryServer(const BinaryServer&) = delete;
-  BinaryServer& operator=(const BinaryServer&) = delete;
+  ~BasicBinaryServer() { stop(); }
+  BasicBinaryServer(const BasicBinaryServer&) = delete;
+  BasicBinaryServer& operator=(const BasicBinaryServer&) = delete;
 
   bool bind(int port, std::string* err) {
     lfd_ = ::socket(AF_INET, SOCK_STREAM, 0);
@@ -275,7 +281,7 @@ class BinaryServer {
   }
 
   // One recv, every complete request in it, one handler call, then a send.
-  void on_readable(Conn& c, std::vector<binentry::Request>& reqs, std::vector<char>& buf) {
+  void on_readable(Conn& c, std::vector<Request>& reqs, std::vector<char>& buf) {
     const ssize_t n = ::recv(c.fd, buf.data(), buf.size(), 0);
     if (n == 0) {
       // No more requests. A replicated shard may still owe answers (a client that
@@ -293,10 +299,10 @@ class BinaryServer {
     size_t off = 0;
     bool bad = false;
     for (;;) {
-      binentry::Request r;
+      Request r;
       size_t used = 0;
-      const auto st = binentry::parse_request(
-          reinterpret_cast<const unsigned char*>(c.in.data()) + off, c.in.size() - off, r, used);
+      const auto st = Codec::parse(reinterpret_cast<const unsigned char*>(c.in.data()) + off,
+                                   c.in.size() - off, r, used);
       if (st == binentry::Parse::NeedMore) break;
       if (st == binentry::Parse::Bad) {
         bad = true;
@@ -308,7 +314,7 @@ class BinaryServer {
     c.in.erase(0, off);
     if (!reqs.empty()) {
       requests_ += reqs.size();
-      if (c.trace_sym == UINT32_MAX) c.trace_sym = reqs[0].msg.symbol;
+      if (c.trace_sym == UINT32_MAX) c.trace_sym = Codec::trace_symbol(reqs[0]);
       if (async_) {
         const uint64_t first = c.ord->issued;
         c.ord->issued += reqs.size();
@@ -335,7 +341,7 @@ class BinaryServer {
     Worker& w = *workers_[idx];
     std::vector<std::unique_ptr<Conn>> conns;
     std::vector<pollfd> pfds;
-    std::vector<binentry::Request> reqs;
+    std::vector<Request> reqs;
     std::vector<char> buf(kReadChunk);
     std::vector<int> fresh;
     for (;;) {
@@ -408,7 +414,7 @@ class BinaryServer {
   }
 
   void serve(std::vector<std::unique_ptr<Conn>>& conns, const std::vector<pollfd>& pfds,
-             size_t polled, std::vector<binentry::Request>& reqs, std::vector<char>& buf) {
+             size_t polled, std::vector<Request>& reqs, std::vector<char>& buf) {
     for (size_t i = 0; i < polled; ++i) {
       Conn& c = *conns[i];
       const short re = pfds[i + 1].revents;
@@ -431,5 +437,7 @@ class BinaryServer {
   std::atomic<bool> stopping_{false};
   std::atomic<uint64_t> connections_{0}, requests_{0}, malformed_{0}, paused_{0};
 };
+
+using BinaryServer = BasicBinaryServer<binentry::Codec>;
 
 }  // namespace exchange::net

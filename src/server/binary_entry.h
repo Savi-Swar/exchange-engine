@@ -193,4 +193,13 @@ inline Event load_event(const unsigned char* b) {
   return e;
 }
 
+// The order-entry wire for net::BasicBinaryServer (binary_server.h).
+struct Codec {
+  using Request = binentry::Request;
+  static Parse parse(const unsigned char* p, size_t n, Request& out, size_t& used) {
+    return parse_request(p, n, out, used);
+  }
+  static uint32_t trace_symbol(const Request& r) { return r.msg.symbol; }
+};
+
 }  // namespace exchange::binentry

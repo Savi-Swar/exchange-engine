@@ -3,7 +3,7 @@
 //   auction_server --port 50100 [--bidders h:p[@budget],...] [--local-bidders N]
 //                  [--budget MICROS] [--tmax-ms 100] [--auctions-per-day 1000000]
 //                  [--pacing-interval 1000] [--breaker-failures 5] [--breaker-ms 1000]
-//                  [--log-dir DIR] [--seed 1]
+//                  [--log-dir DIR] [--seed 1] [--binary-port P [--binary-threads K]]
 //
 // Every method is on the gRPC callback API, and the server refuses to start if
 // a registered service has a sync method: gRPC's sync server started and ended
@@ -27,6 +27,14 @@
 // `--local-bidders N` registers N in-process synthetic bidders (lognormal
 // prices, no RPC) so the exchange's own throughput can be measured apart from
 // the network round trip to real bidders.
+//
+// `--binary-port P` also serves binary auction entry (EBA1, auction/auction_entry.h;
+// DESIGN.md 11.3) on P: pipelined fixed-size frames on the binary order-entry loop
+// (server/binary_server.h), one hold of the engine mutex per read batch, answers
+// in request order. It runs in-process bidders only: the server refuses it with
+// --bidders, and RegisterBidder fails while it is on. At exit, with --log-dir,
+// `<log-dir>/counters.json` records the binary path's requests, settled auctions
+// and responses.
 #include <grpcpp/grpcpp.h>
 
 #include <algorithm>
@@ -49,7 +57,10 @@
 
 #include "auction.grpc.pb.h"
 #include "auction/auction.h"
+#include "auction/auction_entry.h"
+#include "auction/auction_log.h"
 #include "auction/call_outcome.h"
+#include "server/binary_server.h"
 #include "server/channel_args.h"
 #include "server/own_listener.h"
 
@@ -62,6 +73,8 @@ struct Args {
   int port = 50100;
   std::vector<std::string> bidders;  // host:port[@budget_micros]
   int local_bidders = 0;
+  int binary_port = 0;
+  unsigned binary_threads = 1;
   int64_t budget = 1'000'000'000'000;  // 1e12 micros = 1e6 currency units per day
   uint32_t tmax_ms = 100;
   uint64_t auctions_per_day = 1'000'000;
@@ -77,10 +90,12 @@ struct Args {
 };
 
 [[noreturn]] void usage() {
-  std::fprintf(stderr,
-               "usage: auction_server --port P [--bidders h:p[@budget],...] [--local-bidders N] [--budget MICROS] "
-               "[--tmax-ms M] [--auctions-per-day N] [--pacing-interval N] [--breaker-failures N] "
-               "[--breaker-ms M] [--log-dir DIR] [--seed S]\n");
+  std::fprintf(
+      stderr,
+      "usage: auction_server --port P [--bidders h:p[@budget],...] [--local-bidders N] [--budget "
+      "MICROS] "
+      "[--tmax-ms M] [--auctions-per-day N] [--pacing-interval N] [--breaker-failures N] "
+      "[--breaker-ms M] [--log-dir DIR] [--seed S] [--binary-port P [--binary-threads K]]\n");
   std::exit(2);
 }
 
@@ -111,6 +126,10 @@ Args parse(int argc, char** argv) {
     else if (s == "--breaker-ms") a.breaker_ms = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--log-dir") a.log_dir = next();
     else if (s == "--seed") a.seed = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--binary-port")
+      a.binary_port = std::atoi(next().c_str());
+    else if (s == "--binary-threads")
+      a.binary_threads = static_cast<unsigned>(std::atoi(next().c_str()));
     else usage();
   }
   if (const char* e = std::getenv("AUCTION_TEST_RPC_DEADLINE_EXTRA_MS")) {
@@ -274,53 +293,13 @@ class DeadlineTimer {
 // Append-only auction log: 'R' register(advertiser u32, budget i64) and
 // 'A' auction(seq u64, reserve i64, n u32, n x (advertiser u32, price i64),
 // sold u8, winner u32, clearing i64). Little-endian, host order.
-class AuctionLog {
- public:
-  explicit AuctionLog(const std::string& dir) {
-    if (dir.empty()) return;
-    f_.open(dir + "/auctions.bin", std::ios::binary | std::ios::trunc);
-    if (!f_) std::fprintf(stderr, "auction_server: cannot open %s/auctions.bin\n", dir.c_str());
-  }
-  bool enabled() const { return f_.is_open(); }
-  void reg(auction::AdvertiserId id, auction::Micros budget) {
-    if (!f_) return;
-    put('R');
-    put(id);
-    put(budget);
-  }
-  void auction(uint64_t seq, auction::Micros reserve, const std::vector<auction::Bid>& bids,
-               const auction::AuctionResult& r) {
-    if (!f_) return;
-    put('A');
-    put(seq);
-    put(reserve);
-    put(static_cast<uint32_t>(bids.size()));
-    for (const auto& b : bids) {
-      put(b.advertiser);
-      put(b.amount);
-    }
-    put(static_cast<uint8_t>(r.sold ? 1 : 0));
-    put(r.winner);
-    put(r.clearing_price);
-  }
-  void flush() {
-    if (f_) f_.flush();
-  }
-
- private:
-  template <class T>
-  void put(const T& v) {
-    f_.write(reinterpret_cast<const char*>(&v), sizeof v);
-  }
-  std::ofstream f_;
-};
-
 class Service final : public av1::Auction::CallbackService {
  public:
   Service(Args a)
       : args_(std::move(a)),
-        ax_(auction::PacerConfig{args_.auctions_per_day, args_.pacing_interval, 500, 0, args_.seed}),
-        log_(args_.log_dir) {}
+        ax_(auction::PacerConfig{args_.auctions_per_day, args_.pacing_interval, 500, 0,
+                                 args_.seed}),
+        log_(args_.log_dir.empty() ? std::string() : args_.log_dir + "/auctions.bin") {}
 
   // Register a bidder before serving (command line) or via RPC.
   auction::AdvertiserId add_bidder(const std::string& address, auction::Micros budget, bool local, uint32_t k) {
@@ -425,6 +404,76 @@ class Service final : public av1::Auction::CallbackService {
     return a->reactor;
   }
 
+  // The deterministic part of one auction, under bidders_mu_ (shared) and
+  // engine_mu_: local bidders draw, bids are ordered by advertiser (arrival
+  // order is not reproducible), the auction runs, the log records what the
+  // auction saw. `bids` holds the remote bids on entry. Returns the seq.
+  uint64_t run_locked(std::vector<auction::Bid>& bids, auction::Micros reserve, uint32_t& asked,
+                      uint32_t& received, auction::AuctionResult& r) {
+    for (auto& bp : bidders_) {
+      BidderConn& b = *bp;
+      if (b.stub) continue;
+      ++asked;
+      b.requests.fetch_add(1, std::memory_order_relaxed);
+      if (b.rng.uniform() >= b.p) continue;
+      auto price = static_cast<auction::Micros>(b.mean * std::exp(0.5 * b.rng.normal()));
+      ++received;
+      b.bids.fetch_add(1, std::memory_order_relaxed);
+      bids.push_back({b.advertiser, price});
+    }
+    std::sort(bids.begin(), bids.end(), [](const auction::Bid& x, const auction::Bid& y) {
+      return x.advertiser != y.advertiser ? x.advertiser < y.advertiser : x.amount > y.amount;
+    });
+    r = ax_.run(bids, reserve);
+    const uint64_t seq = ++seq_;
+    log_.auction(seq, reserve, bids, r);
+    if (r.sold) {
+      ++sold_;
+      revenue_ += r.clearing_price;
+      bidders_[r.winner]->wins.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (ax_.auctions_run() >= args_.auctions_per_day) {
+      ax_.start_day();
+      ++day_;
+    }
+    return seq;
+  }
+
+  // Binary auction entry: one connection's read batch, in arrival order, with
+  // in-process bidders only (main refuses --binary-port with remote bidders, and
+  // RegisterBidder fails while it is on). One hold of the locks for the batch;
+  // responses are encoded after it.
+  void binary_batch(const exchange::auctionentry::Request* reqs, size_t n, std::string& out) {
+    binary_requests_.fetch_add(n, std::memory_order_relaxed);
+    thread_local std::vector<exchange::auctionentry::Response> done;
+    thread_local std::vector<auction::Bid> bids;
+    done.resize(n);
+    {
+      std::shared_lock<std::shared_mutex> rl(bidders_mu_);
+      std::lock_guard<std::mutex> lk(engine_mu_);
+      for (size_t i = 0; i < n; ++i) {
+        bids.clear();
+        uint32_t asked = 0, received = 0;
+        auction::AuctionResult r;
+        exchange::auctionentry::Response& d = done[i];
+        d.seq = run_locked(bids, reqs[i].bidfloor_micros, asked, received, r);
+        d.sold = r.sold;
+        d.winner = r.winner;
+        d.clearing_price_micros = r.clearing_price;
+        d.winning_bid_micros = r.winning_bid;
+        d.bidders_asked = static_cast<uint16_t>(asked);
+        d.bids_received = static_cast<uint16_t>(received);
+        d.bids_timed_out = 0;
+        d.admitted = static_cast<uint16_t>(r.admitted);
+        d.client_tag = reqs[i].client_tag;
+      }
+    }
+    binary_settled_.fetch_add(n, std::memory_order_relaxed);
+    for (size_t i = 0; i < n; ++i) exchange::auctionentry::append_response(out, done[i]);
+    binary_responses_.fetch_add(n, std::memory_order_relaxed);
+  }
+  void set_binary(bool on) { binary_on_.store(on); }
+
   // Runs once per auction, from whichever of the last answer, the deadline timer
   // or the handler itself claimed it.
   void settle(PendingAuction& a) {
@@ -473,32 +522,7 @@ class Service final : public av1::Auction::CallbackService {
     {
       std::shared_lock<std::shared_mutex> rl(bidders_mu_);
       std::lock_guard<std::mutex> lk(engine_mu_);
-      for (auto& bp : bidders_) {
-        BidderConn& b = *bp;
-        if (b.stub) continue;
-        ++asked;
-        b.requests.fetch_add(1, std::memory_order_relaxed);
-        if (b.rng.uniform() >= b.p) continue;
-        auto price = static_cast<auction::Micros>(b.mean * std::exp(0.5 * b.rng.normal()));
-        ++received;
-        b.bids.fetch_add(1, std::memory_order_relaxed);
-        bids.push_back({b.advertiser, price});
-      }
-      std::sort(bids.begin(), bids.end(), [](const auction::Bid& x, const auction::Bid& y) {
-        return x.advertiser != y.advertiser ? x.advertiser < y.advertiser : x.amount > y.amount;
-      });
-      r = ax_.run(bids, reserve);
-      seq = ++seq_;
-      log_.auction(seq, reserve, bids, r);
-      if (r.sold) {
-        ++sold_;
-        revenue_ += r.clearing_price;
-        bidders_[r.winner]->wins.fetch_add(1, std::memory_order_relaxed);
-      }
-      if (ax_.auctions_run() >= args_.auctions_per_day) {
-        ax_.start_day();
-        ++day_;
-      }
+      seq = run_locked(bids, reserve, asked, received, r);
     }
     av1::AuctionResponse* resp = a.resp;
     resp->set_id(req->id());
@@ -533,6 +557,9 @@ class Service final : public av1::Auction::CallbackService {
 
   grpc::Status register_bidder(const av1::RegisterRequest* req, av1::RegisterResponse* resp) {
     if (req->address().empty()) return {grpc::StatusCode::INVALID_ARGUMENT, "address required"};
+    if (binary_on_.load())
+      return {grpc::StatusCode::FAILED_PRECONDITION,
+              "remote bidders are not served with --binary-port"};
     if (req->advertiser() != 0) return {grpc::StatusCode::INVALID_ARGUMENT, "advertiser ids are assigned by the exchange"};
     auction::Micros budget = req->daily_budget_micros() > 0 ? req->daily_budget_micros() : args_.budget;
     resp->set_advertiser(add_bidder(req->address(), budget, false, 0));
@@ -569,6 +596,12 @@ class Service final : public av1::Auction::CallbackService {
   void summary() {
     std::lock_guard<std::mutex> lk(engine_mu_);
     log_.flush();
+    if (!args_.log_dir.empty()) {
+      std::ofstream c(args_.log_dir + "/counters.json");
+      c << "{\"auctions\": " << seq_ << ", \"binary_requests\": " << binary_requests_.load()
+        << ", \"binary_settled\": " << binary_settled_.load()
+        << ", \"binary_responses\": " << binary_responses_.load() << "}\n";
+    }
     std::fprintf(stderr, "auction_server: %llu auctions, %llu sold, revenue %lld micros, day %llu, %zu bidders\n",
                  static_cast<unsigned long long>(seq_), static_cast<unsigned long long>(sold_),
                  static_cast<long long>(revenue_), static_cast<unsigned long long>(day_), bidders_.size());
@@ -582,10 +615,13 @@ class Service final : public av1::Auction::CallbackService {
   std::vector<std::unique_ptr<BidderConn>> bidders_;
   std::mutex engine_mu_;  // guards ax_, seq_, sold_, revenue_, day_, log_, local bidder RNGs
   auction::Auctioneer ax_;
-  AuctionLog log_;
+  auction::AuctionLog log_;
   uint64_t seq_ = 0, sold_ = 0, day_ = 0;
   auction::Micros revenue_ = 0;
   std::atomic<uint64_t> settled_by_timer_{0};  // auctions the timer claimed (summary line)
+  // Binary auction entry: frames parsed, auctions run, responses encoded (counters.json).
+  std::atomic<uint64_t> binary_requests_{0}, binary_settled_{0}, binary_responses_{0};
+  std::atomic<bool> binary_on_{false};
   DeadlineTimer timer_;  // last: its thread may settle auctions until it is joined
 };
 
@@ -597,7 +633,13 @@ void on_signal(int) { g_stop.store(true); }
 int main(int argc, char** argv) {
   exchange::net::poll_client_channels_often();  // before gRPC initializes
   Args a = parse(argc, argv);
+  if (a.binary_port && !a.bidders.empty()) {
+    std::fprintf(stderr,
+                 "auction_server: --binary-port serves in-process bidders only; drop --bidders\n");
+    return 2;
+  }
   Service service(a);
+  service.set_binary(a.binary_port != 0);
   for (uint32_t k = 0; k < static_cast<uint32_t>(std::max(0, a.local_bidders)); ++k)
     service.add_bidder("local:" + std::to_string(k), a.budget, true, k);
   for (const std::string& spec : a.bidders) {
@@ -637,12 +679,38 @@ int main(int argc, char** argv) {
     return 1;
   }
   listener.start();
-  std::fprintf(stderr, "auction_server: listening on %s, tmax %u ms, %zu remote + %d local bidders, log %s\n",
+  using AuctionBinary = exchange::net::BasicBinaryServer<exchange::auctionentry::Codec>;
+  std::unique_ptr<AuctionBinary> binary;
+  if (a.binary_port) {
+    binary = std::make_unique<AuctionBinary>(
+        AuctionBinary::Handler(
+            [&service](const exchange::auctionentry::Request* reqs, size_t n, std::string& out) {
+              service.binary_batch(reqs, n, out);
+            }),
+        a.binary_threads);
+    std::string err;
+    if (!binary->bind(a.binary_port, &err)) {
+      std::fprintf(stderr, "auction_server: binary port %d: %s\n", a.binary_port, err.c_str());
+      return 1;
+    }
+    binary->start();
+  }
+  std::fprintf(stderr,
+               "auction_server: listening on %s, tmax %u ms, %zu remote + %d local bidders, log "
+               "%s, binary %s\n",
                addr.c_str(), a.tmax_ms, a.bidders.size(), a.local_bidders,
-               a.log_dir.empty() ? "(off)" : a.log_dir.c_str());
+               a.log_dir.empty() ? "(off)" : a.log_dir.c_str(),
+               a.binary_port ? std::to_string(a.binary_port).c_str() : "(off)");
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);
   while (!g_stop.load()) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  if (binary) {
+    binary->stop();
+    std::fprintf(stderr, "auction_server: binary %llu connections, %llu requests, %llu malformed\n",
+                 static_cast<unsigned long long>(binary->connections()),
+                 static_cast<unsigned long long>(binary->requests()),
+                 static_cast<unsigned long long>(binary->malformed()));
+  }
   listener.stop();
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
   listener.report("auction_server");
