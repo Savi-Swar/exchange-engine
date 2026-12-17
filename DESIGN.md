@@ -1081,7 +1081,8 @@ result is `bench/results/ceiling-auction-gha-49431811810-20261215.json`, and
 had 20 local bidders. The load generator ran on the same runner, over one
 channel, and its CPU is counted separately.
 
-- **In process, the core.** One process ran 1,356,080 to 1,831,483 auctions/s
+- **In process, the core** (on four of the nine runners, the sweep runners: Xeon 6975P-C
+  on two, EPYC 7763 and EPYC 9V74). One process ran 1,356,080 to 1,831,483 auctions/s
   at 0.54 to 0.73 µs of CPU per auction. Four processes ran 3,659,834 to
   5,119,711/s together (the four sweep runners). The roadmap's 1M/s is met on
   one CPU.

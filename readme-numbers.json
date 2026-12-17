@@ -13046,9 +13046,9 @@
    "reason": "the number of scored runners in the callback A/B result; pinned by tools/tests/test_auction_callback_result.py"
   },
   {
-   "context": "on one CPU on 9 runners",
-   "number": "9",
-   "reason": "the number of runners in the ceiling result file; pinned by tools/tests/test_auction_ceiling_result.py"
+   "context": "on one CPU on 4 runners",
+   "number": "4",
+   "reason": "the runners of the ceiling result file that ran the in-process sweep (summary.inproc); pinned by tools/tests/test_auction_ceiling_result.py (len(SWEEP) == 4)"
   },
   {
    "context": "On the 3 A/B runners the whole machine",
@@ -13731,8 +13731,8 @@
    ]
   },
   {
-   "label": "on 9 runners",
-   "reason": "each headline row names its own machine; the auction row's core range spans the four runner types of its ceiling run (on 9 runners), its callback-vs-sync figures are change over base on the same 3 A/B runners (EPYC 7763, Xeon 6975P-C), and its one EPYC 9V45 figure is named as that unscored run; none is compared across models",
+   "label": "on 4 runners",
+   "reason": "each headline row names its own machine; the auction row's core range spans the three CPU models of its ceiling run's in-process sweep (on 4 runners), its callback-vs-sync figures are change over base on the same 3 A/B runners (EPYC 7763, Xeon 6975P-C), and its one EPYC 9V45 figure is named as that unscored run; none is compared across models",
    "models": [
     "Apple M4",
     "AMD EPYC 7763 64-Core Processor",
