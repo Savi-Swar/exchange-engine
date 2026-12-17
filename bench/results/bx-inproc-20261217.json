@@ -60,7 +60,7 @@
    "wall_s": 1.909,
    "median_msgs_per_sec": 12213707,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -185,7 +185,7 @@
    "wall_s": 3.58,
    "median_msgs_per_sec": 5807275,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -304,7 +304,7 @@
    "wall_s": 3.346,
    "median_msgs_per_sec": 6281431,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -423,7 +423,7 @@
    "wall_s": 1.825,
    "median_msgs_per_sec": 12323378,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -548,7 +548,7 @@
    "wall_s": 1.855,
    "median_msgs_per_sec": 11243830,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -673,7 +673,7 @@
    "wall_s": 3.356,
    "median_msgs_per_sec": 6449202,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -792,7 +792,7 @@
    "wall_s": 3.241,
    "median_msgs_per_sec": 6372875,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -911,7 +911,7 @@
    "wall_s": 2.54,
    "median_msgs_per_sec": 10623326,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -1036,7 +1036,7 @@
    "wall_s": 1.82,
    "median_msgs_per_sec": 11731697,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -1155,7 +1155,7 @@
    "wall_s": 3.458,
    "median_msgs_per_sec": 5945910,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -1274,7 +1274,7 @@
    "wall_s": 3.292,
    "median_msgs_per_sec": 6356009,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -1393,7 +1393,7 @@
    "wall_s": 1.837,
    "median_msgs_per_sec": 11635592,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -1518,7 +1518,7 @@
    "wall_s": 1.929,
    "median_msgs_per_sec": 12249902,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -1637,7 +1637,7 @@
    "wall_s": 3.855,
    "median_msgs_per_sec": 5839436,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -1756,7 +1756,7 @@
    "wall_s": 3.216,
    "median_msgs_per_sec": 6141810,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -1875,7 +1875,7 @@
    "wall_s": 1.989,
    "median_msgs_per_sec": 11298962,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -2000,7 +2000,7 @@
    "wall_s": 1.764,
    "median_msgs_per_sec": 12295383,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -2119,7 +2119,7 @@
    "wall_s": 3.184,
    "median_msgs_per_sec": 6513878,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -2245,7 +2245,7 @@
    "wall_s": 3.999,
    "median_msgs_per_sec": 5641083,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -2364,7 +2364,7 @@
    "wall_s": 2.091,
    "median_msgs_per_sec": 10546807,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -2483,7 +2483,7 @@
    "wall_s": 2.066,
    "median_msgs_per_sec": 11470831,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -2602,7 +2602,7 @@
    "wall_s": 3.513,
    "median_msgs_per_sec": 6308708,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -2721,7 +2721,7 @@
    "wall_s": 2.557,
    "median_msgs_per_sec": 9634032,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -2851,7 +2851,7 @@
    "wall_s": 3.457,
    "median_msgs_per_sec": 5983476,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -2976,7 +2976,7 @@
    "wall_s": 3.487,
    "median_msgs_per_sec": 5949351,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -3101,7 +3101,7 @@
    "wall_s": 2.06,
    "median_msgs_per_sec": 10526053,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -3220,7 +3220,7 @@
    "wall_s": 2.182,
    "median_msgs_per_sec": 10458879,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+    "input": "data/itch/bx_20191230_top24.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,
@@ -3346,7 +3346,7 @@
    "wall_s": 3.431,
    "median_msgs_per_sec": 5949820,
    "replay": {
-    "input": "/Users/savi/Projects/exchange-engine-bxreplay/bench/flow_4811565_24sym.bin",
+    "input": "bench/flow_4811565_24sym.bin",
     "book": "fast",
     "messages": 4811565,
     "symbols": 24,

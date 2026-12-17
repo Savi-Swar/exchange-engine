@@ -17,7 +17,7 @@
  "clients": {
   "bx": [
    "--input",
-   "/Users/savi/Projects/exchange-engine-itch/data/itch/bx_20191230_top24.bin",
+   "data/itch/bx_20191230_top24.bin",
    "--pace",
    "file"
   ],

@@ -96,7 +96,7 @@ def main(argv: list[str]) -> int:
         name, sep, p = x.partition("=")
         if not sep or not name.isidentifier() or name in inputs:
             ap.error(f"--input {x!r}: want NAME=FILE, each NAME once")
-        inputs[name] = Path(p).resolve()
+        inputs[name] = Path(p)  # as given: results record it, so keep it repo-relative
     names = list(inputs)
     doc = {
         "cpu_model": run_text(["sysctl", "-n", "machdep.cpu.brand_string"]),
