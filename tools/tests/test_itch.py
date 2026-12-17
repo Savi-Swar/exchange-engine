@@ -1120,6 +1120,7 @@ def test_agreement_classifies_each_taker_against_the_maker_its_execution_named(t
         "cancels": {"ioc_remainder": 1},  # taker 5's 5 shares
         "rejects": 1,
         "rejected_order_was": {"filled_by_a_taker_named_for_another": 1},  # id 1, by taker 3
+        "rejects_of_orders_that_crossed_on_entry": 0,
     }
     assert [e for e in events if e[0] == w.REJECTED and e[5] == 1]  # the cancel of id 1
     # the same through the command line, and refusals of a torn file
@@ -1130,10 +1131,13 @@ def test_agreement_classifies_each_taker_against_the_maker_its_execution_named(t
 
 
 def test_agreement_gives_each_reject_the_cause_its_order_history_shows(tmp_path):
-    # takers 10..14 were meant for makers 1, 1, 2, 3 and 6; 20 and 21 are News that crossed
+    # takers 10..15 were meant for makers 1, 1, 2, 3, 6 and 9; 8, 20 and 21 are News that crossed
     takers = tmp_path / "t.bin"
     takers.write_bytes(
-        b"".join(itch.TAKER.pack(t, m, 1) for t, m in ((10, 1), (11, 1), (12, 2), (13, 3), (14, 6)))
+        b"".join(
+            itch.TAKER.pack(t, m, 1)
+            for t, m in ((10, 1), (11, 1), (12, 2), (13, 3), (14, 6), (15, 9))
+        )
     )
     ev = [
         (w.TRADE, 0, 1, 10, 1),  # id 1 filled by its own taker
@@ -1142,6 +1146,8 @@ def test_agreement_gives_each_reject_the_cause_its_order_history_shows(tmp_path)
         (w.TRADE, 0, 5, 12, 1),  # id 5 filled by a taker named for id 2
         (w.TRADE, 0, 6, 14, 1),  # id 6 partly by its own taker,
         (w.TRADE, 0, 6, 21, 1),  # and the rest by order 21, which crossed
+        (w.TRADE, 0, 41, 8, 1),  # id 8 crosses on entry, partly fills, rests,
+        (w.TRADE, 0, 8, 15, 1),  # then is filled as a maker by a taker named for id 9
         (w.REJECTED, 3, 1, 0, 0),
         (w.REJECTED, 3, 2, 0, 0),
         (w.REJECTED, 3, 3, 0, 0),
@@ -1149,22 +1155,25 @@ def test_agreement_gives_each_reject_the_cause_its_order_history_shows(tmp_path)
         (w.REJECTED, 3, 7, 0, 0),  # never traded
         (w.REJECTED, 3, 5, 0, 0),
         (w.REJECTED, 3, 6, 0, 0),
+        (w.REJECTED, 3, 8, 0, 0),  # classed by its maker fill, not as crossed on entry
+        (w.REJECTED, 3, 20, 0, 0),  # a second reject of the same order counts again
     ]
     events = tmp_path / "e.bin"
     events.write_bytes(
         b"".join(w.pack_event(t, a, 0, i + 1, x, y, 100, q) for i, (t, a, x, y, q) in enumerate(ev))
     )
     got = itch.agreement(takers, events)
-    assert got["rejects"] == 7
+    assert got["rejects"] == 9
     assert got["rejected_order_was"] == {
-        "crossed_on_entry": 1,
-        "filled_by_a_taker_named_for_another": 2,
+        "crossed_on_entry": 2,
+        "filled_by_a_taker_named_for_another": 3,
         "filled_by_an_order_that_crossed": 2,
         "filled_by_its_own_taker": 1,
         "never_traded": 1,
     }
-    assert got["trades_without_an_ioc_taker"] == 2
-    assert got["kinds"] == {"exact": 2, "other_only": 2, "split_or_partial": 0, "unfilled": 1}
+    assert got["rejects_of_orders_that_crossed_on_entry"] == 3  # id 20 twice, id 8
+    assert got["trades_without_an_ioc_taker"] == 3
+    assert got["kinds"] == {"exact": 2, "other_only": 3, "split_or_partial": 0, "unfilled": 1}
 
 
 def itch_agreement_cli(args: list[str]) -> dict:

@@ -378,7 +378,9 @@ says; 4,811,565 records for the 24 stocks with the most adds. Replayed:
   or Replace where Nasdaq did not trade.
 - 415 rejects, all `UnknownOrder` (0.018% of the cancels and replaces), all
   cancels: 227 of orders IOC takers had filled (226 by a taker whose execution
-  named another order) and 188 of orders that crossed on entry and filled.
+  named another order) and 188 of orders that crossed on entry and filled. An
+  order filled as a maker is classed by that, even if it had crossed on entry
+  first: 192 of the rejected orders crossed on entry, 4 of them among the 227.
 
 ## 6. Targets (Dec 2026 to Feb 2027, from the roadmap)
 

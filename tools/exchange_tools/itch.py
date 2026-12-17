@@ -1001,7 +1001,11 @@ def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLik
     the venue did not trade) and cancels by reason are counted too, and each reject
     by what had happened to the order it names: filled as a maker by an IOC taker
     whose execution named another order, or by its own taker, or by an order that
-    crossed on entry; filled on entry itself (it crossed); or never traded.
+    crossed on entry; filled on entry itself (it crossed); or never traded. The
+    classes go in that order: an order that crossed on entry, rested and was then
+    filled as a maker is classed by its maker fill, and
+    `rejects_of_orders_that_crossed_on_entry` counts every reject whose order
+    crossed on entry, whatever its class.
     """
     expected: dict[int, tuple[int, int]] = {}
     with open(takers_path, "rb") as f:
@@ -1050,6 +1054,7 @@ def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLik
         else:
             kinds["split_or_partial"] += 1
     why: Counter[str] = Counter()
+    crossed_any = sum(1 for oid in rejected if oid in takers_seen)
     for oid in rejected:
         hit_by = makers_takers.get(oid)
         if hit_by is not None:
@@ -1074,6 +1079,7 @@ def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLik
         "cancels": dict(sorted(cancels.items())),
         "rejects": len(rejected),
         "rejected_order_was": dict(sorted(why.items())),
+        "rejects_of_orders_that_crossed_on_entry": crossed_any,
     }
 
 

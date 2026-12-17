@@ -108,7 +108,10 @@ agreement counts from its own measurement.
 - **Rejects:** 415, all `UnknownOrder` and all cancels (`itch_agreement`'s
   `rejected_order_was`): 227 of orders IOC takers had filled (226 by a taker whose
   execution named another order) and 188 of orders that crossed on entry and
-  filled. That is 0.018% of the 2,363,850 cancels and replaces
+  filled. An order filled as a maker is classed by that, even if it had crossed
+  on entry first: 192 of the rejected orders crossed on entry
+  (`rejects_of_orders_that_crossed_on_entry`), 4 of them among the 227. That is
+  0.018% of the 2,363,850 cancels and replaces
   (LOBSTER's AMZN day above: 1.9%, the same measure). It undercounts disagreement:
   an order filled where Nasdaq did not fill it causes a reject only if it is later
   cancelled.
