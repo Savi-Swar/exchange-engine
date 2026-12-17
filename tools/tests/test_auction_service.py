@@ -19,6 +19,7 @@ from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import auction_pb2 as pb
 from exchange_tools.pb import auction_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -110,12 +111,11 @@ class Venue:
         return self.stub.Stats(pb.StatsRequest(), timeout=5)
 
     def stop(self):
-        self.server.terminate()
-        self.server.wait(timeout=5)
+        named = [("auction_server", self.server)]
+        named += [(f"bidder_sim {i}", p) for i, p in enumerate(self.procs)]
+        killed = stop(named)
         self.server_err.close()
-        for p in self.procs:
-            p.terminate()
-            p.wait(timeout=5)
+        assert not killed, killed
 
 
 @pytest.fixture(scope="module")
@@ -194,8 +194,8 @@ def test_register_bidder_rpc_adds_a_live_bidder(venue, results):
         assert new.bids >= 1
         assert max(asked) >= 3
     finally:
-        p.terminate()
-        p.wait(timeout=5)
+        killed = stop([("registered bidder_sim", p)])
+    assert not killed, killed
 
 
 @pytest.mark.skipif(not Path("/proc/self/task").is_dir(), reason="Linux /proc only")

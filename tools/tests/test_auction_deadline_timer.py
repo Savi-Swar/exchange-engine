@@ -25,6 +25,7 @@ from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import auction_pb2 as pb
 from exchange_tools.pb import auction_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -85,9 +86,8 @@ class Venue:
         return r, (time.monotonic() - t0) * 1000
 
     def stop_bidders(self) -> list[str]:
-        for p in self.procs:
-            p.terminate()
-            p.wait(timeout=10)
+        killed = stop([(e.stem, p) for e, p in zip(self.errs, self.procs, strict=True)], 10)
+        assert not killed, killed
         return [e.read_text() for e in self.errs]
 
 
@@ -95,10 +95,10 @@ class Venue:
 def venue(tmp_path_factory):
     v = Venue(tmp_path_factory.mktemp("deadline"))
     yield v
-    for p in [v.server, *v.procs]:
-        if p.poll() is None:
-            p.terminate()
-            p.wait(timeout=10)
+    named = [("auction_server", v.server)]
+    named += [(e.stem, p) for e, p in zip(v.errs, v.procs, strict=True)]
+    killed = stop(named, 10)
+    assert not killed, killed
 
 
 @pytest.fixture(scope="module")
