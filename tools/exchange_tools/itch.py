@@ -91,6 +91,12 @@ message contents and nothing per order. `--verify-md5` and `--verify-sha256`
 (hex digits, or a file holding them) fail the run when the bytes read hash to
 something else.
 
+`--takers FILE` also writes one TAKER record per IOC taker: its engine id, the engine
+id of the order its execution named, and the shares (per order, so it stays under
+data/ like the .bin). `agreement()` (`python -I -m exchange_tools.itch_agreement`)
+joins it with the replay's event log and counts how often each taker filled that
+order; it is how the engine's queue is compared with the venue's (DESIGN.md 5.5).
+
 Checking a file without keeping anything of it: `--max-messages N` stops after
 the first N messages (the stats then say `partial`, carry no hash, and no hash
 is checked), and `--out /dev/null` writes no records (the stats go to stdout
@@ -124,7 +130,7 @@ from exchange_tools.wire import (
     SELL,
 )
 
-CONVERTER_VERSION = "1.1.0"
+CONVERTER_VERSION = "1.2.0"
 
 # Message length by type, the type byte included (last field's offset + length in the
 # spec's table): BX TotalView-ITCH 5.0 section 4, and K and O from Nasdaq TotalView-ITCH
@@ -160,6 +166,9 @@ RAW_CHUNK = 1 << 20  # bytes read from disk at a time
 OUT_CHUNK = 1 << 20  # most bytes taken from the decompressor at a time
 MAX_ENGINE_ID = (1 << 48) - 1  # ids stay in prefix 0 (id >> 48), like gen-flow's
 TAKER_ACCOUNT = 0
+# --takers: one record per IOC taker, little-endian u64s: the taker's engine id, the
+# engine id of the ITCH order the execution named (the maker it should fill), shares.
+TAKER = struct.Struct("<QQQ")
 
 _LEN = [0] * 256
 for _t, _n in LENGTHS.items():
@@ -450,7 +459,7 @@ def _by_type(counts: list[int]) -> dict[str, int]:
 class _Converter:
     """The conversion pass. `consume` is the per-message loop; all else is bookkeeping."""
 
-    def __init__(self, tickers: list[str], tick: int, out) -> None:
+    def __init__(self, tickers: list[str], tick: int, out, takers=None) -> None:
         if not tickers:
             raise ItchError("no symbols chosen")
         if len(set(tickers)) != len(tickers):
@@ -461,6 +470,9 @@ class _Converter:
         self.index = {t: i for i, t in enumerate(tickers)}
         self.tick = tick
         self.out = out
+        self.takers = (
+            takers  # file for TAKER records (taker id, expected maker id, shares), or None
+        )
         self.directory = _Directory()
         self.sel = [_UNSEEN] * 65536  # locate -> symbol index, _NOT_CHOSEN or _UNSEEN
         self.orders: dict[int, int] = {}  # ITCH reference -> packed state (live orders only)
@@ -506,7 +518,9 @@ class _Converter:
         n_new = n_cancel = n_replace = n_taker = 0
         out: list[bytes] = []
         emit = out.append
+        expect: list[bytes] = []
         pack = MSG.pack
+        pack_taker = TAKER.pack
         add_fields = _ADD.unpack_from
         exec_fields = _EXEC.unpack_from
         exec_px_fields = _EXEC_PX.unpack_from
@@ -692,6 +706,7 @@ class _Converter:
                     emit(
                         pack(NEW, (st & 1) ^ 1, IOC, 0, s, next_id, 0, TAKER_ACCOUNT, 0, px, shares)
                     )
+                    expect.append(pack_taker(next_id, (st >> _ID_SHIFT) & _ID_MASK, shares))
                     next_id += 1
                     n_taker += 1
                     sym_records[s] += 1
@@ -764,6 +779,8 @@ class _Converter:
         if out:
             self.out.write(b"".join(out))
             self.records += len(out)
+        if expect and self.takers is not None:
+            self.takers.write(b"".join(expect))
         self.next_id = next_id
         self.peak_live = peak
         for i, k in enumerate((n_new, n_cancel, n_replace, n_taker)):
@@ -906,6 +923,7 @@ def convert(
     max_messages: int | None = None,
     counts_path: str | os.PathLike[str] | None = None,
     stats_path: str | os.PathLike[str] | None = None,
+    takers_path: str | os.PathLike[str] | None = None,
 ) -> dict:
     """Convert `path` to `out_path`; returns the stats (and writes them to `stats_path`).
 
@@ -933,9 +951,10 @@ def convert(
     discard = os.path.abspath(out_path) == os.path.abspath(os.devnull)
     tmp = os.devnull if discard else f"{os.fspath(out_path)}.tmp"
     src = _Source(path)
+    tk_tmp = None if takers_path is None else f"{os.fspath(takers_path)}.tmp"
     try:
-        with open(tmp, "wb") as out:
-            conv = _Converter(list(symbols), tick, out)
+        with open(tmp, "wb") as out, open(tk_tmp or os.devnull, "wb") as tk:
+            conv = _Converter(list(symbols), tick, out, tk if tk_tmp else None)
             uncompressed = _drive(src, conv.consume, limit)
         _check_hashes(src, md5, sha256)
         _check_hashes(src, counted_md5, None, "the md5 the add orders were counted on")
@@ -947,9 +966,12 @@ def convert(
             )
         if not discard:
             os.replace(tmp, out_path)
+        if tk_tmp is not None:
+            os.replace(tk_tmp, takers_path)
     except BaseException:
-        if not discard and os.path.exists(tmp):
-            os.remove(tmp)
+        for f in ([] if discard else [tmp]) + ([tk_tmp] if tk_tmp else []):
+            if os.path.exists(f):
+                os.remove(f)
         raise
     stats = conv.stats()
     stats["input"] = _input_block(src, uncompressed, limit) | {
@@ -961,6 +983,86 @@ def convert(
     if stats_path is not None:
         _write_json(stats_path, stats)
     return stats
+
+
+_EVENT = struct.Struct("<BBHIQQQqq")  # type, aux, reserved, symbol, seq, id1, id2, price, qty
+_EV_TRADE, _EV_CANCELLED = 2, 3
+_CANCEL_REASONS = {0: "user", 1: "ioc_remainder", 2: "market_remainder", 3: "self_trade"}
+
+
+def agreement(takers_path: str | os.PathLike[str], events_path: str | os.PathLike[str]) -> dict:
+    """How often a taker filled the order its ITCH execution named, from the converter's
+    --takers file and the replay's event log (aggregates only).
+
+    Each taker is one of: `exact` (all its shares from that maker and nothing else),
+    `other_only` (filled, none of it from that maker), `split_or_partial` (some from
+    that maker but not exactly all its shares from it alone) or `unfilled`. Trades
+    whose taker is not an IOC taker (a converted New or Replace crossed the book where
+    the venue did not trade) and cancels by reason are counted too.
+    """
+    expected: dict[int, tuple[int, int]] = {}
+    with open(takers_path, "rb") as f:
+        data = f.read()
+    if len(data) % TAKER.size:
+        raise ItchError(f"{takers_path}: {len(data)} bytes is not a whole number of records")
+    for taker, maker, shares in TAKER.iter_unpack(data):
+        expected[taker] = (maker, shares)
+    from_maker: Counter[int] = Counter()
+    from_other: Counter[int] = Counter()
+    crossed = crossed_shares = trades = 0
+    cancels: Counter[str] = Counter()
+    with open(events_path, "rb") as f:
+        while chunk := f.read(_EVENT.size * 65536):
+            if len(chunk) % _EVENT.size:
+                raise ItchError(f"{events_path}: ends inside an event")
+            for typ, aux, _, _, _, id1, id2, _, qty in _EVENT.iter_unpack(chunk):
+                if typ == _EV_TRADE:
+                    trades += 1
+                    e = expected.get(id2)
+                    if e is None:
+                        crossed += 1
+                        crossed_shares += qty
+                    elif id1 == e[0]:
+                        from_maker[id2] += qty
+                    else:
+                        from_other[id2] += qty
+                elif typ == _EV_CANCELLED:
+                    cancels[_CANCEL_REASONS.get(aux, str(aux))] += 1
+    kinds = Counter()
+    for taker, (_, shares) in expected.items():
+        mine, other = from_maker[taker], from_other[taker]
+        if mine == shares and not other:
+            kinds["exact"] += 1
+        elif other and not mine:
+            kinds["other_only"] += 1
+        elif not mine and not other:
+            kinds["unfilled"] += 1
+        else:
+            kinds["split_or_partial"] += 1
+    n = len(expected)
+    return {
+        "takers": n,
+        "kinds": {k: kinds[k] for k in ("exact", "other_only", "split_or_partial", "unfilled")},
+        "disagreed": n - kinds["exact"],
+        "trades": trades,
+        "trades_without_an_ioc_taker": crossed,
+        "shares_without_an_ioc_taker": crossed_shares,
+        "cancels": dict(sorted(cancels.items())),
+    }
+
+
+def agreement_main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=agreement.__doc__)
+    ap.add_argument("takers", help="the converter's --takers file")
+    ap.add_argument("events", help="the replay's event log (replay --out) of the same .bin")
+    a = ap.parse_args(argv)
+    try:
+        json.dump(agreement(a.takers, a.events), sys.stdout, indent=1)
+    except ItchError as e:
+        print(f"itch-agreement: error: {e}", file=sys.stderr)
+        return 1
+    print()
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -985,6 +1087,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument(
         "--verify-sha256", help="expected sha256 of the input: 64 hex digits or a file with them"
+    )
+    ap.add_argument(
+        "--takers",
+        help="also write each IOC taker's expected maker (for itch-agreement; keep it under data/)",
     )
     ap.add_argument(
         "--max-messages",
@@ -1017,6 +1123,7 @@ def main(argv: list[str] | None = None) -> int:
             max_messages=a.max_messages,
             counts_path=a.counts,
             stats_path=stats_path,
+            takers_path=a.takers,
         )
     except ItchError as e:
         print(f"itch: error: {e}", file=sys.stderr)

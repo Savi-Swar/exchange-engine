@@ -14,6 +14,7 @@ import hashlib
 import json
 import struct
 import subprocess
+import sys
 
 import pytest
 from hypothesis import given, settings
@@ -740,6 +741,13 @@ def test_wrong_length_for_a_known_type_raises_with_its_offset(tmp_path):
         match=rf"type 'D' with length 20, expected 19, at offset {len(frame(good))} ",
     ):
         run(tmp_path, [*good, long_delete])
+    # shorter than the spec, through --symbols (no counting pass to catch it first)
+    short_delete = f.delete(1, 10)[:-1]
+    with pytest.raises(
+        itch.ItchError,
+        match=rf"type 'D' with length 18, expected 19, at offset {len(frame(good))} ",
+    ):
+        run(tmp_path, [*good, short_delete, f.directory(2, "BBB")], symbols="AAA")
 
 
 def test_file_without_length_framing_fails_at_offset_zero(tmp_path):
@@ -1070,6 +1078,72 @@ def test_converted_records_replay_to_the_trades_and_book_the_messages_imply(tmp_
     assert book(eng, 0) == {(w.BUY, 1_000): [200], (w.SELL, 1_001): [100]}
     assert book(eng, 1) == {}
     assert stats["live_orders_at_end"] == 2 == len(eng.books[0].orders)
+
+
+def test_agreement_classifies_each_taker_against_the_maker_its_execution_named(tmp_path):
+    f = Feed()
+    msgs = [
+        f.directory(1, "AAA"),
+        f.directory(2, "BBB"),
+        # AAA: the engine's queue and Nasdaq's part ways.
+        f.add(1, 10, "B", 10, "AAA", 100_000),  # id 1, first at 10.00
+        f.add(1, 11, "B", 10, "AAA", 100_000),  # id 2, behind it
+        f.executed(1, 11, 10),  # taker 3 should fill id 2; the engine fills id 1: other_only
+        f.cancel(1, 10, 10),  # Cancel id 1: already filled in the engine, rejected
+        f.add(1, 12, "S", 5, "AAA", 100_000),  # id 4: no bid left at Nasdaq, crosses id 2 here
+        f.executed(1, 12, 5),  # taker 5 should fill id 4, already gone: unfilled
+        # BBB: one taker exact, one split across two orders.
+        f.add(2, 20, "B", 10, "BBB", 500_000),  # id 6
+        f.add(2, 21, "B", 10, "BBB", 500_000),  # id 7
+        f.executed(2, 20, 4),  # taker 8 fills 4 of id 6: exact
+        f.executed(2, 21, 10),  # taker 9: 6 from id 6, 4 from id 7: split_or_partial
+    ]
+    src = write_input(tmp_path, msgs)
+    out, takers = tmp_path / "day.bin", tmp_path / "day.takers"
+    itch.convert(src, out, symbols=["AAA", "BBB"], takers_path=takers)
+    assert list(itch.TAKER.iter_unpack(takers.read_bytes())) == [
+        (3, 2, 10),
+        (5, 4, 5),
+        (8, 6, 4),
+        (9, 7, 10),
+    ]
+    eng, events = replay(list(w.iter_messages(out.read_bytes())), 2)
+    ev = tmp_path / "events.bin"
+    ev.write_bytes(b"".join(eng.out))
+    assert itch.agreement(takers, ev) == {
+        "takers": 4,
+        "kinds": {"exact": 1, "other_only": 1, "split_or_partial": 1, "unfilled": 1},
+        "disagreed": 3,
+        "trades": 5,
+        "trades_without_an_ioc_taker": 1,  # id 4 crossing id 2
+        "shares_without_an_ioc_taker": 5,
+        "cancels": {"ioc_remainder": 1},  # taker 5's 5 shares
+    }
+    assert [e for e in events if e[0] == w.REJECTED and e[5] == 1]  # the cancel of id 1
+    # the same through the command line, and refusals of a torn file
+    assert itch_agreement_cli([str(takers), str(ev)]) == itch.agreement(takers, ev)
+    takers.write_bytes(takers.read_bytes()[:-1])
+    with pytest.raises(itch.ItchError, match="not a whole number"):
+        itch.agreement(takers, ev)
+
+
+def itch_agreement_cli(args: list[str]) -> dict:
+    r = subprocess.run(
+        [sys.executable, "-I", "-m", "exchange_tools.itch_agreement", *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(r.stdout)
+
+
+def test_takers_file_is_not_left_when_the_run_fails(tmp_path):
+    f = Feed()
+    src = write_input(tmp_path, [f.directory(1, "AAA"), f.add(1, 1, "B", 1, "AAA", 100_000)])
+    out, takers = tmp_path / "day.bin", tmp_path / "day.takers"
+    with pytest.raises(itch.ItchError):
+        itch.convert(src, out, symbols=["AAA"], takers_path=takers, verify_sha256="0" * 64)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["in.itch"]
 
 
 def test_converted_file_replays_the_same_through_the_cpp_engine(tmp_path, replay_bin):

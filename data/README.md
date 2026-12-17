@@ -52,7 +52,12 @@ cd tools
 uv run python -I -m exchange_tools.itch ../data/itch/20191230.BX_ITCH_50.gz --top 24 \
   --counts ../data/itch/20191230.BX_ITCH_50.counts.json \
   --verify-sha256 b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f \
-  --out ../data/itch/bx_20191230_top24.bin
+  --out ../data/itch/bx_20191230_top24.bin --takers ../data/itch/bx_20191230_top24.takers
+# then how often the engine's queue agreed with Nasdaq's: replay, and join
+../build/src/replay/replay ../data/itch/bx_20191230_top24.bin --symbols 24 \
+  --out ../data/itch/bx_20191230_top24.events.bin
+uv run python -I -m exchange_tools.itch_agreement ../data/itch/bx_20191230_top24.takers \
+  ../data/itch/bx_20191230_top24.events.bin
 ```
 
 `--top N` takes the N tickers with the most add orders as engine symbols
@@ -85,11 +90,20 @@ checked; two passes, the first saving the count file):
   message named an unknown reference. Every other stock's 21,937,292 messages were
   skipped as `other_symbol`.
 - **Through the engine** (`replay --symbols 24`): 4,923,747 events, 112,129 trades,
-  6,403,990 shares traded, and 415 rejects, all `UnknownOrder`: a cancel or
-  replace of an order the engine had already filled where its queue differed
-  from Nasdaq's. That is 0.018% of the 2,363,850 cancels and replaces (LOBSTER's
-  AMZN day above: 1.9%). The `fast` and `map` books wrote byte-identical event
+  6,403,990 shares traded. The `fast` and `map` books wrote byte-identical event
   logs.
+- **Where the engine's queue agreed with Nasdaq's** (`itch_agreement`): 109,281 of
+  the 110,875 IOC takers (98.56%) filled exactly the order their execution named,
+  for all its shares. 1,594 (1.44%) did not: 1,259 filled only other orders, 303
+  split or filled partly, 32 filled nothing (52 IOC remainders cancelled). 462
+  trades (37,083 shares) had no IOC taker: the engine crossed a converted New or
+  Replace where Nasdaq did not trade. One resting order was cancelled by
+  self-trade prevention (accounts are a function of the reference number).
+- **Rejects:** 415, all `UnknownOrder`: a cancel of an order a taker had already
+  filled in the wrong place. That is 0.018% of the 2,363,850 cancels and replaces
+  (LOBSTER's AMZN day above: 1.9%, the same measure). It undercounts disagreement:
+  an order filled in the wrong place causes a reject only if it is later
+  cancelled.
 
 
 ## Coinbase BTC-USD level-3 capture (attempted)

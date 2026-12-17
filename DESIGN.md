@@ -353,20 +353,31 @@ What the conversion loses:
   trade (`B`) is not undone.
 - **Stocks not chosen, and orders priced outside the engine's range** (above
   $655.36 at a one-cent tick; sub-penny prices), with their executions.
-- **Agreement with the venue's queue is assumed, not checked.** Where the
-  engine's queue differs from Nasdaq's (an execution that did not take the first
-  displayed order at the best price), the taker fills another order and a later
-  cancel of the first is rejected at replay. The replay's reject count measures
-  it; the converter cannot.
+- **Agreement with the venue's queue is assumed by the conversion, and measured
+  after it.** Where the engine's queue differs from Nasdaq's (an execution that did
+  not take the first displayed order at the best price), the taker fills another
+  order. `--takers FILE` writes each taker's engine id with the engine id of the
+  order its execution named, and `python -I -m exchange_tools.itch_agreement TAKERS
+  EVENTS` joins that with the replay's event log: how many takers filled exactly
+  that order, only others, partly or not at all, and how many trades had no IOC
+  taker at all (a converted New or Replace crossing where the venue did not
+  trade). The replay's reject count is a smaller, later sign of the same thing: a
+  cancel is rejected only when the order the taker wrongly filled is later
+  cancelled.
 
 The data is Nasdaq's. Neither the file nor anything converted from it is
 committed or redistributed here: the `.bin`, the count file and the stats JSON
 stay under the gitignored `data/`, and the tests build every message by hand.
 The whole day has been converted (2026-12-17, `data/README.md`): 29,156,757
 messages read with the framing, every length and every type as the specification
-says; 4,811,565 records for the 24 stocks with the most adds. Replayed, they gave
-415 rejects (all `UnknownOrder`, 0.018% of the cancels and replaces): that is how
-often the engine's queue and Nasdaq's disagreed on that day, by this measure.
+says; 4,811,565 records for the 24 stocks with the most adds. Replayed:
+- 109,281 of the 110,875 takers (98.56%) filled exactly the order their execution
+  named, for all its shares; 1,594 (1.44%) did not: 1,259 filled only other orders,
+  303 split or filled partly, 32 filled nothing.
+- 462 trades (37,083 shares) had no IOC taker: the engine crossed a converted New
+  or Replace where Nasdaq did not trade.
+- 415 rejects, all `UnknownOrder` (0.018% of the cancels and replaces): cancels of
+  orders a taker had filled in the wrong place.
 
 ## 6. Targets (Dec 2026 to Feb 2027, from the roadmap)
 
