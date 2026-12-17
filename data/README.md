@@ -76,6 +76,12 @@ type, no type was unknown, and the prefix held 8,906 stock directory entries.
 The whole day, converted 2026-12-17 with the command above (`--top 24`; sha256
 checked; two passes, the first saving the count file):
 
+These figures can be checked only with Nasdaq's file (the sha256 above), which is
+not in this repository; CI and the tests cannot check them. Verifier 2 (a separate
+review session) reproduced them on 2026-12-17 from its own clean clone: a
+byte-identical `.bin`, stats and event logs from both books, and the same taker
+agreement counts from its own measurement.
+
 - **Input:** 29,156,757 ITCH messages. 12,210,139 `A` and 45,058 `F` adds,
   578,839 `E` and 2,686 `C` executions, 348,198 `X`, 11,821,540 `D`, 1,741,672
   `U`; 134,385 `P` and 2,241,182 `N` (skipped by type, with the administrative
