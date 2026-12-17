@@ -698,9 +698,12 @@ def test_gzip_and_plain_input_give_the_same_records_and_their_own_md5(tmp_path):
             "name": name,
             "bytes": len(data),
             "md5": hashlib.md5(data).hexdigest(),
+            "sha256": hashlib.sha256(data).hexdigest(),
             "gzip": name.endswith(".gz"),
             "uncompressed_bytes": len(frame(msgs)),
+            "partial": False,
             "md5_verified": False,
+            "sha256_verified": False,
             "passes": 1,
         }
 
@@ -797,16 +800,150 @@ def test_md5_mismatch_fails_and_leaves_no_output(tmp_path, mode):
 
 
 def test_verify_md5_argument_must_be_an_md5_or_a_file_with_one(tmp_path):
-    with pytest.raises(itch.ItchError, match="not an md5 and not a readable file"):
+    with pytest.raises(itch.ItchError, match="not 32 hex digits and not a readable file"):
         itch.expected_md5("abc")
     f = tmp_path / "x.md5sum"
     f.write_text("hello " + "a" * 33 + "\n")  # 33 hex digits is not an md5
-    with pytest.raises(itch.ItchError, match="holds no md5"):
+    with pytest.raises(itch.ItchError, match="holds no word of 32 hex digits"):
         itch.expected_md5(str(f))
     digest = "0123456789abcdef0123456789ABCDEF"
     for text in (f"{digest}  day.gz\n", f"MD5 (day.gz) = {digest}\n", f"{digest}"):
         f.write_text(text)
         assert itch.expected_md5(str(f)) == digest.lower()
+
+
+def test_sha256_match_and_mismatch(tmp_path):
+    msgs = three_stocks(Feed())
+    src = write_input(tmp_path, msgs, gz=True)
+    digest = hashlib.sha256(src.read_bytes()).hexdigest()
+    _, stats = run(tmp_path, msgs, gz=True, verify_sha256=digest)
+    assert stats["input"]["sha256"] == digest
+    assert stats["input"]["sha256_verified"] is True and stats["input"]["md5_verified"] is False
+    sumfile = tmp_path / "day.sha256"
+    sumfile.write_text(f"{digest.upper()}  in.itch.gz\n")
+    _, stats = run(tmp_path, msgs, gz=True, verify_sha256=str(sumfile))
+    assert stats["input"]["sha256_verified"] is True
+    (tmp_path / "out.bin").unlink()
+    sumfile.unlink()
+    wrong = "1" * 64
+    for kw in ({}, {"top": 1}):
+        with pytest.raises(
+            itch.Sha256Mismatch, match=f"sha256 mismatch: .* the expected sha256 is {wrong}"
+        ):
+            run(tmp_path, msgs, gz=True, verify_sha256=wrong, **kw)
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["in.itch.gz"]
+    with pytest.raises(itch.ItchError, match="not 64 hex digits"):
+        run(tmp_path, msgs, gz=True, verify_sha256="0" * 32)
+
+
+@pytest.mark.parametrize("gz", [False, True])
+def test_max_messages_converts_a_prefix_and_says_so(tmp_path, monkeypatch, gz):
+    msgs = three_stocks(Feed())
+    n = 9  # 3 directory messages, 6 adds: stops before the delete
+    whole_prefix, prefix_stats = run(tmp_path, msgs[:n], symbols="BBB,CCC")
+    for chunk in (1 << 20, 7):
+        monkeypatch.setattr(itch, "RAW_CHUNK", chunk)
+        monkeypatch.setattr(itch, "OUT_CHUNK", chunk)
+        # No hash of a prefix is checked, so wrong ones do not stop the run.
+        recs, stats = run(
+            tmp_path,
+            msgs,
+            symbols="BBB,CCC",
+            gz=gz,
+            max_messages=n,
+            verify_md5="0" * 32,
+            verify_sha256="0" * 64,
+        )
+        assert recs == whole_prefix and len(recs) == 5
+        assert stats["messages"] == n and stats["itch_types"] == {"R": 3, "A": 5, "F": 1}
+        size = (tmp_path / ("in.itch.gz" if gz else "in.itch")).stat().st_size
+        assert stats["input"] == {
+            "name": "in.itch.gz" if gz else "in.itch",
+            "bytes": size,
+            "md5": None,
+            "sha256": None,
+            "gzip": gz,
+            "uncompressed_bytes": len(frame(msgs[:n])),
+            "partial": True,
+            "max_messages": n,
+            "md5_verified": False,
+            "sha256_verified": False,
+            "passes": 1,
+        }
+        assert stats["last_timestamp_ns"] == prefix_stats["last_timestamp_ns"]
+
+
+def test_max_messages_beyond_the_file_is_a_whole_run(tmp_path):
+    msgs = three_stocks(Feed())
+    recs, stats = run(tmp_path, msgs, symbols="BBB", max_messages=len(msgs) + 1)
+    assert len(recs) == 7 and stats["input"]["partial"] is False
+    assert stats["input"]["md5"] is not None and stats["input"]["max_messages"] == len(msgs) + 1
+    with pytest.raises(itch.Md5Mismatch):
+        run(tmp_path, msgs, symbols="BBB", max_messages=len(msgs) + 1, verify_md5="0" * 32)
+    with pytest.raises(itch.ItchError, match="--max-messages must be at least 1"):
+        run(tmp_path, msgs, symbols="BBB", max_messages=0)
+
+
+def test_max_messages_still_checks_the_frames_it_reads(tmp_path):
+    f = Feed()
+    good = [f.directory(1, "AAA"), f.add(1, 10, "B", 1, "AAA", 100_000)]
+    msgs = [*good, b"z" + bytes(18), f.delete(1, 10)]
+    recs, stats = run(tmp_path, msgs, max_messages=2)
+    assert len(recs) == 1 and stats["input"]["partial"] is True
+    with pytest.raises(
+        itch.ItchError, match=f"unknown ITCH message type b'z' .* at offset {len(frame(good))} "
+    ):
+        run(tmp_path, msgs, max_messages=3)
+
+
+def test_top_with_max_messages_counts_the_same_prefix(tmp_path):
+    msgs = three_stocks(Feed())
+    # In the first 5 messages only AAA and BBB have an add (one each): the tie goes to AAA.
+    recs, stats = run(tmp_path, msgs, top=1, max_messages=5)
+    assert [s["ticker"] for s in stats["symbols"]] == ["AAA"]
+    assert stats["input"]["passes"] == 2 and stats["input"]["partial"] is True
+    assert stats["messages"] == 5 and len(recs) == 1
+    with pytest.raises(itch.ItchError, match="--counts with --out is for whole files"):
+        run(tmp_path, msgs, top=1, max_messages=5, counts_path=tmp_path / "c.json")
+
+
+def test_count_only_reports_directory_and_timestamps_and_marks_a_prefix(tmp_path):
+    f = Feed()
+    msgs = [f.other("S"), *three_stocks(f)]
+    src = write_input(tmp_path, msgs, gz=True)
+    whole = itch.count_adds(src)
+    assert whole["directory_entries"] == 3 and whole["messages"] == len(msgs)
+    assert whole["first_timestamp_ns"] == TS0
+    assert whole["last_timestamp_ns"] == TS0 + 1_000 * (len(msgs) - 1)
+    assert whole["input"]["partial"] is False
+    assert whole["input"]["sha256"] == hashlib.sha256(src.read_bytes()).hexdigest()
+    part = itch.count_adds(src, max_messages=3)
+    assert part["itch_types"] == {"S": 1, "R": 2} and part["directory_entries"] == 2
+    assert part["add_orders"] == {} and part["last_timestamp_ns"] == TS0 + 2_000
+    assert part["input"]["partial"] is True and part["input"]["sha256"] is None
+    # A count of a prefix cannot stand in for the whole file's count.
+    counts = tmp_path / "c.json"
+    assert itch.main([str(src), "--counts", str(counts), "--max-messages", "6"]) == 0
+    assert json.loads(counts.read_text())["input"]["partial"] is True
+    with pytest.raises(itch.ItchError, match="was not written for the whole of"):
+        itch.convert(src, tmp_path / "o.bin", top=1, counts_path=counts)
+
+
+def test_out_dev_null_keeps_no_records(tmp_path, capsys):
+    msgs = three_stocks(Feed())
+    src = write_input(tmp_path, msgs)
+    stats = itch.convert(src, "/dev/null", symbols=["BBB"])
+    assert stats["records"] == 7 and stats["input"]["partial"] is False
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["in.itch"]
+    capsys.readouterr()
+    rc = itch.main([str(src), "--out", "/dev/null", "--symbols", "BBB", "--max-messages", "9"])
+    captured = capsys.readouterr()
+    assert rc == 0 and "PARTIAL" in captured.err
+    printed = json.loads(captured.out)  # the stats, on stdout
+    assert printed["records"] == 3 and printed["input"]["max_messages"] == 9
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["in.itch"]
+    with pytest.raises(itch.Md5Mismatch):
+        itch.convert(src, "/dev/null", symbols=["BBB"], verify_md5="0" * 32)
 
 
 def test_timestamps_are_the_first_and_last_messages(tmp_path):
@@ -830,6 +967,7 @@ STAT_KEYS = {
     "records",
     "mapped",
     "symbols",
+    "directory_entries",
     "first_timestamp_ns",
     "last_timestamp_ns",
     "peak_live_orders",

@@ -309,7 +309,8 @@ Both are stated in the table.
 (`data/README.md`); the layouts are those of "Nasdaq BX TotalView-ITCH 5.0"
 section 4. It reads the file as a stream (gzip or plain, a 2-byte big-endian
 length before each message), keeps state for live orders of the chosen stocks
-only, and writes the md5 of the input and its counts to a stats JSON. Stocks are
+only, and writes the md5 and sha256 of the input and its counts to a stats JSON
+(`--verify-sha256` or `--verify-md5` fails the run on another file). Stocks are
 chosen by ticker (`--symbols`, engine symbols in the order given) or as the N
 with the most add orders (`--top N`, one counting pass first, or none with a
 saved count file).
@@ -361,8 +362,10 @@ What the conversion loses:
 The data is Nasdaq's. Neither the file nor anything converted from it is
 committed or redistributed here: the `.bin`, the count file and the stats JSON
 stay under the gitignored `data/`, and the tests build every message by hand.
-As of this section the converter has not been run on the real file; its counts
-go into `data/README.md` when it has.
+As of this section the converter has read only the first 2,000,000 messages of
+the real file (`--max-messages`, records discarded): the framing, every length
+and every type were as the specification says. The whole day's counts go into
+`data/README.md` when it has been converted.
 
 ## 6. Targets (Dec 2026 to Feb 2027, from the roadmap)
 

@@ -32,28 +32,42 @@ queue state diverged from NASDAQ's).
 
 One day of the Nasdaq BX order book feed, order by order, as Nasdaq publishes
 it: https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/20191230.BX_ITCH_50.gz
-(390,561,039 bytes) with its checksum beside it
-(`20191230.BX_ITCH_50.gz.md5sum`). The data is Nasdaq's. Obtain it from Nasdaq
-directly; this repository does not host, mirror or redistribute it, and commits
-nothing converted from it (the `.bin`, the count file and the stats JSON stay
-under the gitignored `data/itch/`). With both files in `data/itch/`:
+(390,561,039 bytes). The data is Nasdaq's. Obtain it from Nasdaq directly; this
+repository does not host, mirror or redistribute it, and commits nothing
+converted from it (the `.bin`, the count file and the stats JSON stay under the
+gitignored `data/itch/`).
+
+Nasdaq lists a checksum file beside it (`20191230.BX_ITCH_50.gz.md5sum`), but it
+was not retrievable on 2026-12-16 (HTTP 404), so there is no published md5 to
+check against. What we recorded for the copy used here:
+
+    sha256 b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f
+    md5    343ce64e5c0eb20c270ed65ad91bdbe5
+
+With the file in `data/itch/` (it is input from outside, so Python reads it in
+isolated mode, `-I`, and never from inside `data/`):
 
 ```bash
 cd tools
-uv run itch ../data/itch/20191230.BX_ITCH_50.gz --top 24 \
+uv run python -I -m exchange_tools.itch ../data/itch/20191230.BX_ITCH_50.gz --top 24 \
   --counts ../data/itch/20191230.BX_ITCH_50.counts.json \
-  --verify-md5 ../data/itch/20191230.BX_ITCH_50.gz.md5sum \
+  --verify-sha256 b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f \
   --out ../data/itch/bx_20191230_top24.bin
 ```
 
 `--top N` takes the N tickers with the most add orders as engine symbols
 0..N-1 (one counting pass, saved to `--counts` so a later run skips it);
 `--symbols AAPL,MSFT` names them instead. The run fails and writes nothing if
-the md5 of the bytes read is not the one in the checksum file. Aggregate counts
-(per ITCH type, per record kind, per skip reason, per chosen symbol) go to
-`<out>.stats.json`. Conversion mapping and its limits are in
-`tools/exchange_tools/itch.py` and DESIGN.md 5.5. The converter has not been run
-on this file yet; its counts belong here once it has.
+the sha256 (or, with `--verify-md5`, the md5) of the bytes read is not the one
+given. Aggregate counts (per ITCH type, per record kind, per skip reason, per
+chosen symbol) and both hashes go to `<out>.stats.json`. Conversion mapping and
+its limits are in `tools/exchange_tools/itch.py` and DESIGN.md 5.5.
+
+Checked so far (2026-12-16): the first 2,000,000 messages only, with
+`--max-messages 2000000 --out /dev/null` (no records kept). Every message had
+the 2-byte length before it and the length the specification gives for its
+type, no type was unknown, and the prefix held 8,906 stock directory entries.
+The whole file has not been converted yet; its counts belong here once it has.
 
 ## Coinbase BTC-USD level-3 capture (attempted)
 

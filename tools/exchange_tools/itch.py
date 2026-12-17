@@ -2,7 +2,7 @@ r"""Convert a NASDAQ TotalView-ITCH 5.0 file (one day, every stock) to Message r
 
     uv run itch ../data/itch/20191230.BX_ITCH_50.gz --top 24 \
         --counts ../data/itch/20191230.BX_ITCH_50.counts.json \
-        --verify-md5 ../data/itch/20191230.BX_ITCH_50.gz.md5sum \
+        --verify-sha256 <64 hex digits> \
         --out ../data/itch/bx_20191230_top24.bin
 
 Input: the file as Nasdaq serves it. Every message is preceded by a 2-byte
@@ -33,12 +33,13 @@ Mapping (documented in DESIGN.md 5.5; it mirrors lobster.py where it can):
           order when the book state matches.
   C    -> the same IOC, still at the RESTING order's price, not the execution
           price the message carries: the engine prints every trade at the
-          maker's price, and an IOC priced at the (better) execution price
-          could reach through to other levels. `exec_price_differs` counts the
-          C messages whose price is not the resting price. A non-printable C
-          (printable = "N": the shares are reported again in a bulk print such
-          as a cross) is converted like any other, because the order leaves
-          the book either way; `exec_nonprintable` counts them.
+          maker's price whatever the taker's limit, and an IOC priced at
+          another price could miss the order or reach other levels.
+          `exec_price_differs` counts the converted C messages whose price is
+          not the resting price. A non-printable C (printable = "N": the
+          shares are reported again in a bulk print such as a cross) is
+          converted like any other, because the order leaves the book either
+          way; `exec_nonprintable` counts them.
   X    -> Replace down to the remaining size at the same price with a new
           engine id (the engine keeps the queue position); the id map follows
           the order. qty is the engine's new TOTAL: remaining + executed so far.
@@ -82,11 +83,18 @@ free only while ids increase, so every record that needs an id (New, Replace,
 IOC taker) takes the next value of one counter starting at 1, as gen-flow does.
 
 Output: the .bin of 48-byte Message records, written to `<out>.tmp` and renamed
-only when the whole run (md5 check included) succeeded, and a stats JSON
+only when the whole run (hash checks included) succeeded, and a stats JSON
 (`--stats`, default `<out>.stats.json`) of aggregates only: counts per ITCH
 type, per record kind, per skip reason, per chosen symbol, the first and last
-timestamps, the input's size and md5, and this converter's version. No message
-contents and nothing per order.
+timestamps, the input's size, md5 and sha256, and this converter's version. No
+message contents and nothing per order. `--verify-md5` and `--verify-sha256`
+(hex digits, or a file holding them) fail the run when the bytes read hash to
+something else.
+
+Checking a file without keeping anything of it: `--max-messages N` stops after
+the first N messages (the stats then say `partial`, carry no hash, and no hash
+is checked), and `--out /dev/null` writes no records (the stats go to stdout
+unless `--stats` names a file).
 """
 
 from __future__ import annotations
@@ -116,7 +124,7 @@ from exchange_tools.wire import (
     SELL,
 )
 
-CONVERTER_VERSION = "1.0.0"
+CONVERTER_VERSION = "1.1.0"
 
 # Message length by type, the type byte included (last field's offset + length in the
 # spec's table): BX TotalView-ITCH 5.0 section 4, and K and O from Nasdaq TotalView-ITCH
@@ -184,18 +192,28 @@ class ItchError(ValueError):
     """The input is not a well-formed ITCH 5.0 file, or the run cannot be done as asked."""
 
 
-class Md5Mismatch(ItchError):
-    """The md5 of the bytes read is not the expected one."""
+class HashMismatch(ItchError):
+    """A hash of the bytes read is not the expected one."""
+
+
+class Md5Mismatch(HashMismatch):
+    pass
+
+
+class Sha256Mismatch(HashMismatch):
+    pass
 
 
 class _Source:
-    """Decompressed chunks of the file, with the md5 and size of the bytes on disk."""
+    """Decompressed chunks of the file, with the hashes and size of the bytes on disk."""
 
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self.path = os.fspath(path)
         self.md5 = hashlib.md5(usedforsecurity=False)
+        self.sha256 = hashlib.sha256()
         self.bytes = 0
         self.gzip = False
+        self.partial = False  # stopped at --max-messages: the hashes cover a prefix only
 
     def chunks(self) -> Iterator[bytes]:
         d = None
@@ -203,6 +221,7 @@ class _Source:
         with open(self.path, "rb") as f:
             while raw := f.read(RAW_CHUNK):
                 self.md5.update(raw)
+                self.sha256.update(raw)
                 self.bytes += len(raw)
                 if first:
                     first = False
@@ -252,12 +271,41 @@ def _frame_error(buf: bytes, pos: int, base: int) -> ItchError:
     )
 
 
-def _drive(src: _Source, consume: Callable[[bytes, int], int]) -> int:
-    """Feed whole messages to `consume(buf, base)`; returns the uncompressed size."""
+def _whole_messages(buf: bytes, most: int) -> tuple[int, int]:
+    """Size in bytes and count of the whole messages at the start of `buf`, `most` at most."""
+    n = len(buf)
+    pos = 0
+    k = 0
+    while k < most and pos + 2 <= n:
+        end = pos + 2 + ((buf[pos] << 8) | buf[pos + 1])
+        if end > n:
+            break
+        pos = end
+        k += 1
+    return pos, k
+
+
+def _drive(
+    src: _Source, consume: Callable[[bytes, int], int], max_messages: int | None = None
+) -> int:
+    """Feed whole messages to `consume(buf, base)`; returns the uncompressed bytes consumed.
+
+    With `max_messages` the pass stops after that many messages and marks `src` partial.
+    """
     tail = b""
     base = 0
-    for chunk in src.chunks():
+    left = max_messages
+    chunks = src.chunks()
+    for chunk in chunks:
         buf = tail + chunk if tail else chunk
+        if left is not None:
+            cut, k = _whole_messages(buf, left)
+            left -= k
+            if left == 0:
+                base += consume(buf[:cut], base)
+                chunks.close()
+                src.partial = True
+                return base
         used = consume(buf, base)
         tail = buf[used:]
         base += used
@@ -301,10 +349,13 @@ class _Counter:
         self.directory = _Directory()
         self.type_counts = [0] * 256
         self.adds = [0] * 65536
+        self.first_ts: int | None = None
+        self.last_ts: int | None = None
 
     def consume(self, buf: bytes, base: int) -> int:
         n = len(buf)
         pos = 0
+        last = -1
         lengths = _LEN
         counts = self.type_counts
         adds = self.adds
@@ -317,7 +368,7 @@ class _Counter:
             end = pos + 2 + ln
             if end > n:
                 break
-            m = pos + 2
+            m = last = pos + 2
             pos = end
             counts[t] += 1
             if t == _A or t == _F:  # noqa: SIM109 (a tuple of globals is built per message)
@@ -328,29 +379,46 @@ class _Counter:
             elif t == _R:
                 loc = (buf[m + 1] << 8) | buf[m + 2]
                 self.directory.learn(loc, buf[m + 11 : m + 19], base + m - 2)
+        if last >= 0:
+            if self.first_ts is None:
+                self.first_ts = int.from_bytes(buf[7:13], "big")
+            self.last_ts = int.from_bytes(buf[last + 5 : last + 11], "big")
         return pos
 
 
-def _count(path: str | os.PathLike[str], expected: str | None = None) -> dict:
+def _count(
+    path: str | os.PathLike[str],
+    md5: str | None = None,
+    sha256: str | None = None,
+    max_messages: int | None = None,
+) -> dict:
     src = _Source(path)
     c = _Counter()
-    uncompressed = _drive(src, c.consume)
-    _check_md5(src, expected, "the expected md5")
+    uncompressed = _drive(src, c.consume, max_messages)
+    _check_hashes(src, md5, sha256)
     # Every locate with an add has a ticker: learn() ran before its first count.
     per_ticker = {c.directory.ticker_of[loc]: n for loc, n in enumerate(c.adds) if n}
     return {
         "converter": "exchange_tools.itch",
         "converter_version": CONVERTER_VERSION,
-        "input": _input_block(src, uncompressed),
+        "input": _input_block(src, uncompressed, max_messages),
         "messages": sum(c.type_counts),
         "itch_types": _by_type(c.type_counts),
+        "directory_entries": len(c.directory.locate_of),
+        "first_timestamp_ns": c.first_ts,
+        "last_timestamp_ns": c.last_ts,
         "add_orders": dict(sorted(per_ticker.items(), key=lambda kv: (-kv[1], kv[0]))),
     }
 
 
-def count_adds(path: str | os.PathLike[str], verify_md5: str | None = None) -> dict:
-    """One pass: add orders (A + F) per ticker, with the input's size and md5."""
-    return _count(path, expected_md5(verify_md5) if verify_md5 is not None else None)
+def count_adds(
+    path: str | os.PathLike[str],
+    verify_md5: str | None = None,
+    verify_sha256: str | None = None,
+    max_messages: int | None = None,
+) -> dict:
+    """One pass: add orders (A + F) per ticker, with the input's size and hashes."""
+    return _count(path, *_expected(verify_md5, verify_sha256), _limit(max_messages))
 
 
 def top_tickers(add_orders: dict[str, int], n: int) -> list[str]:
@@ -360,14 +428,19 @@ def top_tickers(add_orders: dict[str, int], n: int) -> list[str]:
     return ranked[:n]
 
 
-def _input_block(src: _Source, uncompressed: int) -> dict:
-    return {
+def _input_block(src: _Source, uncompressed: int, max_messages: int | None) -> dict:
+    block = {
         "name": os.path.basename(src.path),
-        "bytes": src.bytes,
-        "md5": src.md5.hexdigest(),
+        "bytes": os.path.getsize(src.path),
+        "md5": None if src.partial else src.md5.hexdigest(),
+        "sha256": None if src.partial else src.sha256.hexdigest(),
         "gzip": src.gzip,
         "uncompressed_bytes": uncompressed,
+        "partial": src.partial,  # true: only the first max_messages messages were read
     }
+    if max_messages is not None:
+        block["max_messages"] = max_messages
+    return block
 
 
 def _by_type(counts: list[int]) -> dict[str, int]:
@@ -730,6 +803,7 @@ class _Converter:
             "records": self.records,
             "mapped": dict(zip(("new", "cancel", "replace", "ioc_taker"), self.kinds, strict=True)),
             "symbols": symbols,
+            "directory_entries": len(self.directory.locate_of),
             "first_timestamp_ns": self.first_ts,
             "last_timestamp_ns": self.last_ts,
             "peak_live_orders": self.peak_live,
@@ -738,40 +812,76 @@ class _Converter:
         }
 
 
-_MD5_WORD = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])")
+_HEX = "0-9a-fA-F"
+_HASH_WORD = {
+    n: re.compile(rf"(?<![{_HEX}])[{_HEX}]{{{n}}}(?![{_HEX}])") for n in (32, 64)
+}  # md5, sha256
 
 
-def expected_md5(arg: str) -> str:
-    """`arg` is 32 hex digits, or the path of an md5sum file (its first 32-hex-digit word)."""
-    if _MD5_WORD.fullmatch(arg.strip()):
+def _expected_hash(arg: str, option: str, digits: int) -> str:
+    """`arg` is the hex digits, or the path of a file whose first such word they are."""
+    if _HASH_WORD[digits].fullmatch(arg.strip()):
         return arg.strip().lower()
     try:
         text = Path(arg).read_text(errors="replace")
     except OSError as e:
-        raise ItchError(f"--verify-md5 {arg!r}: not an md5 and not a readable file: {e}") from e
-    found = _MD5_WORD.search(text)
+        raise ItchError(
+            f"{option} {arg!r}: not {digits} hex digits and not a readable file: {e}"
+        ) from e
+    found = _HASH_WORD[digits].search(text)
     if found is None:
-        raise ItchError(f"--verify-md5 {arg!r}: the file holds no md5 (32 hex digits)")
+        raise ItchError(f"{option} {arg!r}: the file holds no word of {digits} hex digits")
     return found.group(0).lower()
 
 
-def _check_md5(src: _Source, expected: str | None, what: str) -> None:
-    got = src.md5.hexdigest()
-    if expected is not None and got != expected:
-        raise Md5Mismatch(
-            f"md5 mismatch: {src.path} is {got} ({src.bytes} bytes), {what} is {expected}; "
-            "nothing was written"
-        )
+def expected_md5(arg: str) -> str:
+    return _expected_hash(arg, "--verify-md5", 32)
+
+
+def expected_sha256(arg: str) -> str:
+    return _expected_hash(arg, "--verify-sha256", 64)
+
+
+def _expected(md5: str | None, sha256: str | None) -> tuple[str | None, str | None]:
+    return (
+        expected_md5(md5) if md5 is not None else None,
+        expected_sha256(sha256) if sha256 is not None else None,
+    )
+
+
+def _limit(max_messages: int | None) -> int | None:
+    if max_messages is not None and max_messages < 1:
+        raise ItchError(f"--max-messages must be at least 1, got {max_messages}")
+    return max_messages
+
+
+def _check_hashes(
+    src: _Source, md5: str | None, sha256: str | None, md5_what: str = "the expected md5"
+) -> None:
+    """Raise when a hash of the bytes read is not the expected one. A partial run checks none."""
+    if src.partial:
+        return
+    for name, expected, what, error in (
+        ("md5", md5, md5_what, Md5Mismatch),
+        ("sha256", sha256, "the expected sha256", Sha256Mismatch),
+    ):
+        got = getattr(src, name).hexdigest()
+        if expected is not None and got != expected:
+            raise error(
+                f"{name} mismatch: {src.path} is {got} ({src.bytes} bytes), {what} is "
+                f"{expected}; nothing was written"
+            )
 
 
 def _load_counts(counts_path: str | os.PathLike[str], path: str | os.PathLike[str]) -> dict:
     with open(counts_path) as f:
         counts = json.load(f)
     size = os.path.getsize(path)
-    if counts.get("input", {}).get("bytes") != size or "add_orders" not in counts:
+    inp = counts.get("input", {})
+    if inp.get("bytes") != size or inp.get("partial") or "add_orders" not in counts:
         raise ItchError(
-            f"{os.fspath(counts_path)} was not written for {os.fspath(path)} ({size} bytes); "
-            "delete it to count again"
+            f"{os.fspath(counts_path)} was not written for the whole of {os.fspath(path)} "
+            f"({size} bytes); delete it to count again"
         )
     return counts
 
@@ -792,48 +902,59 @@ def convert(
     top: int = 0,
     tick: int = 100,
     verify_md5: str | None = None,
+    verify_sha256: str | None = None,
+    max_messages: int | None = None,
     counts_path: str | os.PathLike[str] | None = None,
     stats_path: str | os.PathLike[str] | None = None,
 ) -> dict:
-    """Convert `path` to `out_path`; returns the stats (and writes them to `stats_path`)."""
+    """Convert `path` to `out_path`; returns the stats (and writes them to `stats_path`).
+
+    `out_path` may be os.devnull: the run is then a check that keeps no records.
+    """
     if bool(symbols) == bool(top):
         raise ItchError("choose the stocks with either --symbols or --top")
-    expected = expected_md5(verify_md5) if verify_md5 is not None else None
+    md5, sha256 = _expected(verify_md5, verify_sha256)
+    limit = _limit(max_messages)
+    if limit is not None and counts_path is not None:
+        raise ItchError("--counts with --out is for whole files: drop it or --max-messages")
     passes = 1
     counted_md5 = None
     if top:
         if counts_path is not None and os.path.exists(counts_path):
             counts = _load_counts(counts_path, path)
         else:
-            counts = _count(path, expected)  # a wrong md5 stops here, before pass two
+            counts = _count(path, md5, sha256, limit)  # a wrong hash stops here, before pass two
             if counts_path is not None:
                 _write_json(counts_path, counts)
             passes = 2
-        counted_md5 = counts["input"]["md5"]
+        counted_md5 = counts["input"]["md5"]  # None when the count stopped at max_messages
         symbols = top_tickers(counts["add_orders"], top)
     assert symbols is not None
-    tmp = f"{os.fspath(out_path)}.tmp"
+    discard = os.path.abspath(out_path) == os.path.abspath(os.devnull)
+    tmp = os.devnull if discard else f"{os.fspath(out_path)}.tmp"
     src = _Source(path)
     try:
         with open(tmp, "wb") as out:
             conv = _Converter(list(symbols), tick, out)
-            uncompressed = _drive(src, conv.consume)
-        _check_md5(src, expected, "the expected md5")
-        _check_md5(src, counted_md5, "the md5 the add orders were counted on")
+            uncompressed = _drive(src, conv.consume, limit)
+        _check_hashes(src, md5, sha256)
+        _check_hashes(src, counted_md5, None, "the md5 the add orders were counted on")
         missing = [t for t in conv.tickers if t not in conv.directory.locate_of]
         if missing:
             raise ItchError(
                 f"not in the file's stock directory or add orders: {','.join(missing)}; "
                 "nothing was written"
             )
-        os.replace(tmp, out_path)
+        if not discard:
+            os.replace(tmp, out_path)
     except BaseException:
-        if os.path.exists(tmp):
+        if not discard and os.path.exists(tmp):
             os.remove(tmp)
         raise
     stats = conv.stats()
-    stats["input"] = _input_block(src, uncompressed) | {
-        "md5_verified": expected is not None,
+    stats["input"] = _input_block(src, uncompressed, limit) | {
+        "md5_verified": md5 is not None and not src.partial,
+        "sha256_verified": sha256 is not None and not src.partial,
         "passes": passes,
     }
     stats["selection"] = {"top": top} if top else {"symbols": list(symbols)}
@@ -847,7 +968,9 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("input", help="ITCH 5.0 file, gzip or plain, 2-byte length before each message")
-    ap.add_argument("--out", help="output .bin of Message records (keep it under data/)")
+    ap.add_argument(
+        "--out", help="output .bin of Message records (keep it under data/); /dev/null: none"
+    )
     ap.add_argument("--symbols", help="tickers, comma separated; engine symbols 0..k-1 in order")
     ap.add_argument("--top", type=int, default=0, help="the N tickers with the most add orders")
     ap.add_argument(
@@ -855,17 +978,25 @@ def main(argv: list[str] | None = None) -> int:
         help="add-order count file: read if it exists (saves --top its counting pass), "
         "else written; alone, without --out, only counts",
     )
-    ap.add_argument("--stats", help="stats JSON (default: <out>.stats.json)")
+    ap.add_argument("--stats", help="stats JSON (default: <out>.stats.json; stdout for /dev/null)")
     ap.add_argument("--tick", type=int, default=100, help="1/10000 dollar per tick (100 = $0.01)")
     ap.add_argument(
         "--verify-md5", help="expected md5 of the input: 32 hex digits or an .md5sum file"
+    )
+    ap.add_argument(
+        "--verify-sha256", help="expected sha256 of the input: 64 hex digits or a file with them"
+    )
+    ap.add_argument(
+        "--max-messages",
+        type=int,
+        help="stop after this many input messages; the stats say partial and no hash is checked",
     )
     a = ap.parse_args(argv)
     try:
         if a.out is None:
             if a.counts is None or a.symbols or a.top:
                 ap.error("--out is required (or give --counts alone to only count add orders)")
-            counts = count_adds(a.input, a.verify_md5)
+            counts = count_adds(a.input, a.verify_md5, a.verify_sha256, a.max_messages)
             _write_json(a.counts, counts)
             print(
                 f"counted {counts['messages']} messages, add orders for "
@@ -873,7 +1004,8 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 0
-        stats_path = a.stats or f"{a.out}.stats.json"
+        discard = os.path.abspath(a.out) == os.path.abspath(os.devnull)
+        stats_path = a.stats or (None if discard else f"{a.out}.stats.json")
         stats = convert(
             a.input,
             a.out,
@@ -881,16 +1013,22 @@ def main(argv: list[str] | None = None) -> int:
             top=a.top,
             tick=a.tick,
             verify_md5=a.verify_md5,
+            verify_sha256=a.verify_sha256,
+            max_messages=a.max_messages,
             counts_path=a.counts,
             stats_path=stats_path,
         )
     except ItchError as e:
         print(f"itch: error: {e}", file=sys.stderr)
         return 1
+    if stats_path is None:
+        json.dump(stats, sys.stdout, indent=1)
+        print()
     print(
         f"wrote {stats['records']} records to {a.out} from {stats['messages']} ITCH messages "
-        f"({stats['input']['passes']} pass(es), md5 {stats['input']['md5']}); stats in "
-        f"{stats_path}",
+        f"({stats['input']['passes']} pass(es), sha256 {stats['input']['sha256']}"
+        f"{', PARTIAL: stopped at --max-messages' if stats['input']['partial'] else ''}); "
+        f"stats in {stats_path or 'stdout'}",
         file=sys.stderr,
     )
     for k, v in stats["mapped"].items():
