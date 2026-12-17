@@ -276,6 +276,8 @@ measurement is repeated and the spread is reported.
   filled where its queue diverged from NASDAQ's; both are reported. The
   replay tool reads the same binary format as the synthetic flow, so one
   converter per source is the only per-source code. See `data/README.md`.
+- **Full-day ITCH 5.0 (converter landed 2026-12-16):** every stock of one venue,
+  order by order, from Nasdaq's own file. Mapping and limits are in 5.5.
 
 ### 5.3 Measurements
 
@@ -298,6 +300,69 @@ this hardware, so the in-process reference is the `std::map` baseline book in
 this repo (same tests, same input), and for gRPC the reference is a gRPC echo
 server on the same machine (what the transport costs with no matching at all).
 Both are stated in the table.
+
+### 5.5 Full-day ITCH 5.0 input (converter, 2026-12-16)
+
+`tools/exchange_tools/itch.py` (`uv run itch`) converts a Nasdaq TotalView-ITCH
+5.0 file, one day of one venue with every stock order by order, to the same
+`Message` records as 5.2. It is written for the Nasdaq BX file of 2019-12-30
+(`data/README.md`); the layouts are those of "Nasdaq BX TotalView-ITCH 5.0"
+section 4. It reads the file as a stream (gzip or plain, a 2-byte big-endian
+length before each message), keeps state for live orders of the chosen stocks
+only, and writes the md5 of the input and its counts to a stats JSON. Stocks are
+chosen by ticker (`--symbols`, engine symbols in the order given) or as the N
+with the most add orders (`--top N`, one counting pass first, or none with a
+saved count file).
+
+| ITCH message | Record | Notes |
+|---|---|---|
+| `A`, `F` add order | New GTC limit, price / tick | account = 1 + reference % 1000; the MPID of `F` is not used |
+| `E` order executed | New IOC from the opposite side at the resting order's price, for the executed shares | account 0; price-time priority picks the maker, which is the ITCH order while the books agree (as in 5.2) |
+| `C` executed with price | the same IOC, at the resting order's price | the engine prints at the maker's price, so the message's execution price is not kept; non-printable ones are converted too, because the shares leave the book either way |
+| `X` partial cancel | Replace to the remaining size at the same price, new id | the engine keeps the queue position, as Nasdaq does; qty is the engine's total (remaining + executed) |
+| `D` delete | Cancel | |
+| `U` replace | Replace with a new id, the new price and size | a replaced order goes to the back of the queue at Nasdaq; the engine's Replace keeps the position for a smaller size at the same price, so that one case is written as Cancel + New |
+| `P`, `Q`, `B` and all administrative types | none | counted per type |
+
+Engine ids come from one counter starting at 1 (New, Replace and taker each
+take the next), because ITCH references are 64-bit and the engine's duplicate
+check is free only for increasing ids; the converter keeps a map from the live
+ITCH reference to the order's current engine id and drops an entry when the
+order is fully executed, cancelled, deleted or replaced. Prices outside the
+engine's 1 to 65,536 ticks, or off the tick, are skipped and counted, not
+clamped (5.2's converter clamps); such an order is tracked without an engine id
+so its later messages are counted as its own and not as unknown references.
+
+What the conversion loses:
+
+- **Hidden liquidity.** Non-displayed orders never appear as adds; their
+  matches (`P`) are skipped, so the engine trades less than the venue did.
+- **Crosses.** `Q` is skipped. Shares a resting order gives up in a cross arrive
+  as `C` at the cross price and become one taker per resting order at that
+  order's own price: two one-sided trades where the venue printed one cross.
+- **The true aggressor.** ITCH shows the resting side of a match only. One
+  incoming order that swept five resting orders becomes five IOC takers on
+  account 0, and its price and size are not known.
+- **Execution price** where it differs from the display price (`C`).
+- **Time.** A `Message` has no timestamp; only the order of messages is kept
+  (the stats hold the first and last timestamp of the file).
+- **Who.** Accounts are a function of the reference number, so unrelated orders
+  share one and self-trade prevention is not meaningful; MPIDs are dropped.
+- **Trading state.** Halts, Reg SHO and LULD messages are skipped; a broken
+  trade (`B`) is not undone.
+- **Stocks not chosen, and orders priced outside the engine's range** (above
+  $655.36 at a one-cent tick; sub-penny prices), with their executions.
+- **Agreement with the venue's queue is assumed, not checked.** Where the
+  engine's queue differs from Nasdaq's (an execution that did not take the first
+  displayed order at the best price), the taker fills another order and a later
+  cancel of the first is rejected at replay. The replay's reject count measures
+  it; the converter cannot.
+
+The data is Nasdaq's. Neither the file nor anything converted from it is
+committed or redistributed here: the `.bin`, the count file and the stats JSON
+stay under the gitignored `data/`, and the tests build every message by hand.
+As of this section the converter has not been run on the real file; its counts
+go into `data/README.md` when it has.
 
 ## 6. Targets (Dec 2026 to Feb 2027, from the roadmap)
 

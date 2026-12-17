@@ -1,0 +1,904 @@
+r"""Convert a NASDAQ TotalView-ITCH 5.0 file (one day, every stock) to Message records.
+
+    uv run itch ../data/itch/20191230.BX_ITCH_50.gz --top 24 \
+        --counts ../data/itch/20191230.BX_ITCH_50.counts.json \
+        --verify-md5 ../data/itch/20191230.BX_ITCH_50.gz.md5sum \
+        --out ../data/itch/bx_20191230_top24.bin
+
+Input: the file as Nasdaq serves it. Every message is preceded by a 2-byte
+big-endian length; the file is gzip or plain (told apart by the gzip magic
+bytes). It is read as a stream: the bytes on disk go through md5 and a
+decompressor one chunk at a time, and nothing but the live orders of the chosen
+stocks is kept in memory. The layouts are the ones in "Nasdaq BX TotalView-ITCH
+5.0" section 4 (the same as "Nasdaq TotalView-ITCH 5.0" section 1, which adds
+`K` and `O`): integers are big-endian, a message starts with type (1 byte),
+stock locate (2), tracking number (2) and timestamp (6, nanoseconds since
+midnight), and a Price(4) field is an integer count of 1/10000 dollar.
+
+Stocks: `--symbols AAPL,MSFT` maps those tickers to engine symbols 0..k-1 in
+the order given. `--top N` takes the N tickers with the most add orders (A + F;
+ties by ticker) as symbols 0..N-1, most adds first; that needs the counts
+before the first record is written, so it costs one counting pass over the file
+unless `--counts FILE` names a count file an earlier run wrote for the same
+input (then one pass). Messages of every other stock are skipped and counted.
+A stock is told by its locate code, learned from Stock Directory `R` (and from
+the stock field of an add order whose locate no `R` announced).
+
+Mapping (documented in DESIGN.md 5.5; it mirrors lobster.py where it can):
+  A, F -> New GTC limit at price/tick on the order's side, with the next engine
+          id, account = 1 + reference % 1000. F's MPID is not used.
+  E    -> a synthetic IOC order from the OPPOSITE side at the resting order's
+          price for the executed shares (account 0). Price-time priority then
+          fills whichever order rests first at that price, which is the ITCH
+          order when the book state matches.
+  C    -> the same IOC, still at the RESTING order's price, not the execution
+          price the message carries: the engine prints every trade at the
+          maker's price, and an IOC priced at the (better) execution price
+          could reach through to other levels. `exec_price_differs` counts the
+          C messages whose price is not the resting price. A non-printable C
+          (printable = "N": the shares are reported again in a bulk print such
+          as a cross) is converted like any other, because the order leaves
+          the book either way; `exec_nonprintable` counts them.
+  X    -> Replace down to the remaining size at the same price with a new
+          engine id (the engine keeps the queue position); the id map follows
+          the order. qty is the engine's new TOTAL: remaining + executed so far.
+          An X that removes every remaining share is a Cancel.
+  D    -> Cancel of the order's current engine id.
+  U    -> Replace: new engine id in `order_id`, the resting one in
+          `orig_order_id`, new price, qty = new shares + executed so far; the
+          new reference takes over the order's state. A replaced order loses
+          its time priority at Nasdaq (OUCH 4.2 section 2.2), and so does the
+          engine's Replace except in one case: same price and a smaller size
+          keeps the queue position. That case is written as Cancel + New (the
+          New under account 1 + new reference % 1000) so the order goes to the
+          back as it did at Nasdaq.
+  P, Q, B and every administrative type -> recognised by type and length,
+          skipped, counted per type. P is a match of a non-displayed order, Q a
+          cross: neither touches the displayed book. B (broken trade) does not
+          put shares back.
+An order's state is dropped when it is fully executed, fully cancelled,
+deleted or replaced, as the spec asks ("the order is dead"), so the id map
+holds live orders only.
+
+Skipped and counted by reason (per ITCH type):
+  other_symbol          the stock is not one of the chosen ones
+  unknown_ref           E, C, X, D or U names a reference the map does not hold
+  price_out_of_range    price/tick is outside MIN_PRICE..MAX_PRICE (not clamped)
+  price_off_tick        the price is not a multiple of the tick
+  order_not_represented the message is for an order skipped for its price. Such
+                        an order is still tracked (with no engine id), so its
+                        later messages land here, not in unknown_ref; a U that
+                        brings it into range becomes a New, a U that takes a
+                        represented order out of range becomes a Cancel.
+  zero_shares           an add, execution or partial cancel of 0 shares
+  duplicate_ref         an add or replace whose new reference is already live
+A type byte the spec does not have, or a length that is not the one the spec
+gives for the type, is an error with the offset in the uncompressed stream; so
+is a file that ends inside a message.
+
+Engine ids: ITCH references are 64-bit and unique per day across stocks. The
+engine wants ids unique per symbol with 0 reserved, and its duplicate check is
+free only while ids increase, so every record that needs an id (New, Replace,
+IOC taker) takes the next value of one counter starting at 1, as gen-flow does.
+
+Output: the .bin of 48-byte Message records, written to `<out>.tmp` and renamed
+only when the whole run (md5 check included) succeeded, and a stats JSON
+(`--stats`, default `<out>.stats.json`) of aggregates only: counts per ITCH
+type, per record kind, per skip reason, per chosen symbol, the first and last
+timestamps, the input's size and md5, and this converter's version. No message
+contents and nothing per order.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import struct
+import sys
+import zlib
+from collections import Counter
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+from exchange_tools.wire import (
+    BUY,
+    CANCEL,
+    GTC,
+    IOC,
+    MAX_PRICE,
+    MIN_PRICE,
+    MSG,
+    NEW,
+    REPLACE,
+    SELL,
+)
+
+CONVERTER_VERSION = "1.0.0"
+
+# Message length by type, the type byte included (last field's offset + length in the
+# spec's table): BX TotalView-ITCH 5.0 section 4, and K and O from Nasdaq TotalView-ITCH
+# 5.0 sections 1.2.6 and 1.8.
+LENGTHS: dict[str, int] = {
+    "S": 12,  # system event
+    "R": 39,  # stock directory
+    "H": 25,  # stock trading action
+    "Y": 20,  # Reg SHO restriction
+    "L": 26,  # market participant position
+    "V": 35,  # MWCB decline level
+    "W": 12,  # MWCB status
+    "K": 28,  # IPO quoting period update
+    "J": 35,  # LULD auction collar
+    "h": 21,  # operational halt
+    "A": 36,  # add order
+    "F": 40,  # add order with MPID
+    "E": 31,  # order executed
+    "C": 36,  # order executed with price
+    "X": 23,  # order cancel (partial)
+    "D": 19,  # order delete
+    "U": 35,  # order replace
+    "P": 44,  # trade (non-cross)
+    "Q": 40,  # cross trade
+    "B": 19,  # broken trade
+    "I": 50,  # net order imbalance indicator
+    "N": 20,  # retail price improvement indicator
+    "O": 48,  # direct listing with capital raise price discovery
+}
+ORDER_TYPES = "AFECXDU"  # the types that become records
+
+RAW_CHUNK = 1 << 20  # bytes read from disk at a time
+OUT_CHUNK = 1 << 20  # most bytes taken from the decompressor at a time
+MAX_ENGINE_ID = (1 << 48) - 1  # ids stay in prefix 0 (id >> 48), like gen-flow's
+TAKER_ACCOUNT = 0
+
+_LEN = [0] * 256
+for _t, _n in LENGTHS.items():
+    _LEN[ord(_t)] = _n
+
+# Fields after the 11-byte header (type, locate, tracking number, timestamp).
+_ADD = struct.Struct(">QBI8xI")  # reference, side, shares, (stock), price
+_EXEC = struct.Struct(">QI")  # reference, shares: E and X
+_EXEC_PX = struct.Struct(">QI8xBI")  # reference, shares, (match number), printable, price
+_REF = struct.Struct(">Q")  # reference: D
+_REPLACE = struct.Struct(">QQII")  # original reference, new reference, shares, price
+assert 11 + _ADD.size == LENGTHS["A"] and 11 + _EXEC.size == LENGTHS["X"]
+assert 11 + _EXEC_PX.size == LENGTHS["C"] and 11 + _REF.size == LENGTHS["D"]
+assert 11 + _REPLACE.size == LENGTHS["U"]
+
+# Per-order state is one int, so a live order costs a dict slot and two ints:
+#   bit 0 side | 1..17 price in ticks (0: not represented) | 18..49 remaining shares
+#   | 50..97 engine id (0: not represented) | 98.. shares executed so far
+_PX_SHIFT, _REM_SHIFT, _ID_SHIFT, _EX_SHIFT = 1, 18, 50, 98
+_PX_MASK, _REM_MASK, _ID_MASK = (1 << 17) - 1, (1 << 32) - 1, (1 << 48) - 1
+_LOW_MASK = (1 << _REM_SHIFT) - 1  # side and price
+assert MAX_PRICE <= _PX_MASK
+
+_A, _C, _D, _E, _F, _R, _U, _X = (ord(c) for c in "ACDEFRUX")
+_SIDE_B, _SIDE_S, _NOT_PRINTABLE = ord("B"), ord("S"), ord("N")
+_UNSEEN, _NOT_CHOSEN = -2, -1  # values of the locate table besides a symbol index
+
+
+class ItchError(ValueError):
+    """The input is not a well-formed ITCH 5.0 file, or the run cannot be done as asked."""
+
+
+class Md5Mismatch(ItchError):
+    """The md5 of the bytes read is not the expected one."""
+
+
+class _Source:
+    """Decompressed chunks of the file, with the md5 and size of the bytes on disk."""
+
+    def __init__(self, path: str | os.PathLike[str]) -> None:
+        self.path = os.fspath(path)
+        self.md5 = hashlib.md5(usedforsecurity=False)
+        self.bytes = 0
+        self.gzip = False
+
+    def chunks(self) -> Iterator[bytes]:
+        d = None
+        first = True
+        with open(self.path, "rb") as f:
+            while raw := f.read(RAW_CHUNK):
+                self.md5.update(raw)
+                self.bytes += len(raw)
+                if first:
+                    first = False
+                    self.gzip = raw[:2] == b"\x1f\x8b"
+                if not self.gzip:
+                    yield raw
+                    continue
+                data = raw
+                while True:
+                    if d is None:
+                        if not data:
+                            break
+                        d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                    try:
+                        out = d.decompress(data, OUT_CHUNK)
+                    except zlib.error as e:
+                        raise ItchError(f"{self.path}: gzip stream is damaged: {e}") from e
+                    if out:
+                        yield out
+                    if d.eof:  # a gzip file may be several members end to end
+                        data = d.unused_data
+                        d = None
+                        continue
+                    data = d.unconsumed_tail
+                    if not data and len(out) < OUT_CHUNK:
+                        break
+        if self.gzip and d is not None:
+            raise ItchError(f"{self.path}: gzip stream ends early (file truncated?)")
+
+
+def _frame_error(buf: bytes, pos: int, base: int) -> ItchError:
+    ln = (buf[pos] << 8) | buf[pos + 1]
+    t = buf[pos + 2]
+    at = f"at offset {base + pos} of the uncompressed stream"
+    hint = (
+        " (at offset 0 this usually means the file is not framed with a 2-byte "
+        "big-endian length before each message)"
+        if base + pos == 0
+        else ""
+    )
+    if _LEN[t] == 0:
+        return ItchError(
+            f"unknown ITCH message type {bytes([t])!r} (0x{t:02x}), length {ln}, {at}{hint}"
+        )
+    return ItchError(
+        f"ITCH message type {chr(t)!r} with length {ln}, expected {_LEN[t]}, {at}{hint}"
+    )
+
+
+def _drive(src: _Source, consume: Callable[[bytes, int], int]) -> int:
+    """Feed whole messages to `consume(buf, base)`; returns the uncompressed size."""
+    tail = b""
+    base = 0
+    for chunk in src.chunks():
+        buf = tail + chunk if tail else chunk
+        used = consume(buf, base)
+        tail = buf[used:]
+        base += used
+    if tail:
+        raise ItchError(
+            f"file ends inside a message: {len(tail)} byte(s) left at offset {base} "
+            "of the uncompressed stream (truncated?)"
+        )
+    return base
+
+
+def _ticker(raw: bytes) -> str:
+    return raw.rstrip(b" ").decode("ascii", "replace")
+
+
+class _Directory:
+    """Locate code -> ticker, from R messages and the stock field of add orders."""
+
+    def __init__(self) -> None:
+        self.ticker_of: list[str | None] = [None] * 65536
+        self.locate_of: dict[str, int] = {}
+
+    def learn(self, locate: int, raw: bytes, offset: int) -> str:
+        ticker = _ticker(raw)
+        have = self.ticker_of[locate]
+        if have is None and ticker not in self.locate_of:
+            self.ticker_of[locate] = ticker
+            self.locate_of[ticker] = locate
+        elif have != ticker:
+            raise ItchError(
+                f"stock locate {locate} is {have!r} and {ticker!r}, or {ticker!r} has two "
+                f"locates, at offset {offset} of the uncompressed stream"
+            )
+        return ticker
+
+
+class _Counter:
+    """Pass over the file that counts add orders per stock (for --top)."""
+
+    def __init__(self) -> None:
+        self.directory = _Directory()
+        self.type_counts = [0] * 256
+        self.adds = [0] * 65536
+
+    def consume(self, buf: bytes, base: int) -> int:
+        n = len(buf)
+        pos = 0
+        lengths = _LEN
+        counts = self.type_counts
+        adds = self.adds
+        ticker_of = self.directory.ticker_of
+        while pos + 3 <= n:
+            t = buf[pos + 2]
+            ln = (buf[pos] << 8) | buf[pos + 1]
+            if ln != lengths[t]:
+                raise _frame_error(buf, pos, base)
+            end = pos + 2 + ln
+            if end > n:
+                break
+            m = pos + 2
+            pos = end
+            counts[t] += 1
+            if t == _A or t == _F:  # noqa: SIM109 (a tuple of globals is built per message)
+                loc = (buf[m + 1] << 8) | buf[m + 2]
+                if ticker_of[loc] is None:
+                    self.directory.learn(loc, buf[m + 24 : m + 32], base + m - 2)
+                adds[loc] += 1
+            elif t == _R:
+                loc = (buf[m + 1] << 8) | buf[m + 2]
+                self.directory.learn(loc, buf[m + 11 : m + 19], base + m - 2)
+        return pos
+
+
+def _count(path: str | os.PathLike[str], expected: str | None = None) -> dict:
+    src = _Source(path)
+    c = _Counter()
+    uncompressed = _drive(src, c.consume)
+    _check_md5(src, expected, "the expected md5")
+    # Every locate with an add has a ticker: learn() ran before its first count.
+    per_ticker = {c.directory.ticker_of[loc]: n for loc, n in enumerate(c.adds) if n}
+    return {
+        "converter": "exchange_tools.itch",
+        "converter_version": CONVERTER_VERSION,
+        "input": _input_block(src, uncompressed),
+        "messages": sum(c.type_counts),
+        "itch_types": _by_type(c.type_counts),
+        "add_orders": dict(sorted(per_ticker.items(), key=lambda kv: (-kv[1], kv[0]))),
+    }
+
+
+def count_adds(path: str | os.PathLike[str], verify_md5: str | None = None) -> dict:
+    """One pass: add orders (A + F) per ticker, with the input's size and md5."""
+    return _count(path, expected_md5(verify_md5) if verify_md5 is not None else None)
+
+
+def top_tickers(add_orders: dict[str, int], n: int) -> list[str]:
+    ranked = sorted((t for t, k in add_orders.items() if k > 0), key=lambda t: (-add_orders[t], t))
+    if n < 1 or n > len(ranked):
+        raise ItchError(f"--top {n}: the file has add orders for {len(ranked)} ticker(s)")
+    return ranked[:n]
+
+
+def _input_block(src: _Source, uncompressed: int) -> dict:
+    return {
+        "name": os.path.basename(src.path),
+        "bytes": src.bytes,
+        "md5": src.md5.hexdigest(),
+        "gzip": src.gzip,
+        "uncompressed_bytes": uncompressed,
+    }
+
+
+def _by_type(counts: list[int]) -> dict[str, int]:
+    return {t: counts[ord(t)] for t in LENGTHS if counts[ord(t)]}
+
+
+class _Converter:
+    """The conversion pass. `consume` is the per-message loop; all else is bookkeeping."""
+
+    def __init__(self, tickers: list[str], tick: int, out) -> None:
+        if not tickers:
+            raise ItchError("no symbols chosen")
+        if len(set(tickers)) != len(tickers):
+            raise ItchError(f"a ticker is listed twice: {','.join(tickers)}")
+        if tick < 1:
+            raise ItchError(f"--tick must be at least 1, got {tick}")
+        self.tickers = tickers
+        self.index = {t: i for i, t in enumerate(tickers)}
+        self.tick = tick
+        self.out = out
+        self.directory = _Directory()
+        self.sel = [_UNSEEN] * 65536  # locate -> symbol index, _NOT_CHOSEN or _UNSEEN
+        self.orders: dict[int, int] = {}  # ITCH reference -> packed state (live orders only)
+        self.next_id = 1
+        self.type_counts = [0] * 256
+        self.converted = [0] * 256  # messages that produced at least one record, by type
+        self.other = [0] * 256  # order messages of stocks not chosen, by type
+        self.skip: Counter[tuple[str, int]] = Counter()  # (reason, type byte)
+        self.notes: Counter[str] = Counter()
+        self.kinds = [0, 0, 0, 0]  # new, cancel, replace, ioc_taker
+        k = len(tickers)
+        self.sym_messages = [0] * k
+        self.sym_adds = [0] * k
+        self.sym_records = [0] * k
+        self.records = 0
+        self.peak_live = 0
+        self.first_ts: int | None = None
+        self.last_ts: int | None = None
+
+    def _learn(self, locate: int, raw: bytes, offset: int) -> int:
+        s = self.index.get(self.directory.learn(locate, raw, offset), _NOT_CHOSEN)
+        self.sel[locate] = s
+        return s
+
+    def consume(self, buf: bytes, base: int) -> int:
+        n = len(buf)
+        pos = 0
+        last = -1
+        lengths = _LEN
+        counts = self.type_counts
+        converted = self.converted
+        other = self.other
+        skip = self.skip
+        notes = self.notes
+        sel = self.sel
+        orders = self.orders
+        tick = self.tick
+        sym_messages = self.sym_messages
+        sym_adds = self.sym_adds
+        sym_records = self.sym_records
+        next_id = self.next_id
+        peak = self.peak_live
+        n_new = n_cancel = n_replace = n_taker = 0
+        out: list[bytes] = []
+        emit = out.append
+        pack = MSG.pack
+        add_fields = _ADD.unpack_from
+        exec_fields = _EXEC.unpack_from
+        exec_px_fields = _EXEC_PX.unpack_from
+        ref_field = _REF.unpack_from
+        replace_fields = _REPLACE.unpack_from
+
+        while pos + 3 <= n:
+            t = buf[pos + 2]
+            ln = (buf[pos] << 8) | buf[pos + 1]
+            if ln != lengths[t]:
+                raise _frame_error(buf, pos, base)
+            end = pos + 2 + ln
+            if end > n:
+                break
+            m = last = pos + 2
+            pos = end
+            counts[t] += 1
+
+            if t == _A or t == _F:  # noqa: SIM109 (a tuple of globals is built per message)
+                loc = (buf[m + 1] << 8) | buf[m + 2]
+                s = sel[loc]
+                if s < 0:
+                    if s == _UNSEEN:  # no R announced this locate: use the add's stock field
+                        s = self._learn(loc, buf[m + 24 : m + 32], base + m - 2)
+                        notes["add_without_directory"] += 1
+                    if s < 0:
+                        other[t] += 1
+                        continue
+                sym_messages[s] += 1
+                ref, side_byte, shares, price = add_fields(buf, m + 11)
+                if side_byte == _SIDE_B:
+                    side = BUY
+                elif side_byte == _SIDE_S:
+                    side = SELL
+                else:
+                    raise ItchError(
+                        f"add order with buy/sell indicator {bytes([side_byte])!r} at offset "
+                        f"{base + m - 2} of the uncompressed stream"
+                    )
+                sym_adds[s] += 1
+                if ref in orders:
+                    skip["duplicate_ref", t] += 1
+                    continue
+                if shares == 0:
+                    skip["zero_shares", t] += 1
+                    continue
+                px, off = divmod(price, tick)
+                if off:
+                    skip["price_off_tick", t] += 1
+                    orders[ref] = side | shares << _REM_SHIFT
+                elif px < MIN_PRICE or px > MAX_PRICE:
+                    skip["price_out_of_range", t] += 1
+                    orders[ref] = side | shares << _REM_SHIFT
+                else:
+                    emit(pack(NEW, side, GTC, 0, s, next_id, 0, 1 + ref % 1000, 0, px, shares))
+                    orders[ref] = (
+                        side | px << _PX_SHIFT | shares << _REM_SHIFT | next_id << _ID_SHIFT
+                    )
+                    next_id += 1
+                    n_new += 1
+                    sym_records[s] += 1
+                    converted[t] += 1
+                if len(orders) > peak:
+                    peak = len(orders)
+
+            elif t == _D:
+                s = sel[(buf[m + 1] << 8) | buf[m + 2]]
+                if s < 0:
+                    other[t] += 1
+                    continue
+                sym_messages[s] += 1
+                st = orders.pop(ref_field(buf, m + 11)[0], None)
+                if st is None:
+                    skip["unknown_ref", t] += 1
+                    continue
+                eid = (st >> _ID_SHIFT) & _ID_MASK
+                if not eid:
+                    skip["order_not_represented", t] += 1
+                    continue
+                emit(pack(CANCEL, 0, 0, 0, s, eid, 0, 0, 0, 0, 0))
+                n_cancel += 1
+                sym_records[s] += 1
+                converted[t] += 1
+
+            elif t == _U:
+                s = sel[(buf[m + 1] << 8) | buf[m + 2]]
+                if s < 0:
+                    other[t] += 1
+                    continue
+                sym_messages[s] += 1
+                orig, new, shares, price = replace_fields(buf, m + 11)
+                st = orders.get(orig)
+                if st is None:
+                    skip["unknown_ref", t] += 1
+                    continue
+                if new != orig and new in orders:
+                    skip["duplicate_ref", t] += 1
+                    continue
+                del orders[orig]
+                side = st & 1
+                eid = (st >> _ID_SHIFT) & _ID_MASK
+                if shares == 0:  # replaced by nothing: the order is gone
+                    if eid:
+                        emit(pack(CANCEL, 0, 0, 0, s, eid, 0, 0, 0, 0, 0))
+                        n_cancel += 1
+                        sym_records[s] += 1
+                        converted[t] += 1
+                        notes["replace_as_cancel"] += 1
+                    else:
+                        skip["zero_shares", t] += 1
+                    continue
+                px, off = divmod(price, tick)
+                if off or px < MIN_PRICE or px > MAX_PRICE:
+                    # The new order cannot be represented; keep tracking it without an id.
+                    if eid:
+                        emit(pack(CANCEL, 0, 0, 0, s, eid, 0, 0, 0, 0, 0))
+                        n_cancel += 1
+                        sym_records[s] += 1
+                        converted[t] += 1
+                        notes["replace_as_cancel"] += 1
+                    else:
+                        skip["price_off_tick" if off else "price_out_of_range", t] += 1
+                    orders[new] = side | shares << _REM_SHIFT
+                    continue
+                ex = st >> _EX_SHIFT
+                if not eid:
+                    # The original was skipped for its price; the replacement is the
+                    # first the engine sees of this order.
+                    emit(pack(NEW, side, GTC, 0, s, next_id, 0, 1 + new % 1000, 0, px, shares))
+                    n_new += 1
+                    sym_records[s] += 1
+                    notes["replace_as_new"] += 1
+                    ex = 0
+                elif px == (st >> _PX_SHIFT) & _PX_MASK and shares < (st >> _REM_SHIFT) & _REM_MASK:
+                    # Same price, smaller size: the engine's Replace would keep the queue
+                    # position, Nasdaq's replace does not. Cancel + New goes to the back.
+                    emit(pack(CANCEL, 0, 0, 0, s, eid, 0, 0, 0, 0, 0))
+                    emit(pack(NEW, side, GTC, 0, s, next_id, 0, 1 + new % 1000, 0, px, shares))
+                    n_cancel += 1
+                    n_new += 1
+                    sym_records[s] += 2
+                    notes["replace_as_cancel_new"] += 1
+                    ex = 0
+                else:
+                    emit(pack(REPLACE, 0, 0, 0, s, next_id, eid, 0, 0, px, shares + ex))
+                    n_replace += 1
+                    sym_records[s] += 1
+                converted[t] += 1
+                orders[new] = (
+                    side
+                    | px << _PX_SHIFT
+                    | shares << _REM_SHIFT
+                    | next_id << _ID_SHIFT
+                    | ex << _EX_SHIFT
+                )
+                next_id += 1
+
+            elif t == _E or t == _C:  # noqa: SIM109
+                s = sel[(buf[m + 1] << 8) | buf[m + 2]]
+                if s < 0:
+                    other[t] += 1
+                    continue
+                sym_messages[s] += 1
+                if t == _E:
+                    ref, shares = exec_fields(buf, m + 11)
+                    st = orders.get(ref)
+                else:
+                    ref, shares, printable, price = exec_px_fields(buf, m + 11)
+                    st = orders.get(ref)
+                if st is None:
+                    skip["unknown_ref", t] += 1
+                    continue
+                if shares == 0:
+                    skip["zero_shares", t] += 1
+                    continue
+                rem = (st >> _REM_SHIFT) & _REM_MASK
+                if shares > rem:
+                    notes["exec_exceeds_remaining"] += 1
+                    shares = rem
+                if (st >> _ID_SHIFT) & _ID_MASK:
+                    # The taker: opposite side, the resting order's price, IOC, account 0.
+                    px = (st >> _PX_SHIFT) & _PX_MASK
+                    emit(
+                        pack(NEW, (st & 1) ^ 1, IOC, 0, s, next_id, 0, TAKER_ACCOUNT, 0, px, shares)
+                    )
+                    next_id += 1
+                    n_taker += 1
+                    sym_records[s] += 1
+                    converted[t] += 1
+                    if t == _C:
+                        if printable == _NOT_PRINTABLE:
+                            notes["exec_nonprintable"] += 1
+                        if price != px * tick:
+                            notes["exec_price_differs"] += 1
+                else:
+                    skip["order_not_represented", t] += 1
+                if shares == rem:
+                    del orders[ref]  # fully executed: the order is dead
+                else:
+                    orders[ref] = st - (shares << _REM_SHIFT) + (shares << _EX_SHIFT)
+
+            elif t == _X:
+                s = sel[(buf[m + 1] << 8) | buf[m + 2]]
+                if s < 0:
+                    other[t] += 1
+                    continue
+                sym_messages[s] += 1
+                ref, shares = exec_fields(buf, m + 11)
+                st = orders.get(ref)
+                if st is None:
+                    skip["unknown_ref", t] += 1
+                    continue
+                if shares == 0:
+                    skip["zero_shares", t] += 1
+                    continue
+                rem = (st >> _REM_SHIFT) & _REM_MASK
+                eid = (st >> _ID_SHIFT) & _ID_MASK
+                if shares >= rem:  # nothing left: a delete in all but name
+                    del orders[ref]
+                    if eid:
+                        emit(pack(CANCEL, 0, 0, 0, s, eid, 0, 0, 0, 0, 0))
+                        n_cancel += 1
+                        sym_records[s] += 1
+                        converted[t] += 1
+                        notes["cancel_to_zero"] += 1
+                    else:
+                        skip["order_not_represented", t] += 1
+                    continue
+                rem -= shares
+                if not eid:
+                    skip["order_not_represented", t] += 1
+                    orders[ref] = (st & _LOW_MASK) | rem << _REM_SHIFT
+                    continue
+                ex = st >> _EX_SHIFT
+                px = (st >> _PX_SHIFT) & _PX_MASK
+                # qty is the engine's new total: what is left plus what has traded.
+                emit(pack(REPLACE, 0, 0, 0, s, next_id, eid, 0, 0, px, rem + ex))
+                orders[ref] = (
+                    (st & _LOW_MASK) | rem << _REM_SHIFT | next_id << _ID_SHIFT | ex << _EX_SHIFT
+                )
+                next_id += 1
+                n_replace += 1
+                sym_records[s] += 1
+                converted[t] += 1
+
+            elif t == _R:
+                self._learn((buf[m + 1] << 8) | buf[m + 2], buf[m + 11 : m + 19], base + m - 2)
+
+        if last >= 0:
+            if self.first_ts is None:
+                self.first_ts = int.from_bytes(buf[7:13], "big")
+            self.last_ts = int.from_bytes(buf[last + 5 : last + 11], "big")
+        if next_id - 1 > MAX_ENGINE_ID:
+            raise ItchError("ran out of engine ids below 2^48")
+        if out:
+            self.out.write(b"".join(out))
+            self.records += len(out)
+        self.next_id = next_id
+        self.peak_live = peak
+        for i, k in enumerate((n_new, n_cancel, n_replace, n_taker)):
+            self.kinds[i] += k
+        return pos
+
+    def stats(self) -> dict:
+        skipped: dict[str, dict[str, int]] = {}
+        if any(self.other):
+            skipped["other_symbol"] = _by_type(self.other)
+        for (reason, t), k in sorted(self.skip.items()):
+            skipped.setdefault(reason, {})[chr(t)] = k
+        symbols = []
+        for i, ticker in enumerate(self.tickers):
+            symbols.append(
+                {
+                    "symbol_id": i,
+                    "ticker": ticker,
+                    "locate": self.directory.locate_of.get(ticker),
+                    "itch_messages": self.sym_messages[i],
+                    "add_orders": self.sym_adds[i],
+                    "records": self.sym_records[i],
+                }
+            )
+        return {
+            "converter": "exchange_tools.itch",
+            "converter_version": CONVERTER_VERSION,
+            "tick": self.tick,
+            "messages": sum(self.type_counts),
+            "itch_types": _by_type(self.type_counts),
+            "skipped_types": {
+                t: k for t, k in _by_type(self.type_counts).items() if t not in ORDER_TYPES + "R"
+            },
+            "converted_messages": _by_type(self.converted),
+            "skipped": skipped,
+            "notes": dict(sorted(self.notes.items())),
+            "records": self.records,
+            "mapped": dict(zip(("new", "cancel", "replace", "ioc_taker"), self.kinds, strict=True)),
+            "symbols": symbols,
+            "first_timestamp_ns": self.first_ts,
+            "last_timestamp_ns": self.last_ts,
+            "peak_live_orders": self.peak_live,
+            "live_orders_at_end": len(self.orders),
+            "engine_ids_used": self.next_id - 1,
+        }
+
+
+_MD5_WORD = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])")
+
+
+def expected_md5(arg: str) -> str:
+    """`arg` is 32 hex digits, or the path of an md5sum file (its first 32-hex-digit word)."""
+    if _MD5_WORD.fullmatch(arg.strip()):
+        return arg.strip().lower()
+    try:
+        text = Path(arg).read_text(errors="replace")
+    except OSError as e:
+        raise ItchError(f"--verify-md5 {arg!r}: not an md5 and not a readable file: {e}") from e
+    found = _MD5_WORD.search(text)
+    if found is None:
+        raise ItchError(f"--verify-md5 {arg!r}: the file holds no md5 (32 hex digits)")
+    return found.group(0).lower()
+
+
+def _check_md5(src: _Source, expected: str | None, what: str) -> None:
+    got = src.md5.hexdigest()
+    if expected is not None and got != expected:
+        raise Md5Mismatch(
+            f"md5 mismatch: {src.path} is {got} ({src.bytes} bytes), {what} is {expected}; "
+            "nothing was written"
+        )
+
+
+def _load_counts(counts_path: str | os.PathLike[str], path: str | os.PathLike[str]) -> dict:
+    with open(counts_path) as f:
+        counts = json.load(f)
+    size = os.path.getsize(path)
+    if counts.get("input", {}).get("bytes") != size or "add_orders" not in counts:
+        raise ItchError(
+            f"{os.fspath(counts_path)} was not written for {os.fspath(path)} ({size} bytes); "
+            "delete it to count again"
+        )
+    return counts
+
+
+def _write_json(path: str | os.PathLike[str], obj: dict) -> None:
+    tmp = f"{os.fspath(path)}.tmp"
+    with open(tmp, "w") as f:
+        json.dump(obj, f, indent=1)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def convert(
+    path: str | os.PathLike[str],
+    out_path: str | os.PathLike[str],
+    *,
+    symbols: list[str] | None = None,
+    top: int = 0,
+    tick: int = 100,
+    verify_md5: str | None = None,
+    counts_path: str | os.PathLike[str] | None = None,
+    stats_path: str | os.PathLike[str] | None = None,
+) -> dict:
+    """Convert `path` to `out_path`; returns the stats (and writes them to `stats_path`)."""
+    if bool(symbols) == bool(top):
+        raise ItchError("choose the stocks with either --symbols or --top")
+    expected = expected_md5(verify_md5) if verify_md5 is not None else None
+    passes = 1
+    counted_md5 = None
+    if top:
+        if counts_path is not None and os.path.exists(counts_path):
+            counts = _load_counts(counts_path, path)
+        else:
+            counts = _count(path, expected)  # a wrong md5 stops here, before pass two
+            if counts_path is not None:
+                _write_json(counts_path, counts)
+            passes = 2
+        counted_md5 = counts["input"]["md5"]
+        symbols = top_tickers(counts["add_orders"], top)
+    assert symbols is not None
+    tmp = f"{os.fspath(out_path)}.tmp"
+    src = _Source(path)
+    try:
+        with open(tmp, "wb") as out:
+            conv = _Converter(list(symbols), tick, out)
+            uncompressed = _drive(src, conv.consume)
+        _check_md5(src, expected, "the expected md5")
+        _check_md5(src, counted_md5, "the md5 the add orders were counted on")
+        missing = [t for t in conv.tickers if t not in conv.directory.locate_of]
+        if missing:
+            raise ItchError(
+                f"not in the file's stock directory or add orders: {','.join(missing)}; "
+                "nothing was written"
+            )
+        os.replace(tmp, out_path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+    stats = conv.stats()
+    stats["input"] = _input_block(src, uncompressed) | {
+        "md5_verified": expected is not None,
+        "passes": passes,
+    }
+    stats["selection"] = {"top": top} if top else {"symbols": list(symbols)}
+    if stats_path is not None:
+        _write_json(stats_path, stats)
+    return stats
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("input", help="ITCH 5.0 file, gzip or plain, 2-byte length before each message")
+    ap.add_argument("--out", help="output .bin of Message records (keep it under data/)")
+    ap.add_argument("--symbols", help="tickers, comma separated; engine symbols 0..k-1 in order")
+    ap.add_argument("--top", type=int, default=0, help="the N tickers with the most add orders")
+    ap.add_argument(
+        "--counts",
+        help="add-order count file: read if it exists (saves --top its counting pass), "
+        "else written; alone, without --out, only counts",
+    )
+    ap.add_argument("--stats", help="stats JSON (default: <out>.stats.json)")
+    ap.add_argument("--tick", type=int, default=100, help="1/10000 dollar per tick (100 = $0.01)")
+    ap.add_argument(
+        "--verify-md5", help="expected md5 of the input: 32 hex digits or an .md5sum file"
+    )
+    a = ap.parse_args(argv)
+    try:
+        if a.out is None:
+            if a.counts is None or a.symbols or a.top:
+                ap.error("--out is required (or give --counts alone to only count add orders)")
+            counts = count_adds(a.input, a.verify_md5)
+            _write_json(a.counts, counts)
+            print(
+                f"counted {counts['messages']} messages, add orders for "
+                f"{len(counts['add_orders'])} tickers -> {a.counts}",
+                file=sys.stderr,
+            )
+            return 0
+        stats_path = a.stats or f"{a.out}.stats.json"
+        stats = convert(
+            a.input,
+            a.out,
+            symbols=[s.strip() for s in a.symbols.split(",") if s.strip()] if a.symbols else None,
+            top=a.top,
+            tick=a.tick,
+            verify_md5=a.verify_md5,
+            counts_path=a.counts,
+            stats_path=stats_path,
+        )
+    except ItchError as e:
+        print(f"itch: error: {e}", file=sys.stderr)
+        return 1
+    print(
+        f"wrote {stats['records']} records to {a.out} from {stats['messages']} ITCH messages "
+        f"({stats['input']['passes']} pass(es), md5 {stats['input']['md5']}); stats in "
+        f"{stats_path}",
+        file=sys.stderr,
+    )
+    for k, v in stats["mapped"].items():
+        print(f"  {k}: {v}", file=sys.stderr)
+    for reason, by_type in stats["skipped"].items():
+        print(f"  skipped {reason}: {sum(by_type.values())}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

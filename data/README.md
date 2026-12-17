@@ -28,6 +28,33 @@ file through the engine: 283,652 events, 21,309 trades, 1.09M shares traded,
 5,061 rejects (1.9%, cancels of orders the engine had already filled where its
 queue state diverged from NASDAQ's).
 
+## Nasdaq BX TotalView-ITCH 5.0, 2019-12-30 (full day, every stock)
+
+One day of the Nasdaq BX order book feed, order by order, as Nasdaq publishes
+it: https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/20191230.BX_ITCH_50.gz
+(390,561,039 bytes) with its checksum beside it
+(`20191230.BX_ITCH_50.gz.md5sum`). The data is Nasdaq's. Obtain it from Nasdaq
+directly; this repository does not host, mirror or redistribute it, and commits
+nothing converted from it (the `.bin`, the count file and the stats JSON stay
+under the gitignored `data/itch/`). With both files in `data/itch/`:
+
+```bash
+cd tools
+uv run itch ../data/itch/20191230.BX_ITCH_50.gz --top 24 \
+  --counts ../data/itch/20191230.BX_ITCH_50.counts.json \
+  --verify-md5 ../data/itch/20191230.BX_ITCH_50.gz.md5sum \
+  --out ../data/itch/bx_20191230_top24.bin
+```
+
+`--top N` takes the N tickers with the most add orders as engine symbols
+0..N-1 (one counting pass, saved to `--counts` so a later run skips it);
+`--symbols AAPL,MSFT` names them instead. The run fails and writes nothing if
+the md5 of the bytes read is not the one in the checksum file. Aggregate counts
+(per ITCH type, per record kind, per skip reason, per chosen symbol) go to
+`<out>.stats.json`. Conversion mapping and its limits are in
+`tools/exchange_tools/itch.py` and DESIGN.md 5.5. The converter has not been run
+on this file yet; its counts belong here once it has.
+
 ## Coinbase BTC-USD level-3 capture (attempted)
 
 `tools/exchange_tools/capture_coinbase.py` subscribes to the public `full`
