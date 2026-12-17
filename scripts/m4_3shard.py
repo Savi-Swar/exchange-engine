@@ -193,8 +193,8 @@ def cool_down(limit: float = 1.5, cap_s: float = 180) -> dict:
     while (v is None or v > limit) and time.monotonic() - t0 < cap_s:
         time.sleep(5)
         v = cpubusy()
-    return {"waited_s": round(time.monotonic() - t0, 1), "cpubusy": v,
-            "quiet_gate_met": v is not None and v <= limit}  # fmt: skip
+    return {"waited_s": round(time.monotonic() - t0, 1), "cpubusy": v, "limit": limit,
+            "cap_s": cap_s, "quiet_gate_met": v is not None and v <= limit}  # fmt: skip
 
 
 def free_port() -> int:
@@ -237,7 +237,7 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
             wait_port(bp, p)
         pids = [p.pid for p, _ in shards]
         public = {str(port): listening(port) for port in PUBLIC_PORTS}
-        cooled = cool_down() if a.cool_down else None
+        cooled = cool_down(a.gate, a.gate_cap_s) if a.cool_down else None
         pub_pids = [x for v in public.values() for x in v]
         before = machine(set(pids))
         c0 = proc_cpu(pids + pub_pids)
@@ -345,6 +345,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--warmup", type=int, default=30000)
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--no-cool-down", dest="cool_down", action="store_false")
+    ap.add_argument("--gate", type=float, default=1.5,
+                    help="cool-down: wait until at most this many cores are busy (default 1.5)")
+    ap.add_argument("--gate-cap-s", type=float, default=180,
+                    help="cool-down: run anyway after this many seconds (default 180)")  # fmt: skip
     ap.add_argument("--mode", default="binary", choices=["binary", "stream", "unary"],
                     help="loadgen --mode; stream and unary use the shards' gRPC ports")  # fmt: skip
     ap.add_argument("--loadgen-args", default="", help="more loadgen flags, space-separated")
@@ -446,6 +450,7 @@ def doc(a, order: list[tuple[int, str, str]], rows: list[dict]) -> dict:
         "shards": 3,
         "rate": a.rate,
         "warmup": a.warmup,
+        "gate": {"busy_cores": a.gate, "cap_s": a.gate_cap_s} if a.cool_down else None,
         "mode": a.mode,
         "loadgen_args": a.loadgen_args,
         "clients": a.clients,

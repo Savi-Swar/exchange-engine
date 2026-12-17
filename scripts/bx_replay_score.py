@@ -46,6 +46,17 @@ def span(xs: list[float]) -> list[float]:
     return [min(xs), max(xs)]
 
 
+def start_busy(r: dict) -> float | None:
+    """The busy cores the cool-down last saw before the run, or None."""
+    return (r.get("cool_down") or {}).get("cpubusy")
+
+
+def known_span(xs: list) -> list | None:
+    """[min, max] of the values that were recorded, None when none were."""
+    xs = [x for x in xs if x is not None]
+    return span(xs) if xs else None
+
+
 def inproc(d: dict) -> tuple[dict, dict]:
     tp = {n: [r["median_msgs_per_sec"] for r in d["rows"]
               if r["input"] == n and r["kind"] == "throughput"] for n in CLIENTS}  # fmt: skip
@@ -149,15 +160,19 @@ def e2e(d: dict, bx_p99_inproc: float | None) -> tuple[dict, dict]:
         "post_hoc_by_start_busy": {
             name: {
                 "rows": [f"{r['client']} {r['arm']} {r['block']}" for r in grp],
-                "start_busy": span([r["cool_down"]["cpubusy"] for r in grp]) if grp else None,
-                "busy_before_launch": (
-                    span([r["machine_before"]["cpubusy"] for r in grp]) if grp else None
+                "start_busy": known_span([start_busy(r) for r in grp]),
+                "busy_before_launch": known_span(
+                    [(r.get("machine_before") or {}).get("cpubusy") for r in grp]
                 ),
-                "p99_ns": span([r["loadgen"]["rtt"]["p99_ns"] for r in grp]) if grp else None,
+                "p99_ns": known_span([r["loadgen"]["rtt"]["p99_ns"] for r in grp]),
             }
+            # a row without a cool-down reading is in neither group
             for name, grp in (
-                ("under_1", [r for r in rows if (r["cool_down"] or {}).get("cpubusy", 9) < 1]),
-                ("1_or_more", [r for r in rows if (r["cool_down"] or {}).get("cpubusy", 9) >= 1]),
+                ("under_1", [r for r in rows if start_busy(r) is not None and start_busy(r) < 1]),
+                (
+                    "1_or_more",
+                    [r for r in rows if start_busy(r) is not None and start_busy(r) >= 1],
+                ),
             )
         },
         "inproc_p99_share_of_rtt_p99": (
