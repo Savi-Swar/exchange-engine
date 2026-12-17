@@ -5380,7 +5380,39 @@
       "public_8000_cores": [
         0.0,
         0.001
-      ]
+      ],
+      "over_half_core_before": {
+        "spotlightknowledged": {
+          "runs": 24,
+          "pcpu": [
+            95.4,
+            100.0
+          ]
+        }
+      },
+      "over_half_core_after": {
+        "corespotlightd": {
+          "runs": 1,
+          "pcpu": [
+            126.0,
+            126.0
+          ]
+        },
+        "spotlightknowledged": {
+          "runs": 24,
+          "pcpu": [
+            77.4,
+            98.1
+          ]
+        },
+        "top": {
+          "runs": 3,
+          "pcpu": [
+            77.2,
+            263.8
+          ]
+        }
+      }
     }
   }
 }

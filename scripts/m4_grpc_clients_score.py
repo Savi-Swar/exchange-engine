@@ -221,8 +221,23 @@ def score(d: dict) -> dict:
             "public_8790_cores": span([p["8790"]["cores"] for p in pub]),
             "public_8000_listening_runs": sum(bool(p["8000"]["pids"]) for p in pub),
             "public_8000_cores": span([p["8000"]["cores"] for p in pub]),
+            # Foreign processes over half a core at the ps reading before and after each
+            # run: how many of the readings list each name, and its %CPU range there.
+            "over_half_core_before": foreign(rows, "machine_before"),
+            "over_half_core_after": foreign(rows, "machine_after"),
         },
     }
+
+
+def foreign(rows: list[dict], key: str) -> dict:
+    by_name: dict[str, list[float]] = {}
+    for r in rows:
+        seen: dict[str, float] = {}
+        for x in r.get(key, {}).get("over_half_core", []):
+            seen[x["comm"]] = seen.get(x["comm"], 0.0) + x["pcpu"]
+        for name, pcpu in seen.items():
+            by_name.setdefault(name, []).append(pcpu)
+    return {n: {"runs": len(v), "pcpu": span(v)} for n, v in sorted(by_name.items())}
 
 
 def main(argv: list[str]) -> int:

@@ -15,8 +15,9 @@ loadgen (ps cumulative time; its threads from ps -M samples every second, so the
 busiest thread's share of a core shows a saturated sender or reader), the CPU of
 the public servers on :8790 and :8000 over the run, and the machine before and
 after: 1-min load, processes above half a core and processes with 1 GB or more
-resident. Engine runs replay every shard's input log and compare it with the
-shard's event log byte for byte. macOS only (ps -M, lsof).
+resident, and Spotlight's CPU over the run (`spotlight`, since the second gRPC client
+run). Engine runs replay every shard's input log and compare it with the shard's
+event log byte for byte. macOS only (ps -M, lsof).
 
 --mode stream|unary runs the gRPC client against the shards' gRPC ports instead.
 --client NAME=ARGS (repeatable; ARGS are more loadgen flags, space-separated, may be
@@ -106,6 +107,32 @@ def listening(port: int) -> list[int]:
         text=True,
     ).stdout
     return sorted({int(x) for x in out.split()})
+
+
+SPOTLIGHT = re.compile(r"^(mds|mds_stores|mdworker\w*|mdsync|spotlightknowledged|corespotlightd)$")
+
+
+def spotlight_cpu() -> dict[int, tuple[str, float]]:
+    """Cumulative CPU seconds of every Spotlight process: pid -> (name, seconds)."""
+    out = subprocess.run(["ps", "-Ao", "pid=,time=,comm="], capture_output=True, text=True).stdout
+    res = {}
+    for line in out.splitlines():
+        f = line.split(None, 2)
+        if len(f) == 3 and SPOTLIGHT.match(os.path.basename(f[2])):
+            res[int(f[0])] = (os.path.basename(f[2]), cpu_seconds(f[1]))
+    return res
+
+
+def spotlight_cores(a: dict, b: dict, wall: float) -> dict:
+    """Cores each Spotlight process name used between two spotlight_cpu() readings
+    (a process that started in between counts from zero)."""
+    by_name: dict[str, float] = {}
+    for pid, (name, t1) in b.items():
+        by_name[name] = by_name.get(name, 0.0) + t1 - a.get(pid, (name, 0.0))[1]
+    return {
+        "cores": round(sum(by_name.values()) / wall, 3),
+        "by_name": {k: round(v / wall, 3) for k, v in sorted(by_name.items()) if v > 0},
+    }
 
 
 def machine(ours: set[int]) -> dict:
@@ -214,6 +241,7 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         pub_pids = [x for v in public.values() for x in v]
         before = machine(set(pids))
         c0 = proc_cpu(pids + pub_pids)
+        sp0 = spotlight_cpu()
         js = work / f"{client}{arm}{idx}-lg.json"
         ports = bports if a.mode == "binary" else gports
         lg_args = [str(loadgen), "--targets", ",".join(f"127.0.0.1:{p}" for p in ports),
@@ -238,6 +266,7 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         wall = time.monotonic() - t0
         lg_out = lg.stdout.read()
         c1 = proc_cpu(pids + pub_pids)
+        sp1 = spotlight_cpu()
         after = machine(set(pids))
         if lg.returncode != 0 or not js.exists():
             raise RuntimeError(f"loadgen rc={lg.returncode}: {lg_out[-2000:]}")
@@ -276,6 +305,8 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         # each shard's four busiest threads over the loadgen's run (ps -M samples)
         "shard_thread_cores": [[round(x, 3) for x in t[:4]] for t in shard_threads],
         "shard_threads": [len(t) for t in shard_threads],
+        # Spotlight's CPU over the run (mds, mds_stores, mdworker, spotlightknowledged, ...)
+        "spotlight": spotlight_cores(sp0, sp1, wall),
         "public_servers": {
             port: {
                 "pids": v,
@@ -337,6 +368,9 @@ def main(argv: list[str]) -> int:
     order = client_order(list(clients), a.repeat)
     rows = []
     work = Path(tempfile.mkdtemp(prefix="m4_3shard-"))
+    # Spotlight is asked to leave the shards' logs alone (a full Spotlight core ran through
+    # the first gRPC client run, 2026-12-17). The input's directory gets the same file by hand.
+    (work / ".metadata_never_index").touch()
     try:
         count: dict[tuple[str, str], int] = {}
         for block, client, arm in order:

@@ -193,6 +193,52 @@ def test_claim_7_shard_cpu_below_cbs_in_each_block():
     assert claims({(1, "cb1conn", "echo"): {"shard_cpu": 9.0}})[key] is True  # engine runs only
 
 
+def test_foreign_processes_are_counted_per_reading_with_their_cpu_range():
+    doc = result()
+    rows = doc["rows"]
+    rows[0]["machine_before"]["over_half_core"] = [
+        {"pid": 5, "pcpu": 95.4, "comm": "spotlightknowledged"},
+        {"pid": 6, "pcpu": 60.0, "comm": "mdworker"},
+        {"pid": 7, "pcpu": 55.0, "comm": "mdworker"},  # two processes of a name add up
+    ]
+    rows[1]["machine_before"]["over_half_core"] = [
+        {"pid": 5, "pcpu": 100.0, "comm": "spotlightknowledged"}
+    ]
+    rows[2]["machine_after"] = {
+        "over_half_core": [{"pid": 5, "pcpu": 77.4, "comm": "spotlightknowledged"}]
+    }
+    m = gs.score(doc)["machine"]
+    assert m["over_half_core_before"] == {
+        "mdworker": {"runs": 1, "pcpu": [115.0, 115.0]},
+        "spotlightknowledged": {"runs": 2, "pcpu": [95.4, 100.0]},
+    }
+    assert m["over_half_core_after"] == {"spotlightknowledged": {"runs": 1, "pcpu": [77.4, 77.4]}}
+    assert gs.score(result())["machine"]["over_half_core_before"] == {}
+
+
+def test_spotlight_cpu_over_a_run_is_summed_per_name():
+    a = {1: ("mds", 10.0), 2: ("spotlightknowledged", 100.0), 3: ("mdworker_shared", 1.0)}
+    b = {
+        1: ("mds", 10.5),
+        2: ("spotlightknowledged", 119.0),
+        4: ("mdworker_shared", 2.0),  # started during the run: counts from zero
+    }
+    assert runner.spotlight_cores(a, b, 20.0) == {
+        "cores": 1.075,
+        "by_name": {"mds": 0.025, "mdworker_shared": 0.1, "spotlightknowledged": 0.95},
+    }
+    for name, hit in (
+        ("mds", True),
+        ("mds_stores", True),
+        ("mdworker_shared", True),
+        ("spotlightknowledged", True),
+        ("corespotlightd", True),
+        ("mdsx", False),
+        ("exchange_server", False),
+    ):
+        assert bool(runner.SPOTLIGHT.match(name)) is hit, name
+
+
 def test_a_missing_or_doubled_cell_is_refused():
     d = result()
     del d["rows"][5]
