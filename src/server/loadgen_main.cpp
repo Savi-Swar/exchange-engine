@@ -53,6 +53,13 @@
 // per-symbol order of messages (new before its cancel) is preserved; threads
 // for different symbols run concurrently. Each thread has its own channel.
 //
+// --pace file (binary shared client only) sends the input in its own order at one
+// total rate: message n of the file at start + n / rate, whatever its symbol. The
+// default (--pace symbol) gives every symbol rate / symbols, so an input whose
+// symbols have unequal counts ends symbol by symbol and its offered rate falls as
+// they finish; file pacing keeps both the rate and the input's interleaving (a
+// real day's, from exchange_tools.itch).
+//
 // Pacing is open loop: message i of a thread has an intended send time
 // start + i / thread_rate. Two latencies are recorded per message:
 //   rtt           = response received - request sent (service time)
@@ -110,6 +117,7 @@ struct Args {
   // Binary shared client: each request's send and answer times (steady_clock ns) to
   // this file, the client half of the order trace (server/order_trace.h).
   std::string trace;
+  std::string pace = "symbol";  // binary shared: "file" sends in input order at one rate
   std::string stream_client;    // stream mode: "sync" unless given; other modes: "none"
   size_t stream_pacers = 0;     // callback stream client: pacer threads; 0 = one per target
   std::string stream_channels;  // stream mode: "per-symbol" unless given; other modes: "none"
@@ -138,7 +146,8 @@ void name_thread(const char* kind, int id) {
       "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
       "[--mode unary|stream|binary] [--warmup W] [--json out.json] [--loops K] [--progress-s S] "
       "[--wait spin|sleep] [--binary-client per-symbol|shared] [--binary-stall-s S] "
-      "[--trace FILE (binary shared)] [--stream-client sync|callback] "
+      "[--trace FILE (binary shared)] [--pace symbol|file (binary shared)] [--stream-client "
+      "sync|callback] "
       "[--stream-pacers N (callback)] [--stream-channels per-symbol|per-target (callback)]\n");
   std::exit(2);
 }
@@ -190,6 +199,8 @@ Args parse(int argc, char** argv) {
       a.stream_pacers = static_cast<size_t>(std::atol(next().c_str()));
     else if (s == "--stream-channels")
       a.stream_channels = next();
+    else if (s == "--pace")
+      a.pace = next();
     else
       usage();
   }
@@ -205,6 +216,8 @@ Args parse(int argc, char** argv) {
     usage();
   }
   if (!a.trace.empty() && a.binary_client != "shared") usage();
+  if (a.pace != "symbol" && a.pace != "file") usage();
+  if (a.pace == "file" && a.binary_client != "shared") usage();
   if (a.mode != "stream") {
     if (!a.stream_client.empty() || a.stream_pacers) usage();
     a.stream_client = "none";
@@ -803,8 +816,13 @@ void read_binary_conn(BinConn& c, std::vector<char>& buf, size_t warmup) {
   if (c.answered == c.msgs->size()) c.done = true;
 }
 
+// order: empty paces each connection's message i at start + i / rate, connection by
+// connection (--pace symbol). Otherwise it is every message's (connection, index) in
+// input order, and message n of it is sent at start + n / rate (--pace file: one
+// rate for the whole input, the input's own interleaving of symbols kept).
 void run_binary_shared(std::vector<BinConn>& cs, double rate, size_t warmup,
-                       Clock::time_point start, bool trace) {
+                       Clock::time_point start, bool trace,
+                       const std::vector<std::pair<uint32_t, uint32_t>>& order) {
   name_thread("send", 0);
   for (auto& c : cs) {
     c.intended.resize(c.msgs->size());
@@ -846,28 +864,34 @@ void run_binary_shared(std::vector<BinConn>& cs, double rate, size_t warmup,
       }
     }
   });
-  size_t longest = 0;
-  for (auto& c : cs) longest = std::max(longest, c.msgs->size());
   std::string frame;
   std::vector<bool> failed(cs.size(), false);
-  for (size_t i = 0; i < longest; ++i) {
-    for (size_t k = 0; k < cs.size(); ++k) {
-      BinConn& c = cs[k];
-      if (c.fd < 0 || failed[k] || i >= c.msgs->size()) continue;
-      c.intended[i] = rate > 0 ? start + std::chrono::nanoseconds(static_cast<int64_t>(
-                                             static_cast<double>(i) * 1e9 / rate))
-                               : Clock::now();
-      if (rate > 0) wait_until(c.intended[i]);
-      frame.clear();
-      binentry::append_request(frame, *(*c.msgs)[i], i);
-      c.sent_at[i] = Clock::now();
-      if (c.sent_at[i] > c.intended[i])
-        c.st.late_ns_max = std::max(c.st.late_ns_max,
-                                    static_cast<uint64_t>((c.sent_at[i] - c.intended[i]).count()));
-      ++c.st.sent;
-      g_sent.fetch_add(1, std::memory_order_relaxed);
-      if (!send_all(c.fd, frame.data(), frame.size())) failed[k] = true;
-    }
+  // Sends connection k's message i, intended `slot` sends after the start.
+  auto send_one = [&](size_t k, size_t i, size_t slot) {
+    BinConn& c = cs[k];
+    if (c.fd < 0 || failed[k]) return;
+    c.intended[i] = rate > 0 ? start + std::chrono::nanoseconds(static_cast<int64_t>(
+                                           static_cast<double>(slot) * 1e9 / rate))
+                             : Clock::now();
+    if (rate > 0) wait_until(c.intended[i]);
+    frame.clear();
+    binentry::append_request(frame, *(*c.msgs)[i], i);
+    c.sent_at[i] = Clock::now();
+    if (c.sent_at[i] > c.intended[i])
+      c.st.late_ns_max =
+          std::max(c.st.late_ns_max, static_cast<uint64_t>((c.sent_at[i] - c.intended[i]).count()));
+    ++c.st.sent;
+    g_sent.fetch_add(1, std::memory_order_relaxed);
+    if (!send_all(c.fd, frame.data(), frame.size())) failed[k] = true;
+  };
+  if (order.empty()) {
+    size_t longest = 0;
+    for (auto& c : cs) longest = std::max(longest, c.msgs->size());
+    for (size_t i = 0; i < longest; ++i)
+      for (size_t k = 0; k < cs.size(); ++k)
+        if (i < cs[k].msgs->size()) send_one(k, i, i);
+  } else {
+    for (size_t n = 0; n < order.size(); ++n) send_one(order[n].first, order[n].second, n);
   }
   sent_all = true;
   for (auto& c : cs)
@@ -960,8 +984,23 @@ int main(int argc, char** argv) {
       if (c.fd < 0) std::fprintf(stderr, "loadgen: cannot connect for symbol %u\n", sym);
       shared.push_back(std::move(c));
     }
-    threads.emplace_back(run_binary_shared, std::ref(shared), per_thread_rate, per_thread_warmup,
-                         start, !a.trace.empty());
+    // --pace file: every message's (connection, index on it) in input order, sent at
+    // the total rate; connection k is symbol k of by_symbol (the loop above).
+    std::vector<std::pair<uint32_t, uint32_t>> order;
+    if (a.pace == "file") {
+      std::map<SymbolId, uint32_t> conn_of;
+      for (auto& [sym, list] : by_symbol)
+        conn_of.emplace(sym, static_cast<uint32_t>(conn_of.size()));
+      std::vector<uint32_t> next_index(conn_of.size(), 0);
+      order.reserve(msgs.size());
+      for (const Message& m : msgs) {
+        const uint32_t k = conn_of.at(m.symbol);
+        order.emplace_back(k, next_index[k]++);
+      }
+    }
+    threads.emplace_back(run_binary_shared, std::ref(shared),
+                         a.pace == "file" ? a.rate : per_thread_rate, per_thread_warmup, start,
+                         !a.trace.empty(), std::move(order));
   }
   // --stream-client callback: stream k is symbol k's; pacer p drives the streams of
   // target p % targets when there is one pacer per target, else streams k % pacers.
@@ -1043,6 +1082,7 @@ int main(int argc, char** argv) {
   json += "  \"mode\": \"" + a.mode + "\",\n";
   json += "  \"wait\": \"" + a.wait + "\",\n";
   json += "  \"binary_client\": \"" + a.binary_client + "\",\n";
+  json += "  \"pace\": \"" + a.pace + "\",\n";
   json += "  \"stream_client\": \"" + a.stream_client + "\",\n";
   json += "  \"stream_pacers\": " + std::to_string(a.stream_pacers) + ",\n";
   json += "  \"stream_channels\": \"" + a.stream_channels + "\",\n";

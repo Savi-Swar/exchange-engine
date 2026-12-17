@@ -485,3 +485,88 @@ def test_loadgen_gives_up_on_a_silent_binary_connection(tmp_path, client):
     assert lg["binary_stalled_connections"] == conns
     assert lg["errors"] == 2000 and lg["rtt"]["count"] == 0
     assert took < 10, took
+
+
+def uneven_flow(path: Path) -> list[tuple[int, int]]:
+    """360 resting buys, 300 on symbol 0 and 60 on symbol 1, five of symbol 0 then one
+    of symbol 1; returns each message's (symbol, index on its symbol) in file order."""
+    from exchange_tools import wire as w
+
+    recs, order, seen = [], [], [0, 0]
+    for n in range(360):
+        sym = 1 if n % 6 == 5 else 0
+        recs.append(w.MSG.pack(w.NEW, w.BUY, w.GTC, 0, sym, n + 1, 0, 7, 0, 100 + n % 50, 1))
+        order.append((sym, seen[sym]))
+        seen[sym] += 1
+    path.write_bytes(b"".join(recs))
+    return order
+
+
+def read_client_trace(path: Path) -> list[tuple[int, int, int]]:
+    """loadgen --trace: (sent ns, symbol, index on its connection) per answered request."""
+    import struct
+
+    data = path.read_bytes()
+    magic, size, n, _warmup = struct.unpack_from("<4Q", data)
+    assert magic == 0x31494C4344524F45 and size == 32
+    return [
+        (sent, sym, seq)
+        for sym, _, seq, sent, _got in struct.iter_unpack("<IIQqq", data[32 : 32 + n * size])
+    ]
+
+
+@pytest.mark.parametrize("pace", ["file", "symbol"])
+def test_loadgen_pace_file_sends_the_input_in_its_own_order_at_one_rate(tmp_path, pace):
+    """--pace file: message n of the file goes out at start + n / rate, so the sends are
+    in file order and span the whole input at the total rate. The default paces each
+    symbol at rate / symbols: symbol 1's 60 messages go out alongside symbol 0's first
+    60, not one in six through the run."""
+    flow = tmp_path / "uneven.bin"
+    order = uneven_flow(flow)
+    v = Venue(tmp_path)
+    trace, out = tmp_path / "client.trace", tmp_path / "lg.json"
+    rate = 3000
+    r = subprocess.run(
+        [str(LOADGEN), "--targets", f"127.0.0.1:{v.bport}", "--input", str(flow),
+         "--mode", "binary", "--rate", str(rate), "--trace", str(trace), "--json", str(out),
+         *(["--pace", pace] if pace == "file" else [])],
+        capture_output=True,
+        timeout=60,
+    )  # fmt: skip
+    v.close()
+    assert r.returncode == 0, r.stderr.decode()[-2000:]
+    lg = json.loads(out.read_text())
+    assert lg["pace"] == pace and lg["errors"] == 0 and lg["messages"] == 360
+    sends = sorted(read_client_trace(trace))
+    assert len(sends) == 360
+    sent_order = [(sym, seq) for _, sym, seq in sends]
+    span_s = (sends[-1][0] - sends[0][0]) / 1e9
+    if pace == "file":
+        assert sent_order == order
+        # one total rate: never ahead of schedule, and not rate / symbols (twice as long);
+        # a late send moves only itself, so the slack covers the last one's lateness
+        assert 0.95 * 359 / rate <= span_s < 1.6 * 359 / rate, span_s
+    else:
+        assert sent_order != order
+        # symbol 1 is done after its 60th slot at rate / 2 per symbol
+        last_sym1 = max(t for t, sym, _ in sends if sym == 1)
+        assert last_sym1 < sends[-1][0]
+        assert sum(1 for _, sym, seq in sends[:120] if sym == 1) == 60
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--mode", "binary", "--binary-client", "per-symbol", "--pace", "file"],
+        ["--mode", "stream", "--pace", "file"],
+        ["--mode", "binary", "--pace", "input"],
+    ],
+)
+def test_loadgen_pace_file_is_for_the_shared_binary_client_only(extra):
+    r = subprocess.run(
+        [str(LOADGEN), "--targets", "127.0.0.1:1", "--input",
+         str(REPO / "fixtures" / "flow_20k.bin"), *extra],
+        capture_output=True,
+        timeout=10,
+    )  # fmt: skip
+    assert r.returncode != 0 and b"usage" in r.stderr.lower()
