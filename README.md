@@ -217,8 +217,8 @@ client and the shards on one machine over loopback.
   not show how much headroom the client had.
 - **Its schedule did not slip; the 0.4% shortfall is the input's uneven split.**
   loadgen paces each of the 24 symbols' connections at 6,250 orders/s, and the
-  symbols hold 124,179 to 125,481 messages each, so 14 connections finished before
-  20 s and the busiest was due to send its last order at 20.077 s. Every run ended
+  symbols hold 124,179 to 125,481 messages each, so 14 connections were due to
+  finish before 20 s and the busiest was due to send its last order at 20.077 s. Every run ended
   0.104 to 0.129 ms after that send was due, and no order was sent more than 7.54 ms
   late. Response time is measured from each order's intended send, so the lateness
   there was is inside the 163.8 to 196.6 µs above.

@@ -9969,30 +9969,6 @@
    "path": "scored.schedule.per_connection_rate"
   },
   {
-   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections finished before 20 s",
-   "number": "124,179",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.schedule.messages_per_symbol.0"
-  },
-  {
-   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections finished before 20 s",
-   "number": "125,481",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.schedule.messages_per_symbol.1"
-  },
-  {
-   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections finished before 20 s",
-   "number": "14",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.schedule.connections_done_before_nominal"
-  },
-  {
-   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections finished before 20 s",
-   "number": "20",
-   "file": "bench/results/m4-3shard-binary-20261216.json",
-   "path": "scored.schedule.nominal_s"
-  },
-  {
    "context": "was due to send its last order at 20.077 s",
    "number": "20.077",
    "file": "bench/results/m4-3shard-binary-20261216.json",
@@ -10015,6 +9991,30 @@
    "number": "7.54",
    "file": "bench/results/m4-3shard-binary-20261216.json",
    "path": "scored.run_end.max_behind_schedule_ms.1"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections were due to finish before 20 s",
+   "number": "124,179",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.messages_per_symbol.0"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections were due to finish before 20 s",
+   "number": "125,481",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.messages_per_symbol.1"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections were due to finish before 20 s",
+   "number": "14",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.connections_done_before_nominal"
+  },
+  {
+   "context": "the symbols hold 124,179 to 125,481 messages each, so 14 connections were due to finish before 20 s",
+   "number": "20",
+   "file": "bench/results/m4-3shard-binary-20261216.json",
+   "path": "scored.schedule.nominal_s"
   }
  ],
  "literal": [

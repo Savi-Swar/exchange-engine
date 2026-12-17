@@ -6,6 +6,7 @@ its `scored` block."""
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -201,11 +202,12 @@ def test_input_detail_counts_messages_per_symbol(tmp_path):
         return bytes([1, 0, 0, 0]) + sym.to_bytes(4, "little") + bytes(40)
 
     p = tmp_path / "flow.bin"
-    p.write_bytes(b"".join(msg(s) for s in [0, 2, 2, 1, 2, 0]))
+    data = b"".join(msg(s) for s in [0, 2, 2, 1, 2, 0])
+    p.write_bytes(data)
     det = ms.input_detail(p)
     assert det["messages_per_symbol"] == [2, 1, 3]
     assert det["bytes"] == 6 * 48
-    assert len(det["sha256"]) == 64
+    assert det["sha256"] == hashlib.sha256(data).hexdigest()
 
 
 def test_committed_input_is_the_runs_messages():
@@ -214,6 +216,10 @@ def test_committed_input_is_the_runs_messages():
     assert len(counts) == d["symbols"] == 24
     assert sum(counts) == d["rows"][0]["loadgen"]["messages"] == 3_000_000
     assert d["input_detail"]["bytes"] == 48 * 3_000_000
+    # what `gen-flow -n 3000000 -k 24 -s 1` writes (the verifier regenerated it, 2026-12-16)
+    assert d["input_detail"]["sha256"] == (
+        "a9961146dbf05c7d581b8640bcec2594f956b6cff6de7779edd65512a27382ab"
+    )
 
 
 def test_committed_result_is_the_scorers_output():
