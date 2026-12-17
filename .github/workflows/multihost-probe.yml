@@ -68,3 +68,11 @@ jobs:
           path: |
             result.json
             probe.log
+      - name: remove the WireGuard key and interface
+        if: always()
+        run: |
+          # the private key never leaves this runner: only public keys are exchanged,
+          # nothing prints it, and neither artifact includes it
+          sudo ip link del wg0 2>/dev/null || true
+          if [ -f wg.key ]; then shred -u wg.key; fi
+          test ! -e wg.key
