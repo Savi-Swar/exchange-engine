@@ -86,12 +86,19 @@ class Shard:
         self.kind = "replicated" if replicated else "unreplicated"
         self.ports = [free_port() for _ in range(n)]
         addrs = [f"127.0.0.1:{p}" for p in self.ports]
+        # Raft over TCP on free ports too: the default (each port + 1000) can be taken
+        # (grpc-build run 49968481606: "--raft-tcp 127.0.0.1:29392: Address already in use")
+        raft = ",".join(f"127.0.0.1:{free_port()}" for _ in range(n))
         self.target = "|".join(addrs)
         self.procs = []
         for i, port in enumerate(self.ports):
             d = root / f"r{i}"
             d.mkdir(parents=True)
-            extra = ["--replicas", ",".join(addrs), "--replica-id", str(i)] if replicated else []
+            extra = (
+                ["--replicas", ",".join(addrs), "--replica-id", str(i), "--raft-tcp", raft]
+                if replicated
+                else []
+            )
             self.procs.append(
                 subprocess.Popen(
                     [str(SERVER), "--port", str(port), "--symbols", "2", "--log-dir", str(d)]
