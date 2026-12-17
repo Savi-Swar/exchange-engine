@@ -162,16 +162,20 @@ def sh(*cmd: str, inp: str | None = None) -> str:
     return subprocess.run(cmd, input=inp, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def wg_up(side: str, port: int, key: str, peer: dict) -> dict:
+KEY_FILE = "/etc/wireguard/probe.key"
+
+
+def new_key() -> str:
+    """root makes the private key straight into a root-only file; this process only ever
+    sees the public key (the repo and its logs are public)."""
+    sh("sudo", "sh", "-c", f"umask 077; mkdir -p /etc/wireguard; wg genkey > {KEY_FILE}")
+    return sh("sudo", "sh", "-c", f"wg pubkey < {KEY_FILE}")
+
+
+def wg_up(side: str, port: int, peer: dict) -> dict:
     other = "b" if side == "a" else "a"
-    # not /tmp: root may not open another user's file in a sticky directory
-    # (fs.protected_regular), which is what `sudo wg` hit on the runner
-    kf = os.path.abspath("wg.key")
-    fd = os.open(kf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(key + "\n")
     sh("sudo", "ip", "link", "add", "wg0", "type", "wireguard")
-    sh("sudo", "wg", "set", "wg0", "listen-port", str(port), "private-key", kf,
+    sh("sudo", "wg", "set", "wg0", "listen-port", str(port), "private-key", KEY_FILE,
        "peer", peer["wg_pub"], "endpoint", f"{peer['public_ip']}:{peer['mapped_port']}",
        "allowed-ips", TUNNEL[other] + "/32", "persistent-keepalive", "1")  # fmt: skip
     sh("sudo", "ip", "addr", "add", TUNNEL[side] + "/24", "dev", "wg0")
@@ -254,11 +258,16 @@ def tcp_client(ip: str, n: int = 1000, bulk_s: float = 10) -> dict:
     return out
 
 
-def wg(side: str, port: int, key: str, peer: dict) -> dict:
+def wg(side: str, port: int, peer: dict) -> dict:
     try:
-        out = wg_up(side, port, key, peer)
+        out = wg_up(side, port, peer)
     except subprocess.CalledProcessError as e:
-        return {"error": f"{e.cmd}: {e.stderr}"}
+        diag = {  # the key file's mode and owner only, never its contents
+            c: subprocess.run(["sudo", "sh", "-c", c], capture_output=True, text=True).stdout[-600:]
+            for c in (f"stat -c '%A %U %G' {KEY_FILE}", "wg --version",
+                      "dmesg | grep -i -E 'apparmor|denied' | tail -5")
+        }  # fmt: skip
+        return {"error": f"{e.cmd}: {e.stderr}", "diagnostics": diag}
     try:
         out["ping"] = ping(out["peer_tunnel_ip"])
         if side == "a":
@@ -287,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--peer-wait-s", type=float, default=300)
     ap.add_argument("--wg", action="store_true", help="then a WireGuard tunnel over the punch")
     a = ap.parse_args(argv)
-    key = sh("wg", "genkey") if a.wg else None
+    pub = new_key() if a.wg else None
 
     u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     u.bind(("0.0.0.0", a.udp_port))
@@ -315,7 +324,7 @@ def main(argv: list[str] | None = None) -> int:
           "public_ip": next(iter(ports))[0] if ports else None,
           "mapped_port": next(iter(ports))[1] if len(ports) == 1 else None,
           "endpoint_independent_mapping": eim(maps),
-          "wg_pub": sh("wg", "pubkey", inp=key + "\n") if key else None}  # fmt: skip
+          "wg_pub": pub}  # fmt: skip
     a.addr_out.parent.mkdir(parents=True, exist_ok=True)
     a.addr_out.write_text(json.dumps(me))
 
@@ -338,7 +347,7 @@ def main(argv: list[str] | None = None) -> int:
         result["tcp"]["accepted_from"] = list(accepted)
         if a.wg and peer.get("wg_pub") and peer.get("mapped_port"):
             u.close()  # the tunnel takes this port, and with it the punched mapping
-            result["wg"] = wg(a.side, a.udp_port, key, peer)
+            result["wg"] = wg(a.side, a.udp_port, peer)
     a.out.write_text(json.dumps(result, indent=1) + "\n")
     print("PROBE_JSON " + json.dumps(result), flush=True)
     return 0
