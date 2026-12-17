@@ -1,6 +1,7 @@
 """conftest.py's end-of-run check: a child process still running after the last
 teardown is killed and fails the run by pid and command; a run that stops what it
-starts, or leaves only a zombie, still exits 0.
+starts, or leaves only a zombie, still exits 0; a run where ps cannot start says it
+did not check and keeps its exit status.
 
 Each case runs pytest in a subprocess on a one-test file next to a copy of this
 directory's conftest.py, so the check under test is the one every run here uses.
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -79,7 +81,7 @@ TITLE = "child processes still running after the last teardown"
 
 
 def run(
-    tmp_path: Path, source: str, conftest_tail: str = ""
+    tmp_path: Path, source: str, conftest_tail: str = "", env: dict[str, str] | None = None
 ) -> tuple[subprocess.CompletedProcess, int]:
     """pytest on `source` under a copy of conftest.py: (the finished run, the child's pid)."""
     conftest = Path(__file__).with_name("conftest.py").read_text()
@@ -92,6 +94,7 @@ def run(
         capture_output=True,
         text=True,
         timeout=120,
+        env=env,
     )
     # every child here lasts 60 s: a run that waited for one instead of killing it shows
     assert time.monotonic() - t0 < 30, r.stdout + r.stderr
@@ -152,3 +155,27 @@ def test_a_child_that_was_there_before_the_first_test_is_left_alone(tmp_path):
         with contextlib.suppress(ProcessLookupError):
             os.kill(before, signal.SIGKILL)
     assert gone(before)
+
+
+def test_a_run_where_ps_cannot_run_says_it_did_not_check(tmp_path):
+    # PATH holds sleep and nothing else, so the check's ps cannot start. The run says
+    # so and keeps its own exit status: a machine without ps is not a failed run, and
+    # CI's runners have ps (the other cases here run it). The leftover is not killed.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "sleep").symlink_to(shutil.which("sleep"))
+    env = {**os.environ, "PATH": str(bin_dir)}
+    work = tmp_path / "w"
+    work.mkdir()
+    r, pid = run(work, LEFT_BY_A_FIXTURE, env=env)
+    try:
+        assert "child processes left running: not checked, ps did not run" in r.stdout, (
+            r.stdout + r.stderr
+        )
+        assert r.returncode == 0 and "1 passed" in r.stdout, r.stdout + r.stderr
+        assert TITLE not in r.stdout
+        assert not gone(pid, timeout=0)
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGKILL)
+    assert gone(pid)
