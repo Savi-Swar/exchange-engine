@@ -5,6 +5,8 @@
 //           [--mode unary|stream|binary] [--warmup W] [--json out.json]
 //           [--loops K] [--progress-s S] [--wait spin|sleep]
 //           [--binary-client per-symbol|shared]
+//           [--stream-client sync|callback] [--stream-pacers N]
+//           [--stream-channels per-symbol|per-target]
 //
 // --wait: how a sender waits for its next intended send time. spin (default)
 // sleeps until 100 us before it and spins the rest; below about 150 us between
@@ -31,6 +33,22 @@
 // The JSON records binary_client on every run: shared, per-symbol, or none
 // outside binary mode.
 //
+// --mode stream --stream-client callback: the same streams (one channel and one
+// SubmitStream call per symbol, the same requests in the same order) driven through
+// gRPC's callback API, with no thread per stream. --stream-pacers N threads
+// (lg-pace-<k>; default one per target) start each stream's write at its intended
+// time; gRPC's own threads run the write and read reactions. A write that comes due
+// while the stream's previous write is still in flight starts when that one
+// completes (gRPC allows one write in flight per stream), and its sent time is then,
+// so the wait shows in response_time and max_behind_schedule_ns, as with a sync
+// sender blocked in Write. sync (the default, and every stream result before
+// 2026-12-17) gives each symbol a sender thread blocked in Write and a reader thread
+// blocked in Read: 2 threads and 2 thread wake-ups per order. The JSON records
+// stream_client (sync, callback, or none outside stream mode) and stream_pacers.
+// --stream-channels per-target (callback only) puts a target's streams on one channel,
+// so one connection per shard; per-symbol (the default, and what sync does) gives
+// every stream its own connection. The JSON records stream_channels.
+//
 // Routing: symbol s goes to targets[s % N]. One thread per symbol, so the
 // per-symbol order of messages (new before its cancel) is preserved; threads
 // for different symbols run concurrently. Each thread has its own channel.
@@ -54,10 +72,12 @@
 #include <atomic>
 #include <cerrno>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -90,6 +110,9 @@ struct Args {
   // Binary shared client: each request's send and answer times (steady_clock ns) to
   // this file, the client half of the order trace (server/order_trace.h).
   std::string trace;
+  std::string stream_client;    // stream mode: "sync" unless given; other modes: "none"
+  size_t stream_pacers = 0;     // callback stream client: pacer threads; 0 = one per target
+  std::string stream_channels;  // stream mode: "per-symbol" unless given; other modes: "none"
 };
 
 std::atomic<uint64_t> g_sent{0}, g_errors{0}, g_rejects{0}, g_accepted{0};
@@ -115,7 +138,8 @@ void name_thread(const char* kind, int id) {
       "usage: loadgen --targets h:p[,h:p...] --input flow.bin [--rate R] [--count N] "
       "[--mode unary|stream|binary] [--warmup W] [--json out.json] [--loops K] [--progress-s S] "
       "[--wait spin|sleep] [--binary-client per-symbol|shared] [--binary-stall-s S] "
-      "[--trace FILE (binary shared)]\n");
+      "[--trace FILE (binary shared)] [--stream-client sync|callback] "
+      "[--stream-pacers N (callback)] [--stream-channels per-symbol|per-target (callback)]\n");
   std::exit(2);
 }
 
@@ -160,6 +184,12 @@ Args parse(int argc, char** argv) {
       a.binary_stall_s = std::atof(next().c_str());
     else if (s == "--trace")
       a.trace = next();
+    else if (s == "--stream-client")
+      a.stream_client = next();
+    else if (s == "--stream-pacers")
+      a.stream_pacers = static_cast<size_t>(std::atol(next().c_str()));
+    else if (s == "--stream-channels")
+      a.stream_channels = next();
     else
       usage();
   }
@@ -175,6 +205,21 @@ Args parse(int argc, char** argv) {
     usage();
   }
   if (!a.trace.empty() && a.binary_client != "shared") usage();
+  if (a.mode != "stream") {
+    if (!a.stream_client.empty() || a.stream_pacers) usage();
+    a.stream_client = "none";
+  } else if (a.stream_client.empty()) {
+    a.stream_client = "sync";
+  } else if (a.stream_client != "sync" && a.stream_client != "callback") {
+    usage();
+  }
+  if (a.stream_pacers && a.stream_client != "callback") usage();
+  if (a.stream_channels.empty()) {
+    a.stream_channels = a.mode == "stream" ? "per-symbol" : "none";
+  } else if (a.stream_client != "callback" ||
+             (a.stream_channels != "per-symbol" && a.stream_channels != "per-target")) {
+    usage();
+  }
   if (a.loops == 0 || (a.loops > 1 && a.mode != "unary")) usage();
   return a;
 }
@@ -370,6 +415,175 @@ void run_stream(const std::vector<const Message*>& msgs, const std::string& targ
   st.errors += missing;
   g_errors.fetch_add(missing, std::memory_order_relaxed);
   out = st;
+}
+
+// --stream-client callback: one symbol's SubmitStream call on the callback API.
+// A pacer thread calls due() at each intended send time and no_more() after the
+// last; everything else happens in gRPC's reactions. One write is in flight at a
+// time: whoever sets writing_ owns req_ until that write's OnWriteDone.
+class CallbackStream final : public grpc::ClientBidiReactor<xv1::OrderRequest, xv1::OrderResponse> {
+ public:
+  CallbackStream(const std::vector<const Message*>& msgs, std::shared_ptr<grpc::Channel> channel,
+                 size_t warmup, bool closed_loop)
+      : msgs_(msgs),
+        warmup_(warmup),
+        closed_loop_(closed_loop),
+        intended_(msgs.size()),
+        sent_at_(msgs.size()),
+        stub_(xv1::Exchange::NewStub(std::move(channel))) {
+    ctx_.set_wait_for_ready(true);
+    stub_->async()->SubmitStream(&ctx_, this);
+    AddHold();  // due() and no_more() start operations from outside the reactions
+    StartRead(&resp_);
+    StartCall();
+  }
+
+  // Pacer: message i (they come in order) is due at `intended`.
+  void due(size_t i, Clock::time_point intended) {
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      intended_[i] = intended;
+      due_ = i + 1;
+      if (writing_ || broken_) return;  // the write in flight continues the chain
+      writing_ = true;
+      prepare_locked();
+    }
+    StartWrite(&req_);
+  }
+
+  // Pacer: every message has come due. After this the pacer starts nothing more.
+  void no_more() {
+    bool writes_done = false;
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      no_more_ = true;
+      writes_done = take_writes_done_locked();
+    }
+    if (writes_done) StartWritesDone();
+    RemoveHold();
+  }
+
+  void OnWriteDone(bool ok) override {
+    bool again = false, writes_done = false;
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      if (!ok) {
+        broken_ = true;  // the stream is gone: the rest is unanswered (counted in finish)
+        writing_ = false;
+        return;
+      }
+      ++written_;
+      if (written_ < due_) {
+        prepare_locked();
+        again = true;
+      } else {
+        writing_ = false;
+        writes_done = take_writes_done_locked();
+      }
+    }
+    if (again) StartWrite(&req_);
+    if (writes_done) StartWritesDone();
+  }
+
+  void OnReadDone(bool ok) override {
+    if (!ok) return;  // the server finished or the stream failed: OnDone has the status
+    auto got = Clock::now();
+    count_global(resp_);
+    if (answered_ < msgs_.size()) {
+      Clock::time_point intended, sent_at;
+      {
+        std::lock_guard<std::mutex> g(mu_);
+        intended = intended_[answered_];
+        sent_at = sent_at_[answered_];
+      }
+      account(read_st_, resp_, answered_ >= warmup_, intended, sent_at, got);
+    }
+    ++answered_;
+    StartRead(&resp_);
+  }
+
+  void OnDone(const grpc::Status& s) override {
+    std::lock_guard<std::mutex> g(mu_);
+    ok_ = s.ok();
+    done_ = true;
+    cv_.notify_all();
+  }
+
+  // After no_more(): waits for the call to end and returns the stream's stats.
+  Stats finish() {
+    std::unique_lock<std::mutex> g(mu_);
+    cv_.wait(g, [&] { return done_; });
+    Stats st = read_st_;
+    st.sent = write_st_.sent;
+    st.late_ns_max = write_st_.late_ns_max;
+    if (!ok_) ++st.streams_failed;
+    const uint64_t missing = msgs_.size() - std::min(answered_, msgs_.size());
+    st.errors += missing;
+    g_errors.fetch_add(missing, std::memory_order_relaxed);
+    return st;
+  }
+
+  size_t size() const { return msgs_.size(); }
+
+ private:
+  // Fills req_ with message written_ and stamps its send time. mu_ held.
+  void prepare_locked() {
+    const size_t i = written_;
+    req_.Clear();
+    fill(*msgs_[i], &req_);
+    sent_at_[i] = Clock::now();
+    if (closed_loop_) intended_[i] = sent_at_[i];
+    if (sent_at_[i] > intended_[i])
+      write_st_.late_ns_max = std::max(write_st_.late_ns_max,
+                                       static_cast<uint64_t>((sent_at_[i] - intended_[i]).count()));
+    ++write_st_.sent;
+    g_sent.fetch_add(1, std::memory_order_relaxed);
+  }
+
+  // True once: every message is written and the pacer has said there are no more.
+  bool take_writes_done_locked() {
+    if (!no_more_ || writing_ || broken_ || writes_done_ || written_ < due_) return false;
+    writes_done_ = true;
+    return true;
+  }
+
+  const std::vector<const Message*>& msgs_;
+  const size_t warmup_;
+  const bool closed_loop_;
+  std::mutex mu_;
+  std::condition_variable cv_;
+  std::vector<Clock::time_point> intended_, sent_at_;  // mu_
+  size_t due_ = 0;                                     // messages that have come due (mu_)
+  size_t written_ = 0;  // writes completed (mu_); the next message to write
+  bool writing_ = false, no_more_ = false, broken_ = false, writes_done_ = false;  // mu_
+  bool done_ = false, ok_ = false;                                                 // mu_
+  Stats write_st_;       // sent, late_ns_max (mu_)
+  Stats read_st_;        // everything else: read reactions only (one at a time)
+  size_t answered_ = 0;  // read reactions only, then finish()
+  xv1::OrderRequest req_;
+  xv1::OrderResponse resp_;
+  grpc::ClientContext ctx_;
+  std::unique_ptr<xv1::Exchange::Stub> stub_;
+};
+
+// One pacer thread: its streams' message i comes due at start + i / rate, in the
+// order given (symbol order), as the per-symbol sync senders would send it.
+void run_stream_pacer(std::vector<CallbackStream*> streams, int id, double rate,
+                      Clock::time_point start) {
+  name_thread("pace", id);
+  size_t longest = 0;
+  for (auto* c : streams) longest = std::max(longest, c->size());
+  for (size_t i = 0; i < longest; ++i) {
+    for (auto* c : streams) {
+      if (i >= c->size()) continue;
+      Clock::time_point intended = rate > 0 ? start + std::chrono::nanoseconds(static_cast<int64_t>(
+                                                          static_cast<double>(i) * 1e9 / rate))
+                                            : Clock::now();
+      if (rate > 0) wait_until(intended);
+      c->due(i, intended);
+    }
+  }
+  for (auto* c : streams) c->no_more();
 }
 
 int connect_tcp(const std::string& target) {
@@ -749,8 +963,37 @@ int main(int argc, char** argv) {
     threads.emplace_back(run_binary_shared, std::ref(shared), per_thread_rate, per_thread_warmup,
                          start, !a.trace.empty());
   }
+  // --stream-client callback: stream k is symbol k's; pacer p drives the streams of
+  // target p % targets when there is one pacer per target, else streams k % pacers.
+  std::vector<std::unique_ptr<CallbackStream>> cb_streams;
+  if (a.stream_client == "callback") {
+    const size_t pacers = std::min(a.stream_pacers ? a.stream_pacers : a.targets.size(), workers);
+    std::vector<std::vector<CallbackStream*>> sets(pacers);
+    std::vector<std::shared_ptr<grpc::Channel>> shared_channel(a.targets.size());
+    for (auto& [sym, list] : by_symbol) {
+      const size_t t = sym % a.targets.size();
+      std::shared_ptr<grpc::Channel> channel;
+      if (a.stream_channels == "per-target") {
+        // One channel, so one connection, per target: ids from 1,000,000 never
+        // collide with a per-symbol channel's.
+        if (!shared_channel[t])
+          shared_channel[t] = make_channel(a.targets[t], 1'000'000 + static_cast<int>(t));
+        channel = shared_channel[t];
+      } else {
+        channel = make_channel(a.targets[t], id);
+      }
+      cb_streams.push_back(std::make_unique<CallbackStream>(list, std::move(channel),
+                                                            per_thread_warmup, a.rate <= 0));
+      sets[(a.stream_pacers ? static_cast<size_t>(id) : t) % pacers].push_back(
+          cb_streams.back().get());
+      ++id;
+    }
+    for (size_t p = 0; p < pacers; ++p)
+      threads.emplace_back(run_stream_pacer, sets[p], static_cast<int>(p), per_thread_rate, start);
+    a.stream_pacers = pacers;
+  }
   for (auto& [sym, list] : by_symbol) {
-    if (!shared.empty()) break;
+    if (!shared.empty() || !cb_streams.empty()) break;
     const std::string& target = a.targets[sym % a.targets.size()];
     Stats& st = stats[static_cast<size_t>(id)];
     if (a.mode == "unary")
@@ -782,6 +1025,7 @@ int main(int argc, char** argv) {
     });
   for (auto& t : threads) t.join();
   for (size_t k = 0; k < shared.size(); ++k) stats[k] = shared[k].st;
+  for (size_t k = 0; k < cb_streams.size(); ++k) stats[k] = cb_streams[k]->finish();
   if (!a.trace.empty() && !write_trace(a.trace, shared, per_thread_warmup)) {
     std::perror(a.trace.c_str());
     return 1;
@@ -799,6 +1043,9 @@ int main(int argc, char** argv) {
   json += "  \"mode\": \"" + a.mode + "\",\n";
   json += "  \"wait\": \"" + a.wait + "\",\n";
   json += "  \"binary_client\": \"" + a.binary_client + "\",\n";
+  json += "  \"stream_client\": \"" + a.stream_client + "\",\n";
+  json += "  \"stream_pacers\": " + std::to_string(a.stream_pacers) + ",\n";
+  json += "  \"stream_channels\": \"" + a.stream_channels + "\",\n";
   json += "  \"targets\": " + std::to_string(a.targets.size()) + ",\n";
   json += "  \"workers\": " + std::to_string(workers) + ",\n";
   json += "  \"messages\": " + std::to_string(total.sent) + ",\n";
