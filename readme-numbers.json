@@ -9887,13 +9887,6 @@
    "scale": 100
   },
   {
-   "context": "that is still the 125.8 ms above",
-   "number": "125.8",
-   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
-   "path": "summary.rtt_p99_ns",
-   "scale": 0.000001
-  },
-  {
    "context": "One engine run's RTT p99.9 was 5.8 ms",
    "number": "5.8",
    "file": "bench/results/m4-3shard-binary-20261216.json",
@@ -9924,13 +9917,6 @@
    "number": "155.6",
    "file": "bench/results/m4-3shard-binary-20261216.json",
    "path": "scored.ranges.engine.rtt_p99_us.1"
-  },
-  {
-   "context": "where the same cell is 125.8 ms, not met",
-   "number": "125.8",
-   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
-   "path": "summary.rtt_p99_ns",
-   "scale": 0.000001
   },
   {
    "context": "its one sender thread used 0.996 to 0.999 of a core in every run",
@@ -10015,9 +10001,338 @@
    "number": "20",
    "file": "bench/results/m4-3shard-binary-20261216.json",
    "path": "scored.schedule.nominal_s"
+  },
+  {
+   "context": "where the same cell is 1.05 to 1.25 ms with the callback",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "where the same cell is 1.05 to 1.25 ms with the callback",
+   "number": "1.25",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "The same 3-shard cell over",
+   "number": "3",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "shards"
+  },
+  {
+   "context": "RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier",
+   "number": "1.25",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was",
+   "number": "184.5",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.engine.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was",
+   "number": "209.7",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.engine.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was",
+   "number": "125.8",
+   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+   "path": "summary.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "most of\nthe 125.8 ms above was the load generator",
+   "number": "125.8",
+   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+   "path": "summary.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "62 threads for 24 symbols, which used 5.38 to 5.62 of the M4's 10 cores",
+   "number": "62",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.engine.loadgen_threads.0"
+  },
+  {
+   "context": "62 threads for 24 symbols, which used 5.38 to 5.62 of the M4's 10 cores",
+   "number": "24",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "symbols"
+  },
+  {
+   "context": "62 threads for 24 symbols, which used 5.38 to 5.62 of the M4's 10 cores",
+   "number": "5.38",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.engine.loadgen_cores.0"
+  },
+  {
+   "context": "62 threads for 24 symbols, which used 5.38 to 5.62 of the M4's 10 cores",
+   "number": "5.62",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.echo.loadgen_cores.1"
+  },
+  {
+   "context": "The same cell, 3 shards at 50,000 orders/s each over 24 symbols, was measured on 2026-12-17",
+   "number": "3",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "shards"
+  },
+  {
+   "context": "The same cell, 3 shards at 50,000 orders/s each over 24 symbols, was measured on 2026-12-17",
+   "number": "50,000",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "rate",
+   "scale": 0.3333333333333333
+  },
+  {
+   "context": "The same cell, 3 shards at 50,000 orders/s each over 24 symbols, was measured on 2026-12-17",
+   "number": "24",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "symbols"
+  },
+  {
+   "context": "Engine RTT p99 fell from 184.5 to 209.7 ms to 1.05 to 1.25 ms.",
+   "number": "184.5",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.engine.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "Engine RTT p99 fell from 184.5 to 209.7 ms to 1.05 to 1.25 ms.",
+   "number": "209.7",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.engine.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "Engine RTT p99 fell from 184.5 to 209.7 ms to 1.05 to 1.25 ms.",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "Engine RTT p99 fell from 184.5 to 209.7 ms to 1.05 to 1.25 ms.",
+   "number": "1.25",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p50 was 245.8 to 254.0 µs and its response p99 1.97 to 2.10 ms",
+   "number": "245.8",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p50_us.0"
+  },
+  {
+   "context": "RTT p50 was 245.8 to 254.0 µs and its response p99 1.97 to 2.10 ms",
+   "number": "254.0",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p50_us.1"
+  },
+  {
+   "context": "RTT p50 was 245.8 to 254.0 µs and its response p99 1.97 to 2.10 ms",
+   "number": "1.97",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.response_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p50 was 245.8 to 254.0 µs and its response p99 1.97 to 2.10 ms",
+   "number": "2.10",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.response_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "callback client's RTT p99 was 3.54 to 6.82 ms with spinning pacers and 2.23 to 4.72 ms with sleeping ones",
+   "number": "3.54",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb.engine.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "callback client's RTT p99 was 3.54 to 6.82 ms with spinning pacers and 2.23 to 4.72 ms with sleeping ones",
+   "number": "6.82",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb.engine.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "callback client's RTT p99 was 3.54 to 6.82 ms with spinning pacers and 2.23 to 4.72 ms with sleeping ones",
+   "number": "2.23",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cbsleep.engine.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "callback client's RTT p99 was 3.54 to 6.82 ms with spinning pacers and 2.23 to 4.72 ms with sleeping ones",
+   "number": "4.72",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cbsleep.engine.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "median engine run was 1,179.6 µs",
+   "number": "1,179.6",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.median_rtt_p99_us.cb1conn.engine"
+  },
+  {
+   "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
+   "number": "0.82",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.echo.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
+   "number": "1.25",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.echo.rtt_p99_us.1",
+   "scale": 0.001
+  },
+  {
+   "context": "all 24 runs had 0 errors and achieved 99.33% to 99.62% of the offered",
+   "number": "99.33",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.engine.achieved_share.0",
+   "scale": 100
+  },
+  {
+   "context": "all 24 runs had 0 errors and achieved 99.33% to 99.62% of the offered",
+   "number": "99.62",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.echo.achieved_share.1",
+   "scale": 100
+  },
+  {
+   "context": "the callback clients used 3.25 to 4.07 cores in 17 to 21 threads",
+   "number": "3.25",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cbsleep.engine.loadgen_cores.0"
+  },
+  {
+   "context": "the callback clients used 3.25 to 4.07 cores in 17 to 21 threads",
+   "number": "4.07",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.echo.loadgen_cores.1"
+  },
+  {
+   "context": "the callback clients used 3.25 to 4.07 cores in 17 to 21 threads",
+   "number": "17",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.loadgen_threads.0"
+  },
+  {
+   "context": "the callback clients used 3.25 to 4.07 cores in 17 to 21 threads",
+   "number": "21",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb.engine.loadgen_threads.1"
+  },
+  {
+   "context": "25.94 to 30.35 µs against 16.88 to 18.25 µs with the sync client",
+   "number": "25.94",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb.echo.shard_cpu_us_per_message.0"
+  },
+  {
+   "context": "25.94 to 30.35 µs against 16.88 to 18.25 µs with the sync client",
+   "number": "30.35",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cbsleep.engine.shard_cpu_us_per_message.1"
+  },
+  {
+   "context": "25.94 to 30.35 µs against 16.88 to 18.25 µs with the sync client",
+   "number": "16.88",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.echo.shard_cpu_us_per_message.0"
+  },
+  {
+   "context": "25.94 to 30.35 µs against 16.88 to 18.25 µs with the sync client",
+   "number": "18.25",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.sync.engine.shard_cpu_us_per_message.1"
+  },
+  {
+   "context": "it cost 1.01 to 1.06 times as much",
+   "number": "1.01",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.shard_cpu_cb1conn_over_cb_per_block.1"
+  },
+  {
+   "context": "it cost 1.01 to 1.06 times as much",
+   "number": "1.06",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.shard_cpu_cb1conn_over_cb_per_block.0"
+  },
+  {
+   "context": "was at 95.4% to 100.0% of a core just before every run",
+   "number": "95.4",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.machine.over_half_core_before.spotlightknowledged.pcpu.0"
+  },
+  {
+   "context": "was at 95.4% to 100.0% of a core just before every run",
+   "number": "100.0",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.machine.over_half_core_before.spotlightknowledged.pcpu.1"
+  },
+  {
+   "context": "It was 125.8 ms with the earlier stream client and is 1.05 to 1.25 ms with the callback client",
+   "number": "125.8",
+   "file": "bench/results/e2e-2026-12-04T025610+0000.json",
+   "path": "summary.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "It was 125.8 ms with the earlier stream client and is 1.05 to 1.25 ms with the callback client",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.0",
+   "scale": 0.001
+  },
+  {
+   "context": "It was 125.8 ms with the earlier stream client and is 1.05 to 1.25 ms with the callback client",
+   "number": "1.25",
+   "file": "bench/results/m4-3shard-grpc-clients-20261217.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_us.1",
+   "scale": 0.001
   }
  ],
  "literal": [
+  {
+   "context": "Without matching (the echo server) 2 of its 3",
+   "number": "2",
+   "reason": "count of the callback client's echo runs under 1 ms: 819.2 and 884.7 us of 819.2, 884.7, 1,245.2 (scored rows, cb1conn echo)"
+  },
+  {
+   "context": "Without matching (the echo server) 2 of its 3",
+   "number": "3",
+   "reason": "the echo runs per client in this run"
+  },
+  {
+   "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
+   "number": "1",
+   "reason": "the roadmap's 1 ms RTT p99 target"
+  },
   {
    "context": "**Where the EPYC 7763's CPU goes.**",
    "number": "7763",
@@ -12298,6 +12613,81 @@
    "context": "did not slip; the 0.4% shortfall is the input's uneven split",
    "number": "0.4",
    "reason": "100% minus the 99.62% achieved (scored.ranges.engine.achieved_share), rounded"
+  },
+  {
+   "context": "RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier",
+   "number": "3",
+   "reason": "the run has 3 blocks and each client runs once per arm in each (scored.blocks lists 0, 1, 2; the scorer refuses a missing or doubled cell)"
+  },
+  {
+   "context": "client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was",
+   "number": "2026",
+   "reason": "a date"
+  },
+  {
+   "context": "The roadmap's 1 ms is narrowly not met",
+   "number": "1",
+   "reason": "the roadmap's target (p99 < 1 ms), not a measurement"
+  },
+  {
+   "context": "every stream result before 2026-12-17) runs",
+   "number": "2026",
+   "reason": "a date"
+  },
+  {
+   "context": "The same cell, 3 shards at 50,000 orders/s each over 24 symbols, was measured on 2026-12-17",
+   "number": "2026",
+   "reason": "a date"
+  },
+  {
+   "context": "with four clients, 3 engine and 3 echo runs each",
+   "number": "3",
+   "reason": "the run has 3 blocks and each client runs once per arm in each (scored.blocks lists 0, 1, 2; the scorer refuses a missing or doubled cell)"
+  },
+  {
+   "context": "3 runs each in the same blocks",
+   "number": "3",
+   "reason": "the run has 3 blocks and each client runs once per arm in each (scored.blocks lists 0, 1, 2; the scorer refuses a missing or doubled cell)"
+  },
+  {
+   "context": "The roadmap's 1 ms is still not met over gRPC",
+   "number": "1",
+   "reason": "the roadmap's target (p99 < 1 ms), not a measurement"
+  },
+  {
+   "context": "all 24 runs had 0 errors and achieved 99.33% to 99.62% of the offered",
+   "number": "24",
+   "reason": "4 clients x 2 arms x 3 blocks; scored.runs has 24 rows and scored.missing is empty"
+  },
+  {
+   "context": "all 24 runs had 0 errors and achieved 99.33% to 99.62% of the offered",
+   "number": "0",
+   "reason": "claim 1 (scored.claims.1_sound, true) requires 0 errors in every run, and scored.unsound_runs is empty"
+  },
+  {
+   "context": "6 of 7 claims held",
+   "number": "6",
+   "reason": "scored.claims has six true entries"
+  },
+  {
+   "context": "6 of 7 claims held",
+   "number": "7",
+   "reason": "scored.claims has seven entries, as the prediction does"
+  },
+  {
+   "context": "the shards had 9 cores at best",
+   "number": "9",
+   "reason": "the M4's 10 cores less the one the Spotlight process was using"
+  },
+  {
+   "context": "higher here than on 2026-12-04; that run",
+   "number": "2026",
+   "reason": "a date"
+  },
+  {
+   "context": "62 threads for 24 symbols, which used 5.38 to 5.62 of the M4's 10 cores",
+   "number": "10",
+   "reason": "the M4's core count, 4 performance + 6 efficiency (the result's cores field)"
   }
  ],
  "cross_machine": [

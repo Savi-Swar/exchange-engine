@@ -24,7 +24,7 @@ input (then one pass). Messages of every other stock are skipped and counted.
 A stock is told by its locate code, learned from Stock Directory `R` (and from
 the stock field of an add order whose locate no `R` announced).
 
-Mapping (documented in DESIGN.md 5.5; it mirrors lobster.py where it can):
+Mapping (documented in DESIGN.md 5.6; it mirrors lobster.py where it can):
   A, F -> New GTC limit at price/tick on the order's side, with the next engine
           id, account = 1 + reference % 1000. F's MPID is not used.
   E    -> a synthetic IOC order from the OPPOSITE side at the resting order's
@@ -95,7 +95,7 @@ something else.
 id of the order its execution named, and the shares (per order, so it stays under
 data/ like the .bin). `agreement()` (`python -I -m exchange_tools.itch_agreement`)
 joins it with the replay's event log and counts how often each taker filled that
-order; it is how the engine's queue is compared with the venue's (DESIGN.md 5.5).
+order; it is how the engine's queue is compared with the venue's (DESIGN.md 5.6).
 
 Checking a file without keeping anything of it: `--max-messages N` stops after
 the first N messages (the stats then say `partial`, carry no hash, and no hash

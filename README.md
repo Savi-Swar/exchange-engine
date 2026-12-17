@@ -23,7 +23,8 @@ leader kills, and shards on Kubernetes.
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day) | **100,050,995 messages, no incident**; every shard log replayed identically, 1,288 account-days reconciled |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
-| Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 125.8 ms, not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
+| Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
+| The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A Spotlight process used most of a core through the run (see Three shards over gRPC with a callback client) |
 | Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 9 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service) |
 | Cost on GKE Autopilot per million new orders: an estimate from measured CPU, not a GKE run, against the roadmap's under $0.50 | **$0.0137 to $0.0141** for one shard at 50,000 messages/s, **$0.0181 to $0.0207** for 3 Raft replicas at 25,000/s, **$0.094 to $0.129** for the whole competition venue at 897 to 940 messages/s (every run: the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded; CPU requested at 1x to 2x the CPU used; list prices retrieved 2026-12-16; clients excluded, the venue's client traffic not priced) |
 
@@ -200,6 +201,47 @@ the replicated path, where every order also waits for a Raft commit. The
 synchronous unary client is concurrency-bound (one request in flight per symbol
 thread).
 
+**Three shards over gRPC with a callback client.** This run suggests that most of
+the 125.8 ms above was the load generator, not the venue; that run had other input
+and an older server, so the measured comparison is the one within this run's blocks
+below. The stream client (`--stream-client sync`, the
+default and every stream result before 2026-12-17) runs a sender and a reader
+thread per symbol: 62 threads for 24 symbols, which used 5.38 to 5.62 of the M4's
+10 cores at this rate, beside the three shards. loadgen's second stream client
+uses gRPC's callback API (`--stream-client callback`): pacer threads start each
+write at its intended time, one write in flight per stream, and gRPC's own threads
+read the answers. The same cell, 3 shards at 50,000 orders/s each over 24 symbols,
+was measured on 2026-12-17 with four clients, 3 engine and 3 echo runs each in
+rotated blocks, the clients and the shards on one Apple M4 over loopback
+([prediction and outcome](bench/predictions/2026-12-17-grpc-stream-client-m4.md),
+`bench/results/m4-3shard-grpc-clients-20261217.json`).
+- **Engine RTT p99 fell from 184.5 to 209.7 ms to 1.05 to 1.25 ms.** The first is
+  the sync client, the second the callback client with one connection per shard
+  (`--stream-channels per-target`), 3 runs each in the same blocks. That client's
+  RTT p50 was 245.8 to 254.0 µs and its response p99 1.97 to 2.10 ms. With one
+  connection per stream the callback client's RTT p99 was 3.54 to 6.82 ms with
+  spinning pacers and 2.23 to 4.72 ms with sleeping ones (`--wait sleep`).
+- **The roadmap's 1 ms is still not met over gRPC,** narrowly: the best client's
+  median engine run was 1,179.6 µs. Without matching (the echo server) 2 of its 3
+  runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were.
+- **Sound:** all 24 runs had 0 errors and achieved 99.33% to 99.62% of the offered
+  rate, and every engine run's shard logs replayed to the same events.
+- **Client CPU:** the callback clients used 3.25 to 4.07 cores in 17 to 21 threads.
+- **Not explained:** the shards used more CPU per message with the callback
+  clients, 25.94 to 30.35 µs against 16.88 to 18.25 µs with the sync client, for
+  the same messages.
+- **Prediction:** 6 of 7 claims held. The one that failed: one connection per shard
+  was predicted to cost the shards less CPU than one per stream, and it cost 1.01
+  to 1.06 times as much. Its latency, the lowest of the four clients, was not
+  predicted.
+- **Limits:** one machine over loopback, unreplicated. A Spotlight process
+  (`spotlightknowledged`) was at 95.4% to 100.0% of a core just before every run,
+  so the clients and the shards had 9 cores at best. The sync client's figure is
+  higher here than on 2026-12-04; that run used a shorter input
+  (`flow_600k_24sym.bin`, here `flow_3m_24sym.bin`) and a server from before the
+  callback API, so the two are not one comparison. The comparisons above are
+  within this run's blocks.
+
 **Three shards over binary order entry.** The same cell, 3 shards at 50,000
 orders/s each (150,000/s offered, 24 symbols), was measured again on the M4 with
 binary order entry and its shared client (DESIGN.md 17.1) in place of gRPC, the
@@ -209,8 +251,9 @@ client and the shards on one machine over loopback.
   to 139.3 µs in 3 runs between them.
 - **Sound:** every run achieved 99.62% of offered with 0 errors, and every shard log
   replayed to the same events.
-- **Over gRPC it is not met:** that is still the 125.8 ms above, which this run did
-  not remeasure.
+- **Over gRPC it is not met:** this run did not remeasure it. It was 125.8 ms with
+  the earlier stream client and is 1.05 to 1.25 ms with the callback client (the
+  section above).
 - **The client was saturated** by the prediction's own test: its one sender thread
   used 0.996 to 0.999 of a core in every run. That thread spins between sends at
   this rate, so the figure does not separate work from waiting, and the run does

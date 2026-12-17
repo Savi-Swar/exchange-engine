@@ -277,7 +277,7 @@ measurement is repeated and the spread is reported.
   replay tool reads the same binary format as the synthetic flow, so one
   converter per source is the only per-source code. See `data/README.md`.
 - **Full-day ITCH 5.0 (converter landed 2026-12-16):** every stock of one venue,
-  order by order, from Nasdaq's own file. Mapping and limits are in 5.5.
+  order by order, from Nasdaq's own file. Mapping and limits are in 5.6.
 
 ### 5.3 Measurements
 
@@ -301,7 +301,41 @@ this repo (same tests, same input), and for gRPC the reference is a gRPC echo
 server on the same machine (what the transport costs with no matching at all).
 Both are stated in the table.
 
-### 5.5 Full-day ITCH 5.0 input (converter, 2026-12-16)
+### 5.5 The load generator's two gRPC stream clients (as built, 2026-12-17)
+
+`loadgen --mode stream` opens one `SubmitStream` per symbol. How those streams are
+driven is the client's choice, and it decides what the end-to-end figure measures.
+
+- **`--stream-client sync`** (the default, and every stream result before
+  2026-12-17): per symbol, a sender thread blocked in `Write` and a reader thread
+  blocked in `Read`, each stream on its own connection. 24 symbols are 62 threads.
+  On one machine with the shards that client used 5.4 to 5.6 of the M4's 10 cores
+  at 150,000 orders/s, and the RTT p99 it reported (184.5 to 209.7 ms) was mostly
+  its own threads waiting for a core.
+- **`--stream-client callback`**: one `grpc::ClientBidiReactor` per stream.
+  Pacer threads (`--stream-pacers`, default one per target) call `due(i)` at each
+  order's intended time. A stream has one write in flight; an order that comes due
+  meanwhile is written from `OnWriteDone`, and its send time is stamped when its
+  write starts, so RTT never includes the wait in the client (response time does:
+  it runs from the intended time). gRPC's own threads read the answers.
+  `--stream-channels per-target` puts a target's streams on one connection.
+  `--wait sleep` makes the pacers sleep until the next send instead of spinning.
+
+Both clients send the same messages in the same order per symbol and count the
+same things (`errors`, `streams_failed`, warm-up answers counted and not timed);
+`tools/tests/test_loadgen_stream.py` runs each test against both, with a real
+two-shard venue for delivery and order, and a Python venue for stalls, late
+sends, connection counts and a stream the venue ends. loadgen's JSON records
+`stream_client`, `stream_pacers` and `stream_channels` on every run.
+
+Measured on the M4 (`bench/predictions/2026-12-17-grpc-stream-client-m4.md`): the
+callback client with one connection per shard had an engine RTT p99 of 1.05 to
+1.25 ms where the sync client had 184.5 to 209.7 ms in the same blocks. The
+shards used more CPU per message under every callback client (25.9 to 30.4 µs
+against 16.9 to 18.3 µs); that is not explained. The server handles one message
+in flight per stream, so a stream's orders are still served one at a time.
+
+### 5.6 Full-day ITCH 5.0 input (converter, 2026-12-16)
 
 `tools/exchange_tools/itch.py` (`uv run itch`) converts a Nasdaq TotalView-ITCH
 5.0 file, one day of one venue with every stock order by order, to the same

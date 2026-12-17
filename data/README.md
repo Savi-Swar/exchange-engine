@@ -66,7 +66,7 @@ uv run python -I -m exchange_tools.itch_agreement ../data/itch/bx_20191230_top24
 the sha256 (or, with `--verify-md5`, the md5) of the bytes read is not the one
 given. Aggregate counts (per ITCH type, per record kind, per skip reason, per
 chosen symbol) and both hashes go to `<out>.stats.json`. Conversion mapping and
-its limits are in `tools/exchange_tools/itch.py` and DESIGN.md 5.5.
+its limits are in `tools/exchange_tools/itch.py` and DESIGN.md 5.6.
 
 Checked so far (2026-12-16): the first 2,000,000 messages only, with
 `--max-messages 2000000 --out /dev/null` (no records kept). Every message had

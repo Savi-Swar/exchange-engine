@@ -1,0 +1,39 @@
+# Mac M4, 2026-12-16: old test (a90685c) and new test (1664d91) interleaved, 10 each, beside 8 busy Python loops (nice 0); tests under ~/Projects/bin/guarded (nice 10). load = 1-min load after the run. Then the 90 and 30 ms injection mutants (no loops) and a clean baseline. The last line's exit 1 came from the script's trailing grep, not a test.
+baseline-new rc=0 load=2.79 2 passed, 2 deselected in 11.65s
+spin8 old 1 rc=0 load=16.49 2 passed, 2 deselected in 11.79s
+spin8 new 1 rc=0 load=15.30 2 passed, 2 deselected in 11.80s
+spin8 old 2 rc=0 load=14.13 2 passed, 2 deselected in 11.48s
+spin8 new 2 rc=0 load=13.73 2 passed, 2 deselected in 11.49s
+spin8 old 3 rc=1 load=12.91 1 failed, 1 passed, 2 deselected in 11.91s
+E       AssertionError: 1 of 500 Submits over 20000 us: [(479, 31364)]
+E       assert not [(479, 31364)]
+spin8 new 3 rc=0 load=13.08 2 passed, 2 deselected in 16.41s
+spin8 old 4 rc=1 load=12.32 1 failed, 1 passed, 2 deselected in 11.61s
+E       AssertionError: 1 of 500 Submits over 20000 us: [(494, 22136)]
+E       assert not [(494, 22136)]
+spin8 new 4 rc=0 load=13.85 2 passed, 2 deselected in 16.85s
+spin8 old 5 rc=0 load=15.34 2 passed, 2 deselected in 11.88s
+spin8 new 5 rc=0 load=18.76 2 passed, 2 deselected in 11.98s
+spin8 old 6 rc=0 load=15.79 2 passed, 2 deselected in 11.59s
+spin8 new 6 rc=0 load=15.38 2 passed, 2 deselected in 11.66s
+spin8 old 7 rc=0 load=13.75 2 passed, 2 deselected in 11.76s
+spin8 new 7 rc=0 load=12.38 2 passed, 2 deselected in 22.05s
+spin8 old 8 rc=0 load=12.79 2 passed, 2 deselected in 11.72s
+spin8 new 8 rc=0 load=12.45 2 passed, 2 deselected in 26.72s
+spin8 old 9 rc=0 load=11.83 2 passed, 2 deselected in 11.36s
+spin8 new 9 rc=0 load=12.81 2 passed, 2 deselected in 26.96s
+spin8 old 10 rc=1 load=12.10 1 failed, 1 passed, 2 deselected in 11.85s
+E       AssertionError: 2 of 500 Submits over 20000 us: [(413, 23100), (414, 20459)]
+E       assert not [(413, 23100), (414, 20459)]
+spin8 new 10 rc=0 load=12.79 2 passed, 2 deselected in 11.53s
+spinners stopped
+MUTANT inject90 rc=1 load=8.22 2 failed, 2 deselected in 41.83s
+E       AssertionError: every one of 4 rounds of 500 had a Submit over 20000 us: 5 slow, first [(50, 96254), (150, 98440), (250, 100296), (350, 97802), (450, 100347)]; 5 slow, first [(50, 99117), (150, 95488), (250, 99804), (350, 97754), (450, 99479)]; 5 slow, first [(50, 94876), (150, 100307), (250
+E       assert not [(50, 91088), (150, 99973), (250, 98588), (350, 100029), (450, 97560)]
+MUTANT inject30 rc=1 load=5.73 2 failed, 2 deselected in 41.77s
+E       AssertionError: every one of 4 rounds of 500 had a Submit over 20000 us: 5 slow, first [(50, 38875), (150, 37509), (250, 39519), (350, 39493), (450, 39585)]; 5 slow, first [(50, 38438), (150, 39072), (250, 40230), (350, 39178), (450, 38784)]; 5 slow, first [(50, 39150), (150, 38027), (250, 3
+E       assert not [(50, 37887), (150, 30414), (250, 31089), (350, 30871), (450, 32562)]
+test file restored
+baseline-new-after rc=0 load=4.84 2 passed, 2 deselected in 11.37s
+
+[exited with code 1]

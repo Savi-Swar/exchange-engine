@@ -34,6 +34,12 @@ cd tools && uv run gen-flow ../bench/flow_1m_8sym.bin -n 1000000 -k 8 -s 1 && uv
 cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON && cmake --build build
 ./build/src/server/exchange_server --port 50051 --shard 0 --shards 3 --symbols 24 --log-dir /tmp/s0 [--echo] [--max-order-qty Q --max-notional N --max-position P --max-open-orders K]
 ./build/src/server/loadgen --targets 127.0.0.1:50051,127.0.0.1:50052,127.0.0.1:50053 --input bench/flow_600k_24sym.bin --rate 150000 --warmup 30000 --mode unary|stream
+#   --mode stream --stream-client callback [--wait sleep] [--stream-pacers N] [--stream-channels per-target]: the same
+#   streams on gRPC's callback API, paced by a few threads (sync, a sender and a reader thread per symbol, is the
+#   default and every stream result before 2026-12-17); tools/tests/test_loadgen_stream.py runs both
+# the 3-shard cell on this Mac under the HARD bench lock: client variants in rotated blocks, scored against its prediction
+python3 scripts/m4_3shard.py --build build --input bench/flow_3m_24sym.bin --out /tmp/m4.json --mode stream --repeat 3 --client sync= --client 'cb1conn=--stream-client callback --stream-channels per-target'
+python3 scripts/m4_grpc_clients_score.py build|check bench/results/m4-3shard-grpc-clients-20261217.json
 # binary order entry (EBO1, DESIGN.md 17) beside gRPC on an unreplicated shard; loadgen --mode binary targets that port
 ./build/src/server/exchange_server --port 50051 --shard 0 --shards 1 --symbols 8 --log-dir /tmp/s0 --binary-port 50061 [--binary-threads K]
 ./build/src/server/loadgen --targets 127.0.0.1:50061 --input bench/flow_600k_8sym.bin --rate 50000 --warmup 30000 --mode binary
@@ -341,7 +347,15 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   50 ms; StartWrite/Finish with no lock held, because StartWrite can run
   OnWriteDone inline). The startup line ends `callback API only`.
   `tools/tests/test_no_sync_methods.py` (both kinds of shard: no SDK Submit over
-  20 ms at 100/s with no subscriber; on Linux no `grpcpp_sync_ser` thread) and
+  20 ms at 100/s with no subscriber in at least one of up to 4 rounds of 5 s; the
+  stall hits every round. With `CI` or `GITHUB_ACTIONS` set it always runs and prints
+  `paced stall test ran: N rounds (<kind>)`; elsewhere it skips, with the load and
+  the limit in the reason, when the 1-minute load is above half the core count (so in
+  `scripts/ci-local.sh`'s Docker step too, which does not set CI): a
+  loaded Mac's scheduling delay alone put Submits over 20 ms in all four rounds in
+  5 of 9 runs at load 8.1 to 17.2. Limits: a stall that clears in any one of the
+  four rounds passes, and a local run on a loaded machine does not judge at all; on
+  Linux no `grpcpp_sync_ser` thread) and
   `test_submit_stream.py` run in CI's gRPC job. On the callback path order handling
   runs on gRPC's callback threads (2 `nexting_thread`s on Linux gRPC 1.51), shared
   with the market-data streams, and blocks one on `mu_`.
