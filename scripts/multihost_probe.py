@@ -164,11 +164,14 @@ def sh(*cmd: str, inp: str | None = None) -> str:
 
 def wg_up(side: str, port: int, key: str, peer: dict) -> dict:
     other = "b" if side == "a" else "a"
-    with open("/tmp/wg.key", "w") as f:
+    # not /tmp: root may not open another user's file in a sticky directory
+    # (fs.protected_regular), which is what `sudo wg` hit on the runner
+    kf = os.path.abspath("wg.key")
+    fd = os.open(kf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
         f.write(key + "\n")
-    os.chmod("/tmp/wg.key", 0o600)
     sh("sudo", "ip", "link", "add", "wg0", "type", "wireguard")
-    sh("sudo", "wg", "set", "wg0", "listen-port", str(port), "private-key", "/tmp/wg.key",
+    sh("sudo", "wg", "set", "wg0", "listen-port", str(port), "private-key", kf,
        "peer", peer["wg_pub"], "endpoint", f"{peer['public_ip']}:{peer['mapped_port']}",
        "allowed-ips", TUNNEL[other] + "/32", "persistent-keepalive", "1")  # fmt: skip
     sh("sudo", "ip", "addr", "add", TUNNEL[side] + "/24", "dev", "wg0")
