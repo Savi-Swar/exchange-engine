@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from exchange_tools import procstop
+
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
 SERVER = BUILD / "src" / "server" / "exchange_server"
@@ -76,10 +78,10 @@ class Stack:
         )
         return p, json.loads(out.read_text()) if out.is_file() else None
 
-    def close(self) -> None:
-        for proc in (self.gw, self.srv):
-            proc.terminate()
-            proc.wait(timeout=10)
+    def close(self) -> list[str]:
+        """Stops the gateway, then the shard; a line for each that needed the kill."""
+        killed = procstop.stop([("md_ws_gateway", self.gw)], 10)
+        return killed + procstop.stop([("exchange_server", self.srv)], 10)
 
 
 @pytest.mark.parametrize(("threads", "writers"), [(1, 1), (3, 1), (3, 4)])
@@ -88,7 +90,8 @@ def test_every_ws_subscriber_gets_every_update(tmp_path, threads, writers):
     try:
         p, r = st.fanout(tmp_path, 40, ["--ws-threads", str(threads)])
     finally:
-        st.close()
+        killed = st.close()
+    assert not killed, killed
     assert p.returncode == 0, p.stdout + p.stderr
     assert r["client"] == "ws" and r["ws_threads"] == threads
     assert r["complete"] and r["dropped_subscribers"] == 0 and r["ws_closed"] == 0
@@ -143,7 +146,8 @@ def test_frames_split_across_reads_are_reassembled(tmp_path):
         stop.set()
         t.join(timeout=5)
         lsock.close()
-        st.close()
+        killed = st.close()
+    assert not killed, killed
     assert p.returncode == 0, p.stdout + p.stderr
     assert r["complete"] and r["dropped_subscribers"] == 0
     assert r["deliveries"] == 5 * r["expected_updates_per_subscriber"] > 0
@@ -206,7 +210,8 @@ def test_a_connection_cut_without_a_close_frame_is_dropped(tmp_path, reset):
         stop.set()
         t.join(timeout=5)
         lsock.close()
-        st.close()
+        killed = st.close()
+    assert not killed, killed
     assert p.returncode == 1, p.stdout + p.stderr
     assert r["dropped_subscribers"] == 5 and not r["complete"], json.dumps(r)
 
@@ -291,7 +296,8 @@ def test_frames_with_16_and_64_bit_lengths_are_parsed(tmp_path):
         stop.set()
         t.join(timeout=5)
         lsock.close()
-        st.close()
+        killed = st.close()
+    assert not killed, killed
     assert p.returncode == 0, p.stdout + p.stderr
     assert r["complete"] and r["dropped_subscribers"] == 0, json.dumps(r)
     assert r["deliveries"] == 5 * r["expected_updates_per_subscriber"] > 0
@@ -305,7 +311,8 @@ def test_a_connection_the_gateway_closes_is_dropped(tmp_path, writers):
     try:
         p, r = st.fanout(tmp_path, 10, [])
     finally:
-        st.close()
+        killed = st.close()
+    assert not killed, killed
     assert p.returncode == 1, p.stdout + p.stderr
     assert r["ws_closed"] == 10, r
     assert r["dropped_subscribers"] == 10 and not r["complete"], r
@@ -335,8 +342,8 @@ def test_a_ws_client_that_cannot_upgrade_fails(tmp_path):
             timeout=30,
         )
     finally:
-        srv.terminate()
-        srv.wait(timeout=10)
+        killed = procstop.stop([("exchange_server", srv)], 10)
+    assert not killed, killed
     assert p.returncode == 1 and "could not upgrade" in p.stderr, p.stderr
 
 
@@ -357,7 +364,8 @@ def test_connections_are_spread_over_the_writers(tmp_path):
     try:
         p, r = st.fanout(tmp_path, 40, ["--ws-threads", "2"])
     finally:
-        st.close()
+        killed = st.close()
+    assert not killed, killed
     assert p.returncode == 0, p.stdout + p.stderr
     line = next(x for x in st.gw_log.read_text().splitlines() if "clients per writer" in x)
     per = sorted(int(x) for x in line.rsplit(":", 1)[1].split(","))

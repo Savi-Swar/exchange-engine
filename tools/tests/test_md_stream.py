@@ -23,6 +23,7 @@ from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -68,8 +69,8 @@ def venue(tmp_path_factory):
         raise AssertionError(f"server did not start: {log}") from None
     yield rpc.ExchangeStub(chan), stall
     stall.unlink(missing_ok=True)
-    p.terminate()
-    p.wait(timeout=10)
+    killed = stop([("exchange_server", p)], 10)
+    assert not killed, killed
 
 
 class Stream:
@@ -328,8 +329,8 @@ def test_no_subscriber_means_no_sender_wake_per_order(tmp_path):
         finally:
             s.close()
     finally:
-        p.terminate()
-        p.wait(timeout=10)
+        killed = stop([("exchange_server", p)], 10)
+    assert not killed, killed
 
 
 def test_a_first_stream_whose_reader_overruns_gets_its_updates(venue):

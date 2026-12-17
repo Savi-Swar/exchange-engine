@@ -23,6 +23,7 @@ from exchange_sdk.ports import free_port
 from exchange_tools import binentry as be
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -70,8 +71,9 @@ class Venue:
 
     def close(self) -> str:
         self.chan.close()
-        self.p.terminate()
-        assert self.p.wait(timeout=10) in (0, -15), self.err.read_text()[-2000:]
+        killed = stop([("exchange_server", self.p)], 10)
+        assert not killed, killed
+        assert self.p.returncode in (0, -15), self.err.read_text()[-2000:]
         return self.err.read_text()
 
 

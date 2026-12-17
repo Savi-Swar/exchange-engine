@@ -104,7 +104,8 @@ def test_leader_answers_committed_events_and_followers_redirect(tmp_path):
             ]
             assert ids == [1_000 + k for k in range(60)], i
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_timeout_is_not_an_ack_and_a_resend_is_deduplicated(tmp_path):
@@ -150,7 +151,8 @@ def test_timeout_is_not_an_ack_and_a_resend_is_deduplicated(tmp_path):
     finally:
         for i in stopped:
             c.procs[i].send_signal(signal.SIGCONT)
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @TRANSPORTS
@@ -196,7 +198,8 @@ def test_loadgen_binary_against_the_leader(tmp_path, transport):
             xs = [c.answer(i) for i in range(3)]
             assert all(x.pipe_opens == 0 and x.raft_tcp_connects >= 1 for x in xs), xs
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @pytest.mark.parametrize("mode", ["binary", "stream"])
@@ -243,4 +246,5 @@ def test_loadgen_counts_a_follower_refusal_without_hiding_unanswered_orders(tmp_
             assert lg["errors"] == 2000 and lg["status_frames"] == 0, lg
             assert lg["streams_failed"] == lg["workers"] > 0, lg
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed

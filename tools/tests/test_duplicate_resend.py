@@ -32,6 +32,7 @@ from test_replication import (
     not_leader_hint,
 )
 
+from exchange_tools import procstop
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
 
@@ -93,11 +94,13 @@ class Standalone:
     def submit(self, req):
         return self.stub.Submit(req, timeout=3.0).events
 
-    def stop(self):
-        if self.proc is not None:
-            self.proc.terminate()
-            self.proc.wait(timeout=10)
-            self.proc = None
+    def stop(self) -> list[str]:
+        """Stops the server; a line for it if it needed the kill (procstop.stop)."""
+        if self.proc is None:
+            return []
+        killed = procstop.stop([("exchange_server", self.proc)], 10)
+        self.proc = None
+        return killed
 
 
 def test_a_filled_orders_id_resent_is_a_duplicate(tmp_path):
@@ -108,7 +111,8 @@ def test_a_filled_orders_id_resent_is_a_duplicate(tmp_path):
         assert_duplicate(s.submit(MAKER_BUY), MAKER)  # the chaos48 case: a filled maker
         assert_duplicate(s.submit(TAKER_SELL), TAKER)
     finally:
-        s.stop()
+        killed = s.stop()
+    assert not killed, killed
 
 
 def send_following_leader(c: Cluster, req, timeout: float = 10.0):
@@ -161,7 +165,8 @@ def test_a_filled_orders_id_resent_through_raft_is_a_duplicate(tmp_path):
         c.start(old)
         c.wait_converged()
         commits = [c.info(i).commit_index for i in range(3)]
-        c.stop()
+        killed = c.stop()
+        assert not killed, killed
         events = c.logs("events.bin")
         assert len(set(events)) == 1, "event logs differ across replicas\n" + c.explain(commits)
         accepted = accepted_counts(events[0])
@@ -170,4 +175,5 @@ def test_a_filled_orders_id_resent_through_raft_is_a_duplicate(tmp_path):
         dups = accepted_counts(events[0], REJECTED)
         assert dups.get(MAKER, 0) >= 2 and dups.get(TAKER, 0) >= 2, dups
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed

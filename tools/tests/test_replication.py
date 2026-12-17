@@ -22,6 +22,7 @@ import grpc
 import pytest
 from exchange_sdk.ports import free_port
 
+from exchange_tools import procstop
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
 
@@ -164,13 +165,12 @@ class Cluster:
         self.procs[i].wait()
         self.procs[i] = None
 
-    def stop(self) -> None:
-        for p in self.procs:
-            if p is not None:
-                p.send_signal(signal.SIGTERM)
-        for p in self.procs:
-            if p is not None:
-                p.wait(timeout=10)
+    def stop(self) -> list[str]:
+        """SIGTERMs every replica still up and kills any still running 10 s later.
+        Returns a line for each replica that needed the kill (procstop.stop), so the
+        caller can fail on it: after its try statement when this runs in a finally."""
+        named = [(f"replica {i}", p) for i, p in enumerate(self.procs) if p is not None]
+        return procstop.stop(named, 10)
 
     def wait_converged(self, timeout: float = 10.0) -> None:
         end = time.time() + timeout
@@ -628,7 +628,8 @@ def test_the_committed_log_check_finds_a_divergence(tmp_path):
         assert "input.bin: DIVERGES at record 3" in str(ei.value)  # the explain() part
         assert "raft.log from index 1: identical" in str(ei.value)
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_the_committed_log_check_waits_for_a_trailing_file(tmp_path):
@@ -661,7 +662,8 @@ def test_the_committed_log_check_waits_for_a_trailing_file(tmp_path):
         t.join()
         assert time.time() - t0 >= 0.4  # it did wait
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @FILE_ONLY
@@ -677,7 +679,8 @@ def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
             submit_following_leader(c, k)
         c.wait_converged()
         commits = [c.answer(i).commit_index for i in range(3)]
-        c.stop()
+        killed = c.stop()
+        assert not killed, killed
         c.committed_raft_logs_agree(commits)
         # The live logs need not be identical: replicas stop one by one, and the two
         # left after the leader stops may elect one of them, whose no-op past these
@@ -721,7 +724,8 @@ def test_the_committed_raft_log_check_allows_only_an_uncommitted_tail(tmp_path):
         with pytest.raises(AssertionError, match="raft.log r1 lacks committed entry 4 "):
             c.committed_raft_logs_agree(commits)
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def _entries(n: int) -> list[tuple[int, bytes]]:
@@ -949,7 +953,8 @@ def test_replicated_shard_survives_leader_kill(tmp_path, path):
             acked.append(k2)
         c.wait_converged()
         commits = [c.answer(i).commit_index for i in range(3)]
-        c.stop()
+        killed = c.stop()
+        assert not killed, killed
         inputs = c.logs("input.bin")
         events = c.logs("events.bin")
         assert len(set(inputs)) == 1, "input logs differ across replicas\n" + c.explain(commits)
@@ -978,7 +983,8 @@ def test_replicated_shard_survives_leader_kill(tmp_path, path):
             )
             assert out.read_bytes() == events[0]
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_restarted_follower_does_not_bump_the_term(tmp_path):
@@ -1011,7 +1017,8 @@ def test_restarted_follower_does_not_bump_the_term(tmp_path):
                 f"restart {round_} bumped the term: {[x.term for x in infos]} vs {term}"
             )
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_a_replica_restarted_alone_still_knows_its_term(tmp_path):
@@ -1045,7 +1052,8 @@ def test_a_replica_restarted_alone_still_knows_its_term(tmp_path):
         x = c.answer(follower)
         assert x.term == term and x.role != "leader", x
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @FILE_ONLY
@@ -1076,14 +1084,16 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
             submit_following_leader(c, k)
         c.wait_converged()
         commits = [c.answer(i).commit_index for i in range(3)]
-        c.stop()
+        killed = c.stop()
+        assert not killed, killed
         assert len(set(c.logs("input.bin"))) == 1, "input logs differ\n" + c.explain(commits)
         assert len(set(c.logs("events.bin"))) == 1, "event logs differ\n" + c.explain(commits)
         # Not the whole files: an election while the replicas shut down can leave an
         # entry (a new leader's no-op) on some of them only. Committed entries must match.
         c.committed_raft_logs_agree(commits)
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @FILE_ONLY
@@ -1114,7 +1124,8 @@ def test_corrupt_raft_log_refuses_to_start(tmp_path):
             _, ev = submit_following_leader(c, k)
             assert ev is None or ev[0].type == ACCEPTED, ev
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root can open a read-only file for append")
@@ -1132,7 +1143,8 @@ def test_a_raft_log_that_cannot_be_opened_for_append_stops_the_replica(tmp_path)
         c.procs[0] = None
         assert b"open raft.log for append" in (d / "stderr.log").read_bytes()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def log_base(d: Path) -> tuple[int, int]:
@@ -1246,7 +1258,8 @@ def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename):
             cpu = st["rewrite_cpu"].sum_ns
             assert 0 < cpu <= loop + n * 100_000, (i, cpu, loop)
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def check_image_path(tmp_path: Path, image: list[str]) -> None:
@@ -1321,7 +1334,8 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         follower_info = c.answer(follower)
         assert follower_info.snapshots_installed >= 1
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
     inputs, events = c.logs("input.bin"), c.logs("events.bin")
     bases = [log_base(tmp_path / f"r{i}") for i in range(3)]
     assert bases[follower] != (0, 0)
@@ -1372,7 +1386,8 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         c.wait_converged()
         assert all(c.answer(i).snapshot_index > 0 for i in range(3))
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
     # Every replica keeps its log files byte for byte, but one case: a replica that
     # stopped without entries another replica's image already covers can only be
     # sent that image (CI run 49835060980: r2 stopped with entries to 492, r1
@@ -1426,7 +1441,8 @@ def test_replicas_take_their_images_at_their_own_phase(tmp_path, phase, want):
             own += 1
         assert own >= 2  # the leader, at least, installs nothing
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
     check_image_path(tmp_path, [])
 
 
@@ -1481,7 +1497,8 @@ def test_a_stop_right_after_an_image_is_stored_keeps_the_logs_it_covers(tmp_path
         assert x.messages >= k + 4  # counted from the first record, like the files
         c.committed_logs_agree()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @FILE_ONLY
@@ -1510,7 +1527,8 @@ def test_the_old_log_is_unlinked_when_nothing_follows_the_image(tmp_path):
         assert log_base(d) == (0, 0)
         assert c.answer(1).commit_index == at, "an entry followed the image"
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 STAGES = ["pass", "step", "append", "rewrite", "send", "apply", "queue", "commit", "hold", "call"]
@@ -1565,7 +1583,8 @@ def test_info_reports_the_loops_time_per_step(tmp_path):
                 assert x.entries_built == 0  # a follower's AppendEntries carry nothing
                 assert st["queue"].count == st["commit"].count == 0, (i, st)
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def run_orders(c: Cluster, lead: int, first: int, n: int) -> None:
@@ -1622,28 +1641,29 @@ def test_info_reports_which_way_a_replica_replicates(tmp_path, path):
             assert all(x.pipe_opens == 0 and x.answers_merged == 0 for x in after)
             assert built > 2 * k and sent >= 2 * k  # the bursts: windows copied again
             assert all(n > 0 for n in calls), calls
-            return
-        assert calls == [0, 0, 0]
-        if over_tcp(path):  # no stream; a connection to each peer instead
-            assert all(x.pipe_opens == 0 for x in after)
-            assert all(x.raft_tcp_connects >= 1 and x.raft_tcp_accepted >= 1 for x in after)
         else:
-            assert all(x.pipe_opens >= 1 for x in after)  # at least the one to the leader
-            assert all(x.raft_tcp_connects == 0 == x.raft_tcp_accepted for x in after)
-        quiet = all(
-            (y.pipe_opens, y.raft_tcp_connects, y.step_failures)
-            == (x.pipe_opens, x.raft_tcp_connects, x.step_failures)
-            for x, y in zip(before, after, strict=True)
-        )
-        if quiet:
-            assert (built, sent) == (2 * k, 2 * k), c.diagnose()
-        else:  # a stream was cut (a stalled machine): what it carried is sent again
-            assert built >= 2 * k and sent >= 2 * k
-        for i, x in enumerate(after):
-            if i != lead:
-                assert x.entries_built == 0
+            assert calls == [0, 0, 0]
+            if over_tcp(path):  # no stream; a connection to each peer instead
+                assert all(x.pipe_opens == 0 for x in after)
+                assert all(x.raft_tcp_connects >= 1 and x.raft_tcp_accepted >= 1 for x in after)
+            else:
+                assert all(x.pipe_opens >= 1 for x in after)  # at least the one to the leader
+                assert all(x.raft_tcp_connects == 0 == x.raft_tcp_accepted for x in after)
+            quiet = all(
+                (y.pipe_opens, y.raft_tcp_connects, y.step_failures)
+                == (x.pipe_opens, x.raft_tcp_connects, x.step_failures)
+                for x, y in zip(before, after, strict=True)
+            )
+            if quiet:
+                assert (built, sent) == (2 * k, 2 * k), c.diagnose()
+            else:  # a stream was cut (a stalled machine): what it carried is sent again
+                assert built >= 2 * k and sent >= 2 * k
+            for i, x in enumerate(after):
+                if i != lead:
+                    assert x.entries_built == 0
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @TRANSPORTS
@@ -1665,7 +1685,8 @@ def test_a_sender_merges_the_answers_it_finds_queued(tmp_path, transport):
         wait_for(lambda: all(x.messages == nxt - 1 for x in answered(c)), "not all applied", c)
         c.committed_logs_agree()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_replicas_on_both_paths_form_one_group(tmp_path):
@@ -1693,7 +1714,8 @@ def test_replicas_on_both_paths_form_one_group(tmp_path):
         assert all(x.messages == 250 for x in answered(c)), c.diagnose()
         c.committed_logs_agree()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_a_peer_without_the_stream_is_sent_unary_calls(tmp_path):
@@ -1733,7 +1755,8 @@ def test_a_peer_without_the_stream_is_sent_unary_calls(tmp_path):
         assert after[follower].step_calls == 0, c.diagnose()
         c.committed_logs_agree()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def call_hist(x) -> list[int]:
@@ -1786,7 +1809,8 @@ def test_a_stopped_follower_does_not_hold_the_others_and_catches_up(tmp_path, tr
         )
         c.committed_logs_agree()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def silent_listener(port: int, rcvbuf: int = 0) -> socket.socket:
@@ -1851,19 +1875,20 @@ def test_a_tcp_peer_that_never_reads_holds_nothing(tmp_path, stuck_ms):
             assert x.step_failures >= failed + 2, c.diagnose()
             assert x.raft_tcp_connects >= 3, c.diagnose()  # one to 1 - lead, two or more to 2
             assert sum(call_hist(x)[HALF_SECOND:]) == 0, call_hist(x)
-            return
-        assert x.step_failures == failed, c.diagnose()  # nothing ended the stopped send
-        assert c.answer(lead).raft_send_busy_ms >= 1000, c.diagnose()  # still stopped
-        t0 = time.time()
-        c.procs[lead].send_signal(signal.SIGTERM)
-        assert c.procs[lead].wait(timeout=10) == 0
-        c.procs[lead] = None
-        took = time.time() - t0
-        assert took < 4.0, f"the leader took {took:.2f} s to stop"
+        else:
+            assert x.step_failures == failed, c.diagnose()  # nothing ended the stopped send
+            assert c.answer(lead).raft_send_busy_ms >= 1000, c.diagnose()  # still stopped
+            t0 = time.time()
+            c.procs[lead].send_signal(signal.SIGTERM)
+            assert c.procs[lead].wait(timeout=10) == 0
+            c.procs[lead] = None
+            took = time.time() - t0
+            assert took < 4.0, f"the leader took {took:.2f} s to stop"
     finally:
-        c.stop()
+        killed = c.stop()
         for s in silent:
             s.close()
+    assert not killed, killed
 
 
 @pytest.mark.parametrize(
@@ -1908,7 +1933,8 @@ def test_stop_and_wait_is_still_allowed_with_raft_tcp_listening(tmp_path):
         xs = answered(c)
         assert all(not x.raft_pipeline and x.raft_tcp_connects == 0 for x in xs), c.diagnose()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @pytest.mark.parametrize("port", ["65000", "0"])
@@ -1968,7 +1994,8 @@ def test_without_raft_tcp_each_replica_listens_on_its_port_plus_1000(tmp_path):
                 s.bind(("127.0.0.1", p + 1000))
         c.committed_logs_agree()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_replicas_on_both_transports_form_one_group(tmp_path):
@@ -2000,7 +2027,8 @@ def test_replicas_on_both_transports_form_one_group(tmp_path):
         assert xs[0].raft_tcp_accepted >= 1, c.diagnose()  # and took its peers' TCP
         c.committed_logs_agree()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_a_peer_that_never_answers_its_connection_holds_nothing(tmp_path):
@@ -2038,8 +2066,9 @@ def test_a_peer_that_never_answers_its_connection_holds_nothing(tmp_path):
         assert sum(call_hist(x)[HALF_SECOND:]) == 0, call_hist(x)
         wait_for(lambda: c.answer(1 - lead).messages == nxt - 1, "the other is behind", c)
     finally:
-        c.stop()
+        killed = c.stop()
         silent.close()
+    assert not killed, killed
 
 
 @TRANSPORTS
@@ -2079,7 +2108,8 @@ def test_a_replica_stops_while_a_stream_write_is_stopped(tmp_path, transport):
         finally:
             c.procs[stopped].send_signal(signal.SIGCONT)
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @TRANSPORTS
@@ -2103,7 +2133,8 @@ def test_a_replica_stops_promptly_with_its_peers_streams_open(tmp_path, transpor
         run_orders_after = c.leader()
         submit_following_leader(c, 11, start=run_orders_after)
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @IMAGE_PATHS
@@ -2130,7 +2161,8 @@ def test_snapshot_install_drops_the_replaced_log_segment_by_default(tmp_path, fs
         c.wait_converged(timeout=15)
         assert c.answer(follower).snapshots_installed >= 1
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
     fd = tmp_path / f"r{follower}"
     assert not list(fd.glob("input.*.bin")) and not list(fd.glob("events.*.bin"))
     bm, be = log_base(fd)
@@ -2205,7 +2237,8 @@ def test_a_leader_with_a_slow_disk_keeps_its_seat_with_fsync_off_the_loop(tmp_pa
         c.wait_converged()
         c.committed_logs_agree()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @FILE_ONLY
@@ -2235,7 +2268,8 @@ def test_a_leader_with_a_slow_disk_loses_its_seat_with_fsync_on_the_loop(tmp_pat
         slow_disk(c, leader, 0)
         c.wait_converged()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 @FILE_ONLY
@@ -2270,7 +2304,8 @@ def test_with_fsync_off_the_loop_an_order_still_waits_for_two_disks(tmp_path):
         c.wait_converged()
         c.committed_logs_agree()
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_path):
@@ -2327,7 +2362,8 @@ def test_an_installed_image_ends_market_data_streams_with_the_dropped_flag(tmp_p
     finally:
         if call is not None:
             call.cancel()
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_an_installed_image_ends_drop_copy_streams_with_the_dropped_flag(tmp_path):
@@ -2377,7 +2413,8 @@ def test_an_installed_image_ends_drop_copy_streams_with_the_dropped_flag(tmp_pat
     finally:
         if call is not None:
             call.cancel()
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_a_minority_leader_times_out_a_submit_and_still_stops(tmp_path):
@@ -2420,4 +2457,5 @@ def test_a_minority_leader_times_out_a_submit_and_still_stops(tmp_path):
         c.procs[leader] = None
         assert done.wait(5), "the pending Submit was never answered"
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed

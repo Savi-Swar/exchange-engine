@@ -22,6 +22,7 @@ import pytest
 from test_fix_gateway_shutdown import GATEWAY, SERVER, free_port, shard, wait_port
 
 from exchange_tools.fixclient import FixClient, fields
+from exchange_tools.procstop import stop
 
 pytestmark = pytest.mark.skipif(
     not (SERVER.is_file() and GATEWAY.is_file()),
@@ -59,8 +60,9 @@ def test_fill_on_a_resting_order_is_reported_before_our_cancel_of_it(tmp_path):
         assert (second[150], second[39], second[14]) == ("4", "4", "2"), second
         c.logout()
         c.close()
-        gw.terminate()
-        out, err = gw.communicate(timeout=5)
+        killed = stop([("fix_gateway", gw)], 5)
+        out, err = gw.communicate()
+        assert not killed, (killed, err)
         stats = json.loads(out.strip().splitlines()[-1])
         assert stats["drop_copy_fills"] == 1 and stats["drop_copy_sync_timeouts"] == 0, (stats, err)
     finally:

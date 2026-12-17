@@ -160,7 +160,8 @@ def test_live_group_every_order_attributed(tmp_path):
         assert lg["errors"] == 0 and lg["status_frames"] == 0, lg
         c.wait_converged(timeout=20)
     finally:
-        c.stop()  # SIGTERM: each replica writes its trace on the way out
+        killed = c.stop()  # SIGTERM: each replica writes its trace on the way out
+    assert not killed, killed
     files = [tmp_path / f"r{i}" / "order-trace.bin" for i in range(3)]
     for i, f in enumerate(files):
         assert f.is_file(), (i, c.diagnose())

@@ -17,6 +17,7 @@ from exchange_sdk.ports import free_port
 from test_exec_stream import ACCEPTED, CANCELLED, REJECTED, REPLACED, SERVER, TRADE, Sub, submit
 
 from exchange_tools.pb import exchange_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not found")
 
@@ -45,8 +46,8 @@ def shard(tmp_path_factory):
     chan = grpc.insecure_channel(f"127.0.0.1:{port}")
     grpc.channel_ready_future(chan).result(timeout=10)
     yield rpc.ExchangeStub(chan)
-    p.terminate()
-    p.wait(timeout=5)
+    killed = stop([("exchange_server", p)], 5)
+    assert not killed, killed
 
 
 @pytest.fixture
@@ -131,8 +132,8 @@ def risky(tmp_path_factory):
     chan = grpc.insecure_channel(f"127.0.0.1:{port}")
     grpc.channel_ready_future(chan).result(timeout=10)
     yield rpc.ExchangeStub(chan)
-    p.terminate()
-    p.wait(timeout=5)
+    killed = stop([("exchange_server", p)], 5)
+    assert not killed, killed
 
 
 def test_risk_rejects_route_like_book_rejects(risky):

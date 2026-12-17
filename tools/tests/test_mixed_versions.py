@@ -132,7 +132,8 @@ def test_an_old_leaders_v2_image_installs_on_a_new_follower(tmp_path):
         c.wait_converged()
         assert md_snapshot(c.stubs[2]) == md_snapshot(c.stubs[leader])
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
     inputs, events = c.logs("input.bin"), c.logs("events.bin")
     bm, be = log_base(tmp_path / "r2")
     assert (bm, be) != (0, 0)
@@ -155,7 +156,8 @@ def test_a_new_leaders_v3_image_stops_an_old_follower_visibly(tmp_path):
         # The new pair keeps a quorum and keeps serving.
         fill_and_compact(c, 201, 220, start=c.leader())
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
 
 
 def test_a_new_leader_writing_v2_is_installed_by_an_old_follower(tmp_path):
@@ -170,7 +172,8 @@ def test_a_new_leader_writing_v2_is_installed_by_an_old_follower(tmp_path):
         c.wait_converged()
         assert md_snapshot(c.stubs[2]) == md_snapshot(c.stubs[leader])
     finally:
-        c.stop()
+        killed = c.stop()
+    assert not killed, killed
     inputs, events = c.logs("input.bin"), c.logs("events.bin")
     bm, be = log_base(tmp_path / "r2")
     assert (bm, be) != (0, 0)

@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 from exchange_sdk.ports import free_port
 
-from exchange_tools import wire
+from exchange_tools import procstop, wire
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
 
@@ -67,10 +67,9 @@ def start(port: int, logdir: Path, shard: int, shards: int, *extra: str) -> subp
     return p
 
 
-def stop(p: subprocess.Popen) -> None:
-    if p.poll() is None:
-        p.terminate()
-        p.wait(timeout=10)
+def stop(p: subprocess.Popen) -> list[str]:
+    """Stops the server; a line for it if it needed the kill (procstop.stop)."""
+    return procstop.stop([("exchange_server", p)], 10)
 
 
 def events(path: Path) -> list[tuple[int, int, int]]:
@@ -103,7 +102,8 @@ def test_a_foreign_symbol_replays_under_the_logged_layout(tmp_path: Path) -> Non
                     timeout=5,
                 )  # fmt: skip
     finally:
-        stop(s)
+        killed = stop(s)
+    assert not killed, killed
     live = events(d / "events.bin")
     unknown = int(wire.R_UNKNOWN_SYMBOL)
     assert [(t, a, sym) for t, a, sym in live if t == wire.REJECTED] == [
@@ -140,12 +140,14 @@ def test_a_foreign_symbol_replays_under_the_logged_layout(tmp_path: Path) -> Non
 def test_a_log_dir_written_under_another_layout_is_refused(tmp_path: Path) -> None:
     d = tmp_path / "s"
     first = start(free_port(), d, shard=0, shards=2)
-    stop(first)
+    killed = stop(first)
+    assert not killed, killed
     again = start(free_port(), d, shard=0, shards=2)  # same layout: fine
     try:
         assert again.poll() is None, (d / "server.err").read_text()
     finally:
-        stop(again)
+        killed = stop(again)
+    assert not killed, killed
     other = start(free_port(), d, shard=1, shards=2)
     assert other.wait(timeout=10) == 2
     assert b"holds logs of shard 0 of 2, 4 symbols" in (d / "server.err").read_bytes()
@@ -222,7 +224,8 @@ def test_a_log_replays_under_the_id_history_it_was_written_with(tmp_path: Path) 
                     timeout=5,
                 )  # fmt: skip
     finally:
-        stop(s)
+        killed = stop(s)
+    assert not killed, killed
     live = events(d / "events.bin")
     assert [t for t, _, _ in live].count(wire.REJECTED) == 1  # only the first repeat of id 1
     assert "id_history 2\n" in (d / "shard.meta").read_text()
@@ -242,6 +245,7 @@ def test_a_log_replays_under_the_id_history_it_was_written_with(tmp_path: Path) 
 def test_a_second_server_on_a_taken_port_exits(tmp_path: Path) -> None:
     port = free_port()
     first = start(port, tmp_path / "a", shard=0, shards=2)
+    killed: list[str] = []
     try:
         assert first.poll() is None, (tmp_path / "a" / "server.err").read_text()
         second = start(port, tmp_path / "b", shard=1, shards=2)
@@ -249,6 +253,7 @@ def test_a_second_server_on_a_taken_port_exits(tmp_path: Path) -> None:
             assert second.wait(timeout=10) != 0
             assert b"failed to bind" in (tmp_path / "b" / "server.err").read_bytes()
         finally:
-            stop(second)
+            killed += stop(second)
     finally:
-        stop(first)
+        killed += stop(first)
+    assert not killed, killed

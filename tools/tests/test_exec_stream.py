@@ -18,6 +18,7 @@ from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -51,8 +52,8 @@ def shard(tmp_path_factory):
     chan = grpc.insecure_channel(f"127.0.0.1:{port}")
     grpc.channel_ready_future(chan).result(timeout=10)
     yield rpc.ExchangeStub(chan)
-    p.terminate()
-    p.wait(timeout=5)
+    killed = stop([("exchange_server", p)], 5)
+    assert not killed, killed
 
 
 class Sub:
@@ -196,6 +197,5 @@ def test_startup_refuses_a_history_shorter_than_the_retry_window(tmp_path):
         time.sleep(1.0)
         assert p.poll() is None and p2.poll() is None, (p.returncode, p2.returncode)
     finally:
-        for q in (p, p2):
-            q.terminate()
-            q.wait(timeout=10)
+        killed = stop([("exchange_server a", p), ("exchange_server b", p2)], 10)
+    assert not killed, killed

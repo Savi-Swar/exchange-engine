@@ -36,6 +36,7 @@ from exchange_sdk.client import ExchangeClient
 from test_fix_gateway_shutdown import BUILD, SERVER, free_port, shard, wait_port
 
 from exchange_tools.fixclient import FixClient
+from exchange_tools.procstop import stop
 
 WSGW = BUILD / "src" / "server" / "md_ws_gateway"
 FIXGW = BUILD / "src" / "server" / "fix_gateway"
@@ -91,9 +92,9 @@ def test_websocket_gateway_resumes_soon_after_a_shard_restart(tmp_path):
         wait_port(wp)
         gap = asyncio.run(scenario())
     finally:
-        gw.send_signal(signal.SIGTERM)
-        gw.wait(timeout=10)
+        killed = stop([("md_ws_gateway", gw)], 10)
         kill(srv)
+    assert not killed, killed
     print(f"websocket gateway: first heartbeat {gap * 1000:.0f} ms after the restart")  # -s
     assert gap < BOUND_S, f"first heartbeat {gap:.2f} s after the shard was back"
 
@@ -135,9 +136,9 @@ def test_fix_gateway_routes_to_a_restarted_shard_soon(tmp_path):
         gap = time.monotonic() - t_up
         c.logout()
     finally:
-        gw.send_signal(signal.SIGTERM)
-        gw.wait(timeout=10)
+        killed = stop([("fix_gateway", gw)], 10)
         kill(srv)
+    assert not killed, killed
     print(f"fix gateway: first order routed {gap * 1000:.0f} ms after the restart")  # -s
     assert gap < BOUND_S, f"first routed order {gap:.2f} s after the shard was back"
 

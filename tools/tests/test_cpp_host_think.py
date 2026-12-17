@@ -19,6 +19,8 @@ import pytest
 from exchange_sdk.compete import free_ports
 from test_fix_gateway_shutdown import BUILD, SERVER, shard, wait_port
 
+from exchange_tools.procstop import stop
+
 HOST = BUILD / "sdk" / "cpp" / "sdk_bot_host"
 
 pytestmark = pytest.mark.skipif(
@@ -50,8 +52,8 @@ def test_a_member_think_time_overrides_the_host_tick(tmp_path):
         )  # fmt: skip
         assert r.returncode == 0, r.stderr
     finally:
-        srv.terminate()
-        srv.wait(timeout=10)
+        killed = stop([("exchange_server", srv)], 10)
+    assert not killed, killed
     rows = {a: json.loads((out / f"{a}.json").read_text())["row"] for a in (FAST, SLOW)}
     assert (rows[FAST]["tick_ms"], rows[SLOW]["tick_ms"]) == (20, SLOW_TICK_MS), rows
     # Ticks are scheduled at start + k * period, so a member never ticks more often

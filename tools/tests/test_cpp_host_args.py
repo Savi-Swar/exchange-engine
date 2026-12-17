@@ -17,6 +17,8 @@ import pytest
 from exchange_sdk.compete import free_ports
 from test_fix_gateway_shutdown import BUILD, SERVER, shard
 
+from exchange_tools.procstop import stop
+
 HOST = BUILD / "sdk" / "cpp" / "sdk_bot_host"
 
 pytestmark = pytest.mark.skipif(
@@ -52,7 +54,7 @@ def test_the_same_arguments_with_a_valid_delay_run(tmp_path):
     try:
         r = host(port, tmp_path / "host", "0.5")
     finally:
-        srv.terminate()
-        srv.wait(timeout=10)
+        killed = stop([("exchange_server", srv)], 10)
+    assert not killed, killed
     assert r.returncode == 0, r.stderr
     assert json.loads((tmp_path / "host" / "1001.json").read_text())["error"] is None

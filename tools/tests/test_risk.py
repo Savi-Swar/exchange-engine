@@ -16,6 +16,7 @@ from exchange_sdk.ports import free_port
 
 from exchange_tools.pb import exchange_pb2 as pb
 from exchange_tools.pb import exchange_pb2_grpc as rpc
+from exchange_tools.procstop import stop
 
 REPO = Path(__file__).resolve().parents[2]
 BUILD = Path(os.environ.get("EXCHANGE_BUILD", REPO / "build"))
@@ -62,9 +63,8 @@ def shard(tmp_path_factory):
     chan = grpc.insecure_channel(f"127.0.0.1:{port}")
     grpc.channel_ready_future(chan).result(timeout=10)
     yield rpc.ExchangeStub(chan), log_dir, p
-    if p.poll() is None:
-        p.terminate()
-        p.wait(timeout=5)
+    killed = stop([("exchange_server", p)], 5)
+    assert not killed, killed
 
 
 def new(stub, oid, side, price, qty, account=1, symbol=0):
@@ -110,8 +110,8 @@ def test_log_replays_identically_with_the_same_limits(shard):
     assert info.messages >= 10
     # Logs are block-buffered and flushed on shutdown: stop the shard, then
     # replay its input with and without the limits.
-    proc.terminate()
-    proc.wait(timeout=5)
+    killed = stop([("exchange_server", proc)], 5)
+    assert not killed, killed
     same = subprocess.run(
         [
             str(REPLAY),

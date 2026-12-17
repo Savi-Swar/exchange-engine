@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 from collections import namedtuple
 from pathlib import Path
@@ -32,6 +31,7 @@ import pytest
 from exchange_sdk.wire import iter_events
 from test_fix_gateway_shutdown import GATEWAY, SERVER, free_port, wait_port
 
+from exchange_tools import procstop
 from exchange_tools.fixclient import FixClient
 
 pytestmark = pytest.mark.skipif(
@@ -74,10 +74,10 @@ def start(
 
 
 def stop(s: subprocess.Popen, gw: subprocess.Popen, logdir: Path) -> tuple[dict, list]:
-    gw.send_signal(signal.SIGTERM)
-    out, _ = gw.communicate(timeout=10)
-    s.send_signal(signal.SIGTERM)
-    s.wait(timeout=10)
+    killed = procstop.stop([("fix_gateway", gw)], 10)
+    out, _ = gw.communicate()
+    killed += procstop.stop([("exchange_server", s)], 10)
+    assert not killed, killed
     events = [Ev(*e) for e in iter_events((logdir / "events.bin").read_bytes())]
     return json.loads(out.strip().splitlines()[-1]), events
 
