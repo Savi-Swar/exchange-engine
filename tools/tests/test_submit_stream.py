@@ -283,6 +283,9 @@ def test_every_shard_says_callback_only(tmp_path, case):
             f"127.0.0.1:{port},127.0.0.1:{free_port()},127.0.0.1:{free_port()}",
             "--replica-id",
             "0",
+            # free Raft TCP ports: the default, each --replicas port + 1000, can be taken
+            "--raft-tcp",
+            ",".join(f"127.0.0.1:{free_port()}" for _ in range(3)),
         ],
     }[case]
     assert _startup_line(tmp_path, extra, port).endswith("callback API only")
