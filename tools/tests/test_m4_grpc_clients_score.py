@@ -264,6 +264,23 @@ def test_build_writes_scored_and_check_notices_an_edit(tmp_path, capsys):
     capsys.readouterr()
 
 
+def test_input_detail_counts_messages_per_symbol_from_the_records(tmp_path):
+    # Symbols 7, 7, 2 with every other field set so that no other offset reads as those
+    # counts: order ids, account and qty are large and distinct.
+    from exchange_tools import wire as w
+
+    recs = [
+        w.MSG.pack(w.NEW, w.BUY, w.GTC, 0, 7, 1_000_001, 0, 99, 0, 100, 5),
+        w.MSG.pack(w.CANCEL, w.SELL, w.IOC, 0, 7, 1_000_002, 1_000_001, 98, 0, 101, 6),
+        w.MSG.pack(w.NEW, w.SELL, w.GTC, 0, 2, 1_000_003, 0, 97, 0, 102, 7),
+    ]
+    f = tmp_path / "flow.bin"
+    f.write_bytes(b"".join(recs))
+    d = gs.input_detail(f)
+    assert d["messages_per_symbol"] == [1, 2]  # symbol 2 once, symbol 7 twice
+    assert d["bytes"] == 3 * 48 and d["file"] == "flow.bin"
+
+
 def test_the_committed_result_is_the_scorers_output():
     d = json.loads(RESULT.read_text())
     assert d["scored"] == gs.score(d)

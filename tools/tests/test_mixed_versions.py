@@ -77,8 +77,15 @@ class MixedCluster(Cluster):
                 *self.extra,
                 *self.flags[i],
                 # A build from before 2026-12-16 has no Raft TCP listener: the new
-                # one must send on the gRPC stream (DESIGN.md 17.7, upgrading).
-                *(GRPC if self.binaries[i] == SERVER else []),
+                # one must send on the gRPC stream (DESIGN.md 17.7, upgrading). The
+                # new one still listens for Raft TCP, so it gets free ports for it
+                # (each port + 1000, the default, can be taken); the old one has no
+                # --raft-tcp flag at all.
+                *(
+                    [*GRPC, "--raft-tcp", ",".join(f"127.0.0.1:{p}" for p in self.tcp_ports)]
+                    if self.binaries[i] == SERVER
+                    else []
+                ),
             ],
             stderr=(d / "stderr.log").open("ab"),
         )
