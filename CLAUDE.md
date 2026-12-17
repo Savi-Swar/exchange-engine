@@ -344,7 +344,8 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   20 ms at 100/s with no subscriber in at least one of up to 4 rounds of 5 s; the
   stall hits every round. With `CI` or `GITHUB_ACTIONS` set it always runs and prints
   `paced stall test ran: N rounds (<kind>)`; elsewhere it skips, with the load and
-  the limit in the reason, when the 1-minute load is above half the core count: a
+  the limit in the reason, when the 1-minute load is above half the core count (so in
+  `scripts/ci-local.sh`'s Docker step too, which does not set CI): a
   loaded Mac's scheduling delay alone put Submits over 20 ms in all four rounds in
   5 of 9 runs at load 8.1 to 17.2. Limits: a stall that clears in any one of the
   four rounds passes, and a local run on a loaded machine does not judge at all; on

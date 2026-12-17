@@ -234,8 +234,11 @@ def test_load_skip_decision():
     )
     assert "load 4.01 is above 4.0 (half of 8 cores)" in load_skip_reason(4.01, 8, {})
     assert "load 17.20 is above 5.0 (half of 10 cores)" in load_skip_reason(17.2, 10, {})
+    # an odd count: the limit is half of it, not half rounded down
+    assert load_skip_reason(4.5, 9, {}) is None
+    assert "load 4.60 is above 4.5 (half of 9 cores)" in load_skip_reason(4.6, 9, {})
     for name in ("CI", "GITHUB_ACTIONS"):
-        for value in ("true", "TRUE", "1"):
+        for value in ("true", "TRUE", "1", "yes", "no"):  # anything else counts as set
             assert load_skip_reason(99.0, 10, {name: value}) is None, (name, value)
         for value in ("", " ", "0", "false", "False"):  # these do not count as set
             assert load_skip_reason(99.0, 10, {name: value}) is not None, (name, value)
@@ -266,14 +269,14 @@ def test_the_paced_test_skips_on_load_runs_on_ci_and_says_it_ran(monkeypatch, ca
         clients.append(shard)
         return SimpleNamespace(close=lambda: None)
 
-    def run(seq, load, env, raises=None):
+    def run(seq, load, env, raises=None, cores=10):
         """(skip reason or None, what the paced test showed past the capture)."""
         it = iter(seq)
         clients.clear()
         monkeypatch.setattr(me, "paced_round", lambda c, slow_qty=0: next(it))
         monkeypatch.setattr(me, "ready_client", ready)
         monkeypatch.setattr(os, "getloadavg", lambda: (load, 0.0, 0.0))
-        monkeypatch.setattr(os, "cpu_count", lambda: 10)
+        monkeypatch.setattr(os, "cpu_count", lambda: cores)
         for name in ("CI", "GITHUB_ACTIONS"):
             monkeypatch.delenv(name, raising=False)
         for name, value in env.items():
@@ -292,6 +295,10 @@ def test_the_paced_test_skips_on_load_runs_on_ci_and_says_it_ran(monkeypatch, ca
     reason, shown = run([SLOW] * 8, 9.3, {})
     assert "1-minute load 9.30 is above 5.0 (half of 10 cores)" in reason
     assert not clients and shown == ""  # skipped before any round
+    # the machine's own core count: 4.5 runs on 10 cores and skips on 8
+    reason, shown = run([[]], 4.5, {}, cores=8)
+    assert "1-minute load 4.50 is above 4.0 (half of 8 cores)" in reason
+    assert not clients and shown == ""
     ran = "\npaced stall test ran: {} rounds (unreplicated)\n"
     assert run([SLOW, []], 9.3, {"CI": "true"}) == (None, ran.format(2))
     assert run([[]], 9.3, {"GITHUB_ACTIONS": "true"}) == (None, ran.format(1))
