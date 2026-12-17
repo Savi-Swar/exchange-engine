@@ -1900,6 +1900,14 @@ queueing for the CPUs left to them.
   - `max_behind_schedule_ns`;
   - the achieved rate.
   The client's run-queue wait comes from `/proc` thread schedstat, also per row.
+- **`--pace file` (2026-12-17, shared client only):** message n of the input file
+  is intended at `start + n / rate`, whatever its symbol, and goes out on its
+  symbol's connection. The default above gives every symbol `rate / symbols`, which
+  suits synthetic flow (every symbol about the same count) but not a real day: the
+  BX day's 24 stocks have 94,172 to 614,578 records each, so under the default the
+  small ones finish early and the offered rate falls through the run. File pacing
+  keeps one total rate and the day's own interleaving of symbols. Each symbol still
+  keeps its messages in file order, and `--trace` records the same fields.
 
 **Cells.**
 - `sleep-engine-50000-pinned`: the cell that missed.
