@@ -1,0 +1,78 @@
+# Feasibility probe (no benchmark): can two GitHub-hosted runners in one run reach each
+# other directly (TCP to public/private IPs, or a UDP hole punch via public STUN)? No
+# account, no spend, no relay. scripts/multihost_probe.py does the network part; this
+# file only swaps the two sides' addresses through run artifacts.
+name: multihost-probe
+on:
+  push:
+    branches: [claude/multihost-probe]
+    paths: [.github/workflows/multihost-probe.yml, scripts/multihost_probe.py]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [a, b]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SIDE: ${{ matrix.side }}
+      PEER: ${{ matrix.side == 'a' && 'b' || 'a' }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: where this runner is
+        run: |
+          nproc; hostname; ip -4 addr show | grep inet || true
+          curl -s -m 3 -H Metadata:true "http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text" || echo "(no instance metadata)"
+          echo
+      - name: start the probe (background)
+        run: |
+          sudo apt-get install -y -qq wireguard-tools > /dev/null
+          mkdir -p addr peer
+          nohup python3 -I scripts/multihost_probe.py --side "$SIDE" --addr-out "addr/$SIDE.json" \
+            --peer-file peer/peer.json --out result.json --seconds 60 --peer-wait-s 360 --wg > probe.log 2>&1 &
+          for _ in $(seq 1 60); do test -s "addr/$SIDE.json" && break; sleep 1; done
+          cat "addr/$SIDE.json"; echo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-addr-${{ matrix.side }}
+          path: addr/${{ matrix.side }}.json
+      - name: fetch the peer's addresses
+        run: |
+          for i in $(seq 1 60); do
+            id=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts" --jq ".artifacts[] | select(.name==\"probe-addr-$PEER\") | .id" 2>&1) && [ -n "$id" ] && break
+            echo "poll $i: ${id:-not yet}"; sleep 5
+          done
+          test -n "$id" || { echo "peer never uploaded"; exit 1; }
+          gh api "repos/$REPO/actions/artifacts/$id/zip" > peer.zip
+          unzip -o -q peer.zip -d peerdl
+          cp "peerdl/$PEER.json" peer/peer.tmp && mv peer/peer.tmp peer/peer.json
+          cat peer/peer.json; echo
+      - name: wait for the probe's result
+        if: always()
+        run: |
+          for _ in $(seq 1 360); do test -s result.json && break; sleep 1; done
+          cat probe.log
+          test -s result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-result-${{ matrix.side }}
+          path: |
+            result.json
+            probe.log
+      - name: remove the WireGuard key and interface
+        if: always()
+        run: |
+          # root made the private key into a root-only file; only public keys are exchanged,
+          # nothing prints it, and neither artifact includes it
+          sudo ip link del wg0 2>/dev/null || true
+          if sudo test -f /etc/wireguard/probe.key; then sudo shred -u /etc/wireguard/probe.key; fi
+          sudo test ! -e /etc/wireguard/probe.key

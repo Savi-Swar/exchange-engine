@@ -1,0 +1,99 @@
+# The multi-host cell (bench/predictions/2026-12-17-multihost-cell.md): 3 shards on one
+# runner, loadgen on another, over WireGuard on a UDP hole punch (scripts/multihost_cell.py).
+# Runs only on pushes to claude/multihost-run (or by hand), never on PRs or main.
+name: multihost
+on:
+  push:
+    branches: [claude/multihost-run]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  cell:
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [shards, client]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ROLE: ${{ matrix.role }}
+      SIDE: ${{ matrix.role == 'shards' && 'a' || 'b' }}
+      PEER: ${{ matrix.role == 'shards' && 'b' || 'a' }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install gRPC, protobuf and WireGuard tools
+        run: >
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build cmake
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc wireguard-tools > /dev/null
+      - name: Build the shard server, loadgen and replay
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF > /dev/null
+          cmake --build build --target exchange_server loadgen replay
+      - uses: astral-sh/setup-uv@v5
+        if: matrix.role == 'client'
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/uv.lock
+      - name: Generate the input (client)
+        if: matrix.role == 'client'
+        working-directory: tools
+        run: uv sync --frozen -q && uv run gen-flow ../bench/flow_2m_24sym.bin -n 2000000 -k 24 -s 1
+      - name: Start the cell (background)
+        run: |
+          mkdir -p addr peer
+          extra=""
+          if [ "$ROLE" = client ]; then extra="--input bench/flow_2m_24sym.bin"; fi
+          # shellcheck disable=SC2086
+          nohup python3 -I scripts/multihost_cell.py --role "$ROLE" --build build $extra \
+            --addr-out "addr/$SIDE.json" --peer-file peer/peer.json --out "cell-$ROLE.json" > "cell-$ROLE.log" 2>&1 &
+          echo $! > cell.pid
+          for _ in $(seq 1 120); do test -s "addr/$SIDE.json" && break; sleep 1; done
+          cat "addr/$SIDE.json"; echo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cell-addr-${{ matrix.role }}
+          path: addr/${{ matrix.role == 'shards' && 'a' || 'b' }}.json
+      - name: Fetch the peer's addresses
+        run: |
+          other=$([ "$ROLE" = shards ] && echo client || echo shards)
+          # one runner's apt-get can take minutes longer than the other's (6 min 54 s
+          # against 11 s in run 50134457912): wait up to 20 min
+          for i in $(seq 1 240); do
+            id=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts" --jq ".artifacts[] | select(.name==\"cell-addr-$other\") | .id" 2>&1) && [ -n "$id" ] && break
+            echo "poll $i: ${id:-not yet}"; sleep 5
+          done
+          test -n "$id" || { echo "peer never uploaded"; exit 1; }
+          # a just-listed artifact's zip can 404 for a moment (run 50134457912): retry
+          for j in $(seq 1 20); do
+            if gh api "repos/$REPO/actions/artifacts/$id/zip" > peer.zip 2> zip.err && unzip -o -q peer.zip -d peerdl; then break; fi
+            echo "download $j: $(cat zip.err)"; sleep 3
+          done
+          test -s "peerdl/$PEER.json"
+          cp "peerdl/$PEER.json" peer/peer.tmp && mv peer/peer.tmp peer/peer.json
+      - name: Wait for the cell
+        if: always()
+        run: |
+          pid=$(cat cell.pid)
+          for _ in $(seq 1 2400); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          cat "cell-$ROLE.log"
+          test -s "cell-$ROLE.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cell-result-${{ matrix.role }}
+          path: |
+            cell-${{ matrix.role }}.json
+            cell-${{ matrix.role }}.log
+      - name: Remove the WireGuard key and interface
+        if: always()
+        run: |
+          # root made the private key into a root-only file; only public keys are exchanged,
+          # nothing prints it, and neither artifact includes it
+          sudo ip link del wg0 2>/dev/null || true
+          if sudo test -f /etc/wireguard/probe.key; then sudo shred -u /etc/wireguard/probe.key; fi
+          sudo test ! -e /etc/wireguard/probe.key

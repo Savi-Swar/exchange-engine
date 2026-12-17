@@ -53,6 +53,12 @@ python3 scripts/m4_3shard.py --build build --input bench/flow_4811565_24sym.bin 
 python3 scripts/bx_replay_score.py build|check /tmp/inproc.json /tmp/e2e.json bench/results/bx-replay-score-<date>.json
 #   m4_3shard.py --gate B --gate-cap-s S: wait for at most B busy cores (default 1.5) for up to S s (default 180)
 #   before each run; the quiet-gate BX cell (--gate 0.5 --gate-cap-s 600) is scored by scripts/bx_quiet_score.py build|check
+# multi-host on free runners (bench/predictions/2026-12-17-multihost-cell.md): TCP between hosted runners is
+#   blocked, so both jobs punch UDP through their NATs (public STUN) and run kernel WireGuard on that port (root
+#   makes the key; only public keys cross; an always() step shreds it). scripts/multihost_probe.py is the
+#   feasibility probe (.github/workflows/multihost-probe.yml); scripts/multihost_cell.py --role shards|client is
+#   the cell (.github/workflows/multihost.yml, runs on pushes to claude/multihost-run); scored by
+#   scripts/multihost_score.py build|check. Regions vary per run (12 to 60 ms RTT): read RTT minus the tunnel's ping-pong
 # gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
 #   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block
