@@ -10795,6 +10795,173 @@
    "number": "0.3",
    "file": "bench/results/m4-3shard-bx-quiet-20261217.json",
    "path": "scored.summary.gate_span.busy_before_launch_by_client.bx.1"
+  },
+  {
+   "context": "148,776 to 148,795 orders/s",
+   "number": "148,776",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.8.loadgen.achieved_rate"
+  },
+  {
+   "context": "148,776 to 148,795 orders/s",
+   "number": "148,795",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.loadgen.achieved_rate"
+  },
+  {
+   "context": "RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
+   "number": "35.65",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.loadgen.rtt.p50_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
+   "number": "37.75",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.8.loadgen.rtt.p50_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
+   "number": "36.84",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.tunnel_before.p50_ms"
+  },
+  {
+   "context": "RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms",
+   "number": "37.18",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.8.tunnel_before.p50_ms"
+  },
+  {
+   "context": "p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99",
+   "number": "41.94",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.2.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99",
+   "number": "52.43",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.5.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99",
+   "number": "3.28",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "scored.summary.rows.2.added_p99_ms"
+  },
+  {
+   "context": "p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99",
+   "number": "12.63",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "scored.summary.rows.5.added_p99_ms"
+  },
+  {
+   "context": "WireGuard tunnel, 150,000 orders/s offered",
+   "number": "150,000",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rate"
+  },
+  {
+   "context": "12 rows of 2,000,000 orders at 150,000/s",
+   "number": "2,000,000",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.loadgen.messages"
+  },
+  {
+   "context": "12 rows of 2,000,000 orders at 150,000/s",
+   "number": "150,000",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rate"
+  },
+  {
+   "context": "in two Azure regions, about 37 ms apart",
+   "number": "37",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.tunnel_before.p50_ms"
+  },
+  {
+   "context": "Rows ran in 3 rotated blocks",
+   "number": "3",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "blocks"
+  },
+  {
+   "context": "100 TCP ping-pongs of 48 bytes",
+   "number": "100",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.0.tunnel_before.n"
+  },
+  {
+   "context": "99.2% of the offered rate, in all 6 remote rows",
+   "number": "99.2",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.8.loadgen.achieved_rate",
+   "scale": 0.0006666666666666666
+  },
+  {
+   "context": "134,470 to 136,127 orders/s, 89.6 to 90.8% of the offered rate",
+   "number": "134,470",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.6.loadgen.achieved_rate"
+  },
+  {
+   "context": "134,470 to 136,127 orders/s, 89.6 to 90.8% of the offered rate",
+   "number": "136,127",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.4.loadgen.achieved_rate"
+  },
+  {
+   "context": "134,470 to 136,127 orders/s, 89.6 to 90.8% of the offered rate",
+   "number": "89.6",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.6.loadgen.achieved_rate",
+   "scale": 0.0006666666666666666
+  },
+  {
+   "context": "134,470 to 136,127 orders/s, 89.6 to 90.8% of the offered rate",
+   "number": "90.8",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.4.loadgen.achieved_rate",
+   "scale": 0.0006666666666666666
+  },
+  {
+   "context": "the 3 shards and the load generator shared 4 vCPUs",
+   "number": "4",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "client_machine.cpus"
+  },
+  {
+   "context": "ran 1.35 to 1.54 s behind its schedule",
+   "number": "1.35",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.4.loadgen.max_behind_schedule_ns",
+   "scale": 1e-09
+  },
+  {
+   "context": "ran 1.35 to 1.54 s behind its schedule",
+   "number": "1.54",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.6.loadgen.max_behind_schedule_ns",
+   "scale": 1e-09
+  },
+  {
+   "context": "RTT p99 stayed at 0.119 to 0.328 ms",
+   "number": "0.119",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.1.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p99 stayed at 0.119 to 0.328 ms",
+   "number": "0.328",
+   "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
+   "path": "rows.9.loadgen.rtt.p99_ns",
+   "scale": 1e-06
   }
  ],
  "literal": [
@@ -13273,9 +13440,122 @@
    "context": "Prediction (6 of 8 held)",
    "number": "8",
    "reason": "claims in the prediction"
+  },
+  {
+   "context": "3 shards on one 4 vCPU Actions runner (AMD EPYC 7763)",
+   "number": "3",
+   "reason": "shards per run in the multi-host cell (bench/predictions/2026-12-17-multihost-cell.md); the result's shards field"
+  },
+  {
+   "context": "3 shards on one 4 vCPU Actions runner (AMD EPYC 7763)",
+   "number": "4",
+   "reason": "vCPUs of the hosted runner; shard_machine.cpus in the multihost result"
+  },
+  {
+   "context": "3 shards on one 4 vCPU Actions runner (AMD EPYC 7763)",
+   "number": "7763",
+   "reason": "CPU model name (shard_machine.cpu_model in the multihost result)"
+  },
+  {
+   "context": "EPYC 7763 shards",
+   "number": "7763",
+   "reason": "CPU model name (shard_machine.cpu_model in the multihost result)"
+  },
+  {
+   "context": "in all 6 cross-host runs, 0 errors",
+   "number": "6",
+   "reason": "remote rows in the multihost result (3 blocks x engine/echo)"
+  },
+  {
+   "context": "in all 6 cross-host runs, 0 errors",
+   "number": "0",
+   "reason": "loadgen errors in every remote row; claim 1 of the multihost scorer checks it"
+  },
+  {
+   "context": "the predicted at most 5 ms was not met",
+   "number": "5",
+   "reason": "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md"
+  },
+  {
+   "context": "One run, 12 rows of 2,000,000",
+   "number": "12",
+   "reason": "rows in the multihost result (3 blocks x 4 cells)"
+  },
+  {
+   "context": "in all 6 remote rows, with 0 errors; all 9",
+   "number": "6",
+   "reason": "remote rows in the multihost result"
+  },
+  {
+   "context": "in all 6 remote rows, with 0 errors; all 9",
+   "number": "0",
+   "reason": "loadgen errors in every remote row; claim 1 of the multihost scorer checks it"
+  },
+  {
+   "context": "in all 6 remote rows, with 0 errors; all 9",
+   "number": "9",
+   "reason": "3 remote engine rows x 3 shard logs, each logs_replay_identical true"
+  },
+  {
+   "context": "100 TCP ping-pongs of 48 bytes",
+   "number": "48",
+   "reason": "probe.MSG in scripts/multihost_probe.py: the ping-pong message size"
+  },
+  {
+   "context": "buckets at this RTT are 2.10 ms wide",
+   "number": "2.10",
+   "reason": "src/exchange/histogram.h: 16 sub-buckets per power of two, so between 2^25 and 2^26 ns a bucket is 2^21 ns = 2.097 ms"
+  },
+  {
+   "context": "3 of 6 rows went over the predicted at most 5 ms",
+   "number": "3",
+   "reason": "scored.summary.rows added_p99_ms over 5 in the multihost result: 12.63, 7.42, 7.11"
+  },
+  {
+   "context": "3 of 6 rows went over the predicted at most 5 ms",
+   "number": "6",
+   "reason": "remote rows in the multihost result"
+  },
+  {
+   "context": "3 of 6 rows went over the predicted at most 5 ms",
+   "number": "5",
+   "reason": "claim 4's bound in bench/predictions/2026-12-17-multihost-cell.md"
+  },
+  {
+   "context": "the 3 shards and the load generator shared 4 vCPUs",
+   "number": "3",
+   "reason": "shards per run in the multi-host cell (bench/predictions/2026-12-17-multihost-cell.md)"
+  },
+  {
+   "context": "Another pair of runners can land 12 to 60 ms apart",
+   "number": "12",
+   "reason": "probe run 50128589734 (branch claude/multihost-probe): UDP punch RTT p50 12.4 ms, eastus2 to EastUS3; not a committed result"
+  },
+  {
+   "context": "Another pair of runners can land 12 to 60 ms apart",
+   "number": "60",
+   "reason": "probe run 50131775958 (branch claude/multihost-probe): UDP punch RTT p50 60.0 ms, eastus2 to westus; not a committed result"
+  },
+  {
+   "context": "Prediction (2 of 6 held) and outcome:",
+   "number": "2",
+   "reason": "claims true in scored.claims of the multihost result"
+  },
+  {
+   "context": "Prediction (2 of 6 held) and outcome:",
+   "number": "6",
+   "reason": "claims in bench/predictions/2026-12-17-multihost-cell.md"
   }
  ],
  "cross_machine": [
+  {
+   "label": "EPYC 9V74 client",
+   "reason": "the multi-host cell's result holds two machines: remote rows span both (3 shards on an AMD EPYC 7763 runner, the client on an AMD EPYC 9V74 runner), local rows run on the EPYC 9V74 alone; readme_check attributes every row to both. Remote and local figures are stated separately and not compared with each other",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor"
+   ]
+  },
   {
    "label": "on two runners, an EPYC 7763 and a Xeon 6975P-C, counted together",
    "reason": "the partition check's negative control counts leaks per rule set; whether a partition leaks depends on the iptables rules, not the CPU, and the text names both runners; the soak beside it ran on EPYC 7763 only",

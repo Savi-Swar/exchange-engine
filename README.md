@@ -26,6 +26,7 @@ leader kills, and shards on Kubernetes.
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
 | Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s in total, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p50 **20.5 to 22.5 µs**, p99 **63.5 to 360.4 µs** in 3 runs, every shard log replayed identically; in process the day runs at 11.6 million messages/s, p99 208 ns per message (see [A real day](#a-real-day-nasdaq-bx-2019-12-30)). With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs |
 | The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A Spotlight process used most of a core through the run (see Three shards over gRPC with a callback client) |
+| Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,776 to 148,795 orders/s** in all 6 cross-host runs, 0 errors, every shard log replayed identically. RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99; the predicted at most 5 ms was not met (see Across two hosts) |
 | Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 9 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service) |
 | Cost on GKE Autopilot per million new orders: an estimate from measured CPU, not a GKE run, against the roadmap's under $0.50 | **$0.0137 to $0.0141** for one shard at 50,000 messages/s, **$0.0181 to $0.0207** for 3 Raft replicas at 25,000/s, **$0.094 to $0.129** for the whole competition venue at 897 to 940 messages/s (every run: the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded; CPU requested at 1x to 2x the CPU used; list prices retrieved 2026-12-16; clients excluded, the venue's client traffic not priced) |
 
@@ -513,6 +514,43 @@ at most 1.5 busy cores; the reading just before launch was 0.5 to 4.6.
 - Prediction (5 of 9 held) and outcome: `bench/predictions/2026-12-17-bx-timed-replay.md`.
   Results: `bench/results/bx-inproc-20261217.json`, `bench/results/m4-3shard-bx-20261217.json`,
   scored into `bench/results/bx-replay-score-20261217.json`.
+
+### Across two hosts: two GitHub runners over WireGuard
+
+Every other end-to-end number here has the client and the shards on one machine.
+Hosted GitHub runners cannot reach each other over TCP, but a UDP hole punch
+through their NATs works (public STUN servers, no account, no relay), and kernel
+WireGuard on the punched port carries TCP. `scripts/multihost_probe.py` showed it;
+`scripts/multihost_cell.py` runs the cell (`.github/workflows/multihost.yml`). Each
+runner's key is made by root per run and never read by the harness; only public keys
+cross between the jobs, and the last step shreds the key file.
+
+One run, 12 rows of 2,000,000 orders at 150,000/s, EPYC 7763 shards and EPYC 9V74
+client on runners in two Azure regions, about 37 ms apart. Rows ran in 3 rotated
+blocks of remote and local, engine and echo. Before and after each remote row, 100 TCP
+ping-pongs of 48 bytes measured the tunnel itself.
+
+**Across hosts (EPYC 7763 shards, EPYC 9V74 client), the shards keep up.** 148,776 to
+148,795 orders/s, 99.2% of the offered rate, in all 6 remote rows, with 0 errors; all 9
+shard logs of the remote engine rows replayed identically. The round trip is the
+network's: RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to
+37.18 ms. loadgen's histogram reports a quantile as its bucket's lower bound, and buckets
+at this RTT are 2.10 ms wide, so the p50 cannot say what the venue adds within a
+millisecond, and engine and echo rows are not told apart by it. The tail adds more: RTT
+p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99; 3 of 6 rows went over
+the predicted at most 5 ms.
+
+**On the EPYC 9V74 client runner alone (local rows), the client fell behind.** 134,470
+to 136,127 orders/s, 89.6 to 90.8% of the offered rate: the 3 shards and the load
+generator shared 4 vCPUs, and the load generator ran 1.35 to 1.54 s behind its schedule.
+RTT p99 stayed at 0.119 to 0.328 ms, measured from each order's actual send.
+
+- Limits: one pair of runners in one run; the public internet between two Azure
+  regions, not a data-centre network; the local reference is on the client's CPU model,
+  not the shards'. Another pair of runners can land 12 to 60 ms apart.
+- Prediction (2 of 6 held) and outcome: `bench/predictions/2026-12-17-multihost-cell.md`.
+  Result: `bench/results/multihost-cell-gha-50137987544-20261217.json`, scored by
+  `scripts/multihost_score.py`.
 
 ### Handoff: ring vs mutex (in process, no gRPC)
 

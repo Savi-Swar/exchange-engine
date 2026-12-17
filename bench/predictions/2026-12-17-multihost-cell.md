@@ -77,3 +77,76 @@ before any timed run. A claim that needs a figure a row did not record is false.
   a data-centre network. It says the venue keeps up across hosts and what it adds on
   top of the tunnel; it is not a co-located latency.
 - **One pair:** one pair of 4-vCPU runners, in one run.
+
+## Outcome (2026-12-17, run 50137987544)
+
+Result: `bench/results/multihost-cell-gha-50137987544-20261217.json`, scored by
+`scripts/multihost_score.py`. **2 of 6 claims held** (1 and 6).
+
+The run that produced it is the second. The first (run 50134457912) measured
+nothing: one runner's package install took 6 min 54 s against 11 s on the other,
+and the client's first download of the peer's address file returned a 404, which
+ended its step. Commit 1a2c344 retries that download and waits up to 20 min; it
+changes nothing in what is measured. The scored run is at that commit.
+
+**The pair.** Shards on an AMD EPYC 7763 runner in westus2, the client on an AMD
+EPYC 9V74 runner in WestUS3. The tunnel came up 1.4 s after the punch. Its 48-byte
+TCP ping-pong before and after the remote rows: p50 36.84 to 37.18 ms, p99 37.42
+to 42.74 ms. Between a row's before and after ping-pongs, p50 moved by at most
+0.032 ms.
+
+**Across hosts (remote rows, 6).** 148,776 to 148,795 orders/s, 99.2% of the
+150,000/s offered, with 0 errors and 0 stalled connections; all 9 shard logs of
+the 3 engine rows replayed identically. RTT p50 35.65 to 37.75 ms, p99 41.94 to
+52.43 ms, p99.9 54.53 to 75.50 ms. Each shard process used 0.28 to 0.36 of a core.
+
+**One host (local rows, 6, on the client's runner).** 134,470 to 136,127 orders/s,
+89.6 to 90.8% of the offered rate, 0 errors, all 9 shard logs of the 3 engine rows
+replayed identically. RTT p50 29.7 to 36.9 µs, p99 0.119 to 0.328 ms.
+
+| Claim | Held | Measured |
+|---|---|---|
+| 1 Remote sound | yes | 99.2% of the rate in every remote row, 0 errors, logs identical |
+| 2 Local sound | **no** | 89.6 to 90.8% of the rate (needs 99%); 0 errors, logs identical |
+| 3 Added at p50 within 0 to 1 ms | **no** | -1.31 to +0.57 ms by the scorer; not decidable, see below |
+| 4 Added at p99 at most 5 ms | **no** | 3.28 to 12.63 ms; 3 of 6 rows over 5 ms |
+| 5 Engine and echo not distinguishable at p50 | **no** | equal in blocks 0 and 1; one histogram bucket apart (2.10 ms) in block 2 |
+| 6 Local p99 under 1 ms | yes | 0.119 to 0.328 ms |
+
+**Claims 3 and 5 were set finer than the instrument.** loadgen's latency histogram
+has 16 buckets per power of two and reports a quantile as its bucket's lower bound.
+Between 2^25 and 2^26 ns (33.6 to 67.1 ms) a bucket is 2.10 ms wide. Every remote
+p50 is 35.65 or 37.75 ms, two adjacent lower bounds. A 0 to 1 ms band (claim 3) and a
+0.5 ms margin (claim 5) cannot be read from those figures. Both verdicts stand as
+scored; the error is in the prediction, which did not check the histogram's resolution
+at a 37 ms RTT. The negative "added" values in claim 3 come from the lower bound, not
+from orders beating the tunnel.
+
+**Post hoc, not a claim:** the histogram's mean is exact. The mean RTT of each remote
+row minus that row's tunnel p50 was 0.93 to 1.21 ms. That mean includes the tail and
+the tunnel figure is a median, so it is an estimate of what the venue and the client
+add across hosts, not a like-for-like figure.
+
+**Claim 2 failed on the client's runner, not across hosts.** In every local row
+loadgen fell behind its schedule by 1.35 to 1.54 s, and its response time p50 was
+671 to 772 ms. There the 3 shards (0.52 to 0.56 of a core each) and loadgen shared 4
+vCPUs; loadgen's own CPU was not recorded, so whether its sender or the shared
+machine set the limit is not established. The remote rows, with only loadgen on that
+runner, reached 99.2%. The local rows' RTT is measured from each order's actual send,
+so their p99 (claim 6) does not include that lag.
+
+**Also recorded.** Every remote row was at some point 594 to 605 ms behind its
+schedule, then caught up: its 2,000,000 orders took 13.44 s against 13.33 s scheduled, and
+response time p50 was 37.75 ms, the RTT's bucket. The cause (for example TCP's window
+growing over a 37 ms path at the start) was not measured. The shard CPU figures above
+are on two CPU models and under different loads, so they are not compared.
+
+**Keys.** Each runner's private key was made by root into a root-only file and never
+read by the harness; only public keys crossed between the jobs. Neither job's log nor
+any artifact contains a private key, and the final step of both jobs removed the
+interface and shredded the key file.
+
+**Limits.** One pair of runners in one run, in two nearby western US regions; another
+pair can land 12 to 60 ms apart. The tunnel is WireGuard over the public internet, not
+a data-centre network. The local reference is on the client's runner (EPYC 9V74), the
+shards' remote figures on another CPU model (EPYC 7763).
