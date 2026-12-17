@@ -342,7 +342,8 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   OnWriteDone inline). The startup line ends `callback API only`.
   `tools/tests/test_no_sync_methods.py` (both kinds of shard: no SDK Submit over
   20 ms at 100/s with no subscriber in at least one of up to 4 rounds of 5 s, since
-  the stall hits every round and a loaded machine's lone slow Submit does not; on
+  the stall hits every round and a loaded Mac's slow Submits hit only some; a stall
+  missing from one round passes; on
   Linux no `grpcpp_sync_ser` thread) and
   `test_submit_stream.py` run in CI's gRPC job. On the callback path order handling
   runs on gRPC's callback threads (2 `nexting_thread`s on Linux gRPC 1.51), shared
