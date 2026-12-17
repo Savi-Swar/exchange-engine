@@ -221,10 +221,9 @@ def run_fake(
         str(tmp_path / "in.bin"),
         "--mode",
         "stream",
-        "--warmup",
-        "0",
         "--json",
         str(out),
+        *(() if "--warmup" in args else ("--warmup", "0")),
         *args,
     ]
     lg = None
@@ -324,6 +323,15 @@ def test_closed_loop_response_time_is_rtt(tmp_path, client):
         assert abs(r["response_time"][q] - r["rtt"][q]) < 1_000_000, q
     assert r["max_behind_schedule_ns"] < 1_000_000
     assert r["offered_rate"] == 0
+
+
+@pytest.mark.parametrize("client", CLIENTS)
+def test_warmup_answers_are_counted_and_not_timed(tmp_path, client):
+    venue = FakeVenue()
+    rc, err, r = run_fake(tmp_path, venue, 300, "--rate", "600", "--warmup", "120", *client)
+    assert rc == 0, err
+    assert (r["messages"], r["errors"], r["accepted"], venue.calls) == (300, 0, 300, 300)
+    assert r["rtt"]["count"] == r["response_time"]["count"] == 180
 
 
 @pytest.mark.parametrize("client", CLIENTS)
