@@ -73,6 +73,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -82,6 +83,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -127,8 +129,20 @@ std::atomic<uint64_t> g_sent{0}, g_errors{0}, g_rejects{0}, g_accepted{0};
 bool g_wait_sleep = false;  // --wait sleep
 // --binary-stall-s: once every request on a binary connection is sent, a connection
 // the server stays silent on for this long is closed out (its unanswered requests
-// count as errors, the connection as stalled) instead of waiting for ever.
+// count as errors, the connection as stalled) instead of waiting for ever. It is
+// also each binary connection's send timeout (SO_SNDTIMEO): a send that moves no
+// bytes for this long (a server that stopped reading) gives up on the connection
+// with a line on stderr naming the target (send_stalled), instead of blocking the
+// sender for ever.
 std::chrono::nanoseconds g_binary_stall{std::chrono::seconds(30)};
+
+void set_send_timeout(int fd) {
+  const auto us = std::chrono::duration_cast<std::chrono::microseconds>(g_binary_stall).count();
+  timeval tv{};
+  tv.tv_sec = static_cast<decltype(tv.tv_sec)>(us / 1'000'000);
+  tv.tv_usec = static_cast<decltype(tv.tv_usec)>(us % 1'000'000);
+  ::setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+}
 
 void name_thread(const char* kind, int id) {
   char name[16];
@@ -234,6 +248,7 @@ Args parse(int argc, char** argv) {
     usage();
   }
   if (a.loops == 0 || (a.loops > 1 && a.mode != "unary")) usage();
+  if (!(a.binary_stall_s >= 0.001)) usage();  // 0 would be no send timeout at all
   return a;
 }
 
@@ -275,6 +290,7 @@ struct Stats {
   uint64_t status_frames = 0;   // binary: NotLeader/Timeout answers (replicated shards)
   uint64_t streams_failed = 0;  // stream: streams that ended with a non-OK status
   uint64_t stalled = 0;         // binary: connections closed out after --binary-stall-s of silence
+  uint64_t send_stalled = 0;    // binary: connections whose send moved nothing for --binary-stall-s
   uint64_t events = 0;
   uint64_t trades = 0;
   uint64_t rejects = 0;
@@ -288,6 +304,7 @@ struct Stats {
     status_frames += o.status_frames;
     streams_failed += o.streams_failed;
     stalled += o.stalled;
+    send_stalled += o.send_stalled;
     events += o.events;
     trades += o.trades;
     rejects += o.rejects;
@@ -642,6 +659,21 @@ bool send_all(int fd, const char* p, size_t n) {
   return true;
 }
 
+// After send_all failed on a binary connection: name the target, and count a stall
+// (the send timed out: the server is not reading) apart from a failed connection.
+void report_send_failure(const std::string& target, size_t sent, size_t total, Stats& st) {
+  const int err = errno;
+  if (err == EAGAIN || err == EWOULDBLOCK) {
+    st.send_stalled = 1;
+    std::fprintf(stderr,
+                 "loadgen: send to %s moved no bytes for %.3f s (the server is not reading): "
+                 "giving up on the connection after %zu of %zu requests\n",
+                 target.c_str(), static_cast<double>(g_binary_stall.count()) / 1e9, sent, total);
+  } else {
+    std::fprintf(stderr, "loadgen: send to %s failed: %s\n", target.c_str(), std::strerror(err));
+  }
+}
+
 void run_binary(const std::vector<const Message*>& msgs, const std::string& target, int id,
                 double rate, size_t warmup, Clock::time_point start, Stats& out) {
   name_thread("send", id);
@@ -654,6 +686,7 @@ void run_binary(const std::vector<const Message*>& msgs, const std::string& targ
     out = st;
     return;
   }
+  set_send_timeout(fd);
   std::vector<Clock::time_point> intended(msgs.size()), sent_at(msgs.size());
   std::atomic<size_t> answered{0};
   std::atomic<bool> sent_all{false};
@@ -734,7 +767,10 @@ void run_binary(const std::vector<const Message*>& msgs, const std::string& targ
           std::max(st.late_ns_max, static_cast<uint64_t>((sent_at[i] - intended[i]).count()));
     ++st.sent;
     g_sent.fetch_add(1, std::memory_order_relaxed);
-    if (!send_all(fd, frame.data(), frame.size())) break;
+    if (!send_all(fd, frame.data(), frame.size())) {
+      report_send_failure(target, i, msgs.size(), st);
+      break;
+    }
   }
   sent_all = true;
   ::shutdown(fd, SHUT_WR);
@@ -757,6 +793,7 @@ struct BinConn {
   const std::vector<const Message*>* msgs = nullptr;
   int fd = -1;
   SymbolId sym = 0;
+  std::string target;
   std::vector<Clock::time_point> intended, sent_at;
   std::vector<Clock::time_point> got_at;  // --trace only: answer received (events, not status)
   std::string in;
@@ -882,7 +919,10 @@ void run_binary_shared(std::vector<BinConn>& cs, double rate, size_t warmup,
           std::max(c.st.late_ns_max, static_cast<uint64_t>((c.sent_at[i] - c.intended[i]).count()));
     ++c.st.sent;
     g_sent.fetch_add(1, std::memory_order_relaxed);
-    if (!send_all(c.fd, frame.data(), frame.size())) failed[k] = true;
+    if (!send_all(c.fd, frame.data(), frame.size())) {
+      report_send_failure(c.target, i, c.msgs->size(), c.st);
+      failed[k] = true;
+    }
   };
   if (order.empty()) {
     size_t longest = 0;
@@ -980,8 +1020,10 @@ int main(int argc, char** argv) {
       BinConn c;
       c.msgs = &list;
       c.sym = sym;
-      c.fd = connect_tcp(a.targets[sym % a.targets.size()]);
+      c.target = a.targets[sym % a.targets.size()];
+      c.fd = connect_tcp(c.target);
       if (c.fd < 0) std::fprintf(stderr, "loadgen: cannot connect for symbol %u\n", sym);
+      if (c.fd >= 0) set_send_timeout(c.fd);
       shared.push_back(std::move(c));
     }
     // --pace file: every message's (connection, index on it) in input order, sent at
@@ -1097,6 +1139,7 @@ int main(int argc, char** argv) {
   json += "  \"status_frames\": " + std::to_string(total.status_frames) + ",\n";
   json += "  \"streams_failed\": " + std::to_string(total.streams_failed) + ",\n";
   json += "  \"binary_stalled_connections\": " + std::to_string(total.stalled) + ",\n";
+  json += "  \"binary_send_stalled_connections\": " + std::to_string(total.send_stalled) + ",\n";
   json += "  \"events\": " + std::to_string(total.events) + ",\n";
   json += "  \"trades\": " + std::to_string(total.trades) + ",\n";
   json += "  \"rejects\": " + std::to_string(total.rejects) + ",\n";
@@ -1129,5 +1172,8 @@ int main(int argc, char** argv) {
   } else {
     std::fputs(json.c_str(), stdout);
   }
-  return total.errors || total.status_frames || total.streams_failed || total.stalled ? 1 : 0;
+  return total.errors || total.status_frames || total.streams_failed || total.stalled ||
+                 total.send_stalled
+             ? 1
+             : 0;
 }
