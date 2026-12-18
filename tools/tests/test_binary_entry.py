@@ -505,6 +505,10 @@ def test_loadgen_gives_up_on_a_binary_connection_the_server_stopped_reading(tmp_
     """A server that never reads: once the socket buffers fill a send moves no bytes.
     loadgen must give up on each connection after --binary-stall-s, name the target
     on stderr, count it as send-stalled and exit 1, not block in send() for ever."""
+    # 1M requests (64 MB of frames): far more than the socket buffers hold on Linux,
+    # where flow_20k alone (1.3 MB) fit and no send ever blocked
+    big = tmp_path / "flow_1m.bin"
+    big.write_bytes((REPO / "fixtures" / "flow_20k.bin").read_bytes() * 50)
     srv = DeafServer()
     out = tmp_path / "lg.json"
     try:
@@ -515,7 +519,7 @@ def test_loadgen_gives_up_on_a_binary_connection_the_server_stopped_reading(tmp_
                 "--targets",
                 f"127.0.0.1:{srv.port}",
                 "--input",
-                str(REPO / "fixtures" / "flow_20k.bin"),
+                str(big),
                 "--mode",
                 "binary",
                 "--binary-client",
@@ -540,7 +544,7 @@ def test_loadgen_gives_up_on_a_binary_connection_the_server_stopped_reading(tmp_
     assert stalled >= 1, lg  # the sends really blocked: the test is not vacuous
     line = f"send to 127.0.0.1:{srv.port} moved no bytes for 0.500 s"
     assert r.stderr.count(line) == stalled, r.stderr[-2000:]
-    assert lg["errors"] > 0 and lg["errors"] + lg["rtt"]["count"] <= 20000, lg
+    assert lg["errors"] > 0 and lg["errors"] + lg["rtt"]["count"] <= 1_000_000, lg
     # every connection gives up within the timeout (the shared client one after the
     # other): far below the test's 60 s, which a blocked send would run into
     assert took < 0.5 * len(srv.conns) + 15, (took, len(srv.conns))
