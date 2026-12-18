@@ -962,6 +962,8 @@ class RaftHost {
           st = step_unary(peer, pm, image ? 5000 : 100);
         }
         const auto t_end = Clock::now();
+        // Release: Info, reading call then hold, never sees this call without its hold.
+        std::atomic_thread_fence(std::memory_order_release);
         pq.call.add(t_end - t_call);
         if (auto* tr = order_trace(); tr && traced(m.type))
           tr->add({TraceKind::Out,
@@ -994,6 +996,8 @@ class RaftHost {
         const bool ok = pq.tcp->send(tcp_out, cfg_.pipe_stuck_ms);
         pq.busy_since_ns = 0;
         const auto t_end = Clock::now();
+        // Release: Info, reading call then hold, never sees this call without its hold.
+        std::atomic_thread_fence(std::memory_order_release);
         pq.call.add(t_end - t_call);
         if (auto* tr = order_trace())
           for (const auto& x : tcp_sent)

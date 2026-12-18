@@ -627,7 +627,9 @@ int binary(const Args& a) {
   std::vector<bool> open(S, true);
   size_t open_n = S;
   int64_t last_progress = now_ns();
-  while (open_n > 0) {
+  // Runs until the sender has ended even once every connection is closed, so a
+  // connection the server reset fails the sender's next send, which names it.
+  while (open_n > 0 || !send_end.load()) {
     for (size_t i = 0; i < S; ++i) pf[i] = {open[i] ? conns[i].fd : -1, POLLIN, 0};
     const int pr = ::poll(pf.data(), static_cast<nfds_t>(S), 200);
     if (pr < 0 && errno != EINTR) break;
@@ -644,6 +646,9 @@ int binary(const Args& a) {
       const ssize_t n = ::recv(c.fd, buf.data(), buf.size(), 0);
       if (n <= 0) {
         if (n < 0 && errno == EINTR) continue;
+        if (answered_total.load() < N)
+          std::fprintf(stderr, "auction_loadgen: %s closed the connection after %llu answers\n",
+                       a.targets[i].c_str(), static_cast<unsigned long long>(c.answered));
         open[i] = false;
         --open_n;
         continue;
