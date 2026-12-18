@@ -179,6 +179,10 @@ def test_claim_1_every_round_at_least_1m_and_exactly_once():
         lambda r: r["loadgen"].__setitem__("order_errors", 3),
         lambda r: r["loadgen"].__setitem__("per_target_answered", [2_625_001, 2_624_999]),
         lambda r: r.__setitem__("rc", 1),
+        # a missing error count is not a zero one
+        lambda r: r["loadgen"].pop("errors"),
+        lambda r: r["loadgen"].pop("order_errors"),
+        lambda r: r["loadgen"].pop("malformed"),
     ],
 )
 def test_claim_2_any_failed_check_on_any_shard_fails_it(edit):
@@ -193,11 +197,25 @@ def test_claim_2_any_failed_check_on_any_shard_fails_it(edit):
     assert not v["2"] and v["1"]
 
 
-def test_claim_2_needs_every_binary_row_three_times():
+# Listed here, not read from the scorer, so a row dropped from BIN_ROWS is caught.
+ROWS7 = [
+    "bin-s2@500000",
+    "bin-s2@1050000",
+    "bin-s2@1500000",
+    "bin-s2@2000000",
+    "bin-s1@750000",
+    "bin-s1@1050000",
+    "bin-s1@1500000",
+]
+
+
+@pytest.mark.parametrize("row", ROWS7)
+def test_claim_2_needs_every_binary_row_three_times(row):
     raw = raw_result()
-    raw["rounds"].remove(first(raw, "bin-s1@1500000", 2))
+    raw["rounds"].remove(first(raw, row, 2))
     v = verdict(raw)
-    assert not v["2"] and v["1"]
+    assert not v["2"]
+    assert v["1"] == (row != "bin-s2@1050000")
 
 
 @pytest.mark.parametrize(

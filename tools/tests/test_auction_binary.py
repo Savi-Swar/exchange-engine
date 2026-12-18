@@ -13,6 +13,7 @@ import os
 import socket
 import struct
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -266,3 +267,170 @@ def test_loadgen_fails_when_the_server_dies_under_load(tmp_path, shards):
     assert lg.returncode == 1, text
     r = json.loads(out.read_text())
     assert 0 < r["answered"] < 400_000 and r["errors"] == 400_000 - r["answered"]
+
+
+# -- the client's own checks, against a scripted EBA1 server --------------------------
+class FakeServer:
+    """One-connection EBA1 server in a thread. Answers every request in arrival order
+    with seqs 1, 2, 3, ..., except where `fault` says otherwise:
+    skip_seq    answer 5 carries seq 7 and later seqs follow it; tags stay in order
+    swap_tags   requests 4 and 5 are answered in swapped order, with seqs 4 and 5
+    hold_first  the first answer waits `hold_s` (later ones queue behind it)"""
+
+    def __init__(self, fault: str = "", hold_s: float = 0.0):
+        self.fault, self.hold_s = fault, hold_s
+        self.lsock = socket.create_server(("127.0.0.1", 0))
+        self.port = self.lsock.getsockname()[1]
+        self.thread = threading.Thread(target=self.serve, daemon=True)
+        self.thread.start()
+
+    @staticmethod
+    def answer(tag: int, seq: int) -> bytes:
+        return RESP.pack(52, 5, 0, tag, seq, 300_000, 400_000, 3, 20, 20, 0, 20, 1, b"\0\0\0")
+
+    def serve(self) -> None:
+        conn, _ = self.lsock.accept()
+        with conn:
+            buf, pending, done = b"", [], 0  # done: answers sent so far
+            held = self.fault == "hold_first"
+            while True:
+                chunk = conn.recv(65536)
+                if not chunk:
+                    break
+                buf += chunk
+                while len(buf) >= REQ.size:
+                    pending.append(REQ.unpack_from(buf)[3])
+                    buf = buf[REQ.size :]
+                out = []
+                while pending:
+                    if self.fault == "swap_tags" and done == 3:
+                        if len(pending) < 2:
+                            break  # wait until both are in
+                        out += [(pending[1], 4), (pending[0], 5)]
+                        pending, done = pending[2:], done + 2
+                        continue
+                    seq = done + 1 + (2 if self.fault == "skip_seq" and done >= 4 else 0)
+                    out.append((pending.pop(0), seq))
+                    done += 1
+                if out and held:
+                    time.sleep(self.hold_s)
+                    held = False
+                conn.sendall(b"".join(self.answer(t, q) for t, q in out))
+
+    def close(self) -> None:
+        self.lsock.close()
+        self.thread.join(timeout=10)
+
+
+def fake_run(tmp: Path, fake: FakeServer, count: int, *extra: str):
+    out = tmp / "fake.json"
+    lg = subprocess.run(
+        [
+            str(LOADGEN),
+            "--mode",
+            "binary",
+            "--targets",
+            f"127.0.0.1:{fake.port}",
+            "--rate",
+            "1000",
+            "--count",
+            str(count),
+            "--json",
+            str(out),
+            *extra,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    fake.close()
+    return lg, json.loads(out.read_text())
+
+
+@pytest.mark.parametrize("fault", ["skip_seq", "swap_tags"])
+def test_loadgen_counts_an_answer_out_of_order_and_exits_1(tmp_path, fault):
+    # skip_seq keeps every tag in order (only the seq check sees it); swap_tags keeps
+    # the seqs in order (only the tag check sees it).
+    lg, r = fake_run(tmp_path, FakeServer(fault), 40)
+    assert r["answered"] == 40 and r["errors"] == 0 and r["malformed"] == 0, r
+    assert r["order_errors"] > 0, r
+    assert lg.returncode == 1, lg.stdout + lg.stderr
+
+
+def test_loadgen_clean_against_the_fake_server(tmp_path):
+    lg, r = fake_run(tmp_path, FakeServer(), 40)
+    assert lg.returncode == 0, lg.stdout + lg.stderr
+    assert r["answered"] == 40 and r["order_errors"] == 0 and r["errors"] == 0
+
+
+def test_aggregate_window_starts_at_the_first_intended_send(tmp_path):
+    # 20 requests at 1,000/s are all due within 19 ms; the first answer is held 0.5 s.
+    # The window runs from the first intended send to the last answer, so it covers
+    # the hold: about 0.5 s, not the 19 ms between the first and last answers.
+    lg, r = fake_run(tmp_path, FakeServer("hold_first", hold_s=0.5), 20)
+    assert lg.returncode == 0, lg.stdout + lg.stderr
+    assert r["first_answer_s"] >= 0.5, r
+    assert r["seconds"] >= 0.5, r
+    assert r["auctions_per_s"] <= 20 / 0.5, r
+
+
+def test_response_time_runs_from_the_intended_send_not_the_send_call(tmp_path):
+    # With a 20 ms tick a request waits for its tick: up to 20 ms between its intended
+    # send and the send call, about 10 ms at the median, while the fake answers within
+    # a millisecond. Response time includes that wait; RTT does not.
+    lg, r = fake_run(tmp_path, FakeServer(), 400, "--tick-us", "20000")
+    assert lg.returncode == 0, lg.stdout + lg.stderr
+    rtt, resp = r["rtt_ns"]["p50"], r["response_ns"]["p50"]
+    assert resp >= 4_000_000, r
+    assert resp >= 4 * rtt, r
+
+
+def test_verify_refuses_a_changed_seq_or_an_extra_answer(tmp_path, shards):
+    s = shards("s0", 21)
+    resp_dir = tmp_path / "resp"
+    resp_dir.mkdir()
+    lg = subprocess.run(
+        [
+            str(LOADGEN),
+            "--mode",
+            "binary",
+            "--targets",
+            f"127.0.0.1:{s.bport}",
+            "--rate",
+            "20000",
+            "--count",
+            "2000",
+            "--responses-dir",
+            str(resp_dir),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert lg.returncode == 0, lg.stdout + lg.stderr
+    s.stop()
+    good = (resp_dir / "responses-0.bin").read_bytes()
+    rec = 8 + 1 + 4 + 8  # seq, sold, winner, clearing
+    assert len(good) == 2000 * rec
+
+    def verify(data: bytes) -> subprocess.CompletedProcess:
+        f = tmp_path / "tampered.bin"
+        f.write_bytes(data)
+        args = ["--verify-log", str(s.dir / "auctions.bin"), "--responses", str(f)]
+        cmd = [str(LOADGEN), *args, "--seed", str(s.seed)]
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+
+    v = verify(good)
+    assert (
+        v.returncode == 0
+        and "2000 answers checked against the log, 0 differ: identical" in v.stdout
+    )
+    # Answer 6's seq alone changed: sold, winner and price still match the log at seq 6.
+    at = 5 * rec
+    bad_seq = good[:at] + struct.pack("<Q", 999_999) + good[at + 8 :]
+    v = verify(bad_seq)
+    assert v.returncode == 1 and "1 differ" in v.stdout and "DIFFERENT" in v.stdout, v.stdout
+    # One answer more than the log has.
+    v = verify(good + good[-rec:])
+    assert v.returncode == 1, v.stdout
+    assert "responses longer than the log: DIFFERENT" in v.stdout, v.stdout
