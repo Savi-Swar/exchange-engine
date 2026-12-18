@@ -7,6 +7,7 @@
 //   auction_loadgen --inproc K --count N [--seed S] [--log FILE]
 //   auction_loadgen --mode binary --targets h:p[,h:p...] --rate R --count N [--tick-us 50]
 //                   [--floor-micros F] [--responses-dir DIR] [--json out.json]
+//                   [--stall-timeout-ms 10000]
 //   auction_loadgen --verify-log DIR/auctions.bin --responses FILE [--seed S] ...
 //
 // Load mode: T threads send N auctions in all at a paced rate R (open loop:
@@ -33,21 +34,28 @@
 // seqs 1, 2, 3, ... (each auction answered once, none skipped) and, with
 // --responses-dir, writes each target's answers to responses-<i>.bin (u64 seq,
 // u8 sold, u32 winner, i64 clearing price per answer) for --verify-log --responses.
-// Exit 1 if any request is unanswered, out of order or malformed.
+// Exit 1 if any request is unanswered, out of order or malformed. A stall fails the
+// run loudly instead of hanging it: a send that moves no bytes for
+// --stall-timeout-ms (a server that stopped reading) ends the sending with a line
+// on stderr naming the target, and the reader gives up once sending has ended and
+// no answer has come for that long.
 #include <grpcpp/grpcpp.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <string>
 #include <thread>
@@ -68,6 +76,7 @@ struct Args {
   std::string target, json, verify_log, mode, log, responses, responses_dir;
   std::vector<std::string> targets;
   uint32_t tick_us = 50;
+  uint32_t stall_timeout_ms = 10'000;
   double rate = 1000;
   uint64_t count = 10000;
   int threads = 4;
@@ -87,7 +96,7 @@ struct Args {
       "[--auctions-per-day N] [--pacing-interval N] [--responses FILE]\n       auction_loadgen "
       "--inproc K --count N [--log FILE]\n"
       "       auction_loadgen --mode binary --targets h:p[,h:p] --rate R --count N [--tick-us U] "
-      "[--responses-dir DIR] [--json out]\n");
+      "[--responses-dir DIR] [--json out] [--stall-timeout-ms T]\n");
   std::exit(2);
 }
 
@@ -121,6 +130,8 @@ Args parse(int argc, char** argv) {
       a.responses_dir = next();
     else if (s == "--tick-us")
       a.tick_us = static_cast<uint32_t>(std::atoi(next().c_str()));
+    else if (s == "--stall-timeout-ms")
+      a.stall_timeout_ms = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--targets") {
       std::string v = next();
       for (size_t at = 0; at <= v.size();) {
@@ -133,7 +144,9 @@ Args parse(int argc, char** argv) {
       usage();
   }
   if (!a.mode.empty() && a.mode != "binary" && a.mode != "grpc") usage();
-  if (a.mode == "binary" && (a.targets.empty() || a.rate <= 0 || a.tick_us == 0)) usage();
+  if (a.mode == "binary" &&
+      (a.targets.empty() || a.rate <= 0 || a.tick_us == 0 || a.stall_timeout_ms == 0))
+    usage();
   if (a.target.empty() && a.verify_log.empty() && a.inproc == 0 && a.mode != "binary") usage();
   return a;
 }
@@ -511,6 +524,11 @@ int binary(const Args& a) {
       return 1;
     }
     conns[i].next_tag = i;
+    // A blocking send that moves no bytes for this long returns EAGAIN (a stall).
+    timeval tv{};
+    tv.tv_sec = static_cast<decltype(tv.tv_sec)>(a.stall_timeout_ms / 1000);
+    tv.tv_usec = static_cast<decltype(tv.tv_usec)>((a.stall_timeout_ms % 1000) * 1000);
+    ::setsockopt(conns[i].fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
     if (!a.responses_dir.empty()) {
       const std::string path = a.responses_dir + "/responses-" + std::to_string(i) + ".bin";
       conns[i].responses.open(path, std::ios::binary | std::ios::trunc);
@@ -526,6 +544,7 @@ int binary(const Args& a) {
       std::min<uint64_t>(kSendRing, std::max<uint64_t>(N, 1)));
   std::atomic<uint64_t> answered_total{0};
   std::atomic<bool> send_failed{false};
+  std::atomic<bool> send_stalled{false};  // a send moved no bytes for --stall-timeout-ms
   const double load_before = load_avg_1m();
   // Every intended send time is start + i * ns_per_req.
   const int64_t start = now_ns() + 20'000'000;  // both threads running first
@@ -569,7 +588,22 @@ int binary(const Args& a) {
           sent_at[i % sent_at.size()].store(t_send, std::memory_order_relaxed);
         for (size_t c = 0; c < S; ++c) {
           if (out[c].empty()) continue;
-          if (!send_all(conns[c].fd, out[c].data(), out[c].size())) send_failed.store(true);
+          if (!send_all(conns[c].fd, out[c].data(), out[c].size())) {
+            const int err = errno;
+            if (err == EAGAIN || err == EWOULDBLOCK) {
+              send_stalled.store(true);
+              std::fprintf(stderr,
+                           "auction_loadgen: send to %s moved no bytes for %u ms (the server "
+                           "is not reading): giving up after %llu of %llu requests\n",
+                           a.targets[c].c_str(), a.stall_timeout_ms,
+                           static_cast<unsigned long long>(first),
+                           static_cast<unsigned long long>(N));
+            } else {
+              std::fprintf(stderr, "auction_loadgen: send to %s failed: %s\n", a.targets[c].c_str(),
+                           std::strerror(err));
+            }
+            send_failed.store(true);
+          }
           out[c].clear();
           ++sends;
         }
@@ -593,14 +627,17 @@ int binary(const Args& a) {
   std::vector<bool> open(S, true);
   size_t open_n = S;
   int64_t last_progress = now_ns();
-  while (open_n > 0) {
+  // Runs until the sender has ended even once every connection is closed, so a
+  // connection the server reset fails the sender's next send, which names it.
+  while (open_n > 0 || !send_end.load()) {
     for (size_t i = 0; i < S; ++i) pf[i] = {open[i] ? conns[i].fd : -1, POLLIN, 0};
     const int pr = ::poll(pf.data(), static_cast<nfds_t>(S), 200);
     if (pr < 0 && errno != EINTR) break;
-    // An answer may never come (a stalled or dead server): give up 10 s after the
-    // last answer once everything is sent.
+    // An answer may never come (a stalled or dead server): give up once sending has
+    // ended and nothing has come for --stall-timeout-ms.
     if (pr == 0) {
-      if (send_end.load() && now_ns() - last_progress > 10'000'000'000LL) break;
+      const int64_t stall_ns = static_cast<int64_t>(a.stall_timeout_ms) * 1'000'000;
+      if (send_end.load() && now_ns() - std::max(last_progress, send_end.load()) > stall_ns) break;
       continue;
     }
     for (size_t i = 0; i < S; ++i) {
@@ -609,6 +646,9 @@ int binary(const Args& a) {
       const ssize_t n = ::recv(c.fd, buf.data(), buf.size(), 0);
       if (n <= 0) {
         if (n < 0 && errno == EINTR) continue;
+        if (answered_total.load() < N)
+          std::fprintf(stderr, "auction_loadgen: %s closed the connection after %llu answers\n",
+                       a.targets[i].c_str(), static_cast<unsigned long long>(c.answered));
         open[i] = false;
         --open_n;
         continue;
@@ -715,7 +755,9 @@ int binary(const Args& a) {
       << ", \"first_answer_s\": " << static_cast<double>(first_answer - start) / 1e9
       << ", \"sends\": " << sends << ", \"max_behind_schedule_ns\": " << max_behind
       << ", \"ring_waits\": " << sender_waits
-      << ", \"send_failed\": " << (send_failed.load() ? "true" : "false") << ", \"sold\": " << sold
+      << ", \"send_failed\": " << (send_failed.load() ? "true" : "false")
+      << ", \"send_stalled\": " << (send_stalled.load() ? "true" : "false")
+      << ", \"stall_timeout_ms\": " << a.stall_timeout_ms << ", \"sold\": " << sold
       << ", \"per_target_answered\": [";
     for (size_t i = 0; i < S; ++i) j << (i ? ", " : "") << conns[i].answered;
     j << "], \"rtt_ns\": {\"p50\": " << rtt.percentile(50) << ", \"p99\": " << rtt.percentile(99)
@@ -724,7 +766,7 @@ int binary(const Args& a) {
       << ", \"p99\": " << response.percentile(99) << ", \"p999\": " << response.percentile(99.9)
       << ", \"max\": " << response.max() << "}, \"load_avg_1m\": " << load_before << "}\n";
   }
-  return errors || order_errors || malformed ? 1 : 0;
+  return errors || order_errors || malformed || send_failed.load() ? 1 : 0;
 }
 
 }  // namespace

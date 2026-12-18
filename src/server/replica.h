@@ -508,8 +508,9 @@ class RaftHost {
     std::condition_variable cv;
     std::deque<Outbound> q;
     // Written by this peer's sender thread only (diagnostics): how long a message
-    // it sent had waited since the pass that produced it, and each Step call or
-    // stream write.
+    // it sent had waited since the pass that produced it (one per message), and
+    // each Step call or stream write, or over TCP each send of a whole batch (one
+    // per batch: a batch can carry several messages to the peer).
     raft::StageStat hold, call;
     // The stream's call (pipelined path). The sender thread creates and destroys
     // it under pipe_mu; stop() and the loop's watchdog cancel it under pipe_mu.
@@ -961,6 +962,8 @@ class RaftHost {
           st = step_unary(peer, pm, image ? 5000 : 100);
         }
         const auto t_end = Clock::now();
+        // Release: Info, reading call then hold, never sees this call without its hold.
+        std::atomic_thread_fence(std::memory_order_release);
         pq.call.add(t_end - t_call);
         if (auto* tr = order_trace(); tr && traced(m.type))
           tr->add({TraceKind::Out,
@@ -993,6 +996,8 @@ class RaftHost {
         const bool ok = pq.tcp->send(tcp_out, cfg_.pipe_stuck_ms);
         pq.busy_since_ns = 0;
         const auto t_end = Clock::now();
+        // Release: Info, reading call then hold, never sees this call without its hold.
+        std::atomic_thread_fence(std::memory_order_release);
         pq.call.add(t_end - t_call);
         if (auto* tr = order_trace())
           for (const auto& x : tcp_sent)

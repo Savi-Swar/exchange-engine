@@ -1567,9 +1567,12 @@ def test_info_reports_the_loops_time_per_step(tmp_path):
             assert 1 <= st["apply"].count <= st["pass"].count
             assert 1 <= st["send"].count <= st["pass"].count
             assert st["rewrite"].count == 0  # no image, no conflict
-            # every message a sender put on the wire: one wait, then one call (a
-            # call per peer may be in flight, and a heartbeat may sit in a queue)
-            assert 0 <= st["hold"].count - st["call"].count <= 2 and st["call"].count > 0
+            # every message a sender put on the wire waited once (hold). Over Raft TCP
+            # (this cluster's transport) a sender sends its whole batch in one call,
+            # and a batch can hold several messages: a heartbeat built before the
+            # follower's answer does not merge into the append ahead of it
+            # (raft/outbox.h), so calls count sends, not messages
+            assert 0 < st["call"].count <= st["hold"].count
             assert x.appends_sent + x.appends_coalesced <= x.appends_built
             assert x.entries_sent <= x.entries_built
             if i == lead:

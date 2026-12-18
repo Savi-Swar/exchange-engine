@@ -121,7 +121,9 @@ message InfoResponse {
   // (raft/stage_stats.h), in a fixed order: pass, step, append, rewrite, send,
   // apply, then per proposal on a leader queue and commit, then the peer senders'
   // two steps added up over the peers: hold (a sent message's wait since the pass
-  // that produced it) and call (one Step call).
+  // that produced it) and call (one Step call or stream write; over Raft TCP one
+  // send of a sender's whole batch, which can carry several messages, so there
+  // call counts sends and hold counts messages).
   repeated RaftStage raft_stages = 39;
   // AppendEntries the node produced and the entries copied into them, and the
   // ones the senders put on the wire (a sender drops all but the newest

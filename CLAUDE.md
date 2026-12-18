@@ -436,6 +436,11 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   change both. It serves in-process bidders only (the server refuses `--bidders`,
   `RegisterBidder` fails). `counters.json` in the log dir is written at exit; the
   server's binary port also counts readiness probes as connections.
+  `auction_loadgen --mode binary` fails a stall instead of hanging: a send that moves
+  no bytes for `--stall-timeout-ms` (default 10,000) prints the target on stderr
+  and ends the run with exit 1 (`send_stalled` in its JSON); the reader waits the
+  same time from the end of sending for answers, and runs until the sender ends, so a
+  reset connection is named by the sender's failed send, never a stall.
 - `-Werror` with `-Wconversion -Wsign-conversion` is on. Cast explicitly.
 - Never commit `bench/*.bin` (gitignored); `bench/results/*.json` are committed.
   `site/` is generated (gitignored); the Pages workflow rebuilds it from the

@@ -275,7 +275,9 @@ class FakeServer:
     with seqs 1, 2, 3, ..., except where `fault` says otherwise:
     skip_seq    answer 5 carries seq 7 and later seqs follow it; tags stay in order
     swap_tags   requests 4 and 5 are answered in swapped order, with seqs 4 and 5
-    hold_first  the first answer waits `hold_s` (later ones queue behind it)"""
+    hold_first  the first answer waits `hold_s` (later ones queue behind it)
+    after_eof   reads every request, then `hold_s` after the client's EOF answers them all
+    reset       after the first read, closes with SO_LINGER 0 (a reset), answering none"""
 
     def __init__(self, fault: str = "", hold_s: float = 0.0):
         self.fault, self.hold_s = fault, hold_s
@@ -297,10 +299,15 @@ class FakeServer:
                 chunk = conn.recv(65536)
                 if not chunk:
                     break
+                if self.fault == "reset":
+                    conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                    return
                 buf += chunk
                 while len(buf) >= REQ.size:
                     pending.append(REQ.unpack_from(buf)[3])
                     buf = buf[REQ.size :]
+                if self.fault == "after_eof":
+                    continue
                 out = []
                 while pending:
                     if self.fault == "swap_tags" and done == 3:
@@ -316,6 +323,9 @@ class FakeServer:
                     time.sleep(self.hold_s)
                     held = False
                 conn.sendall(b"".join(self.answer(t, q) for t, q in out))
+            if self.fault == "after_eof":
+                time.sleep(self.hold_s)
+                conn.sendall(b"".join(self.answer(t, i + 1) for i, t in enumerate(pending)))
 
     def close(self) -> None:
         self.lsock.close()
@@ -434,3 +444,96 @@ def test_verify_refuses_a_changed_seq_or_an_extra_answer(tmp_path, shards):
     v = verify(good + good[-rec:])
     assert v.returncode == 1, v.stdout
     assert "responses longer than the log: DIFFERENT" in v.stdout, v.stdout
+
+
+def test_loadgen_fails_loudly_when_a_server_stops_reading(tmp_path):
+    # The server accepts and never reads. Once the socket buffers fill, a send moves
+    # no bytes; with --stall-timeout-ms 500 the loadgen must name the target, give
+    # up and exit 1, not hang in send() until the harness kills it.
+    lsock = socket.create_server(("127.0.0.1", 0))
+    port = lsock.getsockname()[1]
+    held: list[socket.socket] = []
+    t = threading.Thread(target=lambda: held.append(lsock.accept()[0]), daemon=True)
+    t.start()
+    out = tmp_path / "stall.json"
+    began = time.monotonic()
+    try:
+        lg = subprocess.run(
+            [
+                str(LOADGEN),
+                "--mode",
+                "binary",
+                "--targets",
+                f"127.0.0.1:{port}",
+                "--rate",
+                "1000000",
+                "--count",
+                "5000000",
+                "--stall-timeout-ms",
+                "500",
+                "--json",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    finally:
+        for c in held:
+            c.close()
+        lsock.close()
+    took = time.monotonic() - began
+    assert lg.returncode == 1, lg.stdout + lg.stderr
+    assert f"send to 127.0.0.1:{port} moved no bytes for 500 ms" in lg.stderr, lg.stderr
+    r = json.loads(out.read_text())
+    assert r["send_stalled"] is True and r["send_failed"] is True, r
+    assert r["stall_timeout_ms"] == 500, r
+    assert r["answered"] == 0 and r["errors"] == 5_000_000, r
+    # 0.5 s to stall the send, 0.5 s for the reader, plus start-up: well under the 10 s
+    # the reader waited before the stall timeout existed
+    assert took < 8, took
+
+
+def test_loadgen_names_a_reset_connection_and_does_not_call_it_a_stall(tmp_path):
+    # The server reads once, then resets. The sender's next send fails with a reset
+    # or a broken pipe, not a timeout: exit 1, the "failed" line, send_stalled false.
+    fake = FakeServer("reset")
+    lg, r = fake_run(tmp_path, fake, 5000, "--stall-timeout-ms", "500")
+    assert lg.returncode == 1, lg.stdout + lg.stderr
+    assert f"send to 127.0.0.1:{fake.port} failed:" in lg.stderr, lg.stderr
+    assert f"127.0.0.1:{fake.port} closed the connection after 0 answers" in lg.stderr, lg.stderr
+    assert "moved no bytes" not in lg.stderr, lg.stderr
+    assert r["send_failed"] is True and r["send_stalled"] is False and r["answered"] == 0, r
+
+
+def test_reader_waits_the_stall_timeout_from_the_end_of_sending(tmp_path):
+    # Sending takes 1.5 s, longer than the 1 s stall timeout, and every answer comes
+    # 0.4 s after the client's EOF. The reader's wait runs from the end of sending,
+    # not from its last answer (it has none yet), so it takes them all.
+    fake = FakeServer("after_eof", hold_s=0.4)
+    lg, r = fake_run(tmp_path, fake, 1500, "--stall-timeout-ms", "1000")
+    assert lg.returncode == 0, lg.stdout + lg.stderr
+    assert r["answered"] == 1500 and r["errors"] == 0 and r["order_errors"] == 0, r
+    assert r["send_failed"] is False and r["send_stalled"] is False, r
+
+
+def test_loadgen_refuses_a_zero_stall_timeout():
+    # 0 would mean no send timeout and a reader that quits when sending ends.
+    lg = subprocess.run(
+        [
+            str(LOADGEN),
+            "--mode",
+            "binary",
+            "--targets",
+            "127.0.0.1:1",
+            "--count",
+            "1",
+            "--stall-timeout-ms",
+            "0",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert lg.returncode == 2, lg.stdout + lg.stderr
+    assert "--stall-timeout-ms" in lg.stderr

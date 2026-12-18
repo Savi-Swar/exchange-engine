@@ -804,8 +804,14 @@ class Service final : public ExchangeCallbackBase {
         out->set_sum_ns(st.sum_ns());
         for (std::size_t b = 0; b < raft::StageStat::kBuckets; ++b) out->add_hist(st.in_bucket(b));
       }
+      // Read call before hold: a sender adds to hold before its call (with a release
+      // fence before the call), so this order keeps call <= hold even when a send
+      // completes between the two reads.
+      const auto call_sum = host_->sender_stage(true);
+      std::atomic_thread_fence(std::memory_order_acquire);
+      const auto hold_sum = host_->sender_stage(false);
       for (const bool call : {false, true}) {
-        const auto sum = host_->sender_stage(call);
+        const auto& sum = call ? call_sum : hold_sum;
         auto* out = r->add_raft_stages();
         out->set_name(call ? "call" : "hold");
         out->set_count(sum.count);
