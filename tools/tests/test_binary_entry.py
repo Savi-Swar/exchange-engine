@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -550,7 +551,60 @@ def test_loadgen_gives_up_on_a_binary_connection_the_server_stopped_reading(tmp_
     assert took < 0.5 * len(srv.conns) + 15, (took, len(srv.conns))
 
 
-def test_loadgen_refuses_a_zero_binary_stall():
+class ResetServer(SilentServer):
+    """Reads once from each connection, then closes it with SO_LINGER 0 (a reset)."""
+
+    @staticmethod
+    def _drain(c):
+        try:
+            c.recv(65536)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            c.close()
+        except OSError:
+            pass
+
+
+@pytest.mark.parametrize("client", ["per-symbol", "shared"])
+def test_loadgen_names_a_reset_binary_connection_and_does_not_call_it_a_stall(tmp_path, client):
+    """A send that fails another way than a timeout (the server reset the connection)
+    prints the target and the error, counts no send stall, and exits 1."""
+    srv = ResetServer()
+    out = tmp_path / "lg.json"
+    try:
+        r = subprocess.run(
+            [
+                str(LOADGEN),
+                "--targets",
+                f"127.0.0.1:{srv.port}",
+                "--input",
+                str(REPO / "fixtures" / "flow_20k.bin"),
+                "--mode",
+                "binary",
+                "--binary-client",
+                client,
+                "--rate",
+                "20000",
+                "--binary-stall-s",
+                "0.5",
+                "--json",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    finally:
+        srv.close()
+    assert r.returncode == 1, r.stderr[-2000:]
+    assert f"send to 127.0.0.1:{srv.port} failed: " in r.stderr, r.stderr[-2000:]
+    assert "moved no bytes" not in r.stderr, r.stderr[-2000:]
+    lg = json.loads(out.read_text())
+    assert lg["binary_send_stalled_connections"] == 0 and lg["errors"] > 0, lg
+
+
+@pytest.mark.parametrize("stall", ["0", "0.0005"])
+def test_loadgen_refuses_a_binary_stall_under_1ms(stall):
+    # 0 would mean no send timeout, and so would anything under 1 us (a zero timeval)
     r = subprocess.run(
         [
             str(LOADGEN),
@@ -561,7 +615,7 @@ def test_loadgen_refuses_a_zero_binary_stall():
             "--mode",
             "binary",
             "--binary-stall-s",
-            "0",
+            stall,
         ],
         capture_output=True,
         text=True,
