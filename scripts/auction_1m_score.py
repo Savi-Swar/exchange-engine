@@ -166,7 +166,8 @@ def summarize(raw: dict, anchor: dict | None) -> dict:
         same = [
             r["summary"]["inproc"]["one_process_per_s"]
             for r in anchor.get("runners", [])
-            if r.get("cpu_model") == raw.get("cpu_model") and (r.get("summary") or {}).get("inproc")
+            if (r.get("summary") or {}).get("cpu_model") == raw.get("cpu_model")
+            and (r.get("summary") or {}).get("inproc")
         ]
         anchor_rate = max(same) if same else None
     return {

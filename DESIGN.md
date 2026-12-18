@@ -1302,6 +1302,21 @@ Each shard paces its own budget share (daily budget ÷ S); if each paces its sha
 within 1%, the total is within 1%. Client and shards share one runner over loopback.
 The prediction and its outcome are `bench/predictions/2026-12-17-auction-1m.md`.
 
+**Result (2026-12-18).** 7 of 7 claims held on 3 runners (one EPYC 7763, two Xeon
+6975P-C; `bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json`).
+Two shards answered 1,049,960 to 1,049,980/s at 1.05M/s offered, with response p99 0.377 to
+1.049 ms. All 375,750,000 answers of the 63 binary rounds matched their shard's log.
+Server CPU was 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC front end's. Two
+things the claims do not show:
+- **The EPYC 7763 is the narrow one.** Its server cost is 1.6 to 1.7x the Xeon's, and
+  at 1.5M/s it kept the rate but not the latency (p99 60.8 to 121.6 ms, against 0.72 to
+  1.70 ms on the Xeons). At 2.0M/s it fell to 1.12 to 1.14M/s with fewer busy cores than at
+  1.5M/s, not explained.
+- **Shards set the ceiling.** One shard (one worker thread) kept up to 750k/s (EPYC) and
+  1.05M/s (Xeon), 0.51 to 0.53 of two shards' ceiling, while the core alone runs 1.36M
+  (EPYC) to 1.85M/s (Xeon) on one CPU. Whether `--binary-threads` lifts a shard's ceiling
+  was not measured.
+
 ## 12. Pre-trade risk (as built)
 
 `RiskEngine<Eng>` (`src/exchange/risk.h`) wraps the matching engine: before a

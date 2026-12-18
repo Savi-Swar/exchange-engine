@@ -8,6 +8,144 @@
    "path": "books.fast.clock_resolution_ns"
   },
   {
+   "context": "1,049,960 to 1,049,980 auctions/s answered at 1.05M/s offered",
+   "number": "1,049,960",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.1.aggregates.1"
+  },
+  {
+   "context": "1,049,960 to 1,049,980 auctions/s answered at 1.05M/s offered",
+   "number": "1,049,980",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.1.claims.1.aggregates.0"
+  },
+  {
+   "context": "server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC",
+   "number": "1.061",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.2.claims.3.server_us.0"
+  },
+  {
+   "context": "server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC",
+   "number": "1.789",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.3.server_us.1"
+  },
+  {
+   "context": "server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC",
+   "number": "0.045",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.1.claims.3.ratio_to_grpc"
+  },
+  {
+   "context": "server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC",
+   "number": "0.057",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.3.ratio_to_grpc"
+  },
+  {
+   "context": "answered 1,049,960 to 1,049,980 auctions/s with response p99 0.377 to 1.049 ms",
+   "number": "1,049,960",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.1.aggregates.1"
+  },
+  {
+   "context": "answered 1,049,960 to 1,049,980 auctions/s with response p99 0.377 to 1.049 ms",
+   "number": "1,049,980",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.1.claims.1.aggregates.0"
+  },
+  {
+   "context": "answered 1,049,960 to 1,049,980 auctions/s with response p99 0.377 to 1.049 ms",
+   "number": "0.377",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.1.claims.7.response_p99_ns.1",
+   "scale": 1e-06
+  },
+  {
+   "context": "answered 1,049,960 to 1,049,980 auctions/s with response p99 0.377 to 1.049 ms",
+   "number": "1.049",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.7.response_p99_ns.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "used 1.061 to 1.789 µs of server CPU per auction, 0.045 to 0.057 of the",
+   "number": "1.061",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.2.claims.3.server_us.0"
+  },
+  {
+   "context": "used 1.061 to 1.789 µs of server CPU per auction, 0.045 to 0.057 of the",
+   "number": "1.789",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.3.server_us.1"
+  },
+  {
+   "context": "used 1.061 to 1.789 µs of server CPU per auction, 0.045 to 0.057 of the",
+   "number": "0.045",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.1.claims.3.ratio_to_grpc"
+  },
+  {
+   "context": "used 1.061 to 1.789 µs of server CPU per auction, 0.045 to 0.057 of the",
+   "number": "0.057",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.3.ratio_to_grpc"
+  },
+  {
+   "context": "every round kept up (1,484,180 to 1,499,960/s)",
+   "number": "1,484,180",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.4.aggregates.1"
+  },
+  {
+   "context": "every round kept up (1,484,180 to 1,499,960/s)",
+   "number": "1,499,960",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.1.claims.4.aggregates.0"
+  },
+  {
+   "context": "AMD runner's p99 there was 60.8 to 121.6 ms",
+   "number": "60.8",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.summary.rows.bin-s2@1500000.response_p99_ns.2",
+   "scale": 1e-06
+  },
+  {
+   "context": "AMD runner's p99 there was 60.8 to 121.6 ms",
+   "number": "121.6",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.summary.rows.bin-s2@1500000.response_p99_ns.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "topped out at 750k/s (AMD) and 1.05M/s (Intel), 0.51 to 0.53 of",
+   "number": "750",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.6.bin_s1.offered_per_s",
+   "scale": 0.001
+  },
+  {
+   "context": "topped out at 750k/s (AMD) and 1.05M/s (Intel), 0.51 to 0.53 of",
+   "number": "1.05",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.1.claims.6.bin_s1.offered_per_s",
+   "scale": 1e-06
+  },
+  {
+   "context": "topped out at 750k/s (AMD) and 1.05M/s (Intel), 0.51 to 0.53 of",
+   "number": "0.51",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.0.claims.6.ratio"
+  },
+  {
+   "context": "topped out at 750k/s (AMD) and 1.05M/s (Intel), 0.51 to 0.53 of",
+   "number": "0.53",
+   "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json",
+   "path": "runners.2.claims.6.ratio"
+  },
+  {
    "context": "at 50,000 msgs/s offered",
    "number": "50,000",
    "file": "bench/results/e2e-2026-12-04T025234+0000.json",
@@ -10971,6 +11109,66 @@
    "reason": "count of the callback client's echo runs under 1 ms: 819.2 and 884.7 us of 819.2, 884.7, 1,245.2 (scored rows, cb1conn echo)"
   },
   {
+   "context": "1M auctions/s over binary entry.",
+   "number": "1",
+   "reason": "the roadmap's target, 1M auctions/s aggregate (roadmap section 2)"
+  },
+  {
+   "context": "the same target, 2 shards and the load generator on one 4-vCPU runner",
+   "number": "2",
+   "reason": "shards in the bin-s2 cell (bench/predictions/2026-12-17-auction-1m.md)"
+  },
+  {
+   "context": "the same target, 2 shards and the load generator on one 4-vCPU runner",
+   "number": "4",
+   "reason": "vCPUs of a GitHub-hosted ubuntu-24.04 runner (nproc 4 in each job log)"
+  },
+  {
+   "context": "**Met** on 3 runners: 1,049,960",
+   "number": "3",
+   "reason": "scored runners in the result"
+  },
+  {
+   "context": "auctions/s answered at 1.05M/s offered",
+   "number": "1.05",
+   "reason": "the offered rate of the bin-s2@1050000 row, set by the prediction"
+  },
+  {
+   "context": "7 of 7 claims held; see Auction service",
+   "number": "7",
+   "reason": "claims_held in the result; claims in the prediction"
+  },
+  {
+   "context": "shared one 4-vCPU runner, auctions alternating",
+   "number": "4",
+   "reason": "vCPUs of a GitHub-hosted ubuntu-24.04 runner (nproc 4 in each job log)"
+  },
+  {
+   "context": "On 3 runners of two CPU models",
+   "number": "3",
+   "reason": "scored runners in the result"
+  },
+  {
+   "context": "every round at 1.05M/s offered answered",
+   "number": "1.05",
+   "reason": "the offered rate of the bin-s2@1050000 row, set by the prediction"
+  },
+  {
+   "context": "7 of 7 claims held). The two shards",
+   "number": "7",
+   "reason": "claims_held in the result; claims in the prediction"
+  },
+  {
+   "context": "At 1.5M/s offered every round kept up",
+   "number": "1.5",
+   "reason": "the offered rate of the bin-s2@1500000 row, set by the prediction"
+  },
+  {
+   "context": "and the client shares the runner with the shards. DESIGN.md section 11.3.",
+   "number": "11.3",
+   "reason": "a section number"
+  },
+  {
    "context": "Without matching (the echo server) 2 of its 3",
    "number": "3",
    "reason": "the echo runs per client in this run"
@@ -13579,6 +13777,14 @@
    "models": [
     "AMD EPYC 7763 64-Core Processor",
     "AMD EPYC 9V74 80-Core Processor"
+   ]
+  },
+  {
+   "label": "On 3 runners of two CPU models (one AMD, two Intel)",
+   "reason": "the 1M auctions/s paragraph gives ranges over all 3 scored runners and names which CPU each per-CPU figure comes from (AMD for the 1.5M/s p99 and its 750k/s one-shard ceiling, Intel for 1.05M/s); every comparison in it (gRPC ratio, one shard vs two) is inside one job",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
    ]
   },
   {

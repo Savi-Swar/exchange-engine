@@ -310,7 +310,13 @@ def test_a_claim_fails_when_one_runner_fails_it():
 
 def test_speed_anchor_flags_a_slow_runner():
     anchor = {
-        "runners": [{"cpu_model": CPU, "summary": {"inproc": {"one_process_per_s": 1_356_079.6}}}]
+        "runners": [
+            # the ceiling file's shape: cpu_model sits in the summary, not on the runner
+            {
+                "run": "1",
+                "summary": {"cpu_model": CPU, "inproc": {"one_process_per_s": 1_356_079.6}},
+            }
+        ]
     }
     s = sc.summarize(raw_result(), anchor)
     assert s["speed_anchor"]["ratio"] == round(1.4e6 / 1_356_079.6, 4)
@@ -318,6 +324,15 @@ def test_speed_anchor_flags_a_slow_runner():
     raw = raw_result()
     first(raw, "core", 1)["auctions_per_s"] = 0.84 * 1_356_079.6
     assert sc.summarize(raw, anchor)["speed_anchor"]["slow_flag"]
+
+
+def test_speed_anchor_reads_the_committed_ceiling_file():
+    anchor = sc.load_anchor(REPO)
+    assert anchor is not None
+    for model, rate in [(CPU, 1_356_079.6), ("Intel(R) Xeon(R) 6975P-C", 1_831_483.1)]:
+        raw = raw_result()
+        raw["cpu_model"] = model
+        assert sc.summarize(raw, anchor)["speed_anchor"]["anchor_one_process_per_s"] == rate
 
 
 def test_aa_spread_per_row():
