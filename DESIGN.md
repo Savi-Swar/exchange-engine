@@ -1248,6 +1248,75 @@ load-generator threads.
   threads going away, not the fan-out under load.
 - **Not run.** The server under TSan or ASan with remote bidders.
 
+### 11.3 Binary auction entry and shards on one runner (2026-12-17)
+
+The roadmap asks for 1M auctions/s aggregate. The core does that in one process
+(1,356,080 to 1,831,483/s on the 4 sweep runners of 11.1, 0.545 to 0.735 µs of CPU per
+auction). The service over unary gRPC does not: the callback server topped out at
+34,029 to 48,885/s on the 3 A/B runners of 11.2, with 24.4 to 35.1 µs of server CPU per
+auction at the ceiling. 1M/s is 20.5 to 29.4 times that. A 4-vCPU runner has 4.0 µs of
+CPU per auction at 1M/s for the core, the log, both ends of the transport and the
+kernel, so the front end has to cost about a tenth of gRPC's.
+
+**What was built.**
+
+- **EBA1** (`src/auction/auction_entry.h`): EBO1's 16-byte header (type 4 request, 5
+  response, `client_tag` echoed), a 32-byte request body (floor, tmax, integer
+  placement, site and user, w, h) and a 40-byte response body (seq, clearing price,
+  winning bid, winner, asked, received, timed out, admitted, sold). Fixed sizes; a
+  frame of the wrong length or type, nonzero flags or reserved bytes, or a negative
+  floor ends the connection.
+- **One loop for both wires.** `binary_server.h` is `BasicBinaryServer<Codec>`; a
+  codec gives the request type, a parser and the order trace's symbol.
+  `BinaryServer` is `BasicBinaryServer<binentry::Codec>`, so order entry is unchanged.
+- **The server.** `auction_server --binary-port P [--binary-threads K]` serves EBA1
+  beside gRPC. The deterministic part of `settle` (local draws, sort by advertiser,
+  `Auctioneer::run`, seq, log, counters, day rollover) is `run_locked`; gRPC auctions
+  and binary batches both call it. A binary read batch takes the locks once and runs
+  each request in order, so a connection's answers carry consecutive seqs when it is
+  the only client. With `--binary-port` the server takes in-process bidders only: it
+  refuses `--bidders` and fails `RegisterBidder`. At exit it writes
+  `counters.json` (auctions, binary requests, settled, responses) to the log dir.
+- **The log** (`src/auction/auction_log.h`) moved out of the server and writes each
+  record with one call through a 1 MiB buffer; the bytes are the same.
+  `auction_loadgen --inproc K --log F` writes it from the core loop.
+- **The client.** `auction_loadgen --mode binary --targets ...` drives S shards from one
+  process, auction i to shard i mod S, open loop: a sender wakes every `--tick-us`
+  (50) and sends what is due, one send per connection; a poll() reader checks each
+  connection's answers come back in request order with seqs 1, 2, 3, ..., and writes
+  them to `responses-<i>.bin`. `--verify-log LOG --responses F` replays the log and
+  checks every answer against it at its seq. The aggregate rate is the answers over
+  the time from the first intended send to the last answer, one window for all shards.
+
+**Why this and not batched gRPC.** A `RunAuctions` call with 256 auctions would keep the
+proto, but its per-item protobuf cost (four strings and a nested message each) was not
+measured, and a guess puts it near the whole budget. EBA1 reuses a loop that is already
+tested for backpressure, in-order release and malformed frames, and EBO1 cost the
+exchange server 0.27 to 0.37 of gRPC's CPU per order at 50,000 orders/s (section 17). A
+batch would also answer only when its slowest auction settles: up to `tmax` for every
+auction in it once remote bidders are back.
+
+**Limits, by design.** Bidders are in process at these rates: 20 remote bidders would
+mean 20M bid calls/s, a fleet. EBA1 carries integer ids where the proto has strings.
+Each shard paces its own budget share (daily budget ÷ S); if each paces its share
+within 1%, the total is within 1%. Client and shards share one runner over loopback.
+The prediction and its outcome are `bench/predictions/2026-12-17-auction-1m.md`.
+
+**Result (2026-12-18).** 7 of 7 claims held on 3 runners (one EPYC 7763, two Xeon
+6975P-C; `bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json`).
+Two shards answered 1,049,960 to 1,049,980/s at 1.05M/s offered, with response p99 0.377 to
+1.049 ms. All 375,750,000 answers of the 63 binary rounds matched their shard's log.
+Server CPU was 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC front end's. Two
+things the claims do not show:
+- **The EPYC 7763 is the narrow one.** Its server cost is 1.6 to 1.7x the Xeon's, and
+  at 1.5M/s it kept the rate but not the latency (p99 60.8 to 121.6 ms, against 0.72 to
+  1.70 ms on the Xeons). At 2.0M/s it fell to 1.12 to 1.14M/s with fewer busy cores than at
+  1.5M/s, not explained.
+- **Shards set the ceiling.** One shard (one worker thread) kept up to 750k/s (EPYC) and
+  1.05M/s (Xeon), 0.51 to 0.53 of two shards' ceiling, while the core alone runs 1.36M
+  (EPYC) to 1.85M/s (Xeon) on one CPU. Whether `--binary-threads` lifts a shard's ceiling
+  was not measured.
+
 ## 12. Pre-trade risk (as built)
 
 `RiskEngine<Eng>` (`src/exchange/risk.h`) wraps the matching engine: before a
