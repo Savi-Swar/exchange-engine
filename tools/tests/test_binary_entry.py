@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -485,6 +486,142 @@ def test_loadgen_gives_up_on_a_silent_binary_connection(tmp_path, client):
     assert lg["binary_stalled_connections"] == conns
     assert lg["errors"] == 2000 and lg["rtt"]["count"] == 0
     assert took < 10, took
+
+
+class DeafServer(SilentServer):
+    """Accepts binary connections and never reads them (a small receive buffer, so a
+    client's sends block soon): a server that stopped reading."""
+
+    def __init__(self):
+        super().__init__()
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+
+    @staticmethod
+    def _drain(c):
+        pass
+
+
+@pytest.mark.parametrize("client", ["per-symbol", "shared"])
+def test_loadgen_gives_up_on_a_binary_connection_the_server_stopped_reading(tmp_path, client):
+    """A server that never reads: once the socket buffers fill a send moves no bytes.
+    loadgen must give up on each connection after --binary-stall-s, name the target
+    on stderr, count it as send-stalled and exit 1, not block in send() for ever."""
+    # 1M requests (64 MB of frames): far more than the socket buffers hold on Linux,
+    # where flow_20k alone (1.3 MB) fit and no send ever blocked
+    big = tmp_path / "flow_1m.bin"
+    big.write_bytes((REPO / "fixtures" / "flow_20k.bin").read_bytes() * 50)
+    srv = DeafServer()
+    out = tmp_path / "lg.json"
+    try:
+        t0 = time.monotonic()
+        r = subprocess.run(
+            [
+                str(LOADGEN),
+                "--targets",
+                f"127.0.0.1:{srv.port}",
+                "--input",
+                str(big),
+                "--mode",
+                "binary",
+                "--binary-client",
+                client,
+                "--rate",
+                "0",
+                "--binary-stall-s",
+                "0.5",
+                "--json",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        took = time.monotonic() - t0
+    finally:
+        srv.close()
+    assert r.returncode == 1, r.stderr[-2000:]
+    lg = json.loads(out.read_text())
+    stalled = lg["binary_send_stalled_connections"]
+    assert stalled >= 1, lg  # the sends really blocked: the test is not vacuous
+    line = f"send to 127.0.0.1:{srv.port} moved no bytes for 0.500 s"
+    assert r.stderr.count(line) == stalled, r.stderr[-2000:]
+    assert lg["errors"] > 0 and lg["errors"] + lg["rtt"]["count"] <= 1_000_000, lg
+    # every connection gives up within the timeout (the shared client one after the
+    # other): far below the test's 60 s, which a blocked send would run into
+    assert took < 0.5 * len(srv.conns) + 15, (took, len(srv.conns))
+
+
+class ResetServer(SilentServer):
+    """Reads once from each connection, then closes it with SO_LINGER 0 (a reset)."""
+
+    @staticmethod
+    def _drain(c):
+        try:
+            c.recv(65536)
+            c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            c.close()
+        except OSError:
+            pass
+
+
+@pytest.mark.parametrize("client", ["per-symbol", "shared"])
+def test_loadgen_names_a_reset_binary_connection_and_does_not_call_it_a_stall(tmp_path, client):
+    """A send that fails another way than a timeout (the server reset the connection)
+    prints the target and the error, counts no send stall, and exits 1."""
+    srv = ResetServer()
+    out = tmp_path / "lg.json"
+    try:
+        r = subprocess.run(
+            [
+                str(LOADGEN),
+                "--targets",
+                f"127.0.0.1:{srv.port}",
+                "--input",
+                str(REPO / "fixtures" / "flow_20k.bin"),
+                "--mode",
+                "binary",
+                "--binary-client",
+                client,
+                "--rate",
+                "20000",
+                "--binary-stall-s",
+                "0.5",
+                "--json",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    finally:
+        srv.close()
+    assert r.returncode == 1, r.stderr[-2000:]
+    assert f"send to 127.0.0.1:{srv.port} failed: " in r.stderr, r.stderr[-2000:]
+    assert "moved no bytes" not in r.stderr, r.stderr[-2000:]
+    lg = json.loads(out.read_text())
+    assert lg["binary_send_stalled_connections"] == 0 and lg["errors"] > 0, lg
+
+
+@pytest.mark.parametrize("stall", ["0", "0.0005"])
+def test_loadgen_refuses_a_binary_stall_under_1ms(stall):
+    # 0 would mean no send timeout, and so would anything under 1 us (a zero timeval)
+    r = subprocess.run(
+        [
+            str(LOADGEN),
+            "--targets",
+            "127.0.0.1:1",
+            "--input",
+            str(REPO / "fixtures" / "flow_20k.bin"),
+            "--mode",
+            "binary",
+            "--binary-stall-s",
+            stall,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert r.returncode == 2, r.stderr[-2000:]
 
 
 def uneven_flow(path: Path) -> list[tuple[int, int]]:

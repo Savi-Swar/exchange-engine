@@ -401,7 +401,10 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   last send). The Python client is `exchange_sdk/binentry.py` (tools re-exports it).
 - loadgen's `errors` = requests never answered with events (stream mode counts every
   order after a failed stream's last answer); `status_frames` and `streams_failed` are
-  separate and also make loadgen exit 1. On a 4-vCPU runner a 3-replica group at the
+  separate and also make loadgen exit 1. In binary mode `--binary-stall-s` (default 30)
+  is also each connection's send timeout: a send that moves nothing that long (a server
+  that stopped reading) gives up on the connection, names the target on stderr and counts
+  in `binary_send_stalled_connections` (exit 1); it no longer blocks the sender for ever. On a 4-vCPU runner a 3-replica group at the
   default 5 ms Raft tick loses its leader under 25,000/s; replicated latency is
   measured at `--raft-tick-ms 50` (the tick gates heartbeats and elections only,
   DESIGN.md 17.2), with `elections_during_run` on every e2e row.
