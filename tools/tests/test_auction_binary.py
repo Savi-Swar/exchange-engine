@@ -434,3 +434,50 @@ def test_verify_refuses_a_changed_seq_or_an_extra_answer(tmp_path, shards):
     v = verify(good + good[-rec:])
     assert v.returncode == 1, v.stdout
     assert "responses longer than the log: DIFFERENT" in v.stdout, v.stdout
+
+
+def test_loadgen_fails_loudly_when_a_server_stops_reading(tmp_path):
+    # The server accepts and never reads. Once the socket buffers fill, a send moves
+    # no bytes; with --stall-timeout-ms 500 the loadgen must name the target, give
+    # up and exit 1, not hang in send() until the harness kills it.
+    lsock = socket.create_server(("127.0.0.1", 0))
+    port = lsock.getsockname()[1]
+    held: list[socket.socket] = []
+    t = threading.Thread(target=lambda: held.append(lsock.accept()[0]), daemon=True)
+    t.start()
+    out = tmp_path / "stall.json"
+    began = time.monotonic()
+    try:
+        lg = subprocess.run(
+            [
+                str(LOADGEN),
+                "--mode",
+                "binary",
+                "--targets",
+                f"127.0.0.1:{port}",
+                "--rate",
+                "1000000",
+                "--count",
+                "5000000",
+                "--stall-timeout-ms",
+                "500",
+                "--json",
+                str(out),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    finally:
+        for c in held:
+            c.close()
+        lsock.close()
+    took = time.monotonic() - began
+    assert lg.returncode == 1, lg.stdout + lg.stderr
+    assert f"send to 127.0.0.1:{port} moved no bytes for 500 ms" in lg.stderr, lg.stderr
+    r = json.loads(out.read_text())
+    assert r["send_stalled"] is True and r["send_failed"] is True, r
+    assert r["answered"] == 0 and r["errors"] == 5_000_000, r
+    # 0.5 s to stall the send, 0.5 s for the reader, plus start-up: well under the 10 s
+    # the reader waited before the stall timeout existed
+    assert took < 8, took

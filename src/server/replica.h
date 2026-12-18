@@ -508,8 +508,9 @@ class RaftHost {
     std::condition_variable cv;
     std::deque<Outbound> q;
     // Written by this peer's sender thread only (diagnostics): how long a message
-    // it sent had waited since the pass that produced it, and each Step call or
-    // stream write.
+    // it sent had waited since the pass that produced it (one per message), and
+    // each Step call or stream write, or over TCP each send of a whole batch (one
+    // per batch: a batch can carry several messages to the peer).
     raft::StageStat hold, call;
     // The stream's call (pipelined path). The sender thread creates and destroys
     // it under pipe_mu; stop() and the loop's watchdog cancel it under pipe_mu.
