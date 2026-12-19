@@ -714,14 +714,14 @@ def test_loadgen_pace_file_is_for_the_shared_binary_client_only(extra):
 @pytest.mark.parametrize("client", ["shared", "tick"])
 def test_loadgen_tick_client_sends_once_per_connection_per_tick(tmp_path, client):
     """--binary-client tick: every request that came due by a tick goes out in one
-    send() per connection. With a 10 ms tick at 20,000/s about 200 requests share a
+    send() per connection. With a 50 ms tick at 20,000/s about 1,000 requests share a
     tick, so a connection's sent times take a handful of values, and a request waits
     for its tick in response_time (from its intended time), not in rtt (from its send).
     shared sends each request alone: one send() per request."""
     flow = REPO / "fixtures" / "flow_20k.bin"
     v = Venue(tmp_path)
     trace, out = tmp_path / "client.trace", tmp_path / "lg.json"
-    n, rate, tick_us = 2000, 20000, 10000
+    n, rate, tick_us = 4000, 20000, 50000
     extra = ["--binary-tick-us", str(tick_us)] if client == "tick" else []
     r = subprocess.run(
         [str(LOADGEN), "--targets", f"127.0.0.1:{v.bport}", "--input", str(flow),
@@ -744,7 +744,7 @@ def test_loadgen_tick_client_sends_once_per_connection_per_tick(tmp_path, client
     assert lg["binary_tick_us"] == tick_us
     # --pace symbol: connection c's requests span len_c * conns / rate, so it is sent in
     # about that / tick + 1 ticks: one send per tick, in every tick (each connection has
-    # dozens of requests due per 10 ms tick), so a sender that skips ticks shows here
+    # hundreds of requests due per 50 ms tick), so a sender that skips ticks shows here
     tick_s = tick_us / 1e6
     expect = {
         sym: sum(1 for _, s, _ in sends if s == sym) * conns / rate / tick_s + 1
@@ -762,6 +762,13 @@ def test_loadgen_tick_client_sends_once_per_connection_per_tick(tmp_path, client
     # due at start + i * conns / rate; start_steady_ns is loadgen's start on the trace's
     # clock, so a late sender never looks early (1 us for the due time's rounding)
     t0 = lg["start_steady_ns"]
+    # ... and the first request goes out in the first tick, at the start: a schedule one
+    # slot late would miss it and send a tick later. Half a tick of slack for a late
+    # wake. On Linux (CI) the first wake is on time, so a slot-late schedule fails here;
+    # macOS coalesces loadgen's first sleep (300 ms to the start) by about 10 ms, by
+    # which time request 0 is due either way, so there this only bounds the first send
+    first = min(t for t, _, _ in sends)
+    assert first - t0 < 0.5 * tick_us * 1e3, (first - t0) / 1e6
     early = [(sym, seq) for t, sym, seq in sends if t - t0 < seq * conns / rate * 1e9 - 1e3]
     assert not early, early[:5]
     assert span_s >= (n - 1) / rate - tick_us / 1e6, span_s

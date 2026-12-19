@@ -326,3 +326,25 @@ def test_the_workflow_defaults_are_the_predicted_rounds():
     assert cell.parse_rounds(used.pop(), 10.0) == sc.EXPECTED_ROUNDS
     cells = set(re.findall(r"inputs\.cells \|\| '([^']+)'", wf))
     assert cells == {"10"}, cells
+
+
+def test_a_rung_counts_only_where_the_cell_is_ok():
+    """Claim 2: a rung passes where the cell is OK, not on its rate alone."""
+    cells = made_cells()
+    cells[4]["rounds"][5]["replay"]["identical"] = False  # 1.5M, rate fine
+    doc = sc.score(cells, 10, "1", "abc")
+    assert doc["claims"]["2_ceiling_1_25_to_2m"]["ceilings"]["4"] == 1_250_000
+    assert doc["claims"]["2_ceiling_1_25_to_2m"]["held"]
+    cells[4]["rounds"][4]["loadgen"]["errors"] = 3  # 1.25M not OK either: ceiling 1.0M
+    assert not verdicts(cells)["2_ceiling_1_25_to_2m"]
+
+
+def test_claims_4_and_5_need_every_cell_ok():
+    """One cell in round 3 with a good rate but a log that did not replay identically."""
+    cells = made_cells()
+    cells[6]["rounds"][3]["replay"]["identical"] = False
+    doc = sc.score(cells, 10, "1", "abc")
+    r3 = doc["rounds"][3]
+    assert r3["complete"] and not r3["all_ok"] and r3["aggregate_rate"] >= sc.AGG_MIN
+    v = {k: c["held"] for k, c in doc["claims"].items()}
+    assert not v["4_aggregate_10m"] and not v["5_scaling_within_2pct"]
