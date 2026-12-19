@@ -742,17 +742,27 @@ def test_loadgen_tick_client_sends_once_per_connection_per_tick(tmp_path, client
         assert lg["binary_tick_us"] == 0 and lg["binary_sends"] == n
         return
     assert lg["binary_tick_us"] == tick_us
-    # n / rate = 100 ms of input: about 11 ticks, one send per connection in each
-    ticks = n / rate / (tick_us / 1e6) + 1
-    assert lg["binary_sends"] <= conns * (ticks + 2), (lg["binary_sends"], conns)
-    for sym in {s for _, s, _ in sends}:
-        times = sorted({t for t, s, _ in sends if s == sym})
-        assert len(times) <= ticks + 2, (sym, len(times))
+    # --pace symbol: connection c's requests span len_c * conns / rate, so it is sent in
+    # about that / tick + 1 ticks: one send per tick, in every tick (each connection has
+    # dozens of requests due per 10 ms tick), so a sender that skips ticks shows here
+    tick_s = tick_us / 1e6
+    expect = {
+        sym: sum(1 for _, s, _ in sends if s == sym) * conns / rate / tick_s + 1
+        for sym in {s for _, s, _ in sends}
+    }
+    for sym, e in expect.items():
+        times = {t for t, s, _ in sends if s == sym}
+        assert e - 3 <= len(times) <= e + 2, (sym, len(times), e)
+    total = sum(expect.values())
+    assert total - 3 * conns <= lg["binary_sends"] <= total + 2 * conns, (lg["binary_sends"], total)
+    # a request due just after a tick waits for the next one: behind schedule by most of
+    # a tick (shared sends each at its time, about 0)
+    assert lg["max_behind_schedule_ns"] > 0.5 * tick_us * 1e3, lg["max_behind_schedule_ns"]
     # nothing goes out before it is due: with --pace symbol request i of a connection is
-    # due at start + i * conns / rate, and the first send is at the start (2 ms slack
-    # for its own lateness; a tick is 10 ms)
-    t0 = min(t for t, _, _ in sends)
-    early = [(sym, seq) for t, sym, seq in sends if t - t0 < seq * conns / rate * 1e9 - 2e6]
+    # due at start + i * conns / rate; start_steady_ns is loadgen's start on the trace's
+    # clock, so a late sender never looks early (1 us for the due time's rounding)
+    t0 = lg["start_steady_ns"]
+    early = [(sym, seq) for t, sym, seq in sends if t - t0 < seq * conns / rate * 1e9 - 1e3]
     assert not early, early[:5]
     assert span_s >= (n - 1) / rate - tick_us / 1e6, span_s
     # a request waits half a tick on average for its batch: response_time, not rtt
@@ -769,8 +779,9 @@ def test_loadgen_tick_client_sends_once_per_connection_per_tick(tmp_path, client
         ["--binary-client", "tick", "--rate", "1000", "--binary-tick-us", "2000000"],
         ["--binary-client", "shared", "--rate", "1000", "--binary-tick-us", "50"],
         ["--binary-client", "per-symbol", "--rate", "1000", "--binary-tick-us", "50"],
+        ["--binary-client", "tick", "--rate", "1000", "--start-at-unix-ms", "-5"],
     ],
-    ids=["rate-0", "no-rate", "tick-0.5us", "tick-2s", "shared", "per-symbol"],
+    ids=["rate-0", "no-rate", "tick-0.5us", "tick-2s", "shared", "per-symbol", "start-negative"],
 )
 def test_loadgen_refuses_a_tick_it_cannot_keep(extra):
     r = subprocess.run(

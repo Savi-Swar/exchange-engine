@@ -10,8 +10,9 @@ loadgen --binary-client tick on the same runner, over loopback.
 Round k is N@R[xS]: the cells numbered below N run it, each at R messages/s for S
 seconds (--seconds unless given); a cell numbered N or above records the round as idle
 and waits. A running cell starts a fresh shard, then loadgen with --count R x S (open
-loop: message n of the input due at start + n / R). With --start-unix-ms every cell of
-an aggregate run starts round k at the same wall-clock instant, T0 + k x P seconds
+loop, --pace file: message n of the input due at start + n / R, whatever its symbol).
+With --start-unix-ms every cell of an aggregate run starts round k at the same
+wall-clock instant, T0 + k x P seconds
 (loadgen --start-at-unix-ms, on the runner's NTP clock); a cell that is not ready by then
 fails the round rather than start late. Without it each round starts when ready.
 
@@ -122,7 +123,7 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
         cmd = [str(a.build / "src/server/loadgen"), "--targets", f"127.0.0.1:{bport}",
                "--input", str(a.input), "--count", str(count), "--mode", "binary",
                "--binary-client", "tick", "--binary-tick-us", str(a.tick_us),
-               "--rate", str(rate), "--json", str(j)]  # fmt: skip
+               "--rate", str(rate), "--pace", "file", "--json", str(j)]  # fmt: skip
         if a.start_unix_ms:
             start_ms = a.start_unix_ms + int(k * a.period_s * 1000)
             cmd += ["--start-at-unix-ms", str(start_ms)]

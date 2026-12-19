@@ -243,6 +243,7 @@ def test_two_cells_on_loopback_start_together_and_score(tmp_path):
                 continue
             assert r["loadgen_rc"] == 0 and r["replay"]["identical"], r
             assert r["loadgen"]["messages"] == 4000 and r["loadgen"]["errors"] == 0
+            assert r["loadgen"]["pace"] == "file" and r["loadgen"]["binary_client"] == "tick"
             start = r["start_unix_ms"] * 1_000_000
             assert abs(r["loadgen"]["start_unix_ns"] - start) < 1_000_000
     assert c0["rounds"][1]["start_unix_ms"] == t0 + 6000
@@ -256,3 +257,72 @@ def test_two_cells_on_loopback_start_together_and_score(tmp_path):
     assert 8000 / (r1["window_s"]) == pytest.approx(r1["aggregate_rate"], rel=1e-3)
     assert r1["window_s"] >= 0.1999
     assert sc.main(["check", str(out)]) == 0
+
+
+def test_a_cell_killed_mid_run_fails_claims_1_to_3():
+    """The harness appends a row per round, so a job killed in round 2 leaves rows for
+    rounds 0 and 1 only: claim 1 counts all 17 cell-rounds at 1M, not the rows present."""
+    cells = made_cells()
+    cells[0]["rounds"] = cells[0]["rounds"][:2]
+    v = verdicts(cells)
+    assert not v["1_cell_sustains_1m"] and not v["2_ceiling_1_25_to_2m"]
+    assert not v["3_rtt_p99_under_2ms_at_1m"]
+    doc = sc.score(cells, 10, "1", "abc")
+    c1 = doc["claims"]["1_cell_sustains_1m"]
+    assert (c1["cell_rounds_expected"], c1["cell_rounds_present"]) == (17, 15)
+
+
+def test_claim_2_covers_every_cell_not_only_those_with_a_2m_row():
+    cells = made_cells()
+    cells[5]["rounds"] = cells[5]["rounds"][:4]
+    v = verdicts(cells)
+    assert not v["2_ceiling_1_25_to_2m"]
+    assert v["1_cell_sustains_1m"] and v["3_rtt_p99_under_2ms_at_1m"]
+
+
+def test_claim_2_rung_1m_is_round_3_only():
+    """Cell 0 at 0.98 of offered in round 0 fails claim 1 but not claim 2's 1.0M rung."""
+    cells = made_cells()
+    r = cells[0]["rounds"][0]
+    r["loadgen"]["seconds"] = r["count"] / (0.98 * r["rate"])
+    v = verdicts(cells)
+    assert v["2_ceiling_1_25_to_2m"] and not v["1_cell_sustains_1m"]
+
+
+def test_claim_3_needs_claim_1():
+    cells = made_cells()
+    r = cells[2]["rounds"][2]
+    r["loadgen"]["seconds"] = r["count"] / 989_000  # every p99 still 0.4 ms
+    v = verdicts(cells)
+    assert not v["1_cell_sustains_1m"] and not v["3_rtt_p99_under_2ms_at_1m"]
+
+
+def test_an_ok_round_sent_every_message():
+    cells = made_cells()
+    cells[8]["rounds"][3]["loadgen"]["messages"] -= 1  # no error counted, one never sent
+    assert not sc.row_ok(cells[8]["rounds"][3])
+    assert not verdicts(cells)["1_cell_sustains_1m"]
+
+
+def test_a_run_with_another_round_table_scores_nothing():
+    cells = made_cells()
+    cells[3]["rounds_spec"] = cell.parse_rounds(ROUNDS.replace("x5", "x4"), 10.0)
+    doc = sc.score(cells, 10, "1", "abc")
+    assert not doc["rounds_as_predicted"]
+    assert not any(v["held"] for v in doc["claims"].values())
+    assert cell.parse_rounds(ROUNDS, 10.0) == sc.EXPECTED_ROUNDS
+
+
+def test_the_workflow_defaults_are_the_predicted_rounds():
+    """A push to claude/ten-shards-run runs the workflow's defaults: they must be the
+    prediction's table, or the scored run would score nothing."""
+    import re
+
+    wf = (REPO / ".github" / "workflows" / "ten-shards.yml").read_text()
+    used = set(re.findall(r"inputs\.rounds \|\| '([^']+)'", wf))
+    assert len(used) == 1, used
+    secs = set(re.findall(r"inputs\.seconds \|\| '([^']+)'", wf))
+    assert secs == {"10"}, secs
+    assert cell.parse_rounds(used.pop(), 10.0) == sc.EXPECTED_ROUNDS
+    cells = set(re.findall(r"inputs\.cells \|\| '([^']+)'", wf))
+    assert cells == {"10"}, cells

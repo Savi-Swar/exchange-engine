@@ -30,9 +30,20 @@ CEILING_LO, CEILING_HI = 1_250_000, 2_000_000
 P99_NS_MAX = 2_000_000
 AGG_CELLS = 10
 AGG_MIN = 9_900_000
-SCALING_N = (1, 2, 4, 10)
 SCALING_TOL = 0.02
-MIN_RUNNERS = 3
+# The prediction's round table (its Definitions): cells running it, per-cell rate, window.
+EXPECTED_ROUNDS = [
+    {"cells": 1, "rate": 1_000_000, "seconds": 10.0},
+    {"cells": 2, "rate": 1_000_000, "seconds": 10.0},
+    {"cells": 4, "rate": 1_000_000, "seconds": 10.0},
+    {"cells": 10, "rate": 1_000_000, "seconds": 10.0},
+    {"cells": 10, "rate": 1_250_000, "seconds": 5.0},
+    {"cells": 10, "rate": 1_500_000, "seconds": 5.0},
+    {"cells": 10, "rate": 2_000_000, "seconds": 5.0},
+]
+CLAIM1_ROUNDS = (0, 1, 2, 3)  # N = 1, 2, 4, 10 at 1M/s: claims 1, 3 and 5
+LADDER_ROUNDS = {1_000_000: 3, 1_250_000: 4, 1_500_000: 5, 2_000_000: 6}  # claim 2's rungs
+AGG_ROUND = 3  # claim 4
 
 
 def row_ok(r: dict) -> bool:
@@ -116,63 +127,71 @@ def round_aggregate(cells: dict[int, dict], k: int) -> dict:
     }
 
 
-def claims_for(cells: dict[int, dict], rounds: list[dict], n_cells: int) -> dict:
-    # every cell-round at 1M offered, whatever its round's N
-    at_1m = [(c, r) for c, d in cells.items() for r in d.get("rounds", [])
-             if not r.get("idle") and r.get("rate") == CELL_RATE]  # fmt: skip
-    runners_1m = {c for c, _ in at_1m}
-    c1 = (
-        len(runners_1m) >= MIN_RUNNERS
-        and len(cells) == n_cells
-        and all(row_ok(r) and (answered_rate(r) or 0) >= CELL_KEEP for _, r in at_1m)
+def row_of(cells: dict[int, dict], c: int, k: int) -> dict | None:
+    """Cell c's row for round k if it ran it, else None (no file, no row, or idle)."""
+    rows = (cells.get(c) or {}).get("rounds", [])
+    return next((r for r in rows if r.get("round") == k and not r.get("idle")), None)
+
+
+def rounds_as_predicted(cells: dict[int, dict], n_cells: int) -> bool:
+    """The scored run is the prediction's: 10 cells, each running its round table."""
+    return n_cells == AGG_CELLS and all(
+        (cells.get(c) or {}).get("rounds_spec") == EXPECTED_ROUNDS for c in range(n_cells)
     )
-    # claim 2: each cell's highest ladder rung kept at 0.99 of offered (and every lower rung)
+
+
+def claims_for(cells: dict[int, dict], rounds: list[dict], n_cells: int) -> dict:
+    as_predicted = rounds_as_predicted(cells, n_cells)
+    # claim 1: every cell below N in rounds 0 to 3, 17 cell-rounds; a missing one fails it
+    c1_rows = [(c, k, row_of(cells, c, k)) for k in CLAIM1_ROUNDS
+               for c in range(EXPECTED_ROUNDS[k]["cells"])]  # fmt: skip
+    c1 = as_predicted and all(
+        r is not None and row_ok(r) and (answered_rate(r) or 0) >= CELL_KEEP for _, _, r in c1_rows
+    )
+    # claim 2: rung 1.0M is round 3, then rounds 4 to 6; every cell, every lower rung passed
     ceilings = {}
-    for c, d in sorted(cells.items()):
+    for c in range(n_cells):
         best = None
         for rate in LADDER:
-            rs = [r for r in d.get("rounds", []) if not r.get("idle") and r.get("rate") == rate]
-            if rs and all(row_ok(r) and (answered_rate(r) or 0) >= LADDER_KEEP * rate for r in rs):
+            r = row_of(cells, c, LADDER_ROUNDS[rate])
+            if r is not None and row_ok(r) and (answered_rate(r) or 0) >= LADDER_KEEP * rate:
                 best = rate
             else:
                 break
         ceilings[c] = best
-    ladder_cells = [c for c, d in cells.items()
-                    if any(r.get("rate") == LADDER[-1] and not r.get("idle")
-                           for r in d.get("rounds", []))]  # fmt: skip
-    c2 = (
-        len(ladder_cells) >= MIN_RUNNERS
-        and len(cells) == n_cells
-        and all(
-            ceilings[c] is not None and CEILING_LO <= ceilings[c] <= CEILING_HI
-            for c in ladder_cells
-        )  # fmt: skip
+    c2 = as_predicted and all(
+        ceilings[c] is not None and CEILING_LO <= ceilings[c] <= CEILING_HI for c in range(n_cells)
     )
-    p99s = [((r.get("loadgen") or {}).get("rtt") or {}).get("p99_ns") for _, r in at_1m]
-    c3 = c1 and bool(p99s) and all(p is not None and p < P99_NS_MAX for p in p99s)
-    agg10 = [rd for rd in rounds if rd.get("cells") == AGG_CELLS and rd.get("rate") == CELL_RATE]
-    c4 = bool(agg10) and all(
-        rd["complete"] and rd["all_ok"] and (rd["aggregate_rate"] or 0) >= AGG_MIN for rd in agg10
+    p99s = [((r or {}).get("loadgen") or {}).get("rtt", {}).get("p99_ns") for _, _, r in c1_rows]
+    c3 = c1 and all(p is not None and p < P99_NS_MAX for p in p99s)
+    agg10 = [rd for rd in rounds if rd.get("round") == AGG_ROUND]
+    c4 = (
+        as_predicted
+        and len(agg10) == 1
+        and all(
+            rd.get("complete") and rd.get("all_ok") and (rd.get("aggregate_rate") or 0) >= AGG_MIN
+            for rd in agg10
+        )
     )
     scaling = {}
-    for n in SCALING_N:
-        rds = [rd for rd in rounds if rd.get("cells") == n and rd.get("rate") == CELL_RATE]
-        scaling[str(n)] = [rd.get("per_cell_rate") for rd in rds]
-    c5 = all(
-        vals
-        and all(
-            rd["complete"] and rd["all_ok"] and rd["per_cell_rate"] is not None
+    c5 = as_predicted
+    for k in CLAIM1_ROUNDS:
+        rd = next((x for x in rounds if x.get("round") == k), {})
+        scaling[str(EXPECTED_ROUNDS[k]["cells"])] = rd.get("per_cell_rate")
+        c5 = c5 and bool(
+            rd.get("complete")
+            and rd.get("all_ok")
+            and rd.get("per_cell_rate") is not None
             and abs(rd["per_cell_rate"] - CELL_RATE) <= SCALING_TOL * CELL_RATE
-            for rd in rounds if rd.get("cells") == int(n) and rd.get("rate") == CELL_RATE
         )
-        for n, vals in scaling.items()
-    )  # fmt: skip
+    rates_1m = [answered_rate(r) for _, _, r in c1_rows if r is not None]
     return {
         "1_cell_sustains_1m": {
             "held": c1,
-            "runners": len(runners_1m),
-            "min_answered_rate": min((answered_rate(r) or 0) for _, r in at_1m) if at_1m else None,
-            "all_ok": all(row_ok(r) for _, r in at_1m) if at_1m else False,
+            "cell_rounds_expected": len(c1_rows),
+            "cell_rounds_present": sum(r is not None for _, _, r in c1_rows),
+            "min_answered_rate": min((x or 0) for x in rates_1m) if rates_1m else None,
+            "all_ok": bool(c1_rows) and all(r is not None and row_ok(r) for _, _, r in c1_rows),
         },
         "2_ceiling_1_25_to_2m": {
             "held": c2,
@@ -206,6 +225,7 @@ def score(cells: dict[int, dict], n_cells: int, run: str, commit: str) -> dict:
         "cells_reported": sorted(cells),
         "cpu_models": sorted({d.get("cpu_model") or "?" for d in cells.values()}),
         "rounds": rounds,
+        "rounds_as_predicted": rounds_as_predicted(cells, n_cells),
         "claims": claims_for(cells, rounds, n_cells),
     }
 

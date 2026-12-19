@@ -278,8 +278,8 @@ Args parse(int argc, char** argv) {
     usage();
   }
   if (a.loops == 0 || (a.loops > 1 && a.mode != "unary")) usage();
-  if (!(a.binary_stall_s >= 0.001)) usage();
-  if (a.start_at_unix_ms < 0) usage();  // 0 would be no send timeout at all
+  if (!(a.binary_stall_s >= 0.001)) usage();  // 0 would be no send timeout at all
+  if (a.start_at_unix_ms < 0) usage();
   return a;
 }
 
@@ -1265,6 +1265,8 @@ int main(int argc, char** argv) {
   // the wall clock, for windows that span runners (ten_shards_aggregate.py)
   json += "  \"start_unix_ns\": " + std::to_string(unix_ns(start)) + ",\n";
   json += "  \"end_unix_ns\": " + std::to_string(unix_ns(end)) + ",\n";
+  // the start on steady_clock, the clock of --trace's times (tests check sends against it)
+  json += "  \"start_steady_ns\": " + std::to_string(ns_since_epoch(start)) + ",\n";
   json += "  \"errors\": " + std::to_string(total.errors) + ",\n";
   json += "  \"status_frames\": " + std::to_string(total.status_frames) + ",\n";
   json += "  \"streams_failed\": " + std::to_string(total.streams_failed) + ",\n";
