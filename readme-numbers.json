@@ -11100,6 +11100,192 @@
    "file": "bench/results/multihost-cell-gha-50137987544-20261217.json",
    "path": "rows.9.loadgen.rtt.p99_ns",
    "scale": 1e-06
+  },
+  {
+   "context": "10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models)",
+   "number": "10",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models)",
+   "number": "4",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.0.nproc"
+  },
+  {
+   "context": "9,964,045 orders/s",
+   "number": "9,964,045",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.3.aggregate_rate"
+  },
+  {
+   "context": "one 10.036 s window at 1M/s per shard",
+   "number": "10.036",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.3.window_s"
+  },
+  {
+   "context": "RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms",
+   "number": "62.9",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.9.rounds.3.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms",
+   "number": "218.1",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.3.rounds.2.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models)",
+   "number": "10",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models)",
+   "number": "4",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.0.nproc"
+  },
+  {
+   "context": "| Shards at 1M/s each (10 runners of 5 CPU models) |",
+   "number": "10",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "| 1 | 999,418 | 99.94% |",
+   "number": "999,418",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.0.aggregate_rate"
+  },
+  {
+   "context": "| 1 | 999,418 | 99.94% |",
+   "number": "99.94",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.0.per_cell_rate",
+   "scale": 0.0001
+  },
+  {
+   "context": "| 2 | 1,998,611 | 99.93% |",
+   "number": "1,998,611",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.1.aggregate_rate"
+  },
+  {
+   "context": "| 2 | 1,998,611 | 99.93% |",
+   "number": "99.93",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.1.per_cell_rate",
+   "scale": 0.0001
+  },
+  {
+   "context": "| 4 | 3,982,882 | 99.57% |",
+   "number": "3,982,882",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.2.aggregate_rate"
+  },
+  {
+   "context": "| 4 | 3,982,882 | 99.57% |",
+   "number": "99.57",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.2.per_cell_rate",
+   "scale": 0.0001
+  },
+  {
+   "context": "| 10 | 9,964,045 | 99.64% |",
+   "number": "9,964,045",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.3.aggregate_rate"
+  },
+  {
+   "context": "| 10 | 9,964,045 | 99.64% |",
+   "number": "99.64",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "rounds.3.per_cell_rate",
+   "scale": 0.0001
+  },
+  {
+   "context": "Every shard-round at 1M/s, on all 10 runners of 5 CPU models, answered every message",
+   "number": "10",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "Past 1M/s, 7 of the 10 shards kept up at 1.25M/s and one at 1.5M/s; the two on EPYC 7763 runners answered 0.976 of 1.25M/s.",
+   "number": "10",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "Past 1M/s, 7 of the 10 shards kept up at 1.25M/s and one at 1.5M/s; the two on EPYC 7763 runners answered 0.976 of 1.25M/s.",
+   "number": "0.976",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.3.rounds.4.answered_rate",
+   "scale": 8e-07
+  },
+  {
+   "context": "RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs.",
+   "number": "62.9",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.9.rounds.3.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs.",
+   "number": "218.1",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.3.rounds.2.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs.",
+   "number": "17",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "claims.1_cell_sustains_1m.cell_rounds_present"
+  },
+  {
+   "context": "RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs.",
+   "number": "10",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs.",
+   "number": "90",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.9.rounds.3.loadgen.rtt.p50_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs.",
+   "number": "1,311",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.8.rounds.3.loadgen.rtt.p50_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "never more than 1.3 ms behind its schedule",
+   "number": "1.3",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.1.rounds.3.loadgen.max_behind_schedule_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "shares its runner's 4 vCPUs",
+   "number": "4",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "raw.0.nproc"
+  },
+  {
+   "context": "that the 10 runners of 5 CPU models the pool handed out",
+   "number": "10",
+   "file": "bench/results/ten-shards-gha-50549981570.json",
+   "path": "cells_expected"
   }
  ],
  "literal": [
@@ -13768,6 +13954,141 @@
    "context": "Prediction (2 of 6 held) and outcome:",
    "number": "6",
    "reason": "claims in bench/predictions/2026-12-17-multihost-cell.md"
+  },
+  {
+   "context": "10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models)",
+   "number": "5",
+   "reason": "the result's cpu_models lists 5 models (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C)"
+  },
+  {
+   "context": "one 10.036 s window at 1M/s per shard",
+   "number": "1",
+   "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)"
+  },
+  {
+   "context": "RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms",
+   "number": "2",
+   "reason": "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md"
+  },
+  {
+   "context": "on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models)",
+   "number": "5",
+   "reason": "the result's cpu_models lists 5 models (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C)"
+  },
+  {
+   "context": "sent message 0 at one wall-clock instant",
+   "number": "0",
+   "reason": "the index of the input's first message"
+  },
+  {
+   "context": "NTP put every runner's clock within 4.1 µs, its last correction within 81 µs",
+   "number": "81",
+   "reason": "chronyc tracking in the cells' facts-N.txt artifacts of ten-shards run 50549981570: largest last offset 80.9 µs (cell 8); not in the result JSON"
+  },
+  {
+   "context": "NTP put every runner's clock within 4.1 µs, its last correction within 81 µs",
+   "number": "4.1",
+   "reason": "chronyc tracking in the cells' facts-N.txt artifacts of ten-shards run 50549981570: largest System time offset 4.107 µs (cell 2); not in the result JSON"
+  },
+  {
+   "context": "Predicted first ( , 3 of 5 claims held)",
+   "number": "3",
+   "reason": "claims held in the result's claims (1, 4 and 5)"
+  },
+  {
+   "context": "Predicted first ( , 3 of 5 claims held)",
+   "number": "5",
+   "reason": "claims in bench/predictions/2026-12-18-ten-shards.md"
+  },
+  {
+   "context": "| Shards at 1M/s each (10 runners of 5 CPU models) |",
+   "number": "1",
+   "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)"
+  },
+  {
+   "context": "| Shards at 1M/s each (10 runners of 5 CPU models) |",
+   "number": "5",
+   "reason": "the result's cpu_models lists 5 models (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C)"
+  },
+  {
+   "context": "Aggregate ÷ (shards × 1M/s)",
+   "number": "1",
+   "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)"
+  },
+  {
+   "context": "| 1 | 999,418 | 99.94% |",
+   "number": "1",
+   "reason": "shards in round 0 of the prediction's round table"
+  },
+  {
+   "context": "| 2 | 1,998,611 | 99.93% |",
+   "number": "2",
+   "reason": "shards in round 1 of the prediction's round table"
+  },
+  {
+   "context": "| 4 | 3,982,882 | 99.57% |",
+   "number": "4",
+   "reason": "shards in round 2 of the prediction's round table"
+  },
+  {
+   "context": "| 10 | 9,964,045 | 99.64% |",
+   "number": "10",
+   "reason": "shards in round 3 of the prediction's round table"
+  },
+  {
+   "context": "Every shard-round at 1M/s, on all 10 runners of 5 CPU models, answered every message",
+   "number": "1",
+   "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)"
+  },
+  {
+   "context": "Every shard-round at 1M/s, on all 10 runners of 5 CPU models, answered every message",
+   "number": "5",
+   "reason": "the result's cpu_models lists 5 models (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C)"
+  },
+  {
+   "context": "Past 1M/s, 7 of the 10 shards kept up at 1.25M/s and one at 1.5M/s; the two on EPYC 7763 runners answered 0.976 of 1.25M/s.",
+   "number": "1",
+   "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)"
+  },
+  {
+   "context": "Past 1M/s, 7 of the 10 shards kept up at 1.25M/s and one at 1.5M/s; the two on EPYC 7763 runners answered 0.976 of 1.25M/s.",
+   "number": "7",
+   "reason": "cells with ceiling 1,250,000 in claims.2_ceiling_1_25_to_2m.ceilings (0, 1, 2, 4, 6, 7, 9)"
+  },
+  {
+   "context": "Past 1M/s, 7 of the 10 shards kept up at 1.25M/s and one at 1.5M/s; the two on EPYC 7763 runners answered 0.976 of 1.25M/s.",
+   "number": "1.25",
+   "reason": "the rung of round 4, 1,250,000/s offered per shard"
+  },
+  {
+   "context": "Past 1M/s, 7 of the 10 shards kept up at 1.25M/s and one at 1.5M/s; the two on EPYC 7763 runners answered 0.976 of 1.25M/s.",
+   "number": "1.5",
+   "reason": "the rung of round 5, 1,500,000/s offered per shard"
+  },
+  {
+   "context": "Past 1M/s, 7 of the 10 shards kept up at 1.25M/s and one at 1.5M/s; the two on EPYC 7763 runners answered 0.976 of 1.25M/s.",
+   "number": "7763",
+   "reason": "the CPU model name AMD EPYC 7763 (cells 3 and 8)"
+  },
+  {
+   "context": "RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs.",
+   "number": "1",
+   "reason": "the per-shard offered rate of rounds 0 to 3, 1,000,000/s (bench/predictions/2026-12-18-ten-shards.md)"
+  },
+  {
+   "context": "RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs.",
+   "number": "5",
+   "reason": "the result's cpu_models lists 5 models (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C)"
+  },
+  {
+   "context": "RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs.",
+   "number": "2",
+   "reason": "claim 3's bound in bench/predictions/2026-12-18-ten-shards.md"
+  },
+  {
+   "context": "that the 10 runners of 5 CPU models the pool handed out",
+   "number": "5",
+   "reason": "the result's cpu_models lists 5 models (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C)"
   }
  ],
  "cross_machine": [
@@ -14002,7 +14323,18 @@
   },
   {"label": "three of the six CPU models", "reason": "the shard runs' memory requests come from their own rows (EPYC 7763, EPYC 9V45, Xeon 6973P-C); the summary path they are read from names no CPU, so the checker counts every model in the result file", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C"]},
   {"label": "the shard and replica runs on Actions runners of six CPU models", "reason": "the headline table gives each result in its own row with the machine it ran on; the cost row's numbers are each one workload's range over its own runs (the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded, as the row says), and no row's number is compared with another row's", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "Apple M4", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C"]},
-  {"label": "runners of six CPU models", "reason": "the cost estimate prices each run's own CPU per message; the shard runs (EPYC 7763, EPYC 9V45, Xeon 6973P-C) and the replicated runs (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C) are given as ranges over every run, and the text names that the runners differ", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C"]}
+  {"label": "runners of six CPU models", "reason": "the cost estimate prices each run's own CPU per message; the shard runs (EPYC 7763, EPYC 9V45, Xeon 6973P-C) and the replicated runs (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C) are given as ranges over every run, and the text names that the runners differ", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C"]},
+  {
+   "label": "10 runners of 5 CPU models",
+   "reason": "one coordinated run: the aggregate is every runner's answers over one window, and each range spans the shards' own runners; the text names the runners and their 5 models as the pool handed them out",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "INTEL(R) XEON(R) PLATINUM 8573C",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  }
  ],
  "site_literal": [
   {

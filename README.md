@@ -24,6 +24,7 @@ leader kills, and shards on Kubernetes.
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions, fsync off) | median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
+| **Ten shards, one per machine**: 10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models), one shard and its load generator on each, binary protocol over loopback, every load generator started on one wall-clock instant | **9,964,045 orders/s** answered together in one 10.036 s window at 1M/s per shard, every shard log replayed identically. RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms (see Ten shards, one per runner) |
 | Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s in total, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p50 **20.5 to 22.5 µs**, p99 **63.5 to 360.4 µs** in 3 runs, every shard log replayed identically; in process the day runs at 11.6 million messages/s, p99 208 ns per message (see [A real day](#a-real-day-nasdaq-bx-2019-12-30)). With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs |
 | The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A Spotlight process used most of a core through the run (see Three shards over gRPC with a callback client) |
 | Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,776 to 148,795 orders/s** in all 6 cross-host runs, 0 errors, every shard log replayed identically. RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99, as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs (see Across two hosts) |
@@ -158,6 +159,23 @@ shards compete for memory bandwidth; the two causes are not separated yet. The
 roadmap's aggregate target for ten shards is met in process, though that row
 has by far the widest noise floor (the efficiency cores are in use), and its
 near-linear scaling is not; one shard per machine is the run that would settle it.
+
+### Ten shards, one per runner
+
+The run the paragraph above asks for: one shard per machine, on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models), each with its own load generator on loopback (binary order entry, the tick client, one shard thread). Every load generator sent message 0 at one wall-clock instant; NTP put every runner's clock within 4.1 µs, its last correction within 81 µs. A round's aggregate is every answer divided by one window, from that instant to the last answer on any runner, never a sum of cells timed apart. Predicted first (`bench/predictions/2026-12-18-ten-shards.md`, 3 of 5 claims held); result: [`bench/results/ten-shards-gha-50549981570.json`](bench/results/ten-shards-gha-50549981570.json).
+
+| Shards at 1M/s each (10 runners of 5 CPU models) | Aggregate answered (messages/s) | Aggregate ÷ (shards × 1M/s) |
+|---:|---:|---:|
+| 1 | 999,418 | 99.94% |
+| 2 | 1,998,611 | 99.93% |
+| 4 | 3,982,882 | 99.57% |
+| 10 | 9,964,045 | 99.64% |
+
+Every shard-round at 1M/s, on all 10 runners of 5 CPU models, answered every message, and every shard log replayed to the same events. Past 1M/s, 7 of the 10 shards kept up at 1.25M/s and one at 1.5M/s; the two on EPYC 7763 runners answered 0.976 of 1.25M/s.
+
+Latency missed its prediction by far: RTT p99 at 1M/s per shard was 62.9 to 218.1 ms over the 17 shard-rounds on the 10 runners of 5 CPU models, against a predicted 2 ms, while p50 was 90 to 1,311 µs. The load generator was never more than 1.3 ms behind its schedule, so the wait is after the send (the shard, its log writes or the reader); this run does not say which.
+
+Limits: each load generator shares its runner's 4 vCPUs with its shard and reaches it over loopback, so no network sits between client and shard. Shards share nothing, so this shows that the 10 runners of 5 CPU models the pool handed out keep the rate at the same time, not a contended resource.
 
 ### End to end over gRPC
 
