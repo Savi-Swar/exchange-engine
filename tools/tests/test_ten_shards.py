@@ -348,3 +348,21 @@ def test_claims_4_and_5_need_every_cell_ok():
     assert r3["complete"] and not r3["all_ok"] and r3["aggregate_rate"] >= sc.AGG_MIN
     v = {k: c["held"] for k, c in doc["claims"].items()}
     assert not v["4_aggregate_10m"] and not v["5_scaling_within_2pct"]
+
+
+RESULT = REPO / "bench/results/ten-shards-gha-50549981570.json"
+
+
+def test_the_committed_run_rescores_to_its_outcome():
+    """The scored run (ten-shards 50549981570): check rebuilds it from the raw cells, and
+    the figures the outcome and README quote are the ones it holds."""
+    d = json.loads(RESULT.read_text())
+    assert sc.main(["check", str(RESULT)]) == 0
+    held = [k for k, c in d["claims"].items() if c["held"]]
+    assert held == ["1_cell_sustains_1m", "4_aggregate_10m", "5_scaling_within_2pct"]
+    assert d["rounds_as_predicted"] and d["cells_reported"] == list(range(10))
+    assert round(d["rounds"][3]["aggregate_rate"]) == 9_964_045
+    ceilings = d["claims"]["2_ceiling_1_25_to_2m"]["ceilings"]
+    assert sorted(c for c, v in ceilings.items() if v == 1_000_000) == ["3", "8"]
+    assert [c for c, v in ceilings.items() if v == 1_500_000] == ["5"]
+    assert d["claims"]["3_rtt_p99_under_2ms_at_1m"]["max_p99_ns"] == 218_103_808

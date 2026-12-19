@@ -125,3 +125,64 @@ corrected; a skew of 1 ms moves a 10 s window by 0.01%.
   claim 2's upper rungs run 5 s windows (10M messages, like the 1M rounds) and need
   every lower rung passed; claim 3 needs claim 1.
 - Added the void-run rule, the smoke, and the OK-round definition.
+
+## Outcome (2026-12-19, written after the run)
+
+**The scored run** is `ten-shards` run 50549981570, a `workflow_dispatch` with no
+inputs on main at `d34b71a` (PR 140 merged), plan job at 22:49Z, T0 = 23:04:36Z. No
+run before it was void: it is the first. The smoke was offload run 50533750664 at
+`89ebb65` (one runner, 200,000/s for 2 s, unscored).
+"The frozen commit" was read as the commit that merged this text, not the first push
+at `89ebb65`. Between the two, the code under review changed and the text did not:
+the cell waits for the start instant before it samples CPU (`af34d29`); the cell
+passes `--pace file`, which the Definitions' "message n of the input is due at
+start + n / R" says and `89ebb65` did not do; the scorer counts the round table above
+cell by cell (claims 1 and 3 need all 17 cell-rounds, claim 2 every cell); and the
+loadgen tests gained bounds. Verifier 2 cleared `a98cf07`, whose tree is the run's.
+Result: `bench/results/ten-shards-gha-50549981570.json`, rebuilt from the cells' raw
+JSON by `scripts/ten_shards_score.py check`.
+
+All 10 cells reached round 0. Each was ready 153 to 492 s before T0; `chronyc
+tracking` put every runner within 81 µs of NTP (last offset), which bounds the start
+skew between runners (each loadgen starts on its own clock at the planned instant).
+Every round started on time, so the per-round teardown fit in the 35 s between
+windows. The 10 runners were 5 CPU models: AMD EPYC 7763 (cells 3, 8), EPYC 9V45 (1, 5,
+7), EPYC 9V74 (0, 4, 6), Intel Xeon Platinum 8573C (2), Xeon 6975P-C (9).
+
+**3 of 5 claims held.**
+
+| Claim | Held | Measured |
+|---|---|---|
+| 1 one cell sustains 1M/s | yes | 17 of 17 cell-rounds OK, answered 995,720 to 999,778/s |
+| 2 ceiling 1.25 to 2.0M/s on every cell | no | 1.25M on 7 cells, 1.5M on cell 5, 1.0M on cells 3 and 8 (both EPYC 7763: 1,220,381 and 1,220,349/s at 1.25M offered, 0.976 of it) |
+| 3 RTT p99 under 2 ms at 1M/s | no | p99 62.9 to 218.1 ms in the 17 cell-rounds; p50 90 to 1,311 µs |
+| 4 10M/s aggregate | yes | round 3: 100,000,000 answered in one 10.036 s window, 9,964,045/s, every cell OK |
+| 5 scaling within 2% | yes | aggregate ÷ N: 999,418 (N = 1), 999,306 (2), 995,720 (4), 996,405 (10) |
+
+**The roadmap row is met: 10 shards, one per runner, answered 9.96M orders/s
+together**, every shard's log replayed to the same events, with one coordinated
+window rather than a sum of cells timed apart.
+
+**The latency claim missed by about 30 to 100 times.** The bulk of requests was
+fast (p50 under 0.3 ms on 8 of 10 cells, p90 under 3 ms in 13 of 17 cell-rounds), but
+the slowest 1% took 62.9 to 218.1 ms or more, with maxima 99.5 to 242.2 ms. The sender was at
+most 1.3 ms behind its schedule in any 1M cell-round, so the wait is after the send:
+in the shard, its log writes or the client's reader. This run does not say which.
+The two EPYC 7763 cells, the ones with the lowest ceiling, had the worst tails (p99
+130.0 to 218.1 ms, p90 up to 159.4 ms). The p99 under 2 ms holds for these cells only
+well below 1M/s per shard; this run did not measure where.
+
+**Above the ceiling.** At 1.5M/s offered the 10 cells answered 12,408,536/s together
+(window 6.04 s for 5 s of input); at 2.0M/s, 13,455,666/s (7.43 s). Those rounds are
+OK by the definition (every message answered, logs identical) but the cells fell
+behind: the tick sender was up to 3.5 s behind its schedule at 2.0M.
+
+**Cost, recorded and not scored.** The prediction expected 0.6 to 1.0 µs of server
+CPU per message. The shard's CPU was one core for the whole window at every rate
+(0.999 to 1.004 µs per message at 1M/s, 0.559 to 0.729 at 2.0M), so it measures a
+thread that never sleeps, not the cost of a message. The client used 1.10 to 1.27 µs
+per message at 1M/s, above the expected 0.4 to 0.7: the tick sender spins between
+ticks (seen in the smoke).
+
+**Not done.** Claim 5 says "Plotted"; the site has no plot of it yet. The table above
+is the series.
