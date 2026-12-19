@@ -753,6 +753,14 @@ def test_loadgen_tick_client_sends_once_per_connection_per_tick(tmp_path, client
     for sym, e in expect.items():
         times = {t for t, s, _ in sends if s == sym}
         assert e - 3 <= len(times) <= e + 2, (sym, len(times), e)
+        # the period itself: the median gap between a connection's sends is one tick (a
+        # sender ticking at twice the period, or half, shows here whatever the count)
+        ts = sorted(times)
+        gaps = sorted(ts[k + 1] - ts[k] for k in range(len(ts) - 1))
+        assert gaps and 0.6 * tick_us * 1e3 < gaps[len(gaps) // 2] < 1.4 * tick_us * 1e3, (
+            sym,
+            [g / 1e6 for g in gaps],
+        )
     total = sum(expect.values())
     assert total - 3 * conns <= lg["binary_sends"] <= total + 2 * conns, (lg["binary_sends"], total)
     # a request due just after a tick waits for the next one: behind schedule by most of
