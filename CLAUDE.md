@@ -45,6 +45,14 @@ python3 scripts/m4_grpc_clients_score.py build|check bench/results/m4-3shard-grp
 ./build/src/server/loadgen --targets 127.0.0.1:50061 --input bench/flow_600k_8sym.bin --rate 50000 --warmup 30000 --mode binary
 cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as SubmitStream, bytes == events.bin, backpressure
 #   --binary-client shared (default since 2026-12-12: one sender + one poll() reader) | per-symbol (earlier results; DESIGN.md 17.1)
+#   | tick (--binary-tick-us U, default 50; needs --rate): shared's threads and pacing, one send() per connection per
+#   tick with every request due by then (shared's per-request send capped a runner near 200k/s); binary_sends in JSON
+#   --start-at-unix-ms T: message 0 due at that wall-clock instant (loadgens on several runners start together);
+#   start_unix_ns/end_unix_ns in every run's JSON
+# the 10-shard run (bench/predictions/2026-12-18-ten-shards.md): 10 hosted runners, one shard + tick loadgen each,
+#   rounds N@R[xS] started on one wall-clock instant; scripts/ten_shards_cell.py is a cell, the workflow's last job
+#   scores the cells' JSON (scripts/ten_shards_score.py build|check)
+git push origin <sha>:refs/heads/claude/ten-shards-run    # or: gh workflow run ten-shards.yml -f rounds=10@1000000
 #   --pace file (shared client): message n of the input at start + n / rate, symbols interleaved as in the file
 #   (the default paces each symbol at rate / symbols; a real day's symbols have unequal counts)
 # the BX day timed (bench/predictions/2026-12-17-bx-timed-replay.md; HARD lock, AC power): in process, then 3 shards
