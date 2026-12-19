@@ -162,7 +162,7 @@ near-linear scaling is not; one shard per machine is the run that would settle i
 
 ### Ten shards, one per runner
 
-The run the paragraph above asks for: one shard per machine, on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models), each with its own load generator on loopback (binary order entry, the tick client, one shard thread). Every load generator sent message 0 at one wall-clock instant; NTP put every runner within 81 µs. A round's aggregate is every answer divided by one window, from that instant to the last answer on any runner, never a sum of cells timed apart. Predicted first (`bench/predictions/2026-12-18-ten-shards.md`, 3 of 5 claims held); result: [`bench/results/ten-shards-gha-50549981570.json`](bench/results/ten-shards-gha-50549981570.json).
+The run the paragraph above asks for: one shard per machine, on 10 GitHub runners of 4 vCPUs each (10 runners of 5 CPU models), each with its own load generator on loopback (binary order entry, the tick client, one shard thread). Every load generator sent message 0 at one wall-clock instant; NTP put every runner's clock within 4.1 µs, its last correction within 81 µs. A round's aggregate is every answer divided by one window, from that instant to the last answer on any runner, never a sum of cells timed apart. Predicted first (`bench/predictions/2026-12-18-ten-shards.md`, 3 of 5 claims held); result: [`bench/results/ten-shards-gha-50549981570.json`](bench/results/ten-shards-gha-50549981570.json).
 
 | Shards at 1M/s each (10 runners of 5 CPU models) | Aggregate answered (messages/s) | Aggregate ÷ (shards × 1M/s) |
 |---:|---:|---:|

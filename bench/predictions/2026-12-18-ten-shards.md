@@ -137,14 +137,17 @@ at `89ebb65`. Between the two, the code under review changed and the text did no
 the cell waits for the start instant before it samples CPU (`af34d29`); the cell
 passes `--pace file`, which the Definitions' "message n of the input is due at
 start + n / R" says and `89ebb65` did not do; the scorer counts the round table above
-cell by cell (claims 1 and 3 need all 17 cell-rounds, claim 2 every cell); and the
-loadgen tests gained bounds. Verifier 2 cleared `a98cf07`, whose tree is the run's.
+cell by cell (claims 1 and 3 need all 17 cell-rounds, claim 2 every cell); loadgen's
+JSON gained `start_steady_ns` (its start on the trace's clock, for its tests; no change
+in behaviour) and a comment in `src/server/loadgen_main.cpp` moved; and the loadgen
+tests gained bounds. Verifier 2 cleared `a98cf07`, whose tree is the run's.
 Result: `bench/results/ten-shards-gha-50549981570.json`, rebuilt from the cells' raw
 JSON by `scripts/ten_shards_score.py check`.
 
-All 10 cells reached round 0. Each was ready 153 to 492 s before T0; `chronyc
-tracking` put every runner within 81 µs of NTP (last offset), which bounds the start
-skew between runners (each loadgen starts on its own clock at the planned instant).
+All 10 cells reached round 0. Each was ready 153 to 492 s before T0. `chronyc
+tracking` put every runner's clock within 4.1 µs of NTP (System time) and its last
+correction within 81 µs (Last offset); those offsets bound the start skew between
+runners (each loadgen starts on its own clock at the planned instant).
 Every round started on time, so the per-round teardown fit in the 35 s between
 windows. The 10 runners were 5 CPU models: AMD EPYC 7763 (cells 3, 8), EPYC 9V45 (1, 5,
 7), EPYC 9V74 (0, 4, 6), Intel Xeon Platinum 8573C (2), Xeon 6975P-C (9).
@@ -159,11 +162,13 @@ windows. The 10 runners were 5 CPU models: AMD EPYC 7763 (cells 3, 8), EPYC 9V45
 | 4 10M/s aggregate | yes | round 3: 100,000,000 answered in one 10.036 s window, 9,964,045/s, every cell OK |
 | 5 scaling within 2% | yes | aggregate ÷ N: 999,418 (N = 1), 999,306 (2), 995,720 (4), 996,405 (10) |
 
-**The roadmap row is met: 10 shards, one per runner, answered 9.96M orders/s
-together**, every shard's log replayed to the same events, with one coordinated
-window rather than a sum of cells timed apart.
+**Claim 4's bound for the roadmap row (9.9M/s) is met: 10 shards, one per runner,
+answered 9.96M of the 10M orders/s offered**, in one coordinated window rather than a
+sum of cells timed apart, and every shard's log replayed to the same events. The row
+also asks for near-linear scaling, plotted: the scaling held (claim 5); the plot is
+not done.
 
-**The latency claim missed by about 30 to 100 times.** The bulk of requests was
+**The latency claim missed by 31 to 109 times.** The bulk of requests was
 fast (p50 under 0.3 ms on 8 of 10 cells, p90 under 3 ms in 13 of 17 cell-rounds), but
 the slowest 1% took 62.9 to 218.1 ms or more, with maxima 99.5 to 242.2 ms. The sender was at
 most 1.3 ms behind its schedule in any 1M cell-round, so the wait is after the send:
