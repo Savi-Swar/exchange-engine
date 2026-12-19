@@ -81,7 +81,11 @@ def parse_rounds(spec: str, seconds: float) -> list[dict]:
             continue
         n, _, rest = item.partition("@")
         r, _, secs = rest.partition("x")
-        rd = {"cells": int(n), "rate": int(float(r)), "seconds": float(secs) if secs else seconds}
+        rd = {
+            "cells": int(n),
+            "rate": int(float(r)),
+            "seconds": float(secs) if secs else seconds,
+        }
         if rd["cells"] < 1 or rd["rate"] <= 0 or rd["seconds"] <= 0:
             raise ValueError(f"bad round {item!r}")
         out.append(rd)
@@ -124,11 +128,20 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
             cmd += ["--start-at-unix-ms", str(start_ms)]
             row["start_unix_ms"] = start_ms
         row["cmd"] = " ".join(cmd[1:])
-        c0, th0, m0 = ac.proc_cpu_s(srv.pid), ac.threads_cpu(srv.pid), ac.machine_cpu()
-        t0 = time.time()
         lg = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        # The CPU window (and busy cores) starts at the round's start instant, not at the
+        # launch: a cell waits up to a period for it, and what runs while it waits is not
+        # the round's (the smoke, offload 50533750664, divided ~10 s of wall by 2 s of load).
+        if a.start_unix_ms:
+            time.sleep(max(0.0, row["start_unix_ms"] / 1000 - time.time()))
+        c0, th0, m0 = ac.proc_cpu_s(srv.pid), ac.threads_cpu(srv.pid), ac.machine_cpu()
+        lg0 = ac.proc_cpu_s(lg.pid)  # reading the input, before the window
+        t0 = time.time()
         rc, lg_cpu = ac.wait_rusage(lg, a.timeout)
         wall = time.time() - t0
+        row["loadgen_cpu_before_start_s"] = lg0
+        if lg0 is not None:
+            lg_cpu -= lg0
         c1, th1, m1 = ac.proc_cpu_s(srv.pid), ac.threads_cpu(srv.pid), ac.machine_cpu()
         row["loadgen_rc"] = rc
         row["loadgen_stderr_tail"] = lg.stderr.read().decode(errors="replace")[-1500:]
