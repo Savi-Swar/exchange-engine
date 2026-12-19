@@ -265,7 +265,7 @@ def test_refused_flags(tmp_path, extra):
     assert r.returncode == 2, r.stderr.decode()[-1000:]
 
 
-@pytest.mark.parametrize("client", ["per-symbol", "shared"])
+@pytest.mark.parametrize("client", ["per-symbol", "shared", "tick"])
 @pytest.mark.parametrize("threads", [1, 3])
 def test_loadgen_binary_mode(tmp_path, threads, client):
     """loadgen --mode binary over the fixture flow: every message answered, in order,
@@ -325,12 +325,12 @@ def test_loadgen_shared_client_needs_binary_mode(tmp_path):
 
 
 def test_both_binary_clients_give_the_same_shard_log(tmp_path):
-    """Both clients keep each symbol's messages in file order, so each symbol's
+    """Every client keeps each symbol's messages in file order, so each symbol's
     events are the same; only the interleaving of symbols (and so the global seq)
-    may differ."""
+    may differ. tick needs a rate: 1M/s sends the 4,000 in about 4 ms of ticks."""
     flow = REPO / "fixtures" / "flow_20k.bin"
     logs = {}
-    for client in ("per-symbol", "shared"):
+    for client in ("per-symbol", "shared", "tick"):
         v = Venue(tmp_path / client)
         r = subprocess.run(
             [
@@ -346,7 +346,7 @@ def test_both_binary_clients_give_the_same_shard_log(tmp_path):
                 "--binary-client",
                 client,
                 "--rate",
-                "0",
+                "1000000" if client == "tick" else "0",
             ],
             capture_output=True,
             timeout=60,
@@ -364,6 +364,7 @@ def test_both_binary_clients_give_the_same_shard_log(tmp_path):
 
     assert len(logs["shared"]) > 48 * 4000
     assert by_symbol(logs["shared"]) == by_symbol(logs["per-symbol"])
+    assert by_symbol(logs["tick"]) == by_symbol(logs["per-symbol"])
 
 
 @pytest.mark.parametrize(
@@ -371,9 +372,10 @@ def test_both_binary_clients_give_the_same_shard_log(tmp_path):
     [
         ("binary", [], "shared"),
         ("binary", ["--binary-client", "per-symbol"], "per-symbol"),
+        ("binary", ["--binary-client", "tick"], "tick"),
         ("stream", [], "none"),
     ],
-    ids=["binary-default", "binary-per-symbol", "stream"],
+    ids=["binary-default", "binary-per-symbol", "binary-tick", "stream"],
 )
 def test_loadgen_records_its_binary_client(tmp_path, mode, flags, expected):
     """shared is the default binary client since 2026-12-12; every run records which
@@ -444,7 +446,7 @@ class SilentServer:
             c.close()
 
 
-@pytest.mark.parametrize("client", ["per-symbol", "shared"])
+@pytest.mark.parametrize("client", ["per-symbol", "shared", "tick"])
 def test_loadgen_gives_up_on_a_silent_binary_connection(tmp_path, client):
     """A server that never answers and never closes: loadgen closes the connections
     out after --binary-stall-s, counts every request as an error and every
@@ -501,7 +503,7 @@ class DeafServer(SilentServer):
         pass
 
 
-@pytest.mark.parametrize("client", ["per-symbol", "shared"])
+@pytest.mark.parametrize("client", ["per-symbol", "shared", "tick"])
 def test_loadgen_gives_up_on_a_binary_connection_the_server_stopped_reading(tmp_path, client):
     """A server that never reads: once the socket buffers fill a send moves no bytes.
     loadgen must give up on each connection after --binary-stall-s, name the target
@@ -526,7 +528,7 @@ def test_loadgen_gives_up_on_a_binary_connection_the_server_stopped_reading(tmp_
                 "--binary-client",
                 client,
                 "--rate",
-                "0",
+                "20000000" if client == "tick" else "0",  # tick needs a rate
                 "--binary-stall-s",
                 "0.5",
                 "--json",
@@ -564,7 +566,7 @@ class ResetServer(SilentServer):
             pass
 
 
-@pytest.mark.parametrize("client", ["per-symbol", "shared"])
+@pytest.mark.parametrize("client", ["per-symbol", "shared", "tick"])
 def test_loadgen_names_a_reset_binary_connection_and_does_not_call_it_a_stall(tmp_path, client):
     """A send that fails another way than a timeout (the server reset the connection)
     prints the target and the error, counts no send stall, and exits 1."""
@@ -707,3 +709,146 @@ def test_loadgen_pace_file_is_for_the_shared_binary_client_only(extra):
         timeout=10,
     )  # fmt: skip
     assert r.returncode != 0 and b"usage" in r.stderr.lower()
+
+
+@pytest.mark.parametrize("client", ["shared", "tick"])
+def test_loadgen_tick_client_sends_once_per_connection_per_tick(tmp_path, client):
+    """--binary-client tick: every request that came due by a tick goes out in one
+    send() per connection. With a 50 ms tick at 20,000/s about 1,000 requests share a
+    tick, so a connection's sent times take a handful of values, and a request waits
+    for its tick in response_time (from its intended time), not in rtt (from its send).
+    shared sends each request alone: one send() per request."""
+    flow = REPO / "fixtures" / "flow_20k.bin"
+    v = Venue(tmp_path)
+    trace, out = tmp_path / "client.trace", tmp_path / "lg.json"
+    n, rate, tick_us = 4000, 20000, 50000
+    extra = ["--binary-tick-us", str(tick_us)] if client == "tick" else []
+    r = subprocess.run(
+        [str(LOADGEN), "--targets", f"127.0.0.1:{v.bport}", "--input", str(flow),
+         "--count", str(n), "--mode", "binary", "--binary-client", client,
+         "--rate", str(rate), "--trace", str(trace), "--json", str(out), *extra],
+        capture_output=True,
+        timeout=60,
+    )  # fmt: skip
+    v.close()
+    assert r.returncode == 0, r.stderr.decode()[-2000:]
+    lg = json.loads(out.read_text())
+    assert lg["binary_client"] == client and lg["errors"] == 0 and lg["messages"] == n
+    sends = read_client_trace(trace)
+    assert len(sends) == n
+    conns = len({sym for _, sym, _ in sends})
+    span_s = (max(t for t, _, _ in sends) - min(t for t, _, _ in sends)) / 1e9
+    if client == "shared":
+        assert lg["binary_tick_us"] == 0 and lg["binary_sends"] == n
+        return
+    assert lg["binary_tick_us"] == tick_us
+    # --pace symbol: connection c's requests span len_c * conns / rate, so it is sent in
+    # about that / tick + 1 ticks: one send per tick, in every tick (each connection has
+    # hundreds of requests due per 50 ms tick), so a sender that skips ticks shows here
+    tick_s = tick_us / 1e6
+    expect = {
+        sym: sum(1 for _, s, _ in sends if s == sym) * conns / rate / tick_s + 1
+        for sym in {s for _, s, _ in sends}
+    }
+    for sym, e in expect.items():
+        times = {t for t, s, _ in sends if s == sym}
+        assert e - 3 <= len(times) <= e + 2, (sym, len(times), e)
+        # the period itself: the median gap between a connection's sends is one tick (a
+        # sender ticking at twice the period, or half, shows here whatever the count)
+        ts = sorted(times)
+        gaps = sorted(ts[k + 1] - ts[k] for k in range(len(ts) - 1))
+        assert gaps and 0.6 * tick_us * 1e3 < gaps[len(gaps) // 2] < 1.4 * tick_us * 1e3, (
+            sym,
+            [g / 1e6 for g in gaps],
+        )
+    total = sum(expect.values())
+    assert total - 3 * conns <= lg["binary_sends"] <= total + 2 * conns, (lg["binary_sends"], total)
+    # a request due just after a tick waits for the next one: behind schedule by most of
+    # a tick (shared sends each at its time, about 0)
+    assert lg["max_behind_schedule_ns"] > 0.5 * tick_us * 1e3, lg["max_behind_schedule_ns"]
+    # nothing goes out before it is due: with --pace symbol request i of a connection is
+    # due at start + i * conns / rate; start_steady_ns is loadgen's start on the trace's
+    # clock, so a late sender never looks early (1 us for the due time's rounding)
+    t0 = lg["start_steady_ns"]
+    # ... and the first request goes out in the first tick, at the start: a schedule one
+    # slot late would miss it and send a tick later. Half a tick of slack for a late
+    # wake. On Linux (CI) the first wake is on time, so a slot-late schedule fails here;
+    # macOS coalesces loadgen's first sleep (300 ms to the start) by about 10 ms, by
+    # which time request 0 is due either way, so there this only bounds the first send
+    first = min(t for t, _, _ in sends)
+    assert first - t0 < 0.5 * tick_us * 1e3, (first - t0) / 1e6
+    early = [(sym, seq) for t, sym, seq in sends if t - t0 < seq * conns / rate * 1e9 - 1e3]
+    assert not early, early[:5]
+    assert span_s >= (n - 1) / rate - tick_us / 1e6, span_s
+    # a request waits half a tick on average for its batch: response_time, not rtt
+    wait_ns = lg["response_time"]["p50_ns"] - lg["rtt"]["p50_ns"]
+    assert wait_ns > 0.25 * tick_us * 1e3, (wait_ns, lg["rtt"], lg["response_time"])
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--binary-client", "tick", "--rate", "0"],  # a tick needs intended times
+        ["--binary-client", "tick"],  # no --rate at all
+        ["--binary-client", "tick", "--rate", "1000", "--binary-tick-us", "0.5"],
+        ["--binary-client", "tick", "--rate", "1000", "--binary-tick-us", "2000000"],
+        ["--binary-client", "shared", "--rate", "1000", "--binary-tick-us", "50"],
+        ["--binary-client", "per-symbol", "--rate", "1000", "--binary-tick-us", "50"],
+        ["--binary-client", "tick", "--rate", "1000", "--start-at-unix-ms", "-5"],
+    ],
+    ids=["rate-0", "no-rate", "tick-0.5us", "tick-2s", "shared", "per-symbol", "start-negative"],
+)
+def test_loadgen_refuses_a_tick_it_cannot_keep(extra):
+    r = subprocess.run(
+        [str(LOADGEN), "--targets", "127.0.0.1:1", "--input",
+         str(REPO / "fixtures" / "flow_20k.bin"), "--mode", "binary", *extra],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )  # fmt: skip
+    assert r.returncode == 2 and "usage" in r.stderr.lower(), r.stderr[-2000:]
+
+
+def test_loadgen_starts_at_the_wall_clock_instant_it_is_given(tmp_path):
+    """--start-at-unix-ms: message 0 is due at that wall-clock instant, not 300 ms after
+    connecting; the JSON's start_unix_ns is that instant and end_unix_ns the last answer."""
+    v = Venue(tmp_path)
+    out = tmp_path / "lg.json"
+    at_ms = int(time.time() * 1000) + 1500
+    r = subprocess.run(
+        [str(LOADGEN), "--targets", f"127.0.0.1:{v.bport}", "--input",
+         str(REPO / "fixtures" / "flow_20k.bin"), "--count", "1000", "--mode", "binary",
+         "--binary-client", "tick", "--rate", "10000", "--start-at-unix-ms", str(at_ms),
+         "--json", str(out)],
+        capture_output=True,
+        timeout=60,
+    )  # fmt: skip
+    done_ns = time.time_ns()
+    v.close()
+    assert r.returncode == 0, r.stderr.decode()[-2000:]
+    lg = json.loads(out.read_text())
+    assert lg["errors"] == 0 and lg["messages"] == 1000
+    # the steady/wall conversion is read once, so the start is the instant to well under 1 ms
+    assert abs(lg["start_unix_ns"] - at_ms * 1_000_000) < 1_000_000, lg["start_unix_ns"]
+    span = lg["end_unix_ns"] - lg["start_unix_ns"]
+    assert abs(span - lg["seconds"] * 1e9) < 1e6, (span, lg["seconds"])
+    assert span >= 0.099e9  # 1,000 at 10,000/s: the last is due 99.9 ms in
+    assert lg["end_unix_ns"] <= done_ns
+
+
+@pytest.mark.parametrize("ahead_ms", [-1000, 100])
+def test_loadgen_refuses_a_start_it_cannot_make(tmp_path, ahead_ms):
+    """A start already past, or under 300 ms away, fails the run instead of starting late."""
+    v = Venue(tmp_path)
+    at_ms = int(time.time() * 1000) + ahead_ms
+    r = subprocess.run(
+        [str(LOADGEN), "--targets", f"127.0.0.1:{v.bport}", "--input",
+         str(REPO / "fixtures" / "flow_20k.bin"), "--count", "100", "--mode", "binary",
+         "--binary-client", "tick", "--rate", "10000", "--start-at-unix-ms", str(at_ms)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )  # fmt: skip
+    v.close()
+    assert r.returncode == 1, r.stderr[-2000:]
+    assert "under 300 ms away or past" in r.stderr, r.stderr[-2000:]

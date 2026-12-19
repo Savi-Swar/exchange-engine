@@ -1,0 +1,350 @@
+"""The 10-shard run's harness and scorer (bench/predictions/2026-12-18-ten-shards.md):
+scripts/ten_shards_cell.py on loopback (two cells, one common start, an idle round), and
+scripts/ten_shards_score.py verdicts on made-up cell results: one edge per bound, that a
+missing cell or figure makes its claim false, and that `check` catches an edited result."""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+BUILD = REPO / "build"
+SERVER = BUILD / "src" / "server" / "exchange_server"
+
+
+def load(name: str):
+    spec = importlib.util.spec_from_file_location(name, REPO / "scripts" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+sys.path.insert(0, str(REPO / "scripts"))
+sc = load("ten_shards_score")
+cell = load("ten_shards_cell")
+
+ROUNDS = "1@1000000,2@1000000,4@1000000,10@1000000,10@1250000x5,10@1500000x5,10@2000000x5"
+T0_MS = 1_800_000_000_000
+PERIOD_S = 45.0
+CPU = "AMD EPYC 7763 64-Core Processor"
+
+
+def made_row(k: int, rd: dict, rate_ratio: float = 0.9995, p99: int = 400_000) -> dict:
+    """A cell's round that answered everything: rate_ratio x offered over its window."""
+    count = int(rd["rate"] * rd["seconds"])
+    start_ms = T0_MS + int(k * PERIOD_S * 1000)
+    seconds = count / (rd["rate"] * rate_ratio)
+    return {
+        "round": k, **rd, "count": count, "idle": False, "start_unix_ms": start_ms,
+        "loadgen_rc": 0,
+        "loadgen": {
+            "messages": count, "errors": 0, "status_frames": 0, "seconds": seconds,
+            "start_unix_ns": start_ms * 1_000_000,
+            "end_unix_ns": start_ms * 1_000_000 + int(seconds * 1e9),
+            "rtt": {"p99_ns": p99},
+        },
+        "replay": {"identical": True},
+        "server_cpu_us_per_msg": 0.8, "loadgen_cpu_us_per_msg": 0.5, "busy_cores": 2.1,
+    }  # fmt: skip
+
+
+def made_cells(n: int = 10, ceiling: dict[int, int] | None = None) -> dict[int, dict]:
+    """n cells running ROUNDS; cell c keeps every rung up to ceiling[c] (default 1.5M)."""
+    spec = cell.parse_rounds(ROUNDS, 10.0)
+    out = {}
+    for c in range(n):
+        top = (ceiling or {}).get(c, 1_500_000)
+        rows = []
+        for k, rd in enumerate(spec):
+            if c >= rd["cells"]:
+                rows.append({"round": k, **rd, "idle": True})
+            else:
+                rows.append(made_row(k, rd, 0.9995 if rd["rate"] <= top else 0.9))
+        out[c] = {"cell": c, "cpu_model": CPU, "rounds_spec": spec, "rounds": rows}
+    return out
+
+
+def verdicts(cells: dict[int, dict], n: int = 10) -> dict[str, bool]:
+    doc = sc.score(cells, n, "1", "abc")
+    return {k: v["held"] for k, v in doc["claims"].items()}
+
+
+def test_every_claim_holds_on_good_cells():
+    doc = sc.score(made_cells(), 10, "1", "abc")
+    assert all(v["held"] for v in doc["claims"].values()), doc["claims"]
+    r10 = next(r for r in doc["rounds"] if r["cells"] == 10 and r["rate"] == 1_000_000)
+    # 10 cells x 10M answered over one 10.005 s window
+    assert r10["complete"] and r10["all_ok"]
+    assert r10["aggregate_rate"] == pytest.approx(10 * 999_500, rel=1e-6)
+    assert doc["claims"]["2_ceiling_1_25_to_2m"]["ceilings"]["3"] == 1_500_000
+
+
+def test_a_missing_cell_fails_every_claim_that_needs_it():
+    cells = made_cells()
+    del cells[7]
+    v = verdicts(cells)
+    assert not v["1_cell_sustains_1m"] and not v["2_ceiling_1_25_to_2m"]
+    assert not v["4_aggregate_10m"] and not v["5_scaling_within_2pct"]
+    # rounds that cell 7 sits out are still complete
+    doc = sc.score(cells, 10, "1", "abc")
+    assert [r["complete"] for r in doc["rounds"][:3]] == [True, True, True]
+
+
+def test_claim_1_edge_990k():
+    cells = made_cells()
+    r = cells[4]["rounds"][3]  # 10@1M
+    r["loadgen"]["seconds"] = r["count"] / 990_000
+    assert verdicts(cells)["1_cell_sustains_1m"]
+    r["loadgen"]["seconds"] = r["count"] / 989_999
+    assert not verdicts(cells)["1_cell_sustains_1m"]
+
+
+def test_claim_1_needs_an_identical_replay_and_no_errors():
+    cells = made_cells()
+    cells[0]["rounds"][0]["replay"]["identical"] = False
+    assert not verdicts(cells)["1_cell_sustains_1m"]
+    cells = made_cells()
+    cells[2]["rounds"][2]["loadgen"]["errors"] = 1
+    assert not verdicts(cells)["1_cell_sustains_1m"]
+
+
+def test_claim_2_ceiling_range_and_the_ladder_stops_at_the_first_miss():
+    assert verdicts(made_cells(ceiling={5: 1_250_000}))["2_ceiling_1_25_to_2m"]
+    assert verdicts(made_cells(ceiling={5: 2_000_000}))["2_ceiling_1_25_to_2m"]
+    assert not verdicts(made_cells(ceiling={5: 1_000_000}))["2_ceiling_1_25_to_2m"]
+    # 1.25M missed but 1.5M kept: the ceiling is 1.0M, not 1.5M
+    cells = made_cells()
+    r = cells[1]["rounds"][4]
+    r["loadgen"]["seconds"] = r["count"] / (0.98 * r["rate"])
+    doc = sc.score(cells, 10, "1", "abc")
+    assert doc["claims"]["2_ceiling_1_25_to_2m"]["ceilings"]["1"] == 1_000_000
+    assert not doc["claims"]["2_ceiling_1_25_to_2m"]["held"]
+
+
+def test_claim_3_edge_2ms():
+    cells = made_cells()
+    cells[9]["rounds"][3]["loadgen"]["rtt"]["p99_ns"] = 1_999_999
+    assert verdicts(cells)["3_rtt_p99_under_2ms_at_1m"]
+    cells[9]["rounds"][3]["loadgen"]["rtt"]["p99_ns"] = 2_000_000
+    assert not verdicts(cells)["3_rtt_p99_under_2ms_at_1m"]
+
+
+def test_claim_4_counts_one_window_to_the_latest_last_answer():
+    cells = made_cells()
+    # one cell's last answer 0.2 s late stretches every cell's window: 100M / 10.2 s < 9.9M
+    r = cells[6]["rounds"][3]["loadgen"]
+    r["end_unix_ns"] += 200_000_000
+    v = verdicts(cells)
+    assert not v["4_aggregate_10m"]
+    # the same cells summed one by one would still pass: the sum is not the window
+    assert sum(sc.answered_rate(cells[c]["rounds"][3]) for c in range(10)) > 9_900_000
+
+
+def test_claim_5_edge_2pct():
+    cells = made_cells()
+    # N=2 round: stretch both windows so the per-cell rate is 980,000 then just under
+    for c in (0, 1):
+        r = cells[c]["rounds"][1]["loadgen"]
+        r["end_unix_ns"] = r["start_unix_ns"] + int(10_000_000 / 980_000 * 1e9)
+    assert verdicts(cells)["5_scaling_within_2pct"]
+    for c in (0, 1):
+        r = cells[c]["rounds"][1]["loadgen"]
+        r["end_unix_ns"] = r["start_unix_ns"] + int(10_000_000 / 979_000 * 1e9)
+    assert not verdicts(cells)["5_scaling_within_2pct"]
+
+
+def test_check_catches_an_edited_result(tmp_path):
+    files = []
+    for c, d in made_cells().items():
+        p = tmp_path / f"cell-{c}.json"
+        p.write_text(json.dumps(d))
+        files.append(str(p))
+    out = tmp_path / "score.json"
+    assert sc.main(["build", str(out), "--cells", "10", "--run", "9", "--commit", "x", *files]) == 0
+    assert sc.main(["check", str(out)]) == 0
+    doc = json.loads(out.read_text())
+    edited = copy.deepcopy(doc)
+    edited["raw"]["3"]["rounds"][3]["loadgen"]["errors"] = 5
+    out.write_text(json.dumps(edited))
+    assert sc.main(["check", str(out)]) == 1
+
+
+def test_parse_rounds():
+    assert cell.parse_rounds("2@1e6,10@1500000x5", 10.0) == [
+        {"cells": 2, "rate": 1_000_000, "seconds": 10.0},
+        {"cells": 10, "rate": 1_500_000, "seconds": 5.0},
+    ]
+    for bad in ("", "0@1000", "2@0", "2@1000x0"):
+        with pytest.raises(ValueError):
+            cell.parse_rounds(bad, 10.0)
+
+
+@pytest.mark.skipif(not SERVER.exists(), reason="needs the gRPC build")
+def test_two_cells_on_loopback_start_together_and_score(tmp_path):
+    """Two ten_shards_cell.py processes, one common start: round 0 runs on cell 0 only
+    (cell 1 records it idle), round 1 on both. Every log replays identically, each
+    loadgen starts at its round's instant, and the scorer aggregates the window."""
+    from exchange_tools import wire as w
+
+    flow = tmp_path / "flow.bin"
+    recs = [w.MSG.pack(w.NEW, w.BUY if n % 2 else w.SELL, w.GTC, 0, n % 8, n + 1, 0, 7, 0,
+                       100 + n % 5, 1 + n % 3) for n in range(4000)]  # fmt: skip
+    flow.write_bytes(b"".join(recs))
+    t0 = int(time.time() * 1000) + 3000
+    procs = [
+        subprocess.Popen(
+            [
+                sys.executable,
+                "-B",
+                str(REPO / "scripts" / "ten_shards_cell.py"),
+                "--build",
+                str(BUILD),
+                "--input",
+                str(flow),
+                "--out",
+                str(tmp_path / f"c{c}.json"),
+                "--cell",
+                str(c),
+                "--rounds",
+                "1@20000x0.2,2@20000x0.2",
+                "--seconds",
+                "0.2",
+                "--start-unix-ms",
+                str(t0),
+                "--period-s",
+                "6",
+                "--work",
+                str(tmp_path / f"w{c}"),
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )  # fmt: skip
+        for c in (0, 1)
+    ]
+    for p in procs:
+        _, err = p.communicate(timeout=120)
+        assert p.returncode == 0, err.decode()[-2000:]
+    c0 = json.loads((tmp_path / "c0.json").read_text())
+    c1 = json.loads((tmp_path / "c1.json").read_text())
+    assert not c0["partial"] and not c1["partial"]
+    assert c1["rounds"][0]["idle"] and not c0["rounds"][0]["idle"]
+    for doc in (c0, c1):
+        for r in doc["rounds"]:
+            if r["idle"]:
+                continue
+            assert r["loadgen_rc"] == 0 and r["replay"]["identical"], r
+            assert r["loadgen"]["messages"] == 4000 and r["loadgen"]["errors"] == 0
+            assert r["loadgen"]["pace"] == "file" and r["loadgen"]["binary_client"] == "tick"
+            start = r["start_unix_ms"] * 1_000_000
+            assert abs(r["loadgen"]["start_unix_ns"] - start) < 1_000_000
+    assert c0["rounds"][1]["start_unix_ms"] == t0 + 6000
+    out = tmp_path / "score.json"
+    assert sc.main(["build", str(out), "--cells", "2", "--run", "0", "--commit", "x",
+                    str(tmp_path / "c0.json"), str(tmp_path / "c1.json")]) == 0  # fmt: skip
+    doc = json.loads(out.read_text())
+    r1 = doc["rounds"][1]
+    assert r1["complete"] and r1["all_ok"] and r1["answered"] == 8000
+    # 8,000 answered within a window of at least the 0.2 s the input spans
+    assert 8000 / (r1["window_s"]) == pytest.approx(r1["aggregate_rate"], rel=1e-3)
+    assert r1["window_s"] >= 0.1999
+    assert sc.main(["check", str(out)]) == 0
+
+
+def test_a_cell_killed_mid_run_fails_claims_1_to_3():
+    """The harness appends a row per round, so a job killed in round 2 leaves rows for
+    rounds 0 and 1 only: claim 1 counts all 17 cell-rounds at 1M, not the rows present."""
+    cells = made_cells()
+    cells[0]["rounds"] = cells[0]["rounds"][:2]
+    v = verdicts(cells)
+    assert not v["1_cell_sustains_1m"] and not v["2_ceiling_1_25_to_2m"]
+    assert not v["3_rtt_p99_under_2ms_at_1m"]
+    doc = sc.score(cells, 10, "1", "abc")
+    c1 = doc["claims"]["1_cell_sustains_1m"]
+    assert (c1["cell_rounds_expected"], c1["cell_rounds_present"]) == (17, 15)
+
+
+def test_claim_2_covers_every_cell_not_only_those_with_a_2m_row():
+    cells = made_cells()
+    cells[5]["rounds"] = cells[5]["rounds"][:4]
+    v = verdicts(cells)
+    assert not v["2_ceiling_1_25_to_2m"]
+    assert v["1_cell_sustains_1m"] and v["3_rtt_p99_under_2ms_at_1m"]
+
+
+def test_claim_2_rung_1m_is_round_3_only():
+    """Cell 0 at 0.98 of offered in round 0 fails claim 1 but not claim 2's 1.0M rung."""
+    cells = made_cells()
+    r = cells[0]["rounds"][0]
+    r["loadgen"]["seconds"] = r["count"] / (0.98 * r["rate"])
+    v = verdicts(cells)
+    assert v["2_ceiling_1_25_to_2m"] and not v["1_cell_sustains_1m"]
+
+
+def test_claim_3_needs_claim_1():
+    cells = made_cells()
+    r = cells[2]["rounds"][2]
+    r["loadgen"]["seconds"] = r["count"] / 989_000  # every p99 still 0.4 ms
+    v = verdicts(cells)
+    assert not v["1_cell_sustains_1m"] and not v["3_rtt_p99_under_2ms_at_1m"]
+
+
+def test_an_ok_round_sent_every_message():
+    cells = made_cells()
+    cells[8]["rounds"][3]["loadgen"]["messages"] -= 1  # no error counted, one never sent
+    assert not sc.row_ok(cells[8]["rounds"][3])
+    assert not verdicts(cells)["1_cell_sustains_1m"]
+
+
+def test_a_run_with_another_round_table_scores_nothing():
+    cells = made_cells()
+    cells[3]["rounds_spec"] = cell.parse_rounds(ROUNDS.replace("x5", "x4"), 10.0)
+    doc = sc.score(cells, 10, "1", "abc")
+    assert not doc["rounds_as_predicted"]
+    assert not any(v["held"] for v in doc["claims"].values())
+    assert cell.parse_rounds(ROUNDS, 10.0) == sc.EXPECTED_ROUNDS
+
+
+def test_the_workflow_defaults_are_the_predicted_rounds():
+    """A push to claude/ten-shards-run runs the workflow's defaults: they must be the
+    prediction's table, or the scored run would score nothing."""
+    import re
+
+    wf = (REPO / ".github" / "workflows" / "ten-shards.yml").read_text()
+    used = set(re.findall(r"inputs\.rounds \|\| '([^']+)'", wf))
+    assert len(used) == 1, used
+    secs = set(re.findall(r"inputs\.seconds \|\| '([^']+)'", wf))
+    assert secs == {"10"}, secs
+    assert cell.parse_rounds(used.pop(), 10.0) == sc.EXPECTED_ROUNDS
+    cells = set(re.findall(r"inputs\.cells \|\| '([^']+)'", wf))
+    assert cells == {"10"}, cells
+
+
+def test_a_rung_counts_only_where_the_cell_is_ok():
+    """Claim 2: a rung passes where the cell is OK, not on its rate alone."""
+    cells = made_cells()
+    cells[4]["rounds"][5]["replay"]["identical"] = False  # 1.5M, rate fine
+    doc = sc.score(cells, 10, "1", "abc")
+    assert doc["claims"]["2_ceiling_1_25_to_2m"]["ceilings"]["4"] == 1_250_000
+    assert doc["claims"]["2_ceiling_1_25_to_2m"]["held"]
+    cells[4]["rounds"][4]["loadgen"]["errors"] = 3  # 1.25M not OK either: ceiling 1.0M
+    assert not verdicts(cells)["2_ceiling_1_25_to_2m"]
+
+
+def test_claims_4_and_5_need_every_cell_ok():
+    """One cell in round 3 with a good rate but a log that did not replay identically."""
+    cells = made_cells()
+    cells[6]["rounds"][3]["replay"]["identical"] = False
+    doc = sc.score(cells, 10, "1", "abc")
+    r3 = doc["rounds"][3]
+    assert r3["complete"] and not r3["all_ok"] and r3["aggregate_rate"] >= sc.AGG_MIN
+    v = {k: c["held"] for k, c in doc["claims"].items()}
+    assert not v["4_aggregate_10m"] and not v["5_scaling_within_2pct"]
