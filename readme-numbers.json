@@ -11286,6 +11286,328 @@
    "number": "10",
    "file": "bench/results/ten-shards-gha-50549981570.json",
    "path": "cells_expected"
+  },
+  {
+   "context": "3 GitHub runners (4 vCPUs each, all AMD EPYC 9V45)",
+   "number": "3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "3 GitHub runners (4 vCPUs each, all AMD EPYC 9V45)",
+   "number": "4",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.nproc"
+  },
+  {
+   "context": "on each over loopback, 50,000 orders/s per shard",
+   "number": "50,000",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.0.rate"
+  },
+  {
+   "context": "RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds",
+   "number": "221.2",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim2_rtt_p99_under_1ms.rtt_p99_ns_range.0",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds",
+   "number": "524.3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim2_rtt_p99_under_1ms.rtt_p99_ns_range.1",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds",
+   "number": "15",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim1_all_answered_at_50k.cell_rounds"
+  },
+  {
+   "context": "149,218 to 149,219 orders/s answered together per round",
+   "number": "149,218",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim4_aggregate_150k_in_one_window.aggregate_rates.2"
+  },
+  {
+   "context": "149,218 to 149,219 orders/s answered together per round",
+   "number": "149,219",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim4_aggregate_150k_in_one_window.aggregate_rates.3"
+  },
+  {
+   "context": "on the ten-shard harness: 3 GitHub runners of 4 vCPUs each",
+   "number": "3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "on the ten-shard harness: 3 GitHub runners of 4 vCPUs each",
+   "number": "4",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.nproc"
+  },
+  {
+   "context": "one unreplicated shard (8 symbols)",
+   "number": "8",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.symbols"
+  },
+  {
+   "context": "the first 30,000 answers of a round not counted",
+   "number": "30,000",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.warmup"
+  },
+  {
+   "context": "Five rounds of 20 s at 50,000 orders/s per shard",
+   "number": "20",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.rounds_spec.0.seconds"
+  },
+  {
+   "context": "Five rounds of 20 s at 50,000 orders/s per shard",
+   "number": "50,000",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.0.rate"
+  },
+  {
+   "context": "15 shard-rounds at 50,000/s, 3 EPYC 9V45 runners",
+   "number": "15",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim1_all_answered_at_50k.cell_rounds"
+  },
+  {
+   "context": "15 shard-rounds at 50,000/s, 3 EPYC 9V45 runners",
+   "number": "50,000",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.0.rate"
+  },
+  {
+   "context": "15 shard-rounds at 50,000/s, 3 EPYC 9V45 runners",
+   "number": "3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "Answered per shard | 49,739.4 to 49,739.8 orders/s",
+   "number": "49,739.4",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim1_all_answered_at_50k.answered_rate_range.0"
+  },
+  {
+   "context": "Answered per shard | 49,739.4 to 49,739.8 orders/s",
+   "number": "49,739.8",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim1_all_answered_at_50k.answered_rate_range.1"
+  },
+  {
+   "context": "RTT p50 | 98.3 to 106.5 µs",
+   "number": "98.3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.1.rounds.3.loadgen.rtt.p50_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p50 | 98.3 to 106.5 µs",
+   "number": "106.5",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.rounds.0.loadgen.rtt.p50_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99 | 221.2 to 524.3 µs",
+   "number": "221.2",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim2_rtt_p99_under_1ms.rtt_p99_ns_range.0",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99 | 221.2 to 524.3 µs",
+   "number": "524.3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim2_rtt_p99_under_1ms.rtt_p99_ns_range.1",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99.9 | 426.0 µs to 2.36 ms",
+   "number": "426.0",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.2.rounds.0.loadgen.rtt.p999_ns",
+   "scale": 0.001
+  },
+  {
+   "context": "RTT p99.9 | 426.0 µs to 2.36 ms",
+   "number": "2.36",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.2.rounds.4.loadgen.rtt.p999_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "from the intended send | 327.7 to 720.9 µs",
+   "number": "327.7",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim3_response_p99_under_1ms.response_p99_ns_range.0",
+   "scale": 0.001
+  },
+  {
+   "context": "from the intended send | 327.7 to 720.9 µs",
+   "number": "720.9",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim3_response_p99_under_1ms.response_p99_ns_range.1",
+   "scale": 0.001
+  },
+  {
+   "context": "All 3 shards together, one window per round | 149,218.2 to 149,219.1 orders/s",
+   "number": "3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "All 3 shards together, one window per round | 149,218.2 to 149,219.1 orders/s",
+   "number": "149,218.2",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim4_aggregate_150k_in_one_window.aggregate_rates.2"
+  },
+  {
+   "context": "All 3 shards together, one window per round | 149,218.2 to 149,219.1 orders/s",
+   "number": "149,219.1",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "claims.claim4_aggregate_150k_in_one_window.aggregate_rates.3"
+  },
+  {
+   "context": "Busy cores of 4 | 2.47 to 2.56",
+   "number": "4",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.nproc"
+  },
+  {
+   "context": "Busy cores of 4 | 2.47 to 2.56",
+   "number": "2.47",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.1.cells_detail.2.busy_cores"
+  },
+  {
+   "context": "Busy cores of 4 | 2.47 to 2.56",
+   "number": "2.56",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.4.cells_detail.0.busy_cores"
+  },
+  {
+   "context": "Shard CPU per message | 23.65 to 24.58 µs",
+   "number": "23.65",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.3.cells_detail.1.server_cpu_us_per_msg"
+  },
+  {
+   "context": "Shard CPU per message | 23.65 to 24.58 µs",
+   "number": "24.58",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.3.cells_detail.0.server_cpu_us_per_msg"
+  },
+  {
+   "context": "at 75,000/s per shard every message was still answered",
+   "number": "75,000",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.5.rate"
+  },
+  {
+   "context": "with RTT p99 0.72, 1.25 and 2.62 ms on the 3 EPYC 9V45 runners",
+   "number": "0.72",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.1.rounds.5.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "with RTT p99 0.72, 1.25 and 2.62 ms on the 3 EPYC 9V45 runners",
+   "number": "1.25",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.rounds.5.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "with RTT p99 0.72, 1.25 and 2.62 ms on the 3 EPYC 9V45 runners",
+   "number": "2.62",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.2.rounds.5.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "with RTT p99 0.72, 1.25 and 2.62 ms on the 3 EPYC 9V45 runners",
+   "number": "3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "at 100,000/s they answered 97,952.6 to 99,696.2/s with RTT p99 39.8 to 436.2 ms",
+   "number": "100,000",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.6.rate"
+  },
+  {
+   "context": "at 100,000/s they answered 97,952.6 to 99,696.2/s with RTT p99 39.8 to 436.2 ms",
+   "number": "97,952.6",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.6.cells_detail.0.answered_rate"
+  },
+  {
+   "context": "at 100,000/s they answered 97,952.6 to 99,696.2/s with RTT p99 39.8 to 436.2 ms",
+   "number": "99,696.2",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "rounds.6.cells_detail.1.answered_rate"
+  },
+  {
+   "context": "at 100,000/s they answered 97,952.6 to 99,696.2/s with RTT p99 39.8 to 436.2 ms",
+   "number": "39.8",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.1.rounds.6.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "at 100,000/s they answered 97,952.6 to 99,696.2/s with RTT p99 39.8 to 436.2 ms",
+   "number": "436.2",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.rounds.6.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "answered 49,393 orders/s at 50,000 offered with RTT p99 209.7 ms",
+   "number": "49,393",
+   "file": "bench/results/grpc-shards-smoke-offload-50599062712.json",
+   "path": "rounds.0.answered_rate"
+  },
+  {
+   "context": "answered 49,393 orders/s at 50,000 offered with RTT p99 209.7 ms",
+   "number": "50,000",
+   "file": "bench/results/grpc-shards-smoke-offload-50599062712.json",
+   "path": "rounds.0.rate"
+  },
+  {
+   "context": "answered 49,393 orders/s at 50,000 offered with RTT p99 209.7 ms",
+   "number": "209.7",
+   "file": "bench/results/grpc-shards-smoke-offload-50599062712.json",
+   "path": "rounds.0.loadgen.rtt.p99_ns",
+   "scale": 1e-06
+  },
+  {
+   "context": "ran on its shard's own runner, sharing its 4 vCPUs",
+   "number": "4",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "raw.0.nproc"
+  },
+  {
+   "context": "this is not 3 shards behind one client",
+   "number": "3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "All 3 runners were one CPU model",
+   "number": "3",
+   "file": "bench/results/grpc-shards-gha-50693803425.json",
+   "path": "cells_expected"
   }
  ],
  "literal": [
@@ -14089,6 +14411,41 @@
    "context": "that the 10 runners of 5 CPU models the pool handed out",
    "number": "5",
    "reason": "the result's cpu_models lists 5 models (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C)"
+  },
+  {
+   "context": "The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards)",
+   "number": "1",
+   "reason": "the roadmap's target, RTT p99 under 1 ms (roadmap section 2, Dec to Feb)"
+  },
+  {
+   "context": "The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards)",
+   "number": "50",
+   "reason": "the roadmap's target, 50k orders/s per shard (roadmap section 2, Dec to Feb)"
+  },
+  {
+   "context": "The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards)",
+   "number": "3",
+   "reason": "the roadmap's target, 3 shards (roadmap section 2, Dec to Feb)"
+  },
+  {
+   "context": "4 of 5 claims held",
+   "number": "4",
+   "reason": "claims held in the outcome of bench/predictions/2026-12-20-grpc-shards.md (claims 1 to 4; the scorer's verdicts in bench/results/grpc-shards-gha-50693803425.json)"
+  },
+  {
+   "context": "4 of 5 claims held",
+   "number": "5",
+   "reason": "claims in bench/predictions/2026-12-20-grpc-shards.md"
+  },
+  {
+   "context": "the busiest symbol's last order of a round is due at 20.104 s",
+   "number": "20.104",
+   "reason": "from the input: the busiest of 8 symbols holds 125,653 of the first 1,000,000 messages, paced at 50,000 / 8 per second (prediction, Definitions)"
+  },
+  {
+   "context": "On an AMD EPYC 7763 runner",
+   "number": "7763",
+   "reason": "part of the CPU model name"
   }
  ],
  "cross_machine": [

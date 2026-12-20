@@ -1,0 +1,3069 @@
+{
+ "kind": "grpc-shards-score",
+ "prediction": "bench/predictions/2026-12-20-grpc-shards.md",
+ "run": "50693803425",
+ "commit": "425aa047114ac8698b66c19066ca11b986ebc8bc",
+ "cells_expected": 3,
+ "cells_reported": [
+  0,
+  1,
+  2
+ ],
+ "cpu_models": [
+  "AMD EPYC 9V45 96-Core Processor"
+ ],
+ "rounds": [
+  {
+   "round": 0,
+   "cells": 3,
+   "rate": 50000,
+   "seconds": 20.0,
+   "start_unix_ms": 1797809621551,
+   "complete": true,
+   "missing_cells": [],
+   "all_ok": true,
+   "answered": 3000000,
+   "aggregate_rate": 149218.5,
+   "per_cell_rate": 49739.5,
+   "window_s": 20.104747,
+   "start_skew_ns_max": 0,
+   "cells_detail": [
+    {
+     "cell": 0,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.7,
+     "rtt_p99_ns": 253952,
+     "server_cpu_us_per_msg": 24.22,
+     "loadgen_cpu_us_per_msg": 24.0136,
+     "busy_cores": 2.524
+    },
+    {
+     "cell": 1,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.5,
+     "rtt_p99_ns": 253952,
+     "server_cpu_us_per_msg": 24.04,
+     "loadgen_cpu_us_per_msg": 23.7944,
+     "busy_cores": 2.53
+    },
+    {
+     "cell": 2,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.6,
+     "rtt_p99_ns": 221184,
+     "server_cpu_us_per_msg": 23.7,
+     "loadgen_cpu_us_per_msg": 23.8079,
+     "busy_cores": 2.491
+    }
+   ]
+  },
+  {
+   "round": 1,
+   "cells": 3,
+   "rate": 50000,
+   "seconds": 20.0,
+   "start_unix_ms": 1797809656551,
+   "complete": true,
+   "missing_cells": [],
+   "all_ok": true,
+   "answered": 3000000,
+   "aggregate_rate": 149218.5,
+   "per_cell_rate": 49739.5,
+   "window_s": 20.104739,
+   "start_skew_ns_max": 0,
+   "cells_detail": [
+    {
+     "cell": 0,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.5,
+     "rtt_p99_ns": 245760,
+     "server_cpu_us_per_msg": 24.32,
+     "loadgen_cpu_us_per_msg": 23.8895,
+     "busy_cores": 2.505
+    },
+    {
+     "cell": 1,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.7,
+     "rtt_p99_ns": 294912,
+     "server_cpu_us_per_msg": 24.19,
+     "loadgen_cpu_us_per_msg": 23.8924,
+     "busy_cores": 2.517
+    },
+    {
+     "cell": 2,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.6,
+     "rtt_p99_ns": 278528,
+     "server_cpu_us_per_msg": 23.71,
+     "loadgen_cpu_us_per_msg": 23.8182,
+     "busy_cores": 2.47
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "cells": 3,
+   "rate": 50000,
+   "seconds": 20.0,
+   "start_unix_ms": 1797809691551,
+   "complete": true,
+   "missing_cells": [],
+   "all_ok": true,
+   "answered": 3000000,
+   "aggregate_rate": 149218.2,
+   "per_cell_rate": 49739.4,
+   "window_s": 20.104782,
+   "start_skew_ns_max": 0,
+   "cells_detail": [
+    {
+     "cell": 0,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.4,
+     "rtt_p99_ns": 229376,
+     "server_cpu_us_per_msg": 24.24,
+     "loadgen_cpu_us_per_msg": 23.9232,
+     "busy_cores": 2.51
+    },
+    {
+     "cell": 1,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.7,
+     "rtt_p99_ns": 237568,
+     "server_cpu_us_per_msg": 23.81,
+     "loadgen_cpu_us_per_msg": 23.6805,
+     "busy_cores": 2.484
+    },
+    {
+     "cell": 2,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.6,
+     "rtt_p99_ns": 245760,
+     "server_cpu_us_per_msg": 23.84,
+     "loadgen_cpu_us_per_msg": 23.7544,
+     "busy_cores": 2.481
+    }
+   ]
+  },
+  {
+   "round": 3,
+   "cells": 3,
+   "rate": 50000,
+   "seconds": 20.0,
+   "start_unix_ms": 1797809726551,
+   "complete": true,
+   "missing_cells": [],
+   "all_ok": true,
+   "answered": 3000000,
+   "aggregate_rate": 149219.1,
+   "per_cell_rate": 49739.7,
+   "window_s": 20.104667,
+   "start_skew_ns_max": 0,
+   "cells_detail": [
+    {
+     "cell": 0,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.7,
+     "rtt_p99_ns": 229376,
+     "server_cpu_us_per_msg": 24.58,
+     "loadgen_cpu_us_per_msg": 24.1152,
+     "busy_cores": 2.545
+    },
+    {
+     "cell": 1,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.8,
+     "rtt_p99_ns": 221184,
+     "server_cpu_us_per_msg": 23.65,
+     "loadgen_cpu_us_per_msg": 23.7262,
+     "busy_cores": 2.485
+    },
+    {
+     "cell": 2,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.7,
+     "rtt_p99_ns": 393216,
+     "server_cpu_us_per_msg": 23.98,
+     "loadgen_cpu_us_per_msg": 23.8386,
+     "busy_cores": 2.482
+    }
+   ]
+  },
+  {
+   "round": 4,
+   "cells": 3,
+   "rate": 50000,
+   "seconds": 20.0,
+   "start_unix_ms": 1797809761551,
+   "complete": true,
+   "missing_cells": [],
+   "all_ok": true,
+   "answered": 3000000,
+   "aggregate_rate": 149218.9,
+   "per_cell_rate": 49739.6,
+   "window_s": 20.104697,
+   "start_skew_ns_max": 0,
+   "cells_detail": [
+    {
+     "cell": 0,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.6,
+     "rtt_p99_ns": 229376,
+     "server_cpu_us_per_msg": 24.57,
+     "loadgen_cpu_us_per_msg": 24.1165,
+     "busy_cores": 2.559
+    },
+    {
+     "cell": 1,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.7,
+     "rtt_p99_ns": 229376,
+     "server_cpu_us_per_msg": 23.94,
+     "loadgen_cpu_us_per_msg": 23.8014,
+     "busy_cores": 2.518
+    },
+    {
+     "cell": 2,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 49739.6,
+     "rtt_p99_ns": 524288,
+     "server_cpu_us_per_msg": 23.9,
+     "loadgen_cpu_us_per_msg": 23.7002,
+     "busy_cores": 2.473
+    }
+   ]
+  },
+  {
+   "round": 5,
+   "cells": 3,
+   "rate": 75000,
+   "seconds": 20.0,
+   "start_unix_ms": 1797809796551,
+   "complete": true,
+   "missing_cells": [],
+   "all_ok": true,
+   "answered": 4500000,
+   "aggregate_rate": 224368.9,
+   "per_cell_rate": 74789.6,
+   "window_s": 20.056253,
+   "start_skew_ns_max": 0,
+   "cells_detail": [
+    {
+     "cell": 0,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 74789.7,
+     "rtt_p99_ns": 1245184,
+     "server_cpu_us_per_msg": 17.62,
+     "loadgen_cpu_us_per_msg": 17.8398,
+     "busy_cores": 2.796
+    },
+    {
+     "cell": 1,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 74789.8,
+     "rtt_p99_ns": 720896,
+     "server_cpu_us_per_msg": 17.54,
+     "loadgen_cpu_us_per_msg": 17.5229,
+     "busy_cores": 2.776
+    },
+    {
+     "cell": 2,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 74789.6,
+     "rtt_p99_ns": 2621440,
+     "server_cpu_us_per_msg": 17.5133,
+     "loadgen_cpu_us_per_msg": 17.8481,
+     "busy_cores": 2.764
+    }
+   ]
+  },
+  {
+   "round": 6,
+   "cells": 3,
+   "rate": 100000,
+   "seconds": 20.0,
+   "start_unix_ms": 1797809831551,
+   "complete": true,
+   "missing_cells": [],
+   "all_ok": true,
+   "answered": 6000000,
+   "aggregate_rate": 293857.7,
+   "per_cell_rate": 97952.6,
+   "window_s": 20.418043,
+   "start_skew_ns_max": 0,
+   "cells_detail": [
+    {
+     "cell": 0,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 97952.6,
+     "rtt_p99_ns": 436207616,
+     "server_cpu_us_per_msg": 14.225,
+     "loadgen_cpu_us_per_msg": 14.7808,
+     "busy_cores": 2.962
+    },
+    {
+     "cell": 1,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 99696.2,
+     "rtt_p99_ns": 39845888,
+     "server_cpu_us_per_msg": 13.67,
+     "loadgen_cpu_us_per_msg": 14.6634,
+     "busy_cores": 2.955
+    },
+    {
+     "cell": 2,
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "ok": true,
+     "answered_rate": 98442.2,
+     "rtt_p99_ns": 352321536,
+     "server_cpu_us_per_msg": 13.55,
+     "loadgen_cpu_us_per_msg": 14.9388,
+     "busy_cores": 2.927
+    }
+   ]
+  }
+ ],
+ "rounds_as_predicted": true,
+ "claims": {
+  "claim1_all_answered_at_50k": {
+   "held": true,
+   "cell_rounds": 15,
+   "answered_rate_range": [
+    49739.4,
+    49739.8
+   ]
+  },
+  "claim2_rtt_p99_under_1ms": {
+   "held": true,
+   "rtt_p99_ns_range": [
+    221184,
+    524288
+   ]
+  },
+  "claim3_response_p99_under_1ms": {
+   "held": true,
+   "response_p99_ns_range": [
+    327680,
+    720896
+   ]
+  },
+  "claim4_aggregate_150k_in_one_window": {
+   "held": true,
+   "aggregate_rates": [
+    149218.5,
+    149218.5,
+    149218.2,
+    149219.1,
+    149218.9
+   ]
+  },
+  "claim5_rtt_p99_per_model": {
+   "held": false,
+   "models": {}
+  }
+ },
+ "raw": {
+  "0": {
+   "kind": "ten-shards-cell",
+   "cell": 0,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "nproc": 4,
+   "host": "runnervmee2he",
+   "input_messages": 2000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "grpc",
+   "warmup": 30000,
+   "rounds_spec": [
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 75000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 100000,
+     "seconds": 20.0
+    }
+   ],
+   "start_unix_ms": 1797809621551,
+   "period_s": 35.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809621551,
+     "cmd": "--targets 127.0.0.1:44511 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1797809621551",
+     "loadgen_cpu_before_start_s": 0.21,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 106496 p99 253952 p99.9 688128 max 2365528 ns\n  response p50 180224 p99 360448 p99.9 950272 max 3034764 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.694491,
+      "seconds": 20.104667,
+      "start_unix_ns": 1797809621551000000,
+      "end_unix_ns": 1797809641655667112,
+      "start_steady_ns": 1286642353571,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 1869818,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 106496,
+       "p90_ns": 147456,
+       "p99_ns": 253952,
+       "p999_ns": 688128,
+       "max_ns": 2365528,
+       "mean_ns": 114264.8,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 253952,
+       "p99_ns": 360448,
+       "p999_ns": 950272,
+       "max_ns": 3034764,
+       "mean_ns": 198228.5,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 24.014,
+     "server_cpu_s": 24.22,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.26
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.943
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.524,
+     "wall_s": 20.132,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:44511, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "d938fc30fdf1aa4eb2170daa81cbaa15636d7850d56c5fabb995044eb3cdbf3f",
+      "stderr_tail": "run 0: 1000000 msgs in 0.196 s = 5096842 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "d938fc30fdf1aa4eb2170daa81cbaa15636d7850d56c5fabb995044eb3cdbf3f",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.69476838388,
+     "server_cpu_us_per_msg": 24.22,
+     "loadgen_cpu_us_per_msg": 24.0136
+    },
+    {
+     "round": 1,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809656551,
+     "cmd": "--targets 127.0.0.1:47203 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round1/loadgen.json --start-at-unix-ms 1797809656551",
+     "loadgen_cpu_before_start_s": 0.05,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 106496 p99 245760 p99.9 720896 max 3147334 ns\n  response p50 188416 p99 344064 p99.9 1179648 max 3265074 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.516166,
+      "seconds": 20.104739,
+      "start_unix_ns": 1797809656551000000,
+      "end_unix_ns": 1797809676655739191,
+      "start_steady_ns": 1321642353571,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 3573688,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 106496,
+       "p90_ns": 147456,
+       "p99_ns": 245760,
+       "p999_ns": 720896,
+       "max_ns": 3147334,
+       "mean_ns": 115424.3,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 188416,
+       "p90_ns": 253952,
+       "p99_ns": 344064,
+       "p999_ns": 1179648,
+       "max_ns": 3265074,
+       "mean_ns": 199402.5,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.89,
+     "server_cpu_s": 24.32,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.262
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.945
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.505,
+     "wall_s": 20.114,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:47203, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "38af4fd98d6a6d305540eb292125b8abedf92f5dfe50891d5bcc3a87f809f09f",
+      "stderr_tail": "run 0: 1000000 msgs in 0.205 s = 4889909 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "38af4fd98d6a6d305540eb292125b8abedf92f5dfe50891d5bcc3a87f809f09f",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.51663834084,
+     "server_cpu_us_per_msg": 24.32,
+     "loadgen_cpu_us_per_msg": 23.8895
+    },
+    {
+     "round": 2,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809691551,
+     "cmd": "--targets 127.0.0.1:35909 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round2/loadgen.json --start-at-unix-ms 1797809691551",
+     "loadgen_cpu_before_start_s": 0.04,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49739 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 106496 p99 229376 p99.9 524288 max 2616459 ns\n  response p50 180224 p99 344064 p99.9 950272 max 3941382 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.410666,
+      "seconds": 20.104782,
+      "start_unix_ns": 1797809691551000000,
+      "end_unix_ns": 1797809711655781834,
+      "start_steady_ns": 1356642353361,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 95955676,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 106496,
+       "p90_ns": 147456,
+       "p99_ns": 229376,
+       "p999_ns": 524288,
+       "max_ns": 2616459,
+       "mean_ns": 112854.5,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 253952,
+       "p99_ns": 344064,
+       "p999_ns": 950272,
+       "max_ns": 3941382,
+       "mean_ns": 196791.4,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.923,
+     "server_cpu_s": 24.24,
+     "server_threads": {
+      "default-executo": {
+       "threads": 3,
+       "cores": 0.261
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.942
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.51,
+     "wall_s": 20.119,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:35909, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "76a44284dbda33fb338100e8239a4361c13fd3bb79cf151c82fc4803b8186dbf",
+      "stderr_tail": "run 0: 1000000 msgs in 0.196 s = 5113246 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "76a44284dbda33fb338100e8239a4361c13fd3bb79cf151c82fc4803b8186dbf",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.410255729206,
+     "server_cpu_us_per_msg": 24.24,
+     "loadgen_cpu_us_per_msg": 23.9232
+    },
+    {
+     "round": 3,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809726551,
+     "cmd": "--targets 127.0.0.1:39313 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round3/loadgen.json --start-at-unix-ms 1797809726551",
+     "loadgen_cpu_before_start_s": 0.04,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 106496 p99 229376 p99.9 622592 max 4015841 ns\n  response p50 180224 p99 344064 p99.9 1376256 max 5314024 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.747354,
+      "seconds": 20.104646,
+      "start_unix_ns": 1797809726551000000,
+      "end_unix_ns": 1797809746655645745,
+      "start_steady_ns": 1391642353591,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 4762859,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 106496,
+       "p90_ns": 147456,
+       "p99_ns": 229376,
+       "p999_ns": 622592,
+       "max_ns": 4015841,
+       "mean_ns": 113784.1,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 253952,
+       "p99_ns": 344064,
+       "p999_ns": 1376256,
+       "max_ns": 5314024,
+       "mean_ns": 198715.4,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 24.115,
+     "server_cpu_s": 24.58,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.264
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.955
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.545,
+     "wall_s": 20.115,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:39313, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "5e45e2de19345dcf923a8750f2bf624e0f0f127b5c254777dcefe3cedaff0c60",
+      "stderr_tail": "run 0: 1000000 msgs in 0.216 s = 4634712 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "5e45e2de19345dcf923a8750f2bf624e0f0f127b5c254777dcefe3cedaff0c60",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.7467232201,
+     "server_cpu_us_per_msg": 24.58,
+     "loadgen_cpu_us_per_msg": 24.1152
+    },
+    {
+     "round": 4,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809761551,
+     "cmd": "--targets 127.0.0.1:60835 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round4/loadgen.json --start-at-unix-ms 1797809761551",
+     "loadgen_cpu_before_start_s": 0.05,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 106496 p99 229376 p99.9 524288 max 1811803 ns\n  response p50 180224 p99 344064 p99.9 688128 max 1949734 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.639971,
+      "seconds": 20.104689,
+      "start_unix_ns": 1797809761551000000,
+      "end_unix_ns": 1797809781655689149,
+      "start_steady_ns": 1426642353420,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 3559098,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 106496,
+       "p90_ns": 147456,
+       "p99_ns": 229376,
+       "p999_ns": 524288,
+       "max_ns": 1811803,
+       "mean_ns": 113054.0,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 253952,
+       "p99_ns": 344064,
+       "p999_ns": 688128,
+       "max_ns": 1949734,
+       "mean_ns": 196497.1,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 24.116,
+     "server_cpu_s": 24.57,
+     "server_threads": {
+      "default-executo": {
+       "threads": 3,
+       "cores": 0.265
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.954
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.559,
+     "wall_s": 20.116,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:60835, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "cfecabcdd119982805d0ea277469a2f0e8e1f525dfced0bb91792a6e634d294d",
+      "stderr_tail": "run 0: 1000000 msgs in 0.200 s = 4989745 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "cfecabcdd119982805d0ea277469a2f0e8e1f525dfced0bb91792a6e634d294d",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.64033962425,
+     "server_cpu_us_per_msg": 24.57,
+     "loadgen_cpu_us_per_msg": 24.1165
+    },
+    {
+     "round": 5,
+     "cells": 3,
+     "rate": 75000,
+     "count": 1500000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809796551,
+     "cmd": "--targets 127.0.0.1:59225 --input /home/runner/work/_temp/flow.bin --count 1500000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 75000 --warmup 30000 --json /home/runner/work/_temp/work/round5/loadgen.json --start-at-unix-ms 1797809796551",
+     "loadgen_cpu_before_start_s": 0.06,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1500000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 75000 msgs/s\nsent 1500000 in 20.06 s = 74790 msgs/s (offered 75000), errors 0, rejects 0, trades 223867\n  rtt      p50 147456 p99 1245184 p99.9 2621440 max 5481588 ns\n  response p50 221184 p99 1376256 p99.9 2752512 max 5572713 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1500000,
+      "warmup": 30000,
+      "offered_rate": 75000.0,
+      "achieved_rate": 74789.670524,
+      "seconds": 20.056246,
+      "start_unix_ns": 1797809796551000000,
+      "end_unix_ns": 1797809816607245595,
+      "start_steady_ns": 1461642353370,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1745427,
+      "trades": 223867,
+      "rejects": 0,
+      "max_behind_schedule_ns": 3520588,
+      "loops": 1,
+      "accepted": 1095787,
+      "rtt": {
+       "p50_ns": 147456,
+       "p90_ns": 360448,
+       "p99_ns": 1245184,
+       "p999_ns": 2621440,
+       "max_ns": 5481588,
+       "mean_ns": 212667.8,
+       "count": 1470000
+      },
+      "response_time": {
+       "p50_ns": 221184,
+       "p90_ns": 442368,
+       "p99_ns": 1376256,
+       "p999_ns": 2752512,
+       "max_ns": 5572713,
+       "mean_ns": 291882.0,
+       "count": 1470000
+      }
+     },
+     "loadgen_cpu_s": 26.76,
+     "server_cpu_s": 26.43,
+     "server_threads": {
+      "default-executo": {
+       "threads": 3,
+       "cores": 0.307
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 1.008
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.796,
+     "wall_s": 20.07,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:59225, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1500000,
+      "events": 1780984,
+      "events_sha256": "39805f2d16a6c401a9b58a60be1e9c29aa51b1844e667b5ec9ad5a501a8bc624",
+      "stderr_tail": "run 0: 1500000 msgs in 0.306 s = 4900914 msgs/s, 1780984 events, 228362 trades, P-core -1.00\n",
+      "replayed_sha256": "39805f2d16a6c401a9b58a60be1e9c29aa51b1844e667b5ec9ad5a501a8bc624",
+      "identical": true
+     },
+     "answered": 1500000,
+     "answered_rate": 74789.66901383239,
+     "server_cpu_us_per_msg": 17.62,
+     "loadgen_cpu_us_per_msg": 17.8398
+    },
+    {
+     "round": 6,
+     "cells": 3,
+     "rate": 100000,
+     "count": 2000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809831551,
+     "cmd": "--targets 127.0.0.1:50513 --input /home/runner/work/_temp/flow.bin --count 2000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 100000 --warmup 30000 --json /home/runner/work/_temp/work/round6/loadgen.json --start-at-unix-ms 1797809831551",
+     "loadgen_cpu_before_start_s": 0.09,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 2000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 100000 msgs/s\nsent 2000000 in 20.42 s = 97953 msgs/s (offered 100000), errors 0, rejects 0, trades 300154\n  rtt      p50 142606336 p99 436207616 p99.9 452984832 max 469977168 ns\n  response p50 142606336 p99 436207616 p99.9 452984832 max 470062112 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 2000000,
+      "warmup": 30000,
+      "offered_rate": 100000.0,
+      "achieved_rate": 97952.578954,
+      "seconds": 20.418043,
+      "start_unix_ns": 1797809831551000000,
+      "end_unix_ns": 1797809851969043316,
+      "start_steady_ns": 1496642353591,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 2339299,
+      "trades": 300154,
+      "rejects": 0,
+      "max_behind_schedule_ns": 7988529,
+      "loops": 1,
+      "accepted": 1460859,
+      "rtt": {
+       "p50_ns": 142606336,
+       "p90_ns": 369098752,
+       "p99_ns": 436207616,
+       "p999_ns": 452984832,
+       "max_ns": 469977168,
+       "mean_ns": 164014269.1,
+       "count": 1970000
+      },
+      "response_time": {
+       "p50_ns": 142606336,
+       "p90_ns": 369098752,
+       "p99_ns": 436207616,
+       "p999_ns": 452984832,
+       "max_ns": 470062112,
+       "mean_ns": 164282684.9,
+       "count": 1970000
+      }
+     },
+     "loadgen_cpu_s": 29.562,
+     "server_cpu_s": 28.45,
+     "server_threads": {
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.367
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 1.022
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.962,
+     "wall_s": 20.449,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:50513, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 2000000,
+      "events": 2374856,
+      "events_sha256": "84cd80988e41c21a115508e830853b6a446e7ebaf937e664dc6c9dfb51c32c25",
+      "stderr_tail": "run 0: 2000000 msgs in 0.461 s = 4333958 msgs/s, 2374856 events, 304649 trades, P-core -1.00\n",
+      "replayed_sha256": "84cd80988e41c21a115508e830853b6a446e7ebaf937e664dc6c9dfb51c32c25",
+      "identical": true
+     },
+     "answered": 2000000,
+     "answered_rate": 97952.58047012634,
+     "server_cpu_us_per_msg": 14.225,
+     "loadgen_cpu_us_per_msg": 14.7808
+    }
+   ]
+  },
+  "1": {
+   "kind": "ten-shards-cell",
+   "cell": 1,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "nproc": 4,
+   "host": "runnervmee2he",
+   "input_messages": 2000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "grpc",
+   "warmup": 30000,
+   "rounds_spec": [
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 75000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 100000,
+     "seconds": 20.0
+    }
+   ],
+   "start_unix_ms": 1797809621551,
+   "period_s": 35.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809621551,
+     "cmd": "--targets 127.0.0.1:39789 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1797809621551",
+     "loadgen_cpu_before_start_s": 0.18,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49739 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 102400 p99 253952 p99.9 720896 max 2985156 ns\n  response p50 180224 p99 360448 p99.9 950272 max 3098005 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.498061,
+      "seconds": 20.104747,
+      "start_unix_ns": 1797809621551000000,
+      "end_unix_ns": 1797809641655746509,
+      "start_steady_ns": 907915044677,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 1235915,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 102400,
+       "p90_ns": 139264,
+       "p99_ns": 253952,
+       "p999_ns": 720896,
+       "max_ns": 2985156,
+       "mean_ns": 110450.0,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 245760,
+       "p99_ns": 360448,
+       "p999_ns": 950272,
+       "max_ns": 3098005,
+       "mean_ns": 195559.9,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.794,
+     "server_cpu_s": 24.04,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.257
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.936
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.53,
+     "wall_s": 20.127,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:39789, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "80b0ae40000da7d510e6992f45e785fcfcfda0295ad863496995b0aff678465d",
+      "stderr_tail": "run 0: 1000000 msgs in 0.184 s = 5437640 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "80b0ae40000da7d510e6992f45e785fcfcfda0295ad863496995b0aff678465d",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.4968461926,
+     "server_cpu_us_per_msg": 24.04,
+     "loadgen_cpu_us_per_msg": 23.7944
+    },
+    {
+     "round": 1,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809656551,
+     "cmd": "--targets 127.0.0.1:44151 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round1/loadgen.json --start-at-unix-ms 1797809656551",
+     "loadgen_cpu_before_start_s": 0.04,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 106496 p99 294912 p99.9 1310720 max 3291844 ns\n  response p50 188416 p99 409600 p99.9 1703936 max 3750010 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.698972,
+      "seconds": 20.104665,
+      "start_unix_ns": 1797809656551000000,
+      "end_unix_ns": 1797809676655665301,
+      "start_steady_ns": 942915044546,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 2905686,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 106496,
+       "p90_ns": 147456,
+       "p99_ns": 294912,
+       "p999_ns": 1310720,
+       "max_ns": 3291844,
+       "mean_ns": 116940.2,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 188416,
+       "p90_ns": 253952,
+       "p99_ns": 409600,
+       "p999_ns": 1703936,
+       "max_ns": 3750010,
+       "mean_ns": 202566.8,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.892,
+     "server_cpu_s": 24.19,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.26
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.941
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.517,
+     "wall_s": 20.113,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:44151, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "f30e90f23238660838067b12af6a64c687c6f0e2561f6b7ab288cf59fa6ccb41",
+      "stderr_tail": "run 0: 1000000 msgs in 0.172 s = 5825589 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "f30e90f23238660838067b12af6a64c687c6f0e2561f6b7ab288cf59fa6ccb41",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.69971645884,
+     "server_cpu_us_per_msg": 24.19,
+     "loadgen_cpu_us_per_msg": 23.8924
+    },
+    {
+     "round": 2,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809691551,
+     "cmd": "--targets 127.0.0.1:51225 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round2/loadgen.json --start-at-unix-ms 1797809691551",
+     "loadgen_cpu_before_start_s": 0.05,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 102400 p99 237568 p99.9 589824 max 2661866 ns\n  response p50 180224 p99 344064 p99.9 851968 max 2761393 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.680812,
+      "seconds": 20.104673,
+      "start_unix_ns": 1797809691551000000,
+      "end_unix_ns": 1797809711655672641,
+      "start_steady_ns": 977915044636,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 1264962,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 102400,
+       "p90_ns": 139264,
+       "p99_ns": 237568,
+       "p999_ns": 589824,
+       "max_ns": 2661866,
+       "mean_ns": 109094.9,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 245760,
+       "p99_ns": 344064,
+       "p999_ns": 851968,
+       "max_ns": 2761393,
+       "mean_ns": 193920.6,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.681,
+     "server_cpu_s": 23.81,
+     "server_threads": {
+      "default-executo": {
+       "threads": 4,
+       "cores": 0.255
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.926
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.484,
+     "wall_s": 20.121,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:51225, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "c423fc9223a885eed18ec3ec530d9282d4dcaec2b6c7b8038d870fa0ed984595",
+      "stderr_tail": "run 0: 1000000 msgs in 0.188 s = 5321812 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "c423fc9223a885eed18ec3ec530d9282d4dcaec2b6c7b8038d870fa0ed984595",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.6799241649,
+     "server_cpu_us_per_msg": 23.81,
+     "loadgen_cpu_us_per_msg": 23.6805
+    },
+    {
+     "round": 3,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809726551,
+     "cmd": "--targets 127.0.0.1:53753 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round3/loadgen.json --start-at-unix-ms 1797809726551",
+     "loadgen_cpu_before_start_s": 0.04,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 98304 p99 221184 p99.9 458752 max 1791826 ns\n  response p50 180224 p99 327680 p99.9 819200 max 2558619 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.75699,
+      "seconds": 20.104642,
+      "start_unix_ns": 1797809726551000000,
+      "end_unix_ns": 1797809746655641850,
+      "start_steady_ns": 1012915044666,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 2444256,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 98304,
+       "p90_ns": 131072,
+       "p99_ns": 221184,
+       "p999_ns": 458752,
+       "max_ns": 1791826,
+       "mean_ns": 105659.6,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 237568,
+       "p99_ns": 327680,
+       "p999_ns": 819200,
+       "max_ns": 2558619,
+       "mean_ns": 190822.7,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.726,
+     "server_cpu_s": 23.65,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.252
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.921
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.485,
+     "wall_s": 20.127,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:53753, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "2481c86ecf52618a93e7f6f875862b188b7fb960ea9c43687df4e5a1037285d3",
+      "stderr_tail": "run 0: 1000000 msgs in 0.133 s = 7513976 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "2481c86ecf52618a93e7f6f875862b188b7fb960ea9c43687df4e5a1037285d3",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.75661939169,
+     "server_cpu_us_per_msg": 23.65,
+     "loadgen_cpu_us_per_msg": 23.7262
+    },
+    {
+     "round": 4,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809761551,
+     "cmd": "--targets 127.0.0.1:33029 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round4/loadgen.json --start-at-unix-ms 1797809761551",
+     "loadgen_cpu_before_start_s": 0.04,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 102400 p99 229376 p99.9 557056 max 2280953 ns\n  response p50 180224 p99 344064 p99.9 720896 max 2797532 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.695587,
+      "seconds": 20.104667,
+      "start_unix_ns": 1797809761551000000,
+      "end_unix_ns": 1797809781655666669,
+      "start_steady_ns": 1047915044676,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 17862143,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 102400,
+       "p90_ns": 139264,
+       "p99_ns": 229376,
+       "p999_ns": 557056,
+       "max_ns": 2280953,
+       "mean_ns": 108515.6,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 245760,
+       "p99_ns": 344064,
+       "p999_ns": 720896,
+       "max_ns": 2797532,
+       "mean_ns": 193499.2,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.801,
+     "server_cpu_s": 23.94,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.257
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.931
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.518,
+     "wall_s": 20.114,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:33029, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "c3b27a14868ce61febd063674853e9f680327f4060cc72436339299f064b77c0",
+      "stderr_tail": "run 0: 1000000 msgs in 0.143 s = 7007859 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "c3b27a14868ce61febd063674853e9f680327f4060cc72436339299f064b77c0",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.69476838388,
+     "server_cpu_us_per_msg": 23.94,
+     "loadgen_cpu_us_per_msg": 23.8014
+    },
+    {
+     "round": 5,
+     "cells": 3,
+     "rate": 75000,
+     "count": 1500000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809796551,
+     "cmd": "--targets 127.0.0.1:44551 --input /home/runner/work/_temp/flow.bin --count 1500000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 75000 --warmup 30000 --json /home/runner/work/_temp/work/round5/loadgen.json --start-at-unix-ms 1797809796551",
+     "loadgen_cpu_before_start_s": 0.07,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1500000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 75000 msgs/s\nsent 1500000 in 20.06 s = 74790 msgs/s (offered 75000), errors 0, rejects 0, trades 223867\n  rtt      p50 131072 p99 720896 p99.9 1572864 max 3078734 ns\n  response p50 204800 p99 851968 p99.9 1966080 max 4862406 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1500000,
+      "warmup": 30000,
+      "offered_rate": 75000.0,
+      "achieved_rate": 74789.770521,
+      "seconds": 20.056219,
+      "start_unix_ns": 1797809796551000000,
+      "end_unix_ns": 1797809816607218779,
+      "start_steady_ns": 1082915044666,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1745427,
+      "trades": 223867,
+      "rejects": 0,
+      "max_behind_schedule_ns": 2588553,
+      "loops": 1,
+      "accepted": 1095787,
+      "rtt": {
+       "p50_ns": 131072,
+       "p90_ns": 253952,
+       "p99_ns": 720896,
+       "p999_ns": 1572864,
+       "max_ns": 3078734,
+       "mean_ns": 164772.7,
+       "count": 1470000
+      },
+      "response_time": {
+       "p50_ns": 204800,
+       "p90_ns": 327680,
+       "p99_ns": 851968,
+       "p999_ns": 1966080,
+       "max_ns": 4862406,
+       "mean_ns": 242360.2,
+       "count": 1470000
+      }
+     },
+     "loadgen_cpu_s": 26.284,
+     "server_cpu_s": 26.31,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.303
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 1.005
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.776,
+     "wall_s": 20.084,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:44551, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1500000,
+      "events": 1780984,
+      "events_sha256": "07ee71405b0920f8eea4e9fd673e6fbc95266bfd4e0e490b6ce71e9d4f7f60e6",
+      "stderr_tail": "run 0: 1500000 msgs in 0.286 s = 5245826 msgs/s, 1780984 events, 228362 trades, P-core -1.00\n",
+      "replayed_sha256": "07ee71405b0920f8eea4e9fd673e6fbc95266bfd4e0e490b6ce71e9d4f7f60e6",
+      "identical": true
+     },
+     "answered": 1500000,
+     "answered_rate": 74789.76969687059,
+     "server_cpu_us_per_msg": 17.54,
+     "loadgen_cpu_us_per_msg": 17.5229
+    },
+    {
+     "round": 6,
+     "cells": 3,
+     "rate": 100000,
+     "count": 2000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809831551,
+     "cmd": "--targets 127.0.0.1:41449 --input /home/runner/work/_temp/flow.bin --count 2000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 100000 --warmup 30000 --json /home/runner/work/_temp/work/round6/loadgen.json --start-at-unix-ms 1797809831551",
+     "loadgen_cpu_before_start_s": 0.08,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 2000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 100000 msgs/s\nsent 2000000 in 20.06 s = 99696 msgs/s (offered 100000), errors 0, rejects 0, trades 300154\n  rtt      p50 1376256 p99 39845888 p99.9 46137344 max 52265354 ns\n  response p50 1572864 p99 39845888 p99.9 46137344 max 52558719 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 2000000,
+      "warmup": 30000,
+      "offered_rate": 100000.0,
+      "achieved_rate": 99696.241866,
+      "seconds": 20.060937,
+      "start_unix_ns": 1797809831551000000,
+      "end_unix_ns": 1797809851611936727,
+      "start_steady_ns": 1117915044496,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 2339299,
+      "trades": 300154,
+      "rejects": 0,
+      "max_behind_schedule_ns": 5247305,
+      "loops": 1,
+      "accepted": 1460859,
+      "rtt": {
+       "p50_ns": 1376256,
+       "p90_ns": 8912896,
+       "p99_ns": 39845888,
+       "p999_ns": 46137344,
+       "max_ns": 52265354,
+       "mean_ns": 4186918.6,
+       "count": 1970000
+      },
+      "response_time": {
+       "p50_ns": 1572864,
+       "p90_ns": 8912896,
+       "p99_ns": 39845888,
+       "p999_ns": 46137344,
+       "max_ns": 52558719,
+       "mean_ns": 4359349.0,
+       "count": 1970000
+      }
+     },
+     "loadgen_cpu_s": 29.327,
+     "server_cpu_s": 27.34,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.346
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 1.014
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.955,
+     "wall_s": 20.083,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:41449, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 2000000,
+      "events": 2374856,
+      "events_sha256": "bd15c431a4e90627235b61c48efa15a0c50872d8a092b4acc684d979b8652cd0",
+      "stderr_tail": "run 0: 2000000 msgs in 0.399 s = 5010700 msgs/s, 2374856 events, 304649 trades, P-core -1.00\n",
+      "replayed_sha256": "bd15c431a4e90627235b61c48efa15a0c50872d8a092b4acc684d979b8652cd0",
+      "identical": true
+     },
+     "answered": 2000000,
+     "answered_rate": 99696.24050960332,
+     "server_cpu_us_per_msg": 13.67,
+     "loadgen_cpu_us_per_msg": 14.6634
+    }
+   ]
+  },
+  "2": {
+   "kind": "ten-shards-cell",
+   "cell": 2,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "nproc": 4,
+   "host": "runnervmee2he",
+   "input_messages": 2000000,
+   "symbols": 8,
+   "tick_us": 50.0,
+   "client": "grpc",
+   "warmup": 30000,
+   "rounds_spec": [
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 50000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 75000,
+     "seconds": 20.0
+    },
+    {
+     "cells": 3,
+     "rate": 100000,
+     "seconds": 20.0
+    }
+   ],
+   "start_unix_ms": 1797809621551,
+   "period_s": 35.0,
+   "partial": false,
+   "rounds": [
+    {
+     "round": 0,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809621551,
+     "cmd": "--targets 127.0.0.1:55421 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round0/loadgen.json --start-at-unix-ms 1797809621551",
+     "loadgen_cpu_before_start_s": 0.21,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 98304 p99 221184 p99.9 425984 max 2299631 ns\n  response p50 180224 p99 327680 p99.9 655360 max 2387956 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.585134,
+      "seconds": 20.104711,
+      "start_unix_ns": 1797809621551000000,
+      "end_unix_ns": 1797809641655711314,
+      "start_steady_ns": 1030890168848,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 1955121,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 98304,
+       "p90_ns": 139264,
+       "p99_ns": 221184,
+       "p999_ns": 425984,
+       "max_ns": 2299631,
+       "mean_ns": 106684.6,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 237568,
+       "p99_ns": 327680,
+       "p999_ns": 655360,
+       "max_ns": 2387956,
+       "mean_ns": 191644.6,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.808,
+     "server_cpu_s": 23.7,
+     "server_threads": {
+      "default-executo": {
+       "threads": 3,
+       "cores": 0.254
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.923
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.491,
+     "wall_s": 20.118,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:55421, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "15fa4f8a48151047f75584f620ebed6b98663858c705e1d156076880f1006e85",
+      "stderr_tail": "run 0: 1000000 msgs in 0.114 s = 8752764 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "15fa4f8a48151047f75584f620ebed6b98663858c705e1d156076880f1006e85",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.58591098375,
+     "server_cpu_us_per_msg": 23.7,
+     "loadgen_cpu_us_per_msg": 23.8079
+    },
+    {
+     "round": 1,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809656551,
+     "cmd": "--targets 127.0.0.1:57337 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round1/loadgen.json --start-at-unix-ms 1797809656551",
+     "loadgen_cpu_before_start_s": 0.04,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 102400 p99 278528 p99.9 688128 max 3232121 ns\n  response p50 180224 p99 409600 p99.9 1048576 max 3318954 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.628227,
+      "seconds": 20.104694,
+      "start_unix_ns": 1797809656551000000,
+      "end_unix_ns": 1797809676655693896,
+      "start_steady_ns": 1065890168859,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 51978539,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 102400,
+       "p90_ns": 147456,
+       "p99_ns": 278528,
+       "p999_ns": 688128,
+       "max_ns": 3232121,
+       "mean_ns": 113416.8,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 253952,
+       "p99_ns": 409600,
+       "p999_ns": 1048576,
+       "max_ns": 3318954,
+       "mean_ns": 199188.8,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.818,
+     "server_cpu_s": 23.71,
+     "server_threads": {
+      "default-executo": {
+       "threads": 4,
+       "cores": 0.254
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.921
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.47,
+     "wall_s": 20.119,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:57337, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "5f263d9ff10d36835e6d856933cfac3eeb538a49c984cfabc018b42e96581ff0",
+      "stderr_tail": "run 0: 1000000 msgs in 0.134 s = 7473197 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "5f263d9ff10d36835e6d856933cfac3eeb538a49c984cfabc018b42e96581ff0",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.62796946823,
+     "server_cpu_us_per_msg": 23.71,
+     "loadgen_cpu_us_per_msg": 23.8182
+    },
+    {
+     "round": 2,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809691551,
+     "cmd": "--targets 127.0.0.1:35389 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round2/loadgen.json --start-at-unix-ms 1797809691551",
+     "loadgen_cpu_before_start_s": 0.04,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 102400 p99 245760 p99.9 589824 max 1955689 ns\n  response p50 180224 p99 360448 p99.9 851968 max 2034823 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.632222,
+      "seconds": 20.104692,
+      "start_unix_ns": 1797809691551000000,
+      "end_unix_ns": 1797809711655692281,
+      "start_steady_ns": 1100890168879,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 1523067,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 102400,
+       "p90_ns": 139264,
+       "p99_ns": 245760,
+       "p999_ns": 589824,
+       "max_ns": 1955689,
+       "mean_ns": 109960.9,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 245760,
+       "p99_ns": 360448,
+       "p999_ns": 851968,
+       "max_ns": 2034823,
+       "mean_ns": 195087.4,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.754,
+     "server_cpu_s": 23.84,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.255
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.927
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.481,
+     "wall_s": 20.129,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:35389, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "cf89081619f52504334201761029c5ba8695a868dc3d66b995ef8cae59d5058b",
+      "stderr_tail": "run 0: 1000000 msgs in 0.159 s = 6278085 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "cf89081619f52504334201761029c5ba8695a868dc3d66b995ef8cae59d5058b",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.632917529896,
+     "server_cpu_us_per_msg": 23.84,
+     "loadgen_cpu_us_per_msg": 23.7544
+    },
+    {
+     "round": 3,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809726551,
+     "cmd": "--targets 127.0.0.1:51361 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round3/loadgen.json --start-at-unix-ms 1797809726551",
+     "loadgen_cpu_before_start_s": 0.05,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 106496 p99 393216 p99.9 2031616 max 3586376 ns\n  response p50 180224 p99 557056 p99.9 2228224 max 3751351 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.695068,
+      "seconds": 20.104667,
+      "start_unix_ns": 1797809726551000000,
+      "end_unix_ns": 1797809746655666879,
+      "start_steady_ns": 1135890168748,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 5933808,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 106496,
+       "p90_ns": 147456,
+       "p99_ns": 393216,
+       "p999_ns": 2031616,
+       "max_ns": 3586376,
+       "mean_ns": 120771.6,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 253952,
+       "p99_ns": 557056,
+       "p999_ns": 2228224,
+       "max_ns": 3751351,
+       "mean_ns": 206733.8,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.839,
+     "server_cpu_s": 23.98,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.259
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.932
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.482,
+     "wall_s": 20.116,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:51361, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "31b8b3cd3190e63abb2f559cf297392a5a07d852aca71a4ce0c9cce273558897",
+      "stderr_tail": "run 0: 1000000 msgs in 0.183 s = 5464547 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "31b8b3cd3190e63abb2f559cf297392a5a07d852aca71a4ce0c9cce273558897",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.69476838388,
+     "server_cpu_us_per_msg": 23.98,
+     "loadgen_cpu_us_per_msg": 23.8386
+    },
+    {
+     "round": 4,
+     "cells": 3,
+     "rate": 50000,
+     "count": 1000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809761551,
+     "cmd": "--targets 127.0.0.1:55835 --input /home/runner/work/_temp/flow.bin --count 1000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 50000 --warmup 30000 --json /home/runner/work/_temp/work/round4/loadgen.json --start-at-unix-ms 1797809761551",
+     "loadgen_cpu_before_start_s": 0.04,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 50000 msgs/s\nsent 1000000 in 20.10 s = 49740 msgs/s (offered 50000), errors 0, rejects 0, trades 147816\n  rtt      p50 102400 p99 524288 p99.9 2359296 max 5892972 ns\n  response p50 180224 p99 720896 p99.9 2621440 max 6819618 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1000000,
+      "warmup": 30000,
+      "offered_rate": 50000.0,
+      "achieved_rate": 49739.620777,
+      "seconds": 20.104697,
+      "start_unix_ns": 1797809761551000000,
+      "end_unix_ns": 1797809781655696907,
+      "start_steady_ns": 1170890168838,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1151931,
+      "trades": 147816,
+      "rejects": 0,
+      "max_behind_schedule_ns": 3560671,
+      "loops": 1,
+      "accepted": 730521,
+      "rtt": {
+       "p50_ns": 102400,
+       "p90_ns": 147456,
+       "p99_ns": 524288,
+       "p999_ns": 2359296,
+       "max_ns": 5892972,
+       "mean_ns": 122030.4,
+       "count": 970000
+      },
+      "response_time": {
+       "p50_ns": 180224,
+       "p90_ns": 253952,
+       "p99_ns": 720896,
+       "p999_ns": 2621440,
+       "max_ns": 6819618,
+       "mean_ns": 209400.7,
+       "count": 970000
+      }
+     },
+     "loadgen_cpu_s": 23.7,
+     "server_cpu_s": 23.9,
+     "server_threads": {
+      "default-executo": {
+       "threads": 2,
+       "cores": 0.257
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 0.928
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.473,
+     "wall_s": 20.128,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:55835, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1000000,
+      "events": 1187488,
+      "events_sha256": "0894eee46074e76c17d0e3d628d263eed24475a0000e72d2fa4c7bd1963033d9",
+      "stderr_tail": "run 0: 1000000 msgs in 0.165 s = 6074114 msgs/s, 1187488 events, 152311 trades, P-core -1.00\n",
+      "replayed_sha256": "0894eee46074e76c17d0e3d628d263eed24475a0000e72d2fa4c7bd1963033d9",
+      "identical": true
+     },
+     "answered": 1000000,
+     "answered_rate": 49739.620547377555,
+     "server_cpu_us_per_msg": 23.9,
+     "loadgen_cpu_us_per_msg": 23.7002
+    },
+    {
+     "round": 5,
+     "cells": 3,
+     "rate": 75000,
+     "count": 1500000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809796551,
+     "cmd": "--targets 127.0.0.1:34837 --input /home/runner/work/_temp/flow.bin --count 1500000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 75000 --warmup 30000 --json /home/runner/work/_temp/work/round5/loadgen.json --start-at-unix-ms 1797809796551",
+     "loadgen_cpu_before_start_s": 0.07,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 1500000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 75000 msgs/s\nsent 1500000 in 20.06 s = 74790 msgs/s (offered 75000), errors 0, rejects 0, trades 223867\n  rtt      p50 147456 p99 2621440 p99.9 8912896 max 16234830 ns\n  response p50 221184 p99 2883584 p99.9 8912896 max 16300617 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 1500000,
+      "warmup": 30000,
+      "offered_rate": 75000.0,
+      "achieved_rate": 74789.644283,
+      "seconds": 20.056253,
+      "start_unix_ns": 1797809796551000000,
+      "end_unix_ns": 1797809816607252632,
+      "start_steady_ns": 1205890168848,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 1745427,
+      "trades": 223867,
+      "rejects": 0,
+      "max_behind_schedule_ns": 4307949,
+      "loops": 1,
+      "accepted": 1095787,
+      "rtt": {
+       "p50_ns": 147456,
+       "p90_ns": 376832,
+       "p99_ns": 2621440,
+       "p999_ns": 8912896,
+       "max_ns": 16234830,
+       "mean_ns": 265328.2,
+       "count": 1470000
+      },
+      "response_time": {
+       "p50_ns": 221184,
+       "p90_ns": 458752,
+       "p99_ns": 2883584,
+       "p999_ns": 8912896,
+       "max_ns": 16300617,
+       "mean_ns": 350335.9,
+       "count": 1470000
+      }
+     },
+     "loadgen_cpu_s": 26.772,
+     "server_cpu_s": 26.27,
+     "server_threads": {
+      "default-executo": {
+       "threads": 3,
+       "cores": 0.303
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 1.004
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.764,
+     "wall_s": 20.082,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:34837, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 1500000,
+      "events": 1780984,
+      "events_sha256": "94c7aa91bc4a84c12d6b74efeb64ed955a5b820c1c5ad7165808c2771a557a3d",
+      "stderr_tail": "run 0: 1500000 msgs in 0.282 s = 5317664 msgs/s, 1780984 events, 228362 trades, P-core -1.00\n",
+      "replayed_sha256": "94c7aa91bc4a84c12d6b74efeb64ed955a5b820c1c5ad7165808c2771a557a3d",
+      "identical": true
+     },
+     "answered": 1500000,
+     "answered_rate": 74789.64291086675,
+     "server_cpu_us_per_msg": 17.5133,
+     "loadgen_cpu_us_per_msg": 17.8481
+    },
+    {
+     "round": 6,
+     "cells": 3,
+     "rate": 100000,
+     "count": 2000000,
+     "seconds": 20.0,
+     "idle": false,
+     "start_unix_ms": 1797809831551,
+     "cmd": "--targets 127.0.0.1:44751 --input /home/runner/work/_temp/flow.bin --count 2000000 --mode stream --stream-client callback --stream-channels per-target --wait sleep --rate 100000 --warmup 30000 --json /home/runner/work/_temp/work/round6/loadgen.json --start-at-unix-ms 1797809831551",
+     "loadgen_cpu_before_start_s": 0.08,
+     "loadgen_rc": 0,
+     "loadgen_stderr_tail": "loadgen: 2000000 messages, 8 symbols -> 8 worker threads, 1 targets, mode stream, offered rate 100000 msgs/s\nsent 2000000 in 20.32 s = 98442 msgs/s (offered 100000), errors 0, rejects 0, trades 300154\n  rtt      p50 23068672 p99 352321536 p99.9 369098752 max 386121549 ns\n  response p50 23068672 p99 352321536 p99.9 369098752 max 386399040 ns\n",
+     "loadgen": {
+      "mode": "stream",
+      "wait": "sleep",
+      "binary_client": "none",
+      "binary_tick_us": 0.0,
+      "binary_sends": 0,
+      "pace": "symbol",
+      "stream_client": "callback",
+      "stream_pacers": 1,
+      "stream_channels": "per-target",
+      "targets": 1,
+      "workers": 8,
+      "messages": 2000000,
+      "warmup": 30000,
+      "offered_rate": 100000.0,
+      "achieved_rate": 98442.187744,
+      "seconds": 20.316493,
+      "start_unix_ns": 1797809831551000000,
+      "end_unix_ns": 1797809851867492815,
+      "start_steady_ns": 1240890168738,
+      "errors": 0,
+      "status_frames": 0,
+      "streams_failed": 0,
+      "binary_stalled_connections": 0,
+      "binary_send_stalled_connections": 0,
+      "events": 2339299,
+      "trades": 300154,
+      "rejects": 0,
+      "max_behind_schedule_ns": 16717739,
+      "loops": 1,
+      "accepted": 1460859,
+      "rtt": {
+       "p50_ns": 23068672,
+       "p90_ns": 251658240,
+       "p99_ns": 352321536,
+       "p999_ns": 369098752,
+       "max_ns": 386121549,
+       "mean_ns": 79346123.1,
+       "count": 1970000
+      },
+      "response_time": {
+       "p50_ns": 23068672,
+       "p90_ns": 251658240,
+       "p99_ns": 352321536,
+       "p999_ns": 369098752,
+       "max_ns": 386399040,
+       "mean_ns": 79692507.3,
+       "count": 1970000
+      }
+     },
+     "loadgen_cpu_s": 29.878,
+     "server_cpu_s": 27.1,
+     "server_threads": {
+      "default-executo": {
+       "threads": 1,
+       "cores": 0.316
+      },
+      "event_engine": {
+       "threads": 4,
+       "cores": 0.0
+      },
+      "exchange_server": {
+       "threads": 3,
+       "cores": 0.0
+      },
+      "grpc_global_tim": {
+       "threads": 2,
+       "cores": 0.0
+      },
+      "md-send-0": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "md-send-1": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "nexting_thread": {
+       "threads": 2,
+       "cores": 1.015
+      },
+      "resolver-execut": {
+       "threads": 1,
+       "cores": 0.0
+      },
+      "timer_manager": {
+       "threads": 1,
+       "cores": 0.0
+      }
+     },
+     "busy_cores": 2.927,
+     "wall_s": 20.339,
+     "server_rc": 0,
+     "server_stderr_tail": "exchange_server shard 0/1, 8 symbols, fast book, listening on 0.0.0.0:44751, callback API only\nexchange_server shard 0 stopped\n",
+     "replay": {
+      "rc": 0,
+      "messages": 2000000,
+      "events": 2374856,
+      "events_sha256": "a837d3116f63cef57893aba15541fa3f9bb86fb8e0aba6b728afc9d7caf612fc",
+      "stderr_tail": "run 0: 2000000 msgs in 0.452 s = 4422704 msgs/s, 2374856 events, 304649 trades, P-core -1.00\n",
+      "replayed_sha256": "a837d3116f63cef57893aba15541fa3f9bb86fb8e0aba6b728afc9d7caf612fc",
+      "identical": true
+     },
+     "answered": 2000000,
+     "answered_rate": 98442.18684789742,
+     "server_cpu_us_per_msg": 13.55,
+     "loadgen_cpu_us_per_msg": 14.9388
+    }
+   ]
+  }
+ }
+}
