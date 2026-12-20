@@ -301,6 +301,8 @@ def test_two_grpc_cells_on_loopback_start_together_and_score(tmp_path):
     r1 = doc["rounds"][1]
     assert r1["complete"] and r1["answered"] == 4000
     assert 4000 / r1["window_s"] == pytest.approx(r1["aggregate_rate"], rel=1e-3)
-    assert r1["window_s"] >= 0.2499
+    # each symbol is paced at 8,000 / 8 = 1,000/s and holds 250 of the 2,000 messages:
+    # its last order is due 0.249 s after the start, the window's floor
+    assert r1["window_s"] >= 0.249
     assert not any(cl["held"] for cl in doc["claims"].values())  # not the predicted run
     assert sc.main(["check", str(out)]) == 0

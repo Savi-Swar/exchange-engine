@@ -145,3 +145,23 @@ When the run is void:
 
 Cost: free hosted runners only, 3 cell jobs of about 10 minutes plus the plan and
 aggregate jobs.
+
+## Addendum (2026-12-20, before the scored run): the Linux smoke landed on an EPYC 7763
+
+The smoke in "The scored run" step 2 (offload 50599062712, on `4896b90`, one cell, rounds
+1@50000 then 1@100000, 20 s each, unscored) ran on an AMD EPYC 7763, a model no probe
+saw. At 50,000/s:
+
+- **Answered rate:** 49,393/s, against the 49,740/s the input allows.
+- **Latency:** RTT p50 125.8 ms and p99 209.7 ms; response p99 209.7 ms.
+- **The sender kept its schedule:** at most 5.75 ms behind. So the queue built up after
+  the send, in the server or on the client's receive path; this run does not say which.
+- **CPU:** 3.14 of 4 cores busy. The shard used 30.45 µs of CPU per message and the
+  client 29.95 µs; the shard's two `nexting_thread`s used 1.03 cores together.
+
+At 100,000/s it answered 48,121/s, with RTT p99 10.2 s. On this CPU the cell's path
+carries a little under 50,000/s.
+
+The claims above stand as written. If any cell lands on an EPYC 7763, claims 2, 3 and 5
+are expected to miss, and claims 1 and 4 may miss too (49,393 is under claim 1's 49,500).
+The 10-shard run had 2 of 10 cells on that model.
