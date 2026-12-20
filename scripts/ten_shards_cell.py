@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """One cell of the 10-shard run (bench/predictions/2026-12-18-ten-shards.md; Linux: the
 CPU figures need /proc): one unreplicated exchange_server with a binary port and one
-loadgen --binary-client tick on the same runner, over loopback.
+loadgen --binary-client tick on the same runner, over loopback. With --client grpc
+(bench/predictions/2026-12-20-grpc-shards.md) the shard has no binary port and loadgen
+sends over gRPC streams instead: --mode stream --stream-client callback
+--stream-channels per-target --wait sleep, each symbol paced at R / 8 (loadgen's default:
+--pace file is the binary clients' only), the first --warmup answers left out of its
+latency figures.
 
   ten_shards_cell.py --build BUILD --input FLOW --out OUT.json --cell C
                      --rounds 1@1000000,10@1000000,10@2000000x5
                      [--seconds 10] [--start-unix-ms T0 --period-s P] [--tick-us 50]
+                     [--client binary|grpc] [--warmup N]
 
 Round k is N@R[xS]: the cells numbered below N run it, each at R messages/s for S
 seconds (--seconds unless given); a cell numbered N or above records the round as idle
@@ -102,13 +108,13 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
     (d / "log").mkdir(parents=True)  # the server writes shard.meta there, not mkdir
     count = int(rate * seconds)
     port, bport = ac.free_port(), ac.free_port()
+    grpc = a.client == "grpc"
     err = (d / "server.err").open("w")
-    srv = subprocess.Popen(
-        [str(a.build / "src/server/exchange_server"), "--port", str(port), "--shard", "0",
-         "--shards", "1", "--symbols", str(SYMBOLS), "--log-dir", str(d / "log"),
-         "--binary-port", str(bport), "--binary-threads", "1"],
-        stderr=err,
-    )  # fmt: skip
+    srv_cmd = [str(a.build / "src/server/exchange_server"), "--port", str(port), "--shard", "0",
+               "--shards", "1", "--symbols", str(SYMBOLS), "--log-dir", str(d / "log")]  # fmt: skip
+    if not grpc:
+        srv_cmd += ["--binary-port", str(bport), "--binary-threads", "1"]
+    srv = subprocess.Popen(srv_cmd, stderr=err)
     row: dict = {
         "round": k,
         "cells": rd["cells"],
@@ -118,12 +124,21 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
         "idle": False,
     }
     try:
-        ac.wait_listening(bport)
+        ac.wait_listening(port if grpc else bport)
         j = d / "loadgen.json"
-        cmd = [str(a.build / "src/server/loadgen"), "--targets", f"127.0.0.1:{bport}",
-               "--input", str(a.input), "--count", str(count), "--mode", "binary",
-               "--binary-client", "tick", "--binary-tick-us", str(a.tick_us),
-               "--rate", str(rate), "--pace", "file", "--json", str(j)]  # fmt: skip
+        if grpc:
+            cmd = [str(a.build / "src/server/loadgen"), "--targets", f"127.0.0.1:{port}",
+                   "--input", str(a.input), "--count", str(count), "--mode", "stream",
+                   "--stream-client", "callback", "--stream-channels", "per-target",
+                   "--wait", "sleep", "--rate", str(rate), "--warmup", str(a.warmup),
+                   "--json", str(j)]  # fmt: skip
+        else:
+            cmd = [str(a.build / "src/server/loadgen"), "--targets", f"127.0.0.1:{bport}",
+                   "--input", str(a.input), "--count", str(count), "--mode", "binary",
+                   "--binary-client", "tick", "--binary-tick-us", str(a.tick_us),
+                   "--rate", str(rate), "--pace", "file", "--json", str(j)]  # fmt: skip
+            if a.warmup:
+                cmd += ["--warmup", str(a.warmup)]
         if a.start_unix_ms:
             start_ms = a.start_unix_ms + int(k * a.period_s * 1000)
             cmd += ["--start-at-unix-ms", str(start_ms)]
@@ -188,6 +203,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--work", type=Path, default=Path("/tmp/ten-shards-work"))
     ap.add_argument("--timeout", type=float, default=300.0)
     ap.add_argument("--cell", type=int, required=True, help="this cell's number, from 0")
+    ap.add_argument("--client", choices=("binary", "grpc"), default="binary")
+    ap.add_argument("--warmup", type=int, default=0, help="loadgen --warmup")
     a = ap.parse_args(argv)
     try:
         rounds = parse_rounds(a.rounds, a.seconds)
@@ -214,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
             "input_messages": have,
             "symbols": SYMBOLS,
             "tick_us": a.tick_us,
+            "client": a.client,
+            "warmup": a.warmup,
             "rounds_spec": rounds,
             "start_unix_ms": a.start_unix_ms or None,
             "period_s": a.period_s or None,
