@@ -179,7 +179,11 @@ def test_claim_5_per_model_bounds():
     doc = sc.score(cells, 3, "1", "abc")
     c5 = doc["claims"]["claim5_rtt_p99_per_model"]
     assert c5["held"] and c5["models"][XEON]["max_ns"] == 350_000
+    assert c5["models"][EPYC]["max_ns"] == 800_000
     lg(cells, 0, 2)["rtt"]["p99_ns"] = 350_001
+    assert not verdicts(cells)["claim5_rtt_p99_per_model"]
+    lg(cells, 0, 2)["rtt"]["p99_ns"] = 350_000
+    lg(cells, 2, 2)["rtt"]["p99_ns"] = 800_001
     assert not verdicts(cells)["claim5_rtt_p99_per_model"]
 
 
