@@ -1,0 +1,129 @@
+# The 3-shard gRPC run (bench/predictions/2026-12-20-grpc-shards.md): N cells, one per
+# hosted runner, each an unreplicated exchange_server and a gRPC stream loadgen
+# (callback client, one connection, sleeping pacers) over loopback, every round started
+# on one wall-clock instant across the cells: scripts/ten_shards_cell.py --client grpc.
+#
+#   gh workflow run grpc-shards.yml --ref <branch>                # the defaults
+#   git push origin <sha>:refs/heads/claude/grpc-shards-run      # the defaults, before merge
+#
+# plan picks the start: now + lead_s. Each cell builds, generates its input, and must be
+# ready by then. aggregate merges the cells' JSON into one scored file
+# (scripts/grpc_shards_score.py build).
+name: grpc-shards
+
+on:
+  # a push to claude/grpc-shards-run runs the defaults (dispatch needs the file on main)
+  push:
+    branches: [claude/grpc-shards-run]
+  workflow_dispatch:
+    inputs:
+      cells: { description: "runners, one shard each", default: "3" }
+      rounds:
+        {
+          description: "N@R[xS],...: cells below N run R/s each for S s",
+          default: "3@50000,3@50000,3@50000,3@50000,3@50000,3@75000,3@100000",
+        }
+      seconds: { description: "window per round", default: "20" }
+      lead_s:
+        {
+          description: "seconds from plan to the first round's start",
+          default: "900",
+        }
+      period_s: { description: "seconds between round starts", default: "35" }
+      warmup: { description: "loadgen --warmup", default: "30000" }
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      start_ms: ${{ steps.p.outputs.start_ms }}
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - id: p
+        env:
+          CELLS: ${{ inputs.cells || '3' }}
+          LEAD: ${{ inputs.lead_s || '900' }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os, time
+          n = int(os.environ["CELLS"])
+          assert 1 <= n <= 16, n
+          print("start_ms=%d" % (int(time.time() * 1000) + int(os.environ["LEAD"]) * 1000))
+          print("matrix=" + json.dumps(list(range(n))))
+          EOF
+          cat "$GITHUB_OUTPUT"
+
+  cell:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        cell: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build cmake
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Build exchange_server, loadgen, replay
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server loadgen replay
+      - uses: astral-sh/setup-uv@v5
+        with: { enable-cache: true, cache-dependency-glob: tools/uv.lock }
+      - name: Generate the input (the largest round's messages, 8 symbols)
+        working-directory: tools
+        env:
+          ROUNDS: ${{ inputs.rounds || '3@50000,3@50000,3@50000,3@50000,3@50000,3@75000,3@100000' }}
+          SECS: ${{ inputs.seconds || '20' }}
+        run: |
+          uv sync --frozen
+          n=$(python3 -B -c "import os, sys; sys.path.insert(0, '../scripts'); import ten_shards_cell as t; print(max(int(r['rate'] * r['seconds']) for r in t.parse_rounds(os.environ['ROUNDS'], float(os.environ['SECS']))))")
+          start=$(date +%s)
+          uv run gen-flow "$RUNNER_TEMP/flow.bin" -n "$n" -k 8 -s 1
+          echo "generated $n messages in $(( $(date +%s) - start )) s"
+      - name: Runner facts
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          { echo "nproc $(nproc)"; grep -m1 "model name" /proc/cpuinfo; free -m; uptime
+            chronyc tracking || timedatectl timesync-status || true; } | tee "$RUNNER_TEMP/out/facts-${{ matrix.cell }}.txt"
+          now=$(python3 -c "import time; print(int(time.time() * 1000))")
+          echo "ready at $now, start at ${{ needs.plan.outputs.start_ms }}: $(( (${{ needs.plan.outputs.start_ms }} - now) / 1000 )) s to spare" | tee -a "$RUNNER_TEMP/out/facts-${{ matrix.cell }}.txt"
+      - name: Cell ${{ matrix.cell }}
+        run: >
+          python3 -B scripts/ten_shards_cell.py --build build --input "$RUNNER_TEMP/flow.bin"
+          --out "$RUNNER_TEMP/out/cell-${{ matrix.cell }}.json" --cell "${{ matrix.cell }}"
+          --rounds "${{ inputs.rounds || '3@50000,3@50000,3@50000,3@50000,3@50000,3@75000,3@100000' }}" --seconds "${{ inputs.seconds || '20' }}"
+          --client grpc --warmup "${{ inputs.warmup || '30000' }}" --start-unix-ms "${{ needs.plan.outputs.start_ms }}"
+          --period-s "${{ inputs.period_s || '35' }}" --work "$RUNNER_TEMP/work"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cell-${{ matrix.cell }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+
+  aggregate:
+    needs: [plan, cell]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: cells, pattern: cell-*, merge-multiple: true }
+      - name: Aggregate
+        env:
+          CELLS: ${{ inputs.cells || '3' }}
+        run: >
+          python3 -B scripts/grpc_shards_score.py build "grpc-shards-gha-${{ github.run_id }}.json"
+          --cells "$CELLS" --run "${{ github.run_id }}" --commit "${{ github.sha }}" cells/cell-*.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grpc-shards-aggregate
+          path: grpc-shards-gha-*.json

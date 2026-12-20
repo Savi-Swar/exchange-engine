@@ -55,6 +55,10 @@ cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as Submi
 git push origin <sha>:refs/heads/claude/ten-shards-run    # or: gh workflow run ten-shards.yml -f rounds=10@1000000
 #   --pace file (shared client): message n of the input at start + n / rate, symbols interleaved as in the file
 #   (the default paces each symbol at rate / symbols; a real day's symbols have unequal counts)
+# the 3-shard gRPC run (bench/predictions/2026-12-20-grpc-shards.md): the same cells with --client grpc
+#   (callback stream client, per-target channel, --wait sleep, --warmup 30000), 3 runners, 50k/s each;
+#   .github/workflows/grpc-shards.yml, scored by scripts/grpc_shards_score.py build|check
+gh workflow run grpc-shards.yml          # from main, no inputs = the predicted round table
 # the BX day timed (bench/predictions/2026-12-17-bx-timed-replay.md; HARD lock, AC power): in process, then 3 shards
 python3 scripts/bx_inproc.py --build build --input bx=data/itch/bx_20191230_top24.bin --input synthetic=bench/flow_4811565_24sym.bin --out /tmp/inproc.json
 python3 scripts/m4_3shard.py --build build --input bench/flow_4811565_24sym.bin --out /tmp/e2e.json --client "bx=--input data/itch/bx_20191230_top24.bin --pace file" --client "synthetic=--pace file"
@@ -323,7 +327,7 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   a new top-level `add_subdirectory` needs a matching `COPY` or the image build fails.
 - Never push to main without `scripts/ci-local.sh` passing: macOS/Clang passing
   says nothing about GCC (`-Wsign-conversion` on `uint64_t` vs `unsigned long
-  long`, `-Wformat-truncation`) or the Docker build context. Iterate on a branch.
+long`, `-Wformat-truncation`) or the Docker build context. Iterate on a branch.
 - gRPC market data streams share one `MdLog` (`src/exchange/md_log.h`); a stream
   more than `--md-queue-max` entries behind (default 4,096, every symbol's entries
   count) or following a restored state ends with flags = 1.
@@ -346,7 +350,7 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   `scripts/md_write_profile.sh` profiles them with perf on a runner. Diagnostics only.
   The shard's UDP feed (`--md-udp`) makes its sendto calls on the order path,
   under `mu_`, by default (`--md-udp-publisher inline`). `--md-udp-publisher
-  thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
+thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   `md-udp-pub`): the order path copies each publish into an SPSC ring under `mu_`
   and returns; the ring is single-producer, so every `publish` must stay under
   `mu_`. A full ring makes the order path wait, never drop. Order RTT p50 fell to
@@ -460,8 +464,8 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
   "Killed: 9" on the docker build step means the daemon went away, not a
   compile failure. Capture its exit code directly, never through `| tail`.
 - README numbers: the bench and e2e blocks come from `uv run bench/e2e
-  --update-readme`, the pacing and chaos blocks from `uv run readme-check
-  --update`; never edit a block by hand. Any other number added to README prose
+--update-readme`, the pacing and chaos blocks from `uv run readme-check
+--update`; never edit a block by hand. Any other number added to README prose
   (or to page text in site.py) needs an entry in `readme-numbers.json`: measured
   (JSON file + path, value checked) or literal (with a reason). CI fails otherwise.
   Two more rules per README paragraph (each list item counts as one): numbers
