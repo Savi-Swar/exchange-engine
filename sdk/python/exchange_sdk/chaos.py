@@ -44,7 +44,7 @@ from exchange_sdk.machine import machine_state
 from exchange_sdk.pb import exchange_pb2 as pb
 from exchange_sdk.pb import exchange_pb2_grpc as rpc
 from exchange_sdk.ports import free_port
-from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter_messages
+from exchange_sdk.wire import ACCEPTED, NEW, R_DUPLICATE, REJECTED, iter_events, iter_messages
 
 
 def load_avg() -> float | None:
@@ -425,6 +425,63 @@ class Submitter(threading.Thread):
         self.ends.append(time.monotonic())
 
 
+BATCH = 50  # kills per saved batch
+
+
+def save_batch(
+    failovers: list[dict], start: int, out: Path | None, fsync: bool | str, transport: str
+) -> None:
+    """After each batch of kills: one CHAOS_BATCH line on stdout with each kill's failover
+    (a job log survives a runner that dies before its artifact upload), and, with `out`,
+    every kill so far rewritten there as a run marked partial. The finished run replaces
+    that file; a run that stops early leaves at most one batch unrecorded."""
+    rows = [[f.get("kill"), f.get("failover_ms"), f.get("error")] for f in failovers[start:]]
+    print("CHAOS_BATCH " + json.dumps({"from": start, "kills": rows}), flush=True)
+    if out is not None:
+        tmp = out.with_name(out.name + ".tmp")
+        tmp.write_text(
+            json.dumps(
+                {
+                    "partial": True,
+                    "kills_saved": len(failovers),
+                    "fsync": fsync,
+                    "raft_transport": transport,
+                    "cpu_model": machine.cpu_model(),
+                    "failovers": failovers,
+                }
+            )
+        )
+        tmp.replace(out)
+
+
+def due_batch(n_done: int, saved: int, batch: int, final: bool) -> int | None:
+    """Where the next save starts (the first unsaved kill) once n_done kills are recorded
+    and `saved` of them saved, or None if no save is due. During the run, a save is due
+    once a full batch is unsaved; at the end (final), whatever is still unsaved. So every
+    kill is saved exactly once, also when the run stops early on a multiple of `batch`."""
+    if n_done - saved >= (1 if final else batch):
+        return saved
+    return None
+
+
+def save_due(
+    failovers: list[dict],
+    saved: int,
+    batch: int,
+    out: Path | None,
+    fsync: bool | str,
+    transport: str,
+    final: bool,
+) -> int:
+    """run() calls this after each kill (final=False) and once after the loop (final=True);
+    it returns how many kills are saved now."""
+    start = due_batch(len(failovers), saved, batch, final)
+    if start is None:
+        return saved
+    save_batch(failovers, start, out, fsync, transport)
+    return len(failovers)
+
+
 def snapshot_stats(info) -> dict | None:
     """The server's snapshot counters from Info (None if the replica did not answer)."""
     if info is None:
@@ -510,13 +567,43 @@ def disk_mb(root: Path, n: int) -> dict:
     }
 
 
-def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
+def reordered(history: bytes, acked: list[int]) -> list[int]:
+    """Acknowledged orders the log puts before an order acknowledged earlier. `acked`
+    must be in acknowledgement order from a client with one call in flight, which sends
+    each order only after the one before it was acknowledged: the log must then hold
+    their New messages in that order. A New's place is its first New in the history
+    (a retry's duplicate comes later); an order with no New there is lost, not counted."""
+    first: dict[int, int] = {}
+    for pos, m in enumerate(iter_messages(history)):
+        if m.kind == NEW and m.order_id not in first:
+            first[m.order_id] = pos
+    out, high = [], -1
+    for oid in acked:
+        pos = first.get(oid)
+        if pos is None:
+            continue
+        if pos < high:
+            out.append(oid)
+        high = max(high, pos)
+    return out
+
+
+def verify(
+    root: Path,
+    n: int,
+    acked: list[int],
+    replay: Path | None,
+    symbols: int,
+    ack_order: bool = False,
+) -> dict:
     """Check the logs. The reference history is stitched from every segment every
     replica holds (a replica that installed a leader's snapshot keeps its older
     segment), and every segment must match it where it lies. A replica stopped
     while still catching up is reported as lagging, not as divergence. A record no
     replica holds is a history gap, which fails the run: acknowledged orders there
-    cannot be checked."""
+    cannot be checked. With ack_order (acked comes from a client with one call in
+    flight, in acknowledgement order), also count orders the log reorders against it;
+    otherwise, or when the history has a gap, `reordered_acknowledged` is None."""
     segs = [segments(root / f"r{i}") for i in range(n)]
     ref, in_gaps = stitch([(bm, x) for s in segs for bm, _be, x, _y in s])
     ref_events, ev_gaps = stitch([(be, y) for s in segs for _bm, be, _x, y in s])
@@ -543,9 +630,12 @@ def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: i
             dup_rejects += 1
     dup_ids = [k for k, v in accepted.items() if v > 1]
     dup_accepts = len(dup_ids)
-    anomalies = [("duplicate_accept", k) for k in dup_ids] + [
-        ("lost_acknowledged", k) for k in lost
-    ]
+    reord = reordered(ref, acked) if ack_order and not in_gaps else None
+    anomalies = (
+        [("duplicate_accept", k) for k in dup_ids]
+        + [("lost_acknowledged", k) for k in lost]
+        + [("reordered_acknowledged", k) for k in reord or []]
+    )
     replayed = None
     if replay is not None and replay.is_file() and not in_gaps:
         # The stitched history from message 0 must reproduce the stitched events.
@@ -569,6 +659,7 @@ def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: i
         "lost_acknowledged": len(lost),
         "retried_duplicate_rejects": dup_rejects,
         "duplicate_accepts": dup_accepts,
+        "reordered_acknowledged": None if reord is None else len(reord),
         "inputs_prefix_consistent": inputs_ok,
         "inputs_identical_across_replicas": inputs_ok and not lagging,
         "lagging_replicas": lagging,
@@ -736,6 +827,8 @@ def run(
     seed: int | None = None,
     faults: str = "kill",
     raft_transport: str = "tcp",
+    partial_out: Path | None = None,
+    batch: int = BATCH,
 ) -> dict:
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
@@ -788,6 +881,7 @@ def run(
     sub.start()
     time.sleep(gap * rng.uniform(0.5, 1.5) if rng else gap)
     failovers = []
+    saved = 0  # kills already saved by save_due
     for k in range(kills):
         leader = g.leader()
         if leader is None:
@@ -875,7 +969,9 @@ def run(
         failovers[-1]["rejoin_ms"] = rejoin_ms(g, leader, new_leader) if wait_rejoin else None
         gap_s = gap * rng.uniform(0.5, 1.5) if rng else gap
         failovers[-1]["gap_after_s"] = round(gap_s, 3)
+        saved = save_due(failovers, saved, batch, partial_out, fsync, raft_transport, final=False)
         time.sleep(gap_s)
+    save_due(failovers, saved, batch, partial_out, fsync, raft_transport, final=True)
     time.sleep(1.0)
     sub.stop.set()
     sub.join(timeout=10)
@@ -895,7 +991,14 @@ def run(
     g.stop_all()
     load_after = load_avg()
     machine_after = machine_state()
-    check = verify(root, replicas, sub.acked, build / "src" / "replay" / "replay", symbols)
+    check = verify(
+        root,
+        replicas,
+        sub.acked,
+        build / "src" / "replay" / "replay",
+        symbols,
+        ack_order=client_kind != "binary",  # Submitter: one call in flight
+    )
     for a in check["anomalies"]:
         a["client_attempts"] = [
             [kind, round(t0 - t_start, 3), round(t1 - t_start, 3), r, out]
@@ -1044,6 +1147,20 @@ def run(
     }
 
 
+def failed(c: dict) -> bool:
+    """The run's exit status: True (exit 1) when any check failed."""
+    return bool(
+        c["lost_acknowledged"]
+        or c["duplicate_accepts"]
+        or c.get("reordered_acknowledged")
+        or not c["inputs_identical_across_replicas"]
+        or not c["events_identical_across_replicas"]
+        or c["logs_replay_identically"] is False
+        or c["history_gaps"]["inputs"]
+        or c["history_gaps"]["events"]
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--build", default="../../build")
@@ -1098,6 +1215,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--logs", default=None)
     ap.add_argument("--out", default=None)
     ap.add_argument(
+        "--batch",
+        type=int,
+        default=BATCH,
+        help="kills per saved batch (CHAOS_BATCH line, partial --out file)",
+    )
+    ap.add_argument(
         "--no-wait-rejoin",
         action="store_true",
         help="kill again after --seconds-between even if the restarted replica is catching up",
@@ -1125,21 +1248,13 @@ def main(argv: list[str] | None = None) -> int:
         a.seed,
         a.faults,
         a.raft_transport,
+        partial_out=Path(a.out) if a.out else None,
+        batch=a.batch,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:
         Path(a.out).write_text(json.dumps(res, indent=1))
-    c = res["check"]
-    bad = (
-        c["lost_acknowledged"]
-        or c["duplicate_accepts"]
-        or not c["inputs_identical_across_replicas"]
-        or not c["events_identical_across_replicas"]
-        or c["logs_replay_identically"] is False
-        or c["history_gaps"]["inputs"]
-        or c["history_gaps"]["events"]
-    )
-    return 1 if bad else 0
+    return 1 if failed(res["check"]) else 0
 
 
 if __name__ == "__main__":

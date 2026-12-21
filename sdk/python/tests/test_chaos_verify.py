@@ -5,6 +5,8 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
+import pytest
+
 from exchange_sdk.chaos import describe_anomalies, stitch, verify
 from exchange_sdk.wire import ACCEPTED, CANCEL, NEW, REPLACE, TRADE, Message, pack_event
 
@@ -170,3 +172,208 @@ def test_the_printout_says_when_a_trace_was_cut_short():
     assert "  ... 14 more input records" in text
     assert "  ... 39 more events" in text
     assert text.endswith("ANOMALY 3 more ids not traced")
+
+
+def same_log_on_three(tmp_path: Path, ids: list[int]) -> None:
+    """Three replicas holding the same log: a New and an Accepted for each id, in order."""
+    for i in range(3):
+        d = tmp_path / f"r{i}"
+        d.mkdir()
+        (d / "input.bin").write_bytes(
+            b"".join(Message(NEW, order_id=k, qty=1, price=10).pack() for k in ids)
+        )
+        (d / "events.bin").write_bytes(
+            b"".join(pack_event(ACCEPTED, 0, 0, n + 1, k, 0, 10, 1) for n, k in enumerate(ids))
+        )
+
+
+def test_acknowledged_orders_in_log_order_are_not_reordered(tmp_path):
+    same_log_on_three(tmp_path, [101, 102, 103, 104])
+    c = verify(tmp_path, 3, [101, 102, 103, 104], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 0 and c["lost_acknowledged"] == 0
+
+
+def test_an_order_the_log_puts_before_an_earlier_acknowledgement_is_reordered(tmp_path):
+    # The client got 102's acknowledgement before it sent 103, but the log holds 103 first.
+    same_log_on_three(tmp_path, [101, 103, 102, 104])
+    c = verify(tmp_path, 3, [101, 102, 103, 104], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 1
+    assert [a["anomaly"] for a in c["anomalies"]] == ["reordered_acknowledged"]
+    assert c["anomalies"][0]["order_id"] == 103
+
+
+def test_reorder_counts_each_order_below_the_highest_earlier_position(tmp_path):
+    # The log holds 104, 101, 102, 103. Acknowledged in that order: nothing reordered.
+    # Acknowledged 101..104: only 104 sits before orders acknowledged before it.
+    same_log_on_three(tmp_path, [104, 101, 102, 103])
+    c = verify(tmp_path, 3, [104, 101, 102, 103], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 0
+    c = verify(tmp_path, 3, [101, 102, 103, 104], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 1
+    c = verify(tmp_path, 3, [104, 103, 102, 101], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 2  # 102 and 101; 103 is above 104's place
+
+
+def test_a_retried_new_counts_at_its_first_new_and_a_lost_order_is_not_reordered(tmp_path):
+    for i in range(3):
+        d = tmp_path / f"r{i}"
+        d.mkdir()
+        ids = [101, 102, 101, 103]  # 101 retried after 102's New: its duplicate comes later
+        (d / "input.bin").write_bytes(
+            b"".join(Message(NEW, order_id=k, qty=1, price=10).pack() for k in ids)
+        )
+        (d / "events.bin").write_bytes(
+            b"".join(pack_event(ACCEPTED, 0, 0, n + 1, k, 0, 10, 1) for n, k in enumerate(ids))
+        )
+    c = verify(tmp_path, 3, [101, 102, 103, 999], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 0 and c["lost_acknowledged"] == 1
+
+
+def test_reorder_is_not_judged_without_ack_order_or_across_a_gap(tmp_path):
+    same_log_on_three(tmp_path, [101, 103, 102])
+    assert verify(tmp_path, 3, [101, 102, 103], None, 1)["reordered_acknowledged"] is None
+    d = tmp_path / "gap"
+    d.mkdir()
+    replica(d, 0, (7, N))
+    replica(d, 1, (4, N))
+    replica(d, 2, (9, N), kept=[(0, 3)])
+    c = verify(d, 3, [100 + k for k in range(N)], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] is None
+
+
+def test_each_batch_goes_to_stdout_and_the_out_file_as_a_partial_run(tmp_path, capsys):
+    from exchange_sdk.chaos import save_batch
+
+    out = tmp_path / "chaos.json"
+    fos = [{"kill": k, "failover_ms": 60.0 + k} for k in range(3)]
+    save_batch(fos, 0, out, True, "tcp")
+    fos += [{"kill": 3, "error": "no leader before kill"}]
+    save_batch(fos, 3, out, True, "tcp")
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("CHAOS_BATCH ")]
+    import json
+
+    assert [json.loads(ln[12:]) for ln in lines] == [
+        {"from": 0, "kills": [[0, 60.0, None], [1, 61.0, None], [2, 62.0, None]]},
+        {"from": 3, "kills": [[3, None, "no leader before kill"]]},
+    ]
+    d = json.loads(out.read_text())
+    assert d["partial"] is True and d["kills_saved"] == 4 and d["fsync"] is True
+    assert d["failovers"] == fos and not (tmp_path / "chaos.json.tmp").exists()
+
+
+def test_the_run_fails_on_any_failed_check_reordering_included(tmp_path):
+    from exchange_sdk.chaos import failed
+
+    same_log_on_three(tmp_path, [101, 102, 103])
+    ok = verify(tmp_path, 3, [101, 102, 103], None, 1, ack_order=True)
+    ok["logs_replay_identically"] = True
+    assert not failed(ok)
+    for key, value in (
+        ("reordered_acknowledged", 1),
+        ("lost_acknowledged", 1),
+        ("duplicate_accepts", 1),
+        ("inputs_identical_across_replicas", False),
+        ("events_identical_across_replicas", False),
+        ("logs_replay_identically", False),
+        ("history_gaps", {"inputs": [(1, 2)], "events": []}),
+        ("history_gaps", {"inputs": [], "events": [(1, 2)]}),
+    ):
+        assert failed(ok | {key: value}), key
+    assert not failed(ok | {"reordered_acknowledged": None})  # the binary client: not judged
+
+
+def simulate(n: int, batch: int = 50, stop_early: bool = False) -> list[int]:
+    """Drive save_due as run() does over n kills; the start of each save."""
+    from exchange_sdk import chaos
+
+    starts: list[int] = []
+    fos: list[dict] = []
+    saved = 0
+    real = chaos.save_batch
+    chaos.save_batch = lambda f, start, *a: starts.append(start)
+    try:
+        for k in range(n):
+            fos.append({"kill": k, "failover_ms": 60.0})
+            if stop_early and k == n - 1:
+                break  # "no leader before kill": appended, then out of the loop
+            saved = chaos.save_due(fos, saved, batch, None, True, "tcp", final=False)
+        chaos.save_due(fos, saved, batch, None, True, "tcp", final=True)
+    finally:
+        chaos.save_batch = real
+    return starts
+
+
+@pytest.mark.parametrize(
+    ("n", "starts"),
+    [
+        (0, []),
+        (3, [0]),
+        (49, [0]),
+        (50, [0]),
+        (51, [0, 50]),
+        (99, [0, 50]),
+        (100, [0, 50]),
+        (1000, list(range(0, 1000, 50))),
+    ],
+)
+def test_saves_every_50_kills_and_the_tail(n, starts):
+    assert simulate(n) == starts
+
+
+@pytest.mark.parametrize(("n", "starts"), [(50, [0]), (100, [0, 50]), (51, [0, 50]), (1, [0])])
+def test_a_run_that_stops_early_still_saves_its_last_kill(n, starts):
+    assert simulate(n, stop_early=True) == starts
+
+
+def test_save_due_writes_each_kill_once_to_the_log(tmp_path, capsys):
+    import json
+
+    from exchange_sdk.chaos import save_due
+
+    fos, saved = [], 0
+    for k in range(120):
+        fos.append({"kill": k, "failover_ms": float(k)})
+        saved = save_due(fos, saved, 50, tmp_path / "o.json", True, "tcp", final=False)
+    save_due(fos, saved, 50, tmp_path / "o.json", True, "tcp", final=True)
+    lines = [
+        json.loads(ln[12:])
+        for ln in capsys.readouterr().out.splitlines()
+        if ln.startswith("CHAOS_BATCH ")
+    ]
+    assert [row[0] for ln in lines for row in ln["kills"]] == list(range(120))
+    assert json.loads((tmp_path / "o.json").read_text())["kills_saved"] == 120
+
+
+def test_main_passes_out_to_run_as_the_partial_file(tmp_path, monkeypatch):
+    from exchange_sdk import chaos
+
+    seen = {}
+    ok = {
+        "lost_acknowledged": 0,
+        "duplicate_accepts": 0,
+        "reordered_acknowledged": 0,
+        "inputs_identical_across_replicas": True,
+        "events_identical_across_replicas": True,
+        "logs_replay_identically": True,
+        "history_gaps": {"inputs": [], "events": []},
+    }
+
+    def fake_run(*args, **kw):
+        seen.update(kw)
+        return {"check": ok}
+
+    monkeypatch.setattr(chaos, "run", fake_run)
+    out = tmp_path / "chaos.json"
+    assert chaos.main(["--build", str(tmp_path), "--kills", "1", "--out", str(out)]) == 0
+    assert seen["partial_out"] == out and seen["batch"] == 50
+    assert chaos.main(["--build", str(tmp_path), "--kills", "1", "--batch", "2"]) == 0
+    assert seen["batch"] == 2
+    for key, bad in (("reordered_acknowledged", 1), ("lost_acknowledged", 1)):
+        ok_value = ok[key]
+        ok[key] = bad  # fake_run returns this check: main's exit status follows failed()
+        assert chaos.main(["--build", str(tmp_path), "--kills", "1"]) == 1, key
+        ok[key] = ok_value
+    assert chaos.main(["--build", str(tmp_path), "--kills", "1"]) == 0
+    seen.clear()
+    assert chaos.main(["--build", str(tmp_path), "--kills", "1"]) == 0
+    assert seen["partial_out"] is None
