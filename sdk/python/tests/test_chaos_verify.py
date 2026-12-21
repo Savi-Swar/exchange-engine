@@ -170,3 +170,70 @@ def test_the_printout_says_when_a_trace_was_cut_short():
     assert "  ... 14 more input records" in text
     assert "  ... 39 more events" in text
     assert text.endswith("ANOMALY 3 more ids not traced")
+
+
+def same_log_on_three(tmp_path: Path, ids: list[int]) -> None:
+    """Three replicas holding the same log: a New and an Accepted for each id, in order."""
+    for i in range(3):
+        d = tmp_path / f"r{i}"
+        d.mkdir()
+        (d / "input.bin").write_bytes(
+            b"".join(Message(NEW, order_id=k, qty=1, price=10).pack() for k in ids)
+        )
+        (d / "events.bin").write_bytes(
+            b"".join(pack_event(ACCEPTED, 0, 0, n + 1, k, 0, 10, 1) for n, k in enumerate(ids))
+        )
+
+
+def test_acknowledged_orders_in_log_order_are_not_reordered(tmp_path):
+    same_log_on_three(tmp_path, [101, 102, 103, 104])
+    c = verify(tmp_path, 3, [101, 102, 103, 104], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 0 and c["lost_acknowledged"] == 0
+
+
+def test_an_order_the_log_puts_before_an_earlier_acknowledgement_is_reordered(tmp_path):
+    # The client got 102's acknowledgement before it sent 103, but the log holds 103 first.
+    same_log_on_three(tmp_path, [101, 103, 102, 104])
+    c = verify(tmp_path, 3, [101, 102, 103, 104], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 1
+    assert [a["anomaly"] for a in c["anomalies"]] == ["reordered_acknowledged"]
+    assert c["anomalies"][0]["order_id"] == 103
+
+
+def test_reorder_counts_each_order_below_the_highest_earlier_position(tmp_path):
+    # The log holds 104, 101, 102, 103. Acknowledged in that order: nothing reordered.
+    # Acknowledged 101..104: only 104 sits before orders acknowledged before it.
+    same_log_on_three(tmp_path, [104, 101, 102, 103])
+    c = verify(tmp_path, 3, [104, 101, 102, 103], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 0
+    c = verify(tmp_path, 3, [101, 102, 103, 104], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 1
+    c = verify(tmp_path, 3, [104, 103, 102, 101], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 2  # 102 and 101; 103 is above 104's place
+
+
+def test_a_retried_new_counts_at_its_first_new_and_a_lost_order_is_not_reordered(tmp_path):
+    for i in range(3):
+        d = tmp_path / f"r{i}"
+        d.mkdir()
+        ids = [101, 102, 101, 103]  # 101 retried after 102's New: its duplicate comes later
+        (d / "input.bin").write_bytes(
+            b"".join(Message(NEW, order_id=k, qty=1, price=10).pack() for k in ids)
+        )
+        (d / "events.bin").write_bytes(
+            b"".join(pack_event(ACCEPTED, 0, 0, n + 1, k, 0, 10, 1) for n, k in enumerate(ids))
+        )
+    c = verify(tmp_path, 3, [101, 102, 103, 999], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] == 0 and c["lost_acknowledged"] == 1
+
+
+def test_reorder_is_not_judged_without_ack_order_or_across_a_gap(tmp_path):
+    same_log_on_three(tmp_path, [101, 103, 102])
+    assert verify(tmp_path, 3, [101, 102, 103], None, 1)["reordered_acknowledged"] is None
+    d = tmp_path / "gap"
+    d.mkdir()
+    replica(d, 0, (7, N))
+    replica(d, 1, (4, N))
+    replica(d, 2, (9, N), kept=[(0, 3)])
+    c = verify(d, 3, [100 + k for k in range(N)], None, 1, ack_order=True)
+    assert c["reordered_acknowledged"] is None

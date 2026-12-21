@@ -185,6 +185,11 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 # shard scaling 1 to 10 (bench/predictions/2026-12-21-scaling.md): ten-shards.yml with the rounds in
 #   scripts/scaling_score.py ROUNDS (each count twice, 2.5M/s offered per shard, saturating), scored from the cell
 #   artifacts by scripts/scaling_score.py build OUT --cells 10 --run RUN --commit SHA cell-*.json | check
+# failover row (bench/predictions/2026-12-21-failover.md): gh workflow run soaks.yml -f suites=kills1000
+#   -f kills_runs=3 -f kills_fsync=true on main; the 3 chaos-kills1000-N.json artifacts go to
+#   bench/results/soaks-kills1000-RUN-N.json and scripts/failover_row_score.py build OUT --run RUN --commit SHA
+#   FILES | check scores them (every failover < 100 ms, none lost, twice or reordered, logs identical).
+#   chaos verify(ack_order=True), on for the one-call-in-flight gRPC client, counts reordered_acknowledged
 ```
 
 ## Architecture (five lines)

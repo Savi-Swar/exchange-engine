@@ -44,7 +44,7 @@ from exchange_sdk.machine import machine_state
 from exchange_sdk.pb import exchange_pb2 as pb
 from exchange_sdk.pb import exchange_pb2_grpc as rpc
 from exchange_sdk.ports import free_port
-from exchange_sdk.wire import ACCEPTED, R_DUPLICATE, REJECTED, iter_events, iter_messages
+from exchange_sdk.wire import ACCEPTED, NEW, R_DUPLICATE, REJECTED, iter_events, iter_messages
 
 
 def load_avg() -> float | None:
@@ -510,13 +510,43 @@ def disk_mb(root: Path, n: int) -> dict:
     }
 
 
-def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: int) -> dict:
+def reordered(history: bytes, acked: list[int]) -> list[int]:
+    """Acknowledged orders the log puts before an order acknowledged earlier. `acked`
+    must be in acknowledgement order from a client with one call in flight, which sends
+    each order only after the one before it was acknowledged: the log must then hold
+    their New messages in that order. A New's place is its first New in the history
+    (a retry's duplicate comes later); an order with no New there is lost, not counted."""
+    first: dict[int, int] = {}
+    for pos, m in enumerate(iter_messages(history)):
+        if m.kind == NEW and m.order_id not in first:
+            first[m.order_id] = pos
+    out, high = [], -1
+    for oid in acked:
+        pos = first.get(oid)
+        if pos is None:
+            continue
+        if pos < high:
+            out.append(oid)
+        high = max(high, pos)
+    return out
+
+
+def verify(
+    root: Path,
+    n: int,
+    acked: list[int],
+    replay: Path | None,
+    symbols: int,
+    ack_order: bool = False,
+) -> dict:
     """Check the logs. The reference history is stitched from every segment every
     replica holds (a replica that installed a leader's snapshot keeps its older
     segment), and every segment must match it where it lies. A replica stopped
     while still catching up is reported as lagging, not as divergence. A record no
     replica holds is a history gap, which fails the run: acknowledged orders there
-    cannot be checked."""
+    cannot be checked. With ack_order (acked comes from a client with one call in
+    flight, in acknowledgement order), also count orders the log reorders against it;
+    otherwise, or when the history has a gap, `reordered_acknowledged` is None."""
     segs = [segments(root / f"r{i}") for i in range(n)]
     ref, in_gaps = stitch([(bm, x) for s in segs for bm, _be, x, _y in s])
     ref_events, ev_gaps = stitch([(be, y) for s in segs for _bm, be, _x, y in s])
@@ -543,9 +573,12 @@ def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: i
             dup_rejects += 1
     dup_ids = [k for k, v in accepted.items() if v > 1]
     dup_accepts = len(dup_ids)
-    anomalies = [("duplicate_accept", k) for k in dup_ids] + [
-        ("lost_acknowledged", k) for k in lost
-    ]
+    reord = reordered(ref, acked) if ack_order and not in_gaps else None
+    anomalies = (
+        [("duplicate_accept", k) for k in dup_ids]
+        + [("lost_acknowledged", k) for k in lost]
+        + [("reordered_acknowledged", k) for k in reord or []]
+    )
     replayed = None
     if replay is not None and replay.is_file() and not in_gaps:
         # The stitched history from message 0 must reproduce the stitched events.
@@ -569,6 +602,7 @@ def verify(root: Path, n: int, acked: list[int], replay: Path | None, symbols: i
         "lost_acknowledged": len(lost),
         "retried_duplicate_rejects": dup_rejects,
         "duplicate_accepts": dup_accepts,
+        "reordered_acknowledged": None if reord is None else len(reord),
         "inputs_prefix_consistent": inputs_ok,
         "inputs_identical_across_replicas": inputs_ok and not lagging,
         "lagging_replicas": lagging,
@@ -895,7 +929,14 @@ def run(
     g.stop_all()
     load_after = load_avg()
     machine_after = machine_state()
-    check = verify(root, replicas, sub.acked, build / "src" / "replay" / "replay", symbols)
+    check = verify(
+        root,
+        replicas,
+        sub.acked,
+        build / "src" / "replay" / "replay",
+        symbols,
+        ack_order=client_kind != "binary",  # Submitter: one call in flight
+    )
     for a in check["anomalies"]:
         a["client_attempts"] = [
             [kind, round(t0 - t_start, 3), round(t1 - t_start, 3), r, out]
@@ -1133,6 +1174,7 @@ def main(argv: list[str] | None = None) -> int:
     bad = (
         c["lost_acknowledged"]
         or c["duplicate_accepts"]
+        or c.get("reordered_acknowledged")
         or not c["inputs_identical_across_replicas"]
         or not c["events_identical_across_replicas"]
         or c["logs_replay_identically"] is False
