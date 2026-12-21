@@ -34,6 +34,7 @@ def run_summary(d: dict) -> dict:
     c = d.get("check", {})
     return {
         "commit": d.get("commit"),
+        "partial": bool(d.get("partial")),  # the harness's file from a run that stopped early
         "fsync": d.get("fsync"),
         "cpu_model": d.get("cpu_model"),
         "kills": len(d.get("kills") or []),  # the run's fault log: one (time, label) per kill
@@ -68,6 +69,7 @@ def score(runs: list[dict], files: list[str], run: str, commit: str) -> dict:
         and all(len(d.get("failovers", [])) == KILLS for d in runs)
         and all(
             r["commit"] == commit
+            and not r["partial"]
             and r["fsync"] is True
             and r["kills"] == KILLS
             and r["failovers_timed"] == KILLS  # so no kill is without a failover

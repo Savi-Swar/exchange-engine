@@ -237,3 +237,23 @@ def test_reorder_is_not_judged_without_ack_order_or_across_a_gap(tmp_path):
     replica(d, 2, (9, N), kept=[(0, 3)])
     c = verify(d, 3, [100 + k for k in range(N)], None, 1, ack_order=True)
     assert c["reordered_acknowledged"] is None
+
+
+def test_each_batch_goes_to_stdout_and_the_out_file_as_a_partial_run(tmp_path, capsys):
+    from exchange_sdk.chaos import save_batch
+
+    out = tmp_path / "chaos.json"
+    fos = [{"kill": k, "failover_ms": 60.0 + k} for k in range(3)]
+    save_batch(fos, 0, out, True, "tcp")
+    fos += [{"kill": 3, "error": "no leader before kill"}]
+    save_batch(fos, 3, out, True, "tcp")
+    lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("CHAOS_BATCH ")]
+    import json
+
+    assert [json.loads(ln[12:]) for ln in lines] == [
+        {"from": 0, "kills": [[0, 60.0, None], [1, 61.0, None], [2, 62.0, None]]},
+        {"from": 3, "kills": [[3, None, "no leader before kill"]]},
+    ]
+    d = json.loads(out.read_text())
+    assert d["partial"] is True and d["kills_saved"] == 4 and d["fsync"] is True
+    assert d["failovers"] == fos and not (tmp_path / "chaos.json.tmp").exists()

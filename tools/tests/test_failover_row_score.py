@@ -88,6 +88,7 @@ def test_a_kill_with_no_failover_fails_claims_1_and_2():
         lambda r: r.update(fsync="async"),
         lambda r: r.update(kills=r["kills"][:999]),
         lambda r: r.update(commit="0" * 40),
+        lambda r: r.update(partial=True),
     ],
 )
 def test_another_configuration_or_commit_fails_claim_1(edit):

@@ -425,6 +425,35 @@ class Submitter(threading.Thread):
         self.ends.append(time.monotonic())
 
 
+BATCH = 50  # kills per saved batch
+
+
+def save_batch(
+    failovers: list[dict], start: int, out: Path | None, fsync: bool | str, transport: str
+) -> None:
+    """After each batch of kills: one CHAOS_BATCH line on stdout with each kill's failover
+    (a job log survives a runner that dies before its artifact upload), and, with `out`,
+    every kill so far rewritten there as a run marked partial. The finished run replaces
+    that file; a run that stops early leaves at most one batch unrecorded."""
+    rows = [[f.get("kill"), f.get("failover_ms"), f.get("error")] for f in failovers[start:]]
+    print("CHAOS_BATCH " + json.dumps({"from": start, "kills": rows}), flush=True)
+    if out is not None:
+        tmp = out.with_name(out.name + ".tmp")
+        tmp.write_text(
+            json.dumps(
+                {
+                    "partial": True,
+                    "kills_saved": len(failovers),
+                    "fsync": fsync,
+                    "raft_transport": transport,
+                    "cpu_model": machine.cpu_model(),
+                    "failovers": failovers,
+                }
+            )
+        )
+        tmp.replace(out)
+
+
 def snapshot_stats(info) -> dict | None:
     """The server's snapshot counters from Info (None if the replica did not answer)."""
     if info is None:
@@ -770,6 +799,8 @@ def run(
     seed: int | None = None,
     faults: str = "kill",
     raft_transport: str = "tcp",
+    partial_out: Path | None = None,
+    batch: int = BATCH,
 ) -> dict:
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
@@ -909,7 +940,13 @@ def run(
         failovers[-1]["rejoin_ms"] = rejoin_ms(g, leader, new_leader) if wait_rejoin else None
         gap_s = gap * rng.uniform(0.5, 1.5) if rng else gap
         failovers[-1]["gap_after_s"] = round(gap_s, 3)
+        if (k + 1) % batch == 0:
+            save_batch(failovers, k + 1 - batch, partial_out, fsync, raft_transport)
         time.sleep(gap_s)
+    if failovers and len(failovers) % batch:
+        save_batch(
+            failovers, len(failovers) - len(failovers) % batch, partial_out, fsync, raft_transport
+        )
     time.sleep(1.0)
     sub.stop.set()
     sub.join(timeout=10)
@@ -1166,6 +1203,7 @@ def main(argv: list[str] | None = None) -> int:
         a.seed,
         a.faults,
         a.raft_transport,
+        Path(a.out) if a.out else None,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:
