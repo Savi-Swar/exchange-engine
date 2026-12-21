@@ -11608,6 +11608,78 @@
    "number": "3",
    "file": "bench/results/grpc-shards-gha-50693803425.json",
    "path": "cells_expected"
+  },
+  {
+   "context": "ran 240 kills per arm on 4 runners",
+   "number": "240",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.change.kills"
+  },
+  {
+   "context": "6 of the change's 240 kills",
+   "number": "6",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.change.over_target"
+  },
+  {
+   "context": "6 of the change's 240 kills",
+   "number": "240",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.change.kills"
+  },
+  {
+   "context": "(at most 6.04 s), and 5 of the base's",
+   "number": "6.04",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.change.max_s"
+  },
+  {
+   "context": "(at most 6.04 s), and 5 of the base's",
+   "number": "5",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.base.over_target"
+  },
+  {
+   "context": "of the base's (at most 7.33 s)",
+   "number": "7.33",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.base.max_s"
+  },
+  {
+   "context": "reached 5 s (at most 4.27 s)",
+   "number": "4.27",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.change.later_kills_max_s"
+  },
+  {
+   "context": "slowest of its block in 16 of 16 blocks",
+   "number": "16",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "claims.4_first_kill_slowest_of_its_block.first_slowest"
+  },
+  {
+   "context": "recovers in a median 1.96 s against 2.89 s",
+   "number": "1.96",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.change.median_s"
+  },
+  {
+   "context": "recovers in a median 1.96 s against 2.89 s",
+   "number": "2.89",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.base.median_s"
+  },
+  {
+   "context": "seen stopped at a median 0.20 s against 0.42 s",
+   "number": "0.20",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.change.phase_median_s.old_stopped"
+  },
+  {
+   "context": "seen stopped at a median 0.20 s against 0.42 s",
+   "number": "0.42",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.base.phase_median_s.old_stopped"
   }
  ],
  "literal": [
@@ -14446,6 +14518,46 @@
    "context": "On an AMD EPYC 7763 runner",
    "number": "7763",
    "reason": "part of the CPU model name"
+  },
+  {
+   "context": "per arm on 4 runners of three CPU models",
+   "number": "4",
+   "reason": "the scored pod-kill run's runner count (.github/workflows/podkill.yml: cells 0 to 3; the result's raw holds cells 0 to 3)"
+  },
+  {
+   "context": "each block of 30 kills on a fresh kind cluster",
+   "number": "30",
+   "reason": "kills per block (podkill.yml's kills input, scripts/podkill_score.py KILLS = 30)"
+  },
+  {
+   "context": "instead of a 200 ms timer",
+   "number": "200",
+   "reason": "the main loop's and the accept thread's poll period in src/server/server_main.cpp and own_listener.h"
+  },
+  {
+   "context": "probes readiness every 1 s instead of every 2 s",
+   "number": "1",
+   "reason": "readinessProbe periodSeconds in k8s/exchange.yaml after PR 145"
+  },
+  {
+   "context": "probes readiness every 1 s instead of every 2 s",
+   "number": "2",
+   "reason": "readinessProbe periodSeconds in k8s/exchange.yaml before PR 145 (the base)"
+  },
+  {
+   "context": "kills took 5 s or more",
+   "number": "5",
+   "reason": "the roadmap's pod-kill target (scripts/podkill_score.py TARGET_S)"
+  },
+  {
+   "context": "none of the 464 later kills reached 5 s",
+   "number": "464",
+   "reason": "kills 1 to 29 of the 16 blocks (16 x 29 = 464; arms.*.kills 240 each minus the 16 first kills)"
+  },
+  {
+   "context": "none of the 464 later kills reached 5 s",
+   "number": "5",
+   "reason": "the roadmap's pod-kill target (scripts/podkill_score.py TARGET_S)"
   }
  ],
  "cross_machine": [
@@ -14691,6 +14803,11 @@
     "INTEL(R) XEON(R) PLATINUM 8573C",
     "Intel(R) Xeon(R) 6975P-C"
    ]
+  },
+  {
+   "label": "on 4 runners of three CPU models",
+   "reason": "the scored pod-kill run's cells ran on an AMD EPYC 9V45 (cell 0), two AMD EPYC 9V74 (cells 1 and 3) and an Intel Xeon 6975P-C (cell 2); every figure in the paragraph pools all four cells, and each cell ran both arms on its own machine",
+   "models": ["AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "Intel(R) Xeon(R) 6975P-C"]
   }
  ],
  "site_literal": [

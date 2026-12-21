@@ -752,6 +752,17 @@ and replication land. kind on macOS routes through the Docker Desktop VM, so
 latency through it is not a performance number; the end-to-end
 table above is measured against shard processes on the host.
 
+The scored rerun (`bench/results/podkill-score-50772755866.json`, against
+`bench/predictions/2026-12-21-podkill.md`) ran 240 kills per arm on 4 runners of three CPU
+models, each block of 30 kills on a fresh kind cluster. The change makes the shard stop
+on a self-pipe instead of a 200 ms timer and probes readiness every 1 s instead of every
+2 s; the base is main before it. **The target is still missed:** 6 of the change's 240
+kills took 5 s or more (at most 6.04 s), and 5 of the base's (at most 7.33 s). Every one
+of them was the first kill on a fresh node: none of the 464 later kills reached 5 s (at
+most 4.27 s), and the first kill was the slowest of its block in 16 of 16 blocks. The
+change recovers in a median 1.96 s against 2.89 s, and its old container is seen stopped
+at a median 0.20 s against 0.42 s.
+
 The replicated shard on the three-zone kind cluster
 (`bench/results/zoneloss-kind-48079425233.json`, also kind on one 4-vCPU GitHub
 Actions runner, not GKE) placed one replica in each zone. Losing the leader's
