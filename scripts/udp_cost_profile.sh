@@ -78,9 +78,10 @@ for rep in $(seq 1 "$REPEAT"); do
 done
 uptime
 
-python3 - "$WORK" "$OUT" "$CONFIGS" <<'EOF'
-import json, os, platform, socket, sys, time
-work, out, configs = sys.argv[1], sys.argv[2], sys.argv[3]
+python3 - "$WORK" "$OUT" "$CONFIGS" "$HERE" <<'EOF'
+import json, os, platform, socket, subprocess, sys, time
+work, out, configs, here = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+commit = subprocess.run(["git", "-C", here, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or None
 model = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), None)
 runs = []
 for d in sorted(os.listdir(work)):
@@ -93,7 +94,7 @@ for d in sorted(os.listdir(work)):
                      "achieved_rate", "complete", "udp_gaps", "dropped_subscribers", "latency_us", "latency_exact_us",
                      "order_rtt_us", "deliveries")}})
 json.dump({"_source": "scripts/udp_cost_profile.sh", "configs": configs, "cpu_model": model, "nproc": os.cpu_count(),
-           "host": socket.gethostname(), "kernel": platform.release(), "runner_name": os.environ.get("RUNNER_NAME"),
+           "commit": commit, "host": socket.gethostname(), "kernel": platform.release(), "runner_name": os.environ.get("RUNNER_NAME"),
            "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "runs": runs},
           open(out, "w"), indent=1)
 print(f"wrote {out}: {len(runs)} runs on {model}")

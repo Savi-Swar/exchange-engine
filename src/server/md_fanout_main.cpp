@@ -788,8 +788,8 @@ int main(int argc, char** argv) {
   // Nearest-rank percentile: the smallest value with at least p% of deliveries at or below it.
   auto exact = [&lat_all](double p) -> uint64_t {
     if (lat_all.empty()) return 0;
-    const auto n = static_cast<double>(lat_all.size());
-    auto rank = static_cast<size_t>(std::ceil(p / 100.0 * n));
+    const auto total = static_cast<double>(lat_all.size());
+    auto rank = static_cast<size_t>(std::ceil(p / 100.0 * total));
     rank = std::clamp<size_t>(rank, 1, lat_all.size());
     std::nth_element(lat_all.begin(), lat_all.begin() + static_cast<std::ptrdiff_t>(rank - 1),
                      lat_all.end());
