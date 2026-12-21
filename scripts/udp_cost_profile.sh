@@ -14,6 +14,9 @@
 #   CONFIGS=subs (default; the shard's default publisher)
 #     u1000   1,000 subscribers (the target's cell)
 #     u100    100 subscribers (reference: what one socket adds)
+#   CONFIGS=wait (reader A/B, one binary, 1,000 subscribers, the shard's default publisher)
+#     epoll   md_fanout --udp-wait epoll: each reader thread sleeps in epoll_wait (the default)
+#     sweep   md_fanout --udp-wait sweep: each reader thread spins over its sockets, no epoll
 #   CONFIGS=pub (publisher A/B, one binary, 1,000 subscribers;
 #                bench/predictions/2026-12-11-udp-publisher.md)
 #     inline  --md-udp-publisher inline: sendto on the order path, under the lock
@@ -40,9 +43,11 @@ wait_port() {
   return 1
 }
 
-run() {  # name rep subs [server args...]
+run() {  # name rep subs [server args...]; CARGS="..." adds md_fanout arguments
   local name=$1 rep=$2 subs=$3
   shift 3
+  local -a cargs=()
+  read -r -a cargs <<<"${CARGS:-}"
   local d=$WORK/$name-$rep
   mkdir -p "$d/log"
   EXCHANGE_MD_UDP_TRACE_FILE=$d/server.csv "$SERVER" --port $PORT --shard 0 --shards 1 --symbols 4 \
@@ -51,7 +56,7 @@ run() {  # name rep subs [server args...]
   wait_port
   "$FANOUT" --target 127.0.0.1:$PORT --subscribers "$subs" --rate 100 --seconds "$SECS" --symbols 4 \
     --client udp --udp $FEED --udp-threads 3 --json "$d/fanout.json" --trace "$d/client.csv" \
-    --udp-passes "$d/passes.csv" | tee "$d/fanout.out"
+    --udp-passes "$d/passes.csv" "${cargs[@]}" | tee "$d/fanout.out"
   kill -TERM "$pid"
   wait "$pid" || true
   python3 "$HERE/udp_cost_report.py" "$d/server.csv" "$d/client.csv" --passes "$d/passes.csv" \
@@ -60,7 +65,13 @@ run() {  # name rep subs [server args...]
 
 echo "nproc $(nproc)"; uptime
 for rep in $(seq 1 "$REPEAT"); do
-  if [ "$CONFIGS" = pub ]; then
+  if [ "$CONFIGS" = wait ]; then
+    if [ $((rep % 2)) -eq 1 ]; then
+      CARGS="--udp-wait epoll" run epoll "$rep" 1000; CARGS="--udp-wait sweep" run sweep "$rep" 1000
+    else
+      CARGS="--udp-wait sweep" run sweep "$rep" 1000; CARGS="--udp-wait epoll" run epoll "$rep" 1000
+    fi
+  elif [ "$CONFIGS" = pub ]; then
     if [ $((rep % 2)) -eq 1 ]; then
       run inline "$rep" 1000 --md-udp-publisher inline; run thread "$rep" 1000 --md-udp-publisher thread
     else
@@ -86,7 +97,7 @@ for d in sorted(os.listdir(work)):
     fan = json.load(open(os.path.join(p, "fanout.json")))
     runs.append({"config": name, "repeat": int(rep), "cpu_model": model, "report": rep_json,
                  "fanout": {k: fan.get(k) for k in ("subscribers", "udp_threads", "offered_rate",
-                     "achieved_rate", "complete", "udp_gaps", "dropped_subscribers", "latency_us",
+                     "achieved_rate", "complete", "udp_gaps", "dropped_subscribers", "latency_us", "udp_wait",
                      "order_rtt_us", "deliveries")}})
 json.dump({"_source": "scripts/udp_cost_profile.sh", "configs": configs, "cpu_model": model, "nproc": os.cpu_count(),
            "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "runs": runs},

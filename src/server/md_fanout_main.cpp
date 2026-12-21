@@ -98,6 +98,7 @@ struct Args {
   int cq_threads = 1;
   std::string udp;  // GROUP:PORT of the shard's --md-udp feed (--client udp)
   int udp_threads = 1;
+  std::string udp_wait = "epoll";  // or "sweep": spin over the sockets, no epoll (sweep_loop)
   std::string ws;  // HOST:PORT of md_ws_gateway (--client ws)
   int ws_threads = 1;
 };
@@ -108,7 +109,7 @@ struct Args {
       "usage: md_fanout --target H:P [--subscribers N] [--channels C] [--rate R] "
       "[--seconds S] [--symbols K] [--json out] [--trace out.csv] "
       "[--client callback|cq|udp|ws] [--cq-threads T] [--udp GROUP:PORT] [--udp-threads T] "
-      "[--udp-passes out.csv] [--ws HOST:PORT] [--ws-threads T]\n");
+      "[--udp-wait epoll|sweep] [--udp-passes out.csv] [--ws HOST:PORT] [--ws-threads T]\n");
   std::exit(2);
 }
 
@@ -137,6 +138,8 @@ Args parse(int argc, char** argv) {
       a.udp = next();
     else if (s == "--udp-threads")
       a.udp_threads = std::atoi(next().c_str());
+    else if (s == "--udp-wait")
+      a.udp_wait = next();
     else if (s == "--udp-passes")
       a.udp_passes = next();
     else if (s == "--ws")
@@ -153,6 +156,8 @@ Args parse(int argc, char** argv) {
   if (a.client == "ws" && a.ws.find(':') == std::string::npos) usage();
   if ((a.client == "udp") != !a.udp.empty() || a.udp_threads < 1) usage();
   if (!a.udp_passes.empty() && a.client != "udp") usage();
+  if (a.udp_wait != "epoll" && a.udp_wait != "sweep") usage();
+  if (a.udp_wait != "epoll" && a.client != "udp") usage();
   if (a.client == "udp" && a.udp.find(':') == std::string::npos) usage();
   return a;
 }
@@ -545,6 +550,28 @@ void reader_loop(std::vector<Sub*> subs, const std::atomic<bool>* stop,
     if (!s->done()) s->drain();
 }
 
+// --udp-wait sweep: no epoll and no sleep; the thread calls a non-blocking recv on each
+// of its sockets in turn, round after round, until `stop`. A UDP socket nobody waits on
+// (no blocked reader, no epoll entry) costs the sender no wake-up callback per copy: on
+// loopback the kernel makes every subscriber's copy inside the shard's sendto, and with
+// epoll each copy also runs the socket's callback there. The price is a reader thread
+// that is always on a CPU. With `passes`, a round that found data is recorded: t_wake is
+// when the round found its first ready socket (after draining it), ready how many it found.
+void sweep_loop(std::vector<UdpSub*> subs, const std::atomic<bool>* stop,
+                std::vector<UdpPass>* passes) {
+  while (!stop->load(std::memory_order_relaxed)) {
+    int64_t t_wake = 0;
+    int ready = 0;
+    for (UdpSub* s : subs) {
+      const uint64_t before = s->packets();
+      s->drain();
+      if (s->packets() != before && ready++ == 0 && passes) t_wake = now_ns();
+    }
+    if (passes && ready > 0) passes->push_back({t_wake, now_ns(), ready});
+  }
+  for (UdpSub* s : subs) s->drain();
+}
+
 double cpu_s_self() {
   rusage r{};
   getrusage(RUSAGE_SELF, &r);
@@ -632,7 +659,10 @@ int main(int argc, char** argv) {
         mine.push_back(udp_subs[i].get());
       auto* pv = a.udp_passes.empty() ? nullptr : &udp_passes[static_cast<size_t>(th)];
       if (pv) pv->reserve(1 << 16);
-      udp_threads.emplace_back(reader_loop<UdpSub>, std::move(mine), &udp_stop, pv);
+      if (a.udp_wait == "sweep")
+        udp_threads.emplace_back(sweep_loop, std::move(mine), &udp_stop, pv);
+      else
+        udp_threads.emplace_back(reader_loop<UdpSub>, std::move(mine), &udp_stop, pv);
     }
   } else if (a.client == "cq") {
     cq_subs.reserve(static_cast<size_t>(a.subscribers));
@@ -831,6 +861,7 @@ int main(int argc, char** argv) {
       << ", \"client\": \"" << a.client
       << "\", \"cq_threads\": " << (a.client == "cq" ? a.cq_threads : 0)
       << ", \"udp_threads\": " << (a.client == "udp" ? a.udp_threads : 0)
+      << ", \"udp_wait\": \"" << (a.client == "udp" ? a.udp_wait : std::string()) << "\""
       << ", \"udp_packets\": " << udp_packets << ", \"udp_gaps\": " << udp_gaps
       << ", \"ws_threads\": " << (a.client == "ws" ? a.ws_threads : 0)
       << ", \"ws_frames\": " << ws_frames << ", \"ws_closed\": " << ws_closed
