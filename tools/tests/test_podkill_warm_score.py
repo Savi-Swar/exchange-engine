@@ -207,3 +207,15 @@ def test_the_gap_uses_medians_not_means():
     blocks(raw, "base")[0]["kills"][0]["ready"] = 13.0  # mean 2.6875, 0.54 above 2.15
     c4 = ws.score(raw, "1", "x")["claims"]["4_first_kills_within_0_5s_of_later_kills"]
     assert c4["first_median_s"] == 2.0 and c4["held"]
+
+
+def test_the_wait_is_rounded_to_the_ms_as_delete_unix_s_is():
+    """The rollout time has ns, delete_unix_s ms: a true 30 s wait can subtract to 29.9996."""
+    raw = made_raw()
+    b = raw["2"]["blocks"]["block-1-change.json"]
+    b["rollout_done_unix_s"] = 1797852697.4874
+    b["kills"][0]["delete_unix_s"] = 1797852727.487  # 29.9996: 30.000 to the ms
+    s = ws.score(raw, "1", "x")
+    assert s["complete"] and 30.0 in s["first_kill_after_rollout_s"]
+    b["kills"][0]["delete_unix_s"] = round(1797852697.4874 + 29.9994, 4)  # 29.999 to the ms
+    assert not ws.score(raw, "1", "x")["complete"]

@@ -142,3 +142,10 @@ still have scored as warm. Three changes, all made before any run of `podkill.ym
 3. **Two more tests** pin how claim 4 is scored, as written above: the gap is rounded to
    the millisecond (2.003 − 1.503 s scores 0.500 s and holds), and it compares medians,
    not means.
+
+## Addendum 2, 2026-12-21, before any run with `warm_s=30`
+
+**Each block's wait is rounded to the millisecond**, as `delete_unix_s` is, before it is
+compared with 30 s. The rollout time is recorded to the nanosecond, so a true 30 s wait can
+subtract to 29.9996 s, which scores as 30.000 s and counts. A test pins this (Verifier 2's
+second review of PR 147). Nothing else changes.
