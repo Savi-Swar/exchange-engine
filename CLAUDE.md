@@ -177,6 +177,8 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   running, Ready) by one kubectl get per poll. The scored run (bench/predictions/2026-12-21-podkill.md):
 #   gh workflow run podkill.yml (4 runners x 4 fresh-cluster blocks of 30 kills, base vs change in ABBA/BAAB,
 #   k8s/podkill_cell.sh per runner), scored by scripts/podkill_score.py build|check
+#   the warm-node run (bench/predictions/2026-12-21-podkill-warm.md): gh workflow run podkill.yml -f warm_s=30
+#   (each block's first kill 30 s after its rollout), scored by scripts/podkill_warm_score.py build|check
 ```
 
 ## Architecture (five lines)

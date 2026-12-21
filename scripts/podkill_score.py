@@ -73,9 +73,10 @@ def blocks_of(raw: dict) -> list[dict]:
     return out
 
 
-def complete(blocks: list[dict], raw: dict, commit: str) -> bool:
+def complete(blocks: list[dict], raw: dict, commit: str, warm_s: int = 0) -> bool:
     """Every cell there with its order, the pinned base, the scored commit as its change,
-    4 blocks of KILLS kills each."""
+    the run's warm-up (0 here; scripts/podkill_warm_score.py passes its own), 4 blocks of
+    KILLS kills each."""
     if sorted(int(c) for c in raw) != list(range(CELLS)):
         return False
     for c, d in raw.items():
@@ -84,6 +85,7 @@ def complete(blocks: list[dict], raw: dict, commit: str) -> bool:
             cell.get("order") != ORDERS[int(c)]
             or cell.get("base_commit") != BASE_COMMIT
             or cell.get("change_commit") != commit
+            or cell.get("warm_s", 0) != warm_s
         ):
             return False
     per = {}
