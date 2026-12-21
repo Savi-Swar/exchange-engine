@@ -11680,6 +11680,66 @@
    "number": "0.42",
    "file": "bench/results/podkill-score-50772755866.json",
    "path": "arms.base.phase_median_s.old_stopped"
+  },
+  {
+   "context": "all 480 kills recovered in under 5 s, the change's at most 4.14 s",
+   "number": "4.14",
+   "file": "bench/results/podkill-warm-score-50795854026.json",
+   "path": "arms.change.max_s"
+  },
+  {
+   "context": "the change's at most 4.14 s and the base's at most 4.28 s",
+   "number": "4.28",
+   "file": "bench/results/podkill-warm-score-50795854026.json",
+   "path": "arms.base.max_s"
+  },
+  {
+   "context": "the first kills took 3.53 to 7.33 s (the scored rerun above)",
+   "number": "3.53",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.change.first_kill_s.4"
+  },
+  {
+   "context": "the first kills took 3.53 to 7.33 s (the scored rerun above)",
+   "number": "7.33",
+   "file": "bench/results/podkill-score-50772755866.json",
+   "path": "arms.base.max_s"
+  },
+  {
+   "context": "the change's first kills took 1.86 to 4.14 s",
+   "number": "1.86",
+   "file": "bench/results/podkill-warm-score-50795854026.json",
+   "path": "arms.change.first_kill_s.6"
+  },
+  {
+   "context": "the change's first kills took 1.86 to 4.14 s",
+   "number": "4.14",
+   "file": "bench/results/podkill-warm-score-50795854026.json",
+   "path": "arms.change.first_kill_s.5"
+  },
+  {
+   "context": "the median first kill was 0.45 s above the median later kill",
+   "number": "0.45",
+   "file": "bench/results/podkill-warm-score-50795854026.json",
+   "path": "claims.4_first_kills_within_0_5s_of_later_kills.gap_s"
+  },
+  {
+   "context": "The change recovers in a median 1.93 s against 2.62 s",
+   "number": "1.93",
+   "file": "bench/results/podkill-warm-score-50795854026.json",
+   "path": "arms.change.median_s"
+  },
+  {
+   "context": "The change recovers in a median 1.93 s against 2.62 s",
+   "number": "2.62",
+   "file": "bench/results/podkill-warm-score-50795854026.json",
+   "path": "arms.base.median_s"
+  },
+  {
+   "context": "first kill under 3.5 s (4.14 s on an AMD EPYC",
+   "number": "4.14",
+   "file": "bench/results/podkill-warm-score-50795854026.json",
+   "path": "claims.2_change_every_first_kill_under_3_5s.first_kill_s.5"
   }
  ],
  "literal": [
@@ -14558,6 +14618,51 @@
    "context": "none of the 464 later kills reached 5 s",
    "number": "5",
    "reason": "the roadmap's pod-kill target (scripts/podkill_score.py TARGET_S)"
+  },
+  {
+   "context": "with each block's first kill 30 s after its rollout",
+   "number": "30",
+   "reason": "the warm-up, podkill.yml's warm_s input for this run (warm_s in the result and in every cell.json)"
+  },
+  {
+   "context": "on 4 runners of four CPU models. **The target",
+   "number": "4",
+   "reason": "the warm run's runner count (podkill.yml cells 0 to 3; the result's raw holds cells 0 to 3)"
+  },
+  {
+   "context": "**The target holds under 5 s",
+   "number": "5",
+   "reason": "the roadmap's pod-kill target (scripts/podkill_score.py TARGET_S)"
+  },
+  {
+   "context": "after a 30 s node warm-up:** all 480",
+   "number": "30",
+   "reason": "the warm-up, podkill.yml's warm_s input for this run"
+  },
+  {
+   "context": "all 480 kills recovered in under 5 s",
+   "number": "480",
+   "reason": "both arms' kills, arms.change.kills + arms.base.kills = 240 + 240, each with over_target 0"
+  },
+  {
+   "context": "all 480 kills recovered in under 5 s",
+   "number": "5",
+   "reason": "the roadmap's pod-kill target (scripts/podkill_score.py TARGET_S)"
+  },
+  {
+   "context": "held; the one missed was every change first kill under 3.5 s",
+   "number": "3.5",
+   "reason": "claim 2's bound, set by the prediction (scripts/podkill_warm_score.py FIRST_UNDER_S)"
+  },
+  {
+   "context": "1.93 s against 2.62 s. 4 of 5",
+   "number": "4",
+   "reason": "claims held in the warm result (claims.*.held: 1, 3, 4, 5)"
+  },
+  {
+   "context": "1.93 s against 2.62 s. 4 of 5",
+   "number": "5",
+   "reason": "claims in bench/predictions/2026-12-21-podkill-warm.md"
   }
  ],
  "cross_machine": [
@@ -14808,6 +14913,16 @@
    "label": "on 4 runners of three CPU models",
    "reason": "the scored pod-kill run's cells ran on an AMD EPYC 9V45 (cell 0), two AMD EPYC 9V74 (cells 1 and 3) and an Intel Xeon 6975P-C (cell 2); every figure in the paragraph pools all four cells, and each cell ran both arms on its own machine",
    "models": ["AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "Intel(R) Xeon(R) 6975P-C"]
+  },
+  {
+   "label": "on 4 runners of four CPU models",
+   "reason": "the warm pod-kill run's cells ran on an Intel Xeon 6973P-C (cell 0), an Intel Xeon 6975P-C (cell 1), an AMD EPYC 9V74 (cell 2) and an AMD EPYC 9V45 (cell 3); the cold first kills quoted beside them come from the scored rerun on three of the same models; every figure pools all cells, each cell ran both arms on its own machine, and the one figure tied to a model names it",
+   "models": [
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6973P-C",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
   }
  ],
  "site_literal": [

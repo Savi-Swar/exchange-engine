@@ -61,3 +61,6 @@ The scored rerun with the shard's prompt stop and a 1 s readiness probe
 clusters): change median 1.96 s against base 2.89 s; the target is still missed,
 by first kills on a fresh node only (change at most 6.04 s, base 7.33 s; later
 kills at most 4.27 s). `k8s/podkill_phases.py` and `.github/workflows/podkill.yml`.
+After a 30 s node warm-up (`gh workflow run podkill.yml -f warm_s=30`;
+`bench/results/podkill-warm-score-50795854026.json`): every kill under 5 s, 480 of 480
+(change at most 4.14 s, base 4.28 s); cold first kills were 3.53 to 7.33 s.

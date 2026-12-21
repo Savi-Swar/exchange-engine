@@ -149,3 +149,51 @@ still have scored as warm. Three changes, all made before any run of `podkill.ym
 compared with 30 s. The rollout time is recorded to the nanosecond, so a true 30 s wait can
 subtract to 29.9996 s, which scores as 30.000 s and counts. A test pins this (Verifier 2's
 second review of PR 147). Nothing else changes.
+
+## Outcome (run 50795854026, 2026-12-21)
+
+`podkill.yml` was dispatched from main at `517e3ba` (the merge of PR 147) with `warm_s=30`,
+at 12:00:27Z, the only run with that input. The result is
+`bench/results/podkill-warm-score-50795854026.json`, and `podkill_warm_score.py check`
+recomputes it.
+
+- **Complete:** all 4 cells and 16 blocks of 30 kills are there, on the pinned base and the
+  dispatched commit.
+- **The wait:** each block's first kill came 30.159 to 30.274 s after its rollout.
+- **Runners:** four runners of four CPU models:
+  - cell 0 (ABBA): Intel Xeon 6973P-C;
+  - cell 1 (BAAB): Intel Xeon 6975P-C;
+  - cell 2 (ABBA): AMD EPYC 9V74;
+  - cell 3 (BAAB): AMD EPYC 9V45.
+
+| # | Claim | P | Result |
+|---|---|---|---|
+| 1 | Every change kill under 5 s after the warm-up | 0.80 | **Held:** 240 of 240, at most 4.143 s |
+| 2 | Every change first kill under 3.5 s | 0.60 | **Missed:** 7 of 8; the eighth took 4.143 s, on the EPYC 9V74 |
+| 3 | Change median ≥ 0.10 s below base, each order | 0.70 | **Held:** ABBA 2.0525 vs 2.6385 s, BAAB 1.922 vs 2.597 s |
+| 4 | First kills' median ≤ 0.5 s above the later kills' | 0.75 | **Held:** 2.6735 vs 2.224 s, gap 0.449 s |
+| 5 | Every base kill under 5 s after the warm-up | 0.75 | **Held:** 240 of 240, at most 4.28 s |
+
+**Figures:**
+- **Change:** median recovery 1.93 s, p90 2.764 s; first kills 1.857 to 4.143 s; later kills
+  at most 3.851 s. The old container is seen stopped at a median 0.137 s.
+- **Base:** median recovery 2.6165 s, p90 3.008 s; first kills 2.106 to 3.56 s; later kills
+  at most 4.28 s. The old container is seen stopped at a median 0.406 s.
+- **First kills:** the first kill was still the slowest of its block in 4 of 16 blocks, all
+  four on the change arm.
+
+**Against the expected figures:**
+- The change's median (1.93 s) is inside the expected 1.9 to 2.2 s, and base's (2.62 s)
+  inside 2.2 to 2.9 s.
+- The change's first kills reached 4.14 s, above the expected 3.1 s. Base's reached 3.56 s,
+  above the expected 3.0 s.
+- The first kills' median was 0.45 s above the later kills', above the expected 0.0 to 0.3 s.
+
+So a 30 s warm-up removed most of the first-kill penalty, not all of it. The two slowest
+change first kills (3.095 and 4.143 s) were both on the EPYC 9V74 runner. In the cold run,
+the slowest later kills of both arms (4.267 and 4.099 s) were on EPYC 9V74 runners too.
+
+**The roadmap row, as the README states it:** every pod kill recovered in under 5 s after a
+30 s node warm-up, 480 of 480 on 4 runners of four CPU models (change at most 4.14 s, base
+4.28 s). Beside it, the cold first kills on a node that had just come up, from run
+50772755866: 3.53 to 7.33 s, 11 of 16 at 5 s or more.
