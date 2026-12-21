@@ -1,0 +1,173 @@
+{
+ "script": "scripts/failover_prevote_report.py",
+ "sets": {
+  "scored-fsync-on-bfb5d50": {
+   "files": [
+    "soaks-kills1000-50874261080-0.json",
+    "soaks-kills1000-50874261080-1.json",
+    "soaks-kills1000-50874261080-2.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "commit": "bfb5d508d297f433387b3476ab7e2d4f3b9d693f",
+     "fsync": true,
+     "kills_traced": 1000,
+     "election_median_ms": 75.5,
+     "second_round": 460,
+     "over_100ms": 158,
+     "over_100ms_second_round": 158,
+     "over_100ms_refused_leader_alive": 8,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": 130.7,
+     "over_100ms_after_election_median_ms": 7.3
+    },
+    {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "commit": "bfb5d508d297f433387b3476ab7e2d4f3b9d693f",
+     "fsync": true,
+     "kills_traced": 1000,
+     "election_median_ms": 76.3,
+     "second_round": 457,
+     "over_100ms": 178,
+     "over_100ms_second_round": 173,
+     "over_100ms_refused_leader_alive": 7,
+     "over_100ms_dropped_ticks": 13,
+     "over_100ms_election_median_ms": 133.9,
+     "over_100ms_after_election_median_ms": 8.7
+    },
+    {
+     "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+     "commit": "bfb5d508d297f433387b3476ab7e2d4f3b9d693f",
+     "fsync": true,
+     "kills_traced": 1000,
+     "election_median_ms": 75.4,
+     "second_round": 463,
+     "over_100ms": 138,
+     "over_100ms_second_round": 138,
+     "over_100ms_refused_leader_alive": 9,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": 128.2,
+     "over_100ms_after_election_median_ms": 6.1
+    }
+   ],
+   "kills_traced_total": 3000,
+   "second_round_total": 1380,
+   "over_100ms_total": 474,
+   "over_100ms_second_round_total": 469,
+   "second_round_share": 0.46
+  },
+  "fsync-on-e40da1f": {
+   "files": [
+    "soaks-kills1000-48072445941-0.json",
+    "soaks-kills1000-48072445941-1.json",
+    "soaks-kills1000-48072445941-2.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": null,
+     "commit": "e40da1f3aa2c5b7ca2fca7806078b4a0e51d0acc",
+     "fsync": true,
+     "kills_traced": 1000,
+     "election_median_ms": 61.6,
+     "second_round": 78,
+     "over_100ms": 0,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": null,
+     "over_100ms_after_election_median_ms": null
+    },
+    {
+     "cpu_model": null,
+     "commit": "e40da1f3aa2c5b7ca2fca7806078b4a0e51d0acc",
+     "fsync": true,
+     "kills_traced": 1000,
+     "election_median_ms": 62.2,
+     "second_round": 71,
+     "over_100ms": 0,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": null,
+     "over_100ms_after_election_median_ms": null
+    },
+    {
+     "cpu_model": null,
+     "commit": "e40da1f3aa2c5b7ca2fca7806078b4a0e51d0acc",
+     "fsync": true,
+     "kills_traced": 1000,
+     "election_median_ms": 61.1,
+     "second_round": 66,
+     "over_100ms": 0,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": null,
+     "over_100ms_after_election_median_ms": null
+    }
+   ],
+   "kills_traced_total": 3000,
+   "second_round_total": 215,
+   "over_100ms_total": 0,
+   "over_100ms_second_round_total": 0,
+   "second_round_share": 0.072
+  },
+  "fsync-off-48ec449": {
+   "files": [
+    "soaks-kills1000-47753044131-0.json",
+    "soaks-kills1000-47753044131-1.json",
+    "soaks-kills1000-47753044131-2.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": null,
+     "commit": "48ec449be45140a2bb0cea2140752b3a20caf885",
+     "fsync": false,
+     "kills_traced": 1000,
+     "election_median_ms": 61.7,
+     "second_round": 68,
+     "over_100ms": 3,
+     "over_100ms_second_round": 2,
+     "over_100ms_refused_leader_alive": 1,
+     "over_100ms_dropped_ticks": 3,
+     "over_100ms_election_median_ms": 114.4,
+     "over_100ms_after_election_median_ms": 8.7
+    },
+    {
+     "cpu_model": null,
+     "commit": "48ec449be45140a2bb0cea2140752b3a20caf885",
+     "fsync": false,
+     "kills_traced": 1000,
+     "election_median_ms": 62.2,
+     "second_round": 66,
+     "over_100ms": 1,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 1,
+     "over_100ms_election_median_ms": 97.4,
+     "over_100ms_after_election_median_ms": 4.3
+    },
+    {
+     "cpu_model": null,
+     "commit": "48ec449be45140a2bb0cea2140752b3a20caf885",
+     "fsync": false,
+     "kills_traced": 1000,
+     "election_median_ms": 62.0,
+     "second_round": 72,
+     "over_100ms": 2,
+     "over_100ms_second_round": 1,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 2,
+     "over_100ms_election_median_ms": 104.0,
+     "over_100ms_after_election_median_ms": 4.9
+    }
+   ],
+   "kills_traced_total": 3000,
+   "second_round_total": 206,
+   "over_100ms_total": 6,
+   "over_100ms_second_round_total": 3,
+   "second_round_share": 0.069
+  }
+ }
+}

@@ -190,6 +190,9 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   bench/results/soaks-kills1000-RUN-N.json and scripts/failover_row_score.py build OUT --run RUN --commit SHA
 #   FILES | check scores them (every failover < 100 ms, none lost, twice or reordered, logs identical).
 #   chaos verify(ack_order=True), on for the one-call-in-flight gRPC client, counts reordered_acknowledged
+#   scored 2026-12-21 (run 50874261080): not met, 2,526 of 3,000 under 100 ms. scripts/failover_prevote_report.py
+#   build OUT SET=F0,F1,F2 ... | check splits each set's kills by pre-vote rounds from kill_detail
+#   (bench/results/failover-prevote-50874261080.json: 46% took a second round vs 7% in the 12-07/12-08 runs)
 ```
 
 ## Architecture (five lines)
