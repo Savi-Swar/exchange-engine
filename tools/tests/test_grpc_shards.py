@@ -310,3 +310,41 @@ def test_two_grpc_cells_on_loopback_start_together_and_score(tmp_path):
     assert r1["window_s"] >= 0.249
     assert not any(cl["held"] for cl in doc["claims"].values())  # not the predicted run
     assert sc.main(["check", str(out)]) == 0
+
+
+RESULT = REPO / "bench/results/grpc-shards-gha-50693803425.json"
+SMOKE = REPO / "bench/results/grpc-shards-smoke-offload-50599062712.json"
+
+
+def test_the_committed_run_rescores_to_its_outcome():
+    """The scored run (grpc-shards 50693803425): check rebuilds it from the raw cells, and
+    the figures the outcome and README quote are the ones it holds."""
+    d = json.loads(RESULT.read_text())
+    assert sc.main(["check", str(RESULT)]) == 0
+    held = [k for k, c in d["claims"].items() if c["held"]]
+    assert held == [
+        "claim1_all_answered_at_50k",
+        "claim2_rtt_p99_under_1ms",
+        "claim3_response_p99_under_1ms",
+        "claim4_aggregate_150k_in_one_window",
+    ]
+    assert d["rounds_as_predicted"] and d["cells_reported"] == [0, 1, 2]
+    assert d["cpu_models"] == ["AMD EPYC 9V45 96-Core Processor"]
+    assert d["claims"]["claim5_rtt_p99_per_model"]["models"] == {}  # no probed model came up
+    c = d["claims"]
+    assert c["claim2_rtt_p99_under_1ms"]["rtt_p99_ns_range"] == [221_184, 524_288]
+    assert c["claim3_response_p99_under_1ms"]["response_p99_ns_range"] == [327_680, 720_896]
+    assert min(c["claim4_aggregate_150k_in_one_window"]["aggregate_rates"]) >= 149_218
+    # every headroom cell-round answered everything and replayed; the queue is in the latency
+    for r in d["rounds"][5:]:
+        assert r["all_ok"] and r["complete"]
+    p99 = sorted(d["raw"][str(i)]["rounds"][6]["loadgen"]["rtt"]["p99_ns"] for i in range(3))
+    assert p99[0] > 39_000_000 and p99[-1] < 437_000_000
+
+
+def test_the_committed_smoke_is_the_epyc_7763_miss():
+    d = json.loads(SMOKE.read_text())
+    r = d["rounds"][0]
+    assert d["cpu_model"] == "AMD EPYC 7763 64-Core Processor" and r["rate"] == 50_000
+    assert round(r["answered_rate"]) == 49_393 < 49_500
+    assert r["loadgen"]["rtt"]["p99_ns"] == 209_715_200

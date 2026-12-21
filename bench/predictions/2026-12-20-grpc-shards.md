@@ -165,3 +165,52 @@ carries a little under 50,000/s.
 The claims above stand as written. If any cell lands on an EPYC 7763, claims 2, 3 and 5
 are expected to miss, and claims 1 and 4 may miss too (49,393 is under claim 1's 49,500).
 The 10-shard run had 2 of 10 cells on that model.
+
+## Outcome (2026-12-20, written after the run)
+
+**The scored run** is `grpc-shards` run 50693803425, a `workflow_dispatch` with no
+inputs on main at `425aa04` (PR 142 merged), plan job at 23:18:40Z, T0 = 23:33:41.551Z.
+It is the first run, and all 3 cells reached round 0, so nothing is void. Verifier 2
+cleared `72dabd6`, whose tree is the run's; the code under review changed after this
+text was frozen (the 0.249 s test bound and the claim 5 test edge), the scorer and the
+cell did not. Result: `bench/results/grpc-shards-gha-50693803425.json`, rebuilt from the
+cells' raw JSON by `scripts/grpc_shards_score.py check`. The smoke's cell is committed
+beside it as `bench/results/grpc-shards-smoke-offload-50599062712.json`.
+
+The cells were ready 822 to 836 s before T0. `chronyc tracking` put every runner's clock
+within 1.6 µs of NTP (System time) and its last correction within 60 µs (Last offset).
+All three runners were an **AMD EPYC 9V45**, a model no probe saw.
+
+**4 of 5 claims held.**
+
+| Claim | Held | Measured |
+|---|---|---|
+| 1 every target cell-round OK at 49,500/s or more | yes | 15 of 15 OK, answered 49,739.4 to 49,739.8/s (the input allows about 49,740) |
+| 2 RTT p99 under 1 ms | yes | 221.2 to 524.3 µs in all 15 |
+| 3 response p99 under 1 ms | yes | 327.7 to 720.9 µs in all 15 |
+| 4 aggregate at least 148,500/s in one window | yes | 149,218.2 to 149,219.1/s, windows 20.105 s |
+| 5 RTT p99 per probed model | no | no cell on a Xeon 6975P-C or EPYC 9V74, so nothing to score; the claim says it fails then |
+
+**The roadmap's gRPC row is met for 3 shards on 3 machines, each with its client on its
+own machine over loopback**, on EPYC 9V45 runners. It is not 3 shards behind one client
+over a network, and not in-cluster. Claim 5 missed only because the pool handed out no
+runner of either probed model; it says nothing about those models.
+
+**Other figures at 50,000/s, the 15 target cell-rounds.** RTT p50 98.3 to 106.5 µs, p99.9
+426.0 µs to 2.36 ms, max 1.79 to 5.89 ms. Response p50 180.2 to 188.4 µs. The runners
+had 2.47 to 2.56 of 4 cores busy. The shard used 23.65 to 24.58 µs of CPU per message
+(its two `nexting_thread`s 0.921 to 0.955 cores together) and the client 23.68 to 24.12 µs.
+The sleeping pacers fell behind their schedule by 1.24 to 5.93 ms in 12 cell-rounds and by
+17.9, 52.0 and 96.0 ms in three; response p99 stayed under 1 ms in those three (344.1 to
+409.6 µs), so the lateness was in fewer than 1% of orders.
+
+**Above the target, reported and not claimed.** At 75,000/s per cell every message was
+answered (74,789.6 to 74,789.8/s, every log replayed) with RTT p99 0.72, 1.25 and 2.62 ms on
+the three cells. At 100,000/s the cells answered 97,952.6 to 99,696.2/s (the input allows
+about 99,698), every message answered and every log replayed, with RTT p99 39.8 to 436.2 ms:
+the queue builds between those two rates on this CPU.
+
+**On an EPYC 7763 the row is not met.** The smoke (addendum above) answered 49,393/s with
+RTT p99 209.7 ms on that model. This run had no such cell, so it does not retest that.
+
+The M4 single-host cell stays as measured (1.05 to 1.25 ms), not met.
