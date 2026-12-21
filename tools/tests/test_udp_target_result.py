@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -74,7 +75,10 @@ def test_p999_tail_and_histogram_below_exact():
     assert (min(p999), max(p999)) == (1093.03, 3174.85)
     for f in D["raw"].values():
         for x in f["runs"]:
-            assert x["fanout"]["latency_us"]["p99"] < x["fanout"]["latency_exact_us"]["p99"]
+            hist, exact = x["fanout"]["latency_us"]["p99"], x["fanout"]["latency_exact_us"]["p99"]
+            # the histogram's bucket at a value v (ns) is 2**(floor(log2 v) - 4) ns wide
+            width_us = 2 ** (math.floor(math.log2(exact * 1000)) - 4) / 1000
+            assert hist < exact < hist + width_us
 
 
 def test_host_names_do_not_tell_azure_runners_apart():

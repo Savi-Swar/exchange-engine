@@ -185,9 +185,11 @@ raw file.
   its lower edge must be.
 
 **Corrections to the text above.**
-- **Deliveries:** a run had 3,000,000 deliveries, not "about 2,000,000". Each order made 3
-  feed updates, not about 2, so each of the 1,000 subscribers received 3,000. The exact
-  percentile is integer nearest rank at any count, so the rule is unchanged.
+- **Deliveries:** a run had 3,000,000 deliveries, not "about 2,000,000". The estimate
+  assumed 1 feed update per order. `md_fanout` cycles four orders: two rest (1 level update
+  each) and two trade (a level change and a trade tick each). That makes 6 updates per 4
+  orders, 1.5 per order, so 2,000 orders gave each of the 1,000 subscribers 3,000 updates.
+  The exact percentile is integer nearest rank at any count, so the rule is unchanged.
 - **Host:** the `host` field does not identify a machine on Azure runners. All 6 Azure
   runners (every EPYC here) report `runnervmdxvd2`, the runner image's name, as did the
   smoke. The 2 Xeon runners report their own AWS names. `runner_name`
