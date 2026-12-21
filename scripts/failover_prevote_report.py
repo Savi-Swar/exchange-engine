@@ -26,7 +26,19 @@ RESULTS = REPO / "bench" / "results"
 BOUND_MS = 100.0
 
 
+def equal_commit(fo: dict | None, survivors) -> bool | None:
+    """Whether the two survivors reported the same commit index just before the kill
+    (`positions_before` holds [commit_index, messages] per replica; runs recorded
+    before that field give None)."""
+    pos = (fo or {}).get("positions_before") or {}
+    vals = [pos.get(s) for s in survivors]
+    if len(vals) != 2 or any(v is None for v in vals):
+        return None
+    return vals[0][0] == vals[1][0]
+
+
 def kill_rows(d: dict) -> list[dict]:
+    fos = {f.get("kill"): f for f in d.get("failovers") or []}
     rows = []
     for k in d.get("kill_detail") or []:
         sv = (k.get("survivors") or {}).values()
@@ -39,6 +51,9 @@ def kill_rows(d: dict) -> list[dict]:
                 "rounds": max(s["pre_vote_rounds"] for s in sv),
                 "refused": any(s["refused_leader_alive"] > 0 for s in sv),
                 "dropped": any(s["dropped_ticks"] > 0 for s in sv),
+                "equal_commit": equal_commit(
+                    fos.get(k.get("kill")), list(k["survivors"])
+                ),
             }
         )
     return rows
@@ -51,6 +66,12 @@ def med(xs: list[float]) -> float | None:
 def file_summary(d: dict) -> dict:
     rows = kill_rows(d)
     over = [r for r in rows if r["failover_ms"] >= BOUND_MS]
+    under = [r for r in rows if r["failover_ms"] < BOUND_MS]
+
+    def eq(rs: list[dict]) -> int | None:
+        known = [r["equal_commit"] for r in rs if r["equal_commit"] is not None]
+        return sum(known) if known else None
+
     return {
         "cpu_model": d.get("cpu_model"),
         "commit": d.get("commit"),
@@ -66,6 +87,10 @@ def file_summary(d: dict) -> dict:
         "over_100ms_after_election_median_ms": med(
             [r["failover_ms"] - r["election_ms"] for r in over]
         ),
+        # survivors at the same commit index just before the kill (None: not recorded)
+        "over_100ms_equal_commit": eq(over),
+        "under_100ms": len(under),
+        "under_100ms_equal_commit": eq(under),
     }
 
 
@@ -79,6 +104,13 @@ def build(sets: dict[str, list[str]]) -> dict:
         s = {"files": files, "runs": runs}
         for key in TOTALS:
             s[f"{key}_total"] = sum(r[key] for r in runs)
+        for key in (
+            "under_100ms",
+            "over_100ms_equal_commit",
+            "under_100ms_equal_commit",
+        ):
+            vals = [r[key] for r in runs]
+            s[f"{key}_total"] = None if None in vals else sum(vals)
         s["second_round_share"] = round(
             s["second_round_total"] / s["kills_traced_total"], 3
         )

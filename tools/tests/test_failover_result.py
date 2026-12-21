@@ -34,6 +34,15 @@ def test_both_files_recompute():
     assert pv.main(["check", str(PREVOTE)]) == 0
 
 
+def test_prevote_check_fails_on_a_tampered_copy(tmp_path):
+    for path, value in (("second_round_total", 1381), ("over_100ms_equal_commit_total", 284)):
+        bad = json.loads(PREVOTE.read_text())
+        bad["sets"]["scored-fsync-on-bfb5d50"][path] = value
+        f = tmp_path / "tampered.json"
+        f.write_text(json.dumps(bad))
+        assert pv.main(["check", str(f)]) == 1
+
+
 def test_run_commit_and_files():
     assert (D["run"], D["commit"]) == ("50874261080", "bfb5d508d297f433387b3476ab7e2d4f3b9d693f")
     assert D["files"] == [f"soaks-kills1000-50874261080-{i}.json" for i in range(3)]
@@ -92,13 +101,30 @@ def test_kill_rows_counts_a_second_round_from_either_survivor():
             kill(70.0, 65.0, 1, 0),
             kill(130.0, 125.0, 0, 2),
             kill(99.9, 95.0, 2, 2),
+            kill(100.0, 96.0, 1, 1),  # exactly the bound: over, as the scorer counts it
             {"failover_ms": None, "election_ms": None, "survivors": {}},
-        ]
+        ],
+        "failovers": [
+            {"kill": 0, "positions_before": {"1": [5, 9], "2": [5, 8]}},
+            {"kill": 1, "positions_before": {"1": [5, 9], "2": [4, 9]}},
+        ],
     }
+    for i, k in enumerate(d["kill_detail"]):
+        k["kill"] = i
     s = pv.file_summary(d)
-    assert (s["kills_traced"], s["second_round"], s["over_100ms"]) == (3, 2, 1)
+    assert (s["kills_traced"], s["second_round"], s["over_100ms"], s["under_100ms"]) == (4, 2, 2, 2)
     assert s["over_100ms_second_round"] == 1
-    assert s["over_100ms_after_election_median_ms"] == 5.0
+    assert s["over_100ms_after_election_median_ms"] == 4.5
+    # equal commit index (first field), not equal messages; kills with no positions are not counted
+    assert (s["under_100ms_equal_commit"], s["over_100ms_equal_commit"]) == (1, 0)
+    assert pv.equal_commit(None, ["1", "2"]) is None
+
+
+def test_commit_index_equality_in_slow_and_fast_kills():
+    now = P["sets"]["scored-fsync-on-bfb5d50"]
+    assert (now["over_100ms_equal_commit_total"], now["over_100ms_total"]) == (285, 474)
+    assert (now["under_100ms_equal_commit_total"], now["under_100ms_total"]) == (1323, 2526)
+    assert P["sets"]["fsync-on-e40da1f"]["over_100ms_equal_commit_total"] is None
 
 
 def test_readme_keeps_the_row_not_met_with_the_fsync_off_figure_beside():

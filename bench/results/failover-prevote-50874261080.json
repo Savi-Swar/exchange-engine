@@ -20,7 +20,10 @@
      "over_100ms_refused_leader_alive": 8,
      "over_100ms_dropped_ticks": 0,
      "over_100ms_election_median_ms": 130.7,
-     "over_100ms_after_election_median_ms": 7.3
+     "over_100ms_after_election_median_ms": 7.3,
+     "over_100ms_equal_commit": 90,
+     "under_100ms": 842,
+     "under_100ms_equal_commit": 453
     },
     {
      "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
@@ -34,7 +37,10 @@
      "over_100ms_refused_leader_alive": 7,
      "over_100ms_dropped_ticks": 13,
      "over_100ms_election_median_ms": 133.9,
-     "over_100ms_after_election_median_ms": 8.7
+     "over_100ms_after_election_median_ms": 8.7,
+     "over_100ms_equal_commit": 128,
+     "under_100ms": 822,
+     "under_100ms_equal_commit": 518
     },
     {
      "cpu_model": "Intel(R) Xeon(R) 6975P-C",
@@ -48,13 +54,19 @@
      "over_100ms_refused_leader_alive": 9,
      "over_100ms_dropped_ticks": 0,
      "over_100ms_election_median_ms": 128.2,
-     "over_100ms_after_election_median_ms": 6.1
+     "over_100ms_after_election_median_ms": 6.1,
+     "over_100ms_equal_commit": 67,
+     "under_100ms": 862,
+     "under_100ms_equal_commit": 352
     }
    ],
    "kills_traced_total": 3000,
    "second_round_total": 1380,
    "over_100ms_total": 474,
    "over_100ms_second_round_total": 469,
+   "under_100ms_total": 2526,
+   "over_100ms_equal_commit_total": 285,
+   "under_100ms_equal_commit_total": 1323,
    "second_round_share": 0.46
   },
   "fsync-on-e40da1f": {
@@ -76,7 +88,10 @@
      "over_100ms_refused_leader_alive": 0,
      "over_100ms_dropped_ticks": 0,
      "over_100ms_election_median_ms": null,
-     "over_100ms_after_election_median_ms": null
+     "over_100ms_after_election_median_ms": null,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 1000,
+     "under_100ms_equal_commit": null
     },
     {
      "cpu_model": null,
@@ -90,7 +105,10 @@
      "over_100ms_refused_leader_alive": 0,
      "over_100ms_dropped_ticks": 0,
      "over_100ms_election_median_ms": null,
-     "over_100ms_after_election_median_ms": null
+     "over_100ms_after_election_median_ms": null,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 1000,
+     "under_100ms_equal_commit": null
     },
     {
      "cpu_model": null,
@@ -104,13 +122,19 @@
      "over_100ms_refused_leader_alive": 0,
      "over_100ms_dropped_ticks": 0,
      "over_100ms_election_median_ms": null,
-     "over_100ms_after_election_median_ms": null
+     "over_100ms_after_election_median_ms": null,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 1000,
+     "under_100ms_equal_commit": null
     }
    ],
    "kills_traced_total": 3000,
    "second_round_total": 215,
    "over_100ms_total": 0,
    "over_100ms_second_round_total": 0,
+   "under_100ms_total": 3000,
+   "over_100ms_equal_commit_total": null,
+   "under_100ms_equal_commit_total": null,
    "second_round_share": 0.072
   },
   "fsync-off-48ec449": {
@@ -132,7 +156,10 @@
      "over_100ms_refused_leader_alive": 1,
      "over_100ms_dropped_ticks": 3,
      "over_100ms_election_median_ms": 114.4,
-     "over_100ms_after_election_median_ms": 8.7
+     "over_100ms_after_election_median_ms": 8.7,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 997,
+     "under_100ms_equal_commit": null
     },
     {
      "cpu_model": null,
@@ -146,7 +173,10 @@
      "over_100ms_refused_leader_alive": 0,
      "over_100ms_dropped_ticks": 1,
      "over_100ms_election_median_ms": 97.4,
-     "over_100ms_after_election_median_ms": 4.3
+     "over_100ms_after_election_median_ms": 4.3,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 999,
+     "under_100ms_equal_commit": null
     },
     {
      "cpu_model": null,
@@ -160,13 +190,19 @@
      "over_100ms_refused_leader_alive": 0,
      "over_100ms_dropped_ticks": 2,
      "over_100ms_election_median_ms": 104.0,
-     "over_100ms_after_election_median_ms": 4.9
+     "over_100ms_after_election_median_ms": 4.9,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 998,
+     "under_100ms_equal_commit": null
     }
    ],
    "kills_traced_total": 3000,
    "second_round_total": 206,
    "over_100ms_total": 6,
    "over_100ms_second_round_total": 3,
+   "under_100ms_total": 2994,
+   "over_100ms_equal_commit_total": null,
+   "under_100ms_equal_commit_total": null,
    "second_round_share": 0.069
   }
  }
