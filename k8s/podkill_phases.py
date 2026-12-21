@@ -15,7 +15,9 @@ in seconds after the delete returned to the script's clock:
   running        its container first seen running (started)
   ready          its Ready condition first seen True: the recovery time
 
-A phase not caught between two polls is null. Resolution is one poll plus one
+A phase not caught between two polls is null. Each kill also keeps the old
+pod's uid and the delete's wall-clock time (`delete_unix_s`), to line it up
+with `kubectl logs --timestamps`. Resolution is one poll plus one
 kubectl round trip (`poll_rtt_s` records their median and max). Kubernetes'
 own timestamps are whole seconds, so they are not used.
 """
@@ -79,6 +81,7 @@ def one_kill(pod: str, poll_s: float, limit_s: float) -> tuple[dict, list[float]
         capture_output=True,
     )
     start = time.monotonic()
+    wall = time.time()
     seen: dict[str, float | None] = dict.fromkeys(PHASES)
     rtts = []
     while True:
@@ -105,7 +108,7 @@ def one_kill(pod: str, poll_s: float, limit_s: float) -> tuple[dict, list[float]
                     mark("running")
                 if s["ready"]:
                     mark("ready")
-                    return seen, rtts
+                    return {**seen, "old_uid": old, "delete_unix_s": round(wall, 3)}, rtts
         if t > limit_s:
             raise SystemExit(f"{pod}: no new Ready pod {limit_s} s after the delete: {seen}")
         time.sleep(poll_s)
