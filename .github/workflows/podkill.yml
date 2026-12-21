@@ -7,6 +7,9 @@
 # (scripts/podkill_score.py build) and uploads `podkill-score`; commit it to bench/results/.
 #
 # Run: Actions -> podkill -> Run workflow (from main, no inputs = the predicted run).
+# warm_s=30 is the warm-node run (bench/predictions/2026-12-21-podkill-warm.md): each
+# block waits 30 s after its rollout before the first kill, scored by
+# scripts/podkill_warm_score.py.
 # Every "zone" here is a container on one runner: replacement time on kind, not GKE.
 name: podkill
 
@@ -14,6 +17,11 @@ on:
   workflow_dispatch:
     inputs:
       kills: { description: "kills per block", default: "30" }
+      warm_s:
+        {
+          description: "seconds after each block's rollout before its first kill",
+          default: "0",
+        }
 
 concurrency:
   group: podkill-${{ github.ref }}
@@ -23,6 +31,7 @@ env:
   # main before the change: the server's 200 ms stop waits, the 2 s readiness probe
   BASE_SHA: b92ba0a90ae0ef6b3e96d773b01e1a003d680180
   KILLS: ${{ inputs.kills || '30' }}
+  WARM_S: ${{ inputs.warm_s || '0' }}
 
 jobs:
   cell:
@@ -48,7 +57,7 @@ jobs:
           command -v kind && kind version; kubectl version --client; docker version --format '{{.Server.Version}}'
           nproc; grep -m1 "model name" /proc/cpuinfo; free -m; uptime
       - name: Blocks (k8s/podkill_cell.sh)
-        run: k8s/podkill_cell.sh "$BASE_SHA" "$ORDER" "$KILLS" "out/cell-$CELL"
+        run: k8s/podkill_cell.sh "$BASE_SHA" "$ORDER" "$KILLS" "out/cell-$CELL" "$WARM_S"
       - name: Debug on failure
         if: failure()
         run: |
@@ -77,14 +86,15 @@ jobs:
         run: |
           set -eux
           ls -R cells
-          python3 scripts/podkill_score.py build "podkill-score-${GITHUB_RUN_ID}.json" \
-            --run "$GITHUB_RUN_ID" --commit "$GITHUB_SHA" cells
-          python3 scripts/podkill_score.py check "podkill-score-${GITHUB_RUN_ID}.json"
+          if [ "$WARM_S" = 0 ]; then s=podkill_score; f="podkill-score-${GITHUB_RUN_ID}.json"
+          else s=podkill_warm_score; f="podkill-warm-score-${GITHUB_RUN_ID}.json"; fi
+          python3 "scripts/$s.py" build "$f" --run "$GITHUB_RUN_ID" --commit "$GITHUB_SHA" cells
+          python3 "scripts/$s.py" check "$f"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           {
             name: podkill-score,
-            path: "podkill-score-*.json",
+            path: "podkill-*score-*.json",
             retention-days: 90,
           }

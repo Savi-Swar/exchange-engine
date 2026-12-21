@@ -125,6 +125,7 @@ def test_a_missing_or_misplaced_block_or_kill_fails_every_claim():
         lambda r: r["0"]["cell"].update(order="BAAB"),
         lambda r: r["0"]["cell"].update(base_commit="0" * 40),
         lambda r: r["2"]["cell"].update(change_commit="y"),  # a cell built from another commit
+        lambda r: r["1"]["cell"].update(warm_s=30),  # a warm-node cell
         lambda r: r["2"]["blocks"]["block-1-change.json"].update(label="base"),
         lambda r: r["3"]["blocks"]["block-1-base.json"]["kills"][4].update(ready=None),
     ):

@@ -84,6 +84,7 @@ def complete(blocks: list[dict], raw: dict, commit: str) -> bool:
             cell.get("order") != ORDERS[int(c)]
             or cell.get("base_commit") != BASE_COMMIT
             or cell.get("change_commit") != commit
+            or cell.get("warm_s", 0) != 0  # a warm-node cell is scripts/podkill_warm_score.py's
         ):
             return False
     per = {}
