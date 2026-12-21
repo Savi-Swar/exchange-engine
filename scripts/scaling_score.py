@@ -69,6 +69,7 @@ def score(cells: dict[int, dict], n_cells: int, run: str, commit: str) -> dict:
         )
 
     ratios = []
+    exact = []  # unrounded ratios, judged against KEEP (the rounded ones are for display)
     for c in range(CELLS):
         n0 = first_n(c)
         if n0 == CELLS:
@@ -76,6 +77,7 @@ def score(cells: dict[int, dict], n_cells: int, run: str, commit: str) -> dict:
         lo = [rate.get((c, k)) for k, m in enumerate(ORDER) if m == n0]
         hi = [rate.get((c, k)) for k, m in enumerate(ORDER) if m == CELLS]
         ok = all(x is not None for x in lo + hi)
+        exact.append(statistics.mean(hi) / statistics.mean(lo) if ok else None)
         ratios.append(
             {
                 "cell": c,
@@ -90,7 +92,7 @@ def score(cells: dict[int, dict], n_cells: int, run: str, commit: str) -> dict:
     complete = as_predicted and all(r.get("complete") and r.get("all_ok") for r in rounds)
     rows_ran = [(c, k) for k, n in enumerate(ORDER) for c in range(n)]
     saturated = complete and all(rate.get(ck, RATE) < SATURATED * RATE for ck in rows_ran)
-    kept = complete and all(x["ratio"] is not None and x["ratio"] >= KEEP for x in ratios)
+    kept = complete and all(x is not None and x >= KEEP for x in exact)
     skews = [r.get("start_skew_ns_max") for r in rounds]
     together = complete and all(s is not None and s <= SKEW_NS for s in skews)
     held = {

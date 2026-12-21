@@ -105,6 +105,44 @@ def test_a_cell_slowed_at_n10_breaks_claim_3_at_the_bound():
     cs[3] = cell(3, {5: 1_424_000.0, 6: 1_425_000.0})  # mean just under 0.95
     h = held(cs)
     assert not h["3_no_shard_slowed_by_more_shards"] and h["1_every_round_complete"]
+    assert not sc.score(cs, 10, "1", C)["row_met"]
+
+
+def test_the_bound_is_judged_unrounded():
+    cs = cells()
+    cs[3] = cell(3, {5: 1_424_926.5, 6: 1_424_926.5})  # 0.949951: rounds to 0.95, still under
+    s = sc.score(cs, 10, "1", C)
+    assert s["cell_ratios"][3]["ratio"] == 0.95
+    assert not s["claims"]["3_no_shard_slowed_by_more_shards"]["held"]
+
+
+def test_a_row_with_no_rate_is_neither_saturated_nor_kept():
+    cs = cells()
+    cs[0]["rounds"][0]["loadgen"]["seconds"] = 0
+    h = held(cs)
+    assert not h["2_every_cell_saturated"] and not h["3_no_shard_slowed_by_more_shards"]
+
+
+def test_an_extra_running_cell_makes_the_round_incomplete():
+    cs = cells()
+    other = cell(0)["rounds"][4]  # a running row of round 4 (N = 8)
+    cs[9]["rounds"][4] = {**other}
+    assert not held(cs)["1_every_round_complete"]
+
+
+def test_a_missing_start_time_breaks_claim_4():
+    cs = cells()
+    del cs[2]["rounds"][3]["loadgen"]["start_unix_ns"]
+    assert not held(cs)["4_rounds_started_together"]
+
+
+def test_the_last_running_cell_is_checked_for_saturation():
+    cs = cells()
+    cs[0] = cell(0, {0: 0.995 * sc.RATE})  # N = 1: cell 0 is the only (and last) cell
+    assert not held(cs)["2_every_cell_saturated"]
+    cs = cells()
+    cs[9] = cell(9, {5: 0.995 * sc.RATE})  # N = 10: cell 9 is the last
+    assert not held(cs)["2_every_cell_saturated"]
 
 
 def test_ratio_is_mean_over_mean_not_per_round():
