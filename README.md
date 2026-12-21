@@ -1450,7 +1450,9 @@ survivor start a second pre-vote round, which waits out another election timeout
 and 1,380 of the 3,000 kills took one, where the 12-08 fsync-on runs had 215 of 3,000
 and the 12-07 fsync-off runs 206. That points at a change between `e40da1f` and
 `bfb5d50` (pipelined replication and Raft over TCP landed in between) or at the
-runners, not at fsync; which one is not established.
+runners, not at fsync; which one is not established. This election regression is under
+investigation: a bisect over the commits in between, then a fix with its own prediction
+and a new scored run.
 
 Two earlier 1,000-kill attempts did not finish, and both used an order flow with
 a harness bug: it took both the symbol and the side from the same counter, so one
@@ -1717,7 +1719,7 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 - Failover is not under 100 ms every time. The current code (`bfb5d50`, fsync
   on, 2026-12-21, three runners of three CPU models) put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000
   elections needed a second pre-vote round, against 215 of 3,000 in the 12-08
-  fsync-on runs (see Failover tail). The cause is not established. On 2026-12-07, with fsync off, an earlier
+  fsync-on runs (see Failover tail). The cause is under investigation. On 2026-12-07, with fsync off, an earlier
   commit (`48ec449`) put 2,994 of 3,000 under 100 ms.
 - Each resting order now costs 75.9 bytes of shard memory, down from 208.9 (64%
   less). The server's per-order ownership map and the market-data builder's
