@@ -56,3 +56,8 @@ replaced last had not caught up (commit index 0) when the run ended. Pod kill
 on the 3-shard cluster: 30 kills, median 2.74 s, max 7.11 s (target 5 s missed
 once). Numbers in `bench/results/podkill-kind-48079425233.json` and
 `bench/results/zoneloss-kind-48079425233.json`.
+The scored rerun with the shard's prompt stop and a 1 s readiness probe
+(`bench/results/podkill-score-50772755866.json`, 240 kills per arm on fresh
+clusters): change median 1.96 s against base 2.89 s; the target is still missed,
+by first kills on a fresh node only (change at most 6.04 s, base 7.33 s; later
+kills at most 4.27 s). `k8s/podkill_phases.py` and `.github/workflows/podkill.yml`.
