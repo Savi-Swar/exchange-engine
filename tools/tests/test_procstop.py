@@ -8,6 +8,7 @@ import sys
 import time
 from pathlib import Path
 
+from exchange_tools import procstop
 from exchange_tools.procstop import reap_cells, stop
 
 IGNORES_TERM = (
@@ -178,3 +179,52 @@ def test_the_cells_fixture_fails_a_test_whose_shard_outlives_its_cell(tmp_path):
     assert "exchange_server (pid" in r.stdout and "1 passed, 1 error" in r.stdout
     clean = run_inner(tmp_path, "clean", leak=False)
     assert clean.returncode == 0, clean.stdout
+
+
+SLOW_TERM = (
+    "import signal, sys, time\n"
+    "def bye(*_):\n"
+    "    time.sleep(0.3)  # a shard flushing its logs before it exits\n"
+    "    sys.exit(0)\n"
+    "signal.signal(signal.SIGTERM, bye)\n"
+    "print('ready', flush=True)\n"
+    "time.sleep(60)\n"
+)
+
+
+def test_a_live_cell_is_stopped_and_its_shard_after_it(tmp_path):
+    cell, srv = fake_cell(tmp_path, "/bin/sleep", "60")
+    left = reap_cells([("cell 0", cell)], [tmp_path], 0.5)
+    assert cell.returncode == -15  # the cell itself got SIGTERM and has exited
+    assert len(left) == 1 and f"exchange_server (pid {srv}) outlived its cell" in left[0]
+    assert gone_within(srv, 2)
+
+
+def test_a_shard_that_takes_a_moment_to_stop_gets_the_grace_not_the_kill(tmp_path):
+    cell, srv = fake_cell(tmp_path, sys.executable, "-c", SLOW_TERM)
+    cell.kill()
+    cell.wait()
+    left = reap_cells([("cell 0", cell)], [tmp_path], 2.0)
+    assert len(left) == 1 and ": stopped by SIGTERM: " in left[0], left
+    assert gone_within(srv, 2)
+
+
+def test_a_zombie_counts_as_gone(tmp_path):
+    exe = tmp_path / "exchange_server"
+    exe.symlink_to("/usr/bin/true" if Path("/usr/bin/true").exists() else "/bin/true")
+    z = subprocess.Popen([str(exe)])  # exits at once; not waited on, so a zombie
+    try:
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            r = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(z.pid)], capture_output=True, text=True
+            )
+            if r.stdout.strip().startswith("Z"):
+                break
+            time.sleep(0.02)
+        else:
+            raise AssertionError("the child never became a zombie")
+        assert procstop._command(z.pid) is None
+        assert procstop.stop_pids([("exchange_server", z.pid)], 0.5) == []
+    finally:
+        z.wait()

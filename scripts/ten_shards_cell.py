@@ -133,9 +133,7 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
                "--shards", "1", "--symbols", str(SYMBOLS), "--log-dir", str(d / "log")]  # fmt: skip
     if not grpc:
         srv_cmd += ["--binary-port", str(bport), "--binary-threads", "1"]
-    srv = subprocess.Popen(srv_cmd, stderr=err)
-    record(a.work, "exchange_server", srv.pid)
-    lg = None
+    srv = lg = None
     row: dict = {
         "round": k,
         "cells": rd["cells"],
@@ -144,7 +142,9 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
         "seconds": seconds,
         "idle": False,
     }
-    try:
+    try:  # from the shard's start: a SIGTERM any time after it still stops the shard
+        srv = subprocess.Popen(srv_cmd, stderr=err)
+        record(a.work, "exchange_server", srv.pid)
         ac.wait_listening(port if grpc else bport)
         j = d / "loadgen.json"
         if grpc:
@@ -195,7 +195,7 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
         if lg is not None and lg.poll() is None:  # only when the round did not finish
             lg.kill()
             lg.wait()
-        if srv.poll() is None:
+        if srv is not None and srv.poll() is None:
             srv.send_signal(signal.SIGTERM)
             try:
                 srv.wait(timeout=60)
