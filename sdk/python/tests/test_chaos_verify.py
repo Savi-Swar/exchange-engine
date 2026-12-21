@@ -5,6 +5,8 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
+import pytest
+
 from exchange_sdk.chaos import describe_anomalies, stitch, verify
 from exchange_sdk.wire import ACCEPTED, CANCEL, NEW, REPLACE, TRADE, Message, pack_event
 
@@ -278,3 +280,94 @@ def test_the_run_fails_on_any_failed_check_reordering_included(tmp_path):
     ):
         assert failed(ok | {key: value}), key
     assert not failed(ok | {"reordered_acknowledged": None})  # the binary client: not judged
+
+
+def simulate(n: int, batch: int = 50, stop_early: bool = False) -> list[int]:
+    """Drive save_due as run() does over n kills; the start of each save."""
+    from exchange_sdk import chaos
+
+    starts: list[int] = []
+    fos: list[dict] = []
+    saved = 0
+    real = chaos.save_batch
+    chaos.save_batch = lambda f, start, *a: starts.append(start)
+    try:
+        for k in range(n):
+            fos.append({"kill": k, "failover_ms": 60.0})
+            if stop_early and k == n - 1:
+                break  # "no leader before kill": appended, then out of the loop
+            saved = chaos.save_due(fos, saved, batch, None, True, "tcp", final=False)
+        chaos.save_due(fos, saved, batch, None, True, "tcp", final=True)
+    finally:
+        chaos.save_batch = real
+    return starts
+
+
+@pytest.mark.parametrize(
+    ("n", "starts"),
+    [
+        (0, []),
+        (3, [0]),
+        (49, [0]),
+        (50, [0]),
+        (51, [0, 50]),
+        (99, [0, 50]),
+        (100, [0, 50]),
+        (1000, list(range(0, 1000, 50))),
+    ],
+)
+def test_saves_every_50_kills_and_the_tail(n, starts):
+    assert simulate(n) == starts
+
+
+@pytest.mark.parametrize(("n", "starts"), [(50, [0]), (100, [0, 50]), (51, [0, 50]), (1, [0])])
+def test_a_run_that_stops_early_still_saves_its_last_kill(n, starts):
+    assert simulate(n, stop_early=True) == starts
+
+
+def test_save_due_writes_each_kill_once_to_the_log(tmp_path, capsys):
+    import json
+
+    from exchange_sdk.chaos import save_due
+
+    fos, saved = [], 0
+    for k in range(120):
+        fos.append({"kill": k, "failover_ms": float(k)})
+        saved = save_due(fos, saved, 50, tmp_path / "o.json", True, "tcp", final=False)
+    save_due(fos, saved, 50, tmp_path / "o.json", True, "tcp", final=True)
+    lines = [
+        json.loads(ln[12:])
+        for ln in capsys.readouterr().out.splitlines()
+        if ln.startswith("CHAOS_BATCH ")
+    ]
+    assert [row[0] for ln in lines for row in ln["kills"]] == list(range(120))
+    assert json.loads((tmp_path / "o.json").read_text())["kills_saved"] == 120
+
+
+def test_main_passes_out_to_run_as_the_partial_file(tmp_path, monkeypatch):
+    from exchange_sdk import chaos
+
+    seen = {}
+    ok = {
+        "lost_acknowledged": 0,
+        "duplicate_accepts": 0,
+        "reordered_acknowledged": 0,
+        "inputs_identical_across_replicas": True,
+        "events_identical_across_replicas": True,
+        "logs_replay_identically": True,
+        "history_gaps": {"inputs": [], "events": []},
+    }
+
+    def fake_run(*args, **kw):
+        seen.update(kw)
+        return {"check": ok}
+
+    monkeypatch.setattr(chaos, "run", fake_run)
+    out = tmp_path / "chaos.json"
+    assert chaos.main(["--build", str(tmp_path), "--kills", "1", "--out", str(out)]) == 0
+    assert seen["partial_out"] == out and seen["batch"] == 50
+    assert chaos.main(["--build", str(tmp_path), "--kills", "1", "--batch", "2"]) == 0
+    assert seen["batch"] == 2
+    seen.clear()
+    assert chaos.main(["--build", str(tmp_path), "--kills", "1"]) == 0
+    assert seen["partial_out"] is None

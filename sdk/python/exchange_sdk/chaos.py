@@ -454,6 +454,34 @@ def save_batch(
         tmp.replace(out)
 
 
+def due_batch(n_done: int, saved: int, batch: int, final: bool) -> int | None:
+    """Where the next save starts (the first unsaved kill) once n_done kills are recorded
+    and `saved` of them saved, or None if no save is due. During the run, a save is due
+    once a full batch is unsaved; at the end (final), whatever is still unsaved. So every
+    kill is saved exactly once, also when the run stops early on a multiple of `batch`."""
+    if n_done - saved >= (1 if final else batch):
+        return saved
+    return None
+
+
+def save_due(
+    failovers: list[dict],
+    saved: int,
+    batch: int,
+    out: Path | None,
+    fsync: bool | str,
+    transport: str,
+    final: bool,
+) -> int:
+    """run() calls this after each kill (final=False) and once after the loop (final=True);
+    it returns how many kills are saved now."""
+    start = due_batch(len(failovers), saved, batch, final)
+    if start is None:
+        return saved
+    save_batch(failovers, start, out, fsync, transport)
+    return len(failovers)
+
+
 def snapshot_stats(info) -> dict | None:
     """The server's snapshot counters from Info (None if the replica did not answer)."""
     if info is None:
@@ -853,6 +881,7 @@ def run(
     sub.start()
     time.sleep(gap * rng.uniform(0.5, 1.5) if rng else gap)
     failovers = []
+    saved = 0  # kills already saved by save_due
     for k in range(kills):
         leader = g.leader()
         if leader is None:
@@ -940,13 +969,9 @@ def run(
         failovers[-1]["rejoin_ms"] = rejoin_ms(g, leader, new_leader) if wait_rejoin else None
         gap_s = gap * rng.uniform(0.5, 1.5) if rng else gap
         failovers[-1]["gap_after_s"] = round(gap_s, 3)
-        if (k + 1) % batch == 0:
-            save_batch(failovers, k + 1 - batch, partial_out, fsync, raft_transport)
+        saved = save_due(failovers, saved, batch, partial_out, fsync, raft_transport, final=False)
         time.sleep(gap_s)
-    if failovers and len(failovers) % batch:
-        save_batch(
-            failovers, len(failovers) - len(failovers) % batch, partial_out, fsync, raft_transport
-        )
+    save_due(failovers, saved, batch, partial_out, fsync, raft_transport, final=True)
     time.sleep(1.0)
     sub.stop.set()
     sub.join(timeout=10)
@@ -1190,6 +1215,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--logs", default=None)
     ap.add_argument("--out", default=None)
     ap.add_argument(
+        "--batch",
+        type=int,
+        default=BATCH,
+        help="kills per saved batch (CHAOS_BATCH line, partial --out file)",
+    )
+    ap.add_argument(
         "--no-wait-rejoin",
         action="store_true",
         help="kill again after --seconds-between even if the restarted replica is catching up",
@@ -1217,7 +1248,8 @@ def main(argv: list[str] | None = None) -> int:
         a.seed,
         a.faults,
         a.raft_transport,
-        Path(a.out) if a.out else None,
+        partial_out=Path(a.out) if a.out else None,
+        batch=a.batch,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:

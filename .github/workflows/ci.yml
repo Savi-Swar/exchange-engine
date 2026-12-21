@@ -218,7 +218,20 @@ jobs:
           test "$fails" -eq 0
       - name: Chaos smoke (3 replicas, 3 leader kills, no lost, duplicated or reordered acknowledged orders)
         working-directory: sdk/python
-        run: uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --out /tmp/chaos.json && python3 -c "import json; c=json.load(open('/tmp/chaos.json'))['check']; print(json.dumps(c)); assert c['reordered_acknowledged'] == 0 and c['lost_acknowledged'] == 0 and c['duplicate_accepts'] == 0, c"
+        # --batch 2 over 3 kills: run() saves kills 0-1 in the loop and kill 2 as the tail.
+        run: |
+          rc=0
+          uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --batch 2 --out /tmp/chaos.json > /tmp/chaos.log || rc=$?
+          cat /tmp/chaos.log
+          [ "$rc" = 0 ] || exit "$rc"
+          python3 - <<'PY'
+          import json
+          c = json.load(open("/tmp/chaos.json"))["check"]
+          print(json.dumps(c))
+          assert c["reordered_acknowledged"] == 0 and c["lost_acknowledged"] == 0 and c["duplicate_accepts"] == 0, c
+          b = [json.loads(ln[12:]) for ln in open("/tmp/chaos.log") if ln.startswith("CHAOS_BATCH ")]
+          assert [x["from"] for x in b] == [0, 2] and [r[0] for x in b for r in x["kills"]] == [0, 1, 2], b
+          PY
       - name: Binary chaos smoke (pipelined EBO1 client through 3 leader kills, every ack in the log)
         working-directory: sdk/python
         run: uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --client binary --seed 1 --faults mixed --out /tmp/chaos-bin.json && python3 -c "import json; d=json.load(open('/tmp/chaos-bin.json')); c=d['check']; print(json.dumps(c), json.dumps(d['binary_client'])); assert c['lost_acknowledged'] == 0 and c['duplicate_accepts'] == 0 and c['logs_replay_identically'] and d['binary_client']['acked_new'] > 0, c"
