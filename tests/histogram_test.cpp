@@ -46,6 +46,9 @@ TEST(NearestRank, RoundsTheRankUp) {
   auto v = one_to(1001);
   EXPECT_EQ(exchange::nearest_rank(v, 9900), 991u);   // 990.99 -> 991, not 990
   EXPECT_EQ(exchange::nearest_rank(v, 9990), 1000u);  // 999.999 -> 1000
+  auto u = one_to(1051);
+  EXPECT_EQ(exchange::nearest_rank(u, 9900),
+            1041u);  // 1040.49 -> 1041 (rounding half up gives 1040)
   auto w = one_to(1);
   EXPECT_EQ(exchange::nearest_rank(w, 9900), 1u);
   EXPECT_EQ(exchange::nearest_rank(w, 1), 1u);
