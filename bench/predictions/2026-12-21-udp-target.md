@@ -137,3 +137,73 @@ part of this run.
 - **8 runners are a sample.** The share is a rate for the runners drawn on one day, not a
   guarantee for any one host.
 - **No recovery.** A gap drops the subscriber, as before.
+
+## Outcome (2026-12-21, written after the run)
+
+**The row is met under the rule above: all 8 runners were under 2 ms.** Every claim held.
+This is one day's draw of 8 runners on loopback, not a guarantee for every host. Before
+the run, 2 of 12 unscored runner probes missed (the 9V45 at 2.03 ms, the 7763 at 2.23 to
+2.36 ms).
+
+**Run.** Code: merge commit `0745e66c6590b3da05b129c1cfbf1b38f3fc2249` (PR 149). Dispatched
+16:12:48 to 16:13:51Z, offloads 50843135066, 50843160393, 50843188055, 50843214039,
+50843241606, 50843266398, 50843293898, 50843321214. All 8 returned rc=0 with a result
+file, and nothing was re-dispatched. Scored by `scripts/udp_target_score.py build`, then
+`check`, into `bench/results/udp-target-score-20261221.json`, which keeps every runner's
+raw file.
+
+| Runner (offload) | CPU | Exact p99 per repeat (µs) | Runner p99 |
+|---|---|---|---|
+| 50843135066 | AMD EPYC 9V45 | 790.694, 720.226, 854.094 | 0.854 ms |
+| 50843160393 | AMD EPYC 9V74 | 1412.64, 1149.17, 1305.68 | 1.413 ms |
+| 50843188055 | AMD EPYC 9V74 | 1651.03, 1634.77, 1636.08 | **1.651 ms (slowest)** |
+| 50843214039 | Intel Xeon 6975P-C | 998.888, 1194.35, 1078.42 | 1.194 ms |
+| 50843241606 | Intel Xeon 6975P-C | 1036.41, 1072.84, 1063.54 | 1.073 ms |
+| 50843266398 | AMD EPYC 9V45 | 1064.76, 1254.19, 923.658 | 1.254 ms |
+| 50843293898 | AMD EPYC 9V45 | 672.295, 665.365, 695.274 | 0.695 ms |
+| 50843321214 | AMD EPYC 7763 | 1217.16, 1155.33, 1158.66 | 1.217 ms |
+
+| # | Claim | P | Result |
+|---|---|---|---|
+| 1 | At least 6 of 8 under the target | 0.75 | **held**, 8 of 8 |
+| 2 | All 8 under: the row is met under this rule | 0.15 | **held** |
+| 3 | Slowest runner under 3 ms, all complete | 0.75 | **held**, 1.651 ms |
+| 4 | Every runner returns 3 complete runs | 0.90 | **held** |
+
+**Expected figures (not scored).**
+- The median runner p99 was 1.206 ms, inside the expected 1.0 to 1.6 ms.
+- The slowest runner was 1.651 ms, below the expected 2.0 to 2.5 ms. The prediction was too
+  pessimistic, as claim 2's 0.15 was.
+
+**What else the runs show.**
+- **Every run was complete and paced.** Each subscriber received the expected 3,000
+  updates (0 dropped, 0 unmatched, no gaps). Each run sent its 2,000 orders in 19.99 s, the
+  full offered 100/s, so no run is sender-saturated.
+- **The tail past p99 is not under 2 ms everywhere.** Exact p99.9 ranged from 1.093 ms to
+  3.175 ms, the latter on the slowest runner (50843188055). The row is p99 only.
+- **The histogram's p99 was below the exact p99 in every run,** by less than one bucket, as
+  its lower edge must be.
+
+**Corrections to the text above.**
+- **Deliveries:** a run had 3,000,000 deliveries, not "about 2,000,000". The estimate
+  assumed 1 feed update per order. `md_fanout` cycles four orders: two rest (1 level update
+  each) and two trade (a level change and a trade tick each). That makes 6 updates per 4
+  orders, 1.5 per order, so 2,000 orders gave each of the 1,000 subscribers 3,000 updates.
+  The exact percentile is integer nearest rank at any count, so the rule is unchanged.
+- **Host:** the `host` field does not identify a machine on Azure runners. All 6 Azure
+  runners (every EPYC here) report `runnervmdxvd2`, the runner image's name, as did the
+  smoke. The 2 Xeon runners report their own AWS names. `runner_name`
+  (GitHub Actions 1000017305 to 1000017312) and the offload run tell the 8 apart. Whether
+  any two EPYC jobs shared a physical host is not known.
+
+**Disclosed exploration, one line.** Spinning readers (`md_fanout --udp-wait sweep`,
+branch `claude/udp-poll-readers`, not merged) were a negative result: they cut the
+shard's `sendto` median, but the readers took the time back, and delivery p99 did not
+improve on every runner.
+
+**Limits, unchanged.**
+- Loopback: the shard's `sendto` makes all 1,000 copies, so these figures are an upper
+  bound for the shard's side of a real multicast network.
+- One process of subscribers on the shard's 4-vCPU runner.
+- 8 runners on one day are a sample: 2 of 12 probes earlier the same day missed.
+- No recovery: a gap drops the subscriber.
