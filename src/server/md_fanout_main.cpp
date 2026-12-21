@@ -860,8 +860,8 @@ int main(int argc, char** argv) {
     j << "{\"subscribers\": " << a.subscribers << ", \"channels\": " << a.channels
       << ", \"client\": \"" << a.client
       << "\", \"cq_threads\": " << (a.client == "cq" ? a.cq_threads : 0)
-      << ", \"udp_threads\": " << (a.client == "udp" ? a.udp_threads : 0)
-      << ", \"udp_wait\": \"" << (a.client == "udp" ? a.udp_wait : std::string()) << "\""
+      << ", \"udp_threads\": " << (a.client == "udp" ? a.udp_threads : 0) << ", \"udp_wait\": \""
+      << (a.client == "udp" ? a.udp_wait : std::string()) << "\""
       << ", \"udp_packets\": " << udp_packets << ", \"udp_gaps\": " << udp_gaps
       << ", \"ws_threads\": " << (a.client == "ws" ? a.ws_threads : 0)
       << ", \"ws_frames\": " << ws_frames << ", \"ws_closed\": " << ws_closed
