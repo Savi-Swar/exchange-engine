@@ -45,6 +45,7 @@ def wait_port(port: int, timeout: float = 10) -> None:
 def one_stop(tmp: Path, i: int) -> float:
     port = free_port()
     err = tmp / f"s{i}.err"
+    (tmp / f"log{i}").mkdir()  # the server does not create its log dir
     with err.open("w") as f:
         p = subprocess.Popen(
             [str(SERVER), "--port", str(port), "--shard", "0", "--shards", "1",
@@ -52,7 +53,10 @@ def one_stop(tmp: Path, i: int) -> float:
             stderr=f,
         )  # fmt: skip
     try:
-        wait_port(port)
+        try:
+            wait_port(port)
+        except RuntimeError:
+            raise AssertionError(err.read_text()[-1000:]) from None
         time.sleep(0.25 + 0.05 * i)  # SIGTERM at a different point of the 200 ms flush period
         t0 = time.monotonic()
         p.send_signal(signal.SIGTERM)
