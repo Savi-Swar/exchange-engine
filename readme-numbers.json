@@ -11740,6 +11740,158 @@
    "number": "4.14",
    "file": "bench/results/podkill-warm-score-50795854026.json",
    "path": "claims.2_change_every_first_kill_under_3_5s.first_kill_s.5"
+  },
+  {
+   "context": "met on all 8 runners of a pre-registered 8-runner run",
+   "number": "8",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "(UDP on 8 runners of four CPU models: runner p99 0.70 to 1.65 ms",
+   "number": "8",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "under_target"
+  },
+  {
+   "context": "(UDP on 8 runners of four CPU models: runner p99 0.70 to 1.65 ms",
+   "number": "0.70",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "runners.6.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "(UDP on 8 runners of four CPU models: runner p99 0.70 to 1.65 ms",
+   "number": "1.65",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "runners.2.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "**The UDP target on 8 runners, pre-registered: met on every runner, on loopback.**",
+   "number": "8",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "under_target"
+  },
+  {
+   "context": "default UDP feed: 1,000 sockets in one process, 3 reader threads on epoll, 100 orders/s",
+   "number": "1,000",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.runs.0.fanout.subscribers"
+  },
+  {
+   "context": "default UDP feed: 1,000 sockets in one process, 3 reader threads on epoll, 100 orders/s",
+   "number": "3",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.runs.0.fanout.udp_threads"
+  },
+  {
+   "context": "default UDP feed: 1,000 sockets in one process, 3 reader threads on epoll, 100 orders/s",
+   "number": "100",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.runs.0.fanout.offered_rate"
+  },
+  {
+   "context": "It ran on 8 runners of four CPU models, dispatched together",
+   "number": "8",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "All 8 were under: runner p99 was 0.70 to 1.65 ms",
+   "number": "8",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "under_target"
+  },
+  {
+   "context": "All 8 were under: runner p99 was 0.70 to 1.65 ms",
+   "number": "0.70",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "runners.6.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "All 8 were under: runner p99 was 0.70 to 1.65 ms",
+   "number": "1.65",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "runners.2.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "every subscriber received all 3,000 updates",
+   "number": "3,000",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.runs.0.fanout.deliveries",
+   "scale": 0.001
+  },
+  {
+   "context": "p99.9 reached 3.17 ms on the slowest runner",
+   "number": "3.17",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843188055.runs.1.fanout.latency_exact_us.p999",
+   "scale": 0.001
+  },
+  {
+   "context": "the shard's makes all 1,000 copies",
+   "number": "1,000",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.runs.0.fanout.subscribers"
+  },
+  {
+   "context": "The subscribers also share the shard's 4-vCPU runner",
+   "number": "4",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.nproc"
+  },
+  {
+   "context": "Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each;",
+   "number": "1,000",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.runs.0.fanout.subscribers"
+  },
+  {
+   "context": "Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each;",
+   "number": "8",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "dispatched"
+  },
+  {
+   "context": "Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each;",
+   "number": "4",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.nproc"
+  },
+  {
+   "context": "**p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies",
+   "number": "8",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "under_target"
+  },
+  {
+   "context": "**p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies",
+   "number": "0.70",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "runners.6.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "**p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies",
+   "number": "1.65",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "runners.2.p99_us",
+   "scale": 0.001
+  },
+  {
+   "context": "**p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies",
+   "number": "100",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.runs.0.fanout.offered_rate"
+  },
+  {
+   "context": "**p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies",
+   "number": "1,000",
+   "file": "bench/results/udp-target-score-20261221.json",
+   "path": "raw.50843135066.runs.0.fanout.subscribers"
   }
  ],
  "literal": [
@@ -14663,6 +14815,86 @@
    "context": "1.93 s against 2.62 s. 4 of 5",
    "number": "5",
    "reason": "claims in bench/predictions/2026-12-21-podkill-warm.md"
+  },
+  {
+   "context": "the first scored UDP run missed on an AMD EPYC 9V45, and 2 of 12 unscored probes earlier the same day missed",
+   "number": "2",
+   "reason": "the unscored exploration probes disclosed in bench/predictions/2026-12-21-udp-target.md (offload logs, not committed JSON)"
+  },
+  {
+   "context": "the first scored UDP run missed on an AMD EPYC 9V45, and 2 of 12 unscored probes earlier the same day missed",
+   "number": "12",
+   "reason": "the unscored exploration probes disclosed in bench/predictions/2026-12-21-udp-target.md (offload logs, not committed JSON)"
+  },
+  {
+   "context": "The rule was written before the run: the row is met only if every runner's p99 is under 2 ms.",
+   "number": "2",
+   "reason": "the roadmap target in the pre-registered rule, bench/predictions/2026-12-21-udp-target.md"
+  },
+  {
+   "context": "A runner's p99 is the worst of its 3 repeats",
+   "number": "3",
+   "reason": "the run's configuration (udp_cost_profile.sh REPEAT=3), bench/predictions/2026-12-21-udp-target.md"
+  },
+  {
+   "context": "100 orders/s for 20 s, 3 repeats.",
+   "number": "20",
+   "reason": "the run's configuration (20 s per run), bench/predictions/2026-12-21-udp-target.md"
+  },
+  {
+   "context": "100 orders/s for 20 s, 3 repeats.",
+   "number": "3",
+   "reason": "the run's configuration (3 repeats), bench/predictions/2026-12-21-udp-target.md"
+  },
+  {
+   "context": "In all 24 runs every subscriber",
+   "number": "24",
+   "reason": "8 runners x 3 repeats, every run in bench/results/udp-target-score-20261221.json"
+  },
+  {
+   "context": "The tail past p99 is not under 2 ms everywhere",
+   "number": "2",
+   "reason": "the roadmap target"
+  },
+  {
+   "context": "Earlier the same day, 2 of 12 unscored probes missed, at up to 2.36 ms on an AMD EPYC 7763.",
+   "number": "2",
+   "reason": "the unscored exploration probes disclosed in bench/predictions/2026-12-21-udp-target.md (offload logs, not committed JSON)"
+  },
+  {
+   "context": "Earlier the same day, 2 of 12 unscored probes missed, at up to 2.36 ms on an AMD EPYC 7763.",
+   "number": "12",
+   "reason": "the unscored exploration probes disclosed in bench/predictions/2026-12-21-udp-target.md (offload logs, not committed JSON)"
+  },
+  {
+   "context": "Earlier the same day, 2 of 12 unscored probes missed, at up to 2.36 ms on an AMD EPYC 7763.",
+   "number": "2.36",
+   "reason": "histogram p99 of the unscored probe offload 50807494861 on an AMD EPYC 7763, disclosed in bench/predictions/2026-12-21-udp-target.md"
+  },
+  {
+   "context": "Earlier the same day, 2 of 12 unscored probes missed, at up to 2.36 ms on an AMD EPYC 7763.",
+   "number": "7763",
+   "reason": "a CPU model name (AMD EPYC 7763), not a measurement"
+  },
+  {
+   "context": "Prediction (4 of 4 claims held)",
+   "number": "4",
+   "reason": "claims in bench/predictions/2026-12-21-udp-target.md"
+  },
+  {
+   "context": "**p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies",
+   "number": "2",
+   "reason": "the roadmap target in the pre-registered rule, bench/predictions/2026-12-21-udp-target.md"
+  },
+  {
+   "context": "2 of 12 unscored probes the same day missed (see the fan-out section)",
+   "number": "2",
+   "reason": "the unscored exploration probes disclosed in bench/predictions/2026-12-21-udp-target.md (offload logs, not committed JSON)"
+  },
+  {
+   "context": "2 of 12 unscored probes the same day missed (see the fan-out section)",
+   "number": "12",
+   "reason": "the unscored exploration probes disclosed in bench/predictions/2026-12-21-udp-target.md (offload logs, not committed JSON)"
   }
  ],
  "cross_machine": [
@@ -14921,6 +15153,16 @@
     "AMD EPYC 9V45 96-Core Processor",
     "AMD EPYC 9V74 80-Core Processor",
     "Intel(R) Xeon(R) 6973P-C",
+    "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "8 runners of four CPU models",
+   "reason": "the pre-registered UDP target run (bench/predictions/2026-12-21-udp-target.md) dispatched 8 runners, which drew three AMD EPYC 9V45, two AMD EPYC 9V74, two Intel Xeon 6975P-C and one AMD EPYC 7763; each runner's p99 is its own machine's, the range spans all 8, and the slowest figure names its model",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
     "Intel(R) Xeon(R) 6975P-C"
    ]
   }

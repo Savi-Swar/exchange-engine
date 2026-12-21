@@ -29,6 +29,7 @@ leader kills, and shards on Kubernetes.
 | The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A Spotlight process used most of a core through the run (see Three shards over gRPC with a callback client) |
 | **Three shards over gRPC, one per machine**: 3 GitHub runners (4 vCPUs each, all AMD EPYC 9V45), one unreplicated shard and its gRPC load generator (callback API, one connection) on each over loopback, 50,000 orders/s per shard, every load generator started on one wall-clock instant | RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds, 149,218 to 149,219 orders/s answered together per round, every shard log replayed identically. The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards) is met on these runners, each client on its shard's machine, not across a network (see Three shards over gRPC, one per runner) |
 | Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,776 to 148,795 orders/s** in all 6 cross-host runs, 0 errors, every shard log replayed identically. RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99, as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs (see Across two hosts) |
+| Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each; the subscribers share the shard's runner, loopback) | **p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies, where a network switch would make them, so its side is an upper bound; 2 of 12 unscored probes the same day missed (see the fan-out section) |
 | Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 4 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service) |
 | Auction service over binary entry: the same target, 2 shards and the load generator on one 4-vCPU runner | **Met** on 3 runners: 1,049,960 to 1,049,980 auctions/s answered at 1.05M/s offered, every answer equal to its shard's log; server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC front end's in the same jobs. Bidders in process ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held; see Auction service) |
 | Cost on GKE Autopilot per million new orders: an estimate from measured CPU, not a GKE run, against the roadmap's under $0.50 | **$0.0137 to $0.0141** for one shard at 50,000 messages/s, **$0.0181 to $0.0207** for 3 Raft replicas at 25,000/s, **$0.094 to $0.129** for the whole competition venue at 897 to 940 messages/s (every run: the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded; CPU requested at 1x to 2x the CPU used; list prices retrieved 2026-12-16; clients excluded, the venue's client traffic not priced) |
@@ -1049,9 +1050,12 @@ The feed is derived from the event stream outside the matching core, so the
 shard log still replays byte-identically with market data enabled. `mdsub`
 reports gaps and reorders on the UDP feed.
 
-**Status of the fan-out target: not met over gRPC; over UDP multicast on one runner, met on
-two of three CPU models; not met over the websocket gateway** (the pre-registered UDP target, every runner, missed on the AMD EPYC
-9V45. UDP and websocket: the last paragraphs of this section. gRPC: see the end of this section: in the timing trace the
+**Status of the fan-out target: over UDP multicast, met on all 8 runners of a pre-registered
+8-runner run, on loopback; not met over gRPC or the websocket gateway** (UDP on 8 runners of
+four CPU models: runner p99 0.70 to 1.65 ms, with the shard making every subscriber's copy
+on one host, where a network switch would make them; the first scored UDP run missed on an
+AMD EPYC 9V45, and 2 of 12 unscored probes earlier the same day missed. UDP and websocket:
+the last paragraphs of this section. gRPC: see the end of this section: in the timing trace the
 largest stage was the server's write pass to the 1,000 streams, and a client at about half the
 CPU cost lowered p99 to 4.1 ms at best, at 100 orders/s).
 
@@ -1131,6 +1135,25 @@ runners, 4 of 5 on the EPYC 9V45), addendum and outcome:
 `bench/predictions/2026-12-10-udp-fanout.md`. Results:
 `bench/results/udpfanout-gha-48723746380-20261211.json`,
 `bench/results/udpfanout-first-flawed-gha-48667722230-20261210.json`.
+
+**The UDP target on 8 runners, pre-registered: met on every runner, on loopback.** The
+same cell with the shard's default UDP feed: 1,000 sockets in one process, 3
+reader threads on epoll, 100 orders/s for 20 s, 3 repeats. It ran on 8 runners of
+four CPU models, dispatched together, and every runner counted. The rule was
+written before the run: the row is met only if every runner's p99 is under 2 ms.
+A runner's p99 is the worst of its 3 repeats, computed exactly over every delivery,
+not from histogram buckets. All 8 were under: runner p99 was 0.70 to 1.65 ms, the
+slowest on an AMD EPYC 9V74. In all 24 runs every subscriber received all 3,000
+updates, and the sender kept the offered rate. The tail past p99 is not under 2 ms
+everywhere: p99.9 reached 3.17 ms on the slowest runner. This is a sample, not a
+guarantee for every host. Earlier the same day, 2 of 12 unscored probes missed,
+at up to 2.36 ms on an AMD EPYC 7763. On loopback the shard's `sendto` makes all
+1,000 copies, where on a network the switch would make them, so the shard's side
+here is an upper bound. The subscribers also share the shard's 4-vCPU runner.
+Spinning reader threads were tried first and were a negative result. Prediction
+(4 of 4 claims held), exploration and outcome:
+`bench/predictions/2026-12-21-udp-target.md`. Result:
+`bench/results/udp-target-score-20261221.json`.
 
 **Where the UDP order path's time goes, on eight runners.** A trace of each
 order's publish (the shard's `sendto` calls, wall and thread CPU) joined with
