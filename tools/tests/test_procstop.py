@@ -6,8 +6,10 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
-from exchange_tools.procstop import stop
+from exchange_tools import procstop
+from exchange_tools.procstop import reap_cells, stop
 
 IGNORES_TERM = (
     "import signal, sys, time\n"
@@ -56,3 +58,196 @@ def test_an_exited_process_is_not_signalled_and_not_reported():
     done.wait()
     assert stop([("done", done)], timeout=0.2) == []
     assert done.returncode == 0
+
+
+# -- reap_cells: a shard the cell left behind is stopped by pid ----------------------------
+
+FAKE_CELL = (
+    "import subprocess, sys, time\n"
+    "work, argv0, exe = sys.argv[1], sys.argv[2], sys.argv[3:]\n"
+    "py = exe[1:2] == ['-c']  # a Python stand-in says ready once its handler is set\n"
+    "srv = subprocess.Popen([argv0, *exe[1:]], executable=exe[0],\n"
+    "                       stdout=subprocess.PIPE if py else None, text=True)\n"
+    "assert not py or srv.stdout.readline() == 'ready\\n'\n"
+    "open(work + '/server.pids', 'a').write(f'exchange_server {srv.pid}\\n')\n"
+    "print('ready', flush=True)\n"
+    "time.sleep(60)\n"
+)
+
+
+def fake_cell(work, *exe: str) -> tuple[subprocess.Popen, int]:
+    """A 'cell' that starts a stand-in shard named exchange_server (argv[0]) and records it,
+    as scripts/ten_shards_cell.py does; returns the cell and the shard's pid."""
+    cell = subprocess.Popen(
+        [sys.executable, "-c", FAKE_CELL, str(work), "exchange_server", *exe],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    assert cell.stdout.readline() == "ready\n"
+    line = (work / "server.pids").read_text().split()
+    return cell, int(line[1])
+
+
+def gone_within(pid: int, s: float) -> bool:
+    end = time.monotonic() + s
+    while time.monotonic() < end:
+        r = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
+        if r.returncode != 0 or not r.stdout.strip() or r.stdout.strip().startswith("Z"):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_a_shard_left_by_a_killed_cell_is_stopped_by_pid_and_named(tmp_path):
+    cell, srv = fake_cell(tmp_path, "/bin/sleep", "60")
+    cell.kill()  # the cell dies without stopping its shard, as a SIGKILL or a timeout does
+    cell.wait()
+    assert not gone_within(srv, 0.3)  # re-parented, still running: what leaked pid 42561
+    left = reap_cells([("cell 0", cell)], [tmp_path], 0.5)
+    assert len(left) == 1 and f"exchange_server (pid {srv}) outlived its cell" in left[0]
+    assert "stopped by SIGTERM" in left[0]
+    assert gone_within(srv, 2)
+
+
+def test_a_shard_that_ignores_sigterm_is_killed(tmp_path):
+    cell, srv = fake_cell(tmp_path, sys.executable, "-c", IGNORES_TERM)
+    cell.kill()
+    cell.wait()
+    t0 = time.monotonic()
+    left = reap_cells([("cell 0", cell)], [tmp_path], 0.5)
+    assert time.monotonic() - t0 < 3
+    assert len(left) == 1 and "still running 0.5 s after SIGTERM, killed" in left[0]
+    assert gone_within(srv, 2)
+
+
+def test_a_reused_pid_is_left_alone_and_a_clean_cell_reports_nothing(tmp_path):
+    other = subprocess.Popen(["/bin/sleep", "60"])  # not named exchange_server
+    (tmp_path / "server.pids").write_text(f"exchange_server {other.pid}\n")
+    try:
+        assert reap_cells([], [tmp_path], 0.5) == []
+        assert other.poll() is None
+    finally:
+        stop([("sleep", other)], 1)
+    done = subprocess.Popen([sys.executable, "-c", "pass"])
+    done.wait()
+    assert reap_cells([("cell 0", done)], [tmp_path / "none"], 0.5) == []
+
+
+INNER_TEST = """
+import subprocess, sys
+from pathlib import Path
+
+FAKE_CELL = {fake!r}
+
+
+def test_{name}(tmp_path, cells):
+    work = tmp_path / "w0"
+    work.mkdir()
+    p = cells([sys.executable, "-c", FAKE_CELL, str(work), "exchange_server", "/bin/sleep", "60"],
+              work, stdout=subprocess.PIPE, text=True)
+    assert p.stdout.readline() == "ready\\n"
+    if {leak!r}:
+        p.kill()  # the cell dies and its shard runs on
+        p.wait()
+    else:  # a cell that stops its own shard
+        srv = int((work / "server.pids").read_text().split()[1])
+        subprocess.run(["kill", str(srv)])
+        p.kill()
+        p.wait()
+"""
+
+
+def run_inner(tmp_path, name: str, leak: bool) -> subprocess.CompletedProcess:
+    """Runs one test that uses the `cells` fixture in its own pytest, with this conftest."""
+    d = tmp_path / name
+    d.mkdir()
+    (d / "conftest.py").write_text((Path(__file__).parent / "conftest.py").read_text())
+    (d / f"test_{name}.py").write_text(INNER_TEST.format(fake=FAKE_CELL, name=name, leak=leak))
+    return subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider", str(d)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        cwd=d,
+    )
+
+
+def test_the_cells_fixture_fails_a_test_whose_shard_outlives_its_cell(tmp_path):
+    r = run_inner(tmp_path, "leaks", leak=True)
+    assert r.returncode != 0, r.stdout
+    assert "processes outlived their cells" in r.stdout
+    assert "exchange_server (pid" in r.stdout and "1 passed, 1 error" in r.stdout
+    clean = run_inner(tmp_path, "clean", leak=False)
+    assert clean.returncode == 0, clean.stdout
+
+
+SLOW_TERM = (
+    "import signal, sys, time\n"
+    "def bye(*_):\n"
+    "    time.sleep(0.3)  # a shard flushing its logs before it exits\n"
+    "    sys.exit(0)\n"
+    "signal.signal(signal.SIGTERM, bye)\n"
+    "print('ready', flush=True)\n"
+    "time.sleep(60)\n"
+)
+
+
+def test_a_live_cell_is_stopped_and_its_shard_after_it(tmp_path):
+    cell, srv = fake_cell(tmp_path, "/bin/sleep", "60")
+    left = reap_cells([("cell 0", cell)], [tmp_path], 0.5)
+    assert cell.returncode == -15  # the cell itself got SIGTERM and has exited
+    assert len(left) == 1 and f"exchange_server (pid {srv}) outlived its cell" in left[0]
+    assert gone_within(srv, 2)
+
+
+def test_a_shard_that_takes_a_moment_to_stop_gets_the_grace_not_the_kill(tmp_path):
+    cell, srv = fake_cell(tmp_path, sys.executable, "-c", SLOW_TERM)
+    cell.kill()
+    cell.wait()
+    left = reap_cells([("cell 0", cell)], [tmp_path], 2.0)
+    assert len(left) == 1 and ": stopped by SIGTERM: " in left[0], left
+    assert gone_within(srv, 2)
+
+
+def test_a_zombie_counts_as_gone(tmp_path):
+    exe = tmp_path / "exchange_server"
+    exe.symlink_to("/usr/bin/true" if Path("/usr/bin/true").exists() else "/bin/true")
+    z = subprocess.Popen([str(exe)])  # exits at once; not waited on, so a zombie
+    try:
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            r = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(z.pid)], capture_output=True, text=True
+            )
+            if r.stdout.strip().startswith("Z"):
+                break
+            time.sleep(0.02)
+        else:
+            raise AssertionError("the child never became a zombie")
+        assert procstop._command(z.pid) is None
+        assert procstop.stop_pids([("exchange_server", z.pid)], 0.5) == []
+    finally:
+        z.wait()
+
+
+def test_a_name_past_column_80_is_still_seen(tmp_path):
+    """procps ps cuts args to 80 columns with no terminal (Linux CI, offload): a shard
+    started from a long path was then not recognised and left running (Verifier 2, PR 144)."""
+    pad = "p" * 100
+    p = subprocess.Popen(
+        [sys.executable, "-c", "print('ready', flush=True)\nimport time\ntime.sleep(60)\n",
+         pad, "exchange_server"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )  # fmt: skip
+    try:
+        assert p.stdout.readline() == "ready\n"
+        cmd = procstop._command(p.pid)
+        assert cmd is not None and cmd.index("exchange_server") > 80
+        left = procstop.stop_pids([("exchange_server", p.pid)], 1.0)
+        assert len(left) == 1 and ": stopped by SIGTERM: " in left[0], left
+        assert p.wait(timeout=5) == -15
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()

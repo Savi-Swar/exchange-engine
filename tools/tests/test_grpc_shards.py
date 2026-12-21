@@ -237,7 +237,7 @@ def test_the_workflow_defaults_are_the_predicted_rounds():
 
 
 @pytest.mark.skipif(not SERVER.exists(), reason="needs the gRPC build")
-def test_two_grpc_cells_on_loopback_start_together_and_score(tmp_path):
+def test_two_grpc_cells_on_loopback_start_together_and_score(tmp_path, cells):
     """Two cells with --client grpc, one common start, both in round 0 and 1: every log
     replays identically, each loadgen is the predicted gRPC client and starts at its
     round's instant, and the scorer aggregates the window."""
@@ -249,7 +249,7 @@ def test_two_grpc_cells_on_loopback_start_together_and_score(tmp_path):
     flow.write_bytes(b"".join(recs))
     t0 = int(time.time() * 1000) + 3000
     procs = [
-        subprocess.Popen(
+        cells(
             [
                 sys.executable,
                 "-B",
@@ -277,6 +277,7 @@ def test_two_grpc_cells_on_loopback_start_together_and_score(tmp_path):
                 "--work",
                 str(tmp_path / f"w{c}"),
             ],
+            tmp_path / f"w{c}",
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )  # fmt: skip

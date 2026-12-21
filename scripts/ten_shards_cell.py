@@ -26,7 +26,10 @@ Per round: loadgen's JSON (its start and last answer on the wall clock among it)
 shard's CPU and per-thread CPU, the loadgen's CPU (rusage), machine busy cores, and the
 shard's log replayed (replay --out) and compared with its events log by SHA-256. Each
 round is appended to --out as it finishes and printed as one ROUND_JSON line, so a killed
-job keeps what ran. Logs are deleted once a round is checked.
+job keeps what ran. Logs are deleted once a round is checked. Every shard and loadgen the
+cell starts is listed in <work>/server.pids as it starts; SIGTERM stops the round's shard
+and loadgen before the cell exits (tools/exchange_tools/procstop.reap_cells stops what a
+killed cell left).
 """
 
 from __future__ import annotations
@@ -55,6 +58,22 @@ def sha256(path: Path) -> str:
         while chunk := f.read(1 << 22):
             h.update(chunk)
     return h.hexdigest()
+
+
+PIDS_FILE = "server.pids"  # tools/exchange_tools/procstop.py PIDS_FILE reads it
+
+
+def record(work: Path, name: str, pid: int) -> None:
+    """Note a process this cell started in <work>/server.pids before anything can kill the
+    cell, so a test can stop it by pid if the cell dies first (procstop.reap_cells)."""
+    with (work / PIDS_FILE).open("a") as f:
+        f.write(f"{name} {pid}\n")
+
+
+def on_sigterm(signum, frame):
+    """SIGTERM ends the cell through SystemExit, so each round's finally stops its loadgen
+    and shard; Python's default for SIGTERM exits at once and leaves them running."""
+    raise SystemExit(128 + signum)
 
 
 def replay_check(a, d: Path) -> dict:
@@ -114,7 +133,7 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
                "--shards", "1", "--symbols", str(SYMBOLS), "--log-dir", str(d / "log")]  # fmt: skip
     if not grpc:
         srv_cmd += ["--binary-port", str(bport), "--binary-threads", "1"]
-    srv = subprocess.Popen(srv_cmd, stderr=err)
+    srv = lg = None
     row: dict = {
         "round": k,
         "cells": rd["cells"],
@@ -123,7 +142,9 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
         "seconds": seconds,
         "idle": False,
     }
-    try:
+    try:  # from the shard's start: a SIGTERM any time after it still stops the shard
+        srv = subprocess.Popen(srv_cmd, stderr=err)
+        record(a.work, "exchange_server", srv.pid)
         ac.wait_listening(port if grpc else bport)
         j = d / "loadgen.json"
         if grpc:
@@ -145,6 +166,7 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
             row["start_unix_ms"] = start_ms
         row["cmd"] = " ".join(cmd[1:])
         lg = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        record(a.work, "loadgen", lg.pid)
         # The CPU window (and busy cores) starts at the round's start instant, not at the
         # launch: a cell waits up to a period for it, and what runs while it waits is not
         # the round's (the smoke, offload 50533750664, divided ~10 s of wall by 2 s of load).
@@ -168,7 +190,12 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
         row["busy_cores"] = ac.busy_cores(m0, m1)
         row["wall_s"] = round(wall, 3)
     finally:
-        if srv.poll() is None:
+        # a second SIGTERM must not cut this short: it is what stops the shard
+        held = signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        if lg is not None and lg.poll() is None:  # only when the round did not finish
+            lg.kill()
+            lg.wait()
+        if srv is not None and srv.poll() is None:
             srv.send_signal(signal.SIGTERM)
             try:
                 srv.wait(timeout=60)
@@ -176,6 +203,7 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
                 srv.kill()
                 srv.wait()
         err.close()
+        signal.signal(signal.SIGTERM, held)
     row["server_rc"] = srv.returncode
     row["server_stderr_tail"] = (d / "server.err").read_text(errors="replace")[-600:]
     row["replay"] = replay_check(a, d / "log")
@@ -206,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--client", choices=("binary", "grpc"), default="binary")
     ap.add_argument("--warmup", type=int, default=0, help="loadgen --warmup")
     a = ap.parse_args(argv)
+    signal.signal(signal.SIGTERM, on_sigterm)
     try:
         rounds = parse_rounds(a.rounds, a.seconds)
     except ValueError as e:

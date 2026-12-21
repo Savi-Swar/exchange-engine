@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import signal
 import subprocess
 import sys
 import time
@@ -189,7 +190,7 @@ def test_parse_rounds():
 
 
 @pytest.mark.skipif(not SERVER.exists(), reason="needs the gRPC build")
-def test_two_cells_on_loopback_start_together_and_score(tmp_path):
+def test_two_cells_on_loopback_start_together_and_score(tmp_path, cells):
     """Two ten_shards_cell.py processes, one common start: round 0 runs on cell 0 only
     (cell 1 records it idle), round 1 on both. Every log replays identically, each
     loadgen starts at its round's instant, and the scorer aggregates the window."""
@@ -201,7 +202,7 @@ def test_two_cells_on_loopback_start_together_and_score(tmp_path):
     flow.write_bytes(b"".join(recs))
     t0 = int(time.time() * 1000) + 3000
     procs = [
-        subprocess.Popen(
+        cells(
             [
                 sys.executable,
                 "-B",
@@ -225,6 +226,7 @@ def test_two_cells_on_loopback_start_together_and_score(tmp_path):
                 "--work",
                 str(tmp_path / f"w{c}"),
             ],
+            tmp_path / f"w{c}",
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )  # fmt: skip
@@ -257,6 +259,44 @@ def test_two_cells_on_loopback_start_together_and_score(tmp_path):
     assert 8000 / (r1["window_s"]) == pytest.approx(r1["aggregate_rate"], rel=1e-3)
     assert r1["window_s"] >= 0.1999
     assert sc.main(["check", str(out)]) == 0
+
+
+@pytest.mark.skipif(not SERVER.exists(), reason="needs the gRPC build")
+def test_sigterm_mid_round_stops_the_cells_shard_and_loadgen(tmp_path, cells):
+    """A cell stopped by SIGTERM in the middle of a round stops that round's shard and
+    loadgen before it exits; none is left for the fixture to reap (it would fail the test).
+    Before this, SIGTERM ended the cell at once and its shard ran on for a day (pid 42561)."""
+    from exchange_tools import procstop
+    from exchange_tools import wire as w
+
+    flow = tmp_path / "flow.bin"
+    recs = [w.MSG.pack(w.NEW, w.BUY if n % 2 else w.SELL, w.GTC, 0, n % 8, n + 1, 0, 7, 0,
+                       100 + n % 5, 1 + n % 3) for n in range(20000)]  # fmt: skip
+    flow.write_bytes(b"".join(recs))
+    work = tmp_path / "w0"
+    cmd = [sys.executable, "-B", str(REPO / "scripts" / "ten_shards_cell.py"),
+           "--build", str(BUILD), "--input", str(flow), "--out", str(tmp_path / "c0.json"),
+           "--cell", "0", "--rounds", "1@1000", "--seconds", "20", "--work", str(work)]  # fmt: skip
+    # stdout and stderr to files: the shard inherits the cell's stdout, so with a pipe
+    # communicate() would wait for the shard too and hide a cell that left it running
+    log = tmp_path / "cell.log"
+    p = cells(cmd, work, stdout=subprocess.DEVNULL, stderr=log.open("w"))
+    end = time.monotonic() + 30
+    while time.monotonic() < end:  # the round is under way once its loadgen is recorded
+        if any(n == "loadgen" for n, _ in procstop.recorded([work])):
+            break
+        assert p.poll() is None, log.read_text()[-2000:]
+        time.sleep(0.05)
+    else:
+        pytest.fail("the round's loadgen never started")
+    started = procstop.recorded([work])
+    assert [n for n, _ in started] == ["exchange_server", "loadgen"]
+    time.sleep(0.5)
+    p.send_signal(signal.SIGTERM)
+    p.wait(timeout=60)
+    assert p.returncode == 128 + signal.SIGTERM
+    # nothing it started is still running, so stopping them by pid finds nothing to stop
+    assert procstop.stop_pids(started, 0.5) == []
 
 
 def test_a_cell_killed_mid_run_fails_claims_1_to_3():
@@ -366,3 +406,67 @@ def test_the_committed_run_rescores_to_its_outcome():
     assert sorted(c for c, v in ceilings.items() if v == 1_000_000) == ["3", "8"]
     assert [c for c, v in ceilings.items() if v == 1_500_000] == ["5"]
     assert d["claims"]["3_rtt_p99_under_2ms_at_1m"]["max_p99_ns"] == 218_103_808
+
+
+SLOW_SHARD = """#!{py}
+# Stand-in exchange_server: listens on its ports; on SIGTERM marks the file and takes 1.5 s.
+import signal, socket, sys, time
+from pathlib import Path
+args = sys.argv[1:]
+socks = []
+for flag in ("--port", "--binary-port"):
+    if flag in args:
+        s = socket.socket()
+        s.bind(("127.0.0.1", int(args[args.index(flag) + 1])))
+        s.listen()
+        socks.append(s)
+def bye(*_):
+    Path({mark!r}).write_text("term")
+    time.sleep(1.5)
+    sys.exit(0)
+signal.signal(signal.SIGTERM, bye)
+time.sleep(120)
+"""
+
+
+def test_a_second_sigterm_during_cleanup_still_waits_for_the_shard(tmp_path, cells):
+    """The cell holds SIGTERM off while it stops its round: a second SIGTERM in the
+    middle of that cleanup must not end the cell with its shard still running. Stand-in
+    binaries, so this runs without the gRPC build: the shard takes 1.5 s to stop."""
+    from exchange_tools import procstop
+
+    mark = tmp_path / "shard-got-term"
+    srv_dir = tmp_path / "build" / "src" / "server"
+    srv_dir.mkdir(parents=True)
+    for name, body in (
+        ("exchange_server", SLOW_SHARD.format(py=sys.executable, mark=str(mark))),
+        ("loadgen", f"#!{sys.executable}\nimport time\ntime.sleep(120)\n"),
+    ):
+        (srv_dir / name).write_text(body)
+        (srv_dir / name).chmod(0o755)
+    flow = tmp_path / "flow.bin"
+    flow.write_bytes(bytes(48 * 20000))
+    work = tmp_path / "w0"
+    cmd = [sys.executable, "-B", str(REPO / "scripts" / "ten_shards_cell.py"),
+           "--build", str(tmp_path / "build"), "--input", str(flow),
+           "--out", str(tmp_path / "c0.json"), "--cell", "0", "--rounds", "1@1000",
+           "--seconds", "20", "--work", str(work)]  # fmt: skip
+    log = tmp_path / "cell.log"  # files, not pipes: see the test above
+    p = cells(cmd, work, stdout=subprocess.DEVNULL, stderr=log.open("w"))
+    end = time.monotonic() + 30
+    while not any(n == "loadgen" for n, _ in procstop.recorded([work])):
+        assert p.poll() is None, log.read_text()[-2000:]
+        assert time.monotonic() < end, "the round's loadgen never started"
+        time.sleep(0.05)
+    started = procstop.recorded([work])
+    p.send_signal(signal.SIGTERM)
+    end = time.monotonic() + 10
+    while not mark.exists():  # the cell is in its cleanup, waiting for the shard to stop
+        assert time.monotonic() < end, "the shard never got SIGTERM"
+        time.sleep(0.02)
+    time.sleep(0.2)
+    p.send_signal(signal.SIGTERM)
+    p.wait(timeout=30)
+    assert p.returncode == 128 + signal.SIGTERM
+    # the cell exited only after its shard: nothing it started is still running
+    assert procstop.stop_pids(started, 0.2) == []

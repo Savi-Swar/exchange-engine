@@ -61,6 +61,30 @@ def replay_bin() -> Path:
     pytest.skip("replay binary not built (set EXCHANGE_REPLAY or build into ./build)")
 
 
+@pytest.fixture
+def cells():
+    """Starts scripts/ten_shards_cell.py processes: cells(cmd, work) -> Popen. At teardown
+    every cell still running is stopped (SIGTERM, 2 s, SIGKILL), then every shard and
+    loadgen the cells recorded in <work>/server.pids that is still running (the same, by
+    pid; they are the cells' children, so the session check below never sees them). The
+    test fails if any process had to be killed or outlived its cell."""
+    from exchange_tools import procstop
+
+    started: list[tuple[str, subprocess.Popen]] = []
+    works: list[Path] = []
+
+    def start(cmd: list[str], work: Path, **kw) -> subprocess.Popen:
+        p = subprocess.Popen(cmd, **kw)
+        started.append((f"cell {len(started)}", p))
+        works.append(Path(work))
+        return p
+
+    yield start
+    left = procstop.reap_cells(started, works, 2.0)
+    if left:
+        pytest.fail("processes outlived their cells:\n" + "\n".join(left))
+
+
 # A fixture that forgets to stop a server leaves it running after the run, and every
 # test still passes. So after the last teardown any direct child of this process that
 # is still running is killed and fails the run, named by pid and command line. Not
