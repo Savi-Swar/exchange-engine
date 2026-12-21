@@ -6,9 +6,25 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace exchange {
+
+// Exact nearest-rank percentile of `v`: the smallest value with at least p% of `v` at or below
+// it, p given in hundredths of a percent (9900 = p99, 9990 = p99.9). The rank is
+// ceil(p_bp x N / 10000) in integers: floating point put p99.9 one rank high whenever N is a
+// multiple of 1,000. Reorders `v`. 0 for an empty vector.
+inline uint64_t nearest_rank(std::vector<uint64_t>& v, uint64_t p_bp) {
+  if (v.empty()) return 0;
+  const uint64_t n = v.size();
+  uint64_t rank = (p_bp * n + 9999) / 10000;
+  rank = std::clamp<uint64_t>(rank, 1, n);
+  const auto at = v.begin() + static_cast<std::ptrdiff_t>(rank - 1);
+  std::nth_element(v.begin(), at, v.end());
+  return *at;
+}
 
 class LatencyHistogram {
  public:

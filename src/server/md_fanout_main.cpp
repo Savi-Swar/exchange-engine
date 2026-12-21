@@ -785,17 +785,9 @@ int main(int argc, char** argv) {
     min_updates = std::min(min_updates, counted);
     max_updates = std::max(max_updates, counted);
   }
-  // Nearest-rank percentile: the smallest value with at least p% of deliveries at or below it.
-  auto exact = [&lat_all](double p) -> uint64_t {
-    if (lat_all.empty()) return 0;
-    const auto total = static_cast<double>(lat_all.size());
-    auto rank = static_cast<size_t>(std::ceil(p / 100.0 * total));
-    rank = std::clamp<size_t>(rank, 1, lat_all.size());
-    std::nth_element(lat_all.begin(), lat_all.begin() + static_cast<std::ptrdiff_t>(rank - 1),
-                     lat_all.end());
-    return lat_all[rank - 1];
-  };
-  const uint64_t exact_p99 = exact(99), exact_p999 = exact(99.9);
+  // Nearest-rank percentiles over every delivery (exchange::nearest_rank, integer rank).
+  const uint64_t exact_p99 = exchange::nearest_rank(lat_all, 9900);
+  const uint64_t exact_p999 = exchange::nearest_rank(lat_all, 9990);
   exchange::LatencyHistogram skew;
   for (const auto& [seq, fl] : spread) skew.record(static_cast<uint64_t>(fl.second - fl.first));
   if (!a.trace.empty()) {

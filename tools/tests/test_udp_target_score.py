@@ -153,3 +153,27 @@ def test_build_then_check_and_check_catches_an_edit(tmp_path):
         edit(bad)
         out.write_text(json.dumps(bad))
         assert us.main(["check", str(out)]) == 1
+
+
+def test_seven_or_nine_runners_are_never_complete():
+    for n in (7, 9):
+        s = us.score(made_raw(n), C)
+        assert not s["complete"] and s["slowest_p99_us"] is None
+        h = held(made_raw(n))
+        assert not h["3_slowest_runner_under_3ms"] and not h["4_every_run_complete"]
+
+
+def test_nine_runners_with_exactly_eight_under_do_not_meet_the_row():
+    raw = made_raw(9)
+    raw["108"] = runner_file((2500.0, 1000.0, 1000.0))
+    s = us.score(raw, C)
+    assert s["under_target"] == 8 and not held(raw)["2_all_8_under_2ms_row_met"]
+
+
+def test_an_incomplete_run_reports_no_slowest_runner():
+    raw = made_raw()
+    raw["105"]["runs"][0]["fanout"].update(udp_gaps=1)
+    raw["106"] = runner_file((2900.0, 1000.0, 1000.0))
+    s = us.score(raw, C)
+    assert not s["complete"] and s["slowest_p99_us"] is None
+    assert s["claims"]["3_slowest_runner_under_3ms"]["slowest_p99_us"] is None
