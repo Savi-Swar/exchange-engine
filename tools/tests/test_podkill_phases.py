@@ -7,6 +7,7 @@ that moves only in `time.sleep`, so poll i is at i x poll_s after the delete.
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -104,3 +105,15 @@ def test_a_pod_not_ready_before_the_kill_is_refused_and_not_deleted(kubectl, bef
 def test_no_new_ready_pod_within_the_limit_stops_the_run(kubectl):
     with pytest.raises(SystemExit, match="no new Ready pod"):
         kubectl([OLD_READY] + [pod("old", running=True)] * 20, limit_s=1.0)
+
+
+def test_the_block_keeps_the_rollout_time_it_was_given(monkeypatch, tmp_path):
+    k = {p: 0.1 * i for i, p in enumerate(ph.PHASES, 1)}
+    monkeypatch.setattr(ph, "one_kill", lambda *a: ({**k, "delete_unix_s": 1031.0}, [0.04]))
+    monkeypatch.setattr(ph.time, "sleep", lambda s: None)
+    out = tmp_path / "b.json"
+    argv = ["podkill_phases.py", "--kills", "2", "--rollout-unix-s", "1000.25", "--out", str(out)]
+    monkeypatch.setattr(sys, "argv", argv)
+    ph.main()
+    d = json.loads(out.read_text())
+    assert d["rollout_done_unix_s"] == 1000.25 and len(d["kills"]) == 2

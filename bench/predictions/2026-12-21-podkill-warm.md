@@ -123,3 +123,22 @@ none. That is why claim 4 compares medians, not ranks.
 - **Resolution.** A phase time can be late by up to one poll plus one `kubectl get`.
   The cold run's polls took 37.5 to 52.2 ms (block medians), and the worst single one
   573.6 ms.
+
+## Addendum, 2026-12-21, before any run with `warm_s=30`
+
+Verifier 2's review of PR 147 at `3edb498` found that the data did not show the wait.
+`cell.json`'s `warm_s` only echoes the argument, so a cell script that skipped `sleep` would
+still have scored as warm. Three changes, all made before any run of `podkill.yml` with
+`warm_s=30`. The claims, thresholds and probabilities above are unchanged.
+
+1. **The wait is recorded.** `k8s/podkill_cell.sh` takes the wall time right after
+   `kubectl rollout status` returns, and `k8s/podkill_phases.py` stores it in the block as
+   `rollout_done_unix_s`.
+2. **The scorer requires it.** The run is complete only if each of the 16 blocks has
+   `rollout_done_unix_s` and its kill 0 has `delete_unix_s`, with kill 0's delete at least
+   30 s after the rollout. Both times come from the same runner's wall clock. The result
+   lists each block's wait as `first_kill_after_rollout_s`. A block that fails this makes
+   every claim false.
+3. **Two more tests** pin how claim 4 is scored, as written above: the gap is rounded to
+   the millisecond (2.003 − 1.503 s scores 0.500 s and holds), and it compares medians,
+   not means.

@@ -35,9 +35,30 @@ FIRST_UNDER_S = 3.5  # claim 2: every warm first kill of the change under this
 FIRST_GAP_S = 0.5  # claim 4: the 16 first kills' median at most this far above the later kills'
 
 
+def waits(raw: dict) -> list[float | None]:
+    """Each block's wait, in cell then run order: kill 0's delete_unix_s minus the block's
+    rollout_done_unix_s (both wall-clock, from the same runner). None if either is missing."""
+    out = []
+    for c in sorted(raw, key=int):
+        for name in raw[c]["cell"].get("blocks", []):
+            b = raw[c]["blocks"].get(name) or {}
+            rolled = b.get("rollout_done_unix_s")
+            kills = b.get("kills") or [{}]
+            deleted = kills[0].get("delete_unix_s")
+            out.append(None if rolled is None or deleted is None else round(deleted - rolled, 3))
+    return out
+
+
 def score(raw: dict, run: str, commit: str) -> dict:
     blocks = ps.blocks_of(raw)
-    ok = ps.complete(blocks, raw, commit, WARM_S)
+    waited = waits(raw)
+    # complete as the cold run, warm_s = WARM_S in every cell, and every block's first
+    # kill shown WARM_S or more after its rollout (addendum 2026-12-21 to the prediction)
+    ok = (
+        ps.complete(blocks, raw, commit, WARM_S)
+        and len(waited) == ps.CELLS * 4
+        and all(w is not None and w >= WARM_S for w in waited)
+    )
     arms = {a: ps.arm_figures(blocks, a) for a in ("base", "change")}
     every = [
         b for b in blocks if b["kills"] and all(k.get("ready") is not None for k in b["kills"])
@@ -84,6 +105,7 @@ def score(raw: dict, run: str, commit: str) -> dict:
         "commit": commit,
         "base_commit": ps.BASE_COMMIT,
         "warm_s": WARM_S,
+        "first_kill_after_rollout_s": waited,
         "cold_run": COLD_RUN,
         "complete": ok,
         "definition": "kubectl delete pod (5 s grace) to a pod with a new uid seen Ready "

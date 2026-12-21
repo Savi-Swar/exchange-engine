@@ -122,6 +122,12 @@ def main() -> None:
     p.add_argument("--settle-s", type=float, default=2.0)
     p.add_argument("--limit-s", type=float, default=120.0)
     p.add_argument("--label", default="")
+    p.add_argument(
+        "--rollout-unix-s",
+        type=float,
+        default=None,
+        help="wall time the block's rollout finished (k8s/podkill_cell.sh), kept as is",
+    )
     p.add_argument("--out", required=True)
     a = p.parse_args()
     kills, rtts = [], []
@@ -136,6 +142,7 @@ def main() -> None:
     result = {
         "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "label": a.label,
+        "rollout_done_unix_s": a.rollout_unix_s,
         "pod": a.pod,
         "platform": platform.platform(),
         "nproc": os.cpu_count(),

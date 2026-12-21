@@ -36,10 +36,12 @@ for ((i = 0; i < ${#order}; i++)); do
   manifest "$arm" | kubectl apply -f - >/dev/null
   kubectl apply -f k8s/nodeports.yaml >/dev/null
   kubectl rollout status statefulset/exchange --timeout=180s >/dev/null
+  rolled=$(date +%s.%N)  # recorded in the block: kill 0's delete_unix_s minus this is the wait
   sleep "$warm"
   kubectl get statefulset exchange -o jsonpath='{.spec.template.spec.containers[0].image} probe {.spec.template.spec.containers[0].readinessProbe.periodSeconds}s{"\n"}'
   f="block-$i-$arm.json"
-  python3 k8s/podkill_phases.py --pod exchange-1 --kills "$kills" --label "$arm" --out "$out/$f"
+  python3 k8s/podkill_phases.py --pod exchange-1 --kills "$kills" --label "$arm" \
+    --rollout-unix-s "$rolled" --out "$out/$f"
   blocks+=("$f")
   kind delete cluster --name pk >/dev/null 2>&1
 done

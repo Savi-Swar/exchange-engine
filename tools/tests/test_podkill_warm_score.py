@@ -35,7 +35,8 @@ def block(arm: str) -> dict:
     rest, stopped = (2.2, 0.40) if arm == "base" else (2.0, 0.20)
     ks = [kill(rest, stopped) for _ in range(ps.KILLS)]
     ks[1] = kill(rest + 0.1, stopped)
-    return {"label": arm, "kills": ks}
+    ks[0] = {**ks[0], "delete_unix_s": 1031.0}  # 31 s after the rollout
+    return {"label": arm, "rollout_done_unix_s": 1000.0, "kills": ks}
 
 
 def made_raw(warm_s: int = ws.WARM_S) -> dict:
@@ -136,6 +137,12 @@ def test_a_cold_missing_or_misplaced_run_fails_every_claim():
         lambda r: r["2"]["cell"].update(change_commit="y"),
         lambda r: r["2"]["blocks"]["block-1-change.json"].update(label="base"),
         lambda r: r["3"]["blocks"]["block-1-base.json"]["kills"][4].update(ready=None),
+        # the wait not shown: rollout time missing, or kill 0 under 30 s after it
+        lambda r: r["1"]["blocks"]["block-0-change.json"].pop("rollout_done_unix_s"),
+        lambda r: r["2"]["blocks"]["block-3-base.json"]["kills"][0].pop("delete_unix_s"),
+        lambda r: r["0"]["blocks"]["block-2-change.json"]["kills"][0].update(
+            delete_unix_s=1029.999
+        ),
     ):
         raw = made_raw()
         spoil(raw)
@@ -171,3 +178,32 @@ def test_build_then_check_and_check_catches_an_edit(tmp_path):
         edit(bad)
         out.write_text(json.dumps(bad))
         assert ws.main(["check", str(out)]) == 1
+
+
+def test_the_wait_is_kill_0_after_the_rollout_and_30_s_exactly_counts():
+    raw = made_raw()
+    s = ws.score(raw, "1", "x")
+    assert s["first_kill_after_rollout_s"] == [31.0] * 16 and s["complete"]
+    raw["3"]["blocks"]["block-1-base.json"]["kills"][0]["delete_unix_s"] = 1030.0
+    assert ws.score(raw, "1", "x")["complete"]
+
+
+def test_the_gap_is_rounded_to_the_ms():
+    """2.003 - 1.503 is 0.5000000000000002 in floating point: 0.500 to the ms, held."""
+    raw = made_raw()
+    for b in blocks(raw):
+        for k in b["kills"][1:]:
+            k["ready"] = 1.503
+        b["kills"][0]["ready"] = 2.003
+    c4 = ws.score(raw, "1", "x")["claims"]["4_first_kills_within_0_5s_of_later_kills"]
+    assert 2.003 - 1.503 > 0.5 and c4["gap_s"] == 0.5 and c4["held"]
+
+
+def test_the_gap_uses_medians_not_means():
+    """One slow first kill moves the mean of the 16 past the bound but not the median."""
+    raw = made_raw()
+    for b in blocks(raw):
+        b["kills"][0]["ready"] = 2.0
+    blocks(raw, "base")[0]["kills"][0]["ready"] = 13.0  # mean 2.6875, 0.54 above 2.15
+    c4 = ws.score(raw, "1", "x")["claims"]["4_first_kills_within_0_5s_of_later_kills"]
+    assert c4["first_median_s"] == 2.0 and c4["held"]
