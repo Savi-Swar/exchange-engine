@@ -66,6 +66,16 @@ def test_site_plots_the_scored_run_and_the_exploratory_rounds():
     html = site.section_runners(REPO / "bench/results")
     assert "50857947570" in html and ": held." in html and "0.9915" in html
     assert "exploratory, unscored: run 50549981570" in html
-    assert (
-        html.count("<circle") == 12 + 12 + 4
-    )  # 2 sums and 2 aggregates per N; 4 earlier rounds at 1M
+    assert "held by construction and tested nothing" in html
+    assert "records its scheduled start, not when it began" in html
+    assert html.count("<circle") == 12 + 12 + 4  # 2 sums, 2 aggregates per N; 4 earlier rounds
+
+
+def test_site_says_did_not_hold_when_the_row_missed(tmp_path):
+    from exchange_tools import site
+
+    d = json.loads(FILE.read_text())
+    d["row_met"] = False
+    (tmp_path / FILE.name).write_text(json.dumps(d))
+    html = site.section_runners(tmp_path)
+    assert ": did not hold." in html and ": held." not in html

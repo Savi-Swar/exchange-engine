@@ -436,7 +436,10 @@ def section_runners(results: Path) -> str:
         f'<p class="meta">Run <code>{esc(d["run"])}</code>, commit <code>{esc(d["commit"][:7])}</code>, '
         "one shard and its load generator per runner, binary protocol over loopback, every shard offered "
         "more than it can answer. Each shard count ran twice (up, then down). Near-linear, as pre-registered "
-        f"in <code>{esc(d['prediction'])}</code>: {verdict}. The lowest ratio of a shard's rate with all "
+        f"in <code>{esc(d['prediction'])}</code>: {verdict}. One of its claims, that every round's "
+        "shards started together, held by construction and tested nothing: the load "
+        "generator records its scheduled start, not when it began, and one that cannot start on time "
+        "exits instead. The lowest ratio of a shard's rate with all "
         f"shards running to its own rate at its smallest shard count was {worst['ratio']} "
         f"({esc(worst['cpu_model'])}). Shards share nothing on the order path (no gateway, replication or "
         "market data in this run), so this shows no interference between shards, not a coordinated system "
