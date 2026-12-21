@@ -3,8 +3,9 @@
 The main loop and the listener's accept thread both waited out a 200 ms timer before
 they saw a stop (0.14 to 0.36 s from `kubectl delete pod` to the end of main, by the
 server's own stderr lines, offload 50748965882). Both now wake on a self-pipe. With the
-timers alone the exit takes 0 to 400 ms (two waits of up to 200 ms each, about 200 ms
-typical), so the median of seven stops under 100 ms fails with either wait put back.
+timers alone the exit takes 0 to 400 ms. With either wait put back alone, nine stops
+spread evenly over its 200 ms period have a median near 100 ms (the accept thread's: 113.6
+ms, offload 50751263679), so the bound is a median under 40 ms; the self-pipes give a few ms.
 
 Skipped unless the gRPC build exists (set EXCHANGE_BUILD or build into ./build).
 """
@@ -29,6 +30,10 @@ SERVER = BUILD / "src" / "server" / "exchange_server"
 pytestmark = pytest.mark.skipif(
     not SERVER.is_file(), reason="gRPC build not found (cmake -DEXCHANGE_BUILD_GRPC=ON)"
 )
+
+
+N = 9  # stops, at evenly spaced points of the timers' period
+PERIOD = 0.2
 
 
 def wait_port(port: int, timeout: float = 10) -> None:
@@ -57,7 +62,7 @@ def one_stop(tmp: Path, i: int) -> float:
             wait_port(port)
         except RuntimeError:
             raise AssertionError(err.read_text()[-1000:]) from None
-        time.sleep(0.25 + 0.05 * i)  # SIGTERM at a different point of the 200 ms flush period
+        time.sleep(0.25 + i * PERIOD / N)  # SIGTERMs spread evenly over one 200 ms period
         t0 = time.monotonic()
         p.send_signal(signal.SIGTERM)
         rc = p.wait(timeout=10)
@@ -71,6 +76,7 @@ def one_stop(tmp: Path, i: int) -> float:
     return took
 
 
-def test_sigterm_stops_the_server_within_100_ms(tmp_path):
-    took = [one_stop(tmp_path, i) for i in range(7)]
-    assert statistics.median(took) < 0.1, [round(t * 1000, 1) for t in took]
+def test_sigterm_stops_the_server_within_40_ms(tmp_path):
+    took = [one_stop(tmp_path, i) for i in range(N)]
+    print("SIGTERM to exit, ms:", [round(t * 1000, 1) for t in took])
+    assert statistics.median(took) < 0.04, [round(t * 1000, 1) for t in took]
