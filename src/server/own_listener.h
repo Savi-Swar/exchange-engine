@@ -96,14 +96,25 @@ class OwnListener {
   // leaks a socket handed to it before the server started.
   void start() {
     stop_.store(false);
+    if (wake_[0] < 0 && ::pipe(wake_) != 0) wake_[0] = wake_[1] = -1;  // then: 200 ms polls
     thread_ = std::thread([this] { run(); });
   }
 
   // Stops accepting. Must come before Server::Shutdown(): gRPC leaks a socket
   // handed to it after shutdown. Connections still queued are reset at exit.
+  // A byte on the wake pipe ends the accept thread's poll at once (a pod's shard
+  // stops ~0.1 s sooner than with the 200 ms poll alone; k8s/podkill_phases.py).
   void stop() {
     stop_.store(true);
+    if (wake_[1] >= 0) {
+      const char b = 1;
+      [[maybe_unused]] const ssize_t w = ::write(wake_[1], &b, 1);
+    }
     if (thread_.joinable()) thread_.join();
+    for (int& f : wake_) {
+      if (f >= 0) ::close(f);
+      f = -1;
+    }
   }
 
   uint64_t accepted() const { return accepted_.load(); }
@@ -138,9 +149,10 @@ class OwnListener {
 
   void run() {
     while (!stop_.load()) {
-      pollfd p{fd_, POLLIN, 0};
-      const int n = ::poll(&p, 1, 200);  // wakes for stop() at least every 200 ms
-      if (n <= 0) continue;
+      pollfd p[2] = {{fd_, POLLIN, 0}, {wake_[0], POLLIN, 0}};
+      // stop() writes to the wake pipe; the 200 ms timeout is the fallback without one
+      const int n = ::poll(p, wake_[0] >= 0 ? 2 : 1, 200);
+      if (n <= 0 || stop_.load()) continue;
       for (;;) {  // drain what is queued
         sockaddr_storage ss{};
         socklen_t len = sizeof ss;
@@ -195,6 +207,7 @@ class OwnListener {
   }
 
   int fd_ = -1;
+  int wake_[2] = {-1, -1};  // stop() -> accept thread
   std::unique_ptr<grpc::experimental::ExternalConnectionAcceptor> acceptor_;
   std::thread thread_;
   std::atomic<bool> stop_{false};

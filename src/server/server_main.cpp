@@ -15,12 +15,15 @@
 //
 //   exchange_server [--port 50051] [--shard 0] [--shards 1] [--symbols 1]
 //                   [--log-dir DIR] [--book fast|map]
+#include <fcntl.h>
 #include <grpcpp/grpcpp.h>
+#include <poll.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
@@ -1286,7 +1289,22 @@ class RaftService final : public xv1::Raft::CallbackService {
 };
 
 std::atomic<bool> g_stop{false};
-void on_signal(int) { g_stop = true; }
+// SIGTERM/SIGINT set g_stop and write a byte here, so the main loop wakes at once
+// instead of at its next 200 ms flush (a pod's shard stops sooner; k8s/podkill_phases.py).
+// A signal handled on the main thread also ends its poll() with EINTR (sleep_for resumed
+// its sleep); the byte is what wakes it when another thread takes the signal (any thread
+// may), or when the signal lands between the g_stop check and poll().
+// tools/tests/test_server_stop.py sends SIGTERM to the process and to another thread.
+int g_wake[2] = {-1, -1};
+void on_signal(int) {
+  g_stop = true;
+  if (g_wake[1] >= 0) {
+    const int saved = errno;
+    const char b = 1;
+    [[maybe_unused]] const ssize_t w = ::write(g_wake[1], &b, 1);  // async-signal-safe
+    errno = saved;
+  }
+}
 
 template <class Eng>
 int serve(const Args& a) {
@@ -1425,11 +1443,21 @@ int serve(const Args& a) {
                                  std::to_string(a.replicas.size()))
                                     .c_str()
                               : "");
+  if (::pipe(g_wake) == 0) {
+    for (const int f : g_wake) ::fcntl(f, F_SETFL, ::fcntl(f, F_GETFL) | O_NONBLOCK);
+  } else {
+    g_wake[0] = g_wake[1] = -1;  // then the loop just sleeps 200 ms per pass
+  }
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);
   while (!g_stop) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    service.flush();
+    if (g_wake[0] >= 0) {
+      pollfd p{g_wake[0], POLLIN, 0};
+      ::poll(&p, 1, 200);  // the signal's byte, or 200 ms: the flush period
+    } else {
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+    if (!g_stop) service.flush();
   }
   if (binary) {
     binary->stop();

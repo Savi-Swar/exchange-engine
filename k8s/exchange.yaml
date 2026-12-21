@@ -39,9 +39,11 @@ spec:
           resources:
             requests: {cpu: "1", memory: 512Mi}
             limits: {cpu: "2", memory: 1Gi}
+          # every 1 s: at 2 s a probe that just missed the start added a second to a pod
+          # kill's recovery (2.9 and 3.2 s vs 1.9 to 2.7 s; k8s/podkill_phases.py)
           readinessProbe:
             grpc: {port: 50051}
-            periodSeconds: 2
+            periodSeconds: 1
           livenessProbe:
             grpc: {port: 50051}
             periodSeconds: 5

@@ -173,6 +173,10 @@ scripts/ci-local.sh            # --no-docker --no-python --no-smoke --no-asan to
 ctest --test-dir build -R "Rkv"
 gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-engine in rkv.yml + fixtures/rkv/SOURCE
 # kubernetes (kind): docker build -t exchange-engine:dev . then k8s/README.md; k8s/podkill.sh times pod recovery
+#   k8s/podkill_phases.py --kills N --out F: the same kill split into phases (old pod stopped, gone, new pod
+#   running, Ready) by one kubectl get per poll. The scored run (bench/predictions/2026-12-21-podkill.md):
+#   gh workflow run podkill.yml (4 runners x 4 fresh-cluster blocks of 30 kills, base vs change in ABBA/BAAB,
+#   k8s/podkill_cell.sh per runner), scored by scripts/podkill_score.py build|check
 ```
 
 ## Architecture (five lines)
