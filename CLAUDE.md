@@ -193,6 +193,9 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   scored 2026-12-21 (run 50874261080): not met, 2,526 of 3,000 under 100 ms. scripts/failover_prevote_report.py
 #   build OUT SET=F0,F1,F2 ... | check splits each set's kills by pre-vote rounds from kill_detail
 #   (bench/results/failover-prevote-50874261080.json: 46% took a second round vs 7% in the 12-07/12-08 runs)
+#   cause: raft_tcp::Sender wrote into a connection the restarted peer had closed (lost the first pre-vote);
+#   fixed by a peek before send + one resend (raft_tcp_test). Rerun: bench/predictions/2026-12-21-failover-stale-tcp.md,
+#   scored with failover_row_score.py build ... --prediction <that file>; A/B: bench/results/failover-tcp-ab-20261221.json
 ```
 
 ## Architecture (five lines)

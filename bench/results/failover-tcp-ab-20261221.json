@@ -1,0 +1,405 @@
+{
+ "script": "scripts/failover_prevote_report.py",
+ "sets": {
+  "50919827433-main-4b9235a": {
+   "files": [
+    "failover-tcp-ab-50919827433-2-A.json",
+    "failover-tcp-ab-50919827433-3-A.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 72.2,
+     "second_round": 49,
+     "over_100ms": 12,
+     "over_100ms_second_round": 12,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": 128.0,
+     "over_100ms_after_election_median_ms": 9.6,
+     "over_100ms_equal_commit": 10,
+     "under_100ms": 88,
+     "under_100ms_equal_commit": 58
+    },
+    {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 77.0,
+     "second_round": 46,
+     "over_100ms": 18,
+     "over_100ms_second_round": 18,
+     "over_100ms_refused_leader_alive": 1,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": 126.7,
+     "over_100ms_after_election_median_ms": 7.3,
+     "over_100ms_equal_commit": 11,
+     "under_100ms": 82,
+     "under_100ms_equal_commit": 59
+    }
+   ],
+   "kills_traced_total": 200,
+   "second_round_total": 95,
+   "over_100ms_total": 30,
+   "over_100ms_second_round_total": 30,
+   "under_100ms_total": 170,
+   "over_100ms_equal_commit_total": 21,
+   "under_100ms_equal_commit_total": 117,
+   "second_round_share": 0.475
+  },
+  "50919827433-fix-b8e47a0": {
+   "files": [
+    "failover-tcp-ab-50919827433-1-B.json",
+    "failover-tcp-ab-50919827433-4-B.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 63.0,
+     "second_round": 5,
+     "over_100ms": 1,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 1,
+     "over_100ms_election_median_ms": 71.6,
+     "over_100ms_after_election_median_ms": 130.0,
+     "over_100ms_equal_commit": 1,
+     "under_100ms": 99,
+     "under_100ms_equal_commit": 75
+    },
+    {
+     "cpu_model": "INTEL(R) XEON(R) PLATINUM 8573C",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 62.2,
+     "second_round": 2,
+     "over_100ms": 0,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": null,
+     "over_100ms_after_election_median_ms": null,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 100,
+     "under_100ms_equal_commit": 66
+    }
+   ],
+   "kills_traced_total": 200,
+   "second_round_total": 7,
+   "over_100ms_total": 1,
+   "over_100ms_second_round_total": 0,
+   "under_100ms_total": 199,
+   "over_100ms_equal_commit_total": null,
+   "under_100ms_equal_commit_total": 141,
+   "second_round_share": 0.035
+  },
+  "50919914481-main-4b9235a": {
+   "files": [
+    "failover-tcp-ab-50919914481-1-A.json",
+    "failover-tcp-ab-50919914481-4-A.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 73.3,
+     "second_round": 42,
+     "over_100ms": 14,
+     "over_100ms_second_round": 12,
+     "over_100ms_refused_leader_alive": 3,
+     "over_100ms_dropped_ticks": 3,
+     "over_100ms_election_median_ms": 124.0,
+     "over_100ms_after_election_median_ms": 6.3,
+     "over_100ms_equal_commit": 13,
+     "under_100ms": 86,
+     "under_100ms_equal_commit": 59
+    },
+    {
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 75.7,
+     "second_round": 51,
+     "over_100ms": 21,
+     "over_100ms_second_round": 21,
+     "over_100ms_refused_leader_alive": 3,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": 127.3,
+     "over_100ms_after_election_median_ms": 4.3,
+     "over_100ms_equal_commit": 13,
+     "under_100ms": 79,
+     "under_100ms_equal_commit": 49
+    }
+   ],
+   "kills_traced_total": 200,
+   "second_round_total": 93,
+   "over_100ms_total": 35,
+   "over_100ms_second_round_total": 33,
+   "under_100ms_total": 165,
+   "over_100ms_equal_commit_total": 26,
+   "under_100ms_equal_commit_total": 108,
+   "second_round_share": 0.465
+  },
+  "50919914481-fix-b8e47a0": {
+   "files": [
+    "failover-tcp-ab-50919914481-2-B.json",
+    "failover-tcp-ab-50919914481-3-B.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 61.1,
+     "second_round": 2,
+     "over_100ms": 0,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": null,
+     "over_100ms_after_election_median_ms": null,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 100,
+     "under_100ms_equal_commit": 70
+    },
+    {
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 62.4,
+     "second_round": 7,
+     "over_100ms": 1,
+     "over_100ms_second_round": 1,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 1,
+     "over_100ms_election_median_ms": 285.8,
+     "over_100ms_after_election_median_ms": 20.4,
+     "over_100ms_equal_commit": 0,
+     "under_100ms": 99,
+     "under_100ms_equal_commit": 66
+    }
+   ],
+   "kills_traced_total": 200,
+   "second_round_total": 9,
+   "over_100ms_total": 1,
+   "over_100ms_second_round_total": 1,
+   "under_100ms_total": 199,
+   "over_100ms_equal_commit_total": null,
+   "under_100ms_equal_commit_total": 136,
+   "second_round_share": 0.045
+  },
+  "50920678393-main-4b9235a": {
+   "files": [
+    "failover-tcp-ab-50920678393-1-A.json",
+    "failover-tcp-ab-50920678393-4-A.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 77.2,
+     "second_round": 48,
+     "over_100ms": 12,
+     "over_100ms_second_round": 12,
+     "over_100ms_refused_leader_alive": 1,
+     "over_100ms_dropped_ticks": 2,
+     "over_100ms_election_median_ms": 134.1,
+     "over_100ms_after_election_median_ms": 6.5,
+     "over_100ms_equal_commit": 6,
+     "under_100ms": 88,
+     "under_100ms_equal_commit": 45
+    },
+    {
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 73.0,
+     "second_round": 45,
+     "over_100ms": 15,
+     "over_100ms_second_round": 15,
+     "over_100ms_refused_leader_alive": 1,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": 131.3,
+     "over_100ms_after_election_median_ms": 8.2,
+     "over_100ms_equal_commit": 10,
+     "under_100ms": 85,
+     "under_100ms_equal_commit": 46
+    }
+   ],
+   "kills_traced_total": 200,
+   "second_round_total": 93,
+   "over_100ms_total": 27,
+   "over_100ms_second_round_total": 27,
+   "under_100ms_total": 173,
+   "over_100ms_equal_commit_total": 16,
+   "under_100ms_equal_commit_total": 91,
+   "second_round_share": 0.465
+  },
+  "50920678393-fix-b8e47a0": {
+   "files": [
+    "failover-tcp-ab-50920678393-2-B.json",
+    "failover-tcp-ab-50920678393-3-B.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 62.5,
+     "second_round": 11,
+     "over_100ms": 0,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": null,
+     "over_100ms_after_election_median_ms": null,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 100,
+     "under_100ms_equal_commit": 66
+    },
+    {
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 64.1,
+     "second_round": 5,
+     "over_100ms": 0,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": null,
+     "over_100ms_after_election_median_ms": null,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 100,
+     "under_100ms_equal_commit": 66
+    }
+   ],
+   "kills_traced_total": 200,
+   "second_round_total": 16,
+   "over_100ms_total": 0,
+   "over_100ms_second_round_total": 0,
+   "under_100ms_total": 200,
+   "over_100ms_equal_commit_total": null,
+   "under_100ms_equal_commit_total": 132,
+   "second_round_share": 0.08
+  },
+  "50922319575-main-4b9235a": {
+   "files": [
+    "failover-tcp-ab-50922319575-2-A.json",
+    "failover-tcp-ab-50922319575-3-A.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 75.2,
+     "second_round": 36,
+     "over_100ms": 14,
+     "over_100ms_second_round": 14,
+     "over_100ms_refused_leader_alive": 1,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": 130.0,
+     "over_100ms_after_election_median_ms": 5.5,
+     "over_100ms_equal_commit": 9,
+     "under_100ms": 86,
+     "under_100ms_equal_commit": 43
+    },
+    {
+     "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 77.2,
+     "second_round": 50,
+     "over_100ms": 22,
+     "over_100ms_second_round": 22,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": 127.2,
+     "over_100ms_after_election_median_ms": 10.3,
+     "over_100ms_equal_commit": 11,
+     "under_100ms": 78,
+     "under_100ms_equal_commit": 44
+    }
+   ],
+   "kills_traced_total": 200,
+   "second_round_total": 86,
+   "over_100ms_total": 36,
+   "over_100ms_second_round_total": 36,
+   "under_100ms_total": 164,
+   "over_100ms_equal_commit_total": 20,
+   "under_100ms_equal_commit_total": 87,
+   "second_round_share": 0.43
+  },
+  "50922319575-fix-b8e47a0": {
+   "files": [
+    "failover-tcp-ab-50922319575-1-B.json",
+    "failover-tcp-ab-50922319575-4-B.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 63.3,
+     "second_round": 7,
+     "over_100ms": 0,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": null,
+     "over_100ms_after_election_median_ms": null,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 100,
+     "under_100ms_equal_commit": 54
+    },
+    {
+     "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+     "commit": null,
+     "fsync": true,
+     "kills_traced": 100,
+     "election_median_ms": 60.1,
+     "second_round": 10,
+     "over_100ms": 0,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": null,
+     "over_100ms_after_election_median_ms": null,
+     "over_100ms_equal_commit": null,
+     "under_100ms": 100,
+     "under_100ms_equal_commit": 56
+    }
+   ],
+   "kills_traced_total": 200,
+   "second_round_total": 17,
+   "over_100ms_total": 0,
+   "over_100ms_second_round_total": 0,
+   "under_100ms_total": 200,
+   "over_100ms_equal_commit_total": null,
+   "under_100ms_equal_commit_total": 110,
+   "second_round_share": 0.085
+  }
+ }
+}

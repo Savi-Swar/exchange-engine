@@ -1719,7 +1719,11 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 - Failover is not under 100 ms every time. The current code (`bfb5d50`, fsync
   on, 2026-12-21, three runners of three CPU models) put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000
   elections needed a second pre-vote round, against 215 of 3,000 in the 12-08
-  fsync-on runs (see Failover tail). The cause is under investigation. On 2026-12-07, with fsync off, an earlier
+  fsync-on runs (see Failover tail). The cause, found since: the Raft TCP sender lost the
+  first message after a peer restarted, which cost an election a whole timeout (latency,
+  not safety: Raft tolerates the loss, and no acknowledged order was lost). A fix and its
+  own pre-registered run: `bench/predictions/2026-12-21-failover-stale-tcp.md`. The gRPC
+  transport may lose messages the same way, more mildly; the fix does not cover it. On 2026-12-07, with fsync off, an earlier
   commit (`48ec449`) put 2,994 of 3,000 under 100 ms.
 - Each resting order now costs 75.9 bytes of shard memory, down from 208.9 (64%
   less). The server's per-order ownership map and the market-data builder's
