@@ -369,11 +369,94 @@ def section_scale(results: Path) -> str:
     )
 
 
+def runners_svg(series: list[tuple[str, str, list[tuple[int, float]]]], nmax: int) -> str:
+    """Points per shard count for each (label, colour, [(n, msgs/s)]) series, one per runner."""
+    w, h, pad, zero = 480, 260, 44, 0
+    vmax = max(v for _, _, pts in series for _, v in pts) * 1.08
+
+    def x(n: float) -> float:
+        return round(pad + (w - 2 * pad) * n / nmax, 1)
+
+    def y(v: float) -> float:
+        return round(h - pad - (h - 2 * pad) * v / vmax, 1)
+
+    marks, legend = "", ""
+    for i, (label, colour, pts) in enumerate(series):
+        marks += "".join(
+            f'<circle cx="{x(n)}" cy="{y(v)}" r="{pad / 11}" fill="{colour}"/>' for n, v in pts
+        )
+        legend += (
+            f'<text x="{pad}" y="{pad / 2 + 14 * (i + 1)}" fill="{colour}">{esc(label)}</text>'
+        )
+    ticks = "".join(
+        f'<text x="{x(n)}" y="{h - pad / 2}" text-anchor="middle">{n}</text>'
+        for n in sorted({n for _, _, pts in series for n, _ in pts})
+    )
+    return (
+        f'<svg viewBox="{zero} {zero} {w} {h}" role="img" aria-label="throughput by shard count, one per runner">'
+        f"{marks}{ticks}{legend}"
+        f'<text x="{pad}" y="{pad / 2}">{vmax / 1e6:.0f}M msgs/s</text>'
+        f'<text x="{w / 2}" y="{h - pad / 8}" text-anchor="middle">shards (one per runner)</text></svg>'
+    )
+
+
+def section_runners(results: Path) -> str:
+    """The scored scaling run (scaling-score-*.json) with the ten-shards run's rounds as
+    exploratory, unscored points."""
+    runs = load_all(results, "scaling-score-")
+    if not runs:
+        return "<p>No one-shard-per-runner scaling run recorded yet.</p>"
+    d = runs[-1]
+    sums = [(p["n"], v) for p in d["per_n"] for v in p["sum_of_cell_rates"]]
+    aggs = [(p["n"], v) for p in d["per_n"] for v in p["aggregate_rate"] if v]
+    series = [
+        ("aggregate, one window (scored run)", "#246", aggs),
+        ("sum of the shards' own rates, separate windows", "#9a6", sums),
+    ]
+    old = load_all(results, "ten-shards-gha-")
+    if old:
+        e = old[-1]
+        pts = [
+            (r["cells"], r["aggregate_rate"])
+            for r in e["rounds"]
+            if r.get("aggregate_rate") and r.get("rate") == min(x["rate"] for x in e["rounds"])
+        ]
+        series.append((f"exploratory, unscored: run {e['run']}", "#bbb", pts))
+    nmax = max(p["n"] for p in d["per_n"])
+    worst = min(d["cell_ratios"], key=lambda r: r["ratio"] or 0)
+    rows = "".join(
+        f"<tr><td>{p['n']}</td>"
+        f"<td>{' / '.join(fmt_int(v) for v in p['aggregate_rate'] if v)}</td>"
+        f"<td>{' / '.join(fmt_int(v) for v in p['sum_of_cell_rates'])}</td>"
+        f"<td>{esc(', '.join(sorted(set(m.replace(' Processor', '') for m in p['cpu_models']))))}</td></tr>"
+        for p in d["per_n"]
+    )
+    verdict = "held" if d["row_met"] else "did not hold"
+    return (
+        f'<p class="meta">Run <code>{esc(d["run"])}</code>, commit <code>{esc(d["commit"][:7])}</code>, '
+        "one shard and its load generator per runner, binary protocol over loopback, every shard offered "
+        "more than it can answer. Each shard count ran twice (up, then down). Near-linear, as pre-registered "
+        f"in <code>{esc(d['prediction'])}</code>: {verdict}. One of its claims, that every round's "
+        "shards started together, held by construction and tested nothing: the load "
+        "generator records its scheduled start, not when it began, and one that cannot start on time "
+        "exits instead. The lowest ratio of a shard's rate with all "
+        f"shards running to its own rate at its smallest shard count was {worst['ratio']} "
+        f"({esc(worst['cpu_model'])}). Shards share nothing on the order path (no gateway, replication or "
+        "market data in this run), so this shows no interference between shards, not a coordinated system "
+        "scaling. The one-window aggregate is set by the slowest shard to finish; "
+        "the grey points are an earlier run offered less than capacity, exploratory and not scored.</p>"
+        + runners_svg(series, nmax)
+        + "<table><tr><th>Shards</th><th>Aggregate, one window, msgs/s (up / down)</th>"
+        f"<th>Sum of shard rates, separate windows</th><th>CPU models</th></tr>{rows}</table>"
+    )
+
+
 def build(results: Path, out: Path, commit: str | None) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     sections = [
         ("In-process matching", section_bench(results)),
         ("Horizontal scale (in process)", section_scale(results)),
+        ("Horizontal scale (one shard per runner)", section_runners(results)),
         ("End to end over gRPC", section_e2e(results)),
         ("Replicated shard under chaos", section_chaos(results)),
         ("Budget pacing", section_pacing(results)),

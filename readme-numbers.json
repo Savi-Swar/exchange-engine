@@ -11892,6 +11892,65 @@
    "number": "1,000",
    "file": "bench/results/udp-target-score-20261221.json",
    "path": "raw.50843135066.runs.0.fanout.subscribers"
+  },
+  {
+   "context": "A second run, on 10 runners of four CPU models, offered every shard 2.5M/s, more than it can answer.",
+   "number": "10",
+   "file": "bench/results/scaling-score-50857947570.json",
+   "path": "cells_expected"
+  },
+  {
+   "context": "its capacity on its runner: 1.19 to 1.86M/s.",
+   "number": "1.19",
+   "file": "bench/results/scaling-score-50857947570.json",
+   "path": "rounds.2.cells_detail.1.answered_rate",
+   "scale": 1e-06
+  },
+  {
+   "context": "its capacity on its runner: 1.19 to 1.86M/s.",
+   "number": "1.86",
+   "file": "bench/results/scaling-score-50857947570.json",
+   "path": "rounds.5.cells_detail.8.answered_rate",
+   "scale": 1e-06
+  },
+  {
+   "context": "The ratios were 0.99 to 1.07 for the 8 shards that also ran at a smaller count",
+   "number": "0.99",
+   "file": "bench/results/scaling-score-50857947570.json",
+   "path": "cell_ratios.0.ratio"
+  },
+  {
+   "context": "The ratios were 0.99 to 1.07 for the 8 shards that also ran at a smaller count",
+   "number": "1.07",
+   "file": "bench/results/scaling-score-50857947570.json",
+   "path": "cell_ratios.5.ratio"
+  },
+  {
+   "context": "The sum of the shards' own rates, each over its own window, was 15.1M/s.",
+   "number": "15.1",
+   "file": "bench/results/scaling-score-50857947570.json",
+   "path": "per_n.5.sum_of_cell_rates.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "At 10 shards the aggregate was 12.0 to 12.9M/s, with every answer counted in one window",
+   "number": "10",
+   "file": "bench/results/scaling-score-50857947570.json",
+   "path": "per_n.5.n"
+  },
+  {
+   "context": "At 10 shards the aggregate was 12.0 to 12.9M/s, with every answer counted in one window",
+   "number": "12.0",
+   "file": "bench/results/scaling-score-50857947570.json",
+   "path": "per_n.5.aggregate_rate.0",
+   "scale": 1e-06
+  },
+  {
+   "context": "At 10 shards the aggregate was 12.0 to 12.9M/s, with every answer counted in one window",
+   "number": "12.9",
+   "file": "bench/results/scaling-score-50857947570.json",
+   "path": "per_n.5.aggregate_rate.1",
+   "scale": 1e-06
   }
  ],
  "literal": [
@@ -14895,6 +14954,41 @@
    "context": "2 of 12 unscored probes the same day missed (see the fan-out section)",
    "number": "12",
    "reason": "the unscored exploration probes disclosed in bench/predictions/2026-12-21-udp-target.md (offload logs, not committed JSON)"
+  },
+  {
+   "context": "**Near-linear at capacity, pre-registered: held.** The rounds above offered each shard 1M/s, below its ceiling",
+   "number": "1",
+   "reason": "the per-shard rate offered in every round of the ten-shards run above (bench/predictions/2026-12-18-ten-shards.md)"
+  },
+  {
+   "context": "A second run, on 10 runners of four CPU models, offered every shard 2.5M/s, more than it can answer.",
+   "number": "2.5",
+   "reason": "the offered rate per shard in the pre-registered rounds (bench/predictions/2026-12-21-scaling.md)"
+  },
+  {
+   "context": "no shard's rate with all 10 running falls below 0.95 of its own rate at its smallest shard count",
+   "number": "10",
+   "reason": "the shard count of the pre-registered comparison (bench/predictions/2026-12-21-scaling.md)"
+  },
+  {
+   "context": "no shard's rate with all 10 running falls below 0.95 of its own rate at its smallest shard count",
+   "number": "0.95",
+   "reason": "the pre-registered bound of claim 3 (bench/predictions/2026-12-21-scaling.md)"
+  },
+  {
+   "context": "The ratios were 0.99 to 1.07 for the 8 shards that also ran at a smaller count",
+   "number": "8",
+   "reason": "cells 0 to 7 run at a smaller count by the round design; cells 8 and 9 run only at 10 (bench/predictions/2026-12-21-scaling.md)"
+  },
+  {
+   "context": "because each shard had the same 10M messages.",
+   "number": "10",
+   "reason": "messages per shard per round: 2.5M/s x 4 s, the pre-registered rounds"
+  },
+  {
+   "context": "so ratios near 1.0 show that shards do not interfere with each other",
+   "number": "1.0",
+   "reason": "the ratio a shard unaffected by the other shards would show, not a measurement"
   }
  ],
  "cross_machine": [
@@ -15164,6 +15258,16 @@
     "AMD EPYC 9V45 96-Core Processor",
     "AMD EPYC 9V74 80-Core Processor",
     "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "10 runners of four CPU models",
+   "reason": "the pre-registered scaling run (bench/predictions/2026-12-21-scaling.md) drew four AMD EPYC 7763, four AMD EPYC 9V74, one Intel Xeon 6973P-C and one AMD EPYC 9V45; each ratio compares one runner with itself, the rate range spans every runner and the sums and aggregates add all of them",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6973P-C"
    ]
   }
  ],
