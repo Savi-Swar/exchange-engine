@@ -100,7 +100,10 @@ def test_another_configuration_or_commit_fails_claim_1(edit):
 def test_two_runs_or_four_are_not_the_registered_run():
     assert not any(held(runs()[:2]).values())
     four = runs() + runs()[:1]
-    assert not fs.score(four, FILES + FILES[:1], "1", SHA)["row_met"]
+    out = fs.score(four, FILES + FILES[:1], "1", SHA)
+    assert not out["row_met"]
+    assert not out["claims"]["1_three_runs_of_1000_complete"]["held"]
+    assert not out["claims"]["2_every_failover_under_100ms"]["held"]
 
 
 @pytest.mark.parametrize("key", ["lost_acknowledged", "duplicate_accepts"])

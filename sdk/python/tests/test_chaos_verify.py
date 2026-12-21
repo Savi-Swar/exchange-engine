@@ -257,3 +257,24 @@ def test_each_batch_goes_to_stdout_and_the_out_file_as_a_partial_run(tmp_path, c
     d = json.loads(out.read_text())
     assert d["partial"] is True and d["kills_saved"] == 4 and d["fsync"] is True
     assert d["failovers"] == fos and not (tmp_path / "chaos.json.tmp").exists()
+
+
+def test_the_run_fails_on_any_failed_check_reordering_included(tmp_path):
+    from exchange_sdk.chaos import failed
+
+    same_log_on_three(tmp_path, [101, 102, 103])
+    ok = verify(tmp_path, 3, [101, 102, 103], None, 1, ack_order=True)
+    ok["logs_replay_identically"] = True
+    assert not failed(ok)
+    for key, value in (
+        ("reordered_acknowledged", 1),
+        ("lost_acknowledged", 1),
+        ("duplicate_accepts", 1),
+        ("inputs_identical_across_replicas", False),
+        ("events_identical_across_replicas", False),
+        ("logs_replay_identically", False),
+        ("history_gaps", {"inputs": [(1, 2)], "events": []}),
+        ("history_gaps", {"inputs": [], "events": [(1, 2)]}),
+    ):
+        assert failed(ok | {key: value}), key
+    assert not failed(ok | {"reordered_acknowledged": None})  # the binary client: not judged

@@ -1122,6 +1122,20 @@ def run(
     }
 
 
+def failed(c: dict) -> bool:
+    """The run's exit status: True (exit 1) when any check failed."""
+    return bool(
+        c["lost_acknowledged"]
+        or c["duplicate_accepts"]
+        or c.get("reordered_acknowledged")
+        or not c["inputs_identical_across_replicas"]
+        or not c["events_identical_across_replicas"]
+        or c["logs_replay_identically"] is False
+        or c["history_gaps"]["inputs"]
+        or c["history_gaps"]["events"]
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--build", default="../../build")
@@ -1208,18 +1222,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:
         Path(a.out).write_text(json.dumps(res, indent=1))
-    c = res["check"]
-    bad = (
-        c["lost_acknowledged"]
-        or c["duplicate_accepts"]
-        or c.get("reordered_acknowledged")
-        or not c["inputs_identical_across_replicas"]
-        or not c["events_identical_across_replicas"]
-        or c["logs_replay_identically"] is False
-        or c["history_gaps"]["inputs"]
-        or c["history_gaps"]["events"]
-    )
-    return 1 if bad else 0
+    return 1 if failed(res["check"]) else 0
 
 
 if __name__ == "__main__":
