@@ -410,8 +410,8 @@ def section_runners(results: Path) -> str:
     sums = [(p["n"], v) for p in d["per_n"] for v in p["sum_of_cell_rates"]]
     aggs = [(p["n"], v) for p in d["per_n"] for v in p["aggregate_rate"] if v]
     series = [
-        ("sum of the shards' own rates (scored run)", "#246", sums),
-        ("one-window aggregate (scored run)", "#9a6", aggs),
+        ("aggregate, one window (scored run)", "#246", aggs),
+        ("sum of the shards' own rates, separate windows", "#9a6", sums),
     ]
     old = load_all(results, "ten-shards-gha-")
     if old:
@@ -426,8 +426,8 @@ def section_runners(results: Path) -> str:
     worst = min(d["cell_ratios"], key=lambda r: r["ratio"] or 0)
     rows = "".join(
         f"<tr><td>{p['n']}</td>"
-        f"<td>{' / '.join(fmt_int(v) for v in p['sum_of_cell_rates'])}</td>"
         f"<td>{' / '.join(fmt_int(v) for v in p['aggregate_rate'] if v)}</td>"
+        f"<td>{' / '.join(fmt_int(v) for v in p['sum_of_cell_rates'])}</td>"
         f"<td>{esc(', '.join(sorted(set(m.replace(' Processor', '') for m in p['cpu_models']))))}</td></tr>"
         for p in d["per_n"]
     )
@@ -438,11 +438,13 @@ def section_runners(results: Path) -> str:
         "more than it can answer. Each shard count ran twice (up, then down). Near-linear, as pre-registered "
         f"in <code>{esc(d['prediction'])}</code>: {verdict}. The lowest ratio of a shard's rate with all "
         f"shards running to its own rate at its smallest shard count was {worst['ratio']} "
-        f"({esc(worst['cpu_model'])}). The one-window aggregate is set by the slowest shard to finish; "
+        f"({esc(worst['cpu_model'])}). Shards share nothing on the order path (no gateway, replication or "
+        "market data in this run), so this shows no interference between shards, not a coordinated system "
+        "scaling. The one-window aggregate is set by the slowest shard to finish; "
         "the grey points are an earlier run offered less than capacity, exploratory and not scored.</p>"
         + runners_svg(series, nmax)
-        + "<table><tr><th>Shards</th><th>Sum of shard rates, msgs/s (up / down)</th>"
-        f"<th>One-window aggregate</th><th>CPU models</th></tr>{rows}</table>"
+        + "<table><tr><th>Shards</th><th>Aggregate, one window, msgs/s (up / down)</th>"
+        f"<th>Sum of shard rates, separate windows</th><th>CPU models</th></tr>{rows}</table>"
     )
 
 

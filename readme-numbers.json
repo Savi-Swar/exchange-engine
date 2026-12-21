@@ -11926,27 +11926,27 @@
    "path": "cell_ratios.5.ratio"
   },
   {
-   "context": "The shards' own rates summed to 15.1M/s at 10 shards.",
+   "context": "The sum of the shards' own rates, each over its own window, was 15.1M/s.",
    "number": "15.1",
    "file": "bench/results/scaling-score-50857947570.json",
    "path": "per_n.5.sum_of_cell_rates.0",
    "scale": 1e-06
   },
   {
-   "context": "The shards' own rates summed to 15.1M/s at 10 shards.",
+   "context": "At 10 shards the aggregate was 12.0 to 12.9M/s, with every answer counted in one window",
    "number": "10",
    "file": "bench/results/scaling-score-50857947570.json",
    "path": "per_n.5.n"
   },
   {
-   "context": "the aggregate was 12.0 to 12.9M/s: each shard had the same 10M messages",
+   "context": "At 10 shards the aggregate was 12.0 to 12.9M/s, with every answer counted in one window",
    "number": "12.0",
    "file": "bench/results/scaling-score-50857947570.json",
    "path": "per_n.5.aggregate_rate.0",
    "scale": 1e-06
   },
   {
-   "context": "the aggregate was 12.0 to 12.9M/s: each shard had the same 10M messages",
+   "context": "At 10 shards the aggregate was 12.0 to 12.9M/s, with every answer counted in one window",
    "number": "12.9",
    "file": "bench/results/scaling-score-50857947570.json",
    "path": "per_n.5.aggregate_rate.1",
@@ -14981,9 +14981,14 @@
    "reason": "cells 0 to 7 run at a smaller count by the round design; cells 8 and 9 run only at 10 (bench/predictions/2026-12-21-scaling.md)"
   },
   {
-   "context": "the aggregate was 12.0 to 12.9M/s: each shard had the same 10M messages",
+   "context": "because each shard had the same 10M messages.",
    "number": "10",
    "reason": "messages per shard per round: 2.5M/s x 4 s, the pre-registered rounds"
+  },
+  {
+   "context": "so ratios near 1.0 show that shards do not interfere with each other",
+   "number": "1.0",
+   "reason": "the ratio a shard unaffected by the other shards would show, not a measurement"
   }
  ],
  "cross_machine": [
