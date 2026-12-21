@@ -1290,7 +1290,11 @@ class RaftService final : public xv1::Raft::CallbackService {
 
 std::atomic<bool> g_stop{false};
 // SIGTERM/SIGINT set g_stop and write a byte here, so the main loop wakes at once
-// instead of at its next 200 ms flush (a pod's shard stops sooner; k8s/podkill_phases.py)
+// instead of at its next 200 ms flush (a pod's shard stops sooner; k8s/podkill_phases.py).
+// A signal handled on the main thread also ends its poll() with EINTR (sleep_for resumed
+// its sleep); the byte is what wakes it when another thread takes the signal (any thread
+// may), or when the signal lands between the g_stop check and poll().
+// tools/tests/test_server_stop.py sends SIGTERM to the process and to another thread.
 int g_wake[2] = {-1, -1};
 void on_signal(int) {
   g_stop = true;

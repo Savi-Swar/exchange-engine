@@ -35,16 +35,17 @@ def block(arm: str, first: float) -> dict:
     return {"label": arm, "kills": [kill(first, stopped)] + [kill(rest, stopped)] * (ps.KILLS - 1)}
 
 
-def made_raw(first: dict | None = None) -> dict:
+def made_raw(first: dict | None = None, orders: dict | None = None) -> dict:
     raw = {}
     for c in range(ps.CELLS):
-        order = ps.ORDERS[c]
+        order = (orders or ps.ORDERS)[c]
         names = [f"block-{i}-{ps.ARMS[a]}.json" for i, a in enumerate(order)]
         raw[str(c)] = {
             "cell": {
                 "cell": c,
                 "order": order,
                 "base_commit": ps.BASE_COMMIT,
+                "change_commit": "x",
                 "blocks": names,
                 "cpu_model": "Intel(R) Xeon(R) 6975P-C",
             },
@@ -123,6 +124,7 @@ def test_a_missing_or_misplaced_block_or_kill_fails_every_claim():
         lambda r: r["0"]["blocks"]["block-3-base.json"]["kills"].pop(),
         lambda r: r["0"]["cell"].update(order="BAAB"),
         lambda r: r["0"]["cell"].update(base_commit="0" * 40),
+        lambda r: r["2"]["cell"].update(change_commit="y"),  # a cell built from another commit
         lambda r: r["2"]["blocks"]["block-1-change.json"].update(label="base"),
         lambda r: r["3"]["blocks"]["block-1-base.json"]["kills"][4].update(ready=None),
     ):
@@ -140,13 +142,39 @@ def test_build_then_check_and_check_catches_an_edit(tmp_path):
         for n, b in d["blocks"].items():
             (cd / n).write_text(json.dumps(b))
     out = tmp_path / "score.json"
-    assert (
-        ps.main(["build", str(out), "--run", "9", "--commit", "abc", str(tmp_path / "cells")]) == 0
-    )
+    assert ps.main(["build", str(out), "--run", "9", "--commit", "x", str(tmp_path / "cells")]) == 0
     doc = json.loads(out.read_text())
     assert doc["raw"] == raw and all(c["held"] for c in doc["claims"].values())
     assert ps.main(["check", str(out)]) == 0
-    bad = copy.deepcopy(doc)
-    bad["raw"]["1"]["blocks"]["block-0-change.json"]["kills"][2]["ready"] = 6.0
-    out.write_text(json.dumps(bad))
-    assert ps.main(["check", str(out)]) == 1
+    for edit in (
+        lambda d: d["raw"]["1"]["blocks"]["block-0-change.json"]["kills"][2].update(ready=6.0),
+        lambda d: d["arms"]["base"].update(median_s=2.3),  # a figure outside the claims
+        lambda d: d["cpu_models"].append("Intel(R) Xeon(R) Platinum 8370C"),
+        lambda d: d.update(complete=False),
+    ):
+        bad = copy.deepcopy(doc)
+        edit(bad)
+        out.write_text(json.dumps(bad))
+        assert ps.main(["check", str(out)]) == 1
+
+
+def test_a_cell_in_the_other_order_fails_every_claim_even_with_matching_labels():
+    """Cell 0 run BAAB (change, base, base, change, labelled so) instead of its ABBA: the
+    labels agree with the order, so only the order check can catch it."""
+    raw = made_raw(orders={**ps.ORDERS, 0: "BAAB"})
+    labels = [raw["0"]["blocks"][n]["label"] for n in raw["0"]["cell"]["blocks"]]
+    assert labels == ["change", "base", "base", "change"]
+    assert not any(held(raw).values())
+
+
+def test_a_first_kill_tied_with_its_blocks_slowest_counts_as_the_slowest():
+    """Claim 4's tie rule: kill 0 equal to the block's slowest is "the slowest"."""
+    raw = made_raw()
+    blocks = [b for d in raw.values() for b in d["blocks"].values()]
+    for b in blocks[:5]:
+        b["kills"][0]["ready"] = b["kills"][1]["ready"]  # tied with the other 29
+    c4 = ps.score(raw, "1", "x")["claims"]["4_first_kill_slowest_of_its_block"]
+    assert c4["first_slowest"] == 16 and c4["held"]
+    for b in blocks[:5]:
+        b["kills"][0]["ready"] -= 0.001  # now below: 11 of 16
+    assert not held(raw)["4_first_kill_slowest_of_its_block"]

@@ -73,13 +73,18 @@ def blocks_of(raw: dict) -> list[dict]:
     return out
 
 
-def complete(blocks: list[dict], raw: dict) -> bool:
-    """Every cell there with its order, the pinned base, 4 blocks of KILLS kills each."""
+def complete(blocks: list[dict], raw: dict, commit: str) -> bool:
+    """Every cell there with its order, the pinned base, the scored commit as its change,
+    4 blocks of KILLS kills each."""
     if sorted(int(c) for c in raw) != list(range(CELLS)):
         return False
     for c, d in raw.items():
         cell = d["cell"]
-        if cell.get("order") != ORDERS[int(c)] or cell.get("base_commit") != BASE_COMMIT:
+        if (
+            cell.get("order") != ORDERS[int(c)]
+            or cell.get("base_commit") != BASE_COMMIT
+            or cell.get("change_commit") != commit
+        ):
             return False
     per = {}
     for b in blocks:
@@ -148,9 +153,9 @@ def faster_each_order(blocks: list[dict], phase: str) -> dict:
 
 def score(raw: dict, run: str, commit: str) -> dict:
     blocks = blocks_of(raw)
-    ok = complete(blocks, raw)
+    ok = complete(blocks, raw, commit)
     arms = {a: arm_figures(blocks, a) for a in ("base", "change")}
-    first_slowest = [
+    first_slowest = [  # a tie with the block's slowest counts as the slowest
         b["kills"][0]["ready"] == max(k["ready"] for k in b["kills"])
         for b in blocks
         if b["kills"] and all(k.get("ready") is not None for k in b["kills"])

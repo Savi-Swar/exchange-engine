@@ -28,7 +28,7 @@ for ((i = 0; i < ${#order}; i++)); do
   case "${order:$i:1}" in A) arm=base ;; B) arm=change ;; *) echo "bad order $order" >&2; exit 2 ;; esac
   kind create cluster --name pk --config k8s/kind-config.yaml --wait 120s >/dev/null 2>&1
   kind load docker-image "exchange-engine:$arm" --name pk >/dev/null 2>&1
-  manifest "$arm" | grep -q "image: exchange-engine:$arm"
+  grep -q "image: exchange-engine:$arm" <<<"$(manifest "$arm")"  # no pipe: grep -q would SIGPIPE sed
   manifest "$arm" | kubectl apply -f - >/dev/null
   kubectl apply -f k8s/nodeports.yaml >/dev/null
   kubectl rollout status statefulset/exchange --timeout=180s >/dev/null
