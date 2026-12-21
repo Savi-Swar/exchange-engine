@@ -1,0 +1,90 @@
+# The scored pod-kill run (bench/predictions/2026-12-21-podkill.md): kind on 4 hosted
+# runners, each with two images, `base` (BASE_SHA: the server and k8s/exchange.yaml before
+# the change) and `change` (this commit). Each runner runs 4 blocks of 30 kills of
+# exchange-1, every block on a fresh kind cluster (k8s/podkill_cell.sh); runners 0 and 2
+# go base, change, change, base (ABBA), runners 1 and 3 change, base, base, change (BAAB),
+# so each arm is scored in each order. The last job scores the cells
+# (scripts/podkill_score.py build) and uploads `podkill-score`; commit it to bench/results/.
+#
+# Run: Actions -> podkill -> Run workflow (from main, no inputs = the predicted run).
+# Every "zone" here is a container on one runner: replacement time on kind, not GKE.
+name: podkill
+
+on:
+  workflow_dispatch:
+    inputs:
+      kills: { description: "kills per block", default: "30" }
+
+concurrency:
+  group: podkill-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # main before the change: the server's 200 ms stop waits, the 2 s readiness probe
+  BASE_SHA: b92ba0a90ae0ef6b3e96d773b01e1a003d680180
+  KILLS: ${{ inputs.kills || '30' }}
+
+jobs:
+  cell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cell: 0, order: ABBA }
+          - { cell: 1, order: BAAB }
+          - { cell: 2, order: ABBA }
+          - { cell: 3, order: BAAB }
+    env:
+      CELL: ${{ matrix.cell }}
+      ORDER: ${{ matrix.order }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Runner
+        run: |
+          set -eux
+          command -v kind && kind version; kubectl version --client; docker version --format '{{.Server.Version}}'
+          nproc; grep -m1 "model name" /proc/cpuinfo; free -m; uptime
+      - name: Blocks (k8s/podkill_cell.sh)
+        run: k8s/podkill_cell.sh "$BASE_SHA" "$ORDER" "$KILLS" "out/cell-$CELL"
+      - name: Debug on failure
+        if: failure()
+        run: |
+          kubectl get pods -o wide || true
+          kubectl describe statefulset exchange || true
+          kubectl get events --sort-by=.lastTimestamp || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: "cell-${{ matrix.cell }}",
+            path: "out/",
+            retention-days: 30,
+            if-no-files-found: warn,
+          }
+
+  score:
+    needs: cell
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: cells, pattern: "cell-*", merge-multiple: true }
+      - name: Score
+        run: |
+          set -eux
+          ls -R cells
+          python3 scripts/podkill_score.py build "podkill-score-${GITHUB_RUN_ID}.json" \
+            --run "$GITHUB_RUN_ID" --commit "$GITHUB_SHA" cells
+          python3 scripts/podkill_score.py check "podkill-score-${GITHUB_RUN_ID}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          {
+            name: podkill-score,
+            path: "podkill-score-*.json",
+            retention-days: 90,
+          }
