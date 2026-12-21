@@ -294,7 +294,7 @@ TEST(RaftTcp, ASendThatFailsOnAnOldConnectionIsSentOnceMoreOnANewOne) {
   ASSERT_TRUE(new_peer.start(addr, after.on()));
   batch.clear();
   rt::append_frame(msg(2, 1), &batch);
-  s.send(batch, 1000);  // into the old connection: lost, whatever it returns
+  s.send(batch, 1000);                  // into the old connection: lost, whatever it returns
   std::this_thread::sleep_for(Ms(50));  // the old connection's reset comes back
   batch.clear();
   rt::append_frame(msg(3, 1), &batch);
