@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import signal
 import subprocess
 import sys
 import time
@@ -189,7 +190,7 @@ def test_parse_rounds():
 
 
 @pytest.mark.skipif(not SERVER.exists(), reason="needs the gRPC build")
-def test_two_cells_on_loopback_start_together_and_score(tmp_path):
+def test_two_cells_on_loopback_start_together_and_score(tmp_path, cells):
     """Two ten_shards_cell.py processes, one common start: round 0 runs on cell 0 only
     (cell 1 records it idle), round 1 on both. Every log replays identically, each
     loadgen starts at its round's instant, and the scorer aggregates the window."""
@@ -201,7 +202,7 @@ def test_two_cells_on_loopback_start_together_and_score(tmp_path):
     flow.write_bytes(b"".join(recs))
     t0 = int(time.time() * 1000) + 3000
     procs = [
-        subprocess.Popen(
+        cells(
             [
                 sys.executable,
                 "-B",
@@ -225,6 +226,7 @@ def test_two_cells_on_loopback_start_together_and_score(tmp_path):
                 "--work",
                 str(tmp_path / f"w{c}"),
             ],
+            tmp_path / f"w{c}",
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )  # fmt: skip
@@ -257,6 +259,41 @@ def test_two_cells_on_loopback_start_together_and_score(tmp_path):
     assert 8000 / (r1["window_s"]) == pytest.approx(r1["aggregate_rate"], rel=1e-3)
     assert r1["window_s"] >= 0.1999
     assert sc.main(["check", str(out)]) == 0
+
+
+@pytest.mark.skipif(not SERVER.exists(), reason="needs the gRPC build")
+def test_sigterm_mid_round_stops_the_cells_shard_and_loadgen(tmp_path, cells):
+    """A cell stopped by SIGTERM in the middle of a round stops that round's shard and
+    loadgen before it exits; none is left for the fixture to reap (it would fail the test).
+    Before this, SIGTERM ended the cell at once and its shard ran on for a day (pid 42561)."""
+    from exchange_tools import procstop
+    from exchange_tools import wire as w
+
+    flow = tmp_path / "flow.bin"
+    recs = [w.MSG.pack(w.NEW, w.BUY if n % 2 else w.SELL, w.GTC, 0, n % 8, n + 1, 0, 7, 0,
+                       100 + n % 5, 1 + n % 3) for n in range(20000)]  # fmt: skip
+    flow.write_bytes(b"".join(recs))
+    work = tmp_path / "w0"
+    cmd = [sys.executable, "-B", str(REPO / "scripts" / "ten_shards_cell.py"),
+           "--build", str(BUILD), "--input", str(flow), "--out", str(tmp_path / "c0.json"),
+           "--cell", "0", "--rounds", "1@1000", "--seconds", "20", "--work", str(work)]  # fmt: skip
+    p = cells(cmd, work, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    end = time.monotonic() + 30
+    while time.monotonic() < end:  # the round is under way once its loadgen is recorded
+        if any(n == "loadgen" for n, _ in procstop.recorded([work])):
+            break
+        assert p.poll() is None, p.stderr.read().decode()[-2000:]
+        time.sleep(0.05)
+    else:
+        pytest.fail("the round's loadgen never started")
+    started = procstop.recorded([work])
+    assert [n for n, _ in started] == ["exchange_server", "loadgen"]
+    time.sleep(0.5)
+    p.send_signal(signal.SIGTERM)
+    p.communicate(timeout=60)
+    assert p.returncode == 128 + signal.SIGTERM
+    # nothing it started is still running, so stopping them by pid finds nothing to stop
+    assert procstop.stop_pids(started, 0.5) == []
 
 
 def test_a_cell_killed_mid_run_fails_claims_1_to_3():
