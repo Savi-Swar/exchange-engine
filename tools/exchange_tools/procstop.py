@@ -45,7 +45,11 @@ PIDS_FILE = "server.pids"
 
 def _command(pid: int) -> str | None:
     """The command line of a live (not zombie) process; None if it is gone."""
-    r = subprocess.run(["ps", "-o", "stat=,args=", "-p", str(pid)], capture_output=True, text=True)
+    # -ww: procps ps cuts args to 80 columns with no terminal, which hid a name past
+    # column 80 (a long work path) and left that shard running as "a reused pid"
+    r = subprocess.run(
+        ["ps", "-ww", "-o", "stat=,args=", "-p", str(pid)], capture_output=True, text=True
+    )
     line = r.stdout.strip()
     if r.returncode != 0 or not line:
         return None

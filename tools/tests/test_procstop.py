@@ -228,3 +228,26 @@ def test_a_zombie_counts_as_gone(tmp_path):
         assert procstop.stop_pids([("exchange_server", z.pid)], 0.5) == []
     finally:
         z.wait()
+
+
+def test_a_name_past_column_80_is_still_seen(tmp_path):
+    """procps ps cuts args to 80 columns with no terminal (Linux CI, offload): a shard
+    started from a long path was then not recognised and left running (Verifier 2, PR 144)."""
+    pad = "p" * 100
+    p = subprocess.Popen(
+        [sys.executable, "-c", "print('ready', flush=True)\nimport time\ntime.sleep(60)\n",
+         pad, "exchange_server"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )  # fmt: skip
+    try:
+        assert p.stdout.readline() == "ready\n"
+        cmd = procstop._command(p.pid)
+        assert cmd is not None and cmd.index("exchange_server") > 80
+        left = procstop.stop_pids([("exchange_server", p.pid)], 1.0)
+        assert len(left) == 1 and ": stopped by SIGTERM: " in left[0], left
+        assert p.wait(timeout=5) == -15
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
