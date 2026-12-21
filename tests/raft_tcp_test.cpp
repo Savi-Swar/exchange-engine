@@ -241,6 +241,35 @@ TEST(RaftTcp, MessagesArriveInOrderAcrossAReconnect) {
   EXPECT_EQ(l.accepted(), 2u);
 }
 
+// A peer that restarted: the sender's connection is to the old one, which the
+// kernel closed. The first message after the restart must reach the new one, not
+// vanish into that connection (it used to cost an election its first pre-vote).
+TEST(RaftTcp, TheFirstMessageAfterThePeerRestartedArrives) {
+  const std::string addr = "127.0.0.1:" + std::to_string(free_port());
+  Got before;
+  auto old_peer = std::make_unique<rt::Listener>();
+  ASSERT_TRUE(old_peer->start(addr, before.on()));
+  rt::Sender s(addr);
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(before.wait_for(1));
+  old_peer->stop();  // closes its connections, as a killed process's kernel does
+  old_peer.reset();
+  std::this_thread::sleep_for(Ms(50));  // the close reaches the sender's socket
+  Got after;
+  rt::Listener new_peer;
+  ASSERT_TRUE(new_peer.start(addr, after.on()));
+  batch.clear();
+  rt::append_frame(msg(2, 1), &batch);
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(after.wait_for(1));
+  EXPECT_EQ(after.now(), (std::vector<uint64_t>{2}));
+  EXPECT_EQ(s.stale(), 1u);
+  EXPECT_EQ(s.connects(), 2u);
+  new_peer.stop();
+}
+
 TEST(RaftTcp, AbortEndsASendThatDoesNotReturn) {
   int port = 0;
   int silent = listen_silent(&port, 4096);  // takes the connection, reads nothing

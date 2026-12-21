@@ -263,6 +263,17 @@ class Sender {
   // `connect_ms` bounds the connect. False: the connection is gone (and with it
   // whatever part of `bytes` the peer did not get).
   bool send(const std::string& bytes, int connect_ms) {
+    // A connection the peer closed (it restarted, or died) still takes a write:
+    // the bytes go into our buffer and the peer's kernel answers with a reset, so
+    // they are lost without an error, and so is the next send, which only then
+    // fails. Followers write to each other only in an election, so their
+    // connection is often older than the peer's last restart, and an election
+    // lost its first pre-vote round that way (bench/predictions/2026-12-21-failover.md
+    // outcome). Check first, connect again if it is closed.
+    if (fd() >= 0 && peer_closed()) {
+      close();
+      ++stale_;
+    }
     if (fd() < 0 && !connect(connect_ms)) return false;
     const int f = fd();
     size_t at = 0;
@@ -300,8 +311,22 @@ class Sender {
   }
 
   uint64_t connects() const { return connects_; }
+  // Connections found closed by the peer before a send, and replaced.
+  uint64_t stale() const { return stale_; }
 
  private:
+  // The peer never writes on this connection (messages go one way), so anything
+  // readable means it closed (EOF) or reset it. Data would be a peer we do not
+  // understand: not a connection to keep either.
+  bool peer_closed() {
+    const int f = fd();
+    if (f < 0) return false;
+    char c;
+    const ssize_t r = ::recv(f, &c, 1, MSG_PEEK | MSG_DONTWAIT);
+    if (r < 0) return errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR;
+    return true;
+  }
+
   int fd() {
     std::lock_guard<std::mutex> g(mu_);
     return fd_;
@@ -355,6 +380,7 @@ class Sender {
   bool aborted_ = false;
   bool stopped_ = false;
   std::atomic<uint64_t> connects_{0};
+  std::atomic<uint64_t> stale_{0};
 };
 
 // Accepts peers' connections on one address; one reader thread per connection.
