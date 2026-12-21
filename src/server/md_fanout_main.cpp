@@ -756,6 +756,10 @@ int main(int argc, char** argv) {
   }
 
   exchange::LatencyHistogram lat;
+  // Every delivery's latency as well, for exact percentiles: the histogram reports a bucket's
+  // lower edge, and its buckets are 65.5 us wide between 1.05 and 2.10 ms, so it cannot say
+  // which side of 2 ms a p99 of 1.97 ms is on.
+  std::vector<uint64_t> lat_all;
   std::unordered_map<uint64_t, std::pair<int64_t, int64_t>> spread;  // seq -> first, last arrival
   size_t dropped = 0, min_updates = SIZE_MAX, max_updates = 0;
   uint64_t unmatched = 0;
@@ -769,7 +773,9 @@ int main(int argc, char** argv) {
         continue;
       }
       ++counted;
-      lat.record(static_cast<uint64_t>(std::max<int64_t>(0, r.t_ns - it->second)));
+      const auto ns = static_cast<uint64_t>(std::max<int64_t>(0, r.t_ns - it->second));
+      lat.record(ns);
+      lat_all.push_back(ns);
       auto [sp, fresh] = spread.try_emplace(r.seq, r.t_ns, r.t_ns);
       if (!fresh) {
         sp->second.first = std::min(sp->second.first, r.t_ns);
@@ -779,6 +785,9 @@ int main(int argc, char** argv) {
     min_updates = std::min(min_updates, counted);
     max_updates = std::max(max_updates, counted);
   }
+  // Nearest-rank percentiles over every delivery (exchange::nearest_rank, integer rank).
+  const uint64_t exact_p99 = exchange::nearest_rank(lat_all, 9900);
+  const uint64_t exact_p999 = exchange::nearest_rank(lat_all, 9990);
   exchange::LatencyHistogram skew;
   for (const auto& [seq, fl] : spread) skew.record(static_cast<uint64_t>(fl.second - fl.first));
   if (!a.trace.empty()) {
@@ -841,7 +850,8 @@ int main(int argc, char** argv) {
       << ", \"deliveries\": " << lat.count()
       << ", \"latency_us\": {\"p50\": " << us(lat.percentile(50))
       << ", \"p99\": " << us(lat.percentile(99)) << ", \"p999\": " << us(lat.percentile(99.9))
-      << ", \"max\": " << us(lat.max()) << "}, \"skew_us\": {\"p50\": " << us(skew.percentile(50))
+      << ", \"max\": " << us(lat.max()) << "}, \"latency_exact_us\": {\"p99\": " << us(exact_p99)
+      << ", \"p999\": " << us(exact_p999) << "}, \"skew_us\": {\"p50\": " << us(skew.percentile(50))
       << ", \"p99\": " << us(skew.percentile(99)) << ", \"max\": " << us(skew.max())
       << "}, \"order_rtt_us\": {\"p50\": " << us(rtt.percentile(50))
       << ", \"p99\": " << us(rtt.percentile(99))
