@@ -368,6 +368,12 @@ def test_main_passes_out_to_run_as_the_partial_file(tmp_path, monkeypatch):
     assert seen["partial_out"] == out and seen["batch"] == 50
     assert chaos.main(["--build", str(tmp_path), "--kills", "1", "--batch", "2"]) == 0
     assert seen["batch"] == 2
+    for key, bad in (("reordered_acknowledged", 1), ("lost_acknowledged", 1)):
+        ok_value = ok[key]
+        ok[key] = bad  # fake_run returns this check: main's exit status follows failed()
+        assert chaos.main(["--build", str(tmp_path), "--kills", "1"]) == 1, key
+        ok[key] = ok_value
+    assert chaos.main(["--build", str(tmp_path), "--kills", "1"]) == 0
     seen.clear()
     assert chaos.main(["--build", str(tmp_path), "--kills", "1"]) == 0
     assert seen["partial_out"] is None
