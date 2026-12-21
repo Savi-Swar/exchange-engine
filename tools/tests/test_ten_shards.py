@@ -277,12 +277,15 @@ def test_sigterm_mid_round_stops_the_cells_shard_and_loadgen(tmp_path, cells):
     cmd = [sys.executable, "-B", str(REPO / "scripts" / "ten_shards_cell.py"),
            "--build", str(BUILD), "--input", str(flow), "--out", str(tmp_path / "c0.json"),
            "--cell", "0", "--rounds", "1@1000", "--seconds", "20", "--work", str(work)]  # fmt: skip
-    p = cells(cmd, work, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    # stdout and stderr to files: the shard inherits the cell's stdout, so with a pipe
+    # communicate() would wait for the shard too and hide a cell that left it running
+    log = tmp_path / "cell.log"
+    p = cells(cmd, work, stdout=subprocess.DEVNULL, stderr=log.open("w"))
     end = time.monotonic() + 30
     while time.monotonic() < end:  # the round is under way once its loadgen is recorded
         if any(n == "loadgen" for n, _ in procstop.recorded([work])):
             break
-        assert p.poll() is None, p.stderr.read().decode()[-2000:]
+        assert p.poll() is None, log.read_text()[-2000:]
         time.sleep(0.05)
     else:
         pytest.fail("the round's loadgen never started")
@@ -290,7 +293,7 @@ def test_sigterm_mid_round_stops_the_cells_shard_and_loadgen(tmp_path, cells):
     assert [n for n, _ in started] == ["exchange_server", "loadgen"]
     time.sleep(0.5)
     p.send_signal(signal.SIGTERM)
-    p.communicate(timeout=60)
+    p.wait(timeout=60)
     assert p.returncode == 128 + signal.SIGTERM
     # nothing it started is still running, so stopping them by pid finds nothing to stop
     assert procstop.stop_pids(started, 0.5) == []
@@ -448,10 +451,11 @@ def test_a_second_sigterm_during_cleanup_still_waits_for_the_shard(tmp_path, cel
            "--build", str(tmp_path / "build"), "--input", str(flow),
            "--out", str(tmp_path / "c0.json"), "--cell", "0", "--rounds", "1@1000",
            "--seconds", "20", "--work", str(work)]  # fmt: skip
-    p = cells(cmd, work, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    log = tmp_path / "cell.log"  # files, not pipes: see the test above
+    p = cells(cmd, work, stdout=subprocess.DEVNULL, stderr=log.open("w"))
     end = time.monotonic() + 30
     while not any(n == "loadgen" for n, _ in procstop.recorded([work])):
-        assert p.poll() is None, p.stderr.read().decode()[-2000:]
+        assert p.poll() is None, log.read_text()[-2000:]
         assert time.monotonic() < end, "the round's loadgen never started"
         time.sleep(0.05)
     started = procstop.recorded([work])
@@ -462,7 +466,7 @@ def test_a_second_sigterm_during_cleanup_still_waits_for_the_shard(tmp_path, cel
         time.sleep(0.02)
     time.sleep(0.2)
     p.send_signal(signal.SIGTERM)
-    p.communicate(timeout=30)
+    p.wait(timeout=30)
     assert p.returncode == 128 + signal.SIGTERM
     # the cell exited only after its shard: nothing it started is still running
     assert procstop.stop_pids(started, 0.2) == []
