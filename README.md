@@ -763,6 +763,17 @@ most 4.27 s), and the first kill was the slowest of its block in 16 of 16 blocks
 change recovers in a median 1.96 s against 2.89 s, and its old container is seen stopped
 at a median 0.20 s against 0.42 s.
 
+The warm-node run (`bench/results/podkill-warm-score-50795854026.json`, against
+`bench/predictions/2026-12-21-podkill-warm.md`) is the same design, with each block's first
+kill 30 s after its rollout, on 4 runners of four CPU models. **The target holds under 5 s
+after a 30 s node warm-up:** all 480 kills recovered in under 5 s, the change's at most
+4.14 s and the base's at most 4.28 s. Cold, on a node that had just come up, the first kills
+took 3.53 to 7.33 s (the scored rerun above). The warm-up removed most of that penalty, not
+all of it: the change's first kills took 1.86 to 4.14 s, and the median first kill was 0.45 s
+above the median later kill. The change recovers in a median 1.93 s against 2.62 s. 4 of 5
+claims held; the one missed was every change first kill under 3.5 s (4.14 s on an AMD EPYC
+9V74).
+
 The replicated shard on the three-zone kind cluster
 (`bench/results/zoneloss-kind-48079425233.json`, also kind on one 4-vCPU GitHub
 Actions runner, not GKE) placed one replica in each zone. Losing the leader's
