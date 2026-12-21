@@ -180,7 +180,7 @@ Limits: each load generator shares its runner's 4 vCPUs with its shard and reach
 
 ### Three shards over gRPC, one per runner
 
-The roadmap's gRPC row on the ten-shard harness: 3 GitHub runners of 4 vCPUs each, all three an AMD EPYC 9V45, each running one unreplicated shard (8 symbols) and a load generator on gRPC's callback API over loopback (one connection, sleeping pacers, the first 30,000 answers of a round not counted). Five rounds of 20 s at 50,000 orders/s per shard started on one wall-clock instant, a fresh shard for each. Predicted first (`bench/predictions/2026-12-20-grpc-shards.md`, 4 of 5 claims held; the fifth scores only CPU models the probes had seen, and none came up); result: [`bench/results/grpc-shards-gha-50693803425.json`](bench/results/grpc-shards-gha-50693803425.json).
+The roadmap's gRPC row on the ten-shard harness: 3 GitHub runners of 4 vCPUs each, all three an AMD EPYC 9V45, each running one unreplicated shard (8 symbols) and a load generator on gRPC's callback API over loopback (one connection, sleeping pacers). The latency figures leave out the first 30,000 answers of each round; the answered rates count every message. Five rounds of 20 s at 50,000 orders/s per shard started on one wall-clock instant, a fresh shard for each. Predicted first (`bench/predictions/2026-12-20-grpc-shards.md`, 4 of 5 claims held; the fifth scores only CPU models the probes had seen, and none came up); result: [`bench/results/grpc-shards-gha-50693803425.json`](bench/results/grpc-shards-gha-50693803425.json).
 
 | 15 shard-rounds at 50,000/s, 3 EPYC 9V45 runners | Range |
 |---|---:|

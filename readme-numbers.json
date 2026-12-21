@@ -11356,7 +11356,7 @@
    "path": "raw.0.symbols"
   },
   {
-   "context": "the first 30,000 answers of a round not counted",
+   "context": "The latency figures leave out the first 30,000 answers of each round",
    "number": "30,000",
    "file": "bench/results/grpc-shards-gha-50693803425.json",
    "path": "raw.0.warmup"
