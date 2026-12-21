@@ -45,11 +45,10 @@
 #include <fcntl.h>
 #include <grpcpp/grpcpp.h>
 #include <netinet/tcp.h>
+#include <poll.h>  // --udp-wait sweep everywhere; the reader loop off Linux
 #include <sys/resource.h>
 #if defined(__linux__)
 #include <sys/epoll.h>
-#else
-#include <poll.h>
 #endif
 
 #include <algorithm>
