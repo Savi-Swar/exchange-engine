@@ -77,7 +77,8 @@ def score(cells: dict[int, dict], n_cells: int, run: str, commit: str) -> dict:
         lo = [rate.get((c, k)) for k, m in enumerate(ORDER) if m == n0]
         hi = [rate.get((c, k)) for k, m in enumerate(ORDER) if m == CELLS]
         ok = all(x is not None for x in lo + hi)
-        exact.append(statistics.mean(hi) / statistics.mean(lo) if ok else None)
+        e = statistics.mean(hi) / statistics.mean(lo) if ok else None
+        exact.append(e)
         ratios.append(
             {
                 "cell": c,
@@ -85,7 +86,7 @@ def score(cells: dict[int, dict], n_cells: int, run: str, commit: str) -> dict:
                 "first_n": n0,
                 "rate_first_n": [round(x, 1) if x else None for x in lo],
                 "rate_n10": [round(x, 1) if x else None for x in hi],
-                "ratio": round(statistics.mean(hi) / statistics.mean(lo), 4) if ok else None,
+                "ratio": round(e, 4) if e is not None else None,
             }
         )
 

@@ -150,6 +150,7 @@ def test_ratio_is_mean_over_mean_not_per_round():
     cs[0] = cell(0, {0: 1_600_000.0, 11: 1_400_000.0, 5: 1_500_000.0, 6: 1_500_000.0})
     r0 = sc.score(cs, 10, "1", C)["cell_ratios"][0]
     assert r0["ratio"] == 1.0 and r0["first_n"] == 1
+    assert held(cs)["3_no_shard_slowed_by_more_shards"]  # per round, 1.5 / 1.6 = 0.9375 fails
 
 
 def test_a_cell_answering_at_the_offered_rate_is_not_saturated():
