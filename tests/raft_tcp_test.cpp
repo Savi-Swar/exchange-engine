@@ -266,8 +266,56 @@ TEST(RaftTcp, TheFirstMessageAfterThePeerRestartedArrives) {
   ASSERT_TRUE(after.wait_for(1));
   EXPECT_EQ(after.now(), (std::vector<uint64_t>{2}));
   EXPECT_EQ(s.stale(), 1u);
+  EXPECT_EQ(s.resent(), 0u);
   EXPECT_EQ(s.connects(), 2u);
   new_peer.stop();
+}
+
+// Without the check (a peer that died just after it): the first send after the
+// restart goes into the old connection and is lost without an error; the next one
+// fails on it and is sent again on a new connection, so only one batch is lost.
+TEST(RaftTcp, ASendThatFailsOnAnOldConnectionIsSentOnceMoreOnANewOne) {
+  const std::string addr = "127.0.0.1:" + std::to_string(free_port());
+  Got before;
+  auto old_peer = std::make_unique<rt::Listener>();
+  ASSERT_TRUE(old_peer->start(addr, before.on()));
+  rt::Options o;
+  o.check_before_send = false;
+  rt::Sender s(addr, o);
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(before.wait_for(1));
+  old_peer->stop();
+  old_peer.reset();
+  std::this_thread::sleep_for(Ms(50));
+  Got after;
+  rt::Listener new_peer;
+  ASSERT_TRUE(new_peer.start(addr, after.on()));
+  batch.clear();
+  rt::append_frame(msg(2, 1), &batch);
+  s.send(batch, 1000);  // into the old connection: lost, whatever it returns
+  std::this_thread::sleep_for(Ms(50));  // the old connection's reset comes back
+  batch.clear();
+  rt::append_frame(msg(3, 1), &batch);
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(after.wait_for(1));
+  EXPECT_EQ(after.now(), (std::vector<uint64_t>{3}));
+  EXPECT_EQ(s.resent(), 1u);
+  EXPECT_EQ(s.stale(), 0u);
+  new_peer.stop();
+}
+
+// A send on a connection opened in that call is not repeated: a peer that is down
+// costs one connect attempt per batch, not two.
+TEST(RaftTcp, AFailedConnectIsNotRetried) {
+  const std::string addr = "127.0.0.1:" + std::to_string(free_port());
+  rt::Sender s(addr);
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  EXPECT_FALSE(s.send(batch, 200));
+  EXPECT_EQ(s.resent(), 0u);
+  EXPECT_EQ(s.connects(), 0u);
 }
 
 TEST(RaftTcp, AbortEndsASendThatDoesNotReturn) {
@@ -283,6 +331,29 @@ TEST(RaftTcp, AbortEndsASendThatDoesNotReturn) {
   settle(result, silent);
   t.join();
   EXPECT_EQ(result.load(), 0);
+  if (silent >= 0) ::close(silent);
+}
+
+// An abort on a connection opened by an earlier send ends the send for good: the
+// resend after a failure on an old connection must not undo the loop's watchdog.
+TEST(RaftTcp, AnAbortedSendOnAnOldConnectionIsNotSentAgain) {
+  int port = 0;
+  int silent = listen_silent(&port, 4096);
+  rt::Sender s("127.0.0.1:" + std::to_string(port));
+  std::string small;
+  rt::append_frame(msg(1, 1), &small);
+  ASSERT_TRUE(s.send(small, 1000));  // the connection now exists
+  const std::string big(64 << 20, 'x');
+  std::atomic<int> result{-1};
+  std::thread t([&] { result = s.send(big, 1000) ? 1 : 0; });
+  std::this_thread::sleep_for(std::chrono::milliseconds(200));
+  EXPECT_EQ(result.load(), -1);
+  s.abort();
+  settle(result, silent);
+  t.join();
+  EXPECT_EQ(result.load(), 0);
+  EXPECT_EQ(s.resent(), 0u);
+  EXPECT_EQ(s.connects(), 1u);
   if (silent >= 0) ::close(silent);
 }
 
