@@ -550,24 +550,25 @@ void reader_loop(std::vector<Sub*> subs, const std::atomic<bool>* stop,
     if (!s->done()) s->drain();
 }
 
-// --udp-wait sweep: no epoll and no sleep; the thread calls a non-blocking recv on each
-// of its sockets in turn, round after round, until `stop`. A UDP socket nobody waits on
-// (no blocked reader, no epoll entry) costs the sender no wake-up callback per copy: on
-// loopback the kernel makes every subscriber's copy inside the shard's sendto, and with
-// epoll each copy also runs the socket's callback there. The price is a reader thread
-// that is always on a CPU. With `passes`, a round that found data is recorded: t_wake is
-// when the round found its first ready socket (after draining it), ready how many it found.
+// --udp-wait sweep: no epoll and no sleep; the thread calls poll() with a zero timeout
+// on all of its sockets, round after round, and drains the ready ones, until `stop`. A
+// UDP socket nobody waits on (no blocked reader, no epoll entry; a zero-timeout poll
+// registers no waiter) costs the sender no wake-up callback per copy: on loopback the
+// kernel makes every subscriber's copy inside the shard's sendto, and with epoll each copy
+// also runs the socket's callback there. The price is a reader thread that is always on
+// a CPU. With `passes`, a round that found data is recorded: t_wake is when its poll
+// returned, ready how many sockets it found.
 void sweep_loop(std::vector<UdpSub*> subs, const std::atomic<bool>* stop,
                 std::vector<UdpPass>* passes) {
+  std::vector<pollfd> pfds;
+  for (UdpSub* s : subs) pfds.push_back({s->fd(), POLLIN, 0});
   while (!stop->load(std::memory_order_relaxed)) {
-    int64_t t_wake = 0;
-    int ready = 0;
-    for (UdpSub* s : subs) {
-      const uint64_t before = s->packets();
-      s->drain();
-      if (s->packets() != before && ready++ == 0 && passes) t_wake = now_ns();
-    }
-    if (passes && ready > 0) passes->push_back({t_wake, now_ns(), ready});
+    const int n = ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 0);
+    if (n <= 0) continue;
+    const int64_t t_wake = passes ? now_ns() : 0;
+    for (size_t i = 0; i < pfds.size(); ++i)
+      if (pfds[i].revents & POLLIN) subs[i]->drain();
+    if (passes) passes->push_back({t_wake, now_ns(), n});
   }
   for (UdpSub* s : subs) s->drain();
 }
