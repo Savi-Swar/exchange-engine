@@ -4,11 +4,12 @@ A competition day longer than one CI job runs as consecutive jobs that hand the
 shard's log dir on (DESIGN.md section 8). The resumed server rebuilds its state by
 applying input.bin from empty and checking every event against events.bin
 (src/exchange/shard_resume.h; tests/shard_resume_test.cpp covers the check itself).
-These tests drive the binary: a matching log resumes with books, risk counts, the
-id history and sequence numbers intact, new orders land in the same files, and the
-whole log replays identically end to end; a log that does not replay, or flags
-that would replay it differently, refuse to start (exit 3) and leave the files as
-they were.
+These tests drive the binary. The same scripted orders, sent to one server that
+never stops and to servers stopped and resumed at different points, must leave
+byte-identical logs and answers; the state that makes them identical (a resting
+order, the open-order limit, the id history, the sequence) is asserted on its own.
+Anything that does not replay, or flags, layout or id history other than the logs
+were written under, refuses to start (exit 3) and leaves the files as they were.
 """
 
 from __future__ import annotations
@@ -35,6 +36,25 @@ pytestmark = pytest.mark.skipif(not SERVER.is_file(), reason="gRPC build not fou
 
 RISK = ("--max-open-orders", "3")
 R_OPEN_ORDERS = 11  # risk.h RiskReject::OpenOrders
+B, S = pb.OrderRequest.BUY, pb.OrderRequest.SELL
+N, C = pb.OrderRequest.NEW, pb.OrderRequest.CANCEL
+
+# (kind, symbol, order id, account, side, price). The first 7 are "part 1".
+ORDERS = [
+    (N, 0, 1, 7, B, 100),  # 0  rests
+    (N, 0, 2, 7, B, 99),  # 1  rests
+    (N, 0, 3, 7, B, 98),  # 2  rests: account 7 is at its limit of 3
+    (N, 0, 4, 7, B, 97),  # 3  refused: open orders
+    (N, 2, 10, 9, S, 50),  # 4  rests
+    (N, 2, 11, 8, B, 50),  # 5  trades with id 10
+    (C, 0, 3, 0, 0, 0),  # 6  cancels id 3
+    (N, 0, 20, 9, S, 100),  # 7  trades with id 1, resting since order 0
+    (N, 0, 21, 7, B, 96),  # 8  rests (account 7: ids 2, 21)
+    (N, 0, 22, 7, B, 95),  # 9  rests (2, 21, 22: at the limit)
+    (N, 0, 23, 7, B, 94),  # 10 refused: open orders
+    (N, 0, 2, 6, S, 200),  # 11 refused: id 2 is in the id history
+]
+PART1 = 7
 
 _started: list[subprocess.Popen] = []
 
@@ -68,143 +88,155 @@ def start(port: int, logdir: Path, *extra: str) -> subprocess.Popen:
     return p
 
 
-def stop(p: subprocess.Popen) -> list[str]:
-    return procstop.stop([("exchange_server", p)], 10)
-
-
-def new(stub, oid: int, account: int, side: int, price: int, qty: int = 1, sym: int = 0):
-    return stub.Submit(
-        pb.OrderRequest(
-            kind=pb.OrderRequest.NEW, symbol=sym, order_id=oid, account=account, side=side,
-            price=price, qty=qty,
-        ),
-        timeout=5,
-    ).events  # fmt: skip
-
-
-BUY, SELL = pb.OrderRequest.BUY, pb.OrderRequest.SELL
-
-
-def first_day(d: Path) -> None:
-    """Account 7 rests three buys (its open-order limit), one more is refused; account 9
-    trades once; a cancel. Then the server stops as a job's end would stop it."""
-    import grpc
-
-    port = free_port()
-    s = start(port, d, *RISK)
-    try:
-        assert s.poll() is None, (d / "server.err").read_text()
-        with grpc.insecure_channel(f"127.0.0.1:{port}") as ch:
-            st = rpc.ExchangeStub(ch)
-            for oid, px in ((1, 100), (2, 99), (3, 98)):
-                assert [e.type for e in new(st, oid, 7, BUY, px)] == [wire.ACCEPTED]
-            ev = new(st, 4, 7, BUY, 97)
-            assert [(e.type, e.aux) for e in ev] == [(wire.REJECTED, R_OPEN_ORDERS)]
-            assert wire.TRADE in [e.type for e in new(st, 10, 9, SELL, 50, sym=2)] + [
-                e.type for e in new(st, 11, 8, BUY, 50, sym=2)
-            ]
-            st.Submit(pb.OrderRequest(kind=pb.OrderRequest.CANCEL, symbol=0, order_id=3), timeout=5)
-    finally:
-        killed = stop(s)
+def stop(p: subprocess.Popen) -> None:
+    killed = procstop.stop([("exchange_server", p)], 10)
     assert not killed, killed
 
 
-def test_a_resumed_shard_continues_its_books_risk_ids_and_log(tmp_path: Path) -> None:
+def run(d: Path, cuts: tuple[int, ...] = ()) -> list[list[tuple]]:
+    """Sends ORDERS to a shard on d, stopping it before each index in `cuts` and
+    starting it again with --resume. Returns each order's events."""
     import grpc
 
-    d = tmp_path / "shard0"
-    first_day(d)
-    in0, ev0 = (d / "input.bin").read_bytes(), (d / "events.bin").read_bytes()
-    assert len(in0) == 7 * 48
-    port = free_port()
-    s = start(port, d, *RISK, "--resume")
-    try:
-        assert s.poll() is None, (d / "server.err").read_text()
-        err = (d / "server.err").read_text()
-        assert f"resumed 7 messages, {len(ev0) // 48} events from {d}" in err, err
-        with grpc.insecure_channel(f"127.0.0.1:{port}") as ch:
-            st = rpc.ExchangeStub(ch)
-            info = st.Info(pb.InfoRequest(), timeout=5)
-            assert (info.messages, info.events) == (7, len(ev0) // 48)
-            # The book: a sell at 100 trades with the buy account 7 rested before the restart.
-            ev = new(st, 20, 9, SELL, 100)
-            trades = [e for e in ev if e.type == wire.TRADE]
-            assert [(t.id1, t.id2, t.price) for t in trades] == [(1, 20, 100)], ev
-            # Sequence numbers continue from the last logged event.
-            last_seq = wire.EVT.unpack(ev0[-48:])[4]
-            assert ev[0].seq == last_seq + 1
-            # Risk: account 7 now rests only id 2 (id 1 filled, id 3 cancelled), so two
-            # more fit and the next is refused by the open-order limit carried over.
-            for oid, px in ((21, 96), (22, 95)):
-                assert [e.type for e in new(st, oid, 7, BUY, px)] == [wire.ACCEPTED]
-            ev = new(st, 23, 7, BUY, 94)
-            assert [(e.type, e.aux) for e in ev] == [(wire.REJECTED, R_OPEN_ORDERS)]
-            # The id history: an id used before the restart is a duplicate.
-            ev = new(st, 2, 6, SELL, 200)
-            assert [(e.type, e.aux) for e in ev] == [(wire.REJECTED, int(wire.R_DUPLICATE))]
-    finally:
-        killed = stop(s)
-    assert not killed, killed
-    inp, evs = (d / "input.bin").read_bytes(), (d / "events.bin").read_bytes()
-    assert inp[: len(in0)] == in0 and len(inp) == len(in0) + 5 * 48  # same files, appended
-    assert evs[: len(ev0)] == ev0 and len(evs) > len(ev0)
-    seqs = [e[4] for e in wire.iter_events(evs)]
-    assert seqs == list(range(1, len(seqs) + 1))
-    # The whole history, both servers' parts, replays from empty to the same events.
+    answers: list[list[tuple]] = []
+    i = 0
+    for part, end in enumerate([*cuts, len(ORDERS)]):
+        port = free_port()
+        s = start(port, d, *RISK, *(["--resume"] if part else []))
+        try:
+            assert s.poll() is None, (d / "server.err").read_text()
+            with grpc.insecure_channel(f"127.0.0.1:{port}") as ch:
+                st = rpc.ExchangeStub(ch)
+                if part:
+                    info = st.Info(pb.InfoRequest(), timeout=5)
+                    assert info.messages == i  # every message before the cut is counted
+                for kind, sym, oid, acct, side, px in ORDERS[i:end]:
+                    r = st.Submit(
+                        pb.OrderRequest(kind=kind, symbol=sym, order_id=oid, account=acct,
+                                        side=side, price=px, qty=1),
+                        timeout=5,
+                    )  # fmt: skip
+                    answers.append(
+                        [(e.type, e.aux, e.seq, e.id1, e.id2, e.price, e.qty) for e in r.events]
+                    )
+            i = end
+        finally:
+            stop(s)
+    return answers
+
+
+@pytest.mark.parametrize("cuts", [(1,), (PART1,), (len(ORDERS) - 1,), (3, PART1, 9)])
+def test_resumed_logs_equal_one_uninterrupted_run(tmp_path: Path, cuts: tuple[int, ...]) -> None:
+    single, resumed = tmp_path / "single", tmp_path / "resumed"
+    a, b = run(single), run(resumed, cuts)
+    assert b == a  # every answer, sequence numbers included
+    for f in ("input.bin", "events.bin"):
+        assert (resumed / f).read_bytes() == (single / f).read_bytes(), f
+
+
+def test_the_resumed_state_is_the_real_one(tmp_path: Path) -> None:
+    part1 = tmp_path / "p1"
+    ans = run(part1, (PART1,))
+    err = (part1 / "server.err").read_text()
+    n_ev = sum(len(a) for a in ans[:PART1])
+    assert f"resumed {PART1} messages, {n_ev} events from {part1}" in err, err
+    # The book: the first order after the resume trades with the buy resting since order 0.
+    trades = [e for e in ans[PART1] if e[0] == wire.TRADE]
+    assert [(t[3], t[4], t[5]) for t in trades] == [(1, 20, 100)], ans[PART1]
+    # The sequence continues from part 1's last event.
+    assert ans[PART1][0][2] == ans[PART1 - 1][-1][2] + 1
+    # Risk: the open-order limit counts part 1's resting orders (2 rests, 1 filled, 3 cancelled).
+    assert [e[0] for e in ans[8]] == [wire.ACCEPTED] and [e[0] for e in ans[9]] == [wire.ACCEPTED]
+    assert [(e[0], e[1]) for e in ans[10]] == [(wire.REJECTED, R_OPEN_ORDERS)]
+    # The id history: id 2, accepted in part 1, is a duplicate after the resume.
+    assert [(e[0], e[1]) for e in ans[11]] == [(wire.REJECTED, int(wire.R_DUPLICATE))]
+    # The whole log, both servers' parts in one file, replays from empty to the same events.
     out = tmp_path / "re.bin"
-    subprocess.run([str(REPLAY), str(d / "input.bin"), *RISK, "--out", str(out)], check=True,
+    subprocess.run([str(REPLAY), str(part1 / "input.bin"), *RISK, "--out", str(out)], check=True,
                    capture_output=True)  # fmt: skip
+    evs = (part1 / "events.bin").read_bytes()
     assert out.read_bytes() == evs
-    # A second resume of the longer log works the same way.
-    again = start(free_port(), d, *RISK, "--resume")
-    try:
-        assert again.poll() is None, (d / "server.err").read_text()
-        assert f"resumed 12 messages, {len(evs) // 48} events" in (d / "server.err").read_text()
-    finally:
-        killed = stop(again)
-    assert not killed, killed
+    assert [e[4] for e in wire.iter_events(evs)] == list(range(1, len(evs) // 48 + 1))
 
 
 def refused(d: Path, *flags: str) -> str:
     """Starts --resume on d, expects exit 3 with the logs untouched; returns stderr."""
-    before = {f: (d / f).read_bytes() for f in ("input.bin", "events.bin") if (d / f).exists()}
+    names = ("input.bin", "events.bin", "shard.meta")
+    before = {f: (d / f).read_bytes() for f in names if (d / f).exists()}
     p = start(free_port(), d, *flags, "--resume")
     assert p.wait(timeout=10) == 3, (d / "server.err").read_text()
     err = (d / "server.err").read_text()
-    assert "--resume refused: the logs in" in err and "do not replay" in err, err
-    assert {f: (d / f).read_bytes() for f in before} == before  # nothing truncated or appended
+    assert "exchange_server: --resume refused: " in err, err
+    assert {f: (d / f).read_bytes() for f in names if (d / f).exists()} == before
     return err
 
 
-def test_a_log_that_does_not_replay_is_refused_and_left_alone(tmp_path: Path) -> None:
+@pytest.fixture
+def part1(tmp_path: Path) -> Path:
     d = tmp_path / "shard0"
-    first_day(d)
-    good = (d / "events.bin").read_bytes()
+    run(d, ())
+    # Keep only part 1: cut both logs where a server stopped after order 6 would have.
+    ans = run(tmp_path / "ref", (PART1,))
+    n_ev = sum(len(a) for a in ans[:PART1])
+    for f, n in (("input.bin", PART1), ("events.bin", n_ev)):
+        (d / f).write_bytes((d / f).read_bytes()[: n * 48])
+    return d
+
+
+def test_a_changed_event_is_refused(part1: Path) -> None:
+    good = (part1 / "events.bin").read_bytes()
     bad = bytearray(good)
     bad[2 * 48 + 40] ^= 1  # the third event's qty
-    (d / "events.bin").write_bytes(bytes(bad))
-    err = refused(d, *RISK)
-    assert "message 2, event 2: replay gives" in err, err
-    (d / "events.bin").write_bytes(good[:-48])  # the last event missing
-    assert "ends after" in refused(d, *RISK)
-    (d / "events.bin").write_bytes(good + good[:48])  # one event too many
-    assert "has 1 events after" in refused(d, *RISK)
-    (d / "events.bin").write_bytes(good)
-    # Other risk flags replay the same messages to other events: the third buy is now
-    # over the limit. The log must be resumed under the flags it was written with.
-    err = refused(d, "--max-open-orders", "2")
+    (part1 / "events.bin").write_bytes(bytes(bad))
+    err = refused(part1, *RISK)
+    assert "do not replay: message 2, event 2: replay gives" in err, err
+
+
+def test_a_torn_or_truncated_pair_is_refused(part1: Path) -> None:
+    inp, ev = (part1 / "input.bin").read_bytes(), (part1 / "events.bin").read_bytes()
+    (part1 / "events.bin").write_bytes(ev[:-48])  # the last event lost
+    assert "ends after" in refused(part1, *RISK)
+    (part1 / "events.bin").write_bytes(ev + ev[:48])  # an event no message produced
+    assert "has 1 events after" in refused(part1, *RISK)
+    (part1 / "events.bin").write_bytes(ev)
+    (part1 / "input.bin").write_bytes(inp[:-48])  # the last message lost, its events kept
+    assert "has 1 events after" in refused(part1, *RISK)
+    (part1 / "input.bin").write_bytes(inp + inp[:48])  # a message whose events were not written
+    assert f"message {PART1} produced event" in refused(part1, *RISK)
+    (part1 / "input.bin").write_bytes(inp + b"\0" * 20)  # a torn last message
+    assert "partial message" in refused(part1, *RISK)
+    (part1 / "input.bin").write_bytes(inp)
+    (part1 / "events.bin").write_bytes(ev + b"\0" * 20)  # a torn last event
+    assert "partial event" in refused(part1, *RISK)
+
+
+def test_other_risk_flags_are_refused(part1: Path) -> None:
+    # The same messages under a limit of 2: the third buy is refused, so event 2 differs.
+    err = refused(part1, "--max-open-orders", "2")
     assert "message 2, event 2" in err, err
-    (d / "input.bin").write_bytes((d / "input.bin").read_bytes() + b"\0")
-    assert "partial message" in refused(d, *RISK)
+    err = refused(part1)  # no limit: the fourth buy is accepted
+    assert "message 3, event 3" in err, err
 
 
-def test_resume_needs_logs_from_the_beginning(tmp_path: Path) -> None:
-    d = tmp_path / "empty"
-    d.mkdir()
-    assert "nothing to resume" in refused(d, *RISK)
-    first_day(tmp_path / "s")
-    (tmp_path / "s" / "logs.base").write_bytes(bytes(16))
-    assert "not at the beginning" in refused(tmp_path / "s", *RISK)
+def test_another_layout_or_id_history_is_refused(part1: Path) -> None:
+    err = refused(part1, *RISK, "--shards", "2")
+    assert "holds logs of shard 0 of 1, 4 symbols" in err, err
+    err = refused(part1, *RISK, "--id-history", str(2 * wire.ID_HISTORY))
+    assert "this server is shard 0 of 1, 4 symbols, id history" in err, err
+    (part1 / "shard.meta").write_text("not a meta file\n")
+    assert "not a valid shard meta file" in refused(part1, *RISK)
+    (part1 / "shard.meta").unlink()
+    assert "shard.meta does not exist" in refused(part1, *RISK)
+
+
+def test_resume_needs_logs_from_the_beginning(part1: Path, tmp_path: Path) -> None:
+    (part1 / "logs.base").write_bytes(bytes(16))
+    assert "not at the beginning" in refused(part1, *RISK)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert "shard.meta does not exist" in refused(empty, *RISK)
+    (empty / "shard.meta").write_bytes((part1 / "shard.meta").read_bytes())
+    assert "nothing to resume" in refused(empty, *RISK)
 
 
 @pytest.mark.parametrize(

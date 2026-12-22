@@ -1536,20 +1536,30 @@ int serve(const Args& a) {
 // (shard_meta.h). A dir written under another one, or by a server that did not
 // record N, is refused: appending would leave a log that no single replay
 // reproduces.
+// With --resume the meta must already be there (it is what says the logs were written
+// under this layout and N), and every refusal exits 3, as a log that does not replay does.
 void check_log_dir_layout(const Args& a) {
   if (a.log_dir.empty()) return;
   const std::string path = a.log_dir + "/" + exchange::kShardMetaFile;
   const exchange::ShardMeta want{a.shard, a.shards, a.symbols, a.book_cfg.id_history};
+  const int refuse = a.resume ? 3 : 2;
+  const char* why = a.resume ? "exchange_server: --resume refused: " : "";
   std::string err;
   if (auto have = exchange::read_shard_meta(path, err)) {
     if (*have == want) return;
-    std::fprintf(stderr, "%s holds logs of %s; this server is %s. Use another --log-dir.\n",
+    std::fprintf(stderr, "%s%s holds logs of %s; this server is %s. Use another --log-dir.\n", why,
                  a.log_dir.c_str(), have->describe().c_str(), want.describe().c_str());
-    std::exit(2);
+    std::exit(refuse);
   }
   if (!err.empty()) {
-    std::fprintf(stderr, "%s\n", err.c_str());
-    std::exit(2);
+    std::fprintf(stderr, "%s%s\n", why, err.c_str());
+    std::exit(refuse);
+  }
+  if (a.resume) {
+    std::fprintf(stderr,
+                 "%s%s does not exist: nothing records the layout the logs were written under\n",
+                 why, path.c_str());
+    std::exit(3);
   }
   if (!exchange::write_shard_meta(path, want)) {
     std::perror(path.c_str());
