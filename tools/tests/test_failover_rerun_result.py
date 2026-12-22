@@ -123,3 +123,65 @@ def test_the_runner_draw_is_named_beside_the_figure():
     readme = (REPO / "README.md").read_text()
     row = next(x for x in readme.splitlines() if x.startswith("| Failover, kill to the next"))
     assert "No runner was an AMD EPYC 9V74" in row
+
+
+def _flat(s: str) -> str:
+    return " ".join(s.split())
+
+
+def _n(x: int) -> str:
+    return f"{x:,}"
+
+
+def test_headline_figures_are_rebuilt_from_the_result_files():
+    """Every headline number of the outcome and the README, formatted from the JSON."""
+    text = PREDICTION.read_text()
+    out = _flat(text[text.index("## Outcome (2026-12-22, run 50984031518") :])
+    readme = _flat((REPO / "README.md").read_text())
+    before = json.loads((REPO / "bench/results/failover-prevote-50874261080.json").read_text())
+    old_share = before["sets"]["scored-fsync-on-bfb5d50"]["second_round_share"]
+    under, total = _n(D["under_100ms_total"]), _n(D["failovers_total"])
+    meds = [r["failover_median_ms"] for r in D["runs"]]
+    p99s = [r["failover_p99_ms"] for r in D["runs"]]
+    slow = SET["over_100ms_total"]
+    share = round(100 * SET["second_round_total"] / SET["kills_traced_total"], 1)
+    # outcome prose and tables
+    assert f"Claim 2 missed: {under} of the {total} failovers were under 100 ms" in out
+    for i, r in enumerate(D["runs"]):
+        cells = (
+            f"| {i} | ",
+            f"| {r['under_bound']} | {r['failover_median_ms']} ms | {r['failover_p99_ms']} ms "
+            f"| {r['failover_max_ms']:,} ms | {SET['runs'][i]['second_round']} |",
+        )
+        assert any(ln.startswith(cells[0]) and cells[1] in ln for ln in text.splitlines()), i
+    pct = [f"{100 * r['second_round'] / r['kills_traced']:.1f}%" for r in SET["runs"]]
+    assert f"yes: {', '.join(pct)} |" in out
+    assert (
+        f"yes: {SET['second_round_total']} of {_n(SET['kills_traced_total'])}, {share}% "
+        f"({round(100 * old_share)}% in run 50874261080)" in out
+    )
+    assert f"**no**: 12 of {slow} |" in out and f"The {slow} kills over 100 ms." in out
+    assert f"run 1's kill 12 ({D['failover_max_ms']:,} ms, election" in out
+    assert f"**no**: {under} of {total} |" in out
+    assert f"({_n(D['acknowledged_total'])} acknowledged)" in out
+    assert f"No acknowledged order of {_n(D['acknowledged_total'])} was lost" in readme
+    # README: the headline row and the Failover tail paragraph
+    assert (
+        f"median {min(meds)} to {max(meds)} ms, p99 {min(p99s)} to {max(p99s)} ms; "
+        f"**{under} of {total}** under 100 ms, 12 of the {slow} slower ones" in readme
+    )
+    per_run = ", ".join(str(r["under_bound"]) for r in D["runs"][:2])
+    assert (
+        f"put {under} of {total} failovers under 100 ms: {per_run} and "
+        f"{D['runs'][2]['under_bound']}, medians {min(meds)} to {max(meds)} ms" in readme
+    )
+    assert f"The worst was {D['failover_max_ms']:,} ms" in readme
+    assert (
+        f"{SET['second_round_total']} of the {_n(SET['kills_traced_total'])} kills took a "
+        "second pre-vote round" in readme
+    )
+    assert (
+        f"against {_n(before['sets']['scored-fsync-on-bfb5d50']['second_round_total'])} "
+        "in the run before the fix" in readme
+    )
+    assert share == 7.1 and round(100 * old_share) == 46
