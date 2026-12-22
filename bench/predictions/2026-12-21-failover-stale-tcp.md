@@ -208,7 +208,9 @@ on the same code.
 
 **Expected figures against the result.** Medians 65.8 to 68.3 ms, inside 63 to 70.
 2,986 under 100 ms with no 9V74 job, inside 2,940 to 2,999. Acknowledged 1.00, 1.31 and
-1.19 million, inside 0.7 to 1.8. Job times 34.8, 33.5 and 33.9 minutes, inside 30 to 45.
+1.19 million, inside 0.7 to 1.8. Job times 34.8, 33.5 and 33.9 minutes, inside 30 to 45
+(GitHub's job start and completion times, `bench/results/failover-rerun-jobs-50984031518.json`;
+the harness's own `wall_s` is 33.5, 32.8 and 33.1 minutes).
 Survivor stall kills 12, 31 and 11 of each 1,000 (1.2%, 3.1%, 1.1%): run 1 is above the
 expected 0.5% to 3%.
 

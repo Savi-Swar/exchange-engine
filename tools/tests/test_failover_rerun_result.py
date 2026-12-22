@@ -9,6 +9,7 @@ import importlib.util
 import json
 import statistics
 import sys
+from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -185,3 +186,58 @@ def test_headline_figures_are_rebuilt_from_the_result_files():
         "in the run before the fix" in readme
     )
     assert share == 7.1 and round(100 * old_share) == 46
+
+
+def test_slow_kill_details_job_times_and_acknowledged_are_the_files():
+    """The outcome's per-kill and per-run figures beyond the headline, from the run files."""
+    text = PREDICTION.read_text()
+    out = _flat(text[text.index("## Outcome (2026-12-22, run 50984031518") :])
+    by_kill = [{k["kill"]: k for k in kills(r)} for r in RUNS]
+
+    def stalled(k):
+        return any(s["dropped_ticks"] > 0 for s in k["survivors"].values())
+
+    # the table's stalled column and the stall counts per 1,000
+    for i, r in enumerate(RUNS):
+        slow = [k for k in kills(r) if k["failover_ms"] > 100]
+        row = next(ln for ln in text.splitlines() if ln.startswith(f"| {i} | "))
+        assert row.endswith(f"| {sum(map(stalled, slow))} of {len(slow)} |"), row
+    st = [sum(map(stalled, kills(r))) for r in RUNS]
+    pct = ", ".join(f"{100 * s / len(kills(r)):.1f}%" for s, r in zip(st, RUNS, strict=True))
+    assert f"Survivor stall kills {st[0]}, {st[1]} and {st[2]} of each 1,000 ({pct})" in out
+    # the worst kill
+    w = by_kill[1][12]
+    sv = list(w["survivors"].values())
+    assert w["failover_ms"] == D["failover_max_ms"]
+    assert f"kill 12 ({w['failover_ms']:,} ms, election {w['election_ms']} ms)" in out
+    assert f"({sv[0]['dropped_ticks']} and {sv[1]['dropped_ticks']} dropped ticks)" in out
+    assert (
+        f"starting {sv[0]['pre_vote_rounds']} and {sv[1]['pre_vote_rounds']} pre-vote rounds" in out
+    )
+    # the two plain slow kills: elections, drawn timeouts, the client's gap after the leader
+    a, b = by_kill[0][252], by_kill[0][980]
+    assert f"kills 252 ({a['failover_ms']} ms) and 980 ({b['failover_ms']} ms)" in out
+    assert f"Their elections took {a['election_ms']} and {b['election_ms']} ms" in out
+    ta = sorted(s["timeout_ticks_at_kill"] for s in a["survivors"].values())
+    tb = [s["timeout_ticks_at_kill"] for s in b["survivors"].values() if s["fired_timeout_ticks"]]
+    assert f"were {ta[0]} and {ta[1]} ticks in kill 252 and {tb[0]} in kill 980" in out
+    assert [s["fired_timeout_ticks"] for s in b["survivors"].values()].count(0) == 1
+    ga = round(a["failover_ms"] - a["election_ms"], 1)
+    gb = round(b["failover_ms"] - b["election_ms"], 1)
+    assert f"came {ga} and {gb} ms after the new leader" in out
+    # acknowledged per run, job times and the harness wall times
+    ack = [f"{r['acknowledged'] / 1e6:.2f}" for r in D["runs"]]
+    assert f"Acknowledged {ack[0]}, {ack[1]} and {ack[2]} million" in out
+    jobs = json.loads((REPO / f"bench/results/failover-rerun-jobs-{RUN}.json").read_text())["jobs"]
+
+    def minutes(j):
+        t = [
+            datetime.fromisoformat(j[k].replace("Z", "+00:00"))
+            for k in ("started_at", "completed_at")
+        ]
+        return f"{(t[1] - t[0]).total_seconds() / 60:.1f}"
+
+    jt = [minutes(next(j for j in jobs if j["name"] == f"kills ({i})")) for i in range(3)]
+    assert f"Job times {jt[0]}, {jt[1]} and {jt[2]} minutes, inside 30 to 45" in out
+    wall = [f"{r['wall_s'] / 60:.1f}" for r in RUNS]
+    assert f"`wall_s` is {wall[0]}, {wall[1]} and {wall[2]} minutes" in out

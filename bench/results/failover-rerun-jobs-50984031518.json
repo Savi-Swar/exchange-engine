@@ -1,0 +1,27 @@
+{
+ "run": 50984031518,
+ "source": "GitHub REST actions/runs/50984031518/jobs, fetched 2026-12-22",
+ "jobs": [
+  {
+   "id": 157398736938,
+   "name": "kills (0)",
+   "conclusion": "success",
+   "started_at": "2026-12-22T05:47:00Z",
+   "completed_at": "2026-12-22T06:21:49Z"
+  },
+  {
+   "id": 157398737021,
+   "name": "kills (1)",
+   "conclusion": "success",
+   "started_at": "2026-12-22T06:21:54Z",
+   "completed_at": "2026-12-22T06:55:26Z"
+  },
+  {
+   "id": 157398736900,
+   "name": "kills (2)",
+   "conclusion": "success",
+   "started_at": "2026-12-22T06:55:32Z",
+   "completed_at": "2026-12-22T07:29:23Z"
+  }
+ ]
+}
