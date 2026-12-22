@@ -20,7 +20,7 @@ leader kills, and shards on Kubernetes.
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
 | Replay | byte-identical trade log, checked in CI on every push |
 | 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
-| Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day) | **100,050,995 messages, no incident**; every shard log replayed identically, 1,288 account-days reconciled |
+| Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day); target: 100M new orders, **partly met** | **100.05M order messages, 63,402,397 new orders** (run `48311845440`), no incident; every shard log replayed identically, 1,288 account-days reconciled. The message count passed 100M, the new-order count did not |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, current code (`bfb5d50`, 2026-12-21, pre-registered, three runners of three CPU models): median 79.7 to 82.5 ms, p99 155.8 to 170.7 ms; **2,526 of 3,000** under 100 ms. Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
@@ -1331,7 +1331,10 @@ fan-out (prediction, results and limits:
 The full week (run `48311845440` on main `5b51cfc`,
 `bench/results/week-48311845440.json`): 7 days of 200 bots, one 4 vCPU runner
 per day, think times of 150 ms (market makers, noise, vanishing clients), 225 ms
-(FIX traders) and 300 ms (flooders), and the malformed-FIX cases 300 s into each day. It carried 100,050,995 messages with no incident. Every day ended
+(FIX traders) and 300 ms (flooders), and the malformed-FIX cases 300 s into each day. It carried 100,050,995 order messages with no incident, of which 63,402,397 were
+new orders; the rest were cancels, replaces and other order messages. The roadmap's
+target counts new orders (100M), so the week is partly met: the message count passed
+100M, the new-order count did not. Every day ended
 by its message target in 15,200 to 15,926 s, at 897 to 940 messages/s, with a
 busy-CPU median of 1.99 to 3.07 of 4. Every shard log replayed identically, and
 1,288 account-days reconciled. All 56 malformed-FIX health checks got a clean
