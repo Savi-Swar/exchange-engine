@@ -188,7 +188,11 @@ file, nothing cancelled or rerun. Score: `bench/results/failover-row-score-50984
 | 1 | AMD EPYC 9V45 | 991 | 65.8 ms | 99.8 ms | 1,065.6 ms | 71 | 9 of 9 |
 | 2 | AMD EPYC 9V45 | 997 | 67.9 ms | 93.4 ms | 282.3 ms | 70 | 3 of 3 |
 
-No job drew an AMD EPYC 9V74.
+**No job drew an AMD EPYC 9V74.** In the exploration, loop stalls were far more common
+on that model (70 to 88 of each 100 fix kills under 100 ms on two 9V74 jobs), and 7 of
+the 19 earlier jobs with a recorded CPU drew one (Addendum 1). So 2,986 of 3,000 may be
+the better side of the runner draw: a run with a 9V74 job would likely have done worse
+on the same code.
 
 | claim | held |
 |---|---|

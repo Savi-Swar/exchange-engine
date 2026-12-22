@@ -21,7 +21,7 @@ leader kills, and shards on Kubernetes.
 | Replay | byte-identical trade log, checked in CI on every push |
 | 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day) | **100,050,995 messages, no incident**; every shard log replayed identically, 1,288 account-days reconciled |
-| Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, current code (`3d87352`, 2026-12-22, pre-registered, three runners, two CPU models): median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones with a replica's loop stalled; the first scored run, before a Raft TCP fix, is in Failover tail. Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
+| Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, current code (`3d87352`, 2026-12-22, pre-registered, three runners, two CPU models): median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones with a replica's loop stalled. No runner was an AMD EPYC 9V74, the model on which those stalls were most common in exploration, so this figure may be the better side of the runner draw; the first scored run, before a Raft TCP fix, is in Failover tail. Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
 | **Ten shards, one per machine**: 10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models), one shard and its load generator on each, binary protocol over loopback, every load generator started on one wall-clock instant | **9,964,045 orders/s** answered together in one 10.036 s window at 1M/s per shard, every shard log replayed identically. RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms (see Ten shards, one per runner) |
@@ -1470,7 +1470,9 @@ replayed. 213 of the 3,000 kills took a second pre-vote round
 (`bench/results/failover-prevote-50984031518.json`), against 1,380 in the run before the
 fix (the two runs drew five CPU models across six runners). The row misses on another
 tail, the one the prediction named: 12 of the 14 kills over 100 ms had a surviving
-replica's loop fall behind, which with fsync on the Raft loop delays its ticks. The worst
+replica's loop fall behind, which with fsync on the Raft loop delays its ticks. This run
+drew no AMD EPYC 9V74, where such stalls were far more common in the exploration, so it
+may be the better side of the runner draw. The worst
 was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other
 2 (104.5 and 105.2 ms, both on the Xeon) had no stall and one pre-vote round: an election
 timeout near its top plus the client's next call, a tail the prediction did not name.
@@ -1740,7 +1742,8 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 - Failover is not under 100 ms every time. The current code (`3d87352`, fsync on,
   2026-12-22, three runners, two CPU models) put 2,986 of 3,000 kills under 100 ms; 12 of
   the 14 over it had a surviving replica's loop fall behind with fsync on the Raft loop
-  (see Failover tail). On 2026-12-07, with fsync off, an earlier commit (`48ec449`) put
+  (see Failover tail). That run drew no AMD EPYC 9V74, where these stalls were most
+  common, so a run that did would likely do worse. On 2026-12-07, with fsync off, an earlier commit (`48ec449`) put
   2,994 of 3,000 under 100 ms. Fsync off the loop (`--raft-fsync-async`) is a separate
   experiment, not run for this row.
 - The extra pre-vote rounds of 2026-12-21 had a cause in the code, now fixed: the Raft

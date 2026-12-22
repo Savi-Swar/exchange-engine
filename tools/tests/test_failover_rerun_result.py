@@ -115,3 +115,11 @@ def test_readme_keeps_the_row_not_met():
     )
     assert "**not met**" in row and "**2,986 of 3,000**" in row
     assert "2,994 of 3,000" in row  # the fsync-off figure stays beside it
+
+
+def test_the_runner_draw_is_named_beside_the_figure():
+    assert not any("9V74" in m for m in D["cpu_models"])
+    assert "**No job drew an AMD EPYC 9V74.**" in PREDICTION.read_text()
+    readme = (REPO / "README.md").read_text()
+    row = next(x for x in readme.splitlines() if x.startswith("| Failover, kill to the next"))
+    assert "No runner was an AMD EPYC 9V74" in row
