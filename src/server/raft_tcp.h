@@ -62,6 +62,9 @@ struct Options {
   int keepalive_idle_s = 1;
   int keepalive_intvl_s = 1;
   int keepalive_cnt = 3;
+  // Before a send on a connection already open, check that the peer has not closed
+  // it (Sender::send). Off only in tests, to reach the resend on its own.
+  bool check_before_send = true;
 };
 
 inline void keep_alive(int fd, const Options& o) {
@@ -263,20 +266,29 @@ class Sender {
   // `connect_ms` bounds the connect. False: the connection is gone (and with it
   // whatever part of `bytes` the peer did not get).
   bool send(const std::string& bytes, int connect_ms) {
-    if (fd() < 0 && !connect(connect_ms)) return false;
-    const int f = fd();
-    size_t at = 0;
-    while (at < bytes.size()) {
-      const ssize_t w = ::send(f, bytes.data() + at, bytes.size() - at, kSendFlags);
-      if (w > 0) {
-        at += static_cast<size_t>(w);
-        continue;
-      }
-      if (w < 0 && errno == EINTR) continue;
+    // A connection the peer closed (it restarted, or died) still takes a write:
+    // the bytes go into our buffer and the peer's kernel answers with a reset, so
+    // they are lost without an error, and so is the next send, which only then
+    // fails. Followers write to each other only in an election, so their
+    // connection is often older than the peer's last restart, and an election
+    // lost its first pre-vote round that way (bench/predictions/2026-12-21-failover.md
+    // outcome). Check first, connect again if it is closed. The check narrows the
+    // window and does not close it: a peer that dies between the check and the
+    // write still loses that batch, and the resend below saves the one after it.
+    if (opts_.check_before_send && fd() >= 0 && peer_closed()) {
       close();
-      return false;
+      ++stale_;
     }
-    return true;
+    const bool reused = fd() >= 0;
+    if (write_all(bytes, connect_ms)) return true;
+    // A connection opened before this call that fails now most likely ended at the
+    // peer since: send the batch once more on a new one. Not after abort() (the
+    // loop's watchdog or stop() ended it on purpose), and not when the connection
+    // was new, so a peer that is down costs one connect, not two. Frames the peer
+    // took before the failure may arrive twice; Raft ignores a repeated message.
+    if (!reused || aborted()) return false;
+    ++resent_;
+    return write_all(bytes, connect_ms);
   }
 
   // From any thread: make a blocked connect or send return (it then fails).
@@ -300,8 +312,48 @@ class Sender {
   }
 
   uint64_t connects() const { return connects_; }
+  // Connections found closed by the peer before a send, and replaced.
+  uint64_t stale() const { return stale_; }
+  // Batches sent a second time, on a new connection, after a reused one failed.
+  uint64_t resent() const { return resent_; }
 
  private:
+  // Write all of `bytes`, connecting first if there is no connection. False: the
+  // connection is gone (closed here) with whatever part of `bytes` the peer missed.
+  bool write_all(const std::string& bytes, int connect_ms) {
+    if (fd() < 0 && !connect(connect_ms)) return false;
+    const int f = fd();
+    size_t at = 0;
+    while (at < bytes.size()) {
+      const ssize_t w = ::send(f, bytes.data() + at, bytes.size() - at, kSendFlags);
+      if (w > 0) {
+        at += static_cast<size_t>(w);
+        continue;
+      }
+      if (w < 0 && errno == EINTR) continue;
+      close();
+      return false;
+    }
+    return true;
+  }
+
+  bool aborted() {
+    std::lock_guard<std::mutex> g(mu_);
+    return aborted_;
+  }
+
+  // The peer never writes on this connection (messages go one way), so anything
+  // readable means it closed (EOF) or reset it. Data would be a peer we do not
+  // understand: not a connection to keep either.
+  bool peer_closed() {
+    const int f = fd();
+    if (f < 0) return false;
+    char c;
+    const ssize_t r = ::recv(f, &c, 1, MSG_PEEK | MSG_DONTWAIT);
+    if (r < 0) return errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR;
+    return true;
+  }
+
   int fd() {
     std::lock_guard<std::mutex> g(mu_);
     return fd_;
@@ -355,6 +407,8 @@ class Sender {
   bool aborted_ = false;
   bool stopped_ = false;
   std::atomic<uint64_t> connects_{0};
+  std::atomic<uint64_t> stale_{0};
+  std::atomic<uint64_t> resent_{0};
 };
 
 // Accepts peers' connections on one address; one reader thread per connection.

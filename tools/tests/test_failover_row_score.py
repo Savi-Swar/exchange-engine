@@ -150,3 +150,24 @@ def test_check_recomputes_and_refuses_an_edited_score(tmp_path, monkeypatch):
         edit(bad)
         out.write_text(json.dumps(bad))
         assert fs.main(["check", str(out)]) == 1
+
+
+def test_prediction_option_is_recorded_and_checked(tmp_path, monkeypatch):
+    d = tmp_path / "results"
+    d.mkdir()
+    for f, r in zip(FILES, runs(), strict=True):
+        (d / f).write_text(json.dumps(r))
+    monkeypatch.setattr(fs, "RESULTS", d)
+    out = tmp_path / "score.json"
+    files = [str(d / f) for f in FILES]
+    assert fs.main(["build", str(out), "--run", "1", "--commit", SHA, *files]) == 0
+    assert json.loads(out.read_text())["prediction"] == fs.PREDICTION
+    other = "bench/predictions/2026-12-21-failover-stale-tcp.md"
+    args = ["build", str(out), "--run", "1", "--commit", SHA, "--prediction", other, *files]
+    assert fs.main(args) == 0
+    built = json.loads(out.read_text())
+    assert built["prediction"] == other and built["files"] == FILES
+    assert fs.main(["check", str(out)]) == 0
+    built["prediction"] = fs.PREDICTION
+    out.write_text(json.dumps(built))
+    assert fs.main(["check", str(out)]) == 0  # check scores against what the file names

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Score the failover row (bench/predictions/2026-12-21-failover.md).
 
-  failover_row_score.py build OUT.json --run RUN --commit SHA RUN-0.json RUN-1.json RUN-2.json
+  failover_row_score.py build OUT.json --run RUN --commit SHA [--prediction P] RUN-0.json RUN-1.json RUN-2.json
   failover_row_score.py check OUT.json
 
 The run is `soaks.yml` dispatched on main with suites=kills1000, kills_runs=3 and
@@ -62,7 +62,7 @@ def run_summary(d: dict) -> dict:
     }
 
 
-def score(runs: list[dict], files: list[str], run: str, commit: str) -> dict:
+def score(runs: list[dict], files: list[str], run: str, commit: str, prediction: str = PREDICTION) -> dict:
     s = [run_summary(d) for d in runs]
     complete = (
         len(s) == RUNS
@@ -86,7 +86,7 @@ def score(runs: list[dict], files: list[str], run: str, commit: str) -> dict:
     }
     timed = [x for d in runs for f in d.get("failovers", []) if (x := f.get("failover_ms"))]
     return {
-        "prediction": PREDICTION,
+        "prediction": prediction,
         "run": run,
         "commit": commit,
         "files": files,
@@ -109,7 +109,7 @@ def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "check":
         out = json.loads(Path(argv[1]).read_text())
         runs = load([str(RESULTS / f) for f in out["files"]])
-        again = score(runs, out["files"], out["run"], out["commit"])
+        again = score(runs, out["files"], out["run"], out["commit"], out["prediction"])
         if again != out:
             print("MISMATCH: the score does not recompute from its run files")
             return 1
@@ -117,7 +117,10 @@ def main(argv: list[str]) -> int:
         return 0
     if len(argv) >= 6 and argv[0] == "build" and argv[2] == "--run" and argv[4] == "--commit":
         out_path, run, commit, paths = argv[1], argv[3], argv[5], argv[6:]
-        res = score(load(paths), [Path(p).name for p in paths], run, commit)
+        prediction = PREDICTION
+        if paths[:1] == ["--prediction"]:
+            prediction, paths = paths[1], paths[2:]
+        res = score(load(paths), [Path(p).name for p in paths], run, commit, prediction)
         Path(out_path).write_text(json.dumps(res, indent=1) + "\n")
         print(json.dumps({k: res[k] for k in ("row_met", "claims", "under_100ms_total")}))
         return 0
