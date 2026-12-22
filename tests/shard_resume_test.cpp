@@ -209,6 +209,17 @@ TEST_F(ShardResume, AChangedEventIsRefusedWithItsPosition) {
     EXPECT_NE(r.why.find("event " + std::to_string(at) + ":"), std::string::npos) << r.why;
     EXPECT_NE(r.why.find("replay gives"), std::string::npos) << r.why;
   }
+  // Every byte of an event counts, the reserved ones included: a compare that skips
+  // any field (type, aux, symbol, seq, ids, price, qty) lets a changed log through.
+  for (size_t byte = 0; byte < sizeof(Event); ++byte) {
+    std::string bad = good;
+    bad[(n / 2) * sizeof(Event) + byte] ^= 0x10;
+    write("events.bin", bad);
+    const ResumeResult r = resume_fresh();
+    EXPECT_FALSE(r.ok) << "byte " << byte;
+    EXPECT_NE(r.why.find("event " + std::to_string(n / 2) + ":"), std::string::npos)
+        << byte << ": " << r.why;
+  }
 }
 
 // A changed message changes what the replay produces, so it is refused the same way.
