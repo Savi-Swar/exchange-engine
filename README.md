@@ -1719,12 +1719,17 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 - Failover is not under 100 ms every time. The current code (`bfb5d50`, fsync
   on, 2026-12-21, three runners of three CPU models) put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000
   elections needed a second pre-vote round, against 215 of 3,000 in the 12-08
-  fsync-on runs (see Failover tail). The cause, found since: the Raft TCP sender lost the
-  first message after a peer restarted, which cost an election a whole timeout (latency,
-  not safety: Raft tolerates the loss, and no acknowledged order was lost). A fix and its
-  own pre-registered run: `bench/predictions/2026-12-21-failover-stale-tcp.md`. The gRPC
-  transport may lose messages the same way, more mildly; the fix does not cover it. On 2026-12-07, with fsync off, an earlier
-  commit (`48ec449`) put 2,994 of 3,000 under 100 ms.
+  fsync-on runs (see Failover tail). On 2026-12-07, with fsync off, an earlier
+  commit (`48ec449`) put 2,994 of 3,000 under 100 ms. The row stays not met until a
+  scored run says otherwise.
+- The extra pre-vote rounds had a cause in the code, now fixed on its own: the Raft TCP
+  sender lost the first message after a peer restarted, which cost an election a whole
+  timeout. That is latency, not safety: Raft tolerates the loss, and no acknowledged
+  order was lost. The fix's effect and the row's state are scored separately in its
+  pre-registered run (`bench/predictions/2026-12-21-failover-stale-tcp.md`), which
+  expects the row to miss again on a different tail, survivor loops falling behind
+  with fsync on the loop. The gRPC transport may lose messages the same way, more
+  mildly; the fix does not cover it.
 - Each resting order now costs 75.9 bytes of shard memory, down from 208.9 (64%
   less). The server's per-order ownership map and the market-data builder's
   per-order map copied fields the book already holds; both now read the book's
