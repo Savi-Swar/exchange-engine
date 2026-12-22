@@ -6930,12 +6930,6 @@
    "path": "config.badfix_delay_s"
   },
   {
-   "context": "It carried 100,050,995 messages with no incident",
-   "number": "100,050,995",
-   "file": "bench/results/week-48311845440.json",
-   "path": "messages"
-  },
-  {
    "context": "in 15,200 to 15,926 s, at 897 to 940 messages/s",
    "number": "15,200",
    "file": "bench/results/week-48311845440.json",
@@ -7076,18 +7070,6 @@
    "number": "4",
    "file": "bench/results/week-48311845440.json",
    "path": "jobs.0.cpus"
-  },
-  {
-   "context": "**100,050,995 messages, no incident**",
-   "number": "100,050,995",
-   "file": "bench/results/week-48311845440.json",
-   "path": "messages"
-  },
-  {
-   "context": "identically, 1,288 account-days reconciled |",
-   "number": "1,288",
-   "file": "bench/results/week-48311845440.json",
-   "path": "check.reconciled_account_days"
   },
   {
    "context": "At 1,000 subscribers p99 went from 11.5",
@@ -12239,6 +12221,37 @@
    "number": "1,380",
    "file": "bench/results/failover-prevote-50874261080.json",
    "path": "sets.scored-fsync-on-bfb5d50.second_round_total"
+  },
+  {
+   "context": "**100.05M order messages, 63,402,397 new orders**",
+   "number": "100.05",
+   "file": "bench/results/week-48311845440.json",
+   "path": "messages",
+   "scale": 1e-06
+  },
+  {
+   "context": "**100.05M order messages, 63,402,397 new orders**",
+   "number": "63,402,397",
+   "file": "bench/results/week-48311845440.json",
+   "path": "new_orders"
+  },
+  {
+   "context": "identically, 1,288 account-days reconciled. The message count passed 100M",
+   "number": "1,288",
+   "file": "bench/results/week-48311845440.json",
+   "path": "check.reconciled_account_days"
+  },
+  {
+   "context": "It carried 100,050,995 order messages with no incident, of which 63,402,397 were new orders",
+   "number": "100,050,995",
+   "file": "bench/results/week-48311845440.json",
+   "path": "messages"
+  },
+  {
+   "context": "It carried 100,050,995 order messages with no incident, of which 63,402,397 were new orders",
+   "number": "63,402,397",
+   "file": "bench/results/week-48311845440.json",
+   "path": "new_orders"
   }
  ],
  "literal": [
@@ -15397,6 +15410,26 @@
    "context": "The extra pre-vote rounds of 2026-12-21 had",
    "number": "2026",
    "reason": "date of the first scored run"
+  },
+  {
+   "context": "target: 100M new orders, **partly met**",
+   "number": "100",
+   "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
+  },
+  {
+   "context": "identically, 1,288 account-days reconciled. The message count passed 100M",
+   "number": "100",
+   "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
+  },
+  {
+   "context": "target counts new orders (100M), so the week",
+   "number": "100",
+   "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
+  },
+  {
+   "context": "the message count passed 100M, the new-order count did not",
+   "number": "100",
+   "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
   }
  ],
  "cross_machine": [
