@@ -1,0 +1,116 @@
+{
+ "prediction": "bench/predictions/2026-12-21-failover-stale-tcp.md",
+ "run": "50984031518",
+ "commit": "3d87352b40a3788c6455d8c0552b9ccc8bda1ce6",
+ "files": [
+  "soaks-kills1000-50984031518-0.json",
+  "soaks-kills1000-50984031518-1.json",
+  "soaks-kills1000-50984031518-2.json"
+ ],
+ "runs": [
+  {
+   "commit": "3d87352b40a3788c6455d8c0552b9ccc8bda1ce6",
+   "partial": false,
+   "fsync": true,
+   "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "kills": 1000,
+   "failovers_timed": 1000,
+   "kills_without_failover": 0,
+   "failover_median_ms": 68.3,
+   "failover_p99_ms": 96.0,
+   "failover_max_ms": 105.2,
+   "under_bound": 998,
+   "over_bound_ms": [
+    104.5,
+    105.2
+   ],
+   "acknowledged": 1004625,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "extra_elections_within_failovers": 0
+  },
+  {
+   "commit": "3d87352b40a3788c6455d8c0552b9ccc8bda1ce6",
+   "partial": false,
+   "fsync": true,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "kills": 1000,
+   "failovers_timed": 1000,
+   "kills_without_failover": 0,
+   "failover_median_ms": 65.8,
+   "failover_p99_ms": 99.8,
+   "failover_max_ms": 1065.6,
+   "under_bound": 991,
+   "over_bound_ms": [
+    100.9,
+    123.4,
+    123.6,
+    126.7,
+    127.2,
+    134.5,
+    145.0,
+    150.0,
+    1065.6
+   ],
+   "acknowledged": 1312601,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "extra_elections_within_failovers": 4
+  },
+  {
+   "commit": "3d87352b40a3788c6455d8c0552b9ccc8bda1ce6",
+   "partial": false,
+   "fsync": true,
+   "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+   "kills": 1000,
+   "failovers_timed": 1000,
+   "kills_without_failover": 0,
+   "failover_median_ms": 67.9,
+   "failover_p99_ms": 93.4,
+   "failover_max_ms": 282.3,
+   "under_bound": 997,
+   "over_bound_ms": [
+    112.4,
+    116.3,
+    282.3
+   ],
+   "acknowledged": 1186146,
+   "lost_acknowledged": 0,
+   "duplicate_accepts": 0,
+   "reordered_acknowledged": 0,
+   "logs_ok": true,
+   "extra_elections_within_failovers": 1
+  }
+ ],
+ "claims": {
+  "1_three_runs_of_1000_complete": {
+   "held": true
+  },
+  "2_every_failover_under_100ms": {
+   "held": false
+  },
+  "3_none_lost_or_accepted_twice": {
+   "held": true
+  },
+  "4_none_reordered": {
+   "held": true
+  },
+  "5_logs_identical_and_replayed": {
+   "held": true
+  }
+ },
+ "row_met": false,
+ "failovers_total": 3000,
+ "under_100ms_total": 2986,
+ "failover_max_ms": 1065.6,
+ "acknowledged_total": 3503372,
+ "cpu_models": [
+  "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "AMD EPYC 9V45 96-Core Processor",
+  "AMD EPYC 9V45 96-Core Processor"
+ ]
+}
