@@ -190,6 +190,14 @@ def test_a_changed_event_is_refused(part1: Path) -> None:
     (part1 / "events.bin").write_bytes(bytes(bad))
     err = refused(part1, *RISK)
     assert "do not replay: message 2, event 2: replay gives" in err, err
+    bad = bytearray(good)
+    bad[2 * 48 + 32] ^= 1  # the same event's price
+    (part1 / "events.bin").write_bytes(bytes(bad))
+    assert "message 2, event 2: replay gives" in refused(part1, *RISK)
+    bad = bytearray(good)
+    bad[2 * 48 + 17] ^= 1  # the same event's order id (id1)
+    (part1 / "events.bin").write_bytes(bytes(bad))
+    assert "message 2, event 2: replay gives" in refused(part1, *RISK)
 
 
 def test_a_torn_or_truncated_pair_is_refused(part1: Path) -> None:
