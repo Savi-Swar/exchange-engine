@@ -241,3 +241,23 @@ def test_slow_kill_details_job_times_and_acknowledged_are_the_files():
     assert f"Job times {jt[0]}, {jt[1]} and {jt[2]} minutes, inside 30 to 45" in out
     wall = [f"{r['wall_s'] / 60:.1f}" for r in RUNS]
     assert f"`wall_s` is {wall[0]}, {wall[1]} and {wall[2]} minutes" in out
+
+
+def _short_cpu(model: str) -> str:
+    """'Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz' -> 'Intel Xeon Platinum 8370C',
+    'AMD EPYC 9V45 96-Core Processor' -> 'AMD EPYC 9V45'."""
+    s = model.replace("(R)", "").split(" CPU @")[0]
+    return " ".join(w for w in s.split() if not w.endswith("-Core") and w != "Processor")
+
+
+def test_table_cpus_and_the_earlier_medians_are_the_files():
+    text = PREDICTION.read_text()
+    out = _flat(text[text.index("## Outcome (2026-12-22, run 50984031518") :])
+    for i, r in enumerate(D["runs"]):
+        assert any(
+            ln.startswith(f"| {i} | {_short_cpu(r['cpu_model'])} | ") for ln in text.splitlines()
+        ), i
+    before = json.loads((REPO / "bench/results/failover-row-score-50874261080.json").read_text())
+    meds = [r["failover_median_ms"] for r in before["runs"]]
+    pooled = statistics.median(k["failover_ms"] for r in RUNS for k in kills(r))
+    assert f"yes: {round(pooled, 1)} ms ({min(meds)} to {max(meds)} per run before)" in out
