@@ -194,6 +194,36 @@ jobs:
             mkdir -p "$GITHUB_WORKSPACE/dbg/ab-$i-$v"
             for f in "$root"/*.err; do [ -f "$f" ] && tail -c 300000 "$f" > "$GITHUB_WORKSPACE/dbg/ab-$i-$v/$(basename "$f")"; done
           done
+      # ---- exploration only (profile/try-compete-orders-split): what a mid-day job
+      # boundary would carry, how long it takes to pack, and the replay a resumed shard runs
+      - name: Carry probe (count, replay from empty, pack)
+        if: always() && matrix.ab != 1
+        run: |
+          mkdir -p carry
+          python3 -I scripts/try_carry_probe.py count "$GITHUB_WORKSPACE/${{ matrix.name }}.json" /tmp/compete carry/count.json || echo "count rc=$?"
+          python3 -I scripts/try_carry_probe.py replay "$PWD/build/src/replay/replay" /tmp/compete carry/replay-src.json --max-open-orders 500 || echo "replay rc=$?"
+          ls -la /tmp/compete/shard0; du -sb /tmp/compete/shard*; df -h /tmp
+          command -v zstd || sudo apt-get install -y zstd
+          t0=$(date +%s.%N)
+          tar -C /tmp/compete --exclude re.bin -cf - shard0 shard1 shard2 | zstd -T0 -3 -q -o carry/shards.tar.zst
+          t1=$(date +%s.%N)
+          (cd /tmp/compete && sha256sum shard*/input.bin shard*/events.bin) > carry/sha256.txt
+          cp build/src/replay/replay carry/replay
+          raw=$(du -cb /tmp/compete/shard*/input.bin /tmp/compete/shard*/events.bin | tail -1 | cut -f1)
+          echo "{\"pack_s\": $(echo "$t1 - $t0" | bc), \"packed_bytes\": $(stat -c %s carry/shards.tar.zst), \"raw_log_bytes\": $raw}" | tee carry/pack.json
+          echo "T_UP0=$(date +%s.%N)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.ab != 1
+        with:
+          {
+            name: "carry-${{ matrix.name }}",
+            path: carry/,
+            retention-days: 1,
+            compression-level: 0,
+          }
+      - name: Carry upload time
+        if: always() && matrix.ab != 1
+        run: echo "upload_s $(echo "$(date +%s.%N) - $T_UP0" | bc)"
       - name: Gateway and failure output
         if: always()
         run: |
@@ -227,6 +257,37 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "timings-${{ github.job }}-${{ strategy.job-index }}", path: "timings-*.json", retention-days: 90 }
+
+  # exploration only: a fresh runner takes the carried logs and runs the check a
+  # resumed shard would run before serving (replay from empty, byte-identical events)
+  resume-probe:
+    needs: [plan, day]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: scripts }
+      - name: Start clock
+        run: echo "T0=$(date +%s.%N)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with: { name: carry-day-0, path: carry }
+      - name: Unpack, verify, replay
+        run: |
+          echo "download_s $(echo "$(date +%s.%N) - $T0" | bc)"
+          command -v zstd || sudo apt-get install -y zstd
+          nproc; free -m; df -h /tmp
+          mkdir -p /tmp/resume; t0=$(date +%s.%N)
+          zstd -dc carry/shards.tar.zst | tar -C /tmp/resume -xf -
+          echo "unpack_s $(echo "$(date +%s.%N) - $t0" | bc)"
+          (cd /tmp/resume && sha256sum -c "$GITHUB_WORKSPACE/carry/sha256.txt")
+          chmod +x carry/replay
+          python3 -I scripts/try_carry_probe.py replay "$GITHUB_WORKSPACE/carry/replay" /tmp/resume resume-replay.json --max-open-orders 500
+          cat carry/pack.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          { name: resume-probe, path: resume-replay.json, retention-days: 30 }
 
   merge:
     needs: [plan, day]
