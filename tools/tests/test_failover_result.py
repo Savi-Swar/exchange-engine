@@ -131,6 +131,10 @@ def test_readme_keeps_the_row_not_met_with_the_fsync_off_figure_beside():
     text = (REPO / "README.md").read_text()
     row = next(ln for ln in text.splitlines() if ln.startswith("| Failover, kill to the next"))
     assert "**not met**" in row
-    assert "**2,526 of 3,000**" in row and "`bfb5d50`, 2026-12-21" in row
+    # since the rerun (2026-12-22) the row leads with it; this run's result stays in
+    # Failover tail, and every paragraph that states it gives the fsync-off figure too
     assert "Fsync off (`48ec449`, 2026-12-07)" in row and "2,994 of 3,000" in row
+    paras = [p for p in text.split("\n\n") if "2,526 of 3,000" in p]
+    assert paras
+    assert all("2,994 of 3,000" in p for p in paras)
     assert "pre-registered on the current code: not met" in text

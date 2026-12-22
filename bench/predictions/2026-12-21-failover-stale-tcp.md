@@ -169,3 +169,70 @@ README keeps "not met" for the row; no rerun is scored against this prediction.
      a runner type this file calls noisy: the "milder version of the same loss" in the
      limits is a suggestion from two blocks, not a measurement. The bfb5d50 gRPC block
      also had all 100 kills under 100 ms on a 9V74.
+
+## Outcome (2026-12-22, run 50984031518 at `3d87352`)
+
+**The row is not met; the fix did its job.** Claim 2 missed: 2,986 of the 3,000
+failovers were under 100 ms. The other four row claims held, and three of the four
+mechanism claims. Run: `soaks.yml` dispatched once on main at the merge commit of this
+prediction's PR (`3d87352b40a3788c6455d8c0552b9ccc8bda1ce6`), created 05:46:43Z,
+suites=kills1000, kills_runs=3, kills_fsync=true; all three jobs finished, no partial
+file, nothing cancelled or rerun. Score: `bench/results/failover-row-score-50984031518.json`
+(`scripts/failover_row_score.py check` recomputes it from the three
+`soaks-kills1000-50984031518-N.json` files); pre-vote split:
+`bench/results/failover-prevote-50984031518.json`.
+
+| run | CPU | under 100 ms | median | p99 | max | second round | kills over 100 ms with a stalled survivor |
+|---|---|---|---|---|---|---|---|
+| 0 | Intel Xeon Platinum 8370C | 998 | 68.3 ms | 96.0 ms | 105.2 ms | 72 | 0 of 2 |
+| 1 | AMD EPYC 9V45 | 991 | 65.8 ms | 99.8 ms | 1,065.6 ms | 71 | 9 of 9 |
+| 2 | AMD EPYC 9V45 | 997 | 67.9 ms | 93.4 ms | 282.3 ms | 70 | 3 of 3 |
+
+**No job drew an AMD EPYC 9V74.** In the exploration, loop stalls were far more common
+on that model (70 to 88 of each 100 fix kills under 100 ms on two 9V74 jobs), and 7 of
+the 19 earlier jobs with a recorded CPU drew one (Addendum 1). So 2,986 of 3,000 may be
+the better side of the runner draw: a run with a 9V74 job would likely have done worse
+on the same code.
+
+| claim | held |
+|---|---|
+| 1. Three complete runs of 1,000 kills, fsync on, at the merge commit | yes |
+| 2. Every failover under 100 ms | **no**: 2,986 of 3,000 |
+| 3. None lost or accepted twice (3,503,372 acknowledged) | yes |
+| 4. None reordered (`reordered_acknowledged` 0 in each run) | yes |
+| 5. Logs identical and replayed | yes |
+| M1. At most 12% second-round kills in each run | yes: 7.2%, 7.1%, 7.0% |
+| M2. At most 9% pooled | yes: 213 of 3,000, 7.1% (46% in run 50874261080) |
+| M3. Every kill over 100 ms has a survivor with dropped ticks | **no**: 12 of 14 |
+| M4. Pooled failover median under 72 ms | yes: 67.3 ms (79.7 to 82.5 per run before) |
+
+**Expected figures against the result.** Medians 65.8 to 68.3 ms, inside 63 to 70.
+2,986 under 100 ms with no 9V74 job, inside 2,940 to 2,999. Acknowledged 1.00, 1.31 and
+1.19 million, inside 0.7 to 1.8. Job times 34.8, 33.5 and 33.9 minutes, inside 30 to 45
+(GitHub's job start and completion times, `bench/results/failover-rerun-jobs-50984031518.json`;
+the harness's own `wall_s` is 33.5, 32.8 and 33.1 minutes).
+Survivor stall kills 12, 31 and 11 of each 1,000 (1.2%, 3.1%, 1.1%): run 1 is above the
+expected 0.5% to 3%.
+
+**The 14 kills over 100 ms.** 12 had a surviving replica's loop fall behind (dropped
+ticks), the tail this prediction named. The worst, run 1's kill 12 (1,065.6 ms, election
+932.3 ms), had both survivors far behind (51 and 108 dropped ticks) and starting 10 and 5
+pre-vote rounds. The 2 that miss M3 are run 0's kills 252 (104.5 ms) and 980 (105.2 ms):
+no dropped ticks, at most one pre-vote round, no refusal. Their elections took 94.7 and
+84.1 ms. The survivors' drawn timeouts were 16 and 17 ticks in kill 252 and 17 in kill
+980 (the other survivor there never fired), near the top of the 10 to 17 tick range,
+and the client's next success came 9.8 and 21.1 ms after the new leader. That is a third
+tail, not named before the run: with a 5 ms tick and timeouts up to 85 ms, an election
+whose timeout lands near the top leaves 15 ms for the handshake and the client, with no
+fault at all.
+
+**What this says.** The election regression is gone at 3,000 kills: second rounds 7.1%,
+the 12-08 fsync-on runs' rate, and the median back to 67.3 ms. The row, every failover
+under 100 ms with fsync on the Raft loop, is not met for two reasons the run separates:
+survivor loop stalls (12 kills) and the timeout range's top (2 kills). The README keeps
+the row not met; no rerun is scored against this prediction.
+
+**Correction (2026-12-22) to PR 155's merge commit message (`3d87352`).** Its Checks say
+the CI-equivalent run (offload 50938025764) passed "ctest 400 of 400". That is the
+ASan+UBSan build's count. The Release build in the same run passed 428 of 428 (its
+offload.log: "100% tests passed out of 428", then "out of 400" for the sanitizer build).
