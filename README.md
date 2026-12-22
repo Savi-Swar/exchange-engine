@@ -21,7 +21,7 @@ leader kills, and shards on Kubernetes.
 | Replay | byte-identical trade log, checked in CI on every push |
 | 1,000 leader kills, 3 Raft replicas, fsync off | **0 of 4,068,021** acknowledged orders lost, none accepted twice within the 6 s retry window |
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, one 4 vCPU Actions runner per day) | **100,050,995 messages, no incident**; every shard log replayed identically, 1,288 account-days reconciled |
-| Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, current code (`bfb5d50`, 2026-12-21, pre-registered, three runners of three CPU models): median 79.7 to 82.5 ms, p99 155.8 to 170.7 ms; **2,526 of 3,000** under 100 ms. Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
+| Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, current code (`3d87352`, 2026-12-22, pre-registered, three runners, two CPU models): median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones with a replica's loop stalled; the first scored run, before a Raft TCP fix, is in Failover tail. Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
 | Replicated order entry, 3 Raft replicas and the client on one 4 vCPU Actions runner, binary protocol, 25,000 orders/s | RTT p99 **0.254 to 0.328 ms** on four Xeon 6975P-C runners, 0.174 to 0.211 of the previous replication path's in the same runs (see Pipelined replication) |
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
 | **Ten shards, one per machine**: 10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models), one shard and its load generator on each, binary protocol over loopback, every load generator started on one wall-clock instant | **9,964,045 orders/s** answered together in one 10.036 s window at 1M/s per shard, every shard log replayed identically. RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms (see Ten shards, one per runner) |
@@ -1450,9 +1450,30 @@ survivor start a second pre-vote round, which waits out another election timeout
 and 1,380 of the 3,000 kills took one, where the 12-08 fsync-on runs had 215 of 3,000
 and the 12-07 fsync-off runs 206. That points at a change between `e40da1f` and
 `bfb5d50` (pipelined replication and Raft over TCP landed in between) or at the
-runners, not at fsync; which one is not established. This election regression is under
-investigation: a bisect over the commits in between, then a fix with its own prediction
-and a new scored run.
+runners, not at fsync; which one is not established. The cause, found since, is in the
+next paragraph.
+
+**The cause and the rerun: the election regression is gone, the row is still not met.**
+The Raft TCP sender (Raft over TCP is the default since 2026-12-16) never reads its
+connection to a peer and never sends a frame twice. After a peer is killed and restarted,
+the sender's next write still succeeds into the connection the peer's kernel had closed,
+and is lost; followers write to each other only in elections, so the first pre-vote after
+a restart was often lost and the election waited out a second timeout. It now checks the
+connection before a send and sends a failed batch once more on a new one (`raft_tcp.h`,
+`bench/predictions/2026-12-21-failover-stale-tcp.md`). This was latency, not safety: Raft
+tolerates lost messages, and no run lost an acknowledged order. The pre-registered rerun,
+three runs of 1,000 kills with fsync on at `3d87352` on 2026-12-22 (three runners, two CPU
+models; `bench/results/failover-row-score-50984031518.json`), put 2,986 of 3,000 failovers
+under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms. No acknowledged order of
+3,503,372 was lost, accepted twice or reordered, and every run's logs matched and
+replayed. 213 of the 3,000 kills took a second pre-vote round
+(`bench/results/failover-prevote-50984031518.json`), against 1,380 in the run before the
+fix (the two runs drew five CPU models across six runners). The row misses on another
+tail, the one the prediction named: 12 of the 14 kills over 100 ms had a surviving
+replica's loop fall behind, which with fsync on the Raft loop delays its ticks. The worst
+was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other
+2 (104.5 and 105.2 ms, both on the Xeon) had no stall and one pre-vote round: an election
+timeout near its top plus the client's next call, a tail the prediction did not name.
 
 Two earlier 1,000-kill attempts did not finish, and both used an order flow with
 a harness bug: it took both the symbol and the side from the same counter, so one
@@ -1716,19 +1737,18 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   with a slow disk, and none happened with `--raft-fsync-async`, which takes the
   leader's fsync off the Raft loop (soak table). The long soak repeated with
   that flag had 0 down windows in 172,823 and 13 elections with no fault.
-- Failover is not under 100 ms every time. The current code (`bfb5d50`, fsync
-  on, 2026-12-21, three runners of three CPU models) put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000
-  elections needed a second pre-vote round, against 215 of 3,000 in the 12-08
-  fsync-on runs (see Failover tail). On 2026-12-07, with fsync off, an earlier
-  commit (`48ec449`) put 2,994 of 3,000 under 100 ms. The row stays not met until a
-  scored run says otherwise.
-- The extra pre-vote rounds had a cause in the code, now fixed on its own: the Raft TCP
-  sender lost the first message after a peer restarted, which cost an election a whole
-  timeout. That is latency, not safety: Raft tolerates the loss, and no acknowledged
-  order was lost. The fix's effect and the row's state are scored separately in its
-  pre-registered run (`bench/predictions/2026-12-21-failover-stale-tcp.md`), which
-  expects the row to miss again on a different tail, survivor loops falling behind
-  with fsync on the loop. The gRPC transport may lose messages the same way, more
+- Failover is not under 100 ms every time. The current code (`3d87352`, fsync on,
+  2026-12-22, three runners, two CPU models) put 2,986 of 3,000 kills under 100 ms; 12 of
+  the 14 over it had a surviving replica's loop fall behind with fsync on the Raft loop
+  (see Failover tail). On 2026-12-07, with fsync off, an earlier commit (`48ec449`) put
+  2,994 of 3,000 under 100 ms. Fsync off the loop (`--raft-fsync-async`) is a separate
+  experiment, not run for this row.
+- The extra pre-vote rounds of 2026-12-21 had a cause in the code, now fixed: the Raft
+  TCP sender lost the first message after a peer restarted, which cost an election a
+  whole timeout. That was latency, not safety: Raft tolerates the loss, and no
+  acknowledged order was lost. In the pre-registered rerun 213 of 3,000 kills took a
+  second pre-vote round, against 1,380 before the fix (the two runs drew five CPU
+  models across six runners). The gRPC transport may lose messages the same way, more
   mildly (two short exploratory runs suggest it, nothing more); the fix does
   not cover it.
 - Each resting order now costs 75.9 bytes of shard memory, down from 208.9 (64%

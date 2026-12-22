@@ -1,0 +1,73 @@
+{
+ "script": "scripts/failover_prevote_report.py",
+ "sets": {
+  "scored-fsync-on-3d87352": {
+   "files": [
+    "soaks-kills1000-50984031518-0.json",
+    "soaks-kills1000-50984031518-1.json",
+    "soaks-kills1000-50984031518-2.json"
+   ],
+   "runs": [
+    {
+     "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+     "commit": "3d87352b40a3788c6455d8c0552b9ccc8bda1ce6",
+     "fsync": true,
+     "kills_traced": 1000,
+     "election_median_ms": 63.2,
+     "second_round": 72,
+     "over_100ms": 2,
+     "over_100ms_second_round": 0,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 0,
+     "over_100ms_election_median_ms": 89.4,
+     "over_100ms_after_election_median_ms": 15.5,
+     "over_100ms_equal_commit": 1,
+     "under_100ms": 998,
+     "under_100ms_equal_commit": 553
+    },
+    {
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "commit": "3d87352b40a3788c6455d8c0552b9ccc8bda1ce6",
+     "fsync": true,
+     "kills_traced": 1000,
+     "election_median_ms": 61.7,
+     "second_round": 71,
+     "over_100ms": 9,
+     "over_100ms_second_round": 3,
+     "over_100ms_refused_leader_alive": 2,
+     "over_100ms_dropped_ticks": 9,
+     "over_100ms_election_median_ms": 119.7,
+     "over_100ms_after_election_median_ms": 11.9,
+     "over_100ms_equal_commit": 6,
+     "under_100ms": 991,
+     "under_100ms_equal_commit": 666
+    },
+    {
+     "cpu_model": "AMD EPYC 9V45 96-Core Processor",
+     "commit": "3d87352b40a3788c6455d8c0552b9ccc8bda1ce6",
+     "fsync": true,
+     "kills_traced": 1000,
+     "election_median_ms": 63.5,
+     "second_round": 70,
+     "over_100ms": 3,
+     "over_100ms_second_round": 1,
+     "over_100ms_refused_leader_alive": 0,
+     "over_100ms_dropped_ticks": 3,
+     "over_100ms_election_median_ms": 108.2,
+     "over_100ms_after_election_median_ms": 33.2,
+     "over_100ms_equal_commit": 1,
+     "under_100ms": 997,
+     "under_100ms_equal_commit": 661
+    }
+   ],
+   "kills_traced_total": 3000,
+   "second_round_total": 213,
+   "over_100ms_total": 14,
+   "over_100ms_second_round_total": 4,
+   "under_100ms_total": 2986,
+   "over_100ms_equal_commit_total": 8,
+   "under_100ms_equal_commit_total": 1880,
+   "second_round_share": 0.071
+  }
+ }
+}

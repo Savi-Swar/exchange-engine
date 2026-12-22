@@ -11929,42 +11929,6 @@
    "path": "runs.0.kills"
   },
   {
-   "context": "median 79.7 to 82.5 ms, p99 155.8 to 170.7 ms; **2,526 of 3,000** under 100 ms. Fsync off",
-   "number": "79.7",
-   "file": "bench/results/failover-row-score-50874261080.json",
-   "path": "runs.2.failover_median_ms"
-  },
-  {
-   "context": "median 79.7 to 82.5 ms, p99 155.8 to 170.7 ms; **2,526 of 3,000** under 100 ms. Fsync off",
-   "number": "82.5",
-   "file": "bench/results/failover-row-score-50874261080.json",
-   "path": "runs.1.failover_median_ms"
-  },
-  {
-   "context": "median 79.7 to 82.5 ms, p99 155.8 to 170.7 ms; **2,526 of 3,000** under 100 ms. Fsync off",
-   "number": "155.8",
-   "file": "bench/results/failover-row-score-50874261080.json",
-   "path": "runs.2.failover_p99_ms"
-  },
-  {
-   "context": "median 79.7 to 82.5 ms, p99 155.8 to 170.7 ms; **2,526 of 3,000** under 100 ms. Fsync off",
-   "number": "170.7",
-   "file": "bench/results/failover-row-score-50874261080.json",
-   "path": "runs.1.failover_p99_ms"
-  },
-  {
-   "context": "median 79.7 to 82.5 ms, p99 155.8 to 170.7 ms; **2,526 of 3,000** under 100 ms. Fsync off",
-   "number": "2,526",
-   "file": "bench/results/failover-row-score-50874261080.json",
-   "path": "under_100ms_total"
-  },
-  {
-   "context": "median 79.7 to 82.5 ms, p99 155.8 to 170.7 ms; **2,526 of 3,000** under 100 ms. Fsync off",
-   "number": "3,000",
-   "file": "bench/results/failover-row-score-50874261080.json",
-   "path": "failovers_total"
-  },
-  {
    "context": "Three more runs of 1,000 kills with fsync on",
    "number": "1,000",
    "file": "bench/results/failover-row-score-50874261080.json",
@@ -12085,42 +12049,6 @@
    "path": "sets.fsync-off-48ec449.second_round_total"
   },
   {
-   "context": "put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000 elections needed a second pre-vote round, against 215 of 3,000 in the 12-08 fsync-on runs",
-   "number": "2,526",
-   "file": "bench/results/failover-row-score-50874261080.json",
-   "path": "under_100ms_total"
-  },
-  {
-   "context": "put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000 elections needed a second pre-vote round, against 215 of 3,000 in the 12-08 fsync-on runs",
-   "number": "3,000",
-   "file": "bench/results/failover-row-score-50874261080.json",
-   "path": "failovers_total"
-  },
-  {
-   "context": "put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000 elections needed a second pre-vote round, against 215 of 3,000 in the 12-08 fsync-on runs",
-   "number": "1,380",
-   "file": "bench/results/failover-prevote-50874261080.json",
-   "path": "sets.scored-fsync-on-bfb5d50.second_round_total"
-  },
-  {
-   "context": "put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000 elections needed a second pre-vote round, against 215 of 3,000 in the 12-08 fsync-on runs",
-   "number": "3,000",
-   "file": "bench/results/failover-prevote-50874261080.json",
-   "path": "sets.scored-fsync-on-bfb5d50.kills_traced_total"
-  },
-  {
-   "context": "put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000 elections needed a second pre-vote round, against 215 of 3,000 in the 12-08 fsync-on runs",
-   "number": "215",
-   "file": "bench/results/failover-prevote-50874261080.json",
-   "path": "sets.fsync-on-e40da1f.second_round_total"
-  },
-  {
-   "context": "put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000 elections needed a second pre-vote round, against 215 of 3,000 in the 12-08 fsync-on runs",
-   "number": "3,000",
-   "file": "bench/results/failover-prevote-50874261080.json",
-   "path": "sets.fsync-on-e40da1f.kills_traced_total"
-  },
-  {
    "context": "On 2026-12-07, with fsync off, an earlier commit ( ) put 2,994 of 3,000 under 100 ms.",
    "number": "2,994",
    "file": "bench/results/soaks-kills1000-47753044131.json",
@@ -12131,6 +12059,186 @@
    "number": "3,000",
    "file": "bench/results/soaks-kills1000-47753044131.json",
    "path": "kills_traced"
+  },
+  {
+   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+   "number": "65.8",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.1.failover_median_ms"
+  },
+  {
+   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+   "number": "68.3",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.0.failover_median_ms"
+  },
+  {
+   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+   "number": "93.4",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.2.failover_p99_ms"
+  },
+  {
+   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+   "number": "99.8",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.1.failover_p99_ms"
+  },
+  {
+   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+   "number": "2,986",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "under_100ms_total"
+  },
+  {
+   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+   "number": "3,000",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "failovers_total"
+  },
+  {
+   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+   "number": "14",
+   "file": "bench/results/failover-prevote-50984031518.json",
+   "path": "sets.scored-fsync-on-3d87352.over_100ms_total"
+  },
+  {
+   "context": "put 2,986 of 3,000 failovers under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms",
+   "number": "2,986",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "under_100ms_total"
+  },
+  {
+   "context": "put 2,986 of 3,000 failovers under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms",
+   "number": "3,000",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "failovers_total"
+  },
+  {
+   "context": "put 2,986 of 3,000 failovers under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms",
+   "number": "998,",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.0.under_bound"
+  },
+  {
+   "context": "put 2,986 of 3,000 failovers under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms",
+   "number": "991",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.1.under_bound"
+  },
+  {
+   "context": "put 2,986 of 3,000 failovers under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms",
+   "number": "997,",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.2.under_bound"
+  },
+  {
+   "context": "put 2,986 of 3,000 failovers under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms",
+   "number": "65.8",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.1.failover_median_ms"
+  },
+  {
+   "context": "put 2,986 of 3,000 failovers under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms",
+   "number": "68.3",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.0.failover_median_ms"
+  },
+  {
+   "context": "No acknowledged order of 3,503,372 was lost",
+   "number": "3,503,372",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "acknowledged_total"
+  },
+  {
+   "context": "213 of the 3,000 kills took a second pre-vote round",
+   "number": "213",
+   "file": "bench/results/failover-prevote-50984031518.json",
+   "path": "sets.scored-fsync-on-3d87352.second_round_total"
+  },
+  {
+   "context": "213 of the 3,000 kills took a second pre-vote round",
+   "number": "3,000",
+   "file": "bench/results/failover-prevote-50984031518.json",
+   "path": "sets.scored-fsync-on-3d87352.kills_traced_total"
+  },
+  {
+   "context": "against 1,380 in the run before the fix",
+   "number": "1,380",
+   "file": "bench/results/failover-prevote-50874261080.json",
+   "path": "sets.scored-fsync-on-bfb5d50.second_round_total"
+  },
+  {
+   "context": "12 of the 14 kills over 100 ms had a surviving replica",
+   "number": "14",
+   "file": "bench/results/failover-prevote-50984031518.json",
+   "path": "sets.scored-fsync-on-3d87352.over_100ms_total"
+  },
+  {
+   "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
+   "number": "1,065.6",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "failover_max_ms"
+  },
+  {
+   "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
+   "number": "51",
+   "file": "bench/results/soaks-kills1000-50984031518-1.json",
+   "path": "kill_detail.12.survivors.0.dropped_ticks"
+  },
+  {
+   "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
+   "number": "108",
+   "file": "bench/results/soaks-kills1000-50984031518-1.json",
+   "path": "kill_detail.12.survivors.1.dropped_ticks"
+  },
+  {
+   "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
+   "number": "104.5",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.0.over_bound_ms.0"
+  },
+  {
+   "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
+   "number": "105.2",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "runs.0.over_bound_ms.1"
+  },
+  {
+   "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
+   "number": "2,986",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "under_100ms_total"
+  },
+  {
+   "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
+   "number": "3,000",
+   "file": "bench/results/failover-row-score-50984031518.json",
+   "path": "failovers_total"
+  },
+  {
+   "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
+   "number": "14",
+   "file": "bench/results/failover-prevote-50984031518.json",
+   "path": "sets.scored-fsync-on-3d87352.over_100ms_total"
+  },
+  {
+   "context": "rerun 213 of 3,000 kills took a second pre-vote round, against 1,380 before the fix",
+   "number": "213",
+   "file": "bench/results/failover-prevote-50984031518.json",
+   "path": "sets.scored-fsync-on-3d87352.second_round_total"
+  },
+  {
+   "context": "rerun 213 of 3,000 kills took a second pre-vote round, against 1,380 before the fix",
+   "number": "3,000",
+   "file": "bench/results/failover-prevote-50984031518.json",
+   "path": "sets.scored-fsync-on-3d87352.kills_traced_total"
+  },
+  {
+   "context": "rerun 213 of 3,000 kills took a second pre-vote round, against 1,380 before the fix",
+   "number": "1,380",
+   "file": "bench/results/failover-prevote-50874261080.json",
+   "path": "sets.scored-fsync-on-bfb5d50.second_round_total"
   }
  ],
  "literal": [
@@ -15166,16 +15274,6 @@
    "reason": "the roadmap's failover target in ms, a threshold"
   },
   {
-   "context": "current code ( , 2026-12-21, pre-registered",
-   "number": "2026",
-   "reason": "date of the scored run"
-  },
-  {
-   "context": "median 79.7 to 82.5 ms, p99 155.8 to 170.7 ms; **2,526 of 3,000** under 100 ms. Fsync off",
-   "number": "100",
-   "reason": "the failover target in ms, a threshold"
-  },
-  {
    "context": "Fsync off ( , 2026-12-07)",
    "number": "2026",
    "reason": "date of the fsync-off runs"
@@ -15216,21 +15314,6 @@
    "reason": "the failover target in ms, a threshold"
   },
   {
-   "context": "fsync on, 2026-12-21, three runners",
-   "number": "2026",
-   "reason": "date of the scored run"
-  },
-  {
-   "context": "put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000 elections needed a second pre-vote round, against 215 of 3,000 in the 12-08 fsync-on runs",
-   "number": "100",
-   "reason": "the failover target in ms, a threshold"
-  },
-  {
-   "context": "put 2,526 of 3,000 kills under 100 ms: 1,380 of its 3,000 elections needed a second pre-vote round, against 215 of 3,000 in the 12-08 fsync-on runs",
-   "number": "12",
-   "reason": "month in a date (12-08)"
-  },
-  {
    "context": "On 2026-12-07, with fsync off, an earlier commit ( ) put 2,994 of 3,000 under 100 ms.",
    "number": "2026",
    "reason": "date of the fsync-off runs"
@@ -15244,6 +15327,76 @@
    "context": "Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target",
    "number": "3",
    "reason": "run count of each set the row gives: kills_runs=3 in both the scored fsync-on run and the fsync-off run (the score file lists the three run files)"
+  },
+  {
+   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+   "number": "100",
+   "reason": "the failover target in ms, a threshold"
+  },
+  {
+   "context": "median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones",
+   "number": "12",
+   "reason": "12 of the 14: the kills over 100 ms with a survivor's dropped ticks, 0 + 9 + 3 over the three runs (over_100ms_dropped_ticks in bench/results/failover-prevote-50984031518.json; tools/tests/test_failover_rerun_result.py pins it)"
+  },
+  {
+   "context": "current code ( , 2026-12-22, pre-registered",
+   "number": "2026",
+   "reason": "date of the scored rerun"
+  },
+  {
+   "context": "Raft over TCP is the default since 2026-12-16",
+   "number": "2026",
+   "reason": "date the TCP transport became the default"
+  },
+  {
+   "context": "three runs of 1,000 kills with fsync on at",
+   "number": "1,000",
+   "reason": "kills per run, the row's fixed run size (kills1000 suite)"
+  },
+  {
+   "context": "with fsync on at on 2026-12-22",
+   "number": "2026",
+   "reason": "date of the scored rerun"
+  },
+  {
+   "context": "put 2,986 of 3,000 failovers under 100 ms: 998, 991 and 997, medians 65.8 to 68.3 ms",
+   "number": "100",
+   "reason": "the failover target in ms, a threshold"
+  },
+  {
+   "context": "12 of the 14 kills over 100 ms had a surviving replica",
+   "number": "12",
+   "reason": "12 of the 14: the kills over 100 ms with a survivor's dropped ticks, 0 + 9 + 3 over the three runs (over_100ms_dropped_ticks in bench/results/failover-prevote-50984031518.json; tools/tests/test_failover_rerun_result.py pins it)"
+  },
+  {
+   "context": "12 of the 14 kills over 100 ms had a surviving replica",
+   "number": "100",
+   "reason": "the failover target in ms, a threshold"
+  },
+  {
+   "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
+   "number": "2",
+   "reason": "14 kills over 100 ms less the 12 with a stalled survivor"
+  },
+  {
+   "context": "fsync on, 2026-12-22, three runners",
+   "number": "2026",
+   "reason": "date of the scored rerun"
+  },
+  {
+   "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
+   "number": "100",
+   "reason": "the failover target in ms, a threshold"
+  },
+  {
+   "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
+   "number": "12",
+   "reason": "12 of the 14: the kills over 100 ms with a survivor's dropped ticks, 0 + 9 + 3 over the three runs (over_100ms_dropped_ticks in bench/results/failover-prevote-50984031518.json; tools/tests/test_failover_rerun_result.py pins it)"
+  },
+  {
+   "context": "The extra pre-vote rounds of 2026-12-21 had",
+   "number": "2026",
+   "reason": "date of the first scored run"
   }
  ],
  "cross_machine": [
@@ -15477,7 +15630,7 @@
    ]
   },
   {"label": "three of the six CPU models", "reason": "the shard runs' memory requests come from their own rows (EPYC 7763, EPYC 9V45, Xeon 6973P-C); the summary path they are read from names no CPU, so the checker counts every model in the result file", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C"]},
-  {"label": "the shard and replica runs on Actions runners of six CPU models", "reason": "the headline table gives each result in its own row with the machine it ran on; the cost row's numbers are each one workload's range over its own runs (the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded, as the row says), and no row's number is compared with another row's", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "Apple M4", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C"]},
+  {"label": "the shard and replica runs on Actions runners of six CPU models", "reason": "the headline table gives each result in its own row with the machine it ran on; the cost row's numbers are each one workload's range over its own runs (the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded, as the row says), and no row's number is compared with another row's; the failover row's rerun (3d87352, 2026-12-22) drew an Intel Xeon Platinum 8370C and two AMD EPYC 9V45, which that row names", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "Apple M4", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C", "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"]},
   {"label": "runners of six CPU models", "reason": "the cost estimate prices each run's own CPU per message; the shard runs (EPYC 7763, EPYC 9V45, Xeon 6973P-C) and the replicated runs (EPYC 7763, EPYC 9V45, EPYC 9V74, Xeon Platinum 8573C, Xeon 6975P-C) are given as ranges over every run, and the text names that the runners differ", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6973P-C", "Intel(R) Xeon(R) 6975P-C"]},
   {
    "label": "10 runners of 5 CPU models",
@@ -15532,6 +15685,25 @@
     "AMD EPYC 7763 64-Core Processor",
     "INTEL(R) XEON(R) PLATINUM 8573C",
     "Intel(R) Xeon(R) 6975P-C"
+   ]
+  },
+  {
+   "label": "three runners, two CPU models",
+   "reason": "the pre-registered rerun (bench/predictions/2026-12-21-failover-stale-tcp.md) drew one Intel Xeon Platinum 8370C and two AMD EPYC 9V45, one run of 1,000 kills each; ranges and totals span all three runs, and no comparison between models is made",
+   "models": [
+    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "AMD EPYC 9V45 96-Core Processor"
+   ]
+  },
+  {
+   "label": "five CPU models across six runners",
+   "reason": "the second-round counts compare the two pre-registered fsync-on runs (bfb5d50 on 7763, 8573C, 6975P-C; 3d87352 on 8370C and two 9V45), each a total over its three runners; the fix's same-runner A/B (bench/results/failover-tcp-ab-20261221.json) is what separates the fix from the runners",
+   "models": [
+    "AMD EPYC 7763 64-Core Processor",
+    "INTEL(R) XEON(R) PLATINUM 8573C",
+    "Intel(R) Xeon(R) 6975P-C",
+    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "AMD EPYC 9V45 96-Core Processor"
    ]
   }
  ],
