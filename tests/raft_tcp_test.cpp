@@ -306,6 +306,30 @@ TEST(RaftTcp, ASendThatFailsOnAnOldConnectionIsSentOnceMoreOnANewOne) {
   new_peer.stop();
 }
 
+// A connection found closed by a peer that has not come back: the check replaces it,
+// the connect fails, and that is the end of the send. The batch is not tried on a
+// second connect (the connection was new), so a down peer costs one connect attempt.
+TEST(RaftTcp, AClosedConnectionToAPeerStillDownCostsOneConnect) {
+  const std::string addr = "127.0.0.1:" + std::to_string(free_port());
+  Got got;
+  auto peer = std::make_unique<rt::Listener>();
+  ASSERT_TRUE(peer->start(addr, got.on()));
+  rt::Sender s(addr);
+  std::string batch;
+  rt::append_frame(msg(1, 1), &batch);
+  ASSERT_TRUE(s.send(batch, 1000));
+  ASSERT_TRUE(got.wait_for(1));
+  peer->stop();
+  peer.reset();
+  std::this_thread::sleep_for(Ms(50));
+  batch.clear();
+  rt::append_frame(msg(2, 1), &batch);
+  EXPECT_FALSE(s.send(batch, 200));
+  EXPECT_EQ(s.stale(), 1u);
+  EXPECT_EQ(s.resent(), 0u);
+  EXPECT_EQ(s.connects(), 1u);
+}
+
 // A send on a connection opened in that call is not repeated: a peer that is down
 // costs one connect attempt per batch, not two.
 TEST(RaftTcp, AFailedConnectIsNotRetried) {

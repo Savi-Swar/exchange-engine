@@ -141,3 +141,31 @@ README keeps "not met" for the row; no rerun is scored against this prediction.
   this one.
 - **What a "met" covers** is the configuration above, as in the earlier prediction's
   Addendum 2.
+
+## Addendum 1 (2026-12-22, before the run; Verifier 2 on PR 155)
+
+1. **A test for a closed connection to a peer still down.** `reused` is taken after the
+   check, so a connection the check replaced counts as new and a failed connect is not
+   tried twice. `RaftTcp.AClosedConnectionToAPeerStillDownCostsOneConnect` pins it (send,
+   stop the peer, start none, send: false, `stale()` 1, `resent()` 0); with `reused` taken
+   before the check it fails.
+2. **Sources of the figures above that are not committed.** All are offload runs in
+   `Savi-Swar/offload` (job logs and artifacts public), 100 kills per block, `--fsync`:
+   - **The check-only A/B (`046d1a4` against `4b9235a`):** runs 50903806242 (Intel Xeon
+     6975P-C, ABBA), 50903832521 (AMD EPYC 9V74, BAAB), 50903857846 (AMD EPYC 9V74, ABBA).
+   - **The bisect** (one commit per run, created 2026-12-21 20:53 to 21:01Z):
+     50896689511 `e40da1f` (CPU not recorded), 50896715517 `3778f74` (7763),
+     50896741159 `5af7d97` (7763), 50896791864 `e396317` (9V45), 50896816137 `bfb5d50`
+     (9V74), 50898105940 `f981ff8` (9V74), 50898133092 `e70a7be` (7763), 50898158175
+     `bfb5d50` with `--raft-transport grpc` (9V74), 50898183224 `e396317` with
+     `--raft-transport grpc` (9V74), 50898207978 `bfb5d50` (9V74). Run 50896766358
+     (`e70a7be`) was cancelled before it ran, to stay within the offload slot limit.
+   - **"7 of 19":** the jobs with a recorded CPU among those: 9 bisect runs (5 on a
+     9V74), the 3 check-only A/B runs (2), the 4 runs of the committed A/B (0) and the
+     3 jobs of run 50874261080 (0).
+   - **The gRPC-transport counts "13 and 25 of 100"** are runs 50898158175 and
+     50898183224, one block each on a 9V74, against 35 and 40 over TCP at the same
+     commits (50898207978, 50896791864; the latter on a 9V45). One block per commit on
+     a runner type this file calls noisy: the "milder version of the same loss" in the
+     limits is a suggestion from two blocks, not a measurement. The bfb5d50 gRPC block
+     also had all 100 kills under 100 ms on a 9V74.

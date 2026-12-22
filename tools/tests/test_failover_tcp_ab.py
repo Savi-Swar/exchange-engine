@@ -75,3 +75,30 @@ def test_fix_wins_in_every_job_and_the_quoted_totals():
     fix_runs = [r for job in JOBS for r in arms(job)[1]["runs"]]
     assert sum(r["over_100ms_dropped_ticks"] for r in fix_runs) == 2
     assert sum(r["over_100ms_second_round"] for r in fix_runs) == 1
+
+
+def test_quoted_text_figures_from_the_block_files():
+    """The prediction's prose: 6.1% pooled second rounds with the fix, failover medians
+    66.9 ms (fix) and 79.3 ms (main), and survivor stalls as common in both arms."""
+    import statistics
+
+    text = PREDICTION.read_text()
+    fix_second = sum(arms(j)[1]["second_round_total"] for j in JOBS)
+    assert f"the second-round rate ({100 * fix_second / 800:.1f}% pooled)" in text
+    med, stalled = {}, {}
+    for arm in "AB":
+        kills = [
+            k
+            for f in sorted(REPORT.parent.glob(f"failover-tcp-ab-5*-{arm}.json"))
+            for k in json.loads(f.read_text())["kill_detail"]
+            if k.get("failover_ms") is not None
+        ]
+        assert len(kills) == 800
+        med[arm] = round(statistics.median(k["failover_ms"] for k in kills), 1)
+        stalled[arm] = sum(
+            any(s["dropped_ticks"] > 0 for s in k["survivors"].values()) for k in kills
+        )
+    assert f"median is {med['B']} ms ({med['A']} ms on main)" in text
+    assert (med["A"], med["B"]) == (79.3, 66.9)
+    # "Survivor stalls were as common with main as with the fix"
+    assert (stalled["A"], stalled["B"]) == (7, 8)

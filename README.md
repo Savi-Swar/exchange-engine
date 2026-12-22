@@ -1729,7 +1729,8 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   pre-registered run (`bench/predictions/2026-12-21-failover-stale-tcp.md`), which
   expects the row to miss again on a different tail, survivor loops falling behind
   with fsync on the loop. The gRPC transport may lose messages the same way, more
-  mildly; the fix does not cover it.
+  mildly (two short exploratory runs suggest it, nothing more); the fix does
+  not cover it.
 - Each resting order now costs 75.9 bytes of shard memory, down from 208.9 (64%
   less). The server's per-order ownership map and the market-data builder's
   per-order map copied fields the book already holds; both now read the book's
