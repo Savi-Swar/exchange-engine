@@ -265,6 +265,12 @@ SLOW_PASS_BEFORE_MS = 500
 SLOW_PASS_WINDOW_AFTER_S = 10
 
 
+def replica_env(slow_pass_ms: float | None) -> dict[str, str] | None:
+    """The replicas' environment for run(): this process's plus SLOW_PASS_ENV when
+    --slow-pass-ms is given, else None (Popen then passes this process's own)."""
+    return {**os.environ, SLOW_PASS_ENV: str(slow_pass_ms)} if slow_pass_ms else None
+
+
 def steady_ns() -> int:
     """The clock the server's std::chrono::steady_clock reads (raft/slow_pass.h's
     t_ns): CLOCK_MONOTONIC on Linux (time.monotonic_ns), CLOCK_MONOTONIC_RAW in
@@ -929,7 +935,7 @@ def run(
         binary=client_kind == "binary",
         binary_commit_timeout_ms=binary_commit_timeout_ms,
         raft_transport=raft_transport,
-        env={**os.environ, SLOW_PASS_ENV: str(slow_pass_ms)} if slow_pass_ms else None,
+        env=replica_env(slow_pass_ms),
     )
     g.start_all()
     first = g.leader()

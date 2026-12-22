@@ -2213,8 +2213,10 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     """EXCHANGE_RAFT_SLOW_PASS_MS (raft/slow_pass.h): with --raft-fsync and one
     follower's fsync slowed to 40 ms, that follower logs passes of at least 40 ms
     whose largest part is the append, timed on the clock the chaos harness reads
-    (chaos.steady_ns); the other replicas log no such pass. (The pass after a long
-    one wakes late by about as much: late_us repeats the overrun, it does not add.)"""
+    (chaos.steady_ns), and the pass after each wakes late by about as much (late_us
+    repeats the overrun; it does not add to it). While the disk is slow the other
+    replicas log at most one such pass each: a natural fsync stall of 40 ms or more
+    on the runner's own disk is rare but happens (1 run in 44 on d8e4b89)."""
     from exchange_sdk.chaos import slow_passes, steady_ns
 
     c = Cluster(
@@ -2262,9 +2264,18 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
         assert p["pass_us"] >= p["append_us"] and p["role"] == "F" and p["replica"] == slow, p
         assert t0 <= p["t_ns"] <= t1, (t0, p["t_ns"], t1)
         assert p["cpu_us"] < p["append_us"] / 2, p  # the append waited (the hook sleeps)
+    # The loop's next deadline falls within a tick of when the long pass began, so its
+    # next wake is late by about that pass. Not every disk-bound pass is followed by a
+    # logged one (a message can arrive just as it ends), hence at least half of them.
+    ps = passes[slow]
+    late_after = [
+        ps[k + 1]["late_us"] >= p["append_us"] / 2 for k, p in enumerate(ps[:-1]) if disk_bound(p)
+    ]
+    assert sum(late_after) * 2 >= len(late_after) >= 4, (late_after, ps[:6])
     for i in range(3):
         if i != slow:
-            assert not [p for p in passes[i] if disk_bound(p)], (i, passes[i][:3])
+            theirs = [p for p in passes[i] if disk_bound(p) and t0 <= p["t_ns"] <= t1]
+            assert len(theirs) <= 1, (i, theirs)
 
 
 @FILE_ONLY

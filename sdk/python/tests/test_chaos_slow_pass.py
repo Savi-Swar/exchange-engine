@@ -55,3 +55,42 @@ def test_a_kill_keeps_survivors_passes_inside_its_window_only():
     # No failover: kept up to SLOW_PASS_WINDOW_AFTER_S.
     out = chaos.passes_for_kill(passes, killed=1, t_kill_ns=t, failover_ms=None)
     assert [x["t_ms"] for x in out["0"]] == [-500.0, 80.0, 101.0]
+
+
+def test_a_kill_with_no_failover_keeps_passes_up_to_the_window_after_it():
+    t = 10_000_000_000
+    ms = 1_000_000
+    after = chaos.SLOW_PASS_WINDOW_AFTER_S * 1000
+    passes = {"0": [{"t_ns": t + at * ms, "pass_us": 1} for at in (5000, after, after + 1)]}
+    out = chaos.passes_for_kill(passes, killed=1, t_kill_ns=t, failover_ms=None)
+    assert [x["t_ms"] for x in out["0"]] == [5000.0, float(after)]
+    assert after == 10_000  # 10 s: the window chaos documents
+
+
+def test_slow_pass_ms_reaches_every_replica_through_its_environment(tmp_path, monkeypatch):
+    env = chaos.replica_env(7.5)
+    assert env[chaos.SLOW_PASS_ENV] == "7.5"
+    assert env["PATH"] == chaos.os.environ["PATH"]  # this process's environment plus it
+    assert chaos.replica_env(None) is None
+    seen = []
+
+    class FakePopen:
+        def __init__(self, cmd, **kw):
+            seen.append(kw)
+
+    g = chaos.Group(tmp_path / "exchange_server", 3, 2, tmp_path, 5, False, env=env)
+    monkeypatch.setattr(chaos.subprocess, "Popen", FakePopen)
+    for i in range(3):
+        g.start(i)
+    assert [kw["env"] for kw in seen] == [env] * 3
+
+
+def test_steady_ns_reads_the_clock_of_the_servers_steady_clock(monkeypatch):
+    calls = []
+    monkeypatch.setattr(chaos.time, "clock_gettime_ns", lambda clk: calls.append(clk) or 11)
+    monkeypatch.setattr(chaos.time, "monotonic_ns", lambda: 22)
+    monkeypatch.setattr(chaos.sys, "platform", "darwin")
+    assert chaos.steady_ns() == 11  # libc++ steady_clock: CLOCK_MONOTONIC_RAW
+    assert calls == [chaos.time.CLOCK_MONOTONIC_RAW]
+    monkeypatch.setattr(chaos.sys, "platform", "linux")
+    assert chaos.steady_ns() == 22  # libstdc++: CLOCK_MONOTONIC, which time.monotonic reads

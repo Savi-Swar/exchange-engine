@@ -60,6 +60,12 @@ TEST(SlowPassLog, LatenessCountsTowardTheThresholdAndAnEarlyWakeCountsNothing) {
   auto f = fields(line);
   EXPECT_EQ(f["late_us"], "8000");
   EXPECT_EQ(f["pass_us"], "2000");
+  // t_ns is the wake (what chaos calls t_ms), not the deadline it was due at.
+  const auto ns = [](Clock::time_point t) {
+    return std::to_string(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count());
+  };
+  EXPECT_EQ(f["t_ns"], ns(due + milliseconds(8)));
   // Woke 3 ms before its deadline (a message arrived): late is 0, and a 9 ms pass is not slow.
   s.begin(due, due - milliseconds(3));
   EXPECT_TRUE(s.end(due + milliseconds(6), 1, 'L', 7).empty());
@@ -67,6 +73,7 @@ TEST(SlowPassLog, LatenessCountsTowardTheThresholdAndAnEarlyWakeCountsNothing) {
   f = fields(s.end(due + milliseconds(7), 1, 'L', 7));
   EXPECT_EQ(f["late_us"], "0");
   EXPECT_EQ(f["pass_us"], "10000");
+  EXPECT_EQ(f["t_ns"], ns(due - milliseconds(3)));
 }
 
 TEST(SlowPassLog, TheLineCarriesEveryPartTheReplicaTheRoleAndTheWakeTime) {
