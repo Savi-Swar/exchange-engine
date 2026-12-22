@@ -2209,6 +2209,65 @@ SLOW_MS = 400  # several election timeouts (50 to 85 ms)
 
 
 @FILE_ONLY
+def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
+    """EXCHANGE_RAFT_SLOW_PASS_MS (raft/slow_pass.h): with --raft-fsync and one
+    follower's fsync slowed to 40 ms, that follower logs passes of at least 40 ms
+    whose largest part is the append, timed on the clock the chaos harness reads
+    (chaos.steady_ns); the other replicas log no such pass. (The pass after a long
+    one wakes late by about as much: late_us repeats the overrun, it does not add.)"""
+    from exchange_sdk.chaos import slow_passes, steady_ns
+
+    c = Cluster(
+        tmp_path,
+        extra=["--raft-fsync"],
+        env=lambda i: {
+            "EXCHANGE_TEST_FSYNC_DELAY_FILE": str(tmp_path / f"fsync-delay-{i}"),
+            "EXCHANGE_RAFT_SLOW_PASS_MS": "20",
+        },
+    )
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 6):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        leader = c.leader()
+        slow = (leader + 1) % 3
+        t0 = steady_ns()
+        slow_disk(c, slow, 40)
+        for k in range(6, 26):  # spaced, so the slow follower appends most of them apart
+            submit_following_leader(c, k, start=leader)
+            time.sleep(0.05)
+        c.wait_converged()
+        slow_disk(c, slow, 0)
+        t1 = steady_ns()
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+    passes = {i: slow_passes(tmp_path / f"r{i}" / "stderr.log") for i in range(3)}
+
+    def disk_bound(p):
+        return p["append_us"] >= 40_000
+
+    mine = [p for p in passes[slow] if disk_bound(p)]
+    assert len(mine) >= 5, passes[slow][:5]
+    for p in mine:
+        named = {
+            k: v
+            for k, v in p.items()
+            if k.endswith("_us") and k not in ("late_us", "pass_us", "cpu_us")
+        }
+        assert max(named, key=named.get) == "append_us", p
+        assert p["pass_us"] >= p["append_us"] and p["role"] == "F" and p["replica"] == slow, p
+        assert t0 <= p["t_ns"] <= t1, (t0, p["t_ns"], t1)
+        assert p["cpu_us"] < p["append_us"] / 2, p  # the append waited (the hook sleeps)
+    for i in range(3):
+        if i != slow:
+            assert not [p for p in passes[i] if disk_bound(p)], (i, passes[i][:3])
+
+
+@FILE_ONLY
 def test_a_leader_with_a_slow_disk_keeps_its_seat_with_fsync_off_the_loop(tmp_path):
     """--raft-fsync-async: the leader's loop writes an entry and sends it at once; a
     second thread syncs. So while the leader's fsync takes 400 ms its heartbeats keep

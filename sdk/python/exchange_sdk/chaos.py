@@ -30,6 +30,7 @@ import signal
 import statistics
 import struct
 import subprocess
+import sys
 import threading
 import time
 from collections import deque
@@ -69,8 +70,10 @@ class Group:
         binary: bool = False,
         binary_commit_timeout_ms: int | None = None,
         raft_transport: str = "tcp",
+        env: dict[str, str] | None = None,
     ):
         self.server, self.n, self.symbols, self.root = server, n, symbols, root
+        self.env = env  # the replicas' environment (None: this process's)
         # chaos-soak runs each replica as its own OS user so a firewall rule can
         # match everything one replica sends (iptables owner match); needs root
         self.users = users
@@ -126,7 +129,7 @@ class Group:
                 cmd += ["--binary-commit-timeout-ms", str(self.binary_commit_timeout_ms)]
         user = self.users[i] if self.users else None
         with open(d / "stderr.log", "ab") as err:
-            self.procs[i] = subprocess.Popen(cmd, stderr=err, user=user)
+            self.procs[i] = subprocess.Popen(cmd, stderr=err, user=user, env=self.env)
 
     def rss_mb(self) -> list[float | None]:
         """Resident memory of each live replica (ps), None for a stopped one."""
@@ -253,6 +256,69 @@ def election_counters(x) -> dict | None:
         "effective_timeout_ticks": x.effective_timeout_ticks,
         "last_fired_timeout_ticks": x.last_fired_timeout_ticks,
     }
+
+
+SLOW_PASS_ENV = "EXCHANGE_RAFT_SLOW_PASS_MS"
+# A survivor's slow passes are kept for a kill when they woke from this long before
+# the kill to its failover (or SLOW_PASS_WINDOW_AFTER_S if it had none).
+SLOW_PASS_BEFORE_MS = 500
+SLOW_PASS_WINDOW_AFTER_S = 10
+
+
+def steady_ns() -> int:
+    """The clock the server's std::chrono::steady_clock reads (raft/slow_pass.h's
+    t_ns): CLOCK_MONOTONIC on Linux (time.monotonic_ns), CLOCK_MONOTONIC_RAW in
+    libc++ on macOS, where time.monotonic reads another clock (CLOCK_UPTIME_RAW)."""
+    if sys.platform == "darwin":
+        return time.clock_gettime_ns(time.CLOCK_MONOTONIC_RAW)
+    return time.monotonic_ns()
+
+
+def slow_passes(stderr_log: Path) -> list[dict]:
+    """The raft-slow-pass lines of one replica's stderr (every start of it), as dicts
+    of ints (role a letter); other lines are skipped."""
+    out = []
+    if not stderr_log.is_file():
+        return out
+    for line in stderr_log.read_text(errors="replace").splitlines():
+        if not line.startswith("raft-slow-pass "):
+            continue
+        d: dict = {}
+        for tok in line.split()[1:]:
+            k, _, v = tok.partition("=")
+            d[k] = v if k == "role" else int(v)
+        parts = sum(
+            v
+            for k, v in d.items()
+            if k.endswith("_us") and k not in ("late_us", "pass_us", "cpu_us")
+        )
+        d["other_us"] = d["pass_us"] - parts  # the pass's time outside the named parts
+        out.append(d)
+    return out
+
+
+def passes_for_kill(
+    passes: dict[str, list[dict]], killed: int, t_kill_ns: int, failover_ms: float | None
+) -> dict[str, list[dict]]:
+    """Each survivor's slow passes that woke from SLOW_PASS_BEFORE_MS before the kill
+    to its failover; t_ms is the wake time relative to the kill."""
+    hi = t_kill_ns + int(
+        (failover_ms if failover_ms is not None else 1000 * SLOW_PASS_WINDOW_AFTER_S) * 1e6
+    )
+    lo = t_kill_ns - SLOW_PASS_BEFORE_MS * 1_000_000
+    out = {}
+    for r, ps in passes.items():
+        if int(r) == killed:
+            continue
+        out[r] = [
+            {
+                "t_ms": round((p["t_ns"] - t_kill_ns) / 1e6, 1),
+                **{k: v for k, v in p.items() if k != "t_ns"},
+            }
+            for p in ps
+            if lo <= p["t_ns"] <= hi
+        ]
+    return out
 
 
 def election_trace(before: dict | None, after: dict | None) -> dict | None:
@@ -829,6 +895,7 @@ def run(
     raft_transport: str = "tcp",
     partial_out: Path | None = None,
     batch: int = BATCH,
+    slow_pass_ms: float | None = None,
 ) -> dict:
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
@@ -862,6 +929,7 @@ def run(
         binary=client_kind == "binary",
         binary_commit_timeout_ms=binary_commit_timeout_ms,
         raft_transport=raft_transport,
+        env={**os.environ, SLOW_PASS_ENV: str(slow_pass_ms)} if slow_pass_ms else None,
     )
     g.start_all()
     first = g.leader()
@@ -905,6 +973,7 @@ def run(
                 g.pause(i)
             time.sleep(isolate_ms / 1000)
         t_kill = time.monotonic()
+        t_kill_ns = steady_ns()
         g.kill(leader)
         if isolate_ms is not None:
             for i in live:
@@ -947,6 +1016,7 @@ def run(
                 "killed": leader,
                 "new_leader": new_leader,
                 "t_kill_s": round(t_kill - t_start, 3),
+                "t_kill_ns": t_kill_ns,
                 "term_before": term_before,
                 "term_after": g.info(new_leader).term if new_leader is not None else None,
                 "failover_ms": fo_ms,
@@ -1014,6 +1084,17 @@ def run(
     ]
     for line in describe_anomalies(check, sub.attempts, kills, t_start):
         print(line, flush=True)
+    passes = (
+        {str(i): slow_passes(root / f"r{i}" / "stderr.log") for i in range(replicas)}
+        if slow_pass_ms
+        else None
+    )
+    if passes is not None:
+        for f in failovers:
+            if "t_kill_ns" in f:
+                f["slow_passes"] = passes_for_kill(
+                    passes, f["killed"], f["t_kill_ns"], f.get("failover_ms")
+                )
     disk = disk_mb(root, replicas)
     fos = [f["failover_ms"] for f in failovers if f.get("failover_ms") is not None]
     return {
@@ -1065,6 +1146,7 @@ def run(
                     "failover_ms",
                     "election_ms",
                     "survivors",
+                    *(("slow_passes",) if passes is not None else ()),
                 )
             }
             for f in failovers
@@ -1072,6 +1154,19 @@ def run(
         ],
         "tick_ms": tick_ms,
         "fsync": fsync,
+        "slow_pass_ms": slow_pass_ms,
+        "slow_pass_definition": (
+            f"{SLOW_PASS_ENV} (raft/slow_pass.h): a replica logs a Raft loop pass when its "
+            "wake past the due tick (late_us) plus the pass (pass_us) reach the threshold, "
+            "split into its parts (other_us: the pass outside them), with thread CPU and "
+            f"context switches; kill_detail keeps each survivor's that woke from "
+            f"{SLOW_PASS_BEFORE_MS} ms before the kill to its failover (t_ms from the kill)"
+        )
+        if slow_pass_ms
+        else None,
+        "slow_pass_counts": {r: len(ps) for r, ps in passes.items()}
+        if passes is not None
+        else None,
         "election_timeout_ms": [tick_ms * t for t in ELECTION_TIMEOUT_TICKS],
         "failover_definition": "kill to first success of a call started after the kill",
         "election_definition": (
@@ -1213,6 +1308,12 @@ def main(argv: list[str] | None = None) -> int:
         help="mixed: half the failures (seeded) pause every follower 100..300 ms first",
     )
     ap.add_argument("--logs", default=None)
+    ap.add_argument(
+        "--slow-pass-ms",
+        type=float,
+        default=None,
+        help=f"set {SLOW_PASS_ENV} on the replicas; kill_detail gets each survivor's slow passes",
+    )
     ap.add_argument("--out", default=None)
     ap.add_argument(
         "--batch",
@@ -1250,6 +1351,7 @@ def main(argv: list[str] | None = None) -> int:
         a.raft_transport,
         partial_out=Path(a.out) if a.out else None,
         batch=a.batch,
+        slow_pass_ms=a.slow_pass_ms,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:
