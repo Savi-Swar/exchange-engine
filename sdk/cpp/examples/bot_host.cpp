@@ -36,12 +36,21 @@
 // ExecutionReports).
 //
 // SIGTERM ends the day early: every bot cancels its orders and reports.
+//
+// A day in parts (compete-week --parts, sdk/python/exchange_sdk/compete_carry.py):
+// --part K moves the order ids into part K's range, --keep-orders stops the gRPC
+// bots without cancelling (a part before the day's last), --adopt FILE gives each
+// member the orders, position and cash its account carries in, before the drop copy
+// starts, and --sync DIR is the part barrier: write DIR/ready.<pid> once the drop
+// copy is subscribed and trade only after DIR/go exists; after a SIGTERM, once the
+// bots have stopped, write DIR/stopped.<pid> and drain only after DIR/drain exists.
 #include <arpa/inet.h>
 #include <grpcpp/grpcpp.h>
 #include <netdb.h>
 #include <poll.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -82,11 +91,71 @@ void on_term(int) { g_term.store(true); }
 
 double now_s() { return std::chrono::duration<double>(Clock::now().time_since_epoch()).count(); }
 
+// The part barrier (--sync DIR): write DIR/<mine>.<pid>, then wait for DIR/<theirs>.
+// Returns the seconds waited, or -1 after `timeout_s` without it.
+double sync_step(const std::string& dir, const char* mine, const char* theirs, double timeout_s) {
+  {
+    std::ofstream(dir + "/" + mine + "." + std::to_string(::getpid()));
+  }
+  const std::string path = dir + "/" + theirs;
+  const double t0 = now_s();
+  struct stat st{};
+  while (::stat(path.c_str(), &st) != 0) {
+    if (now_s() - t0 > timeout_s) return -1;
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+  return now_s() - t0;
+}
+
+// The adopt file (compete_carry.write_adopt): "O account id symbol side price qty filled"
+// and "P account symbol position cash" lines.
+struct Carried {
+  std::vector<OpenOrder> open;
+  std::map<SymbolId, int64_t> position, cash;
+};
+std::map<AccountId, Carried> read_adopt(const std::string& path) {
+  std::ifstream f(path);
+  if (!f) throw std::invalid_argument("cannot read --adopt " + path);
+  std::map<AccountId, Carried> out;
+  std::string line;
+  while (std::getline(f, line)) {
+    if (line.empty()) continue;
+    std::istringstream is(line);
+    std::string tag;
+    unsigned long long acct = 0;
+    is >> tag >> acct;
+    auto& c = out[static_cast<AccountId>(acct)];
+    if (tag == "O") {
+      unsigned long long id = 0, sym = 0, side = 0;
+      long long px = 0, qty = 0, filled = 0;
+      is >> id >> sym >> side >> px >> qty >> filled;
+      if (!is || side > 1) throw std::invalid_argument("bad --adopt line: " + line);
+      c.open.push_back(OpenOrder{static_cast<OrderId>(id), static_cast<SymbolId>(sym),
+                                 side == 0 ? Side::Buy : Side::Sell, static_cast<Price>(px),
+                                 static_cast<Qty>(qty), static_cast<Qty>(filled)});
+    } else if (tag == "P") {
+      unsigned long long sym = 0;
+      long long pos = 0, cash = 0;
+      is >> sym >> pos >> cash;
+      if (!is) throw std::invalid_argument("bad --adopt line: " + line);
+      c.position[static_cast<SymbolId>(sym)] = pos;
+      c.cash[static_cast<SymbolId>(sym)] = cash;
+    } else {
+      throw std::invalid_argument("bad --adopt line: " + line);
+    }
+  }
+  return out;
+}
+
 struct Args {
   std::vector<std::string> targets;
   uint32_t symbols = 8;
   double seconds = 30;
   uint64_t day = 0;
+  uint64_t part = 0;  // part of the day (--parts): order ids and nothing else
+  bool keep_orders = false;
+  std::string sync;   // part barrier directory
+  std::string adopt;  // carried orders, positions and cash (compete_carry.write_adopt)
   int rate_limit = 200;
   int tick_ms = 0;
   double badfix_delay_s = 0;  // badfix members wait this long (or the day) before their cases
@@ -99,8 +168,11 @@ struct Args {
 
 [[noreturn]] void usage() {
   std::fprintf(stderr,
-               "usage: sdk_bot_host --targets h:p[,h:p...] --group JSON --out DIR [--symbols N] [--seconds S] "
-               "[--day D] [--rate-limit R] [--tick-ms T] [--badfix-delay-s S] [--md grpc|ws] [--ws ws://host:port/] [--fix host:port]\n");
+               "usage: sdk_bot_host --targets h:p[,h:p...] --group JSON --out DIR [--symbols N] "
+               "[--seconds S] "
+               "[--day D] [--rate-limit R] [--tick-ms T] [--badfix-delay-s S] [--md grpc|ws] [--ws "
+               "ws://host:port/] [--fix host:port]\n"
+               "       [--part K] [--keep-orders] [--sync DIR] [--adopt FILE]\n");
   std::exit(2);
 }
 
@@ -132,6 +204,14 @@ Args parse(int argc, char** argv) {
       a.seconds = std::atof(next().c_str());
     else if (k == "--day")
       a.day = std::strtoull(next().c_str(), nullptr, 10);
+    else if (k == "--part")
+      a.part = std::strtoull(next().c_str(), nullptr, 10);
+    else if (k == "--keep-orders")
+      a.keep_orders = true;
+    else if (k == "--sync")
+      a.sync = next();
+    else if (k == "--adopt")
+      a.adopt = next();
     else if (k == "--rate-limit")
       a.rate_limit = std::atoi(next().c_str());
     else if (k == "--tick-ms")
@@ -153,6 +233,7 @@ Args parse(int argc, char** argv) {
   }
   if (a.targets.empty() || a.group.empty() || a.out.empty() || a.symbols == 0) usage();
   if (a.md != "grpc" && a.md != "ws") usage();
+  if (a.day > 255 || a.part > 3) usage();  // ids: day in bits 40..47, part in 38..39
   if (!(a.badfix_delay_s >= 0) || std::isinf(a.badfix_delay_s)) usage();  // nan fails the first test
   if (a.md == "ws" && a.ws.empty()) usage();
   for (const auto& t : a.targets)
@@ -597,7 +678,7 @@ void exec_thread(Venue& v, size_t shard, StreamSlot& slot, const std::vector<Acc
   }
 }
 
-void bot_thread(Bot& bot, HostCtx& ctx, std::atomic<bool>& stop) {
+void bot_thread(Bot& bot, HostCtx& ctx, std::atomic<bool>& stop, bool keep_orders) {
   const auto period = std::chrono::milliseconds(bot.tick_ms);
   auto nxt = Clock::now();
   while (!stop) {
@@ -619,6 +700,7 @@ void bot_thread(Bot& bot, HostCtx& ctx, std::atomic<bool>& stop) {
       nxt = now;
     }
   }
+  if (keep_orders) return;  // a part that is not the day's last: the orders stay
   try {
     bot.on_stop(ctx);
   } catch (const std::exception& ex) {
@@ -926,9 +1008,17 @@ int main(int argc, char** argv) {
         bots.back()->tick_ms = m.tick_ms;
       else if (a.tick_ms)
         bots.back()->tick_ms = a.tick_ms;
-      ctxs.push_back(std::make_unique<HostCtx>(v, m.account, a.day << 40, a.rate_limit));
+      ctxs.push_back(
+          std::make_unique<HostCtx>(v, m.account, (a.day << 40) | (a.part << 38), a.rate_limit));
       by_account[m.account] = ctxs.back().get();
       accounts.push_back(m.account);
+    }
+
+    if (!a.adopt.empty()) {  // before the drop copy starts: a fill on these must count
+      const auto carried = read_adopt(a.adopt);
+      for (const auto& [acct, c] : carried)
+        if (auto it = by_account.find(acct); it != by_account.end())
+          it->second->state.adopt(c.open, c.position, c.cash);
     }
 
     // Feeds first, then a moment for snapshots (as BotRunner does).
@@ -959,12 +1049,15 @@ int main(int argc, char** argv) {
     // Every drop-copy subscription registered before any order (a heartbeat proves it).
     // 15 s: under a loaded start a stream may need a few connect attempts.
     const bool ready = any_grpc ? dc.wait_beats(1, 0.0, 15.0) : true;
+    // Nobody trades until every process of the part is subscribed.
+    const double go_wait = a.sync.empty() ? 0.0 : sync_step(a.sync, "ready", "go", 300.0);
 
     std::atomic<bool> stop{false};
     std::vector<std::thread> bot_threads;
     v.trading = true;
     for (size_t i = 0; i < bots.size(); ++i)
-      bot_threads.emplace_back(bot_thread, std::ref(*bots[i]), std::ref(*ctxs[i]), std::ref(stop));
+      bot_threads.emplace_back(bot_thread, std::ref(*bots[i]), std::ref(*ctxs[i]), std::ref(stop),
+                               a.keep_orders);
     std::vector<std::string> fix_results(fix_members.size());
     for (size_t i = 0; i < fix_members.size(); ++i)
       bot_threads.emplace_back(fix_member_thread, std::cref(fix_members[i]), std::cref(a), std::ref(v), std::cref(stop),
@@ -973,6 +1066,9 @@ int main(int argc, char** argv) {
     while (Clock::now() < end && !g_term) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     stop = true;
     for (auto& t : bot_threads) t.join();
+    // Nobody drains until every process has stopped sending.
+    const double drain_wait =
+        (a.sync.empty() || !g_term) ? 0.0 : sync_step(a.sync, "stopped", "drain", 180.0);
     // Every Submit has returned, so every event is queued server-side; wait until
     // each stream has drained it (two heartbeats after this point).
     const bool drained = any_grpc ? dc.wait_beats(2, now_s(), 5.0) : true;
@@ -984,13 +1080,21 @@ int main(int argc, char** argv) {
     const auto marks = v.marks();
     const double ran = std::min(a.seconds, now_s() - t_start);
     const std::string shared =
-        std::string("{\"front\":\"grpc\",\"md\":\"") + a.md + "\",\"drop_copy_ready\":" + (ready ? "true" : "false") +
+        std::string("{\"front\":\"grpc\",\"md\":\"") + a.md +
+        "\",\"drop_copy_ready\":" + (ready ? "true" : "false") +
         ",\"drop_copy_drained\":" + (drained ? "true" : "false") +
         ",\"md_updates\":" + std::to_string(a.md == "ws" ? ws_frames.load() : v.md_updates.load()) +
-        ",\"md_dropped\":" + (v.md_dropped ? "true" : "false") + ",\"vanished\":false,\"ran_s\":" + fmt1(ran) +
-        ",\"host_bots\":" + std::to_string(group.size()) + ",\"drop_copy_dropped\":" + (dc.dropped ? "true" : "false") +
+        ",\"md_dropped\":" + (v.md_dropped ? "true" : "false") +
+        ",\"vanished\":false,\"ran_s\":" + fmt1(ran) +
+        ",\"host_bots\":" + std::to_string(group.size()) +
+        ",\"drop_copy_dropped\":" + (dc.dropped ? "true" : "false") +
         ",\"md_reconnects\":" + std::to_string(v.md_reconnects.load()) +
-        ",\"drop_copy_reconnects\":" + std::to_string(v.exec_reconnects.load());
+        ",\"drop_copy_reconnects\":" + std::to_string(v.exec_reconnects.load()) +
+        (a.sync.empty() ? std::string(",\"sync\":null")
+                        : ",\"sync\":{\"go_wait_s\":" + fmt2(go_wait) +
+                              ",\"go_timeout\":" + (go_wait < 0 ? "true" : "false") +
+                              ",\"drain_wait_s\":" + fmt2(drain_wait) +
+                              ",\"drain_timeout\":" + (drain_wait < 0 ? "true" : "false") + "}");
     for (size_t i = 0; i < grpc_members.size(); ++i) {
       HostCtx& c = *ctxs[i];
       const auto k = c.state.counters();

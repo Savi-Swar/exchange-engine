@@ -282,6 +282,25 @@ TEST(BotOrderCtx, CancelOfAPendingOrderWaitsForTheDropCopy) {
   EXPECT_EQ(c.calls[1].kind, OrderMsg::Cancel);
 }
 
+// A later part of the day (compete-week --parts): the orders, position and cash the
+// logs carry in. A fill on an adopted order counts, moves the position from the carried
+// one, and closes the order when it is done; another account's fill does not.
+TEST(BotAccount, AdoptedOrdersFillAndCarryThePosition) {
+  FakeCtx c(9);
+  const OrderId resting = (OrderId{9} << 48) | 5;
+  c.state.adopt({OpenOrder{resting, 0, Side::Buy, 100, 4, 1}}, {{0, 7}}, {{0, -700}});
+  EXPECT_EQ(c.state.open_count(), 1u);
+  EXPECT_EQ(c.state.position(0), 7);
+  ASSERT_TRUE(c.state.apply(c.drop_copy(EventType::Trade, 0, resting, 777, 100, 2)));
+  EXPECT_EQ(c.state.position(0), 9);
+  EXPECT_EQ(c.state.counters().fills, 1u);
+  EXPECT_EQ(c.state.open_count(), 1u);  // 1 + 2 of 4 filled
+  ASSERT_TRUE(c.state.apply(c.drop_copy(EventType::Trade, 0, resting, 778, 100, 1)));
+  EXPECT_EQ(c.state.open_count(), 0u);
+  EXPECT_EQ(c.state.position(0), 10);
+  EXPECT_DOUBLE_EQ(c.state.pnl({{0, 100.0}}), -700 - 300 + 10 * 100.0);
+}
+
 TEST(BotOrderCtx, OrderIdsCarryTheAccountAndIncrease) {
   FakeCtx c(300);
   c.buy(0, 1, 10);

@@ -27,6 +27,8 @@ ENV = {
     "HEAD": "0123456789abcdef",
     "DIAG": "0",
     "AB": "0",
+    "PARTS": "1",
+    "UNIT": "messages",
 }
 
 
@@ -111,3 +113,32 @@ def test_a_badfix_delay_must_be_a_finite_time_of_zero_or_more(bad):
 def test_every_other_checked_input_is_refused_by_name(key, value, match):
     with pytest.raises(SystemExit, match=match):
         cp.plan(ENV | {key: value})
+
+
+def test_a_week_in_parts_chains_a_second_job_per_day_closing_on_new_orders():
+    o = outputs(DAYS="2", PARTS="2", UNIT="new_orders")
+    assert o["parts"] == "2" and o["unit"] == "new_orders"
+    assert [j["name"] for j in json.loads(o["jobs"])] == ["day-0", "day-1"]
+    assert [(j["day"], j["name"]) for j in json.loads(o["jobs2"])] == [
+        (0, "day-0-part1"),
+        (1, "day-1-part1"),
+    ]
+    assert o["day_orders"] == f"--day-orders {-(-100_000_000 // 2)}"
+    # one part per day by default: no second matrix, the day closes on messages
+    o = outputs()
+    assert (o["parts"], o["jobs2"], o["unit"], o["day_orders"]) == ("1", "[]", "messages", "")
+
+
+@pytest.mark.parametrize(
+    ("kw", "match"),
+    [
+        ({"PARTS": "3"}, "parts"),
+        ({"PARTS": "2", "DIAG": "1", "DAYS": "1"}, "full week only"),
+        ({"PARTS": "2", "AB": "1", "DAYS": "1"}, "full week only"),
+        ({"PARTS": "2", "HOST_IMPL": "python"}, "host_impl cpp"),
+        ({"UNIT": "orders"}, "unit"),
+    ],
+)
+def test_parts_and_unit_are_checked(kw, match):
+    with pytest.raises(SystemExit, match=match):
+        cp.plan(ENV | kw)

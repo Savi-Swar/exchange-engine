@@ -709,6 +709,34 @@ order trades after the restart, the open-order limit and the id history carry ov
 sequence numbers continue, the whole log replays; a changed, missing or extra event,
 other risk flags or a partial record refuse with exit 3 and leave the files as they were).
 
+**A day in parts (`compete-week --parts 2`, 2026-12-22).** The workflow runs such a day
+as two chained jobs: part 0 (`day-N`) uploads its shard logs and `carry.json`, and
+part 1 (`day-N-part1`, after every part 0) resumes the shards on them. The day stays
+one continuous session. At the end of part 0 the gRPC bots stop without cancelling,
+so their orders keep resting. In part 1 each bot adopts the orders, position and cash
+that the logs give its account (`sdk/python/exchange_sdk/compete_carry.py`
+`day_state`; a test checks it against the reference book on the fixture flow,
+replaces included). FIX traders cancel and log out at the boundary, as at a day's
+end. Each part's FIX gateway numbers orders in its own id range (`--gateway-id
+1+part`), and SDK ids carry the part in bits 38-39. Vanishers leave in part 0 and are
+not restarted.
+
+A barrier keeps the bots' own counts exact. No process trades until every process
+has its drop copy subscribed (`ready.<pid>`, then `go`). After the close, no process
+drains until every process has stopped sending (`stopped.<pid>`, then `drain`).
+Without it, a fill on a carried order could land before its owner subscribed, or
+after it stopped listening.
+
+Each part reconciles its own segment: the log's counts minus what `carry.json`
+carried. At part 0's end every gRPC account's own open orders must equal the carry.
+The last part carries the day's leaderboard. `compete-merge` requires every part of
+every day; a missing part is a missing day. `--day-orders` (workflow input
+`unit=new_orders`) closes the day on New orders, counted in `input.bin` as the
+shards write it, instead of messages. Tests: `sdk/python/tests/test_compete_carry.py`
+and `tools/tests/test_compete_parts.py`. The second runs a short two-part day on real
+shards: part 0's orders trade in part 1 and their fills reconcile, the day replays
+end to end, and a carry that does not replay, another config or no carry refuses.
+
 At the sizing that leaves no unanswered clients (think times tripled, the
 load recorded through each day), the week does not reach 100M. One 600 s day
 of 200 bots on a 4 vCPU runner (run 48120332314, `bench/results/week-day-48120332314.json`)
