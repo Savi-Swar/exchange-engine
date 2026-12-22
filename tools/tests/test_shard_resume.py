@@ -229,6 +229,25 @@ def test_another_layout_or_id_history_is_refused(part1: Path) -> None:
     assert "shard.meta does not exist" in refused(part1, *RISK)
 
 
+def test_without_resume_a_layout_refusal_still_exits_2(part1: Path) -> None:
+    """The exit 3 is --resume's: a server started without it on a dir of another
+    layout, or with a broken meta, exits 2 as before, without the --resume prefix."""
+    names = ("input.bin", "events.bin", "shard.meta")
+
+    def exits_2(*flags: str) -> str:
+        before = {f: (part1 / f).read_bytes() for f in names}
+        p = start(free_port(), part1, *RISK, *flags)
+        assert p.wait(timeout=10) == 2, (part1 / "server.err").read_text()
+        err = (part1 / "server.err").read_text()
+        assert "--resume refused" not in err, err
+        assert {f: (part1 / f).read_bytes() for f in names} == before
+        return err
+
+    assert "holds logs of shard 0 of 1, 4 symbols" in exits_2("--shards", "2")
+    (part1 / "shard.meta").write_text("not a meta file\n")
+    assert "not a valid shard meta file" in exits_2()
+
+
 def test_resume_needs_logs_from_the_beginning(part1: Path, tmp_path: Path) -> None:
     (part1 / "logs.base").write_bytes(bytes(16))
     assert "not at the beginning" in refused(part1, *RISK)
