@@ -50,6 +50,7 @@
 #include "exchange/risk.h"
 #include "exchange/shard_image.h"
 #include "exchange/shard_meta.h"
+#include "exchange/shard_resume.h"
 #include "exchange/shard_state.h"
 #include "md_publisher.h"
 #include "replica.h"
@@ -147,6 +148,10 @@ struct Args {
   int binary_port = 0;
   unsigned binary_threads = 1;
   int binary_commit_timeout_ms = 2000;
+  // --resume: continue the history in --log-dir (unreplicated only). input.bin is
+  // applied from an empty state and every event must equal events.bin's, or the
+  // server exits 3 without touching the files (exchange/shard_resume.h).
+  bool resume = false;
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -160,6 +165,7 @@ struct Args {
                "[--id-history N (1..2^30)] [--binary-port P [--binary-threads K (1..64)] "
                "[--binary-commit-timeout-ms MS (replicated, 1..60000)]]\n"
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
+               "       [--resume (unreplicated, with --log-dir)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
                "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-stop-and-wait | "
                "--raft-pipeline-window N (1..1048576)] [--raft-transport tcp|grpc] "
@@ -270,6 +276,8 @@ Args parse(int argc, char** argv) {
       a.retry_window_ms = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--peak-new-rate")
       a.peak_new_rate = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--resume")
+      a.resume = true;
     else
       usage();
   }
@@ -282,6 +290,8 @@ Args parse(int argc, char** argv) {
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo))
     usage();
+  // A replica restarts from its Raft log; echo mode logs no matching to resume from.
+  if (a.resume && (a.log_dir.empty() || a.replicated() || a.echo)) usage();
   // --raft-tcp: one address per replica. --raft-transport tcp needs the pipelined path.
   if (!a.raft_tcp.empty() && (!a.replicated() || a.raft_tcp.size() != a.replicas.size())) usage();
   if (!a.raft_transport.empty() &&
@@ -557,7 +567,12 @@ class Service final : public ExchangeCallbackBase {
         md_log_(a.md_queue_max),
         md_pub_(md_log_, a.md_queue_max, a.md_fanout_threads, encode_entry) {
     // A replica may restore a snapshot before its first entry; it opens its logs then.
-    if (!a.replicated()) logs_.open_at(0, 0);
+    if (!a.replicated()) {
+      if (a.resume)
+        resume_or_exit();
+      else
+        logs_.open_at(0, 0);
+    }
     exec_heartbeat_ = std::thread([this] { exec_heartbeat_loop(); });
     if (!a.md_udp.empty()) {
       auto c = a.md_udp.find(':');
@@ -753,6 +768,23 @@ class Service final : public ExchangeCallbackBase {
   }
 
   ShardLayout layout() const { return ShardLayout{args_.shard, args_.shards, args_.symbols}; }
+
+  // --resume, before any thread or listener: rebuild the state from --log-dir and
+  // append to the same files, or exit 3 leaving them as they were.
+  void resume_or_exit() {
+    const ResumeResult r = resume_from_logs(args_.log_dir, layout(), engine_, md_, sink_, md_upd_);
+    if (!r.ok) {
+      std::fprintf(stderr, "exchange_server: --resume refused: the logs in %s do not replay: %s\n",
+                   args_.log_dir.c_str(), r.why.c_str());
+      std::exit(3);
+    }
+    messages_ = r.messages;
+    events_ = r.events;
+    logs_.open_at(r.messages, r.events);
+    std::fprintf(stderr, "exchange_server: resumed %llu messages, %llu events from %s\n",
+                 static_cast<unsigned long long>(r.messages),
+                 static_cast<unsigned long long>(r.events), args_.log_dir.c_str());
+  }
 
   grpc::ServerUnaryReactor* Info(grpc::CallbackServerContext* ctx, const xv1::InfoRequest*,
                                  xv1::InfoResponse* r) override {
