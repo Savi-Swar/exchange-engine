@@ -821,7 +821,8 @@ replica, so feeds can be read from followers.
   Actions runners with slow disks: README, soak table, `chaos-ab`). An entry is still
   committed only once a majority of disks hold it, the leader's among them or
   not. The term, the vote, a snapshot and a rewritten log are synced by the
-  loop as before. Each of those is a temporary file renamed into place, and
+  loop as before. A snapshot and a rewritten log are each a temporary file renamed into place (the
+  term and vote were too until the v2 files below), and
   with fsync on the directory is synced after the rename (it was not before
   2026-12-08, so a power loss could have brought back the old file, or an
   un-made vote). A failed write or fsync of any of them aborts the replica,
@@ -875,8 +876,8 @@ replica, so feeds can be read from followers.
   and after a restart is also scripted message by message. The simulator
   keeps its own model of the host's syncs and does not share the host's code; `test_replication.py` slows one replica's fsync while the
   group runs (`EXCHANGE_TEST_FSYNC_DELAY_FILE`). A crash mid-append leaves a torn last record; recovery
-  (`src/raft/raft_log.h`) drops it and truncates the file to the last complete
-  record before appending again. The first version dropped it without
+  (`src/raft/raft_log.h`) drops it and, in a v1 file, truncates the file to the last complete
+  record before appending again (a v2 file is zeroed instead: next bullet). The first version dropped it without
   truncating, so later records landed behind the torn bytes and the next
   restart misread them; `RaftLog.*` and `test_replication.py` cover both
   restarts. Each record carries a CRC32C over term, length and payload. A bad
@@ -888,6 +889,67 @@ replica, so feeds can be read from followers.
   Pre-vote keeps that restart from costing an election: `test_replication.py`
   restarts a follower three times and asserts the leader and term never move
   (with pre-vote forced off, the first restart moves the leader).
+- **Raft files, v2 (2026-12-23).** The survivor loop stalls behind the failover
+  tail were fsyncs that waited for an ext4 journal commit: v1 appended to
+  `raft.log` (the size grows, so every fsync carries metadata) and wrote `raft.meta`
+  as a temp file renamed over the old one plus a directory fsync. v2 changes only
+  the files, so that an append or a term save is a write into blocks that already
+  exist at an unchanged size, followed by `fdatasync` (fsync on macOS), which on
+  ext4 needs no journal commit for such blocks.
+  `raft.meta` (`raft/raft_meta.h`) is 8192 bytes: two 4096-byte slots, each
+  `EXRMETA2` | version 2 | seq | term | votedFor+1 | CRC32C of the 32 bytes before it.
+  A save writes seq+1 into the slot that does not hold the newest seq (pwrite,
+  then fdatasync), so a torn slot leaves the other one intact. Load takes the valid
+  slot with the higher seq; neither valid, or both with the same seq, or a file of
+  another size with a slot magic, exits 3. (The note said slot = seq mod 2;
+  conversion writes seq 1 into slot 0, so the rule is "never the newest slot".)
+  `raft.log` (`raft/raft_log.h`) starts with a 4096-byte header: `EXRLOG02` | 16 |
+  the v1 record checksum of those bytes inverted | version 2 | base index | base
+  term | CRC32C of bytes 0..36, then zeros. Records (term | len | crc32c | payload,
+  as in v1) start at byte 4096; a 16-byte record header of zeros ends the data, and
+  a record of term 0 is bad. The file is kept preallocated with written zeros
+  (never `fallocate`, whose unwritten extents would need a journal commit on first
+  write): a rewrite sizes it to the data plus twice the larger of the step
+  (4 MiB, `EXCHANGE_TEST_LOG_STEP_BYTES` in tests) and the bytes appended in the
+  last snapshot interval, and an extender thread adds a step of zeros (written,
+  then fully synced) whenever less than a step is left. An extension holds the
+  append lock exclusively (`std::shared_mutex`: appends and the syncer's fdatasync
+  take it shared), so no append's write or sync overlaps one, and every append
+  writes below the synced end of the zeros (`durable_end`). An append that finds
+  the lock taken, or does not fit, waits or extends itself and counts an
+  extension stall. Scan rule: a bad record (short, bad checksum, term 0) is a torn
+  write when every byte after its header and promised payload is zero (a record
+  cut by the file's end counts too), else corruption (exit 3, as v1). The bytes of
+  a torn record and any other non-zero bytes past the data end are zeroed (and
+  synced with `--raft-fsync`) at load, before the first append, so a later append
+  never lands in front of stale bytes. A v2 header that fails its checks exits 3.
+  The directory is still synced, and files still renamed, only on create,
+  conversion and rewrite; `--raft-fsync` off still syncs nothing.
+  Conversion is forward only and logged once: a v1 `raft.log` is read by the v1
+  rules and written through the rewrite path as v2 (`raft.log.v2tmp`, renamed),
+  then a v1 `raft.meta` becomes slot 0 with seq 1 (`raft.meta.v2tmp`, renamed);
+  a stop between the two leaves a v2 log and a v1 meta, which the next start
+  converts. A build from before v2 reads the v2 header as a record with a huge
+  term, length 16 and a wrong checksum, with more bytes after it, and exits 3 with
+  its own message ("raft.log fails its checksum after 0 good entries (byte 0) and
+  more records follow; refusing to start"); it reads `raft.meta` first and gets a
+  garbage term, but exits before acting on it. `tests/legacy/raft_log_v1.h` is a
+  frozen copy of that reader, and a test pins the refusal.
+  Info `raft_stages` adds `fdatasyncs`, `extensions` and `extension_stalls` (count,
+  time, histogram), and the slow-pass line an `extend_us` part, taken out of
+  `append_us`. Test hooks: `EXCHANGE_TEST_KILL_POINT=name[:n]` makes the store call
+  `abort()` at the n-th time it reaches a write point (`meta-before-write`,
+  `meta-half-slot`, `meta-before-sync`, `log-header-only`, `log-half-payload`,
+  `log-before-sync`, `extend-mid`, `convert-log-before-rename`, `convert-between`,
+  `convert-meta-before-rename`); `EXCHANGE_TEST_EXTEND_DELAY_MS` sleeps inside each
+  extension, under the lock; `EXCHANGE_TEST_LOG_STEP_BYTES` sets the step.
+  `tests/raft_files_v2_test.cpp` covers torn slots at every byte, torn tails at
+  every truncation point, zero padding, the sync counters, extensions against
+  appends by timestamps, each kill point and conversion; `test_replication.py`
+  kills one replica of three at each write point while the group runs and checks
+  that every acknowledged order is there once and the logs match and replay.
+  Not covered: a power cut, and whether the journal commits are gone on a real
+  NVMe ext4 disk (that needs a kernel probe, not part of this change).
 - **Snapshots in the server.** Every `--snapshot-every` applied entries (default
   100,000; 0 turns it off) the Raft loop asks the shard for a state image and
   compacts the log up to the last applied entry. The image is the whole state

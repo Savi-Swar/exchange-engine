@@ -571,8 +571,19 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   (upgrade followers first: an old build refuses a v3 image and exits 3).
   `tests/legacy/` holds frozen copies of the old builder and writer; never edit them.
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
-  last record is truncated on restart; a bad checksum mid-log makes the replica
+  last record is dropped on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.
+  Since 2026-12-23 the files are v2 (DESIGN.md "Raft files, v2"): `raft.log` has a
+  4096-byte `EXRLOG02` header, records from byte 4096, and stays preallocated with
+  written zeros (a zero record header ends the data; torn bytes are zeroed at load,
+  never truncated); `raft.meta` is two 4096-byte checksummed slots written in place
+  (`src/raft/raft_meta.h`). Appends and term saves are pwrite + fdatasync, never a
+  rename or dir fsync; never `fallocate` the log (unwritten extents bring the journal
+  commit back). v1 files convert on first start; an older build refuses a v2 log
+  ("raft.log fails its checksum ...", exit 3). Test hooks: `EXCHANGE_TEST_KILL_POINT=
+  name[:n]` (abort at a write point, names in `kill_point_names`),
+  `EXCHANGE_TEST_EXTEND_DELAY_MS`, `EXCHANGE_TEST_LOG_STEP_BYTES`. Python readers of
+  raft.log go through `raft_log_scan` in `test_replication.py` (both versions).
 - `RaftHost` keeps its Raft state through `raft::LogStore` (`src/raft/log_store.h`):
   `persist()` works out what changed and calls `save_meta`/`save_snapshot`/
   `replace_log`/`append`. The files are `raft::FileLogStore`

@@ -1742,6 +1742,16 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   with a slow disk, and none happened with `--raft-fsync-async`, which takes the
   leader's fsync off the Raft loop (soak table). The long soak repeated with
   that flag had 0 down windows in 172,823 and 13 elections with no fault.
+- Raft's files are format v2 (DESIGN.md, "Raft files, v2"): `raft.meta` is two
+  checksummed slots overwritten in place, `raft.log` a checksummed header and then
+  records in a file kept preallocated with written zeros, so an append is a write and
+  an fdatasync that leave the file size alone. A replica converts v1 files on its
+  first start and logs that; nothing converts back. A build from before v2 refuses a
+  v2 `raft.log` with its own message ("raft.log fails its checksum after ... and more
+  records follow; refusing to start") and exit code 3: going back means restoring
+  each replica from a peer (delete its log dir). Whether this removes the ext4 journal
+  commits behind the survivor loop stalls has not been measured yet; on macOS
+  fdatasync is fsync.
 - Failover is not under 100 ms every time. The current code (`3d87352`, fsync on,
   2026-12-22, three runners, two CPU models) put 2,986 of 3,000 kills under 100 ms; 12 of
   the 14 over it had a surviving replica's loop fall behind with fsync on the Raft loop

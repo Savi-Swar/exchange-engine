@@ -15430,6 +15430,11 @@
    "context": "the message count passed 100M, the new-order count did not",
    "number": "100",
    "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
+  },
+  {
+   "context": "refusing to start\") and exit code 3: going back means restoring",
+   "number": "3",
+   "reason": "the exit code of an old build that refuses a v2 raft.log (src/raft/file_log_store.h before v2; tests/legacy/raft_log_v1.h)"
   }
  ],
  "cross_machine": [
