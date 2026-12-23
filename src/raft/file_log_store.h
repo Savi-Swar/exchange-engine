@@ -121,7 +121,9 @@ class FileLogStore : public LogStore {
       ExtendAsk,    // the loop asked the extender thread for an extension
       ExtendBegin,  // holding the lock exclusively: zeros from offset, len bytes
       ExtendEnd,    // written and synced; still holding it
-      Rewrite,      // replace_log wrote a new file: data to offset, len = its size
+      Rewrite,      // replace_log: data to offset; the loop wrote the file up to len
+      SpareBegin,   // the extender starts raft.log.spare: len bytes of zeros
+      SpareEnd,     // written (and synced with fsync); the next rewrite may take it
     };
     Kind kind;
     uint64_t offset = 0, len = 0;
@@ -203,6 +205,7 @@ class FileLogStore : public LogStore {
   FileLogStore& operator=(const FileLogStore&) = delete;
 
   std::string log_path() const { return o_.dir + "/raft.log"; }
+  std::string spare_path() const { return o_.dir + "/raft.log.spare"; }
   std::string snap_path() const { return o_.dir + "/raft.snap"; }
   std::string meta_path() const { return o_.dir + "/raft.meta"; }
   std::string staged_path(Index index) const {
@@ -222,6 +225,11 @@ class FileLogStore : public LogStore {
   uint64_t durable_end() const { return durable_end_; }
   // Test only: the extender has caught up (the file holds the preallocation the
   // last rewrite asked for, and at least a step of synced zeros past the data).
+  // Test only: a spare file is ready for the next rewrite.
+  bool spare_ready() {
+    std::lock_guard<std::mutex> g(spare_mu_);
+    return spare_ready_;
+  }
   bool preallocated() {
     std::shared_lock<std::shared_mutex> lk(append_mu_);
     std::lock_guard<std::mutex> f(fd_mu_);
@@ -245,6 +253,7 @@ class FileLogStore : public LogStore {
     PersistentState ps;
     remove_staged();
     mend_swaps();
+    std::remove(spare_path().c_str());  // a stop while it was made, or before a rewrite took it
     const LoadedMeta meta = read_meta(meta_path());
     if (meta.kind == LoadedMeta::Kind::Damaged) {  // always created with a valid slot: damage
       std::fprintf(stderr,
@@ -403,7 +412,12 @@ class FileLogStore : public LogStore {
     // Room for the first appends now; the extender (from start()) preallocates
     // the rest off the loop.
     want_size_ = target_size(data_end_) > file_size_ ? target_size(data_end_) : file_size_;
+    {
+      std::lock_guard<std::mutex> g(spare_mu_);
+      spare_goal_ = spare_goal(data_end_);
+    }
     if (durable_end_ - data_end_ < rewrite_room()) extend_locked(rewrite_size(data_end_));
+    live_at_start_ = extension_wanted();
     // What was just read may have been written and not synced when the process
     // was killed; the host counts every entry of it as durable (Node::restore),
     // and the first acknowledgement may cover it. The same for the term and vote.
@@ -487,23 +501,38 @@ class FileLogStore : public LogStore {
     t = lap(RewritePart::Close, t);
     const uint64_t end = log_data_end(log);
     const uint64_t size = rewrite_size(end);  // the extender writes the rest
-    if (!put_log(base, base_term, log, size, t)) {
+    uint64_t spare = 0;  // a spare file ready: the loop writes the data into it, no zeros
+    {
+      std::lock_guard<std::mutex> g(spare_mu_);
+      if (spare_ready_) {
+        spare = spare_size_;
+        spare_ready_ = false;
+      }
+    }
+    if (!put_log(base, base_term, log, size, t, spare)) {
       std::perror("rewrite raft.log");
       std::abort();
     }
     open_log();
     data_end_ = end;
-    file_size_ = durable_end_ = round_up(size, 4096);
+    const uint64_t to = round_up(size, 4096);
+    const uint64_t wrote = spare >= to ? end : to;  // the end of what the loop wrote
+    file_size_ = durable_end_ = spare > to ? spare : to;
     want_size_ = target_size(end);  // with this interval's size, before it is reset
+    {
+      std::lock_guard<std::mutex> g(spare_mu_);
+      spare_goal_ = spare_goal(end);  // the next spare, for the next rewrite
+    }
     interval_bytes_ = 0;
-    trace(IoTrace::Kind::Rewrite, end, file_size_);
+    trace(IoTrace::Kind::Rewrite, end, wrote);
     lap(RewritePart::Open, t);
     const ThreadUsage u1 = ThreadUsage::now();
     profile_.part(RewritePart::Cpu).add(u1.cpu - u0.cpu);
     RewriteProfile::bump(profile_.voluntary_switches, u1.voluntary - u0.voluntary);
     RewriteProfile::bump(profile_.involuntary_switches, u1.involuntary - u0.involuntary);
+    const bool low = extension_wanted();  // read with fd_mu_ held: the extender is out
     f.unlock();
-    ask_extender();
+    ask_extender(low);
   }
 
   const RewriteProfile* rewrite_profile() const override { return &profile_; }
@@ -572,7 +601,7 @@ class FileLogStore : public LogStore {
     trace(IoTrace::Kind::AppendEnd, data_end_ - n, n);
     const bool low = extension_wanted();
     lk.unlock();
-    if (low) ask_extender();
+    if (low) ask_extender(true);
   }
 
   bool trailing_durability() const override { return syncer_ != nullptr; }
@@ -585,7 +614,8 @@ class FileLogStore : public LogStore {
     ext_running_ = true;
     ext_stop_ = false;
     ext_thread_ = std::thread([this] { extender(); });
-    ext_want_ = true;  // load() left the preallocation past the first room to it
+    ext_want_ = live_at_start_;  // load() left the preallocation past the first room to it
+    spare_want_ = true;
     ext_cv_.notify_one();
   }
   void stop() override {
@@ -646,6 +676,9 @@ class FileLogStore : public LogStore {
   }
   // The zeros one hold of the append lock writes (and syncs) in the extender.
   uint64_t extend_chunk() const { return o_.log_step < kExtendChunk ? o_.log_step : kExtendChunk; }
+  // The size of the next spare file: this rewrite's goal plus a chunk, so the
+  // next rewrite's data may end that much later and still need no extension.
+  uint64_t spare_goal(uint64_t data_end) const { return target_size(data_end) + rewrite_room(); }
   uint64_t rewrite_room() const { return o_.log_step < kRewriteRoom ? o_.log_step : kRewriteRoom; }
   uint64_t rewrite_size(uint64_t data_end) const {
     return round_up(data_end + rewrite_room(), 4096);
@@ -683,26 +716,32 @@ class FileLogStore : public LogStore {
     trace(IoTrace::Kind::ExtendEnd, from, n);
   }
 
-  void ask_extender() {
+  // Wakes the extender: for room in the live file if `live` (the loop saw
+  // extension_wanted()), else only to make a spare file if there is none. The
+  // extender takes the append lock only when asked for live room, so a wake that
+  // needs none never holds an append back.
+  void ask_extender(bool live) {
     {
       std::lock_guard<std::mutex> g(ext_mu_);
       if (!ext_running_ || ext_stop_) return;
-      ext_want_ = true;
+      ext_want_ = ext_want_ || live;
+      spare_want_ = true;
     }
     ext_cv_.notify_one();
-    trace(IoTrace::Kind::ExtendAsk, data_end_, 0);
+    if (live) trace(IoTrace::Kind::ExtendAsk, data_end_, 0);
   }
 
   // The extender thread: one step at a time while the headroom is under a step.
   void extender() {
     std::unique_lock<std::mutex> lk(ext_mu_);
     for (;;) {
-      ext_cv_.wait(lk, [&] { return ext_stop_ || ext_want_; });
+      ext_cv_.wait(lk, [&] { return ext_stop_ || ext_want_ || spare_want_; });
       if (ext_stop_) return;
-      ext_want_ = false;
+      const bool live = ext_want_;
+      ext_want_ = spare_want_ = false;
       lk.unlock();
       bool more = false;
-      {
+      if (live) {
         // Never queue for the append lock: a waiting writer would hold the
         // loop's appends back behind a syncer's fsync (it holds the lock shared).
         // Try it, and sleep between tries. Then fd_mu_ (a rewrite in flight).
@@ -724,9 +763,56 @@ class FileLogStore : public LogStore {
           }
         }
       }
+      // Nothing to extend: make the spare file for the next rewrite, with no
+      // lock the loop takes.
+      if (!more) more = make_spare();
       lk.lock();
       if (more) ext_want_ = true;
     }
+  }
+
+  // Writes raft.log.spare (zeros, synced with fsync) if the next rewrite has
+  // none; extender thread only. True if it stopped early to extend the live
+  // file first (it starts again from scratch after that).
+  bool make_spare() {
+    uint64_t goal = 0;
+    {
+      std::lock_guard<std::mutex> g(spare_mu_);
+      if (spare_ready_ || spare_goal_ == 0) return false;
+      goal = spare_goal_;
+    }
+    trace(IoTrace::Kind::SpareBegin, 0, goal);
+    const int fd = ::open(spare_path().c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    bool ok = fd >= 0;
+    for (uint64_t off = 0; ok && off < goal;) {
+      bool yield = false;
+      {
+        std::lock_guard<std::mutex> g(ext_mu_);
+        if (ext_stop_) ok = false;
+        yield = ext_want_;  // the loop asked for room in the live file: that first
+      }
+      if (!ok) break;
+      if (yield) {
+        ::close(fd);
+        return true;
+      }
+      const uint64_t k = goal - off < kExtendChunk ? goal - off : kExtendChunk;
+      ok = pwrite_zeros(fd, off, k);
+      off += k;
+    }
+    if (ok && o_.fsync) ok = full_sync(fd);
+    if (fd >= 0) ok = ::close(fd) == 0 && ok;
+    if (!ok) {  // no spare: the next rewrite writes its own zeros, as without one
+      std::remove(spare_path().c_str());
+      return false;
+    }
+    {
+      std::lock_guard<std::mutex> g(spare_mu_);
+      spare_ready_ = true;
+      spare_size_ = goal;
+    }
+    trace(IoTrace::Kind::SpareEnd, 0, goal);
+    return false;
   }
 
   // A stop between the two renames of a swap left an old file and nothing at
@@ -792,7 +878,8 @@ class FileLogStore : public LogStore {
   // profile_ on the swap path (raft/rewrite_profile.h). The other paths' whole
   // write counts as `write`.
   bool put_log(Index base, Term base_term, const std::vector<Entry>& log, uint64_t size,
-               Clock::time_point& t) {
+               Clock::time_point& t, uint64_t spare) {
+    if (spare > 0) return put_log_in_spare(base, base_term, log, size, t, spare);
     if (!swaps()) {
       const bool ok = write_log(log_path(), base, base_term, log, o_.fsync, size);
       t = lap(RewritePart::Write, t);
@@ -818,6 +905,45 @@ class FileLogStore : public LogStore {
     t = lap(RewritePart::Flush, t);
     RewriteProfile::bump(profile_.entries, log.size());
     if (bytes > 0) RewriteProfile::bump(profile_.bytes, static_cast<uint64_t>(bytes));
+    return swap_in(tmp, t);
+  }
+
+  // The rewrite into raft.log.spare, a file of `spare` bytes of zeros the
+  // extender wrote (and synced, with fsync) off the loop: the header and the
+  // entries overwrite its first blocks, zeros follow only if the data needs more
+  // room than it has, then it takes raft.log's name as a new file would.
+  bool put_log_in_spare(Index base, Term base_term, const std::vector<Entry>& log, uint64_t size,
+                        Clock::time_point& t, uint64_t spare) {
+    const std::string sp = spare_path();
+    const int fd = ::open(sp.c_str(), O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    if (swaps()) t = lap(RewritePart::Create, t);
+    std::string buf = encode_log_header(base, base_term);
+    for (const Entry& e : log) encode_entry(buf, e.term, e.payload);
+    bool ok = pwrite_all(fd, buf.data(), buf.size(), 0);
+    const uint64_t to = round_up(size, 4096);
+    const uint64_t from = buf.size() > spare ? buf.size() : spare;
+    const bool grew = to > spare;
+    if (ok && to > from) ok = pwrite_zeros(fd, from, to - from);
+    if (swaps()) t = lap(RewritePart::Write, t);
+    // The spare's blocks and size were synced when it was made: an overwrite
+    // needs the data only, unless it grew.
+    if (ok && o_.fsync) ok = grew ? full_sync(fd) : data_sync(fd);
+    ok = ::close(fd) == 0 && ok;
+    if (!ok) return false;
+    RewriteProfile::bump(profile_.entries, log.size());
+    RewriteProfile::bump(profile_.bytes, buf.size());
+    if (!swaps()) {
+      ok = replace_file(sp, log_path(), o_.fsync);
+      t = lap(RewritePart::Write, t);
+      return ok;
+    }
+    t = lap(RewritePart::Flush, t);
+    return swap_in(sp, t);
+  }
+
+  // raft.log aside under a name of its own, then `tmp` into its place.
+  bool swap_in(const std::string& tmp, Clock::time_point& t) {
     // A name of its own: the unlink of an earlier old log (drop_replaced(), on
     // another thread) can then never take this one.
     const std::string old = o_.dir + "/" + kOldLogPrefix + std::to_string(next_old_log_++);
@@ -914,6 +1040,13 @@ class FileLogStore : public LogStore {
   std::mutex ext_mu_;
   std::condition_variable ext_cv_;
   bool ext_running_ = false, ext_stop_ = false, ext_want_ = false;  // under ext_mu_
+  bool spare_want_ = false;     // under ext_mu_: look for a spare file to make
+  bool live_at_start_ = false;  // load() left the live file short of its goal
+  // raft.log.spare: zeros the extender writes for the next rewrite to fill.
+  std::mutex spare_mu_;
+  bool spare_ready_ = false;  // whole (and synced with fsync): replace_log may take it
+  uint64_t spare_size_ = 0;   // its size when ready
+  uint64_t spare_goal_ = 0;   // the size to make the next one (the last rewrite's goal)
   std::thread ext_thread_;
   std::string kill_name_;
   uint64_t kill_at_ = 1;

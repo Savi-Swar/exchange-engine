@@ -637,15 +637,17 @@ TEST(RaftFilesV2, AppendsNeverOverlapAnExtensionAndEveryWaitIsAStall) {
 }
 
 // What a rewrite costs the loop, and what the preallocation buys afterwards.
-// replace_log writes the data and at most one step of zeros (the Rewrite trace
-// event: the file's size as replace_log left it); the extender then grows the
-// file to twice the larger of a step and the last interval's bytes, off the
-// loop. The test pins: (1) the size replace_log wrote; (2) the extender catches
-// up with no append in flight (more extensions, no stall); (3) once it has, an
-// interval of the same size needs no extension and no append waits; (4) a store
-// that starts on that file reports 0 extensions and 0 stalls for the interval.
-// It does not pin how soon the extender catches up while appends keep coming
-// (each of its chunks can then be a stall), which the loop-time test measures.
+// With a spare file ready (raft.log.spare, zeros the extender wrote), replace_log
+// writes only the data into it (the Rewrite trace event: the end of what the
+// loop wrote); the extender then grows the file to twice the larger of a step
+// and the last interval's bytes, off the loop, if the spare was smaller. The test
+// pins: (1) the loop wrote no zeros; (2) the extender catches up with no append
+// in flight (more extensions, no stall); (3) once it has, an interval of the
+// same size needs no extension and no append waits (the extender makes the next
+// spare meanwhile, under no lock the loop takes); (4) a store that starts on that
+// file reports 0 extensions and 0 stalls for the interval. It does not pin how
+// soon the extender catches up while appends keep coming (each of its chunks can
+// then be a stall), which the loop-time test measures.
 TEST(RaftFilesV2, ARewritesPreallocationCoversTheNextIntervalWithNoStall) {
   auto o = fresh("v2_prealloc");
   o.fsync = true;
@@ -666,19 +668,18 @@ TEST(RaftFilesV2, ARewritesPreallocationCoversTheNextIntervalWithNoStall) {
   };
   interval();
   EXPECT_GT(s.sync_stats()->extensions.count(), 0u) << "the first interval outgrew the new file";
-  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
   log.erase(log.begin(), log.end() - 2);  // a compaction keeps the last two
   s.save_snapshot(i - 2, 1, "image");
   const uint64_t ext_before = s.sync_stats()->extensions.count();
   const uint64_t stall_before = s.sync_stats()->extension_stalls.count();
   s.replace_log(i - 2, 1, log);
-  // (1) The loop wrote the data and one step (64 KiB here) of zeros, no more.
+  // (1) The loop wrote the data into the spare file the extender made, no zeros.
   const auto rw = rec.all();
   const auto last_rewrite = std::find_if(
       rw.rbegin(), rw.rend(), [](const Store::IoTrace& e) { return e.kind == Kind::Rewrite; });
   ASSERT_NE(last_rewrite, rw.rend());
-  EXPECT_LE(last_rewrite->len, raft::round_up(last_rewrite->offset + o.log_step, 4096))
-      << "replace_log wrote more than the data and one step";
+  EXPECT_EQ(last_rewrite->len, last_rewrite->offset) << "replace_log wrote zeros";
   // (2) The extender catches up to twice the interval (150 x 2 KiB) past the data.
   ASSERT_TRUE(soon([&] { return s.preallocated(); }));
   EXPECT_GT(s.sync_stats()->extensions.count(), ext_before) << "the extender wrote the rest";
@@ -724,11 +725,67 @@ TEST(RaftFilesV2, ARewriteThatWaitsForAnExtensionInFlightIsAStall) {
   ASSERT_TRUE(soon([&] { return rec.count(Kind::ExtendBegin) > 0; }));
   const uint64_t n0 = s.sync_stats()->extension_stalls.count();
   const uint64_t ns0 = s.sync_stats()->extension_stalls.sum_ns();
+  EXPECT_FALSE(s.spare_ready()) << "the extender extends the live file before it makes a spare";
   s.replace_log(0, 0, entries(1, 1, 3));
   EXPECT_EQ(s.sync_stats()->extension_stalls.count(), n0 + 1);
   EXPECT_GE(s.sync_stats()->extension_stalls.sum_ns() - ns0, 20'000'000u)
       << "the wait lasts the rest of the extension's delay";
+  // With no spare, the loop wrote the data and one step (64 KiB here) of zeros.
+  const auto rw = rec.all();
+  const auto last = std::find_if(rw.rbegin(), rw.rend(),
+                                 [](const Store::IoTrace& e) { return e.kind == Kind::Rewrite; });
+  ASSERT_NE(last, rw.rend());
+  EXPECT_EQ(last->len, raft::round_up(last->offset + o.log_step, 4096))
+      << "replace_log with no spare writes the data and one step";
   s.stop();
+}
+
+// The spare file: once the live file has its room, the extender writes
+// raft.log.spare (zeros, synced with fsync) under no lock the loop takes. A
+// rewrite fills it with the data (one fdatasync, as its blocks and size were
+// synced when it was made, and the directory fsync of the rename) and renames
+// it into place; the extender then makes the next one. A spare left by a stop
+// is removed at load and nothing reads it.
+TEST(RaftFilesV2, ARewriteFillsTheSpareFileAndTheExtenderMakesTheNext) {
+  auto o = fresh("v2_spare");
+  o.fsync = true;
+  Recorder rec;
+  o.io_trace = [&](const Store::IoTrace& e) { rec.add(e); };
+  const std::string spare = o.dir + "/raft.log.spare";
+  write_file(spare, "left by a stop");
+  {
+    Store s(o);
+    (void)s.load();
+    EXPECT_FALSE(std::filesystem::exists(spare)) << "load removes a spare it did not make";
+    s.start([] {});
+    ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
+    const uint64_t spare_size = size_of(spare);
+    EXPECT_GE(spare_size, s.file_size()) << "the spare is made to the rewrite's goal";
+    EXPECT_TRUE(raft::all_zero(read_file(spare).data(), spare_size));
+    const uint64_t ext0 = s.sync_stats()->extensions.count();
+    const Syncs t0 = Syncs::now();
+    const auto log = entries(1, 1, 3);
+    s.replace_log(0, 0, log);
+    const Syncs d = Syncs::now() - t0;
+    EXPECT_EQ(d.data, 1u) << "the data only";
+    EXPECT_EQ(d.dir, 1u) << "the rename";
+    EXPECT_EQ(d.all, 2u);
+    EXPECT_EQ(size_of(o.dir + "/raft.log"), spare_size);
+    EXPECT_EQ(s.file_size(), spare_size);
+    const auto rw = rec.all();
+    const auto last = std::find_if(rw.rbegin(), rw.rend(),
+                                   [](const Store::IoTrace& e) { return e.kind == Kind::Rewrite; });
+    ASSERT_NE(last, rw.rend());
+    EXPECT_EQ(last->len, last->offset) << "no zeros on the loop";
+    ASSERT_TRUE(soon([&] { return s.spare_ready(); })) << "the next spare";
+    EXPECT_EQ(s.sync_stats()->extensions.count(), ext0) << "the spare covered the goal";
+    s.stop();
+  }
+  Store b(o);
+  const auto ps = b.load();
+  ASSERT_EQ(ps.log.size(), 3u);
+  EXPECT_EQ(ps.log.back().payload, entries(1, 1, 3).back().payload);
+  EXPECT_FALSE(std::filesystem::exists(spare));
 }
 
 // ---- kill points -------------------------------------------------------------------
