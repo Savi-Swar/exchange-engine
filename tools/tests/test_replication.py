@@ -2208,6 +2208,121 @@ def answered(c: Cluster, timeout: float = 5.0) -> list:
 SLOW_MS = 400  # several election timeouts (50 to 85 ms)
 
 
+def _slow_follower_run(root: Path):
+    """One cluster with --raft-fsync and a 10 ms tick: 5 orders, then one follower's fsync slowed to
+    40 ms for 20 orders spaced 50 ms apart. Returns each replica's slow passes, the
+    slowed replica, the window [t0, t1] on chaos.steady_ns, whether each other replica
+    logged at most one disk-bound pass (append of 40 ms or more) inside the window, and
+    those passes."""
+    from exchange_sdk.chaos import slow_passes, steady_ns
+
+    root.mkdir()
+    # A 10 ms tick (election timeout 100 to 170 ms, not 50 to 85) so neither the
+    # 40 ms appends nor the runner's own fsync stalls of 90 to 150 ms usually trigger an
+    # election: PR CI 51250405586 had leadership move in both runs at the 5 ms default.
+    # A 40 ms pass still overruns the next deadline by at least 30 ms (late_after below).
+    c = Cluster(
+        root,
+        extra=["--raft-fsync", "--raft-tick-ms", "10"],
+        env=lambda i: {
+            "EXCHANGE_TEST_FSYNC_DELAY_FILE": str(root / f"fsync-delay-{i}"),
+            "EXCHANGE_RAFT_SLOW_PASS_MS": "20",
+        },
+    )
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 6):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        leader = c.leader()
+        # Never replica 0, so a server that logs replica=0 on every line fails the
+        # replica checks below whichever replica leads (Verifier 2's P4).
+        slow = 1 if leader != 1 else 2
+        t0 = steady_ns()
+        slow_disk(c, slow, 40)
+        for k in range(6, 26):  # spaced, so the slow follower appends most of them apart
+            submit_following_leader(c, k, start=leader)
+            time.sleep(0.05)
+        c.wait_converged()
+        slow_disk(c, slow, 0)
+        t1 = steady_ns()
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+    passes = {i: slow_passes(root / f"r{i}" / "stderr.log") for i in range(3)}
+    for i in range(3):  # each replica logs its own id
+        assert all(p["replica"] == i for p in passes[i]), (i, passes[i][:3])
+    others = {i: _disk_bound_in(passes[i], t0, t1) for i in range(3) if i != slow}
+    quiet = all(len(theirs) <= 1 for theirs in others.values())
+    return passes, slow, t0, t1, quiet, others
+
+
+def _disk_bound_in(passes, t0, t1):
+    return [p for p in passes if p["append_us"] >= 40_000 and t0 <= p["t_ns"] <= t1]
+
+
+def _follower_disk_bound_in(passes, t0, t1):
+    return [p for p in _disk_bound_in(passes, t0, t1) if p["role"] == "F"]
+
+
+@FILE_ONLY
+def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
+    """EXCHANGE_RAFT_SLOW_PASS_MS (raft/slow_pass.h): with --raft-fsync and one
+    follower's fsync slowed to 40 ms, that follower logs passes of at least 40 ms
+    whose largest part is the append, as a follower (role F), timed on the clock the
+    chaos harness reads (chaos.steady_ns), and the pass after each wakes late by about
+    as much (late_us repeats the overrun; it does not add to it). While the disk is
+    slow the other replicas log at most one such pass each.
+
+    Only passes the slowed replica logged as a follower (role F) count, so the claim
+    holds whatever happens to leadership: under CI load the slowed follower can win an
+    election mid-window (PR CI 51237848516, 51250405586), and its passes as leader are
+    left out. Two things the runner can do on its own make one run unusable, and then
+    the scenario runs once more on a fresh cluster and must pass there:
+    - fewer than 5 follower passes in the window (leadership moved early);
+    - another replica's own fsync stalls for 40 ms or more twice inside the window
+      (the runner's disk; 2 runs in about 150 on 544f4f6..e913b34, e.g. 91 and 144 ms on
+      offload 51247376642).
+    A server that charges the slow append to every replica, or logs the wrong role,
+    fails both runs."""
+    passes, slow, t0, t1, quiet, others = _slow_follower_run(tmp_path / "a")
+    mine = _follower_disk_bound_in(passes[slow], t0, t1)
+    if not (quiet and len(mine) >= 5):
+        passes, slow, t0, t1, quiet, others = _slow_follower_run(tmp_path / "b")
+        mine = _follower_disk_bound_in(passes[slow], t0, t1)
+        assert quiet, ("another replica logged 2+ disk-bound passes in both runs", others)
+
+    def disk_bound(p):
+        return p["append_us"] >= 40_000
+
+    assert len(mine) >= 5, ("fewer than 5 follower passes in the window", passes[slow][:5])
+    for p in mine:
+        named = {
+            k: v
+            for k, v in p.items()
+            if k.endswith("_us") and k not in ("late_us", "pass_us", "cpu_us")
+        }
+        assert max(named, key=named.get) == "append_us", p
+        assert p["pass_us"] >= p["append_us"] and p["replica"] == slow, p
+        assert p["cpu_us"] < p["append_us"] / 2, p  # the append waited (the hook sleeps)
+    # The loop's next deadline falls within a tick of when the long pass began, so its
+    # next wake is late by about that pass. Not every disk-bound pass is followed by a
+    # logged one (a message can arrive just as it ends), hence at least half of them.
+    ps = passes[slow]
+    late_after = [
+        ps[k + 1]["late_us"] >= p["append_us"] / 2
+        for k, p in enumerate(ps[:-1])
+        if disk_bound(p) and p["role"] == "F" and t0 <= p["t_ns"] <= t1
+    ]
+    assert sum(late_after) * 2 >= len(late_after) >= 4, (late_after, ps[:6])
+    for i in range(3):
+        if i != slow:
+            theirs = _disk_bound_in(passes[i], t0, t1)
+            assert len(theirs) <= 1, (i, theirs)
+
+
 @FILE_ONLY
 def test_a_leader_with_a_slow_disk_keeps_its_seat_with_fsync_off_the_loop(tmp_path):
     """--raft-fsync-async: the leader's loop writes an entry and sends it at once; a

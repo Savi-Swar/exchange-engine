@@ -688,6 +688,27 @@ population returns), all days in parallel under the 6 h job cap, then
 account's P&L, each day's winner, every incident, and the runner each day ran on.
 CI runs one short 12-process day of the same harness on every push.
 
+**Resuming a shard from its own logs (`exchange_server --resume`, 2026-12-22).** A
+simulated day of 100M new orders a week (14.3M a day) takes longer at the competition's
+rate than one Actions job may run, so a day is to run as consecutive jobs on different
+runners that hand each shard's log directory to the next. `--resume` (unreplicated
+shards only, with `--log-dir`) rebuilds the state by applying every message of
+`input.bin` from an empty state through the same `apply_state` the server runs live,
+and compares each produced event with `events.bin` byte for byte
+(`src/exchange/shard_resume.h`). If every event matches and neither file has anything
+left over (no partial record, no message without its events, no extra events, no
+`logs.base` marking a later segment), the server adopts that state (books, risk
+counts, id history, event sequence, market-data builder) and appends to the same
+files. Otherwise it exits 3 with the first difference and leaves the files untouched.
+The risk flags must be the ones the log was written with, as for `replay`. So the log
+a day leaves is one history: `replay input.bin` from empty reproduces `events.bin`
+across every job that wrote it, which is the same end-of-day check as before.
+Tests: `tests/shard_resume_test.cpp` (the check and the carried state, against a shard
+that never stopped) and `tools/tests/test_shard_resume.py` (the binary: a resting
+order trades after the restart, the open-order limit and the id history carry over,
+sequence numbers continue, the whole log replays; a changed, missing or extra event,
+other risk flags or a partial record refuse with exit 3 and leave the files as they were).
+
 At the sizing that leaves no unanswered clients (think times tripled, the
 load recorded through each day), the week does not reach 100M. One 600 s day
 of 200 bots on a 4 vCPU runner (run 48120332314, `bench/results/week-day-48120332314.json`)

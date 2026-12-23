@@ -100,6 +100,8 @@ cd sdk/python && uv run compete-merge --days 7 --target 100000000 --out week.jso
 gh workflow run compete-week -f days=7     # or label a PR `compete-week`; artifacts: day-N, compete-week
 # every local build/test goes through the gate: refuses under another session's HARD lock or at 1-min load >= 6
 scripts/lock-gate.sh cmake --build build -j2
+# continue a stopped unreplicated shard on its own log dir, same flags (exit 3 unless input.bin replays to events.bin)
+./build/src/server/exchange_server --port 50051 --shard 0 --shards 3 --symbols 24 --log-dir /tmp/s0 --resume
 # replicated shard: 3 replicas of shard 0 (Raft over gRPC), then the chaos harness
 for i in 0 1 2; do ./build/src/server/exchange_server --port 5008$((i+1)) --shard 0 --shards 1 --symbols 2 --log-dir /tmp/r$i --replicas 127.0.0.1:50081,127.0.0.1:50082,127.0.0.1:50083 --replica-id $i & done
 cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/results/chaos-$(date -u +%Y%m%dT%H%M%SZ).json
@@ -198,6 +200,9 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   scored with failover_row_score.py build ... --prediction <that file>; A/B: bench/results/failover-tcp-ab-20261221.json
 #   rerun scored 2026-12-22 (run 50984031518, 3d87352): not met, 2,986 of 3,000; second rounds 7.1% (fix holds);
 #   12 of 14 slow kills = survivor loop stalls (fsync on the loop), 2 = timeout near the 85 ms top + client
+#   which part of a stalled pass: EXCHANGE_RAFT_SLOW_PASS_MS=N on a replica logs each Raft loop pass whose late
+#   wake + duration >= N ms, split into step/meta/snapshot/rewrite/append/send/restore/apply/image, thread CPU
+#   and context switches (raft/slow_pass.h); chaos --slow-pass-ms N attaches survivors' passes to kill_detail
 ```
 
 ## Architecture (five lines)

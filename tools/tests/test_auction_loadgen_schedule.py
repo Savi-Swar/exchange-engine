@@ -102,3 +102,58 @@ def test_burst_schedule_is_the_default_and_sends_groups_of_threads(tmp_path, sch
     assert near_zero >= 0.6, near_zero
     wide = sum(1 for g in gaps if g > 0.5 * group_gap) / len(gaps)
     assert 0.15 <= wide <= 0.35, wide
+
+
+def printed_schedule(rate: float, threads: int, k: int, schedule: str | None) -> dict:
+    cmd = [
+        str(LOADGEN),
+        "--rate",
+        repr(rate),
+        "--threads",
+        str(threads),
+        "--print-schedule",
+        str(k),
+    ]
+    if schedule:
+        cmd += ["--schedule", schedule]
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=True).stdout
+    return {(int(t), int(i)): int(ns) for t, i, ns in (ln.split() for ln in out.splitlines())}
+
+
+# Rates where a rounding change shows: R / T is not exact in binary at 10000/64, 20000/64
+# and 1000/4 is, 2000/512 is the faulty-week cell's.
+CASES = [(10000.0, 64), (20000.0, 64), (1000.0, 4), (2000.0, 512), (5000.0, 512)]
+
+
+@pytest.mark.parametrize(("rate", "threads"), CASES)
+@pytest.mark.parametrize("schedule", [None, "burst"])
+def test_burst_due_times_are_bit_equal_to_the_old_schedule(rate, threads, schedule):
+    # The expression every committed gRPC result ran with, in IEEE doubles as C++ does it:
+    # static_cast<int64_t>(1e9 * static_cast<double>(i) / (rate / threads)).
+    k = 400
+    got = printed_schedule(rate, threads, k, schedule)
+    per_thread_rate = rate / threads
+    want = {(t, i): int(1e9 * float(i) / per_thread_rate) for t in range(threads) for i in range(k)}
+    assert got == want
+
+
+@pytest.mark.parametrize(("rate", "threads"), CASES)
+def test_even_due_times_are_global_call_over_rate(rate, threads):
+    k = 400
+    got = printed_schedule(rate, threads, k, "even")
+    want = {
+        (t, i): int(1e9 * float(i * threads + t) / rate) for t in range(threads) for i in range(k)
+    }
+    assert got == want
+
+
+@pytest.mark.parametrize("value", ["evn", "Even", "", "bursts"])
+def test_a_bad_schedule_value_is_refused(value):
+    r = subprocess.run(
+        [str(LOADGEN), "--rate", "100", "--threads", "4", "--print-schedule", "1"]
+        + ["--schedule", value],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert r.returncode == 2 and "usage:" in r.stderr and r.stdout == ""
