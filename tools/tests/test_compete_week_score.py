@@ -26,6 +26,16 @@ CARRY = 6100
 P0_MSGS = 11_270_000
 LOGROOT = "/tmp/compete"
 SERVER = "exchange_server"
+# The scored run's API record, the fields the gate reads (gh api returns ~13 KB more).
+META = {
+    "id": int(RUN),
+    "run_attempt": 1,
+    "head_sha": SHA,
+    "path": ".github/workflows/compete-week.yml",
+    "head_branch": "profile/try-compete-100m-week",
+    "event": "workflow_dispatch",
+    "conclusion": "success",
+}
 
 
 def part(d: int, k: int) -> dict:
@@ -41,6 +51,8 @@ def part(d: int, k: int) -> dict:
         | {"part": k, "day_index": d, "think_ms_reason": "prose, not gated"},
         "new_orders": top,
         "messages": msgs,
+        "population": dict(sc.POPULATION),
+        "sizing": {"requested": 200, "running": 200, "host_impl": "cpp"},
         "incidents": [],
         "carry": {"bytes": 330_000, "open_orders": CARRY, "accounts": 140} if k == 0 else None,
         "check": {
@@ -157,8 +169,19 @@ def tree(tmp: Path, bend=None) -> Path:
     return art
 
 
-def scored(tmp: Path, bend=None, commit: str = SHA, run: str = RUN) -> dict:
-    return sc.score(sc.collect(tree(tmp, bend)), commit, run)
+def meta_file(art: Path, meta=None) -> Path:
+    """The run's API record beside (never inside) the artifacts; a str is written as is."""
+    m = art.parent / "run.json"
+    m.write_text(meta if isinstance(meta, str) else json.dumps(META if meta is None else meta))
+    return m
+
+
+def collect(art: Path, meta=None) -> dict:
+    return sc.collect(art, meta_file(art, meta))
+
+
+def scored(tmp: Path, bend=None, commit: str = SHA, run: str = RUN, meta=None) -> dict:
+    return sc.score(collect(tree(tmp, bend), meta), commit, run)
 
 
 def held(res: dict) -> set[str]:
@@ -242,7 +265,7 @@ def test_another_scored_commit_or_run_fails_every_claim(tmp_path):
 def test_an_extra_result_fails_every_claim(tmp_path):
     art = tree(tmp_path)
     (art / "day-7").mkdir()
-    res = sc.score(sc.collect(art), SHA, RUN)
+    res = sc.score(collect(art), SHA, RUN)
     assert res["summary"]["gate"] and held(res) == set()
 
 
@@ -393,7 +416,8 @@ def test_check_recomputes_and_refuses_an_edited_verdict(tmp_path):
     out = tmp_path / "out.json"
     run = [sys.executable, "-I", str(SCRIPT)]
     r = subprocess.run(
-        [*run, "build", str(out), "--commit", SHA, "--run", RUN, str(art)],
+        [*run, "build", str(out), "--commit", SHA, "--run", RUN,
+         "--run-meta", str(meta_file(art)), str(art)],
         capture_output=True, text=True, timeout=60, check=False,
     )  # fmt: skip
     assert r.returncode == 0 and "12 of 12 claims hold" in r.stdout, r.stderr
@@ -406,6 +430,7 @@ def test_check_recomputes_and_refuses_an_edited_verdict(tmp_path):
         lambda k: k.update(commit="1182ea1" + SHA[7:]),
         lambda k: k["raw"]["week"].update(messages=1),  # a summary figure, no verdict
         lambda k: k.update(prediction="bench/predictions/another.md"),
+        lambda k: k["raw"]["run_meta"].update(run_attempt=2),
     ):
         bad = copy.deepcopy(kept)
         edit(bad)
@@ -497,7 +522,7 @@ MALFORMED = ["", "{", '{"days": [', "[]", "7", "null", '"x"']
 def test_a_malformed_part_file_scores_all_false(tmp_path, text):
     art = tree(tmp_path)
     (art / "day-3-part1" / "day-3-part1.json").write_text(text)
-    res = sc.score(sc.collect(art), SHA, RUN)
+    res = sc.score(collect(art), SHA, RUN)
     assert res["summary"]["gate"] and held(res) == set()
 
 
@@ -505,7 +530,7 @@ def test_a_malformed_part_file_scores_all_false(tmp_path, text):
 def test_a_malformed_week_file_scores_all_false(tmp_path, text):
     art = tree(tmp_path)
     next((art / "compete-week").glob("*.json")).write_text(text)
-    res = sc.score(sc.collect(art), SHA, RUN)
+    res = sc.score(collect(art), SHA, RUN)
     assert res["summary"]["gate"] and held(res) == set()
 
 
@@ -534,3 +559,91 @@ def test_a_figure_of_the_wrong_type_fails_only_its_claim(tmp_path):
     assert held(res) == set(sc.CLAIMS) - {"7_barrier_files_complete_and_ordered"}
     res = scored(tmp_path / "t", lambda P, S, T: T.update({(2, 1): None}))
     assert held(res) == set(sc.CLAIMS) - {"12_job_time_under_0_85_of_timeout"}
+
+
+def test_the_population_and_host_are_the_frozen_ones():
+    assert sum(sc.POPULATION.values()) == 200
+    mix = sc.SCORED_PART_CONFIG["mix"]
+    assert {k: round(200 * v) for k, v in mix.items()} == sc.POPULATION
+    assert sc.HOST_IMPL == "cpp"
+    assert sc.RUN_META == {
+        "run_attempt": 1,
+        "path": ".github/workflows/compete-week.yml",
+        "head_branch": "profile/try-compete-100m-week",
+    }
+
+
+@pytest.mark.parametrize(
+    "bend",
+    [
+        lambda P, S, T: P[(3, 0)].update(population=None),
+        lambda P, S, T: P[(3, 0)].update(population=sc.POPULATION | {"mm": 39}),
+        lambda P, S, T: P[(3, 1)].update(population=sc.POPULATION | {"mm": 39, "noise": 41}),
+        lambda P, S, T: P[(3, 1)].update(population=sc.POPULATION | {"extra": 0}),
+        lambda P, S, T: P[(5, 1)]["sizing"].update(host_impl="python"),
+        lambda P, S, T: P[(5, 0)].update(sizing=None),
+        lambda P, S, T: P[(5, 0)]["sizing"].pop("host_impl"),
+    ],
+)
+def test_another_population_or_host_fails_every_claim(tmp_path, bend):
+    res = scored(tmp_path, bend)
+    assert res["summary"]["gate"] and held(res) == set()
+
+
+@pytest.mark.parametrize(
+    "meta",
+    [
+        META | {"run_attempt": 2},
+        META | {"run_attempt": True},
+        META | {"run_attempt": "1"},
+        META | {"id": 1},
+        META | {"id": RUN},
+        META | {"head_sha": SHA[:7]},
+        META | {"head_sha": "1182ea1" + SHA[7:]},
+        META | {"path": ".github/workflows/ci.yml"},
+        META | {"head_branch": "profile/try-compete-parts"},
+        {k: v for k, v in META.items() if k != "run_attempt"},
+        {k: v for k, v in META.items() if k != "head_sha"},
+        {k: v for k, v in META.items() if k != "path"},
+        {k: v for k, v in META.items() if k != "head_branch"},
+        {k: v for k, v in META.items() if k != "id"},
+    ],
+)
+def test_the_run_record_must_be_the_scored_runs_first_attempt(tmp_path, meta):
+    res = scored(tmp_path, meta=meta)
+    assert res["summary"]["gate"] and held(res) == set()
+
+
+@pytest.mark.parametrize("text", MALFORMED)
+def test_a_missing_or_malformed_run_record_scores_all_false(tmp_path, text):
+    res = scored(tmp_path, meta=text)
+    assert res["summary"]["gate"] and held(res) == set()
+    art = tree(tmp_path / "none")
+    res = sc.score(sc.collect(art, art.parent / "no-such-run.json"), SHA, RUN)
+    assert res["summary"]["gate"] and held(res) == set()
+
+
+def test_build_needs_the_run_record(tmp_path):
+    art = tree(tmp_path)
+    run = [sys.executable, "-I", str(SCRIPT), "build", str(tmp_path / "o.json")]
+    r = subprocess.run(
+        [*run, "--commit", SHA, "--run", RUN, str(art)],
+        capture_output=True, text=True, timeout=60, check=False,
+    )  # fmt: skip
+    assert r.returncode == 2 and not (tmp_path / "o.json").exists()
+
+
+@pytest.mark.parametrize("top", [None, "x", "absent"])
+def test_a_part_without_an_int_new_order_figure_fails_claim_1_only(tmp_path, top):
+    def bend(P, S, T):
+        w = week([copy.deepcopy(r) for r in P.values()])
+        if top == "absent":
+            del P[(2, 0)]["new_orders"]
+        else:
+            P[(2, 0)]["new_orders"] = top
+        return w
+
+    res = scored(tmp_path, bend)  # no exception from the week summary's sums
+    assert res["summary"]["gate"] == []
+    assert held(res) == set(sc.CLAIMS) - {"1_target_met"}
+    assert res["summary"]["week"]["probe_orders"] == 6 * 288

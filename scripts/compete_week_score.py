@@ -2,7 +2,7 @@
 """Scores the 100M-New-order competition week
 (bench/predictions/2026-12-23-compete-100m-orders.md).
 
-  compete_week_score.py build OUT.json --commit SHA --run RUN_ID ARTIFACTS_DIR
+  compete_week_score.py build OUT.json --commit SHA --run RUN_ID --run-meta RUN.json ARTIFACTS_DIR
   compete_week_score.py check OUT.json
 
 ARTIFACTS_DIR is `gh run download RUN_ID` of the scored compete-week run: one directory
@@ -11,7 +11,8 @@ timings-day2-N, compete-week with the merged week). `build` keeps every input th
 read (the 14 part results whole, each part's barrier file list with mtimes, the 14 job
 timings and the merged week), adds a summary per part and the claims' verdicts, and
 writes OUT. `check` recomputes every summary and verdict from what OUT keeps and exits 1
-if any differs.
+if any differs. RUN.json is `gh api repos/Savi-Swar/exchange-engine/actions/runs/RUN_ID`,
+saved outside ARTIFACTS_DIR after the run ends; OUT keeps it whole.
 
 The gate: the scored week is 7 days x 2 parts at SCORED_PART_CONFIG, every part's result
 and the merged week present, every result from RUN_ID at SHA. Anything else (another
@@ -21,6 +22,10 @@ of the week's jobs and the week's `commits` must record a prefix of it (7 or mor
 the week's list must be exactly [SHA[:7]]), and every part and week job must record RUN_ID.
 A missing, empty, truncated or non-object result, or a field of the wrong type, never
 crashes the scorer: a malformed part or week fails the gate, a malformed figure its claim.
+Added after the prediction was pushed (its Addendum 1), before any scored run, and only
+stricter: RUN.json must be a readable object whose id is RUN_ID, run_attempt 1 (no job
+re-run), head_sha SHA, path the compete-week workflow and head_branch the scored branch;
+every part's population must be the frozen 200 bots per kind and its host_impl "cpp".
 Standard library only; tested by
 tools/tests/test_compete_week_score.py.
 """
@@ -80,6 +85,26 @@ SCORED_PART_CONFIG = {
     },
 }
 UNGATED_CONFIG_KEYS = ("part", "day_index", "think_ms_reason")
+# Every part's `population` (bots per kind: the mix of 200) and `sizing.host_impl`.
+POPULATION = {
+    "mm": 40,
+    "noise": 40,
+    "momo": 20,
+    "meanrev": 24,
+    "arb": 20,
+    "fix": 28,
+    "flood": 4,
+    "vanish": 8,
+    "badfix": 8,
+    "slowws": 8,
+}
+HOST_IMPL = "cpp"
+# The scored run's API record (`gh api .../actions/runs/RUN_ID`): these fields, and the id.
+RUN_META = {
+    "run_attempt": 1,
+    "path": ".github/workflows/compete-week.yml",
+    "head_branch": "profile/try-compete-100m-week",
+}
 SHA40 = re.compile(r"[0-9a-f]{40}")
 HEX7 = re.compile(r"[0-9a-f]{7,40}")
 RUN_ID = re.compile(r"[0-9]+")
@@ -117,9 +142,10 @@ def read_json(p: Path) -> dict | None:
     return x if isinstance(x, dict) else None
 
 
-def collect(art: Path) -> dict:
-    """Everything the claims read, from the downloaded artifacts. Results the scored week
-    should not have (another day or part) are kept under `extra` and fail the gate."""
+def collect(art: Path, run_meta: Path) -> dict:
+    """Everything the claims read, from the downloaded artifacts and the run's API record.
+    Results the scored week should not have (another day or part) are kept under `extra`
+    and fail the gate."""
     parts, sync, timings = {}, {}, {}
     for d in range(DAYS):
         for k in range(PARTS):
@@ -141,6 +167,7 @@ def collect(art: Path) -> dict:
         "week": read_json(weeks[0]) if len(weeks) == 1 else None,
         "weeks_found": len(weeks),
         "extra": extra,
+        "run_meta": read_json(run_meta),
     }
 
 
@@ -182,6 +209,8 @@ def part_summary(r: dict | None, sync: str | None, timing: dict | None) -> dict 
             k: v for k, v in (r.get("config") or {}).items() if k not in UNGATED_CONFIG_KEYS
         },
         "config_part": (r.get("config") or {}).get("part"),
+        "population": r.get("population"),
+        "host_impl": (r.get("sizing") or {}).get("host_impl"),
         "config_day": (r.get("config") or {}).get("day_index"),
         "day": day.get("day"),
         "part": day.get("part"),
@@ -238,6 +267,17 @@ def gate(raw: dict, s: dict, commit: str, run: str) -> list[str]:
         why.append(f"{raw.get('weeks_found')} merged week files, want 1")
     elif raw.get("week") is None:
         why.append("the merged week file is not a readable JSON object")
+    m = raw.get("run_meta")
+    if not isinstance(m, dict):
+        why.append("no readable run record (--run-meta)")
+    else:
+        if type(m.get("id")) is not int or str(m.get("id")) != run:
+            why.append(f"run record id {m.get('id')!r}, want {run!r}")
+        if m.get("head_sha") != commit:
+            why.append(f"run record head_sha {m.get('head_sha')!r}, want {commit!r}")
+        for k, v in RUN_META.items():
+            if type(m.get(k)) is not type(v) or m.get(k) != v:
+                why.append(f"run record {k} {m.get(k)!r}, want {v!r}")
     for d in range(DAYS):
         for k in range(PARTS):
             p = s["parts"].get(key(d, k))
@@ -250,6 +290,10 @@ def gate(raw: dict, s: dict, commit: str, run: str) -> list[str]:
                 why.append(f"day {d} part {k}: run {p['run_id']!r}, want {run!r}")
             if p["config"] != SCORED_PART_CONFIG:
                 why.append(f"day {d} part {k}: config differs from the scored one")
+            if p["population"] != POPULATION:
+                why.append(f"day {d} part {k}: population {p['population']!r}")
+            if p["host_impl"] != HOST_IMPL:
+                why.append(f"day {d} part {k}: host_impl {p['host_impl']!r}, want {HOST_IMPL!r}")
             if (p["config_day"], p["config_part"], p["day"], p["part"]) != (d, k, d, k):
                 why.append(f"day {d} part {k}: the result names another day or part")
     w = raw.get("week")
@@ -399,8 +443,8 @@ def score(raw: dict, commit: str, run: str) -> dict:
     }
 
 
-def build(out: Path, commit: str, run: str, art: Path) -> int:
-    raw = collect(art)
+def build(out: Path, commit: str, run: str, run_meta: Path, art: Path) -> int:
+    raw = collect(art, run_meta)
     res = score(raw, commit, run) | {"raw": raw}
     out.write_text(json.dumps(res, indent=1, sort_keys=True))
     held = sum(res["claims"].values())
@@ -420,8 +464,12 @@ def check(out: Path) -> int:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) == 7 and argv[0] == "build" and argv[2] == "--commit" and argv[4] == "--run":
-        return build(Path(argv[1]), argv[3], argv[5], Path(argv[6]))
+    if (
+        len(argv) == 9
+        and argv[0] == "build"
+        and (argv[2], argv[4], argv[6]) == ("--commit", "--run", "--run-meta")
+    ):
+        return build(Path(argv[1]), argv[3], argv[5], Path(argv[7]), Path(argv[8]))
     if len(argv) == 2 and argv[0] == "check":
         return check(Path(argv[1]))
     print(__doc__.split("\n\n")[1], file=sys.stderr)
