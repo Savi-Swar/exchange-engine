@@ -143,7 +143,7 @@ scripts/gen-py-stubs.sh
 # auction service: exchange + simulated bidders + load generator + log replay check
 ./build/src/server/bidder_sim --port 50201 --mean-micros 1000000 & ./build/src/server/bidder_sim --port 50202 --delay-ms 80 &
 ./build/src/server/auction_server --port 50100 --bidders 127.0.0.1:50201,127.0.0.1:50202@50000000000 --tmax-ms 50 --log-dir /tmp/auc
-./build/src/server/auction_loadgen --target 127.0.0.1:50100 --rate 200 --count 500 --threads 16 --json /tmp/auc/load.json
+./build/src/server/auction_loadgen --target 127.0.0.1:50100 --rate 200 --count 500 --threads 16 [--schedule even] --json /tmp/auc/load.json  # burst (default): threads send together
 ./build/src/server/auction_loadgen --verify-log /tmp/auc/auctions.bin --seed 1     # replays the exchange log: identical or DIFFERENT
 ./build/src/server/auction_loadgen --inproc 20 --count 5000000                     # core-only auctions/s, no gRPC (benchmark: quiet machine)
 cd tools && uv run pytest -q tests/test_auction_service.py                          # timeouts, breaker, pacing cap, replay

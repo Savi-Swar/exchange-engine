@@ -30,8 +30,8 @@ leader kills, and shards on Kubernetes.
 | **Three shards over gRPC, one per machine**: 3 GitHub runners (4 vCPUs each, all AMD EPYC 9V45), one unreplicated shard and its gRPC load generator (callback API, one connection) on each over loopback, 50,000 orders/s per shard, every load generator started on one wall-clock instant | RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds, 149,218 to 149,219 orders/s answered together per round, every shard log replayed identically. The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards) is met on these runners, each client on its shard's machine, not across a network (see Three shards over gRPC, one per runner) |
 | Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,776 to 148,795 orders/s** in all 6 cross-host runs, 0 errors, every shard log replayed identically. RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99, as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs (see Across two hosts) |
 | Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each; the subscribers share the shard's runner, loopback) | **p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies, where a network switch would make them, so its side is an upper bound; 2 of 12 unscored probes the same day missed (see the fan-out section) |
-| Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 4 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service) |
-| Auction service over binary entry: the same target, 2 shards and the load generator on one 4-vCPU runner | **Met** on 3 runners: 1,049,960 to 1,049,980 auctions/s answered at 1.05M/s offered, every answer equal to its shard's log; server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC front end's in the same jobs. Bidders in process ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held; see Auction service) |
+| Auction service: the roadmap's target of 1M auctions/s through the service | **Not reachable over unary gRPC on a 4-CPU runner**: at most about 100,000/s by the cheapest measured CPU cost (one unscored run). On the 3 A/B runners the gRPC callback server's ceiling was 34,029 to 48,885/s, 1.44 to 1.66 times the sync server's 20,610 to 33,684/s in the same jobs; one unscored change arm on an EPYC 9V45 reached 72,044/s. **Restated** as 1M/s per core in process, **met** at 1,356,080 to 1,831,483/s on one CPU on 4 runners, plus the service's throughput per runner with its server CPU per auction, 24 to 35 µs at the ceiling on the 3 A/B runners ([ceiling run](bench/results/ceiling-auction-gha-49431811810-20261215.json), [callback A/B](bench/results/callback-auction-ab-gha-49619212732-20261215.json); see Auction service). Load generator sending in bursts of its thread count (`--schedule burst`) |
+| Auction service over binary entry: the same target, 2 shards and the load generator on one 4-vCPU runner | **Met** on 3 runners: 1,049,960 to 1,049,980 auctions/s answered at 1.05M/s offered, every answer equal to its shard's log; server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC front end's in the same jobs. Bidders in process ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held; see Auction service). The gRPC comparison's load generator sent in bursts of its thread count (`--schedule burst`) |
 | Cost on GKE Autopilot per million new orders: an estimate from measured CPU, not a GKE run, against the roadmap's under $0.50 | **$0.0137 to $0.0141** for one shard at 50,000 messages/s, **$0.0181 to $0.0207** for 3 Raft replicas at 25,000/s, **$0.094 to $0.129** for the whole competition venue at 897 to 940 messages/s (every run: the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded; CPU requested at 1x to 2x the CPU used; list prices retrieved 2026-12-16; clients excluded, the venue's client traffic not priced) |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
@@ -892,6 +892,10 @@ Exchange over gRPC: one `auction_server`, `auction_loadgen` with 64 synchronous 
 | 4 bidder_sim over gRPC | 10,000 | 9,998 | 2621 µs | 4194 µs | 5242 µs | 0 | 0 | identical |
 <!-- auction:end -->
 
+Load schedule of the gRPC rows above: `auction_loadgen` ran its default `--schedule burst`,
+so its threads sent together, in bursts of 64 calls (its thread count), one burst every
+`T / R` s, not one call every `1 / R`; `--schedule even` spaces them.
+
 The core alone, at 2,365,811 auctions/s in one process on the Mac, clears the
 roadmap's target of 1M auctions/s aggregate (a target for late 2027). The service over
 gRPC does not, and on a small machine it cannot. On 4-CPU GitHub runners
@@ -904,7 +908,8 @@ is 0.54 to 0.73 µs. The limit sits in the gRPC layer, one unary call per
 auction, not in the engine. At the cheapest cost measured, all 4 CPUs would
 carry about 48,000 auctions/s, so 1M/s over unary gRPC is out of reach here by
 construction; the roadmap number holds for the core in process. The profile is
-in DESIGN.md section 11.1.
+in DESIGN.md section 11.1. Its load generator sent in bursts of its thread count
+(`--schedule burst`), with 16 threads, 64 threads and 256 threads.
 
 The service now runs on gRPC's callback API, so no gRPC thread is held while
 an auction waits for its bidders. The A/B below used in-process bidders only,
@@ -917,7 +922,8 @@ run order alternated, server CPU per auction at 20,000/s fell to 0.55 to 0.65 of
 the sync server's, and the ceiling rose 1.44 to 1.66 times, to 34,029 to
 48,885/s. RTT p99 at 20,000/s fell to 0.37 to 0.68 of the sync server's. The
 sync server's thread churn (0.26 to 0.43 threads created per auction) went to at
-most 0.001, and every log replay was identical.
+most 0.001, and every log replay was identical. In both arms the load generator sent in
+bursts of its 64 threads (`--schedule burst`).
 
 The server is no longer the busy part: at the ceiling it used 1.19 to 1.22
 cores, with about one CPU of the 4 idle. Doubling the load generator's 64
@@ -928,9 +934,12 @@ unscored run on an EPYC 9V45 reached 72,044/s (one change arm, change first).
 At that run's cheapest round (38.9 µs of server and client CPU per auction),
 4 CPUs carry about 100,000/s. On the 3 A/B runners the whole machine's CPU per
 auction at the ceiling puts 4 CPUs at about 64,000/s. Either way 1M/s through
-the service is a fleet number. DESIGN.md section 11.2.
+the service is a fleet number. DESIGN.md section 11.2. These runs, too, sent in bursts of the
+thread count (`--schedule burst`), with 64 threads, 128 threads and 256 threads.
 
-**1M auctions/s over binary entry.** EBA1 is a fixed-size binary auction request and answer on the loop that binary order entry uses, with bidders in process. Two `auction_server` shards and one `auction_loadgen` shared one 4-vCPU runner, auctions alternating between the shards. On 3 runners of two CPU models (one AMD, two Intel), every round at 1.05M/s offered answered 1,049,960 to 1,049,980 auctions/s with response p99 0.377 to 1.049 ms, and every answer matched its shard's log ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held). The two shards used 1.061 to 1.789 µs of server CPU per auction, 0.045 to 0.057 of the gRPC front end's in the same jobs. At 1.5M/s offered every round kept up (1,484,180 to 1,499,960/s), but the AMD runner's p99 there was 60.8 to 121.6 ms. One shard alone topped out at 750k/s (AMD) and 1.05M/s (Intel), 0.51 to 0.53 of two shards' ceiling. This is not the gRPC service: bidders are in process, ids are integers, and the client shares the runner with the shards. DESIGN.md section 11.3.
+**1M auctions/s over binary entry.** EBA1 is a fixed-size binary auction request and answer on the loop that binary order entry uses, with bidders in process. Two `auction_server` shards and one `auction_loadgen` shared one 4-vCPU runner, auctions alternating between the shards. On 3 runners of two CPU models (one AMD, two Intel), every round at 1.05M/s offered answered 1,049,960 to 1,049,980 auctions/s with response p99 0.377 to 1.049 ms, and every answer matched its shard's log ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held). The two shards used 1.061 to 1.789 µs of server CPU per auction, 0.045 to 0.057 of the gRPC front end's in the same jobs. At 1.5M/s offered every round kept up (1,484,180 to 1,499,960/s), but the AMD runner's p99 there was 60.8 to 121.6 ms. One shard alone topped out at 750k/s (AMD) and 1.05M/s (Intel), 0.51 to 0.53 of two shards' ceiling. This is not the gRPC service: bidders are in process, ids are integers, and the client shares the runner with the shards. DESIGN.md section 11.3. The binary client
+does not send in bursts of a thread count: one sender thread writes whatever is due every
+tick (`--tick-us 50`). The gRPC rows of those jobs did: bursts of 64 calls (`--schedule burst`).
 
 Design and limits: [DESIGN.md](DESIGN.md) section 11.
 
