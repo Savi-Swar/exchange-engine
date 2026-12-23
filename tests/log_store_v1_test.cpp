@@ -1043,6 +1043,19 @@ TEST(FileLogStoreV1DeathTest, AV2DirectoryRefusesToStartUnderV1) {
     raft::files_v1::FileLogStore s(o);
     EXPECT_EXIT((void)s.load(), ::testing::ExitedWithCode(3), std::string("raft.meta ") + msg);
   }
+  {  // a v2 meta whose first slot is torn (zeros): the size gives it away
+    const auto o = in_fresh_dir("logstore_v1_meets_v2_meta_torn");
+    const std::string path = o.dir + "/raft.meta";
+    ASSERT_TRUE(raft::write_meta_file(path, raft::MetaSlot{1, 5, 0}, false));
+    {
+      std::fstream f(path, std::ios::in | std::ios::out | std::ios::binary);
+      const std::string zeros(4096, '\0');
+      f.write(zeros.data(), static_cast<std::streamsize>(zeros.size()));
+    }
+    ASSERT_EQ(std::filesystem::file_size(path), 8192u);
+    raft::files_v1::FileLogStore s(o);
+    EXPECT_EXIT((void)s.load(), ::testing::ExitedWithCode(3), std::string("raft.meta ") + msg);
+  }
 }
 
 // And a v1 directory still loads under v1 as it did: the check reads only the
