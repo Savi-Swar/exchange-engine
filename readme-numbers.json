@@ -12252,7 +12252,16 @@
    "number": "63,402,397",
    "file": "bench/results/week-48311845440.json",
    "path": "new_orders"
-  }
+  },
+  {"context": "in bursts of 64 calls (its thread count)", "number": "64", "file": "bench/results/auction-20261204T022136Z.json", "path": "threads"},
+  {"context": "with 16 threads, 64 threads and 256 threads. The service now", "number": "16", "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json", "path": "runners.0.result.rounds.4.threads"},
+  {"context": "with 16 threads, 64 threads and 256 threads. The service now", "number": "64", "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json", "path": "runners.0.result.rounds.10.threads"},
+  {"context": "with 16 threads, 64 threads and 256 threads. The service now", "number": "256", "file": "bench/results/ceiling-auction-gha-49431811810-20261215.json", "path": "runners.0.result.rounds.16.threads"},
+  {"context": "bursts of its 64 threads", "number": "64", "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json", "path": "runners.0.arm_results.0.result.rounds.0.threads"},
+  {"context": "with 64 threads, 128 threads and 256 threads. **1M", "number": "64", "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json", "path": "unscored_threads.0.arm_results.0.result.rounds.0.threads"},
+  {"context": "with 64 threads, 128 threads and 256 threads. **1M", "number": "128", "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json", "path": "unscored_threads.0.arm_results.0.result.rounds.2.threads"},
+  {"context": "with 64 threads, 128 threads and 256 threads. **1M", "number": "256", "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json", "path": "unscored_threads.0.arm_results.0.result.rounds.4.threads"},
+  {"context": "did: bursts of 64 calls", "number": "64", "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json", "path": "runners.0.result.rounds.9.threads"}
  ],
  "literal": [
   {
