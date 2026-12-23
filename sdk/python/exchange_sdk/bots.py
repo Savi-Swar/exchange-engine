@@ -139,6 +139,16 @@ class Account:
                     )
             return True
 
+    def adopt(self, orders: list[OpenOrder], position: dict, cash: dict) -> None:
+        """A later part of the same day (compete-week --parts): the orders this account
+        left resting and its position and cash, as the shard logs say. Fills on them
+        then count as on any order this process placed."""
+        with self._lock:
+            for o in orders:
+                self.open_orders[o.order_id] = o
+            self.position.update(position)
+            self.cash.update(cash)
+
     def mark_pending(self, oid: int, now: float) -> None:
         with self._lock:
             if oid in self.open_orders:
@@ -467,12 +477,21 @@ class BotRunner:
         rate_limit: int = 200,
         md_ws: str | None = None,
         id_base: int = 0,
+        keep_orders: bool = False,
+        sync=None,
+        adopt: dict[int, dict] | None = None,
     ):
         """`md_ws` (ws://host:port/) takes market data from md_ws_gateway instead of
-        each shard's gRPC stream."""
+        each shard's gRPC stream. For a day in parts (compete_carry): `keep_orders`
+        stops the bots without on_stop (their orders keep resting), `sync` is the part
+        barrier, `adopt` (read_adopt) the orders, positions and cash each account
+        carries in."""
         self.targets, self.symbols, self.rate_limit = list(targets), symbols, rate_limit
         self.md_ws = md_ws
         self.id_base = id_base
+        self.keep_orders, self.sync, self.adopt = keep_orders, sync, adopt or {}
+        self._signalled = False
+        self._adopted: dict[int, dict] = {}  # account -> what it adopted, read back
         self.ws_stats: dict = {}
         self.bots: list[Bot] = []
         self.books: dict[int, L2Book] = {s: L2Book(s) for s in range(symbols)}
@@ -558,6 +577,8 @@ class BotRunner:
                 self._stop.wait(delay)
             else:
                 nxt = time.monotonic()
+        if self.keep_orders:  # a part that is not the day's last: the orders stay
+            return
         try:
             bot.on_stop(ctx)
         except Exception as ex:  # noqa: BLE001
@@ -565,6 +586,7 @@ class BotRunner:
 
     def stop(self) -> None:
         """End `run` early (from a signal handler or another thread)."""
+        self._signalled = True
         self._stop.set()
 
     def run(self, seconds: float) -> dict:
@@ -595,6 +617,17 @@ class BotRunner:
         for bot in self.bots:
             client = ExchangeClient(self.targets, account=bot.account, id_base=self.id_base)
             ctx = Context(client, self.books, self.books_lock, self.symbols, self.rate_limit)
+            carried = self.adopt.get(bot.account)
+            if carried:  # before the drop copy starts: a fill on these must count
+                ctx.state.adopt(
+                    [OpenOrder(*o) for o in carried["open"]], carried["position"], carried["cash"]
+                )
+                # read back from the state (the harness compares it with the carry)
+                self._adopted[bot.account] = {
+                    "orders": len(ctx.state.open_orders),
+                    "remaining": sum(o.remaining for o in ctx.state.open_orders.values()),
+                    "position": dict(ctx.state.position),
+                }
             self.contexts[bot.account] = ctx
             h = []
             holders.append(h)
@@ -605,6 +638,8 @@ class BotRunner:
             ).start()
         # Every drop-copy subscription registered before any order (a heartbeat proves it).
         self.drop_copy_ready = self._wait_beats(1, since=0.0)
+        if self.sync is not None:  # nobody trades until every process is subscribed
+            self.sync.ready_then_go()
         for bot in self.bots:
             t = threading.Thread(target=self._bot_thread, args=(bot, self.contexts[bot.account]))
             t.start()
@@ -613,6 +648,10 @@ class BotRunner:
         self._stop.set()
         for t in bot_threads:
             t.join(timeout=10)
+        if self.sync is not None and self._signalled:
+            # nobody drains until every process has stopped sending (a vanisher, out of
+            # time and not signalled, leaves without waiting)
+            self.sync.stopped_then_drain()
         # Every Submit has returned, so every event is queued server-side; wait until
         # each stream has drained it (two heartbeats after this point).
         self.drop_copy_drained = self._wait_beats(2, since=time.monotonic())
@@ -637,6 +676,7 @@ class BotRunner:
                     "accepted": st.accepted,
                     "pending_unresolved": st.unresolved + len(st.pending_ids()),
                     "open_orders": len(st.open_orders),
+                    "adopted": self._adopted.get(bot.account),
                     "log": ctx.log[-5:],
                 }
             )
@@ -648,4 +688,5 @@ class BotRunner:
             "md_dropped": bool(self.ws_stats.get("ws_error")) if self.md_ws else self.md_dropped,
             "md_source": "ws" if self.md_ws else "grpc",
             "marks": marks,
+            "sync": self.sync.record if self.sync is not None else None,
         }

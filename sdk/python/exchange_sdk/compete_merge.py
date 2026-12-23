@@ -10,6 +10,12 @@ account's P&L over the days, each day's winner, every incident, and the machine
 each day ran on.
 
     compete-merge --days 7 --target 100000000 --out week.json day-*.json
+
+A day too long for one job runs in parts (`compete-week --parts P --part K`, one job
+each, chained through the shard logs; exchange_sdk.compete_carry). Each part's result
+counts its own segment of the day and reconciles it; the last part carries the day's
+leaderboard. Every part of every day must be there: a missing part is a missing day.
+`--score new_orders` measures the target in New orders instead of messages.
 """
 
 from __future__ import annotations
@@ -33,21 +39,44 @@ def _day(job: dict) -> int:
     return int(job["config"]["day_index"])
 
 
+def _part(job: dict) -> tuple[int, int]:
+    """(part, parts) of a job's day; a job from before parts is part 0 of 1."""
+    c = job["config"]
+    return int(c.get("part", 0)), int(c.get("parts", 1))
+
+
 def _rank(rows: list[dict]) -> list[dict]:
     rows = sorted(rows, key=lambda r: (-r["pnl"], r["account"]))
     return [{"rank": i + 1, **r} for i, r in enumerate(rows)]
 
 
-def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
-    jobs = sorted(jobs, key=_day)
+def merge(
+    jobs: list[dict],
+    target: int,
+    days: int | None = None,
+    parts: int | None = None,
+    score: str = "messages",
+) -> dict:
+    """`parts`: the parts every day must have (default: the most any job of the day
+    names). `score`: what the target counts, messages or new_orders."""
+    jobs = sorted(jobs, key=lambda j: (_day(j), _part(j)[0]))
     got = [_day(j) for j in jobs]
     want = range(days) if days is not None else range(min(got), max(got) + 1)
-    missing = [d for d in want if d not in got]
-    dupes = sorted({d for d in got if got.count(d) > 1})
+    keys = [(_day(j), _part(j)[0]) for j in jobs]
+    per_day = {
+        d: parts or max((_part(j)[1] for j in jobs if _day(j) == d), default=1) for d in want
+    }
+    no_part = [(d, k) for d in want if d in got for k in range(per_day[d]) if (d, k) not in keys]
+    missing = sorted({d for d in want if d not in got} | {d for d, _ in no_part})
+    dupes = sorted({k for k in keys if keys.count(k) > 1})
 
-    incidents: list[str] = [f"day {d}: no result" for d in missing]
+    incidents: list[str] = [f"day {d}: no result" for d in want if d not in got]
+    incidents += [f"day {d}: part {k} of {per_day[d]}: no result" for d, k in no_part]
     # Incidents that mean the harness did not finish properly (each also in `incidents`).
-    harness: list[str] = [f"day {d}: more than one result" for d in dupes]
+    harness: list[str] = [
+        f"day {d}: more than one result" + (f" for part {k}" if per_day.get(d, 1) > 1 else "")
+        for d, k in dupes
+    ]
     incidents += harness
     counted_twice: list[str] = []
     totals: dict[int, dict] = defaultdict(lambda: {k: 0 for k in ROW_SUMS} | {"days": 0})
@@ -86,6 +115,10 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
             t["kind"] = r.get("kind")
 
     messages = sum(j.get("messages", 0) for j in jobs)
+    new_orders = sum(j.get("new_orders", 0) for j in jobs)
+    if score not in ("messages", "new_orders"):
+        raise ValueError(f"score {score!r}: messages or new_orders")
+    scored = new_orders if score == "new_orders" else messages
     pops = {json.dumps(j.get("population"), sort_keys=True) for j in jobs}
     if len(pops) > 1:
         incidents.append("days ran different populations")
@@ -98,16 +131,20 @@ def merge(jobs: list[dict], target: int, days: int | None = None) -> dict:
         "population": jobs[0].get("population") if jobs else {},
         "config": jobs[0].get("config", {}) | {"days": len(want)} if jobs else {},
         "messages": messages,
-        "new_orders": sum(j.get("new_orders", 0) for j in jobs),
+        "new_orders": new_orders,
         "trades": sum(j.get("trades", 0) for j in jobs),
-        "target_messages": target,
-        "target_met": messages >= target,
+        "target_unit": score,
+        "target": target,
+        "target_messages": target if score == "messages" else None,
+        "target_met": scored >= target,
+        "parts_per_day": {str(d): per_day[d] for d in want},
         "days": [
             dd | {"job_wall_s": j.get("week_wall_s")} for j in jobs for dd in j.get("days", [])
         ],
         "jobs": [
             {
                 "day": _day(j),
+                "part": _part(j)[0],
                 **{
                     k: j.get(k)
                     for k in (
@@ -208,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("jobs", nargs="+", type=Path, help="one-day results from compete-week")
     ap.add_argument("--days", type=int, default=None, help="days expected (default: the range)")
     ap.add_argument("--target", type=int, default=100_000_000)
+    ap.add_argument("--parts", type=int, default=None, help="parts every day has (default: seen)")
+    ap.add_argument("--score", choices=("messages", "new_orders"), default="messages")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument(
         "--incidents-ok",
@@ -218,13 +257,20 @@ def main(argv: list[str] | None = None) -> int:
         "or did not stop, a duplicate day, days with different populations) still exits 1",
     )
     a = ap.parse_args(argv)
-    week = merge([json.loads(p.read_text()) for p in a.jobs], a.target, a.days)
+    week = merge([json.loads(p.read_text()) for p in a.jobs], a.target, a.days, a.parts, a.score)
     a.out.write_text(json.dumps(week, indent=1))
     print(
         json.dumps(
             {
                 k: week[k]
-                for k in ("messages", "trades", "target_met", "incident_free", "missing_days")
+                for k in (
+                    "messages",
+                    "new_orders",
+                    "trades",
+                    "target_met",
+                    "incident_free",
+                    "missing_days",
+                )
             }
             | {"incidents": week["incidents"][:20]},
             indent=1,
