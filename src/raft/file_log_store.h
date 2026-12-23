@@ -153,8 +153,12 @@ class FileLogStore : public LogStore {
     // caller's.
     std::function<bool(int fd)> sync_appended;
     // Test only: called between the two renames that put a new file in place,
-    // with "image-aside" or "log-aside" (the old file is aside, the name free).
+    // with "image-aside" or "log-aside" (the old file is aside, the name free);
+    // also at "spare-check" and "spare-filled" (the spare file).
     std::function<void(const char* point)> test_point;
+    // Test only: called as a rewrite hands its old raft.log to the extender, inside
+    // the rewrite's open part (its own hook: tests count test_point's renames).
+    std::function<void()> handoff_hook;
     // Test only (EXCHANGE_TEST_EXTEND_DELAY_MS): each extension sleeps this long
     // while it holds the append lock, before it writes.
     int extend_delay_ms = 0;
@@ -775,6 +779,7 @@ class FileLogStore : public LogStore {
   // Hands a replaced raft.log's descriptor to the extender to close (closes it
   // here if there is no extender, or it stops).
   void close_later(int fd) {
+    if (o_.handoff_hook) o_.handoff_hook();  // tests: timed in the rewrite's open part
     if (fd < 0) return;
     {
       std::lock_guard<std::mutex> g(ext_mu_);

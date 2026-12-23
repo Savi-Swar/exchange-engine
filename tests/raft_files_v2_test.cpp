@@ -19,6 +19,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
@@ -381,6 +382,25 @@ TEST(RaftLogV2, ABadRecordFollowedByAValidOneIsCorruption) {
   r = raft::read_log(path);
   EXPECT_TRUE(r.corrupt);
   EXPECT_TRUE(r.entries.empty());
+}
+
+// The frame search behind a bad record reaches a valid record that ends exactly
+// at the end of the file (no zeros after it). The bad record's huge len leaves no
+// bytes past its region, so only the search tells corruption from a torn write.
+TEST(RaftLogV2, AValidRecordEndingAtTheEndOfTheFileBehindABadOneIsCorruption) {
+  const auto o = fresh("v2_log_eof_record");
+  const std::string path = o.dir + "/raft.log";
+  const auto es = entries(1, 1, 3, 20);
+  const uint64_t second = raft::kLogHeaderBytes + 16 + es[0].payload.size();
+  std::string b = v2_log(es, 0);  // no zero padding: the last record ends the file
+  ASSERT_EQ(b.size(), raft::log_data_end(es));
+  const uint32_t huge = 0xFFFFFFFFu;
+  std::memcpy(b.data() + second + 8, &huge, 4);
+  write_file(path, b);
+  const raft::LoadedLog r = raft::read_log(path);
+  EXPECT_TRUE(r.corrupt);
+  EXPECT_FALSE(r.torn);
+  EXPECT_EQ(r.entries.size(), 1u);
 }
 
 TEST(RaftLogV2DeathTest, ACorruptLogOrABadHeaderRefusesToStart) {
@@ -757,6 +777,34 @@ TEST(RaftFilesV2, ARewriteThatWaitsForAnExtensionInFlightIsAStall) {
               last->len == last->offset)
       << "replace_log writes the data and one step, or the data alone into a spare: "
       << last->offset << " " << last->len;
+  s.stop();
+}
+
+// The rewrite's hand-off to the extender (the old raft.log to close, then a wake)
+// is timed in its open part, after the new file is open (490435f). A slow hand-off
+// (the hook sleeps 30 ms) shows there on any machine; a hand-off moved after
+// the open lap would leave it in no part.
+TEST(RaftFilesV2, TheRewritesHandOffToTheExtenderIsInItsOpenPart) {
+  auto o = fresh("v2_rewrite_handoff");
+  o.fsync = true;
+  std::atomic<int> handoffs{0};
+  std::atomic<bool> slow{false};
+  o.handoff_hook = [&] {
+    handoffs.fetch_add(1);
+    if (slow.load()) std::this_thread::sleep_for(std::chrono::milliseconds(30));
+  };
+  Store s(o);
+  (void)s.load();
+  s.start([] {});
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  const auto& open = s.rewrite_profile()->part(raft::RewritePart::Open);
+  const uint64_t open0 = open.sum_ns();
+  const int h0 = handoffs.load();
+  slow.store(true);
+  s.replace_log(0, 0, entries(1, 1, 3));
+  slow.store(false);
+  EXPECT_EQ(handoffs.load() - h0, 1) << "one hand-off per rewrite";
+  EXPECT_GE(open.sum_ns() - open0, 30'000'000u) << "the hand-off is in the open part";
   s.stop();
 }
 
