@@ -7,8 +7,19 @@
 # Release build of the three binaries, then auction_faults.py with the arguments given.
 # The raw result goes to $OUT/auction-faults.json after every round (offload uploads $OUT
 # whether or not the command succeeds); logs are written outside $OUT.
+#
+# FAULTS_GATE_CPU (an extended regex, unset by default): run only on a runner whose CPU
+# model matches it, else write $OUT/gate.json and exit 0 before building. For drawing a
+# given runner family in exploration; every draw is logged by its offload run id.
 set -euo pipefail
 : "${OUT:?offload sets OUT}"
+model=$(grep -m1 "model name" /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')
+lsblk -d -o NAME,MODEL,SIZE,ROTA || true
+if [ -n "${FAULTS_GATE_CPU:-}" ] && ! printf '%s\n' "$model" | grep -Eq "$FAULTS_GATE_CPU"; then
+  echo "gate: '$model' does not match FAULTS_GATE_CPU='$FAULTS_GATE_CPU'; not run"
+  printf '{"gate": "skipped", "cpu_model": "%s"}\n' "$model" >"$OUT/gate.json"
+  exit 0
+fi
 sudo apt-get update -q >/dev/null
 sudo apt-get install -y -q ninja-build cmake libgrpc++-dev libprotobuf-dev protobuf-compiler \
   protobuf-compiler-grpc >/dev/null

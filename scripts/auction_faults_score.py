@@ -43,7 +43,45 @@ FLAKY_BAND = (0.045, 0.055)  # claim 8: B1 timeouts over requests, even phases
 FLAKY_SKIP_MAX = 0.05  # claim 8: B1 skipped over auctions, even phases
 BURST_SKIP_MIN = 0.05  # claim 9: B1 skipped over auctions on the burst day (the limit shows)
 PACING_DEV_MAX = 0.01  # claim 10: |spend / budget - 1| on every advertiser-day but B3's
-KEEP_UP = 0.98  # claim 11: achieved over offered, every phase
+KEEP_UP = 0.98  # claim 11: achieved over the config's R, every phase
+
+# The scored run's configuration (the harness's --mode week defaults). A raw result whose
+# args differ is not the scored run: every claim is false for it. The bounds above that
+# depend on the config (claims 4 to 6, 11) are computed from these args, not typed in.
+SCORED_CONFIG = {
+    "mode": "week",
+    "rate": 2000,
+    "day": 400_000,
+    "days": 7,
+    "calib": 100_000,
+    "fractions": "0.5,0.4,0.4,0.5",
+    "local_fraction": 0.5,
+    "faults": True,
+    "fault_at": 0.4,
+    "fault_end": 0.6,
+    "flaky_drop": 0.05,
+    "slow_ms": 80,
+    "tmax_ms": 50,
+    "pacing_interval": 1000,
+    "breaker_failures": 5,
+    "breaker_ms": 1000,
+    "threads": 512,
+    "schedule": "even",
+    "burst_day": 5,
+    "burst_threads": 64,
+}
+# The week's phases in order, with their load schedule ("even phases" = every even one).
+PHASES = [
+    ("d0", "even"),
+    ("d1-before", "even"),
+    ("d1-after", "even"),
+    ("d2", "even"),
+    ("d3-before", "even"),
+    ("d3-after", "even"),
+    ("d4", "even"),
+    ("d5", "burst"),
+    ("d6", "even"),
+]
 
 
 # ---------------------------------------------------------------- the log
@@ -150,7 +188,7 @@ def summarize(raw: dict) -> dict:
     stall = phase(raw, "d1-before")
     kill = phase(raw, "d3-before")
     fault_s = None
-    if day and rate and args.get("fault_at") is not None:
+    if day and rate and args.get("fault_at") is not None and args.get("fault_end") is not None:
         fault_s = (args["fault_end"] - args["fault_at"]) * day / rate
     bound = None
     if rate and tmax is not None and fault_s is not None and window_s:
@@ -167,6 +205,9 @@ def summarize(raw: dict) -> dict:
         rec[r["phase"]] = got.get(str(B2))
     return {
         "cpu_model": raw.get("cpu_model"),
+        "config_ok": bool(args) and all(args.get(k) == v for k, v in SCORED_CONFIG.items()),
+        "phases_ok": [(r.get("phase"), r.get("schedule")) for r in phases(raw)] == PHASES,
+        "complete": raw.get("partial") is False,
         "rate": rate,
         "tmax_ms": tmax,
         "phases": len(phases(raw)),
@@ -180,8 +221,7 @@ def summarize(raw: dict) -> dict:
         "rtt_p999_us_even": [(r.get("loadgen") or {}).get("rtt_us", {}).get("p999") for r in even],
         "rtt_max_us_even": [(r.get("loadgen") or {}).get("rtt_us", {}).get("max") for r in even],
         "keep_up": [
-            ratio((r.get("loadgen") or {}).get("auctions_per_s"), r.get("offered_per_s"))
-            for r in phases(raw)
+            ratio((r.get("loadgen") or {}).get("auctions_per_s"), rate) for r in phases(raw)
         ],
         "stall_seconds": fault_s,
         "stall_b2_timeouts": delta(stall, B2).get("timeouts"),
@@ -226,8 +266,10 @@ def claims_for(s: dict) -> dict:
     pace = [p for p in s["pacing"] if p["advertiser"] != B3]
     rec = s["recovery_auctions"]
     burst = s["b1_skipped_share_burst"]
-    return {
-        "1": bool(s["loadgen_rc"])
+    claims = {
+        "1": s["complete"]
+        and s["phases_ok"]
+        and bool(s["loadgen_rc"])
         and all(rc == 0 for rc in s["loadgen_rc"])
         and s["errors"] == 0
         and s["answered"] == s["expected"]
@@ -249,6 +291,9 @@ def claims_for(s: dict) -> dict:
         and s["overspent"] == 0,
         "11": bool(s["keep_up"]) and all(k is not None and k >= KEEP_UP for k in s["keep_up"]),
     }
+    if not s["config_ok"]:
+        return {k: False for k in claims}
+    return {k: bool(v) for k, v in claims.items()}
 
 
 def score(runners: list[dict]) -> dict:
@@ -267,7 +312,10 @@ def build(out: Path, specs: list[str]) -> int:
     runners = []
     for spec in specs:
         run, _, path = spec.partition("=")
-        runners.append({"run": run, "raw": json.loads(Path(path).read_text())})
+        # A runner with no raw result (the harness died before writing one) is scored, as
+        # an empty result: every claim false for it.
+        raw = json.loads(Path(path).read_text()) if Path(path).is_file() else {}
+        runners.append({"run": run, "raw": raw})
     doc = {
         "_doc": f"scripts/auction_faults_score.py build: {PREDICTION}",
         "raw": runners,

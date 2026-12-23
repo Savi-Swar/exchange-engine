@@ -103,6 +103,24 @@ def reap_all() -> None:
         reap(p, 2.0)
 
 
+def run_text(cmd: list[str]) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def disks() -> list[str]:
+    """Every block device as NAME MODEL SIZE ROTA: which runner family this was (the
+    exchange's log goes to the runner's disk, written under its mutex every ~1 MiB)."""
+    return [ln.strip() for ln in run_text(["lsblk", "-dno", "NAME,MODEL,SIZE,ROTA"]).splitlines()]
+
+
+def work_device(work: Path) -> str:
+    Path(work).mkdir(parents=True, exist_ok=True)
+    return run_text(["findmnt", "-no", "SOURCE", "--target", str(work)])
+
+
 def parse_stats(stdout: str) -> dict:
     """The server's Stats as auction_loadgen prints them after its run."""
     out: dict = {"bidders": {}}
@@ -594,6 +612,8 @@ def main(argv: list[str] | None = None) -> int:
             "cpu_model": ac.cpu_model(),
             "cpus": os.cpu_count(),
             "kernel": platform.release(),
+            "disks": disks(),
+            "work_device": work_device(a.work),
             "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "args": {
                 k: (str(v) if isinstance(v, Path) else v)
