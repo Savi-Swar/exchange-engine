@@ -40,6 +40,12 @@ on:
   pull_request:
     types: [labeled]
 
+# Every step runs as bash -eo pipefail (an explicit `shell: bash`), so a failure in
+# any stage of a pipe fails the step (the carry pack once lost its tar error that way).
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: compete-week-${{ github.ref }}-${{ github.event.label.name || 'dispatch' }}
   cancel-in-progress: false
@@ -123,7 +129,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install gRPC and protobuf
         run: >
-          sudo apt-get update && sudo apt-get install -y ninja-build cmake gdb
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake gdb zstd
           libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
       - name: Build the venue (shards, FIX gateway, websocket gateway, replay) and the bot host
         run: |
@@ -182,15 +188,8 @@ jobs:
             --out "$GITHUB_WORKSPACE/${{ matrix.name }}.json"
       - name: Pack the carry for part 1 (shard logs, carry.json)
         if: always() && matrix.ab != 1 && needs.plan.outputs.parts == '2'
-        run: |
-          mkdir -p carry
-          test -f /tmp/compete/carry.json || { echo "::error::part 0 wrote no carry.json"; exit 1; }
-          command -v zstd || sudo apt-get install -y zstd
-          t0=$(date +%s.%N)
-          tar -C /tmp/compete -cf - carry.json shard*/input.bin shard*/events.bin shard*/shard.meta | zstd -T0 -3 -q -o carry/carry.tar.zst
-          (cd /tmp/compete && sha256sum carry.json shard*/input.bin shard*/events.bin shard*/shard.meta) > carry/sha256.txt
-          raw=$(du -cb /tmp/compete/carry.json /tmp/compete/shard*/input.bin /tmp/compete/shard*/events.bin | tail -1 | cut -f1)
-          echo "{\"pack_s\": $(echo "$(date +%s.%N) - $t0" | bc), \"packed_bytes\": $(stat -c %s carry/carry.tar.zst), \"raw_bytes\": $raw}" | tee carry/pack.json
+        # the script and nothing else (tools/tests/test_compete_carry_pack.py checks it)
+        run: scripts/compete_carry_pack.sh pack /tmp/compete carry 3
       - uses: actions/upload-artifact@v4
         if: always() && matrix.ab != 1 && needs.plan.outputs.parts == '2'
         with: { name: "carry-${{ matrix.name }}", path: carry/, retention-days: 3, compression-level: 0 }
@@ -234,7 +233,14 @@ jobs:
           cp /tmp/compete/*.out dbg/ 2>/dev/null || true
           # gateway/shard stderr (periodic stats, errors) and non-empty bot stderr, tails only
           for f in /tmp/compete/*.err; do [ -f "$f" ] && tail -c 300000 "$f" > "dbg/$(basename "$f")"; done
-          find /tmp/compete -path '*/day*' -name '*.err' -size +0 | head -50 | while read -r f; do tail -c 20000 "$f" > "dbg/bot-$(basename "$f")"; done
+          # (|| true: head closing the pipe early is not a failure of this diagnostic step)
+          find /tmp/compete -path '*/day*' -name '*.err' -size +0 | head -50 | while read -r f; do tail -c 20000 "$f" > "dbg/bot-$(basename "$f")"; done || true
+          # the part barrier's files, and their mtimes in ns (the upload does not keep them)
+          for d in /tmp/compete/sync-part*; do
+            [ -d "$d" ] || continue
+            mkdir -p "dbg/$(basename "$d")" && cp "$d"/* "dbg/$(basename "$d")/" 2>/dev/null || true
+            find "$d" -type f -printf '%f %T@\n' | sort > "dbg/$(basename "$d").mtimes"
+          done
           find /tmp/compete -name '*.json' -size -2M -exec cp {} dbg/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -289,12 +295,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: "carry-day-${{ matrix.day }}", path: carry }
       - name: Unpack the carry (checksums of part 0's logs)
-        run: |
-          mkdir -p /tmp/compete
-          t0=$(date +%s.%N)
-          zstd -dc carry/carry.tar.zst | tar -C /tmp/compete -xf -
-          (cd /tmp/compete && sha256sum -c "$GITHUB_WORKSPACE/carry/sha256.txt")
-          echo "unpack_s $(echo "$(date +%s.%N) - $t0" | bc)"; cat carry/pack.json
+        # the script and nothing else (tools/tests/test_compete_carry_pack.py checks it)
+        run: scripts/compete_carry_pack.sh unpack carry /tmp/compete
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -347,7 +349,14 @@ jobs:
           mkdir -p dbg
           cp /tmp/compete/*.out dbg/ 2>/dev/null || true
           for f in /tmp/compete/*.err; do [ -f "$f" ] && tail -c 300000 "$f" > "dbg/$(basename "$f")"; done
-          find /tmp/compete -path '*/day*' -name '*.err' -size +0 | head -50 | while read -r f; do tail -c 20000 "$f" > "dbg/bot-$(basename "$f")"; done
+          # (|| true: head closing the pipe early is not a failure of this diagnostic step)
+          find /tmp/compete -path '*/day*' -name '*.err' -size +0 | head -50 | while read -r f; do tail -c 20000 "$f" > "dbg/bot-$(basename "$f")"; done || true
+          # the part barrier's files, and their mtimes in ns (the upload does not keep them)
+          for d in /tmp/compete/sync-part*; do
+            [ -d "$d" ] || continue
+            mkdir -p "dbg/$(basename "$d")" && cp "$d"/* "dbg/$(basename "$d")/" 2>/dev/null || true
+            find "$d" -type f -printf '%f %T@\n' | sort > "dbg/$(basename "$d").mtimes"
+          done
           find /tmp/compete -path '*/day*' -name '*.json' -size -2M -exec cp {} dbg/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()

@@ -228,6 +228,7 @@ def test_adopted_state_is_checked_against_the_carry(tmp_path):
     assert cc.adopt_mismatches(st, right) == []
     for acct, wrong in [
         (7, {"orders": 2, "remaining": 9, "position": {SYM: 3}}),  # filled taken as 0
+        (7, {"orders": 1, "remaining": 6, "position": {SYM: 3}}),  # an order lost, qty kept
         (8, None),  # position dropped
         (9, {"orders": 0, "remaining": 0, "position": {}}),  # order dropped
         (42, {"orders": 1, "remaining": 1, "position": {}}),  # adopted what is not its
