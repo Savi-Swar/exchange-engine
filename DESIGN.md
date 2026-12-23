@@ -1056,9 +1056,13 @@ replica, so feeds can be read from followers.
      slot-current, slot-lowest-seq, slot-after-restart-inverted and -constant.
   2. Preallocation: a rewrite's goal is the data plus twice the larger of the step
      and the last interval's bytes, so a steady stream of small intervals does not
-     extend right after every rewrite. The zeros are off the Raft loop: the loop
+     extend right after every rewrite. Most zeros are off the Raft loop: the loop
      fills a spare file the extender made, or with none ready writes the data and
-     one 256 KiB chunk, and the extender writes the rest in 256 KiB chunks.
+     one 256 KiB chunk, and the extender writes the rest in 256 KiB chunks. The loop
+     writes zeros itself in four cases only: a rewrite with no spare ready (that one
+     chunk), a rewrite whose data outgrows its spare (the rest of its size), an
+     append past the headroom (it extends the file itself, an extension stall), and
+     at load (the conversion, and zeroing a torn tail).
      `ARewritesPreallocationCoversTheNextIntervalWithNoStall` pins that the loop
      wrote no zeros into a spare, that the extender then catches up with no stall,
      and that the next interval of the same size has 0 extensions and 0 stalls (in
