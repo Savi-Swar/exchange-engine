@@ -12,6 +12,7 @@ add_executable(exchange_tests
   log_store_test.cpp
   stage_stats_test.cpp
   raft_host_clock_test.cpp
+  raft_slow_pass_test.cpp
   state_image_test.cpp
   shard_resume_test.cpp
   market_data_test.cpp
