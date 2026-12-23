@@ -731,12 +731,17 @@ TEST(RaftFilesV2, ARewriteThatWaitsForAnExtensionInFlightIsAStall) {
   EXPECT_GE(s.sync_stats()->extension_stalls.sum_ns() - ns0, 20'000'000u)
       << "the wait lasts the rest of the extension's delay";
   // With no spare, the loop wrote the data and one step (64 KiB here) of zeros.
+  // The extender can finish a spare between the end of the extension and the
+  // rewrite's look for one (an ASan runner did, offload 51299783386): then the
+  // loop wrote the data alone. Never more than one step.
   const auto rw = rec.all();
   const auto last = std::find_if(rw.rbegin(), rw.rend(),
                                  [](const Store::IoTrace& e) { return e.kind == Kind::Rewrite; });
   ASSERT_NE(last, rw.rend());
-  EXPECT_EQ(last->len, raft::round_up(last->offset + o.log_step, 4096))
-      << "replace_log with no spare writes the data and one step";
+  EXPECT_TRUE(last->len == raft::round_up(last->offset + o.log_step, 4096) ||
+              last->len == last->offset)
+      << "replace_log writes the data and one step, or the data alone into a spare: "
+      << last->offset << " " << last->len;
   s.stop();
 }
 
