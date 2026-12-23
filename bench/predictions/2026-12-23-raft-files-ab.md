@@ -281,8 +281,8 @@ What this buys:
   block, the rewrite cadence and client as above. An earlier dispatch (51438111476) drew
   a Virtual Disk runner and was gated out. Sized for the rewrite-phase orders ratio
   within 10% at 90%: per-round sd 0.195 (log, D4 and D6), so (1.645 x 0.195 / ln 1.1)^2
-  = 11.3, rounded up to 12. The measured per-round sd was 0.20 to 0.31, so each arm's
-  12-round interval came out at about 10% to 14%.
+  = 11.3, rounded up to 12. The measured per-round sd was 0.20 to 0.28, so each arm's
+  12-round interval came out at about 10% to 13%.
   Rewrite-phase orders, arm over v1 in the same round (v1 first / arm first, 6 rounds
   each, geometric mean, 90% interval):
 
