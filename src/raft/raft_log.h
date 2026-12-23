@@ -21,9 +21,11 @@
 //
 // Recovery (read_log): a bad record (short, failing its checksum, or of term
 // 0) is a torn write when every byte after the region it could have written,
-// start + 16 + min(len, bytes left), is zero; anything else after it is
-// corruption, and the host refuses to start rather than drop entries a quorum
-// may have counted. Zeros end the data, and nonzero bytes behind them (a power
+// start + 16 + min(len, bytes left), is zero and no valid record starts
+// anywhere after it (a crash tears only the last write; a damaged len can claim
+// a region that swallows later records, or reach past the end of the file).
+// Anything else is corruption, and the host refuses to start rather than drop
+// entries a quorum may have counted. Zeros end the data, and nonzero bytes behind them (a power
 // loss wrote a later page of an unacknowledged batch and not an earlier one) are
 // stale: the host zeroes everything from the data end to the last nonzero byte
 // before it appends again (`stale_end`).
@@ -48,6 +50,7 @@
 #include <cstring>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "raft/raft.h"
@@ -89,7 +92,7 @@ inline uint32_t crc32c(const void* data, size_t n, uint32_t crc = 0) {
   return ~crc;
 }
 
-inline uint32_t record_crc(Term term, uint32_t len, const std::string& payload) {
+inline uint32_t record_crc(Term term, uint32_t len, std::string_view payload) {
   uint32_t c = crc32c(&term, sizeof term);
   c = crc32c(&len, sizeof len, c);
   return crc32c(payload.data(), payload.size(), c);
@@ -226,7 +229,34 @@ inline bool is_log_v2(const std::string& path) {
   return v2;
 }
 
+// True if a record that could follow a record of term `min_term` (term at
+// least that, len within the file, checksum right) starts at any byte offset
+// from `from` on, before the last non-zero byte. Also true once the checksums
+// tried pass kFrameSearchBytes: a search that long is taken as a find, so a
+// file built to make it slow is refused, never read as torn.
+constexpr uint64_t kFrameSearchBytes = uint64_t{64} << 20;  // 64 MiB of crc32c, ~0.1 s
+inline bool valid_record_after(const std::string& b, uint64_t from, Term min_term) {
+  uint64_t last = b.size();
+  while (last > from && b[static_cast<std::size_t>(last - 1)] == '\0') --last;
+  uint64_t tried = 0;
+  for (uint64_t at = from; at + 16 <= last; ++at) {
+    uint64_t term = 0;
+    uint32_t n = 0, crc = 0;
+    std::memcpy(&term, b.data() + at, 8);
+    if (term == 0 || term < min_term) continue;
+    std::memcpy(&n, b.data() + at + 8, 4);
+    if (n > b.size() - at - 16) continue;
+    std::memcpy(&crc, b.data() + at + 12, 4);
+    tried += 16 + n;
+    if (tried > kFrameSearchBytes) return true;
+    const std::string_view payload(b.data() + at + 16, n);
+    if (crc == record_crc(term, n, payload)) return true;
+  }
+  return false;
+}
+
 // The header and records of a v2 file, by the rules at the top of this file.
+
 inline LoadedLog read_log_v2(const std::string& path) {
   LoadedLog r;
   r.version = 2;
@@ -276,13 +306,18 @@ inline LoadedLog read_log_v2(const std::string& path) {
       }
       bad = true;
     }
-    // The region this record could have written ends at start + 16 + min(len,
-    // left); a torn write leaves only zeros after it.
+    // Torn or corrupt. A crash tears only the last write, so a bad record is
+    // corrupt if a valid record starts anywhere after it (whatever its len
+    // claims: a damaged len can reach past them, or past the end of the file).
+    // Otherwise the region it could have written ends at start + 16 +
+    // min(len, left); a torn write leaves only zeros after that.
     const uint64_t region_end = off + 16 + (n < room ? n : room);
-    if (all_zero(b.data() + region_end, static_cast<std::size_t>(size - region_end)))
-      r.torn = true;
-    else
+    const Term min_term = r.entries.empty() ? r.base_term : r.entries.back().term;
+    if (valid_record_after(b, off + 1, min_term == 0 ? 1 : min_term) ||
+        !all_zero(b.data() + region_end, static_cast<std::size_t>(size - region_end)))
       r.corrupt = true;
+    else
+      r.torn = true;
     break;
   }
   r.good_bytes = off;

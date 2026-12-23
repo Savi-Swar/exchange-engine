@@ -8,6 +8,15 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <linux/fiemap.h>
+#include <linux/fs.h>
+#include <sys/ioctl.h>
+#include <sys/vfs.h>
+#else
+#include <sys/mount.h>
+#include <sys/param.h>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -15,6 +24,7 @@
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -34,6 +44,16 @@ namespace {
 
 using Store = raft::FileLogStore;
 using Kind = Store::IoTrace::Kind;
+
+// True once `ok` holds, polled every millisecond for up to 10 s.
+bool soon(const std::function<bool()>& ok) {
+  const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (!ok()) {
+    if (std::chrono::steady_clock::now() > end) return false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  return true;
+}
 
 Store::Options fresh(const char* name) {
   auto p = std::filesystem::temp_directory_path() / name;
@@ -63,14 +83,6 @@ std::string read_file(const std::string& path) {
 
 void write_file(const std::string& path, const std::string& bytes) {
   std::ofstream(path, std::ios::binary | std::ios::trunc) << bytes;
-}
-
-// Overwrites bytes of a file in place (size unchanged unless past the end).
-void poke(const std::string& path, uint64_t off, const std::string& bytes) {
-  std::string b = read_file(path);
-  if (b.size() < off + bytes.size()) b.resize(off + bytes.size(), '\0');
-  b.replace(off, bytes.size(), bytes);
-  write_file(path, b);
 }
 
 uint64_t size_of(const std::string& path) {
@@ -130,32 +142,43 @@ TEST(RaftMetaV2, EachSaveGoesToTheOtherSlotAndTheHighestSeqIsLoaded) {
   }
 }
 
-// seq n is saved; the save of n + 1 is torn after a few bytes of its slot. The
-// slot fails its checks and n is loaded. Torn after the whole 36-byte head, the
-// slot is valid and n + 1 is loaded: the save in flight, which nobody saw.
+// seq n is saved; the save of n + 1 is torn after `keep` bytes of its slot, for
+// every keep from 1 to 4095. Torn inside the 36-byte head, the slot fails its
+// checks and n is loaded; torn after it, the slot is valid and n + 1 is loaded:
+// the save in flight, which nobody saw.
 TEST(RaftMetaV2, ATornSlotLeavesTheLastSaveOrTheOneInFlight) {
-  for (const std::size_t keep :
-       {1u, 7u, 8u, 12u, 19u, 20u, 27u, 28u, 31u, 32u, 35u, 36u, 100u, 2048u, 4095u}) {
-    const auto o = fresh("v2_meta_torn");
-    save_all(o, {{3, raft::NodeId{1}}, {4, std::nullopt}, {5, raft::NodeId{2}}});  // seq 2..4
-    const std::string path = o.dir + "/raft.meta";
-    const auto before = raft::read_meta(path);
-    ASSERT_EQ(before.kind, raft::LoadedMeta::Kind::V2);
-    ASSERT_EQ(before.slot.seq, 4u);
-    const int next = 1 - before.slot_at;
-    const std::string slot = raft::encode_meta_slot({5, 9, 1});  // n + 1: term 9, vote 0
-    poke(path, static_cast<uint64_t>(next) * raft::kMetaSlotBytes, slot.substr(0, keep));
-    const Saved got = loaded_meta(o);
-    if (keep < raft::kMetaCrcAt + 4) {
-      EXPECT_EQ(got.term, 5u) << keep;
+  const auto o = fresh("v2_meta_torn");
+  save_all(o, {{3, raft::NodeId{1}}, {4, std::nullopt}, {5, raft::NodeId{2}}});  // seq 2..4
+  const std::string path = o.dir + "/raft.meta";
+  const std::string saved = read_file(path);
+  const auto before = raft::read_meta(path);
+  ASSERT_EQ(before.kind, raft::LoadedMeta::Kind::V2);
+  ASSERT_EQ(before.slot.seq, 4u);
+  const auto next = static_cast<std::size_t>(1 - before.slot_at);
+  const std::string slot = raft::encode_meta_slot({5, 9, 1});  // n + 1: term 9, vote 0
+  int loaded = 0;
+  for (std::size_t keep = 1; keep < raft::kMetaSlotBytes; ++keep) {
+    std::string torn = saved;
+    torn.replace(next * raft::kMetaSlotBytes, keep, slot, 0, keep);
+    write_file(path, torn);
+    const bool in_flight = keep >= raft::kMetaCrcAt + 4;
+    // What load() reads, at every byte count.
+    const auto m = raft::read_meta(path);
+    ASSERT_EQ(m.kind, raft::LoadedMeta::Kind::V2) << keep;
+    EXPECT_EQ(m.slot.seq, in_flight ? 5u : 4u) << keep;
+    EXPECT_EQ(m.slot.term, in_flight ? 9u : 5u) << keep;
+    EXPECT_EQ(m.slot.voted, in_flight ? 1u : 3u) << keep;
+    // And a whole store load at each field boundary and a few more.
+    if (keep % 4 == 0 && (keep <= 40 || keep == 2048 || keep == 4092)) {
+      ++loaded;
+      const Saved got = loaded_meta(o);
+      EXPECT_EQ(got.term, in_flight ? 9u : 5u) << keep;
       ASSERT_TRUE(got.vote.has_value()) << keep;
-      EXPECT_EQ(*got.vote, 2u) << keep;
-    } else {
-      EXPECT_EQ(got.term, 9u) << keep;
-      ASSERT_TRUE(got.vote.has_value()) << keep;
-      EXPECT_EQ(*got.vote, 0u) << keep;
+      EXPECT_EQ(*got.vote, in_flight ? 0u : 2u) << keep;
+      write_file(path, torn);  // the load may have changed nothing, but start from the same bytes
     }
   }
+  EXPECT_EQ(loaded, 12);
 }
 
 std::string meta_file(const std::optional<raft::MetaSlot>& a,
@@ -215,7 +238,7 @@ TEST(RaftMetaV2DeathTest, NeitherSlotValidOrEqualSeqsRefuseToStart) {
         Store s(c);
         (void)s.load();
       },
-      ::testing::ExitedWithCode(3), "raft.meta is damaged \\(it is 4096 bytes, not 8192\\)");
+      ::testing::ExitedWithCode(3), "raft.meta is damaged \\(it is 4096 bytes, not 12 \\(v1\\) or 8192 \\(v2\\)\\)");
 }
 
 // ---- raft.log: framing, the torn/corrupt rule, zero padding -------------------
@@ -408,8 +431,17 @@ TEST(RaftLogV2, DataBehindZerosIsStaleAndZeroedBeforeTheNextAppend) {
   EXPECT_FALSE(r.corrupt);
   EXPECT_FALSE(r.torn);
   EXPECT_EQ(r.stale_end, end + 4096 + later.size());
-  Store s(o);
-  (void)s.load();
+  ::testing::internal::CaptureStderr();
+  {
+    Store s(o);
+    (void)s.load();
+  }
+  const std::string err = ::testing::internal::GetCapturedStderr();
+  EXPECT_NE(err.find("raft.log has non-zero bytes past its data (bytes " + std::to_string(end) +
+                     " to " + std::to_string(r.stale_end) + "); zeroing them"),
+            std::string::npos)
+      << err;
+  EXPECT_EQ(err.find("torn"), std::string::npos) << "no torn record here: " << err;
   const std::string after = read_file(path);
   EXPECT_TRUE(raft::all_zero(after.data() + end, after.size() - end));
 }
@@ -547,6 +579,10 @@ TEST(RaftFilesV2, AppendsNeverOverlapAnExtensionAndEveryWaitIsAStall) {
   Store s(o);
   (void)s.load();
   s.start([] {});
+  // load() left the file one step past the data; the extender grows it to the
+  // goal off the loop. Wait for that, so that every later wait is one we made.
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  const std::size_t ends0 = rec.count(Kind::ExtendEnd);
   std::vector<raft::Entry> log;
   uint64_t expected_stalls = 0, inside = 0;
   raft::Index i = 0;
@@ -555,7 +591,7 @@ TEST(RaftFilesV2, AppendsNeverOverlapAnExtensionAndEveryWaitIsAStall) {
     log.push_back({1, i, std::string(payload, static_cast<char>('a' + i % 26))});
     s.append(log, log.size() - 1, i);
   };
-  while (rec.count(Kind::ExtendEnd) < 4 && i < 2000) {
+  while (rec.count(Kind::ExtendEnd) - ends0 < 4 && i < 2000) {
     const std::size_t asked = rec.count(Kind::ExtendAsk);
     const std::size_t begun = rec.count(Kind::ExtendBegin);
     append_one(2000);
@@ -599,11 +635,21 @@ TEST(RaftFilesV2, AppendsNeverOverlapAnExtensionAndEveryWaitIsAStall) {
   EXPECT_EQ(ps.log.back().payload, log.back().payload);
 }
 
-// A rewrite leaves room for twice what the interval before it appended: the
-// next interval of the same size needs no extension at all, so no stall.
+// What a rewrite costs the loop, and what the preallocation buys afterwards.
+// replace_log writes the data and at most one step of zeros (the Rewrite trace
+// event: the file's size as replace_log left it); the extender then grows the
+// file to twice the larger of a step and the last interval's bytes, off the
+// loop. The test pins: (1) the size replace_log wrote; (2) the extender catches
+// up with no append in flight (more extensions, no stall); (3) once it has, an
+// interval of the same size needs no extension and no append waits; (4) a store
+// that starts on that file reports 0 extensions and 0 stalls for the interval.
+// It does not pin how soon the extender catches up while appends keep coming
+// (each of its chunks can then be a stall), which the loop-time test measures.
 TEST(RaftFilesV2, ARewritesPreallocationCoversTheNextIntervalWithNoStall) {
   auto o = fresh("v2_prealloc");
   o.fsync = true;
+  Recorder rec;
+  o.io_trace = [&](const Store::IoTrace& e) { rec.add(e); };
   Store s(o);
   (void)s.load();
   s.start([] {});
@@ -619,22 +665,40 @@ TEST(RaftFilesV2, ARewritesPreallocationCoversTheNextIntervalWithNoStall) {
   };
   interval();
   EXPECT_GT(s.sync_stats()->extensions.count(), 0u) << "the first interval outgrew the new file";
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
   log.erase(log.begin(), log.end() - 2);  // a compaction keeps the last two
   s.save_snapshot(i - 2, 1, "image");
+  const uint64_t ext_before = s.sync_stats()->extensions.count();
+  const uint64_t stall_before = s.sync_stats()->extension_stalls.count();
   s.replace_log(i - 2, 1, log);
-  const uint64_t room = s.durable_end() - s.data_end();
-  EXPECT_GE(room, 2u * 150u * 2048u);
+  // (1) The loop wrote the data and one step (64 KiB here) of zeros, no more.
+  const auto rw = rec.all();
+  const auto last_rewrite = std::find_if(rw.rbegin(), rw.rend(), [](const Store::IoTrace& e) {
+    return e.kind == Kind::Rewrite;
+  });
+  ASSERT_NE(last_rewrite, rw.rend());
+  EXPECT_LE(last_rewrite->len, raft::round_up(last_rewrite->offset + o.log_step, 4096))
+      << "replace_log wrote more than the data and one step";
+  // (2) The extender catches up to twice the interval (150 x 2 KiB) past the data.
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  EXPECT_GT(s.sync_stats()->extensions.count(), ext_before) << "the extender wrote the rest";
+  EXPECT_EQ(s.sync_stats()->extension_stalls.count(), stall_before);
+  EXPECT_GE(s.file_size() - s.data_end(), 2u * 150u * 2048u);
+  // (3) The next interval of the same size: no extension, no stall.
   const uint64_t ext0 = s.sync_stats()->extensions.count();
   const uint64_t stall0 = s.sync_stats()->extension_stalls.count();
   interval();
   EXPECT_EQ(s.sync_stats()->extensions.count(), ext0);
   EXPECT_EQ(s.sync_stats()->extension_stalls.count(), stall0);
-  // The same from a store that starts on the rewritten file: it reports 0 of each.
+  // (4) The same from a store that starts on the rewritten file: it reports 0 of each.
   log.erase(log.begin(), log.end() - 2);
   s.save_snapshot(i - 2, 1, "image");
   s.replace_log(i - 2, 1, log);
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
   s.stop();
-  Store b(o);
+  auto quiet = o;
+  quiet.io_trace = nullptr;
+  Store b(quiet);
   auto ps = b.load();
   b.start([] {});
   log = ps.log;
@@ -643,6 +707,28 @@ TEST(RaftFilesV2, ARewritesPreallocationCoversTheNextIntervalWithNoStall) {
   b.stop();
   EXPECT_EQ(b.sync_stats()->extensions.count(), 0u);
   EXPECT_EQ(b.sync_stats()->extension_stalls.count(), 0u);
+}
+
+// replace_log waits for an extension in flight (the extender holds the file):
+// that wait is an extension stall too, counted once with its time, and the host
+// puts it in the slow pass's extend part, not rewrite.
+TEST(RaftFilesV2, ARewriteThatWaitsForAnExtensionInFlightIsAStall) {
+  auto o = fresh("v2_rewrite_stall");
+  o.fsync = true;
+  o.extend_delay_ms = 150;
+  Recorder rec;
+  o.io_trace = [&](const Store::IoTrace& e) { rec.add(e); };
+  Store s(o);
+  (void)s.load();
+  s.start([] {});  // the extender grows the file from load()'s one step to the goal
+  ASSERT_TRUE(soon([&] { return rec.count(Kind::ExtendBegin) > 0; }));
+  const uint64_t n0 = s.sync_stats()->extension_stalls.count();
+  const uint64_t ns0 = s.sync_stats()->extension_stalls.sum_ns();
+  s.replace_log(0, 0, entries(1, 1, 3));
+  EXPECT_EQ(s.sync_stats()->extension_stalls.count(), n0 + 1);
+  EXPECT_GE(s.sync_stats()->extension_stalls.sum_ns() - ns0, 20'000'000u)
+      << "the wait lasts the rest of the extension's delay";
+  s.stop();
 }
 
 // ---- kill points -------------------------------------------------------------------
@@ -872,6 +958,455 @@ TEST(RaftFilesV2, TheV1ReaderOfAnOldBuildRefusesAV2Log) {
     EXPECT_TRUE(r.entries.empty()) << f;
     EXPECT_EQ(r.good_bytes, 0u) << f;
   }
+}
+
+
+// ---- added with the off-loop preallocation (2026-12-23 addendum) ---------------
+
+std::string from_hex(const std::string& h) {
+  std::string b;
+  for (std::size_t k = 0; k + 1 < h.size(); k += 2)
+    b.push_back(static_cast<char>(std::stoi(h.substr(k, 2), nullptr, 16)));
+  return b;
+}
+
+// The bytes each encoder writes, fixed here from the layout in DESIGN.md and
+// computed by an independent CRC32C (Python, 2026-12-23): one meta slot (seq 5,
+// term 9, voted 3), one log header (base 100, base term 7) and one record (term
+// 7, "hello"). A change to any field's place, width or checksum changes them.
+TEST(RaftFilesV2, GoldenBytes) {
+  const std::string slot = from_hex(
+      "4558524d45544132020000000500000000000000090000000000000003000000fe42d591");
+  const std::string header = from_hex(
+      "4558524c4f47303210000000544250fd0200000064000000000000000700000000000000b0abbc16");
+  const std::string record = from_hex("07000000000000000500000087194db568656c6c6f");
+  const std::string s = raft::encode_meta_slot({5, 9, 3});
+  ASSERT_EQ(s.size(), raft::kMetaSlotBytes);
+  EXPECT_EQ(s.substr(0, slot.size()), slot);
+  EXPECT_TRUE(raft::all_zero(s.data() + slot.size(), s.size() - slot.size()));
+  const std::string h = raft::encode_log_header(100, 7);
+  ASSERT_EQ(h.size(), raft::kLogHeaderBytes);
+  EXPECT_EQ(h.substr(0, header.size()), header);
+  EXPECT_TRUE(raft::all_zero(h.data() + header.size(), h.size() - header.size()));
+  std::string r;
+  raft::encode_entry(r, 7, "hello");
+  EXPECT_EQ(r, record);
+  // And the readers take the fixed bytes back.
+  const auto o = fresh("v2_golden");
+  std::string meta(raft::kMetaFileBytes, '\0');
+  meta.replace(raft::kMetaSlotBytes, slot.size(), slot);
+  write_file(o.dir + "/raft.meta", meta);
+  const auto m = raft::read_meta(o.dir + "/raft.meta");
+  ASSERT_EQ(m.kind, raft::LoadedMeta::Kind::V2);
+  EXPECT_EQ(m.slot_at, 1);
+  EXPECT_EQ(m.slot.seq, 5u);
+  EXPECT_EQ(m.slot.term, 9u);
+  EXPECT_EQ(m.slot.voted, 3u);
+  std::string log(raft::kLogHeaderBytes, '\0');
+  log.replace(0, header.size(), header);
+  log += record;
+  log.append(8192, '\0');
+  write_file(o.dir + "/raft.log", log);
+  const auto l = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(l.version, 2);
+  EXPECT_EQ(l.base_index, 100u);
+  EXPECT_EQ(l.base_term, 7u);
+  ASSERT_EQ(l.entries.size(), 1u);
+  EXPECT_EQ(l.entries[0].index, 101u);
+  EXPECT_EQ(l.entries[0].term, 7u);
+  EXPECT_EQ(l.entries[0].payload, "hello");
+}
+
+// load() takes the slot of the newest seq as the current one, so the first save
+// after a restart goes to the other slot and leaves the newest intact: with the
+// newest in slot 0 and with it in slot 1. A kill halfway through that save
+// leaves the newest slot's bytes as they were.
+TEST(RaftMetaV2, TheFirstSaveAfterARestartLeavesTheNewestSlotIntact) {
+  for (const std::size_t newest : {std::size_t{0}, std::size_t{1}}) {
+    const auto o = fresh("v2_meta_restart");
+    const std::string path = o.dir + "/raft.meta";
+    const raft::MetaSlot hi{7, 70, 3}, lo{6, 60, 2};
+    write_file(path, newest == 0 ? meta_file(hi, lo) : meta_file(lo, hi));
+    const std::string before = read_file(path);
+    {
+      Store s(o);
+      (void)s.load();
+      EXPECT_EQ(s.meta_slot(), static_cast<int>(newest));
+      s.save_meta(80, raft::NodeId{0});
+      EXPECT_EQ(s.meta_slot(), static_cast<int>(1 - newest));
+    }
+    const std::string after = read_file(path);
+    EXPECT_EQ(after.substr(newest * raft::kMetaSlotBytes, raft::kMetaSlotBytes),
+              before.substr(newest * raft::kMetaSlotBytes, raft::kMetaSlotBytes))
+        << "newest in slot " << newest;
+    raft::MetaSlot w{};
+    ASSERT_TRUE(raft::decode_meta_slot(after.data() + (1 - newest) * raft::kMetaSlotBytes, w));
+    EXPECT_EQ(w.seq, 8u);
+    EXPECT_EQ(w.term, 80u);
+    EXPECT_EQ(loaded_meta(o).term, 80u);
+
+    const auto k = fresh("v2_meta_restart_kill");
+    write_file(k.dir + "/raft.meta", newest == 0 ? meta_file(hi, lo) : meta_file(lo, hi));
+    const std::string err =
+        killed_at(k, "meta-half-slot", [](Store& s) { s.save_meta(80, raft::NodeId{0}); });
+    EXPECT_NE(err.find("test kill point meta-half-slot"), std::string::npos) << err;
+    // Half the slot holds its whole 36-byte head: the save in flight loads; and
+    // the slot that held the newest before it is untouched.
+    const std::string killed = read_file(k.dir + "/raft.meta");
+    EXPECT_EQ(killed.substr(newest * raft::kMetaSlotBytes, raft::kMetaSlotBytes),
+              before.substr(newest * raft::kMetaSlotBytes, raft::kMetaSlotBytes))
+        << "newest in slot " << newest;
+    const Saved got = loaded_meta(k);
+    EXPECT_EQ(got.term, 80u) << "newest in slot " << newest;
+  }
+}
+
+// A slot or a log header with a valid checksum over another version was written
+// by a newer build: refused, never read as v2 nor skipped as torn.
+TEST(RaftMetaV2DeathTest, AnotherVersionWithAValidChecksumRefusesToStart) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  const auto other = [](const raft::MetaSlot& m, uint32_t version) {
+    std::string b = raft::encode_meta_slot(m);
+    std::memcpy(b.data() + 8, &version, 4);
+    const uint32_t c = raft::crc32c(b.data(), raft::kMetaCrcAt);
+    std::memcpy(b.data() + raft::kMetaCrcAt, &c, 4);
+    return b;
+  };
+  const auto a = fresh("v2_meta_v3_alone");
+  std::string f(raft::kMetaFileBytes, '\0');
+  f.replace(0, raft::kMetaSlotBytes, other({7, 70, 1}, 3));
+  write_file(a.dir + "/raft.meta", f);
+  EXPECT_EXIT(
+      {
+        Store s(a);
+        (void)s.load();
+      },
+      ::testing::ExitedWithCode(3), "raft.meta is damaged \\(slot 0 was written as version 3");
+  const auto b = fresh("v2_meta_v3_beside");
+  f = meta_file(raft::MetaSlot{5, 50, 1}, std::nullopt);
+  f.replace(raft::kMetaSlotBytes, raft::kMetaSlotBytes, other({6, 60, 1}, 3));
+  write_file(b.dir + "/raft.meta", f);
+  EXPECT_EXIT(
+      {
+        Store s(b);
+        (void)s.load();
+      },
+      ::testing::ExitedWithCode(3), "raft.meta is damaged \\(slot 1 was written as version 3");
+  const auto c = fresh("v2_log_v3");
+  std::string h = v2_log(entries(1, 1, 3), 65536);
+  const uint32_t three = 3;
+  std::memcpy(h.data() + 16, &three, 4);
+  const uint32_t hc = raft::crc32c(h.data(), raft::kLogHeaderCrcAt);
+  std::memcpy(h.data() + raft::kLogHeaderCrcAt, &hc, 4);
+  write_file(c.dir + "/raft.log", h);
+  EXPECT_TRUE(raft::read_log(c.dir + "/raft.log").bad_header);
+  EXPECT_EXIT(
+      {
+        Store s(c);
+        (void)s.load();
+      },
+      ::testing::ExitedWithCode(3), "raft.log has a v2 header that fails its checks");
+}
+
+// v1 wrote raft.meta as exactly 12 bytes and v2 as 8192: any other size is
+// damage, refused (exit 3), never read as a term.
+TEST(RaftMetaV2DeathTest, AMetaOfAnyOtherSizeRefusesToStart) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  for (const std::size_t size : {std::size_t{0}, std::size_t{4}, std::size_t{11}, std::size_t{13},
+                                 std::size_t{100}, std::size_t{8191}, std::size_t{8193}}) {
+    const auto o = fresh("v2_meta_size");
+    std::string f = meta_file(raft::MetaSlot{5, 50, 1}, std::nullopt);
+    f.resize(size, '\0');
+    write_file(o.dir + "/raft.meta", f);
+    EXPECT_EXIT(
+        {
+          Store s(o);
+          (void)s.load();
+        },
+        ::testing::ExitedWithCode(3),
+        "raft.meta is damaged \\(it is " + std::to_string(size) + " bytes, not 12")
+        << size;
+  }
+}
+
+// A bad record in the middle with a valid record after it is corruption whatever
+// its len says: a len past the end of the file, a high bit flipped, a len that
+// fits and swallows the later records into zeros, or a header of term 0, len 0
+// and a nonzero crc (not the all-zero end of the data). The same damage in the
+// last record, with nothing valid after it, is a torn write.
+TEST(RaftLogV2DeathTest, ADamagedLenInAMiddleRecordIsCorruption) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  const auto es = entries(1, 1, 5, 20);
+  const uint64_t second = raft::kLogHeaderBytes + 16 + es[0].payload.size();
+  const uint64_t last = raft::log_data_end(es) - 16 - es[4].payload.size();
+  struct Damage {
+    const char* name;
+    std::function<void(std::string&, uint64_t)> apply;
+  };
+  const auto set_len = [](std::string& b, uint64_t at, uint32_t n) { std::memcpy(b.data() + at + 8, &n, 4); };
+  const std::vector<Damage> damages = {
+      {"huge len", [&](std::string& b, uint64_t at) { set_len(b, at, 0xFFFFFFFFu); }},
+      {"high bit", [&](std::string& b, uint64_t at) {
+         uint32_t n = 0;
+         std::memcpy(&n, b.data() + at + 8, 4);
+         set_len(b, at, n ^ 0x80000000u);
+       }},
+      {"swallowing len", [&](std::string& b, uint64_t at) { set_len(b, at, 40000); }},
+      {"term 0 len 0 crc 1", [&](std::string& b, uint64_t at) {
+         const std::string h = from_hex("0000000000000000000000000100000000");
+         b.replace(at, 16, h.substr(0, 16));
+       }},
+  };
+  for (const auto& d : damages) {
+    const auto o = fresh("v2_log_mid_len");
+    std::string b = v2_log(es, 65536);
+    d.apply(b, second);
+    write_file(o.dir + "/raft.log", b);
+    const raft::LoadedLog r = raft::read_log(o.dir + "/raft.log");
+    EXPECT_TRUE(r.corrupt) << d.name;
+    EXPECT_FALSE(r.torn) << d.name;
+    EXPECT_EQ(r.entries.size(), 1u) << d.name;
+    EXPECT_EXIT(
+        {
+          Store s(o);
+          (void)s.load();
+        },
+        ::testing::ExitedWithCode(3), "raft.log fails its checksum after 1 good entries")
+        << d.name;
+    // Its payload stays outside a len-0 region: not a tear's shape, so no torn case.
+    if (std::string(d.name) == "term 0 len 0 crc 1") continue;
+    std::string t = v2_log(es, 65536);
+    d.apply(t, last);
+    write_file(o.dir + "/raft.log", t);
+    const raft::LoadedLog lr = raft::read_log(o.dir + "/raft.log");
+    EXPECT_TRUE(lr.torn) << d.name << " in the last record";
+    EXPECT_FALSE(lr.corrupt) << d.name << " in the last record";
+    EXPECT_EQ(lr.entries.size(), 4u) << d.name << " in the last record";
+  }
+}
+
+// Departure 4 (min(len, bytes left)): a record cut short by the end of the file,
+// mid-header or mid-payload, after a real kill at that write point. It loads as
+// torn, the bytes are zeroed, and appends go on.
+TEST(RaftFilesV2Kill, ARecordCutShortAtTheEndOfTheFileIsTornAndZeroed) {
+  struct Cut {
+    const char* point;
+    uint64_t keep;  // bytes of the record left before the end of the file
+  };
+  const auto all = entries(1, 1, 15, 50);
+  const std::vector<raft::Entry> ten(all.begin(), all.begin() + 10);
+  const uint64_t start = raft::log_data_end(ten);
+  for (const Cut c : {Cut{"log-header-only:3", 8}, Cut{"log-half-payload:3", 16 + 10}}) {
+    auto o = fresh("v2_kill_cut");
+    o.fsync = true;
+    const std::string err = killed_at(o, c.point, [&](Store& s) {
+      std::vector<raft::Entry> log(all.begin(), all.begin() + 5);
+      s.append(log, 0, 5);
+      log.insert(log.end(), all.begin() + 5, all.begin() + 10);
+      s.append(log, 5, 10);
+      log.insert(log.end(), all.begin() + 10, all.end());
+      s.append(log, 10, 15);  // killed here
+    });
+    EXPECT_NE(err.find("test kill point log-"), std::string::npos) << err;
+    const std::string path = o.dir + "/raft.log";
+    const std::string killed = read_file(path);
+    ASSERT_GT(killed.size(), start + c.keep);
+    EXPECT_FALSE(raft::all_zero(killed.data() + start, c.keep)) << c.point << ": the kill wrote it";
+    std::filesystem::resize_file(path, start + c.keep);  // the file ends inside the record
+    const raft::LoadedLog r = raft::read_log(path);
+    EXPECT_TRUE(r.torn) << c.point;
+    EXPECT_FALSE(r.corrupt) << c.point;
+    ASSERT_EQ(r.entries.size(), 10u) << c.point;
+    {
+      Store s(o);
+      const auto ps = s.load();
+      ASSERT_EQ(ps.log.size(), 10u) << c.point;
+      const std::string zeroed = read_file(path);
+      EXPECT_GT(zeroed.size(), start + c.keep) << "extended past the cut";
+      EXPECT_TRUE(raft::all_zero(zeroed.data() + start, zeroed.size() - start)) << c.point;
+      auto log = ps.log;
+      log.push_back({2, 11, "after"});
+      s.append(log, 10, 11);
+    }
+    Store again(o);
+    const auto ps = again.load();
+    ASSERT_EQ(ps.log.size(), 11u) << c.point;
+    EXPECT_EQ(ps.log.back().payload, "after");
+    EXPECT_FALSE(raft::read_log(path).torn);
+  }
+}
+
+// A new replica writes raft.log before raft.meta: a stop between the two leaves
+// a v2 log and no meta, which an old build refuses (its v1 reader finds the v2
+// header corrupt) before it writes any Raft state, and the new build loads.
+// Never a v2 raft.meta alone, which an old build would read as a term.
+TEST(RaftFilesV2Kill, ANewReplicaCreatesTheLogBeforeTheMeta) {
+  auto o = fresh("v2_create_order");
+  o.fsync = true;
+  const std::string err = killed_at(o, "create-between", [](Store&) {});
+  EXPECT_NE(err.find("test kill point create-between"), std::string::npos) << err;
+  EXPECT_TRUE(raft::is_log_v2(o.dir + "/raft.log"));
+  EXPECT_FALSE(std::filesystem::exists(o.dir + "/raft.meta"));
+  const raft::legacy_v1::LoadedLog old = raft::legacy_v1::read_log(o.dir + "/raft.log");
+  EXPECT_TRUE(old.corrupt) << "an old build exits 3 on this dir";
+  Store s(o);
+  const auto ps = s.load();
+  EXPECT_EQ(ps.current_term, 0u);
+  EXPECT_TRUE(ps.log.empty());
+  EXPECT_EQ(raft::read_meta(o.dir + "/raft.meta").kind, raft::LoadedMeta::Kind::V2);
+}
+
+// A v2 raft.meta with no raft.log (the log deleted by hand; no build leaves it)
+// loads the meta's term and vote, creates a v2 log at the snapshot's base (none
+// here: 0), and leaves the meta's bytes as they were.
+TEST(RaftFilesV2, AV2MetaWithNoLogLoadsTheMetaAndCreatesTheLog) {
+  const auto o = fresh("v2_meta_no_log");
+  const std::string f = meta_file(raft::MetaSlot{4, 8, 2}, std::nullopt);
+  write_file(o.dir + "/raft.meta", f);
+  Store s(o);
+  const auto ps = s.load();
+  EXPECT_EQ(ps.current_term, 8u);
+  ASSERT_TRUE(ps.voted_for.has_value());
+  EXPECT_EQ(*ps.voted_for, 1u);
+  EXPECT_TRUE(ps.log.empty());
+  EXPECT_TRUE(raft::is_log_v2(o.dir + "/raft.log"));
+  EXPECT_EQ(read_file(o.dir + "/raft.meta"), f);
+  EXPECT_EQ(s.meta_seq(), 4u);
+}
+
+// A conversion load with fsync syncs each new file once and its directory once
+// (the log, then the meta), then the start-up syncs (a full fsync of the log, an
+// fdatasync of the meta). Without fsync it syncs nothing.
+TEST(RaftFilesV2, AConversionLoadSyncsEachNewFileAndItsDirectoryOnce) {
+  for (const bool sync_on : {true, false}) {
+    auto o = fresh("v2_convert_syncs");
+    o.fsync = sync_on;
+    const auto es = entries(2, 1, 6, 33);
+    ASSERT_TRUE(raft::legacy_v1::write_log_file(o.dir + "/raft.log", 0, 0, es, false));
+    write_v1_meta(o.dir, 5, 2);
+    const Syncs t0 = Syncs::now();
+    {
+      Store s(o);
+      (void)s.load();
+    }
+    const Syncs d = Syncs::now() - t0;
+    EXPECT_EQ(d.all, sync_on ? 6u : 0u);   // 2 files + 2 dirs + the 2 start-up syncs
+    EXPECT_EQ(d.data, sync_on ? 1u : 0u);  // the meta's start-up fdatasync
+    EXPECT_EQ(d.dir, sync_on ? 2u : 0u);
+  }
+}
+
+// Every byte of the preallocated file is written (an extension writes zeros,
+// never ftruncate or fallocate): the blocks allocated cover the file, and on
+// Linux there is no hole (SEEK_HOLE) and no unwritten extent (FIEMAP). Checked on
+// filesystems that store written zeros as written (ext4, xfs, tmpfs, overlay,
+// APFS, HFS+); skipped on any other (btrfs and ZFS can compress them away).
+#ifdef __linux__
+std::string fs_kind(const std::string& path, bool& extents) {
+  struct statfs fs{};
+  extents = false;
+  if (::statfs(path.c_str(), &fs) != 0) return "";
+  switch (static_cast<unsigned long>(fs.f_type)) {
+    case 0xEF53: extents = true; return "ext4";
+    case 0x58465342: extents = true; return "xfs";
+    case 0x01021994: return "tmpfs";
+    case 0x794C7630: return "overlay";
+    default: return "";
+  }
+}
+// The first unwritten or hole-backed byte below `size`, by FIEMAP; size if none.
+uint64_t first_unwritten(int fd, uint64_t size) {
+  constexpr unsigned kExtents = 256;
+  std::vector<char> buf(sizeof(struct fiemap) + kExtents * sizeof(struct fiemap_extent));
+  uint64_t covered = 0;
+  for (;;) {
+    auto* fm = reinterpret_cast<struct fiemap*>(buf.data());
+    std::memset(buf.data(), 0, buf.size());
+    fm->fm_start = covered;
+    fm->fm_length = size - covered;
+    fm->fm_flags = FIEMAP_FLAG_SYNC;
+    fm->fm_extent_count = kExtents;
+    if (::ioctl(fd, FS_IOC_FIEMAP, fm) != 0 || fm->fm_mapped_extents == 0) return covered;
+    for (unsigned k = 0; k < fm->fm_mapped_extents; ++k) {
+      const auto& e = fm->fm_extents[k];
+      if (e.fe_logical > covered) return covered;  // a hole
+      if (e.fe_flags & FIEMAP_EXTENT_UNWRITTEN) return e.fe_logical;
+      covered = e.fe_logical + e.fe_length;
+      if (covered >= size || (e.fe_flags & FIEMAP_EXTENT_LAST)) return covered < size ? covered : size;
+    }
+  }
+}
+#else
+std::string fs_kind(const std::string& path, bool& extents) {
+  struct statfs fs{};
+  extents = false;
+  if (::statfs(path.c_str(), &fs) != 0) return "";
+  const std::string name = fs.f_fstypename;
+  return name == "apfs" || name == "hfs" ? name : "";
+}
+#endif
+
+TEST(RaftFilesV2, ExtensionsWriteEveryByteOfThePreallocation) {
+  auto o = fresh("v2_written");
+  o.fsync = true;
+  bool extents = false;
+  const std::string kind = fs_kind(o.dir, extents);
+  if (kind.empty()) GTEST_SKIP() << "not a filesystem that keeps written zeros (" << o.dir << ")";
+  const std::string path = o.dir + "/raft.log";
+  uint64_t end = 0, exts = 0;
+  {
+    Store s(o);
+    (void)s.load();
+    s.start([] {});
+    std::vector<raft::Entry> log;
+    for (raft::Index i = 1; i <= 300; ++i) {  // 300 x 1 KiB: past several 64 KiB steps
+      log.push_back({1, i, std::string(1008, 'w')});
+      s.append(log, log.size() - 1, i);
+    }
+    ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+    end = s.durable_end();
+    exts = s.sync_stats()->extensions.count();
+    s.stop();
+  }
+  EXPECT_GE(exts, 3u);
+  struct stat st{};
+  ASSERT_EQ(::stat(path.c_str(), &st), 0);
+  EXPECT_EQ(static_cast<uint64_t>(st.st_size), end);
+  EXPECT_GE(static_cast<uint64_t>(st.st_blocks) * 512, end) << kind << ": blocks missing (sparse?)";
+#ifdef __linux__
+  const int fd = ::open(path.c_str(), O_RDONLY);
+  ASSERT_GE(fd, 0);
+  EXPECT_EQ(static_cast<uint64_t>(::lseek(fd, 0, SEEK_HOLE)), end) << kind << ": a hole";
+  if (extents) {
+    EXPECT_EQ(first_unwritten(fd, end), end) << kind << ": an unwritten extent or a hole";
+  }
+  ::close(fd);
+#endif
+}
+
+// The LogSyncer (--raft-fsync-async) syncs under the append lock shared while
+// the extender takes it exclusively: appends from this thread (the loop), syncs
+// on the syncer's, extensions on the extender's, all at once. Every entry ends
+// durable. Run under TSan in CI (the RaftFilesV2* filter).
+TEST(RaftFilesV2, TheSyncerRunsBesideExtensions) {
+  auto o = fresh("v2_syncer_extend");
+  o.fsync = o.fsync_async = true;
+  o.log_step = 16 * 1024;
+  Store s(o);
+  (void)s.load();
+  s.start([] {});
+  std::vector<raft::Entry> log;
+  for (raft::Index i = 1; i <= 400; ++i) {  // 400 x 512 B: a dozen 16 KiB steps
+    log.push_back({1, i, std::string(496, static_cast<char>('a' + i % 26))});
+    s.append(log, log.size() - 1, i);
+  }
+  ASSERT_TRUE(soon([&] { return s.durable_index() == 400; }));
+  EXPECT_GE(s.sync_stats()->extensions.count(), 5u);
+  s.stop();
+  Store again(o);
+  const auto ps = again.load();
+  ASSERT_EQ(ps.log.size(), 400u);
+  EXPECT_EQ(ps.log.back().payload, log.back().payload);
 }
 
 }  // namespace

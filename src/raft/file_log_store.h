@@ -105,6 +105,12 @@ class FileLogStore : public LogStore {
   using Clock = std::chrono::steady_clock;
 
   static constexpr uint64_t kDefaultLogStep = uint64_t{4} << 20;  // 4 MiB
+  // The zeros a rewrite writes after the data on the caller's thread (the Raft
+  // loop): at most a step. The extender thread preallocates the rest.
+  static constexpr uint64_t kRewriteRoom = uint64_t{256} << 10;  // 256 KiB
+  // The zeros the extender writes and syncs per hold of the append lock (at most
+  // a step): what an append that meets an extension waits for, at most.
+  static constexpr uint64_t kExtendChunk = uint64_t{256} << 10;  // 256 KiB
 
   // Test only: what the store did to raft.log and when (Options::io_trace).
   struct IoTrace {
@@ -115,6 +121,7 @@ class FileLogStore : public LogStore {
       ExtendAsk,    // the loop asked the extender thread for an extension
       ExtendBegin,  // holding the lock exclusively: zeros from offset, len bytes
       ExtendEnd,    // written and synced; still holding it
+      Rewrite,      // replace_log wrote a new file: data to offset, len = its size
     };
     Kind kind;
     uint64_t offset = 0, len = 0;
@@ -156,16 +163,17 @@ class FileLogStore : public LogStore {
 
   // The write points Options::kill_point can name.
   static constexpr const char* kill_point_names[] = {
-      "meta-before-write",          // save_meta: nothing written yet
-      "meta-half-slot",             // save_meta: the first 2048 of the slot's 4096 bytes written
-      "meta-before-sync",           // save_meta: the slot written, not synced
-      "log-header-only",            // append: the first new record's 16-byte header written
-      "log-half-payload",           // append: that header and half its payload written
-      "log-before-sync",            // append: every record written, not synced
-      "extend-mid",                 // an extension: half its zeros written
-      "convert-log-before-rename",  // load: the v2 log written to raft.log.tmp, not renamed
-      "convert-between",            // load: the log converted, the v1 meta not yet
-      "convert-meta-before-rename"  // load: the v2 meta written to its temp file, not renamed
+      "meta-before-write",           // save_meta: nothing written yet
+      "meta-half-slot",              // save_meta: the first 2048 of the slot's 4096 bytes written
+      "meta-before-sync",            // save_meta: the slot written, not synced
+      "log-header-only",             // append: the first new record's 16-byte header written
+      "log-half-payload",            // append: that header and half its payload written
+      "log-before-sync",             // append: every record written, not synced
+      "extend-mid",                  // an extension: half its zeros written
+      "convert-log-before-rename",   // load: the v2 log written to raft.log.tmp, not renamed
+      "convert-between",             // load: the log converted, the v1 meta not yet
+      "convert-meta-before-rename",  // load: the v2 meta written to its temp file, not renamed
+      "create-between"               // load, a new replica: raft.log created, raft.meta not yet
   };
 
   explicit FileLogStore(Options o) : o_(std::move(o)) {
@@ -212,6 +220,13 @@ class FileLogStore : public LogStore {
   uint64_t data_end() const { return data_end_; }
   uint64_t file_size() const { return file_size_; }
   uint64_t durable_end() const { return durable_end_; }
+  // Test only: the extender has caught up (the file holds the preallocation the
+  // last rewrite asked for, and at least a step of synced zeros past the data).
+  bool preallocated() {
+    std::shared_lock<std::shared_mutex> lk(append_mu_);
+    std::lock_guard<std::mutex> f(fd_mu_);
+    return file_size_ >= want_size_ && durable_end_ - data_end_ >= o_.log_step;
+  }
   int meta_slot() const { return meta_slot_; }
   uint64_t meta_seq() const { return meta_seq_; }
 
@@ -272,7 +287,7 @@ class FileLogStore : public LogStore {
       const std::string tmp = log_path() + ".tmp";
       const uint64_t end = log_data_end(loaded.entries);
       if (!write_log_file(tmp, loaded.base_index, loaded.base_term, loaded.entries, o_.fsync,
-                          target_size(end))) {
+                          rewrite_size(end))) {
         std::perror("convert raft.log");
         std::abort();
       }
@@ -287,33 +302,8 @@ class FileLogStore : public LogStore {
                    o_.replica, static_cast<unsigned long long>(loaded.good_bytes),
                    static_cast<unsigned long long>(loaded.stale_end));
     }
-    if (meta.kind == LoadedMeta::Kind::V1) {
-      kill_here("convert-between");
-      std::fprintf(stderr, "replica %u: converting raft.meta from v1 to v2 (term %llu)\n",
-                   o_.replica, static_cast<unsigned long long>(meta.slot.term));
-    }
-    if (meta.kind != LoadedMeta::Kind::V2) {  // a new replica, or a v1 file: slot 0 = seq 1
-      const MetaSlot first{1, meta.slot.term, meta.slot.voted};
-      const std::string tmp = meta_path() + ".v2tmp";
-      bool ok = write_meta_file(tmp, first, o_.fsync);
-      if (ok && meta.kind == LoadedMeta::Kind::V1) kill_here("convert-meta-before-rename");
-      if (!ok || !replace_file(tmp, meta_path(), o_.fsync)) {
-        std::perror("create raft.meta");
-        std::abort();
-      }
-      meta_seq_ = 1;
-      meta_slot_ = 0;
-    } else {
-      meta_seq_ = meta.slot.seq;
-      meta_slot_ = meta.slot_at;
-    }
     ps.current_term = meta.slot.term;
     if (meta.slot.voted) ps.voted_for = meta.slot.voted - 1;
-    meta_fd_ = ::open(meta_path().c_str(), O_RDWR);
-    if (meta_fd_ < 0) {
-      std::perror("open raft.meta");
-      std::abort();
-    }
     // The log starts at or below the snapshot (it is rewritten only after the
     // snapshot is in place). Entries the snapshot covers are dropped. If the entry
     // at its index carries another term, the snapshot was installed from a leader
@@ -355,11 +345,40 @@ class FileLogStore : public LogStore {
     }
     // Crashed between writing raft.snap and rewriting raft.log, or a new replica.
     if (loaded.base_index != si || loaded.version == 0) {
-      if (!write_log(log_path(), si, st, ps.log, o_.fsync, target_size(log_data_end(ps.log)))) {
+      if (!write_log(log_path(), si, st, ps.log, o_.fsync, rewrite_size(log_data_end(ps.log)))) {
         std::perror("rewrite raft.log");
         std::abort();
       }
       fresh_log = true;
+    }
+    // raft.meta after raft.log, for a new replica as for a conversion: an older
+    // build reads raft.meta first and would take the v2 magic for a term, so a
+    // v2 raft.meta must never stand without the v2 raft.log that makes it exit.
+    if (meta.kind == LoadedMeta::Kind::Missing) kill_here("create-between");
+    if (meta.kind == LoadedMeta::Kind::V1) {
+      kill_here("convert-between");
+      std::fprintf(stderr, "replica %u: converting raft.meta from v1 to v2 (term %llu)\n",
+                   o_.replica, static_cast<unsigned long long>(meta.slot.term));
+    }
+    if (meta.kind != LoadedMeta::Kind::V2) {  // a new replica, or a v1 file: slot 0 = seq 1
+      const MetaSlot first{1, meta.slot.term, meta.slot.voted};
+      const std::string tmp = meta_path() + ".v2tmp";
+      bool ok = write_meta_file(tmp, first, o_.fsync);
+      if (ok && meta.kind == LoadedMeta::Kind::V1) kill_here("convert-meta-before-rename");
+      if (!ok || !replace_file(tmp, meta_path(), o_.fsync)) {
+        std::perror("create raft.meta");
+        std::abort();
+      }
+      meta_seq_ = 1;
+      meta_slot_ = 0;
+    } else {
+      meta_seq_ = meta.slot.seq;
+      meta_slot_ = meta.slot_at;  // the next save goes to the other slot
+    }
+    meta_fd_ = ::open(meta_path().c_str(), O_RDWR);
+    if (meta_fd_ < 0) {
+      std::perror("open raft.meta");
+      std::abort();
     }
     open_log();
     data_end_ = fresh_log ? log_data_end(ps.log) : loaded.good_bytes;
@@ -367,6 +386,13 @@ class FileLogStore : public LogStore {
     // Stale bytes behind the data (a torn record, or a later page of an
     // unacknowledged batch): zeroed before anything is appended after them.
     if (!fresh_log && loaded.stale_end > data_end_) {
+      if (!loaded.torn)  // no torn record: bytes past a zero record header (a later
+        // page of a batch whose first page was lost, or damage behind the data)
+        std::fprintf(stderr,
+                     "replica %u: raft.log has non-zero bytes past its data (bytes %llu to %llu); "
+                     "zeroing them\n",
+                     o_.replica, static_cast<unsigned long long>(data_end_),
+                     static_cast<unsigned long long>(loaded.stale_end));
       bool ok = pwrite_zeros(log_fd_, data_end_, loaded.stale_end - data_end_);
       if (ok && o_.fsync) ok = timed_data_sync(log_fd_);
       if (!ok) {
@@ -374,7 +400,10 @@ class FileLogStore : public LogStore {
         std::abort();  // appending in front of stale records could join them to the log
       }
     }
-    if (durable_end_ - data_end_ < o_.log_step) extend_locked(target_size(data_end_));
+    // Room for the first appends now; the extender (from start()) preallocates
+    // the rest off the loop.
+    want_size_ = target_size(data_end_) > file_size_ ? target_size(data_end_) : file_size_;
+    if (durable_end_ - data_end_ < rewrite_room()) extend_locked(rewrite_size(data_end_));
     // What was just read may have been written and not synced when the process
     // was killed; the host counts every entry of it as durable (Node::restore),
     // and the first acknowledgement may cover it. The same for the term and vote.
@@ -445,13 +474,19 @@ class FileLogStore : public LogStore {
     const ThreadUsage u0 = ThreadUsage::now();
     if (syncer_) syncer_->replaced();  // nothing known about the old file counts any more
     // The extender works on the open file; it waits until the new one is open.
-    std::lock_guard<std::mutex> f(fd_mu_);
+    // Waiting for an extension in flight is an extension stall.
+    std::unique_lock<std::mutex> f(fd_mu_, std::try_to_lock);
+    if (!f.owns_lock()) {
+      const auto w0 = Clock::now();
+      f.lock();
+      stats_.extension_stalls.add(Clock::now() - w0);
+    }
     auto t = Clock::now();
     if (log_fd_ >= 0) ::close(log_fd_);
     log_fd_ = -1;
     t = lap(RewritePart::Close, t);
     const uint64_t end = log_data_end(log);
-    const uint64_t size = target_size(end);
+    const uint64_t size = rewrite_size(end);  // the extender writes the rest
     if (!put_log(base, base_term, log, size, t)) {
       std::perror("rewrite raft.log");
       std::abort();
@@ -459,12 +494,16 @@ class FileLogStore : public LogStore {
     open_log();
     data_end_ = end;
     file_size_ = durable_end_ = round_up(size, 4096);
+    want_size_ = target_size(end);  // with this interval's size, before it is reset
     interval_bytes_ = 0;
+    trace(IoTrace::Kind::Rewrite, end, file_size_);
     lap(RewritePart::Open, t);
     const ThreadUsage u1 = ThreadUsage::now();
     profile_.part(RewritePart::Cpu).add(u1.cpu - u0.cpu);
     RewriteProfile::bump(profile_.voluntary_switches, u1.voluntary - u0.voluntary);
     RewriteProfile::bump(profile_.involuntary_switches, u1.involuntary - u0.involuntary);
+    f.unlock();
+    ask_extender();
   }
 
   const RewriteProfile* rewrite_profile() const override { return &profile_; }
@@ -498,10 +537,9 @@ class FileLogStore : public LogStore {
     if (data_end_ + n > durable_end_) {  // more than the headroom: extend first, here
       lk.unlock();
       {
-        std::lock_guard<std::mutex> f(fd_mu_);
         std::unique_lock<std::shared_mutex> x(append_mu_);
         if (data_end_ + n > durable_end_)
-          extend_locked(round_up(data_end_ + n, 4096) + o_.log_step);
+          extend_locked(round_up(data_end_ + n, 4096) + extend_chunk());
       }
       lk.lock();
       stalled = true;
@@ -532,7 +570,7 @@ class FileLogStore : public LogStore {
       std::abort();
     }
     trace(IoTrace::Kind::AppendEnd, data_end_ - n, n);
-    const bool low = durable_end_ - data_end_ < o_.log_step;
+    const bool low = extension_wanted();
     lk.unlock();
     if (low) ask_extender();
   }
@@ -547,6 +585,8 @@ class FileLogStore : public LogStore {
     ext_running_ = true;
     ext_stop_ = false;
     ext_thread_ = std::thread([this] { extender(); });
+    ext_want_ = true;  // load() left the preallocation past the first room to it
+    ext_cv_.notify_one();
   }
   void stop() override {
     if (syncer_) syncer_->stop();  // waits for an fsync in flight
@@ -597,6 +637,19 @@ class FileLogStore : public LogStore {
     const uint64_t interval = interval_bytes_ > o_.log_step ? interval_bytes_ : o_.log_step;
     return round_up(data_end + 2 * interval, 4096);
   }
+  // What a rewrite writes on the caller's thread: the data and at most a step of
+  // zeros (kRewriteRoom), so the Raft loop never writes the whole preallocation.
+  // The extender's rule: less than a step of synced zeros past the data, or a
+  // file smaller than the last rewrite's preallocation goal.
+  bool extension_wanted() const {
+    return durable_end_ - data_end_ < o_.log_step || file_size_ < want_size_;
+  }
+  // The zeros one hold of the append lock writes (and syncs) in the extender.
+  uint64_t extend_chunk() const { return o_.log_step < kExtendChunk ? o_.log_step : kExtendChunk; }
+  uint64_t rewrite_room() const { return o_.log_step < kRewriteRoom ? o_.log_step : kRewriteRoom; }
+  uint64_t rewrite_size(uint64_t data_end) const {
+    return round_up(data_end + rewrite_room(), 4096);
+  }
 
   static uint64_t size_of(int fd) {
     struct stat st{};
@@ -604,8 +657,10 @@ class FileLogStore : public LogStore {
   }
 
   // Grows raft.log to `to` with written zeros, then fsyncs it, and moves
-  // durable_end there. With fd_mu_ and the append lock held exclusively (or
-  // from load(), before any other thread runs).
+  // durable_end there. With the append lock held exclusively: by the extender
+  // (which also holds fd_mu_, against a rewrite) or by the loop's own append
+  // (which is the only thread that rewrites), or from load(), before any other
+  // thread runs. Lock order: append_mu_, then fd_mu_.
   void extend_locked(uint64_t to) {
     if (to <= file_size_) return;
     const uint64_t from = file_size_, n = to - from;
@@ -646,13 +701,31 @@ class FileLogStore : public LogStore {
       if (ext_stop_) return;
       ext_want_ = false;
       lk.unlock();
+      bool more = false;
       {
-        std::lock_guard<std::mutex> f(fd_mu_);
-        std::unique_lock<std::shared_mutex> x(append_mu_);
-        if (log_fd_ >= 0 && durable_end_ - data_end_ < o_.log_step)
-          extend_locked(file_size_ + o_.log_step);
+        // Never queue for the append lock: a waiting writer would hold the
+        // loop's appends back behind a syncer's fsync (it holds the lock shared).
+        // Try it, and sleep between tries. Then fd_mu_ (a rewrite in flight).
+        std::unique_lock<std::shared_mutex> x(append_mu_, std::defer_lock);
+        while (!x.try_lock()) {
+          {
+            std::lock_guard<std::mutex> g(ext_mu_);
+            if (ext_stop_) break;
+          }
+          std::this_thread::sleep_for(std::chrono::microseconds(200));
+        }
+        if (x.owns_lock()) {
+          std::lock_guard<std::mutex> f(fd_mu_);
+          if (log_fd_ >= 0 && extension_wanted()) {
+            // One chunk per hold of the lock: appends go between chunks, so a
+            // loop that waits for one waits for a chunk, not a step.
+            extend_locked(file_size_ + extend_chunk());
+            more = extension_wanted();
+          }
+        }
       }
       lk.lock();
+      if (more) ext_want_ = true;
     }
   }
 
@@ -822,12 +895,16 @@ class FileLogStore : public LogStore {
   int meta_fd_ = -1;  // raft.meta
   // raft.log: the data end (where the next record goes), the file's size, and
   // the size up to which an extension's zeros are synced. Written by the loop
-  // (data_end_ under the append lock shared, the rest with fd_mu_) and by the
-  // extender (with fd_mu_ and the lock exclusive); the extender reads them only
+  // (data_end_ under the append lock shared; all of them in a rewrite with
+  // fd_mu_; the sizes in its own extension with the lock exclusive) and by the
+  // extender (with the lock exclusive and fd_mu_); the extender reads them only
   // so.
   uint64_t data_end_ = 0, file_size_ = 0, durable_end_ = 0;
   uint64_t interval_bytes_ = 0;  // appended since the last rewrite; loop only
-  std::mutex fd_mu_;             // log_fd_ and the sizes: the loop's rewrite vs the extender
+  // The size the extender grows the file to (the rewrite's preallocation goal).
+  // Written by the loop with fd_mu_ held, read by the extender with it.
+  uint64_t want_size_ = 0;
+  std::mutex fd_mu_;  // log_fd_ and the sizes: the loop's rewrite vs the extender
   std::shared_mutex
       append_mu_;  // shared: an append's write+sync, the syncer's sync; exclusive: an extension
   // raft.meta: the last seq written and its slot. Loop only.

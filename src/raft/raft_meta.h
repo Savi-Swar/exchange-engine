@@ -39,6 +39,7 @@ constexpr std::size_t kMetaSlotBytes = 4096;
 constexpr std::size_t kMetaFileBytes = 2 * kMetaSlotBytes;
 constexpr uint32_t kMetaVersion = 2;
 constexpr std::size_t kMetaCrcAt = 32;
+constexpr std::size_t kMetaV1Bytes = 12;  // v1: term u64 | votedFor+1 u32
 
 struct MetaSlot {
   uint64_t seq = 0;
@@ -58,17 +59,27 @@ inline std::string encode_meta_slot(const MetaSlot& m) {
   return s;
 }
 
-// The slot at `p` (kMetaSlotBytes long), if it is valid.
-inline bool decode_meta_slot(const char* p, MetaSlot& out) {
-  if (std::memcmp(p, kMetaMagic, 8) != 0) return false;
+// What a slot holds: nothing valid (torn, never written, damaged), a v2 slot,
+// or a slot whose checksum holds over another version (a newer build wrote it).
+enum class SlotState { Invalid, Valid, OtherVersion };
+
+inline SlotState check_meta_slot(const char* p, MetaSlot& out, uint32_t* version_out = nullptr) {
+  if (std::memcmp(p, kMetaMagic, 8) != 0) return SlotState::Invalid;
   uint32_t version = 0, crc = 0;
   std::memcpy(&version, p + 8, 4);
   std::memcpy(&crc, p + kMetaCrcAt, 4);
-  if (version != kMetaVersion || crc != crc32c(p, kMetaCrcAt)) return false;
+  if (crc != crc32c(p, kMetaCrcAt)) return SlotState::Invalid;
+  if (version_out) *version_out = version;
+  if (version != kMetaVersion) return SlotState::OtherVersion;
   std::memcpy(&out.seq, p + 12, 8);
   std::memcpy(&out.term, p + 20, 8);
   std::memcpy(&out.voted, p + 28, 4);
-  return true;
+  return SlotState::Valid;
+}
+
+// The slot at `p` (kMetaSlotBytes long), if it is a valid v2 slot.
+inline bool decode_meta_slot(const char* p, MetaSlot& out) {
+  return check_meta_slot(p, out) == SlotState::Valid;
 }
 
 struct LoadedMeta {
@@ -87,25 +98,32 @@ inline LoadedMeta read_meta(const std::string& path) {
   char chunk[4096];
   for (std::size_t got; (got = std::fread(chunk, 1, sizeof chunk, f)) > 0;) b.append(chunk, got);
   std::fclose(f);
-  const bool magic0 = b.size() >= 8 && std::memcmp(b.data(), kMetaMagic, 8) == 0;
-  const bool magic1 =
-      b.size() >= kMetaSlotBytes + 8 && std::memcmp(b.data() + kMetaSlotBytes, kMetaMagic, 8) == 0;
-  if (!magic0 && !magic1 && b.size() != kMetaFileBytes) {  // v1, as the v1 reader read it
+  // v1 wrote exactly term u64 | voted u32, to a temp file renamed into place;
+  // v2 is always 8192 bytes. Any other size is damage, never a guess.
+  if (b.size() == kMetaV1Bytes) {
     r.kind = LoadedMeta::Kind::V1;
-    if (b.size() >= 12) {
-      std::memcpy(&r.slot.term, b.data(), 8);
-      std::memcpy(&r.slot.voted, b.data() + 8, 4);
-    }
+    std::memcpy(&r.slot.term, b.data(), 8);
+    std::memcpy(&r.slot.voted, b.data() + 8, 4);
     return r;
   }
   if (b.size() != kMetaFileBytes) {
     r.kind = LoadedMeta::Kind::Damaged;
-    r.why = "it is " + std::to_string(b.size()) + " bytes, not 8192";
+    r.why = "it is " + std::to_string(b.size()) + " bytes, not 12 (v1) or 8192 (v2)";
     return r;
   }
   MetaSlot s[2];
-  const bool ok[2] = {decode_meta_slot(b.data(), s[0]),
-                      decode_meta_slot(b.data() + kMetaSlotBytes, s[1])};
+  bool ok[2];
+  for (std::size_t k = 0; k < 2; ++k) {
+    uint32_t version = 0;
+    const SlotState st = check_meta_slot(b.data() + k * kMetaSlotBytes, s[k], &version);
+    if (st == SlotState::OtherVersion) {
+      r.kind = LoadedMeta::Kind::Damaged;
+      r.why = "slot " + std::to_string(k) + " was written as version " + std::to_string(version) +
+              ", not 2";
+      return r;
+    }
+    ok[k] = st == SlotState::Valid;
+  }
   if (!ok[0] && !ok[1]) {
     r.kind = LoadedMeta::Kind::Damaged;
     r.why = "neither slot is valid";

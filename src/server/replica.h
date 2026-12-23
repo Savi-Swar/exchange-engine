@@ -1245,11 +1245,19 @@ class RaftHost {
     bool prefix_ok = ps.log.size() >= persisted_entries_ &&
                      (persisted_entries_ == 0 || ps.log[persisted_entries_ - 1].term == persisted_last_term_);
     if (!prefix_ok) {  // conflict truncated our log, or it was compacted: replace it whole
+      const raft::StoreSyncStats* ss = store_->sync_stats();
+      const uint64_t stalled0 = ss ? ss->extension_stalls.sum_ns() : 0;
       const auto t0 = std::chrono::steady_clock::now();
       store_->replace_log(ps.snapshot_index, ps.snapshot_term, ps.log);
       note_max(log_rewrite_max_us_, t0);
-      stat(raft::Stage::Rewrite).add(std::chrono::steady_clock::now() - t0);
-      if (slow_.on()) slow_.add(raft::PassPart::Rewrite, std::chrono::steady_clock::now() - t0);
+      const auto took = std::chrono::steady_clock::now() - t0;
+      stat(raft::Stage::Rewrite).add(took);
+      if (slow_.on()) {  // a wait for an extension in flight is the extend part, as in append
+        const auto ext = std::chrono::nanoseconds(
+            ss ? static_cast<int64_t>(ss->extension_stalls.sum_ns() - stalled0) : 0);
+        slow_.add(raft::PassPart::Extend, ext);
+        slow_.add(raft::PassPart::Rewrite, took - ext);
+      }
       drop_replaced_log();
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
