@@ -16,7 +16,12 @@ if any differs.
 The gate: the scored week is 7 days x 2 parts at SCORED_PART_CONFIG, every part's result
 and the merged week present, every result from RUN_ID at SHA. Anything else (another
 config, commit, run, part count, a missing or extra result) makes every claim false. A
-missing figure makes its claim false. Standard library only; tested by
+missing figure makes its claim false. SHA must be the full 40-hex commit; each part, each
+of the week's jobs and the week's `commits` must record a prefix of it (7 or more hex digits;
+the week's list must be exactly [SHA[:7]]), and every part and week job must record RUN_ID.
+A missing, empty, truncated or non-object result, or a field of the wrong type, never
+crashes the scorer: a malformed part or week fails the gate, a malformed figure its claim.
+Standard library only; tested by
 tools/tests/test_compete_week_score.py.
 """
 
@@ -75,6 +80,9 @@ SCORED_PART_CONFIG = {
     },
 }
 UNGATED_CONFIG_KEYS = ("part", "day_index", "think_ms_reason")
+SHA40 = re.compile(r"[0-9a-f]{40}")
+HEX7 = re.compile(r"[0-9a-f]{7,40}")
+RUN_ID = re.compile(r"[0-9]+")
 RESUMED = re.compile(r"resumed (\d+) messages, (\d+) events from \S*shard(\d+)")
 CLAIMS = (
     "1_target_met",
@@ -100,11 +108,13 @@ def name(day: int, part: int) -> str:
     return f"day-{day}" + ("-part1" if part else "")
 
 
-def read_json(p: Path):
+def read_json(p: Path) -> dict | None:
+    """A JSON object, or None for a missing, empty, truncated or non-object file."""
     try:
-        return json.loads(p.read_text())
+        x = json.loads(p.read_text())
     except (OSError, ValueError):
         return None
+    return x if isinstance(x, dict) else None
 
 
 def collect(art: Path) -> dict:
@@ -204,23 +214,39 @@ def part_summary(r: dict | None, sync: str | None, timing: dict | None) -> dict 
     }
 
 
+def commit_ok(recorded, commit: str) -> bool:
+    """A recorded commit names the scored one: at least 7 hex digits and a prefix of it."""
+    return (
+        isinstance(recorded, str)
+        and HEX7.fullmatch(recorded) is not None
+        and (commit.startswith(recorded))
+    )
+
+
 def gate(raw: dict, s: dict, commit: str, run: str) -> list[str]:
     """Why this is not the scored week ([] if it is)."""
     why = []
     short = commit[:7]
+    if not SHA40.fullmatch(commit):
+        why.append(f"--commit {commit!r}: want a full 40-hex sha")
+    if not RUN_ID.fullmatch(run):
+        why.append(f"--run {run!r}: want a run id")
+    why += [f"{k}: malformed result" for k in s.get("malformed", [])]
     if raw.get("extra"):
         why.append(f"results the week should not have: {raw['extra']}")
     if raw.get("weeks_found") != 1:
         why.append(f"{raw.get('weeks_found')} merged week files, want 1")
+    elif raw.get("week") is None:
+        why.append("the merged week file is not a readable JSON object")
     for d in range(DAYS):
         for k in range(PARTS):
             p = s["parts"].get(key(d, k))
             if p is None:
                 why.append(f"day {d} part {k}: no result")
                 continue
-            if p["commit"] != short:
+            if not commit_ok(p["commit"], commit):
                 why.append(f"day {d} part {k}: commit {p['commit']!r}, want {short!r}")
-            if str(p["run_id"]) != str(run):
+            if not isinstance(p["run_id"], str) or p["run_id"] != run:
                 why.append(f"day {d} part {k}: run {p['run_id']!r}, want {run!r}")
             if p["config"] != SCORED_PART_CONFIG:
                 why.append(f"day {d} part {k}: config differs from the scored one")
@@ -230,6 +256,19 @@ def gate(raw: dict, s: dict, commit: str, run: str) -> list[str]:
     if w is not None:
         if w.get("commits") != [short]:
             why.append(f"week commits {w.get('commits')!r}, want [{short!r}]")
+        jobs = w.get("jobs")
+        if not isinstance(jobs, list) or len(jobs) != DAYS * PARTS:
+            why.append(f"week jobs: want {DAYS * PARTS}")
+        else:
+            for j in jobs:
+                j = j if isinstance(j, dict) else {}
+                rid = (
+                    (j.get("runner") or {}).get("GITHUB_RUN_ID")
+                    if isinstance(j.get("runner"), dict)
+                    else None
+                )
+                if not commit_ok(j.get("commit"), commit) or rid != run:
+                    why.append(f"week job {j.get('day')}-{j.get('part')}: another commit or run")
         want = {
             "target": TARGET,
             "target_unit": "new_orders",
@@ -255,23 +294,26 @@ def claims_for(raw: dict, s: dict) -> dict:
     p0 = [P[key(d, 0)] for d in range(DAYS)]
     p1 = [P[key(d, 1)] for d in range(DAYS)]
     tops = [p["new_orders"] for p in allp]
-    c = {}
-    c["1_target_met"] = (
+    c: dict = {}
+    c["1_target_met"] = lambda: (
         all(isinstance(x, int) for x in tops)
         and w.get("new_orders") == sum(tops)
         and sum(tops) >= TARGET
         and w.get("target_met") is True
     )
-    c["2_every_part_ended_by_its_new_order_target"] = all(p["ended_by"] == ENDED_BY for p in allp)
-    c["3_incident_free"] = (
+    c["2_every_part_ended_by_its_new_order_target"] = lambda: all(
+        p["ended_by"] == ENDED_BY for p in allp
+    )
+    c["3_incident_free"] = lambda: (
         w.get("incidents") == []
         and w.get("incident_free") is True
         and all(p["incidents"] == [] for p in allp)
     )
-    c["4_logs_replay_identically"] = (w.get("check") or {}).get(
-        "logs_replay_identically"
-    ) is True and all(p["replay"] is True for p in allp)
-    c["5_every_account_reconciled"] = (
+    c["4_logs_replay_identically"] = lambda: (
+        (w.get("check") or {}).get("logs_replay_identically") is True
+        and all(p["replay"] is True for p in allp)
+    )
+    c["5_every_account_reconciled"] = lambda: (
         all(p["mismatches"] == [] and p["harness_failures"] == [] for p in allp)
         and all(p["reconciled"] == RECONCILED_PART0 for p in p0)
         and all(
@@ -280,13 +322,13 @@ def claims_for(raw: dict, s: dict) -> dict:
         and (w.get("check") or {}).get("reconciled_account_days")
         == sum(p["reconciled"] for p in allp)
     )
-    c["6_part_end_and_adopt_mismatches_zero"] = (
+    c["6_part_end_and_adopt_mismatches_zero"] = lambda: (
         all(p["part_end_mismatches"] == [] for p in allp)
         and all(p["adopt_mismatches"] == [] for p in p1)
         and all(p["adopt_checked_accounts"] == ADOPT_ACCOUNTS for p in p1)
         and all(p["adopted_orders"] == 0 for p in p0)
     )
-    c["7_barrier_files_complete_and_ordered"] = all(
+    c["7_barrier_files_complete_and_ordered"] = lambda: all(
         p["sync"] is not None
         and p["barrier"] is not None
         and p["sync"]["go"]
@@ -297,7 +339,7 @@ def claims_for(raw: dict, s: dict) -> dict:
         and p["sync"]["stopped_after_drain"] == 0
         for p in allp
     )
-    c["8_part_1_resumes_exactly_part_0"] = all(
+    c["8_part_1_resumes_exactly_part_0"] = lambda: all(
         b["resume_lines_parsed"]
         and b["resumed_shards"] == [0, 1, 2]
         and b["resumed_messages"] == a["messages"]
@@ -307,23 +349,32 @@ def claims_for(raw: dict, s: dict) -> dict:
         and b["adopted_orders"] == a["carry_open_orders"]
         for a, b in zip(p0, p1, strict=True)
     )
-    c["9_new_orders_per_s_in_band"] = all(in_band(p["new_per_s"], NEW_PER_S) for p in allp)
-    c["10_busy_cpu_median_in_band"] = all(
+    c["9_new_orders_per_s_in_band"] = lambda: all(in_band(p["new_per_s"], NEW_PER_S) for p in allp)
+    c["10_busy_cpu_median_in_band"] = lambda: all(
         in_band(p["cpu_median"], CPU_MEDIAN) and p["cpu_over_limit"] is False for p in allp
     )
-    c["11_badfix_answered"] = all(p["badfix_unanswered"] == 0 for p in allp)
-    c["12_job_time_under_0_85_of_timeout"] = all(
+    c["11_badfix_answered"] = lambda: all(p["badfix_unanswered"] == 0 for p in allp)
+    c["12_job_time_under_0_85_of_timeout"] = lambda: all(
         isinstance(p["job_total_s"], (int, float)) and p["job_total_s"] <= JOB_S_MAX for p in allp
     )
-    return c
+    out = {}
+    for k in CLAIMS:
+        try:
+            out[k] = c[k]() is True
+        except (AttributeError, TypeError, ValueError, KeyError, IndexError):
+            out[k] = False  # a figure of the wrong type: the claim does not hold
+    return out
 
 
 def score(raw: dict, commit: str, run: str) -> dict:
-    parts = {
-        k: part_summary(raw["parts"].get(k), raw["sync"].get(k), raw["timings"].get(k))
-        for k in raw["parts"]
-    }
-    s = {"parts": parts}
+    parts, malformed = {}, []
+    for k in raw["parts"]:
+        try:
+            parts[k] = part_summary(raw["parts"].get(k), raw["sync"].get(k), raw["timings"].get(k))
+        except (AttributeError, TypeError, ValueError, KeyError, IndexError, ZeroDivisionError):
+            parts[k] = None  # a field of the wrong type: the part is malformed
+            malformed.append(k)
+    s = {"parts": parts, "malformed": malformed}
     s["gate"] = gate(raw, s, commit, run)
     w = raw.get("week") or {}
     s["week"] = {

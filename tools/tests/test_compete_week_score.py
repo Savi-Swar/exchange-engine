@@ -91,9 +91,23 @@ def sync_text(k: int) -> str:
     return "\n".join(lines) + "\n"
 
 
+def first_day(p: dict) -> dict:
+    d = p.get("days")
+    return d[0] if isinstance(d, list) and d and isinstance(d[0], dict) else {}
+
+
 def week(parts: list[dict]) -> dict:
     return {
         "commits": [SHA[:7]],
+        "jobs": [
+            {
+                "day": first_day(p).get("day"),
+                "part": first_day(p).get("part"),
+                "commit": p["commit"],
+                "runner": p["runner"],
+            }
+            for p in parts
+        ],
         "target": 100_000_000,
         "target_unit": "new_orders",
         "days_expected": 7,
@@ -106,7 +120,9 @@ def week(parts: list[dict]) -> dict:
         "incident_free": True,
         "check": {
             "logs_replay_identically": True,
-            "reconciled_account_days": sum(p["check"]["reconciled_accounts"] for p in parts),
+            "reconciled_account_days": sum(
+                p["check"]["reconciled_accounts"] for p in parts if isinstance(p.get("check"), dict)
+            ),
         },
     }
 
@@ -345,3 +361,94 @@ def test_check_recomputes_and_refuses_an_edited_verdict(tmp_path):
         out.write_text(json.dumps(bad))
         r = subprocess.run([*run, "check", str(out)], capture_output=True, text=True, timeout=60)
         assert r.returncode == 1, r.stdout
+
+
+@pytest.mark.parametrize(
+    "commit",
+    [SHA[:7], SHA[:39], SHA.upper(), "", "g" * 40, SHA + "0", "1182ea1" + SHA[7:]],
+)
+def test_the_scored_commit_must_be_the_full_sha_the_parts_name(tmp_path, commit):
+    assert held(scored(tmp_path, commit=commit)) == set()
+
+
+@pytest.mark.parametrize("recorded", ["", None, 52187, SHA[:6], "52187ag"])
+def test_a_part_must_record_a_prefix_of_the_scored_commit(tmp_path, recorded):
+    res = scored(tmp_path, lambda P, S, T: P[(2, 0)].update(commit=recorded))
+    assert held(res) == set(), recorded
+
+
+def test_a_longer_prefix_of_the_scored_commit_is_the_same_commit(tmp_path):
+    def longer(P, S, T):
+        P[(2, 0)].update(commit=SHA[:12])
+        return week([r for r in P.values()]) | {"commits": [SHA[:7]]}
+
+    assert held(scored(tmp_path, longer)) == set(sc.CLAIMS)
+
+
+@pytest.mark.parametrize(
+    "bend",
+    [
+        lambda P, S, T: P[(1, 1)]["runner"].update(GITHUB_RUN_ID=int(RUN)),
+        lambda P, S, T: P[(1, 1)].update(runner=None),
+        lambda P, S, T: (
+            week([r for r in P.values()]) | {"jobs": week([r for r in P.values()])["jobs"][:13]}
+        ),
+        lambda P, S, T: week(
+            [r | {"runner": {"GITHUB_RUN_ID": "1"}} if r is P[(4, 0)] else r for r in P.values()]
+        ),
+        lambda P, S, T: week([r | {"commit": ""} if r is P[(4, 1)] else r for r in P.values()]),
+    ],
+)
+def test_every_artifact_must_name_the_scored_run_and_commit(tmp_path, bend):
+    assert held(scored(tmp_path, bend)) == set()
+
+
+def test_the_run_id_must_be_a_run_id(tmp_path):
+    assert held(scored(tmp_path / "a", run="")) == set()
+    assert held(scored(tmp_path / "b", run=" " + RUN)) == set()
+
+
+MALFORMED = ["", "{", '{"days": [', "[]", "7", "null", '"x"']
+
+
+@pytest.mark.parametrize("text", MALFORMED)
+def test_a_malformed_part_file_scores_all_false(tmp_path, text):
+    art = tree(tmp_path)
+    (art / "day-3-part1" / "day-3-part1.json").write_text(text)
+    res = sc.score(sc.collect(art), SHA, RUN)
+    assert res["summary"]["gate"] and held(res) == set()
+
+
+@pytest.mark.parametrize("text", MALFORMED)
+def test_a_malformed_week_file_scores_all_false(tmp_path, text):
+    art = tree(tmp_path)
+    next((art / "compete-week").glob("*.json")).write_text(text)
+    res = sc.score(sc.collect(art), SHA, RUN)
+    assert res["summary"]["gate"] and held(res) == set()
+
+
+@pytest.mark.parametrize(
+    "bend",
+    [
+        lambda P, S, T: P[(0, 0)].update(days="x"),
+        lambda P, S, T: P[(0, 0)].update(days=[]),
+        lambda P, S, T: P[(0, 0)].update(check=[]),
+        lambda P, S, T: P[(0, 0)].update(runner="x"),
+        lambda P, S, T: day(P, 0, 1).update(resumed={"shards": "x", "seconds": 1}),
+        lambda P, S, T: day(P, 0, 0).update(wall_s="x"),
+        lambda P, S, T: S.update({(0, 0): "go not-a-number\n"}),
+        lambda P, S, T: week([r for r in P.values()]) | {"jobs": ["x"] * 14},
+        lambda P, S, T: week([r for r in P.values()]) | {"check": []},
+    ],
+)
+def test_a_field_of_the_wrong_type_is_never_a_crash(tmp_path, bend):
+    res = scored(tmp_path, bend)  # no exception, and the week is not scored as held
+    assert held(res) != set(sc.CLAIMS)
+
+
+def test_a_figure_of_the_wrong_type_fails_only_its_claim(tmp_path):
+    res = scored(tmp_path, lambda P, S, T: day(P, 2, 1).update(barrier="x"))
+    assert res["summary"]["gate"] == []
+    assert held(res) == set(sc.CLAIMS) - {"7_barrier_files_complete_and_ordered"}
+    res = scored(tmp_path / "t", lambda P, S, T: T.update({(2, 1): None}))
+    assert held(res) == set(sc.CLAIMS) - {"12_job_time_under_0_85_of_timeout"}
