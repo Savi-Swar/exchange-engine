@@ -1695,15 +1695,16 @@ TEST(RaftFilesV2DeathTest, AV2MetaWithNoLogRefusesToStart) {
 }
 
 // A rewrite while the extender is still building the spare (state Building) writes
-// its own zeros and leaves the spare alone: only a Ready spare is taken. The
-// extender is held inside its SpareBegin trace, after the state check, while the
-// loop rewrites.
+// its own zeros and leaves the spare alone: only a Ready spare is taken. The first
+// rewrite takes a Ready spare; the extender is then held inside the SpareBegin trace
+// of the next build (after its state check, with the last spare's size still set)
+// while the loop rewrites again.
 TEST(RaftFilesV2, ARewriteDuringASpareBuildDoesNotTakeIt) {
   auto o = fresh("v2_spare_building");
   o.fsync = true;
   std::mutex mu;
   std::condition_variable cv;
-  bool hold = true, held = false, go = false;
+  bool hold = false, held = false, go = false;
   std::vector<Store::IoTrace> rewrites;
   o.io_trace = [&](const Store::IoTrace& e) {
     std::unique_lock<std::mutex> lk(mu);
@@ -1719,6 +1720,12 @@ TEST(RaftFilesV2, ARewriteDuringASpareBuildDoesNotTakeIt) {
     Store s(o);
     (void)s.load();
     s.start([] {});
+    ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
+    {
+      std::lock_guard<std::mutex> g(mu);
+      hold = true;  // the next build, which this rewrite's taking of the spare starts
+    }
+    s.replace_log(0, 0, entries(4, 1, 3, 100));
     {
       std::unique_lock<std::mutex> lk(mu);
       ASSERT_TRUE(cv.wait_for(lk, std::chrono::seconds(10), [&] { return held; }));
@@ -1729,10 +1736,11 @@ TEST(RaftFilesV2, ARewriteDuringASpareBuildDoesNotTakeIt) {
       std::lock_guard<std::mutex> g(mu);
       go = true;
       cv.notify_all();
-      ASSERT_EQ(rewrites.size(), 1u);
+      ASSERT_EQ(rewrites.size(), 2u);
       // Rewrite's offset is the data end and its len what the loop wrote: past the
-      // data end means it wrote its own zeros, so it took no spare.
-      EXPECT_GT(rewrites[0].len, rewrites[0].offset) << "the rewrite took a spare in Building";
+      // data end means it wrote its own zeros, so it took no spare. (A rewrite that
+      // took the spare in Building would open a raft.log.spare not there yet.)
+      EXPECT_GT(rewrites[1].len, rewrites[1].offset) << "the rewrite took a spare in Building";
     }
     ASSERT_TRUE(soon([&] { return s.spare_ready(); })) << "the build finishes as a spare";
     s.stop();
