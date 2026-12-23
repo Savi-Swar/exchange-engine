@@ -20,10 +20,10 @@ WORKFLOW = ROOT / ".github" / "workflows" / "compete-week.yml"
 needs_zstd = pytest.mark.skipif(shutil.which("zstd") is None, reason="zstd CLI not found")
 
 
-def run(*args: str | Path, cwd: Path | None = None) -> subprocess.CompletedProcess:
+def run(*args: str | Path, cwd: Path | None = None, env: dict | None = None):
     return subprocess.run(
         ["bash", str(SCRIPT), *map(str, args)],
-        capture_output=True, text=True, timeout=120, check=False, cwd=cwd,
+        capture_output=True, text=True, timeout=120, check=False, cwd=cwd, env=env,
     )  # fmt: skip
 
 
@@ -70,17 +70,19 @@ def test_a_missing_shard_file_fails_the_pack(tmp_path):
 
 
 @needs_zstd
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
 def test_tar_failing_inside_the_pipe_fails_the_pack(tmp_path):
-    # the file is there, so only the pipe's exit status can catch tar failing on it
+    # run 51250573655's failure: tar writes a partial archive and exits 2, zstd
+    # compresses it and exits 0. Only the pipe's status can catch it (every file is
+    # there and readable, so nothing after the pipe fails).
     logroot(tmp_path / "part0")
-    f = tmp_path / "part0" / "shard1" / "input.bin"
-    f.chmod(0)
-    try:
-        r = run("pack", tmp_path / "part0", tmp_path / "carry", 3, cwd=tmp_path)
-    finally:
-        f.chmod(0o644)
+    shim = tmp_path / "bin"
+    shim.mkdir()
+    (shim / "tar").write_text(f'#!/bin/sh\n{shutil.which("tar")} "$@"\nexit 2\n')
+    (shim / "tar").chmod(0o755)
+    env = os.environ | {"PATH": f"{shim}{os.pathsep}{os.environ['PATH']}"}
+    r = run("pack", tmp_path / "part0", tmp_path / "carry", 3, cwd=tmp_path, env=env)
     assert r.returncode != 0, r.stdout
+    assert not (tmp_path / "carry" / "pack.json").exists()
 
 
 @needs_zstd
