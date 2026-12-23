@@ -1558,6 +1558,9 @@ TEST(RaftFilesV2, TheSyncerRunsBesideExtensions) {
   auto o = fresh("v2_syncer_extend");
   o.fsync = o.fsync_async = true;
   o.log_step = 16 * 1024;
+  o.extend_delay_ms = 2;  // a long extension, which a sync without the lock would overlap
+  Recorder rec;
+  o.io_trace = [&](const Store::IoTrace& e) { rec.add(e); };
   Store s(o);
   (void)s.load();
   s.start([] {});
@@ -1569,10 +1572,307 @@ TEST(RaftFilesV2, TheSyncerRunsBesideExtensions) {
   ASSERT_TRUE(soon([&] { return s.durable_index() == 400; }));
   EXPECT_GE(s.sync_stats()->extensions.count(), 5u);
   s.stop();
+  // Both traced inside their lock (exclusive, shared): no sync span may hold an
+  // extension's begin, nor an extension span a sync's.
+  int syncing = 0, syncs = 0;
+  bool extending = false;
+  for (const auto& e : rec.all()) {
+    if (e.kind == Kind::SyncBegin) {
+      EXPECT_FALSE(extending) << "a sync began inside an extension";
+      ++syncing;
+      ++syncs;
+    } else if (e.kind == Kind::SyncEnd) {
+      --syncing;
+    } else if (e.kind == Kind::ExtendBegin) {
+      EXPECT_EQ(syncing, 0) << "an extension began inside a sync";
+      extending = true;
+    } else if (e.kind == Kind::ExtendEnd) {
+      extending = false;
+    }
+  }
+  EXPECT_GE(syncs, 5);
   Store again(o);
   const auto ps = again.load();
   ASSERT_EQ(ps.log.size(), 400u);
   EXPECT_EQ(ps.log.back().payload, log.back().payload);
+}
+
+// ---- Verifier 2's findings on 468b903 ------------------------------------------
+
+// The race Verifier 2 found (offload 51343619765, 1 in 300 under load): the loop
+// took the spare (then a bare flag set false) and filled it, while the extender,
+// seeing "no spare", opened raft.log.spare with O_TRUNC and zero-filled it, the
+// file the loop then renamed to raft.log: a 0-byte or all-zero log. Here the
+// extender is held just before its check until the loop has taken and filled the
+// spare, then let go while the loop waits before the rename: it must leave that
+// file alone (the spare is Taken; a new one is built under raft.log.spare.tmp
+// only from None).
+TEST(RaftFilesV2, TheExtenderNeverTouchesASpareARewriteHasTaken) {
+  auto o = fresh("v2_spare_taken");
+  o.fsync = true;
+  std::mutex mu;
+  std::condition_variable cv;
+  bool hold = false, held = false, go = false, at_fill = false;
+  int spare_ends = 0;
+  o.io_trace = [&](const Store::IoTrace& e) {
+    if (e.kind != Kind::SpareEnd) return;
+    std::lock_guard<std::mutex> g(mu);
+    ++spare_ends;
+    cv.notify_all();
+  };
+  o.test_point = [&](const char* name) {
+    std::unique_lock<std::mutex> lk(mu);
+    if (std::strcmp(name, "spare-check") == 0 && hold) {
+      hold = false;
+      held = true;
+      cv.notify_all();
+      cv.wait(lk, [&] { return go; });
+    } else if (std::strcmp(name, "spare-filled") == 0 && at_fill) {
+      at_fill = false;
+      const int ends = spare_ends;
+      go = true;  // the extender runs its check now, with the spare taken and filled
+      cv.notify_all();
+      // What an extender that took this for "no spare" did next: a whole spare
+      // (zeros written over this file, or a new one renamed over its name).
+      cv.wait_for(lk, std::chrono::milliseconds(300), [&] { return spare_ends > ends; });
+    }
+  };
+  const auto log = entries(4, 1, 6, 100);
+  {
+    Store s(o);
+    (void)s.load();
+    s.start([] {});
+    ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
+    {
+      std::lock_guard<std::mutex> g(mu);
+      hold = at_fill = true;
+    }
+    s.nudge_extender();
+    {
+      std::unique_lock<std::mutex> lk(mu);
+      ASSERT_TRUE(cv.wait_for(lk, std::chrono::seconds(10), [&] { return held; }));
+    }
+    s.replace_log(0, 0, log);
+    {
+      std::lock_guard<std::mutex> g(mu);
+      EXPECT_TRUE(go) << "the rewrite took the spare";
+    }
+    ASSERT_TRUE(soon([&] { return s.spare_ready(); })) << "the next spare, made from None";
+    s.stop();
+  }
+  const raft::LoadedLog r = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(r.version, 2);
+  EXPECT_FALSE(r.bad_header);
+  EXPECT_FALSE(r.corrupt);
+  ASSERT_EQ(r.entries.size(), log.size()) << "raft.log destroyed under the rewrite";
+  EXPECT_EQ(r.entries.back().payload, log.back().payload);
+  EXPECT_FALSE(std::filesystem::exists(o.dir + "/raft.log.spare.tmp"));
+}
+
+// Defence in depth: this build never leaves a v2 raft.meta beside a raft.log that
+// is not v2 (the log is created and converted first), so a 0-byte or all-zero
+// log there (what the race left) is refused, not converted as an empty v1 log.
+TEST(RaftFilesV2DeathTest, AV2MetaBesideAnEmptyOrZeroLogRefusesToStart) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  for (const std::size_t zeros : {std::size_t{0}, std::size_t{12}, std::size_t{1} << 20}) {
+    auto o = fresh("v2_meta_zero_log");
+    save_all(o, {{3, 1}});
+    write_file(o.dir + "/raft.log", std::string(zeros, '\0'));
+    Store s(o);
+    EXPECT_EXIT((void)s.load(), ::testing::ExitedWithCode(3),
+                "raft.meta is v2 but raft.log \\(" + std::to_string(zeros) + " bytes\\) is not")
+        << zeros;
+  }
+}
+
+// The conversion's meta keeps the vote: loaded again with no save in between
+// (a save would write a new slot and hide a dropped vote). Node 0 too, whose
+// votedFor + 1 is 1.
+TEST(RaftFilesV2, AConvertedVoteLoadsAgainWithNoSaveInBetween) {
+  for (const uint32_t voted : {0u, 1u, 3u}) {  // votedFor + 1: none, node 0, node 2
+    auto o = fresh("v2_convert_vote");
+    ASSERT_TRUE(
+        raft::legacy_v1::write_log_file(o.dir + "/raft.log", 0, 0, entries(7, 1, 2), false));
+    write_v1_meta(o.dir, 7, voted);
+    for (int load = 0; load < 2; ++load) {  // the converting load, then a plain one
+      Store s(o);
+      const auto ps = s.load();
+      EXPECT_EQ(ps.current_term, 7u) << voted << " " << load;
+      if (voted == 0) {
+        EXPECT_FALSE(ps.voted_for.has_value()) << load;
+      } else {
+        ASSERT_TRUE(ps.voted_for.has_value()) << voted << " " << load;
+        EXPECT_EQ(*ps.voted_for, voted - 1) << load;
+      }
+    }
+    const raft::LoadedMeta m = raft::read_meta(o.dir + "/raft.meta");
+    EXPECT_EQ(m.kind, raft::LoadedMeta::Kind::V2);
+    EXPECT_EQ(m.slot.voted, voted);
+  }
+}
+
+// The frame search behind a bad last record (raft_log.h, kFrameSearchBytes):
+// candidate frames are checksummed until 64 MiB of them have been tried, and a
+// search that long counts as a find (corrupt, exit 3), not as a tear. Under the
+// limit with no valid frame it is a tear. A valid frame with a lower term
+// than the last good record is no find either (a stale record in old bytes).
+TEST(RaftLogV2, TheFrameSearchBehindABadRecordStopsAt64MiB) {
+  const auto o = fresh("v2_frame_search");
+  const std::string path = o.dir + "/raft.log";
+  const auto es = entries(2, 1, 3, 20);
+  const auto with_candidate = [&](uint32_t n, bool lower_term_frame) {
+    std::string b = raft::encode_log_header(0, 0);
+    for (const auto& e : es) raft::encode_entry(b, e.term, e.payload);
+    const uint64_t bad = b.size();
+    // A bad last record whose len runs past the end of the file: torn by the
+    // region rule, unless the search finds a frame inside it.
+    const uint64_t term = 2;
+    const uint32_t len = 0xFFFFFF00u, crc = 1;
+    b.append(reinterpret_cast<const char*>(&term), 8);
+    b.append(reinterpret_cast<const char*>(&len), 4);
+    b.append(reinterpret_cast<const char*>(&crc), 4);
+    b.append(64, '\0');
+    if (lower_term_frame) raft::encode_entry(b, 1, "an older record, valid but of term 1");
+    b.append(64, '\0');
+    const uint32_t wrong = 0xDEADBEEF;  // a candidate of term 2 whose checksum fails
+    b.append(reinterpret_cast<const char*>(&term), 8);
+    b.append(reinterpret_cast<const char*>(&n), 4);
+    b.append(reinterpret_cast<const char*>(&wrong), 4);
+    b.append(n, '\0');  // its payload: zeros, within the file
+    b.append(4096, '\0');
+    write_file(path, b);
+    return bad;
+  };
+  {
+    // 48 MiB in this candidate, about 6 MiB more in the shifted bytes before it
+    // (offsets inside the headers and the term-1 record that read as frames).
+    const uint64_t bad = with_candidate((48u << 20), true);
+    const raft::LoadedLog r = raft::read_log(path);
+    EXPECT_TRUE(r.torn) << "under 64 MiB tried, nothing valid of term 2 or more: a tear";
+    EXPECT_FALSE(r.corrupt);
+    EXPECT_EQ(r.entries.size(), es.size());
+    EXPECT_EQ(r.good_bytes, bad);
+  }
+  {
+    (void)with_candidate((64u << 20) + 4096, false);
+    const raft::LoadedLog r = raft::read_log(path);
+    EXPECT_TRUE(r.corrupt) << "past 64 MiB tried: taken as a find";
+    EXPECT_EQ(r.entries.size(), es.size());
+  }
+}
+
+// Every byte of a raft.log that came from a spare is written (st_blocks), on the
+// fsync path and on the default path (no fsync, no rename-over), which makes and
+// takes spares too.
+TEST(RaftFilesV2, ARewriteFromASpareLeavesEveryByteWrittenOnBothSparePaths) {
+  for (const bool sync_on : {true, false}) {
+    auto o = fresh("v2_spare_blocks");
+    o.fsync = sync_on;
+    bool extents = false;
+    const std::string kind = fs_kind(o.dir, extents);
+    const std::string path = o.dir + "/raft.log";
+    Recorder rec;
+    o.io_trace = [&](const Store::IoTrace& e) { rec.add(e); };
+    uint64_t size = 0;
+    {
+      Store s(o);
+      (void)s.load();
+      s.start([] {});
+      ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); })) << sync_on;
+      const uint64_t spare = size_of(o.dir + "/raft.log.spare");
+      s.replace_log(0, 0, entries(1, 1, 4));
+      const auto rw = rec.all();
+      const auto last = std::find_if(
+          rw.rbegin(), rw.rend(), [](const Store::IoTrace& e) { return e.kind == Kind::Rewrite; });
+      ASSERT_NE(last, rw.rend());
+      EXPECT_EQ(last->len, last->offset) << sync_on << ": the spare was taken (no zeros written)";
+      EXPECT_EQ(size_of(path), spare) << sync_on;
+      size = s.durable_end();
+      s.stop();
+    }
+    EXPECT_EQ(size_of(path), size);
+    if (kind.empty()) continue;  // a filesystem that may compress zeros
+    struct stat st{};
+    ASSERT_EQ(::stat(path.c_str(), &st), 0);
+    EXPECT_GE(static_cast<uint64_t>(st.st_blocks) * 512, size) << kind << ": the spare was sparse";
+  }
+}
+
+// A rewrite whose data outgrows the spare writes zeros from the spare's end to its
+// own size, and durable_end is the file's real size (no zeros claimed past EOF).
+TEST(RaftFilesV2, ARewriteThatOutgrowsTheSpareWritesTheRestOfItsZeros) {
+  auto o = fresh("v2_spare_outgrown");
+  o.fsync = true;
+  const std::string path = o.dir + "/raft.log";
+  Store s(o);
+  (void)s.load();
+  s.start([] {});
+  ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
+  const uint64_t spare = size_of(o.dir + "/raft.log.spare");
+  const auto big = entries(1, 1, 40, 32 * 1024);  // 1.3 MiB of data
+  ASSERT_GT(raft::log_data_end(big), spare);
+  s.replace_log(0, 0, big);
+  EXPECT_EQ(size_of(path), s.durable_end()) << "durable_end past the file's end";
+  EXPECT_GT(s.durable_end(), raft::log_data_end(big));
+  const std::string b = read_file(path);
+  const uint64_t end = raft::log_data_end(big);
+  EXPECT_TRUE(raft::all_zero(b.data() + end, b.size() - end));
+  s.stop();
+  Store again(o);
+  EXPECT_EQ(again.load().log.size(), big.size());
+}
+
+// An append that fits the headroom exactly needs no extension; one byte more
+// extends first, on the caller (no extender here), and counts a stall.
+TEST(RaftFilesV2, AnAppendOneBytePastTheHeadroomExtendsFirst) {
+  for (const uint64_t over : {uint64_t{0}, uint64_t{1}}) {
+    auto o = fresh("v2_headroom_edge");
+    o.fsync = true;
+    Store s(o);
+    (void)s.load();
+    const uint64_t room = s.durable_end() - s.data_end();
+    ASSERT_GT(room, 16u);
+    std::vector<raft::Entry> log{{1, 1, std::string(room - 16 + over, 'h')}};
+    const uint64_t ext0 = s.sync_stats()->extensions.count();
+    const uint64_t stall0 = s.sync_stats()->extension_stalls.count();
+    const uint64_t d0 = s.durable_end();
+    s.append(log, 0, 1);
+    EXPECT_EQ(s.sync_stats()->extensions.count() - ext0, over) << over;
+    EXPECT_EQ(s.sync_stats()->extension_stalls.count() - stall0, over) << over;
+    EXPECT_EQ(s.durable_end() > d0, over == 1) << over;
+    EXPECT_EQ(size_of(o.dir + "/raft.log"), s.durable_end()) << over;
+    EXPECT_GE(s.durable_end(), s.data_end()) << over;
+    Store again(o);
+    const auto ps = again.load();
+    ASSERT_EQ(ps.log.size(), 1u) << over;
+    EXPECT_EQ(ps.log[0].payload.size(), room - 16 + over);
+  }
+}
+
+// With fsync each extension is one full fsync (its blocks and the size), and the
+// appends between are one fdatasync each.
+TEST(RaftFilesV2, EachExtensionIsOneFsync) {
+  auto o = fresh("v2_sync_per_extension");
+  o.fsync = true;
+  Store s(o);
+  (void)s.load();
+  s.start([] {});
+  ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
+  const uint64_t ext0 = s.sync_stats()->extensions.count();
+  const Syncs t0 = Syncs::now();
+  std::vector<raft::Entry> log;
+  for (raft::Index i = 1; i <= 200; ++i) {  // 200 x 1 KiB: past a few 64 KiB steps
+    log.push_back({1, i, std::string(1008, 'x')});
+    s.append(log, log.size() - 1, i);
+  }
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  s.stop();  // no extension or spare after this read
+  const uint64_t exts = s.sync_stats()->extensions.count() - ext0;
+  const Syncs d = Syncs::now() - t0;
+  EXPECT_GE(exts, 2u);
+  EXPECT_EQ(d.data, 200u) << "one fdatasync per append";
+  EXPECT_EQ(d.dir, 0u);
+  EXPECT_EQ(d.all - d.data - d.dir, exts) << "one fsync per extension (the spare was ready)";
 }
 
 }  // namespace

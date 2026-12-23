@@ -125,6 +125,8 @@ class FileLogStore : public LogStore {
       SpareBegin,   // the extender starts raft.log.spare: len bytes of zeros
       SpareEnd,     // written (and synced with fsync); the next rewrite may take it
       CloseOld,     // the extender closed len descriptors of replaced raft.log files
+      SyncBegin,    // the LogSyncer, holding the append lock shared, starts an fdatasync
+      SyncEnd,      // and it returned; still holding the lock
     };
     Kind kind;
     uint64_t offset = 0, len = 0;
@@ -207,6 +209,10 @@ class FileLogStore : public LogStore {
 
   std::string log_path() const { return o_.dir + "/raft.log"; }
   std::string spare_path() const { return o_.dir + "/raft.log.spare"; }
+  // Where the extender builds a spare: only it opens this name, and it renames the
+  // file to spare_path() once whole (and synced), in state Building, which the loop
+  // never takes. The loop never opens this name.
+  std::string spare_tmp_path() const { return spare_path() + ".tmp"; }
   std::string snap_path() const { return o_.dir + "/raft.snap"; }
   std::string meta_path() const { return o_.dir + "/raft.meta"; }
   std::string staged_path(Index index) const {
@@ -233,9 +239,12 @@ class FileLogStore : public LogStore {
   // Test only: the extender has caught up (the file holds the preallocation the
   // last rewrite asked for, and at least a step of synced zeros past the data).
   // Test only: a spare file is ready for the next rewrite.
+  // For tests: wakes the extender as a rewrite would, to make a spare if none.
+  void nudge_extender() { ask_extender(false); }
+
   bool spare_ready() {
     std::lock_guard<std::mutex> g(spare_mu_);
-    return spare_ready_;
+    return spare_state_ == SpareState::Ready;
   }
   bool preallocated() {
     std::shared_lock<std::shared_mutex> lk(append_mu_);
@@ -260,7 +269,8 @@ class FileLogStore : public LogStore {
     PersistentState ps;
     remove_staged();
     mend_swaps();
-    std::remove(spare_path().c_str());  // a stop while it was made, or before a rewrite took it
+    std::remove(spare_path().c_str());      // a stop before a rewrite took it
+    std::remove(spare_tmp_path().c_str());  // a stop while it was made
     const LoadedMeta meta = read_meta(meta_path());
     if (meta.kind == LoadedMeta::Kind::Damaged) {  // always created with a valid slot: damage
       std::fprintf(stderr,
@@ -276,6 +286,19 @@ class FileLogStore : public LogStore {
       std::exit(3);
     }
     LoadedLog loaded = read_log(log_path());
+    // This build converts the log before the meta and creates a new replica's log
+    // before its meta, so a v2 meta beside a raft.log that is not v2 (0 bytes, all
+    // zeros, a v1 log) is no state it leaves: damage. Converting it would load an
+    // empty or short log under the saved term and drop entries silently.
+    if (meta.kind == LoadedMeta::Kind::V2 && loaded.version == 1) {
+      std::error_code ec;
+      const auto bytes = std::filesystem::file_size(log_path(), ec);
+      std::fprintf(stderr,
+                   "replica %u: raft.meta is v2 but raft.log (%llu bytes) is not; refusing to "
+                   "start. Restore this replica from a healthy peer (delete its log dir).\n",
+                   o_.replica, static_cast<unsigned long long>(ec ? 0 : bytes));
+      std::exit(3);
+    }
     if (loaded.bad_header) {  // written whole and renamed into place: damage, not a crash
       std::fprintf(stderr,
                    "replica %u: raft.log has a v2 header that fails its checks; refusing to "
@@ -516,9 +539,9 @@ class FileLogStore : public LogStore {
     uint64_t spare = 0;  // a spare file ready: the loop writes the data into it, no zeros
     {
       std::lock_guard<std::mutex> g(spare_mu_);
-      if (spare_ready_) {
+      if (spare_state_ == SpareState::Ready) {
         spare = spare_size_;
-        spare_ready_ = false;
+        spare_state_ = SpareState::Taken;  // the loop's until this rewrite is done
       }
     }
     if (!put_log(base, base_term, log, size, t, spare)) {
@@ -534,6 +557,7 @@ class FileLogStore : public LogStore {
     {
       std::lock_guard<std::mutex> g(spare_mu_);
       spare_goal_ = spare_goal(end);  // the next spare, for the next rewrite
+      if (spare_state_ == SpareState::Taken) spare_state_ = SpareState::None;  // it is raft.log now
     }
     interval_bytes_ = 0;
     trace(IoTrace::Kind::Rewrite, end, wrote);
@@ -674,7 +698,8 @@ class FileLogStore : public LogStore {
     if (!o_.io_trace) return;
     const bool locked = k != IoTrace::Kind::AppendAsk && k != IoTrace::Kind::ExtendAsk &&
                         k != IoTrace::Kind::SpareBegin && k != IoTrace::Kind::SpareEnd &&
-                        k != IoTrace::Kind::CloseOld;
+                        k != IoTrace::Kind::CloseOld && k != IoTrace::Kind::SyncBegin &&
+                        k != IoTrace::Kind::SyncEnd;
     o_.io_trace(IoTrace{k, offset, len, locked ? durable_end_ : 0, Clock::now()});
   }
 
@@ -814,13 +839,22 @@ class FileLogStore : public LogStore {
   bool make_spare() {
     if (!spares()) return false;
     uint64_t goal = 0;
+    point("spare-check");
     {
+      // Only from None: Ready is whole already, and Taken is the loop's (it fills
+      // the old spare and renames it to raft.log), so nothing may touch that file.
       std::lock_guard<std::mutex> g(spare_mu_);
-      if (spare_ready_ || spare_goal_ == 0) return false;
+      if (spare_state_ != SpareState::None || spare_goal_ == 0) return false;
       goal = spare_goal_;
+      spare_state_ = SpareState::Building;
     }
+    const auto unbuilt = [&] {
+      std::lock_guard<std::mutex> g(spare_mu_);
+      spare_state_ = SpareState::None;
+    };
     trace(IoTrace::Kind::SpareBegin, 0, goal);
-    const int fd = ::open(spare_path().c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    const std::string tmp = spare_tmp_path();
+    const int fd = ::open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     bool ok = fd >= 0;
     for (uint64_t off = 0; ok && off < goal;) {
       bool yield = false;
@@ -832,6 +866,7 @@ class FileLogStore : public LogStore {
       if (!ok) break;
       if (yield) {
         ::close(fd);
+        unbuilt();
         return true;
       }
       const uint64_t k = goal - off < kExtendChunk ? goal - off : kExtendChunk;
@@ -840,13 +875,17 @@ class FileLogStore : public LogStore {
     }
     if (ok && o_.fsync) ok = full_sync(fd);
     if (fd >= 0) ok = ::close(fd) == 0 && ok;
+    // Whole: it takes the spare's name. No dir fsync: a stop loses at most the
+    // spare, which load() removes anyway.
+    if (ok) ok = std::rename(tmp.c_str(), spare_path().c_str()) == 0;
     if (!ok) {  // no spare: the next rewrite writes its own zeros, as without one
-      std::remove(spare_path().c_str());
+      std::remove(tmp.c_str());
+      unbuilt();
       return false;
     }
     {
       std::lock_guard<std::mutex> g(spare_mu_);
-      spare_ready_ = true;
+      spare_state_ = SpareState::Ready;
       spare_size_ = goal;
     }
     trace(IoTrace::Kind::SpareEnd, 0, goal);
@@ -969,6 +1008,7 @@ class FileLogStore : public LogStore {
     if (ok && o_.fsync) ok = grew ? full_sync(fd) : data_sync(fd);
     ok = ::close(fd) == 0 && ok;
     if (!ok) return false;
+    point("spare-filled");  // tests: the spare is taken and filled, not yet raft.log
     RewriteProfile::bump(profile_.entries, log.size());
     RewriteProfile::bump(profile_.bytes, buf.size());
     if (!swaps()) {
@@ -1044,8 +1084,10 @@ class FileLogStore : public LogStore {
       sync_file_fd_ = ::open(log_path().c_str(), O_WRONLY);
       sync_file_gen_ = gen;
     }
+    trace(IoTrace::Kind::SyncBegin, 0, 0);
     const bool ok = sync_file_fd_ >= 0 && sync_fd(sync_file_fd_);
     if (!ok) sync_errno_ = errno;
+    trace(IoTrace::Kind::SyncEnd, 0, 0);
     return ok;
   }
   [[noreturn]] void sync_failed() {  // the kernel may have dropped the dirty pages
@@ -1083,9 +1125,14 @@ class FileLogStore : public LogStore {
   bool live_at_start_ = false;  // load() left the live file short of its goal
   // raft.log.spare: zeros the extender writes for the next rewrite to fill.
   std::mutex spare_mu_;
-  bool spare_ready_ = false;  // whole (and synced with fsync): replace_log may take it
-  uint64_t spare_size_ = 0;   // its size when ready
-  uint64_t spare_goal_ = 0;   // the size to make the next one (the last rewrite's goal)
+  // None: no spare. Building: the extender writes spare_tmp_path(). Ready: whole
+  // (and synced with fsync) at spare_path(); replace_log may take it. Taken: the
+  // loop fills it and renames it to raft.log, then sets None. The extender starts a
+  // spare only from None, so it never opens a file the loop holds.
+  enum class SpareState { None, Building, Ready, Taken };
+  SpareState spare_state_ = SpareState::None;
+  uint64_t spare_size_ = 0;  // its size when ready
+  uint64_t spare_goal_ = 0;  // the size to make the next one (the last rewrite's goal)
   std::thread ext_thread_;
   std::string kill_name_;
   uint64_t kill_at_ = 1;
