@@ -32,5 +32,8 @@ free -m
 uptime
 # FAULTS_OUT names the result file, so one job can run the harness more than once.
 name="${FAULTS_OUT:-auction-faults.json}"
+# The line that marks the harness's start: a failure before it is infrastructure (a
+# replaceable dispatch); any failure after it is scored (the prediction's runners rule).
+echo "harness: start $name"
 python3 -B scripts/auction_faults.py --build build --out "$OUT/$name" \
   --work "/tmp/auction-faults-work-${name%.json}" "$@"
