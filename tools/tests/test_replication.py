@@ -2211,8 +2211,9 @@ SLOW_MS = 400  # several election timeouts (50 to 85 ms)
 def _slow_follower_run(root: Path):
     """One cluster with --raft-fsync: 5 orders, then one follower's fsync slowed to
     40 ms for 20 orders spaced 50 ms apart. Returns each replica's slow passes, the
-    slowed replica, the window [t0, t1] on chaos.steady_ns, and whether the leader
-    still led after it."""
+    slowed replica, the window [t0, t1] on chaos.steady_ns, whether the leader still
+    led after it, and whether each other replica logged at most one disk-bound pass
+    (append of 40 ms or more) inside the window."""
     from exchange_sdk.chaos import slow_passes, steady_ns
 
     root.mkdir()
@@ -2250,7 +2251,13 @@ def _slow_follower_run(root: Path):
     passes = {i: slow_passes(root / f"r{i}" / "stderr.log") for i in range(3)}
     for i in range(3):  # each replica logs its own id
         assert all(p["replica"] == i for p in passes[i]), (i, passes[i][:3])
-    return passes, slow, t0, t1, held
+    others = {i: _disk_bound_in(passes[i], t0, t1) for i in range(3) if i != slow}
+    quiet = all(len(theirs) <= 1 for theirs in others.values())
+    return passes, slow, t0, t1, held, quiet, others
+
+
+def _disk_bound_in(passes, t0, t1):
+    return [p for p in passes if p["append_us"] >= 40_000 and t0 <= p["t_ns"] <= t1]
 
 
 @FILE_ONLY
@@ -2260,15 +2267,22 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     whose largest part is the append, as a follower (role F), timed on the clock the
     chaos harness reads (chaos.steady_ns), and the pass after each wakes late by about
     as much (late_us repeats the overrun; it does not add to it). While the disk is
-    slow the other replicas log at most one such pass each: a natural fsync stall of
-    40 ms or more on the runner's own disk is rare but happens (1 run in 44 on
-    d8e4b89). With 40 ms appends on a 5 ms tick the slowed follower can also win an
-    election mid-window (Raft allows it; PR CI 51237848516): the scenario then runs
-    once more on a fresh cluster, and only passes logged as a follower count."""
-    passes, slow, t0, t1, held = _slow_follower_run(tmp_path / "a")
-    if not held:
-        passes, slow, t0, t1, held = _slow_follower_run(tmp_path / "b")
-        assert held, "leadership moved during the slow-disk window twice"
+    slow the other replicas log at most one such pass each.
+
+    Two things the runner can do on its own make one run unusable, and then the
+    scenario runs once more on a fresh cluster and must pass there:
+    - another replica's own fsync stalls for 40 ms or more twice inside the window
+      (the runner's disk; 2 runs in about 150 on 544f4f6..e913b34, e.g. 91 and 144 ms on
+      offload 51247376642);
+    - the slowed follower wins an election mid-window (40 ms appends on a 5 ms tick;
+      PR CI 51237848516). Only passes logged as a follower count in any case.
+    Two such runs in a row should be about 1 in 2,500. A server that charges the slow
+    append to every replica fails both runs."""
+    passes, slow, t0, t1, held, quiet, others = _slow_follower_run(tmp_path / "a")
+    if not (held and quiet):
+        passes, slow, t0, t1, held, quiet, others = _slow_follower_run(tmp_path / "b")
+        assert held, "leadership moved during the slow-disk window in both runs"
+        assert quiet, ("another replica logged 2+ disk-bound passes in both runs", others)
 
     def disk_bound(p):
         return p["append_us"] >= 40_000
@@ -2296,7 +2310,7 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     assert sum(late_after) * 2 >= len(late_after) >= 4, (late_after, ps[:6])
     for i in range(3):
         if i != slow:
-            theirs = [p for p in passes[i] if disk_bound(p) and t0 <= p["t_ns"] <= t1]
+            theirs = _disk_bound_in(passes[i], t0, t1)
             assert len(theirs) <= 1, (i, theirs)
 
 
