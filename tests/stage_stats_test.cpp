@@ -1,4 +1,5 @@
-// raft/stage_stats.h: the histogram's bucket edges and what add() counts.
+// raft/stage_stats.h: the histogram's bucket edges and what add() counts; and
+// raft/rewrite_profile.h's run-queue wait reader.
 #include "raft/stage_stats.h"
 
 #include <gtest/gtest.h>
@@ -6,8 +7,12 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
+#include <thread>
+
+#include "raft/rewrite_profile.h"
 
 namespace {
 
@@ -55,6 +60,21 @@ TEST(StageStat, EveryStageHasItsOwnName) {
   EXPECT_EQ(names.count("?"), 0u);
   EXPECT_STREQ(raft::stage_name(Stage::Pass), "pass");
   EXPECT_STREQ(raft::stage_name(Stage::Commit), "commit");
+  EXPECT_STREQ(raft::stage_name(Stage::RewriteQueued), "rewrite_queued");
+}
+
+TEST(RunDelay, ReportedOnLinuxAndNeverGoesBack) {
+  const std::optional<uint64_t> a = raft::thread_run_delay_ns();
+#ifdef __linux__
+  ASSERT_TRUE(a.has_value());
+  // Give the scheduler chances to queue this thread; the counter only grows.
+  for (int i = 0; i < 200; ++i) std::this_thread::yield();
+  const std::optional<uint64_t> b = raft::thread_run_delay_ns();
+  ASSERT_TRUE(b.has_value());
+  EXPECT_GE(*b, *a);
+#else
+  EXPECT_FALSE(a.has_value());
+#endif
 }
 
 }  // namespace
