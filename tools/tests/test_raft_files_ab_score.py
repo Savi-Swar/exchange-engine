@@ -93,6 +93,7 @@ def load(append_us: float, rewrite_us: float, *, appslow: int = 0, rwslow: int =
 
 
 def failover(med_ms: float, *, over: int = 0, stalls: int = 0) -> dict:
+    """chaos.run's result as the harness keeps it (run 51424083225's shape)."""
     k = sc.SCORED_ARGS["kills"]
     fos = [med_ms] * (k - over) + [150.0] * over
     det = []
@@ -100,21 +101,32 @@ def failover(med_ms: float, *, over: int = 0, stalls: int = 0) -> dict:
         ps = {"1": [], "2": []}
         if i < stalls:
             ps["1"] = [{"t_ms": -3.0, **slow(0, 40_000, "append_us")}]
-        det.append({"kill": i, "failover_ms": fos[i], "slow_passes": ps})
+        det.append(
+            {
+                "kill": i,
+                "killed": i % 3,
+                "failover_ms": fos[i],
+                "election_ms": fos[i] - 5,
+                "slow_passes": ps,
+            }
+        )
     return {
         "wall_s": 120.0,
-        "kills": k,
+        "kills": [[1.5 * i, f"kill {i}"] for i in range(k)],  # the fault log
         "raft_files": "v1",
         "seed": 1,
-        "client_ok": True,
-        "failover_ms": fos,
-        "election_ms": [m - 5 for m in fos],
+        "client_ok": 28000,  # acknowledged calls
+        "failover_ms": {"n": k, "median": med_ms},  # a summary: not read
+        "election_ms": {"n": k},
         "slow_pass_counts": {"0": 0},
         "check": {
+            "acknowledged": 28000,
             "lost_acknowledged": 0,
             "duplicate_accepts": 0,
             "reordered_acknowledged": 0,
-            "identical": True,
+            "inputs_identical_across_replicas": True,
+            "events_identical_across_replicas": True,
+            "history_gaps": {"inputs": [], "events": []},
             "logs_replay_identically": True,
         },
         "kill_detail": det,
@@ -338,8 +350,11 @@ def test_every_dispatch_record_is_gated(tmp_path, bands, name, fn, i):
         lambda r: r["blocks"][5]["steady"]["replicas"][1].update(slow_passes=None),
         lambda r: r["blocks"][5]["steady"]["replicas"][0]["slow_passes"][2].pop("t_ns"),
         lambda r: r["blocks"][5]["steady"].pop("t_load_ns"),
-        lambda r: r["blocks"][5]["failover"].update(failover_ms=None),
-        lambda r: r["blocks"][5]["failover"]["failover_ms"].__setitem__(0, "fast"),
+        lambda r: r["blocks"][5]["failover"].update(kill_detail=None),
+        lambda r: r["blocks"][5]["failover"].update(kills=50),
+        lambda r: r["blocks"][5]["failover"]["kill_detail"][0].update(failover_ms="fast"),
+        lambda r: r["blocks"][5]["failover"]["kill_detail"][0].update(election_ms="x"),
+        lambda r: r["blocks"][5]["failover"].update(client_ok=True),
         lambda r: r["blocks"][5]["failover"]["kill_detail"][0].pop("slow_passes"),
         lambda r: r["blocks"][5]["failover"].pop("check"),
         lambda r: r.update(blocks="none"),
@@ -411,10 +426,15 @@ def set_mean(ph: dict, name: str, us: float) -> None:
         lambda b: b["failover"]["check"].update(lost_acknowledged=1),
         lambda b: b["failover"]["check"].update(duplicate_accepts=1),
         lambda b: b["failover"]["check"].update(reordered_acknowledged=2),
-        lambda b: b["failover"]["check"].update(identical=False),
+        lambda b: b["failover"]["check"].update(inputs_identical_across_replicas=False),
+        lambda b: b["failover"]["check"].update(events_identical_across_replicas=None),
         lambda b: b["failover"]["check"].update(logs_replay_identically=None),
-        lambda b: b["failover"].update(client_ok=False),
-        lambda b: b["failover"].update(kills=49),
+        lambda b: b["failover"]["check"]["history_gaps"]["events"].append([3, 5]),
+        lambda b: b["failover"]["check"].pop("history_gaps"),
+        lambda b: b["failover"].update(client_ok=0),
+        lambda b: b["failover"]["kills"].pop(),
+        lambda b: b["failover"]["kill_detail"].pop(),
+        lambda b: b["failover"]["kill_detail"][7].update(failover_ms=None),
     ],
 )
 def test_one_unsafe_block_fails_safety_and_the_net_win(tmp_path, bands, fn):
@@ -604,3 +624,15 @@ def test_copy_is_unchanged_by_scoring(tmp_path, bands):
     before = copy.deepcopy(ds)
     sc.score(ds, SHA)
     assert ds == before
+
+
+def test_a_failover_of_exactly_100_ms_is_over_and_summaries_are_not_read():
+    ph = failover(80.0)
+    ph["kill_detail"][0]["failover_ms"] = 100.0
+    ph["kill_detail"][1]["failover_ms"] = 99.9
+    ph["failover_ms"] = {"n": 50, "median": 5.0}  # chaos's summary: the scorer ignores it
+    f = sc.failover_phase(ph, sc.SCORED_ARGS["kills"])
+    assert f["failover_over_100"] == 1
+    assert f["failover_median_ms"] == 80.0
+    assert f["election_median_ms"] == 75.0
+    assert f["safe"]

@@ -62,7 +62,7 @@ RUN_META = {
 SHA40 = re.compile(r"[0-9a-f]{40}")
 
 SLOW_US = 20_000  # a slow pass: pass_us at least this (the harness logs from 20 ms)
-FAILOVER_SLOW_MS = 100.0
+FAILOVER_SLOW_MS = 100.0  # at or over it: not "under 100 ms" (the failover row's bound)
 APPEND_PARTS = ("append_us", "extend_us")
 NOT_PARTS = ("late_us", "pass_us", "cpu_us", "other_us")
 
@@ -272,39 +272,54 @@ def median(xs: list[float]) -> float | None:
 
 
 SAFE_ZERO = ("lost_acknowledged", "duplicate_accepts", "reordered_acknowledged")
-SAFE_TRUE = ("identical", "logs_replay_identically")
+SAFE_TRUE = (
+    "inputs_identical_across_replicas",
+    "events_identical_across_replicas",
+    "logs_replay_identically",
+)
 
 
 def failover_phase(ph, kills: int) -> dict:
+    """chaos.run's result as the harness keeps it: `kills` is its fault log (one entry
+    per kill), `kill_detail` one record per kill with its failover and election ms and
+    each survivor's slow passes, `client_ok` the acknowledged calls, `check` the
+    verification (failover_ms/election_ms at the top are summaries, not read)."""
     if not isinstance(ph, dict):
         raise Bad("failover phase missing")
-    fos = ph.get("failover_ms")
-    els = ph.get("election_ms")
-    det = ph.get("kill_detail")
-    chk = ph.get("check")
-    if not isinstance(fos, list) or not isinstance(els, list) or not isinstance(det, list):
-        raise Bad("failover phase: lists missing")
+    det, chk, log = ph.get("kill_detail"), ph.get("check"), ph.get("kills")
+    if not isinstance(det, list) or not isinstance(log, list):
+        raise Bad("failover phase: kill_detail or kills missing")
     if not isinstance(chk, dict):
         raise Bad("failover phase: no check")
-    fos = [num(x) for x in fos]
-    els = [num(x) for x in els]
-    stall = 0
+    fos, els, stall, untimed = [], [], 0, 0
     for k in det:
         if not isinstance(k, dict) or not isinstance(k.get("slow_passes"), dict):
             raise Bad("kill_detail without slow passes")
+        if k.get("failover_ms") is None:
+            untimed += 1  # a kill with no failover: unsafe, below
+        else:
+            fos.append(num(k["failover_ms"]))
+        if k.get("election_ms") is not None:
+            els.append(num(k["election_ms"]))
         if any(slow_count(ps, APPEND_PARTS, None) for ps in k["slow_passes"].values()):
             stall += 1
+    gaps = chk.get("history_gaps")
+    ok = num(ph.get("client_ok"), int) > 0
     safe = (
-        ph.get("kills") == kills
-        and len(fos) == kills
-        and ph.get("client_ok") is True
+        len(log) == kills
+        and len(det) == kills
+        and untimed == 0
+        and ok
         and all(chk.get(k) == 0 for k in SAFE_ZERO)
         and all(chk.get(k) is True for k in SAFE_TRUE)
+        and isinstance(gaps, dict)
+        and gaps.get("inputs") == []
+        and gaps.get("events") == []
     )
     return {
-        "kills": len(fos),
+        "kills": len(det),
         "failover_median_ms": median(fos),
-        "failover_over_100": sum(1 for x in fos if x > FAILOVER_SLOW_MS),
+        "failover_over_100": sum(1 for x in fos if x >= FAILOVER_SLOW_MS),
         "election_median_ms": median(els),
         "append_stall_kills": stall,
         "safe": safe,
