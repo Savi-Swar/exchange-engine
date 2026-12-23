@@ -1,0 +1,2865 @@
+{
+ "_doc": "scripts/auction_faults.py",
+ "commit": "ec4f3d8185010440a94c5265a87765444a54446a",
+ "cpu_model": "AMD EPYC 7763 64-Core Processor",
+ "cpus": 4,
+ "kernel": "7.0.0-1020-azure",
+ "disks": [
+  "sda  Virtual Disk  150G    1"
+ ],
+ "work_device": "/dev/sda1",
+ "started_utc": "2026-12-23T09:11:07Z",
+ "args": {
+  "build": "/home/runner/work/offload/offload/build",
+  "mode": "week",
+  "rate": 2000,
+  "day": 400000,
+  "days": 7,
+  "calib": 100000,
+  "fractions": "0.5,0.4,0.4,0.5",
+  "local_fraction": 0.5,
+  "faults": true,
+  "fault_at": 0.4,
+  "fault_end": 0.6,
+  "flaky_drop": 0.05,
+  "slow_ms": 80,
+  "tmax_ms": 50,
+  "pacing_interval": 1000,
+  "breaker_failures": 5,
+  "breaker_ms": 1000,
+  "threads": 512,
+  "schedule": "even",
+  "burst_day": 5,
+  "burst_threads": 64,
+  "rates": [
+   2000,
+   5000,
+   10000,
+   20000
+  ],
+  "seconds": 5.0,
+  "repeat": 1,
+  "keep_log": false,
+  "timeout": 1800.0
+ },
+ "schedule": [
+  {
+   "name": "d0",
+   "day": 0,
+   "count": 400000,
+   "inject_at": null,
+   "inject": null,
+   "before": null,
+   "schedule": "even",
+   "threads": 512
+  },
+  {
+   "name": "d1-before",
+   "day": 1,
+   "count": 240000,
+   "inject_at": 80.0,
+   "inject": "stop",
+   "before": null,
+   "schedule": "even",
+   "threads": 512
+  },
+  {
+   "name": "d1-after",
+   "day": 1,
+   "count": 160000,
+   "inject_at": null,
+   "inject": null,
+   "before": "cont",
+   "schedule": "even",
+   "threads": 512
+  },
+  {
+   "name": "d2",
+   "day": 2,
+   "count": 400000,
+   "inject_at": null,
+   "inject": null,
+   "before": null,
+   "schedule": "even",
+   "threads": 512
+  },
+  {
+   "name": "d3-before",
+   "day": 3,
+   "count": 240000,
+   "inject_at": 80.0,
+   "inject": "kill",
+   "before": null,
+   "schedule": "even",
+   "threads": 512
+  },
+  {
+   "name": "d3-after",
+   "day": 3,
+   "count": 160000,
+   "inject_at": null,
+   "inject": null,
+   "before": "restart",
+   "schedule": "even",
+   "threads": 512
+  },
+  {
+   "name": "d4",
+   "day": 4,
+   "count": 400000,
+   "inject_at": null,
+   "inject": null,
+   "before": null,
+   "schedule": "even",
+   "threads": 512
+  },
+  {
+   "name": "d5",
+   "day": 5,
+   "count": 400000,
+   "inject_at": null,
+   "inject": null,
+   "before": null,
+   "schedule": "burst",
+   "threads": 64
+  },
+  {
+   "name": "d6",
+   "day": 6,
+   "count": 400000,
+   "inject_at": null,
+   "inject": null,
+   "before": null,
+   "schedule": "even",
+   "threads": 512
+  }
+ ],
+ "partial": false,
+ "rounds": [
+  {
+   "phase": "calib",
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 100000,
+   "offered_per_s": 2000,
+   "schedule": "even",
+   "threads": 512,
+   "wall_s": 50.085,
+   "injects": [],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:32875",
+    "offered_rate": 2000,
+    "threads": 512,
+    "schedule": "even",
+    "sent": 100000,
+    "ok": 100000,
+    "errors": 0,
+    "seconds": 50.0609,
+    "auctions_per_s": 1997.57,
+    "sold": 99947,
+    "bidders_asked": 700144,
+    "bids": 448100,
+    "timeouts": 5174,
+    "rtt_us": {
+     "p50": 507,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 55347
+    },
+    "response_us": {
+     "p50": 557,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 55883
+    },
+    "load_avg_1m": 1.55176,
+    "exchange_auctions": 100000,
+    "exchange_sold": 99947
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 100000,
+      "bids": 49910,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 3814,
+      "spent": 3782877122,
+      "budget": 1000000000000000,
+      "pacing_bp": 10000,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 100000,
+      "bids": 52110,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 4905,
+      "spent": 4962732262,
+      "budget": 1000000000000000,
+      "pacing_bp": 10000,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 100000,
+      "bids": 54112,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 6065,
+      "spent": 6204074772,
+      "budget": 1000000000000000,
+      "pacing_bp": 10000,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 100000,
+      "bids": 55879,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 7549,
+      "spent": 7783031905,
+      "budget": 1000000000000000,
+      "pacing_bp": 10000,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51879",
+      "req": 100000,
+      "bids": 80239,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 26270,
+      "spent": 28064632884,
+      "budget": 1000000000000000,
+      "pacing_bp": 10000,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:40655",
+      "req": 100000,
+      "bids": 75889,
+      "timeouts": 5030,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 19113,
+      "spent": 20251314368,
+      "budget": 1000000000000000,
+      "pacing_bp": 10000,
+      "open": false
+     },
+     "6": {
+      "address": "127.0.0.1:58879",
+      "req": 100000,
+      "bids": 79961,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 32231,
+      "spent": 34657970374,
+      "budget": 1000000000000000,
+      "pacing_bp": 10000,
+      "open": false
+     },
+     "7": {
+      "address": "127.0.0.1:57225",
+      "req": 144,
+      "bids": 0,
+      "timeouts": 144,
+      "errors": 0,
+      "skipped": 99856,
+      "wins": 0,
+      "spent": 0,
+      "budget": 1000000000000000,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 100000,
+    "sold": 99947,
+    "day": 0
+   },
+   "cpu_s": {
+    "server": 42.76,
+    "B0": 11.7,
+    "B1": 15.73,
+    "B2": 11.01,
+    "B3": 0.14,
+    "loadgen": 15.399
+   },
+   "cpu_us_per_auction": {
+    "server": 427.6,
+    "B0": 117.0,
+    "B1": 157.3,
+    "B2": 110.1,
+    "B3": 1.4,
+    "loadgen": 153.99
+   },
+   "busy_cores": 1.934,
+   "bidder_threads": {
+    "B0": 14,
+    "B1": 14,
+    "B2": 14,
+    "B3": 14
+   },
+   "server_rss_kb": 26000,
+   "server_hwm_kb": 26000,
+   "mem_available_min_kb": 14931408,
+   "server_exit": {
+    "rc": 0,
+    "how": "SIGTERM",
+    "settled_by_timer": 0,
+    "stderr_tail": [
+     "auction_server: listening on 0.0.0.0:32875, tmax 50 ms, 4 remote + 4 local bidders, log /tmp/auction-faults-work-auction-faults/calib, binary (off)",
+     "auction_server: 100000 auctions, 99947 sold, revenue 105706633687 micros, day 0, 8 bidders",
+     "auction_server: 0 settled by the deadline timer"
+    ]
+   },
+   "auctions_logged": 100000
+  },
+  {
+   "phase": "d0",
+   "day": 0,
+   "seq_start": 0,
+   "before": null,
+   "inject": null,
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 400000,
+   "offered_per_s": 2000,
+   "schedule": "even",
+   "threads": 512,
+   "wall_s": 200.079,
+   "injects": [],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:35493",
+    "offered_rate": 2000,
+    "threads": 512,
+    "schedule": "even",
+    "sent": 400000,
+    "ok": 400000,
+    "errors": 0,
+    "seconds": 200.055,
+    "auctions_per_s": 1999.45,
+    "sold": 328748,
+    "bidders_asked": 2800294,
+    "bids": 1791875,
+    "timeouts": 20397,
+    "rtt_us": {
+     "p50": 507,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 56559
+    },
+    "response_us": {
+     "p50": 557,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 56663
+    },
+    "load_avg_1m": 2.81104,
+    "exchange_auctions": 400000,
+    "exchange_sold": 328748
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 400000,
+      "bids": 199699,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 17890,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 3473,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 400000,
+      "bids": 208362,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 16904,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 2435,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 400000,
+      "bids": 216285,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 15836,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1674,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 400000,
+      "bids": 223782,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 15155,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1601,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51949",
+      "req": 400000,
+      "bids": 320158,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 106728,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 5659,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:33077",
+      "req": 400000,
+      "bids": 303684,
+      "timeouts": 20103,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 59887,
+      "spent": 0,
+      "budget": 32402102988,
+      "pacing_bp": 3921,
+      "open": true
+     },
+     "6": {
+      "address": "127.0.0.1:49529",
+      "req": 400000,
+      "bids": 319905,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 96348,
+      "spent": 0,
+      "budget": 55452752598,
+      "pacing_bp": 3507,
+      "open": false
+     },
+     "7": {
+      "address": "127.0.0.1:55477",
+      "req": 294,
+      "bids": 0,
+      "timeouts": 294,
+      "errors": 0,
+      "skipped": 399706,
+      "wins": 0,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 400000,
+    "sold": 328748,
+    "day": 1
+   },
+   "cpu_s": {
+    "server": 171.89,
+    "B0": 47.27,
+    "B1": 63.64,
+    "B2": 44.51,
+    "B3": 0.39,
+    "loadgen": 62.278
+   },
+   "cpu_us_per_auction": {
+    "server": 429.73,
+    "B0": 118.17,
+    "B1": 159.1,
+    "B2": 111.28,
+    "B3": 0.97,
+    "loadgen": 155.69
+   },
+   "busy_cores": 1.969,
+   "bidder_threads": {
+    "B0": 13,
+    "B1": 13,
+    "B2": 13,
+    "B3": 13
+   },
+   "server_rss_kb": 26480,
+   "server_hwm_kb": 26480,
+   "mem_available_min_kb": 15321016,
+   "delta": {
+    "0": {
+     "req": 400000,
+     "bids": 199699,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 17890,
+     "open_at_end": false
+    },
+    "1": {
+     "req": 400000,
+     "bids": 208362,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 16904,
+     "open_at_end": false
+    },
+    "2": {
+     "req": 400000,
+     "bids": 216285,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 15836,
+     "open_at_end": false
+    },
+    "3": {
+     "req": 400000,
+     "bids": 223782,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 15155,
+     "open_at_end": false
+    },
+    "4": {
+     "req": 400000,
+     "bids": 320158,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 106728,
+     "open_at_end": false
+    },
+    "5": {
+     "req": 400000,
+     "bids": 303684,
+     "timeouts": 20103,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 59887,
+     "open_at_end": true
+    },
+    "6": {
+     "req": 400000,
+     "bids": 319905,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 96348,
+     "open_at_end": false
+    },
+    "7": {
+     "req": 294,
+     "bids": 0,
+     "timeouts": 294,
+     "errors": 0,
+     "skipped": 399706,
+     "wins": 0,
+     "open_at_end": true
+    }
+   }
+  },
+  {
+   "phase": "d1-before",
+   "day": 1,
+   "seq_start": 400000,
+   "before": null,
+   "inject": "stop",
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 240000,
+   "offered_per_s": 2000,
+   "schedule": "even",
+   "threads": 512,
+   "wall_s": 120.089,
+   "injects": [
+    {
+     "planned_s": 80.0,
+     "at_s": 80.0007
+    }
+   ],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:35493",
+    "offered_rate": 2000,
+    "threads": 512,
+    "schedule": "even",
+    "sent": 240000,
+    "ok": 240000,
+    "errors": 0,
+    "seconds": 120.063,
+    "auctions_per_s": 1998.95,
+    "sold": 189547,
+    "bidders_asked": 1598402,
+    "bids": 1009731,
+    "timeouts": 12073,
+    "rtt_us": {
+     "p50": 458,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 52418
+    },
+    "response_us": {
+     "p50": 524,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 52728
+    },
+    "load_avg_1m": 3.58936,
+    "exchange_auctions": 640000,
+    "exchange_sold": 518295
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 640000,
+      "bids": 319273,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 29306,
+      "spent": 4553978347,
+      "budget": 7565754244,
+      "pacing_bp": 2164,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 640000,
+      "bids": 333358,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 27498,
+      "spent": 4478857403,
+      "budget": 7565754244,
+      "pacing_bp": 2038,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 640000,
+      "bids": 345519,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 25933,
+      "spent": 4545667256,
+      "budget": 7565754244,
+      "pacing_bp": 1675,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 640000,
+      "bids": 358171,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 24751,
+      "spent": 4553352968,
+      "budget": 7565754244,
+      "pacing_bp": 1569,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51949",
+      "req": 640000,
+      "bids": 512208,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 177462,
+      "spent": 33598654031,
+      "budget": 56129265767,
+      "pacing_bp": 5396,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:33077",
+      "req": 638188,
+      "bids": 484929,
+      "timeouts": 31920,
+      "errors": 0,
+      "skipped": 1812,
+      "wins": 98700,
+      "spent": 19499420709,
+      "budget": 32402102988,
+      "pacing_bp": 3643,
+      "open": false
+     },
+     "6": {
+      "address": "127.0.0.1:49529",
+      "req": 560094,
+      "bids": 448148,
+      "timeouts": 136,
+      "errors": 0,
+      "skipped": 79906,
+      "wins": 134645,
+      "spent": 22118950822,
+      "budget": 55452752598,
+      "pacing_bp": 10000,
+      "open": true
+     },
+     "7": {
+      "address": "127.0.0.1:55477",
+      "req": 414,
+      "bids": 0,
+      "timeouts": 414,
+      "errors": 0,
+      "skipped": 639586,
+      "wins": 0,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 640000,
+    "sold": 518295,
+    "day": 1
+   },
+   "cpu_s": {
+    "server": 97.34,
+    "B0": 28.03,
+    "B1": 37.02,
+    "B2": 17.66,
+    "B3": 0.16,
+    "loadgen": 36.231
+   },
+   "cpu_us_per_auction": {
+    "server": 405.58,
+    "B0": 116.79,
+    "B1": 154.25,
+    "B2": 73.58,
+    "B3": 0.67,
+    "loadgen": 150.96
+   },
+   "busy_cores": 1.821,
+   "bidder_threads": {
+    "B0": 13,
+    "B1": 13,
+    "B2": 13,
+    "B3": 13
+   },
+   "server_rss_kb": 26676,
+   "server_hwm_kb": 26676,
+   "mem_available_min_kb": 15323316,
+   "delta": {
+    "0": {
+     "req": 240000,
+     "bids": 119574,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 11416,
+     "open_at_end": false
+    },
+    "1": {
+     "req": 240000,
+     "bids": 124996,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 10594,
+     "open_at_end": false
+    },
+    "2": {
+     "req": 240000,
+     "bids": 129234,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 10097,
+     "open_at_end": false
+    },
+    "3": {
+     "req": 240000,
+     "bids": 134389,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 9596,
+     "open_at_end": false
+    },
+    "4": {
+     "req": 240000,
+     "bids": 192050,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 70734,
+     "open_at_end": false
+    },
+    "5": {
+     "req": 238188,
+     "bids": 181245,
+     "timeouts": 11817,
+     "errors": 0,
+     "skipped": 1812,
+     "wins": 38813,
+     "open_at_end": false
+    },
+    "6": {
+     "req": 160094,
+     "bids": 128243,
+     "timeouts": 136,
+     "errors": 0,
+     "skipped": 79906,
+     "wins": 38297,
+     "open_at_end": true
+    },
+    "7": {
+     "req": 120,
+     "bids": 0,
+     "timeouts": 120,
+     "errors": 0,
+     "skipped": 239880,
+     "wins": 0,
+     "open_at_end": true
+    }
+   }
+  },
+  {
+   "phase": "d1-after",
+   "day": 1,
+   "seq_start": 640000,
+   "before": "cont",
+   "inject": null,
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 160000,
+   "offered_per_s": 2000,
+   "schedule": "even",
+   "threads": 512,
+   "wall_s": 80.042,
+   "injects": [],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:35493",
+    "offered_rate": 2000,
+    "threads": 512,
+    "schedule": "even",
+    "sent": 160000,
+    "ok": 160000,
+    "errors": 0,
+    "seconds": 80.0219,
+    "auctions_per_s": 1999.45,
+    "sold": 139284,
+    "bidders_asked": 1119988,
+    "bids": 717019,
+    "timeouts": 8004,
+    "rtt_us": {
+     "p50": 491,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53315
+    },
+    "response_us": {
+     "p50": 557,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53492
+    },
+    "load_avg_1m": 2.10986,
+    "exchange_auctions": 800000,
+    "exchange_sold": 657579
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 800000,
+      "bids": 399560,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 35642,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 2309,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 800000,
+      "bids": 416564,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 33675,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 2133,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 800000,
+      "bids": 431871,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 31538,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1260,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 800000,
+      "bids": 447649,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 30132,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1697,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51949",
+      "req": 800000,
+      "bids": 640026,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 214613,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 5523,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:33077",
+      "req": 798188,
+      "bids": 606704,
+      "timeouts": 39844,
+      "errors": 0,
+      "skipped": 1812,
+      "wins": 119712,
+      "spent": 0,
+      "budget": 32402102988,
+      "pacing_bp": 3253,
+      "open": false
+     },
+     "6": {
+      "address": "127.0.0.1:49529",
+      "req": 720002,
+      "bids": 576251,
+      "timeouts": 136,
+      "errors": 0,
+      "skipped": 79998,
+      "wins": 192267,
+      "spent": 0,
+      "budget": 55452752598,
+      "pacing_bp": 6666,
+      "open": false
+     },
+     "7": {
+      "address": "127.0.0.1:55477",
+      "req": 494,
+      "bids": 0,
+      "timeouts": 494,
+      "errors": 0,
+      "skipped": 799506,
+      "wins": 0,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 800000,
+    "sold": 657579,
+    "day": 2
+   },
+   "cpu_s": {
+    "server": 68.67,
+    "B0": 18.86,
+    "B1": 25.27,
+    "B2": 17.85,
+    "B3": 0.12,
+    "loadgen": 24.517
+   },
+   "cpu_us_per_auction": {
+    "server": 429.19,
+    "B0": 117.88,
+    "B1": 157.94,
+    "B2": 111.56,
+    "B3": 0.75,
+    "loadgen": 153.23
+   },
+   "busy_cores": 1.952,
+   "bidder_threads": {
+    "B0": 13,
+    "B1": 13,
+    "B2": 13,
+    "B3": 13
+   },
+   "server_rss_kb": 26724,
+   "server_hwm_kb": 26724,
+   "mem_available_min_kb": 15312384,
+   "delta": {
+    "0": {
+     "req": 160000,
+     "bids": 80287,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 6336,
+     "open_at_end": false
+    },
+    "1": {
+     "req": 160000,
+     "bids": 83206,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 6177,
+     "open_at_end": false
+    },
+    "2": {
+     "req": 160000,
+     "bids": 86352,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 5605,
+     "open_at_end": false
+    },
+    "3": {
+     "req": 160000,
+     "bids": 89478,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 5381,
+     "open_at_end": false
+    },
+    "4": {
+     "req": 160000,
+     "bids": 127818,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 37151,
+     "open_at_end": false
+    },
+    "5": {
+     "req": 160000,
+     "bids": 121775,
+     "timeouts": 7924,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 21012,
+     "open_at_end": false
+    },
+    "6": {
+     "req": 159908,
+     "bids": 128103,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 92,
+     "wins": 57622,
+     "open_at_end": false
+    },
+    "7": {
+     "req": 80,
+     "bids": 0,
+     "timeouts": 80,
+     "errors": 0,
+     "skipped": 159920,
+     "wins": 0,
+     "open_at_end": true
+    }
+   }
+  },
+  {
+   "phase": "d2",
+   "day": 2,
+   "seq_start": 800000,
+   "before": null,
+   "inject": null,
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 400000,
+   "offered_per_s": 2000,
+   "schedule": "even",
+   "threads": 512,
+   "wall_s": 200.082,
+   "injects": [],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:35493",
+    "offered_rate": 2000,
+    "threads": 512,
+    "schedule": "even",
+    "sent": 400000,
+    "ok": 400000,
+    "errors": 0,
+    "seconds": 200.059,
+    "auctions_per_s": 1999.41,
+    "sold": 329415,
+    "bidders_asked": 2800200,
+    "bids": 1792405,
+    "timeouts": 20104,
+    "rtt_us": {
+     "p50": 507,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53844
+    },
+    "response_us": {
+     "p50": 589,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53962
+    },
+    "load_avg_1m": 2.39209,
+    "exchange_auctions": 1200000,
+    "exchange_sold": 986994
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 1200000,
+      "bids": 599617,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 53537,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1749,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 1200000,
+      "bids": 624644,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 50538,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1568,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 1200000,
+      "bids": 648564,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 47345,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1642,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 1200000,
+      "bids": 671479,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 45385,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1508,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51949",
+      "req": 1200000,
+      "bids": 960015,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 322492,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 5540,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:33077",
+      "req": 1198188,
+      "bids": 910838,
+      "timeouts": 59748,
+      "errors": 0,
+      "skipped": 1812,
+      "wins": 179571,
+      "spent": 0,
+      "budget": 32402102988,
+      "pacing_bp": 2453,
+      "open": true
+     },
+     "6": {
+      "address": "127.0.0.1:49529",
+      "req": 1120002,
+      "bids": 895873,
+      "timeouts": 136,
+      "errors": 0,
+      "skipped": 79998,
+      "wins": 288126,
+      "spent": 0,
+      "budget": 55452752598,
+      "pacing_bp": 4614,
+      "open": false
+     },
+     "7": {
+      "address": "127.0.0.1:55477",
+      "req": 694,
+      "bids": 0,
+      "timeouts": 694,
+      "errors": 0,
+      "skipped": 1199306,
+      "wins": 0,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 1200000,
+    "sold": 986994,
+    "day": 3
+   },
+   "cpu_s": {
+    "server": 171.36,
+    "B0": 47.3,
+    "B1": 62.98,
+    "B2": 44.33,
+    "B3": 0.29,
+    "loadgen": 61.86
+   },
+   "cpu_us_per_auction": {
+    "server": 428.4,
+    "B0": 118.25,
+    "B1": 157.45,
+    "B2": 110.83,
+    "B3": 0.72,
+    "loadgen": 154.65
+   },
+   "busy_cores": 1.986,
+   "bidder_threads": {
+    "B0": 13,
+    "B1": 13,
+    "B2": 13,
+    "B3": 13
+   },
+   "server_rss_kb": 26756,
+   "server_hwm_kb": 26756,
+   "mem_available_min_kb": 15315708,
+   "delta": {
+    "0": {
+     "req": 400000,
+     "bids": 200057,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 17895,
+     "open_at_end": false
+    },
+    "1": {
+     "req": 400000,
+     "bids": 208080,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 16863,
+     "open_at_end": false
+    },
+    "2": {
+     "req": 400000,
+     "bids": 216693,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 15807,
+     "open_at_end": false
+    },
+    "3": {
+     "req": 400000,
+     "bids": 223830,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 15253,
+     "open_at_end": false
+    },
+    "4": {
+     "req": 400000,
+     "bids": 319989,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 107879,
+     "open_at_end": false
+    },
+    "5": {
+     "req": 400000,
+     "bids": 304134,
+     "timeouts": 19904,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 59859,
+     "open_at_end": true
+    },
+    "6": {
+     "req": 400000,
+     "bids": 319622,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 95859,
+     "open_at_end": false
+    },
+    "7": {
+     "req": 200,
+     "bids": 0,
+     "timeouts": 200,
+     "errors": 0,
+     "skipped": 399800,
+     "wins": 0,
+     "open_at_end": true
+    }
+   }
+  },
+  {
+   "phase": "d3-before",
+   "day": 3,
+   "seq_start": 1200000,
+   "before": null,
+   "inject": "kill",
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 240000,
+   "offered_per_s": 2000,
+   "schedule": "even",
+   "threads": 512,
+   "wall_s": 120.058,
+   "injects": [
+    {
+     "planned_s": 80.0,
+     "at_s": 80.0032
+    }
+   ],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:35493",
+    "offered_rate": 2000,
+    "threads": 512,
+    "schedule": "even",
+    "sent": 240000,
+    "ok": 240000,
+    "errors": 0,
+    "seconds": 120.034,
+    "auctions_per_s": 1999.44,
+    "sold": 189484,
+    "bidders_asked": 1598339,
+    "bids": 1009390,
+    "timeouts": 11977,
+    "rtt_us": {
+     "p50": 475,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53804
+    },
+    "response_us": {
+     "p50": 524,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53886
+    },
+    "load_avg_1m": 3.35352,
+    "exchange_auctions": 1440000,
+    "exchange_sold": 1176478
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 1440000,
+      "bids": 719351,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 64962,
+      "spent": 4598977930,
+      "budget": 7565754244,
+      "pacing_bp": 2070,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 1440000,
+      "bids": 749020,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 61185,
+      "spent": 4552862087,
+      "budget": 7565754244,
+      "pacing_bp": 1942,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 1440000,
+      "bids": 778525,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 57423,
+      "spent": 4593771877,
+      "budget": 7565754244,
+      "pacing_bp": 1700,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 1440000,
+      "bids": 805882,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 55027,
+      "spent": 4563360455,
+      "budget": 7565754244,
+      "pacing_bp": 1495,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51949",
+      "req": 1440000,
+      "bids": 1151683,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 393314,
+      "spent": 33596610665,
+      "budget": 56129265767,
+      "pacing_bp": 5424,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:33077",
+      "req": 1436372,
+      "bids": 1091916,
+      "timeouts": 71605,
+      "errors": 0,
+      "skipped": 3628,
+      "wins": 218060,
+      "spent": 19456571264,
+      "budget": 32402102988,
+      "pacing_bp": 3526,
+      "open": false
+     },
+     "6": {
+      "address": "127.0.0.1:49529",
+      "req": 1280037,
+      "bids": 1024043,
+      "timeouts": 136,
+      "errors": 77,
+      "skipped": 159963,
+      "wins": 326507,
+      "spent": 22319443765,
+      "budget": 55452752598,
+      "pacing_bp": 10000,
+      "open": true
+     },
+     "7": {
+      "address": "127.0.0.1:55477",
+      "req": 814,
+      "bids": 0,
+      "timeouts": 814,
+      "errors": 0,
+      "skipped": 1439186,
+      "wins": 0,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 1440000,
+    "sold": 1176478,
+    "day": 3
+   },
+   "cpu_s": {
+    "server": 97.85,
+    "B0": 28.21,
+    "B1": 37.35,
+    "B2": null,
+    "B3": 0.19,
+    "loadgen": 37.134
+   },
+   "cpu_us_per_auction": {
+    "server": 407.71,
+    "B0": 117.54,
+    "B1": 155.62,
+    "B2": null,
+    "B3": 0.79,
+    "loadgen": 154.72
+   },
+   "busy_cores": 1.779,
+   "bidder_threads": {
+    "B0": 13,
+    "B1": 13,
+    "B2": null,
+    "B3": 13
+   },
+   "server_rss_kb": 26924,
+   "server_hwm_kb": 26924,
+   "mem_available_min_kb": 15315924,
+   "delta": {
+    "0": {
+     "req": 240000,
+     "bids": 119734,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 11425,
+     "open_at_end": false
+    },
+    "1": {
+     "req": 240000,
+     "bids": 124376,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 10647,
+     "open_at_end": false
+    },
+    "2": {
+     "req": 240000,
+     "bids": 129961,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 10078,
+     "open_at_end": false
+    },
+    "3": {
+     "req": 240000,
+     "bids": 134403,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 9642,
+     "open_at_end": false
+    },
+    "4": {
+     "req": 240000,
+     "bids": 191668,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 70822,
+     "open_at_end": false
+    },
+    "5": {
+     "req": 238184,
+     "bids": 181078,
+     "timeouts": 11857,
+     "errors": 0,
+     "skipped": 1816,
+     "wins": 38489,
+     "open_at_end": false
+    },
+    "6": {
+     "req": 160035,
+     "bids": 128170,
+     "timeouts": 0,
+     "errors": 77,
+     "skipped": 79965,
+     "wins": 38381,
+     "open_at_end": true
+    },
+    "7": {
+     "req": 120,
+     "bids": 0,
+     "timeouts": 120,
+     "errors": 0,
+     "skipped": 239880,
+     "wins": 0,
+     "open_at_end": true
+    }
+   }
+  },
+  {
+   "phase": "d3-after",
+   "day": 3,
+   "seq_start": 1440000,
+   "before": "restart",
+   "inject": null,
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 160000,
+   "offered_per_s": 2000,
+   "schedule": "even",
+   "threads": 512,
+   "wall_s": 80.086,
+   "injects": [],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:35493",
+    "offered_rate": 2000,
+    "threads": 512,
+    "schedule": "even",
+    "sent": 160000,
+    "ok": 160000,
+    "errors": 0,
+    "seconds": 80.0632,
+    "auctions_per_s": 1998.42,
+    "sold": 139281,
+    "bidders_asked": 1118299,
+    "bids": 715329,
+    "timeouts": 7980,
+    "rtt_us": {
+     "p50": 475,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 54236
+    },
+    "response_us": {
+     "p50": 557,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 54303
+    },
+    "load_avg_1m": 2.51416,
+    "exchange_auctions": 1600000,
+    "exchange_sold": 1315759
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 1600000,
+      "bids": 799285,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 71266,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 2575,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 1600000,
+      "bids": 832363,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 67340,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 3041,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 1600000,
+      "bids": 864884,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 63040,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1894,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 1600000,
+      "bids": 895425,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 60462,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1452,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51949",
+      "req": 1600000,
+      "bids": 1279692,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 430516,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 5182,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:33077",
+      "req": 1596372,
+      "bids": 1213507,
+      "timeouts": 79505,
+      "errors": 0,
+      "skipped": 3628,
+      "wins": 239582,
+      "spent": 0,
+      "budget": 32402102988,
+      "pacing_bp": 4241,
+      "open": true
+     },
+     "6": {
+      "address": "127.0.0.1:49529",
+      "req": 1438256,
+      "bids": 1150593,
+      "timeouts": 136,
+      "errors": 77,
+      "skipped": 161744,
+      "wins": 383553,
+      "spent": 0,
+      "budget": 55452752598,
+      "pacing_bp": 7452,
+      "open": false
+     },
+     "7": {
+      "address": "127.0.0.1:55477",
+      "req": 894,
+      "bids": 0,
+      "timeouts": 894,
+      "errors": 0,
+      "skipped": 1599106,
+      "wins": 0,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 1600000,
+    "sold": 1315759,
+    "day": 4
+   },
+   "cpu_s": {
+    "server": 69.21,
+    "B0": 18.94,
+    "B1": 25.36,
+    "B2": 17.56,
+    "B3": 0.12,
+    "loadgen": 24.432
+   },
+   "cpu_us_per_auction": {
+    "server": 432.56,
+    "B0": 118.38,
+    "B1": 158.5,
+    "B2": 109.75,
+    "B3": 0.75,
+    "loadgen": 152.7
+   },
+   "busy_cores": 1.951,
+   "bidder_threads": {
+    "B0": 13,
+    "B1": 13,
+    "B2": 13,
+    "B3": 13
+   },
+   "server_rss_kb": 26940,
+   "server_hwm_kb": 26940,
+   "mem_available_min_kb": 15317956,
+   "delta": {
+    "0": {
+     "req": 160000,
+     "bids": 79934,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 6304,
+     "open_at_end": false
+    },
+    "1": {
+     "req": 160000,
+     "bids": 83343,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 6155,
+     "open_at_end": false
+    },
+    "2": {
+     "req": 160000,
+     "bids": 86359,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 5617,
+     "open_at_end": false
+    },
+    "3": {
+     "req": 160000,
+     "bids": 89543,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 5435,
+     "open_at_end": false
+    },
+    "4": {
+     "req": 160000,
+     "bids": 128009,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 37202,
+     "open_at_end": false
+    },
+    "5": {
+     "req": 160000,
+     "bids": 121591,
+     "timeouts": 7900,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 21522,
+     "open_at_end": true
+    },
+    "6": {
+     "req": 158219,
+     "bids": 126550,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 1781,
+     "wins": 57046,
+     "open_at_end": false
+    },
+    "7": {
+     "req": 80,
+     "bids": 0,
+     "timeouts": 80,
+     "errors": 0,
+     "skipped": 159920,
+     "wins": 0,
+     "open_at_end": true
+    }
+   }
+  },
+  {
+   "phase": "d4",
+   "day": 4,
+   "seq_start": 1600000,
+   "before": null,
+   "inject": null,
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 400000,
+   "offered_per_s": 2000,
+   "schedule": "even",
+   "threads": 512,
+   "wall_s": 200.089,
+   "injects": [],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:35493",
+    "offered_rate": 2000,
+    "threads": 512,
+    "schedule": "even",
+    "sent": 400000,
+    "ok": 400000,
+    "errors": 0,
+    "seconds": 200.054,
+    "auctions_per_s": 1999.46,
+    "sold": 328791,
+    "bidders_asked": 2798382,
+    "bids": 1790506,
+    "timeouts": 20073,
+    "rtt_us": {
+     "p50": 507,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53466
+    },
+    "response_us": {
+     "p50": 557,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53866
+    },
+    "load_avg_1m": 2.44727,
+    "exchange_auctions": 2000000,
+    "exchange_sold": 1644550
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 2000000,
+      "bids": 998886,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 89255,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 2979,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 2000000,
+      "bids": 1039989,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 84120,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1902,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 2000000,
+      "bids": 1081012,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 78828,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1636,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 2000000,
+      "bids": 1119335,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 75445,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1034,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51949",
+      "req": 2000000,
+      "bids": 1599982,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 537869,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 4968,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:33077",
+      "req": 1994554,
+      "bids": 1516274,
+      "timeouts": 99378,
+      "errors": 0,
+      "skipped": 5446,
+      "wins": 299522,
+      "spent": 0,
+      "budget": 32402102988,
+      "pacing_bp": 3357,
+      "open": true
+     },
+     "6": {
+      "address": "127.0.0.1:49529",
+      "req": 1838256,
+      "bids": 1470777,
+      "timeouts": 136,
+      "errors": 77,
+      "skipped": 161744,
+      "wins": 479511,
+      "spent": 0,
+      "budget": 55452752598,
+      "pacing_bp": 4704,
+      "open": false
+     },
+     "7": {
+      "address": "127.0.0.1:55477",
+      "req": 1094,
+      "bids": 0,
+      "timeouts": 1094,
+      "errors": 0,
+      "skipped": 1998906,
+      "wins": 0,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 2000000,
+    "sold": 1644550,
+    "day": 5
+   },
+   "cpu_s": {
+    "server": 169.5,
+    "B0": 47.03,
+    "B1": 62.58,
+    "B2": 44.22,
+    "B3": 0.29,
+    "loadgen": 61.197
+   },
+   "cpu_us_per_auction": {
+    "server": 423.75,
+    "B0": 117.58,
+    "B1": 156.45,
+    "B2": 110.55,
+    "B3": 0.72,
+    "loadgen": 152.99
+   },
+   "busy_cores": 1.952,
+   "bidder_threads": {
+    "B0": 13,
+    "B1": 13,
+    "B2": 13,
+    "B3": 13
+   },
+   "server_rss_kb": 27000,
+   "server_hwm_kb": 27000,
+   "mem_available_min_kb": 15308844,
+   "delta": {
+    "0": {
+     "req": 400000,
+     "bids": 199601,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 17989,
+     "open_at_end": false
+    },
+    "1": {
+     "req": 400000,
+     "bids": 207626,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 16780,
+     "open_at_end": false
+    },
+    "2": {
+     "req": 400000,
+     "bids": 216128,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 15788,
+     "open_at_end": false
+    },
+    "3": {
+     "req": 400000,
+     "bids": 223910,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 14983,
+     "open_at_end": false
+    },
+    "4": {
+     "req": 400000,
+     "bids": 320290,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 107353,
+     "open_at_end": false
+    },
+    "5": {
+     "req": 398182,
+     "bids": 302767,
+     "timeouts": 19873,
+     "errors": 0,
+     "skipped": 1818,
+     "wins": 59940,
+     "open_at_end": true
+    },
+    "6": {
+     "req": 400000,
+     "bids": 320184,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 95958,
+     "open_at_end": false
+    },
+    "7": {
+     "req": 200,
+     "bids": 0,
+     "timeouts": 200,
+     "errors": 0,
+     "skipped": 399800,
+     "wins": 0,
+     "open_at_end": true
+    }
+   }
+  },
+  {
+   "phase": "d5",
+   "day": 5,
+   "seq_start": 2000000,
+   "before": null,
+   "inject": null,
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 400000,
+   "offered_per_s": 2000,
+   "schedule": "burst",
+   "threads": 64,
+   "wall_s": 200.046,
+   "injects": [],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:35493",
+    "offered_rate": 2000,
+    "threads": 64,
+    "schedule": "burst",
+    "sent": 400000,
+    "ok": 400000,
+    "errors": 0,
+    "seconds": 200.029,
+    "auctions_per_s": 1999.71,
+    "sold": 328921,
+    "bidders_asked": 2776429,
+    "bids": 1773470,
+    "timeouts": 18854,
+    "rtt_us": {
+     "p50": 4063,
+     "p99": 52428,
+     "p999": 52428,
+     "max": 56331
+    },
+    "response_us": {
+     "p50": 4456,
+     "p99": 52428,
+     "p999": 71303,
+     "max": 93822
+    },
+    "load_avg_1m": 2.29248,
+    "exchange_auctions": 2400000,
+    "exchange_sold": 1973471
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 2400000,
+      "bids": 1198324,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 107284,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 2768,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 2400000,
+      "bids": 1248076,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 101002,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 2552,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 2400000,
+      "bids": 1296670,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 94836,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1569,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 2400000,
+      "bids": 1343375,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 90698,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1028,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51949",
+      "req": 2400000,
+      "bids": 1919857,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 644966,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 5494,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:33077",
+      "req": 2370783,
+      "bids": 1802565,
+      "timeouts": 118032,
+      "errors": 0,
+      "skipped": 29217,
+      "wins": 359642,
+      "spent": 0,
+      "budget": 32402102988,
+      "pacing_bp": 3171,
+      "open": false
+     },
+     "6": {
+      "address": "127.0.0.1:49529",
+      "req": 2238256,
+      "bids": 1790858,
+      "timeouts": 136,
+      "errors": 77,
+      "skipped": 161744,
+      "wins": 575043,
+      "spent": 0,
+      "budget": 55452752598,
+      "pacing_bp": 3703,
+      "open": false
+     },
+     "7": {
+      "address": "127.0.0.1:55477",
+      "req": 1294,
+      "bids": 0,
+      "timeouts": 1294,
+      "errors": 0,
+      "skipped": 2398706,
+      "wins": 0,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 2400000,
+    "sold": 1973471,
+    "day": 6
+   },
+   "cpu_s": {
+    "server": 105.15,
+    "B0": 43.39,
+    "B1": 52.84,
+    "B2": 42.8,
+    "B3": 0.28,
+    "loadgen": 45.067
+   },
+   "cpu_us_per_auction": {
+    "server": 262.88,
+    "B0": 108.47,
+    "B1": 132.1,
+    "B2": 107.0,
+    "B3": 0.7,
+    "loadgen": 112.67
+   },
+   "busy_cores": 1.403,
+   "bidder_threads": {
+    "B0": 13,
+    "B1": 13,
+    "B2": 13,
+    "B3": 13
+   },
+   "server_rss_kb": 28020,
+   "server_hwm_kb": 28092,
+   "mem_available_min_kb": 15338956,
+   "delta": {
+    "0": {
+     "req": 400000,
+     "bids": 199438,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 18029,
+     "open_at_end": false
+    },
+    "1": {
+     "req": 400000,
+     "bids": 208087,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 16882,
+     "open_at_end": false
+    },
+    "2": {
+     "req": 400000,
+     "bids": 215658,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 16008,
+     "open_at_end": false
+    },
+    "3": {
+     "req": 400000,
+     "bids": 224040,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 15253,
+     "open_at_end": false
+    },
+    "4": {
+     "req": 400000,
+     "bids": 319875,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 107097,
+     "open_at_end": false
+    },
+    "5": {
+     "req": 376229,
+     "bids": 286291,
+     "timeouts": 18654,
+     "errors": 0,
+     "skipped": 23771,
+     "wins": 60120,
+     "open_at_end": false
+    },
+    "6": {
+     "req": 400000,
+     "bids": 320081,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 95532,
+     "open_at_end": false
+    },
+    "7": {
+     "req": 200,
+     "bids": 0,
+     "timeouts": 200,
+     "errors": 0,
+     "skipped": 399800,
+     "wins": 0,
+     "open_at_end": true
+    }
+   }
+  },
+  {
+   "phase": "d6",
+   "day": 6,
+   "seq_start": 2400000,
+   "before": null,
+   "inject": null,
+   "rc": 0,
+   "stderr_tail": "",
+   "count": 400000,
+   "offered_per_s": 2000,
+   "schedule": "even",
+   "threads": 512,
+   "wall_s": 200.096,
+   "injects": [],
+   "loadgen": {
+    "mode": "load",
+    "target": "127.0.0.1:35493",
+    "offered_rate": 2000,
+    "threads": 512,
+    "schedule": "even",
+    "sent": 400000,
+    "ok": 400000,
+    "errors": 0,
+    "seconds": 200.059,
+    "auctions_per_s": 1999.41,
+    "sold": 328708,
+    "bidders_asked": 2800200,
+    "bids": 1790991,
+    "timeouts": 20119,
+    "rtt_us": {
+     "p50": 491,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53578
+    },
+    "response_us": {
+     "p50": 557,
+     "p99": 50331,
+     "p999": 50331,
+     "max": 53697
+    },
+    "load_avg_1m": 4.67383,
+    "exchange_auctions": 2800000,
+    "exchange_sold": 2302179
+   },
+   "stats": {
+    "bidders": {
+     "0": {
+      "address": "local:0",
+      "req": 2800000,
+      "bids": 1397867,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 125238,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 2477,
+      "open": false
+     },
+     "1": {
+      "address": "local:1",
+      "req": 2800000,
+      "bids": 1455734,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 117937,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 2705,
+      "open": false
+     },
+     "2": {
+      "address": "local:2",
+      "req": 2800000,
+      "bids": 1512813,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 110878,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1403,
+      "open": false
+     },
+     "3": {
+      "address": "local:3",
+      "req": 2800000,
+      "bids": 1567408,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 105778,
+      "spent": 0,
+      "budget": 7565754244,
+      "pacing_bp": 1461,
+      "open": false
+     },
+     "4": {
+      "address": "127.0.0.1:51949",
+      "req": 2800000,
+      "bids": 2239651,
+      "timeouts": 0,
+      "errors": 0,
+      "skipped": 0,
+      "wins": 751422,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 5169,
+      "open": false
+     },
+     "5": {
+      "address": "127.0.0.1:33077",
+      "req": 2770783,
+      "bids": 2106407,
+      "timeouts": 137951,
+      "errors": 0,
+      "skipped": 29217,
+      "wins": 419492,
+      "spent": 0,
+      "budget": 32402102988,
+      "pacing_bp": 3583,
+      "open": true
+     },
+     "6": {
+      "address": "127.0.0.1:49529",
+      "req": 2638256,
+      "bids": 2110836,
+      "timeouts": 136,
+      "errors": 77,
+      "skipped": 161744,
+      "wins": 671434,
+      "spent": 0,
+      "budget": 55452752598,
+      "pacing_bp": 4267,
+      "open": false
+     },
+     "7": {
+      "address": "127.0.0.1:55477",
+      "req": 1494,
+      "bids": 0,
+      "timeouts": 1494,
+      "errors": 0,
+      "skipped": 2798506,
+      "wins": 0,
+      "spent": 0,
+      "budget": 56129265767,
+      "pacing_bp": 10000,
+      "open": true
+     }
+    },
+    "auctions": 2800000,
+    "sold": 2302179,
+    "day": 7
+   },
+   "cpu_s": {
+    "server": 174.16,
+    "B0": 47.35,
+    "B1": 64.07,
+    "B2": 44.42,
+    "B3": 0.32,
+    "loadgen": 62.086
+   },
+   "cpu_us_per_auction": {
+    "server": 435.4,
+    "B0": 118.38,
+    "B1": 160.17,
+    "B2": 111.05,
+    "B3": 0.8,
+    "loadgen": 155.22
+   },
+   "busy_cores": 1.988,
+   "bidder_threads": {
+    "B0": 13,
+    "B1": 14,
+    "B2": 13,
+    "B3": 13
+   },
+   "server_rss_kb": 28036,
+   "server_hwm_kb": 28092,
+   "mem_available_min_kb": 15300924,
+   "delta": {
+    "0": {
+     "req": 400000,
+     "bids": 199543,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 17954,
+     "open_at_end": false
+    },
+    "1": {
+     "req": 400000,
+     "bids": 207658,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 16935,
+     "open_at_end": false
+    },
+    "2": {
+     "req": 400000,
+     "bids": 216143,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 16042,
+     "open_at_end": false
+    },
+    "3": {
+     "req": 400000,
+     "bids": 224033,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 15080,
+     "open_at_end": false
+    },
+    "4": {
+     "req": 400000,
+     "bids": 319794,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 106456,
+     "open_at_end": false
+    },
+    "5": {
+     "req": 400000,
+     "bids": 303842,
+     "timeouts": 19919,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 59850,
+     "open_at_end": true
+    },
+    "6": {
+     "req": 400000,
+     "bids": 319978,
+     "timeouts": 0,
+     "errors": 0,
+     "skipped": 0,
+     "wins": 96391,
+     "open_at_end": false
+    },
+    "7": {
+     "req": 200,
+     "bids": 0,
+     "timeouts": 200,
+     "errors": 0,
+     "skipped": 399800,
+     "wins": 0,
+     "open_at_end": true
+    }
+   }
+  }
+ ],
+ "calibration": {
+  "auctions": 100000,
+  "spend_per_auction": {
+   "0": 37828.77122,
+   "1": 49627.32262,
+   "2": 62040.74772,
+   "3": 77830.31905,
+   "4": 280646.32884,
+   "5": 202513.14368,
+   "6": 346579.70374,
+   "7": 0.0
+  },
+  "fractions": [
+   0.5,
+   0.4,
+   0.4,
+   0.5
+  ],
+  "local_fraction": 0.5
+ },
+ "budgets": {
+  "B0": 56129265767,
+  "B1": 32402102988,
+  "B2": 55452752598,
+  "B3": 56129265767,
+  "local": 7565754244
+ },
+ "server_exit": {
+  "rc": 0,
+  "how": "SIGTERM",
+  "settled_by_timer": 0,
+  "stderr_tail": [
+   "auction_server: listening on 0.0.0.0:35493, tmax 50 ms, 4 remote + 4 local bidders, log /tmp/auction-faults-work-auction-faults/week, binary (off)",
+   "auction_server: 2800000 auctions, 2302179 sold, revenue 1219604726639 micros, day 7, 8 bidders",
+   "auction_server: 0 settled by the deadline timer"
+  ]
+ },
+ "bidder_exits": [
+  {
+   "bidder": "B2",
+   "rc": -9,
+   "how": "SIGKILL"
+  },
+  {
+   "bidder": "B0",
+   "rc": 0,
+   "how": "SIGTERM"
+  },
+  {
+   "bidder": "B1",
+   "rc": 0,
+   "how": "SIGTERM"
+  },
+  {
+   "bidder": "B2",
+   "rc": 0,
+   "how": "SIGTERM"
+  },
+  {
+   "bidder": "B3",
+   "rc": 0,
+   "how": "SIGTERM"
+  }
+ ],
+ "log_replay": {
+  "rc": 0,
+  "identical": true,
+  "last_line": "verify: 8 bidders, 2800000 auctions replayed, 0 mismatches: identical",
+  "log_bytes": 243888696
+ },
+ "recovery": [
+  {
+   "phase": "d1-after",
+   "seq_start": 640000,
+   "after": "cont"
+  },
+  {
+   "phase": "d3-after",
+   "seq_start": 1440000,
+   "after": "restart"
+  }
+ ],
+ "log_table": {
+  "sha256": "4e6829109ddf1d912a2e90debd4b26ec051fefdd0d9115487117ab6fe46a5878",
+  "bytes": 243888696,
+  "auctions": 2800000,
+  "seqs_in_order": true,
+  "day": 400000,
+  "advertisers": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "budgets": [
+   7565754244,
+   7565754244,
+   7565754244,
+   7565754244,
+   56129265767,
+   32402102988,
+   55452752598,
+   56129265767
+  ],
+  "auctions_per_day": [
+   400000,
+   400000,
+   400000,
+   400000,
+   400000,
+   400000,
+   400000
+  ],
+  "spend": [
+   [
+    7565685781,
+    7562723589,
+    7563707983,
+    7565739281,
+    56129248282,
+    32398922326,
+    55442668050,
+    0
+   ],
+   [
+    7565644606,
+    7565703705,
+    7560175153,
+    7565744882,
+    56129139937,
+    32397125710,
+    55452574202,
+    0
+   ],
+   [
+    7565651690,
+    7565748543,
+    7559818411,
+    7565585654,
+    56116027213,
+    32401903461,
+    55449589500,
+    0
+   ],
+   [
+    7557238926,
+    7565264456,
+    7565593519,
+    7565487121,
+    56129186740,
+    32402065835,
+    55442299937,
+    0
+   ],
+   [
+    7564423119,
+    7565655750,
+    7561604990,
+    7561434815,
+    56121827629,
+    32402011627,
+    55439214674,
+    0
+   ],
+   [
+    7565683830,
+    7565553114,
+    7565711898,
+    7565717889,
+    56121822796,
+    32402076577,
+    55446048977,
+    0
+   ],
+   [
+    7563296877,
+    7565618374,
+    7565419555,
+    7565576030,
+    56129114320,
+    32397943390,
+    55452705915,
+    0
+   ]
+  ],
+  "first_bid_after": {
+   "640000": {
+    "0": 1,
+    "1": 1,
+    "2": 4,
+    "3": 1,
+    "4": 1,
+    "5": 1,
+    "6": 87,
+    "7": null
+   },
+   "1440000": {
+    "0": 1,
+    "1": 1,
+    "2": 1,
+    "3": 2,
+    "4": 1,
+    "5": 1,
+    "6": 1775,
+    "7": null
+   }
+  }
+ }
+}
