@@ -926,7 +926,7 @@ replica, so feeds can be read from followers.
   The directory is still synced, and files still renamed, only on create,
   conversion and rewrite; `--raft-fsync` off still syncs nothing.
   Conversion is forward only and logged once: a v1 `raft.log` is read by the v1
-  rules and written through the rewrite path as v2 (`raft.log.v2tmp`, renamed),
+  rules and written through the rewrite path as v2 (`raft.log.tmp`, renamed),
   then a v1 `raft.meta` becomes slot 0 with seq 1 (`raft.meta.v2tmp`, renamed);
   a stop between the two leaves a v2 log and a v1 meta, which the next start
   converts. A build from before v2 reads the v2 header as a record with a huge
