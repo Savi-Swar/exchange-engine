@@ -900,8 +900,10 @@ replica, so feeds can be read from followers.
   `EXRMETA2` | version 2 | seq | term | votedFor+1 | CRC32C of the 32 bytes before it.
   A save writes seq+1 into the slot that does not hold the newest seq (pwrite,
   then fdatasync), so a torn slot leaves the other one intact. Load takes the valid
-  slot with the higher seq; neither valid, or both with the same seq, or a file of
-  another size with a slot magic, exits 3. (The note said slot = seq mod 2;
+  slot with the higher seq; neither valid, both with the same seq, a slot whose
+  checksum holds over another version (a newer build), or a file of any size but
+  12 (v1) or 8192, exits 3. Load takes the newest slot as the current one, so the
+  first save after a restart goes to the other. (The note said slot = seq mod 2;
   conversion writes seq 1 into slot 0, so the rule is "never the newest slot".)
   `raft.log` (`raft/raft_log.h`) starts with a 4096-byte header: `EXRLOG02` | 16 |
   the v1 record checksum of those bytes inverted | version 2 | base index | base
@@ -909,47 +911,157 @@ replica, so feeds can be read from followers.
   as in v1) start at byte 4096; a 16-byte record header of zeros ends the data, and
   a record of term 0 is bad. The file is kept preallocated with written zeros
   (never `fallocate`, whose unwritten extents would need a journal commit on first
-  write): a rewrite sizes it to the data plus twice the larger of the step
+  write). The goal after a rewrite is the data plus twice the larger of the step
   (4 MiB, `EXCHANGE_TEST_LOG_STEP_BYTES` in tests) and the bytes appended in the
-  last snapshot interval, and an extender thread adds a step of zeros (written,
-  then fully synced) whenever less than a step is left. An extension holds the
-  append lock exclusively (`std::shared_mutex`: appends and the syncer's fdatasync
-  take it shared), so no append's write or sync overlaps one, and every append
-  writes below the synced end of the zeros (`durable_end`). An append that finds
-  the lock taken, or does not fit, waits or extends itself and counts an
-  extension stall. Scan rule: a bad record (short, bad checksum, term 0) is a torn
-  write when every byte after its header and promised payload is zero (a record
-  cut by the file's end counts too), else corruption (exit 3, as v1). The bytes of
-  a torn record and any other non-zero bytes past the data end are zeroed (and
-  synced with `--raft-fsync`) at load, before the first append, so a later append
-  never lands in front of stale bytes. A v2 header that fails its checks exits 3.
+  last snapshot interval. The Raft loop writes none of those zeros: an extender
+  thread does. While less than a step is left past the data, or the file is short
+  of the goal, the extender adds 256 KiB of zeros at a time (written, then fully
+  synced), each under the append lock held exclusively (`std::shared_mutex`:
+  appends and the syncer's fdatasync take it shared), so no append's write or sync
+  overlaps one, and every append writes below the synced end of the zeros
+  (`durable_end`). The extender never queues for that lock (try, sleep 200 us,
+  try again), so a waiting writer never holds appends back behind the syncer. An
+  append that finds the lock taken, or does not fit, waits or extends itself and
+  counts an extension stall; so does a rewrite that waits for an extension in
+  flight (the slow-pass line puts that wait in `extend_us`). When the live file has
+  its room, the extender writes `raft.log.spare`: zeros to the next goal plus
+  256 KiB, synced with `--raft-fsync`, under no lock the loop takes; it stops
+  between chunks when the loop asks for live room. A rewrite with a spare ready
+  writes the header and entries into it, fdatasyncs (its blocks and size were
+  synced when it was made) and renames it into place; with none ready (the first
+  rewrite after a start, or rewrites closer together than a spare takes) it writes
+  the data and one 256 KiB chunk of zeros and leaves the rest to the extender.
+  Load removes a spare a stop left. What the loop pays per rewrite is then the
+  data, one fdatasync, the rename and the directory fsync, as v1 paid for the data;
+  the measured times are in the addendum below. Scan rule: a bad record (short,
+  bad checksum, term 0) is a torn write when every byte after its header and
+  promised payload is zero (a record cut by the file's end counts too) and no
+  valid record starts anywhere after it; else corruption (exit 3, as v1). The
+  bytes of a torn record and any other non-zero bytes past the data end are
+  zeroed (and synced with `--raft-fsync`) at load, before the first append, so a
+  later append never lands in front of stale bytes; load logs it when there was
+  no torn record. A v2 header that fails its checks, version 3 with a valid
+  checksum included, exits 3.
   The directory is still synced, and files still renamed, only on create,
   conversion and rewrite; `--raft-fsync` off still syncs nothing.
   Conversion is forward only and logged once: a v1 `raft.log` is read by the v1
   rules and written through the rewrite path as v2 (`raft.log.tmp`, renamed),
   then a v1 `raft.meta` becomes slot 0 with seq 1 (`raft.meta.v2tmp`, renamed);
   a stop between the two leaves a v2 log and a v1 meta, which the next start
-  converts. A build from before v2 reads the v2 header as a record with a huge
+  converts. A new replica also creates `raft.log` before `raft.meta`, so no build
+  of this one leaves a v2 `raft.meta` without a v2 `raft.log` (a v2 meta with no
+  log, from a log deleted by hand, loads its term and vote and gets a new empty
+  log). A build from before v2 reads the v2 header as a record with a huge
   term, length 16 and a wrong checksum, with more bytes after it, and exits 3 with
   its own message ("raft.log fails its checksum after 0 good entries (byte 0) and
   more records follow; refusing to start"); it reads `raft.meta` first and gets a
-  garbage term, but exits before acting on it. `tests/legacy/raft_log_v1.h` is a
-  frozen copy of that reader, and a test pins the refusal.
+  garbage term, but exits before it writes any Raft state (before that it only
+  removes leftover temp files and mends a stopped swap of `raft.snap` or
+  `raft.log`, as at any start). That holds in every directory this build leaves,
+  because each has a v2 `raft.log`: a new replica's log comes before its meta,
+  and a conversion writes the log first. `tests/legacy/raft_log_v1.h` is a
+  frozen copy of that reader, and tests pin the refusal and the order.
   Info `raft_stages` adds `fdatasyncs`, `extensions` and `extension_stalls` (count,
   time, histogram), and the slow-pass line an `extend_us` part, taken out of
   `append_us`. Test hooks: `EXCHANGE_TEST_KILL_POINT=name[:n]` makes the store call
   `abort()` at the n-th time it reaches a write point (`meta-before-write`,
   `meta-half-slot`, `meta-before-sync`, `log-header-only`, `log-half-payload`,
   `log-before-sync`, `extend-mid`, `convert-log-before-rename`, `convert-between`,
-  `convert-meta-before-rename`); `EXCHANGE_TEST_EXTEND_DELAY_MS` sleeps inside each
-  extension, under the lock; `EXCHANGE_TEST_LOG_STEP_BYTES` sets the step.
-  `tests/raft_files_v2_test.cpp` covers torn slots at every byte, torn tails at
-  every truncation point, zero padding, the sync counters, extensions against
-  appends by timestamps, each kill point and conversion; `test_replication.py`
+  `convert-meta-before-rename`, `create-between`); `EXCHANGE_TEST_EXTEND_DELAY_MS`
+  sleeps inside each extension, under the lock; `EXCHANGE_TEST_LOG_STEP_BYTES` sets
+  the step. `tests/raft_files_v2_test.cpp` covers a torn slot at all 4,095 byte
+  counts (the meta reader at each, a whole load at 12 of them), torn tails at every
+  truncation point, zero padding, golden bytes, the sync counters, extensions
+  against appends by timestamps, the spare file, each kill point and conversion;
+  `test_replication.py`
   kills one replica of three at each write point while the group runs and checks
   that every acknowledged order is there once and the logs match and replay.
   Not covered: a power cut, and whether the journal commits are gone on a real
   NVMe ext4 disk (that needs a kernel probe, not part of this change).
+  **Addendum 2026-12-23: as built.** Where the build reads the design note a
+  particular way, why, and what pins it (tests in `raft_files_v2_test.cpp`; the
+  hand mutants are in the PR 163 body):
+  1. Slot choice: "never the slot holding the newest seq", not seq mod 2
+     (conversion writes seq 1 into slot 0, so seq 2 by parity would overwrite the
+     only valid slot). Load takes the newest slot as the current one, so the first
+     save after a restart goes to the other. Pinned by
+     `EachSaveGoesToTheOtherSlotAndTheHighestSeqIsLoaded` and
+     `TheFirstSaveAfterARestartLeavesTheNewestSlotIntact` (newest in slot 0 and in
+     slot 1, and a kill halfway through that save); mutants slot-always-0,
+     slot-current, slot-lowest-seq, slot-after-restart-inverted and -constant.
+  2. Preallocation: a rewrite's goal is the data plus twice the larger of the step
+     and the last interval's bytes, so a steady stream of small intervals does not
+     extend right after every rewrite. The zeros are off the Raft loop: the loop
+     fills a spare file the extender made, or with none ready writes the data and
+     one 256 KiB chunk, and the extender writes the rest in 256 KiB chunks.
+     `ARewritesPreallocationCoversTheNextIntervalWithNoStall` pins that the loop
+     wrote no zeros into a spare, that the extender then catches up with no stall,
+     and that the next interval of the same size has 0 extensions and 0 stalls (in
+     the same store and in one started on that file); it does not pin how soon the
+     extender catches up while appends keep coming. `ARewriteFillsTheSpareFile...`
+     pins the spare (one fdatasync and the rename's directory fsync, removed at
+     load after a stop) and `ARewriteThatWaitsForAnExtensionInFlightIsAStall` the
+     path with no spare. Mutants loop-zeroing, spare-ignored, spare-left-at-load.
+  3. "The same append lock" for the LogSyncer is a `std::shared_mutex`: appends and
+     syncs shared, extensions exclusive, so async appends never wait behind the
+     syncer's sync; `fd_mu_` keeps the extender and a rewrite apart. Pinned by
+     `AppendsNeverOverlapAnExtensionAndEveryWaitIsAStall` (timestamps) and
+     `TheSyncerRunsBesideExtensions` (under TSan in CI); mutants drop-the-lock,
+     write-past-durable-end, stall-not-counted-append and -rewrite.
+  4. Scan rule, revised: the region is start + 16 + min(len, bytes left), so a
+     record cut by the end of the file is torn, and a bad record is corruption if
+     any valid record starts anywhere after it (term at least the last good term,
+     len within the file, checksum right), whatever its len says. The note's
+     "len, else 0" would refuse a len past the file but still read a len that fits
+     and swallows later records into the zero headroom as a tear, dropping entries a
+     quorum may have counted; the frame search refuses both. It costs nothing on a
+     clean log and gives up as a find (refuse) after 64 MiB of checksums. Pinned by
+     `EveryTruncationPointInsideTheLastRecordIsTorn`,
+     `ARecordCutShortAtTheEndOfTheFileIsTornAndZeroed` (after a real kill at
+     log-header-only and log-half-payload, the file cut mid-header and
+     mid-payload: torn, zeroed, appends go on) and
+     `ADamagedLenInAMiddleRecordIsCorruption` (a huge len, a high bit flipped, a
+     swallowing len, a header of term 0, len 0 and crc 1: exit 3; the same damage in
+     the last record is torn); mutants scan-corrupt-as-torn,
+     scan-end-ignores-crc-field, continue-past-bad, torn-corrupt-inverted. Limits:
+     damage to the last record's len cannot be told from a tear (nothing follows to
+     find), and 16 zeroed bytes in the middle end the data like the zero header of
+     a lost page (the note's step 4), so the records after them are zeroed as
+     stale: both drop entries silently, as v1 did for the first.
+  Also: start-up with `--raft-fsync` is a full fsync of the log and an fdatasync
+  of the meta, no directory fsync; a meta of any size but 12 or 8192 and a slot or
+  header with a valid checksum over another version exit 3
+  (`AMetaOfAnyOtherSizeRefusesToStart`, `AnotherVersionWithAValidChecksumRefusesToStart`;
+  mutants meta-size-unchecked, meta-version-unchecked, log-version-unchecked); a new
+  replica writes the log before the meta (`ANewReplicaCreatesTheLogBeforeTheMeta`,
+  kill point `create-between`; mutant meta-before-log). `GoldenBytes` fixes one
+  slot, one header and one record against an independent CRC32C, and
+  `ExtensionsWriteEveryByteOfThePreallocation` checks that the blocks cover the
+  file (st_blocks; SEEK_HOLE and FIEMAP unwritten extents on Linux ext4/xfs; skipped
+  on filesystems that may compress zeros), which kills the ftruncate mutant.
+  What the loop pays per rewrite, measured by `test_a_log_rewrite_leaves_the_zeros_to_the_extender`
+  (3 replicas on one runner disk, `--raft-fsync`, `--snapshot-every 40`, 800
+  orders, about 20 rewrites per replica, slow passes logged from 5 ms; offload run
+  51293105389, AMD EPYC 9V74, NVMe ext4, 5 runs per arm in rotated order). This
+  build: rewrite mean 1.1 to 10.4 ms per replica, longest 1.8 to 99.5 ms; 0 to 5
+  passes of 5 ms or more dominated by the rewrite, 0 or 1 of 20 ms or more;
+  0 to 15 extension stalls per replica, about as many as the mutant arm has (2 to
+  17), whose rewrites leave the extender nothing to grow: the start-up growth of
+  the live file, before the first spare. The mutant that writes the whole
+  preallocation on the loop again: mean 32.5 to 51.0 ms, longest 61 to 153 ms,
+  20 or 21 rewrite-dominated passes per replica. Chunks without the spare (the
+  build before this one, as an arm): mean 2.9 to 21.5 ms, longest 6.4 to 242 ms, and
+  185 to 481 extension stalls per replica (a 256 KiB chunk's write and sync,
+  mean 1.6 to 6.8 ms each), which is why the spare exists: on run 51290167255
+  (Intel Xeon 6975P-C) chunks alone cut the rewrite mean from 17.7 to 27.4 ms to
+  1.6 to 4.0 ms but added 398 to 523 stalls of 0.5 to 1.4 ms mean per replica, about
+  the same loop time per rewrite. The longest passes on the fix arm (up to 99.5 ms
+  rewrite, 166 ms extend) are that runner disk, which also stalls a single fsync
+  for 90 to 150 ms; the test therefore bounds the count of rewrite-dominated
+  passes of 20 ms or more per replica (at most 3) and the median rewrite (bucket at
+  most 8.2 ms), not the longest. Start-up still grows the live file from one chunk
+  past the data to the goal in chunks, and appends in the first seconds after a
+  start can wait for them.
 - **Snapshots in the server.** Every `--snapshot-every` applied entries (default
   100,000; 0 turns it off) the Raft loop asks the shard for a state image and
   compacts the log up to the last applied entry. The image is the whole state

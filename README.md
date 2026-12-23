@@ -1754,7 +1754,12 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
 - Raft's files are format v2 (DESIGN.md, "Raft files, v2"): `raft.meta` is two
   checksummed slots overwritten in place, `raft.log` a checksummed header and then
   records in a file kept preallocated with written zeros, so an append is a write and
-  an fdatasync that leave the file size alone. A replica converts v1 files on its
+  an fdatasync that leave the file size alone. The Raft loop writes none of those
+  zeros: a log rewrite fills a spare file of zeros that a background thread made, so
+  the loop pays for the data, one fdatasync and the rename, and an append that meets
+  the thread growing the live file waits for one small chunk (an extension stall,
+  counted in Info and in the slow-pass line). DESIGN.md has the measured times per
+  rewrite. A replica converts v1 files on its
   first start and logs that; nothing converts back. A build from before v2 refuses a
   v2 `raft.log` with its own message ("raft.log fails its checksum after ... and more
   records follow; refusing to start") and exit code 3: going back means restoring

@@ -579,7 +579,11 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   never truncated); `raft.meta` is two 4096-byte checksummed slots written in place
   (`src/raft/raft_meta.h`). Appends and term saves are pwrite + fdatasync, never a
   rename or dir fsync; never `fallocate` the log (unwritten extents bring the journal
-  commit back). v1 files convert on first start; an older build refuses a v2 log
+  commit back). The loop writes no zeros: the extender thread grows the live file in
+  256 KiB chunks under the append lock (a wait for one is an extension stall) and
+  writes `raft.log.spare`, which the next rewrite fills and renames into place. A new
+  replica writes `raft.log` before `raft.meta` (an old build must meet the v2 log).
+  v1 files convert on first start; an older build refuses a v2 log
   ("raft.log fails its checksum ...", exit 3). Test hooks: `EXCHANGE_TEST_KILL_POINT=
   name[:n]` (abort at a write point, names in `kill_point_names`),
   `EXCHANGE_TEST_EXTEND_DELAY_MS`, `EXCHANGE_TEST_LOG_STEP_BYTES`. Python readers of
