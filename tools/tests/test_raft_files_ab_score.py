@@ -683,13 +683,34 @@ def test_the_cpu_breakdown_is_description_only(tmp_path, bands):
     assert r["figures"]["failover_median"]["v1_first"] == round(2.5 ** (1 / 3), 4)
 
 
-def test_an_unset_band_fails_its_claim_only(tmp_path):
-    """Before the bands are set (the module's None) the band claims are false."""
+def test_an_unset_band_fails_its_claim_only(tmp_path, monkeypatch):
+    """An unset band (None) fails its claim and no other."""
+    monkeypatch.setattr(sc, "STEADY_APPEND_MEAN", (None, None))
     r = scored(tree(tmp_path))
     assert r["gate_ok"]
-    if sc.STEADY_APPEND_MEAN[0] is None:
-        assert not r["verdicts"]["A1_steady_append_mean_ratio_in_band"]
+    assert not r["verdicts"]["A1_steady_append_mean_ratio_in_band"]
     assert r["verdicts"]["S_safety"]
+
+
+def test_bounds_are_the_predictions():
+    assert sc.STEADY_APPEND_MEAN == (0.30, 0.90)
+    assert sc.REWRITE_APPEND_MEAN == (2.15, 3.15)
+    assert sc.STEADY_ORDERS == (1.20, 2.30)
+    assert sc.REWRITE_ORDERS == (0.35, 0.60)
+    assert sc.REWRITE_MEAN == (0.60, 1.50)
+    assert sc.FAILOVER_MEDIAN == (0.75, 1.10)
+    assert (sc.NW_APPEND_MEAN_MAX, sc.NW_ORDERS_MIN, sc.NW_FAILOVER_MEDIAN_MAX) == (
+        1.10,
+        0.91,
+        1.05,
+    )
+    assert (sc.NW_COUNT_SLACK, sc.GAIN_ORDERS, sc.GAIN_RATIO, sc.GAIN_MIN) == (3, 1.25, 0.80, 4)
+    assert (sc.RUNNERS, sc.MAX_DISPATCHES, sc.SLOW_US, sc.FAILOVER_SLOW_MS) == (
+        3,
+        12,
+        20_000,
+        100.0,
+    )
 
 
 def test_claim_names_are_frozen():
