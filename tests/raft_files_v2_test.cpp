@@ -721,7 +721,10 @@ TEST(RaftFilesV2, ARewritesPreallocationCoversTheNextIntervalWithNoStall) {
 
 // replace_log waits for an extension in flight (the extender holds the file):
 // that wait is an extension stall too, counted once with its time, and the host
-// puts it in the slow pass's extend part, not rewrite.
+// puts it in the slow pass's extend part, not rewrite. In the rewrite's parts it is
+// `close` (the hand-over of the old file), so the parts still cover the step: left
+// untimed, a slow chunk broke the parts test's 7/10 share on an EPYC 9V74 (offload
+// 51412144025).
 TEST(RaftFilesV2, ARewriteThatWaitsForAnExtensionInFlightIsAStall) {
   auto o = fresh("v2_rewrite_stall");
   o.fsync = true;
@@ -734,11 +737,14 @@ TEST(RaftFilesV2, ARewriteThatWaitsForAnExtensionInFlightIsAStall) {
   ASSERT_TRUE(soon([&] { return rec.count(Kind::ExtendBegin) > 0; }));
   const uint64_t n0 = s.sync_stats()->extension_stalls.count();
   const uint64_t ns0 = s.sync_stats()->extension_stalls.sum_ns();
+  const auto& close = s.rewrite_profile()->part(raft::RewritePart::Close);
+  const uint64_t close0 = close.sum_ns();
   EXPECT_FALSE(s.spare_ready()) << "the extender extends the live file before it makes a spare";
   s.replace_log(0, 0, entries(1, 1, 3));
   EXPECT_EQ(s.sync_stats()->extension_stalls.count(), n0 + 1);
-  EXPECT_GE(s.sync_stats()->extension_stalls.sum_ns() - ns0, 20'000'000u)
-      << "the wait lasts the rest of the extension's delay";
+  const uint64_t stalled = s.sync_stats()->extension_stalls.sum_ns() - ns0;
+  EXPECT_GE(stalled, 20'000'000u) << "the wait lasts the rest of the extension's delay";
+  EXPECT_GE(close.sum_ns() - close0, stalled) << "the wait is in the rewrite's close part";
   // With no spare, the loop wrote the data and one step (64 KiB here) of zeros.
   // The extender can finish a spare between the end of the extension and the
   // rewrite's look for one (an ASan runner did, offload 51299783386): then the

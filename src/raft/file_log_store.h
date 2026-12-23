@@ -525,14 +525,15 @@ class FileLogStore : public LogStore {
     const ThreadUsage u0 = ThreadUsage::now();
     if (syncer_) syncer_->replaced();  // nothing known about the old file counts any more
     // The extender works on the open file; it waits until the new one is open.
-    // Waiting for an extension in flight is an extension stall.
+    // Waiting for an extension in flight is an extension stall, and part of the
+    // rewrite's `close` (the hand-over of the old file), so the parts keep covering
+    // the step on a disk where a chunk of zeros is slow to write.
+    auto t = Clock::now();
     std::unique_lock<std::mutex> f(fd_mu_, std::try_to_lock);
     if (!f.owns_lock()) {
-      const auto w0 = Clock::now();
       f.lock();
-      stats_.extension_stalls.add(Clock::now() - w0);
+      stats_.extension_stalls.add(Clock::now() - t);
     }
-    auto t = Clock::now();
     // The old file stays open until the new one has its name, and the extender
     // closes it (close_later). Its last name goes in the rename (or the unlink of
     // a swap), and on ext4 the last reference frees its blocks: megabytes of
@@ -568,15 +569,16 @@ class FileLogStore : public LogStore {
     }
     interval_bytes_ = 0;
     trace(IoTrace::Kind::Rewrite, end, wrote);
+    const bool low = extension_wanted();  // read with fd_mu_ held: the extender is out
+    // The hand-off to the extender (the old file to close, a wake) is in `open`:
+    // a futex wake is a syscall on the loop.
+    close_later(old_fd);
+    ask_extender(low);  // it takes fd_mu_ after this rewrite lets it go
     lap(RewritePart::Open, t);
     const ThreadUsage u1 = ThreadUsage::now();
     profile_.part(RewritePart::Cpu).add(u1.cpu - u0.cpu);
     RewriteProfile::bump(profile_.voluntary_switches, u1.voluntary - u0.voluntary);
     RewriteProfile::bump(profile_.involuntary_switches, u1.involuntary - u0.involuntary);
-    const bool low = extension_wanted();  // read with fd_mu_ held: the extender is out
-    f.unlock();
-    close_later(old_fd);
-    ask_extender(low);
   }
 
   const RewriteProfile* rewrite_profile() const override { return &profile_; }
