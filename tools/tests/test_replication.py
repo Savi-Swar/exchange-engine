@@ -1219,7 +1219,10 @@ def wait_for(ok, what: str, c: Cluster, timeout: float = 10.0) -> None:
 
 SWAP_PARTS = ("rewrite_create", "rewrite_write", "rewrite_flush", "rewrite_aside", "rewrite_rename")
 # The least share of a rewrite step's active time (wall less run-queue wait) that its
-# timed parts must cover: NUM / DEN. Set from offload runs (see the test below).
+# timed parts must cover: NUM / DEN. Measured per replica-run (offload 51345281060,
+# AMD EPYC 9V45): 0.923 to 0.963 on an idle runner (36), at least 0.829 with 4 busy
+# loops on its 4 vCPUs (96), where the wall-time share broke its old 25% bound in 16.
+# The rest is the call around the parts: two clock reads and the thread's usage.
 REWRITE_COVER_NUM, REWRITE_COVER_DEN = 7, 10
 
 
