@@ -238,7 +238,8 @@ TEST(RaftMetaV2DeathTest, NeitherSlotValidOrEqualSeqsRefuseToStart) {
         Store s(c);
         (void)s.load();
       },
-      ::testing::ExitedWithCode(3), "raft.meta is damaged \\(it is 4096 bytes, not 12 \\(v1\\) or 8192 \\(v2\\)\\)");
+      ::testing::ExitedWithCode(3),
+      "raft.meta is damaged \\(it is 4096 bytes, not 12 \\(v1\\) or 8192 \\(v2\\)\\)");
 }
 
 // ---- raft.log: framing, the torn/corrupt rule, zero padding -------------------
@@ -673,9 +674,8 @@ TEST(RaftFilesV2, ARewritesPreallocationCoversTheNextIntervalWithNoStall) {
   s.replace_log(i - 2, 1, log);
   // (1) The loop wrote the data and one step (64 KiB here) of zeros, no more.
   const auto rw = rec.all();
-  const auto last_rewrite = std::find_if(rw.rbegin(), rw.rend(), [](const Store::IoTrace& e) {
-    return e.kind == Kind::Rewrite;
-  });
+  const auto last_rewrite = std::find_if(
+      rw.rbegin(), rw.rend(), [](const Store::IoTrace& e) { return e.kind == Kind::Rewrite; });
   ASSERT_NE(last_rewrite, rw.rend());
   EXPECT_LE(last_rewrite->len, raft::round_up(last_rewrite->offset + o.log_step, 4096))
       << "replace_log wrote more than the data and one step";
@@ -960,7 +960,6 @@ TEST(RaftFilesV2, TheV1ReaderOfAnOldBuildRefusesAV2Log) {
   }
 }
 
-
 // ---- added with the off-loop preallocation (2026-12-23 addendum) ---------------
 
 std::string from_hex(const std::string& h) {
@@ -975,10 +974,10 @@ std::string from_hex(const std::string& h) {
 // term 9, voted 3), one log header (base 100, base term 7) and one record (term
 // 7, "hello"). A change to any field's place, width or checksum changes them.
 TEST(RaftFilesV2, GoldenBytes) {
-  const std::string slot = from_hex(
-      "4558524d45544132020000000500000000000000090000000000000003000000fe42d591");
-  const std::string header = from_hex(
-      "4558524c4f47303210000000544250fd0200000064000000000000000700000000000000b0abbc16");
+  const std::string slot =
+      from_hex("4558524d45544132020000000500000000000000090000000000000003000000fe42d591");
+  const std::string header =
+      from_hex("4558524c4f47303210000000544250fd0200000064000000000000000700000000000000b0abbc16");
   const std::string record = from_hex("07000000000000000500000087194db568656c6c6f");
   const std::string s = raft::encode_meta_slot({5, 9, 3});
   ASSERT_EQ(s.size(), raft::kMetaSlotBytes);
@@ -1143,16 +1142,20 @@ TEST(RaftLogV2DeathTest, ADamagedLenInAMiddleRecordIsCorruption) {
     const char* name;
     std::function<void(std::string&, uint64_t)> apply;
   };
-  const auto set_len = [](std::string& b, uint64_t at, uint32_t n) { std::memcpy(b.data() + at + 8, &n, 4); };
+  const auto set_len = [](std::string& b, uint64_t at, uint32_t n) {
+    std::memcpy(b.data() + at + 8, &n, 4);
+  };
   const std::vector<Damage> damages = {
       {"huge len", [&](std::string& b, uint64_t at) { set_len(b, at, 0xFFFFFFFFu); }},
-      {"high bit", [&](std::string& b, uint64_t at) {
+      {"high bit",
+       [&](std::string& b, uint64_t at) {
          uint32_t n = 0;
          std::memcpy(&n, b.data() + at + 8, 4);
          set_len(b, at, n ^ 0x80000000u);
        }},
       {"swallowing len", [&](std::string& b, uint64_t at) { set_len(b, at, 40000); }},
-      {"term 0 len 0 crc 1", [&](std::string& b, uint64_t at) {
+      {"term 0 len 0 crc 1",
+       [&](std::string& b, uint64_t at) {
          const std::string h = from_hex("0000000000000000000000000100000000");
          b.replace(at, 16, h.substr(0, 16));
        }},
@@ -1307,11 +1310,18 @@ std::string fs_kind(const std::string& path, bool& extents) {
   extents = false;
   if (::statfs(path.c_str(), &fs) != 0) return "";
   switch (static_cast<unsigned long>(fs.f_type)) {
-    case 0xEF53: extents = true; return "ext4";
-    case 0x58465342: extents = true; return "xfs";
-    case 0x01021994: return "tmpfs";
-    case 0x794C7630: return "overlay";
-    default: return "";
+    case 0xEF53:
+      extents = true;
+      return "ext4";
+    case 0x58465342:
+      extents = true;
+      return "xfs";
+    case 0x01021994:
+      return "tmpfs";
+    case 0x794C7630:
+      return "overlay";
+    default:
+      return "";
   }
 }
 // The first unwritten or hole-backed byte below `size`, by FIEMAP; size if none.
@@ -1332,7 +1342,8 @@ uint64_t first_unwritten(int fd, uint64_t size) {
       if (e.fe_logical > covered) return covered;  // a hole
       if (e.fe_flags & FIEMAP_EXTENT_UNWRITTEN) return e.fe_logical;
       covered = e.fe_logical + e.fe_length;
-      if (covered >= size || (e.fe_flags & FIEMAP_EXTENT_LAST)) return covered < size ? covered : size;
+      if (covered >= size || (e.fe_flags & FIEMAP_EXTENT_LAST))
+        return covered < size ? covered : size;
     }
   }
 }
