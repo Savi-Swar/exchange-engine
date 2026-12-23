@@ -4,10 +4,10 @@
 #
 #   offload -L -n -t 60 Savi-Swar/exchange-engine <sha> bash scripts/raft_files_ab_job.sh
 #
-# The NVMe gate first: the runner's CPU must match RFAB_GATE_CPU (default 9V74|9V45)
-# and the disk holding the work directory must be an "MSFT NVMe Accelerator"
-# (lsblk MODEL), else $OUT/gate.json and exit 0 before building. RFAB_GATE=0 turns the
-# gate off (exploration only). Then a Release build of exchange_server and replay, and
+# The NVMe gate first: the disk holding the work directory must be an "MSFT NVMe
+# Accelerator" (lsblk MODEL), any CPU (recorded), else $OUT/gate.json and exit 0
+# before building. RFAB_GATE=0 turns the gate off (exploration only). Then a Release
+# build of exchange_server and replay, and
 # scripts/raft_files_ab.py with the arguments given; its raw result goes to
 # $OUT/raft-files-ab.json after every block (offload uploads $OUT whatever the exit).
 set -euo pipefail
@@ -22,10 +22,9 @@ pk=$(lsblk -no PKNAME "$src" 2>/dev/null | head -1 || true)
 disk=${pk:-$(basename "$src")}
 disk_model=$(lsblk -dno MODEL "/dev/$disk" 2>/dev/null | sed 's/ *$//' || true)
 echo "gate: cpu '$model', work on '$src', disk '$disk' model '$disk_model'"
-gate_cpu=${RFAB_GATE_CPU:-9V74|9V45}
 if [ "${RFAB_GATE:-1}" != 0 ]; then
-  if ! grep -Eq "$gate_cpu" <<<"$model" || ! grep -q "MSFT NVMe Accelerator" <<<"$disk_model"; then
-    echo "gate: not run (needs CPU /$gate_cpu/ and an MSFT NVMe Accelerator disk)"
+  if ! grep -q "MSFT NVMe Accelerator" <<<"$disk_model"; then
+    echo "gate: not run (needs an MSFT NVMe Accelerator work disk)"
     printf '{"gate": "skipped", "cpu_model": "%s", "work_device": "%s", "disk_model": "%s"}\n' \
       "$model" "$src" "$disk_model" >"$OUT/gate.json"
     exit 0

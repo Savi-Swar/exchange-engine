@@ -18,15 +18,16 @@ gate.json says skipped, no "harness: start"), "infra" (no gate.json and no "harn
 start": a failure before the harness, replaceable) and "scored" (the log has "harness:
 start", whatever came after). The scored runners are the first RUNNERS scored
 dispatches; there must be exactly RUNNERS of them, within MAX_DISPATCHES dispatches.
+`by_cpu` repeats the figures for each CPU model's runners: description, never scored.
 
 The gate: every dispatch's run.json is a readable object with id = the run, run_attempt
 1, path and head_branch the offload workflow's, and a display title naming
 Savi-Swar/exchange-engine@SHA; offload.json's commit is SHA. Every scored runner's raw
 result is complete (partial false), at SHA, with the run's id, the scored arguments,
-the ABBA order, a CPU matching GATE_CPU and a work disk model naming NVME_MODEL, and
-every block summarizes. Anything else makes every claim false. A missing, truncated or
-mistyped field never crashes the scorer: it fails the gate (a runner's structure) or
-its claim (a figure). Standard library only; tested by
+the ABBA order, a CPU model recorded (any CPU: the gate is the disk) and a work disk
+model naming NVME_MODEL, and every block summarizes. Anything else makes every claim
+false. A missing, truncated or mistyped field never crashes the scorer: it fails the
+gate (a runner's structure) or its claim (a figure). Standard library only; tested by
 tools/tests/test_raft_files_ab_score.py.
 """
 
@@ -41,7 +42,6 @@ from pathlib import Path
 PREDICTION = "bench/predictions/2026-12-23-raft-files-ab.md"
 RUNNERS = 3
 MAX_DISPATCHES = 12
-GATE_CPU = re.compile(r"9V74|9V45")
 NVME_MODEL = "MSFT NVMe Accelerator"
 SCORED_ARGS = {
     "cycles": 2,
@@ -71,21 +71,33 @@ NOT_PARTS = ("late_us", "pass_us", "cpu_us", "other_us")
 # runner (RUNNERS x 2 pairs), and each order must meet the bound.
 STEADY_APPEND_MEAN = (None, None)  # claim A1 band, set from the diagnostics
 REWRITE_APPEND_MEAN = (None, None)  # claim A3 band
+STEADY_ORDERS = (None, None)  # claim T1 band
+REWRITE_ORDERS = (None, None)  # claim T2 band
 REWRITE_MEAN = (None, None)  # claim R1 band
 FAILOVER_MEDIAN = (None, None)  # claim F1 band
-# Net-win margins (the decision rule): appends and failover no worse than these.
+# Net-win margins (the decision rule), in each order and in both load phases: append
+# mean at most NW_APPEND_MEAN_MAX, orders acknowledged at least NW_ORDERS_MIN (one call
+# in flight: the inverse of the mean order latency), failover median at most
+# NW_FAILOVER_MEDIAN_MAX, and the tail counts no worse.
 NW_APPEND_MEAN_MAX = 1.10
+NW_ORDERS_MIN = 0.91  # 1 / 1.10, rounded down
 NW_FAILOVER_MEDIAN_MAX = 1.05
 NW_COUNT_SLACK = 3  # a tail count may rise by max(this, half of v1's) per order
-# A gain: a ratio at or under GAIN_RATIO, or a tail count halved from at least GAIN_MIN.
+# A gain, on whole-loop or client totals only (never one stage, whose time could have
+# moved into another): orders at least GAIN_ORDERS, a failover-median ratio at most
+# GAIN_RATIO, or a tail count of every slow pass or of failovers halved from GAIN_MIN.
+GAIN_ORDERS = 1.25
 GAIN_RATIO = 0.80
 GAIN_MIN = 4
+ANY_PART = None  # slow_count: a pass of any largest part
 
 CLAIMS = (
     "S_safety",
     "A1_steady_append_mean_ratio_in_band",
     "A2_steady_append_slow_passes_no_worse",
     "A3_rewrite_phase_append_mean_ratio_in_band",
+    "T1_steady_orders_ratio_in_band",
+    "T2_rewrite_phase_orders_ratio_in_band",
     "R1_rewrite_mean_ratio_in_band",
     "R2_rewrite_slow_passes_no_worse",
     "F1_failover_median_ratio_in_band",
@@ -226,9 +238,9 @@ def dominant(p: dict) -> str:
     return best[0]
 
 
-def slow_count(passes, parts: tuple[str, ...], t_from: int | None) -> int:
-    """Passes of SLOW_US or more whose largest part is one of `parts`, woken at or
-    after t_from (None: every pass)."""
+def slow_count(passes, parts: tuple[str, ...] | None, t_from: int | None) -> int:
+    """Passes of SLOW_US or more whose largest part is one of `parts` (ANY_PART: any),
+    woken at or after t_from (None: every pass)."""
     if not isinstance(passes, list):
         raise Bad("slow passes not a list")
     n = 0
@@ -239,7 +251,8 @@ def slow_count(passes, parts: tuple[str, ...], t_from: int | None) -> int:
             continue
         if t_from is not None and num(p.get("t_ns"), int) < t_from:
             continue
-        if dominant(p) in parts:
+        largest = dominant(p)  # raises Bad on a pass with no parts, whatever `parts` is
+        if parts is ANY_PART or largest in parts:
             n += 1
     return n
 
@@ -259,6 +272,7 @@ def load_phase(ph) -> dict:
         "rewrite": stage_figures(pooled(reps, "rewrite")),
         "append_slow": sum(slow_count(r.get("slow_passes"), APPEND_PARTS, t0) for r in reps),
         "rewrite_slow": sum(slow_count(r.get("slow_passes"), ("rewrite_us",), t0) for r in reps),
+        "slow_all": sum(slow_count(r.get("slow_passes"), ANY_PART, t0) for r in reps),
         "dropped_ticks": sum(num(r.get("dropped_ticks"), int) for r in reps),
     }
 
@@ -364,7 +378,7 @@ def runner_ok(d: dict, sha: str) -> bool:
     if raw.get("args") != SCORED_ARGS or raw.get("order") != ORDER:
         return False
     cpu, disk = raw.get("cpu_model"), raw.get("disk_model")
-    if not isinstance(cpu, str) or not GATE_CPU.search(cpu):
+    if not isinstance(cpu, str) or not cpu.strip():
         return False
     if not isinstance(disk, str) or NVME_MODEL not in disk:
         return False
@@ -437,6 +451,10 @@ def at_most(r: dict, hi: float) -> bool:
     return all(v is not None and v <= hi for v in r.values())
 
 
+def at_least(r: dict, lo: float) -> bool:
+    return all(v is not None and v >= lo for v in r.values())
+
+
 def no_worse(c: dict) -> bool:
     return all(x["v2"] <= x["v1"] + max(NW_COUNT_SLACK, x["v1"] / 2) for x in c.values())
 
@@ -449,7 +467,12 @@ def figures(runs: list[list[dict]]) -> dict:
     return {
         "steady_append_mean": ratios(runs, "steady.append.mean_us"),
         "steady_append_slow": counts(runs, "steady.append_slow"),
+        "steady_orders": ratios(runs, "steady.acked"),
+        "steady_slow_all": counts(runs, "steady.slow_all"),
         "rewrite_append_mean": ratios(runs, "rewrite.append.mean_us"),
+        "rewrite_append_slow": counts(runs, "rewrite.append_slow"),
+        "rewrite_orders": ratios(runs, "rewrite.acked"),
+        "rewrite_slow_all": counts(runs, "rewrite.slow_all"),
         "rewrite_mean": ratios(runs, "rewrite.rewrite.mean_us"),
         "rewrite_slow": counts(runs, "rewrite.rewrite_slow"),
         "failover_median": ratios(runs, "failover.failover_median_ms"),
@@ -466,13 +489,18 @@ def verdicts(f: dict, safe: bool) -> dict:
         "A3_rewrite_phase_append_mean_ratio_in_band": in_band(
             f["rewrite_append_mean"], REWRITE_APPEND_MEAN
         ),
+        "T1_steady_orders_ratio_in_band": in_band(f["steady_orders"], STEADY_ORDERS),
+        "T2_rewrite_phase_orders_ratio_in_band": in_band(f["rewrite_orders"], REWRITE_ORDERS),
         "R1_rewrite_mean_ratio_in_band": in_band(f["rewrite_mean"], REWRITE_MEAN),
         "R2_rewrite_slow_passes_no_worse": no_worse(f["rewrite_slow"]),
         "F1_failover_median_ratio_in_band": in_band(f["failover_median"], FAILOVER_MEDIAN),
         "F2_failover_over_100ms_no_worse": no_worse(f["failover_over_100"]),
     }
-    appends_ok = at_most(f["steady_append_mean"], NW_APPEND_MEAN_MAX) and no_worse(
-        f["steady_append_slow"]
+    phases_ok = all(
+        at_most(f[f"{ph}_append_mean"], NW_APPEND_MEAN_MAX)
+        and at_least(f[f"{ph}_orders"], NW_ORDERS_MIN)
+        and no_worse(f[f"{ph}_append_slow"])
+        for ph in ("steady", "rewrite")
     )
     failover_ok = (
         at_most(f["failover_median"], NW_FAILOVER_MEDIAN_MAX)
@@ -480,14 +508,14 @@ def verdicts(f: dict, safe: bool) -> dict:
         and no_worse(f["append_stall_kills"])
     )
     gain = (
-        at_most(f["rewrite_mean"], GAIN_RATIO)
-        or halved(f["rewrite_slow"])
-        or at_most(f["steady_append_mean"], GAIN_RATIO)
-        or halved(f["steady_append_slow"])
+        at_least(f["steady_orders"], GAIN_ORDERS)
+        or at_least(f["rewrite_orders"], GAIN_ORDERS)
+        or halved(f["steady_slow_all"])
+        or halved(f["rewrite_slow_all"])
         or at_most(f["failover_median"], GAIN_RATIO)
         or halved(f["failover_over_100"])
     )
-    v["NW_net_win"] = safe and appends_ok and failover_ok and gain
+    v["NW_net_win"] = safe and phases_ok and failover_ok and gain
     return v
 
 
@@ -502,14 +530,22 @@ def score(dispatches: list[dict], sha: str) -> dict:
             summaries = runs
         except (Bad, KeyError, TypeError, ZeroDivisionError) as e:
             ok, why = False, f"a block does not summarize: {e}"
-    figs, v = None, dict.fromkeys(CLAIMS, False)
+    figs, by_cpu, v = None, None, dict.fromkeys(CLAIMS, False)
     if ok:
         try:
             figs = figures(runs)
+            cpus = [dispatches[i]["raw"]["cpu_model"] for i in scored]
+            by_cpu = {
+                c: {
+                    "runners": cpus.count(c),
+                    "figures": figures([r for r, x in zip(runs, cpus, strict=True) if x == c]),
+                }
+                for c in sorted(set(cpus))
+            }
             safe = all(b["safe"] for blocks in runs for b in blocks)
             v = verdicts(figs, safe)
         except (KeyError, TypeError, ZeroDivisionError) as e:
-            figs, why = None, f"figures failed: {e}"
+            figs, by_cpu, why = None, None, f"figures failed: {e}"
             v = dict.fromkeys(CLAIMS, False)
     return {
         "gate_ok": ok,
@@ -518,6 +554,7 @@ def score(dispatches: list[dict], sha: str) -> dict:
         "scored": scored,
         "summaries": summaries,
         "figures": figs,
+        "by_cpu": by_cpu,
         "verdicts": v,
     }
 

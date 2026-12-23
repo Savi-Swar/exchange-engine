@@ -55,7 +55,15 @@ def slow(t_ns: int, pass_us: int, part: str) -> dict:
     return p
 
 
-def load(append_us: float, rewrite_us: float, *, appslow: int = 0, rwslow: int = 0) -> dict:
+def load(
+    append_us: float,
+    rewrite_us: float,
+    *,
+    appslow: int = 0,
+    rwslow: int = 0,
+    otherslow: int = 0,
+    acked: int = 3000,
+) -> dict:
     t0 = 1_000_000_000
     reps = []
     for r in range(3):
@@ -68,6 +76,7 @@ def load(append_us: float, rewrite_us: float, *, appslow: int = 0, rwslow: int =
             passes += [slow(t0 + 100 + k, 30_000, "rewrite_us") for k in range(rwslow)]
             passes += [slow(t0 + 200, 19_999, "append_us")]  # under 20 ms: not slow
             passes += [slow(t0 + 300, 20_000, "send_us")]  # slow, but not append/rewrite
+            passes += [slow(t0 + 400 + k, 30_000, "apply_us") for k in range(otherslow)]
         reps.append(
             {
                 "stages": {
@@ -86,7 +95,7 @@ def load(append_us: float, rewrite_us: float, *, appslow: int = 0, rwslow: int =
         "seconds": 30.0,
         "t_load_ns": t0,
         "wall_s": 33.0,
-        "acked": 3000,
+        "acked": acked,
         "failed_calls": 0,
         "replicas": reps,
     }
@@ -134,20 +143,22 @@ def failover(med_ms: float, *, over: int = 0, stalls: int = 0) -> dict:
 
 
 ARM = {
-    # steady append mean, rewrite-phase append mean, rewrite mean, failover median
-    "v1": (100.0, 100.0, 1000.0, 80.0),
-    "v2": (100.0, 300.0, 500.0, 80.0),
+    # steady append mean, rewrite-phase append mean, rewrite mean, failover median,
+    # steady orders acknowledged, rewrite-phase orders acknowledged. v2's only gain is
+    # the steady orders, 4/3 of v1's (a client total).
+    "v1": (100.0, 100.0, 1000.0, 80.0, 3000, 3000),
+    "v2": (100.0, 100.0, 500.0, 80.0, 4000, 3000),
 }
 
 
 def block(i: int, arm: str) -> dict:
-    sa, ra, rw, fo = ARM[arm]
+    sa, ra, rw, fo, so, ro = ARM[arm]
     return {
         "block": i,
         "arm": arm,
         "wall_s": 200.0,
-        "steady": load(sa, rw),
-        "rewrite": load(ra, rw),
+        "steady": load(sa, rw, acked=so),
+        "rewrite": load(ra, rw, acked=ro),
         "failover": failover(fo),
     }
 
@@ -215,7 +226,9 @@ def bands(monkeypatch):
     """Bands every synthetic figure meets, so a test sees one bent field only (the
     prediction's own bands are pinned in test_bounds_are_the_predictions)."""
     monkeypatch.setattr(sc, "STEADY_APPEND_MEAN", (0.5, 1.5))
-    monkeypatch.setattr(sc, "REWRITE_APPEND_MEAN", (2.0, 4.0))
+    monkeypatch.setattr(sc, "REWRITE_APPEND_MEAN", (0.5, 1.5))
+    monkeypatch.setattr(sc, "STEADY_ORDERS", (1.2, 1.5))
+    monkeypatch.setattr(sc, "REWRITE_ORDERS", (0.8, 1.2))
     monkeypatch.setattr(sc, "REWRITE_MEAN", (0.3, 0.7))
     monkeypatch.setattr(sc, "FAILOVER_MEDIAN", (0.9, 1.1))
 
@@ -228,8 +241,12 @@ def test_the_synthetic_tree_meets_every_claim(tmp_path, bands):
     assert all(r["verdicts"].values()), r["verdicts"]
     f = r["figures"]
     assert f["steady_append_mean"] == {"v1_first": 1.0, "v2_first": 1.0}
-    assert f["rewrite_append_mean"] == {"v1_first": 3.0, "v2_first": 3.0}
+    assert f["rewrite_append_mean"] == {"v1_first": 1.0, "v2_first": 1.0}
     assert f["rewrite_mean"] == {"v1_first": 0.5, "v2_first": 0.5}
+    assert f["steady_orders"] == {"v1_first": 1.3333, "v2_first": 1.3333}
+    assert f["rewrite_orders"] == {"v1_first": 1.0, "v2_first": 1.0}
+    cpu = "AMD EPYC 9V74 80-Core Processor"
+    assert r["by_cpu"] == {cpu: {"runners": 3, "figures": f}}
 
 
 def test_build_then_check_round_trips_and_check_catches_an_edit(tmp_path, bands):
@@ -334,7 +351,8 @@ def test_every_dispatch_record_is_gated(tmp_path, bands, name, fn, i):
         lambda r: r["args"].update(kills=49),
         lambda r: r["args"].update(steady_s=20.0),
         lambda r: r.update(order=["v1", "v2"] * 4),
-        lambda r: r.update(cpu_model="AMD EPYC 7763 64-Core Processor"),
+        lambda r: r.update(cpu_model=""),
+        lambda r: r.update(cpu_model=None),
         lambda r: r.update(disk_model="Virtual Disk"),
         lambda r: r.update(disk_model=None),
         lambda r: r["blocks"].pop(),
@@ -527,21 +545,39 @@ def test_a_band_needs_both_orders_and_unset_bands_fail():
 # ---- the net-win rule ---------------------------------------------------------------
 
 
-def test_rewrites_alone_never_pass_when_appends_get_worse(tmp_path, bands):
-    """The synthetic v2 halves the rewrite (a gain); steady appends 1.11x fail it."""
-    dirs = bend_arm(tmp_path, "v2", lambda b: set_mean(b["steady"], "append", 111.0))
+@pytest.mark.parametrize("phase", ["steady", "rewrite"])
+def test_a_gain_never_passes_when_appends_get_worse_in_either_phase(tmp_path, bands, phase):
+    """The synthetic v2 gains steady orders (4/3); appends 1.11x in either load phase
+    fail the net win, 1.10x is the margin, inclusive."""
+    dirs = bend_arm(tmp_path, "v2", lambda b: set_mean(b[phase], "append", 111.0))
     r = scored(dirs)
-    assert r["figures"]["rewrite_mean"] == {"v1_first": 0.5, "v2_first": 0.5}
+    assert r["figures"]["steady_orders"]["v1_first"] > 1.25
     assert not r["verdicts"]["NW_net_win"]
-    dirs = bend_arm(tmp_path / "b", "v2", lambda b: set_mean(b["steady"], "append", 110.0))
-    assert scored(dirs)["verdicts"]["NW_net_win"], "1.10x is the margin, inclusive"
+    dirs = bend_arm(tmp_path / "b", "v2", lambda b: set_mean(b[phase], "append", 110.0))
+    assert scored(dirs)["verdicts"]["NW_net_win"]
 
 
-def test_rewrites_alone_never_pass_when_append_tails_get_worse(tmp_path, bands):
-    dirs = bend_arm(tmp_path, "v2", lambda b: b.update(steady=load(100.0, 500.0, appslow=1)))
-    r = scored(dirs)  # 6 per order against 0: over the slack of 3
-    assert not r["verdicts"]["A2_steady_append_slow_passes_no_worse"]
+@pytest.mark.parametrize("phase", ["steady", "rewrite"])
+def test_a_gain_never_passes_when_append_tails_get_worse_in_either_phase(tmp_path, bands, phase):
+    def fn(b):
+        b[phase] = load(100.0, 500.0, appslow=1, acked=b[phase]["acked"])
+
+    r = scored(bend_arm(tmp_path, "v2", fn))  # 6 per order against 0: over the slack of 3
     assert not r["verdicts"]["NW_net_win"]
+    if phase == "steady":
+        assert not r["verdicts"]["A2_steady_append_slow_passes_no_worse"]
+
+
+def test_rewrite_phase_orders_bound_the_net_win(tmp_path, bands):
+    """Fewer orders through the rewrite phase (each waits longer) fail it below 0.91."""
+    dirs = bend_arm(tmp_path, "v2", lambda b: b["rewrite"].update(acked=2700))  # 0.90
+    r = scored(dirs)
+    assert r["figures"]["rewrite_orders"] == {"v1_first": 0.9, "v2_first": 0.9}
+    assert not r["verdicts"]["NW_net_win"]
+    dirs = bend_arm(tmp_path / "b", "v2", lambda b: b["rewrite"].update(acked=2730))  # 0.91
+    assert scored(dirs)["verdicts"]["NW_net_win"]
+    dirs = bend_arm(tmp_path / "c", "v2", lambda b: b["steady"].update(acked=2700))
+    assert not scored(dirs)["verdicts"]["NW_net_win"], "and through the steady phase"
 
 
 @pytest.mark.parametrize(
@@ -552,22 +588,59 @@ def test_rewrites_alone_never_pass_when_append_tails_get_worse(tmp_path, bands):
         lambda b: b.update(failover=failover(80.0, stalls=1)),  # 6 kills with an append stall
     ],
 )
-def test_rewrites_alone_never_pass_when_failover_gets_worse(tmp_path, bands, fn):
+def test_a_gain_never_passes_when_failover_gets_worse(tmp_path, bands, fn):
     r = scored(bend_arm(tmp_path, "v2", fn))
     assert r["gate_ok"] and r["verdicts"]["S_safety"]
     assert not r["verdicts"]["NW_net_win"]
 
 
-def test_no_gain_no_net_win(tmp_path, bands):
-    """Everything equal: non-inferior everywhere, but nothing better."""
-    dirs = bend_arm(tmp_path, "v2", lambda b: b.update(rewrite=load(300.0, 1000.0)))
-    r = scored(dirs)
-    assert r["figures"]["rewrite_mean"] == {"v1_first": 1.0, "v2_first": 1.0}
+def test_a_stage_that_got_faster_is_no_gain(tmp_path, bands):
+    """With the client totals equal, a rewrite at half the time and appends at half the
+    time are no gain: their time could have moved into another part of the loop."""
+
+    def fn(b):
+        b["steady"]["acked"] = 3000
+        set_mean(b["steady"], "append", 50.0)
+
+    r = scored(bend_arm(tmp_path, "v2", fn))
+    f = r["figures"]
+    assert f["rewrite_mean"] == {"v1_first": 0.5, "v2_first": 0.5}
+    assert f["steady_append_mean"] == {"v1_first": 0.5, "v2_first": 0.5}
+    assert f["steady_orders"] == {"v1_first": 1.0, "v2_first": 1.0}
     assert not r["verdicts"]["NW_net_win"]
-    dirs = bend_arm(tmp_path / "b", "v2", lambda b: b.update(rewrite=load(300.0, 800.0)))
-    assert scored(dirs)["verdicts"]["NW_net_win"], "0.80x rewrite is a gain, inclusive"
-    dirs = bend_arm(tmp_path / "c", "v2", lambda b: b.update(rewrite=load(300.0, 850.0)))
-    assert not scored(dirs)["verdicts"]["NW_net_win"], "0.85x is no gain"
+
+
+@pytest.mark.parametrize(
+    "orders,gain",
+    [(3750, True), (3700, False)],  # 1.25x inclusive; 1.233x is no gain
+)
+def test_the_orders_gain_is_1_25x(tmp_path, bands, orders, gain):
+    r = scored(bend_arm(tmp_path, "v2", lambda b: b["steady"].update(acked=orders)))
+    assert r["verdicts"]["NW_net_win"] is gain
+
+
+@pytest.mark.parametrize("phase", ["steady", "rewrite"])
+def test_every_slow_pass_halved_is_a_gain(tmp_path, bands, phase):
+    """v1 with 2 more slow passes (apply) per block than v2, every block also holding
+    one 20 ms send pass: 18 per order against 6, halved, with the client totals equal."""
+
+    def v1(b):
+        b[phase] = load(100.0, 1000.0, otherslow=2, acked=3000)
+
+    def v2(b):
+        b["steady"]["acked"] = 3000
+
+    dirs = bend_arm(tmp_path, "v1", v1)
+    for i in (1, 3, 4):
+        p = dirs[i] / "raft-files-ab.json"
+        x = json.loads(p.read_text())
+        for blk in x["blocks"]:
+            if blk["arm"] == "v2":
+                v2(blk)
+        p.write_text(json.dumps(x))
+    r = scored(dirs)
+    assert r["figures"][f"{phase}_slow_all"]["v1_first"] == {"v1": 18, "v2": 6}
+    assert r["verdicts"]["NW_net_win"]
 
 
 def test_a_gain_in_one_order_only_is_no_gain(tmp_path, bands):
@@ -575,19 +648,39 @@ def test_a_gain_in_one_order_only_is_no_gain(tmp_path, bands):
     for i in (1, 3, 4):
         p = dirs[i] / "raft-files-ab.json"
         x = json.loads(p.read_text())
-        for j in (2, 6):  # the v2 blocks of the v2-first pairs: rewrite as v1's
-            set_mean(x["blocks"][j]["rewrite"], "rewrite", 1000.0)
+        for j in (2, 6):  # the v2 blocks of the v2-first pairs: orders as v1's
+            x["blocks"][j]["steady"]["acked"] = 3000
         p.write_text(json.dumps(x))
     r = scored(dirs)
-    assert r["figures"]["rewrite_mean"] == {"v1_first": 0.5, "v2_first": 1.0}
+    assert r["figures"]["steady_orders"] == {"v1_first": 1.3333, "v2_first": 1.0}
     assert not r["verdicts"]["NW_net_win"]
 
 
-def test_the_rewrite_phase_appends_are_scored_but_outside_the_net_win(tmp_path, bands):
-    """v2's rewrite-phase appends at 3x (claim A3's band) leave the net win standing."""
-    r = scored(tree(tmp_path))
-    assert r["figures"]["rewrite_append_mean"]["v1_first"] == 3.0
-    assert r["verdicts"]["NW_net_win"]
+def test_the_cpu_breakdown_is_description_only(tmp_path, bands):
+    dirs = tree(tmp_path)
+    p = dirs[3] / "raft-files-ab.json"
+    x = json.loads(p.read_text())
+    x["cpu_model"] = "INTEL(R) XEON(R) PLATINUM 8573C"
+    for blk in x["blocks"]:
+        if blk["arm"] == "v2":
+            blk["failover"] = failover(200.0)  # this runner alone: v2 much worse
+    p.write_text(json.dumps(x))
+    r = scored(dirs)
+    assert sorted(r["by_cpu"]) == [
+        "AMD EPYC 9V74 80-Core Processor",
+        "INTEL(R) XEON(R) PLATINUM 8573C",
+    ]
+    assert r["by_cpu"]["INTEL(R) XEON(R) PLATINUM 8573C"]["runners"] == 1
+    assert r["by_cpu"]["INTEL(R) XEON(R) PLATINUM 8573C"]["figures"]["failover_median"] == {
+        "v1_first": 2.5,
+        "v2_first": 2.5,
+    }
+    assert r["by_cpu"]["AMD EPYC 9V74 80-Core Processor"]["figures"]["failover_median"] == {
+        "v1_first": 1.0,
+        "v2_first": 1.0,
+    }
+    # The scored figure pools the three runners: (1 x 1 x 2.5)^(1/3) per pair set.
+    assert r["figures"]["failover_median"]["v1_first"] == round(2.5 ** (1 / 3), 4)
 
 
 def test_an_unset_band_fails_its_claim_only(tmp_path):
@@ -605,6 +698,8 @@ def test_claim_names_are_frozen():
         "A1_steady_append_mean_ratio_in_band",
         "A2_steady_append_slow_passes_no_worse",
         "A3_rewrite_phase_append_mean_ratio_in_band",
+        "T1_steady_orders_ratio_in_band",
+        "T2_rewrite_phase_orders_ratio_in_band",
         "R1_rewrite_mean_ratio_in_band",
         "R2_rewrite_slow_passes_no_worse",
         "F1_failover_median_ratio_in_band",
@@ -636,3 +731,13 @@ def test_a_failover_of_exactly_100_ms_is_over_and_summaries_are_not_read():
     assert f["failover_median_ms"] == 80.0
     assert f["election_median_ms"] == 75.0
     assert f["safe"]
+
+
+@pytest.mark.parametrize("med,gain", [(64.0, True), (68.0, False)])  # 0.80x, 0.85x
+def test_the_failover_median_gain_is_0_80x(tmp_path, bands, med, gain):
+    def fn(b):
+        b["steady"]["acked"] = 3000  # no orders gain
+        b["failover"] = failover(med)
+
+    r = scored(bend_arm(tmp_path, "v2", fn))
+    assert r["verdicts"]["NW_net_win"] is gain
