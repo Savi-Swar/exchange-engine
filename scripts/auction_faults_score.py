@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Scores the faulty-week cell (bench/predictions/2026-12-23-auction-faults.md).
+
+  auction_faults_score.py build OUT.json RUN=RAW.json [RUN=RAW.json ...]
+  auction_faults_score.py check OUT.json
+  auction_faults_score.py logtable LOG --day D [--anchor SEQ ...]   (on the runner)
+
+`logtable` reads the exchange's own log (`auctions.bin`, auction/auction_log.h) and
+prints, as JSON, each advertiser's daily budget (its 'R' record), its spend in each day
+(the clearing prices of the auctions it won; day = (seq - 1) // D, as the server rolls
+over), the auctions per day, the log's sha256, and for each anchor seq the auctions from
+it to the first that saw a bid from each advertiser. scripts/auction_faults.py calls it on
+the runner, where the log is (a few hundred MB; it is not kept), and stores the table in
+its raw result.
+
+`build` takes each runner's raw result (RUN is its offload run id), keeps it whole, and
+adds a summary per runner and the claims' verdicts. `check` recomputes every summary and
+verdict from the raw results kept in OUT and exits 1 if any differs. A claim holds only
+if it holds on every runner; a missing figure makes its claim false.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import struct
+import sys
+from pathlib import Path
+
+PREDICTION = "bench/predictions/2026-12-23-auction-faults.md"
+LOCAL = 4  # advertisers 0..3 are the in-process bidders; B0..B3 are 4..7
+B0, B1, B2, B3 = 4, 5, 6, 7
+
+# Bounds (set from exploration; the prediction states each with its resolution).
+RTT_P999_US_MAX = 75_000  # claim 2: every even phase's RTT p99.9 (histogram lower bound)
+STALL_TIMEOUTS_SLACK = 10  # claim 3: + this, over 2 x R x (tmax + 5 ms) + stall s / window s
+STALL_SKIP_MIN = 0.9  # claim 3: skipped share of the stall's expected auctions
+RECOVERY_S = 2.0  # claim 4: first B2 bid within R x this many auctions of the phase start
+HEALTHY_FAIL_MAX = 0.001  # claim 5: B0 timeouts + errors over requests, even phases
+FLAKY_BAND = (0.04, 0.06)  # claim 6: B1 timeouts over requests, even phases
+FLAKY_SKIP_MAX = 0.05  # claim 6: B1 skipped over auctions, even phases
+PACING_DEV_MAX = 0.01  # claim 7: |spend / budget - 1| on every advertiser-day but B3's
+KEEP_UP = 0.98  # claim 8: achieved over offered, every phase
+
+
+# ---------------------------------------------------------------- the log
+def read_log(path: Path) -> tuple[dict[int, int], list[tuple], str]:
+    """(budgets by advertiser, auctions as (seq, bidders, sold, winner, clearing), sha256)."""
+    data = path.read_bytes()
+    budgets: dict[int, int] = {}
+    auctions: list[tuple] = []
+    i, n = 0, len(data)
+    while i < n:
+        t = data[i]
+        i += 1
+        if t == ord("R"):
+            adv, budget = struct.unpack_from("<Iq", data, i)
+            budgets[adv] = budget
+            i += 12
+        elif t == ord("A"):
+            seq, _reserve, k = struct.unpack_from("<QqI", data, i)
+            i += 20
+            advs = tuple(struct.unpack_from("<I", data, i + 12 * j)[0] for j in range(k))
+            i += 12 * k
+            sold, winner, clearing = struct.unpack_from("<BIq", data, i)
+            i += 13
+            auctions.append((seq, advs, sold, winner, clearing))
+        else:
+            raise ValueError(f"bad record type {t} at byte {i - 1}")
+    return budgets, auctions, hashlib.sha256(data).hexdigest()
+
+
+def log_table(path: Path, day: int, anchors: list[int]) -> dict:
+    budgets, auctions, sha = read_log(path)
+    days = (auctions[-1][0] - 1) // day + 1 if auctions else 0
+    advs = sorted(budgets)
+    spend = [[0] * len(advs) for _ in range(days)]
+    per_day = [0] * days
+    col = {a: k for k, a in enumerate(advs)}
+    seqs_in_order = True
+    last = 0
+    for seq, _bidders, sold, winner, clearing in auctions:
+        seqs_in_order &= seq == last + 1
+        last = seq
+        d = (seq - 1) // day
+        per_day[d] += 1
+        if sold:
+            spend[d][col[winner]] += clearing
+    first = {}
+    for s0 in anchors:
+        got: dict[str, int | None] = {str(a): None for a in advs}
+        left = set(advs)
+        for seq, bidders, *_ in auctions:
+            if seq <= s0:
+                continue
+            for a in left.intersection(bidders):
+                got[str(a)] = seq - s0
+            left -= set(bidders)
+            if not left:
+                break
+        first[str(s0)] = got
+    return {
+        "sha256": sha,
+        "bytes": path.stat().st_size,
+        "auctions": len(auctions),
+        "seqs_in_order": seqs_in_order,
+        "day": day,
+        "advertisers": advs,
+        "budgets": [budgets[a] for a in advs],
+        "auctions_per_day": per_day,
+        "spend": spend,
+        "first_bid_after": first,
+    }
+
+
+# ---------------------------------------------------------------- summary
+def phases(raw: dict) -> list[dict]:
+    return [r for r in raw.get("rounds", []) if r.get("phase", "").startswith("d")]
+
+
+def phase(raw: dict, name: str) -> dict | None:
+    return next((r for r in phases(raw) if r["phase"] == name), None)
+
+
+def delta(r: dict | None, adv: int) -> dict:
+    return ((r or {}).get("delta") or {}).get(str(adv)) or {}
+
+
+def ratio(a: float | None, b: float | None) -> float | None:
+    return None if a is None or not b else a / b
+
+
+def summarize(raw: dict) -> dict:
+    args = raw.get("args") or {}
+    rate, tmax = args.get("rate"), args.get("tmax_ms")
+    window_s = (args.get("breaker_ms") or 0) / 1000
+    day = args.get("day")
+    even = [r for r in phases(raw) if r.get("schedule") == "even"]
+    burst = [r for r in phases(raw) if r.get("schedule") == "burst"]
+
+    def tot(rows, adv, key):
+        return sum(delta(r, adv).get(key, 0) for r in rows)
+
+    def auctions(rows):
+        return sum((r.get("loadgen") or {}).get("ok", 0) for r in rows)
+
+    stall = phase(raw, "d1-before")
+    kill = phase(raw, "d3-before")
+    fault_s = None
+    if day and rate and args.get("fault_at") is not None:
+        fault_s = (args["fault_end"] - args["fault_at"]) * day / rate
+    bound = None
+    if rate and tmax is not None and fault_s is not None and window_s:
+        bound = 2 * rate * (tmax + 5) / 1000 + fault_s / window_s + STALL_TIMEOUTS_SLACK
+    lt = raw.get("log_table") or {}
+    pace = []
+    if lt:
+        for d, row in enumerate(lt.get("spend", [])):
+            for a, s, b in zip(lt["advertisers"], row, lt["budgets"], strict=True):
+                pace.append({"day": d, "advertiser": a, "ratio": s / b if b else None})
+    rec = {}
+    for r in raw.get("recovery") or []:
+        got = (lt.get("first_bid_after") or {}).get(str(r.get("seq_start")), {})
+        rec[r["phase"]] = got.get(str(B2))
+    return {
+        "cpu_model": raw.get("cpu_model"),
+        "rate": rate,
+        "tmax_ms": tmax,
+        "phases": len(phases(raw)),
+        "loadgen_rc": [r.get("rc") for r in phases(raw)],
+        "errors": sum((r.get("loadgen") or {}).get("errors", 1) for r in phases(raw)),
+        "answered": auctions(phases(raw)),
+        "expected": (args.get("days") or 0) * (day or 0),
+        "log_auctions": lt.get("auctions"),
+        "log_seqs_in_order": lt.get("seqs_in_order"),
+        "log_replay_identical": (raw.get("log_replay") or {}).get("identical"),
+        "rtt_p999_us_even": [(r.get("loadgen") or {}).get("rtt_us", {}).get("p999") for r in even],
+        "rtt_max_us_even": [(r.get("loadgen") or {}).get("rtt_us", {}).get("max") for r in even],
+        "keep_up": [
+            ratio((r.get("loadgen") or {}).get("auctions_per_s"), r.get("offered_per_s"))
+            for r in phases(raw)
+        ],
+        "stall_seconds": fault_s,
+        "stall_b2_timeouts": delta(stall, B2).get("timeouts"),
+        "stall_b2_skipped": delta(stall, B2).get("skipped"),
+        "stall_timeouts_bound": bound,
+        "stall_expected_auctions": None if fault_s is None or not rate else fault_s * rate,
+        "kill_b2_errors": delta(kill, B2).get("errors"),
+        "kill_b2_skipped": delta(kill, B2).get("skipped"),
+        "recovery_auctions": rec,
+        "recovery_bound": None if not rate else rate * RECOVERY_S,
+        "b0_fail_share_even": ratio(
+            tot(even, B0, "timeouts") + tot(even, B0, "errors"), tot(even, B0, "req")
+        ),
+        "b1_timeout_share_even": ratio(tot(even, B1, "timeouts"), tot(even, B1, "req")),
+        "b1_skipped_share_even": ratio(tot(even, B1, "skipped"), auctions(even)),
+        "b1_skipped_share_burst": ratio(tot(burst, B1, "skipped"), auctions(burst)),
+        "pacing": pace,
+        "pacing_worst_dev": max(
+            (abs(p["ratio"] - 1) for p in pace if p["advertiser"] != B3 and p["ratio"] is not None),
+            default=None,
+        ),
+        "overspent": sum(1 for p in pace if p["ratio"] is not None and p["ratio"] > 1),
+    }
+
+
+def claims_for(s: dict) -> dict:
+    def le(x, b):
+        return x is not None and b is not None and x <= b
+
+    def all_le(xs, b):
+        return bool(xs) and all(le(x, b) for x in xs)
+
+    pace = [p for p in s["pacing"] if p["advertiser"] != B3]
+    rec = s["recovery_auctions"]
+    return {
+        "1": bool(s["loadgen_rc"])
+        and all(rc == 0 for rc in s["loadgen_rc"])
+        and s["errors"] == 0
+        and s["answered"] == s["expected"]
+        and s["log_auctions"] == s["expected"]
+        and s["log_seqs_in_order"] is True
+        and s["log_replay_identical"] is True,
+        "2": all_le(s["rtt_p999_us_even"], RTT_P999_US_MAX),
+        "3": le(s["stall_b2_timeouts"], s["stall_timeouts_bound"])
+        and s["stall_b2_skipped"] is not None
+        and s["stall_expected_auctions"] is not None
+        and s["stall_b2_skipped"] >= STALL_SKIP_MIN * s["stall_expected_auctions"],
+        "4": len(rec) == 2 and all(le(v, s["recovery_bound"]) for v in rec.values()),
+        "5": le(s["b0_fail_share_even"], HEALTHY_FAIL_MAX),
+        "6": s["b1_timeout_share_even"] is not None
+        and FLAKY_BAND[0] <= s["b1_timeout_share_even"] <= FLAKY_BAND[1]
+        and le(s["b1_skipped_share_even"], FLAKY_SKIP_MAX),
+        "7": len(pace) == 7 * (LOCAL + 3)
+        and all(p["ratio"] is not None and abs(p["ratio"] - 1) <= PACING_DEV_MAX for p in pace)
+        and s["overspent"] == 0,
+        "8": bool(s["keep_up"]) and all(k is not None and k >= KEEP_UP for k in s["keep_up"]),
+    }
+
+
+def score(runners: list[dict]) -> dict:
+    per = []
+    for r in runners:
+        s = summarize(r["raw"])
+        per.append({"run": r["run"], "summary": s, "claims": claims_for(s)})
+    names = sorted({k for p in per for k in p["claims"]}, key=int)
+    return {
+        "runners": per,
+        "claims": {k: bool(per) and all(p["claims"].get(k) for p in per) for k in names},
+    }
+
+
+def build(out: Path, specs: list[str]) -> int:
+    runners = []
+    for spec in specs:
+        run, _, path = spec.partition("=")
+        runners.append({"run": run, "raw": json.loads(Path(path).read_text())})
+    doc = {
+        "_doc": f"scripts/auction_faults_score.py build: {PREDICTION}",
+        "raw": runners,
+    }
+    doc.update(score(runners))
+    out.write_text(json.dumps(doc, indent=1) + "\n")
+    print(json.dumps(doc["claims"]))
+    return 0
+
+
+def check(out: Path) -> int:
+    doc = json.loads(out.read_text())
+    want = score(doc["raw"])
+    bad = [k for k in ("runners", "claims") if json.dumps(want[k]) != json.dumps(doc.get(k))]
+    if bad:
+        print(f"check: {', '.join(bad)} differ from a recomputation")
+        return 1
+    print("check: ok", json.dumps(doc["claims"]))
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) >= 2 and argv[0] == "build":
+        return build(Path(argv[1]), argv[2:])
+    if len(argv) == 2 and argv[0] == "check":
+        return check(Path(argv[1]))
+    if len(argv) >= 3 and argv[0] == "logtable" and "--day" in argv:
+        day = int(argv[argv.index("--day") + 1])
+        anchors = [int(argv[i + 1]) for i, x in enumerate(argv) if x == "--anchor"]
+        print(json.dumps(log_table(Path(argv[1]), day, anchors)))
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

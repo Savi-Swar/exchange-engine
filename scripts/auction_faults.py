@@ -46,7 +46,6 @@ import os
 import platform
 import re
 import signal
-import struct
 import subprocess
 import sys
 import threading
@@ -55,6 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auction_ceiling as ac  # noqa: E402  (the /proc helpers)
+import auction_faults_score as fs  # noqa: E402  (the log reader the scorer uses)
 
 LOCAL = 4  # in-process bidders: advertisers 0..3; remote B0..B3 are 4..7
 REMOTE = ("B0", "B1", "B2", "B3")
@@ -133,62 +133,6 @@ def stats_delta(before: dict | None, after: dict) -> dict:
         d[k] = {c: b[c] - p.get(c, 0) for c in COUNTERS}
         d[k]["open_at_end"] = b["open"]
     return d
-
-
-def read_log(path: Path) -> tuple[dict[int, int], list[tuple]]:
-    """(budgets by advertiser, auctions as (seq, bidders tuple, sold, winner, clearing))."""
-    data = path.read_bytes()
-    budgets: dict[int, int] = {}
-    auctions: list[tuple] = []
-    i, n = 0, len(data)
-    while i < n:
-        t = data[i]
-        i += 1
-        if t == ord("R"):
-            adv, budget = struct.unpack_from("<Iq", data, i)
-            budgets[adv] = budget
-            i += 12
-        elif t == ord("A"):
-            seq, _reserve, k = struct.unpack_from("<QqI", data, i)
-            i += 20
-            advs = tuple(struct.unpack_from("<I", data, i + 12 * j)[0] for j in range(k))
-            i += 12 * k
-            sold, winner, clearing = struct.unpack_from("<BIq", data, i)
-            i += 13
-            auctions.append((seq, advs, sold, winner, clearing))
-        else:
-            raise ValueError(f"bad record type {t} at byte {i - 1}")
-    return budgets, auctions
-
-
-def spend_by_day(budgets: dict[int, int], auctions: list[tuple], day: int) -> dict:
-    """Each advertiser's spend in each day (day = (seq - 1) // day, as the server rolls
-    over) as a ratio of its budget."""
-    spend: dict[int, dict[int, int]] = {}
-    for seq, _advs, sold, winner, clearing in auctions:
-        if sold:
-            d = (seq - 1) // day
-            spend.setdefault(d, {}).setdefault(winner, 0)
-            spend[d][winner] += clearing
-    days = max(spend) + 1 if spend else 0
-    return {
-        "days": days,
-        "ratio": [
-            {str(a): spend.get(d, {}).get(a, 0) / b for a, b in sorted(budgets.items()) if b > 0}
-            for d in range(days)
-        ],
-        "spent": [
-            {str(a): spend.get(d, {}).get(a, 0) for a in sorted(budgets)} for d in range(days)
-        ],
-    }
-
-
-def first_bid_after(auctions: list[tuple], adv: int, seq0: int) -> int | None:
-    """Auctions from seq0 (exclusive) to the first one that saw a bid from `adv`."""
-    for seq, advs, *_ in auctions:
-        if seq > seq0 and adv in advs:
-            return seq - seq0
-    return None
 
 
 def threads_of(pid: int) -> int | None:
@@ -318,7 +262,15 @@ class Server:
 
 
 def run_load(
-    a, srv: Server, bidders: Bidders, name: str, count: int, rate: int, injects: list
+    a,
+    srv: Server,
+    bidders: Bidders,
+    name: str,
+    count: int,
+    rate: int,
+    injects: list,
+    schedule: str | None = None,
+    threads: int | None = None,
 ) -> dict:
     """One auction_loadgen run against `srv`; `injects` = [(seconds after start, action)]."""
     j = srv.dir / f"lg-{name}.json"
@@ -331,7 +283,9 @@ def run_load(
         "--count",
         str(count),
         "--threads",
-        str(a.threads),
+        str(threads or a.threads),
+        "--schedule",
+        schedule or a.schedule,
         "--tmax-ms",
         str(a.tmax_ms),
         "--json",
@@ -385,6 +339,8 @@ def run_load(
         "stderr_tail": (lg.stderr.read() or "")[-400:] if rc else "",
         "count": count,
         "offered_per_s": rate,
+        "schedule": schedule or a.schedule,
+        "threads": threads or a.threads,
         "wall_s": round(wall, 3),
         "injects": done_injects,
         "loadgen": r,
@@ -439,6 +395,10 @@ def schedule(a) -> list[dict]:
                     "before": None,
                 }
             )
+    for ph in phases:
+        bursty = ph["day"] == a.burst_day
+        ph["schedule"] = "burst" if bursty else a.schedule
+        ph["threads"] = a.burst_threads if bursty else a.threads
     return phases
 
 
@@ -452,7 +412,7 @@ def calibrate(a, work: Path, out: ac.Out) -> dict[str, int]:
     finally:
         s = srv.stop()
         bidders.stop()
-    _, auctions = read_log(srv.dir / "auctions.bin")
+    _, auctions, _ = fs.read_log(srv.dir / "auctions.bin")
     spent: dict[int, int] = {}
     for _seq, _advs, sold, winner, clearing in auctions:
         if sold:
@@ -499,7 +459,17 @@ def week(a, work: Path, out: ac.Out) -> None:
                 injects = [(ph["inject_at"], lambda: bidders.signal("B2", signal.SIGSTOP))]
             elif ph["inject"] == "kill":
                 injects = [(ph["inject_at"], lambda: bidders.kill("B2"))]
-            row = run_load(a, srv, bidders, ph["name"], ph["count"], a.rate, injects)
+            row = run_load(
+                a,
+                srv,
+                bidders,
+                ph["name"],
+                ph["count"],
+                a.rate,
+                injects,
+                schedule=ph["schedule"],
+                threads=ph["threads"],
+            )
             row["delta"] = stats_delta(prev_stats, row["stats"])
             prev_stats = row["stats"]
             out.add(
@@ -551,13 +521,8 @@ def week(a, work: Path, out: ac.Out) -> None:
             "log_bytes": log.stat().st_size if log.exists() else None,
         },
     )
-    reg, auctions = read_log(log)
-    out.set("auctions_logged", len(auctions))
-    out.set("pacing", spend_by_day(reg, auctions, a.day))
-    b2 = LOCAL + REMOTE.index("B2")
-    for r in recov:
-        r["auctions_to_first_b2_bid"] = first_bid_after(auctions, b2, r["seq_start"])
     out.set("recovery", recov)
+    out.set("log_table", fs.log_table(log, a.day, [r["seq_start"] for r in recov]))
     if not a.keep_log:
         log.unlink(missing_ok=True)
 
@@ -602,6 +567,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--breaker-failures", type=int, default=5)
     ap.add_argument("--breaker-ms", type=int, default=1000)
     ap.add_argument("--threads", type=int, default=512, help="loadgen blocking threads")
+    ap.add_argument("--schedule", choices=("even", "burst"), default="even")
+    ap.add_argument("--burst-day", type=int, default=5, help="this day runs --schedule burst")
+    ap.add_argument("--burst-threads", type=int, default=64, help="threads on the burst day")
     ap.add_argument("--rates", default="2000,5000,10000,20000", help="ceiling: offered rates")
     ap.add_argument("--seconds", type=float, default=5.0, help="ceiling: per rate")
     ap.add_argument("--repeat", type=int, default=1, help="ceiling: passes over --rates")

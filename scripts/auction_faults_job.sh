@@ -19,5 +19,7 @@ nproc
 grep -m1 "model name" /proc/cpuinfo
 free -m
 uptime
-python3 -B scripts/auction_faults.py --build build --out "$OUT/auction-faults.json" \
-  --work /tmp/auction-faults-work "$@"
+# FAULTS_OUT names the result file, so one job can run the harness more than once.
+name="${FAULTS_OUT:-auction-faults.json}"
+python3 -B scripts/auction_faults.py --build build --out "$OUT/$name" \
+  --work "/tmp/auction-faults-work-${name%.json}" "$@"
