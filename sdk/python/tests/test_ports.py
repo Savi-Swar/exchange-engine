@@ -30,11 +30,45 @@ def test_a_free_port_can_be_bound():
         s.listen()
 
 
+class AlwaysFree:
+    """Stands in for the socket module: every bind is recorded and succeeds, except
+    on the ports in `real`, which are bound for real (and closed at once)."""
+
+    def __init__(self, real=()):
+        self.bound = []
+        self.real = set(real)
+
+    def socket(self):
+        os_ = self
+
+        class Sock:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def bind(self, addr):
+                os_.bound.append(addr[1])
+                if addr[1] in os_.real:
+                    with socket.socket() as s:
+                        s.bind(addr)
+
+        return Sock()
+
+
 def test_a_port_already_given_out_is_skipped(monkeypatch):
     first = free_port()
-    second = first + 1 if first + 1 < ephemeral_range()[0] else first - 1
+    # The skip of a given port, apart from the OS: a real port next to `first` can
+    # be in use by another process or given out earlier in this run, and free_port
+    # would then skip it too and draw again (a flake under load).
+    second = next(p for p in range(LOWEST, ephemeral_range()[0]) if p not in ports._given)
+    fake = AlwaysFree()
+    monkeypatch.setattr(ports, "socket", fake)
     monkeypatch.setattr(ports, "_rng", FixedRng([first, second]))
     assert free_port() == second
+    assert fake.bound == [second]  # the given port was not even tried
+    assert second in ports._given
 
 
 def test_a_port_in_use_is_skipped(monkeypatch):
@@ -49,9 +83,14 @@ def test_a_port_in_use_is_skipped(monkeypatch):
         busy.listen()
         taken = busy.getsockname()[1]
         spare = taken + 1
+        # Only `taken` meets the OS: `spare` could be in use by another process, and
+        # free_port would then skip it too and draw again (a flake under load).
+        fake = AlwaysFree(real=[taken])
+        monkeypatch.setattr(ports, "socket", fake)
         monkeypatch.setattr(ports, "_given", set())
         monkeypatch.setattr(ports, "_rng", FixedRng([taken, spare]))
         assert free_port() == spare
+        assert fake.bound == [taken, spare]  # the busy port was tried, and failed
 
 
 def test_no_room_below_the_range_falls_back_to_an_os_assigned_port(monkeypatch):
