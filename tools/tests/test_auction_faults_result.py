@@ -5,6 +5,7 @@ literals here are the quoted figures; this test does not read the prediction."""
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import re
@@ -121,3 +122,31 @@ def test_the_burst_day_and_busy_cores_of_the_epyc_7763():
         for y in D["raw"][:2]
     ]
     assert max(busy) > max(others)
+
+
+PREDICTION = REPO / "bench/predictions/2026-12-23-auction-faults.md"
+# The text merged as caf0cf0 (byte-identical to the scored commit ec4f3d8's): the Outcome
+# is appended after it, and the frozen part stays a byte prefix.
+FROZEN_BYTES = 21_556
+FROZEN_SHA256 = "d3f514bfa1a3ca1ebd79dae884cca0029408afae85552303f979d03e3b3c8fd3"
+
+
+def test_the_frozen_prediction_is_a_byte_prefix_and_the_outcome_headline():
+    text = PREDICTION.read_bytes()
+    assert hashlib.sha256(text[:FROZEN_BYTES]).hexdigest() == FROZEN_SHA256
+    tail = text[FROZEN_BYTES:].decode()
+    assert tail.startswith("\n## Outcome (2026-12-23)\n\n")
+    assert "**11 of 11 claims held on all 3 runners.** No runner was replaced." in tail
+    assert tail.count("## Outcome") == 1
+
+
+def test_the_epyc_9v74_and_the_nvme_rule():
+    s, x = S[1], D["raw"][1]["raw"]
+    assert s["cpu_model"] == "AMD EPYC 9V74 80-Core Processor"
+    assert max(s["rtt_p999_us_even"]) == 50_331 <= 52_428
+    assert max(s["rtt_max_us_even"]) == 58_856 <= 62_000
+    burst = next(r for r in sc.phases(x) if r["phase"] == "d5")
+    assert burst["loadgen"]["rtt_us"]["max"] == 59_327
+    assert max(s["recovery_auctions"].values()) == 2_095 <= 3_000
+    assert round(min(s["keep_up"]), 5) == 0.99944 >= 0.99
+    assert [y["raw"]["server_exit"]["settled_by_timer"] for y in D["raw"]] == [0, 1, 0]

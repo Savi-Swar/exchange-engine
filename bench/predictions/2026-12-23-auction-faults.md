@@ -321,7 +321,7 @@ Every dispatch:
 
 | Offload run | CPU | Disk holding the work directory | Started (harness, UTC) | Result |
 |---|---|---|---|---|
-| 51284793698 | Intel Xeon 6975P-C | Amazon Elastic Block Store 150G (`/dev/mapper/cow-root`) | 08:18:40 | scored: `--- rc=0`, 1,508 s |
+| 51284793698 | Intel Xeon 6975P-C | not recorded: `/dev/mapper/cow-root`, with an EBS volume, instance NVMe and zram present | 08:18:40 | scored: `--- rc=0`, 1,508 s |
 | 51289663917 | AMD EPYC 9V74 | MSFT NVMe Accelerator v1.0 150G (`/dev/nvme0n1p1`) | 08:44:39 | scored: `--- rc=0`, 1,481 s |
 | 51294615086 | AMD EPYC 7763 | Virtual Disk 150G (`/dev/sda1`) | 09:11:07 | scored: `--- rc=0`, 1,487 s |
 
@@ -360,3 +360,18 @@ What the result says and does not:
   400,000 auctions at 2,000/s through one gRPC exchange, 4 remote bidders and the load
   generator on one 4-vCPU runner over loopback. The 1M auctions/s part of the row is
   not measured here (see Why).
+- **Claim 9 against exploration.** E2, on the same CPU model as the scored EPYC 7763,
+  skipped B1 on 17.9% of the burst day, and exploration ran 17.9% to 20.4%, against 9.46%
+  and 5.94% here on the EPYC 9V74 and EPYC 7763. An ordering, not a cause.
+- **The NVMe rule held on the EPYC 9V74 too.** The rule written before draw 1 (Disk and
+  answer path) asked of a runner of that family: p99.9 at most 52,428 µs, the largest RTT at
+  most 62 ms, recovery at most 3,000 auctions and keep-up at least 0.99 x R in every phase
+  each claim reads. The scored EPYC 9V74 had p99.9 50,331 µs, largest RTT 58,856 µs (59,327
+  µs on the burst day, which claim 3 does not read), recovery 2,095 auctions and keep-up at
+  least 0.99944.
+- **One auction settled by the deadline timer.** The EPYC 9V74's server reported
+  `settled_by_timer` 1 at exit: for one auction, gRPC had not yet delivered a late call's
+  status 5 ms after the deadline, so the timer settled it. It is the first non-zero count
+  in a week run of this series (E3 and E4 had 0; E2's ceiling sweep, run past that CPU's
+  capacity, had 3,984). It touches no claim: the auction was answered and logged like any
+  other.
