@@ -296,11 +296,18 @@ What this buys:
   scope).
 - **Kills, not power cuts.** The failover phase SIGKILLs a replica; nothing here tests what
   a power cut leaves (DESIGN.md "Raft files, v2" says what v2 claims there).
-- **The rewrite phase is a stress config.** A rewrite every 40 entries is about 2,500 times
-  the server's default cadence (100,000), so it weighs a rewrite's cost far more than a
-  deployment would. It is in the net-win rule anyway: the rewrite window is the one this
-  work set out to shorten, and a v2 that slows the appends in it has moved the stall,
-  not removed it.
+- **The rewrite phase is a stress config.** `--snapshot-every` defaults to 100,000 entries;
+  40 is PR 163's loop-time study config, chosen to make rewrites frequent. At 25,000 orders a second the default makes an image and a log rewrite about
+  every 4 s (DESIGN.md, the image thread's problem statement); at the 94 to 646 orders a
+  second of these runs it would be one every few minutes. A rewrite every 40 entries is
+  2,500 times more often: here 7 to 17 rewrites a second per replica (D6: 254 in 15 s on
+  v1, 103 to 112 on v2). A real deployment would keep the default or raise it (the image
+  is the whole state machine, so a smaller cadence costs CPU and disk for nothing), and
+  would see this phase's per-rewrite costs a few hundred to a few thousand times less
+  often. The rewrite phase is in the net-win rule anyway: the rewrite window is the one
+  this work set out to shorten, and a v2 that slows the appends in it has moved the
+  stall, not removed it. A reader weighing the result should read the steady and
+  failover phases as the deployment case and the rewrite phase as a worst case.
 - **Histogram resolution.** Info stage histograms are powers of two (bucket b is
   [2^(b-1), 2^b) us), so medians and tails from them are read to a factor of two. The
   ratio claims use the exact means (sum over count); the tail claims count slow passes,
