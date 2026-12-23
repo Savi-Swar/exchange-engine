@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 #include <time.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -88,7 +89,8 @@ bool schedstat_off() {
 // time (Verifier 1 measured the residual under 10 us, idle and loaded). Field 1
 // would read the CPU time between the reads instead, which lies between the inner
 // and outer windows' CPU time; a try where the two ranges meet (it waited about as
-// long as it ran) cannot tell the fields apart and is taken again.
+// long as it ran) cannot tell the fields apart and is taken again with a longer
+// spin (to 160 ms), which spreads the two ranges apart under a steady load.
 TEST(RunDelay, IsTheThreadsRunQueueWait) {
 #ifdef __linux__
   if (schedstat_off()) GTEST_SKIP() << "no scheduler info: /proc/thread-self/schedstat reads zeros";
@@ -96,14 +98,15 @@ TEST(RunDelay, IsTheThreadsRunQueueWait) {
   const auto ns = [](Clock::duration d) {
     return std::chrono::duration_cast<std::chrono::nanoseconds>(d).count();
   };
-  constexpr int64_t kSpin = 20'000'000, kTol = 1'000'000;
+  constexpr int64_t kTol = 1'000'000;
   for (int attempt = 0; attempt < 10; ++attempt) {
+    const int64_t spin = int64_t{20'000'000} << std::min(attempt, 3);
     const auto out0 = Clock::now();
     const int64_t cpu_out0 = thread_cpu_ns();
     const std::optional<uint64_t> a = raft::thread_run_delay_ns();
     const int64_t c0 = thread_cpu_ns();
     const auto in0 = Clock::now();
-    while (thread_cpu_ns() - c0 < kSpin) {
+    while (thread_cpu_ns() - c0 < spin) {
     }
     const auto in1 = Clock::now();
     const int64_t cpu = thread_cpu_ns() - c0;
