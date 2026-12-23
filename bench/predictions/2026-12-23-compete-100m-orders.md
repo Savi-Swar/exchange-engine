@@ -47,10 +47,12 @@ The workflow runs the day matrix (7 part-0 jobs) and then the day2 matrix (7 par
 every day2 job waits for the whole day matrix. Both matrices run at most 4 jobs at once, so
 there are never more than 4 compete jobs in flight. A merge job then builds the week.
 
-**Expected time.** The full-size exploratory part 0 traded 7,142,968 New orders in
-12,425.6 s (575 New/s), and its job took 12,555 s of the 21,000 s limit. Per part:
+**Expected time.** At full size, three parts have run: 51250573655's part 0 and both
+parts of 51298056582 (below). They traded 7.14M New orders in 12,425.6, 12,453.0 and
+12,494.9 s (575, 574 and 572 New/s), and their jobs took 12,555, 12,588 and 12,688 s of
+the 21,000 s limit. Per part:
 
-- expected about 12,420 s of trading and a job of about 12,560 s;
+- expected about 12,450 s of trading and a job of about 12,600 s;
 - worst case allowed by claim 9 (500 New/s): 14,286 s of trading;
 - claim 12 caps the job at 17,850 s, 0.85 of the timeout. The cut-to-3-parts rule (a part
   within 15% of the timeout) is the same line.
@@ -158,20 +160,22 @@ it holding on this one run.
      0's messages;
    - the resume takes at most 60 s;
    - part 1 adopts exactly part 0's carried open orders.
-   - The small run resumed 473,911 messages in 0.3 s. The 600 s probe replayed shards at
-     8.4M to 12.7M messages/s, so a full part's 11.3M take seconds.
+   - The full-size day resumed 11,270,337 messages in 2.5 s, and the small run resumed
+     473,911 in 0.3 s. 60 s is 24 times the full-size figure.
 9. **New/s per part 500 to 680 (0.8).** For every part, day-line New orders over its
    trading wall falls in this range.
-   - Exploration: 575 (full-size part 0), 597 (600 s day), 614 and 567 (small run).
+   - Exploration: 575, 574 and 572 (the three full-size parts), 597 (600 s day), 614 and
+     567 (small run).
    - The met week was 568 to 596.
    - Runner CPUs vary: EPYC 7763, Xeon 6975P-C, Xeon Platinum 8573C.
 10. **Busy-CPU median 1.3 to 3.4 of 4, never over_limit (0.8).**
-    - Exploration: 2.22 (full-size part 0), 2.20 (600 s), 3.02 and 1.60 (small).
+    - Exploration: 2.22, 2.70 and 2.59 (the three full-size parts), 2.20 (600 s), 3.02 and
+      1.60 (small).
     - The met week was 1.99 to 3.07.
     - over_limit is a median above 3.6.
 11. **badfix answered (0.9).** `badfix_unanswered` is 0 in every part.
 12. **Every job under 0.85 of its timeout (0.9).** Every part's `timings` `total_s` is at
-    most 17,850 s.
+    most 17,850 s. Full-size jobs so far: 12,555, 12,588 and 12,688 s.
 
 The tests pin each bound to the numbers above, and they show that each bend of one figure
 breaks its claim and only that one.
@@ -212,7 +216,7 @@ breaks its claim and only that one.
 | 51141316095 | 79a2d78 (main 3d87352 + a probe)                           | one 600 s day, carry probe and resume probe | 597 New/s, busy median 2.20; a carried log replayed identically on a fresh runner |
 | 51250573655 | 3663736 (before #161's barrier, part-end and adopt checks) | full-size day, parts=2                      | part 0 ran clean (below); part 1 failed loudly on a pack bug fixed in #161        |
 | 51308278727 | 00944f2 (#161's final tree)                                | small day, target 600,000, parts=2          | green through day, day2 and merge (below)                                         |
-| 51298056582 | 00944f2                                                    | full-size day, parts=2                      | `<filled in when it ends>`                                                        |
+| 51298056582 | 00944f2 | full-size day, parts=2 | green through day, day2 and merge; the day's target met (below) |
 
 - **51250573655, part 0.**
   - Ended by "new-order target" after 12,425.6 s of trading: 7,142,968 New orders (575/s)
@@ -227,6 +231,29 @@ breaks its claim and only that one.
     `scripts/compete_carry_pack.sh` under `defaults: run: shell: bash`.
   - Run offline afterwards, the part-end check on part 0 found 0 mismatches over 148 gRPC
     accounts.
+- **51298056582**, the full-size day at the scored tree. Both parts ended by "new-order
+  target" on AMD EPYC 7763 runners:
+
+  | part | trading wall | New orders (day line) | New/s | msgs/s | busy median (p90) | job total_s |
+  |---|---|---|---|---|---|---|
+  | 0 | 12,453.0 s | 7,142,771 | 573.6 | 905 | 2.70 (3.28) | 12,588 |
+  | 1 | 12,494.9 s | 7,142,973 | 571.7 | 902 | 2.59 (2.88) | 12,688 |
+
+  - Carry: 6,096 open orders from 92 accounts, positions for 138 accounts.
+  - Pack: 186,819,203 B of 1,207,494,442 raw (6.5x) in 3.4 s.
+  - Download: 3 s. Unpack: 2.818 s, sha256 10 of 10 OK.
+  - Resume: 2.5 s. The shards replayed 4,266,546, 4,264,874 and 2,738,917 messages, which
+    sum to part 0's 11,270,337.
+  - Part 1 adopted all 6,096 orders; adopt_mismatches [] over 148 accounts; part_end 0 in
+    both parts.
+  - Barrier files: part 0 had 36 ready and 28 stopped (= signalled), part 1 had 28 and 28,
+    none out of order.
+  - Both parts had 0 incidents, logs that replay identically, 184 and 176 accounts
+    reconciled, and 0 badfix unanswered.
+  - The day: 14,286,032 New orders (288 probes) against 14,285,715, so target_met and
+    incident-free.
+  - The scorer scores it as all false (another config and 1 day). Its summaries match
+    these figures.
 - **51308278727.** Both parts ended by "new-order target":
   - part 0: 488.3 s, 299,970 New (614/s), busy median 3.02;
   - part 1: 529.1 s, 299,972 New (567/s), busy median 1.60.
@@ -243,9 +270,12 @@ breaks its claim and only that one.
 
 ## Limits, known before
 
-- **Exploration code.** Rates, runtimes and CPU for sizing come from 3663736. That is
-  #161's tree before its barrier, part-end, adopt and pack fixes. The small run is the only
-  exploration at the scored tree, plus the full-size rerun if it finishes first.
+- **Exploration code.** Two runs used the scored tree, 00944f2, which is #161's final tree
+  and equal to 52187af: the small run 51308278727 and the full-size day 51298056582. The
+  first full-size part 0 (51250573655) and the 600 s day ran earlier code: 3663736, before
+  #161's barrier, part-end, adopt and pack fixes, and 79a2d78. All full-size parts at either
+  code ran on AMD EPYC 7763 or Intel Xeon Platinum 8573C runners. A week drawing other CPUs
+  is exploration this cell has not done.
 - **The vanishers in part 0's barrier files are inferred.** Part 0's 8 ready pids without
   a stopped line are taken to be the 8 vanishers, which exit before the close. The count
   equals the carry's vanished count, and part 1 starts 8 fewer processes. The dbg rows do
