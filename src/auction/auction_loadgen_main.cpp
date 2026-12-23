@@ -97,7 +97,8 @@ struct Args {
   std::fprintf(
       stderr,
       "usage: auction_loadgen --target h:p [--rate R] [--count N] [--threads T] [--tmax-ms M] "
-      "[--floor-micros F] [--schedule burst|even] [--json out]\n       auction_loadgen --verify-log auctions.bin [--seed "
+      "[--floor-micros F] [--schedule burst|even] [--json out]\n       auction_loadgen "
+      "--verify-log auctions.bin [--seed "
       "S] "
       "[--auctions-per-day N] [--pacing-interval N] [--responses FILE]\n       auction_loadgen "
       "--inproc K --count N [--log FILE]\n"
@@ -122,11 +123,6 @@ Args parse(int argc, char** argv) {
     else if (s == "--threads") a.threads = std::atoi(next().c_str());
     else if (s == "--tmax-ms") a.tmax_ms = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--floor-micros") a.floor = std::strtoll(next().c_str(), nullptr, 10);
-    else if (s == "--schedule") {
-      const std::string v = next();
-      if (v != "burst" && v != "even") usage();
-      a.even = v == "even";
-    }
     else if (s == "--inproc") a.inproc = std::atoi(next().c_str());
     else if (s == "--seed") a.seed = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--auctions-per-day") a.auctions_per_day = std::strtoull(next().c_str(), nullptr, 10);
@@ -143,7 +139,11 @@ Args parse(int argc, char** argv) {
       a.tick_us = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--stall-timeout-ms")
       a.stall_timeout_ms = static_cast<uint32_t>(std::atoi(next().c_str()));
-    else if (s == "--targets") {
+    else if (s == "--schedule") {
+      const std::string v = next();
+      if (v != "burst" && v != "even") usage();
+      a.even = v == "even";
+    } else if (s == "--targets") {
       std::string v = next();
       for (size_t at = 0; at <= v.size();) {
         size_t c = v.find(',', at);
@@ -354,8 +354,10 @@ void worker(const Args& a, int t, ThreadStats& st, std::shared_ptr<grpc::Channel
   // global call i x T + t, due at (i x T + t) / rate.
   auto due = [&](uint64_t i) {
     const double secs =
-        a.even ? static_cast<double>(i * static_cast<uint64_t>(a.threads) + static_cast<uint64_t>(t)) / a.rate
-               : static_cast<double>(i) / per_thread_rate;
+        a.even
+            ? static_cast<double>(i * static_cast<uint64_t>(a.threads) + static_cast<uint64_t>(t)) /
+                  a.rate
+            : static_cast<double>(i) / per_thread_rate;
     return start + std::chrono::nanoseconds(static_cast<int64_t>(1e9 * secs));
   };
   Rng rng{a.seed * 7919 + static_cast<uint64_t>(t)};
@@ -458,14 +460,20 @@ int load(const Args& a) {
     j << "{\"mode\": \"load\", \"target\": \"" << a.target << "\", \"offered_rate\": " << a.rate
       << ", \"threads\": " << a.threads << ", \"schedule\": \"" << (a.even ? "even" : "burst")
       << "\", \"sent\": " << total.sent << ", \"ok\": " << total.ok
-      << ", \"errors\": " << total.errors << ", \"seconds\": " << secs << ", \"auctions_per_s\": " << rate
-      << ", \"sold\": " << total.sold << ", \"bidders_asked\": " << total.asked << ", \"bids\": " << total.received
-      << ", \"timeouts\": " << total.timeouts << ", \"rtt_us\": {\"p50\": " << total.rtt.percentile(50) / 1000
-      << ", \"p99\": " << total.rtt.percentile(99) / 1000 << ", \"p999\": " << total.rtt.percentile(99.9) / 1000
-      << ", \"max\": " << total.rtt.max() / 1000 << "}, \"response_us\": {\"p50\": " << total.response.percentile(50) / 1000
-      << ", \"p99\": " << total.response.percentile(99) / 1000 << ", \"p999\": " << total.response.percentile(99.9) / 1000
+      << ", \"errors\": " << total.errors << ", \"seconds\": " << secs
+      << ", \"auctions_per_s\": " << rate << ", \"sold\": " << total.sold
+      << ", \"bidders_asked\": " << total.asked << ", \"bids\": " << total.received
+      << ", \"timeouts\": " << total.timeouts
+      << ", \"rtt_us\": {\"p50\": " << total.rtt.percentile(50) / 1000
+      << ", \"p99\": " << total.rtt.percentile(99) / 1000
+      << ", \"p999\": " << total.rtt.percentile(99.9) / 1000
+      << ", \"max\": " << total.rtt.max() / 1000
+      << "}, \"response_us\": {\"p50\": " << total.response.percentile(50) / 1000
+      << ", \"p99\": " << total.response.percentile(99) / 1000
+      << ", \"p999\": " << total.response.percentile(99.9) / 1000
       << ", \"max\": " << total.response.max() / 1000 << "}, \"load_avg_1m\": " << load_before
-      << ", \"exchange_auctions\": " << st.auctions() << ", \"exchange_sold\": " << st.sold() << "}\n";
+      << ", \"exchange_auctions\": " << st.auctions() << ", \"exchange_sold\": " << st.sold()
+      << "}\n";
   }
   return total.errors ? 1 : 0;
 }
