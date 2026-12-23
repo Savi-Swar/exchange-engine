@@ -586,9 +586,12 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   never truncated); `raft.meta` is two 4096-byte checksummed slots written in place
   (`src/raft/raft_meta.h`). Appends and term saves are pwrite + fdatasync, never a
   rename or dir fsync; never `fallocate` the log (unwritten extents bring the journal
-  commit back). The loop writes no zeros: the extender thread grows the live file in
+  commit back). The extender writes most zeros (the loop only on a no-spare rewrite,
+  a rewrite outgrowing its spare, an append past the headroom, and at load): it grows the live file in
   256 KiB chunks under the append lock (a wait for one is an extension stall) and
-  writes `raft.log.spare`, which the next rewrite fills and renames into place (not
+  builds a spare under `raft.log.spare.tmp` (only from spare state None; never
+  open a path the loop may hold) and renames it to `raft.log.spare`, which the next
+  rewrite takes (state Taken), fills and renames into place (not
   on `--raft-rename-over` without fsync: ext4 flushes a file renamed over another
   inside rename(), on the loop). The extender also closes a replaced raft.log
   (`close_later`): closed on the loop before the rename, its last reference went in

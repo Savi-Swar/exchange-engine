@@ -1758,9 +1758,11 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   below. In v2, `raft.meta` is two
   checksummed slots overwritten in place, `raft.log` a checksummed header and then
   records in a file kept preallocated with written zeros, so an append is a write and
-  an fdatasync that leave the file size alone. The Raft loop writes none of those
-  zeros: a log rewrite fills a spare file of zeros that a background thread made, so
-  the loop pays for the data, one fdatasync and the rename, and an append that meets
+  an fdatasync that leave the file size alone. A background thread writes most of
+  those zeros: a log rewrite fills a spare file of zeros that thread made, so the
+  loop pays for the data, one fdatasync, the rename and a directory fsync. The loop
+  still writes zeros on a rewrite with no spare ready, one whose data outgrows the
+  spare, an append that does not fit, and at load. An append that meets
   the thread growing the live file waits for one small chunk (an extension stall,
   counted in Info and in the slow-pass line). A rewrite with `--raft-fsync` cost the
   loop more than v1's until the replaced file's close moved to the background thread;

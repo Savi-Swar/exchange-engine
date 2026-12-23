@@ -954,8 +954,11 @@ replica, so feeds can be read from followers.
   (never `fallocate`, whose unwritten extents would need a journal commit on first
   write). The goal after a rewrite is the data plus twice the larger of the step
   (4 MiB, `EXCHANGE_TEST_LOG_STEP_BYTES` in tests) and the bytes appended in the
-  last snapshot interval. The Raft loop writes none of those zeros: an extender
-  thread does. While less than a step is left past the data, or the file is short
+  last snapshot interval. An extender thread writes most of those zeros; the loop
+  writes zeros only on a rewrite with no spare ready (the data and one 256 KiB
+  chunk), a rewrite whose data outgrows the spare (the rest of its size), an append
+  that does not fit the headroom (one extension, inline), and at load (a new or
+  converted file, zeroing a torn tail). While less than a step is left past the data, or the file is short
   of the goal, the extender adds 256 KiB of zeros at a time (written, then fully
   synced), each under the append lock held exclusively (`std::shared_mutex`:
   appends and the syncer's fdatasync take it shared), so no append's write or sync
@@ -969,7 +972,15 @@ replica, so feeds can be read from followers.
   256 KiB, synced with `--raft-fsync`, under no lock the loop takes; it stops
   between chunks when the loop asks for live room. A rewrite with a spare ready
   writes the header and entries into it, fdatasyncs (its blocks and size were
-  synced when it was made) and renames it into place; with none ready (the first
+  synced when it was made) and renames it into place. The spare has four states
+  under one lock (none, building, ready, taken): the extender builds one only from
+  none, under `raft.log.spare.tmp`, a name the loop never opens, and renames it to
+  `raft.log.spare` once whole; the loop takes only a ready one and sets none after
+  its rename into `raft.log`. (468b903 had a flag the loop cleared on taking, which
+  the extender read as "no spare" and truncated the file the loop was filling:
+  `raft.log` 0 bytes or zeros, Verifier 2, offload 51343619765. A v2 `raft.meta`
+  beside a `raft.log` that is not v2 now exits 3 rather than converting.) The loop
+  closes no replaced `raft.log` either: the extender does, after the rename. With none ready (the first
   rewrite after a start, or rewrites closer together than a spare takes) it writes
   the data and one 256 KiB chunk of zeros and leaves the rest to the extender.
   Load removes a spare a stop left. `--raft-rename-over` without `--raft-fsync`
@@ -1027,7 +1038,11 @@ replica, so feeds can be read from followers.
   kills one replica of three at each write point while the group runs and checks
   that every acknowledged order is there once and the logs match and replay.
   Not covered: a power cut, and whether the journal commits are gone on a real
-  NVMe ext4 disk (that needs a kernel probe, not part of this change).
+  NVMe ext4 disk (that needs a kernel probe, not part of this change). A power cut
+  that loses a middle page of a batch spanning several pages (the pages after it
+  written) leaves a bad record with valid records after it: corrupt by the scan
+  rule, so that replica exits 3 and is restored from a peer, where a tear would
+  have let it start.
   **Addendum 2026-12-23: as built.** Where the build reads the design note a
   particular way, why, and what pins it (tests in `raft_files_v2_test.cpp`; the
   hand mutants are in the PR 163 body):
@@ -1095,12 +1110,15 @@ replica, so feeds can be read from followers.
   orders, about 20 rewrites per replica, slow passes logged from 5 ms; offload run
   51293105389, AMD EPYC 9V74, NVMe ext4, 5 runs per arm in rotated order). This
   build: rewrite mean 1.1 to 10.4 ms per replica, longest 1.8 to 99.5 ms; 0 to 5
-  passes of 5 ms or more dominated by the rewrite, 0 or 1 of 20 ms or more;
+  passes of 5 ms or more dominated by the rewrite (counted over every pass), and
+  0 to 3 per replica with a rewrite of 20 ms or more (from the five longest
+  rewrites; an earlier "0 or 1" was read from a pass list cut at 60 entries);
   0 to 15 extension stalls per replica, about as many as the mutant arm has (2 to
   17), whose rewrites leave the extender nothing to grow: the start-up growth of
   the live file, before the first spare. The mutant that writes the whole
   preallocation on the loop again: mean 32.5 to 51.0 ms, longest 61 to 153 ms,
-  20 or 21 rewrite-dominated passes per replica. Chunks without the spare (the
+  20 or 21 rewrite-dominated passes of 5 ms or more per replica, its five longest
+  rewrites 30 ms or more in every replica-run. Chunks without the spare (the
   build before this one, as an arm): mean 2.9 to 21.5 ms, longest 6.4 to 242 ms, and
   185 to 481 extension stalls per replica (a 256 KiB chunk's write and sync,
   mean 1.6 to 6.8 ms each), which is why the spare exists: on run 51290167255
@@ -1114,7 +1132,7 @@ replica, so feeds can be read from followers.
   Against v1 (main's build `1faecb7` beside this one on one runner, rotated, offload
   51328950257, 12 runs each, 3 replicas): in the same `--raft-fsync` configuration the
   rewrite's mean per replica was 0.46 to 1.62 ms (v1: 0.27 to 0.37 ms) and its longest
-  4.4 to 11.4 ms (v1: 0.48 to 0.79 ms), with no extension stall. So v2 added loop
+  0.64 to 11.39 ms (v1: 0.31 to 0.79 ms), with no extension stall. So v2 added loop
   time per rewrite. The split (strace -T on each replica's raft-loop thread; both
   arms from one binary through `--raft-files`, rotated, 8 runs per arm with the trace
   and 8 without; offload 51345566808, Intel Xeon 6975P-C, ext4 on device-mapper) put

@@ -1531,12 +1531,17 @@ def test_info_counts_fdatasyncs_and_extension_stalls(tmp_path):
 # The loop-time test's limits, from offload runs of this build and of the hand
 # mutant that writes the whole preallocation on the loop again (runs 51290167255
 # and 51293105389, PR 163 body; the env var overrides the threshold for a
-# measurement). Slow passes at 20 ms or more whose largest part is the rewrite:
-# 0 or 1 per replica (of 20 rewrites) for this build, 20 of 20 for the mutant,
-# whose shortest such pass took 27 ms; the build's longest took 99.5 ms on a
-# runner disk that also stalls single fsyncs 90 to 150 ms, so "none" is no bound.
+# measurement). Counted over every slow pass: this build had 0 to 3 rewrites of
+# 20 ms or more per replica (of 20) and the mutant 5 or more (its five longest all
+# 30 ms or more); the build's longest took 99.5 ms on a runner disk that also
+# stalls single fsyncs 90 to 150 ms, so "none" is no bound.
 LOOP_SLOW_PASS_MS = int(os.environ.get("EXCHANGE_TEST_LOOP_SLOW_PASS_MS", "20"))
-LOOP_MAX_REWRITE_PASSES = 3  # per replica, of about 20 rewrites
+# Per replica, of about 20 rewrites: a tail guard. On the slowest runner disk seen
+# (offload 51293105389, AMD EPYC 9V74) this build had 0 to 3 passes with a rewrite of
+# 20 ms or more per replica (from the full lists), so 3 left no margin. The median
+# bound below is what separates the whole-preallocation-on-the-loop mutant (rewrite
+# mean 17.7 to 51 ms, its 5th longest 30 ms or more in every replica-run).
+LOOP_MAX_REWRITE_PASSES = 5
 LOOP_MEDIAN_REWRITE_US = 8192  # the median rewrite's histogram bucket, at most
 
 
@@ -1622,10 +1627,10 @@ def test_a_log_rewrite_leaves_the_zeros_to_the_extender(tmp_path):
                 ),
                 "slow_rewrite_us": sorted((p["rewrite_us"] for p in passes), reverse=True)[:5],
                 "slow_extend_us": sorted((p["extend_us"] for p in passes), reverse=True)[:5],
-                "slow": [
+                "slow": [  # every slow pass, not a prefix
                     [p["pass_us"], max(n, key=n.get) if n else ""]
                     for p, n in zip(passes, named, strict=True)
-                ][:200],
+                ],
             }
         )
     out = os.environ.get("EXCHANGE_TEST_LOOP_TIME_OUT")
