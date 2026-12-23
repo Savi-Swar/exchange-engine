@@ -771,10 +771,14 @@ TEST(RaftFilesV2, ARewriteFillsTheSpareFileAndTheExtenderMakesTheNext) {
     const Syncs t0 = Syncs::now();
     const auto log = entries(1, 1, 3);
     s.replace_log(0, 0, log);
+    // The extender makes the next spare (one fsync, its blocks and size) as soon
+    // as the rewrite returns, so the count is read once it is ready (an ASan
+    // runner read 3 right after the call, offload 51315999685).
+    ASSERT_TRUE(soon([&] { return s.spare_ready(); })) << "the next spare";
     const Syncs d = Syncs::now() - t0;
-    EXPECT_EQ(d.data, 1u) << "the data only";
+    EXPECT_EQ(d.data, 1u) << "the rewrite's data only";
     EXPECT_EQ(d.dir, 1u) << "the rename";
-    EXPECT_EQ(d.all, 2u);
+    EXPECT_EQ(d.all, 3u) << "those two and the next spare's fsync";
     EXPECT_EQ(size_of(o.dir + "/raft.log"), spare_size);
     EXPECT_EQ(s.file_size(), spare_size);
     const auto rw = rec.all();
@@ -782,7 +786,6 @@ TEST(RaftFilesV2, ARewriteFillsTheSpareFileAndTheExtenderMakesTheNext) {
                                    [](const Store::IoTrace& e) { return e.kind == Kind::Rewrite; });
     ASSERT_NE(last, rw.rend());
     EXPECT_EQ(last->len, last->offset) << "no zeros on the loop";
-    ASSERT_TRUE(soon([&] { return s.spare_ready(); })) << "the next spare";
     EXPECT_EQ(s.sync_stats()->extensions.count(), ext0) << "the spare covered the goal";
     s.stop();
   }
