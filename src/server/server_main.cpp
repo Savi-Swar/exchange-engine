@@ -108,6 +108,9 @@ struct Args {
   // --raft-rename-over: without fsync, sync each image and rename new files over the
   // old ones (the path until 2026-12-14; raft/file_log_store.h).
   bool raft_rename_over = false;
+  // --raft-files v1|v2: which raft.log / raft.meta files (server/replica.h,
+  // ReplicaConfig::raft_files). v1, as before 2026-12-23, is the default.
+  int raft_files = 1;
   // --raft-stop-and-wait: replicate as before 2026-12-14, one unary call at a time
   // per peer (server/replica.h). Default: pipelined, one stream per peer.
   bool raft_stop_and_wait = false;
@@ -167,7 +170,8 @@ struct Args {
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--resume (unreplicated, with --log-dir)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
-               "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-stop-and-wait | "
+               "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-files v1|v2] "
+               "[--raft-stop-and-wait | "
                "--raft-pipeline-window N (1..1048576)] [--raft-transport tcp|grpc] "
                "[--raft-tcp h:p,h:p,h:p (default: each --replicas port + 1000)] "
                "[--snapshot-every N] "
@@ -246,7 +250,11 @@ Args parse(int argc, char** argv) {
       a.raft_fsync = a.raft_fsync_async = true;
     else if (s == "--raft-rename-over")
       a.raft_rename_over = true;
-    else if (s == "--raft-stop-and-wait")
+    else if (s == "--raft-files") {
+      const std::string v = next();
+      if (v != "v1" && v != "v2") usage();
+      a.raft_files = v == "v2" ? 2 : 1;
+    } else if (s == "--raft-stop-and-wait")
       a.raft_stop_and_wait = true;
     else if (s == "--raft-transport") {
       a.raft_transport = next();
@@ -1362,6 +1370,7 @@ int serve(const Args& a) {
     rc.fsync = a.raft_fsync;
     rc.fsync_async = a.raft_fsync_async;
     rc.rename_over = a.raft_rename_over;
+    rc.raft_files = a.raft_files;
     rc.pipeline = !a.raft_stop_and_wait;
     rc.tcp = a.raft_tcp;
     rc.tcp_send = a.raft_transport != "grpc";

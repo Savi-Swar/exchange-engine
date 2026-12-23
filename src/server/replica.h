@@ -87,6 +87,7 @@
 #include "exchange.grpc.pb.h"
 #include "exchange/types.h"
 #include "raft/file_log_store.h"
+#include "raft/files_v1/file_log_store.h"
 #include "raft/host_clock.h"
 #include "raft/image_schedule.h"
 #include "raft/log_store.h"
@@ -118,7 +119,12 @@ struct ReplicaConfig {
   // Without fsync: sync each stored image and rename new files over the old
   // ones (raft::FileLogStore::Options::rename_over), as before 2026-12-14.
   bool rename_over = false;
-  // Where the Raft state is kept. Unset: raft::FileLogStore on `dir` with the
+  // Which raft.log / raft.meta files (--raft-files): 1, the v1 store as before
+  // 2026-12-23 (raft::files_v1::FileLogStore, refuses a v2 directory); 2, the v2
+  // files (raft::FileLogStore: preallocated log, two-slot meta; converts v1
+  // forward). v1 is the default until the NVMe A/B scores v2.
+  int raft_files = 1;
+  // Where the Raft state is kept. Unset: the file store above on `dir` with the
   // two fsync settings above, or memory only when `dir` is empty.
   std::shared_ptr<raft::LogStore> store;
   uint64_t snapshot_every = 0;  // applied entries between snapshots (0 = never compact)
@@ -181,6 +187,19 @@ class RaftHost {
     uint64_t seed = 0x9E3779B97F4A7C15ull ^ (static_cast<uint64_t>(cfg_.id) << 32) ^
                     static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     store_ = cfg_.store;
+    if (!store_ && !cfg_.dir.empty() && cfg_.raft_files != 2) {  // as before 2026-12-23
+      raft::files_v1::FileLogStore::Options o;
+      o.dir = cfg_.dir;
+      o.replica = cfg_.id;
+      o.fsync = cfg_.fsync;
+      o.fsync_async = cfg_.fsync_async;
+      o.rename_over = cfg_.rename_over;
+      // Test only, a slow disk: each fsync of appended entries first sleeps the
+      // milliseconds this file holds at that moment (missing or empty: none), so a
+      // test can slow one replica's disk while the group runs.
+      if (const char* f = std::getenv("EXCHANGE_TEST_FSYNC_DELAY_FILE")) o.fsync_delay_file = f;
+      store_ = std::make_shared<raft::files_v1::FileLogStore>(std::move(o));
+    }
     if (!store_ && !cfg_.dir.empty()) {
       raft::FileLogStore::Options o;
       o.dir = cfg_.dir;
