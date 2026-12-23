@@ -269,6 +269,35 @@ What this buys:
 
 ## Exploration (unscored)
 
+- **The one diagnostic before the freeze** (control approved one dispatch): offload
+  51438831487, 2026-12-23, AMD EPYC 9V74 with the work directory on the "MSFT NVMe
+  Accelerator", PR 163's head 9e3384c plus a three-line diagnostic switch
+  (`EXCHANGE_TEST_NO_SPARE`, carried in the offload command, sha256 4bd0cb16...), harness
+  `scripts/raft_files_ab_diag.py`. Four arms: v1; v2 as is; v2 with no spare file (the
+  extender grows the live file instead); v2 with a 256 KiB log step instead of 4 MiB
+  (the existing `EXCHANGE_TEST_LOG_STEP_BYTES` hook), so a rewrite asks for about 0.75
+  MiB of zeros instead of 8.25. 12 rounds in a 4x4 Williams square repeated three times
+  (each arm before and after v1 in 6 rounds each), steady 15 s and rewrite 15 s per
+  block, the rewrite cadence and client as above. An earlier dispatch (51438111476) drew
+  a Virtual Disk runner and was gated out. Sized for the rewrite-phase orders ratio
+  within 10% at 90%: per-round sd 0.195 (log, D4 and D6), so (1.645 x 0.195 / ln 1.1)^2
+  = 11.3, rounded up to 12. The measured per-round sd was 0.20 to 0.31, so each arm's
+  12-round interval came out at about 10% to 14%.
+  Rewrite-phase orders, arm over v1 in the same round (v1 first / arm first, 6 rounds
+  each, geometric mean, 90% interval):
+
+  | Arm | v1 first | arm first | rewrite-phase append mean | steady orders |
+  |---|---|---|---|---|
+  | v2 | 0.364 (0.296 to 0.448) | 0.398 (0.344 to 0.461) | 3.88 / 3.30 | 1.61 / 1.58 |
+  | v2, no spare | 0.384 (0.351 to 0.421) | 0.383 (0.322 to 0.456) | 3.73 / 3.64 | 1.69 / 1.19 |
+  | v2, 256 KiB step | 1.299 (1.081 to 1.560) | 1.246 (1.011 to 1.534) | 0.66 / 0.73 | 1.39 / 1.42 |
+
+  v2's miss reproduces. Turning the spare off does not help: the extender then grows the
+  live file to the same goal under the append lock (about 13 s of extension stalls per
+  15 s block). The smaller step removes the miss and turns it into a gain: the
+  rewrite-phase cost was the 4 MiB step floor on the preallocation, written on every
+  rewrite whatever the interval's size.
+
 - **Per CPU model**: the outcome repeats every figure for each CPU model's runners
   (`by_cpu`), as description only. With three runners, a CPU model with one runner is
   one runner's figures, not a finding.
