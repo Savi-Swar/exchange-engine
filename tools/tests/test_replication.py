@@ -14,6 +14,7 @@ import signal
 import socket
 import struct
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -1713,18 +1714,34 @@ def wait_for(ok, what: str, c: Cluster, timeout: float = 10.0) -> None:
 
 
 SWAP_PARTS = ("rewrite_create", "rewrite_write", "rewrite_flush", "rewrite_aside", "rewrite_rename")
+# The least share of a rewrite step's active time (wall less run-queue wait) that its
+# timed parts must cover: NUM / DEN. Measured per replica-run (offload 51345281060,
+# AMD EPYC 9V45): 0.923 to 0.963 on an idle runner (36), at least 0.829 with 4 busy
+# loops on its 4 vCPUs (96), where the wall-time share broke its old 25% bound in 16.
+# The rest is the call around the parts: two clock reads and the thread's usage.
+REWRITE_COVER_NUM, REWRITE_COVER_DEN = 7, 10
+
+
+def schedstat_off() -> bool:
+    """Linux keeping no scheduler info: /proc/thread-self/schedstat reads zeros."""
+    try:
+        return all(v == "0" for v in Path("/proc/thread-self/schedstat").read_text().split())
+    except OSError:
+        return False
 
 
 @pytest.mark.parametrize(
     "rename", [pytest.param([], id="swap"), pytest.param(["--raft-rename-over"], id="rename-over")]
 )
-def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename):
+@FILES
+def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename, files):
     """--snapshot-every 40: each image is followed by a rewrite of the log (the
     loop's `rewrite` step). The store times its parts (raft/rewrite_profile.h):
     each rewrite closes, writes and opens once, and its thread's CPU time is taken
     once; on the default path (the swap) it also creates, flushes and renames twice
-    and counts what it wrote. The parts lie inside the loop's own time for the step."""
-    c = image_cluster(tmp_path, ["--snapshot-every", "40", *rename], [])
+    and counts what it wrote. The parts lie inside the loop's own time for the step,
+    and cover most of it once the loop's run-queue wait is taken out."""
+    c = image_cluster(tmp_path, ["--snapshot-every", "40", *rename, *files], [])
     for i in range(3):
         c.start(i)
     try:
@@ -1749,10 +1766,42 @@ def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename):
                 assert all(st[p].count == n for p in SWAP_PARTS), i
                 # Every rewrite starts its file with the image's 32-byte header.
                 assert x.rewrite_bytes >= 32 * n, (i, x.rewrite_bytes, n)
-            # The parts are the store's whole rewrite: on the runners they were 78% to
-            # 100% of the loop's time for the step (the rest is the call around them).
+            # The parts lie inside the loop's step, so their wall time is at most its.
             timed, loop = sum(st[p].sum_ns for p in parts), st["rewrite"].sum_ns
-            assert loop // 4 <= timed <= loop, (i, parts, timed, loop)
+            assert timed <= loop, (i, parts, timed, loop)
+            # And they are the store's whole rewrite: they cover most of the step's
+            # time on the CPU or blocked, which is its wall time less its run-queue
+            # wait (`rewrite_queued`, read around each step on Linux). Untimed work in
+            # the rewrite, computing or blocking (a sleep, an fsync), lowers the
+            # share; a preemption of the loop, inside the parts or out, is not in the
+            # active time at all. The wall time alone was not enough: a millisecond
+            # preemption outside the parts of a 60 to 100 us rewrite broke a 25% share
+            # (PR CI 51325868704; 20 of 72 replica-runs with 4 busy loops, offload
+            # 51341292376).
+            queued = st["rewrite_queued"]
+            if queued.count == n:
+                active = loop - queued.sum_ns
+                assert active * REWRITE_COVER_NUM <= timed * REWRITE_COVER_DEN, (
+                    i,
+                    parts,
+                    timed,
+                    loop,
+                    queued.sum_ns,
+                )
+            else:
+                # No reading: never for some steps only, and on Linux only where the
+                # kernel keeps no scheduler info (its schedstat reads zeros).
+                assert queued.count == 0, (i, queued.count, n)
+                linux = sys.platform.startswith("linux")
+                assert not linux or schedstat_off(), (i, "no run-queue reading on Linux")
+                assert loop // 4 <= timed, (
+                    i,
+                    parts,
+                    timed,
+                    loop,
+                    "no run-queue reading (off Linux, or schedstat reads zeros): "
+                    "the wall-time share's old 1/4 bound",
+                )
             # The thread's own CPU time: some, and never more than the wall time.
             cpu = st["rewrite_cpu"].sum_ns
             assert 0 < cpu <= loop + n * 100_000, (i, cpu, loop)
@@ -2030,7 +2079,19 @@ def test_the_old_log_is_unlinked_when_nothing_follows_the_image(tmp_path):
     assert not killed, killed
 
 
-STAGES = ["pass", "step", "append", "rewrite", "send", "apply", "queue", "commit", "hold", "call"]
+STAGES = [
+    "pass",
+    "step",
+    "append",
+    "rewrite",
+    "send",
+    "apply",
+    "queue",
+    "commit",
+    "rewrite_queued",
+    "hold",
+    "call",
+]
 # A replica with a log directory also reports its store's parts of each rewrite.
 REWRITE_PARTS = [
     f"rewrite_{p}" for p in ("close", "create", "write", "flush", "aside", "rename", "open", "cpu")
@@ -2071,6 +2132,7 @@ def test_info_reports_the_loops_time_per_step(tmp_path, files):
             assert 1 <= st["apply"].count <= st["pass"].count
             assert 1 <= st["send"].count <= st["pass"].count
             assert st["rewrite"].count == 0  # no image, no conflict
+            assert st["rewrite_queued"].count == 0  # read around each rewrite only
             # every message a sender put on the wire waited once (hold). Over Raft TCP
             # (this cluster's transport) a sender sends its whole batch in one call,
             # and a batch can hold several messages: a heartbeat built before the
