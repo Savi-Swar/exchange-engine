@@ -3,6 +3,8 @@ and each survivor's kept for a kill from SLOW_PASS_BEFORE_MS before it to its fa
 
 from __future__ import annotations
 
+import pytest
+
 from exchange_sdk import chaos
 
 LINE = (
@@ -94,3 +96,24 @@ def test_steady_ns_reads_the_clock_of_the_servers_steady_clock(monkeypatch):
     assert calls == [chaos.time.CLOCK_MONOTONIC_RAW]
     monkeypatch.setattr(chaos.sys, "platform", "linux")
     assert chaos.steady_ns() == 22  # libstdc++: CLOCK_MONOTONIC, which time.monotonic reads
+
+
+def test_run_hands_the_slow_pass_environment_to_the_group(tmp_path, monkeypatch):
+    server = tmp_path / "src" / "server" / "exchange_server"
+    server.parent.mkdir(parents=True)
+    server.write_text("")
+    got = []
+
+    class Stop(Exception):
+        pass
+
+    def fake_group(*args, **kw):
+        got.append(kw.get("env"))
+        raise Stop
+
+    monkeypatch.setattr(chaos, "Group", fake_group)
+    for ms, want in ((20, "20"), (None, None)):
+        with pytest.raises(Stop):  # run() got as far as building the group
+            chaos.run(tmp_path, 3, 1, 0.1, 0.1, 2, tmp_path / "r", 5, False, slow_pass_ms=ms)
+        env = got.pop()
+        assert (env or {}).get(chaos.SLOW_PASS_ENV) == want, env
