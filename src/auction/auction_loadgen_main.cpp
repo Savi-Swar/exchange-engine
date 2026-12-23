@@ -89,6 +89,7 @@ struct Args {
   uint32_t tmax_ms = 0;
   int64_t floor = 200'000;
   int inproc = 0;
+  uint64_t print_schedule = 0;  // --print-schedule K: each thread's first K due times, then exit
   uint64_t seed = 1;
   uint64_t auctions_per_day = 1'000'000, pacing_interval = 1000;
 };
@@ -98,6 +99,7 @@ struct Args {
       stderr,
       "usage: auction_loadgen --target h:p [--rate R] [--count N] [--threads T] [--tmax-ms M] "
       "[--floor-micros F] [--schedule burst|even] [--json out]\n       auction_loadgen "
+      "--rate R --threads T [--schedule burst|even] --print-schedule K\n       auction_loadgen "
       "--verify-log auctions.bin [--seed "
       "S] "
       "[--auctions-per-day N] [--pacing-interval N] [--responses FILE]\n       auction_loadgen "
@@ -139,6 +141,8 @@ Args parse(int argc, char** argv) {
       a.tick_us = static_cast<uint32_t>(std::atoi(next().c_str()));
     else if (s == "--stall-timeout-ms")
       a.stall_timeout_ms = static_cast<uint32_t>(std::atoi(next().c_str()));
+    else if (s == "--print-schedule")
+      a.print_schedule = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--schedule") {
       const std::string v = next();
       if (v != "burst" && v != "even") usage();
@@ -158,7 +162,9 @@ Args parse(int argc, char** argv) {
   if (a.mode == "binary" &&
       (a.targets.empty() || a.rate <= 0 || a.tick_us == 0 || a.stall_timeout_ms == 0))
     usage();
-  if (a.target.empty() && a.verify_log.empty() && a.inproc == 0 && a.mode != "binary") usage();
+  if (a.target.empty() && a.verify_log.empty() && a.inproc == 0 && a.mode != "binary" &&
+      a.print_schedule == 0)
+    usage();
   return a;
 }
 
@@ -345,21 +351,35 @@ struct ThreadStats {
   uint64_t sent = 0, ok = 0, sold = 0, errors = 0, timeouts = 0, asked = 0, received = 0;
 };
 
+// Nanoseconds from the thread's start to call i of thread t. burst: call i of every thread
+// at i / (R / T), the expression the load generator always used (kept bit for bit, so
+// earlier results stay reproducible); even: call i of thread t is global call i x T + t,
+// due at (i x T + t) / R.
+int64_t due_ns(const Args& a, int t, uint64_t i) {
+  if (a.even) {
+    const uint64_t k = i * static_cast<uint64_t>(a.threads) + static_cast<uint64_t>(t);
+    return static_cast<int64_t>(1e9 * static_cast<double>(k) / a.rate);
+  }
+  const double per_thread_rate = a.rate / a.threads;
+  return static_cast<int64_t>(1e9 * static_cast<double>(i) / per_thread_rate);
+}
+
+// --print-schedule K: "t i ns" for each thread's first K calls, no target needed.
+int print_schedule(const Args& a) {
+  for (int t = 0; t < a.threads; ++t)
+    for (uint64_t i = 0; i < a.print_schedule; ++i)
+      std::printf("%d %llu %lld\n", t, static_cast<unsigned long long>(i),
+                  static_cast<long long>(due_ns(a, t, i)));
+  return 0;
+}
+
 void worker(const Args& a, int t, ThreadStats& st, std::shared_ptr<grpc::Channel> chan) {
   auto stub = av1::Auction::NewStub(chan);
-  const uint64_t n = a.count / static_cast<uint64_t>(a.threads) + (static_cast<uint64_t>(t) < a.count % static_cast<uint64_t>(a.threads) ? 1 : 0);
-  const double per_thread_rate = a.rate / a.threads;
+  const uint64_t n =
+      a.count / static_cast<uint64_t>(a.threads) +
+      (static_cast<uint64_t>(t) < a.count % static_cast<uint64_t>(a.threads) ? 1 : 0);
   const auto start = Clock::now();
-  // burst: call i of every thread at i / per_thread_rate; even: call i of thread t is
-  // global call i x T + t, due at (i x T + t) / rate.
-  auto due = [&](uint64_t i) {
-    const double secs =
-        a.even
-            ? static_cast<double>(i * static_cast<uint64_t>(a.threads) + static_cast<uint64_t>(t)) /
-                  a.rate
-            : static_cast<double>(i) / per_thread_rate;
-    return start + std::chrono::nanoseconds(static_cast<int64_t>(1e9 * secs));
-  };
+  auto due = [&](uint64_t i) { return start + std::chrono::nanoseconds(due_ns(a, t, i)); };
   Rng rng{a.seed * 7919 + static_cast<uint64_t>(t)};
   for (uint64_t i = 0; i < n; ++i) {
     const auto intended = due(i);
@@ -804,5 +824,6 @@ int main(int argc, char** argv) {
   if (!a.verify_log.empty()) return verify(a);
   if (a.inproc > 0) return inproc(a);
   if (a.mode == "binary") return binary(a);
+  if (a.print_schedule > 0) return print_schedule(a);
   return load(a);
 }
