@@ -27,7 +27,7 @@ One `compete-week` workflow run, dispatched by hand:
 
 `profile/try-compete-100m-week` is pushed at `<sha>`, the commit on main that adds this
 file. That commit holds the harness, the scorer and the tests as frozen here, and it is a
-descendant of 52187af (#161).
+descendant of 52187af (#161); see Limits for what main added since.
 
 Every other input is the workflow's default, which is the met week's configuration:
 
@@ -270,10 +270,25 @@ breaks its claim and only that one.
 
 ## Limits, known before
 
-- **Exploration code.** Two runs used the scored tree, 00944f2, which is #161's final tree
-  and equal to 52187af: the small run 51308278727 and the full-size day 51298056582. The
-  first full-size part 0 (51250573655) and the 600 s day ran earlier code: 3663736, before
-  #161's barrier, part-end, adopt and pack fixes, and 79a2d78. All full-size parts at either
+- **Exploration code.** Two runs used 00944f2, the tree of 52187af: the small run
+  51308278727 and the full-size day 51298056582. The first full-size part 0 (51250573655)
+  and the 600 s day ran earlier code: 3663736, before #161's barrier, part-end, adopt and
+  pack fixes, and 79a2d78.
+- **What `<sha>` adds to 52187af.** Besides this file, the scorer and its tests, `<sha>`
+  carries what main merged after 52187af up to this PR's base, 36bedcb:
+  - #164: the faulty-week auction outcome (a prediction, bench results, README and
+    readme-numbers lines, a test);
+  - #166 and #167: tests only (tools/tests/test_replication.py,
+    sdk/python/tests/test_ports.py);
+  - #165: the Raft loop times its run-queue wait around each log rewrite
+    (src/raft/rewrite_profile.h, src/raft/stage_stats.h, src/server/replica.h), with
+    comment-only changes to proto/exchange.proto and a test.
+
+  None of it touches the compete path. #165's only product change is in `RaftHost`
+  (src/server/replica.h), which server_main.cpp builds only when `--replicas` is given.
+  compete-week starts unreplicated shards: `git grep -n replica
+  sdk/python/exchange_sdk/compete.py` finds nothing at 36bedcb, and server_main.cpp refuses
+  `--resume` together with `--replicas`, so part 1 cannot run replicated either. All full-size parts at either
   code ran on AMD EPYC 7763 or Intel Xeon Platinum 8573C runners. A week drawing other CPUs
   is exploration this cell has not done.
 - **The vanishers in part 0's barrier files are inferred.** Part 0's 8 ready pids without
