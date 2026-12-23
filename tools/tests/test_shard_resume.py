@@ -108,8 +108,13 @@ def run(d: Path, cuts: tuple[int, ...] = ()) -> list[list[tuple]]:
             with grpc.insecure_channel(f"127.0.0.1:{port}") as ch:
                 st = rpc.ExchangeStub(ch)
                 if part:
+                    # Every message and every event before the cut is counted: exactly the
+                    # events answered so far, which is also what events.bin holds (Info and
+                    # a state image report this count).
                     info = st.Info(pb.InfoRequest(), timeout=5)
-                    assert info.messages == i  # every message before the cut is counted
+                    n_ev = sum(len(a) for a in answers)
+                    assert (info.messages, info.events) == (i, n_ev), (info, i, n_ev)
+                    assert n_ev == (d / "events.bin").stat().st_size // 48
                 for kind, sym, oid, acct, side, px in ORDERS[i:end]:
                     r = st.Submit(
                         pb.OrderRequest(kind=kind, symbol=sym, order_id=oid, account=acct,
@@ -119,6 +124,10 @@ def run(d: Path, cuts: tuple[int, ...] = ()) -> list[list[tuple]]:
                     answers.append(
                         [(e.type, e.aux, e.seq, e.id1, e.id2, e.price, e.qty) for e in r.events]
                     )
+                # and the count goes on from there as the shard serves
+                info = st.Info(pb.InfoRequest(), timeout=5)
+                n_ev = sum(len(a) for a in answers)
+                assert (info.messages, info.events) == (end, n_ev), (info, end, n_ev)
             i = end
         finally:
             stop(s)
