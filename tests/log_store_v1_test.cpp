@@ -33,8 +33,10 @@
 
 namespace {
 
+// Under its own prefix: ctest runs these beside log_store_test.cpp's tests, which
+// use the same names (offload 51356887298 failed three death tests that way).
 raft::files_v1::FileLogStore::Options in_fresh_dir(const char* name) {
-  auto p = std::filesystem::temp_directory_path() / name;
+  auto p = std::filesystem::temp_directory_path() / (std::string("v1_") + name);
   std::filesystem::remove_all(p);
   std::filesystem::create_directories(p);
   raft::files_v1::FileLogStore::Options o;
