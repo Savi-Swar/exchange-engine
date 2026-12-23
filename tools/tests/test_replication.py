@@ -8,6 +8,7 @@ in sdk/python; this is its CI-sized cousin.
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import signal
 import socket
@@ -1459,6 +1460,100 @@ def test_info_counts_fdatasyncs_and_extension_stalls(tmp_path):
         assert stage_of(x, "extensions") is not None, i
 
 
+# The loop-time test's two limits, from offload runs of the fix and of the hand
+# mutant that writes the whole preallocation on the loop again (PR 163 body; the
+# env vars override them for a measurement).
+LOOP_SLOW_PASS_MS = int(os.environ.get("EXCHANGE_TEST_LOOP_SLOW_PASS_MS", "20"))
+LOOP_REWRITE_MAX_MS = int(os.environ.get("EXCHANGE_TEST_LOOP_REWRITE_MAX_MS", "40"))
+
+
+def _stage_max_us(st) -> int:
+    """The upper bound of the highest nonempty bucket of a raft stage (stage_stats.h:
+    bucket b holds [2^(b-1), 2^b) us)."""
+    top = max((b for b, n in enumerate(st.hist) if n), default=0)
+    return 1 << top
+
+
+@FILE_ONLY
+def test_a_log_rewrite_leaves_the_zeros_to_the_extender(tmp_path):
+    """What a log rewrite costs the Raft loop, at the default 4 MiB step with
+    --raft-fsync and a rewrite every 40 entries (--snapshot-every 40): the loop writes
+    the data and one 256 KiB chunk of zeros, and the extender thread writes and syncs
+    the rest of the preallocation (twice the larger of the step and the interval) in
+    256 KiB chunks off the loop. Each chunk holds the append lock alone, so an append
+    that meets one waits for it: an extension stall, whose time the slow-pass line
+    shows as extend_us.
+
+    Asserted on every replica: at least 5 rewrites; no Raft loop pass logged at
+    EXCHANGE_RAFT_SLOW_PASS_MS = LOOP_SLOW_PASS_MS or more whose largest part is the
+    rewrite; and the longest rewrite (Info log_rewrite_max_us) under
+    LOOP_REWRITE_MAX_MS. Both limits sit between the fix's and the loop-zeroing
+    mutant's distributions on offload runners. Each run's numbers (rewrite mean and
+    max, extension stalls with their mean and largest bucket, the slow passes) go to
+    the file EXCHANGE_TEST_LOOP_TIME_OUT names, one JSON line per run, if set."""
+    from exchange_sdk.chaos import slow_passes
+
+    c = Cluster(
+        tmp_path,
+        extra=["--raft-fsync", "--snapshot-every", "40", "--raft-tick-ms", "10"],
+        env=lambda i: {"EXCHANGE_RAFT_SLOW_PASS_MS": str(LOOP_SLOW_PASS_MS)},
+    )
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 801):
+            submit_following_leader(c, k, start=leader)
+        c.wait_converged()
+        infos = answered(c)
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+    rows = []
+    for i, x in enumerate(infos):
+        rw = stage_of(x, "rewrite")
+        st = stage_of(x, "extension_stalls")
+        passes = slow_passes(tmp_path / f"r{i}" / "stderr.log")
+        named = [
+            {
+                k: v
+                for k, v in p.items()
+                if k.endswith("_us") and k not in ("late_us", "pass_us", "cpu_us", "other_us")
+            }
+            for p in passes
+        ]
+        rows.append(
+            {
+                "replica": i,
+                "rewrites": rw.count,
+                "rewrite_mean_us": rw.sum_ns // max(rw.count, 1) // 1000,
+                "rewrite_max_us": x.log_rewrite_max_us,
+                "extensions": stage_of(x, "extensions").count,
+                "stalls": st.count,
+                "stall_mean_us": st.sum_ns // max(st.count, 1) // 1000,
+                "stall_max_bucket_us": _stage_max_us(st),
+                "slow_passes": len(passes),
+                "slow_rewrite_dominant": sum(
+                    1 for n in named if n and max(n, key=n.get) == "rewrite_us"
+                ),
+                "slow_rewrite_us": sorted((p["rewrite_us"] for p in passes), reverse=True)[:5],
+                "slow_extend_us": sorted((p["extend_us"] for p in passes), reverse=True)[:5],
+                "slow": [
+                    [p["pass_us"], max(n, key=n.get) if n else ""]
+                    for p, n in zip(passes, named, strict=True)
+                ][:60],
+            }
+        )
+    out = os.environ.get("EXCHANGE_TEST_LOOP_TIME_OUT")
+    if out:
+        with open(out, "a") as f:
+            f.write(json.dumps({"slow_pass_ms": LOOP_SLOW_PASS_MS, "replicas": rows}) + "\n")
+    for r in rows:
+        assert r["rewrites"] >= 5, rows
+        assert r["slow_rewrite_dominant"] == 0, rows
+        assert r["rewrite_max_us"] < LOOP_REWRITE_MAX_MS * 1000, rows
+
+
 def log_base(d: Path) -> tuple[int, int]:
     p = d / "logs.base"
     return struct.unpack("<QQ", p.read_bytes()[:16]) if p.is_file() else (0, 0)
@@ -1518,15 +1613,9 @@ VERIFY_IMAGES = {"EXCHANGE_TEST_IMAGE_VERIFY": "1"}
 
 def image_cluster(tmp_path: Path, extra: list[str], image: list[str]) -> Cluster:
     """Replicas that image every few dozen entries, so they rewrite raft.log as often.
-    A v2 rewrite writes the file's preallocation as zeros on the loop (at least twice
-    the 4 MiB step); 64 KiB steps here keep that from stalling a leader out of its
-    seat on a slow runner disk (offload 51271669546: a leader moved at --snapshot-every
-    40 with --raft-rename-over). The cost at the default step is a stated limit."""
-    return Cluster(
-        tmp_path,
-        extra=[*extra, *image],
-        env=lambda i: {**VERIFY_IMAGES, "EXCHANGE_TEST_LOG_STEP_BYTES": "65536"},
-    )
+    The default 4 MiB step: a rewrite writes the data and one 256 KiB chunk of zeros on
+    the loop, and the extender writes the rest off it."""
+    return Cluster(tmp_path, extra=[*extra, *image], env=lambda i: VERIFY_IMAGES)
 
 
 def wait_for(ok, what: str, c: Cluster, timeout: float = 10.0) -> None:
