@@ -310,3 +310,111 @@ breaks its claim and only that one.
   short of its close, not by rounding.
 - **One run.** The claims are about this one run on whatever runners GitHub assigns. A run
   on other CPUs could land outside the New/s or CPU bands without the venue being wrong.
+
+## Addendum 1 (2026-12-23), after the push at 17:11Z, before any scored run
+
+The text above is frozen as pushed at 850e761. Verifier 1's review found five gaps and
+three overstatements. This addendum closes them. No band, claim, probability or claim
+computation changes. The scorer gains gate conditions that only refuse a run, and tests;
+they were added after the push and before any scored run.
+
+**1. Which run is scored.** The failure rules' "every job that failed in it failed before
+its trading step" is also true of a run with no failed job. That covers a green run that
+missed a band, and a run cancelled by hand or timed out mid-trading. This replaces that
+reading:
+
+- The scored run is the first run dispatched at `<sha>` in which any trading step (`day-N`
+  or `day-N-part1`) starts, whatever its conclusion: success, failure, cancelled or timed
+  out.
+- A run is replaced only if no trading step started in it, for a cause on the
+  infrastructure list as written, and the dispatch log names the step and the cause.
+- At most 3 runs, as before. If all 3 fail before any trading step starts, the week is not
+  run: the outcome reports the row as not scored, neither met nor missed, and lists the 3
+  runs.
+
+**2. The run attempt.** "Re-run failed jobs" keeps the run id, and no part result records
+the attempt. The verifier therefore saves the run's API record after the run ends, outside
+`art/`, and the scorer gates it. The Scoring commands become:
+
+    gh run download <RUN_ID> -R Savi-Swar/exchange-engine -D art
+    gh api repos/Savi-Swar/exchange-engine/actions/runs/<RUN_ID> > run.json
+    python3 -I scripts/compete_week_score.py build week-score.json --commit <sha> --run <RUN_ID> --run-meta run.json art
+    python3 -I scripts/compete_week_score.py check week-score.json
+
+The gate now also requires all of the following:
+
+- `run.json` is a readable JSON object;
+- its `id` is the integer `<RUN_ID>`;
+- its `run_attempt` is the integer 1;
+- its `head_sha` is `<sha>`;
+- its `path` is `.github/workflows/compete-week.yml`;
+- its `head_branch` is `profile/try-compete-100m-week`.
+
+If the record is missing or malformed, the gate fails. `week-score.json` keeps the record
+whole under `raw.run_meta`, and `check` recomputes the gate from it. `build` without
+`--run-meta` exits 2 and writes nothing.
+
+**3. The inputs.** The gate now also requires, in every part:
+
+- `population` equal to the frozen counts: mm 40, noise 40, momo 20, meanrev 24, arb 20,
+  fix 28, flood 4, vanish 8, badfix 8, slowws 8. That is the mix times 200, summing to
+  200.
+- `sizing.host_impl` equal to "cpp".
+
+`incidents_fail` is in no part's result. The verifier checks it beside the scorer, in the
+plan job's log (`gh run view <RUN_ID> --log --job <plan job id>`), which prints every plan
+output. The scored run's log must show `INCIDENTS_FAIL: true` and an empty
+`incidents_ok=` line. Anything else makes every claim false, as a failed gate does.
+Claim 3 reads the incidents either way. `incidents_fail` only decides whether a day with
+incidents fails its job.
+
+**4. The 12,555 s figure** (lines 52, 178 and 227) is 51250573655's part-0 job duration
+from the API (04:50:46Z to 08:20:01Z). Claim 12 reads the timings file's `total_s` instead,
+which for that job is 12,548 (setup 55 s plus run and checks 12,493 s). The other two
+figures, 12,588 and 12,688, are timings `total_s`; their API durations are 12,592 and
+12,693. The timings `total_s` stops 4 to 7 s before the API's job end, because the
+post-job steps come after it. The full-size jobs that claim 12 measures are therefore
+12,548, 12,588 and 12,688 s. The 17,850 s line is unchanged.
+
+**5. A test for the week summary's int guard.** A part whose top-level `new_orders` is
+None, "x" or absent now has a test. Each case leaves the gate empty and makes only claim 1
+false; the summary's sums never raise.
+
+**Corrections to the text above.**
+
+- **Lines 114 and 115 overstate.** The day lines do not always close about 288 short. In
+  the full-size day the top-level count closed 317 over the day's 14,285,715, more than
+  the 288 probes, so the two day lines sum to 14,285,744, 29 over. The small run's day
+  lines sum to 599,942, 58 under 600,000. What counts is unchanged: the top-level figure.
+- **Line 255.** The full-size day's part config equals `SCORED_PART_CONFIG`, and its
+  population and host_impl pass the new gates. Only the week differs: 1 day, target
+  14,285,715, and its run record's branch.
+- **Claim 9's "568 to 596" for the met week** is the week's New share of messages times
+  each day's msgs/s, not a per-day count of New orders.
+
+**Proof.** A hand mutant sweep on the changed scorer ran 114 mutants: the 96 from before
+the push, all rerun, and 18 for the new gates. 101 are killed.
+
+- **New gates (all 18 killed):**
+  - the run record's missing check, its id check and the id's type, head_sha, the field
+    checks and their type;
+  - `run_attempt`, `path` and `head_branch` each dropped from the wanted fields;
+  - `run_attempt` set to 2;
+  - the record never read;
+  - the population gate off, reduced to a sum of 200, its constant changed, and its field
+    replaced by the constant;
+  - the host gate off, its field replaced by the constant, and its constant changed.
+- **Four old gates that needed new tests.** The new head_sha and id checks also refused
+  the old tests' bad `--commit` and `--run`, so four old mutants survived: the 40-hex
+  check, its length, the run-id form and its regex. Tests where the run record agrees with
+  the bad commit or run (a 7- or 39-digit sha, a negative id) now kill all four.
+- **13 survivors, all equivalent and all present before the push:**
+  - a malformed part is None, so "no result" fails it (2);
+  - a week count other than 1 leaves the week None, which the unreadable-week check fails;
+  - no `go` leaves ready_after_go None, which is not 0 (2);
+  - an unparsed resume line leaves the shards different from [0, 1, 2] (2);
+  - a wrong type raises, which counts as false (5);
+  - the claims already return bools.
+
+The count before the push was 83 killed and 13 survivors. The PR description at 850e761
+said 84 and 12, though its table named the same 13.
