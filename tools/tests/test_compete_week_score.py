@@ -445,6 +445,9 @@ def test_check_recomputes_and_refuses_an_edited_verdict(tmp_path):
 )
 def test_the_scored_commit_must_be_the_full_sha_the_parts_name(tmp_path, commit):
     assert held(scored(tmp_path, commit=commit)) == set()
+    # even when the run record agrees with it
+    meta = META | {"head_sha": commit}
+    assert held(scored(tmp_path / "m", commit=commit, meta=meta)) == set()
 
 
 @pytest.mark.parametrize("recorded", ["", None, 52187, SHA[:6], "52187ag"])
@@ -513,6 +516,14 @@ def test_the_run_id_must_be_a_run_id(tmp_path):
         return week(list(P.values()))
 
     assert held(scored(tmp_path / "c", everywhere, run="x" + RUN)) == set()
+
+    def negative(P, S, T):  # the run record agrees too: an int id, but not a run id
+        for r in P.values():
+            r["runner"]["GITHUB_RUN_ID"] = "-" + RUN
+        return week(list(P.values()))
+
+    meta = META | {"id": -int(RUN)}
+    assert held(scored(tmp_path / "d", negative, run="-" + RUN, meta=meta)) == set()
 
 
 MALFORMED = ["", "{", '{"days": [', "[]", "7", "null", '"x"']
