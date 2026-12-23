@@ -115,7 +115,8 @@ struct ThreadUsage {
 // not running (field 2 of /proc/thread-self/schedstat, Linux's run_delay). The
 // kernel adds a preemption to it when the thread runs again, so a difference of
 // two reads holds every preemption between them in full. Empty where it is not
-// reported (other systems, or the file cannot be read).
+// reported: other systems, the file cannot be read, or it reads all zeros (the
+// kernel keeps no scheduler info then; a running thread has some time on the CPU).
 inline std::optional<uint64_t> thread_run_delay_ns() {
 #ifdef __linux__
   const int fd = ::open("/proc/thread-self/schedstat", O_RDONLY | O_CLOEXEC);
@@ -127,6 +128,7 @@ inline std::optional<uint64_t> thread_run_delay_ns() {
   buf[n] = '\0';
   unsigned long long on_cpu = 0, delay = 0;
   if (std::sscanf(buf, "%llu %llu", &on_cpu, &delay) != 2) return std::nullopt;
+  if (on_cpu == 0 && delay == 0) return std::nullopt;
   return static_cast<uint64_t>(delay);
 #else
   return std::nullopt;

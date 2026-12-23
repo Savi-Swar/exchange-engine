@@ -3,14 +3,16 @@
 #include "raft/stage_stats.h"
 
 #include <gtest/gtest.h>
+#include <time.h>
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <fstream>
 #include <optional>
 #include <set>
 #include <string>
-#include <thread>
 
 #include "raft/rewrite_profile.h"
 
@@ -63,17 +65,53 @@ TEST(StageStat, EveryStageHasItsOwnName) {
   EXPECT_STREQ(raft::stage_name(Stage::RewriteQueued), "rewrite_queued");
 }
 
-TEST(RunDelay, ReportedOnLinuxAndNeverGoesBack) {
-  const std::optional<uint64_t> a = raft::thread_run_delay_ns();
 #ifdef __linux__
-  ASSERT_TRUE(a.has_value());
-  // Give the scheduler chances to queue this thread; the counter only grows.
-  for (int i = 0; i < 200; ++i) std::this_thread::yield();
-  const std::optional<uint64_t> b = raft::thread_run_delay_ns();
-  ASSERT_TRUE(b.has_value());
-  EXPECT_GE(*b, *a);
+int64_t thread_cpu_ns() {
+  timespec ts{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+  return int64_t{ts.tv_sec} * 1'000'000'000 + ts.tv_nsec;
+}
+
+// The kernel keeps no scheduler info: the file reads all zeros (or is missing).
+bool schedstat_off() {
+  std::ifstream f("/proc/thread-self/schedstat");
+  unsigned long long on_cpu = 0, delay = 0;
+  return !(f >> on_cpu >> delay) || (on_cpu == 0 && delay == 0);
+}
+#endif
+
+// The reading is the run-queue wait (field 2), not the time on the CPU (field 1):
+// over a spin of 20 ms of the thread's CPU time, with no blocking, the wall time
+// less the CPU time is all run-queue wait, and the reading's difference matches it
+// (the true residual is under 10 us idle and loaded). Field 1 would be off by the
+// whole 20 ms, except in a try that waited about as long as it ran: such a try
+// cannot tell the fields apart and is taken again.
+TEST(RunDelay, IsTheThreadsRunQueueWait) {
+#ifdef __linux__
+  if (schedstat_off()) GTEST_SKIP() << "no scheduler info: /proc/thread-self/schedstat reads zeros";
+  constexpr int64_t kSpin = 20'000'000, kTol = 2'000'000;
+  for (int attempt = 0; attempt < 10; ++attempt) {
+    const std::optional<uint64_t> a = raft::thread_run_delay_ns();
+    const int64_t c0 = thread_cpu_ns();
+    const auto w0 = std::chrono::steady_clock::now();
+    while (thread_cpu_ns() - c0 < kSpin) {
+    }
+    const auto w1 = std::chrono::steady_clock::now();
+    const int64_t cpu = thread_cpu_ns() - c0;
+    const std::optional<uint64_t> b = raft::thread_run_delay_ns();
+    ASSERT_TRUE(a.has_value() && b.has_value());
+    ASSERT_GE(*b, *a);  // the counter only grows
+    const int64_t wall = std::chrono::duration_cast<std::chrono::nanoseconds>(w1 - w0).count();
+    const int64_t off_cpu = wall - cpu;
+    if (std::llabs(cpu - off_cpu) <= 2 * kTol) continue;  // either field would fit
+    EXPECT_NEAR(static_cast<double>(*b - *a), static_cast<double>(off_cpu),
+                static_cast<double>(kTol))
+        << "cpu " << cpu << " wall " << wall << " attempt " << attempt;
+    return;
+  }
+  FAIL() << "every try waited about as long as it ran";
 #else
-  EXPECT_FALSE(a.has_value());
+  EXPECT_FALSE(raft::thread_run_delay_ns().has_value());
 #endif
 }
 

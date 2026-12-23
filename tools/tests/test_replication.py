@@ -1226,6 +1226,14 @@ SWAP_PARTS = ("rewrite_create", "rewrite_write", "rewrite_flush", "rewrite_aside
 REWRITE_COVER_NUM, REWRITE_COVER_DEN = 7, 10
 
 
+def schedstat_off() -> bool:
+    """Linux keeping no scheduler info: /proc/thread-self/schedstat reads zeros."""
+    try:
+        return all(v == "0" for v in Path("/proc/thread-self/schedstat").read_text().split())
+    except OSError:
+        return False
+
+
 @pytest.mark.parametrize(
     "rename", [pytest.param([], id="swap"), pytest.param(["--raft-rename-over"], id="rename-over")]
 )
@@ -1271,16 +1279,29 @@ def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename):
             # (PR CI 51325868704; 20 of 72 replica-runs with 4 busy loops, offload
             # 51341292376).
             queued = st["rewrite_queued"]
-            if sys.platform.startswith("linux"):
-                assert queued.count == n, (i, queued.count, n)
-            active = loop - queued.sum_ns if queued.count == n else loop
-            assert active * REWRITE_COVER_NUM <= timed * REWRITE_COVER_DEN, (
-                i,
-                parts,
-                timed,
-                loop,
-                queued.sum_ns,
-            )
+            if queued.count == n:
+                active = loop - queued.sum_ns
+                assert active * REWRITE_COVER_NUM <= timed * REWRITE_COVER_DEN, (
+                    i,
+                    parts,
+                    timed,
+                    loop,
+                    queued.sum_ns,
+                )
+            else:
+                # No reading: never for some steps only, and on Linux only where the
+                # kernel keeps no scheduler info (its schedstat reads zeros).
+                assert queued.count == 0, (i, queued.count, n)
+                linux = sys.platform.startswith("linux")
+                assert not linux or schedstat_off(), (i, "no run-queue reading on Linux")
+                assert loop // 4 <= timed, (
+                    i,
+                    parts,
+                    timed,
+                    loop,
+                    "no run-queue reading (off Linux, or schedstat reads zeros): "
+                    "the wall-time share's old 1/4 bound",
+                )
             # The thread's own CPU time: some, and never more than the wall time.
             cpu = st["rewrite_cpu"].sum_ns
             assert 0 < cpu <= loop + n * 100_000, (i, cpu, loop)
