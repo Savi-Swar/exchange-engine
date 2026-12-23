@@ -796,6 +796,65 @@ TEST(RaftFilesV2, ARewriteFillsTheSpareFileAndTheExtenderMakesTheNext) {
   EXPECT_FALSE(std::filesystem::exists(spare));
 }
 
+// Open descriptors of this process (the listing's own included, the same each time).
+std::size_t open_fds() {
+  std::size_t n = 0;
+  for ([[maybe_unused]] const auto& e : std::filesystem::directory_iterator("/dev/fd")) ++n;
+  return n;
+}
+
+// A rewrite leaves the replaced raft.log open and the extender closes it, after
+// the new file took the name: the last reference to the old file is what frees
+// its preallocated blocks on ext4, and inside rename() on the loop that cost
+// 0.5 ms a rewrite with --raft-fsync (PR 163's split diagnostic). Nothing leaks:
+// descriptors a stop finds still queued are closed by stop().
+TEST(RaftFilesV2, TheExtenderClosesTheReplacedLogAfterTheRename) {
+  auto o = fresh("v2_close_old_off_loop");
+  o.fsync = true;
+  std::mutex mu;
+  std::vector<std::pair<Kind, std::thread::id>> ev;
+  o.io_trace = [&](const Store::IoTrace& e) {
+    std::lock_guard<std::mutex> g(mu);
+    ev.emplace_back(e.kind, std::this_thread::get_id());
+  };
+  const auto closed = [&] {
+    std::lock_guard<std::mutex> g(mu);
+    return std::count_if(ev.begin(), ev.end(),
+                         [](const auto& e) { return e.first == Kind::CloseOld; });
+  };
+  const std::size_t fds0 = open_fds();
+  {
+    Store s(o);
+    (void)s.load();
+    s.start([] {});
+    ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
+    const std::size_t fds1 = open_fds();
+    for (int i = 1; i <= 4; ++i) {
+      s.replace_log(0, 0, entries(1, 1, static_cast<raft::Index>(2 + i)));
+      ASSERT_TRUE(soon([&] { return closed() == i; })) << i;
+      ASSERT_TRUE(soon([&] { return s.spare_ready(); })) << i;
+    }
+    EXPECT_EQ(open_fds(), fds1) << "every replaced raft.log closed";
+    {
+      std::lock_guard<std::mutex> g(mu);
+      Kind before = Kind::AppendAsk;
+      for (const auto& [k, tid] : ev) {
+        if (k != Kind::CloseOld) {
+          before = k;
+          continue;
+        }
+        EXPECT_NE(tid, std::this_thread::get_id()) << "closed on the loop";
+        EXPECT_NE(before, Kind::AppendAsk) << "a close before any rewrite";
+      }
+    }
+    s.replace_log(0, 0, entries(1, 1, 8));  // and one that stop() may find queued
+    s.stop();
+  }
+  EXPECT_EQ(open_fds(), fds0) << "the store closed everything it opened";
+  Store b(o);
+  EXPECT_EQ(b.load().log.size(), 8u);
+}
+
 // --raft-rename-over without --raft-fsync makes no spare: its rewrite renames the
 // new file over raft.log, and on ext4 such a rename starts writeback of the new
 // file inside rename(), so a spare's unsynced megabytes would be flushed on the

@@ -124,6 +124,7 @@ class FileLogStore : public LogStore {
       Rewrite,      // replace_log: data to offset; the loop wrote the file up to len
       SpareBegin,   // the extender starts raft.log.spare: len bytes of zeros
       SpareEnd,     // written (and synced with fsync); the next rewrite may take it
+      CloseOld,     // the extender closed len descriptors of replaced raft.log files
     };
     Kind kind;
     uint64_t offset = 0, len = 0;
@@ -502,7 +503,12 @@ class FileLogStore : public LogStore {
       stats_.extension_stalls.add(Clock::now() - w0);
     }
     auto t = Clock::now();
-    if (log_fd_ >= 0) ::close(log_fd_);
+    // The old file stays open until the new one has its name, and the extender
+    // closes it (close_later). Its last name goes in the rename (or the unlink of
+    // a swap), and on ext4 the last reference frees its blocks: megabytes of
+    // preallocated zeros, freed inside rename() on the loop if it were closed
+    // here (0.5 ms of the rewrite's 0.7 ms with --raft-fsync, measured on PR 163).
+    const int old_fd = log_fd_;
     log_fd_ = -1;
     t = lap(RewritePart::Close, t);
     const uint64_t end = log_data_end(log);
@@ -538,6 +544,7 @@ class FileLogStore : public LogStore {
     RewriteProfile::bump(profile_.involuntary_switches, u1.involuntary - u0.involuntary);
     const bool low = extension_wanted();  // read with fd_mu_ held: the extender is out
     f.unlock();
+    close_later(old_fd);
     ask_extender(low);
   }
 
@@ -632,10 +639,13 @@ class FileLogStore : public LogStore {
     }
     ext_cv_.notify_all();
     if (ext_thread_.joinable()) ext_thread_.join();  // waits for an extension in flight
+    std::vector<int> closes;
     {
       std::lock_guard<std::mutex> g(ext_mu_);
       ext_running_ = false;
+      closes.swap(close_fds_);
     }
+    for (const int fd : closes) ::close(fd);
     if (sync_file_fd_ >= 0) ::close(sync_file_fd_);
     sync_file_fd_ = -1;
   }
@@ -663,7 +673,8 @@ class FileLogStore : public LogStore {
   void trace(IoTrace::Kind k, uint64_t offset, uint64_t len) const {
     if (!o_.io_trace) return;
     const bool locked = k != IoTrace::Kind::AppendAsk && k != IoTrace::Kind::ExtendAsk &&
-                        k != IoTrace::Kind::SpareBegin && k != IoTrace::Kind::SpareEnd;
+                        k != IoTrace::Kind::SpareBegin && k != IoTrace::Kind::SpareEnd &&
+                        k != IoTrace::Kind::CloseOld;
     o_.io_trace(IoTrace{k, offset, len, locked ? durable_end_ : 0, Clock::now()});
   }
 
@@ -727,6 +738,20 @@ class FileLogStore : public LogStore {
   // extension_wanted()), else only to make a spare file if there is none. The
   // extender takes the append lock only when asked for live room, so a wake that
   // needs none never holds an append back.
+  // Hands a replaced raft.log's descriptor to the extender to close (closes it
+  // here if there is no extender, or it stops).
+  void close_later(int fd) {
+    if (fd < 0) return;
+    {
+      std::lock_guard<std::mutex> g(ext_mu_);
+      if (ext_running_ && !ext_stop_) {
+        close_fds_.push_back(fd);
+        return;  // the ask_extender() that follows wakes it
+      }
+    }
+    ::close(fd);
+  }
+
   void ask_extender(bool live) {
     {
       std::lock_guard<std::mutex> g(ext_mu_);
@@ -742,11 +767,16 @@ class FileLogStore : public LogStore {
   void extender() {
     std::unique_lock<std::mutex> lk(ext_mu_);
     for (;;) {
-      ext_cv_.wait(lk, [&] { return ext_stop_ || ext_want_ || spare_want_; });
+      ext_cv_.wait(lk,
+                   [&] { return ext_stop_ || ext_want_ || spare_want_ || !close_fds_.empty(); });
       if (ext_stop_) return;
       const bool live = ext_want_;
       ext_want_ = spare_want_ = false;
+      std::vector<int> closes;
+      closes.swap(close_fds_);
       lk.unlock();
+      for (const int fd : closes) ::close(fd);  // replaced logs: their blocks are freed here
+      if (!closes.empty()) trace(IoTrace::Kind::CloseOld, 0, closes.size());
       bool more = false;
       if (live) {
         // Never queue for the append lock: a waiting writer would hold the
@@ -1049,6 +1079,7 @@ class FileLogStore : public LogStore {
   std::condition_variable ext_cv_;
   bool ext_running_ = false, ext_stop_ = false, ext_want_ = false;  // under ext_mu_
   bool spare_want_ = false;     // under ext_mu_: look for a spare file to make
+  std::vector<int> close_fds_;  // under ext_mu_: replaced raft.log descriptors to close
   bool live_at_start_ = false;  // load() left the live file short of its goal
   // raft.log.spare: zeros the extender writes for the next rewrite to fill.
   std::mutex spare_mu_;
