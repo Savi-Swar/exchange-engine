@@ -200,6 +200,9 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   scored with failover_row_score.py build ... --prediction <that file>; A/B: bench/results/failover-tcp-ab-20261221.json
 #   rerun scored 2026-12-22 (run 50984031518, 3d87352): not met, 2,986 of 3,000; second rounds 7.1% (fix holds);
 #   12 of 14 slow kills = survivor loop stalls (fsync on the loop), 2 = timeout near the 85 ms top + client
+#   which part of a stalled pass: EXCHANGE_RAFT_SLOW_PASS_MS=N on a replica logs each Raft loop pass whose late
+#   wake + duration >= N ms, split into step/meta/snapshot/rewrite/append/send/restore/apply/image, thread CPU
+#   and context switches (raft/slow_pass.h); chaos --slow-pass-ms N attaches survivors' passes to kill_detail
 ```
 
 ## Architecture (five lines)

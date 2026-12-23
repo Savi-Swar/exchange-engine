@@ -93,6 +93,7 @@
 #include "raft/outbox.h"
 #include "raft/raft.h"
 #include "raft/rewrite_profile.h"
+#include "raft/slow_pass.h"
 #include "raft/stage_stats.h"
 #include "server/channel_args.h"
 #include "server/order_trace.h"
@@ -552,9 +553,10 @@ class RaftHost {
     std::vector<ImageWork> img_batch;  // for the image thread, pushed once per pass
     std::optional<raft::NodeId> last_leader;
     while (running_) {
+      const auto due = clock.next_tick();  // the latest this pass may wake (slow_)
       {
         std::unique_lock<std::mutex> lk(mu_);
-        cv_.wait_until(lk, clock.next_tick(), [&] {
+        cv_.wait_until(lk, due, [&] {
           return !inbound_.empty() || !proposals_.empty() || !running_ || durable_moved_ ||
                  img_ready_flag_;
         });
@@ -568,6 +570,7 @@ class RaftHost {
       // starts again from nothing).
       if (durable_moved_.exchange(false)) node_->set_durable(store_->durable_index());
       auto now = Clock::now();
+      if (slow_.on()) slow_.begin(due, now);
       if (cfg_.pipeline)
         cancel_stuck_pipes(
             std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
@@ -594,6 +597,7 @@ class RaftHost {
       }
       proposals.clear();
       stat(raft::Stage::Step).add(Clock::now() - now);
+      if (slow_.on()) slow_.add(raft::PassPart::Step, Clock::now() - now);
       // Persist before anything leaves this node (votes and log entries).
       if (node_->persist_dirty()) {
         const auto t0 = Clock::now();
@@ -629,9 +633,11 @@ class RaftHost {
         pq.cv.notify_one();
       }
       if (!outbound.empty()) stat(raft::Stage::Send).add(Clock::now() - t_send);
+      if (slow_.on()) slow_.add(raft::PassPart::Send, Clock::now() - t_send);
       // A state image (our own after a restart, or one the leader sent) replaces
       // the state machine before any later entry is applied.
       if (auto snap = node_->take_snapshot()) {
+        const auto t_restore = Clock::now();
         if (!restore_ || !restore_(snap->data)) {
           std::fprintf(stderr, "replica %u: cannot load the state image at index %llu; stopping\n",
                        cfg_.id, static_cast<unsigned long long>(snap->index));
@@ -652,6 +658,7 @@ class RaftHost {
           redirect(*it->second);
           it = pending_.erase(it);
         }
+        if (slow_.on()) slow_.add(raft::PassPart::Restore, Clock::now() - t_restore);
       }
       auto committed = node_->take_committed();
       const auto t_apply = Clock::now();
@@ -690,6 +697,7 @@ class RaftHost {
         }
       }
       if (!committed.empty()) stat(raft::Stage::Apply).add(Clock::now() - t_apply);
+      if (slow_.on()) slow_.add(raft::PassPart::Apply, Clock::now() - t_apply);
       // Proposals whose client deadline passed: the outcome is unknown (the entry
       // may still commit; it is applied then with no one waiting for it).
       for (auto it = pending_.begin(); it != pending_.end();) {
@@ -723,8 +731,13 @@ class RaftHost {
         own_image_ = true;
         image_loop_us_ = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count());
+        if (slow_.on()) slow_.add(raft::PassPart::Image, Clock::now() - t0);
       }
-      if (use_copy_ && img_ready_flag_.exchange(false)) adopt_image();
+      if (use_copy_ && img_ready_flag_.exchange(false)) {
+        const auto t_adopt = Clock::now();
+        adopt_image();
+        if (slow_.on()) slow_.add(raft::PassPart::Image, Clock::now() - t_adopt);
+      }
       snapshot_index_ = node_->snapshot_index();
       // Refresh snapshots for the handler threads.
       {
@@ -745,6 +758,11 @@ class RaftHost {
         }
       }
       stat(raft::Stage::Pass).add(Clock::now() - now);
+      if (slow_.on()) {
+        static constexpr char kRole[] = {'F', 'C', 'L'};
+        raft::SlowPassLog::write_stderr(slow_.end(
+            Clock::now(), cfg_.id, kRole[static_cast<std::size_t>(node_->role())], node_->term()));
+      }
     }
     for (auto& [idx, p] : pending_) redirect(*p);
     pending_.clear();
@@ -1194,7 +1212,9 @@ class RaftHost {
     if (!store_) return;
     const auto& ps = node_->persistent();
     if (ps.current_term != persisted_term_ || ps.voted_for != persisted_vote_) {
+      const auto t0 = std::chrono::steady_clock::now();
       store_->save_meta(ps.current_term, ps.voted_for);
+      if (slow_.on()) slow_.add(raft::PassPart::Meta, std::chrono::steady_clock::now() - t0);
       persisted_term_ = ps.current_term;
       persisted_vote_ = ps.voted_for;
     }
@@ -1204,6 +1224,7 @@ class RaftHost {
       const auto t0 = std::chrono::steady_clock::now();
       store_->save_snapshot(ps.snapshot_index, ps.snapshot_term, ps.snapshot);
       note_max(snapshot_save_max_us_, t0);
+      if (slow_.on()) slow_.add(raft::PassPart::Snapshot, std::chrono::steady_clock::now() - t0);
       persisted_snapshot_index_ = ps.snapshot_index;
       persisted_entries_ = ps.log.size() + 1;  // force the replacement below
       persisted_last_term_ = 0;
@@ -1216,6 +1237,7 @@ class RaftHost {
       store_->replace_log(ps.snapshot_index, ps.snapshot_term, ps.log);
       note_max(log_rewrite_max_us_, t0);
       stat(raft::Stage::Rewrite).add(std::chrono::steady_clock::now() - t0);
+      if (slow_.on()) slow_.add(raft::PassPart::Rewrite, std::chrono::steady_clock::now() - t0);
       drop_replaced_log();
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.empty() ? 0 : ps.log.back().term;
@@ -1228,6 +1250,7 @@ class RaftHost {
       store_->append(ps.log, persisted_entries_, ps.snapshot_index + ps.log.size());
       note_max(log_append_max_us_, t0);
       stat(raft::Stage::Append).add(std::chrono::steady_clock::now() - t0);
+      if (slow_.on()) slow_.add(raft::PassPart::Append, std::chrono::steady_clock::now() - t0);
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.back().term;
     }
@@ -1286,6 +1309,8 @@ class RaftHost {
   // Written under mu_ by step(), read without it by Info.
   std::atomic<uint64_t> appends_received_{0}, append_gap_max_us_{0}, append_delay_max_us_{0};
   std::array<raft::StageStat, static_cast<std::size_t>(raft::Stage::kCount)> stages_;
+  // EXCHANGE_RAFT_SLOW_PASS_MS: one stderr line per slow loop pass (raft/slow_pass.h).
+  raft::SlowPassLog slow_ = raft::SlowPassLog::from_env();
   raft::StageStat& stat(raft::Stage s) { return stages_[static_cast<std::size_t>(s)]; }
   uint64_t last_append_ns_ = 0;      // under mu_
   raft::Term last_append_term_ = 0;  // under mu_
