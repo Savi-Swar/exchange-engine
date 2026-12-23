@@ -216,6 +216,12 @@ class FileLogStore : public LogStore {
   // Whether new files take their names without a sync and without a rename
   // over an existing file (the top of this file).
   bool swaps() const { return !o_.fsync && !o_.rename_over; }
+  // No spare file on --raft-rename-over without --raft-fsync: there a rewrite
+  // renames the new file over raft.log, and on ext4 (auto_da_alloc) a rename
+  // over an existing name starts writeback of the new file inside rename(), on
+  // the loop: megabytes of zeros left dirty, since nothing synced them. That
+  // path writes the data and one chunk, and the extender grows the live file.
+  bool spares() const { return o_.fsync || !o_.rename_over; }
   bool renames_over() const override { return !swaps(); }
 
   // For tests, from the caller's thread between calls: raft.log's data end,
@@ -775,6 +781,7 @@ class FileLogStore : public LogStore {
   // none; extender thread only. True if it stopped early to extend the live
   // file first (it starts again from scratch after that).
   bool make_spare() {
+    if (!spares()) return false;
     uint64_t goal = 0;
     {
       std::lock_guard<std::mutex> g(spare_mu_);

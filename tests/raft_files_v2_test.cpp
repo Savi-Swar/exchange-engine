@@ -788,6 +788,37 @@ TEST(RaftFilesV2, ARewriteFillsTheSpareFileAndTheExtenderMakesTheNext) {
   EXPECT_FALSE(std::filesystem::exists(spare));
 }
 
+// --raft-rename-over without --raft-fsync makes no spare: its rewrite renames the
+// new file over raft.log, and on ext4 such a rename starts writeback of the new
+// file inside rename(), so a spare's unsynced megabytes would be flushed on the
+// loop (a leader moved on a runner, offload 51296333496). The rewrite writes the
+// data and one step, and the extender grows the live file to the goal instead.
+TEST(RaftFilesV2, RenameOverWithoutFsyncMakesNoSpare) {
+  auto o = fresh("v2_rename_over_no_spare");
+  o.rename_over = true;
+  Recorder rec;
+  o.io_trace = [&](const Store::IoTrace& e) { rec.add(e); };
+  const std::string spare = o.dir + "/raft.log.spare";
+  Store s(o);
+  (void)s.load();
+  s.start([] {});
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  s.replace_log(0, 0, entries(1, 1, 3));
+  ASSERT_TRUE(soon([&] { return s.preallocated(); })) << "the extender grows the live file";
+  EXPECT_FALSE(s.spare_ready());
+  EXPECT_FALSE(std::filesystem::exists(spare));
+  EXPECT_EQ(rec.count(Kind::SpareBegin), 0u);
+  const auto rw = rec.all();
+  const auto last = std::find_if(rw.rbegin(), rw.rend(),
+                                 [](const Store::IoTrace& e) { return e.kind == Kind::Rewrite; });
+  ASSERT_NE(last, rw.rend());
+  EXPECT_EQ(last->len, raft::round_up(last->offset + o.log_step, 4096))
+      << "the data and one step, as with no spare ready";
+  s.stop();
+  Store b(o);
+  EXPECT_EQ(b.load().log.size(), 3u);
+}
+
 // ---- kill points -------------------------------------------------------------------
 
 // A store with the kill point set runs `run` in a forked child, which must
