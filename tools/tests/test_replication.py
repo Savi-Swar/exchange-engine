@@ -2261,7 +2261,9 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
             if k.endswith("_us") and k not in ("late_us", "pass_us", "cpu_us")
         }
         assert max(named, key=named.get) == "append_us", p
-        assert p["pass_us"] >= p["append_us"] and p["role"] == "F" and p["replica"] == slow, p
+        # Not its role: with 40 ms appends on a 5 ms tick the slowed replica can win an
+        # election mid-test (Raft allows it; PR CI 51237848516 logged role=L once).
+        assert p["pass_us"] >= p["append_us"] and p["replica"] == slow, p
         assert t0 <= p["t_ns"] <= t1, (t0, p["t_ns"], t1)
         assert p["cpu_us"] < p["append_us"] / 2, p  # the append waited (the hook sleeps)
     # The loop's next deadline falls within a tick of when the long pass began, so its
