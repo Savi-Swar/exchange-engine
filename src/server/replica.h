@@ -192,6 +192,14 @@ class RaftHost {
       // milliseconds this file holds at that moment (missing or empty: none), so a
       // test can slow one replica's disk while the group runs.
       if (const char* f = std::getenv("EXCHANGE_TEST_FSYNC_DELAY_FILE")) o.fsync_delay_file = f;
+      // Test only, the v2 files (raft/file_log_store.h): abort() at a named write
+      // point ("name" or "name:N"), sleep inside each locked raft.log extension,
+      // and a smaller extension step than 4 MiB.
+      if (const char* v = std::getenv("EXCHANGE_TEST_KILL_POINT")) o.kill_point = v;
+      if (const char* v = std::getenv("EXCHANGE_TEST_EXTEND_DELAY_MS"))
+        o.extend_delay_ms = std::atoi(v);
+      if (const char* v = std::getenv("EXCHANGE_TEST_LOG_STEP_BYTES"); v && *v)
+        o.log_step = std::strtoull(v, nullptr, 10);
       store_ = std::make_shared<raft::FileLogStore>(std::move(o));
     }
     // The store makes appended entries durable off this loop: acknowledge and
@@ -226,6 +234,10 @@ class RaftHost {
   // The store's timings of each part of a log rewrite; null if it keeps none.
   const raft::RewriteProfile* rewrite_profile() const {
     return store_ ? store_->rewrite_profile() : nullptr;
+  }
+  // The store's syncs and raft.log extensions; null if it keeps none.
+  const raft::StoreSyncStats* store_sync_stats() const {
+    return store_ ? store_->sync_stats() : nullptr;
   }
   uint64_t image_phase() const { return image_phase_; }
   bool pipeline() const { return cfg_.pipeline; }
@@ -1246,11 +1258,19 @@ class RaftHost {
       return;
     }
     if (ps.log.size() != persisted_entries_) {
+      const raft::StoreSyncStats* ss = store_->sync_stats();
+      const uint64_t stalled0 = ss ? ss->extension_stalls.sum_ns() : 0;
       const auto t0 = std::chrono::steady_clock::now();
       store_->append(ps.log, persisted_entries_, ps.snapshot_index + ps.log.size());
       note_max(log_append_max_us_, t0);
-      stat(raft::Stage::Append).add(std::chrono::steady_clock::now() - t0);
-      if (slow_.on()) slow_.add(raft::PassPart::Append, std::chrono::steady_clock::now() - t0);
+      const auto took = std::chrono::steady_clock::now() - t0;
+      stat(raft::Stage::Append).add(took);
+      if (slow_.on()) {  // the wait for (or making of) a raft.log extension is its own part
+        const auto ext = std::chrono::nanoseconds(
+            ss ? static_cast<int64_t>(ss->extension_stalls.sum_ns() - stalled0) : 0);
+        slow_.add(raft::PassPart::Extend, ext);
+        slow_.add(raft::PassPart::Append, took - ext);
+      }
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.back().term;
     }

@@ -32,6 +32,7 @@ raft::FileLogStore::Options in_fresh_dir(const char* name) {
   std::filesystem::create_directories(p);
   raft::FileLogStore::Options o;
   o.dir = p.string();
+  o.log_step = 64 * 1024;  // a rewrite writes 2 steps of zeros: keep the tests' files small
   return o;
 }
 
@@ -723,6 +724,7 @@ raft::FileLogStore::Options killed_here(const raft::FileLogStore::Options& o, co
   std::filesystem::copy(o.dir, c.dir, std::filesystem::copy_options::recursive);
   c.fsync = o.fsync;
   c.rename_over = o.rename_over;
+  c.log_step = o.log_step;
   return c;
 }
 
@@ -746,20 +748,22 @@ TEST(FileLogStore, WithoutFsyncAnImageIsStoredWithNoSyncAndNoRenameOverTheOldOne
   const uint64_t syncs = raft::fsyncs_asked();
   s.publish_snapshot(6, 1, "image at 6");
   ASSERT_EQ(points, (std::vector<std::string>{"image-aside"}));
-  EXPECT_EQ(seen[0], (std::vector<std::string>{"raft.log", "raft.snap.6.staged"}));
+  EXPECT_EQ(seen[0], (std::vector<std::string>{"raft.log", "raft.meta", "raft.snap.6.staged"}));
   s.publish_snapshot(9, 1, "image at 9");
   ASSERT_EQ(points.size(), 2u);
   // Between the renames: the old image aside, the name free, the new one staged.
-  EXPECT_EQ(seen[1], (std::vector<std::string>{"raft.log", "raft.snap.9.staged", "raft.snap.old"}));
+  EXPECT_EQ(seen[1], (std::vector<std::string>{"raft.log", "raft.meta", "raft.snap.9.staged",
+                                               "raft.snap.old"}));
   EXPECT_EQ(old_image, "image at 6");
-  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.meta", "raft.snap"}));
   EXPECT_EQ(raft::read_snapshot(s.snap_path()).snapshot->data, "image at 9");
   // A snapshot the loop saves (an install) goes the same way.
   s.save_snapshot(11, 1, "installed at 11");
   ASSERT_EQ(points, (std::vector<std::string>(3, "image-aside")));
-  EXPECT_EQ(seen[2], (std::vector<std::string>{"raft.log", "raft.snap.old", "raft.snap.tmp"}));
+  EXPECT_EQ(seen[2],
+            (std::vector<std::string>{"raft.log", "raft.meta", "raft.snap.old", "raft.snap.tmp"}));
   EXPECT_EQ(old_image, "image at 9");
-  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.meta", "raft.snap"}));
   EXPECT_EQ(raft::read_snapshot(s.snap_path()).snapshot->data, "installed at 11");
   EXPECT_EQ(raft::fsyncs_asked(), syncs) << "nothing on this path is synced";
 }
@@ -791,7 +795,7 @@ TEST(FileLogStore, WithRenameOverOrFsyncImagesAreSyncedAndFilesRenamedOverTheOld
     s.replace_log(11, 1, log);
     EXPECT_EQ(raft::fsyncs_asked() - syncs, fsync ? 2u : 0u);
     EXPECT_EQ(points, 0);
-    EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+    EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.meta", "raft.snap"}));
     s.drop_replaced();  // nothing to drop, and harmless
     raft::FileLogStore again(o);
     const raft::PersistentState ps = again.load();
@@ -821,7 +825,8 @@ TEST(FileLogStore, AStopBetweenTheTwoRenamesOfAnImageKeepsTheOldImage) {
   EXPECT_EQ(ps.snapshot_index, 6u);
   EXPECT_EQ(ps.snapshot, "image at 6");
   expect_log(ps.log, 7, 12, [](raft::Index) { return 1u; });
-  EXPECT_EQ(names_in(killed->dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+  EXPECT_EQ(names_in(killed->dir),
+            (std::vector<std::string>{"raft.log", "raft.meta", "raft.snap"}));
   // And the store goes on from there.
   after.publish_snapshot(9, 1, "image at 9 again");
   EXPECT_EQ(raft::read_snapshot(after.snap_path()).snapshot->data, "image at 9 again");
@@ -845,24 +850,25 @@ TEST(FileLogStore, WithoutFsyncARewrittenLogIsNotRenamedOverTheOldOne) {
     log.erase(log.begin(), log.begin() + 6);
     s.replace_log(6, 1, log);
     ASSERT_EQ(seen.size(), 1u);
-    EXPECT_EQ(seen[0], (std::vector<std::string>{"raft.log.old.0", "raft.log.tmp"}));
+    EXPECT_EQ(seen[0], (std::vector<std::string>{"raft.log.old.0", "raft.log.tmp", "raft.meta"}));
     EXPECT_EQ(raft::read_log(o.dir + "/raft.log.old.0").entries.size(), 10u);
-    EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.log.old.0"}));
+    EXPECT_EQ(names_in(o.dir),
+              (std::vector<std::string>{"raft.log", "raft.log.old.0", "raft.meta"}));
     EXPECT_EQ(raft::read_log(s.log_path()).base_index, 6u);
     s.drop_replaced();
-    EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log"}));
+    EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.meta"}));
     // Entries appended after the rewrite land in the new file.
     add(log, 2, 11, 12);
     s.append(log, 4, 12);
     // The next old log gets a name no earlier one had.
     log.erase(log.begin(), log.begin() + 2);
     s.replace_log(8, 1, log);
-    EXPECT_EQ(seen[1], (std::vector<std::string>{"raft.log.old.1", "raft.log.tmp"}));
+    EXPECT_EQ(seen[1], (std::vector<std::string>{"raft.log.old.1", "raft.log.tmp", "raft.meta"}));
     s.drop_replaced();
     s.drop_replaced();
     EXPECT_EQ(raft::fsyncs_asked(), syncs) << "nothing on this path is synced";
   }
-  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log"}));
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.meta"}));
   // No snapshot file here, so read the log itself.
   const raft::LoadedLog l = raft::read_log(o.dir + "/raft.log");
   EXPECT_EQ(l.base_index, 8u);
@@ -905,7 +911,7 @@ TEST(FileLogStore, AStopBetweenTheTwoRenamesOfALogRewriteKeepsTheNewestOldLog) {
   EXPECT_EQ(ps.snapshot_index, 6u);
   expect_log(ps.log, 7, 20, [](raft::Index) { return 1u; });  // .old.9 ends at 19
   EXPECT_EQ(names_in(killed->dir),
-            (std::vector<std::string>{"raft.log", "raft.log.old.99x", "raft.snap"}));
+            (std::vector<std::string>{"raft.log", "raft.log.old.99x", "raft.meta", "raft.snap"}));
   EXPECT_EQ(raft::read_log(after.log_path()).base_index, 6u);
   add(ps.log, 2, 21, 21);
   after.append(ps.log, 14, 21);
@@ -926,13 +932,13 @@ TEST(FileLogStore, OldFilesBesideAPresentFileAreRemovedOnLoad) {
     s.replace_log(6, 1, log);  // and no drop_replaced(): the process stops first
   }
   ASSERT_TRUE(raft::write_snapshot_file(o.dir + "/raft.snap.old", {3, 1, "image at 3"}, false));
-  ASSERT_EQ(names_in(o.dir),
-            (std::vector<std::string>{"raft.log", "raft.log.old.0", "raft.snap", "raft.snap.old"}));
+  ASSERT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.log.old.0", "raft.meta",
+                                                       "raft.snap", "raft.snap.old"}));
   raft::FileLogStore s(o);
   const raft::PersistentState ps = s.load();
   EXPECT_EQ(ps.snapshot, "image at 6");
   expect_log(ps.log, 7, 10, [](raft::Index) { return 1u; });
-  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.snap"}));
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.meta", "raft.snap"}));
 }
 
 // drop_replaced() runs on another thread than the rewrites (the image thread).
@@ -953,7 +959,7 @@ TEST(FileLogStore, OldLogsAreDroppedFromAnotherThreadWhileTheLogIsRewritten) {
   stop = true;
   dropper.join();
   s.drop_replaced();
-  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log"}));
+  EXPECT_EQ(names_in(o.dir), (std::vector<std::string>{"raft.log", "raft.meta"}));
   EXPECT_EQ(raft::read_log(s.log_path()).entries.size(), 300u);
 }
 

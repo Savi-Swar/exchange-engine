@@ -870,6 +870,16 @@ class Service final : public ExchangeCallbackBase {
         r->set_rewrite_involuntary_switches(
             rp->involuntary_switches.load(std::memory_order_relaxed));
       }
+      if (const raft::StoreSyncStats* ss = host_->store_sync_stats()) {
+        ss->each([&](const char* name, const raft::StageStat& st) {
+          auto* out = r->add_raft_stages();
+          out->set_name(name);
+          out->set_count(st.count());
+          out->set_sum_ns(st.sum_ns());
+          for (std::size_t b = 0; b < raft::StageStat::kBuckets; ++b)
+            out->add_hist(st.in_bucket(b));
+        });
+      }
       r->set_appends_built(host_->appends_built());
       r->set_entries_built(host_->entries_built());
       r->set_appends_sent(host_->appends_sent());

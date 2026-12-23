@@ -24,6 +24,7 @@
 namespace raft {
 
 struct RewriteProfile;  // raft/rewrite_profile.h
+struct StoreSyncStats;  // raft/stage_stats.h
 
 class LogStore {
  public:
@@ -77,6 +78,10 @@ class LogStore {
   // For reports: the time of each part of replace_log(), if the store times them
   // (FileLogStore does on its default path; raft/rewrite_profile.h).
   virtual const RewriteProfile* rewrite_profile() const { return nullptr; }
+  // For reports: the cost of the store's syncs and log extensions, if it keeps
+  // them (FileLogStore does). The host takes the extension stalls' time out of
+  // an append's in its slow-pass line (PassPart::Extend).
+  virtual const StoreSyncStats* sync_stats() const { return nullptr; }
 
   // Trailing durability (raft::Config::durable_acks): append() returns once the
   // entries are written, and the store makes them durable afterwards, off the
