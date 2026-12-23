@@ -102,6 +102,8 @@ gh workflow run compete-week -f days=7     # or label a PR `compete-week`; artif
 scripts/lock-gate.sh cmake --build build -j2
 # continue a stopped unreplicated shard on its own log dir, same flags (exit 3 unless input.bin replays to events.bin)
 ./build/src/server/exchange_server --port 50051 --shard 0 --shards 3 --symbols 24 --log-dir /tmp/s0 --resume
+# a compete day in two chained jobs: part 1 resumes part 0's shard logs (--logroot), bots adopt their resting orders
+cd sdk/python && for k in 0 1; do uv run compete-week --build ../../build --shards 2 --symbols 4 --bots 12 --days 1 --day-messages 20000 --day-seconds 90 --host-impl cpp --parts 2 --part $k --logroot /tmp/cw-parts --out /tmp/cw-p$k.json; done
 # replicated shard: 3 replicas of shard 0 (Raft over gRPC), then the chaos harness
 for i in 0 1 2; do ./build/src/server/exchange_server --port 5008$((i+1)) --shard 0 --shards 1 --symbols 2 --log-dir /tmp/r$i --replicas 127.0.0.1:50081,127.0.0.1:50082,127.0.0.1:50083 --replica-id $i & done
 cd sdk/python && uv run chaos --build ../../build --kills 20 --out ../../bench/results/chaos-$(date -u +%Y%m%dT%H%M%SZ).json

@@ -64,6 +64,23 @@ def plan(env: Mapping[str, str]) -> list[str]:
     out.append(
         "incidents_ok=" + ("" if env["INCIDENTS_FAIL"] == "true" else "--incidents-ok")
     )
+    # A day in parts: one more job per day, chained (part 1 resumes part 0's logs).
+    parts = int(env.get("PARTS", "1"))
+    if parts not in (1, 2):
+        raise SystemExit(f"parts {env['PARTS']!r}: 1 or 2")
+    if parts == 2 and (diag or ab):
+        raise SystemExit("parts 2: a full week only (not compete-diag or compete-ab)")
+    if parts == 2 and env["HOST_IMPL"] != "cpp":
+        raise SystemExit("parts 2: host_impl cpp (the bots adopt their orders in sdk_bot_host)")
+    out.append(f"parts={parts}")
+    jobs2 = [j | {"name": f"{j['name']}-part1"} for j in jobs] if parts == 2 else []
+    out.append("jobs2=" + json.dumps(jobs2))
+    unit = env.get("UNIT", "messages")
+    if unit not in ("messages", "new_orders"):
+        raise SystemExit(f"unit {unit!r}: messages or new_orders")
+    out.append("unit=" + unit)
+    # the day closes on New orders (counted in the shard logs) instead of messages
+    out.append("day_orders=" + (f"--day-orders {-(-t // d)}" if unit == "new_orders" else ""))
     if int(env["DAY_SECONDS"]) + MARGIN_S > JOB_S:
         raise SystemExit(
             f"day_seconds {env['DAY_SECONDS']} + {MARGIN_S} s margin > {JOB_S} s job timeout"

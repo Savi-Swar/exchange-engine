@@ -37,6 +37,7 @@ from pathlib import Path
 
 from exchange_sdk.book import L2Book
 from exchange_sdk.bots import BotRunner, MarketMaker, Momentum, NoiseTrader
+from exchange_sdk.compete_carry import Sync, read_adopt
 from exchange_sdk.strategies import CrossSymbolArb, Flooder, MeanReversion
 
 # SIGTERM from the orchestrator ends the day: every kind stops, reports and exits.
@@ -121,11 +122,31 @@ def make_bot(kind: str, account: int, symbols: int, seed: int):
 
 
 # -- gRPC bots ---------------------------------------------------------------
+def id_base(day: int, part: int) -> int:
+    """Where a process's order-id counter starts: the day in bits 40..47 and the part
+    of the day (compete-week --parts) in bits 38..39, so no two processes of one
+    account ever reuse an id. Part 0 is the id base days had before parts."""
+    if not (0 <= day < 256 and 0 <= part < 4):
+        raise ValueError(f"day {day} part {part}: day 0..255, part 0..3")
+    return (day << 40) | (part << 38)
+
+
+def parts_kw(a) -> dict:
+    """BotRunner's id base, and for a day in parts its barrier, kept orders and carry."""
+    sync, adopt = getattr(a, "sync", ""), getattr(a, "adopt", "")
+    return {
+        "id_base": id_base(a.day, getattr(a, "part", 0)),
+        "keep_orders": getattr(a, "keep_orders", False),
+        "sync": Sync(Path(sync)) if sync else None,
+        "adopt": read_adopt(Path(adopt)) if adopt else None,
+    }
+
+
 def run_grpc(a) -> dict:
     bot = make_bot(a.kind, a.account, a.symbols, a.seed)
     md_ws = a.ws if a.md == "ws" else None
     runner = BotRunner(
-        a.targets.split(","), a.symbols, rate_limit=a.rate_limit, md_ws=md_ws, id_base=a.day << 40
+        a.targets.split(","), a.symbols, rate_limit=a.rate_limit, md_ws=md_ws, **parts_kw(a)
     )
     if a.tick_ms:
         bot.tick_ms = a.tick_ms
@@ -148,6 +169,7 @@ def run_grpc(a) -> dict:
         "md_dropped": res["md_dropped"],
         "vanished": a.kind == "vanish",
         "ran_s": round(seconds, 1),
+        "sync": res.get("sync"),
     }
     return out
 
@@ -157,7 +179,7 @@ def run_host(a) -> dict[int, dict]:
     group = json.loads(a.group)
     md_ws = a.ws if a.md == "ws" else None
     runner = BotRunner(
-        a.targets.split(","), a.symbols, rate_limit=a.rate_limit, md_ws=md_ws, id_base=a.day << 40
+        a.targets.split(","), a.symbols, rate_limit=a.rate_limit, md_ws=md_ws, **parts_kw(a)
     )
     for g in group:
         if g["kind"] not in HOSTABLE:
@@ -179,6 +201,7 @@ def run_host(a) -> dict[int, dict]:
         "vanished": False,
         "ran_s": round(a.seconds, 1),
         "host_bots": len(group),
+        "sync": res.get("sync"),
     }
     return {row["account"]: {**shared, "row": row} for row in res["bots"]}
 
@@ -586,6 +609,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seconds", type=float, default=30)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--day", type=int, default=0, help="competition day: separates order ids")
+    ap.add_argument("--part", type=int, default=0, help="part of the day (--parts): ids too")
+    ap.add_argument(
+        "--keep-orders",
+        action="store_true",
+        help="stop without cancelling (a part not last)",
+    )
+    ap.add_argument("--sync", default="", help="part barrier directory (compete_carry.Sync)")
+    ap.add_argument("--adopt", default="", help="carried orders, positions and cash (adopt file)")
     ap.add_argument("--rate-limit", type=int, default=200)
     ap.add_argument("--md", choices=("grpc", "ws"), default="grpc")
     ap.add_argument("--ws", default="", help="ws://host:port/ of md_ws_gateway")
