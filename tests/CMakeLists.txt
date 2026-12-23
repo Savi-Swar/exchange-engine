@@ -14,6 +14,7 @@ add_executable(exchange_tests
   raft_host_clock_test.cpp
   raft_slow_pass_test.cpp
   state_image_test.cpp
+  shard_resume_test.cpp
   market_data_test.cpp
   md_udp_test.cpp
   md_log_test.cpp
