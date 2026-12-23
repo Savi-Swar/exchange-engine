@@ -330,6 +330,15 @@ jobs:
             --parts 2 --part 1 ${{ needs.plan.outputs.day_orders }} \
             --target ${{ needs.plan.outputs.per_day }} --logroot /tmp/compete \
             --out "$GITHUB_WORKSPACE/${{ matrix.name }}.json"
+      - name: A part that cannot resume fails the day (never rerun on fresh logs)
+        if: failure()
+        run: |
+          # Part 1 exists only as the continuation of part 0's logs. A refused --resume (an
+          # unclean stop of part 0, a corrupt carry) or a missing carry is a failed day and so
+          # a failed week; a rerun of this job on empty logs would be a different day.
+          refused=$(grep -h -- '--resume refused' /tmp/compete/shard*.err 2>/dev/null | head -3 || true)
+          echo "::error title=day ${{ matrix.day }} part 1 failed::the week fails; part 1 must resume part 0's logs and is never rerun on fresh ones. ${refused:-see the step above}"
+          exit 1
       - name: Gateway and failure output
         if: always()
         run: |
