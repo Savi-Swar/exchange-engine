@@ -327,6 +327,10 @@ class HostCtx final : public OrderCtx {
   L2Book book(SymbolId s) override { return v_.book(s); }
 
   uint64_t ticks = 0;  // on_tick calls so far (bot_thread only; read after it is joined)
+  // What --adopt gave this account, read back from its state right after adopting
+  // (JSON; the harness compares it with the carry): open orders, their remaining
+  // quantity, the position.
+  std::string adopted = "null";
 
  private:
   static std::string code_name(grpc::StatusCode c) {
@@ -1017,8 +1021,19 @@ int main(int argc, char** argv) {
     if (!a.adopt.empty()) {  // before the drop copy starts: a fill on these must count
       const auto carried = read_adopt(a.adopt);
       for (const auto& [acct, c] : carried)
-        if (auto it = by_account.find(acct); it != by_account.end())
+        if (auto it = by_account.find(acct); it != by_account.end()) {
           it->second->state.adopt(c.open, c.position, c.cash);
+          long long remaining = 0;
+          const auto open = it->second->state.open_orders();
+          for (const auto& o : open) remaining += static_cast<long long>(o.remaining());
+          std::string pos = "{";
+          for (const auto& [sym, p] : it->second->state.positions())
+            pos +=
+                (pos.size() > 1 ? ",\"" : "\"") + std::to_string(sym) + "\":" + std::to_string(p);
+          it->second->adopted = "{\"orders\":" + std::to_string(open.size()) +
+                                ",\"remaining\":" + std::to_string(remaining) +
+                                ",\"position\":" + pos + "}}";
+        }
     }
 
     // Feeds first, then a moment for snapshots (as BotRunner does).
@@ -1112,14 +1127,17 @@ int main(int argc, char** argv) {
         first = false;
       }
       logs += "]";
-      const std::string row = "{\"account\":" + std::to_string(grpc_members[i].account) + ",\"name\":\"" + bots[i]->name +
-                              "\",\"pnl\":" + fmt2(c.state.pnl(marks)) + ",\"position\":" + pos +
-                              ",\"fills\":" + std::to_string(k.fills) + ",\"volume\":" + std::to_string(k.volume) +
-                              ",\"sent\":" + std::to_string(k.sent) + ",\"rejects\":" + std::to_string(k.rejects) +
-                              ",\"ticks\":" + std::to_string(c.ticks) + ",\"tick_ms\":" + std::to_string(bots[i]->tick_ms) +
-                              ",\"accepted\":" + std::to_string(k.accepted) + ",\"pending_unresolved\":" +
-                              std::to_string(k.unresolved + c.state.pending_count()) +
-                              ",\"open_orders\":" + std::to_string(c.state.open_count()) + ",\"log\":" + logs + "}";
+      const std::string row =
+          "{\"account\":" + std::to_string(grpc_members[i].account) + ",\"name\":\"" +
+          bots[i]->name + "\",\"pnl\":" + fmt2(c.state.pnl(marks)) + ",\"position\":" + pos +
+          ",\"fills\":" + std::to_string(k.fills) + ",\"volume\":" + std::to_string(k.volume) +
+          ",\"sent\":" + std::to_string(k.sent) + ",\"rejects\":" + std::to_string(k.rejects) +
+          ",\"ticks\":" + std::to_string(c.ticks) +
+          ",\"tick_ms\":" + std::to_string(bots[i]->tick_ms) +
+          ",\"accepted\":" + std::to_string(k.accepted) +
+          ",\"pending_unresolved\":" + std::to_string(k.unresolved + c.state.pending_count()) +
+          ",\"open_orders\":" + std::to_string(c.state.open_count()) + ",\"adopted\":" + c.adopted +
+          ",\"log\":" + logs + "}";
       write_member(grpc_members[i], shared + ",\"row\":" + row + ",\"error\":null" + host_tail(grpc_members[i]));
     }
     for (size_t i = 0; i < fix_members.size(); ++i) {

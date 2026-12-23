@@ -491,6 +491,7 @@ class BotRunner:
         self.id_base = id_base
         self.keep_orders, self.sync, self.adopt = keep_orders, sync, adopt or {}
         self._signalled = False
+        self._adopted: dict[int, dict] = {}  # account -> what it adopted, read back
         self.ws_stats: dict = {}
         self.bots: list[Bot] = []
         self.books: dict[int, L2Book] = {s: L2Book(s) for s in range(symbols)}
@@ -621,6 +622,12 @@ class BotRunner:
                 ctx.state.adopt(
                     [OpenOrder(*o) for o in carried["open"]], carried["position"], carried["cash"]
                 )
+                # read back from the state (the harness compares it with the carry)
+                self._adopted[bot.account] = {
+                    "orders": len(ctx.state.open_orders),
+                    "remaining": sum(o.remaining for o in ctx.state.open_orders.values()),
+                    "position": dict(ctx.state.position),
+                }
             self.contexts[bot.account] = ctx
             h = []
             holders.append(h)
@@ -669,6 +676,7 @@ class BotRunner:
                     "accepted": st.accepted,
                     "pending_unresolved": st.unresolved + len(st.pending_ids()),
                     "open_orders": len(st.open_orders),
+                    "adopted": self._adopted.get(bot.account),
                     "log": ctx.log[-5:],
                 }
             )

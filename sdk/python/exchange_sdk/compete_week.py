@@ -60,6 +60,7 @@ from exchange_sdk.compete_carry import (
     DRAIN,
     GO,
     NewOrderCounter,
+    adopt_mismatches,
     barrier_done,
     board_counts,
     day_state,
@@ -646,6 +647,18 @@ def config_key(a, think: dict[str, int], per_day: int) -> str:
     return json.dumps(c, sort_keys=True)
 
 
+def close_count(a, new_total, part_msgs: int | None, carry: dict | None) -> int:
+    """What a part's close compares with its close point. Under --day-orders: the
+    day's New orders so far (`new_total()`, every part and the sizing probes
+    included). Otherwise messages: this part's Info count (None before Info first
+    answers) plus what earlier parts carried."""
+    if a.day_orders:
+        return new_total()
+    if part_msgs is None:
+        return 0
+    return part_msgs + (carry["messages"] if carry else 0)
+
+
 def part_close_at(total: int, part: int, parts: int) -> int:
     """The day's cumulative count at which part `part` closes (the last part: the day's)."""
     return -(-total * (part + 1) // parts)
@@ -907,6 +920,7 @@ def run(a) -> dict:
     vanished: set[int] = set(carry["vanished"]) if carry else set()
     self_open: dict[int, int] = {}  # gRPC accounts' own open orders at the part's end
     self_pos: dict[int, dict] = {}  # and their own positions
+    self_adopted: dict[int, dict | None] = {}  # what each adopted at the part's start
     # Info (messages, events) per shard at each day's end; a later part starts from
     # where the part before it ended.
     marks = [carry["marks"]] if carry else []
@@ -1056,14 +1070,12 @@ def run(a) -> dict:
             if cur is None and not dumped["silent"] and time.monotonic() - last_ok[0] > 20:
                 dumped["silent"] = True
                 stack_dumps(f"day{day}-silent")
-            if a.day_orders:  # the day's New orders so far, every part included
-                done = new_counter.poll()
-            else:  # messages: this part's Info count plus what earlier parts carried
-                done = (
-                    (cur - start_msgs + (carry["messages"] if carry else 0))
-                    if cur is not None
-                    else 0
-                )
+            done = close_count(
+                a,
+                new_counter.poll if a.day_orders else lambda: 0,
+                None if cur is None else cur - start_msgs,
+                carry,
+            )
             if time.monotonic() - last_ok[0] > 60 and not any(
                 "venue silent" in x for x in incidents if x.startswith(f"day {day}:")
             ):
@@ -1160,6 +1172,8 @@ def run(a) -> dict:
                 elif p["kind"] not in CPP_FIX_HOSTABLE and "open_orders" in row:
                     self_open[p["account"]] = row["open_orders"]
                     self_pos[p["account"]] = row.get("position") or {}
+                    if carry is not None:
+                        self_adopted[p["account"]] = row.get("adopted")
                 if p["kind"] == "flood":
                     adversarial["flood"].append(
                         {"day": day, "sent": row.get("sent"), "rejects": row.get("rejects")}
@@ -1253,6 +1267,7 @@ def run(a) -> dict:
 
     carry_out = None
     end_mism: list[dict] | None = None
+    adopt_mism: list[dict] | None = None
     if in_parts:
         # every gRPC account's own open orders and position against the logs, at the end
         # of every part: what the next part adopts, and what this part adopted
@@ -1262,6 +1277,10 @@ def run(a) -> dict:
             incidents.append(
                 f"account {m['account']}: own {m['field']} {m['self']} vs log {m['log']}"
             )
+        if carry is not None:  # what each bot adopted against the carry it was given
+            adopt_mism = adopt_mismatches(carry["state"], self_adopted)
+            for m in adopt_mism[:20]:
+                incidents.append(f"account {m['account']}: adopted {m['self']} vs carry {m['log']}")
         if not last_part:
             gone = vanished | {p["account"] for p in pop if p["kind"] == "vanish"}
             carry_out = write_carry(
@@ -1327,6 +1346,9 @@ def run(a) -> dict:
             # a day in parts: each gRPC account's own open orders and position at the
             # part's end against the logs (compete_carry.part_end_mismatches)
             "part_end_mismatches": end_mism,
+            # a part after the first: what each gRPC bot adopted against the carry
+            "adopt_mismatches": adopt_mism,
+            "adopt_checked_accounts": len(self_adopted) if carry is not None else None,
             "fix_gateway": gw_stats,
             "harness_failures": harness,
             # malformed-FIX cases the gateway owed an answer and did not give within

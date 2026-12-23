@@ -14,7 +14,7 @@ from exchange_sdk import compete_carry as cc
 from exchange_sdk.botproc import id_base
 from exchange_sdk.bots import Account, Bot, BotRunner, OpenOrder
 from exchange_sdk.client import Event
-from exchange_sdk.compete_week import check_parts, part_close_at
+from exchange_sdk.compete_week import check_parts, close_count, part_close_at
 from exchange_sdk.wire import (
     ACCEPTED,
     BUY,
@@ -197,6 +197,40 @@ def test_part_end_check_compares_own_open_orders_and_position_with_the_logs(tmp_
     assert cc.part_end_mismatches(st, {}, {42: {SYM: 1}}) == [
         {"account": 42, "field": "position", "self": {str(SYM): 1}, "log": {}}
     ]
+
+
+def test_the_close_counts_new_orders_under_day_orders_and_messages_otherwise():
+    from types import SimpleNamespace as NS
+
+    carry = {"messages": 700}
+    # --day-orders: the day's New orders so far, whatever the part's messages
+    assert close_count(NS(day_orders=50), lambda: 123, 9999, carry) == 123
+    assert close_count(NS(day_orders=50), lambda: 123, None, None) == 123
+    # messages: this part's plus what earlier parts carried (0 before Info answers)
+    assert close_count(NS(day_orders=0), lambda: 123, 40, carry) == 740
+    assert close_count(NS(day_orders=0), lambda: 123, 40, None) == 40
+    assert close_count(NS(day_orders=0), lambda: 123, None, carry) == 0
+
+
+def test_adopted_state_is_checked_against_the_carry(tmp_path):
+    write_logs(tmp_path / "s0", SCRIPT)
+    st = cc.day_state([tmp_path / "s0"])
+    # account 7: order 1 (5, 3 filled) and order 6 (4): 2 orders, 6 remaining, +3
+    right = {
+        7: {"orders": 2, "remaining": 6, "position": {SYM: 3}},
+        8: {"orders": 0, "remaining": 0, "position": {str(SYM): -3}},
+        9: {"orders": 1, "remaining": 1, "position": {}},
+        42: None,  # nothing carried, nothing adopted
+    }
+    assert cc.adopt_mismatches(st, right) == []
+    for acct, wrong in [
+        (7, {"orders": 2, "remaining": 9, "position": {SYM: 3}}),  # filled taken as 0
+        (8, None),  # position dropped
+        (9, {"orders": 0, "remaining": 0, "position": {}}),  # order dropped
+        (42, {"orders": 1, "remaining": 1, "position": {}}),  # adopted what is not its
+    ]:
+        got = cc.adopt_mismatches(st, right | {acct: wrong})
+        assert [m["account"] for m in got] == [acct], (acct, got)
 
 
 def test_ids_name_the_day_and_the_part_and_part_0_is_the_old_base():

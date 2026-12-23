@@ -208,6 +208,33 @@ def open_counts(state: dict) -> dict[int, int]:
     return out
 
 
+def adopt_mismatches(state: dict, adopted: dict[int, dict | None]) -> list[dict]:
+    """What each bot says it adopted (its row's `adopted`, read back from its state
+    right after adopting; None when it adopted nothing) against what the carry gives
+    its account: the number of open orders, their remaining quantity (qty - filled),
+    and the position. A host that dropped an order, a fill already on one, or the
+    position shows here, at the start of the part, whatever the part then trades."""
+    want: dict[int, dict] = {}
+    for acct, _oid, _sym, _side, _px, qty, filled in state["open"]:
+        w = want.setdefault(acct, {"orders": 0, "remaining": 0})
+        w["orders"] += 1
+        w["remaining"] += qty - filled
+    out = []
+    for acct, got in sorted(adopted.items()):
+        got = got or {}
+        w = want.get(acct, {"orders": 0, "remaining": 0})
+        pos = state["accounts"].get(str(acct), {"position": {}})["position"]
+        w = w | {"position": {s: v for s, v in pos.items() if v}}
+        g = {
+            "orders": got.get("orders", 0),
+            "remaining": got.get("remaining", 0),
+            "position": {str(s): v for s, v in (got.get("position") or {}).items() if v},
+        }
+        if g != w:
+            out.append({"account": acct, "self": g, "log": w})
+    return out
+
+
 def write_adopt(path: Path, state: dict, accounts: set[int]) -> int:
     """The adopt file a part's bots read (`--adopt`), for `accounts` only. One line per
     open order, `O account order_id symbol side price qty filled`, and one per symbol

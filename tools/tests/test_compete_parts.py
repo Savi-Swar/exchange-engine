@@ -118,6 +118,9 @@ def test_both_parts_reconcile_their_own_segment_and_the_day_replays(day):
     # every gRPC bot's own open orders and position equal the logs' at both parts' ends
     assert p0["check"]["part_end_mismatches"] == []
     assert p1["check"]["part_end_mismatches"] == []
+    # what each gRPC bot adopted (read back from its state) equals the carry
+    assert p0["check"]["adopt_mismatches"] is None
+    assert p1["check"]["adopt_mismatches"] == [] and p1["check"]["adopt_checked_accounts"] >= 5
     assert p1["days"][0]["adopted_orders"] > 0
 
 
@@ -299,3 +302,15 @@ def test_a_carry_from_another_part_or_day_refuses(day, tmp_path, field, value):
         r.stderr[-2000:]
     )
     assert not list(root.glob("shard*.err"))  # refused before any shard started
+
+
+@needs_build
+def test_the_days_last_part_does_not_keep_its_orders(day):
+    """Only a part before the last keeps its orders: at the day's end every bot that
+    ran in part 1 cancelled, so what still rests is the vanisher's (it left in part 0
+    without cancelling, as on any day)."""
+    kind = {p["account"]: p["kind"] for p in population(BOTS, 1)}
+    end = day_state([day["root"] / "shard0", day["root"] / "shard1"])
+    assert {kind.get(o[0], "probe") for o in end["open"]} <= {"vanish"}, end["open"][:5]
+    carry = json.loads((day["snap"] / "carry.json").read_text())
+    assert {kind.get(o[0]) for o in carry["state"]["open"]} - {"vanish"}  # part 0 kept some
