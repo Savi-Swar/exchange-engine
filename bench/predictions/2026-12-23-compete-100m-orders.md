@@ -55,7 +55,10 @@ there are never more than 4 compete jobs in flight. A merge job then builds the 
 - claim 12 caps the job at 17,850 s, 0.85 of the timeout. The cut-to-3-parts rule (a part
   within 15% of the timeout) is the same line.
 
-Wall clock is two waves of part 0 and then two waves of part 1. That is about 4 x 12,600 s,
+The week runs on whatever CPUs GitHub assigns to each job (exploration drew AMD EPYC
+7763, Intel Xeon 6975P-C and Intel Xeon Platinum 8573C), and each part's result records its
+CPU model (`machine_before`, `machine_after`). Wall clock is two waves of part 0 and then
+two waves of part 1. That is about 4 x 12,600 s,
 so about 14 h plus queueing.
 
 **Recorded** in every part's result JSON (`day-N.json`, `day-N-part1.json`, each with
@@ -91,11 +94,15 @@ from what it kept and exits 1 if anything differs.
 - every part's `config` equals the scored config above. The scorer's `SCORED_PART_CONFIG`
   holds the config without `part`, `day_index` and the prose `think_ms_reason`. Each part
   must also name its own day and part.
-- every part is from `<RUN_ID>` at `<sha>`;
+- `--commit` is the full 40-hex `<sha>`;
+- every part and every one of the week's 14 jobs records a commit of 7 or more hex digits
+  that is a prefix of `<sha>`, and the run id `<RUN_ID>`;
 - the week says target 100,000,000, unit new_orders, 7 days expected, none missing, 2 parts
-  per day, and commits = [`<sha>`].
+  per day, and commits = [the first 7 digits of `<sha>`].
 
-A missing figure makes its claim false.
+A missing figure makes its claim false. A missing, empty, truncated or non-object part or
+week file fails the gate, and so does a part field of the wrong type. A figure of the wrong
+type fails its own claim. None of these crash the scorer, and the tests cover each case.
 
 **Which New-order figure counts.** It is each part's top-level, log-derived `new_orders`,
 summed over the 14 parts. That is the figure the merge sums and the unit the close
@@ -104,6 +111,14 @@ New orders, which reach the shards before the day loop. In part 0 the probes add
 a day, 0.004% (288 in both full-size and small exploration runs). Part 1 has no probes.
 The day line starts its count after the probes, so the day lines alone would close about
 288 a day short and land about 2,000 under 100M.
+
+## What "met" means for the roadmap row
+
+The row "100M orders processed in competition week, no incident" is met if claims 1, 3, 4
+and 5 hold together: at least 100M New orders, incident-free, every log replays
+identically, and every account reconciles. Claims 2 and 6 to 12 test the two-part design
+and the sizing. A miss on one of them is a finding about the design or the runners, not on
+its own a failed row, unless it also breaks 1, 3, 4 or 5.
 
 ## Claims
 
@@ -187,6 +202,8 @@ breaks its claim and only that one.
   - its run id;
   - each job's CPU model (`machine_before` in the part's result);
   - whether it was scored, or replaced and why.
+
+  It names the one scored run, and that run's id is the `--run` given to the scorer.
 
 ## Exploration (unscored)
 

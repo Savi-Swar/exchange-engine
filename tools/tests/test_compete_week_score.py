@@ -172,6 +172,18 @@ def test_a_week_as_predicted_holds_every_claim(tmp_path):
     assert res["summary"]["week"]["probe_orders"] == 7 * 288
 
 
+def test_each_jobs_timings_go_to_its_own_part(tmp_path):
+    def distinct(P, S, T):
+        for d in range(7):
+            for k in range(2):
+                T[(d, k)] = {"total_s": 12_000 + 10 * d + k}
+
+    parts = scored(tmp_path, distinct)["summary"]["parts"]
+    assert {k: p["job_total_s"] for k, p in parts.items()} == {
+        f"{d}-{k}": 12_000 + 10 * d + k for d in range(7) for k in range(2)
+    }
+
+
 def test_bounds_are_the_predictions():
     assert (sc.DAYS, sc.PARTS, sc.TARGET, sc.DAY_ORDERS) == (7, 2, 100_000_000, 14_285_715)
     assert sc.DAY_ORDERS * 7 - sc.TARGET == 5  # the headroom
@@ -205,6 +217,7 @@ GATES = {
     "a week with a missing day": lambda P, S, T: (
         week([r for r in P.values()]) | {"missing_days": [6]}
     ),
+    "a week of six days": lambda P, S, T: week([r for r in P.values()]) | {"days_expected": 6},
     "a week of one part a day": lambda P, S, T: (
         week([r for r in P.values()]) | {"parts_per_day": {str(d): 1 for d in range(7)}}
     ),
@@ -415,6 +428,30 @@ def test_a_part_must_record_a_prefix_of_the_scored_commit(tmp_path, recorded):
     assert held(res) == set(), recorded
 
 
+def part_only(edit):
+    """Bend a part's own file only: the week (and its jobs) keep the right figures."""
+
+    def bend(P, S, T):
+        w = week([copy.deepcopy(r) for r in P.values()])
+        edit(P)
+        return w
+
+    return bend
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda P: P[(2, 0)].update(commit=""),
+        lambda P: P[(2, 0)].update(commit="1182ea1"),
+        lambda P: P[(2, 0)]["runner"].update(GITHUB_RUN_ID="1"),
+        lambda P: P[(2, 0)]["runner"].update(GITHUB_RUN_ID=int(RUN)),
+    ],
+)
+def test_each_part_file_must_name_the_scored_commit_and_run(tmp_path, edit):
+    assert held(scored(tmp_path, part_only(edit))) == set()
+
+
 def test_a_longer_prefix_of_the_scored_commit_is_the_same_commit(tmp_path):
     def longer(P, S, T):
         P[(2, 0)].update(commit=SHA[:12])
@@ -444,6 +481,13 @@ def test_every_artifact_must_name_the_scored_run_and_commit(tmp_path, bend):
 def test_the_run_id_must_be_a_run_id(tmp_path):
     assert held(scored(tmp_path / "a", run="")) == set()
     assert held(scored(tmp_path / "b", run=" " + RUN)) == set()
+
+    def everywhere(P, S, T):  # every artifact agrees on an id that is not a run id
+        for r in P.values():
+            r["runner"]["GITHUB_RUN_ID"] = "x" + RUN
+        return week(list(P.values()))
+
+    assert held(scored(tmp_path / "c", everywhere, run="x" + RUN)) == set()
 
 
 MALFORMED = ["", "{", '{"days": [', "[]", "7", "null", '"x"']
