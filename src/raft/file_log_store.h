@@ -659,10 +659,11 @@ class FileLogStore : public LogStore {
   }
 
   // durable_end_ is read only where the caller holds what makes that safe: the
-  // *Ask events, made without the lock, carry 0.
+  // *Ask and Spare* events, made without the lock, carry 0.
   void trace(IoTrace::Kind k, uint64_t offset, uint64_t len) const {
     if (!o_.io_trace) return;
-    const bool locked = k != IoTrace::Kind::AppendAsk && k != IoTrace::Kind::ExtendAsk;
+    const bool locked = k != IoTrace::Kind::AppendAsk && k != IoTrace::Kind::ExtendAsk &&
+                        k != IoTrace::Kind::SpareBegin && k != IoTrace::Kind::SpareEnd;
     o_.io_trace(IoTrace{k, offset, len, locked ? durable_end_ : 0, Clock::now()});
   }
 
