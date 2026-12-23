@@ -107,15 +107,13 @@ void save_all(const Store::Options& o, const std::vector<Saved>& saves) {
 // meta with no log is refused: AV2MetaWithNoLogRefusesToStart).
 void write_meta(const std::string& dir, const std::string& bytes) {
   write_file(dir + "/raft.meta", bytes);
-  if (!std::filesystem::exists(dir + "/raft.log"))
+  if (!std::filesystem::exists(dir + "/raft.log")) {
     EXPECT_TRUE(raft::write_log_file(dir + "/raft.log", 0, 0, {}, false, 4096));
+  }
 }
 
-// Loads a meta written by hand, beside an empty v2 raft.log (a v2 meta with no log
-// is refused: AV2MetaWithNoLogRefusesToStart).
+// Loads the dir's meta (one written by write_meta has a log beside it).
 Saved loaded_meta(const Store::Options& o) {
-  if (!std::filesystem::exists(o.dir + "/raft.log"))
-    EXPECT_TRUE(raft::write_log_file(o.dir + "/raft.log", 0, 0, {}, false, 4096));
   Store s(o);
   const auto ps = s.load();
   return {ps.current_term, ps.voted_for};
