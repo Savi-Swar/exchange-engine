@@ -59,6 +59,11 @@ enum class Stage : std::size_t {
   Apply,    // committed entries applied and their proposals answered
   Queue,    // per proposal: submit() to the pass that proposed it
   Commit,   // per proposal: proposed to the pass that applied it
+  // Per Rewrite step: the loop thread's time runnable but not running (Linux's
+  // run_delay, thread_run_delay_ns() in rewrite_profile.h), read just before the
+  // step's start and after its end. Rewrite minus this is the step's time on the CPU
+  // or blocked. Not counted where the kernel does not report it.
+  RewriteQueued,
   kCount,
 };
 
@@ -80,6 +85,8 @@ inline const char* stage_name(Stage s) {
       return "queue";
     case Stage::Commit:
       return "commit";
+    case Stage::RewriteQueued:
+      return "rewrite_queued";
     case Stage::kCount:
       break;
   }
