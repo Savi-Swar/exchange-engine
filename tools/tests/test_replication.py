@@ -1233,7 +1233,10 @@ def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename):
         c.start(i)
     try:
         c.leader()
-        run_orders(c, c.leader(), 1, 200)
+        # What is timed here does not need a steady leader, and 200 orders on a
+        # loaded runner can outlast one (a leader quiet for the 50 ms minimum
+        # election timeout loses its seat): the orders follow it.
+        run_orders(c, c.leader(), 1, 200, follow=True)
         wait_for(lambda: all(x.snapshots_taken >= 1 for x in answered(c)), "no image", c)
         for i, x in enumerate(answered(c)):
             st = {s.name: s for s in x.raft_stages}
@@ -1590,14 +1593,23 @@ def test_info_reports_the_loops_time_per_step(tmp_path):
     assert not killed, killed
 
 
-def run_orders(c: Cluster, lead: int, first: int, n: int) -> None:
+def run_orders(c: Cluster, lead: int, first: int, n: int, follow: bool = False) -> None:
     """n orders through the leader, which must keep its seat, then every replica
-    has applied them and nothing is left to send."""
+    has applied them and nothing is left to send. With follow, the orders follow
+    the leader if it moves; a retry across the move can then log an order twice
+    (the second Rejected as a duplicate, see submit_following_leader)."""
     for j in range(first, first + n):
         at, ev = submit_following_leader(c, j, start=lead)
-        assert at == lead and ev is not None, c.diagnose()
+        assert follow or (at == lead and ev is not None), c.diagnose()
+        lead = at
     want = first + n - 1
-    wait_for(lambda: all(x.messages == want for x in answered(c)), "not all applied", c)
+
+    def applied(xs) -> bool:
+        if not follow:
+            return all(x.messages == want for x in xs)
+        return len({x.messages for x in xs}) == 1 and xs[0].messages >= want
+
+    wait_for(lambda: applied(answered(c)), "not all applied", c)
     wait_for(lambda: len({x.commit_index for x in answered(c)}) == 1, "no agreement", c)
 
 
