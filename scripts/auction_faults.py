@@ -103,6 +103,29 @@ def reap_all() -> None:
         reap(p, 2.0)
 
 
+class AtomicOut(ac.Out):
+    """ac.Out, but every write goes to a temporary file renamed over the result, so a
+    runner killed mid-write leaves the previous whole result, never a truncated one."""
+
+    def write(self) -> None:
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.write_text(json.dumps(self.doc, indent=1))
+        os.replace(tmp, self.path)
+
+    def add(self, row: dict) -> None:
+        self.doc["rounds"].append(row)
+        self.write()
+        print("ROUND_JSON " + json.dumps(row, separators=(",", ":")), flush=True)
+
+    def set(self, key: str, value) -> None:
+        self.doc[key] = value
+        self.write()
+
+    def done(self) -> None:
+        self.doc["partial"] = False
+        self.write()
+
+
 def run_text(cmd: list[str]) -> str:
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip()
@@ -604,7 +627,7 @@ def main(argv: list[str] | None = None) -> int:
         text=True,
         cwd=Path(__file__).parent,
     ).stdout.strip()
-    out = ac.Out(
+    out = AtomicOut(
         a.out,
         {
             "_doc": "scripts/auction_faults.py",

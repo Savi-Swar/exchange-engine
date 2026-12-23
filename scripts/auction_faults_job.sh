@@ -15,7 +15,7 @@ set -euo pipefail
 : "${OUT:?offload sets OUT}"
 model=$(grep -m1 "model name" /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')
 lsblk -d -o NAME,MODEL,SIZE,ROTA || true
-if [ -n "${FAULTS_GATE_CPU:-}" ] && ! printf '%s\n' "$model" | grep -Eq "$FAULTS_GATE_CPU"; then
+if [ -n "${FAULTS_GATE_CPU:-}" ] && ! grep -Eq "$FAULTS_GATE_CPU" <<<"$model"; then
   echo "gate: '$model' does not match FAULTS_GATE_CPU='$FAULTS_GATE_CPU'; not run"
   printf '{"gate": "skipped", "cpu_model": "%s"}\n' "$model" >"$OUT/gate.json"
   exit 0

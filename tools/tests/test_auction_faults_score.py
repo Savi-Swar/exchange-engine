@@ -70,8 +70,12 @@ ADVS = list(range(8))
 BUDGET = 1_000_000
 BEFORE, AFTER = 240_000, 160_000  # fault_end x DAY, the rest of the day
 
-# The prediction's numbers, typed here from its text (not read from the scorer).
+COMMIT = "0123456789abcdef0123456789abcdef01234567"  # the scored commit, given to build
+
+# The prediction's numbers, typed here from its text (not read from the scorer): the
+# harness's whole args dict for `--mode week` with its defaults on an offload runner.
 PREDICTION_CONFIG = {
+    "build": "/home/runner/work/offload/offload/build",
     "mode": "week",
     "rate": 2000,
     "day": 400_000,
@@ -92,6 +96,11 @@ PREDICTION_CONFIG = {
     "schedule": "even",
     "burst_day": 5,
     "burst_threads": 64,
+    "rates": [2000, 5000, 10000, 20000],
+    "seconds": 5.0,
+    "repeat": 1,
+    "keep_log": False,
+    "timeout": 1800.0,
 }
 NAMES = ["d0", "d1-before", "d1-after", "d2", "d3-before", "d3-after", "d4", "d5", "d6"]
 EVEN = [i for i, n in enumerate(NAMES) if n != "d5"]
@@ -109,7 +118,8 @@ def test_bounds_are_the_numbers_the_prediction_states():
     assert sc.HEALTHY_FAIL_MAX == 0.001
     assert sc.FLAKY_BAND == (0.045, 0.055) and sc.FLAKY_SKIP_MAX == 0.05
     assert sc.BURST_SKIP_MIN == 0.05
-    assert sc.PACING_DEV_MAX == 0.01
+    assert sc.PACING_DEV_MAX == 0.01 and sc.PACING_DEV_PCT == 1
+    assert sc.RUNNERS == 3
     assert sc.KEEP_UP == 0.98
     assert (sc.B0, sc.B1, sc.B2, sc.B3) == (4, 5, 6, 7)
 
@@ -153,11 +163,11 @@ def made_up() -> dict:
         count = BEFORE if name.endswith("before") else AFTER if name.endswith("after") else DAY
         dl = healthy(count)
         if name == "d1-before":
-            dl[str(sc.B2)].update(timeouts=150, skipped=79_000)
+            dl[str(sc.B2)].update(timeouts=150, skipped=79_000, req=count - 79_000)
         if name == "d3-before":
-            dl[str(sc.B2)].update(errors=60, skipped=79_000)
+            dl[str(sc.B2)].update(errors=60, skipped=79_000, req=count - 79_000)
         if i == BURST:
-            dl[str(sc.B1)]["skipped"] = DAY // 5
+            dl[str(sc.B1)].update(skipped=DAY // 5, req=DAY - DAY // 5)
         if name.endswith("after"):
             recov.append({"phase": name, "seq_start": seq})
         rows.append(phase_row(i, count, dl))
@@ -165,8 +175,11 @@ def made_up() -> dict:
     spend = [[int(BUDGET * 0.998)] * 7 + [0] for _ in range(7)]
     first = {str(r["seq_start"]): {str(a): 100 for a in ADVS} for r in recov}
     return {
-        "args": dict(PREDICTION_CONFIG),
+        "args": json.loads(json.dumps(PREDICTION_CONFIG)),
+        "commit": COMMIT,
         "cpu_model": "made up",
+        "disks": ["nvme0n1 made up 150G 0"],
+        "work_device": "/dev/nvme0n1p1",
         "partial": False,
         "rounds": [{"phase": "calib"}] + rows,
         "recovery": recov,
@@ -186,8 +199,8 @@ def row(raw, i):
     return raw["rounds"][1 + i]
 
 
-def claims(raw):
-    return sc.claims_for(sc.summarize(raw))
+def claims(raw, commit=COMMIT):
+    return sc.claims_for(sc.summarize(raw, commit))
 
 
 def edit(fn):
@@ -203,7 +216,7 @@ def test_made_up_result_holds_every_claim():
 
 
 def test_config_dependent_bounds_come_from_the_scored_config():
-    s = sc.summarize(made_up())
+    s = sc.summarize(made_up(), COMMIT)
     assert s["fault_bound"] == 215  # 1.5 x 2,000 x 55 ms + 40 s / 1 s + 10
     assert s["fault_expected_auctions"] == pytest.approx(80_000)
     assert s["recovery_bound"] == 5_000  # 2,000/s x 2.5 s
@@ -217,10 +230,79 @@ def test_another_config_is_not_the_scored_run(key):
         other = not v
     elif isinstance(v, str):
         other = v + "x"
+    elif isinstance(v, list):
+        other = v + [1]
     else:
         other = v * 2
     assert not any(edit(lambda r: r["args"].update({key: other})).values())
     assert not any(edit(lambda r: r["args"].pop(key)).values())
+
+
+@pytest.mark.parametrize(
+    ("key", "other"),
+    [("faults", 1), ("rate", 2000.0), ("day", 400_000.0), ("timeout", 1800), ("seconds", 5)],
+)
+def test_the_same_value_of_another_type_is_another_config(key, other):
+    assert other == PREDICTION_CONFIG[key]  # equal in Python, not the same args
+    assert not any(edit(lambda r: r["args"].update({key: other})).values())
+
+
+@pytest.mark.parametrize("extra", ["foo", "keep_log2", "out"])
+def test_an_extra_arg_is_another_config(extra):
+    assert not any(edit(lambda r: r["args"].update({extra: None})).values())
+
+
+def test_args_that_are_not_a_dict_fail_every_claim():
+    assert not any(edit(lambda r: r.update(args=list(PREDICTION_CONFIG.items()))).values())
+
+
+def test_another_commit_fails_every_claim():
+    assert not any(claims(made_up(), "0967a6f55d1a4edd9c2b1c6907ca4cab76a09553").values())
+    assert not any(claims(made_up(), None).values())
+    assert not any(edit(lambda r: r.pop("commit")).values())
+    # No scored commit given and none recorded is not a match.
+    raw = made_up()
+    raw.pop("commit")
+    assert not any(claims(raw, None).values())
+
+
+def test_a_partial_result_fails_every_claim():
+    assert not any(edit(lambda r: r.update(partial=True)).values())
+    assert not any(edit(lambda r: r.pop("partial")).values())
+    assert not any(edit(lambda r: r.update(partial=None)).values())
+
+
+@pytest.mark.parametrize("i", range(len(NAMES)))
+def test_a_dropped_phase_fails_every_claim(i):
+    assert not any(edit(lambda r: r["rounds"].pop(1 + i)).values())
+
+
+@pytest.mark.parametrize("i", range(len(NAMES) - 1))
+def test_phases_out_of_order_fail_every_claim(i):
+    def swap(r):
+        a, b = r["rounds"][1 + i], r["rounds"][2 + i]
+        r["rounds"][1 + i], r["rounds"][2 + i] = b, a
+
+    assert not any(edit(swap).values())
+
+
+def test_a_run_killed_in_d6_fails_every_claim():
+    # The harness writes after every phase; a runner lost in d6 leaves 8 phases, partial.
+    assert not any(edit(lambda r: r["rounds"].pop()).values())
+
+
+def test_claims_2_3_11_need_figures_when_the_gates_pass():
+    s = sc.summarize(made_up(), COMMIT)
+    for key, claim in (("rtt_p999_us_even", "2"), ("rtt_max_us_even", "3"), ("keep_up", "11")):
+        t = dict(s, **{key: []})
+        assert not sc.claims_for(t)[claim]
+        assert sc.claims_for(s)[claim]
+
+
+def test_the_summary_records_commit_and_disks():
+    s = sc.summarize(made_up(), COMMIT)
+    assert s["commit"] == COMMIT and s["commit_ok"] is True
+    assert s["disks"] == ["nvme0n1 made up 150G 0"] and s["work_device"] == "/dev/nvme0n1p1"
 
 
 def test_claim_1_needs_every_phase_answered_logged_and_replayed():
@@ -297,6 +379,27 @@ def test_claim_7_healthy_bidder_in_every_even_phase(i, key):
     assert not edit(lambda r: row(r, i)["delta"][str(sc.B0)].update({key: 2_401}))["7"]
 
 
+def test_claim_7_reads_requests_not_auctions():
+    # Real runs ask a bidder on fewer auctions than were run (req = auctions - skipped).
+    # B0 asked on 300,000 of each even day's auctions (pro rata in the split days): the
+    # share's denominator is its requests, 6 x 300,000 = 1,800,000; 0.1% = 1,800.
+    def fewer(r):
+        for i in EVEN:
+            d = row(r, i)["delta"][str(sc.B0)]
+            d["req"] = d["req"] * 3 // 4
+            d["skipped"] = row(r, i)["count"] - d["req"]
+
+    def put(n):
+        def f(r):
+            fewer(r)
+            row(r, 0)["delta"][str(sc.B0)]["timeouts"] = n
+
+        return f
+
+    assert edit(put(1_800))["7"]
+    assert not edit(put(1_801))["7"]
+
+
 def test_claim_7_skips_the_burst_day():
     assert edit(lambda r: row(r, BURST)["delta"][str(sc.B0)].update(timeouts=10_000))["7"]
 
@@ -329,6 +432,24 @@ def test_claim_8_flaky_skips_in_every_even_phase(i):
     assert not edit(lambda r: row(r, i)["delta"][str(sc.B1)].update(skipped=120_001))["8"]
 
 
+@pytest.mark.parametrize(
+    ("k", "nudge", "holds"),
+    [(0.045, 0, True), (0.045, -1, False), (0.055, 0, True), (0.055, 1, False)],
+)
+def test_claim_8_reads_requests_not_auctions(k, nudge, holds):
+    # B1 skipped on 4% of each even phase's auctions, asked on the rest: its timeout share
+    # is over those requests (an auctions denominator would put 4.5% of requests at 4.32%).
+    def f(r):
+        for i in EVEN:
+            d = row(r, i)["delta"][str(sc.B1)]
+            d["skipped"] = row(r, i)["count"] // 25
+            d["req"] = row(r, i)["count"] - d["skipped"]
+        set_b1_share(r, k)
+        row(r, 0)["delta"][str(sc.B1)]["timeouts"] += nudge
+
+    assert edit(f)["8"] is holds
+
+
 def test_claim_8_skips_the_burst_day():
     assert edit(lambda r: row(r, BURST)["delta"][str(sc.B1)].update(skipped=300_000))["8"]
 
@@ -345,10 +466,16 @@ def test_claim_10_every_advertiser_day_from_the_log(day, adv):
     def put(v):
         return lambda r: r["log_table"]["spend"][day].__setitem__(adv, v)
 
-    assert edit(put(990_001))["10"]
+    assert edit(put(990_000))["10"]  # exactly 1%, compared in integers
     assert not edit(put(989_999))["10"]
     assert edit(put(1_000_000))["10"]
     assert not edit(put(1_000_001))["10"]  # over budget
+
+
+def test_claim_10_needs_integer_micros_from_the_log():
+    assert not edit(lambda r: r["log_table"]["spend"][2].__setitem__(0, 998_000.0))["10"]
+    assert not edit(lambda r: r["log_table"]["budgets"].__setitem__(0, 1_000_000.0))["10"]
+    assert not edit(lambda r: r["log_table"]["budgets"].__setitem__(1, 0))["10"]
 
 
 def test_claim_10_excludes_b3_only_and_needs_every_day():
@@ -385,33 +512,104 @@ def test_claim_11_every_phase_keeps_up_against_the_configs_rate(i):
     )["11"]
 
 
-def test_check_catches_an_edited_result(tmp_path):
+def build_doc(tmp_path, raws, commit=COMMIT):
+    specs = []
+    for k, (run, raw) in enumerate(raws):
+        path = tmp_path / f"raw{k}.json"
+        if raw is not None:
+            path.write_text(raw if isinstance(raw, str) else json.dumps(raw))
+        specs.append(f"{run}={path}")
+    out = tmp_path / "score.json"
+    assert sc.main(["build", str(out), "--commit", commit, *specs]) == 0
+    return out, json.loads(out.read_text())
+
+
+def three():
+    return [("a", made_up()), ("b", made_up()), ("c", made_up())]
+
+
+def test_three_good_runners_hold_every_claim(tmp_path):
+    out, doc = build_doc(tmp_path, three())
+    assert doc["runners_ok"] is True and all(doc["claims"].values())
+    assert sorted(doc["claims"], key=int) == [str(k) for k in range(1, 12)]
+    assert sc.main(["check", str(out)]) == 0
+
+
+@pytest.mark.parametrize(
+    "runs", [["a"], ["a", "b"], ["a", "b", "b"], ["a", "b", "c", "c"], ["a", "b", "c", "d"]]
+)
+def test_exactly_three_distinct_runners(tmp_path, runs):
+    _, doc = build_doc(tmp_path, [(r, made_up()) for r in runs])
+    assert doc["runners_ok"] is False
+    assert not any(doc["claims"].values())
+    assert all(all(p["claims"].values()) for p in doc["runners"])
+
+
+def test_build_needs_the_commit(tmp_path):
     raw = tmp_path / "raw.json"
     raw.write_text(json.dumps(made_up()))
-    out = tmp_path / "score.json"
-    assert sc.main(["build", str(out), f"1={raw}"]) == 0
+    assert sc.main(["build", str(tmp_path / "o.json"), f"a={raw}"]) == 2
+
+
+def test_a_foreign_commit_fails_that_runner(tmp_path):
+    raws = three()
+    raws[1][1]["commit"] = "0967a6f55d1a4edd9c2b1c6907ca4cab76a09553"
+    _, doc = build_doc(tmp_path, raws)
+    assert not any(doc["runners"][1]["claims"].values())
+    assert not any(doc["claims"].values())
+    _, doc = build_doc(tmp_path, three(), commit="0967a6f55d1a4edd9c2b1c6907ca4cab76a09553")
+    assert not any(doc["claims"].values())
+
+
+@pytest.mark.parametrize(
+    "bad", [None, "", '{"args": {"mode": "we', "[1, 2]", '"text"', "null", "\xff"]
+)
+def test_a_missing_empty_truncated_or_non_object_raw_scores_as_empty(tmp_path, bad):
+    raws = three()
+    raws[2] = ("c", bad)
+    out, doc = build_doc(tmp_path, raws)
+    assert doc["raw"][2]["raw"] == {}
+    assert not any(doc["runners"][2]["claims"].values())
+    assert not any(doc["claims"].values())
     assert sc.main(["check", str(out)]) == 0
-    doc = json.loads(out.read_text())
+
+
+def test_check_catches_an_edited_raw_result(tmp_path):
+    out, doc = build_doc(tmp_path, three())
     bad = copy.deepcopy(doc)
     bad["raw"][0]["raw"]["log_table"]["spend"][0][0] = 0
     out.write_text(json.dumps(bad))
     assert sc.main(["check", str(out)]) == 1
 
 
+def test_check_catches_a_summary_figure_that_leaves_the_verdicts(tmp_path):
+    out, doc = build_doc(tmp_path, three())
+    bad = copy.deepcopy(doc)
+    assert bad["runners"][0]["summary"]["stall_b2_timeouts"] == 150
+    bad["runners"][0]["summary"]["stall_b2_timeouts"] = 151
+    assert sc.claims_for(bad["runners"][0]["summary"]) == doc["runners"][0]["claims"]
+    out.write_text(json.dumps(bad))
+    assert sc.main(["check", str(out)]) == 1
+
+
+@pytest.mark.parametrize(("key", "value"), [("commit", "x"), ("runners_ok", False), ("claims", {})])
+def test_check_catches_an_edited_top_level_field(tmp_path, key, value):
+    out, doc = build_doc(tmp_path, three())
+    doc[key] = value
+    out.write_text(json.dumps(doc))
+    assert sc.main(["check", str(out)]) == 1
+
+
+def test_check_catches_edited_disks(tmp_path):
+    out, doc = build_doc(tmp_path, three())
+    doc["runners"][1]["summary"]["disks"] = ["sda Virtual Disk 150G 1"]
+    out.write_text(json.dumps(doc))
+    assert sc.main(["check", str(out)]) == 1
+
+
 def test_a_claim_holds_only_if_it_holds_on_every_runner():
-    good = {"run": "a", "raw": made_up()}
-    bad_raw = made_up()
-    bad_raw["log_replay"]["identical"] = False
-    s = sc.score([good, {"run": "b", "raw": bad_raw}])
+    raws = three()
+    raws[1][1]["log_replay"]["identical"] = False
+    s = sc.score([{"run": r, "raw": x} for r, x in raws], COMMIT)
     assert s["claims"]["1"] is False
     assert all(v for k, v in s["claims"].items() if k != "1")
-
-
-def test_a_runner_without_a_result_fails_every_claim(tmp_path):
-    raw = tmp_path / "raw.json"
-    raw.write_text(json.dumps(made_up()))
-    out = tmp_path / "score.json"
-    assert sc.main(["build", str(out), f"1={raw}", f"2={tmp_path / 'missing.json'}"]) == 0
-    doc = json.loads(out.read_text())
-    assert not any(doc["claims"].values())
-    assert all(doc["runners"][0]["claims"].values())

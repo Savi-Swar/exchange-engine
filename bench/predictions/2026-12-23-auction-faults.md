@@ -272,3 +272,35 @@ Offload runs at the harness's commits, ids and labels as in the session notes:
 - **Remote bidders are 4.** The roadmap's 1M/s is not measured with them (see Why).
 - **The log is not kept** (deleted on the runner after `--verify-log` and `logtable` read it);
   its sha256 and the table are in the result.
+
+## Addendum 1: review corrections, before any scored run (2026-12-23)
+
+Written after review of the first pushed text (043a39c), before any scored dispatch. The
+text above is unchanged; these lines correct or sharpen it. No claim, bound or
+probability changes.
+
+- **The scorer now enforces what the claims section says.** At 043a39c only a different
+  config failed every claim; a partial result or a missing or reordered phase failed only
+  claim 1. The scorer now fails all 11 for a runner unless all of these hold: its args
+  equal the scored config as a whole (same keys, values and JSON types, so `rate: 2000.0`
+  or an extra key is another config); its `partial` is false; it has the 9 phases in order;
+  and its raw `commit` equals the scored commit given to `build --commit SHA`. A raw result
+  that is missing, empty, truncated or not a JSON object is scored as an empty one. The
+  cell needs exactly 3 runners with distinct run ids: fewer, more or a repeated id fails
+  every claim. `check` also verifies each runner's commit, disks and work device. Claim
+  10 is compared in integer micros (`100 x |spend - budget| <= budget`), so exactly 1%
+  holds. The harness writes its raw result atomically (temporary file, then rename).
+- **The scored SHA is recorded.** The outcome gives the dispatched commit, and `build`
+  is run with `--commit` set to it.
+- **Pacing feasibility.** "Budgets above about 1 / 1.5 = 0.67 of unthrottled cannot be met
+  after this outage at all" holds for the evenly paced controller only. A controller that
+  knew the outage was coming could meet budgets up to 0.8 of unthrottled.
+- **The even arm changed too.** Besides the burst arm, PR 160's final head changed the
+  even arm from `1e9 * (k / R)` to `1e9 * k / R`; due times differ by at most 1 ns from
+  what E3 and E4 ran.
+- **CPU per auction.** "About 1.0 to 1.1 ms of CPU per auction" is the EPYC 7763's figure
+  (E2's ceiling). Summed over every process in the week's even phases it was 0.50 to 0.59 ms
+  on the Xeon 6973P-C (E3) and 0.43 to 0.53 ms on the EPYC 9V45 (E4); 1M/s with remote
+  bidders is still hundreds of cores.
+- **E1's RTT p50** was 56.6 to 67.1 ms (bucket lower bounds 56,623 and 67,108 µs), not
+  "56 to 67".

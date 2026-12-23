@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Scores the faulty-week cell (bench/predictions/2026-12-23-auction-faults.md).
 
-  auction_faults_score.py build OUT.json RUN=RAW.json [RUN=RAW.json ...]
+  auction_faults_score.py build OUT.json --commit SHA RUN=RAW.json [RUN=RAW.json ...]
   auction_faults_score.py check OUT.json
   auction_faults_score.py logtable LOG --day D [--anchor SEQ ...]   (on the runner)
 
@@ -14,9 +14,11 @@ the runner, where the log is (a few hundred MB; it is not kept), and stores the 
 its raw result.
 
 `build` takes each runner's raw result (RUN is its offload run id), keeps it whole, and
-adds a summary per runner and the claims' verdicts. `check` recomputes every summary and
-verdict from the raw results kept in OUT and exits 1 if any differs. A claim holds only
-if it holds on every runner; a missing figure makes its claim false.
+adds a summary per runner and the claims' verdicts. SHA is the scored commit: a runner
+whose raw `commit` differs fails every claim. `check` recomputes every summary and
+verdict from the raw results and commit kept in OUT and exits 1 if any differs. A claim
+holds only if it holds on exactly 3 runners with distinct ids; a missing figure makes its
+claim false.
 """
 
 from __future__ import annotations
@@ -43,12 +45,18 @@ FLAKY_BAND = (0.045, 0.055)  # claim 8: B1 timeouts over requests, even phases
 FLAKY_SKIP_MAX = 0.05  # claim 8: B1 skipped over auctions, even phases
 BURST_SKIP_MIN = 0.05  # claim 9: B1 skipped over auctions on the burst day (the limit shows)
 PACING_DEV_MAX = 0.01  # claim 10: |spend / budget - 1| on every advertiser-day but B3's
+PACING_DEV_PCT = 1  # the same bound, compared in integers: 100 x |spend - budget| <= 1 x budget
 KEEP_UP = 0.98  # claim 11: achieved over the config's R, every phase
 
-# The scored run's configuration (the harness's --mode week defaults). A raw result whose
-# args differ is not the scored run: every claim is false for it. The bounds above that
-# depend on the config (claims 4 to 6, 11) are computed from these args, not typed in.
+RUNNERS = 3  # a claim holds only if it holds on exactly 3 runners with distinct run ids
+
+# The scored run's configuration: the harness's whole args dict as `--mode week` with its
+# defaults writes it (offload checks the repo out under /home/runner/work/offload/offload).
+# A raw result whose args differ in any key, value or type is not the scored run: every
+# claim is false for it. The bounds above that depend on the config (claims 4 to 6, 11)
+# are computed from these args, not typed in.
 SCORED_CONFIG = {
+    "build": "/home/runner/work/offload/offload/build",
     "mode": "week",
     "rate": 2000,
     "day": 400_000,
@@ -69,6 +77,11 @@ SCORED_CONFIG = {
     "schedule": "even",
     "burst_day": 5,
     "burst_threads": 64,
+    "rates": [2000, 5000, 10000, 20000],
+    "seconds": 5.0,
+    "repeat": 1,
+    "keep_log": False,
+    "timeout": 1800.0,
 }
 # The week's phases in order, with their load schedule ("even phases" = every even one).
 PHASES = [
@@ -156,7 +169,8 @@ def log_table(path: Path, day: int, anchors: list[int]) -> dict:
 
 # ---------------------------------------------------------------- summary
 def phases(raw: dict) -> list[dict]:
-    return [r for r in raw.get("rounds", []) if r.get("phase", "").startswith("d")]
+    rounds = raw.get("rounds") if isinstance(raw.get("rounds"), list) else []
+    return [r for r in rounds if isinstance(r, dict) and str(r.get("phase", "")).startswith("d")]
 
 
 def phase(raw: dict, name: str) -> dict | None:
@@ -171,8 +185,12 @@ def ratio(a: float | None, b: float | None) -> float | None:
     return None if a is None or not b else a / b
 
 
-def summarize(raw: dict) -> dict:
-    args = raw.get("args") or {}
+def canonical(x) -> str:
+    return json.dumps(x, sort_keys=True)
+
+
+def summarize(raw: dict, commit: str | None = None) -> dict:
+    args = raw.get("args") if isinstance(raw.get("args"), dict) else {}
     rate, tmax = args.get("rate"), args.get("tmax_ms")
     window_s = (args.get("breaker_ms") or 0) / 1000
     day = args.get("day")
@@ -198,14 +216,26 @@ def summarize(raw: dict) -> dict:
     if lt:
         for d, row in enumerate(lt.get("spend", [])):
             for a, s, b in zip(lt["advertisers"], row, lt["budgets"], strict=True):
-                pace.append({"day": d, "advertiser": a, "ratio": s / b if b else None})
+                pace.append(
+                    {
+                        "day": d,
+                        "advertiser": a,
+                        "spend": s,
+                        "budget": b,
+                        "ratio": s / b if b else None,
+                    }
+                )
     rec = {}
     for r in raw.get("recovery") or []:
         got = (lt.get("first_bid_after") or {}).get(str(r.get("seq_start")), {})
         rec[r["phase"]] = got.get(str(B2))
     return {
         "cpu_model": raw.get("cpu_model"),
-        "config_ok": bool(args) and all(args.get(k) == v for k, v in SCORED_CONFIG.items()),
+        "commit": raw.get("commit"),
+        "commit_ok": commit is not None and raw.get("commit") == commit,
+        "disks": raw.get("disks"),
+        "work_device": raw.get("work_device"),
+        "config_ok": canonical(args) == canonical(SCORED_CONFIG),
         "phases_ok": [(r.get("phase"), r.get("schedule")) for r in phases(raw)] == PHASES,
         "complete": raw.get("partial") is False,
         "rate": rate,
@@ -243,7 +273,13 @@ def summarize(raw: dict) -> dict:
             (abs(p["ratio"] - 1) for p in pace if p["advertiser"] != B3 and p["ratio"] is not None),
             default=None,
         ),
-        "overspent": sum(1 for p in pace if p["ratio"] is not None and p["ratio"] > 1),
+        "overspent": sum(
+            1
+            for p in pace
+            if isinstance(p["spend"], int)
+            and isinstance(p["budget"], int)
+            and p["spend"] > p["budget"]
+        ),
     }
 
 
@@ -287,40 +323,64 @@ def claims_for(s: dict) -> dict:
         and le(s["b1_skipped_share_even"], FLAKY_SKIP_MAX),
         "9": burst is not None and burst >= BURST_SKIP_MIN,
         "10": len(pace) == 7 * (LOCAL + 3)
-        and all(p["ratio"] is not None and abs(p["ratio"] - 1) <= PACING_DEV_MAX for p in pace)
+        and all(
+            isinstance(p["spend"], int)
+            and isinstance(p["budget"], int)
+            and p["budget"] > 0
+            and 100 * abs(p["spend"] - p["budget"]) <= PACING_DEV_PCT * p["budget"]
+            for p in pace
+        )
         and s["overspent"] == 0,
         "11": bool(s["keep_up"]) and all(k is not None and k >= KEEP_UP for k in s["keep_up"]),
     }
-    if not s["config_ok"]:
+    # Not the scored run (other args, another commit), or not a whole run (partial, a phase
+    # missing or out of order): every claim is false, as the prediction says.
+    if not (s["config_ok"] and s["commit_ok"] and s["phases_ok"] and s["complete"]):
         return {k: False for k in claims}
     return {k: bool(v) for k, v in claims.items()}
 
 
-def score(runners: list[dict]) -> dict:
+def as_raw(x) -> dict:
+    return x if isinstance(x, dict) else {}
+
+
+def score(runners: list[dict], commit: str | None) -> dict:
     per = []
     for r in runners:
-        s = summarize(r["raw"])
-        per.append({"run": r["run"], "summary": s, "claims": claims_for(s)})
-    names = sorted({k for p in per for k in p["claims"]}, key=int)
+        s = summarize(as_raw(r.get("raw")), commit)
+        per.append({"run": r.get("run"), "summary": s, "claims": claims_for(s)})
+    names = [str(k) for k in range(1, 12)]
+    # Exactly RUNNERS runners with distinct run ids; fewer (a missing runner), more, or a
+    # repeated id fails every claim.
+    count_ok = len(per) == RUNNERS and len({p["run"] for p in per}) == RUNNERS
     return {
+        "commit": commit,
+        "runners_ok": count_ok,
         "runners": per,
-        "claims": {k: bool(per) and all(p["claims"].get(k) for p in per) for k in names},
+        "claims": {k: count_ok and all(p["claims"].get(k) for p in per) for k in names},
     }
 
 
-def build(out: Path, specs: list[str]) -> int:
+def read_raw(path: Path) -> dict:
+    """A runner's raw result; missing, empty, truncated or not a JSON object -> {} (all false)."""
+    try:
+        return as_raw(json.loads(path.read_text()))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+
+
+def build(out: Path, commit: str, specs: list[str]) -> int:
     runners = []
     for spec in specs:
         run, _, path = spec.partition("=")
-        # A runner with no raw result (the harness died before writing one) is scored, as
-        # an empty result: every claim false for it.
-        raw = json.loads(Path(path).read_text()) if Path(path).is_file() else {}
-        runners.append({"run": run, "raw": raw})
+        # A runner with no usable raw result (the harness died before writing one) is
+        # scored, as an empty result: every claim false for it.
+        runners.append({"run": run, "raw": read_raw(Path(path))})
     doc = {
         "_doc": f"scripts/auction_faults_score.py build: {PREDICTION}",
         "raw": runners,
     }
-    doc.update(score(runners))
+    doc.update(score(runners, commit))
     out.write_text(json.dumps(doc, indent=1) + "\n")
     print(json.dumps(doc["claims"]))
     return 0
@@ -328,8 +388,9 @@ def build(out: Path, specs: list[str]) -> int:
 
 def check(out: Path) -> int:
     doc = json.loads(out.read_text())
-    want = score(doc["raw"])
-    bad = [k for k in ("runners", "claims") if json.dumps(want[k]) != json.dumps(doc.get(k))]
+    want = score(doc.get("raw") or [], doc.get("commit"))
+    keys = ("commit", "runners_ok", "runners", "claims")
+    bad = [k for k in keys if json.dumps(want[k]) != json.dumps(doc.get(k))]
     if bad:
         print(f"check: {', '.join(bad)} differ from a recomputation")
         return 1
@@ -338,8 +399,8 @@ def check(out: Path) -> int:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) >= 2 and argv[0] == "build":
-        return build(Path(argv[1]), argv[2:])
+    if len(argv) >= 4 and argv[0] == "build" and argv[2] == "--commit":
+        return build(Path(argv[1]), argv[3], argv[4:])
     if len(argv) == 2 and argv[0] == "check":
         return check(Path(argv[1]))
     if len(argv) >= 3 and argv[0] == "logtable" and "--day" in argv:
