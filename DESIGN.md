@@ -921,7 +921,15 @@ replica, so feeds can be read from followers.
   Pre-vote keeps that restart from costing an election: `test_replication.py`
   restarts a follower three times and asserts the leader and term never move
   (with pre-vote forced off, the first restart moves the leader).
-- **Raft files, v2 (2026-12-23).** The survivor loop stalls behind the failover
+- **Raft files, v2 (2026-12-23).** Experimental, behind `exchange_server
+  --raft-files v2`. The default stays `--raft-files v1`, the files as before
+  (`src/raft/files_v1/`, main's store and formats frozen as they were), until an NVMe
+  A/B scores v2 a net win: a log rewrite with `--raft-fsync` costs the loop more
+  under v2 (the addendum below has the times). A v1 server that finds v2 files
+  (the `EXRLOG02` header, or a two-slot `raft.meta`) refuses to start, exit 3,
+  naming the file and the flag; it does not convert back. chaos, chaos-soak and
+  e2e_profile arms take the flag, so one binary serves both arms.
+  The survivor loop stalls behind the failover
   tail were fsyncs that waited for an ext4 journal commit: v1 appended to
   `raft.log` (the size grows, so every fsync carries metadata) and wrote `raft.meta`
   as a temp file renamed over the old one plus a directory fsync. v2 changes only

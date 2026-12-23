@@ -1752,7 +1752,10 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   with a slow disk, and none happened with `--raft-fsync-async`, which takes the
   leader's fsync off the Raft loop (soak table). The long soak repeated with
   that flag had 0 down windows in 172,823 and 13 elections with no fault.
-- Raft's files are format v2 (DESIGN.md, "Raft files, v2"): `raft.meta` is two
+- Raft's files have a v2 format that is experimental, behind `--raft-files v2`; the
+  default stays v1 until an NVMe A/B scores v2 a net win (DESIGN.md, "Raft files,
+  v2"). A v1 server refuses a directory with v2 files, with the same exit code as
+  below. In v2, `raft.meta` is two
   checksummed slots overwritten in place, `raft.log` a checksummed header and then
   records in a file kept preallocated with written zeros, so an append is a write and
   an fdatasync that leave the file size alone. The Raft loop writes none of those
@@ -1761,7 +1764,7 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   the thread growing the live file waits for one small chunk (an extension stall,
   counted in Info and in the slow-pass line). A rewrite with `--raft-fsync` still
   costs the loop more than v1's did; DESIGN.md has the measured times per rewrite,
-  against v1. A replica converts v1 files on its
+  against v1. A replica started with `--raft-files v2` converts v1 files on its
   first start and logs that; nothing converts back. A build from before v2 refuses a
   v2 `raft.log` with its own message ("raft.log fails its checksum after ... and more
   records follow; refusing to start") and exit code 3: going back means restoring

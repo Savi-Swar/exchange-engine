@@ -575,7 +575,12 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
   last record is dropped on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.
-  Since 2026-12-23 the files are v2 (DESIGN.md "Raft files, v2"): `raft.log` has a
+  `--raft-files v1|v2` (default v1, `ReplicaConfig::raft_files`) picks the store:
+  v1 is `raft::files_v1::FileLogStore` (`src/raft/files_v1/`, main's v1 store and
+  formats frozen; never edit beyond the v2-dir refusal, exit 3) and v2 is
+  `raft::FileLogStore`. v2 is experimental until the NVMe A/B; tests of v2 behaviour
+  pass `--raft-files v2` (`V2_FILES` in test_replication.py, `FILES` runs both).
+  The v2 files (DESIGN.md "Raft files, v2"): `raft.log` has a
   4096-byte `EXRLOG02` header, records from byte 4096, and stays preallocated with
   written zeros (a zero record header ends the data; torn bytes are zeroed at load,
   never truncated); `raft.meta` is two 4096-byte checksummed slots written in place
@@ -587,8 +592,9 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   on `--raft-rename-over` without fsync: ext4 flushes a file renamed over another
   inside rename(), on the loop). A new
   replica writes `raft.log` before `raft.meta` (an old build must meet the v2 log).
-  v1 files convert on first start; an older build refuses a v2 log
-  ("raft.log fails its checksum ...", exit 3). Test hooks: `EXCHANGE_TEST_KILL_POINT=
+  v2 converts v1 files on first start; a v1 server refuses v2 files ("raft.log is
+  a v2 file ...", exit 3) and an older build a v2 log ("raft.log fails its checksum
+  ...", exit 3). Test hooks: `EXCHANGE_TEST_KILL_POINT=
   name[:n]` (abort at a write point, names in `kill_point_names`),
   `EXCHANGE_TEST_EXTEND_DELAY_MS`, `EXCHANGE_TEST_LOG_STEP_BYTES`. Python readers of
   raft.log go through `raft_log_scan` in `test_replication.py` (both versions).
