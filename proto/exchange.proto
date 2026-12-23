@@ -119,7 +119,8 @@ message InfoResponse {
   bool raft_rename_over = 38;
   // For diagnosis: how long each step of the Raft loop took since the start
   // (raft/stage_stats.h), in a fixed order: pass, step, append, rewrite, send,
-  // apply, then per proposal on a leader queue and commit, then the peer senders'
+  // apply, then per proposal on a leader queue and commit, then rewrite_queued (per
+  // rewrite step, the loop's run-queue wait around it; Linux), then the peer senders'
   // two steps added up over the peers: hold (a sent message's wait since the pass
   // that produced it) and call (one Step call or stream write; over Raft TCP one
   // send of a sender's whole batch, which can carry several messages, so there
@@ -146,7 +147,8 @@ message InfoResponse {
   // path; pipelined, the state images and what goes to a peer without Pipe.
   uint64 step_calls = 47;
   // A log rewrite's parts are in raft_stages as rewrite_close .. rewrite_open
-  // and rewrite_cpu (the thread's CPU time; raft/rewrite_profile.h). Over all
+  // and rewrite_cpu (the thread's CPU time; raft/rewrite_profile.h), and the
+  // loop's run-queue wait around each rewrite step as rewrite_queued. Over all
   // rewrites: the entries and bytes written, and the thread's context switches
   // (voluntary: it waited; involuntary: it was runnable and lost the CPU; Linux).
   uint64 rewrite_entries = 48;
