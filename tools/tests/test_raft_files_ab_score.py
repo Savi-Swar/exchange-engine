@@ -61,9 +61,13 @@ def load(append_us: float, rewrite_us: float, *, appslow: int = 0, rwslow: int =
     for r in range(3):
         passes = [slow(t0 - 5, 50_000, "append_us")]  # start-up: before t_load_ns
         if r == 0:
-            passes += [slow(t0 + 10 + k, 25_000, "append_us") for k in range(appslow)]
+            passes += [
+                slow(t0 + 10 + k, 20_000 if k == 0 else 25_000, "append_us")  # 20 ms counts
+                for k in range(appslow)
+            ]
             passes += [slow(t0 + 100 + k, 30_000, "rewrite_us") for k in range(rwslow)]
             passes += [slow(t0 + 200, 19_999, "append_us")]  # under 20 ms: not slow
+            passes += [slow(t0 + 300, 20_000, "send_us")]  # slow, but not append/rewrite
         reps.append(
             {
                 "stages": {
@@ -285,8 +289,8 @@ def bend(tmp_path: Path, i: int, name: str, fn) -> list[Path]:
     dirs = tree(tmp_path)
     p = dirs[i] / name
     x = json.loads(p.read_text())
-    y = fn(x)
-    p.write_text(json.dumps(x if y is None else y))
+    fn(x)  # edits in place; its return value is ignored (list.pop returns one)
+    p.write_text(json.dumps(x))
     return dirs
 
 
@@ -298,7 +302,6 @@ def bend(tmp_path: Path, i: int, name: str, fn) -> list[Path]:
         ("run.json", lambda m: m.update(head_branch="dev")),
         ("run.json", lambda m: m.update(display_title="o1 Savi-Swar/exchange-engine@" + "0" * 40)),
         ("run.json", lambda m: m.update(id="51400000001")),
-        ("run.json", lambda m: [m]),
         ("offload.json", lambda m: m.update(commit="0" * 40)),
     ],
 )
@@ -333,7 +336,7 @@ def test_every_dispatch_record_is_gated(tmp_path, bands, name, fn, i):
         lambda r: r["blocks"][5]["steady"]["replicas"][1]["stages"]["append"].update(hist=[]),
         lambda r: r["blocks"][5]["steady"]["replicas"][1]["stages"]["append"].update(sum_ns="1"),
         lambda r: r["blocks"][5]["steady"]["replicas"][1].update(slow_passes=None),
-        lambda r: r["blocks"][5]["steady"]["replicas"][0]["slow_passes"][1].pop("t_ns"),
+        lambda r: r["blocks"][5]["steady"]["replicas"][0]["slow_passes"][2].pop("t_ns"),
         lambda r: r["blocks"][5]["steady"].pop("t_load_ns"),
         lambda r: r["blocks"][5]["failover"].update(failover_ms=None),
         lambda r: r["blocks"][5]["failover"]["failover_ms"].__setitem__(0, "fast"),
@@ -369,8 +372,17 @@ def test_a_gate_file_beside_a_raw_file_is_malformed(tmp_path, bands):
     assert r["classes"][2] == "malformed" and all_false(r)
 
 
-def test_a_short_commit_fails_the_gate(tmp_path, bands):
+def test_a_short_commit_fails_the_gate(tmp_path, bands, monkeypatch):
+    """Every record names the same short commit: still refused (40 hex digits only)."""
+    monkeypatch.setattr(sys.modules[__name__], "SHA", SHA[:12])
     assert all_false(sc.score(sc.collect(tree(tmp_path)), SHA[:12]))
+
+
+@pytest.mark.parametrize("name", ["run.json", "offload.json"])
+def test_a_record_that_is_not_an_object_fails_the_gate(tmp_path, bands, name):
+    dirs = tree(tmp_path)
+    (dirs[1] / name).write_text(json.dumps([meta(51400000001)]))
+    assert all_false(scored(dirs))
 
 
 # ---- figures and claims ---------------------------------------------------------------
@@ -534,6 +546,8 @@ def test_no_gain_no_net_win(tmp_path, bands):
     assert not r["verdicts"]["NW_net_win"]
     dirs = bend_arm(tmp_path / "b", "v2", lambda b: b.update(rewrite=load(300.0, 800.0)))
     assert scored(dirs)["verdicts"]["NW_net_win"], "0.80x rewrite is a gain, inclusive"
+    dirs = bend_arm(tmp_path / "c", "v2", lambda b: b.update(rewrite=load(300.0, 850.0)))
+    assert not scored(dirs)["verdicts"]["NW_net_win"], "0.85x is no gain"
 
 
 def test_a_gain_in_one_order_only_is_no_gain(tmp_path, bands):
