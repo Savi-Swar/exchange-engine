@@ -12261,7 +12261,18 @@
   {"context": "with 64 threads, 128 threads and 256 threads. **1M", "number": "64", "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json", "path": "unscored_threads.0.arm_results.0.result.rounds.0.threads"},
   {"context": "with 64 threads, 128 threads and 256 threads. **1M", "number": "128", "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json", "path": "unscored_threads.0.arm_results.0.result.rounds.2.threads"},
   {"context": "with 64 threads, 128 threads and 256 threads. **1M", "number": "256", "file": "bench/results/callback-auction-ab-gha-49619212732-20261215.json", "path": "unscored_threads.0.arm_results.0.result.rounds.4.threads"},
-  {"context": "did: bursts of 64 calls", "number": "64", "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json", "path": "runners.0.result.rounds.9.threads"}
+  {"context": "did: bursts of 64 calls", "number": "64", "file": "bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json", "path": "runners.0.result.rounds.9.threads"},
+  {"context": "a 7-day week through the gRPC exchange", "number": "7", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "raw.0.raw.args.days"},
+  {"context": "through the gRPC exchange at 2,000 auctions/s, with one healthy", "number": "2,000", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.0.summary.rate"},
+  {"context": "one flaky (5% of calls dropped)", "number": "5", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "raw.0.raw.args.flaky_drop", "scale": 100},
+  {"context": "one always-slow (80 ms) remote bidder", "number": "80", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "raw.0.raw.args.slow_ms"},
+  {"context": "(worst 0.280%, none overspent)", "number": "0.280", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.1.summary.pacing_worst_dev", "scale": 100},
+  {"context": "over each 40 s fault (the breaker open", "number": "40", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.0.summary.stall_seconds"},
+  {"context": "hang cost 136 to 141 timeouts", "number": "136", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.2.summary.stall_b2_timeouts"},
+  {"context": "hang cost 136 to 141 timeouts", "number": "141", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.0.summary.stall_b2_timeouts"},
+  {"context": "a bidder kill 69 to 78 errors", "number": "69", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.0.summary.kill_b2_errors"},
+  {"context": "a bidder kill 69 to 78 errors", "number": "78", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.1.summary.kill_b2_errors"},
+  {"context": "A day here is 400,000 auctions, not 24 hours", "number": "400,000", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "raw.0.raw.args.day"}
  ],
  "literal": [
   {
@@ -15439,7 +15450,15 @@
    "context": "the message count passed 100M, the new-order count did not",
    "number": "100",
    "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
-  }
+  },
+  {"context": "(4 vCPUs each, loopback)", "number": "4", "reason": "the size of a free GitHub runner (4 vCPUs), not a measurement"},
+  {"context": "**11 of 11 claims held on all 3 runners**", "number": "11", "reason": "count of claims held in the score's claims, all 11 true; tests/test_auction_faults_result.py checks it against the committed score"},
+  {"context": "11 of 11 claims held on all 3 runners**", "number": "11", "reason": "count of claims in the prediction (11); tests/test_auction_faults_result.py checks it against the committed score"},
+  {"context": "claims held on all 3 runners**", "number": "3", "reason": "count of scored runners (the prediction's runners rule: three)"},
+  {"context": "budget pacing within 1% of each day's target", "number": "1", "reason": "the roadmap's and the prediction's bound (claim 10)"},
+  {"context": "on 49 of 49 advertiser-days per runner", "number": "49", "reason": "advertiser-days within 1% per runner: 7 days x 7 advertisers, all within; tests/test_auction_faults_result.py checks it against the committed score"},
+  {"context": "49 of 49 advertiser-days per runner (worst", "number": "49", "reason": "7 days x 7 paced advertisers (B3, never answering, excluded by claim 10)"},
+  {"context": "A day here is 400,000 auctions, not 24 hours", "number": "24", "reason": "hours in a calendar day, for contrast with the count-based day"}
  ],
  "cross_machine": [
   {

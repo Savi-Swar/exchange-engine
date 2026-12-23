@@ -304,3 +304,74 @@ probability changes.
   bidders is still hundreds of cores.
 - **E1's RTT p50** was 56.6 to 67.1 ms (bucket lower bounds 56,623 and 67,108 µs), not
   "56 to 67".
+
+## Outcome (2026-12-23)
+
+**11 of 11 claims held on all 3 runners.** No runner was replaced.
+
+The scored commit is `ec4f3d8185010440a94c5265a87765444a54446a`, the PR head that review
+cleared, merged as `caf0cf0` with the same tree. Each runner was one dispatch of
+`offload -n -t 45 Savi-Swar/exchange-engine ec4f3d8185010440a94c5265a87765444a54446a "bash scripts/auction_faults_job.sh --mode week"`
+on the default label, one in flight at a time. The score is
+`bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json`, built with
+`build OUT --commit ec4f3d8185010440a94c5265a87765444a54446a` from the three raw results
+(byte copies in `bench/results/faults-week-auction-gha-<run>.json`); `check` passes on it.
+
+Every dispatch:
+
+| Offload run | CPU | Disk holding the work directory | Started (harness, UTC) | Result |
+|---|---|---|---|---|
+| 51284793698 | Intel Xeon 6975P-C | not recorded: `/dev/mapper/cow-root`, with an EBS volume, instance NVMe and zram present | 08:18:40 | scored: `--- rc=0`, 1,508 s |
+| 51289663917 | AMD EPYC 9V74 | MSFT NVMe Accelerator v1.0 150G (`/dev/nvme0n1p1`) | 08:44:39 | scored: `--- rc=0`, 1,481 s |
+| 51294615086 | AMD EPYC 7763 | Virtual Disk 150G (`/dev/sda1`) | 09:11:07 | scored: `--- rc=0`, 1,487 s |
+
+All three logs have the `harness: start` line, every raw result has `partial` false, its
+commit is the scored one and its build path is `/home/runner/work/offload/offload/build`.
+Their log sha256 values and start times differ, so they are three runs, not one result
+counted three times.
+
+| Claim | Held | Measured (Xeon 6975P-C / EPYC 9V74 / EPYC 7763) | Bound |
+|---|---|---|---|
+| 1 answered, logged, replayed | yes | 2,800,000 of 2,800,000 answered on each, 0 errors, log in order, replay identical | all |
+| 2 RTT p99.9, even phases | yes | 50,331 µs in all 24 even phases | ≤ 54,525 µs |
+| 3 largest RTT, even phases | yes | 55.4 / 58.9 / 56.6 ms | ≤ 70 ms |
+| 4 hang | yes | 141 / 140 / 136 timeouts; 79,883 / 79,894 / 79,906 skipped | ≤ 215; ≥ 72,000 |
+| 5 kill | yes | 69 / 78 / 77 errors; 79,956 / 79,960 / 79,965 skipped | ≤ 215; ≥ 72,000 |
+| 6 recovery (after hang, after kill) | yes | 92 and 2,099 / 90 and 2,095 / 87 and 1,775 auctions | ≤ 5,000 |
+| 7 healthy bidder B0 | yes | 0 failures in 2,400,000 requests on each | ≤ 0.1% |
+| 8 flaky bidder B1 | yes | timeouts 4.977% / 4.979% / 4.982%; skipped 0.231% / 0.242% / 0.227% | 4.5% to 5.5%; ≤ 5% |
+| 9 burst-day B1 skips | yes | 18.52% / 9.46% / 5.94% | ≥ 5% |
+| 10 pacing, from the log | yes | 49 of 49 advertiser-days within 1% on each; worst 0.098% / 0.280% / 0.113%; none overspent | all within 1% |
+| 11 keep-up | yes | lowest phase 0.9993 / 0.9994 / 0.9992 of R | ≥ 0.98 |
+
+What the result says and does not:
+
+- **Claim 9 was closest to its bound.** The EPYC 7763 skipped B1 on 5.94% of the burst day,
+  against a floor of 5%. In this draw the burst-day skip share fell as the runner got
+  busier: the EPYC 7763 had the most cores busy (1.40 to 1.99 of 4 per phase) and opened
+  the breaker least. Limits says why bursts open the breaker; three runners show the
+  order, not a cause.
+- **The runner draw.** The three runners were three CPU families, and one was the EPYC 9V74
+  family on which Raft loop stalls were common in other series; no stall reached a claim
+  here. The Xeon 6975P-C ran on AWS with its work directory on a copy-on-write root, a disk
+  layout this series had not explored. No runner was a Xeon 6973P-C (E3) or EPYC 9V45 (E4).
+- **The roadmap's row.** Bidder timeout handling under load, and budget pacing within 1% of
+  each day's target over a 7-day run, are met as this prediction defines them: a day of
+  400,000 auctions at 2,000/s through one gRPC exchange, 4 remote bidders and the load
+  generator on one 4-vCPU runner over loopback. The 1M auctions/s part of the row is
+  not measured here (see Why).
+- **Claim 9 against exploration.** E2, on the same CPU model as the scored EPYC 7763,
+  skipped B1 on 17.9% of the burst day, and exploration ran 17.9% to 20.4%, against 9.46%
+  and 5.94% here on the EPYC 9V74 and EPYC 7763. An ordering, not a cause.
+- **The NVMe rule held on the EPYC 9V74 too.** The rule written before draw 1 (Disk and
+  answer path) asked of a runner of that family: p99.9 at most 52,428 µs, the largest RTT at
+  most 62 ms, recovery at most 3,000 auctions and keep-up at least 0.99 x R in every phase
+  each claim reads. The scored EPYC 9V74 had p99.9 50,331 µs, largest RTT 58,856 µs (59,327
+  µs on the burst day, which claim 3 does not read), recovery 2,095 auctions and keep-up at
+  least 0.99944.
+- **One auction settled by the deadline timer.** The EPYC 9V74's server reported
+  `settled_by_timer` 1 at exit: for one auction, gRPC had not yet delivered a late call's
+  status 5 ms after the deadline, so the timer settled it. It is the first non-zero count
+  in a week run of this series (E3 and E4 had 0; E2's ceiling sweep, run past that CPU's
+  capacity, had 3,984). It touches no claim: the auction was answered and logged like any
+  other.
