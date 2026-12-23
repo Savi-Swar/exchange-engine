@@ -1678,13 +1678,8 @@ def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename):
                 assert x.rewrite_bytes >= 32 * n, (i, x.rewrite_bytes, n)
             # The parts are the store's whole rewrite: on the runners they were 78% to
             # 100% of the loop's time for the step (the rest is the call around them).
-            # A rewrite that waits for an extension in flight (v2 files) spends that
-            # wait outside the parts; it is an extension stall, so the lower bound
-            # leaves out the stalls' time (appends' stalls too: a looser bound). PR CI
-            # 51325868704: parts 0.27 ms of a 1.13 ms step.
             timed, loop = sum(st[p].sum_ns for p in parts), st["rewrite"].sum_ns
-            waited = st["extension_stalls"].sum_ns
-            assert max(loop - waited, 0) // 4 <= timed <= loop, (i, parts, timed, loop, waited)
+            assert loop // 4 <= timed <= loop, (i, parts, timed, loop)
             # The thread's own CPU time: some, and never more than the wall time.
             cpu = st["rewrite_cpu"].sum_ns
             assert 0 < cpu <= loop + n * 100_000, (i, cpu, loop)
