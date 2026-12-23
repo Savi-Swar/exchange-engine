@@ -1300,6 +1300,31 @@ KILL = "EXCHANGE_TEST_KILL_POINT"
 SMALL_STEP = {"EXCHANGE_TEST_LOG_STEP_BYTES": "16384"}  # extensions every few hundred orders
 
 
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(["v3"], id="v3"),
+        pytest.param(["V2"], id="upper"),
+        pytest.param(["2"], id="digit"),
+        pytest.param([""], id="empty"),
+        pytest.param([], id="no-value"),
+    ],
+)
+def test_a_bad_raft_files_value_is_a_usage_error(tmp_path, value):
+    """--raft-files takes v1 or v2 only: anything else (or none) is a usage error
+    (exit 2) before the server binds or writes a file, never v1 by default."""
+    reps = "127.0.0.1:50991,127.0.0.1:50992,127.0.0.1:50993"
+    p = subprocess.run(
+        [str(SERVER), "--port", "50991", "--shard", "0", "--shards", "1", "--symbols", "2",
+         "--log-dir", str(tmp_path), "--replicas", reps, "--replica-id", "0",
+         "--raft-files", *value],
+        capture_output=True, text=True, timeout=10,
+    )  # fmt: skip
+    assert p.returncode == 2, p.stderr[-500:]
+    assert "usage: exchange_server" in p.stderr
+    assert not (tmp_path / "raft.log").exists()
+
+
 @FILE_ONLY
 def test_v2_converts_a_v1_group_forward_and_v1_refuses_it_after(tmp_path):
     """--raft-files: a group run on the default (v1 files), stopped, and started with
@@ -1532,16 +1557,19 @@ def test_info_counts_fdatasyncs_and_extension_stalls(tmp_path):
 # The loop-time test's limits, from offload runs of this build and of the hand
 # mutant that writes the whole preallocation on the loop again (runs 51290167255
 # and 51293105389, PR 163 body; the env var overrides the threshold for a
-# measurement). Counted over every slow pass: this build had 0 to 3 rewrites of
-# 20 ms or more per replica (of 20) and the mutant 5 or more (its five longest all
-# 30 ms or more); the build's longest took 99.5 ms on a runner disk that also
-# stalls single fsyncs 90 to 150 ms, so "none" is no bound.
+# measurement). The build's longest rewrite took 99.5 ms on a runner disk that also
+# stalls single fsyncs 90 to 150 ms, so "no slow pass" is no bound.
 LOOP_SLOW_PASS_MS = int(os.environ.get("EXCHANGE_TEST_LOOP_SLOW_PASS_MS", "20"))
-# Per replica, of about 20 rewrites: a tail guard. On the slowest runner disk seen
-# (offload 51293105389, AMD EPYC 9V74) this build had 0 to 3 passes with a rewrite of
-# 20 ms or more per replica (from the full lists), so 3 left no margin. The median
-# bound below is what separates the whole-preallocation-on-the-loop mutant (rewrite
-# mean 17.7 to 51 ms, its 5th longest 30 ms or more in every replica-run).
+# Per replica, of about 20 rewrites: the passes of 20 ms or more whose largest named
+# part is rewrite_us (`slow_rewrite_dominant`, asserted below). Those runs logged
+# passes from 5 ms; counted at 20 ms:
+# - 51290167255 (every pass listed): this build 0 per replica, the mutant 9 to 13;
+# - 51293105389 (lists cut at 60 passes, so these are lower bounds): this build 0 to
+#   1, the mutant 7 to 16.
+# Verifier 2's own runs of this build had 0 to 1. A bound of 5 leaves room for a
+# slower disk and still fails the mutant on its own. The median bound below is a
+# second guard: the mutant's median bucket was never recorded, only its rewrite mean
+# (17.7 to 51 ms per replica), so it is not known to fail the mutant by itself.
 LOOP_MAX_REWRITE_PASSES = 5
 LOOP_MEDIAN_REWRITE_US = 8192  # the median rewrite's histogram bucket, at most
 
