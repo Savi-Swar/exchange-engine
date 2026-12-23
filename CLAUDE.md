@@ -581,7 +581,9 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   rename or dir fsync; never `fallocate` the log (unwritten extents bring the journal
   commit back). The loop writes no zeros: the extender thread grows the live file in
   256 KiB chunks under the append lock (a wait for one is an extension stall) and
-  writes `raft.log.spare`, which the next rewrite fills and renames into place. A new
+  writes `raft.log.spare`, which the next rewrite fills and renames into place (not
+  on `--raft-rename-over` without fsync: ext4 flushes a file renamed over another
+  inside rename(), on the loop). A new
   replica writes `raft.log` before `raft.meta` (an old build must meet the v2 log).
   v1 files convert on first start; an older build refuses a v2 log
   ("raft.log fails its checksum ...", exit 3). Test hooks: `EXCHANGE_TEST_KILL_POINT=

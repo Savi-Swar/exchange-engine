@@ -931,7 +931,12 @@ replica, so feeds can be read from followers.
   synced when it was made) and renames it into place; with none ready (the first
   rewrite after a start, or rewrites closer together than a spare takes) it writes
   the data and one 256 KiB chunk of zeros and leaves the rest to the extender.
-  Load removes a spare a stop left. What the loop pays per rewrite is then the
+  Load removes a spare a stop left. `--raft-rename-over` without `--raft-fsync`
+  makes no spare: that rewrite renames the new file over raft.log, and on ext4
+  (auto_da_alloc) a rename over an existing name starts writeback of the new file
+  inside rename(), so the spare's unsynced zeros would be flushed on the loop (a
+  leader moved in a CI-equivalent run, offload 51296333496); that path writes the
+  data and one chunk, and the extender grows the live file. What the loop pays per rewrite is then the
   data, one fdatasync, the rename and the directory fsync, as v1 paid for the data;
   the measured times are in the addendum below. Scan rule: a bad record (short,
   bad checksum, term 0) is a torn write when every byte after its header and
@@ -1001,7 +1006,8 @@ replica, so feeds can be read from followers.
      extender catches up while appends keep coming. `ARewriteFillsTheSpareFile...`
      pins the spare (one fdatasync and the rename's directory fsync, removed at
      load after a stop) and `ARewriteThatWaitsForAnExtensionInFlightIsAStall` the
-     path with no spare. Mutants loop-zeroing, spare-ignored, spare-left-at-load.
+     path with no spare; `RenameOverWithoutFsyncMakesNoSpare` the exception above.
+     Mutants loop-zeroing, spare-ignored, spare-left-at-load, spare-on-rename-over.
   3. "The same append lock" for the LogSyncer is a `std::shared_mutex`: appends and
      syncs shared, extensions exclusive, so async appends never wait behind the
      syncer's sync; `fd_mu_` keeps the extender and a rewrite apart. Pinned by
