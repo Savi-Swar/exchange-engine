@@ -8,7 +8,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <fstream>
 #include <optional>
 #include <set>
@@ -80,33 +79,41 @@ bool schedstat_off() {
 }
 #endif
 
-// The reading is the run-queue wait (field 2), not the time on the CPU (field 1):
-// over a spin of 20 ms of the thread's CPU time, with no blocking, the wall time
-// less the CPU time is all run-queue wait, and the reading's difference matches it
-// (the true residual is under 10 us idle and loaded). Field 1 would be off by the
-// whole 20 ms, except in a try that waited about as long as it ran: such a try
-// cannot tell the fields apart and is taken again.
+// The reading is the run-queue wait (field 2), not the time on the CPU (field 1).
+// The thread spins 20 ms of its own CPU time with no blocking, so its wall time
+// less its CPU time is all run-queue wait. A wait counts in the reading when it
+// ends, and the thread is running at each read, so the reading's difference holds
+// every wait inside the inner clock reads (around the spin) and none outside the
+// outer ones (around the two reads): it lies between the two windows' off-CPU
+// time (Verifier 1 measured the residual under 10 us, idle and loaded). Field 1
+// would read the 20 ms of CPU time instead; a try whose range holds 20 ms (it
+// waited about as long as it ran) cannot tell the fields apart and is taken again.
 TEST(RunDelay, IsTheThreadsRunQueueWait) {
 #ifdef __linux__
   if (schedstat_off()) GTEST_SKIP() << "no scheduler info: /proc/thread-self/schedstat reads zeros";
-  constexpr int64_t kSpin = 20'000'000, kTol = 2'000'000;
+  using Clock = std::chrono::steady_clock;
+  const auto ns = [](Clock::duration d) {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(d).count();
+  };
+  constexpr int64_t kSpin = 20'000'000, kTol = 1'000'000;
   for (int attempt = 0; attempt < 10; ++attempt) {
+    const auto out0 = Clock::now();
     const std::optional<uint64_t> a = raft::thread_run_delay_ns();
     const int64_t c0 = thread_cpu_ns();
-    const auto w0 = std::chrono::steady_clock::now();
+    const auto in0 = Clock::now();
     while (thread_cpu_ns() - c0 < kSpin) {
     }
-    const auto w1 = std::chrono::steady_clock::now();
+    const auto in1 = Clock::now();
     const int64_t cpu = thread_cpu_ns() - c0;
     const std::optional<uint64_t> b = raft::thread_run_delay_ns();
+    const auto out1 = Clock::now();
     ASSERT_TRUE(a.has_value() && b.has_value());
     ASSERT_GE(*b, *a);  // the counter only grows
-    const int64_t wall = std::chrono::duration_cast<std::chrono::nanoseconds>(w1 - w0).count();
-    const int64_t off_cpu = wall - cpu;
-    if (std::llabs(cpu - off_cpu) <= 2 * kTol) continue;  // either field would fit
-    EXPECT_NEAR(static_cast<double>(*b - *a), static_cast<double>(off_cpu),
-                static_cast<double>(kTol))
-        << "cpu " << cpu << " wall " << wall << " attempt " << attempt;
+    const int64_t lo = ns(in1 - in0) - cpu - kTol, hi = ns(out1 - out0) - cpu + kTol;
+    if (lo <= cpu && cpu <= hi) continue;  // either field would fit
+    const auto got = static_cast<int64_t>(*b - *a);
+    EXPECT_LE(lo, got) << "cpu " << cpu << " attempt " << attempt;
+    EXPECT_LE(got, hi) << "cpu " << cpu << " attempt " << attempt;
     return;
   }
   FAIL() << "every try waited about as long as it ran";
