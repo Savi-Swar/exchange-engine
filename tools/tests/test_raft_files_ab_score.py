@@ -741,3 +741,16 @@ def test_the_failover_median_gain_is_0_80x(tmp_path, bands, med, gain):
 
     r = scored(bend_arm(tmp_path, "v2", fn))
     assert r["verdicts"]["NW_net_win"] is gain
+
+
+def test_a_margin_broken_in_one_order_only_fails_the_net_win(tmp_path, bands):
+    dirs = tree(tmp_path)
+    for i in (1, 3, 4):
+        p = dirs[i] / "raft-files-ab.json"
+        x = json.loads(p.read_text())
+        for j in (1, 5):  # the v2 blocks of the v1-first pairs
+            x["blocks"][j]["failover"] = failover(90.0)
+        p.write_text(json.dumps(x))
+    r = scored(dirs)
+    assert r["figures"]["failover_median"] == {"v1_first": 1.125, "v2_first": 1.0}
+    assert not r["verdicts"]["NW_net_win"]
