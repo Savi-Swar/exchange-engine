@@ -1517,7 +1517,16 @@ VERIFY_IMAGES = {"EXCHANGE_TEST_IMAGE_VERIFY": "1"}
 
 
 def image_cluster(tmp_path: Path, extra: list[str], image: list[str]) -> Cluster:
-    return Cluster(tmp_path, extra=[*extra, *image], env=lambda i: VERIFY_IMAGES)
+    """Replicas that image every few dozen entries, so they rewrite raft.log as often.
+    A v2 rewrite writes the file's preallocation as zeros on the loop (at least twice
+    the 4 MiB step); 64 KiB steps here keep that from stalling a leader out of its
+    seat on a slow runner disk (offload 51271669546: a leader moved at --snapshot-every
+    40 with --raft-rename-over). The cost at the default step is a stated limit."""
+    return Cluster(
+        tmp_path,
+        extra=[*extra, *image],
+        env=lambda i: {**VERIFY_IMAGES, "EXCHANGE_TEST_LOG_STEP_BYTES": "65536"},
+    )
 
 
 def wait_for(ok, what: str, c: Cluster, timeout: float = 10.0) -> None:
