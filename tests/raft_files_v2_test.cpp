@@ -687,7 +687,9 @@ TEST(RaftFilesV2Kill, AKillAtEachMetaWritePointLoadsTheLastSaveOrTheOneInFlight)
       EXPECT_NE(err.find("test kill point meta-"), std::string::npos) << err;
       const Saved got = loaded_meta(o);
       EXPECT_TRUE(got.term == 2u || got.term == 3u) << point << " term " << got.term;
-      if (std::string(point).rfind("meta-before-write", 0) == 0) EXPECT_EQ(got.term, 2u);
+      if (std::string(point).rfind("meta-before-write", 0) == 0) {
+        EXPECT_EQ(got.term, 2u);
+      }
       ASSERT_TRUE(got.vote.has_value());
       EXPECT_EQ(*got.vote, got.term - 1);
       // And it goes on: the next save and load work.
