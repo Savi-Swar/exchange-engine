@@ -86,8 +86,9 @@ bool schedstat_off() {
 // every wait inside the inner clock reads (around the spin) and none outside the
 // outer ones (around the two reads): it lies between the two windows' off-CPU
 // time (Verifier 1 measured the residual under 10 us, idle and loaded). Field 1
-// would read the 20 ms of CPU time instead; a try whose range holds 20 ms (it
-// waited about as long as it ran) cannot tell the fields apart and is taken again.
+// would read the CPU time between the reads instead, which lies between the inner
+// and outer windows' CPU time; a try where the two ranges meet (it waited about as
+// long as it ran) cannot tell the fields apart and is taken again.
 TEST(RunDelay, IsTheThreadsRunQueueWait) {
 #ifdef __linux__
   if (schedstat_off()) GTEST_SKIP() << "no scheduler info: /proc/thread-self/schedstat reads zeros";
@@ -98,6 +99,7 @@ TEST(RunDelay, IsTheThreadsRunQueueWait) {
   constexpr int64_t kSpin = 20'000'000, kTol = 1'000'000;
   for (int attempt = 0; attempt < 10; ++attempt) {
     const auto out0 = Clock::now();
+    const int64_t cpu_out0 = thread_cpu_ns();
     const std::optional<uint64_t> a = raft::thread_run_delay_ns();
     const int64_t c0 = thread_cpu_ns();
     const auto in0 = Clock::now();
@@ -106,11 +108,12 @@ TEST(RunDelay, IsTheThreadsRunQueueWait) {
     const auto in1 = Clock::now();
     const int64_t cpu = thread_cpu_ns() - c0;
     const std::optional<uint64_t> b = raft::thread_run_delay_ns();
+    const int64_t cpu_out = thread_cpu_ns() - cpu_out0;
     const auto out1 = Clock::now();
     ASSERT_TRUE(a.has_value() && b.has_value());
     ASSERT_GE(*b, *a);  // the counter only grows
     const int64_t lo = ns(in1 - in0) - cpu - kTol, hi = ns(out1 - out0) - cpu + kTol;
-    if (lo <= cpu && cpu <= hi) continue;  // either field would fit
+    if (lo <= cpu_out + kTol && cpu - kTol <= hi) continue;  // either field would fit
     const auto got = static_cast<int64_t>(*b - *a);
     EXPECT_LE(lo, got) << "cpu " << cpu << " attempt " << attempt;
     EXPECT_LE(got, hi) << "cpu " << cpu << " attempt " << attempt;
