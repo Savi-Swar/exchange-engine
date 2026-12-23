@@ -1759,8 +1759,9 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   zeros: a log rewrite fills a spare file of zeros that a background thread made, so
   the loop pays for the data, one fdatasync and the rename, and an append that meets
   the thread growing the live file waits for one small chunk (an extension stall,
-  counted in Info and in the slow-pass line). DESIGN.md has the measured times per
-  rewrite. A replica converts v1 files on its
+  counted in Info and in the slow-pass line). A rewrite with `--raft-fsync` still
+  costs the loop more than v1's did; DESIGN.md has the measured times per rewrite,
+  against v1. A replica converts v1 files on its
   first start and logs that; nothing converts back. A build from before v2 refuses a
   v2 `raft.log` with its own message ("raft.log fails its checksum after ... and more
   records follow; refusing to start") and exit code 3: going back means restoring

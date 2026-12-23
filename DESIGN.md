@@ -966,11 +966,15 @@ replica, so feeds can be read from followers.
   Load removes a spare a stop left. `--raft-rename-over` without `--raft-fsync`
   makes no spare: that rewrite renames the new file over raft.log, and on ext4
   (auto_da_alloc) a rename over an existing name starts writeback of the new file
-  inside rename(), so the spare's unsynced zeros would be flushed on the loop (a
-  leader moved in a CI-equivalent run, offload 51296333496); that path writes the
-  data and one chunk, and the extender grows the live file. What the loop pays per rewrite is then the
-  data, one fdatasync, the rename and the directory fsync, as v1 paid for the data;
-  the measured times are in the addendum below. Scan rule: a bad record (short,
+  inside rename(), so the spare's unsynced zeros would be flushed on the loop. That
+  path writes the data and one chunk instead, and the extender grows the live file.
+  This rests on the documented ext4 behaviour alone: the leader that moved in
+  `test_info_times_each_part_of_every_log_rewrite[rename-over]` (offload
+  51296333496) was the flake main has too (the same assertion on `ec4f3d8`, no v2
+  files, offload 51274567535), and the spare on that path was never measured. The
+  loop still pays per rewrite for the data, one fdatasync, the rename and the
+  directory fsync, as v1 did, and more than v1 did: the measured times are in the
+  addendum below. Scan rule: a bad record (short,
   bad checksum, term 0) is a torn write when every byte after its header and
   promised payload is zero (a record cut by the file's end counts too) and no
   valid record starts anywhere after it; else corruption (exit 3, as v1). The
@@ -1097,7 +1101,23 @@ replica, so feeds can be read from followers.
   rewrite, 166 ms extend) are that runner disk, which also stalls a single fsync
   for 90 to 150 ms; the test therefore bounds the count of rewrite-dominated
   passes of 20 ms or more per replica (at most 3) and the median rewrite (bucket at
-  most 8.2 ms), not the longest. Start-up still grows the live file from one chunk
+  most 8.2 ms), not the longest.
+  Against v1 (main's build `1faecb7` beside this one on one runner, rotated, offload
+  51328950257, 12 runs each, 3 replicas): in the same `--raft-fsync` configuration the
+  rewrite's mean per replica was 0.46 to 1.62 ms (v1: 0.27 to 0.37 ms) and its longest
+  4.4 to 11.4 ms (v1: 0.48 to 0.79 ms), with no extension stall. So v2 adds loop time
+  per rewrite. Not measured: why. Candidates are the rename freeing the old file's
+  preallocated megabytes, and the rewrites that find no spare ready (data plus one
+  chunk, then a full fsync, since the size changed). Without fsync, the median per
+  rewrite was 39 us on the default path (v1: 59 us) and 752 us with
+  `--raft-rename-over` (v1: 106 us; the chunk of zeros written on the loop, then
+  extension stalls in every run). With 4 busy loops on the runner (offload
+  51329998778) those were 61 vs 88 us and 2.9 vs 0.76 ms. Under that load, main's own
+  build failed `test_info_times_each_part_of_every_log_rewrite[swap]`'s lower bound
+  (the parts at least a quarter of the step) in 8 of 48 replica-runs, and v2 in 11 of 48,
+  with no extension stall in any: preemption outside the timed parts of a 60 to 90 us
+  rewrite. That is the failure in PR CI 51325868704 (parts 0.27 ms of a 1.13 ms step).
+  The test is unchanged here; the flake is a follow-up. Start-up still grows the live file from one chunk
   past the data to the goal in chunks, and appends in the first seconds after a
   start can wait for them.
 - **Snapshots in the server.** Every `--snapshot-every` applied entries (default

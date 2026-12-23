@@ -799,7 +799,7 @@ TEST(RaftFilesV2, ARewriteFillsTheSpareFileAndTheExtenderMakesTheNext) {
 // --raft-rename-over without --raft-fsync makes no spare: its rewrite renames the
 // new file over raft.log, and on ext4 such a rename starts writeback of the new
 // file inside rename(), so a spare's unsynced megabytes would be flushed on the
-// loop (a leader moved on a runner, offload 51296333496). The rewrite writes the
+// loop (documented ext4 behaviour; not measured here). The rewrite writes the
 // data and one step, and the extender grows the live file to the goal instead.
 TEST(RaftFilesV2, RenameOverWithoutFsyncMakesNoSpare) {
   auto o = fresh("v2_rename_over_no_spare");
