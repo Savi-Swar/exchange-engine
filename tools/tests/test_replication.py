@@ -2211,9 +2211,9 @@ SLOW_MS = 400  # several election timeouts (50 to 85 ms)
 def _slow_follower_run(root: Path):
     """One cluster with --raft-fsync and a 10 ms tick: 5 orders, then one follower's fsync slowed to
     40 ms for 20 orders spaced 50 ms apart. Returns each replica's slow passes, the
-    slowed replica, the window [t0, t1] on chaos.steady_ns, whether the leader still
-    led after it, and whether each other replica logged at most one disk-bound pass
-    (append of 40 ms or more) inside the window."""
+    slowed replica, the window [t0, t1] on chaos.steady_ns, whether each other replica
+    logged at most one disk-bound pass (append of 40 ms or more) inside the window, and
+    those passes."""
     from exchange_sdk.chaos import slow_passes, steady_ns
 
     root.mkdir()
@@ -2248,7 +2248,6 @@ def _slow_follower_run(root: Path):
         c.wait_converged()
         slow_disk(c, slow, 0)
         t1 = steady_ns()
-        held = c.leader() == leader
     finally:
         killed = c.stop()
     assert not killed, killed
@@ -2257,11 +2256,15 @@ def _slow_follower_run(root: Path):
         assert all(p["replica"] == i for p in passes[i]), (i, passes[i][:3])
     others = {i: _disk_bound_in(passes[i], t0, t1) for i in range(3) if i != slow}
     quiet = all(len(theirs) <= 1 for theirs in others.values())
-    return passes, slow, t0, t1, held, quiet, others
+    return passes, slow, t0, t1, quiet, others
 
 
 def _disk_bound_in(passes, t0, t1):
     return [p for p in passes if p["append_us"] >= 40_000 and t0 <= p["t_ns"] <= t1]
+
+
+def _follower_disk_bound_in(passes, t0, t1):
+    return [p for p in _disk_bound_in(passes, t0, t1) if p["role"] == "F"]
 
 
 @FILE_ONLY
@@ -2273,26 +2276,28 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     as much (late_us repeats the overrun; it does not add to it). While the disk is
     slow the other replicas log at most one such pass each.
 
-    Two things the runner can do on its own make one run unusable, and then the
-    scenario runs once more on a fresh cluster and must pass there:
+    Only passes the slowed replica logged as a follower (role F) count, so the claim
+    holds whatever happens to leadership: under CI load the slowed follower can win an
+    election mid-window (PR CI 51237848516, 51250405586), and its passes as leader are
+    left out. Two things the runner can do on its own make one run unusable, and then
+    the scenario runs once more on a fresh cluster and must pass there:
+    - fewer than 5 follower passes in the window (leadership moved early);
     - another replica's own fsync stalls for 40 ms or more twice inside the window
       (the runner's disk; 2 runs in about 150 on 544f4f6..e913b34, e.g. 91 and 144 ms on
-      offload 51247376642);
-    - leadership moves mid-window (PR CI 51237848516 and 51250405586, at the 5 ms
-      tick this test no longer uses). Only passes logged as a follower count in any case.
-    Two such runs in a row should be about 1 in 2,500. A server that charges the slow
-    append to every replica fails both runs."""
-    passes, slow, t0, t1, held, quiet, others = _slow_follower_run(tmp_path / "a")
-    if not (held and quiet):
-        passes, slow, t0, t1, held, quiet, others = _slow_follower_run(tmp_path / "b")
-        assert held, "leadership moved during the slow-disk window in both runs"
+      offload 51247376642).
+    A server that charges the slow append to every replica, or logs the wrong role,
+    fails both runs."""
+    passes, slow, t0, t1, quiet, others = _slow_follower_run(tmp_path / "a")
+    mine = _follower_disk_bound_in(passes[slow], t0, t1)
+    if not (quiet and len(mine) >= 5):
+        passes, slow, t0, t1, quiet, others = _slow_follower_run(tmp_path / "b")
+        mine = _follower_disk_bound_in(passes[slow], t0, t1)
         assert quiet, ("another replica logged 2+ disk-bound passes in both runs", others)
 
     def disk_bound(p):
         return p["append_us"] >= 40_000
 
-    mine = [p for p in passes[slow] if disk_bound(p) and p["role"] == "F" and t0 <= p["t_ns"] <= t1]
-    assert len(mine) >= 5, passes[slow][:5]
+    assert len(mine) >= 5, ("fewer than 5 follower passes in the window", passes[slow][:5])
     for p in mine:
         named = {
             k: v
