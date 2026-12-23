@@ -31,10 +31,12 @@ def test_a_free_port_can_be_bound():
 
 
 class AlwaysFree:
-    """Stands in for the socket module: every bind succeeds, and is recorded."""
+    """Stands in for the socket module: every bind is recorded and succeeds, except
+    on the ports in `real`, which are bound for real (and closed at once)."""
 
-    def __init__(self):
+    def __init__(self, real=()):
         self.bound = []
+        self.real = set(real)
 
     def socket(self):
         os_ = self
@@ -48,6 +50,9 @@ class AlwaysFree:
 
             def bind(self, addr):
                 os_.bound.append(addr[1])
+                if addr[1] in os_.real:
+                    with socket.socket() as s:
+                        s.bind(addr)
 
         return Sock()
 
@@ -78,9 +83,14 @@ def test_a_port_in_use_is_skipped(monkeypatch):
         busy.listen()
         taken = busy.getsockname()[1]
         spare = taken + 1
+        # Only `taken` meets the OS: `spare` could be in use by another process, and
+        # free_port would then skip it too and draw again (a flake under load).
+        fake = AlwaysFree(real=[taken])
+        monkeypatch.setattr(ports, "socket", fake)
         monkeypatch.setattr(ports, "_given", set())
         monkeypatch.setattr(ports, "_rng", FixedRng([taken, spare]))
         assert free_port() == spare
+        assert fake.bound == [taken, spare]  # the busy port was tried, and failed
 
 
 def test_no_room_below_the_range_falls_back_to_an_os_assigned_port(monkeypatch):
