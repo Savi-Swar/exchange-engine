@@ -250,6 +250,8 @@ ONE = {
         ],
         # the merged figure is not the sum of the parts
         lambda P, S, T: week([r for r in P.values()]) | {"new_orders": 100_000_001},
+        # the merge's own verdict says no
+        lambda P, S, T: week([r for r in P.values()]) | {"target_met": False},
     ],
     "2_every_part_ended_by_its_new_order_target": [
         lambda P, S, T: day(P, 4, 1).update(ended_by="time cap"),
@@ -257,13 +259,33 @@ ONE = {
     "3_incident_free": [
         lambda P, S, T: P[(2, 0)].update(incidents=["1003 exited without stopped.<pid>"]),
         lambda P, S, T: week([r for r in P.values()]) | {"incident_free": False},
+        lambda P, S, T: week([r for r in P.values()]) | {"incidents": ["day 3: no result"]},
     ],
     "4_logs_replay_identically": [
+        lambda P, S, T: (
+            week([r for r in P.values()])
+            | {
+                "check": {
+                    **week([r for r in P.values()])["check"],
+                    "logs_replay_identically": False,
+                }
+            }
+        ),
         lambda P, S, T: chk(P, 6, 1).update(logs_replay_identically=False),
     ],
     "5_every_account_reconciled": [
         lambda P, S, T: chk(P, 3, 0).update(mismatches=[{"account": 1003}]),
         lambda P, S, T: chk(P, 3, 0).update(reconciled_accounts=183),
+        lambda P, S, T: chk(P, 3, 0).update(reconciled_accounts=185),
+        lambda P, S, T: (
+            week([r for r in P.values()])
+            | {
+                "check": {
+                    **week([r for r in P.values()])["check"],
+                    "reconciled_account_days": 14 * 180 + 1,
+                }
+            }
+        ),
         lambda P, S, T: chk(P, 3, 1).update(reconciled_accounts=175),
         lambda P, S, T: chk(P, 0, 1).update(harness_failures=["shard1 hung"]),
     ],
@@ -272,6 +294,7 @@ ONE = {
         lambda P, S, T: chk(P, 1, 1).update(adopt_mismatches=[{"account": 7}]),
         lambda P, S, T: chk(P, 1, 1).update(adopt_checked_accounts=147),
         lambda P, S, T: chk(P, 1, 0).update(part_end_mismatches=None),
+        lambda P, S, T: day(P, 1, 0).update(adopted_orders=5),
     ],
     "7_barrier_files_complete_and_ordered": [
         lambda P, S, T: S.update({(2, 1): S[(2, 1)].replace("stopped.1027 200.027\n", "")}),
@@ -282,6 +305,7 @@ ONE = {
             {(2, 0): S[(2, 0)].replace("stopped.1000 200.000", "stopped.1000 202")}
         ),
         lambda P, S, T: S.update({(5, 1): None}),
+        lambda P, S, T: S.update({(5, 0): S[(5, 0)].replace("ready.1035 100.035\n", "")}),
         lambda P, S, T: S.update({(5, 0): S[(5, 0)].replace("drain 201.000\n", "")}),
     ],
     "8_part_1_resumes_exactly_part_0": [
@@ -290,6 +314,12 @@ ONE = {
         ),
         lambda P, S, T: day(P, 3, 1)["resumed"].update(seconds=61),
         lambda P, S, T: day(P, 3, 1).update(adopted_orders=CARRY - 1),
+        # the same messages, but one shard named twice and one not at all
+        lambda P, S, T: day(P, 3, 1)["resumed"].update(
+            shards=[s.replace("shard2", "shard1") for s in day(P, 3, 1)["resumed"]["shards"]]
+        ),
+        # no carry and no adopted count: nothing to compare is not a match
+        lambda P, S, T: (P[(3, 0)].update(carry=None), day(P, 3, 1).update(adopted_orders=None)),
         lambda P, S, T: day(P, 3, 1)["resumed"].update(
             shards=[
                 s.replace("resumed 4400000", "resumed 4399999")
@@ -327,11 +357,17 @@ def test_each_bend_breaks_its_claim_and_only_it(tmp_path, claim, i):
 
 def test_the_edges_of_each_band_hold(tmp_path):
     def edges(P, S, T):
-        day(P, 0, 0).update(wall_s=7_142_600 / 500.0)
-        day(P, 0, 1).update(wall_s=7_142_857 / 680.0)
+        # the day line, not the top-level figure with part 0's probes, is the rate
+        day(P, 0, 0).update(wall_s=7_142_600 / 680.0)
+        day(P, 0, 1).update(wall_s=7_142_857 / 500.0)
         day(P, 1, 0)["cpu_busy"].update(median=3.4)
         day(P, 1, 1)["cpu_busy"].update(median=1.3)
-        day(P, 2, 1)["resumed"].update(seconds=60)
+        day(P, 2, 1)["resumed"].update(seconds=sc.RESUME_S_MAX)
+        # the week lands on the target exactly (7 x 14,285,745 less 215)
+        P[(6, 1)].update(new_orders=P[(6, 1)]["new_orders"] - 215)
+        # a barrier file written in the same ns as go or drain is not after it
+        S.update({(2, 0): S[(2, 0)].replace("ready.1035 100.035", "ready.1035 101.000")})
+        S.update({(2, 1): S[(2, 1)].replace("stopped.1027 200.027", "stopped.1027 201.000")})
         T.update({(3, 0): {"total_s": 17_850}})
         chk(P, 4, 1).update(reconciled_accounts=176)
 
@@ -355,6 +391,8 @@ def test_check_recomputes_and_refuses_an_edited_verdict(tmp_path):
         lambda k: k["claims"].update({"9_new_orders_per_s_in_band": False}),
         lambda k: k["raw"]["parts"]["2-1"]["days"][0].update(ended_by="time cap"),
         lambda k: k.update(commit="1182ea1" + SHA[7:]),
+        lambda k: k["raw"]["week"].update(messages=1),  # a summary figure, no verdict
+        lambda k: k.update(prediction="bench/predictions/another.md"),
     ):
         bad = copy.deepcopy(kept)
         edit(bad)
