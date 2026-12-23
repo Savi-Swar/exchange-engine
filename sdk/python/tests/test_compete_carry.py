@@ -112,6 +112,9 @@ def test_adopt_file_round_trips_and_names_only_the_given_accounts(tmp_path):
     assert back[7]["open"] == [(1, SYM, BUY, 100, 5, 3), (6, SYM, SELL, 121, 4, 0)]
     assert back[7]["position"] == {SYM: 3} and back[7]["cash"] == {SYM: -300}
     assert back[8] == {"open": [], "position": {SYM: -3}, "cash": {SYM: 300}}
+    # an account left out gets neither its orders nor its position lines
+    assert cc.write_adopt(tmp_path / "only7.txt", st, {7}) == 2
+    assert set(cc.read_adopt(tmp_path / "only7.txt")) == {7}
     (tmp_path / "bad.txt").write_text("X 7 1\n")
     with pytest.raises(ValueError, match="bad line"):
         cc.read_adopt(tmp_path / "bad.txt")
