@@ -32,15 +32,18 @@ LOCAL = 4  # advertisers 0..3 are the in-process bidders; B0..B3 are 4..7
 B0, B1, B2, B3 = 4, 5, 6, 7
 
 # Bounds (set from exploration; the prediction states each with its resolution).
-RTT_P999_US_MAX = 75_000  # claim 2: every even phase's RTT p99.9 (histogram lower bound)
-STALL_TIMEOUTS_SLACK = 10  # claim 3: + this, over 2 x R x (tmax + 5 ms) + stall s / window s
-STALL_SKIP_MIN = 0.9  # claim 3: skipped share of the stall's expected auctions
-RECOVERY_S = 2.0  # claim 4: first B2 bid within R x this many auctions of the phase start
-HEALTHY_FAIL_MAX = 0.001  # claim 5: B0 timeouts + errors over requests, even phases
-FLAKY_BAND = (0.04, 0.06)  # claim 6: B1 timeouts over requests, even phases
-FLAKY_SKIP_MAX = 0.05  # claim 6: B1 skipped over auctions, even phases
-PACING_DEV_MAX = 0.01  # claim 7: |spend / budget - 1| on every advertiser-day but B3's
-KEEP_UP = 0.98  # claim 8: achieved over offered, every phase
+RTT_P999_US_MAX = 54_525  # claim 2: even phases' RTT p99.9, a bucket lower bound (< 56.62 ms)
+RTT_MAX_US_MAX = 70_000  # claim 3: even phases' largest RTT (exact)
+FAULT_FACTOR = 1.5  # claims 4, 5: x R x (tmax + 5 ms), plus one probe a breaker window, plus:
+FAULT_SLACK = 10
+STALL_SKIP_MIN = 0.9  # claims 4, 5: skipped share of the fault's expected auctions
+RECOVERY_S = 2.5  # claim 6: first B2 bid within R x this many auctions of the phase start
+HEALTHY_FAIL_MAX = 0.001  # claim 7: B0 timeouts + errors over requests, even phases
+FLAKY_BAND = (0.045, 0.055)  # claim 8: B1 timeouts over requests, even phases
+FLAKY_SKIP_MAX = 0.05  # claim 8: B1 skipped over auctions, even phases
+BURST_SKIP_MIN = 0.05  # claim 9: B1 skipped over auctions on the burst day (the limit shows)
+PACING_DEV_MAX = 0.01  # claim 10: |spend / budget - 1| on every advertiser-day but B3's
+KEEP_UP = 0.98  # claim 11: achieved over offered, every phase
 
 
 # ---------------------------------------------------------------- the log
@@ -151,7 +154,7 @@ def summarize(raw: dict) -> dict:
         fault_s = (args["fault_end"] - args["fault_at"]) * day / rate
     bound = None
     if rate and tmax is not None and fault_s is not None and window_s:
-        bound = 2 * rate * (tmax + 5) / 1000 + fault_s / window_s + STALL_TIMEOUTS_SLACK
+        bound = FAULT_FACTOR * rate * (tmax + 5) / 1000 + fault_s / window_s + FAULT_SLACK
     lt = raw.get("log_table") or {}
     pace = []
     if lt:
@@ -183,8 +186,8 @@ def summarize(raw: dict) -> dict:
         "stall_seconds": fault_s,
         "stall_b2_timeouts": delta(stall, B2).get("timeouts"),
         "stall_b2_skipped": delta(stall, B2).get("skipped"),
-        "stall_timeouts_bound": bound,
-        "stall_expected_auctions": None if fault_s is None or not rate else fault_s * rate,
+        "fault_bound": bound,
+        "fault_expected_auctions": None if fault_s is None or not rate else fault_s * rate,
         "kill_b2_errors": delta(kill, B2).get("errors"),
         "kill_b2_skipped": delta(kill, B2).get("skipped"),
         "recovery_auctions": rec,
@@ -211,8 +214,18 @@ def claims_for(s: dict) -> dict:
     def all_le(xs, b):
         return bool(xs) and all(le(x, b) for x in xs)
 
+    def contained(failures, skipped):
+        exp = s["fault_expected_auctions"]
+        return (
+            le(failures, s["fault_bound"])
+            and skipped is not None
+            and exp is not None
+            and skipped >= STALL_SKIP_MIN * exp
+        )
+
     pace = [p for p in s["pacing"] if p["advertiser"] != B3]
     rec = s["recovery_auctions"]
+    burst = s["b1_skipped_share_burst"]
     return {
         "1": bool(s["loadgen_rc"])
         and all(rc == 0 for rc in s["loadgen_rc"])
@@ -222,19 +235,19 @@ def claims_for(s: dict) -> dict:
         and s["log_seqs_in_order"] is True
         and s["log_replay_identical"] is True,
         "2": all_le(s["rtt_p999_us_even"], RTT_P999_US_MAX),
-        "3": le(s["stall_b2_timeouts"], s["stall_timeouts_bound"])
-        and s["stall_b2_skipped"] is not None
-        and s["stall_expected_auctions"] is not None
-        and s["stall_b2_skipped"] >= STALL_SKIP_MIN * s["stall_expected_auctions"],
-        "4": len(rec) == 2 and all(le(v, s["recovery_bound"]) for v in rec.values()),
-        "5": le(s["b0_fail_share_even"], HEALTHY_FAIL_MAX),
-        "6": s["b1_timeout_share_even"] is not None
+        "3": all_le(s["rtt_max_us_even"], RTT_MAX_US_MAX),
+        "4": contained(s["stall_b2_timeouts"], s["stall_b2_skipped"]),
+        "5": contained(s["kill_b2_errors"], s["kill_b2_skipped"]),
+        "6": len(rec) == 2 and all(le(v, s["recovery_bound"]) for v in rec.values()),
+        "7": le(s["b0_fail_share_even"], HEALTHY_FAIL_MAX),
+        "8": s["b1_timeout_share_even"] is not None
         and FLAKY_BAND[0] <= s["b1_timeout_share_even"] <= FLAKY_BAND[1]
         and le(s["b1_skipped_share_even"], FLAKY_SKIP_MAX),
-        "7": len(pace) == 7 * (LOCAL + 3)
+        "9": burst is not None and burst >= BURST_SKIP_MIN,
+        "10": len(pace) == 7 * (LOCAL + 3)
         and all(p["ratio"] is not None and abs(p["ratio"] - 1) <= PACING_DEV_MAX for p in pace)
         and s["overspent"] == 0,
-        "8": bool(s["keep_up"]) and all(k is not None and k >= KEEP_UP for k in s["keep_up"]),
+        "11": bool(s["keep_up"]) and all(k is not None and k >= KEEP_UP for k in s["keep_up"]),
     }
 
 

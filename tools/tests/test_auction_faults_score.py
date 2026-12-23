@@ -65,7 +65,7 @@ def test_log_table_flags_a_gap_in_seqs(tmp_path):
     assert sc.log_table(log, day=10, anchors=[])["seqs_in_order"] is False
 
 
-def phase_row(name, day, count, schedule="even", deltas=None, p999=60_000, rate=RATE):
+def phase_row(name, day, count, schedule="even", deltas=None, p999=50_331, rate=RATE):
     return {
         "phase": name,
         "day": day,
@@ -77,7 +77,7 @@ def phase_row(name, day, count, schedule="even", deltas=None, p999=60_000, rate=
             "ok": count,
             "errors": 0,
             "auctions_per_s": rate * 0.999,
-            "rtt_us": {"p999": p999, "max": p999 + 5000},
+            "rtt_us": {"p999": p999, "max": 55_000},
         },
         "delta": deltas or {},
     }
@@ -110,7 +110,10 @@ def made_up() -> dict:
             seq += DAY - cut
         else:
             sched = "burst" if d == 5 else "even"
-            rows.append(phase_row(f"d{d}", d, DAY, schedule=sched, deltas=healthy(DAY)))
+            dl = healthy(DAY)
+            if d == 5:
+                dl[str(sc.B1)]["skipped"] = DAY // 10
+            rows.append(phase_row(f"d{d}", d, DAY, schedule=sched, deltas=dl))
             seq += DAY
     spend = [[int(BUDGET * 0.998)] * 7 + [0] for _ in range(7)]
     first = {str(r["seq_start"]): {str(a): 100 for a in ADVS} for r in recov}
@@ -161,44 +164,63 @@ def test_claim_1_needs_every_auction_answered_logged_and_replayed():
     assert not edit(lambda r: r["rounds"][2].update(rc=1))["1"]
 
 
+def burst_index():
+    return next(i for i, x in enumerate(made_up()["rounds"]) if x.get("schedule") == "burst")
+
+
 def test_claim_2_reads_every_even_phase_but_not_the_burst_day():
     over = sc.RTT_P999_US_MAX + 1
     assert edit(lambda r: r["rounds"][1]["loadgen"]["rtt_us"].update(p999=sc.RTT_P999_US_MAX))["2"]
     assert not edit(lambda r: r["rounds"][1]["loadgen"]["rtt_us"].update(p999=over))["2"]
-    burst = next(i for i, x in enumerate(made_up()["rounds"]) if x.get("schedule") == "burst")
-    assert edit(lambda r: r["rounds"][burst]["loadgen"]["rtt_us"].update(p999=over))["2"]
+    assert edit(lambda r: r["rounds"][burst_index()]["loadgen"]["rtt_us"].update(p999=over))["2"]
     assert not edit(lambda r: r["rounds"][1]["loadgen"]["rtt_us"].pop("p999"))["2"]
+
+
+def test_claim_3_largest_rtt_of_even_phases():
+    over = sc.RTT_MAX_US_MAX + 1
+    assert edit(lambda r: r["rounds"][2]["loadgen"]["rtt_us"].update(max=sc.RTT_MAX_US_MAX))["3"]
+    assert not edit(lambda r: r["rounds"][2]["loadgen"]["rtt_us"].update(max=over))["3"]
+    assert edit(lambda r: r["rounds"][burst_index()]["loadgen"]["rtt_us"].update(max=over))["3"]
 
 
 def stall(raw):
     return next(x for x in raw["rounds"] if x.get("phase") == "d1-before")
 
 
-def test_claim_3_bounds_the_hang_timeouts_and_needs_the_skips():
+def kill(raw):
+    return next(x for x in raw["rounds"] if x.get("phase") == "d3-before")
+
+
+def test_claims_4_and_5_bound_the_fault_failures_and_need_the_skips():
     s = sc.summarize(made_up())
-    bound = s["stall_timeouts_bound"]
-    assert bound == 2 * RATE * (TMAX + 5) / 1000 + 0.2 * DAY / RATE / 1 + sc.STALL_TIMEOUTS_SLACK
+    bound = s["fault_bound"]
+    assert bound == (
+        sc.FAULT_FACTOR * RATE * (TMAX + 5) / 1000 + 0.2 * DAY / RATE / 1 + sc.FAULT_SLACK
+    )
     at = int(bound)
-    assert edit(lambda r: stall(r)["delta"][str(sc.B2)].update(timeouts=at))["3"]
-    assert not edit(lambda r: stall(r)["delta"][str(sc.B2)].update(timeouts=at + 1))["3"]
     few = int(sc.STALL_SKIP_MIN * 0.2 * DAY) - 1
-    assert not edit(lambda r: stall(r)["delta"][str(sc.B2)].update(skipped=few))["3"]
-    assert not edit(lambda r: stall(r)["delta"].pop(str(sc.B2)))["3"]
+    for claim, which, key in (("4", stall, "timeouts"), ("5", kill, "errors")):
+        assert edit(lambda r, w=which, k=key: w(r)["delta"][str(sc.B2)].update({k: at}))[claim]
+        assert not edit(lambda r, w=which, k=key: w(r)["delta"][str(sc.B2)].update({k: at + 1}))[
+            claim
+        ]
+        assert not edit(lambda r, w=which: w(r)["delta"][str(sc.B2)].update(skipped=few))[claim]
+        assert not edit(lambda r, w=which: w(r)["delta"].pop(str(sc.B2)))[claim]
 
 
-def test_claim_4_recovery_within_rate_times_the_bound_in_auctions():
+def test_claim_6_recovery_within_rate_times_the_bound_in_auctions():
     seq0 = str(made_up()["recovery"][0]["seq_start"])
     lim = int(RATE * sc.RECOVERY_S)
-    assert edit(lambda r: r["log_table"]["first_bid_after"][seq0].update({str(sc.B2): lim}))["4"]
+    assert edit(lambda r: r["log_table"]["first_bid_after"][seq0].update({str(sc.B2): lim}))["6"]
     assert not edit(
         lambda r: r["log_table"]["first_bid_after"][seq0].update({str(sc.B2): lim + 1})
-    )["4"]
+    )["6"]
     assert not edit(lambda r: r["log_table"]["first_bid_after"][seq0].update({str(sc.B2): None}))[
-        "4"
+        "6"
     ]
 
 
-def test_claim_5_healthy_bidder_failures_share():
+def test_claim_7_healthy_bidder_failures_share():
     def put(n):
         def f(r):
             r["rounds"][1]["delta"][str(sc.B0)]["timeouts"] = n
@@ -208,11 +230,11 @@ def test_claim_5_healthy_bidder_failures_share():
     req = sum(
         x["delta"][str(sc.B0)]["req"] for x in made_up()["rounds"][1:] if x["schedule"] == "even"
     )
-    assert edit(put(int(sc.HEALTHY_FAIL_MAX * req)))["5"]
-    assert not edit(put(int(sc.HEALTHY_FAIL_MAX * req) + 1))["5"]
+    assert edit(put(int(sc.HEALTHY_FAIL_MAX * req)))["7"]
+    assert not edit(put(int(sc.HEALTHY_FAIL_MAX * req) + 1))["7"]
 
 
-def test_claim_6_flaky_band_and_skips_on_even_days_only():
+def test_claim_8_flaky_band_and_skips_on_even_days_only():
     def share(k):
         def f(r):
             for x in r["rounds"][1:]:
@@ -221,24 +243,31 @@ def test_claim_6_flaky_band_and_skips_on_even_days_only():
 
         return f
 
-    assert not edit(share(sc.FLAKY_BAND[0] - 0.005))["6"]
-    assert not edit(share(sc.FLAKY_BAND[1] + 0.005))["6"]
+    assert not edit(share(sc.FLAKY_BAND[0] - 0.002))["8"]
+    assert not edit(share(sc.FLAKY_BAND[1] + 0.002))["8"]
     many = int(sc.FLAKY_SKIP_MAX * 7 * DAY) + 1
-    assert not edit(lambda r: r["rounds"][1]["delta"][str(sc.B1)].update(skipped=many))["6"]
-    burst = next(i for i, x in enumerate(made_up()["rounds"]) if x.get("schedule") == "burst")
-    assert edit(lambda r: r["rounds"][burst]["delta"][str(sc.B1)].update(skipped=many))["6"]
+    assert not edit(lambda r: r["rounds"][1]["delta"][str(sc.B1)].update(skipped=many))["8"]
+    assert edit(lambda r: r["rounds"][burst_index()]["delta"][str(sc.B1)].update(skipped=many))["8"]
 
 
-def test_claim_7_every_advertiser_day_but_b3_within_bound():
+def test_claim_9_the_burst_day_shows_the_breakers_limit():
+    lo = int(sc.BURST_SKIP_MIN * DAY)
+    i = burst_index()
+    assert edit(lambda r: r["rounds"][i]["delta"][str(sc.B1)].update(skipped=lo))["9"]
+    assert not edit(lambda r: r["rounds"][i]["delta"][str(sc.B1)].update(skipped=lo - 1))["9"]
+    assert not edit(lambda r: r["rounds"][i].update(schedule="even"))["9"]
+
+
+def test_claim_10_every_advertiser_day_but_b3_within_bound():
     lo = int(BUDGET * (1 - sc.PACING_DEV_MAX)) - 1
-    assert not edit(lambda r: r["log_table"]["spend"][2].__setitem__(sc.B2, lo))["7"]
-    assert not edit(lambda r: r["log_table"]["spend"][2].__setitem__(0, BUDGET + 1))["7"]
-    assert edit(lambda r: r["log_table"]["spend"][2].__setitem__(sc.B3, 0))["7"]
-    assert not edit(lambda r: r["log_table"]["spend"].pop())["7"]
+    assert not edit(lambda r: r["log_table"]["spend"][2].__setitem__(sc.B2, lo))["10"]
+    assert not edit(lambda r: r["log_table"]["spend"][2].__setitem__(0, BUDGET + 1))["10"]
+    assert edit(lambda r: r["log_table"]["spend"][2].__setitem__(sc.B3, 0))["10"]
+    assert not edit(lambda r: r["log_table"]["spend"].pop())["10"]
 
 
-def test_claim_8_every_phase_keeps_up():
-    assert not edit(lambda r: r["rounds"][4]["loadgen"].update(auctions_per_s=RATE * 0.97))["8"]
+def test_claim_11_every_phase_keeps_up():
+    assert not edit(lambda r: r["rounds"][4]["loadgen"].update(auctions_per_s=RATE * 0.97))["11"]
 
 
 def test_check_catches_an_edited_result(tmp_path):
