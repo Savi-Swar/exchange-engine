@@ -577,7 +577,6 @@ TEST(RaftFilesV2, AppendsNeverOverlapAnExtensionAndEveryWaitIsAStall) {
   const auto apps = spans(ev, Kind::AppendBegin, Kind::AppendEnd);
   const auto exts = spans(ev, Kind::ExtendBegin, Kind::ExtendEnd);
   ASSERT_EQ(apps.size(), i);
-  ASSERT_GE(exts.size(), 5u);
   for (const auto& a : apps) {
     EXPECT_LE(a.off + a.len, a.durable_end)
         << "an append wrote past durable_end at offset " << a.off;
@@ -585,6 +584,7 @@ TEST(RaftFilesV2, AppendsNeverOverlapAnExtensionAndEveryWaitIsAStall) {
       EXPECT_TRUE(a.e < x.b || x.e < a.b)
           << "an append (offset " << a.off << ") overlapped an extension (from " << x.off << ")";
   }
+  EXPECT_GE(exts.size(), 5u);  // the 4 the loop waited for, and the big entry's
   EXPECT_EQ(s.sync_stats()->extension_stalls.count(), expected_stalls);
   EXPECT_EQ(s.sync_stats()->extensions.count(), exts.size());
   // The waits were real: the stalls inside a 40 ms extension took time.
