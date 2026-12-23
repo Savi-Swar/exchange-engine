@@ -758,10 +758,12 @@ TEST(RaftFilesV2, ARewriteFillsTheSpareFileAndTheExtenderMakesTheNext) {
   o.io_trace = [&](const Store::IoTrace& e) { rec.add(e); };
   const std::string spare = o.dir + "/raft.log.spare";
   write_file(spare, "left by a stop");
+  write_file(spare + ".tmp", "a spare being made at a stop");
   {
     Store s(o);
     (void)s.load();
     EXPECT_FALSE(std::filesystem::exists(spare)) << "load removes a spare it did not make";
+    EXPECT_FALSE(std::filesystem::exists(spare + ".tmp")) << "and one half made";
     s.start([] {});
     ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
     const uint64_t spare_size = size_of(spare);
