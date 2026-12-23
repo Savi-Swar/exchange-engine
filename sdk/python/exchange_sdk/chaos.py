@@ -71,6 +71,7 @@ class Group:
         binary_commit_timeout_ms: int | None = None,
         raft_transport: str = "tcp",
         env: dict[str, str] | None = None,
+        raft_files: str = "v1",
     ):
         self.server, self.n, self.symbols, self.root = server, n, symbols, root
         self.env = env  # the replicas' environment (None: this process's)
@@ -83,6 +84,9 @@ class Group:
         # Raft over TCP (exchange_server --raft-tcp): replica i listens on
         # tcp_ports[i] whichever way it sends; "grpc" sends on the Raft.Pipe stream.
         self.raft_transport = raft_transport
+        # Which raft.log / raft.meta files (exchange_server --raft-files): v1, the
+        # server's default, or v2 (DESIGN.md "Raft files, v2", behind the flag).
+        self.raft_files = raft_files
         self.tcp_ports = [free_port() for _ in range(n)]
         # Binary order entry on every replica (--client binary): replica i's port.
         self.bports = [free_port() for _ in range(n)] if binary else []
@@ -115,6 +119,8 @@ class Group:
             ",".join(f"127.0.0.1:{p}" for p in self.tcp_ports),
             "--raft-transport",
             self.raft_transport,
+            "--raft-files",
+            self.raft_files,
         ]
         if self.fsync:
             cmd.append("--raft-fsync-async" if self.fsync == "async" else "--raft-fsync")
@@ -902,6 +908,7 @@ def run(
     partial_out: Path | None = None,
     batch: int = BATCH,
     slow_pass_ms: float | None = None,
+    raft_files: str = "v1",
 ) -> dict:
     server = build / "src" / "server" / "exchange_server"
     if not server.is_file():
@@ -936,6 +943,7 @@ def run(
         binary_commit_timeout_ms=binary_commit_timeout_ms,
         raft_transport=raft_transport,
         env=replica_env(slow_pass_ms),
+        raft_files=raft_files,
     )
     g.start_all()
     first = g.leader()
@@ -1116,6 +1124,7 @@ def run(
         "kills": kills,
         "client": client_kind,
         "raft_transport": raft_transport,
+        "raft_files": raft_files,
         "seed": seed,
         "faults": faults,
         "isolate_ms_range": list(ISOLATE_MS) if faults == "mixed" else None,
@@ -1282,6 +1291,12 @@ def main(argv: list[str] | None = None) -> int:
         help="how replicas send Raft messages (exchange_server --raft-transport)",
     )
     ap.add_argument(
+        "--raft-files",
+        choices=("v1", "v2"),
+        default="v1",
+        help="which raft.log / raft.meta files (exchange_server --raft-files)",
+    )
+    ap.add_argument(
         "--snapshot-every",
         type=int,
         default=None,
@@ -1358,6 +1373,7 @@ def main(argv: list[str] | None = None) -> int:
         partial_out=Path(a.out) if a.out else None,
         batch=a.batch,
         slow_pass_ms=a.slow_pass_ms,
+        raft_files=a.raft_files,
     )
     print(json.dumps({k: v for k, v in res.items() if k != "failovers"}, indent=1))
     if a.out:
