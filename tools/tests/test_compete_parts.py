@@ -28,7 +28,7 @@ from pathlib import Path
 import pytest
 from exchange_sdk.compete_carry import day_state
 from exchange_sdk.compete_merge import merge
-from exchange_sdk.compete_week import ACCOUNT_BASE
+from exchange_sdk.compete_week import ACCOUNT_BASE, part_close_at, population
 from exchange_sdk.leaderboard import compute
 from exchange_sdk.wire import NEW, TRADE, iter_events, iter_messages
 from test_fix_gateway_shutdown import BUILD
@@ -44,10 +44,16 @@ needs_build = pytest.mark.skipif(
     not all(p.is_file() for p in NEEDED),
     reason="gRPC build with sdk_bot_host not found (cmake -DEXCHANGE_BUILD_GRPC=ON)",
 )
-DAY, GW_BASE = 3, 0xFF00
-ARGS = ["--shards", "2", "--symbols", "4", "--bots", "12", "--days", "1",
-        "--day-index", str(DAY), "--day-messages", "20000", "--day-seconds", "90",
-        "--target", "20000", "--host-impl", "cpp", "--parts", "2"]  # fmt: skip
+DAY, GW_BASE, BOTS = 3, 0xFF00, 12
+# The day closes on New orders (--day-orders): part 0 at half of DAY_ORDERS, part 1 at
+# all of it. --day-messages is far above what the day trades, so a close that ignored
+# --day-orders would run to the time cap instead.
+DAY_ORDERS = 40000
+ARGS = ["--shards", "2", "--symbols", "4", "--bots", str(BOTS), "--days", "1",
+        "--day-index", str(DAY), "--day-messages", "400000", "--day-seconds", "120",
+        "--day-orders", str(DAY_ORDERS), "--target", "20000", "--host-impl", "cpp",
+        "--parts", "2"]  # fmt: skip
+STRATEGY = ("mm", "noise", "momo", "meanrev", "arb")
 
 
 def test_day_state_matches_the_reference_book_on_the_fixture_flow(tmp_path):
@@ -109,7 +115,9 @@ def test_both_parts_reconcile_their_own_segment_and_the_day_replays(day):
     p0, p1 = day["p0"], day["p1"]
     assert p0["leaderboard"] == [] and p1["leaderboard"]
     assert p0["carry"]["open_orders"] > 0
-    assert p0["check"]["carry_open_mismatches"] == []
+    # every gRPC bot's own open orders and position equal the logs' at both parts' ends
+    assert p0["check"]["part_end_mismatches"] == []
+    assert p1["check"]["part_end_mismatches"] == []
     assert p1["days"][0]["adopted_orders"] > 0
 
 
@@ -196,3 +204,98 @@ def test_a_part_under_another_config_or_without_a_carry_refuses(day, tmp_path):
     empty.mkdir()
     r = part(empty, 1, tmp_path / "p1.json")
     assert r.returncode != 0 and "carry.json (part 0 writes it)" in r.stderr, r.stderr[-2000:]
+
+
+def news(raw: bytes, upto: int | None = None) -> list:
+    return [m for m in list(iter_messages(raw))[:upto] if m.kind == NEW]
+
+
+@needs_build
+def test_each_part_closes_on_its_share_of_the_days_new_orders(day):
+    carry = json.loads((day["snap"] / "carry.json").read_text())
+    shards = [day["root"] / f"shard{i}" / "input.bin" for i in range(2)]
+    # the close counts every New record in the logs (the sizing probes' too)
+    at_close = sum(
+        len(news(f.read_bytes(), m)) for f, (m, _e) in zip(shards, carry["marks"], strict=True)
+    )
+    half = part_close_at(DAY_ORDERS, 0, 2)
+    assert half == DAY_ORDERS // 2 and half <= at_close < DAY_ORDERS, at_close
+    assert sum(len(news(f.read_bytes())) for f in shards) >= DAY_ORDERS
+    for k in ("p0", "p1"):
+        assert day[k]["days"][0]["ended_by"] == "new-order target", day[k]["days"][0]
+        assert day[k]["config"]["day_orders"] == DAY_ORDERS
+
+
+@needs_build
+def test_each_parts_day_line_counts_its_own_segment(day):
+    full = compute([day["root"] / "shard0", day["root"] / "shard1"])
+    d0, d1 = day["p0"]["days"][0], day["p1"]["days"][0]
+    assert d1["messages"] == day["p1"]["messages"] and d0["messages"] == day["p0"]["messages"]
+    assert d0["messages"] + d1["messages"] == full["messages"]
+    assert 0 < d1["new_orders"] < sum(r["orders"] for r in full["rows"])
+
+
+@needs_build
+def test_a_vanished_bot_stays_gone_after_the_boundary(day):
+    carry = json.loads((day["snap"] / "carry.json").read_text())
+    van = {p["account"] for p in population(BOTS, 1) if p["kind"] == "vanish"}
+    assert van and van <= set(carry["vanished"])
+    assert not any((day["root"] / f"day{DAY}-part1" / f"{a}.json").exists() for a in van)
+    for i, (m, _e) in enumerate(carry["marks"]):
+        raw = (day["root"] / f"shard{i}" / "input.bin").read_bytes()
+        assert not [x for x in news(raw)[len(news(raw, m)) :] if x.account in van]
+
+
+def mtimes(d: Path, phase: str) -> dict[int, int]:
+    return {int(f.name.split(".")[1]): f.stat().st_mtime_ns for f in d.glob(f"{phase}.*")}
+
+
+@needs_build
+def test_the_barrier_files_show_every_process_waited_for_every_other(day):
+    """Read from the sync files, not from the books: every process in the barrier
+    wrote ready.<pid> before the harness wrote `go`, and every process the close
+    signalled wrote stopped.<pid> before it wrote `drain`."""
+    for k in (0, 1):
+        d = day["root"] / f"sync-part{k}"
+        b = day[f"p{k}"]["days"][0]["barrier"]
+        ready, stopped = mtimes(d, "ready"), mtimes(d, "stopped")
+        assert len(ready) == b["processes"] > 0
+        assert max(ready.values()) <= (d / "go").stat().st_mtime_ns
+        assert b["signalled"] > 0 and len(stopped) == b["signalled"]
+        assert set(stopped) <= set(ready)
+        assert max(stopped.values()) <= (d / "drain").stat().st_mtime_ns
+
+
+@needs_build
+def test_strategy_bots_keep_their_orders_across_the_boundary_and_trade_them(day):
+    """The carry is not only the vanisher's orders (it never cancels): the strategy
+    bots that run in part 1 left orders resting, adopted them, and part 1 filled them."""
+    kind = {p["account"]: p["kind"] for p in population(BOTS, 1)}
+    carry = json.loads((day["snap"] / "carry.json").read_text())
+    held = {o[0] for o in carry["state"]["open"] if kind.get(o[0]) in STRATEGY}
+    assert len(held) >= 2, [(o[0], kind.get(o[0])) for o in carry["state"]["open"]]
+    adopted = {(o[2], o[1]): o[0] for o in carry["state"]["open"]}
+    filled_for = set()
+    for i, (_m, e) in enumerate(carry["marks"]):
+        tail = (day["root"] / f"shard{i}" / "events.bin").read_bytes()[e * 48 :]
+        for t, _a, _r, sym, _s, id1, _id2, _p, _q in iter_events(tail):
+            if t == TRADE and (sym, id1) in adopted:
+                filled_for.add(adopted[(sym, id1)])
+    assert {a for a in filled_for if kind.get(a) in STRATEGY}, filled_for
+
+
+@needs_build
+@pytest.mark.parametrize("field,value", [("part", 1), ("day", DAY + 1)])
+def test_a_carry_from_another_part_or_day_refuses(day, tmp_path, field, value):
+    root = tmp_path / "root"
+    shutil.copytree(day["snap"], root)
+    c = json.loads((root / "carry.json").read_text())
+    c[field] = value
+    (root / "carry.json").write_text(json.dumps(c))
+    for f in root.glob("shard*.err"):  # part 0's
+        f.unlink()
+    r = part(root, 1, tmp_path / "p1.json")
+    assert r.returncode != 0 and f"carry.json is day {c['day']} part {c['part']}" in r.stderr, (
+        r.stderr[-2000:]
+    )
+    assert not list(root.glob("shard*.err"))  # refused before any shard started

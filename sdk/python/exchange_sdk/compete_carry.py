@@ -78,8 +78,41 @@ class Sync:
 
 
 def barrier_done(d: Path, phase: str, pids: list[int], alive) -> bool:
-    """The harness's side: every pid has written `phase.<pid>` or is no longer alive."""
+    """The harness's side: every pid has written `phase.<pid>` or is no longer alive
+    (so the harness does not wait on a process that died; `missing_phase` then says
+    whether it left without its line)."""
     return all((d / f"{phase}.{p}").exists() or not alive(p) for p in pids)
+
+
+def missing_phase(d: Path, phase: str, pids: list[int]) -> list[int]:
+    """The pids that never wrote `phase.<pid>`. At the close every signalled process
+    must write `stopped.<pid>` before it exits: one that exited without it skipped the
+    barrier (and may have drained before the others stopped), which is an incident,
+    not a process that is done."""
+    return [p for p in pids if not (d / f"{phase}.{p}").exists()]
+
+
+def part_end_mismatches(
+    state: dict, self_open: dict[int, int], self_pos: dict[int, dict]
+) -> list[dict]:
+    """Each account's own open orders and position at the end of a part against what
+    the logs give it (`day_state` of the day so far). The bots' counts include what
+    they adopted at the part's start, so a bot that dropped an adopted order, its
+    position or the fills it already had shows here."""
+    counts = open_counts(state)
+    out = []
+    for acct, n in sorted(self_open.items()):
+        if n != counts.get(acct, 0):
+            out.append(
+                {"account": acct, "field": "open_orders", "self": n, "log": counts.get(acct, 0)}
+            )
+    for acct, pos in sorted(self_pos.items()):
+        mine = {str(s): v for s, v in pos.items() if v}
+        log = state["accounts"].get(str(acct), {"position": {}})["position"]
+        log = {s: v for s, v in log.items() if v}
+        if mine != log:
+            out.append({"account": acct, "field": "position", "self": mine, "log": log})
+    return out
 
 
 class NewOrderCounter:

@@ -129,6 +129,19 @@ def test_a_week_in_parts_chains_a_second_job_per_day_closing_on_new_orders():
     assert (o["parts"], o["jobs2"], o["unit"], o["day_orders"]) == ("1", "[]", "messages", "")
 
 
+def test_seven_days_close_on_a_share_that_reaches_the_target():
+    # 100M / 7 is not whole: each day closes at the share rounded up, so the week's
+    # targets reach 100M (rounding down would leave the week 2 orders short)
+    o = outputs(PARTS="2", UNIT="new_orders")
+    n = int(o["day_orders"].split()[1])
+    assert n == 14_285_715 and 7 * n >= 100_000_000 > 7 * (n - 1)
+    assert len(json.loads(o["jobs"])) == len(json.loads(o["jobs2"])) == 7
+    # one day of a week (the exploratory day): the whole target
+    assert outputs(DAYS="1", TARGET="14285715", UNIT="new_orders")["day_orders"] == (
+        "--day-orders 14285715"
+    )
+
+
 @pytest.mark.parametrize(
     ("kw", "match"),
     [

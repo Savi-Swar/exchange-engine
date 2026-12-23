@@ -713,11 +713,12 @@ other risk flags or a partial record refuse with exit 3 and leave the files as t
 as two chained jobs: part 0 (`day-N`) uploads its shard logs and `carry.json`, and
 part 1 (`day-N-part1`, after every part 0) resumes the shards on them. The day stays
 one continuous session. At the end of part 0 the gRPC bots stop without cancelling,
-so their orders keep resting. In part 1 each bot adopts the orders, position and cash
-that the logs give its account (`sdk/python/exchange_sdk/compete_carry.py`
+so their orders keep resting. In part 1 each gRPC bot (compiled hosts and the Python
+singles) adopts the orders, position and cash that the logs give its account (`sdk/python/exchange_sdk/compete_carry.py`
 `day_state`; a test checks it against the reference book on the fixture flow,
 replaces included). FIX traders cancel and log out at the boundary, as at a day's
-end. Each part's FIX gateway numbers orders in its own id range (`--gateway-id
+end, and adopt nothing: their part 1 starts flat in their own view (the log, and so
+the day's leaderboard, still carries their position). Each part's FIX gateway numbers orders in its own id range (`--gateway-id
 1+part`), and SDK ids carry the part in bits 38-39. Vanishers leave in part 0 and are
 not restarted.
 
@@ -725,10 +726,13 @@ A barrier keeps the bots' own counts exact. No process trades until every proces
 has its drop copy subscribed (`ready.<pid>`, then `go`). After the close, no process
 drains until every process has stopped sending (`stopped.<pid>`, then `drain`).
 Without it, a fill on a carried order could land before its owner subscribed, or
-after it stopped listening.
+after it stopped listening. A process that exits without its `ready` or `stopped`
+line is an incident, not a process that is done.
 
 Each part reconciles its own segment: the log's counts minus what `carry.json`
-carried. At part 0's end every gRPC account's own open orders must equal the carry.
+carried. At every part's end each gRPC account's own open orders and position must
+equal what the logs give it (`part_end_mismatches`): at part 0's end that is the carry,
+at part 1's end it checks what was adopted.
 The last part carries the day's leaderboard. `compete-merge` requires every part of
 every day; a missing part is a missing day. `--day-orders` (workflow input
 `unit=new_orders`) closes the day on New orders, counted in `input.bin` as the

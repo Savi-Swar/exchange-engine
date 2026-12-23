@@ -159,8 +159,10 @@ def test_sync_waits_for_the_harness_and_records_how_long(tmp_path):
         time.sleep(0.01)
     assert cc.barrier_done(tmp_path, "ready", [me], alive=lambda p: True)
     assert not cc.barrier_done(tmp_path, "stopped", [me], alive=lambda p: True)
-    # a process that exited counts as done
+    # a process that exited is not waited for, but it left without its line
     assert cc.barrier_done(tmp_path, "stopped", [me], alive=lambda p: False)
+    assert cc.missing_phase(tmp_path, "stopped", [me]) == [me]
+    assert cc.missing_phase(tmp_path, "ready", [me]) == []
     time.sleep(0.2)
     assert t.is_alive()  # still waiting for go
     (tmp_path / cc.GO).write_text("")
@@ -168,6 +170,33 @@ def test_sync_waits_for_the_harness_and_records_how_long(tmp_path):
     assert got == [True] and s.record["go_wait_s"] >= 0.2
     assert s.stopped_then_drain(timeout=0.2) is False
     assert s.record["drain_timeout"] is True and (tmp_path / f"stopped.{me}").exists()
+
+
+def test_missing_phase_names_each_process_without_its_line(tmp_path):
+    for p in (11, 13):
+        (tmp_path / f"stopped.{p}").write_text("")
+    (tmp_path / "ready.12").write_text("")
+    assert cc.missing_phase(tmp_path, "stopped", [11, 12, 13, 14]) == [12, 14]
+    assert cc.missing_phase(tmp_path, "stopped", []) == []
+
+
+def test_part_end_check_compares_own_open_orders_and_position_with_the_logs(tmp_path):
+    write_logs(tmp_path / "s0", SCRIPT)
+    st = cc.day_state([tmp_path / "s0"])
+    # what the bots say, as their JSON rows give it (keys as strings or ints, zeros)
+    own_open = {7: 2, 8: 0, 9: 1}
+    own_pos = {7: {str(SYM): 3}, 8: {SYM: -3, SYM + 1: 0}, 9: {}}
+    assert cc.part_end_mismatches(st, own_open, own_pos) == []
+    # a bot that lost an adopted order, and one that lost its carried position
+    got = cc.part_end_mismatches(st, own_open | {7: 1}, own_pos | {8: {}})
+    assert got == [
+        {"account": 7, "field": "open_orders", "self": 1, "log": 2},
+        {"account": 8, "field": "position", "self": {}, "log": {str(SYM): -3}},
+    ]
+    # an account the logs never saw trade: its own position must be flat
+    assert cc.part_end_mismatches(st, {}, {42: {SYM: 1}}) == [
+        {"account": 42, "field": "position", "self": {str(SYM): 1}, "log": {}}
+    ]
 
 
 def test_ids_name_the_day_and_the_part_and_part_0_is_the_old_base():

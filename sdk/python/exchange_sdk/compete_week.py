@@ -63,7 +63,8 @@ from exchange_sdk.compete_carry import (
     barrier_done,
     board_counts,
     day_state,
-    open_counts,
+    missing_phase,
+    part_end_mismatches,
     rows_minus,
     write_adopt,
 )
@@ -592,19 +593,12 @@ def write_carry(
     marks: list,
     vanished: set[int],
     sizing: dict,
-    self_open: dict[int, int],
+    state: dict,
 ) -> dict:
     """carry.json for the next part: the day's counts so far (so it reconciles its own
     segment), where each shard's log ends, the population's sizing, who vanished, and
-    every account's open orders, position and cash from the logs. Also checks the
-    carry against the bots: each gRPC account's own open orders against the log's."""
-    state = day_state([logroot / f"shard{i}" for i in range(a.shards)])
-    counts = open_counts(state)
-    mism = [
-        {"account": acct, "self": n, "log": counts.get(acct, 0)}
-        for acct, n in sorted(self_open.items())
-        if n != counts.get(acct, 0)
-    ]
+    every account's open orders, position and cash from the logs (`state`, a
+    `day_state`; the bots' own view is checked against it by part_end_mismatches)."""
     c = {
         "day": a.day_index,
         "part": a.part,
@@ -624,7 +618,6 @@ def write_carry(
         "bytes": len(text),
         "open_orders": len(state["open"]),
         "accounts": len(state["accounts"]),
-        "open_mismatches": mism,
     }
 
 
@@ -913,6 +906,7 @@ def run(a) -> dict:
     # Vanishers leave in the day's first part and stay gone.
     vanished: set[int] = set(carry["vanished"]) if carry else set()
     self_open: dict[int, int] = {}  # gRPC accounts' own open orders at the part's end
+    self_pos: dict[int, dict] = {}  # and their own positions
     # Info (messages, events) per shard at each day's end; a later part starts from
     # where the part before it ended.
     marks = [carry["marks"]] if carry else []
@@ -1007,6 +1001,9 @@ def run(a) -> dict:
             (sync_dir / GO).write_text("")
             barrier["go_after_s"] = round(time.monotonic() - t0, 1)
             barrier["processes"] = len(synced)
+            skipped = missing_phase(sync_dir, "ready", [p for p in synced if not alive(p)])
+            if skipped:
+                incidents.append(f"day {day}: {len(skipped)} processes exited without ready.<pid>")
         mem_min, rss_max = 100, 0.0
         mon = {"info_misses": 0, "info_max_ms": 0.0, "load_1m_max": 0.0, "longest_silence_s": 0.0}
         load_samples: list[float] = []  # 1-min load, once per monitor pass (about 1 s)
@@ -1040,6 +1037,7 @@ def run(a) -> dict:
             )
         ended_by = "bots finished"
         term_at = None
+        signalled: list[int] = []
         deadline = t0 + a.day_seconds + 60
         while any(pr.poll() is None for _, _, pr in procs) and time.monotonic() < deadline:
             f = mem_free_pct()
@@ -1076,6 +1074,9 @@ def run(a) -> dict:
                 else:
                     ended_by = "time cap"
                 term_at = time.monotonic()
+                # the processes the close signals: each must write stopped.<pid>
+                signalled = [p for p in synced if alive(p)]
+                barrier["signalled"] = len(signalled)
                 for _, _, pr in procs:  # the close: every participant stops and reports
                     if pr.poll() is None:
                         pr.send_signal(signal.SIGTERM)
@@ -1084,7 +1085,7 @@ def run(a) -> dict:
             if in_parts and term_at is not None and "drain_after_s" not in barrier:
                 # nobody drains until every process has stopped sending
                 waited = time.monotonic() - term_at
-                if barrier_done(sync_dir, "stopped", synced, alive) or waited > STOPPED_WAIT_S:
+                if barrier_done(sync_dir, "stopped", signalled, alive) or waited > STOPPED_WAIT_S:
                     if waited > STOPPED_WAIT_S:
                         incidents.append(
                             f"day {day}: not all stopped {STOPPED_WAIT_S:.0f} s after the close"
@@ -1095,6 +1096,14 @@ def run(a) -> dict:
         hung = kill_hung(day, procs)
         incidents += hung
         harness += hung
+        if in_parts:
+            # exited, not done: a signalled process that left without its line skipped
+            # the barrier (and may have drained before the others stopped)
+            skipped = missing_phase(sync_dir, "stopped", signalled)
+            if skipped:
+                incidents.append(
+                    f"day {day}: {len(skipped)} processes exited without stopped.<pid>"
+                )
         wall = time.monotonic() - t0
         venue_cpu1 = {name: proc_cpu_s(pr.pid) for name, pr in venue}
         est_day = wall
@@ -1150,6 +1159,7 @@ def run(a) -> dict:
                     vanished.add(p["account"])
                 elif p["kind"] not in CPP_FIX_HOSTABLE and "open_orders" in row:
                     self_open[p["account"]] = row["open_orders"]
+                    self_pos[p["account"]] = row.get("position") or {}
                 if p["kind"] == "flood":
                     adversarial["flood"].append(
                         {"day": day, "sent": row.get("sent"), "rejects": row.get("rejects")}
@@ -1242,14 +1252,20 @@ def run(a) -> dict:
         )
 
     carry_out = None
-    if in_parts and not last_part:
-        gone = vanished | {p["account"] for p in pop if p["kind"] == "vanish"}
-        carry_out = write_carry(
-            a, logroot, think, per_day, board, marks[-1], gone, sizing, self_open
-        )
-        for line in carry_out["open_mismatches"][:20]:
+    end_mism: list[dict] | None = None
+    if in_parts:
+        # every gRPC account's own open orders and position against the logs, at the end
+        # of every part: what the next part adopts, and what this part adopted
+        state = day_state(logs)
+        end_mism = part_end_mismatches(state, self_open, self_pos)
+        for m in end_mism[:20]:
             incidents.append(
-                f"account {line['account']}: own open orders {line['self']} vs log {line['log']}"
+                f"account {m['account']}: own {m['field']} {m['self']} vs log {m['log']}"
+            )
+        if not last_part:
+            gone = vanished | {p["account"] for p in pop if p["kind"] == "vanish"}
+            carry_out = write_carry(
+                a, logroot, think, per_day, board, marks[-1], gone, sizing, state
             )
     daily = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -1308,9 +1324,9 @@ def run(a) -> dict:
             "logs_replay_identically": replayed,
             "reconciled_accounts": len(self_rows),
             "mismatches": mismatches,
-            # a part before the day's last: each account's own open orders against the
-            # carry the logs give it (compete_carry.day_state)
-            "carry_open_mismatches": carry_out["open_mismatches"] if carry_out else None,
+            # a day in parts: each gRPC account's own open orders and position at the
+            # part's end against the logs (compete_carry.part_end_mismatches)
+            "part_end_mismatches": end_mism,
             "fix_gateway": gw_stats,
             "harness_failures": harness,
             # malformed-FIX cases the gateway owed an answer and did not give within
