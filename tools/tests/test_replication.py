@@ -2209,7 +2209,7 @@ SLOW_MS = 400  # several election timeouts (50 to 85 ms)
 
 
 def _slow_follower_run(root: Path):
-    """One cluster with --raft-fsync: 5 orders, then one follower's fsync slowed to
+    """One cluster with --raft-fsync and a 10 ms tick: 5 orders, then one follower's fsync slowed to
     40 ms for 20 orders spaced 50 ms apart. Returns each replica's slow passes, the
     slowed replica, the window [t0, t1] on chaos.steady_ns, whether the leader still
     led after it, and whether each other replica logged at most one disk-bound pass
@@ -2217,9 +2217,13 @@ def _slow_follower_run(root: Path):
     from exchange_sdk.chaos import slow_passes, steady_ns
 
     root.mkdir()
+    # A 10 ms tick (election timeout 100 to 170 ms, not 50 to 85) so neither the
+    # 40 ms appends nor the runner's own fsync stalls of 90 to 150 ms usually trigger an
+    # election: PR CI 51250405586 had leadership move in both runs at the 5 ms default.
+    # A 40 ms pass still overruns the next deadline by at least 30 ms (late_after below).
     c = Cluster(
         root,
-        extra=["--raft-fsync"],
+        extra=["--raft-fsync", "--raft-tick-ms", "10"],
         env=lambda i: {
             "EXCHANGE_TEST_FSYNC_DELAY_FILE": str(root / f"fsync-delay-{i}"),
             "EXCHANGE_RAFT_SLOW_PASS_MS": "20",
@@ -2274,8 +2278,8 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     - another replica's own fsync stalls for 40 ms or more twice inside the window
       (the runner's disk; 2 runs in about 150 on 544f4f6..e913b34, e.g. 91 and 144 ms on
       offload 51247376642);
-    - the slowed follower wins an election mid-window (40 ms appends on a 5 ms tick;
-      PR CI 51237848516). Only passes logged as a follower count in any case.
+    - leadership moves mid-window (PR CI 51237848516 and 51250405586, at the 5 ms
+      tick this test no longer uses). Only passes logged as a follower count in any case.
     Two such runs in a row should be about 1 in 2,500. A server that charges the slow
     append to every replica fails both runs."""
     passes, slow, t0, t1, held, quiet, others = _slow_follower_run(tmp_path / "a")
