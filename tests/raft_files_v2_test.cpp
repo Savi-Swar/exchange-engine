@@ -781,17 +781,19 @@ TEST(RaftFilesV2, ARewriteThatWaitsForAnExtensionInFlightIsAStall) {
 }
 
 // The rewrite's hand-off to the extender (the old raft.log to close, then a wake)
-// is timed in its open part, after the new file is open (490435f). A slow hand-off
-// (the hook sleeps 30 ms) shows there on any machine; a hand-off moved after
-// the open lap would leave it in no part.
+// is timed in its open part, after the new file is open (490435f). Each half
+// sleeps 100 ms in the hook during the rewrite, so the open part grows by at
+// least 200 ms; moving either half (or both) after the open lap takes 100 ms or
+// more out of it, which the open part's own work does not make up.
 TEST(RaftFilesV2, TheRewritesHandOffToTheExtenderIsInItsOpenPart) {
   auto o = fresh("v2_rewrite_handoff");
   o.fsync = true;
-  std::atomic<int> handoffs{0};
+  std::atomic<int> closes{0}, wakes{0};
   std::atomic<bool> slow{false};
-  o.handoff_hook = [&] {
-    handoffs.fetch_add(1);
-    if (slow.load()) std::this_thread::sleep_for(std::chrono::milliseconds(30));
+  o.handoff_hook = [&](const char* half) {
+    if (!slow.load()) return;
+    (std::string(half) == "close" ? closes : wakes).fetch_add(1);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
   };
   Store s(o);
   (void)s.load();
@@ -799,12 +801,12 @@ TEST(RaftFilesV2, TheRewritesHandOffToTheExtenderIsInItsOpenPart) {
   ASSERT_TRUE(soon([&] { return s.preallocated(); }));
   const auto& open = s.rewrite_profile()->part(raft::RewritePart::Open);
   const uint64_t open0 = open.sum_ns();
-  const int h0 = handoffs.load();
   slow.store(true);
   s.replace_log(0, 0, entries(1, 1, 3));
   slow.store(false);
-  EXPECT_EQ(handoffs.load() - h0, 1) << "one hand-off per rewrite";
-  EXPECT_GE(open.sum_ns() - open0, 30'000'000u) << "the hand-off is in the open part";
+  EXPECT_EQ(closes.load(), 1) << "one old raft.log handed over per rewrite";
+  EXPECT_GE(wakes.load(), 1) << "and a wake";
+  EXPECT_GE(open.sum_ns() - open0, 200'000'000u) << "both halves are in the open part";
   s.stop();
 }
 
