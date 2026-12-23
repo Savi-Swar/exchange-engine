@@ -21,6 +21,13 @@ errors; no participant process crashed or hung; the FIX gateway answered every
 malformed-FIX case within its wait (closing the session counts as an answer);
 and a clean FIX session still works after the malformed ones.
 
+A day too long for one job runs in parts (`--parts P --part K`, one job each, the
+same `--logroot` carried from part to part; exchange_sdk.compete_carry): part K>0
+restarts the shards with `--resume` on the logs part K-1 left, the bots adopt the
+orders, positions and cash the logs give their accounts, and each part reconciles
+the bots' own counts against its own segment of the log. `--day-orders N` closes
+the day on New orders (counted in input.bin) instead of messages.
+
 How many processes fit is measured, not assumed: one probe process's peak RSS,
 the free memory, and `--mem-floor` (the bench protocol keeps 30% free) give the
 number that runs; the JSON records the request, the fit and the reason.
@@ -49,6 +56,19 @@ import grpc
 from exchange_sdk.botproc import HOSTABLE, seconds_arg, unanswered_cases
 from exchange_sdk.client import ExchangeClient
 from exchange_sdk.compete import free_ports, load_avg, wait_port
+from exchange_sdk.compete_carry import (
+    DRAIN,
+    GO,
+    NewOrderCounter,
+    adopt_mismatches,
+    barrier_done,
+    board_counts,
+    day_state,
+    missing_phase,
+    part_end_mismatches,
+    rows_minus,
+    write_adopt,
+)
 from exchange_sdk.compete_merge import exit_status
 from exchange_sdk.leaderboard import compute, render_html
 from exchange_sdk.machine import machine_state
@@ -451,6 +471,10 @@ def day_config(a, think: dict[str, int], per_day: int) -> dict:
             "msg_burst": a.fix_msg_burst,
         },
         "day_messages": per_day,
+        # a day in parts (compete_carry): this job's part, and New orders closing the day
+        "parts": getattr(a, "parts", 1),
+        "part": getattr(a, "part", 0),
+        "day_orders": getattr(a, "day_orders", 0) or None,
         "max_open_orders": a.max_open_orders,
         "mix": MIX,
     }
@@ -558,11 +582,116 @@ def host_cmd(
     ]
 
 
+CARRY = "carry.json"
+
+
+def write_carry(
+    a,
+    logroot: Path,
+    think: dict[str, int],
+    per_day: int,
+    board: dict,
+    marks: list,
+    vanished: set[int],
+    sizing: dict,
+    state: dict,
+) -> dict:
+    """carry.json for the next part: the day's counts so far (so it reconciles its own
+    segment), where each shard's log ends, the population's sizing, who vanished, and
+    every account's open orders, position and cash from the logs (`state`, a
+    `day_state`; the bots' own view is checked against it by part_end_mismatches)."""
+    c = {
+        "day": a.day_index,
+        "part": a.part,
+        "config_key": config_key(a, think, per_day),
+        "sizing": sizing,
+        "marks": marks,
+        "messages": board["messages"],
+        "new_orders": sum(r["orders"] for r in board["rows"]),
+        "trades": board["trades"],
+        "board": board_counts(board),
+        "vanished": sorted(vanished),
+        "state": state,
+    }
+    text = json.dumps(c)
+    (logroot / CARRY).write_text(text)
+    return {
+        "bytes": len(text),
+        "open_orders": len(state["open"]),
+        "accounts": len(state["accounts"]),
+    }
+
+
+# Seconds the harness waits for every process of a part to reach the barrier.
+READY_WAIT_S, STOPPED_WAIT_S = 240.0, 120.0
+# Kinds outside the part barrier: market data only, nothing to reconcile.
+UNSYNCED = ("slowws",)
+
+
+def check_parts(a) -> None:
+    """A day in parts runs one day per job, on the compiled hosts, with its logs kept."""
+    if a.parts == 1 and a.part == 0:
+        return
+    if not 0 <= a.part < a.parts <= 4:
+        raise SystemExit(f"--part {a.part} of --parts {a.parts}: 0 <= part < parts <= 4")
+    if a.days != 1 or a.host_impl != "cpp" or a.group_size < 2 or not a.logroot:
+        raise SystemExit("--parts needs --days 1, --host-impl cpp, --group-size >= 2, --logroot")
+
+
+def config_key(a, think: dict[str, int], per_day: int) -> str:
+    """What every part of a day must share (a part resumed under another config is
+    refused before anything starts)."""
+    c = day_config(a, think, per_day)
+    c.pop("part", None)
+    c |= {"bots": a.bots, "group_size": a.group_size, "host_impl": a.host_impl}
+    return json.dumps(c, sort_keys=True)
+
+
+def close_count(a, new_total, part_msgs: int | None, carry: dict | None) -> int:
+    """What a part's close compares with its close point. Under --day-orders: the
+    day's New orders so far (`new_total()`, every part and the sizing probes
+    included). Otherwise messages: this part's Info count (None before Info first
+    answers) plus what earlier parts carried."""
+    if a.day_orders:
+        return new_total()
+    if part_msgs is None:
+        return 0
+    return part_msgs + (carry["messages"] if carry else 0)
+
+
+def part_close_at(total: int, part: int, parts: int) -> int:
+    """The day's cumulative count at which part `part` closes (the last part: the day's)."""
+    return -(-total * (part + 1) // parts)
+
+
+def start_shard(cmd: list[str], err: Path, port: int) -> subprocess.Popen:
+    """A shard, up and listening, or SystemExit with what it said (a --resume refusal
+    exits 3 naming its reason)."""
+    pr = subprocess.Popen(cmd, stderr=err.open("w"))
+    end = time.monotonic() + 600  # a resume replays the day so far first
+    while time.monotonic() < end:
+        if pr.poll() is not None:
+            raise SystemExit(f"{cmd[0]} exited {pr.returncode}: {err.read_text()[-2000:]}")
+        try:
+            wait_port(port, timeout=1.0)
+            return pr
+        except SystemExit:
+            continue
+    stop_processes([("shard", pr)], 10)
+    raise SystemExit(f"port {port} not ready after 600 s")
+
+
 def run(a) -> dict:
     think = parse_think(getattr(a, "think_ms", "") or "")
     a.flood_burst = getattr(a, "flood_burst", 0)
     a.badfix_delay_s = getattr(a, "badfix_delay_s", 0.0)
     a.think_reason = getattr(a, "think_reason", "")
+    a.parts = getattr(a, "parts", 1)
+    a.part = getattr(a, "part", 0)
+    a.day_orders = getattr(a, "day_orders", 0)
+    check_parts(a)
+    in_parts = a.parts > 1
+    last_part = a.part == a.parts - 1
     build = Path(a.build)
     server = build / "src" / "server" / "exchange_server"
     fixgw = build / "src" / "server" / "fix_gateway"
@@ -574,42 +703,73 @@ def run(a) -> dict:
     logroot = Path(a.logroot) if a.logroot else Path(tempfile.mkdtemp(prefix="compete-week-"))
     logroot.mkdir(parents=True, exist_ok=True)
     risk = ["--max-open-orders", str(a.max_open_orders)] if a.max_open_orders else []
+    per_day = a.day_messages or max(1, a.target // a.days)
+    carry: dict | None = None
+    if a.part > 0:
+        cp = logroot / CARRY
+        if not cp.is_file():
+            raise SystemExit(f"--part {a.part}: no {cp} (part {a.part - 1} writes it)")
+        carry = json.loads(cp.read_text())
+        if carry["part"] != a.part - 1 or carry["day"] != a.day_index:
+            raise SystemExit(f"{cp} is day {carry['day']} part {carry['part']}")
+        if carry["config_key"] != config_key(a, think, per_day):
+            raise SystemExit(f"{cp} was written under another config: {carry['config_key']}")
     machine_before = machine_state()
     load_before = load_avg()
 
     # Shards, then the FIX and websocket gateways: all chosen at once so no two collide.
     *ports, fp, wp = free_ports(a.shards + 2)
     shards = []
+    t_resume = time.monotonic()
     for i in range(a.shards):
         d = logroot / f"shard{i}"
         d.mkdir(exist_ok=True)
-        shards.append(
-            subprocess.Popen(
-                [
-                    str(server),
-                    "--port",
-                    str(ports[i]),
-                    "--shard",
-                    str(i),
-                    "--shards",
-                    str(a.shards),
-                    "--symbols",
-                    str(a.symbols),
-                    "--log-dir",
-                    str(d),
-                    *risk,
-                ],
-                stderr=(logroot / f"shard{i}.err").open("w"),
-            )
-        )
+        cmd = [
+            str(server),
+            "--port",
+            str(ports[i]),
+            "--shard",
+            str(i),
+            "--shards",
+            str(a.shards),
+            "--symbols",
+            str(a.symbols),
+            "--log-dir",
+            str(d),
+            *risk,
+            *(["--resume"] if a.part > 0 else []),
+        ]
+        if a.part > 0:  # one at a time: each replays its log before it listens
+            try:
+                shards.append(start_shard(cmd, logroot / f"shard{i}.err", ports[i]))
+            except SystemExit:  # a refusal: the shards already up go too
+                stop_processes([(f"shard {j}", s) for j, s in enumerate(shards)], 30)
+                raise
+        else:
+            shards.append(subprocess.Popen(cmd, stderr=(logroot / f"shard{i}.err").open("w")))
     for p in ports:
         wait_port(p)
+    resumed = None
+    if a.part > 0:
+        resumed = {
+            "seconds": round(time.monotonic() - t_resume, 1),
+            "shards": [
+                next(
+                    (x for x in (logroot / f"shard{i}.err").read_text().splitlines()
+                     if "resumed" in x),
+                    None,
+                )
+                for i in range(a.shards)
+            ],
+        }  # fmt: skip
     targets = ",".join(f"127.0.0.1:{p}" for p in ports)
     fix_out = (logroot / "fix_gateway.out").open("w")
     gws = [
         subprocess.Popen(
             [str(fixgw), "--port", str(fp), "--targets", targets, "--symbols", str(a.symbols)]
-            + ["--max-msg-rate", str(a.fix_max_msg_rate), "--msg-burst", str(a.fix_msg_burst)],
+            + ["--max-msg-rate", str(a.fix_max_msg_rate), "--msg-burst", str(a.fix_msg_burst)]
+            # each part's gateway numbers its orders from 1 again: another id range
+            + (["--gateway-id", str(1 + a.part)] if in_parts else []),
             stdout=fix_out,
             stderr=(logroot / "fix_gateway.err").open("w"),
         ),
@@ -669,73 +829,83 @@ def run(a) -> dict:
     # also runs the FIX trader and the malformed-FIX client (fix_bot.h, bot_host.cpp).
     hostable = HOSTABLE + CPP_FIX_HOSTABLE if a.host_impl == "cpp" else HOSTABLE
 
-    # How many fit: one probe market maker's peak RSS against the memory floor.
-    probe_out = logroot / "probe.json"
-    subprocess.run(
-        bot_cmd_(
-            {"kind": "mm", "account": ACCOUNT_BASE - 1, "md": "grpc", "seed": 0}, 0, 3, probe_out
-        ),
-        timeout=60,
-        check=False,
-    )
-    probe = json.loads(probe_out.read_text()) if probe_out.exists() else {}
-    probe_rss = probe.get("peak_rss_mb", 60.0)
-    # CPU is recorded, not enforced yet: a bot's share of a core at this tick, and how
-    # many such bots the runner's cores could carry at 75% busy.
-    probe_cpu = (probe.get("cpu_s") or 0) / max(probe.get("wall_s") or 3, 0.1)
-    # Per-bot cost. Python hosts: every bot costs one probe bot (the rule the ladder
-    # ran under). Compiled hosts: the hostable share of the population costs a cpp
-    # host's peak RSS and CPU over its group (measured with a full group of market
-    # makers), the rest (FIX, flood, vanish, badfix, slowws) one Python probe bot each.
-    bot_rss, bot_cpu, cpp_probe = probe_rss, probe_cpu, None
-    if a.host_impl == "cpp":
-        g = max(1, a.group_size)
-        cdir = logroot / "probe-cpp"
-        cdir.mkdir(exist_ok=True)
-        spec = [{"kind": "mm", "account": ACCOUNT_BASE - 2 - i, "seed": i} for i in range(g)]
-        subprocess.run(
-            host_cmd_("grpc", spec, 0, 3, cdir), timeout=60, check=False, stdout=subprocess.DEVNULL
-        )
-        f = cdir / f"{ACCOUNT_BASE - 2}.json"
-        c = json.loads(f.read_text()) if f.exists() else {}
-        c_rss = c.get("peak_rss_mb") or probe_rss * g
-        c_cpu = (c.get("host_cpu_s") or 0) / max(c.get("wall_s") or 3, 0.1)
-        hosted_frac = sum(MIX[k] for k in hostable) / sum(MIX.values()) if g > 1 else 0.0
-        bot_rss = hosted_frac * c_rss / g + (1 - hosted_frac) * probe_rss
-        bot_cpu = hosted_frac * c_cpu / g + (1 - hosted_frac) * probe_cpu
-        cpp_probe = {
-            "group": g,
-            "peak_rss_mb": c_rss,
-            "cpu_fraction": round(c_cpu, 3),
-            "error": c.get("error"),
-            "hosted_share": round(hosted_frac, 3),
-        }
     cores = os.cpu_count() or 1
-    free = mem_free_pct()
-    total = total_mem_mb()
-    headroom_mb = (free - a.mem_floor) / 100 * total if free is not None else 0
-    fit = max(1, int(headroom_mb / (bot_rss * 1.25)))  # 25% margin: bots grow as books fill
-    n = min(a.bots, fit)
+    if carry is None:
+        # How many fit: one probe market maker's peak RSS against the memory floor.
+        probe_out = logroot / "probe.json"
+        subprocess.run(
+            bot_cmd_(
+                {"kind": "mm", "account": ACCOUNT_BASE - 1, "md": "grpc", "seed": 0},
+                0,
+                3,
+                probe_out,
+            ),
+            timeout=60,
+            check=False,
+        )
+        probe = json.loads(probe_out.read_text()) if probe_out.exists() else {}
+        probe_rss = probe.get("peak_rss_mb", 60.0)
+        # CPU is recorded, not enforced yet: a bot's share of a core at this tick, and how
+        # many such bots the runner's cores could carry at 75% busy.
+        probe_cpu = (probe.get("cpu_s") or 0) / max(probe.get("wall_s") or 3, 0.1)
+        # Per-bot cost. Python hosts: every bot costs one probe bot (the rule the ladder
+        # ran under). Compiled hosts: the hostable share of the population costs a cpp
+        # host's peak RSS and CPU over its group (measured with a full group of market
+        # makers), the rest (FIX, flood, vanish, badfix, slowws) one Python probe bot each.
+        bot_rss, bot_cpu, cpp_probe = probe_rss, probe_cpu, None
+        if a.host_impl == "cpp":
+            g = max(1, a.group_size)
+            cdir = logroot / "probe-cpp"
+            cdir.mkdir(exist_ok=True)
+            spec = [{"kind": "mm", "account": ACCOUNT_BASE - 2 - i, "seed": i} for i in range(g)]
+            subprocess.run(
+                host_cmd_("grpc", spec, 0, 3, cdir),
+                timeout=60,
+                check=False,
+                stdout=subprocess.DEVNULL,
+            )
+            f = cdir / f"{ACCOUNT_BASE - 2}.json"
+            c = json.loads(f.read_text()) if f.exists() else {}
+            c_rss = c.get("peak_rss_mb") or probe_rss * g
+            c_cpu = (c.get("host_cpu_s") or 0) / max(c.get("wall_s") or 3, 0.1)
+            hosted_frac = sum(MIX[k] for k in hostable) / sum(MIX.values()) if g > 1 else 0.0
+            bot_rss = hosted_frac * c_rss / g + (1 - hosted_frac) * probe_rss
+            bot_cpu = hosted_frac * c_cpu / g + (1 - hosted_frac) * probe_cpu
+            cpp_probe = {
+                "group": g,
+                "peak_rss_mb": c_rss,
+                "cpu_fraction": round(c_cpu, 3),
+                "error": c.get("error"),
+                "hosted_share": round(hosted_frac, 3),
+            }
+        free = mem_free_pct()
+        total = total_mem_mb()
+        headroom_mb = (free - a.mem_floor) / 100 * total if free is not None else 0
+        fit = max(1, int(headroom_mb / (bot_rss * 1.25)))  # 25% margin: bots grow as books fill
+        n = min(a.bots, fit)
+        sizing = {
+            "requested": a.bots,
+            "fit": fit,
+            "running": n,
+            "probe_peak_rss_mb": probe_rss,
+            "probe_cpu_fraction": round(probe_cpu, 3),
+            "cores": cores,
+            "cpu_fit_at_75pct": int(cores * 0.75 / bot_cpu) if bot_cpu > 0 else None,
+            "host_impl": a.host_impl,
+            "cpp_host_probe": cpp_probe,
+            "per_bot_rss_mb": round(bot_rss, 1),
+            "mem_free_pct_before": free,
+            "mem_floor_pct": a.mem_floor,
+            "total_mem_mb": round(total),
+            "rule": "running = min(requested, (free% - floor%) x total / (1.25 x per-bot RSS))",
+            "group_size": a.group_size,
+            "tick_ms": a.tick_ms,
+            "think_ms": think,
+        }
+    else:  # the population part 0 sized, unchanged
+        sizing = carry["sizing"]
+        n = sizing["running"]
     pop = population(n, a.seed)
-    sizing = {
-        "requested": a.bots,
-        "fit": fit,
-        "running": n,
-        "probe_peak_rss_mb": probe_rss,
-        "probe_cpu_fraction": round(probe_cpu, 3),
-        "cores": cores,
-        "cpu_fit_at_75pct": int(cores * 0.75 / bot_cpu) if bot_cpu > 0 else None,
-        "host_impl": a.host_impl,
-        "cpp_host_probe": cpp_probe,
-        "per_bot_rss_mb": round(bot_rss, 1),
-        "mem_free_pct_before": free,
-        "mem_floor_pct": a.mem_floor,
-        "total_mem_mb": round(total),
-        "rule": "running = min(requested, (free% - floor%) x total / (1.25 x per-bot RSS))",
-        "group_size": a.group_size,
-        "tick_ms": a.tick_ms,
-        "think_ms": think,
-    }
 
     days = []
     self_rows: dict[int, dict] = {}
@@ -746,22 +916,46 @@ def run(a) -> dict:
     # Lines the counting before 2026-12-07 also made incidents (see badfix_health_incidents).
     counted_twice: list[str] = []
     adversarial: dict = {"badfix": [], "slowws": [], "flood": []}
-    vanished: set[int] = set()
-    marks = []
+    # Vanishers leave in the day's first part and stay gone.
+    vanished: set[int] = set(carry["vanished"]) if carry else set()
+    self_open: dict[int, int] = {}  # gRPC accounts' own open orders at the part's end
+    self_pos: dict[int, dict] = {}  # and their own positions
+    self_adopted: dict[int, dict | None] = {}  # what each adopted at the part's start
+    # Info (messages, events) per shard at each day's end; a later part starts from
+    # where the part before it ended.
+    marks = [carry["marks"]] if carry else []
     t_week = time.monotonic()
     feed = ExchangeClient(targets.split(","), account=0xFEFE)
-    per_day = a.day_messages or max(1, a.target // a.days)
     est_day = a.day_seconds / 3  # day 0 guess for when vanishers leave; then the last day's length
+    # A part closes at its share of the day: messages per Info, or New orders in input.bin.
+    close_at = part_close_at(a.day_orders or per_day, a.part, a.parts)
+    new_counter = NewOrderCounter([logroot / f"shard{i}" / "input.bin" for i in range(a.shards)])
+    sync_dir = logroot / f"sync-part{a.part}" if in_parts else None
+    pflags: list[str] = []
+    adopted = 0
+    if in_parts:
+        shutil.rmtree(sync_dir, ignore_errors=True)
+        sync_dir.mkdir()
+        pflags = ["--part", str(a.part), "--sync", str(sync_dir)]
+        if not last_part:
+            pflags.append("--keep-orders")
+        if carry is not None:
+            adopt = logroot / f"adopt-part{a.part}.txt"
+            adopted = write_adopt(adopt, carry["state"], {p["account"] for p in pop})
+            pflags += ["--adopt", str(adopt)]
     for day in range(a.day_index, a.day_index + a.days):
-        ddir = logroot / f"day{day}"
+        ddir = logroot / (f"day{day}" + (f"-part{a.part}" if in_parts else ""))
         ddir.mkdir(exist_ok=True)
         procs = []
         t0 = time.monotonic()
+        new0 = new_counter.poll()
         # Hostable kinds share processes, `group_size` bots each, grouped by feed source
         # (FIX kinds in groups of their own, on the websocket feed); every other kind
         # gets its own process. Each member still writes its own result.
-        hosted = [p for p in pop if a.group_size > 1 and p["kind"] in hostable]
-        singles = [p for p in pop if p not in hosted]
+        live = [p for p in pop if p["account"] not in vanished]  # vanishers stay gone
+        hosted = [p for p in live if a.group_size > 1 and p["kind"] in hostable]
+        singles = [p for p in live if p not in hosted]
+        synced: list[int] = []  # pids in the part barrier
         launches = 0
         host_of: dict[int, str] = {}  # account -> host label, for per-process CPU
         venue_cpu0 = {name: proc_cpu_s(pr.pid) for name, pr in venue}
@@ -776,30 +970,54 @@ def run(a) -> dict:
                 pr = subprocess.Popen(
                     host_cmd_(
                         "ws" if md == "fix" else md, spec, day, a.day_seconds + 30, ddir, est_day
-                    ),
+                    )
+                    + pflags,
                     stdout=subprocess.DEVNULL,
                     stderr=(ddir / f"host-{md}-{k // a.group_size}.err").open("w"),
                 )
+                synced.append(pr.pid)
                 for p in grp:
                     host_of[p["account"]] = f"host-{md}-{k // a.group_size}"
                 procs += [(p, ddir / f"{p['account']}.json", pr) for p in grp]
                 launches += 1
         for p in singles:
             out = ddir / f"{p['account']}.json"
-            procs.append(
-                (
-                    p,
-                    out,
-                    subprocess.Popen(
-                        bot_cmd_(p, day, a.day_seconds + 30, out, est_day),
-                        stdout=subprocess.DEVNULL,
-                        stderr=(ddir / f"{p['account']}.err").open("w"),
-                    ),
-                )
+            sync = p["kind"] not in UNSYNCED
+            pr = subprocess.Popen(
+                bot_cmd_(p, day, a.day_seconds + 30, out, est_day) + (pflags if sync else []),
+                stdout=subprocess.DEVNULL,
+                stderr=(ddir / f"{p['account']}.err").open("w"),
             )
+            procs.append((p, out, pr))
+            if sync and in_parts:
+                synced.append(pr.pid)
             launches += 1
             if launches % 20 == 19:
                 time.sleep(0.2)  # stagger interpreter start-up
+        by_pid = {pr.pid: pr for _, _, pr in procs}
+
+        def alive(pid: int, by_pid: dict = by_pid) -> bool:
+            return by_pid[pid].poll() is None
+
+        barrier: dict = {}
+        if in_parts:  # nobody trades until every process has its drop copy subscribed
+            t_b = time.monotonic()
+            while not barrier_done(sync_dir, "ready", synced, alive):
+                if time.monotonic() - t_b > READY_WAIT_S:
+                    late = [
+                        p for p in synced if alive(p) and not (sync_dir / f"ready.{p}").exists()
+                    ]
+                    incidents.append(
+                        f"day {day}: {len(late)} processes not ready after {READY_WAIT_S:.0f} s"
+                    )
+                    break
+                time.sleep(0.2)
+            (sync_dir / GO).write_text("")
+            barrier["go_after_s"] = round(time.monotonic() - t0, 1)
+            barrier["processes"] = len(synced)
+            skipped = missing_phase(sync_dir, "ready", [p for p in synced if not alive(p)])
+            if skipped:
+                incidents.append(f"day {day}: {len(skipped)} processes exited without ready.<pid>")
         mem_min, rss_max = 100, 0.0
         mon = {"info_misses": 0, "info_max_ms": 0.0, "load_1m_max": 0.0, "longest_silence_s": 0.0}
         load_samples: list[float] = []  # 1-min load, once per monitor pass (about 1 s)
@@ -833,6 +1051,7 @@ def run(a) -> dict:
             )
         ended_by = "bots finished"
         term_at = None
+        signalled: list[int] = []
         deadline = t0 + a.day_seconds + 60
         while any(pr.poll() is None for _, _, pr in procs) and time.monotonic() < deadline:
             f = mem_free_pct()
@@ -851,22 +1070,52 @@ def run(a) -> dict:
             if cur is None and not dumped["silent"] and time.monotonic() - last_ok[0] > 20:
                 dumped["silent"] = True
                 stack_dumps(f"day{day}-silent")
-            done = (cur - start_msgs) if cur is not None else 0
+            done = close_count(
+                a,
+                new_counter.poll if a.day_orders else lambda: 0,
+                None if cur is None else cur - start_msgs,
+                carry,
+            )
             if time.monotonic() - last_ok[0] > 60 and not any(
                 "venue silent" in x for x in incidents if x.startswith(f"day {day}:")
             ):
                 incidents.append(f"day {day}: venue silent > 60 s (Info missed its 10 s deadline)")
-            if term_at is None and (done >= per_day or time.monotonic() - t0 >= a.day_seconds):
-                ended_by = "message target" if done >= per_day else "time cap"
+            if term_at is None and (done >= close_at or time.monotonic() - t0 >= a.day_seconds):
+                if done >= close_at:
+                    ended_by = "new-order target" if a.day_orders else "message target"
+                else:
+                    ended_by = "time cap"
                 term_at = time.monotonic()
+                # the processes the close signals: each must write stopped.<pid>
+                signalled = [p for p in synced if alive(p)]
+                barrier["signalled"] = len(signalled)
                 for _, _, pr in procs:  # the close: every participant stops and reports
                     if pr.poll() is None:
                         pr.send_signal(signal.SIGTERM)
-                deadline = min(deadline, term_at + 60)
+                # with the barrier, the drain waits for the slowest process to stop
+                deadline = min(deadline, term_at + (60 + STOPPED_WAIT_S if in_parts else 60))
+            if in_parts and term_at is not None and "drain_after_s" not in barrier:
+                # nobody drains until every process has stopped sending
+                waited = time.monotonic() - term_at
+                if barrier_done(sync_dir, "stopped", signalled, alive) or waited > STOPPED_WAIT_S:
+                    if waited > STOPPED_WAIT_S:
+                        incidents.append(
+                            f"day {day}: not all stopped {STOPPED_WAIT_S:.0f} s after the close"
+                        )
+                    (sync_dir / DRAIN).write_text("")
+                    barrier["drain_after_s"] = round(time.monotonic() - term_at, 1)
             time.sleep(1)
         hung = kill_hung(day, procs)
         incidents += hung
         harness += hung
+        if in_parts:
+            # exited, not done: a signalled process that left without its line skipped
+            # the barrier (and may have drained before the others stopped)
+            skipped = missing_phase(sync_dir, "stopped", signalled)
+            if skipped:
+                incidents.append(
+                    f"day {day}: {len(skipped)} processes exited without stopped.<pid>"
+                )
         wall = time.monotonic() - t0
         venue_cpu1 = {name: proc_cpu_s(pr.pid) for name, pr in venue}
         est_day = wall
@@ -891,6 +1140,9 @@ def run(a) -> dict:
                 single_cpu.append((p["kind"], r["cpu_s"]))
             if r.get("error"):
                 incidents.append(f"day {day}: {p['kind']} {p['account']} raised {r['error']}")
+            sy = r.get("sync") or {}
+            if sy.get("go_timeout") or sy.get("drain_timeout"):
+                incidents.append(f"day {day}: {p['kind']} {p['account']} barrier timeout {sy}")
             if p["kind"] == "badfix":
                 entry, inc, twice = badfix_day(day, r)
                 adversarial["badfix"].append(entry)
@@ -917,15 +1169,31 @@ def run(a) -> dict:
                         )
                 if p["kind"] == "vanish":
                     vanished.add(p["account"])
+                elif p["kind"] not in CPP_FIX_HOSTABLE and "open_orders" in row:
+                    self_open[p["account"]] = row["open_orders"]
+                    self_pos[p["account"]] = row.get("position") or {}
+                    if carry is not None:
+                        self_adopted[p["account"]] = row.get("adopted")
                 if p["kind"] == "flood":
                     adversarial["flood"].append(
                         {"day": day, "sent": row.get("sent"), "rejects": row.get("rejects")}
                     )
         prev = [sum(m) for m in zip(*marks[-2], strict=True)] if len(marks) > 1 else [0, 0]
         msgs = sum(x["messages"] for x in info)
+        parts_info = {}
+        if in_parts:
+            parts_info = {
+                "part": a.part,
+                "parts": a.parts,
+                "new_orders": new_counter.poll() - new0,
+                "barrier": barrier,
+                "adopted_orders": adopted,
+                "resumed": resumed,
+            }
         days.append(
             {
                 "day": day,
+                **parts_info,
                 "wall_s": round(wall, 1),
                 "messages": msgs - prev[0],
                 "msgs_per_s": round((msgs - prev[0]) / wall),
@@ -965,6 +1233,10 @@ def run(a) -> dict:
 
     logs = [logroot / f"shard{i}" for i in range(a.shards)]
     board = compute(logs)
+    # A later part reconciles and counts its own segment: the day so far minus what
+    # the parts before it carried.
+    seg_rows = rows_minus(board["rows"], carry["board"] if carry else {})
+    before = carry or {"messages": 0, "new_orders": 0, "trades": 0}
     replayed = True
     for d in logs:
         subprocess.run(
@@ -983,7 +1255,9 @@ def run(a) -> dict:
         if (d / "re.bin").read_bytes() != (d / "events.bin").read_bytes():
             replayed = False
             incidents.append(f"{d.name}: replay differs from the live event log")
-    log_rows = {r["account"]: r for r in board["rows"]}
+        if in_parts:
+            (d / "re.bin").unlink()  # not part of the carry
+    log_rows = seg_rows
     mismatches = reconcile(self_rows, log_rows, vanished)
     for m in mismatches:
         incidents.append(
@@ -991,9 +1265,30 @@ def run(a) -> dict:
             f"{m['self_accepted']}/{m['self_fills']} vs log {m['log_accepted']}/{m['log_fills']}"
         )
 
+    carry_out = None
+    end_mism: list[dict] | None = None
+    adopt_mism: list[dict] | None = None
+    if in_parts:
+        # every gRPC account's own open orders and position against the logs, at the end
+        # of every part: what the next part adopts, and what this part adopted
+        state = day_state(logs)
+        end_mism = part_end_mismatches(state, self_open, self_pos)
+        for m in end_mism[:20]:
+            incidents.append(
+                f"account {m['account']}: own {m['field']} {m['self']} vs log {m['log']}"
+            )
+        if carry is not None:  # what each bot adopted against the carry it was given
+            adopt_mism = adopt_mismatches(carry["state"], self_adopted)
+            for m in adopt_mism[:20]:
+                incidents.append(f"account {m['account']}: adopted {m['self']} vs carry {m['log']}")
+        if not last_part:
+            gone = vanished | {p["account"] for p in pop if p["kind"] == "vanish"}
+            carry_out = write_carry(
+                a, logroot, think, per_day, board, marks[-1], gone, sizing, state
+            )
     daily = []
     with tempfile.TemporaryDirectory() as tmp:
-        for i, mk in enumerate(marks):
+        for i, mk in enumerate(marks if not in_parts else []):
             b = prefix_board(logs, mk, Path(tmp) / f"d{i}")
             daily.append(
                 {
@@ -1004,11 +1299,21 @@ def run(a) -> dict:
                     ],
                 }
             )
+    if in_parts and last_part:  # the day's top ten, over every part
+        daily = [
+            {
+                "day": a.day_index,
+                "top": [
+                    {"rank": r["rank"], "account": r["account"], "pnl": r["pnl"]}
+                    for r in board["rows"][:10]
+                ],
+            }
+        ]
     kinds = {p["account"]: p["kind"] for p in pop}
     names = {acct: f"{k}-{acct}" for acct, k in kinds.items()}
     if a.html:
         Path(a.html).write_text(render_html(board, title="Simulated competition week", names=names))
-    new_orders = sum(r["orders"] for r in board["rows"])
+    new_orders = sum(r["orders"] for r in board["rows"]) - before["new_orders"]
     result = {
         "utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
         "platform": platform.platform(),
@@ -1028,16 +1333,22 @@ def run(a) -> dict:
         "population": {k: sum(1 for p in pop if p["kind"] == k) for k in MIX},
         "md_sources": {s: sum(1 for p in pop if p["md"] == s) for s in ("grpc", "ws")},
         "week_wall_s": round(week_s, 1),
-        "messages": board["messages"],
+        "messages": board["messages"] - before["messages"],
         "new_orders": new_orders,
-        "trades": board["trades"],
+        "trades": board["trades"] - before["trades"],
         "days": days,
         "target_messages": a.target,
-        "target_met": board["messages"] >= a.target,
+        "target_met": board["messages"] - before["messages"] >= a.target,
         "check": {
             "logs_replay_identically": replayed,
             "reconciled_accounts": len(self_rows),
             "mismatches": mismatches,
+            # a day in parts: each gRPC account's own open orders and position at the
+            # part's end against the logs (compete_carry.part_end_mismatches)
+            "part_end_mismatches": end_mism,
+            # a part after the first: what each gRPC bot adopted against the carry
+            "adopt_mismatches": adopt_mism,
+            "adopt_checked_accounts": len(self_adopted) if carry is not None else None,
             "fix_gateway": gw_stats,
             "harness_failures": harness,
             # malformed-FIX cases the gateway owed an answer and did not give within
@@ -1051,7 +1362,14 @@ def run(a) -> dict:
         # second count of a failure already in `incidents`.
         "counted_twice_before": counted_twice,
         "incidents_old_counting": len(incidents) + len(counted_twice),
-        "leaderboard": [
+        # the day's leaderboard comes with its last part (a part before it carries the
+        # counts forward instead, in carry.json)
+        "carry": {k: carry_out[k] for k in ("bytes", "open_orders", "accounts")}
+        if carry_out
+        else None,
+        "leaderboard": []
+        if in_parts and not last_part
+        else [
             {
                 **{
                     k: r[k]
@@ -1064,7 +1382,7 @@ def run(a) -> dict:
         "daily_top10": daily,
         "logroot": str(logroot),
     }
-    if not a.keep_logs and a.logroot is None:
+    if not a.keep_logs and a.logroot is None and not in_parts:
         shutil.rmtree(logroot, ignore_errors=True)
     return result
 
@@ -1178,6 +1496,16 @@ def main(argv: list[str] | None = None) -> int:
         help="a day closes at this many (default target/days)",
     )
     ap.add_argument(
+        "--day-orders",
+        type=int,
+        default=0,
+        help="a day closes at this many New orders, counted in input.bin (with --days 1)",
+    )
+    ap.add_argument("--parts", type=int, default=1, help="jobs the day is split into")
+    ap.add_argument(
+        "--part", type=int, default=0, help="this job's part (0-based; > 0 resumes --logroot)"
+    )
+    ap.add_argument(
         "--tick-ms", type=int, default=50, help="bot decision interval (kinds without --think-ms)"
     )
     ap.add_argument(
@@ -1238,6 +1566,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--html", default=None)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
+    if a.day_orders and a.days != 1:
+        raise SystemExit("--day-orders counts one day's input.bin: --days 1")
     res = run(a)
     a.out.write_text(json.dumps(res, indent=1))
     print(

@@ -1,8 +1,15 @@
 # Simulated competition week: 200 bot processes trade over the real gRPC, FIX and
 # websocket front ends, one matrix job per simulated day (each under the 6 h job
-# cap, all days in parallel), then a merge job builds the week: totals, weekly
+# cap, all days in parallel; 8 at most), then a merge job builds the week: totals, weekly
 # leaderboard, daily winners, every incident, and the runner each day ran on.
 # Each day is a fresh venue (books start empty) with the same population.
+# With parts=2 each day runs as two chained jobs: day-N (part 0) uploads its shard
+# logs and carry.json, and day-N-part1 starts the shards again with --resume on them
+# (a log that does not replay refuses to start); the bots keep their resting orders
+# across the boundary and adopt them back (sdk/python/exchange_sdk/compete_carry.py).
+# Every part is a job of its own; a part that fails fails its day and the week.
+# A week in parts runs at most 4 jobs at once: every day's part 0, then every part 1.
+# unit=new_orders closes each day (and scores the week) on New orders, not messages.
 #
 # Run it: Actions -> compete-week -> Run workflow, or add the label `compete-week`
 # to a pull request (defaults). Commit the merged week-*.json to bench/results/.
@@ -28,8 +35,16 @@ on:
       seed: { description: "population seed", default: "1" }
       host_impl:
         { description: "strategy bot hosts: cpp (sdk_bot_host) or python (botproc)", default: "cpp" }
+      parts: { description: "jobs per day, chained (1 or 2); part 2 resumes part 1's shard logs and the bots keep their resting orders", default: "1" }
+      unit: { description: "what the target and each day's close count: messages or new_orders", default: "messages" }
   pull_request:
     types: [labeled]
+
+# Every step runs as bash -eo pipefail (an explicit `shell: bash`), so a failure in
+# any stage of a pipe fails the step (the carry pack once lost its tar error that way).
+defaults:
+  run:
+    shell: bash
 
 concurrency:
   group: compete-week-${{ github.ref }}-${{ github.event.label.name || 'dispatch' }}
@@ -62,6 +77,10 @@ jobs:
       badfix_delay_s: ${{ steps.p.outputs.badfix_delay_s }}
       incidents_ok: ${{ steps.p.outputs.incidents_ok }}
       commit: ${{ steps.p.outputs.commit }}
+      parts: ${{ steps.p.outputs.parts }}
+      jobs2: ${{ steps.p.outputs.jobs2 }}
+      unit: ${{ steps.p.outputs.unit }}
+      day_orders: ${{ steps.p.outputs.day_orders }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,6 +95,8 @@ jobs:
           TICK_MS: ${{ inputs.tick_ms || '50' }}
           SEED: ${{ inputs.seed || '1' }}
           HOST_IMPL: ${{ inputs.host_impl || 'cpp' }}
+          PARTS: ${{ inputs.parts || '1' }}
+          UNIT: ${{ inputs.unit || 'messages' }}
           THINK_MS: ${{ inputs.think_ms || 'mm=150,noise=150,vanish=150,fix=225,flood=300' }}
           FLOOD_BURST: ${{ inputs.flood_burst || '5' }}
           BADFIX_DELAY_S: ${{ inputs.badfix_delay_s || '300' }}
@@ -94,7 +115,10 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 8  # BENCH-PROTOCOL: every matrix caps at 8 so PR and main CI keep free runners
+      # BENCH-PROTOCOL: every matrix caps at 8 so PR and main CI keep free runners. A
+      # week in parts caps at 4: day-N-part1 starts only after every part 0 (needs:
+      # day), so the two matrices never overlap and at most 4 compete jobs are in flight
+      max-parallel: ${{ needs.plan.outputs.parts == '2' && 4 || 8 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     steps:
@@ -105,7 +129,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install gRPC and protobuf
         run: >
-          sudo apt-get update && sudo apt-get install -y ninja-build cmake gdb
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake gdb zstd
           libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
       - name: Build the venue (shards, FIX gateway, websocket gateway, replay) and the bot host
         run: |
@@ -159,8 +183,16 @@ jobs:
             --think-ms "$THINK_MS" --flood-burst ${{ needs.plan.outputs.flood_burst }} \
             --think-reason "$THINK_REASON" \
             --badfix-delay-s ${{ needs.plan.outputs.badfix_delay_s }} ${{ needs.plan.outputs.incidents_ok }} \
+            --parts ${{ needs.plan.outputs.parts }} --part 0 ${{ needs.plan.outputs.day_orders }} \
             --target ${{ needs.plan.outputs.per_day }} --logroot /tmp/compete \
             --out "$GITHUB_WORKSPACE/${{ matrix.name }}.json"
+      - name: Pack the carry for part 1 (shard logs, carry.json)
+        if: always() && matrix.ab != 1 && needs.plan.outputs.parts == '2'
+        # the script and nothing else (tools/tests/test_compete_carry_pack.py checks it)
+        run: scripts/compete_carry_pack.sh pack /tmp/compete carry 3
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.ab != 1 && needs.plan.outputs.parts == '2'
+        with: { name: "carry-${{ matrix.name }}", path: carry/, retention-days: 3, compression-level: 0 }
       - name: base vs PR FIX gateway, alternating (compete-ab)
         if: matrix.ab == 1
         working-directory: sdk/python
@@ -201,7 +233,14 @@ jobs:
           cp /tmp/compete/*.out dbg/ 2>/dev/null || true
           # gateway/shard stderr (periodic stats, errors) and non-empty bot stderr, tails only
           for f in /tmp/compete/*.err; do [ -f "$f" ] && tail -c 300000 "$f" > "dbg/$(basename "$f")"; done
-          find /tmp/compete -path '*/day*' -name '*.err' -size +0 | head -50 | while read -r f; do tail -c 20000 "$f" > "dbg/bot-$(basename "$f")"; done
+          # (|| true: head closing the pipe early is not a failure of this diagnostic step)
+          find /tmp/compete -path '*/day*' -name '*.err' -size +0 | head -50 | while read -r f; do tail -c 20000 "$f" > "dbg/bot-$(basename "$f")"; done || true
+          # the part barrier's files, and their mtimes in ns (the upload does not keep them)
+          for d in /tmp/compete/sync-part*; do
+            [ -d "$d" ] || continue
+            mkdir -p "dbg/$(basename "$d")" && cp "$d"/* "dbg/$(basename "$d")/" 2>/dev/null || true
+            find "$d" -type f -printf '%f %T@\n' | sort > "dbg/$(basename "$d").mtimes"
+          done
           find /tmp/compete -name '*.json' -size -2M -exec cp {} dbg/ \; 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -228,8 +267,123 @@ jobs:
         if: always()
         with: { name: "timings-${{ github.job }}-${{ strategy.job-index }}", path: "timings-*.json", retention-days: 90 }
 
-  merge:
+  day2:
+    # part 1 of each day (parts=2): the shards resume part 0's logs on a fresh runner
     needs: [plan, day]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.parts == '2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs2) }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake gdb zstd
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Build the venue (shards, FIX gateway, websocket gateway, replay) and the bot host
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server fix_gateway md_ws_gateway replay sdk_bot_host
+      - uses: actions/download-artifact@v4
+        with: { name: "carry-day-${{ matrix.day }}", path: carry }
+      - name: Unpack the carry (checksums of part 0's logs)
+        # the script and nothing else (tools/tests/test_compete_carry_pack.py checks it)
+        run: scripts/compete_carry_pack.sh unpack carry /tmp/compete
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: sdk/python/uv.lock
+      - name: Machine
+        run: nproc; free -m; df -h .; uptime
+      - name: Setup done (apt, build, mounts)
+        run: echo "T_SETUP=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Run-queue samplers (vmstat, /proc/loadavg every 5 s)
+        run: |
+          nohup vmstat -t 5 > /tmp/compete/vmstat.out 2>&1 &
+          nohup bash -c 'while true; do echo "$(date -u +%H:%M:%S) $(cat /proc/loadavg)"; sleep 5; done' > /tmp/compete/loadavg.out 2>&1 &
+      - name: ${{ matrix.name }}
+        working-directory: sdk/python
+        env:
+          EXCHANGE_COMMIT: ${{ needs.plan.outputs.commit }}
+          THINK_MS: ${{ needs.plan.outputs.think_ms }}
+          # the same reason part 0 recorded: a part resumed under another config is refused
+          THINK_REASON: >-
+            Sized so one 4-vCPU runner per day carries the 100M week (794 messages/s over 7 x 18,000 s). At these think times (mm, noise and vanish 150 ms,
+            FIX traders 225 ms, flooders 5 orders every 300 ms) a 600 s day of 200 bots carried 945 messages/s with no incidents and a busy-CPU median of
+            1.99 of 4 (bench/results/week-day-48205155723.json, on the gateway's --max-msg-bytes); think times 1.2 x these (0.6 x the old defaults) carried 776/s, under 794
+            (bench/predictions/2026-12-09-compete-week-rate.md). A dispatch may override them; config.think_ms records what ran. The day's limit is busy CPU
+            (over_limit at a median above 0.9 x the CPU count), not the 1-min load.
+        run: |
+          uv sync --frozen
+          uv run compete-week --build ../../build --shards 3 --symbols 8 \
+            --bots ${{ matrix.bots }} --days 1 --day-index ${{ matrix.day }} --stack-dumps \
+            --day-messages ${{ needs.plan.outputs.per_day }} --day-seconds ${{ needs.plan.outputs.day_seconds }} \
+            --tick-ms ${{ needs.plan.outputs.tick_ms }} --seed ${{ needs.plan.outputs.seed }} \
+            --host-impl ${{ needs.plan.outputs.host_impl }} \
+            --think-ms "$THINK_MS" --flood-burst ${{ needs.plan.outputs.flood_burst }} \
+            --think-reason "$THINK_REASON" \
+            --badfix-delay-s ${{ needs.plan.outputs.badfix_delay_s }} ${{ needs.plan.outputs.incidents_ok }} \
+            --parts 2 --part 1 ${{ needs.plan.outputs.day_orders }} \
+            --target ${{ needs.plan.outputs.per_day }} --logroot /tmp/compete \
+            --out "$GITHUB_WORKSPACE/${{ matrix.name }}.json"
+      - name: A part that cannot resume fails the day (never rerun on fresh logs)
+        if: failure()
+        run: |
+          # Part 1 exists only as the continuation of part 0's logs. A refused --resume (an
+          # unclean stop of part 0, a corrupt carry) or a missing carry is a failed day and so
+          # a failed week; a rerun of this job on empty logs would be a different day.
+          refused=$(grep -h -- '--resume refused' /tmp/compete/shard*.err 2>/dev/null | head -3 || true)
+          echo "::error title=day ${{ matrix.day }} part 1 failed::the week fails; part 1 must resume part 0's logs and is never rerun on fresh ones. ${refused:-see the step above}"
+          exit 1
+      - name: Gateway and failure output
+        if: always()
+        run: |
+          mkdir -p dbg
+          cp /tmp/compete/*.out dbg/ 2>/dev/null || true
+          for f in /tmp/compete/*.err; do [ -f "$f" ] && tail -c 300000 "$f" > "dbg/$(basename "$f")"; done
+          # (|| true: head closing the pipe early is not a failure of this diagnostic step)
+          find /tmp/compete -path '*/day*' -name '*.err' -size +0 | head -50 | while read -r f; do tail -c 20000 "$f" > "dbg/bot-$(basename "$f")"; done || true
+          # the part barrier's files, and their mtimes in ns (the upload does not keep them)
+          for d in /tmp/compete/sync-part*; do
+            [ -d "$d" ] || continue
+            mkdir -p "dbg/$(basename "$d")" && cp "$d"/* "dbg/$(basename "$d")/" 2>/dev/null || true
+            find "$d" -type f -printf '%f %T@\n' | sort > "dbg/$(basename "$d").mtimes"
+          done
+          find /tmp/compete -path '*/day*' -name '*.json' -size -2M -exec cp {} dbg/ \; 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.json
+            dbg/
+          retention-days: 30
+      - name: Step timings (measured margin under the job timeout)
+        if: always()
+        run: |
+          python3 - <<'EOF' | tee "timings-${{ github.job }}-${{ strategy.job-index }}.json" >> "$GITHUB_STEP_SUMMARY"
+          import json, os, time
+          t0, ts, now = int(os.environ["T0"]), int(os.environ.get("T_SETUP") or 0), int(time.time())
+          d = {"job": os.environ["GITHUB_JOB"], "index": ${{ strategy.job-index }},
+               "setup_s": ts - t0 if ts else None, "run_and_checks_s": now - ts if ts else None,
+               "total_s": now - t0, "job_timeout_s": 350 * 60}
+          d["margin_s"] = d["job_timeout_s"] - d["total_s"]
+          print(json.dumps(d))
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "timings-${{ github.job }}-${{ strategy.job-index }}", path: "timings-*.json", retention-days: 90 }
+
+  merge:
+    needs: [plan, day, day2]
     if: always() && needs.plan.result == 'success' && needs.plan.outputs.diag != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -249,6 +403,7 @@ jobs:
           stamp=$(date -u +%Y%m%dT%H%M%SZ)
           files=$(find "$GITHUB_WORKSPACE/days" -name 'day-*.json' | sort)
           uv run compete-merge --days ${{ needs.plan.outputs.n }} --target ${{ needs.plan.outputs.target }} ${{ needs.plan.outputs.incidents_ok }} \
+            --parts ${{ needs.plan.outputs.parts }} --score ${{ needs.plan.outputs.unit }} \
             --out "$GITHUB_WORKSPACE/compete-week-$stamp.json" $files
       - name: Summary
         if: always()
@@ -258,11 +413,12 @@ jobs:
           for f in glob.glob("compete-week-*.json"):
               w = json.load(open(f))
               print(f"### {f}\n")
-              print(f"messages {w['messages']:,} of {w['target_messages']:,} (met: {w['target_met']}), "
-                    f"trades {w['trades']:,}, incident free: {w['incident_free']}\n")
-              print("| day | messages | wall s | ended by |\n|---|---|---|---|")
+              unit = w.get("target_unit", "messages")
+              print(f"{unit} {w[unit]:,} of {w.get('target', w['target_messages']):,} (met: {w['target_met']}), "
+                    f"messages {w['messages']:,}, trades {w['trades']:,}, incident free: {w['incident_free']}\n")
+              print("| day | part | messages | new orders | wall s | ended by |\n|---|---|---|---|---|---|")
               for d in w["days"]:
-                  print(f"| {d['day']} | {d['messages']:,} | {d['wall_s']} | {d['ended_by']} |")
+                  print(f"| {d['day']} | {d.get('part', 0)} | {d['messages']:,} | {d.get('new_orders', '')} | {d['wall_s']} | {d['ended_by']} |")
               print("\n| rank | account | kind | P&L | fills |\n|---|---|---|---|---|")
               for r in w["leaderboard"][:10]:
                   print(f"| {r['rank']} | {r['account']} | {r['kind']} | {r['pnl']} | {r['fills']} |")

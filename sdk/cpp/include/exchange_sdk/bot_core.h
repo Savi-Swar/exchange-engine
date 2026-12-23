@@ -188,6 +188,16 @@ class Account {
     std::lock_guard<std::mutex> lk(mu_);
     open_[o.order_id] = o;
   }
+  // A later part of the same competition day (compete-week --parts): the orders this
+  // account left resting and its position and cash, as the shard logs say. Fills on
+  // these orders then count as on any order this process placed.
+  void adopt(const std::vector<OpenOrder>& open, const std::map<SymbolId, int64_t>& position,
+             const std::map<SymbolId, int64_t>& cash) {
+    std::lock_guard<std::mutex> lk(mu_);
+    for (const auto& o : open) open_[o.order_id] = o;
+    for (const auto& [s, p] : position) position_[s] = p;
+    for (const auto& [s, c] : cash) cash_[s] = c;
+  }
   // A New that never reached the venue: forget it.
   void drop_open(OrderId oid) {
     std::lock_guard<std::mutex> lk(mu_);

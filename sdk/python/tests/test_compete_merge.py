@@ -295,3 +295,58 @@ def test_days_recorded_under_the_load_gate_keep_their_own_list():
     assert w["load_over_limit_days"] == [1] and w["cpu_over_limit_days"] == [0]
     assert [j["load_over_limit_days"] for j in w["jobs"]] == [None, [1]]
     assert [j["cpu_over_limit_days"] for j in w["jobs"]] == [[0], None]
+
+
+def part_job(day, part, parts, msgs, new_orders, rows=()):
+    j = job(day, msgs, list(rows))
+    j["config"] |= {"part": part, "parts": parts}
+    j["new_orders"] = new_orders
+    return j
+
+
+def test_a_day_in_parts_counts_once_every_part_is_there():
+    jobs = [part_job(d, k, 2, 100, 60, [row(1000, 5)] if k else []) for d in (0, 1) for k in (0, 1)]
+    w = merge(jobs, target=240, days=2, score="new_orders")
+    assert w["incident_free"] and w["missing_days"] == []
+    assert w["parts_per_day"] == {"0": 2, "1": 2} and w["new_orders"] == 240
+    assert [(j["day"], j["part"]) for j in w["jobs"]] == [(0, 0), (0, 1), (1, 0), (1, 1)]
+
+
+def test_a_missing_part_is_a_missing_day():
+    jobs = [part_job(0, 0, 2, 100, 60), part_job(0, 1, 2, 100, 60), part_job(1, 0, 2, 100, 60)]
+    w = merge(jobs, target=1, days=2, score="new_orders")
+    assert w["missing_days"] == [1] and not w["incident_free"]
+    assert "day 1: part 1 of 2: no result" in w["incidents"]
+
+
+def test_parts_given_to_the_merge_are_required_whatever_the_jobs_say():
+    # jobs that each look like a whole day still miss their second part under --parts 2
+    jobs = [part_job(0, 0, 1, 100, 60), part_job(1, 0, 1, 100, 60)]
+    assert merge(jobs, target=1, days=2)["missing_days"] == []
+    w = merge(jobs, target=1, days=2, parts=2)
+    assert w["missing_days"] == [0, 1] and w["parts_per_day"] == {"0": 2, "1": 2}
+
+
+def test_the_target_is_scored_in_the_unit_asked_for():
+    jobs = [part_job(0, 0, 2, 100, 40), part_job(0, 1, 2, 100, 40)]
+    by_msgs = merge(jobs, target=150, days=1)
+    by_new = merge(jobs, target=150, days=1, score="new_orders")
+    assert by_msgs["target_met"] and by_msgs["target_unit"] == "messages"
+    assert not by_new["target_met"] and by_new["target_unit"] == "new_orders"
+    assert merge(jobs, target=80, days=1, score="new_orders")["target_met"]
+
+
+def test_the_merge_cli_passes_parts_and_score(tmp_path):
+    from exchange_sdk.compete_merge import main
+
+    files = []
+    for k in (0, 1):
+        f = tmp_path / f"p{k}.json"
+        f.write_text(json.dumps(part_job(0, k, 1, 100, 40)))
+        files.append(str(f))
+    out = tmp_path / "w.json"
+    args = [*files, "--days", "1", "--target", "150", "--out", str(out), "--incidents-ok"]
+    main([files[0], "--days", "1", "--target", "150", "--parts", "2", "--out", str(out)])
+    assert json.loads(out.read_text())["missing_days"] == [0]
+    main([*args, "--score", "new_orders"])
+    assert not json.loads(out.read_text())["target_met"]
