@@ -1782,6 +1782,9 @@ TEST(RaftFilesV2, ARewriteFromASpareLeavesEveryByteWrittenOnBothSparePaths) {
       s.start([] {});
       ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); })) << sync_on;
       const uint64_t spare = size_of(o.dir + "/raft.log.spare");
+      // The extender stopped first: nothing grows the file after the rewrite, and
+      // its sizes are read with no other thread writing them (TSan).
+      s.stop();
       s.replace_log(0, 0, entries(1, 1, 4));
       const auto rw = rec.all();
       const auto last = std::find_if(
@@ -1790,7 +1793,6 @@ TEST(RaftFilesV2, ARewriteFromASpareLeavesEveryByteWrittenOnBothSparePaths) {
       EXPECT_EQ(last->len, last->offset) << sync_on << ": the spare was taken (no zeros written)";
       EXPECT_EQ(size_of(path), spare) << sync_on;
       size = s.durable_end();
-      s.stop();
     }
     EXPECT_EQ(size_of(path), size);
     if (kind.empty()) continue;  // a filesystem that may compress zeros
@@ -1811,6 +1813,10 @@ TEST(RaftFilesV2, ARewriteThatOutgrowsTheSpareWritesTheRestOfItsZeros) {
   s.start([] {});
   ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
   const uint64_t spare = size_of(o.dir + "/raft.log.spare");
+  // The extender stopped first: no extension may cover a short file afterwards,
+  // and durable_end is read with no other thread writing it (TSan, offload
+  // 51359360673).
+  s.stop();
   const auto big = entries(1, 1, 40, 32 * 1024);  // 1.3 MiB of data
   ASSERT_GT(raft::log_data_end(big), spare);
   s.replace_log(0, 0, big);
@@ -1819,7 +1825,6 @@ TEST(RaftFilesV2, ARewriteThatOutgrowsTheSpareWritesTheRestOfItsZeros) {
   const std::string b = read_file(path);
   const uint64_t end = raft::log_data_end(big);
   EXPECT_TRUE(raft::all_zero(b.data() + end, b.size() - end));
-  s.stop();
   Store again(o);
   EXPECT_EQ(again.load().log.size(), big.size());
 }
