@@ -189,16 +189,16 @@ was 65.8 to 68.3 ms; 5% is about 3 ms).
 ## Runners, dispatches and failures (named before the run)
 
 - **Three scored runners**, from **at most 12 dispatches** at `<sha>`, one in flight at a
-  time. The cap comes from the measured gate rate: of the 10 runners in this
-  repository's offload logs whose work disk is known, 5 had it on the "MSFT NVMe
-  Accelerator" (51255559834 and 51407561090 EPYC 9V45, 51289663917 and 51424083225 EPYC
-  9V74, 51417646051 Xeon Platinum 8573C) and 5 on a "Virtual Disk" (51254713722,
-  51294615086, 51423271482 and 51430692549 EPYC 7763 where recorded, 51407958856 Xeon
-  Platinum 8573C). At p = 0.5 the chance of at least 3 in n dispatches is 0.91 for n = 9
-  and 0.981 for n = 12; 12 keeps it at 0.9 or more down to p = 0.386. Ten draws pin p
-  loosely (a one-sided 90% lower bound of 0.27, where 12 would give 0.65), so the cap is
-  the 90% figure at the observed rate, as control asked, not a guarantee. Infra failures
-  also spend dispatches. Every dispatch is listed to the scorer in dispatch order, and each is one of:
+  time. The cap comes from the measured gate rate: of the 11 runners in this
+  repository's offload logs whose work disk is known, 6 had it on the "MSFT NVMe
+  Accelerator" (51255559834 and 51407561090 EPYC 9V45; 51289663917, 51424083225 and
+  51431504011 EPYC 9V74; 51417646051 Xeon Platinum 8573C) and 5 on a "Virtual Disk"
+  (51294615086, 51423271482 and 51430692549 EPYC 7763; 51407958856 Xeon Platinum 8573C;
+  51254713722, CPU not logged). With p = 6/11 = 0.55 the chance of at least 3 NVMe
+  runners in n dispatches is 1 - P(Binomial(n, p) <= 2): 0.907 for n = 8, 0.947 for 9,
+  0.991 for 12. Eight would meet control's 90% at the observed rate; 12 keeps it at 0.9
+  or more down to p = 0.386, because eleven draws pin p loosely (a one-sided 90% lower
+  bound of 0.32, where 12 gives 0.79). Infra failures also spend dispatches. Every dispatch is listed to the scorer in dispatch order, and each is one of:
   - *gated out*: the gate refused the runner (`gate.json`, no `harness: start`). It holds
     no data and counts toward the 12.
   - *infra*: no `gate.json` and no `harness: start` (apt, the build or `uv sync` failed,
@@ -261,7 +261,7 @@ What this buys:
   rule.
 - Counts are not simulated. Every count claim uses the slack rule (v2 at most v1 plus the
   larger of 3 and half of v1). Per order and arm in one run the slow-pass counts are 200
-  to 782 except rewrite-dominated passes (7 to 19); failovers of 100 ms or more are 20
+  to 798 except rewrite-dominated passes (7 to 19); failovers of 100 ms or more are 20
   to 45 and append-stall kills 63 to 85. The count that fails the rule
   (rewrite-phase append-dominated passes, 2.6x to 2.9x) fails it by far; the claimed
   ones (A2, R2, F2) passed it in both runs with room (A2's closest: 998 against a
