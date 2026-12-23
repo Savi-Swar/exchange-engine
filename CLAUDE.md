@@ -590,7 +590,9 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   256 KiB chunks under the append lock (a wait for one is an extension stall) and
   writes `raft.log.spare`, which the next rewrite fills and renames into place (not
   on `--raft-rename-over` without fsync: ext4 flushes a file renamed over another
-  inside rename(), on the loop). A new
+  inside rename(), on the loop). The extender also closes a replaced raft.log
+  (`close_later`): closed on the loop before the rename, its last reference went in
+  rename() and ext4 freed its preallocated blocks there (0.5 ms a rewrite). A new
   replica writes `raft.log` before `raft.meta` (an old build must meet the v2 log).
   v2 converts v1 files on first start; a v1 server refuses v2 files ("raft.log is
   a v2 file ...", exit 3) and an older build a v2 log ("raft.log fails its checksum

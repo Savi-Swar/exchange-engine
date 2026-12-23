@@ -924,8 +924,9 @@ replica, so feeds can be read from followers.
 - **Raft files, v2 (2026-12-23).** Experimental, behind `exchange_server
   --raft-files v2`. The default stays `--raft-files v1`, the files as before
   (`src/raft/files_v1/`, main's store and formats frozen as they were), until an NVMe
-  A/B scores v2 a net win: a log rewrite with `--raft-fsync` costs the loop more
-  under v2 (the addendum below has the times). A v1 server that finds v2 files
+  A/B scores v2 a net win. The addendum below has v2's rewrite against v1's (more
+  loop time until the replaced file's close moved off the loop, less after) and a
+  diagnostic in which v2's append syncs were slower than v1's. A v1 server that finds v2 files
   (the `EXRLOG02` header, or a two-slot `raft.meta`) refuses to start, exit 3,
   naming the file and the flag; it does not convert back. chaos, chaos-soak and
   e2e_profile arms take the flag, so one binary serves both arms.
@@ -1113,10 +1114,23 @@ replica, so feeds can be read from followers.
   Against v1 (main's build `1faecb7` beside this one on one runner, rotated, offload
   51328950257, 12 runs each, 3 replicas): in the same `--raft-fsync` configuration the
   rewrite's mean per replica was 0.46 to 1.62 ms (v1: 0.27 to 0.37 ms) and its longest
-  4.4 to 11.4 ms (v1: 0.48 to 0.79 ms), with no extension stall. So v2 adds loop time
-  per rewrite. Not measured: why. Candidates are the rename freeing the old file's
-  preallocated megabytes, and the rewrites that find no spare ready (data plus one
-  chunk, then a full fsync, since the size changed). Without fsync, the median per
+  4.4 to 11.4 ms (v1: 0.48 to 0.79 ms), with no extension stall. So v2 added loop
+  time per rewrite. The split (strace -T on each replica's raft-loop thread; both
+  arms from one binary through `--raft-files`, rotated, 8 runs per arm with the trace
+  and 8 without; offload 51345566808, Intel Xeon 6975P-C, ext4 on device-mapper) put
+  it in the rename into `raft.log`: 500 us a rewrite (v1: 42 us), against 49 us for
+  the new file's fdatasync (v1: 155 us), 94 us for the directory fsync (v1: 77 us)
+  and 14 us for the data writes (v1: 22 us). The loop closed the old file before the
+  rename, so the rename dropped its last reference and ext4 freed its megabytes of
+  preallocated blocks inside the call. The old descriptor now stays open across the
+  rename and the extender closes it (`close_later`). After that (offload
+  51347881386, Intel Xeon 6973P-C, NVMe ext4): the rename 44 us (v1: 339 us), the
+  untraced rewrite mean per replica 382 to 961 us, median 407 us (v1: 975 to 2,580
+  us, median 1,074 us), the longest 11.4 ms (v1: 20.1 ms), with 39 extension stalls
+  in v2's 24 replica-runs. Not fixed, and for the A/B to settle: in this
+  configuration (a rewrite every 40 orders, so an 8 MiB spare written and fsynced
+  each time) v2's append fdatasync took 327 us per call traced on the first runner
+  (v1's append fsync: 91 us) and 1.23 ms on the second (v1: 0.39 ms). Without fsync, the median per
   rewrite was 39 us on the default path (v1: 59 us) and 752 us with
   `--raft-rename-over` (v1: 106 us; the chunk of zeros written on the loop, then
   extension stalls in every run). With 4 busy loops on the runner (offload
