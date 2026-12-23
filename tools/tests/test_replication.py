@@ -2232,7 +2232,9 @@ def _slow_follower_run(root: Path):
             submit_following_leader(c, k)
         c.wait_converged()
         leader = c.leader()
-        slow = (leader + 1) % 3
+        # Never replica 0, so a server that logs replica=0 on every line fails the
+        # replica checks below whichever replica leads (Verifier 2's P4).
+        slow = 1 if leader != 1 else 2
         t0 = steady_ns()
         slow_disk(c, slow, 40)
         for k in range(6, 26):  # spaced, so the slow follower appends most of them apart
@@ -2246,6 +2248,8 @@ def _slow_follower_run(root: Path):
         killed = c.stop()
     assert not killed, killed
     passes = {i: slow_passes(root / f"r{i}" / "stderr.log") for i in range(3)}
+    for i in range(3):  # each replica logs its own id
+        assert all(p["replica"] == i for p in passes[i]), (i, passes[i][:3])
     return passes, slow, t0, t1, held
 
 
