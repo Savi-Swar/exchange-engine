@@ -780,6 +780,57 @@ TEST(RaftFilesV2, ARewriteThatWaitsForAnExtensionInFlightIsAStall) {
   s.stop();
 }
 
+// The headroom step follows the snapshot interval: before any rewrite it is the
+// log step; a rewrite after a short interval brings it down to that interval
+// (at least kMinStep), so the next preallocation is twice that, not twice the log
+// step; a longer interval raises it again, never past the log step. With a rewrite
+// every 40 entries the 4 MiB step had each rewrite ask for 8 MiB of written,
+// synced zeros (offload 51438831487: rewrite-phase orders 0.36 to 0.40 of v1's;
+// 1.25 to 1.30 with a 256 KiB step).
+TEST(RaftFilesV2, TheStepFollowsTheIntervalBetweenRewrites) {
+  auto o = fresh("v2_step_interval");
+  o.fsync = true;
+  o.log_step = 1u << 20;  // 1 MiB, above kMinStep
+  Store s(o);
+  (void)s.load();
+  s.start([] {});
+  EXPECT_EQ(s.step(), 1u << 20) << "no interval yet: the log step";
+  // The first spare is made to the start-up goal; the first rewrite takes it.
+  ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
+  EXPECT_GE(s.file_size() - s.data_end(), 2u << 20) << "the start-up goal: twice the log step";
+  std::vector<raft::Entry> log;
+  raft::Index i = 0;
+  // n records of 1,024 bytes each (16-byte header, 1,008-byte payload), then a
+  // compaction that keeps the last two and the rewrite.
+  auto interval_then_rewrite = [&](int n) {
+    for (int k = 0; k < n; ++k) {
+      ++i;
+      log.push_back({1, i, std::string(1008, 'q')});
+      s.append(log, log.size() - 1, i);
+    }
+    log.erase(log.begin(), log.end() - 2);
+    s.save_snapshot(i - 2, 1, "image");
+    s.replace_log(i - 2, 1, log);
+  };
+  interval_then_rewrite(8);  // 8 KiB
+  EXPECT_EQ(s.step(), Store::kMinStep) << "8 KiB: the floor";
+  ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
+  interval_then_rewrite(8);  // this rewrite takes the spare made at the small step
+  EXPECT_EQ(s.step(), Store::kMinStep);
+  ASSERT_TRUE(soon([&] { return s.preallocated() && s.spare_ready(); }));
+  EXPECT_GE(s.file_size() - s.data_end(), Store::kMinStep);
+  EXPECT_LE(s.file_size(),
+            raft::round_up(s.data_end() + 2 * Store::kMinStep, 4096) + Store::kRewriteRoom)
+      << "twice the small step and a room, not twice the log step";
+  interval_then_rewrite(600);  // 600 KiB, between the floor and the log step
+  EXPECT_EQ(s.step(), 600u * 1024u);
+  interval_then_rewrite(1536);  // 1.5 MiB, past the log step
+  EXPECT_EQ(s.step(), 1u << 20) << "never past the log step";
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  EXPECT_GE(s.file_size() - s.data_end(), 2u * 1536u * 1024u) << "twice the interval";
+  s.stop();
+}
+
 // The rewrite's hand-off to the extender (the old raft.log to close, then a wake)
 // is timed in its open part, after the new file is open (490435f). Each half
 // sleeps 100 ms in the hook during the rewrite, so the open part grows by at
