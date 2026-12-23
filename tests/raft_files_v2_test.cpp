@@ -103,7 +103,19 @@ void save_all(const Store::Options& o, const std::vector<Saved>& saves) {
   for (const auto& x : saves) s.save_meta(x.term, x.vote);
 }
 
+// A meta written by hand, beside an empty v2 raft.log if the dir has none (a v2
+// meta with no log is refused: AV2MetaWithNoLogRefusesToStart).
+void write_meta(const std::string& dir, const std::string& bytes) {
+  write_file(dir + "/raft.meta", bytes);
+  if (!std::filesystem::exists(dir + "/raft.log"))
+    EXPECT_TRUE(raft::write_log_file(dir + "/raft.log", 0, 0, {}, false, 4096));
+}
+
+// Loads a meta written by hand, beside an empty v2 raft.log (a v2 meta with no log
+// is refused: AV2MetaWithNoLogRefusesToStart).
 Saved loaded_meta(const Store::Options& o) {
+  if (!std::filesystem::exists(o.dir + "/raft.log"))
+    EXPECT_TRUE(raft::write_log_file(o.dir + "/raft.log", 0, 0, {}, false, 4096));
   Store s(o);
   const auto ps = s.load();
   return {ps.current_term, ps.voted_for};
@@ -191,9 +203,9 @@ std::string meta_file(const std::optional<raft::MetaSlot>& a,
 
 TEST(RaftMetaV2, OfTwoValidSlotsTheHigherSeqWinsInEitherSlot) {
   const auto o = fresh("v2_meta_both");
-  write_file(o.dir + "/raft.meta", meta_file(raft::MetaSlot{7, 70, 3}, raft::MetaSlot{5, 50, 1}));
+  write_meta(o.dir, meta_file(raft::MetaSlot{7, 70, 3}, raft::MetaSlot{5, 50, 1}));
   EXPECT_EQ(loaded_meta(o).term, 70u);
-  write_file(o.dir + "/raft.meta", meta_file(raft::MetaSlot{5, 50, 1}, raft::MetaSlot{7, 70, 3}));
+  write_meta(o.dir, meta_file(raft::MetaSlot{5, 50, 1}, raft::MetaSlot{7, 70, 3}));
   const Saved got = loaded_meta(o);
   EXPECT_EQ(got.term, 70u);
   EXPECT_EQ(*got.vote, 2u);
@@ -205,7 +217,7 @@ TEST(RaftMetaV2, ACrcMismatchInTheNewestSlotLoadsTheOlder) {
     const auto o = fresh("v2_meta_crc");
     std::string f = meta_file(raft::MetaSlot{5, 50, 1}, raft::MetaSlot{6, 60, 2});
     f[raft::kMetaSlotBytes + at] = static_cast<char>(f[raft::kMetaSlotBytes + at] ^ 0x01);
-    write_file(o.dir + "/raft.meta", f);
+    write_meta(o.dir, f);
     EXPECT_EQ(loaded_meta(o).term, 50u) << "byte " << at;
   }
 }
@@ -215,7 +227,7 @@ TEST(RaftMetaV2DeathTest, NeitherSlotValidOrEqualSeqsRefuseToStart) {
   const auto o = fresh("v2_meta_neither");
   std::string f = meta_file(raft::MetaSlot{5, 50, 1}, std::nullopt);
   f[20] = static_cast<char>(f[20] ^ 0x01);
-  write_file(o.dir + "/raft.meta", f);
+  write_meta(o.dir, f);
   EXPECT_EXIT(
       {
         Store s(o);
@@ -223,7 +235,7 @@ TEST(RaftMetaV2DeathTest, NeitherSlotValidOrEqualSeqsRefuseToStart) {
       },
       ::testing::ExitedWithCode(3), "raft.meta is damaged \\(neither slot is valid\\)");
   const auto e = fresh("v2_meta_equal");
-  write_file(e.dir + "/raft.meta", meta_file(raft::MetaSlot{5, 50, 1}, raft::MetaSlot{5, 51, 1}));
+  write_meta(e.dir, meta_file(raft::MetaSlot{5, 50, 1}, raft::MetaSlot{5, 51, 1}));
   EXPECT_EXIT(
       {
         Store s(e);
@@ -231,8 +243,7 @@ TEST(RaftMetaV2DeathTest, NeitherSlotValidOrEqualSeqsRefuseToStart) {
       },
       ::testing::ExitedWithCode(3), "raft.meta is damaged \\(both slots hold seq 5\\)");
   const auto c = fresh("v2_meta_cut");  // the magic, at another size: damage, not v1
-  write_file(c.dir + "/raft.meta",
-             meta_file(raft::MetaSlot{5, 50, 1}, std::nullopt).substr(0, 4096));
+  write_meta(c.dir, meta_file(raft::MetaSlot{5, 50, 1}, std::nullopt).substr(0, 4096));
   EXPECT_EXIT(
       {
         Store s(c);
@@ -1151,7 +1162,7 @@ TEST(RaftFilesV2, GoldenBytes) {
   const auto o = fresh("v2_golden");
   std::string meta(raft::kMetaFileBytes, '\0');
   meta.replace(raft::kMetaSlotBytes, slot.size(), slot);
-  write_file(o.dir + "/raft.meta", meta);
+  write_meta(o.dir, meta);
   const auto m = raft::read_meta(o.dir + "/raft.meta");
   ASSERT_EQ(m.kind, raft::LoadedMeta::Kind::V2);
   EXPECT_EQ(m.slot_at, 1);
@@ -1182,7 +1193,7 @@ TEST(RaftMetaV2, TheFirstSaveAfterARestartLeavesTheNewestSlotIntact) {
     const auto o = fresh("v2_meta_restart");
     const std::string path = o.dir + "/raft.meta";
     const raft::MetaSlot hi{7, 70, 3}, lo{6, 60, 2};
-    write_file(path, newest == 0 ? meta_file(hi, lo) : meta_file(lo, hi));
+    write_meta(o.dir, newest == 0 ? meta_file(hi, lo) : meta_file(lo, hi));
     const std::string before = read_file(path);
     {
       Store s(o);
@@ -1202,7 +1213,7 @@ TEST(RaftMetaV2, TheFirstSaveAfterARestartLeavesTheNewestSlotIntact) {
     EXPECT_EQ(loaded_meta(o).term, 80u);
 
     const auto k = fresh("v2_meta_restart_kill");
-    write_file(k.dir + "/raft.meta", newest == 0 ? meta_file(hi, lo) : meta_file(lo, hi));
+    write_meta(k.dir, newest == 0 ? meta_file(hi, lo) : meta_file(lo, hi));
     const std::string err =
         killed_at(k, "meta-half-slot", [](Store& s) { s.save_meta(80, raft::NodeId{0}); });
     EXPECT_NE(err.find("test kill point meta-half-slot"), std::string::npos) << err;
@@ -1231,7 +1242,7 @@ TEST(RaftMetaV2DeathTest, AnotherVersionWithAValidChecksumRefusesToStart) {
   const auto a = fresh("v2_meta_v3_alone");
   std::string f(raft::kMetaFileBytes, '\0');
   f.replace(0, raft::kMetaSlotBytes, other({7, 70, 1}, 3));
-  write_file(a.dir + "/raft.meta", f);
+  write_meta(a.dir, f);
   EXPECT_EXIT(
       {
         Store s(a);
@@ -1241,7 +1252,7 @@ TEST(RaftMetaV2DeathTest, AnotherVersionWithAValidChecksumRefusesToStart) {
   const auto b = fresh("v2_meta_v3_beside");
   f = meta_file(raft::MetaSlot{5, 50, 1}, std::nullopt);
   f.replace(raft::kMetaSlotBytes, raft::kMetaSlotBytes, other({6, 60, 1}, 3));
-  write_file(b.dir + "/raft.meta", f);
+  write_meta(b.dir, f);
   EXPECT_EXIT(
       {
         Store s(b);
@@ -1273,7 +1284,7 @@ TEST(RaftMetaV2DeathTest, AMetaOfAnyOtherSizeRefusesToStart) {
     const auto o = fresh("v2_meta_size");
     std::string f = meta_file(raft::MetaSlot{5, 50, 1}, std::nullopt);
     f.resize(size, '\0');
-    write_file(o.dir + "/raft.meta", f);
+    write_meta(o.dir, f);
     EXPECT_EXIT(
         {
           Store s(o);
@@ -1414,24 +1425,6 @@ TEST(RaftFilesV2Kill, ANewReplicaCreatesTheLogBeforeTheMeta) {
   EXPECT_EQ(ps.current_term, 0u);
   EXPECT_TRUE(ps.log.empty());
   EXPECT_EQ(raft::read_meta(o.dir + "/raft.meta").kind, raft::LoadedMeta::Kind::V2);
-}
-
-// A v2 raft.meta with no raft.log (the log deleted by hand; no build leaves it)
-// loads the meta's term and vote, creates a v2 log at the snapshot's base (none
-// here: 0), and leaves the meta's bytes as they were.
-TEST(RaftFilesV2, AV2MetaWithNoLogLoadsTheMetaAndCreatesTheLog) {
-  const auto o = fresh("v2_meta_no_log");
-  const std::string f = meta_file(raft::MetaSlot{4, 8, 2}, std::nullopt);
-  write_file(o.dir + "/raft.meta", f);
-  Store s(o);
-  const auto ps = s.load();
-  EXPECT_EQ(ps.current_term, 8u);
-  ASSERT_TRUE(ps.voted_for.has_value());
-  EXPECT_EQ(*ps.voted_for, 1u);
-  EXPECT_TRUE(ps.log.empty());
-  EXPECT_TRUE(raft::is_log_v2(o.dir + "/raft.log"));
-  EXPECT_EQ(read_file(o.dir + "/raft.meta"), f);
-  EXPECT_EQ(s.meta_seq(), 4u);
 }
 
 // A conversion load with fsync syncs each new file once and its directory once
@@ -1685,6 +1678,70 @@ TEST(RaftFilesV2DeathTest, AV2MetaBesideAnEmptyOrZeroLogRefusesToStart) {
                 "raft.meta is v2 but raft.log \\(" + std::to_string(zeros) + " bytes\\) is not")
         << zeros;
   }
+}
+
+// No raft.log at all beside a v2 meta (the log deleted by hand; no build leaves it):
+// refused too, exit 3. Loading it would start an empty log under the saved term and
+// silently drop entries a quorum may have counted (a missing file reads as version
+// 0). Until de408c2 this case loaded the meta and created an empty log.
+TEST(RaftFilesV2DeathTest, AV2MetaWithNoLogRefusesToStart) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  auto o = fresh("v2_meta_no_log");
+  save_all(o, {{3, 1}});
+  ASSERT_TRUE(std::filesystem::remove(o.dir + "/raft.log"));
+  Store s(o);
+  EXPECT_EXIT((void)s.load(), ::testing::ExitedWithCode(3),
+              "raft.meta is v2 but raft.log is missing; refusing to start");
+}
+
+// A rewrite while the extender is still building the spare (state Building) writes
+// its own zeros and leaves the spare alone: only a Ready spare is taken. The
+// extender is held inside its SpareBegin trace, after the state check, while the
+// loop rewrites.
+TEST(RaftFilesV2, ARewriteDuringASpareBuildDoesNotTakeIt) {
+  auto o = fresh("v2_spare_building");
+  o.fsync = true;
+  std::mutex mu;
+  std::condition_variable cv;
+  bool hold = true, held = false, go = false;
+  std::vector<Store::IoTrace> rewrites;
+  o.io_trace = [&](const Store::IoTrace& e) {
+    std::unique_lock<std::mutex> lk(mu);
+    if (e.kind == Kind::Rewrite) rewrites.push_back(e);
+    if (e.kind != Kind::SpareBegin || !hold) return;
+    hold = false;
+    held = true;
+    cv.notify_all();
+    cv.wait(lk, [&] { return go; });
+  };
+  const auto log = entries(4, 1, 6, 100);
+  {
+    Store s(o);
+    (void)s.load();
+    s.start([] {});
+    {
+      std::unique_lock<std::mutex> lk(mu);
+      ASSERT_TRUE(cv.wait_for(lk, std::chrono::seconds(10), [&] { return held; }));
+    }
+    EXPECT_FALSE(s.spare_ready());
+    s.replace_log(0, 0, log);
+    {
+      std::lock_guard<std::mutex> g(mu);
+      go = true;
+      cv.notify_all();
+      ASSERT_EQ(rewrites.size(), 1u);
+      // Rewrite's offset is the data end and its len what the loop wrote: past the
+      // data end means it wrote its own zeros, so it took no spare.
+      EXPECT_GT(rewrites[0].len, rewrites[0].offset) << "the rewrite took a spare in Building";
+    }
+    ASSERT_TRUE(soon([&] { return s.spare_ready(); })) << "the build finishes as a spare";
+    s.stop();
+  }
+  const raft::LoadedLog r = raft::read_log(o.dir + "/raft.log");
+  EXPECT_EQ(r.version, 2);
+  EXPECT_FALSE(r.corrupt);
+  ASSERT_EQ(r.entries.size(), log.size());
+  EXPECT_EQ(r.entries.back().payload, log.back().payload);
 }
 
 // The conversion's meta keeps the vote: loaded again with no save in between

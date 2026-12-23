@@ -287,16 +287,23 @@ class FileLogStore : public LogStore {
     }
     LoadedLog loaded = read_log(log_path());
     // This build converts the log before the meta and creates a new replica's log
-    // before its meta, so a v2 meta beside a raft.log that is not v2 (0 bytes, all
-    // zeros, a v1 log) is no state it leaves: damage. Converting it would load an
-    // empty or short log under the saved term and drop entries silently.
-    if (meta.kind == LoadedMeta::Kind::V2 && loaded.version == 1) {
-      std::error_code ec;
-      const auto bytes = std::filesystem::file_size(log_path(), ec);
-      std::fprintf(stderr,
-                   "replica %u: raft.meta is v2 but raft.log (%llu bytes) is not; refusing to "
-                   "start. Restore this replica from a healthy peer (delete its log dir).\n",
-                   o_.replica, static_cast<unsigned long long>(ec ? 0 : bytes));
+    // before its meta, so a v2 meta beside a raft.log that is missing or not v2
+    // (0 bytes, all zeros, a v1 log) is no state it leaves: damage. Loading it would
+    // start an empty or short log under the saved term and drop entries silently.
+    if (meta.kind == LoadedMeta::Kind::V2 && loaded.version != 2) {
+      if (loaded.version == 0) {
+        std::fprintf(stderr,
+                     "replica %u: raft.meta is v2 but raft.log is missing; refusing to start. "
+                     "Restore this replica from a healthy peer (delete its log dir).\n",
+                     o_.replica);
+      } else {
+        std::error_code ec;
+        const auto bytes = std::filesystem::file_size(log_path(), ec);
+        std::fprintf(stderr,
+                     "replica %u: raft.meta is v2 but raft.log (%llu bytes) is not; refusing to "
+                     "start. Restore this replica from a healthy peer (delete its log dir).\n",
+                     o_.replica, static_cast<unsigned long long>(ec ? 0 : bytes));
+      }
       std::exit(3);
     }
     if (loaded.bad_header) {  // written whole and renamed into place: damage, not a crash
