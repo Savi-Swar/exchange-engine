@@ -827,10 +827,12 @@ def coarse(series: dict, factor: int = 5) -> dict:
     return out
 
 
-def build(jobs: dict[str, dict], commit: str) -> dict:
+def build(jobs: dict[str, dict], commit: str, job_commits: dict | None = None) -> dict:
     out_jobs = {}
     for rid, job in jobs.items():
         j = json.loads(json.dumps(job))
+        if job_commits and rid in job_commits:
+            j["commit"] = job_commits[rid]
         for r in j["rounds"]:
             red = r.get("reduced") or {}
             if "series" in red:
@@ -844,7 +846,19 @@ def build(jobs: dict[str, dict], commit: str) -> dict:
         "commit": commit,
         "jobs": out_jobs,
         "agree": agree(out_jobs),
+        "agree_by_model": agree_by_model(out_jobs),
     }
+
+
+def agree_by_model(jobs: dict[str, dict]) -> dict:
+    """agree() within each CPU model (the leads may weigh differently per model), with
+    each job's verdicts listed by model so agreement across models can be read too."""
+    models = sorted({j.get("cpu_model") or "unknown" for j in jobs.values()})
+    out = {}
+    for m in models:
+        mine = {r: j for r, j in jobs.items() if (j.get("cpu_model") or "unknown") == m}
+        out[m] = {"jobs": sorted(mine), "agree": agree(mine)}
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -863,6 +877,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("out", type=Path)
     b.add_argument("--run-id", action="append", required=True, help="RUN=JOB.json")
     b.add_argument("--commit", required=True)
+    b.add_argument("--job-commit", action="append", default=[], help="RUN=SHA the job ran at")
     c = sub.add_parser("check")
     c.add_argument("out", type=Path)
     a = ap.parse_args(argv)
@@ -873,7 +888,8 @@ def main(argv: list[str] | None = None) -> int:
         for item in a.run_id:
             rid, _, path = item.partition("=")
             jobs[rid] = json.loads(Path(path).read_text())
-        a.out.write_text(json.dumps(build(jobs, a.commit), indent=1) + "\n")
+        jc = dict(item.partition("=")[::2] for item in a.job_commit)
+        a.out.write_text(json.dumps(build(jobs, a.commit, jc), indent=1) + "\n")
         print(json.dumps(json.loads(a.out.read_text())["agree"]))
         return 0
     doc = json.loads(a.out.read_text())
@@ -883,6 +899,8 @@ def main(argv: list[str] | None = None) -> int:
             bad.append(rid)
     if agree(doc["jobs"]) != doc["agree"]:
         bad.append("agree")
+    if agree_by_model(doc["jobs"]) != doc.get("agree_by_model"):
+        bad.append("agree_by_model")
     if bad:
         print("check: verdicts differ for " + ", ".join(bad))
         return 1

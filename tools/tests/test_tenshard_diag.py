@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 
@@ -241,6 +242,13 @@ def test_the_separation_arms_read_against_the_same_jobs_r1m():
     jobs["a2"]["verdicts"]["reserve_arm"] = "not_implicated"
     agreed = td.agree(jobs)
     assert agreed["reserve_arm"] == "implicated" and agreed["buf1m_arm"] == "not_implicated"
+    # and within each CPU model: two 9V74 jobs agree, the lone 7763 job stands alone
+    for k, m in (("a0", "9V74"), ("a1", "7763"), ("a2", "9V74")):
+        jobs[k]["cpu_model"] = m
+    jobs["a2"]["verdicts"]["reserve_arm"] = "implicated"
+    by = td.agree_by_model({k: v for k, v in jobs.items() if k != "p"})
+    assert by["9V74"]["jobs"] == ["a0", "a2"] and by["9V74"]["agree"]["reserve_arm"] == "implicated"
+    assert by["7763"]["agree"]["reserve_arm"] == "mixed"  # one job is not two
 
 
 def test_two_of_three_jobs_must_agree():
@@ -270,6 +278,10 @@ def test_build_and_check_catch_an_edited_verdict(tmp_path):
         args += ["--run-id", f"{k}={tmp_path / f'j{k}.json'}"]
     assert td.main(args) == 0
     assert td.main(["check", str(out)]) == 0
+    doc = json.loads(out.read_text())
+    assert doc["agree_by_model"]["unknown"]["jobs"] == ["0", "1", "2"]
+    assert td.main(args + ["--job-commit", "1=def"]) == 0
+    assert json.loads(out.read_text())["jobs"]["1"]["commit"] == "def"
     doc = json.loads(out.read_text())
     assert doc["scored"] is False and doc["agree"]["cause"] == "flush"
     doc["jobs"]["0"]["verdicts"]["cause"] = "steal"
@@ -312,6 +324,12 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
     assert "joined" not in rows["r1m-untraced"]["reduced"]  # no shard trace there
     assert rows["r1m-pinned"]["pinned"]["shard"] and rows["r1m-pinned"]["pinned"]["loadgen"]
     assert not list((tmp_path / "w").glob("*/lg-trace.bin"))  # per-request files deleted
+    # flags off by default: r1m runs no extra flag, its logs keep glibc's own buffer
+    # (st_blksize of the log's file system, not a size the server chose) and replay
+    # byte-identical (asserted for every logged round above, r1m-both included: the
+    # pre-reserve and the supplied buffer leave the event log unchanged)
+    assert rows["r1m"]["extra"] == [] and rows["r1m-both"]["replay"]["identical"]
+    assert lw["buffer_bytes"] == os.stat(tmp_path).st_blksize
     # the arm's supplied buffer is the size asked for: 2.4 MB of input, flushed at most
     # once in the round, fills 1 MiB at least once
     both = rows["r1m-both"]
