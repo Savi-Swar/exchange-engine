@@ -170,3 +170,113 @@ and arm:
 - macOS's wake-up delay for `sleep_until` is not measured on its own.
 - The public demo servers on :8790 (launchd) and :8000 keep running through the lock;
   their CPU is recorded per run.
+
+## Addendum 2026-12-24 (Verifier 2, round 1), before any run
+
+Written after the text above was pushed (at 4be0b554db110be858a5e67d400fbf4fa6fee18c) and
+before any run under it. The text above stays as pushed. Where this addendum corrects it,
+this addendum holds. Claims 1 to 6, the bound, the odds and the scoring of every claim
+are unchanged.
+
+### 1. The mechanism section, corrected against loadgen and the 2026-12-17 file
+
+- **A pacer does not start a write every 20 µs.**
+  - loadgen paces each symbol's stream at rate / 24 symbols, which is 6,250/s
+    (`per_thread_rate` in loadgen_main.cpp). A pacer's 8 streams have the same intended
+    times (`run_stream_pacer`).
+  - So each pacer wakes every 160 µs and starts 8 writes.
+- **The spinning pacers do not spin without pause.**
+  - At 160 µs gaps, `wait_until` sleeps until 100 µs before each tick, then spins the
+    last 100 µs.
+  - On 2026-12-17, cb1conn's three busiest loadgen threads used 0.60 to 0.71 core each
+    in its engine runs, and 0.64 to 0.75 in its echo runs. The JSON records thread
+    cores, not thread names.
+  - The sleeping client of that night (`cbsleep`, one channel per symbol) used 0.27 to
+    0.33 for its three busiest.
+  - Sleep pacing gives back about a third of a core per pacer, not three cores.
+- **For the spinning client, intended and actual send do not coincide.**
+  - A write that comes due while its stream's previous write is still in flight waits
+    for it (`writing_` in `CallbackStream`). The response time counts that wait, and the
+    RTT does not.
+  - On 2026-12-17, cb1conn's engine runs read response p99 1.97 to 2.10 ms against RTT
+    p99 1.05 to 1.25 ms, with max behind schedule 10 to 33 ms.
+  - The sentence above carried a premise from the coordinator's ruling, and the premise
+    was wrong.
+  - Response time stays the primary measure, on better ground: it is the only figure
+    that counts the wait before the send, for either client.
+
+### 2. README wording for two branches (supersedes the text above for these two)
+
+- **Claims 1 to 3 and 4b hold, 4 fails:** "Not met with the sleep-paced client: RTT p99
+  X to Y µs is under 1 ms, but response p99 from the intended send is X to Y ms. The
+  difference is the wait from the intended send to the actual send. That wait holds late
+  wake-ups and writes queued behind one in flight. The spinning client shows the same
+  kind of gap (response p99 X to Y ms against RTT p99 X to Y ms)."
+- **Claim 3 fails:** "Void by the frozen fairness rule: the sleep-paced client's response
+  p99 was above the spinning client's in block N (<arm>)", followed by the plain reading
+  in section 3.
+
+### 3. The fairness rule: frozen, and a void does not hide a result
+
+Claim 3 scores as pushed. Committed before any run:
+
+- **Figures in every branch.** In every branch, void included, the outcome and the README
+  row give cb1sleep's and cb1conn's engine response p99 and RTT p99 per run against the
+  bound. They also state the plain reading in words, for example: "void by the frozen
+  rule; read without it, response p99 was over the bound in 3 of 3".
+- **The unvoided reading.** The scorer now emits `unvoided_reading`: claims 4, 4b, 5 and
+  6 on the figures alone, with each run's reading against the bound and which of claims
+  1 to 3 held. It is this addendum's reading. It is never the verdict, and `claims` and
+  `status` are unchanged.
+- **Two cases the rule can void:**
+  - sleep above spin and over the bound: the plain reading is not met;
+  - both under the bound with sleep one bucket higher: the plain reading is met, voided
+    by the frozen rule.
+- **The 99% floor is weak.** Every run in the #3 record reads 0.9962 of the offered rate,
+  for both clients.
+- **Tails, recorded.** Response and RTT p99.9 and max are in the harness output already
+  (loadgen's `pct()` writes `p999_ns` and `max_ns`). The scorer records them per run for
+  both clients under `tails`, in no claim. The harness and the run command are unchanged.
+
+### 4. Disclosure, corrected
+
+- **One figure from tonight is used.** The figure "8.33 to 8.47 of the M4's 10 cores in
+  the #3 engine runs" in the mechanism section is from tonight's #3 run. The statement
+  that nothing from tonight is used was wrong for it. That figure is used in the
+  mechanism text only, and in no bound, band or probability.
+- **Where the record is.** The #3 record is
+  `bench/results/m4-3shard-grpc-quiet-20261224.json` at PR 187's head,
+  fcad27760535d33b10a012b42c659a1b1da954b9, until that PR is on main. This PR merges after
+  PR 187.
+- **Tonight's record under this scorer: not a result (its quiet claim failed, and it
+  predates this prediction).** The design is identical, so the scorer reads that file as
+  it stands:
+
+| | reading |
+|---|---|
+| claim 1 | met |
+| claim 2 | not met (block 1 cb1conn engine, Spotlight 0.298 core over the 0.25 limit) |
+| claim 3 | not scored (needs 2); its parts: rate kept in 6 of 6 (0.9962), response p99 at most cb1conn's in 6 of 6 (ratios 0.52 to 0.68) |
+| claim 4, unvoided | over, undecided, over (1,048,576, 983,040 and 1,114,112 ns) |
+| claim 4b, unvoided | under in 3 of 3 (884,736, 786,432 and 884,736 ns) |
+| claim 5, unvoided | under in 3 of 3 (851,968, 688,128 and 753,664 ns) |
+| claim 6, unvoided | in 6 of 6 (cb1sleep over cb1conn loadgen cores 0.75 to 0.77) |
+
+- **What the author now expects.** The odds above were derived from 2026-12-17 alone, as
+  Control required of the bands. With tonight's record known, the author expects claim 4
+  not to be met, and claims 4b, 5 and 6 to hold. The bands, the odds as scored and the
+  bound do not move.
+
+### 5. Scorer and tests
+
+- `scripts/m4_grpc_sleep_score.py` adds `unvoided_reading` and `tails`. It changes no
+  claim.
+- A test pins the sha256 of `scripts/m4_grpc_quiet_score.py`, whose claims 1 and 2 this
+  scorer imports at run time.
+- Tests now pin:
+  - the recorded-only fields: `median_ns` per measure and as a median, `max_behind`
+    per arm, and `unquiet_runs`;
+  - a 13-row file with a doubled cell, which stops this scorer as it stops the #3
+    scorer;
+  - the unvoided reading in both cases above;
+  - tonight's record as quoted here (skipped until the file is on the branch).

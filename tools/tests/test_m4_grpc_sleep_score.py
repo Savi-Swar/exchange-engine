@@ -5,6 +5,7 @@ claim reads response time (from the intended send), and the #3 design is reused 
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
 import json
 import sys
@@ -46,6 +47,8 @@ def result(figs=None, over=None):
         if r.get("loadgen"):
             r["loadgen"]["rtt"]["p99_ns"] = f["rtt"]
             r["loadgen"]["response_time"]["p99_ns"] = f["resp"]
+            if "behind" in f:
+                r["loadgen"]["max_behind_schedule_ns"] = f["behind"]
         r["loadgen_cores"] = f["cores"]
     return d
 
@@ -239,3 +242,133 @@ def test_the_predictions_command_is_the_3_command():
         "python3 scripts/m4_grpc_sleep_score.py build RESULT.json"
         in (REPO / ss.PREDICTION).read_text()
     )
+
+
+# Since the prediction's 2026-12-24 addendum (Verifier 2, round 1)
+
+QUIET_SCORER_SHA256 = "65ea124c6ab5739348b52d3a423ab33a608c6969a7ef4a88e1be4e789a0f0bd2"
+
+
+def test_the_imported_3_scorer_is_pinned_by_hash():
+    """Claims 1 and 2 come from this file at run time: a change to it must show here."""
+    b = (REPO / "scripts" / "m4_grpc_quiet_score.py").read_bytes()
+    assert hashlib.sha256(b).hexdigest() == QUIET_SCORER_SHA256
+
+
+def test_a_doubled_cell_stops_both_scorers_as_the_3_scorer_does():
+    d = result()
+    d["rows"].append(copy.deepcopy(d["rows"][0]))
+    assert len(d["rows"]) == 13
+    with pytest.raises(SystemExit, match="not a scored set"):
+        ss.score(d)
+    with pytest.raises(SystemExit, match="not a scored set"):
+        ss.q.score(copy.deepcopy(d))
+
+
+def test_median_ns_keeps_rtt_and_response_apart_and_is_a_median():
+    figs = {}
+    for b, (rtt, resp) in enumerate([(524_288, 950_272), (557_056, 917_504), (720_896, 655_360)]):
+        figs[(b, "cb1sleep", "engine")] = {"rtt": rtt, "resp": resp}
+    m = score(figs)["median_ns"]["cb1sleep"]["engine"]
+    # medians 557,056 and 917,504; the means would be 600,746.67 and 841,045.33
+    assert m == {"rtt_p99_ns": 557_056, "response_p99_ns": 917_504}
+
+
+def test_max_behind_is_recorded_per_client_and_arm():
+    def behind(b, c, a):
+        return (1 + b) * 1_000_000 + (a == "echo") * 500_000 + (c == "cb1conn") * 100_000
+
+    clients, arms = ("cb1sleep", "cb1conn"), ("engine", "echo")
+    figs = {(b, c, a): {"behind": behind(b, c, a)} for b in range(3) for c in clients for a in arms}
+    mb = score(figs)["max_behind_schedule_ms"]
+    assert mb["cb1sleep"]["engine"] == [1.0, 2.0, 3.0]
+    assert mb["cb1sleep"]["echo"] == [1.5, 2.5, 3.5]
+    assert mb["cb1conn"]["engine"] == [1.1, 2.1, 3.1]
+    assert mb["cb1conn"]["echo"] == [1.6, 2.6, 3.6]
+
+
+def test_unquiet_runs_name_each_run_that_failed_the_quiet_record():
+    s = score(over={(1, "cb1conn", "engine"): {"spotlight": 0.298},
+                    (2, "cb1sleep", "echo"): {"foreign": 1.01}})  # fmt: skip
+    assert s["unquiet_runs"] == [[1, "cb1conn", "engine"], [2, "cb1sleep", "echo"]]
+    assert score()["unquiet_runs"] == []
+
+
+U4, U4B, U5, U6 = (
+    "4_engine_response_p99_under_1ms_every_run",
+    "4b_engine_rtt_p99_under_1ms_every_run",
+    "5_echo_response_p99_under_1ms_every_run",
+    "6_fewer_loadgen_cores_every_block_and_arm",
+)
+
+
+def test_unvoided_case_sleep_above_spin_and_over_the_bound_reads_not_met():
+    k = (0, "cb1sleep", "engine")
+    s = score({k: {"resp": 1_114_112}, (0, "cb1conn", "engine"): {"resp": 1_048_576}})
+    assert s["status"][K4] == "void (claim 3)" and s["claims"][K4] is False
+    u = s["unvoided_reading"]
+    assert u[U4] is False and u["held"]["3_fair"] is False
+    assert u["readings"]["4_engine_response_p99"][0] == [0, 1_114_112, "over"]
+
+
+def test_unvoided_case_both_under_with_sleep_one_bucket_higher_reads_met():
+    k = (2, "cb1sleep", "engine")
+    s = score({k: {"resp": 950_272}, (2, "cb1conn", "engine"): {"resp": 917_504}})
+    assert s["status"][K4] == "void (claim 3)" and s["claims"][K4] is False
+    u = s["unvoided_reading"]
+    assert u[U4] is True and u[U4B] is True and u[U5] is True and u[U6] is True
+    assert u["label"].endswith("not the verdict")
+
+
+def test_the_unvoided_reading_ignores_claims_1_and_2_but_says_which_held():
+    s = score(over={(1, "cb1conn", "engine"): {"spotlight": 0.298}})
+    assert s["status"][K4] == "not scored (needs 2)"
+    u = s["unvoided_reading"]
+    assert u["held"] == {"1_sound": True, "2_quiet": False, "3_fair": False}
+    assert u[U4] and u[U4B] and u[U5] and u[U6]
+
+
+@pytest.mark.parametrize("block", [0, 1, 2])
+def test_the_unvoided_reading_reads_each_bound_at_its_edge(block):
+    def u(figs):
+        return score(figs)["unvoided_reading"]
+
+    assert u({(block, "cb1sleep", "engine"): {"resp": 983_040}})[U4] is False
+    assert u({(block, "cb1sleep", "engine"): {"rtt": 983_040}})[U4B] is False
+    assert u({(block, "cb1sleep", "echo"): {"resp": 983_040}})[U5] is False
+    assert u({(block, "cb1sleep", "echo"): {"cores": 4.0}})[U6] is False
+    r = u({(block, "cb1sleep", "engine"): {"rtt": 983_040}})["readings"]["4b_engine_rtt_p99"]
+    assert r[block] == [block, 983_040, "undecided"]
+
+
+def test_tails_record_p999_and_max_for_both_clients_in_run_order():
+    d = result()
+    for i, r in enumerate(d["rows"]):
+        for m, base in (("rtt", 1_000), ("response_time", 2_000)):
+            r["loadgen"][m]["p999_ns"] = base * 1_000 + i
+            r["loadgen"][m]["max_ns"] = base * 10_000 + i
+    t = ss.score(d)["tails"]
+    assert len(t) == 12
+    assert [[x["block"], x["client"], x["arm"]] for x in t] == [
+        [r["block"], r["client"], r["arm"]] for r in d["rows"]
+    ]
+    for i, x in enumerate(t):
+        assert (x["rtt_p999_ns"], x["rtt_max_ns"]) == (1_000_000 + i, 10_000_000 + i)
+        resp = (x["response_time_p999_ns"], x["response_time_max_ns"])
+        assert resp == (2_000_000 + i, 20_000_000 + i)
+        want = SLEEP if x["client"] == "cb1sleep" else CONN
+        assert (x["rtt_p99_ns"], x["response_time_p99_ns"]) == (want["rtt"], want["resp"])
+
+
+def test_tonights_record_under_this_scorer_as_the_addendum_quotes_it():
+    """bench/results/m4-3shard-grpc-quiet-20261224.json (PR 187): not a result."""
+    path = REPO / "bench" / "results" / "m4-3shard-grpc-quiet-20261224.json"
+    if not path.exists():
+        pytest.skip("the #3 result file is not on this branch")
+    s = ss.score(json.loads(path.read_text()))
+    assert s["status"]["2_quiet"] == "not met"
+    assert s["fair_parts"] == {"rate_kept": True, "response_at_most_reference": True}
+    u = s["unvoided_reading"]
+    assert [x[1:] for x in u["readings"]["4_engine_response_p99"]] == [
+        [1_048_576, "over"], [983_040, "undecided"], [1_114_112, "over"]]  # fmt: skip
+    assert (u[U4], u[U4B], u[U5], u[U6]) == (False, True, True, True)

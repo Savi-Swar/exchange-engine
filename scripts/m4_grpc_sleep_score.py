@@ -32,6 +32,15 @@ Claims, as the prediction words them:
 (claim 3). A claim that needs a figure a run did not record is false. Recorded only:
 max_behind_schedule per run, both clients' median RTT and response p99, and cb1sleep's
 RTT and response p99 over cb1conn's per block. Standard library only.
+
+Since the prediction's 2026-12-24 addendum (Verifier 2, round 1):
+  - `unvoided_reading` gives claims 4, 4b, 5 and 6 on the figures alone, without claims
+    1 to 3, with each run's reading against the bound. It is the addendum's reading,
+    printed beside the verdict, never the verdict: `claims` and `status` are unchanged.
+  - `tails` records, per run and for both clients, RTT and response p99, p99.9 and max
+    from the loadgen JSON, in no claim.
+  - claims 1 and 2 come from scripts/m4_grpc_quiet_score.py at run time; a test pins
+    that file's sha256.
 """
 
 from __future__ import annotations
@@ -139,6 +148,38 @@ def score(d: dict) -> dict:
     def readings(key: str) -> list[str | None]:
         return [None if x[key] is None else q.reading(x[key]) for x in of(PRIMARY, "engine")]
 
+    def runs_read(arm: str, key: str) -> list[list]:
+        return [
+            [x["block"], x[key], None if x[key] is None else q.reading(x[key])]
+            for x in of(PRIMARY, arm)
+        ]
+
+    # the addendum's reading: claims 4 to 6 on the figures alone, never the verdict
+    unvoided = {
+        "label": "the addendum's reading without claims 1 to 3; not the verdict",
+        "held": {"1_sound": sound, "2_quiet": quiet, "3_fair": fair},
+        "4_engine_response_p99_under_1ms_every_run": under("engine", "response_p99_ns"),
+        "4b_engine_rtt_p99_under_1ms_every_run": under("engine", "rtt_p99_ns"),
+        "5_echo_response_p99_under_1ms_every_run": under("echo", "response_p99_ns"),
+        "6_fewer_loadgen_cores_every_block_and_arm": fewer_cores,
+        "readings": {
+            "4_engine_response_p99": runs_read("engine", "response_p99_ns"),
+            "4b_engine_rtt_p99": runs_read("engine", "rtt_p99_ns"),
+            "5_echo_response_p99": runs_read("echo", "response_p99_ns"),
+        },
+    }
+
+    def tail(r: dict) -> dict:
+        lg = r.get("loadgen") or {}
+        out = {"client": r["client"], "block": r["block"], "arm": r["arm"]}
+        for m in ("rtt", "response_time"):
+            h = lg.get(m) or {}
+            for k in ("p99_ns", "p999_ns", "max_ns"):
+                out[f"{m}_{k}"] = h.get(k)
+        return out
+
+    tails = [tail(r) for r in d["rows"]]
+
     return {
         "prediction": PREDICTION,
         "claims": claims,
@@ -175,6 +216,8 @@ def score(d: dict) -> dict:
         "max_behind_schedule_ms": {
             c: {a: [x["max_behind_schedule_ms"] for x in of(c, a)] for a in ARMS} for c in CLIENTS
         },
+        "unvoided_reading": unvoided,
+        "tails": tails,
         "runs": runs,
     }
 
@@ -194,6 +237,8 @@ def main(argv: list[str]) -> int:
             return 1
         print(f"claims {s['status']}")
         print(f"median (ns) {s['median_ns']}")
+        u = {k: v for k, v in s["unvoided_reading"].items() if k[0] in "456"}
+        print(f"unvoided reading (the addendum's, not the verdict) {u}")
         return 0
     print(__doc__)
     return 2
