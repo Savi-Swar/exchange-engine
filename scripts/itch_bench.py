@@ -93,11 +93,39 @@ def lock_line() -> str | None:
         return None
 
 
-def contended(gate: dict, m: dict) -> bool:
-    """Gate missed, or any 1 GB+ resident process other than ours (BENCH-PROTOCOL)."""
-    return (
-        not gate["quiet_gate_met"] or not gate.get("load_gate_met", True) or bool(m["resident_1gb"])
-    )
+def contended(gate: dict, *states: dict) -> bool:
+    """Gate missed, or, in any state sampled around the run (before and after), a foreign
+    process at half a core or more, or a foreign 1 GB+ resident process (BENCH-PROTOCOL).
+    machine() leaves out the harness's own pid; the measured process is a child that has
+    not started (before) or has exited (after)."""
+    if not gate["quiet_gate_met"] or not gate.get("load_gate_met", True):
+        return True
+    return any(m["over_half_core"] or m["resident_1gb"] for m in states)
+
+
+def public_state(m: dict) -> dict:
+    """The committed form of a machine sample: counts and the top three process names
+    with their CPU share; no pids, command lines or paths."""
+    out = {k: v for k, v in m.items() if k not in ("over_half_core", "resident_1gb", "top10")}
+    out["over_half_core_count"] = len(m["over_half_core"])
+    out["resident_1gb_count"] = len(m["resident_1gb"])
+    top = []
+    for line in m["top10"][:3]:
+        f = line.split(None, 2)
+        if len(f) == 3:
+            top.append({"comm": os.path.basename(f[2]), "pcpu": float(f[0])})
+    out["top3"] = top
+    return out
+
+
+def public_doc(doc: dict) -> dict:
+    pub = json.loads(json.dumps(doc))
+    for rec in pub["processes"] + list(pub["python"].values()):
+        for k in ("machine_before", "machine_after"):
+            if k in rec:
+                rec[k] = public_state(rec[k])
+    pub["public_form"] = "process samples reduced by scripts/itch_bench.py public_state"
+    return pub
 
 
 def run_handler(a, arm: str) -> dict:
@@ -230,7 +258,9 @@ def summarize(doc: dict) -> dict:
         out["python_top24_over_top24"] = round(
             out["python_top24"]["ns_per_msg_median"] / arms["top24"]["ns_per_msg_median"], 1
         )
-    out["contended_processes"] = sum(1 for p in doc["processes"] if p["contended"])
+    out["contended_processes"] = sum(
+        1 for p in doc["processes"] + list(doc["python"].values()) if p["contended"]
+    )
     return out
 
 
@@ -257,7 +287,8 @@ def main(argv: list[str]) -> int:
         type=Path,
         help="the converter's count file, for the python top-24 tickers",
     )
-    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True, help="raw JSON (keep under data/)")
+    ap.add_argument("--public-out", type=Path, help="the committed form (public_doc)")
     ap.add_argument("--resummarize", action="store_true", help="recompute --out's summary only")
     a = ap.parse_args(argv)
     if a.resummarize:
@@ -315,6 +346,10 @@ def main(argv: list[str]) -> int:
         tmp = a.out.with_suffix(".tmp")
         tmp.write_text(json.dumps(doc, indent=1) + "\n")
         os.replace(tmp, a.out)
+        if a.public_out:
+            tmp = a.public_out.with_suffix(".tmp")
+            tmp.write_text(json.dumps(public_doc(doc), indent=1) + "\n")
+            os.replace(tmp, a.public_out)
 
     for rnd in range(a.rounds):
         order = (
@@ -336,7 +371,7 @@ def main(argv: list[str]) -> int:
                     "gate": gate,
                     "machine_before": before,
                     "machine_after": after,
-                    "contended": contended(gate, before),
+                    "contended": contended(gate, before, after),
                     "result": res,
                 }
             )
@@ -364,11 +399,13 @@ def main(argv: list[str]) -> int:
             before = state()
             t0 = time.monotonic()
             res = run_python(a, tickers, runs)
+            after = state()
             doc["python"][key] = {
                 "stocks": len(tickers),
                 "gate": gate,
                 "machine_before": before,
-                "contended": contended(gate, before),
+                "machine_after": after,
+                "contended": contended(gate, before, after),
                 "wall_s": round(time.monotonic() - t0, 1),
                 "runs": res,
             }

@@ -17,7 +17,7 @@
   "stocks_with_prices": 7380,
   "price_span_cents_p50": 602,
   "price_span_cents_p99": 12044,
-  "price_span_cents_max": 429466,
+  "stocks_span_over_65536_cents": 14,
   "orders_off_penny": 78279
  }
 }

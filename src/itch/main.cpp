@@ -526,16 +526,20 @@ int facts(const Args& a, const std::vector<uint8_t>& data) {
     if (span.empty()) return 0;
     return span[static_cast<size_t>(q * static_cast<double>(span.size() - 1))];
   };
+  // Stocks whose range does not fit the engine's 65,536-tick dense window (no
+  // single-stock value is reported).
+  const size_t wide = static_cast<size_t>(
+      std::count_if(span.begin(), span.end(), [](uint32_t c) { return c > 65536; }));
   char buf[1024];
   std::snprintf(buf, sizeof buf,
                 "{\n \"messages\": %" PRIu64 ",\n \"orders_created\": %" PRIu64
                 ",\n \"add_orders\": %" PRIu64 ",\n \"ref_min\": %" PRIu64
                 ",\n \"ref_max\": %" PRIu64 ",\n \"refs_lower_than_previous\": %" PRIu64
                 ",\n \"stocks_with_prices\": %zu,\n \"price_span_cents_p50\": %u"
-                ",\n \"price_span_cents_p99\": %u,\n \"price_span_cents_max\": %u"
+                ",\n \"price_span_cents_p99\": %u,\n \"stocks_span_over_65536_cents\": %zu"
                 ",\n \"orders_off_penny\": %" PRIu64 "\n}\n",
                 fs.messages, f.refs, f.adds, f.refs ? f.ref_min : 0, f.ref_max, f.ref_lower,
-                span.size(), pct(0.5), pct(0.99), pct(1.0), f.off_tick);
+                span.size(), pct(0.5), pct(0.99), wide, f.off_tick);
   if (!write_file(a.facts, buf)) {
     std::fprintf(stderr, "itch_handler: cannot write %s\n", a.facts.c_str());
     return 1;

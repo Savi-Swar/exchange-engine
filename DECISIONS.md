@@ -13,8 +13,8 @@ the peak from the benchmark JSON):
 29,156,757 messages; 7,380 stocks with prices; references from 2 to 89,116,748,
 not increasing (4.2M of the 14.0M orders created had a lower reference than the one
 before); at most 76,126 orders live at once and none at the end of the day; a
-stock's price range over the day is 602 cents at the median, 12,044 at the 99th
-percentile and 429,466 at most; 78,279 orders (adds and replaces) are priced off the penny.
+stock's price range over the day is 602 cents at the median and 12,044 at the 99th
+percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds and replaces) are priced off the penny.
 
 ## D1. Which stocks get a book
 
@@ -22,8 +22,8 @@ percentile and 429,466 at most; 78,279 orders (adds and replaces) are priced off
 - **Alternatives:** a chosen set (`--top N`, `--symbols`), with every other stock's
   book messages counted and not decoded; the 24 stocks the converter covers.
 - **Why:** the deliverable is every symbol, and a whole-day number over every stock
-  is the honest throughput figure. The chosen-set mode exists for the like-for-like
-  row against poenitens-42 (10 books) and is labelled wherever it is used.
+  is the honest throughput figure. The chosen-set mode gives a 10-book row of the same
+  shape as poenitens-42's cited figure (D10); it is labelled wherever it is used.
 - Savi:
 
 ## D2. Price levels: sorted vector, not an array by price offset
@@ -34,8 +34,9 @@ percentile and 429,466 at most; 78,279 orders (adds and replaces) are priced off
   - a dense array by price offset with a bitmap, as the engine's `ArrayLevels`;
   - `std::map` (built: the reference arm);
   - a hash of price to level plus a separately tracked best price.
-- **Why:** prices are raw 1/10000 dollars with sub-penny orders, and one stock's
-  range over the day reaches 429,466 cents (12,044 at the 99th percentile). So a per-stock dense array needs a moving
+- **Why:** prices are raw 1/10000 dollars with sub-penny orders, and 14 stocks range
+  over more than 65,536 cents in the day (the engine's dense window; 12,044 at the 99th
+  percentile). So a per-stock dense array needs a moving
   window and a fallback, which is the complexity a sorted vector avoids. Books are
   shallow and the work sits near the touch, so the scan usually ends within a few
   entries.
@@ -166,9 +167,10 @@ percentile and 429,466 at most; 78,279 orders (adds and replaces) are priced off
   - (c) poenitens-42/cpp-hft-project cited from its README, read 2026-12-24 at commit
     bcaa121: 99.0M msg/s, 10.1 ns/msg over the whole file, "full replay into 10
     books", Nasdaq BX 2020-03-02 (109,386,091 messages), Ryzen 7 7730U, one isolated
-    core. The repository has no license, so it is cited, not built or vendored. The
-    like-for-like row is this handler's `--top 10` on the M4, labelled as another day
-    and another CPU.
+    core. The repository has no license, so it is cited, not built, run or vendored,
+    and a same-hardware comparison is not possible. Its figure is shown as a cited
+    reference with its own conditions, beside this handler's `--top 10` row with its
+    conditions (another day, another CPU); no "faster than" and no ratio between them.
 - **Why:** (a) is what the handler replaces, (b) isolates the level container, and
   (c) is the best public student figure.
 - Savi:
