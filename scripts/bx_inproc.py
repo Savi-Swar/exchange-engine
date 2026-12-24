@@ -12,7 +12,8 @@ market-data builder, as a shard runs them; fast book) as separate processes:
 processes and the first of the pair alternates from pair to pair (a, b; b, a; ...).
 Before every process it waits for at most 1.5 busy cores (180 s at most) and records
 the machine before and after (scripts/m4_3shard.py: load, busy processes, 1 GB+
-resident, memory, swap, power). Each input's sha256 is recorded; the file itself is
+resident, memory, swap, power), as process categories, never names (public_machine,
+since 2026-12-24; earlier results recorded names). Each input's sha256 is recorded; the file itself is
 never copied. macOS only. Standard library only.
 """
 
@@ -30,7 +31,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from m4_3shard import cool_down, machine, run_text  # noqa: E402
+from m4_3shard import cool_down, machine, public_machine, run_text  # noqa: E402
 
 
 def sha256(path: Path) -> str:
@@ -74,8 +75,8 @@ def run_one(a, name: str, path: Path, latency: bool, work: Path, idx: int) -> di
         "median_msgs_per_sec": statistics.median(x["msgs_per_sec"] for x in runs),
         "replay": res,
         "cool_down": cooled,
-        "machine_before": before,
-        "machine_after": after,
+        "machine_before": public_machine(before),
+        "machine_after": public_machine(after),
     }
 
 
