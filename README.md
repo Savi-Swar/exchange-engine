@@ -42,18 +42,20 @@ what they do not cover.
 
 Which transport the replicas used: Raft over plain TCP is the default since #119
 (`e396317`; `--raft-transport grpc` keeps the gRPC stream). The replicated results run on
-it or later used TCP: the TCP chaos soak (soak table), both pre-registered failover rows
-(`bfb5d50`, and `3d87352` for the headline failover row's fsync-on figures; every kill
-run's JSON records `raft_transport` `tcp`) and the Raft files v2 against v1 A/B (`3e55b61`). Before #119 TCP
-was opt-in (`--raft-tcp`): the Raft-over-TCP A/B measured both (its base arm is the
-stream, its change arm TCP), the cost estimate's replicated row prices that A/B's TCP arm,
-and the EPYC 9V45 tail study reported beside it ran over TCP. Every other replicated result
-predates TCP. Runs on commits before pipelined replication (#113, `5af7d97`) sent Raft
-messages as unary gRPC `Step` calls, one at a time per peer: the chaos and kill soaks,
-the failover-tail table, the Kubernetes runs and the binary order entry campaign. Runs
-from #113 until TCP sent them on one gRPC `Raft.Pipe` stream per peer, including the
-headline RTT row above. Unreplicated results send no Raft messages: the competition weeks
-and the auction service runs among them.
+it or later used TCP: the TCP chaos soak (soak table), the EPYC 9V45 tail study in the
+Raft-over-TCP section, both pre-registered failover rows (`bfb5d50`, and `3d87352` for the
+headline failover row's fsync-on figures; every kill run's JSON records `raft_transport`
+`tcp`) and the Raft files v2 against v1 A/B (`3e55b61`). Before #119 TCP was opt-in
+(`--raft-tcp`): the Raft-over-TCP A/B measured both (its base arm is the stream, its change
+arm TCP), and the cost estimate's replicated row prices that A/B's TCP arm. The only
+replicated runs after #119 on the gRPC stream are the two short exploratory runs with
+`--raft-transport grpc` named under Limits, chosen to compare the transports; they carry no
+figures. Every other replicated result predates TCP. Runs on commits before pipelined replication (#113,
+`5af7d97`) sent Raft messages as unary gRPC `Step` calls, one at a time per peer: the chaos
+and kill soaks, the failover-tail table, the Kubernetes zone-loss runs and the binary order
+entry campaign. Runs from #113 until TCP sent them on one gRPC `Raft.Pipe` stream per peer,
+including the headline RTT row above. Unreplicated results send no Raft messages: the
+competition weeks, the auction service runs and the Kubernetes pod-kill runs among them.
 
 ## Quickstart
 
