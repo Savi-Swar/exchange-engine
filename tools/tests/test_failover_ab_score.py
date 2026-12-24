@@ -1203,3 +1203,14 @@ def test_the_timeout_table_reproduces():
     }
     assert t["rows"]["16"]["failover_max_ms"] == 104.5
     assert t["rows"]["17"]["failover_max_ms"] == 105.2
+
+
+@pytest.mark.parametrize("key", ["host", "gh_run_id"])
+def test_a_block_must_carry_its_host_and_run_id_even_without_a_probe(key):
+    blocks, probes = data()
+    probes[0] = None  # no probe to compare with: the stamp alone decides
+    assert scored(blocks, probes)["blocks"]["0-1"]["problems"] == []
+    del blocks[(0, 1)]["ab"][key]
+    out = scored(blocks, probes)
+    assert out["blocks"]["0-1"]["problems"] == ["ab stamp names no host or run id"]
+    assert held(out)["async_R1_three_runners_1000_kills_complete"] is False

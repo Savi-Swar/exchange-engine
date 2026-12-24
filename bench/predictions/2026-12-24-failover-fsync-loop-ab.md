@@ -343,3 +343,114 @@ row, with its count. No rerun is scored against this prediction.
 - **The top-of-range tail is untouched** (above), so neither arm is likely to meet the row.
 - **Power loss.** No injected fault can lose an unsynced write. Durability under power loss
   rests on the tests and the simulator's whole-cluster power loss, as before.
+
+## Addendum, 2026-12-24 (before the pin and before any scored dispatch)
+
+The text above was pushed at `facd91a` and stays as written. This addendum records the
+verifier's first pass on the scorer and the coordinator's rulings on it. **No band, bound,
+probability or claim threshold changes.** Where the scorer and the text above disagreed, the
+rulings below decide, and the scorer now follows them. The scored dispatch is still one
+`soaks.yml` run with `suites=kills_ab`, `kills_runs=3`, on main at the merge commit.
+
+**1. A kill with a missing survivor trace is "unclassified".** The chaos tool records a
+survivor's trace as None when that replica's `Info` does not answer within 0.2 s
+(`exchange_sdk.chaos.election_trace`). The scorer at `facd91a` crashed on such a kill. Now:
+- A kill is unclassified if both surviving replicas' traces are not present. That covers one
+  trace None, both None, fewer than two survivors, or no `kill_detail` entry.
+- An unclassified kill is never disk evidence (by pass or by probe) and never top-of-range,
+  whatever its passes or the probe show.
+- It counts against M1's allowance, with cpu and unexplained.
+- A slow one still counts as slow for R2, B, B3 and P1. A fast one never counts as fast disk
+  evidence in M3.
+
+At 3d87352, 0 of 6,000 survivor traces were None, as were 0 of 160 in the first dry run.
+
+**2. M1's allowance is the text's "at most max(2, 10% of them)", read strictly:**
+max(2, floor(n / 10)). For n kills of 100 ms or more, the allowance is 2 at n = 20, 21 and 29,
+and 3 at n = 30 and 31. The scorer at `facd91a` rounded up (3 at n = 21 to 29). That was looser
+than the text, so it is corrected.
+
+**3. Correction to the dry-run paragraph.** The longest probe sync in offload run 51634652556
+was **141.8 ms**, not 107 ms. Three were 100 ms or more: 107.4, 109.5 and 141.8 ms. The 107 ms
+figure was the first slow sync in the file, not the longest.
+
+**4. M3 when neither group has disk evidence.** The claim stands as scored. With no disk
+evidence on slow or on fast kills it holds, but only vacuously. The score's M3 entry now
+carries `vacuous: true` in that case, and the outcome will say "held vacuously". M3 is also
+compared in integers, slow_disk x fast_kills >= 3 x fast_disk x slow_kills. That is the
+same claim, without rounding at the edge.
+
+**5. The timeout table ("Considered and not taken") is corrected.**
+
+- **Grouping rule:**
+  - A clean single-round kill has both survivor traces present. Neither survivor dropped a
+    tick or refused a pre-vote, neither started more than one pre-vote round, and at least
+    one started one.
+  - Its row is the smallest `fired_timeout_ticks` among the survivors that started a round.
+    A survivor that started none still carries the timeout of its last fire from before the
+    kill, so it is left out.
+- **Source:** the 2,589 clean kills are as stated. The per-row figures in the table above did
+  not reproduce under this rule. `scripts/failover_timeout_table.py` reproduces the table
+  below, and a test pins it.
+- **The table:**
+
+| fired at | kills | election median / max (ms) | failover median / max (ms) | 95 ms or more | 100 ms or more |
+| -------- | ----- | -------------------------- | -------------------------- | ------------- | -------------- |
+| 14 ticks | 337   | 70.6 / 86.0                | 75.4 / 94.1                | 0             | 0              |
+| 15 ticks | 234   | 75.5 / 88.1                | 79.9 / 97.7                | 2             | 0              |
+| 16 ticks | 153   | 80.4 / 94.7                | 86.2 / 104.5               | 2             | 1              |
+| 17 ticks | 45    | 84.9 / 87.7                | 90.6 / 105.2               | 8             | 1              |
+
+The conclusion is unchanged: a 15-tick maximum removes the 2 top-of-range kills over 100 ms
+and no others. It was not taken.
+
+**6. Two more completeness checks (R1), which only make scoring stricter.**
+- **Stamps:** each block's stamp now carries the runner's host name and the workflow run id
+  (`scripts/kills_ab_block.sh`). The probe's start line carries its matrix run, host name and
+  run id (`kills_disk_probe.py --run`).
+- **Probe membership:** a block fails R1 if:
+  - its stamp lacks the host name or the run id;
+  - its runner's probe file has no start line;
+  - the probe's start line names another matrix run, host, run id or CPU model than the block.
+
+  A missing probe file is not a completeness failure; the coverage claims (M1, M2, M3) fail
+  instead, as before.
+- **CPU model:** the runner's four blocks must name one CPU model, and not None. Otherwise
+  every block of that runner fails R1.
+
+**7. A second dry run, through the workflow job itself.** `soaks.yml` gained a suite
+`kills_ab_dry`: the same `kills_ab` job at 20 kills per block, never scorable, because R1
+needs 500. It ran once, unscored: run 51644473435 at `a2bfba6`, one runner, an AMD EPYC 9V74
+with an "MSFT NVMe Accelerator v1.0" disk.
+- **The job:** all four block files and the probe file were uploaded. Every block passed the
+  scorer's completeness checks, run at 20 kills. The probe's start line names the disk model,
+  matrix run, host and run id, and they match the blocks.
+- **What it saw, for the record only:**
+  - The disk was bad: 198 probe syncs of 20 ms or more, the longest 798 ms.
+  - Kills of 100 ms or more: 1 and 1 in the two sync blocks, 0 and 6 in the two async
+    blocks. The slowest was an async kill of 893.8 ms with two terms (one extra election).
+  - All 8 slow kills classify as disk.
+  - In the async block, the long passes were term or vote saves (the meta part), which stay
+    on the Raft loop in async mode, during the election.
+- **Not scored:** 80 kills on one runner score nothing. It was seen after the bands were
+  frozen and changes none of them, as the coordinator ruled.
+
+**8. Not changed, stated for clarity.** Extra elections are counted between kills and inside
+failovers, as in the baseline (`exchange_sdk.chaos.extra_elections`). A term that starts
+before a block's first kill is in neither count, in either arm or in the baseline. That
+keeps the comparison like with like.
+
+**9. Tests.** `tools/tests/test_failover_ab_score.py` now pins:
+- every claim's boundary: each R1 key, stamp and count; exactly 100.0 ms is slow; the
+  completeness gate on R2, E1 to E3, B, M1 and M3; each R5 part;
+- E2 at 12 and 13, E3 at 1.0247 and 1.025, E4's slack of exactly 2;
+- all eight band edges and the ratio edges;
+- the M1 allowance at n = 20, 21, 29, 30 and 31, and M1's counting of cpu, unexplained and
+  unclassified kills;
+- the M2 and M3 parameters;
+- each classifier threshold and rule part;
+- the probe edges: exactly 20 ms, no start line, a probe that stopped early;
+- the new checks above.
+
+The verifier's 145 text mutants were adapted to the changed lines, and 18 were added for the
+new code. All 163 are killed.

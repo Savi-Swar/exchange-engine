@@ -218,6 +218,8 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   --raft-fsync-async in ABBA (even matrix runs) / BAAB (odd), v2 files, slow passes at 20 ms
 #   (scripts/kills_ab_block.sh), scripts/kills_disk_probe.py beside the replicas; artifacts unchanged into
 #   bench/results/failover-ab-RUN/, scored by scripts/failover_ab_score.py build OUT --run RUN --commit SHA DIR | check
+#   -f suites=kills_ab_dry -f kills_runs=1: the same job at 20 kills per block (a check of the job, never scorable);
+#   scripts/failover_timeout_table.py prints the prediction's fault-free timeout table from the 3d87352 runs
 ```
 
 ## Architecture (five lines)
