@@ -460,3 +460,97 @@ new code. All 163 are killed.
 R1 also needs every block's stamped workflow run id to equal the run being scored
 (`failover_ab_score.py build ... --run RUN`), so all three runners' blocks come from one
 dispatch. This only makes scoring stricter.
+
+## Outcome (2026-12-24, run 51657856929 at `85233c1`)
+
+**The sync arm met the row in this run: 3,000 of 3,000 failovers under 100 ms. The async arm did not: 2,999 of 3,000. The row stays not met.** Both band claims missed low, P1 missed, B3, M2 and M3 were void, and E1 to E4 and M1 held. This run drew no runner with the disk the prediction's tail rests on, so the A/B is no test of moving fsync off the loop (the reading below separates fact from inference).
+
+**Run.** `soaks.yml` dispatched once on main at the merge commit of this prediction's PR (#184), `85233c169fadc14647b2754035ab37e10cb543f9`, created 2026-12-24T20:02:22Z, `suites=kills_ab`, `kills_runs=3`. The run's head SHA was that commit. All three `kills_ab` jobs succeeded, one after another:
+
+| job | started | completed | minutes |
+|---|---|---|---|
+| kills_ab (0) | 2026-12-24T20:02:58Z | 2026-12-24T21:10:25Z | 67.5 |
+| kills_ab (1) | 2026-12-24T21:10:42Z | 2026-12-24T22:17:50Z | 67.1 |
+| kills_ab (2) | 2026-12-24T22:17:56Z | 2026-12-24T23:26:58Z | 69.0 |
+
+Job times are GitHub's (`bench/results/failover-ab-jobs-51657856929.json`), just under the expected 70 to 90 minutes. All 12 block files and 3 probe files are in `bench/results/failover-ab-51657856929/` as downloaded. Every block has rc 0, its commit, its run id 51657856929, a probe start line that matches it, and no problem from the scorer. Nothing was cancelled or rerun.
+
+**Score.** `bench/results/failover-ab-score-51657856929.json`, from the scorer as merged:
+
+    python3 scripts/failover_ab_score.py build bench/results/failover-ab-score-51657856929.json --run 51657856929 --commit 85233c169fadc14647b2754035ab37e10cb543f9 bench/results/failover-ab-51657856929
+
+`check` on the committed file passes.
+
+**Runners.**
+
+| runner | order | CPU | cloud | disk | probe syncs | of 20 ms or more | late wake-ups of 20 ms or more |
+|---|---|---|---|---|---|---|---|
+| 0 | sync async async sync | Intel Xeon 6975P-C | AWS | device-mapper root over Amazon EBS and EC2 instance-store NVMe (job-log lsblk) | 392,519 | 2 | 0 |
+| 1 | async sync sync async | Intel Xeon 6975P-C | AWS | device-mapper root over Amazon EBS and EC2 instance-store NVMe (job-log lsblk) | 390,653 | 0 | 0 |
+| 2 | sync async async sync | AMD EPYC 7763 | Azure | Virtual Disk (probe and lsblk) | 400,055 | 7 | 0 |
+
+The probe's `disk_model` is null on runners 0 and 1: their root is `/dev/mapper/cow-root`, and the probe reads the model of the filesystem's own device, which device-mapper hides. The disk facts for those two come from the job log's `lsblk`: `cow-root` sits on `nvme0n1p1` (model "Amazon Elastic Block Store", 150G) and on `nvme1n1` ("Amazon EC2 NVMe Instance Storage", 220.7G). Runner 2's root is `/dev/sda1`, "Virtual Disk". No runner had the "MSFT NVMe Accelerator v1.0" disk on which the 12-23 Raft files A/B saw its stalls. The 12-22 run (`3d87352`) drew three Azure runners (an Intel Xeon Platinum 8370C and two AMD EPYC 9V45) whose disk model is not in its result files.
+
+**Per block.**
+
+| block | arm | pair order | kills | median | p99 | max | 100 ms or more | acknowledged |
+|---|---|---|---|---|---|---|---|---|
+| 0-0 | sync | sync_first | 500 | 63.8 ms | 91.5 ms | 96.8 ms | 0 | 1,120,584 |
+| 0-1 | async | sync_first | 500 | 65.2 ms | 91.1 ms | 92.0 ms | 0 | 1,246,397 |
+| 0-2 | async | async_first | 500 | 64.3 ms | 90.6 ms | 93.3 ms | 0 | 1,261,934 |
+| 0-3 | sync | async_first | 500 | 63.8 ms | 90.3 ms | 91.7 ms | 0 | 1,124,223 |
+| 1-0 | async | async_first | 500 | 63.9 ms | 90.3 ms | 94.3 ms | 0 | 1,247,544 |
+| 1-1 | sync | async_first | 500 | 62.8 ms | 89.9 ms | 92.7 ms | 0 | 1,127,842 |
+| 1-2 | sync | sync_first | 500 | 63.8 ms | 91.7 ms | 94.7 ms | 0 | 1,119,963 |
+| 1-3 | async | sync_first | 500 | 64.2 ms | 90.5 ms | 92.0 ms | 0 | 1,215,397 |
+| 2-0 | sync | sync_first | 500 | 62.9 ms | 88.9 ms | 92.3 ms | 0 | 727,871 |
+| 2-1 | async | sync_first | 500 | 65.2 ms | 92.8 ms | 94.7 ms | 0 | 790,371 |
+| 2-2 | async | async_first | 500 | 63.9 ms | 91.8 ms | 133.7 ms | 1 | 787,426 |
+| 2-3 | sync | async_first | 500 | 64.7 ms | 90.5 ms | 95.5 ms | 0 | 732,445 |
+
+Per arm: sync median 63.6 ms, p99 90.6 ms, max 96.8 ms, 5,952,928 acknowledged; async median 64.6 ms, p99 90.8 ms, max 133.7 ms, 6,549,069 acknowledged.
+
+**Claims, as scored.**
+
+| claim | sync | async |
+|---|---|---|
+| R1. Three runners, 1,000 complete kills per arm | yes | yes |
+| R2. Every failover under 100 ms | yes: 3,000 of 3,000 | **no**: 2,999 of 3,000 |
+| R3. None lost or accepted twice | yes | yes |
+| R4. None reordered | yes | yes |
+| R5. Logs identical and replayed | yes | yes |
+| E1. Extra elections between kills, at most 62 | yes: 0 | yes: 0 |
+| E2. Extra elections inside a failover, at most 12 | yes: 0 | yes: 0 |
+| E3. Terms per kill, at most 1.0247 | yes: 1.0 | yes: 1.0 |
+| B. Kills of 100 ms or more in band (sync 3 to 45, async 2 to 35) | **no**: 0, below | **no**: 1, below |
+| M1. Cpu, unexplained and unclassified at most max(2, 10%) | yes: 0 of 2 allowed | yes: 0 of 2 allowed |
+| M3. Disk share of slow kills at least 3x that of fast kills | void (0 slow kills, under 4), vacuous false | void (1 slow kill, under 4), vacuous false |
+
+| paired claim | figure | held |
+|---|---|---|
+| E4. Async's extra elections at most sync's, and at most sync's + 2 in each order | sync-first 0 against 0, async-first 0 against 0 | yes |
+| P1. Async has fewer kills of 100 ms or more than sync, and no more in either order | async 1 against sync 0 pooled; sync-first 0 against 0, async-first 1 against 0 | **no** |
+| B3. Async / sync in 0.3 to 1.0 | void: sync under 5 | void |
+| M2. Half of async's not-top slow kills have a probe stall | void: 1 such kill, under 4 | void |
+
+row_met: sync true, async false. No void claim is vacuous: void means too few slow kills to score, and `vacuous` is false in both arms' M3.
+
+**The one slow kill.** Async, runner 2 (the AMD EPYC 7763), block 2, kill 14: 133.7 ms, election 87.3 ms, classed disk both by a survivor's disk pass and by a probe sync of 20 ms or more in the window, which ran past 90 ms after the kill. Both survivors ran one pre-vote round and fired at 12 and 13 ticks, one with 3 dropped ticks. Sync had no kill of 100 ms or more; its slowest was 96.8 ms. Of the kills under 100 ms, none in either arm had disk evidence (0 of 3,000 sync, 0 of 2,999 async).
+
+**Against the expected figures (not scored).** Medians 63.6 ms sync and 64.6 ms async, inside 62 to 70; async came out 1.0 ms higher, not the 1 to 3 ms lower expected. Extra elections between kills 0 in both arms (sync expected 0 to 60). Slow kills by class: the expected 1 to 5 top-of-range kills per arm did not come, none in either arm, against about 3 per arm expected (P(none) about 0.05 per arm in the claims' text). Acknowledged orders 727,871 to 1,261,934 per block: above the expected 0.35 to 0.9 million on the 8 blocks of the two AWS runners, inside it on runner 2's 4. Jobs 67.1 to 69.0 minutes, just under the expected 70 to 90.
+
+**The store, as declared.** The prediction declared the difference from the 12-22 run before the pin: "v2 Raft files. This is the server's default, but the chaos tool defaults to v1, so the script passes `--raft-files v2`." The 12-22 run (`3d87352`) used the store of its time, today's v1 files. So today's sync arm and the 12-22 run differ by the store. This run is not a rerun of 12-22 and is not presented as one, and its count is not pooled with 12-22's.
+
+**The same configuration on 12-23.** The 12-23 Raft files A/B (`2026-12-23-raft-files-ab.md`, Outcome) ran the same server, store and fsync flags as today's sync arm: `--raft-files v2`, `--raft-fsync`, 3 replicas, Raft over TCP, a 5 ms tick, the gRPC client with one call in flight, plain SIGKILL, slow passes at 20 ms. Between its commit `3e55b61` and `85233c1` the server and store differ only in the default flip (#173), and both runs pass the flag. Its v2 arm had 13 of 600 kills of 100 ms or more, all 13 on one of its three runners (dispatch 3, 51518343797, an AMD EPYC 9V74 with the MSFT NVMe Accelerator disk); the other two, an EPYC 9V74 and a Xeon Platinum 8573C on the same disk model, had 0 of 200 each (counted from the committed raw files). What differs: kill timing (12-23 seeded each gap and restart delay, 0.5x to 1.5x; today fixed gaps of 1 s and restarts at 0.5 s), group length (50 kills per group after a steady and a rewrite phase, against 500 kills per group), the probe running beside the replicas today, and the cloud and disk. It is a different experiment, but it shows the current default store with kills over 100 ms on that disk. That is why the row stays not met.
+
+**Reading the result.** Facts first:
+
+- This draw had no runner with the MSFT NVMe Accelerator disk, and few probe stalls: 2, 0 and 7 syncs of 20 ms or more in about 65 minutes per runner. The workflow dry run on an EPYC 9V74 with that disk (51644473435) saw 198 in 179 s of probing, and the offload dry run on an EPYC 9V45 with it (51634652556) saw 93 in about 170 s.
+- Kills of 100 ms or more: 0 sync and 1 async, against bands of 3 to 45 and 2 to 35. The prediction expected 3 to 45 slow sync kills. It allowed for a draw like this one only as: "Three runners avoid every NVMe disk perhaps one time in eight." Its runner table had no row for AWS Xeon 6975P-C runners; by the probe, these two behaved like its quiet rows. (The table's disk tail is the Azure runners' MSFT NVMe Accelerator; the AWS runners here have NVMe-attached EBS and instance storage, a kind of disk the table did not list.)
+- About 3 top-of-range kills per arm were expected; none was seen in either arm.
+
+Inference, labelled as one: the slow-disk tail was not drawn, so this A/B says nothing for or against moving fsync off the loop. It is an inference because the run cannot show what a runner with that disk would have read today.
+
+**A new observation, not a claim.** This is the first failover run with v2 Raft files and the disk probe on AWS Xeon 6975P-C runners (the 12-21 run at `bfb5d50`, v1 files and before the Raft TCP fix, drew one such runner, with no probe). On their device-mapper roots over EBS and instance-store NVMe the probe saw 2 and 0 syncs of 20 ms or more in about 65 minutes each, and their 4,000 kills (2,000 per arm) had none of 100 ms or more. The next prediction's gate will depend on which runners stall, so this is recorded.
+
+**Record.** The README keeps the `3d87352` line, now labelled v1 Raft files, and adds this run's sync result (v2 Raft files) and the async result as their own dated lines. The README Limits sentence on fsync off the loop stays as it is: this prediction updates it only "if the async arm meets the row here", and it did not. No rerun is scored against this prediction. Follow-up for the next prediction's harness: the probe should resolve the devices behind a device-mapper root, so the disk model is in the result file rather than only in the job log.
