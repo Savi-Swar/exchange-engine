@@ -37,7 +37,11 @@ def test_soaks_yml_defaults_and_falls_back_to_v1():
     on = wf.get("on", wf.get(True))  # yaml 1.1 reads a bare `on` as True
     assert on["workflow_dispatch"]["inputs"]["raft_files"]["default"] == "v1"
     src = text(".github/workflows/soaks.yml")
-    lines = [ln for ln in src.splitlines() if "--raft-files" in ln]
+    lines = [
+        ln
+        for ln in src.splitlines()
+        if "--raft-files" in ln and not ln.strip().startswith("description:")
+    ]
     assert len(lines) == 2, lines
     for ln in lines:
         assert ln.strip().startswith("--raft-files \"${{ inputs.raft_files || 'v1' }}\""), ln
@@ -46,7 +50,7 @@ def test_soaks_yml_defaults_and_falls_back_to_v1():
         for name, job in wf["jobs"].items()
     }
     passing = sorted(name for name, run in jobs.items() if "--raft-files" in run)
-    assert passing == ["chaos-soak", "kills1000"], passing
+    assert passing == ["chaos", "kills"], passing  # chaos48 and kills1000
 
 
 def test_the_k8s_replicas_run_v1():
