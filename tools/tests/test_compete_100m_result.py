@@ -404,3 +404,12 @@ def test_the_cpu_scope_sentence():
         f"So {WORDS[len(new)]} of the {WORDS[len(counts)]} were not used "
         "by any full-size exploration part" in OUT
     )
+
+
+def test_the_probe_share_and_what_the_score_keeps():
+    s = D["summary"]["week"]
+    assert f"That is {100 * s['probe_orders'] / s['new_orders']:.3f}% of the week" in OUT
+    parts, timings = len(RAW["parts"]), len(RAW["timings"])
+    assert parts == len(RAW["sync"]) == len(KEYS)
+    assert f"It keeps the {parts} part results, the barrier mtimes, the {timings} timings" in OUT
+    assert RAW["week"] and RAW["run_meta"]
