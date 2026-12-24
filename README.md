@@ -1769,7 +1769,7 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   counted in Info and in the slow-pass line). A rewrite with `--raft-fsync` cost the
   loop more than v1's until the replaced file's close moved to the background thread;
   DESIGN.md has the split and the times against v1, and a diagnostic in which v2's
-  append syncs were slower than v1's; the scored A/B found them faster. A replica started with `--raft-files v2` converts v1 files on its
+  append syncs were slower than v1's; the scored A/B on NVMe runners found them faster. A replica started with `--raft-files v2` converts v1 files on its
   first start and logs that; nothing converts back. A build from before v2 refuses a
   v2 `raft.log` with its own message ("raft.log fails its checksum after ... and more
   records follow; refusing to start") and exit code 3: going back means restoring

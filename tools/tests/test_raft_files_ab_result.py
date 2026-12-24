@@ -1,0 +1,299 @@
+"""The committed Raft files A/B outcome (bench/predictions/2026-12-23-raft-files-ab.md,
+Outcome): the score rebuilds byte for byte from the six committed dispatch directories
+with the frozen scorer, the six dispatches are distinct runs at the scored commit, the
+prediction as merged is a byte prefix of the file, and every figure and verdict word
+that the Outcome section, the README and DESIGN.md quote is the score file's.
+
+Expected text is built from the score JSON (and the scorer's own constants), not typed a
+second time. The literals here are the scored commit, the run ids, the prefix's size and
+hash, and what the frozen prediction predicted per claim."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import math
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location(
+    "raft_files_ab_score", REPO / "scripts" / "raft_files_ab_score.py"
+)
+sc = importlib.util.module_from_spec(spec)
+sys.modules["raft_files_ab_score"] = sc
+spec.loader.exec_module(sc)
+
+COMMIT = "3e55b61bae5fe4ecb1b75509d1437cad66f81f09"
+RUNS = ["51517717930", "51518020034", "51518343797", "51521586800", "51524621358", "51524956481"]
+SCORED = ["51518343797", "51521586800", "51524956481"]
+DIRS = [
+    REPO / "bench/results/raft-files-ab-gha-3e55b61" / f"{i:02d}-{r}" for i, r in enumerate(RUNS, 1)
+]
+SCORE = REPO / f"bench/results/raft-files-ab-score-gha-{'-'.join(SCORED)}.json"
+D = json.loads(SCORE.read_text())
+F = D["figures"]
+V = {k.split("_")[0]: v for k, v in D["verdicts"].items()}
+PRED = REPO / "bench/predictions/2026-12-23-raft-files-ab.md"
+# The prediction as merged in #170 at 3e55b61 (`git show 3e55b61:<PRED>`): its size and
+# SHA-256, since CI checks out one commit and cannot read 3e55b61's blob.
+PREFIX_BYTES = 35010
+PREFIX_SHA256 = "c58a78e36946fdd08bfed7db5d94ed609b7d67d0f4f9e238281601eb36ffc5ef"
+# What the frozen prediction predicted per claim (its table, before the outcome).
+PREDICTED = {c: True for c in V} | {"R2": False, "NW": False}
+XEON = "INTEL(R) XEON(R) PLATINUM 8573C"
+EPYC = "AMD EPYC 9V74 80-Core Processor"
+WORDS = {3: "Three", 6: "Six"}
+ORDERS = ("v1_first", "v2_first")
+
+
+def flat(text: str) -> str:
+    """One space for every run of whitespace, so line wraps do not matter."""
+    return re.sub(r"\s+", " ", text)
+
+
+README = flat((REPO / "README.md").read_text())
+DESIGN = flat((REPO / "DESIGN.md").read_text())
+OUTCOME = flat(PRED.read_bytes()[PREFIX_BYTES:].decode())
+
+
+def pair(f: dict, fmt: str = "{:.4f}", sep: str = " / ") -> str:
+    return sep.join(fmt.format(f[o]) for o in ORDERS)
+
+
+def against(c: dict, sep: str = ", ") -> str:
+    return sep.join(f"{c[o]['v1']} against {c[o]['v2']}" for o in ORDERS)
+
+
+def limit(v1: int) -> int:
+    return int(v1 + max(sc.NW_COUNT_SLACK, v1 / 2))
+
+
+def held(verdicts: dict) -> int:
+    return sum(verdicts.values())
+
+
+def test_the_score_rebuilds_byte_for_byte_from_the_committed_dirs(tmp_path):
+    out = tmp_path / "score.json"
+    assert sc.main(["build", str(out), "--commit", COMMIT, *map(str, DIRS)]) == 0
+    assert out.read_bytes() == SCORE.read_bytes()
+    assert sc.main(["check", str(SCORE)]) == 0
+
+
+def test_six_distinct_runs_with_rising_ids_all_at_the_scored_commit():
+    metas = [json.loads((d / "run.json").read_text()) for d in DIRS]
+    ids = [m["id"] for m in metas]
+    assert [str(i) for i in ids] == RUNS and ids == sorted(set(ids))
+    for m, d in zip(metas, DIRS, strict=True):
+        assert m["display_title"].endswith(f" Savi-Swar/exchange-engine@{COMMIT}"), d
+        assert m["run_attempt"] == 1 and m["conclusion"] == "success", d
+        assert json.loads((d / "offload.json").read_text())["commit"] == COMMIT, d
+    for a, b in zip(metas, metas[1:], strict=False):
+        assert b["created_at"] > a["updated_at"], (a["id"], b["id"])
+    assert [x["dir"] for x in D["dispatches"]] == [d.name for d in DIRS]
+    assert D["commit"] == COMMIT and D["gate_ok"] is True
+    assert [RUNS[i] for i in D["scored"]] == SCORED
+
+
+def test_the_merged_prediction_is_a_byte_prefix():
+    b = PRED.read_bytes()
+    assert len(b) > PREFIX_BYTES
+    assert hashlib.sha256(b[:PREFIX_BYTES]).hexdigest() == PREFIX_SHA256
+    assert b[PREFIX_BYTES:].startswith(
+        b"\n## Outcome (2026-12-24, three scored runners at 3e55b61)"
+    )
+
+
+def test_the_readme_row_and_note():
+    nw = "met" if V["NW"] else "missed"
+    assert (
+        f"**Net win {nw}: v2 passes the rule for becoming the default** "
+        "(the default is still v1; switching it is a separate change)"
+    ) in README
+    s, r = F["steady_orders"], F["rewrite_orders"]
+    assert (
+        f"v2 acknowledged {min(s.values()):.2f} to {max(s.values()):.2f} times v1's orders "
+        f"under steady load and {min(r.values()):.2f} to {max(r.values()):.2f} times in a "
+        "log-rewrite stress phase"
+    ) in README
+    lo = min(F["failover_median"].values()) < sc.FAILOVER_MEDIAN[0]
+    assert (
+        f"{held(V)} of {len(V)} claims held: the failover-median band missed "
+        + ("low, v2 faster than predicted" if lo else "high")
+        in README
+    )
+    faster = all(
+        x < 1 for k in ("steady_append_mean", "rewrite_append_mean") for x in F[k].values()
+    )
+    assert (
+        "append syncs were slower than v1's; the scored A/B on NVMe runners found them "
+        + ("faster" if faster else "slower")
+    ) in README
+    assert (
+        "The pre-registered NVMe A/B scored v2 a " + ("net win" if V["NW"] else "net loss")
+        in README
+    )
+
+
+def test_the_design_note():
+    date = json.loads((DIRS[-1] / "run.json").read_text())["updated_at"][:10]
+    assert (
+        "The pre-registered NVMe A/B scored v2 a "
+        + ("net win" if V["NW"] else "net loss")
+        + f" on {date}"
+        in DESIGN
+    )
+
+
+def test_the_outcome_headline_and_the_wrong_predictions():
+    s, r = F["steady_orders"], F["rewrite_orders"]
+    assert (
+        f"**The net win is {'met' if V['NW'] else 'not met'}, so v2 passes the pinned rule "
+        f"for becoming main's default. v2 wins throughput in both load phases (orders "
+        f"{min(s.values()):.2f}x to {max(s.values()):.2f}x steady, {min(r.values()):.2f}x to "
+        f"{max(r.values()):.2f}x in the rewrite phase) and passes every slow-pass rule.** "
+        f"{held(V)} of {len(V)} claims held."
+    ) in OUTCOME
+    f1 = F["failover_median"]["v2_first"]
+    assert not V["F1"] and f1 < sc.FAILOVER_MEDIAN[0]
+    assert (
+        f"F1 missed low: v2's failover median came out at {f1:.2f}x of v1's in the v2-first "
+        f"order, below the band's {sc.FAILOVER_MEDIAN[0]:.2f}"
+    ) in OUTCOME
+    wrong = [c for c in V if V[c] != PREDICTED[c]]
+    assert wrong == ["F1", "NW", "R2"]
+    assert f"{WORDS[len(wrong)]} of the predictions were wrong" in OUTCOME
+
+
+def test_the_claim_table():
+    def word(c: str) -> str:
+        w = "yes" if V[c] else "no"
+        w = f"**{w}**" if c in ("F1", "NW") else w
+        if V[c] != PREDICTED[c]:
+            w += f" (predicted {'met' if PREDICTED[c] else 'not met'})"
+        return w
+
+    def band(b: tuple) -> str:
+        return f"{b[0]:.2f} to {b[1]:.2f}"
+
+    def row(c: str, figure: str, bound: str, note: str = "") -> str:
+        return f"| {c} | {figure} | {bound} | {word(c)}{note} |"
+
+    rows = [
+        row("A1", f"steady append mean {pair(F['steady_append_mean'])}",
+            band(sc.STEADY_APPEND_MEAN)),
+        row("A2", "steady append-dominated slow passes, v1 against v2: "
+            f"{against(F['steady_append_slow'])}", "no worse"),
+        row("A3", f"rewrite-phase append mean {pair(F['rewrite_append_mean'])}",
+            band(sc.REWRITE_APPEND_MEAN)),
+        row("T1", f"steady orders {pair(F['steady_orders'])}", band(sc.STEADY_ORDERS)),
+        row("T2", f"rewrite-phase orders {pair(F['rewrite_orders'])}", band(sc.REWRITE_ORDERS)),
+        row("R1", f"rewrite mean {pair(F['rewrite_mean'])}", band(sc.REWRITE_MEAN)),
+        row("R2", f"rewrite-dominated slow passes {against(F['rewrite_slow'])}", "no worse"),
+        row("F1", f"failover median {pair(F['failover_median'])}", band(sc.FAILOVER_MEDIAN),
+            ": under the band in the v2-first order"),
+        row("F2", f"failovers of 100 ms or more {against(F['failover_over_100'])}", "no worse"),
+        row("NW", "the rule", "all four parts"),
+    ]  # fmt: skip
+    for row in rows:
+        assert flat(row) in OUTCOME, row
+
+
+def test_the_net_win_parts():
+    am = max(x for k in ("steady_append_mean", "rewrite_append_mean") for x in F[k].values())
+    orders = min(x for k in ("steady_orders", "rewrite_orders") for x in F[k].values())
+    ra = F["rewrite_append_slow"]
+    assert (
+        f"the append mean was at most {am:.4f} of v1's against the {sc.NW_APPEND_MEAN_MAX:.2f} "
+        f"limit; - orders acknowledged were at least {orders:.4f} of v1's against the "
+        f"{sc.NW_ORDERS_MIN:.2f} floor"
+    ) in OUTCOME
+    assert (
+        f"The rewrite phase's were {ra['v1_first']['v1']} against {ra['v1_first']['v2']} "
+        f"(limit {limit(ra['v1_first']['v1'])}) and {ra['v2_first']['v1']} against "
+        f"{ra['v2_first']['v2']}."
+    ) in OUTCOME
+    assert f"the median was at most {max(F['failover_median'].values()):.4f} of v1's" in OUTCOME
+    assert f"append-stall kills were {against(F['append_stall_kills'], ' and ')}." in OUTCOME
+    fo = F["failover_over_100"]
+    assert all(fo[o]["v2"] <= fo[o]["v1"] / 2 for o in ORDERS)
+    assert (
+        "failovers of 100 ms or more halved ("
+        + ", ".join(f"{fo[o]['v1']} to {fo[o]['v2']}" for o in ORDERS)
+        + ")."
+        in OUTCOME
+    )
+    sa = F["steady_slow_all"]
+    one = [o for o in ORDERS if sa[o]["v2"] <= sa[o]["v1"] / 2]
+    assert len(one) == 1
+    assert (
+        f"Every slow pass of the steady phase halved in one order only "
+        f"({sa[one[0]]['v1']} to {sa[one[0]]['v2']})"
+    ) in OUTCOME
+
+
+def test_the_dispatch_record():
+    classes = ", ".join(c.replace("_", " ") for c in D["classes"])
+    assert f"**Classes:** {classes}." in OUTCOME
+    n = [str(i + 1) for i in D["scored"]]
+    assert f"**Scored runners:** dispatches {', '.join(n[:-1])} and {n[-1]}." in OUTCOME
+    assert f"{WORDS[len(RUNS)]} dispatches of the {sc.MAX_DISPATCHES} allowed" in OUTCOME
+    for i, r in enumerate(RUNS, 1):
+        assert f"| {i} | {r} |" in OUTCOME
+
+
+def per_runner_failover(i: int) -> float:
+    """One scored runner's failover-median ratio over its four pairs, both orders."""
+    s = D["summaries"][i]
+    rs = [
+        s[b]["failover"]["failover_median_ms"] / s[a]["failover"]["failover_median_ms"]
+        for o in ORDERS
+        for a, b in sc.PAIRS[o]
+    ]
+    return math.exp(sum(map(math.log, rs)) / len(rs))
+
+
+def test_the_cpu_notes():
+    e, x = D["by_cpu"][EPYC], D["by_cpu"][XEON]
+    assert (e["runners"], x["runners"]) == (2, 1)
+    assert (
+        f"| The two scored EPYC 9V74s | {e['figures']['rewrite_append_slow']['v1_first']['v1']} "
+        f"against {e['figures']['rewrite_append_slow']['v1_first']['v2']} | "
+        f"{e['figures']['rewrite_append_slow']['v2_first']['v1']} against "
+        f"{e['figures']['rewrite_append_slow']['v2_first']['v2']} |"
+    ) in OUTCOME
+    xf = x["figures"]
+    assert all(xf["rewrite_orders"][o] < F["rewrite_orders"][o] for o in ORDERS)  # "gained less"
+    xa = xf["rewrite_append_slow"]
+    fails = [o for o in ORDERS if xa[o]["v2"] > limit(xa[o]["v1"])]
+    assert fails == ["v2_first"]  # "the second would fail"
+    assert (
+        flat(
+            f"- orders {pair(xf['rewrite_orders'], '{:.2f}x', ' and ')}; "
+            f"- append mean {pair(xf['rewrite_append_mean'], '{:.2f}x', ' and ')}; "
+            f"- failover median {pair(xf['failover_median'], '{:.2f}x', ' and ')}; "
+            f"- rewrite-phase append-dominated count {against(xa, ' and ')}. Alone, the second "
+            f"would fail the count rule (limit {limit(xa['v2_first']['v1'])})."
+        )
+        in OUTCOME
+    )
+    p = D["slow_per_1000_orders"]
+    for name, key in (
+        ("Rewrite-phase append-dominated", "rewrite_append_slow"),
+        ("Steady append-dominated", "steady_append_slow"),
+    ):
+        cells = " | ".join(f"{p[key][o]['v1']:.3f} against {p[key][o]['v2']:.3f}" for o in ORDERS)
+        assert f"| {name} | {cells} |" in OUTCOME, name
+    ef = e["figures"]["failover_median"]
+    runners = [per_runner_failover(i) for i in range(3)]
+    assert f"{runners[2]:.2f}" == "1.00"  # the Xeon's: "even"
+    assert (
+        f"The two 9V74s' failover medians were {ef['v1_first']:.4f}x v1-first and "
+        f"{ef['v2_first']:.4f}x v2-first (`by_cpu`, per order); per runner, over both orders, "
+        f"they were {runners[0]:.3f}x and {runners[1]:.3f}x. The Xeon's was even."
+    ) in OUTCOME
+    fo = F["failover_over_100"]
+    v1, v2 = (sum(fo[o][a] for o in ORDERS) for a in ("v1", "v2"))
+    assert f"({v1} against {v2} over both orders)" in OUTCOME

@@ -618,12 +618,13 @@ are only what the frozen rule gives.
   | B1 (band run, EPYC 9V74) | 58 against 149 | 41 against 63 |
   | The two scored EPYC 9V74s | 104 against 97 | 131 against 33 |
 
-  So B1's count was one runner's, not the CPU model's.
+  So the two scored 9V74s did not repeat B1's count.
 - **A2's dependence on the CPU mix was never tested.** Addendum 1 noted that the two 9V45
   runners alone failed the steady count. No 9V45 was drawn, and A2 held on the 9V74s and
   the Xeon.
 - **Dispatch 6 was the only scored runner that was not a 9V74:** an Intel Xeon Platinum
-  8573C, a CPU model no band run had. Alone it gained less in the rewrite phase:
+  8573C, a CPU model no band run had. Its own figures (`by_cpu`), v1-first and v2-first:
+  it gained less in the rewrite phase, and its failover median was even:
   - orders 1.26x and 1.22x;
   - append mean 0.67x and 0.73x;
   - failover median 0.99x and 1.01x;
@@ -640,7 +641,8 @@ are only what the frozen rule gives.
   | Steady append-dominated | 3.162 against 1.164 | 2.944 against 1.173 |
 
   Measured either way, per second or per order, v2 had fewer slow passes.
-- **F1 missed in v2's favour.** The two 9V74s' failover medians were 0.9375x and 0.9047x,
-  and the Xeon's was even. The band was built from B1 to B3, whose failover medians were
+- **F1 missed in v2's favour.** The two 9V74s' failover medians were 0.9375x v1-first
+  and 0.9047x v2-first (`by_cpu`, per order); per runner, over both orders, they were
+  0.932x and 0.910x. The Xeon's was even. The band was built from B1 to B3, whose failover medians were
   1.00x and 0.99x. Fewer failovers of 100 ms or more (32 against 13 over both orders)
   point the same way. This is unscored: the miss is the band's, not the net win's.
