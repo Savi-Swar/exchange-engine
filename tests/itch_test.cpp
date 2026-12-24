@@ -255,6 +255,73 @@ TYPED_TEST(ItchBook, ExecutionKeepsThePlaceAndCountsTheFront) {
   EXPECT_EQ(h.counters().exec_front_at_best, 1u);
 }
 
+// Front and best are told apart: a three-order queue hit in the middle and at the
+// front, and a front execution on a level that is not the best beside one that is.
+// (Verifier mutants H4 front read as back, H5 best inverted.)
+TYPED_TEST(ItchBook, FrontMeansTheHeadAndBestMeansTheTouch) {
+  Feed f;
+  f.add(1, 1, 'B', 100, 10000);  // best bid level: 1, 2, 3
+  f.add(1, 2, 'B', 100, 10000);
+  f.add(1, 3, 'B', 100, 10000);
+  f.add(1, 4, 'B', 100, 9900);  // a worse level: 4, 5
+  f.add(1, 5, 'B', 100, 9900);
+  f.exec(1, 2, 10);  // middle of three: neither
+  f.exec(1, 3, 10);  // back of three: neither
+  f.exec(1, 4, 10);  // front, not the best level
+  f.exec(1, 1, 10);  // front of the best level
+  f.exec(1, 5, 10);  // back of the worse level: neither
+  const auto h = run<TypeParam>(f);
+  EXPECT_EQ(h.counters().exec_front, 2u);
+  EXPECT_EQ(h.counters().exec_front_at_best, 1u);
+  EXPECT_EQ(queue(h, 1, 0, 10000), (std::vector<uint64_t>{1, 2, 3}));
+}
+
+TYPED_TEST(ItchBook, ExecutionPriceDiffersOnlyWhenItDoes) {  // mutant H13
+  Feed f;
+  f.add(1, 1, 'S', 1000, 10000);
+  f.exec_px(1, 1, 10, 'Y', 10000);  // same price
+  f.exec_px(1, 1, 10, 'Y', 10100);  // differs
+  f.exec_px(1, 1, 10, 'Y', 9900);   // differs
+  const auto h = run<TypeParam>(f);
+  EXPECT_EQ(h.counters().exec_price_differs, 2u);
+  EXPECT_EQ(h.counters().exec_nonprintable, 0u);
+}
+
+TYPED_TEST(ItchBook, PeakLiveIsTheHighWaterMark) {  // mutant H14
+  Feed f;
+  for (uint64_t r = 1; r <= 3; ++r) f.add(1, r, 'B', 100, 10000);
+  f.del(1, 1);
+  f.del(1, 2);
+  f.add(1, 4, 'B', 100, 10000);
+  const auto h = run<TypeParam>(f);
+  EXPECT_EQ(h.live_orders(), 2u);
+  EXPECT_EQ(h.counters().peak_live, 3u);
+}
+
+TYPED_TEST(ItchBook, ReferenceZeroIsRefusedAsADuplicate) {  // D7; mutant B10
+  Feed f;
+  f.add(1, 0, 'B', 100, 10000);
+  f.add(1, 1, 'B', 100, 10000);
+  f.replace(1, 1, 0, 50, 10000);  // onto reference 0: refused, 1 stays
+  const auto h = run<TypeParam>(f);
+  EXPECT_EQ(h.live_orders(), 1u);
+  EXPECT_EQ(h.find(0), kNil);
+  EXPECT_NE(h.find(1), kNil);
+  EXPECT_EQ(h.counters().duplicate_ref['A'], 1u);
+  EXPECT_EQ(h.counters().duplicate_ref['U'], 1u);
+}
+
+TYPED_TEST(ItchBook, ReplaceOntoItsOwnReferenceIsAReplace) {  // mutant H16
+  Feed f;
+  f.add(1, 7, 'B', 100, 10000);
+  f.add(1, 8, 'B', 100, 10000);
+  f.replace(1, 7, 7, 60, 10000);  // same reference: to the back with the new size
+  const auto h = run<TypeParam>(f);
+  EXPECT_EQ(queue(h, 1, 0, 10000), (std::vector<uint64_t>{8, 7}));
+  EXPECT_EQ(h.order(h.find(7)).shares, 60u);
+  EXPECT_EQ(h.counters().duplicate_ref['U'], 0u);
+}
+
 TYPED_TEST(ItchBook, FullExecutionRemovesAndAnOverfillIsClamped) {
   Feed f;
   f.add(1, 1, 'B', 100, 10000);
@@ -449,6 +516,35 @@ TEST(ItchFraming, LimitStopsAtAnExactMessageCount) {
   EXPECT_EQ(h.live_orders(), 10u);
 }
 
+TEST(ItchFraming, AZeroLengthFrameAtTheVeryEndIsConsumed) {
+  Feed f;
+  f.add(1, 1, 'B', 100, 10000);
+  f.bytes.push_back(0);  // a whole frame of length 0: the last two bytes
+  f.bytes.push_back(0);
+  FastHandler h;
+  EXPECT_EQ(h.feed(f.bytes.data(), f.bytes.size()), f.bytes.size());
+  EXPECT_EQ(h.counters().frames.messages, 2u);
+  EXPECT_EQ(h.counters().unknown_type[0], 1u);
+}
+
+// The table doubles when an insert would pass half load, not later (mutant B9), and
+// reference 0 is refused before that check, so it never grows the table (B10).
+TEST(ItchRefTable, GrowsAtHalfLoadAndReferenceZeroNeverCounts) {
+  RefTable t(4);  // 16 slots
+  for (uint64_t r = 1; r <= 8; ++r) ASSERT_TRUE(t.insert(r, static_cast<uint32_t>(r)));
+  EXPECT_EQ(t.growths(), 0u);
+  EXPECT_EQ(t.insert_slot(0), nullptr);
+  EXPECT_FALSE(t.insert(0, 1));
+  EXPECT_EQ(t.growths(), 0u);  // 0 is refused before the load check
+  EXPECT_EQ(t.size(), 8u);
+  EXPECT_EQ(t.find(0), kNil);
+  t.erase(0);  // a no-op: 0 is never stored
+  EXPECT_EQ(t.size(), 8u);
+  ASSERT_TRUE(t.insert(9, 9));  // the 9th of 16 passes half load
+  EXPECT_EQ(t.growths(), 1u);
+  for (uint64_t r = 1; r <= 9; ++r) EXPECT_EQ(t.find(r), r);
+}
+
 TEST(ItchRefTable, MatchesAHashMapThroughGrowthAndBackwardShift) {
   RefTable t(4);  // 16 slots: grows several times and probes collide
   std::unordered_map<uint64_t, uint32_t> m;
@@ -516,6 +612,17 @@ TEST(ItchSnapshot, DigestSeesQueueOrderAndRepresentationFilters) {
   EXPECT_EQ(s.ask_shares, 70u);
   EXPECT_EQ(s.bid_levels, 1u);
   EXPECT_EQ(s.ask_levels, 1u);
+
+  // The range is inclusive at both ends: 1 and 65,536 ticks are in, 65,537 is out
+  // (mutant S3).
+  Feed f4;
+  f4.add(1, 1, 'S', 10, 65536 * 100);
+  f4.add(1, 2, 'S', 10, 65537 * 100);
+  f4.add(1, 3, 'B', 10, 100);
+  const StockSnap s4 = snapshot(run<FastHandler>(f4), 1, Represent{100, 65536});
+  EXPECT_EQ(s4.orders, 2u);
+  EXPECT_EQ(s4.unrepresented, 1u);
+  EXPECT_EQ(s4.best_ask, 65536u * 100u);
 }
 
 // Differential test: random ITCH book traffic through both level containers and a

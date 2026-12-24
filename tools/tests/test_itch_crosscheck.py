@@ -7,14 +7,18 @@ build: build/src/itch/itch_handler, or EXCHANGE_ITCH_HANDLER.
 
 from __future__ import annotations
 
+import copy
+import json
 import os
 import random
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 from test_itch import Feed, write_input
 
+from exchange_tools import itch
 from exchange_tools import itch_crosscheck as xc
 
 REPO = Path(__file__).resolve().parents[2]
@@ -184,3 +188,148 @@ def test_a_replace_to_zero_shares_agrees(tmp_path, handler_bin):
     res = xc.crosscheck(str(src), str(handler_bin), symbols=["AAA"], every=1)
     assert res["equal"], res["differences_shown"]
     assert res["anomalies"]["zero_shares U"]["ok"]
+
+
+# --- The comparer itself: each check alone must turn a difference into DIFFERENT.
+# One real, equal pair of results from the hand feed; each test changes one field.
+
+
+@pytest.fixture
+def equal_pair(tmp_path, handler_bin):
+    src = write_input(tmp_path, hand_feed())
+    py_cps, py_stats = xc.python_checkpoints(str(src), ["AAA", "BBB"], 5, 100, None)
+    cpp = xc.cpp_checkpoints(str(handler_bin), str(src), ["AAA", "BBB"], 5, 100, None)
+    assert xc.compare(py_cps, py_stats, cpp)["equal"]
+    return py_cps, py_stats, cpp
+
+
+def differs(py_cps, py_stats, cpp) -> set[str]:
+    res = xc.compare(py_cps, py_stats, cpp)
+    assert not res["equal"]
+    return {d["field"] for d in res["differences_shown"]}
+
+
+def test_unrepresented_count_is_compared(equal_pair):
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    cpp["checkpoints"][1]["unrepresented_orders"] += 1
+    assert differs(py_cps, py_stats, cpp) == {"unrepresented_orders"}
+
+
+def test_checkpoint_positions_are_compared(equal_pair):
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    cpp["checkpoints"][0]["messages"] += 1
+    assert "messages" in differs(py_cps, py_stats, cpp)
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    cpp["checkpoints"].pop()
+    assert "messages" in differs(py_cps, py_stats, cpp)
+
+
+def test_per_type_counts_are_compared_both_ways(equal_pair):
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    cpp["counters"]["by_type"]["A"] += 1
+    assert differs(py_cps, py_stats, cpp) == {"type A"}
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    cpp["counters"]["by_type"]["Q"] = 1  # a type only the handler saw
+    assert differs(py_cps, py_stats, cpp) == {"type Q"}
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    py_stats["itch_types"]["Q"] = 1  # a type only the converter saw
+    assert differs(py_cps, py_stats, cpp) == {"type Q"}
+
+
+@pytest.mark.parametrize("field", ["first_timestamp_ns", "last_timestamp_ns", "messages"])
+def test_whole_file_fields_are_compared(equal_pair, field):
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    cpp["counters"][field] += 1
+    assert field in differs(py_cps, py_stats, cpp)
+
+
+def test_anomaly_rule(equal_pair):
+    # The converter's count over its stocks may not exceed the handler's over all.
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    py_stats["skipped"]["unknown_ref"]["D"] = 2  # handler saw 1
+    assert differs(py_cps, py_stats, cpp) == {"unknown_ref D"}
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    cpp["counters"]["unknown_ref"]["D"] = 3  # more on the handler's side is fine
+    assert xc.compare(py_cps, py_stats, cpp)["equal"]
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    py_stats["notes"]["exec_exceeds_remaining"] = 2  # handler saw 1
+    assert differs(py_cps, py_stats, cpp) == {"exec_exceeds_remaining"}
+    py_cps, py_stats, cpp = copy.deepcopy(equal_pair)
+    cpp["counters"]["exec_exceeds_remaining"] = 0  # converter 1, handler none
+    assert differs(py_cps, py_stats, cpp) == {"exec_exceeds_remaining"}
+
+
+def test_no_adds_guard_alone(tmp_path, handler_bin):
+    # QQQ is in the directory but never trades; AAA has live orders at every checkpoint.
+    f = Feed()
+    m = [f.directory(1, "AAA"), f.directory(2, "QQQ"), f.add(1, 1, "B", 100, "AAA", 10000)]
+    src = write_input(tmp_path, m)
+    res = xc.crosscheck(str(src), str(handler_bin), symbols=["AAA", "QQQ"], every=1)
+    assert res["orders_compared"] > 0
+    assert not res["equal"]
+    assert {d["where"] for d in res["differences_shown"]} == {"stocks"}
+
+
+def test_nothing_compared_guard_alone(tmp_path, handler_bin):
+    # AAA trades, but every order is off the cent: nothing reaches the digest.
+    f = Feed()
+    m = [f.directory(1, "AAA"), f.add(1, 1, "B", 100, "AAA", 10050)]
+    src = write_input(tmp_path, m)
+    res = xc.crosscheck(str(src), str(handler_bin), symbols=["AAA"], every=1)
+    assert res["orders_compared"] == 0
+    assert not res["equal"]
+    assert {d["where"] for d in res["differences_shown"]} == {"checkpoints"}
+
+
+def wrapper(tmp_path: Path, body: str) -> Path:
+    w = tmp_path / "fake_handler.sh"
+    w.write_text("#!/bin/sh\n" + body + "\n")
+    w.chmod(0o755)
+    return w
+
+
+def test_cli_exits_2_when_different(tmp_path, handler_bin):
+    msgs = hand_feed()
+    full = write_input(tmp_path, msgs, name="full.itch")
+    cut = write_input(tmp_path, msgs[:10] + msgs[11:], name="cut.itch")
+    # The handler sees the file with one add dropped.
+    w = wrapper(tmp_path, f'shift; exec "{handler_bin}" "{cut}" "$@"')
+    out = tmp_path / "r.json"
+    args = [str(full), "--handler", str(w), "--symbols", "AAA,BBB", "--every", "5"]
+    assert xc.main([*args, "--out", str(out)]) == 2
+    assert json.loads(out.read_text())["equal"] is False
+    assert xc.main([str(full), "--handler", str(handler_bin), "--symbols", "AAA,BBB"]) == 0
+
+
+def test_a_failing_handler_is_an_error(tmp_path):
+    src = write_input(tmp_path, hand_feed())
+    w = wrapper(tmp_path, "echo boom >&2; exit 3")
+    with pytest.raises(itch.ItchError, match="exited 3"):
+        xc.cpp_checkpoints(str(w), str(src), ["AAA"], 5, 100, None)
+    assert xc.main([str(src), "--handler", str(w), "--symbols", "AAA"]) == 1
+
+
+def test_handler_top_ranks_by_most_adds(tmp_path, handler_bin):
+    # AAA has 3 adds, BBB 1: --top 1 keeps AAA's book and counts BBB's add untracked.
+    f = Feed()
+    m = [f.directory(1, "AAA"), f.directory(2, "BBB")]
+    m += [f.add(1, r, "B", 100, "AAA", 10000) for r in (1, 2, 3)]
+    m += [f.add(2, 4, "S", 100, "BBB", 10000)]
+    src = write_input(tmp_path, m)
+    out = tmp_path / "h.json"
+    r = subprocess.run(
+        [str(handler_bin), str(src), "--top", "1", "--repeat", "1", "--json", str(out)],
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stderr
+    doc = json.loads(out.read_text())
+    assert doc["tracked"] == {
+        "stocks": 1,
+        "how": "top",
+        "select_seconds": doc["tracked"]["select_seconds"],
+    }
+    assert doc["counters"]["untracked"] == 1
+    assert doc["end_state"]["live_orders"] == 3
+    assert doc["build"]["type"] and doc["build"]["compiler"]
+    assert len(doc["warmup_runs"]) == 0 and len(doc["runs"]) == 1

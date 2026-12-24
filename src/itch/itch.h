@@ -152,6 +152,7 @@ struct FrameStats {
   uint64_t unknown = 0;     // type byte not in the spec
   uint64_t bad_length = 0;  // known type, length not the spec's
   uint64_t bytes = 0;       // bytes consumed (whole frames only)
+  bool operator==(const FrameStats&) const = default;
 };
 
 // Walk the whole messages of buf[0, n). Returns the bytes consumed; a trailing
@@ -162,7 +163,7 @@ template <class Visitor>
 size_t parse(const uint8_t* buf, size_t n, Visitor& v, FrameStats& fs,
              uint64_t limit = ~uint64_t{0}) {
   size_t pos = 0;
-  while (pos + 3 <= n && fs.messages < limit) {
+  while (pos + 2 <= n && fs.messages < limit) {  // 2: a zero-length frame is whole
     const size_t len = be16(buf + pos);
     const size_t end = pos + 2 + len;
     if (end > n) break;

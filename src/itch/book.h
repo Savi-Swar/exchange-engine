@@ -102,6 +102,7 @@ class RefTable {
     size_ = 0;
   }
   uint32_t find(uint64_t ref) const {
+    if (ref == 0) return kNil;  // the empty key: never stored
     for (uint64_t i = home(ref);; i = (i + 1) & mask_) {
       const Slot& s = slots_[i];
       if (s.ref == ref) return s.order;
@@ -139,6 +140,7 @@ class RefTable {
   }
   // Removes ref (present or not); backward-shift keeps every probe chain whole.
   void erase(uint64_t ref) {
+    if (ref == 0) return;  // the empty key: never stored (an empty slot would match)
     uint64_t i = home(ref);
     while (slots_[i].ref != ref) {
       if (slots_[i].ref == 0) return;

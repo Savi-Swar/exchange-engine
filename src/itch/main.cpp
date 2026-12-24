@@ -27,6 +27,13 @@
 #include "itch/load.h"
 #include "itch/snapshot.h"
 
+#ifndef ITCH_BUILD_TYPE
+#define ITCH_BUILD_TYPE "unknown"
+#endif
+#ifndef ITCH_COMPILER
+#define ITCH_COMPILER "unknown"
+#endif
+
 #ifdef __APPLE__
 #include <libproc.h>
 #include <pthread.h>
@@ -224,13 +231,9 @@ bool write_file(const std::string& path, const std::string& body) {
   return std::rename(tmp.c_str(), path.c_str()) == 0;
 }
 
+// Every counter, every field (Counters::operator== is defaulted).
 bool same_counters(const Counters& a, const Counters& b) {
-  return a.frames.messages == b.frames.messages && a.frames.bytes == b.frames.bytes &&
-         a.by_type == b.by_type && a.unknown_ref == b.unknown_ref &&
-         a.duplicate_ref == b.duplicate_ref && a.zero_shares == b.zero_shares &&
-         a.exec_front == b.exec_front && a.exec_front_at_best == b.exec_front_at_best &&
-         a.peak_live == b.peak_live && a.last_ts == b.last_ts &&
-         a.cancel_to_zero == b.cancel_to_zero && a.untracked == b.untracked;
+  return a == b;
 }
 
 template <class H>
@@ -395,7 +398,7 @@ int bench(const Args& a, const std::vector<uint8_t>& data, double load_s, bool g
     double seconds;
     double pcore_frac;
   };
-  std::vector<Run> runs;
+  std::vector<Run> runs, warmups;  // warm-up passes: timed and reported, not in the figures
   Counters ref_counters{};
   std::string end_state;
   size_t consumed = 0;
@@ -418,7 +421,7 @@ int bench(const Args& a, const std::vector<uint8_t>& data, double load_s, bool g
     } else if (!same_counters(ref_counters, h->counters())) {
       mismatch = true;
     }
-    if (r >= a.warmup) runs.push_back({sec, pf});
+    (r >= a.warmup ? runs : warmups).push_back({sec, pf});
     std::fprintf(stderr, "%s run %d%s: %.4f s, %.1f M msg/s, %.2f ns/msg, P-core share %.2f\n",
                  H::kLevels, r, r < a.warmup ? " (warm-up)" : "", sec,
                  static_cast<double>(h->counters().frames.messages) / sec / 1e6,
@@ -450,17 +453,29 @@ int bench(const Args& a, const std::vector<uint8_t>& data, double load_s, bool g
 #else
   out += " \"qos\": \"none\",\n";
 #endif
-  out += " \"runs\": [";
-  for (size_t i = 0; i < runs.size(); ++i) {
-    const double msgs = static_cast<double>(c.frames.messages);
-    std::snprintf(buf, sizeof buf,
-                  "%s\n  {\"seconds\": %.6f, \"msgs_per_sec\": %.0f, \"ns_per_msg\": %.3f, "
-                  "\"pcore_frac\": %.3f}",
-                  i ? "," : "", runs[i].seconds, msgs / runs[i].seconds,
-                  runs[i].seconds * 1e9 / msgs, runs[i].pcore_frac);
-    out += buf;
-  }
-  out += "\n ],\n \"counters\": " + counters_json(c) + ",\n \"end_state\": " + end_state + ",\n";
+  out += " \"build\": {\"type\": " + json_str(ITCH_BUILD_TYPE) +
+         ", \"compiler\": " + json_str(ITCH_COMPILER) + ", \"version\": " + json_str(__VERSION__) +
+#ifdef NDEBUG
+         ", \"ndebug\": true},\n";
+#else
+         ", \"ndebug\": false},\n";
+#endif
+  auto run_list = [&](const char* key, const std::vector<Run>& rs) {
+    out += std::string(" \"") + key + "\": [";
+    for (size_t i = 0; i < rs.size(); ++i) {
+      const double msgs = static_cast<double>(c.frames.messages);
+      std::snprintf(buf, sizeof buf,
+                    "%s\n  {\"seconds\": %.6f, \"msgs_per_sec\": %.0f, \"ns_per_msg\": %.3f, "
+                    "\"pcore_frac\": %.3f}",
+                    i ? "," : "", rs[i].seconds, msgs / rs[i].seconds, rs[i].seconds * 1e9 / msgs,
+                    rs[i].pcore_frac);
+      out += buf;
+    }
+    out += rs.empty() ? "],\n" : "\n ],\n";
+  };
+  run_list("warmup_runs", warmups);
+  run_list("runs", runs);
+  out += " \"counters\": " + counters_json(c) + ",\n \"end_state\": " + end_state + ",\n";
   out += std::string(" \"runs_agree\": ") + (mismatch ? "false" : "true") + "\n}\n";
   if (!write_file(a.json, out)) {
     std::fprintf(stderr, "itch_handler: cannot write %s\n", a.json.c_str());

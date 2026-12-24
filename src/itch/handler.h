@@ -58,6 +58,7 @@ struct Counters {
   uint64_t untracked = 0;                     // book messages of locates not tracked
   uint64_t first_ts = 0, last_ts = 0;
   uint32_t peak_live = 0;
+  bool operator==(const Counters&) const = default;
 };
 
 struct QueuePos {
