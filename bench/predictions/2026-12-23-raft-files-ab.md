@@ -17,11 +17,14 @@ survivor's Raft loop stalled, and the stalls were fsyncs that waited on an ext4 
 commit. v1 appends to a growing file (every fsync carries metadata) and saves a term by a
 rename plus a directory fsync.
 
-The scored commit is on main after PR 163 **and** the fix that sizes v2's preallocation
-from the snapshot interval (branch `claude/raft-files-v2-prealloc`, 81a03eb on PR 163's
-head db82fc6; its own PR after 163 merges). The one diagnostic (D8, Exploration) found
-the fixed 4 MiB step behind v2's rewrite-phase loss; the bands below come from runs of
-the fixed code, which must be tree-equal to what lands.
+The scored commit is on main after PR 163 (merged as 6d4c7dd) **and** PR 169 (merged as
+bbd7d66), the fix that sizes v2's preallocation from the snapshot interval. The one
+diagnostic (D8, Exploration) found the fixed 4 MiB step behind v2's rewrite-phase loss.
+The bands below come from runs at 81a03eb, the fix on PR 163's head db82fc6, and
+`git diff 81a03eb bbd7d66 -- src/` is empty: after the band runs PR 169 added tests and
+DESIGN text only (`tests/raft_files_v2_test.cpp`, `DESIGN.md`), so B1 to B3 measured the
+product code that is scored. This file's base is bbd7d66; main had merged nothing else
+since 5fc7751 (#168).
 
 Control's decision: main keeps v1 as the default until this A/B scores v2 a **net win**
 (the rule below). A miss leaves v1 the default and v2 behind the flag.
@@ -32,7 +35,10 @@ What is known before the run, all unscored:
   2026-12-23 23:20Z to 2026-12-24 00:05Z: B1 (offload 51462287409, EPYC 9V74), B2
   (51466340577, EPYC 9V45) and B3 (51469560128, EPYC 9V45), each with the work directory
   on the "MSFT NVMe Accelerator", from 6 dispatches (51461922314, 51465631421 and
-  51465987928 drew an EPYC 7763 on a "Virtual Disk" and were gated out). Their raw files
+  51465987928 drew an EPYC 7763 on a "Virtual Disk" and were gated out). Each ran the
+  harness and job script byte for byte as frozen here (`scripts/raft_files_ab.py` sha256
+  f56b7d0d..., `scripts/raft_files_ab_job.sh` adc0ff8b..., written into the checkout by
+  the offload command, as the files were not yet on main). Their raw files
   are the power inputs and set the bands, so they are not evidence for the claims; the
   scored runners are new draws.
 - **Before the fix**: D4 (51424083225) and D6 (51431504011), EPYC 9V74 on the NVMe disk at
@@ -69,7 +75,16 @@ label, ubuntu-latest):
 
     offload -L -n -t 60 Savi-Swar/exchange-engine <sha> "bash scripts/raft_files_ab_job.sh"
 
-`<sha>` is the commit that adds this file. The job script first applies the **NVMe gate**:
+`<sha>` is this prediction PR's merge commit on main, a descendant of bbd7d66, as PR 168's
+was: the harness, the job script, the scorer and its tests as frozen here, on the
+product code of the PR's final base. If main moves before this PR merges, the PR is
+updated onto main and its description lists every commit that landed between bbd7d66 and
+the final base (the drift list); the verifier checks each for changes to the scored path
+(`src/raft/`, `src/server/replica.h`, `src/server/server_main.cpp`, the build, the
+harness and job script, `sdk/python/exchange_sdk/chaos.py`). A drift item that changes
+the scored path makes the band runs stale, and the PR does not merge on them.
+
+The job script first applies the **NVMe gate**:
 the disk under the work directory (`/tmp/rfab-work`, findmnt then lsblk's parent device)
 must have a model naming "MSFT NVMe Accelerator", whatever the CPU. Any other runner
 writes `gate.json` (with its CPU and disk) and exits 0 before building: that dispatch is
@@ -255,7 +270,8 @@ was 65.8 to 68.3 ms; 5% is about 3 ms).
 ## Power
 
 `python3 scripts/raft_files_ab_power.py B1.json B2.json B3.json --sims 20000 --seed 1` with
-the bands and the net-win bounds. Per metric: the effect per order (geometric mean of
+the bands and the net-win bounds (each B is its run's `raft-files-ab.json`, from the
+offload artifact: `offload wait <id>` or `gh run download <id> -R Savi-Swar/offload`). Per metric: the effect per order (geometric mean of
 that order's pair ratios over B1 to B3), the pair noise (standard deviation of a pair's
 log ratio about its runner and order mean, 6 cells of 2 pairs), the runner spread
 (standard deviation of the 3 runners' means: three runners, so a rough figure), and the
