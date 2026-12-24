@@ -310,3 +310,90 @@ scorer's checks are written out here.
   - Of Verifier 2's 126 hand mutants, 123 are killed. The other 3 sit on lines this
     round rewrote, and their equivalents are among 36 new mutants on the new lines,
     all killed.
+
+## Addendum 2026-12-24: after Verifier 3, round 2 (before any scored run)
+
+Text only. No code, scorer, test or workflow changes. The text above stays as pushed at
+196cbf2cae6dc9168e5f509cb0f1b44854967e99. Claims 2 to 5, their bounds and the scoring are
+unchanged.
+
+### The start transient scales with the pair's distance
+
+- **The mechanism.**
+  - loadgen sets `start = now + 300 ms` (loadgen_main.cpp line 1118).
+  - The binary shared client then opens its 24 connections one after another, each with
+    a blocking `connect()` of one round trip (lines 1142 to 1150).
+  - So the first send comes about 24 x RTT - 300 ms after `start`. The messages due in
+    that gap go out in one burst as soon as the last connect returns.
+- **The formula:** backlog = max(0, 24 x tunnel p50 - 300 ms) of schedule, at
+  150,000/s.
+  - None under 12.5 ms of tunnel p50.
+  - At 37 ms it is 588 ms, about 88,000 messages.
+  - At 60 ms it is 1.14 s, about 171,000 messages.
+- **The 12-17 check.** In the six remote rows of
+  bench/results/multihost-cell-gha-50137987544-20261217.json, 24 x the row's tunnel p50
+  (the larger of before and after) - 300 ms = 584.4 to 592.2 ms.
+  - The rows' `max_behind_schedule_ns` read 594.4 to 604.8 ms, 10.0 to 14.9 ms above it
+    in every row.
+  - The largest is in the row with the largest p50 (block 2 echo, 37.176 ms).
+  - On Verifier 3's loopback dry run (no path), the first-2 s p99 is within 0.22 ms of
+    the steady p99 in every row.
+- **What it means for claim 5, and through it claim 2.** The first-2 s excess scales with
+  the pair's distance through this term, not only with the venue. Whatever claim 5
+  reads, the outcome does not attribute the first-2 s excess to the venue alone. A
+  short pair can pass claim 2 and fail claim 5 with the venue unchanged. Outcome wording,
+  written now:
+  - **Claim 5 true:** "The first 2 s carried at least 3 times the steady excess in every
+    row. Part of that is the client's own start: loadgen opens its 24 connections one
+    after another, so on this pair (tunnel p50 X ms) it began sending 24 x X - 300 = Y
+    ms behind schedule and sent that backlog at once. The excess grows with the pair's
+    distance and is not the venue's alone."
+  - **Claim 5 false:** "The first 2 s did not carry 3 times the steady excess in <rows>.
+    The client's start backlog on this pair was Y ms (24 x X - 300; none under 12.5 ms
+    of tunnel p50), so the first-2 s figure mixes the client's start with the venue's.
+    It does not show what the venue's start costs alone."
+- **Does the burst fall inside the excluded first 2 s?**
+  - The steady quantiles take measured orders sent at or after t0 + 2 s. t0 is the first
+    send stamp of the run, so it comes after the connects, not at `start`.
+  - Every message of the backlog was due before t0, so it is stamped no later than
+    t0 + `max_behind_schedule`.
+  - The burst therefore falls wholly inside the first 2 s by send stamp whenever
+    `max_behind_schedule` is under 2 s. That holds at 37 ms (about 0.60 s, as on 12-17)
+    and at 60 ms (about 1.15 s, with the 10 to 15 ms seen on 12-17 added).
+  - Of each connection's backlog, the first 1,250 messages are loadgen's warmup and are
+    in no quantile. The rest (about 58,000 messages at 37 ms) are in the first-2 s
+    quantiles and in the whole-run p99 of claims 2 and 3.
+  - **Limit:** above a tunnel p50 of about 95 ms ((2 s + 300 ms - 15 ms) / 24), part of
+    the backlog is stamped inside the steady window. Such a pair would already fail
+    claim 1 by the 99% line below. The outcome states each row's
+    `max_behind_schedule_ns` against 2 s.
+  - **Limit:** a send stamp is taken before `send()`. Bytes queued in the kernel behind
+    the burst may still be on the wire after the last stamp. The per-second RTT series
+    in the result shows when the excess ends, and the outcome quotes its first 4 seconds.
+- **The harness is not changed for this run.** Connecting before stamping `start` is a
+  follow-up, not taken here, so the run stays comparable with 12-17.
+
+### The 99% arithmetic, corrected
+
+- **The fixed part is 71.3 ms.** loadgen paces each connection at 150,000 / 24 =
+  6,250/s.
+  - The largest of the 24 symbols in the predicted input has 83,780 messages. This is
+    my count on a file generated with `gen-flow -n 2000000 -k 24 -s 1`, sha256
+    93e24780...145e6, matching Verifier 3's.
+  - Its last message (index 83,779) is due at 13.40464 s, 71.3 ms after
+    2,000,000 / 150,000 s.
+- **12-17 agrees.** 71.3 ms + tunnel p50 (36.84 to 37.18 ms) = 108.1 to 108.5 ms. The file
+  reads 107.98 to 109.68 ms.
+- **Corrected line.** 99% allows 134.68 ms, so the last answer's round trip may be up to
+  about 63.4 ms. A run can read at most about 99.47% of the rate.
+  - The "all of it scales, about 46 ms" branch of the addendum above does not apply.
+  - The "path too long for the 99% rule" recording stands at about 63 ms.
+- **Claim 1 odds** go from about 75% back to about 80%. The 46 ms branch is gone, and the
+  pairs seen so far ran 12 to 60 ms. The other odds stand.
+
+### Run rule: every attempt is a fresh dispatch
+
+- Never `gh run rerun` a multihost run. A rerun keeps its run id, and the result does
+  not record the run attempt, so `outcome` could not count it.
+- Every attempt is a new `gh workflow run multihost.yml` at the cleared commit. Every
+  listed run must read `run_attempt` 1.
