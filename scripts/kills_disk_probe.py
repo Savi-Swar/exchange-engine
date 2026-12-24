@@ -15,7 +15,8 @@ the previous sync returned, so a late wake-up is time the probe was ready to run
 did not: the runner's CPUs, not its disk.
 
 OUT gets one JSON object per line, flushed as written:
-  {"type": "start", "t_ns", "period_ms", "record_ms", "cpu_model", "nproc", "mount", "disk_model"}
+  {"type": "start", "t_ns", "period_ms", "record_ms", "cpu_model", "nproc", "mount", "disk_model",
+   "matrix_run", "host", "gh_run_id"}  (the last three tie the file to its runner's blocks)
   {"type": "sync", "t_ns", "d_ns"}     a sync of record_ms or more (start, duration)
   {"type": "late", "t_ns", "late_ns"}  a wake-up record_ms or more after its due time
   {"type": "beat", "t_ns", "syncs", "hist_us"}  every 5 s: syncs so far, and how many
@@ -31,6 +32,7 @@ import argparse
 import json
 import os
 import signal
+import socket
 import time
 from pathlib import Path
 
@@ -79,6 +81,8 @@ def disk_model(path: Path) -> str | None:
 
 
 class Probe:
+    matrix_run: int | None = None
+
     def __init__(self, data: Path, out: Path, period_ms: float, record_ms: float):
         self.data, self.period_ns = data, int(period_ms * 1e6)
         self.record_ns = int(record_ms * 1e6)
@@ -114,6 +118,9 @@ class Probe:
                 "nproc": os.cpu_count(),
                 "mount": m,
                 "disk_model": disk_model(self.data),
+                "matrix_run": self.matrix_run,
+                "host": socket.gethostname(),
+                "gh_run_id": os.environ.get("GITHUB_RUN_ID"),
             }
         )
         buf = b"\x01" * BLOCK
@@ -148,8 +155,10 @@ def main() -> int:
     ap.add_argument("out")
     ap.add_argument("--period-ms", type=float, default=10.0)
     ap.add_argument("--record-ms", type=float, default=10.0)
+    ap.add_argument("--run", type=int, default=None, help="the job's matrix run (stamped)")
     a = ap.parse_args()
     p = Probe(Path(a.data), Path(a.out), a.period_ms, a.record_ms)
+    p.matrix_run = a.run
 
     def halt(*_):
         p.stop = True

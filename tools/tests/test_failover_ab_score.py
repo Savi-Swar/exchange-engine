@@ -34,6 +34,10 @@ def t_kill(block: int, i: int) -> int:
     return T0 + (block * 600 + i) * KILL_GAP_NS
 
 
+def host(run: int) -> str:
+    return f"runner-{run}"
+
+
 def make_block(run: int, block: int) -> dict:
     """Block b of runner r: kills (b // 2) * 500 .. + 499 of 3d87352 run r, renumbered
     (so both blocks of a pair hold the same kills and the orders start out even),
@@ -49,7 +53,15 @@ def make_block(run: int, block: int) -> dict:
         raft_files="v2",
         slow_pass_ms=20,
         commit=SHA,
-        ab={"run": run, "block": block, "arm": arm, "order": list(fs.ORDER[run % 2]), "rc": 0},
+        ab={
+            "run": run,
+            "block": block,
+            "arm": arm,
+            "order": list(fs.ORDER[run % 2]),
+            "rc": 0,
+            "host": host(run),
+            "gh_run_id": "7",
+        },
         kills=copy.deepcopy(src["kills"][start : start + fs.KILLS]),
         check=copy.deepcopy(src["check"]),
     )
@@ -66,7 +78,16 @@ def make_block(run: int, block: int) -> dict:
 
 def make_probe(run: int) -> list[dict]:
     end = t_kill(3, fs.KILLS) + 10 * 10**9
-    lines = [{"type": "start", "t_ns": T0 - 10 * 10**9, "cpu_model": SRC[run]["cpu_model"]}]
+    lines = [
+        {
+            "type": "start",
+            "t_ns": T0 - 10 * 10**9,
+            "cpu_model": SRC[run]["cpu_model"],
+            "matrix_run": run,
+            "host": host(run),
+            "gh_run_id": "7",
+        }
+    ]
     t = T0 - 5 * 10**9
     while t < end:
         lines.append({"type": "beat", "t_ns": t, "syncs": 1, "hist_us": {}})
@@ -75,10 +96,17 @@ def make_probe(run: int) -> list[dict]:
     return lines
 
 
+_BASE: list[str] = []
+
+
 def data() -> tuple[dict, dict]:
-    blocks = {(r, b): make_block(r, b) for r in range(3) for b in range(4)}
-    probes = {r: make_probe(r) for r in range(3)}
-    return blocks, probes
+    """Fresh blocks and probes (a JSON copy of ones built once: cheaper than rebuilding)."""
+    if not _BASE:
+        blocks = [[r, b, make_block(r, b)] for r in range(3) for b in range(4)]
+        probes = [[r, make_probe(r)] for r in range(3)]
+        _BASE.append(json.dumps([blocks, probes]))
+    blocks, probes = json.loads(_BASE[0])
+    return {(r, b): d for r, b, d in blocks}, {r: lines for r, lines in probes}
 
 
 def scored(blocks, probes) -> dict:
@@ -487,3 +515,691 @@ def test_m3_needs_the_disk_evidence_to_be_specific_to_slow_kills():
             for f in d["failovers"]:
                 f["failover_ms"] = min(f["failover_ms"], 99.9)
     assert held(scored(blocks, probes))["async_M3_disk_evidence_is_specific"] is None
+
+
+# -- the addendum (2026-12-24, before the pin): boundaries pinned claim by claim ------
+
+
+def test_the_constants_are_the_predictions_numbers():
+    assert fs.BOUND_MS == 100.0 and fs.KILLS == 500 and fs.RUNNERS == 3 and fs.BLOCKS == 4
+    assert fs.STALL_US == 20_000 and fs.WINDOW_BEFORE_MS == 500.0
+    assert fs.PROBE_GAP_MAX_NS == 10 * 10**9
+    assert fs.TOP_TICKS == (15, 17) and fs.TOP_DROPPED_MAX == 3 and fs.SURVIVORS == 2
+    assert fs.DISK_PARTS == ("meta_us", "snapshot_us", "rewrite_us", "append_us", "extend_us")
+    assert (fs.E_BETWEEN_MAX, fs.E_WITHIN_MAX, fs.E_TERMS_PER_KILL_MAX) == (62, 12, 1.0247)
+    assert fs.PAIR_SLACK == 2
+    assert fs.BAND_OVER == {"sync": (3, 45), "async": (2, 35)}
+    assert fs.RATIO_BAND == (0.3, 1.0) and fs.RATIO_MIN == 5
+    assert (fs.SPECIFIC_X, fs.SPECIFIC_MIN, fs.FLOOR_MIN) == (3, 4, 4)
+    assert fs.FSYNC == {"sync": True, "async": "async"}
+    assert fs.ROW_CLAIMS == [
+        (1, "three_runners_1000_kills_complete"),
+        (2, "every_failover_under_100ms"),
+        (3, "none_lost_or_accepted_twice"),
+        (4, "none_reordered"),
+        (5, "logs_identical_and_replayed"),
+    ]
+
+
+def arm_keys(arm: str) -> list[tuple[int, int]]:
+    return [(r, b) for r in range(3) for b in range(4) if fs.ORDER[r % 2][b] == arm]
+
+
+TRACE = {
+    "pre_vote_rounds": 1,
+    "refused_leader_alive": 0,
+    "dropped_ticks": 0,
+    "timeout_ticks_at_kill": 12,
+    "fired_timeout_ticks": 12,
+}
+IDLE = TRACE | {"pre_vote_rounds": 0, "fired_timeout_ticks": 10}  # its last fire: stale
+TOP = TRACE | {"timeout_ticks_at_kill": 16, "fired_timeout_ticks": 16}
+
+
+def set_traces(kd: dict, first: dict, second: dict = IDLE) -> None:
+    a, b = list(kd["survivors"])
+    kd["survivors"] = {a: dict(first), b: dict(second)}
+
+
+def cap(blocks: dict, arm: str) -> None:
+    for key in arm_keys(arm):
+        for f in blocks[key]["failovers"]:
+            f["failover_ms"] = min(f["failover_ms"], 99.9)
+
+
+def set_slow(blocks: dict, arm: str, n: int, top: int = 0) -> list[tuple[tuple[int, int], int]]:
+    """Exactly n kills of 150 ms in the arm, spread over its six blocks: the first `top`
+    with top-of-range traces, the rest with a clean fire at 12 ticks (unexplained without
+    evidence). Every other kill of the arm is under 100 ms."""
+    cap(blocks, arm)
+    keys, out = arm_keys(arm), []
+    for j in range(n):
+        key, i = keys[j % 6], 20 + 3 * (j // 6)
+        blocks[key]["failovers"][i]["failover_ms"] = 150.0
+        set_traces(blocks[key]["kill_detail"][i], TOP if j < top else TRACE)
+        out.append((key, i))
+    return out
+
+
+def stall(blocks, probes, key, i, d_ns=50_000_000, kind="sync", at_ns=0) -> None:
+    t = blocks[key]["failovers"][i]["t_kill_ns"] + at_ns
+    if kind == "sync":
+        probes[key[0]].append({"type": "sync", "t_ns": t, "d_ns": d_ns})
+    else:
+        probes[key[0]].append({"type": "late", "t_ns": t, "late_ns": d_ns})
+
+
+def pss(**kw) -> dict:
+    base = {"t_ms": 10.0, "late_us": 0, "pass_us": 60_000, "role": "F", "cpu_us": 100}
+    return base | {p: 0 for p in fs.DISK_PARTS} | {"step_us": 0, "send_us": 0} | kw
+
+
+def disk_during(blocks, key, i) -> None:
+    kd = blocks[key]["kill_detail"][i]
+    kd["slow_passes"] = {survivor(kd): [pss(append_us=59_000)]}
+
+
+TK = 5 * 10**12
+
+
+def one(fo=150.0, a=TRACE, b=IDLE, passes=None, survivors=None) -> tuple[dict, dict]:
+    f = {"kill": 1, "failover_ms": fo, "t_kill_ns": TK, "election_ms": 140.0}
+    kd = {
+        "kill": 1,
+        "killed": 0,
+        "survivors": survivors if survivors is not None else {"1": dict(a), "2": dict(b)},
+        "slow_passes": passes or {"1": [], "2": []},
+    }
+    return f, kd
+
+
+def cls(f, kd, syncs=(), lates=()) -> str:
+    return fs.classify(f, kd, list(syncs), list(lates))["class"]
+
+
+# -- R1: each key and count -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        ("partial", True),
+        ("commit", "0" * 40),
+        ("fsync", True),
+        ("raft_files", "v1"),
+        ("raft_transport", "grpc"),
+        ("client", "binary"),
+        ("faults", "mixed"),
+        ("replicas", 5),
+        ("tick_ms", 10),
+        ("slow_pass_ms", 10),
+    ],
+)
+def test_r1_refuses_each_configuration_key(edit):
+    blocks, probes = data()
+    blocks[(0, 1)][edit[0]] = edit[1]  # async
+    h = held(scored(blocks, probes))
+    assert h["async_R1_three_runners_1000_kills_complete"] is False
+    assert h["sync_R1_three_runners_1000_kills_complete"] is True
+
+
+def edit_ab(key, value):
+    def f(d):
+        d["ab"][key] = value
+
+    return f
+
+
+def drop_last(field):
+    def f(d):
+        del d[field][-1]
+
+    return f
+
+
+def set_failover(i, key, value):
+    def f(d):
+        d["failovers"][i][key] = value
+
+    return f
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        edit_ab("run", 2),
+        edit_ab("block", 2),
+        edit_ab("arm", "sync"),
+        edit_ab("host", None),
+        edit_ab("gh_run_id", None),
+        drop_last("kills"),
+        drop_last("failovers"),
+        drop_last("kill_detail"),
+        set_failover(10, "error", "no leader"),
+        set_failover(10, "failover_ms", None),
+        set_failover(10, "term_before", None),
+        set_failover(10, "term_after", None),
+        set_failover(10, "t_kill_ns", None),
+    ],
+)
+def test_r1_refuses_each_stamp_count_and_untimed_kill(edit):
+    blocks, probes = data()
+    edit(blocks[(0, 1)])  # runner 0 block 1: async
+    out = scored(blocks, probes)
+    assert out["blocks"]["0-1"]["problems"]
+    assert held(out)["async_R1_three_runners_1000_kills_complete"] is False
+    assert held(out)["sync_R1_three_runners_1000_kills_complete"] is True
+
+
+def test_completeness_gates_r2_e1_e2_e3_b_m1_m3():
+    blocks, probes = data()
+    set_slow(blocks, "async", 0)
+    out = scored(blocks, probes)
+    assert held(out)["async_R2_every_failover_under_100ms"] is True
+    blocks[(0, 1)]["commit"] = "0" * 40
+    h = held(scored(blocks, probes))
+    for c in ("R2_every_failover_under_100ms", "E1_between_kill_elections_no_worse"):
+        assert h[f"async_{c}"] is False
+    assert h["async_E2_within_failover_elections_no_worse"] is False
+    assert h["async_E3_terms_per_kill_no_worse"] is False
+    blocks, probes = data()
+    picked = set_slow(blocks, "async", 5)
+    for key, i in picked:
+        stall(blocks, probes, key, i)
+    h = held(scored(blocks, probes))
+    assert h["async_B_over_100ms_in_band"] and h["async_M1_slow_kills_are_disk_or_top"]
+    assert h["async_M3_disk_evidence_is_specific"] is True
+    blocks[(0, 1)]["commit"] = "0" * 40
+    h = held(scored(blocks, probes))
+    assert h["async_B_over_100ms_in_band"] is False
+    assert h["async_M1_slow_kills_are_disk_or_top"] is False
+    assert h["async_M3_disk_evidence_is_specific"] is None
+
+
+# -- R2: exactly 100.0 ms is slow; one slow kill fails it ------------------------------
+
+
+def test_a_kill_of_exactly_100_ms_is_slow_and_one_fails_r2():
+    blocks, probes = data()
+    set_slow(blocks, "async", 0)
+    blocks[(1, 0)]["failovers"][30]["failover_ms"] = 100.0
+    out = scored(blocks, probes)
+    assert out["arms"]["async"]["over_100ms"] == 1
+    assert [k["kill"] for k in out["blocks"]["1-0"]["slow_kills"]] == [30]
+    assert held(out)["async_R2_every_failover_under_100ms"] is False
+    assert out["row_met"]["async"] is False
+    blocks[(1, 0)]["failovers"][30]["failover_ms"] = 99.99
+    out = scored(blocks, probes)
+    assert out["row_met"]["async"] is True and out["blocks"]["1-0"]["slow_kills"] == []
+
+
+# -- R3, R4, R5 decide the row; R5's parts --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("lost_acknowledged", 1),
+        ("duplicate_accepts", 1),
+        ("reordered_acknowledged", 1),
+        ("inputs_identical_across_replicas", False),
+        ("events_identical_across_replicas", False),
+        ("logs_replay_identically", False),
+        ("logs_replay_identically", None),
+        ("history_gaps", {"inputs": [], "events": [7]}),
+        ("history_gaps", {"inputs": [7], "events": []}),
+    ],
+)
+def test_each_safety_part_alone_breaks_the_row(key, value):
+    blocks, probes = data()
+    set_slow(blocks, "async", 0)
+    assert scored(blocks, probes)["row_met"]["async"] is True
+    blocks[(2, 2)]["check"][key] = value  # runner 2 block 2: async
+    out = scored(blocks, probes)
+    assert out["row_met"]["async"] is False
+    assert held(out)["async_R1_three_runners_1000_kills_complete"] is True
+    assert held(out)["async_R2_every_failover_under_100ms"] is True
+
+
+# -- E2, E3, E4: bounds and strictness ------------------------------------------------
+
+
+def add_within(d: dict, kill: int, n: int) -> None:
+    """n extra elections inside failover `kill` (later kills shift with it)."""
+    add_terms(d, kill, n)
+    d["failovers"][kill]["term_after"] += n
+
+
+def test_e2_holds_at_12_and_fails_at_13():
+    blocks, probes = data()
+    add_within(blocks[(0, 0)], 50, 7)  # sync: 5 + 7
+    out = scored(blocks, probes)
+    assert out["arms"]["sync"]["within_failovers"] == 12
+    assert held(out)["sync_E2_within_failover_elections_no_worse"] is True
+    add_within(blocks[(0, 0)], 60, 1)
+    out = scored(blocks, probes)
+    assert out["arms"]["sync"]["within_failovers"] == 13
+    assert held(out)["sync_E2_within_failover_elections_no_worse"] is False
+
+
+def test_e3_holds_at_1_0247_and_fails_at_1_025():
+    blocks, probes = data()
+    add_terms(blocks[(0, 0)], 10, 31)  # sync: span 3000 + 43 + 31 = 3074 -> 1.0247
+    out = scored(blocks, probes)
+    assert out["arms"]["sync"]["terms_per_kill"] == 1.0247
+    assert held(out)["sync_E3_terms_per_kill_no_worse"] is True
+    add_terms(blocks[(0, 0)], 20, 1)  # 3075 / 3000 = 1.025
+    out = scored(blocks, probes)
+    assert out["arms"]["sync"]["terms_per_kill"] == 1.025
+    assert held(out)["sync_E3_terms_per_kill_no_worse"] is False
+
+
+def test_e4_allows_exactly_two_more_in_one_order():
+    blocks, probes = data()
+    add_terms(blocks[(0, 1)], 10, 2)  # async, sync_first pair: async + 2 there
+    add_terms(blocks[(0, 3)], 10, 2)  # sync, async_first pair: pooled even
+    out = scored(blocks, probes)
+    ex = out["claims"]["E4_async_elects_no_more_than_sync"]["figure"]
+    assert ex["sync_first"][0] == ex["sync_first"][1] + 2
+    assert held(out)["E4_async_elects_no_more_than_sync"] is True
+
+
+def test_e4_counts_within_failover_elections_per_order_and_pooled():
+    blocks, probes = data()
+    add_within(blocks[(0, 1)], 10, 3)  # async within + 3 in sync_first order
+    add_terms(blocks[(0, 3)], 10, 3)  # sync between + 3 in async_first: pooled even
+    assert held(scored(blocks, probes))["E4_async_elects_no_more_than_sync"] is False
+    blocks, probes = data()
+    add_within(blocks[(0, 1)], 10, 1)  # async within + 1: pooled worse by one
+    assert held(scored(blocks, probes))["E4_async_elects_no_more_than_sync"] is False
+
+
+# -- the bands and the ratio ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "arm,n,inside",
+    [
+        ("sync", 2, False),
+        ("sync", 3, True),
+        ("sync", 45, True),
+        ("sync", 46, False),
+        ("async", 1, False),
+        ("async", 2, True),
+        ("async", 35, True),
+        ("async", 36, False),
+    ],
+)
+def test_every_band_edge(arm, n, inside):
+    blocks, probes = data()
+    set_slow(blocks, arm, n)
+    out = scored(blocks, probes)
+    assert out["arms"][arm]["over_100ms"] == n
+    assert held(out)[f"{arm}_B_over_100ms_in_band"] is inside
+
+
+@pytest.mark.parametrize(
+    "n_sync,n_async,want",
+    [
+        (10, 3, True),  # 0.3
+        (10, 2, False),  # 0.2
+        (31, 9, False),  # 0.29
+        (100, 100, True),  # 1.0
+        (100, 101, False),  # 1.01
+        (5, 5, True),  # scored at the minimum
+        (4, 1, None),  # void under it
+    ],
+)
+def test_every_ratio_edge(n_sync, n_async, want):
+    blocks, probes = data()
+    set_slow(blocks, "sync", n_sync)
+    set_slow(blocks, "async", n_async)
+    assert held(scored(blocks, probes))["B3_async_to_sync_ratio_in_band"] is want
+
+
+# -- M1: the allowance, read strictly --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "n,allowed",
+    [(0, 2), (5, 2), (19, 2), (20, 2), (21, 2), (29, 2), (30, 3), (31, 3), (39, 3), (45, 4)],
+)
+def test_m1_allowance_is_max_2_and_floor_of_10_percent(n, allowed):
+    assert fs.other_allowed(n) == allowed
+
+
+@pytest.mark.parametrize(
+    "n,k,kind,want",
+    [
+        (5, 2, "unexplained", True),
+        (5, 3, "unexplained", False),
+        (20, 2, "unexplained", True),
+        (20, 3, "unexplained", False),
+        (21, 3, "unexplained", False),  # ceil would allow 3
+        (29, 3, "unexplained", False),
+        (30, 3, "unexplained", True),
+        (30, 4, "unexplained", False),
+        (31, 4, "unexplained", False),
+        (20, 3, "cpu", False),
+        (20, 2, "cpu", True),
+        (20, 3, "unclassified", False),
+    ],
+)
+def test_m1_counts_cpu_unexplained_and_unclassified(n, k, kind, want):
+    blocks, probes = data()
+    picked = set_slow(blocks, "sync", n)
+    for j, (key, i) in enumerate(picked):
+        if j >= k:
+            stall(blocks, probes, key, i)  # disk
+        elif kind == "cpu":
+            stall(blocks, probes, key, i, kind="late")
+        elif kind == "unclassified":
+            kd = blocks[key]["kill_detail"][i]
+            kd["survivors"][list(kd["survivors"])[1]] = None
+    out = scored(blocks, probes)
+    assert out["claims"]["sync_M1_slow_kills_are_disk_or_top"]["figure"]["other"] == k
+    assert held(out)["sync_M1_slow_kills_are_disk_or_top"] is want
+
+
+# -- M2: the floor claim's parameters --------------------------------------------------
+
+
+def m2(n, top, probe, by_pass=0, silent=False):
+    blocks, probes = data()
+    picked = set_slow(blocks, "async", n, top=top)
+    not_top = picked[top:]
+    for key, i in not_top[:probe]:
+        stall(blocks, probes, key, i)
+    for key, i in not_top[probe : probe + by_pass]:
+        disk_during(blocks, key, i)
+    if silent:
+        lo, hi = t_kill(1, 100), t_kill(1, 120)  # runner 2 block 1 is async
+        probes[2] = [x for x in probes[2] if not (lo <= x["t_ns"] <= hi)]
+    out = scored(blocks, probes)
+    return out["claims"]["M2_async_floor_is_the_disk"]
+
+
+@pytest.mark.parametrize(
+    "args,want",
+    [
+        ((4, 0, 2), True),  # half exactly: 2 of 4
+        ((4, 0, 1), False),
+        ((3, 0, 3), None),  # under FLOOR_MIN
+        ((5, 0, 2), False),  # 2 of 5 is under half (a third would pass)
+        ((5, 1, 2), True),  # the top kill is left out: 2 of 4
+        ((4, 0, 0, 2), False),  # disk by a pass is not a probe stall
+        ((4, 0, 4, 0, True), False),  # the probe went silent in an async block
+    ],
+)
+def test_m2_edges(args, want):
+    assert m2(*args)["held"] is want
+
+
+# -- M3: integers, exact edge, minimum, coverage, vacuous ------------------------------
+
+
+def m3(n_slow, slow_disk, fast_disk, silent=False):
+    blocks, probes = data()
+    picked = set_slow(blocks, "sync", n_slow)
+    for key, i in picked[:slow_disk]:
+        stall(blocks, probes, key, i)
+    slow_set = set(picked)
+    fast = [(key, i) for key in arm_keys("sync") for i in range(500) if (key, i) not in slow_set]
+    for key, i in fast[:fast_disk]:
+        stall(blocks, probes, key, i)
+    if silent:
+        lo, hi = t_kill(0, 100), t_kill(0, 120)  # runner 0 block 0 is sync
+        probes[0] = [x for x in probes[0] if not (lo <= x["t_ns"] <= hi)]
+    return scored(blocks, probes)["claims"]["sync_M3_disk_evidence_is_specific"]
+
+
+def test_m3_holds_at_exactly_three_times_and_fails_past_it():
+    c = m3(20, 3, 149)  # 3 / 20 = 0.15 = 3 x 149 / 2,980
+    assert c["figure"]["slow"] == [3, 20] and c["figure"]["fast"] == [149, 2980]
+    assert c["held"] is True and c["vacuous"] is False
+    assert m3(20, 3, 150)["held"] is False
+
+
+def test_m3_minimum_coverage_and_vacuous_flag():
+    assert m3(4, 4, 0)["held"] is True
+    assert m3(3, 3, 0)["held"] is None
+    assert m3(20, 10, 0, silent=True)["held"] is False
+    c = m3(14, 0, 0)
+    assert c["held"] is True and c["vacuous"] is True  # no disk evidence in either group
+    c = m3(14, 0, 1)
+    assert c["held"] is False and c["vacuous"] is False
+
+
+# -- the classifier, unit by unit ------------------------------------------------------
+
+
+def test_classifier_disk_pass_thresholds():
+    p = {"1": [], "2": []}
+    assert cls(*one(passes=p | {"1": [pss(pass_us=20_000, append_us=20_000, cpu_us=0)]})) == "disk"
+    assert cls(*one(passes=p | {"1": [pss(pass_us=19_999, append_us=19_999, cpu_us=0)]})) != "disk"
+    assert cls(*one(passes=p | {"1": [pss(append_us=30_000)]})) == "disk"  # half the pass
+    assert cls(*one(passes=p | {"1": [pss(append_us=29_999)]})) == "unexplained"
+    assert cls(*one(passes=p | {"1": [pss(append_us=59_000, cpu_us=29_499)]})) == "disk"
+    assert cls(*one(passes=p | {"1": [pss(append_us=59_000, cpu_us=29_500)]})) == "unexplained"
+    for part in fs.DISK_PARTS:
+        assert cls(*one(passes=p | {"2": [pss(**{part: 59_000})]})) == "disk"
+
+
+def test_classifier_cpu_pass_thresholds():
+    p = {"1": [], "2": []}
+    assert cls(*one(passes=p | {"1": [pss(step_us=60_000, cpu_us=30_000)]})) == "cpu"
+    assert cls(*one(passes=p | {"1": [pss(step_us=60_000, cpu_us=29_999)]})) == "unexplained"
+    assert cls(*one(passes=p | {"1": [pss(pass_us=20_000, cpu_us=20_000)]})) == "cpu"
+    assert cls(*one(passes=p | {"1": [pss(pass_us=19_999, cpu_us=19_999)]})) == "unexplained"
+    # disk wins over cpu
+    both = [pss(step_us=60_000, cpu_us=60_000), pss(append_us=59_000)]
+    assert cls(*one(passes=p | {"1": both})) == "disk"
+
+
+def test_classifier_pass_window_and_rule_three():
+    p = {"1": [], "2": []}
+    dp = pss(append_us=59_000)
+    assert cls(*one(passes=p | {"1": [dp | {"t_ms": 150.0}]})) == "disk"  # starts at the end
+    assert cls(*one(passes=p | {"1": [dp | {"t_ms": 150.1}]})) == "unexplained"
+    assert cls(*one(passes=p | {"1": [dp | {"t_ms": -60.0}]})) == "disk"  # ends at the kill
+    assert cls(*one(passes=p | {"1": [dp | {"t_ms": -200.0}]})) == "unexplained"
+    stretched = TRACE | {"timeout_ticks_at_kill": 18}
+    assert cls(*one(a=stretched, passes=p | {"1": [dp | {"t_ms": -200.0}]})) == "disk"
+    assert (
+        cls(
+            *one(a=TRACE | {"timeout_ticks_at_kill": 17}, passes=p | {"1": [dp | {"t_ms": -200.0}]})
+        )
+        == "unexplained"
+    )
+    # the stretch and the pass must be the same survivor's
+    assert cls(*one(a=stretched, passes=p | {"2": [dp | {"t_ms": -200.0}]})) == "unexplained"
+    # a cpu pass before the kill is no rule-three evidence
+    cp = pss(step_us=60_000, cpu_us=60_000, t_ms=-200.0)
+    assert cls(*one(a=stretched, passes=p | {"1": [cp]})) == "unexplained"
+    # the pass must reach into the 500 ms before the kill
+    assert cls(*one(a=stretched, passes=p | {"1": [dp | {"t_ms": -560.0}]})) == "disk"
+    assert cls(*one(a=stretched, passes=p | {"1": [dp | {"t_ms": -560.1}]})) == "unexplained"
+    # the killed replica's passes never count
+    assert cls(*one(passes={"0": [dp], "1": [], "2": []})) == "unexplained"
+
+
+def test_classifier_probe_window():
+    lo, hi = TK, TK + 150_000_000
+    s = 20_000_000
+    assert cls(*one(), syncs=[(lo, lo + s)]) == "disk"
+    assert cls(*one(), syncs=[(hi - 1, hi - 1 + s)]) == "disk"
+    assert cls(*one(), syncs=[(hi, hi + s)]) == "unexplained"  # starts as it ends
+    assert cls(*one(), syncs=[(lo - s, lo)]) == "unexplained"  # ends at the kill
+    assert cls(*one(), syncs=[(hi + 1_000_000, hi + 1_000_000 + s)]) == "unexplained"
+    assert cls(*one(), lates=[(lo + 1, lo + 1 + s)]) == "cpu"
+    assert cls(*one(), syncs=[(lo, lo + s)], lates=[(lo, lo + s)]) == "disk"
+    got = fs.classify(*one(), [(lo + 95_000_000, lo + 96_000_000)], [])
+    assert got["probe_stall_past_90ms"] is True
+    got = fs.classify(*one(), [(lo + 10_000_000, lo + 80_000_000)], [])
+    assert got["probe_stall_past_90ms"] is False
+
+
+def test_probe_intervals_start_at_exactly_20_ms():
+    lines = [
+        {"type": "sync", "t_ns": 0, "d_ns": 20_000_000},
+        {"type": "sync", "t_ns": 1, "d_ns": 19_999_999},
+        {"type": "late", "t_ns": 2, "late_ns": 20_000_000},
+        {"type": "late", "t_ns": 3, "late_ns": 19_999_999},
+    ]
+    assert fs.probe_intervals(lines, "sync") == [(0, 20_000_000)]
+    assert fs.probe_intervals(lines, "late") == [(2, 20_000_002)]
+
+
+@pytest.mark.parametrize(
+    "change,want",
+    [
+        ({}, "top"),
+        ({"fired_timeout_ticks": 15}, "top"),
+        ({"fired_timeout_ticks": 17}, "top"),
+        ({"fired_timeout_ticks": 14}, "unexplained"),
+        ({"fired_timeout_ticks": 18}, "unexplained"),
+        ({"pre_vote_rounds": 2}, "unexplained"),
+        ({"refused_leader_alive": 1}, "unexplained"),
+        ({"timeout_ticks_at_kill": 17}, "top"),
+        ({"timeout_ticks_at_kill": 18}, "unexplained"),
+        ({"dropped_ticks": 3}, "top"),
+        ({"dropped_ticks": 4}, "unexplained"),
+    ],
+)
+def test_classifier_top_of_range_rule(change, want):
+    assert cls(*one(a=TOP | change)) == want
+
+
+def test_classifier_top_rule_reads_both_survivors():
+    assert cls(*one(a=TOP, b=IDLE | {"refused_leader_alive": 1})) == "unexplained"
+    assert cls(*one(a=TOP, b=IDLE | {"timeout_ticks_at_kill": 18})) == "unexplained"
+    assert cls(*one(a=TOP, b=IDLE | {"dropped_ticks": 4})) == "unexplained"
+    assert cls(*one(a=TOP, b=TOP | {"fired_timeout_ticks": 14})) == "unexplained"  # min 14
+    assert (
+        cls(*one(a=TOP | {"fired_timeout_ticks": 15}, b=TOP | {"fired_timeout_ticks": 17})) == "top"
+    )
+    assert cls(*one(a=IDLE, b=IDLE)) == "unexplained"  # nobody fired
+    # cpu evidence comes before top
+    cp = pss(step_us=60_000, cpu_us=60_000)
+    assert cls(*one(a=TOP, passes={"1": [cp], "2": []})) == "cpu"
+
+
+def test_a_missing_survivor_trace_is_unclassified_never_disk_or_top():
+    dp = pss(append_us=59_000)
+    s = 20_000_000
+    for survivors in ({"1": dict(TOP), "2": None}, {"1": None, "2": None}, {"1": dict(TOP)}, {}):
+        f, kd = one(survivors=survivors, passes={"1": [dp], "2": [dp]})
+        got = fs.classify(f, kd, [(TK, TK + s)], [])
+        assert got["class"] == "unclassified"
+        assert got["disk_by_pass"] is False and got["disk_by_probe"] is False
+    f, kd = one()
+    assert cls(f, {}) == "unclassified"  # no kill_detail entry
+
+
+def test_a_missing_trace_counts_slow_and_never_as_fast_disk_evidence():
+    blocks, probes = data()
+    kd = blocks[(0, 0)]["kill_detail"][3]  # a fast sync kill
+    kd["survivors"][list(kd["survivors"])[0]] = None
+    stall(blocks, probes, (0, 0), 3)
+    out = scored(blocks, probes)
+    assert out["arms"]["sync"]["fast_kills_with_disk_evidence"] == 0
+    k = first_slow(1, 0)
+    kd = blocks[(1, 0)]["kill_detail"][k]  # async
+    kd["survivors"][list(kd["survivors"])[1]] = None
+    stall(blocks, probes, (1, 0), k)
+    out = scored(blocks, probes)
+    assert slow_kill_out(out, 1, 0, k)["class"] == "unclassified"
+    assert out["arms"]["async"]["over_100ms"] == 14
+    assert out["arms"]["async"]["slow_classes"]["unclassified"] == 1
+
+
+# -- the probe: coverage edges ---------------------------------------------------------
+
+
+def test_probe_covers_edges():
+    start = {"type": "start", "t_ns": 0}
+    beats = [{"type": "beat", "t_ns": t * 10**9} for t in range(1, 30)]
+    lines = [start, *beats]
+    assert fs.probe_covers(lines, 0, 29 * 10**9) is True
+    assert fs.probe_covers(lines, 0, 29 * 10**9 + 1) is False  # stopped before the end
+    assert fs.probe_covers(beats, 2 * 10**9, 20 * 10**9) is False  # no start line
+    assert fs.probe_covers([start | {"t_ns": 1}, *beats], 0, 20 * 10**9) is False
+    gap = [start, *[b for b in beats if not (5 * 10**9 < b["t_ns"] < 16 * 10**9)]]
+    assert fs.probe_covers(gap, 0, 29 * 10**9) is False  # 11 s silent
+    ok = [start, *[b for b in beats if not (5 * 10**9 < b["t_ns"] < 15 * 10**9)]]
+    assert fs.probe_covers(ok, 0, 29 * 10**9) is True  # 10 s exactly
+
+
+def test_a_probe_that_stopped_early_does_not_cover_the_last_block():
+    blocks, probes = data()
+    probes[0] = [x for x in probes[0] if x["t_ns"] < t_kill(3, 400)]
+    out = scored(blocks, probes)
+    assert out["blocks"]["0-0"]["probe_covers_block"] is True
+    assert out["blocks"]["0-3"]["probe_covers_block"] is False
+
+
+# -- addendum: the probe is its runner's; a runner names one CPU model -----------------
+
+
+def test_a_probe_of_another_runner_is_refused():
+    blocks, probes = data()
+    probes[0], probes[1] = probes[1], probes[0]
+    out = scored(blocks, probes)
+    assert any("not this runner's" in p for p in out["blocks"]["0-0"]["problems"])
+    h = held(out)
+    assert not h["sync_R1_three_runners_1000_kills_complete"]
+    assert not h["async_R1_three_runners_1000_kills_complete"]
+    for key in ("host", "gh_run_id", "matrix_run", "cpu_model"):
+        blocks, probes = data()
+        probes[2][0][key] = "other"
+        out = scored(blocks, probes)
+        assert all(out["blocks"][f"2-{b}"]["problems"] for b in range(4)), key
+        assert not out["blocks"]["0-0"]["problems"]
+
+
+def test_a_probe_without_its_start_line_is_refused_and_a_missing_one_is_not():
+    blocks, probes = data()
+    probes[1] = probes[1][1:]
+    out = scored(blocks, probes)
+    assert any("no start line" in p for p in out["blocks"]["1-2"]["problems"])
+    blocks, probes = data()
+    probes[1] = None
+    out = scored(blocks, probes)
+    assert out["blocks"]["1-2"]["problems"] == []
+    assert out["blocks"]["1-2"]["probe_covers_block"] is False
+
+
+def test_a_runners_blocks_must_name_one_cpu_model():
+    blocks, probes = data()
+    blocks[(1, 3)]["cpu_model"] = "Another CPU"
+    out = scored(blocks, probes)
+    for b in range(4):
+        assert any("CPU models" in p for p in out["blocks"][f"1-{b}"]["problems"])
+    assert out["blocks"]["0-0"]["problems"] == []
+    blocks, probes = data()
+    for b in range(4):
+        blocks[(2, b)]["cpu_model"] = None
+    probes[2][0]["cpu_model"] = None
+    assert all(scored(blocks, probes)["blocks"][f"2-{b}"]["problems"] for b in range(4))
+
+
+# -- the timeout table of the addendum -------------------------------------------------
+
+
+def test_the_timeout_table_reproduces():
+    spec2 = importlib.util.spec_from_file_location(
+        "failover_timeout_table", REPO / "scripts" / "failover_timeout_table.py"
+    )
+    tt = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(tt)
+    t = tt.table(tt.DEFAULT)
+    assert t["clean_kills"] == 2589
+    got = {k: (v["kills"], v["at_least_95ms"], v["at_least_100ms"]) for k, v in t["rows"].items()}
+    assert {k: got[k] for k in ("14", "15", "16", "17")} == {
+        "14": (337, 0, 0),
+        "15": (234, 2, 0),
+        "16": (153, 2, 1),
+        "17": (45, 8, 1),
+    }
+    assert t["rows"]["16"]["failover_max_ms"] == 104.5
+    assert t["rows"]["17"]["failover_max_ms"] == 105.2

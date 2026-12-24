@@ -16,13 +16,13 @@ timing the disk beside the replicas.
 DIR holds every artifact of the run as downloaded, unchanged: `kills-ab-R-B-ARM.json`
 (12 blocks) and `kills-ab-probe-R.jsonl` (3 probes); it is committed as
 bench/results/failover-ab-RUN/. `check` recomputes the score from DIR and compares.
-Every claim is decided here; nothing is judged by hand.
+Every claim is decided here; nothing is judged by hand. The rules changed by the
+prediction's 2026-12-24 addendum (before the pin) are marked "addendum" below.
 """
 
 from __future__ import annotations
 
 import json
-import math
 import statistics
 import sys
 from pathlib import Path
@@ -36,6 +36,7 @@ KILLS = 500  # per block; 2 blocks per arm per runner = 1,000 kills per arm per 
 ORDER = {0: ("sync", "async", "async", "sync"), 1: ("async", "sync", "sync", "async")}
 FSYNC = {"sync": True, "async": "async"}  # the chaos result's "fsync" field per arm
 BOUND_MS = 100.0  # the row: every failover strictly under this
+SURVIVORS = 2  # 3 replicas, one killed: the traces a kill needs to be classified
 
 # The instruments (both arms, the same thresholds).
 STALL_US = 20_000  # a slow pass, and a probe sync or late wake-up, of 20 ms or more
@@ -44,6 +45,7 @@ PROBE_GAP_MAX_NS = 10_000_000_000  # the probe must not go silent 10 s inside a 
 TOP_TICKS = (15, 17)  # a drawn election timeout in the top three ticks of 10..17
 TOP_DROPPED_MAX = 3  # a top-of-range kill has no stall the instruments see: under 4 ticks
 DISK_PARTS = ("meta_us", "snapshot_us", "rewrite_us", "append_us", "extend_us")
+CLASSES = ("disk", "cpu", "top", "unexplained", "unclassified")
 
 # The false-election baseline: run 50984031518 at 3d87352 (fsync on the loop, v1 files),
 # three runs of 1,000 kills: extra elections between kills 0 / 12 / 26, inside a failover
@@ -75,8 +77,10 @@ FLOOR_MIN = 4  # M2 is scored only with at least this many async kills over 100 
 
 
 def other_allowed(n_over: int) -> int:
-    """M1: kills over 100 ms that are neither a disk wait nor a top-of-range timeout."""
-    return max(2, math.ceil(0.1 * n_over))
+    """M1: kills over 100 ms that are neither a disk wait nor a top-of-range timeout
+    (cpu, unexplained, unclassified). The text, "at most max(2, 10% of them)", read
+    strictly (addendum): at most 10% once that is over 2, so floor(n / 10)."""
+    return max(2, n_over // 10)
 
 
 # -- reading -------------------------------------------------------------------------
@@ -129,6 +133,8 @@ def block_problems(d: dict | None, run: int, block: int, commit: str) -> list[st
     ab = d.get("ab") or {}
     if (ab.get("run"), ab.get("block"), ab.get("arm")) != (run, block, arm):
         out.append(f"ab={ab}")
+    if not ab.get("host") or not ab.get("gh_run_id"):
+        out.append("ab stamp names no host or run id")
     fos = d.get("failovers") or []
     kd = d.get("kill_detail") or []
     if len(d.get("kills") or []) != KILLS or len(fos) != KILLS or len(kd) != KILLS:
@@ -144,6 +150,39 @@ def block_problems(d: dict | None, run: int, block: int, commit: str) -> list[st
     ]
     if bad:
         out.append(f"kills without a timed failover: {bad[:5]}")
+    return out
+
+
+def runner_problems(blocks: dict, probes: dict, run: int) -> dict[int, list[str]]:
+    """Addendum: the runner's blocks name one CPU model, and its probe file (when there
+    is one) is this runner's: start line stamped with this matrix run, the blocks' host
+    and run id, and their CPU model. Problems per block of the runner."""
+    ds = {b: blocks.get((run, b)) for b in range(BLOCKS)}
+    present = {b: d for b, d in ds.items() if d is not None}
+    models = {d.get("cpu_model") for d in present.values()}
+    out: dict[int, list[str]] = {b: [] for b in present}
+    if len(models) != 1 or None in models:
+        for b in present:
+            out[b].append(f"runner {run}: blocks name CPU models {sorted(map(str, models))}")
+    lines = probes.get(run)
+    if lines is None:
+        return out
+    start = lines[0] if lines and lines[0].get("type") == "start" else None
+    for b, d in present.items():
+        ab = d.get("ab") or {}
+        if start is None:
+            out[b].append(f"runner {run}: probe has no start line")
+        elif (
+            start.get("matrix_run") != run
+            or start.get("host") != ab.get("host")
+            or start.get("gh_run_id") != ab.get("gh_run_id")
+            or start.get("cpu_model") != d.get("cpu_model")
+        ):
+            out[b].append(
+                f"runner {run}: probe is not this runner's"
+                f" ({start.get('matrix_run')}, {start.get('host')}, {start.get('gh_run_id')},"
+                f" {start.get('cpu_model')})"
+            )
     return out
 
 
@@ -240,12 +279,27 @@ def classify(f: dict, kd: dict, syncs: list, lates: list) -> dict:
     top: neither, and every survivor that started a pre-vote round started exactly one,
     fired at a drawn timeout of 15 to 17 ticks, with no refusal, no stretched timeout at
     the kill and at most 3 dropped ticks (15 ms: under the 20 ms threshold, so no stall
-    the instruments see). Otherwise unexplained."""
+    the instruments see). Otherwise unexplained.
+    unclassified (addendum): a surviving replica's trace is missing (the chaos tool records
+    None when a replica's Info does not answer in 0.2 s). Such a kill is never disk or
+    top evidence; it counts against M1's allowance with cpu and unexplained."""
     fo = f["failover_ms"]
     lo = f["t_kill_ns"]
     hi = f["t_kill_ns"] + int(fo * 1e6)
     killed = str(kd.get("killed", f.get("killed")))
     survivors = kd.get("survivors") or {}
+    traces = [t for r, t in survivors.items() if r != killed]
+    if len(traces) != SURVIVORS or any(t is None for t in traces):
+        return {
+            "kill": f["kill"],
+            "failover_ms": fo,
+            "election_ms": f.get("election_ms"),
+            "class": "unclassified",
+            "disk_by_pass": False,
+            "disk_by_probe": False,
+            "probe_stall_past_90ms": False,
+            "survivors": kd.get("survivors"),
+        }
     by_survivor = {r: ps for r, ps in (kd.get("slow_passes") or {}).items() if r != killed}
     during = [p for ps in by_survivor.values() for p in ps if overlaps_ms(p, 0.0, fo)]
     stretched_after_disk = any(
@@ -256,8 +310,8 @@ def classify(f: dict, kd: dict, syncs: list, lates: list) -> dict:
     disk_by_pass = any(disk_pass(p) for p in during) or stretched_after_disk
     disk_by_probe = overlaps(syncs, lo, hi)
     past_90 = overlaps(syncs, f["t_kill_ns"] + 90_000_000, hi)
-    sv = list(survivors.values())
-    fired = [s["fired_timeout_ticks"] for s in sv if s and s.get("pre_vote_rounds", 0) > 0]
+    sv = traces
+    fired = [s["fired_timeout_ticks"] for s in sv if s.get("pre_vote_rounds", 0) > 0]
     top = (
         bool(fired)
         and all(s.get("pre_vote_rounds", 0) <= 1 and not s.get("refused_leader_alive") for s in sv)
@@ -291,9 +345,10 @@ def classify(f: dict, kd: dict, syncs: list, lates: list) -> dict:
 
 def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -> dict:
     per_block = {}
+    of_runner = {r: runner_problems(blocks, probes, r) for r in range(RUNNERS)}
     for (r, b), d in sorted(blocks.items()):
         arm = ORDER[r % 2][b]
-        probs = block_problems(d, r, b, commit)
+        probs = block_problems(d, r, b, commit) + of_runner.get(r, {}).get(b, [])
         fos = (d or {}).get("failovers") or []
         kds = (d or {}).get("kill_detail") or []
         c = (d or {}).get("check") or {}
@@ -375,9 +430,7 @@ def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -
             for f in d.get("failovers") or []
             if f.get("failover_ms") is not None
         ]
-        classes = {
-            c: sum(k["class"] == c for k in slow) for c in ("disk", "cpu", "top", "unexplained")
-        }
+        classes = {c: sum(k["class"] == c for k in slow) for c in CLASSES}
         complete = len(bs) == RUNNERS * 2 and all(not x["problems"] for x in bs)
         by_order = {}
         for o in ("sync_first", "async_first"):
@@ -422,8 +475,8 @@ def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -
 
     claims: dict[str, dict] = {}
 
-    def claim(name: str, held: bool | None, figure) -> None:
-        claims[name] = {"held": held, "figure": figure}
+    def claim(name: str, held: bool | None, figure, **extra) -> None:
+        claims[name] = {"held": held, "figure": figure, **extra}
 
     for arm in ARMS:
         a = arms[arm]
@@ -473,7 +526,11 @@ def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -
             a["complete"] and lo <= a["over_100ms"] <= hi,
             a["over_100ms"],
         )
-        other = a["slow_classes"]["cpu"] + a["slow_classes"]["unexplained"]
+        other = (
+            a["slow_classes"]["cpu"]
+            + a["slow_classes"]["unexplained"]
+            + a["slow_classes"]["unclassified"]
+        )
         claim(
             f"{arm}_M1_slow_kills_are_disk_or_top",
             a["complete"]
@@ -482,18 +539,26 @@ def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -
             {"other": other, "allowed": other_allowed(a["over_100ms"])},
         )
         # M3: the disk evidence is specific to slow kills, not there by chance: the share
-        # of slow kills with it is at least SPECIFIC_X times the share of the others.
-        fast_share = a["fast_kills_with_disk_evidence"] / max(1, a["fast_kills_judged"])
-        slow_share = a["slow_classes"]["disk"] / max(1, a["over_100ms"])
-        fig = {"slow_share": round(slow_share, 3), "fast_share": round(fast_share, 4)}
-        if a["complete"] and a["over_100ms"] >= SPECIFIC_MIN:
+        # of slow kills with it is at least SPECIFIC_X times the share of the others,
+        # compared in integers (slow_disk / slow >= X * fast_disk / fast). Addendum: with
+        # no disk evidence in either group it holds vacuously, flagged `vacuous`.
+        sd, sn = a["slow_classes"]["disk"], a["over_100ms"]
+        fd, fn = a["fast_kills_with_disk_evidence"], a["fast_kills_judged"]
+        fig = {
+            "slow_share": round(sd / max(1, sn), 3),
+            "fast_share": round(fd / max(1, fn), 4),
+            "slow": [sd, sn],
+            "fast": [fd, fn],
+        }
+        if a["complete"] and sn >= SPECIFIC_MIN:
             claim(
                 f"{arm}_M3_disk_evidence_is_specific",
-                a["probe_covers_every_block"] and slow_share >= SPECIFIC_X * fast_share,
+                a["probe_covers_every_block"] and sd * fn >= SPECIFIC_X * fd * sn,
                 fig,
+                vacuous=sd == 0 and fd == 0,
             )
         else:
-            claim(f"{arm}_M3_disk_evidence_is_specific", None, fig)
+            claim(f"{arm}_M3_disk_evidence_is_specific", None, fig, vacuous=False)
 
     s, y = arms["sync"], arms["async"]
     both = s["complete"] and y["complete"]

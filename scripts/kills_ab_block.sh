@@ -14,8 +14,10 @@
 #
 # Each block is a fresh group in its own directory, KILLS (default 500) kills. The chaos
 # tool rewrites its --out file every 50 kills as a partial run, so a block that stops
-# early leaves what it did. The block's rc and its place (run, block, arm, order) are
-# stamped into the JSON; a failed block never stops the next one (the step exits 0).
+# early leaves what it did. The block's rc, its place (run, block, arm, order), the
+# runner's host name and the workflow run id are stamped into the JSON (the probe's start
+# line carries the same host and run id); a failed block never stops the next one (the
+# step exits 0).
 set -uo pipefail
 
 run=$1
@@ -45,11 +47,12 @@ rc=$?
 echo "kills_ab run $run block $block: chaos rc=$rc"
 if [ -f "$f" ]; then
   python3 - "$f" "$run" "$block" "$arm" "${order[*]}" "$rc" <<'EOF'
-import json, os, sys
+import json, os, socket, sys
 p, run, block, arm, order, rc = sys.argv[1:]
 d = json.load(open(p))
 d["commit"] = os.environ.get("HEAD_SHA")
-d["ab"] = {"run": int(run), "block": int(block), "arm": arm, "order": order.split(), "rc": int(rc)}
+d["ab"] = {"run": int(run), "block": int(block), "arm": arm, "order": order.split(), "rc": int(rc),
+           "host": socket.gethostname(), "gh_run_id": os.environ.get("GITHUB_RUN_ID")}
 tmp = p + ".stamp"
 json.dump(d, open(tmp, "w"), indent=1)
 os.replace(tmp, p)

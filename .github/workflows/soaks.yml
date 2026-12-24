@@ -14,6 +14,8 @@
 #              fsync off it (async), ABBA on even matrix runs and BAAB on odd ones,
 #              v2 Raft files, slow passes at 20 ms, a disk probe beside the replicas
 #              (scripts/kills_ab_block.sh, scripts/kills_disk_probe.py). kills_runs runners.
+#   kills_ab_dry - the same job at 20 kills per block: a check of the job, never scored
+#              (the scorer refuses any block that is not 500 kills).
 #
 # Segments run on separate runners (at most `chaos_parallel` chaos (default 3), 1
 # soak and 1 kill job at a time, with 3 competition days: 8 runners for this repo),
@@ -29,7 +31,7 @@ on:
     inputs:
       suites:
         {
-          description: "comma list: chaos48,soak24,kills1000,kills_ab",
+          description: "comma list: chaos48,soak24,kills1000,kills_ab (or kills_ab_dry: 20 kills per block, unscored)",
           default: "chaos48,soak24,kills1000",
         }
       chaos_segments: { default: "10" }
@@ -65,6 +67,7 @@ jobs:
       soak: ${{ steps.p.outputs.soak }}
       kills: ${{ steps.p.outputs.kills }}
       kills_ab: ${{ steps.p.outputs.kills_ab }}
+      kills_ab_kills: ${{ steps.p.outputs.kills_ab_kills }}
       n_chaos: ${{ steps.p.outputs.n_chaos }}
       chaos_hours: ${{ steps.p.outputs.chaos_hours }}
       soak_hours: ${{ steps.p.outputs.soak_hours }}
@@ -85,7 +88,10 @@ jobs:
           print("chaos=" + on("chaos48", os.environ["NC"]))
           print("soak=" + on("soak24", os.environ["NS"]))
           print("kills=" + on("kills1000", os.environ["NK"]))
-          print("kills_ab=" + on("kills_ab", os.environ["NK"]))
+          if "kills_ab" in s and "kills_ab_dry" in s:
+              raise SystemExit("kills_ab and kills_ab_dry in one dispatch")
+          print("kills_ab=" + on("kills_ab_dry" if "kills_ab_dry" in s else "kills_ab", os.environ["NK"]))
+          print("kills_ab_kills=" + ("20" if "kills_ab_dry" in s else "500"))
           print("n_chaos=" + (os.environ["NC"] if "chaos48" in s else "0"))
           print("chaos_hours=" + str(float(os.environ["CH"])))
           print("soak_hours=" + str(float(os.environ["SH"])))
@@ -390,6 +396,8 @@ jobs:
       max-parallel: 1  # as kills: one runner at a time
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.kills_ab) }}
+    env:
+      KILLS: ${{ needs.plan.outputs.kills_ab_kills }}  # 500, or 20 for kills_ab_dry
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ env.HEAD_SHA }}" }
@@ -410,7 +418,7 @@ jobs:
           sudo mkdir -p /mnt/kills-ab && sudo chown "$USER" /mnt/kills-ab
           df -h /mnt/kills-ab; findmnt -T /mnt/kills-ab; lsblk -o NAME,MODEL,SIZE,MOUNTPOINT || true
           setsid nohup python3 scripts/kills_disk_probe.py /mnt/kills-ab/probe.dat \
-            "$GITHUB_WORKSPACE/kills-ab-probe-${{ matrix.run }}.jsonl" > /tmp/probe.log 2>&1 &
+            "$GITHUB_WORKSPACE/kills-ab-probe-${{ matrix.run }}.jsonl" --run ${{ matrix.run }} > /tmp/probe.log 2>&1 &
           echo $! > /tmp/probe.pid
           sleep 2; head -c 600 "$GITHUB_WORKSPACE/kills-ab-probe-${{ matrix.run }}.jsonl"
       - name: Block 0
