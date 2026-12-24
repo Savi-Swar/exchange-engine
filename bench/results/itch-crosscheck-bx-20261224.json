@@ -41,20 +41,5 @@
   "ref_table_growths": 0
  },
  "date": "2026-12-24",
- "day_facts": {
-  "tool": "itch_handler --facts",
-  "note": "one pass, no books; aggregates only",
-  "messages": 29156757,
-  "orders_created": 13996869,
-  "add_orders": 12255197,
-  "ref_min": 2,
-  "ref_max": 89116748,
-  "refs_lower_than_previous": 4232306,
-  "stocks_with_prices": 7380,
-  "price_span_cents_p50": 602,
-  "price_span_cents_p99": 12044,
-  "price_span_cents_max": 429466,
-  "max_price_1e4": 44868800,
-  "orders_off_penny": 78279
- }
+ "added_by_hand": "date and input.sha256 (from itch-handler-bx-20261224.json) added after itch-crosscheck wrote the file, 2026-12-24"
 }

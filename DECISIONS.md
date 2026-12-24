@@ -8,8 +8,8 @@ dated note under its entry, not an edit of the original text.
 
 Facts the choices rest on come from the Nasdaq BX TotalView-ITCH 5.0 file of
 2019-12-30 (`data/`, not committed), measured by the handler itself
-(`itch_handler --facts`, committed as `day_facts` in
-`bench/results/itch-crosscheck-bx-20261224.json`; the peak from the benchmark JSON):
+(`itch_handler --facts`, committed as `bench/results/itch-facts-bx-20261224.json`;
+the peak from the benchmark JSON):
 29,156,757 messages; 7,380 stocks with prices; references from 2 to 89,116,748,
 not increasing (4.2M of the 14.0M orders created had a lower reference than the one
 before); at most 76,126 orders live at once and none at the end of the day; a

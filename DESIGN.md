@@ -3266,6 +3266,6 @@ open; `bench/results/itch-handler-bx-20261224.json`, commit c78616c).
   the x86 runners in step 4. One day of one venue, and BX is a small one (29M messages).
 - *Tracked rows:* `--top N` counts other stocks' book messages without decoding them
   (23,718,684 of the 29,156,757 messages, 81%, for N = 10), so those rows mostly measure
-  a filter; poenitens-42's 10-book figure has the same shape (87% untracked on its day).
+  a filter; poenitens-42's 10-book figure has the same shape (its README: 87% of messages untracked on its day).
 - *Not built:* no network input yet (step 4), no mmap or streaming path in the
   timed loop, no NOII or MWCB handling beyond counting, no persistence of books.

@@ -292,9 +292,19 @@ def compare(py_cps: list[dict], py_stats: dict, cpp: dict) -> dict:
     last = py_cps[-1]["symbols"] if py_cps else {}
     no_adds = [s for s, v in enumerate(last.values()) if v["add_orders"] == 0]
     if no_adds:
-        differ("stocks", "stocks with no add orders (not in the file?)", no_adds[:10], None)
+        differ(
+            "stocks",
+            "stocks with no add orders (not in the file, or not before --max-messages)",
+            no_adds[:10],
+            None,
+        )
     if orders_compared == 0:
-        differ("checkpoints", "no live order at any checkpoint", 0, None)
+        differ(
+            "checkpoints",
+            "no represented live order at any checkpoint (nothing for the digest)",
+            0,
+            None,
+        )
     return {
         "equal": not diffs,
         "orders_compared": orders_compared,

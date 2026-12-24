@@ -483,7 +483,6 @@ int bench(const Args& a, const std::vector<uint8_t>& data, double load_s, bool g
 struct Facts {
   uint64_t refs = 0, ref_min = ~uint64_t{0}, ref_max = 0, ref_lower = 0, last_ref = 0;
   uint64_t adds = 0, off_tick = 0;
-  uint32_t max_price = 0;
   std::vector<uint32_t> lo = std::vector<uint32_t>(65536, ~uint32_t{0});
   std::vector<uint32_t> hi = std::vector<uint32_t>(65536, 0);
   void ref(uint64_t r) {
@@ -496,7 +495,6 @@ struct Facts {
   void price(uint16_t l, uint32_t p) {
     lo[l] = std::min(lo[l], p);
     hi[l] = std::max(hi[l], p);
-    max_price = std::max(max_price, p);
     if (p % 100) ++off_tick;
   }
   void on(View v) {
@@ -535,9 +533,9 @@ int facts(const Args& a, const std::vector<uint8_t>& data) {
                 ",\n \"ref_max\": %" PRIu64 ",\n \"refs_lower_than_previous\": %" PRIu64
                 ",\n \"stocks_with_prices\": %zu,\n \"price_span_cents_p50\": %u"
                 ",\n \"price_span_cents_p99\": %u,\n \"price_span_cents_max\": %u"
-                ",\n \"max_price_1e4\": %u,\n \"orders_off_penny\": %" PRIu64 "\n}\n",
+                ",\n \"orders_off_penny\": %" PRIu64 "\n}\n",
                 fs.messages, f.refs, f.adds, f.refs ? f.ref_min : 0, f.ref_max, f.ref_lower,
-                span.size(), pct(0.5), pct(0.99), pct(1.0), f.max_price, f.off_tick);
+                span.size(), pct(0.5), pct(0.99), pct(1.0), f.off_tick);
   if (!write_file(a.facts, buf)) {
     std::fprintf(stderr, "itch_handler: cannot write %s\n", a.facts.c_str());
     return 1;
