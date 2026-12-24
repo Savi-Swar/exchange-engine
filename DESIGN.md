@@ -398,9 +398,10 @@ What the conversion loses:
   trade), and what each rejected cancel's order went through. The reject count is
   a smaller, later sign of the same disagreement: a cancel is rejected only when
   an order filled where the venue did not fill it is later cancelled.
-  Every one of the 1,594 disagreements is explained in 19.1 (2026-12-24): 663
-  takers named an order that Nasdaq's book had behind others at its displayed price,
-  and the rest were knock-on effects of those.
+  An exploratory study of the same day (19.1, 2026-12-24) classes all 1,594
+  disagreements: in 663, Nasdaq's book had the named order behind others at its
+  displayed price (direct); the other 931 are classed as knock-on (each named or
+  filled an order an earlier disagreement had touched).
 
 The data is Nasdaq's. Neither the file nor anything converted from it is
 committed or redistributed here: the `.bin`, the count file and the stats JSON
@@ -3331,9 +3332,8 @@ replay disagreement (5.6: 1,594 of 110,875 takers) follows from it?
 **Method.**
 - `Handler` takes an observer as a second template parameter (`NoObserver` by default).
   Its hooks sit behind `if constexpr`, so the plain handlers compile to the same code:
-  `feed()` for `FastHandler` and `MapHandler` in one translation unit at `-O3` gives
-  the same 4,445 lines of arm64 disassembly before and after the change (Apple clang,
-  checked 2026-12-24). A `static_assert` in the tests checks that the default is
+  the disassembly of `feed()` for both `FastHandler` and `MapHandler` is identical
+  before and after the change (Apple clang 21, `-O3`, arm64, checked 2026-12-24). A `static_assert` in the tests checks that the default is
   unobserved, and a test checks that the observer changes no counter.
 - `TruthStudy` (`itch/truth.h`) sees each E and C before it applies. It places the
   execution as first in its queue or not, at the best level or not, and E, or C
@@ -3379,9 +3379,10 @@ all three checks pass; the classes were found on this same day, with no predicti
   past the display price (+100 in units of $0.0001), at the best level, between
   09:30 and 16:00. The orders it went to joined by A (1,143) or by a replace (101),
   with orders ahead of it (1: 359, 2: 182, 3 to 5: 584, 6 to 10: 103, 11 or more: 16).
-  Of the 3,905 orders ahead, 84% (3,268) were later deleted. 581 were executed, 75 of
-  them in the same nanosecond. For 45 executions, every order ahead was executed in
-  that nanosecond.
+  The first event on each of the 3,905 orders ahead, in the same nanosecond as the
+  execution: executed 75, deleted 1; later: deleted 3,268 (84%), executed 506,
+  cancelled 32, replaced 23; none before the end of the day: 0. For 45 executions,
+  every order ahead was executed in that nanosecond.
   The C executions on the first order are the same one cent past the display price
   (1,408) or $0.0001 past it (34).
 - **Engine, all 1,594 explained:** 663 direct and 931 knock-on, 0 other.
@@ -3394,6 +3395,12 @@ all three checks pass; the classes were found on this same day, with no predicti
   The 47 takers the engine filled exactly, though the handler had others ahead,
   are not traced further. Without Replace tracking, 2 knock-on takers had been
   "other".
+- **How selective "touched" is** (Verifier 1's measure, reproduced with a local
+  script on the same files; not in the committed JSON): of the 109,234 takers the
+  handler had first and the engine filled exactly, 103 (0.09%) named an order
+  already touched, against all 931 disagreeing takers the handler had first. Of
+  those 931, 207 named a touched order and 724 qualify only through an order the
+  engine filled instead.
 
 **Likely mechanism (an inference).** ITCH carries no order type, so the cause cannot
 be read from the feed. A C one increment past the display price, at an order queued

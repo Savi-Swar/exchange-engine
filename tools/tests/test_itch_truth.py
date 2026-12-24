@@ -87,6 +87,39 @@ def test_each_disagreement_is_direct_knock_on_or_other_in_event_order(tmp_path):
     assert j["disagreement_classes"] == {"direct": 1, "knock_on": 1, "other": 3}
 
 
+# One case per rule of "touched": each class below flips if its rule is dropped or widened.
+TOUCH_TAKERS = [
+    (200, 50, 10),
+    (300, 31, 10),
+    (301, 32, 10),
+    (302, 31, 10),
+    (400, 41, 10),
+    (500, 51, 10),
+    (600, 61, 10),
+]
+TOUCH_EVENTS = [
+    (TRADE, 7, 50, 10),  # no IOC taker: touches its maker 7 AND its aggressor 50
+    (TRADE, 60, 200, 10),  # 200 named 50, the aggressor above: knock_on
+    (TRADE, 32, 300, 10),  # 300 named 31, filled 32, neither touched: other
+    (TRADE, 33, 301, 10),  # 301 named 32, which 300 filled: knock_on (a disagreer's fill)
+    (TRADE, 34, 302, 10),  # 302 named 31, which 300 named: knock_on (a disagreer's maker)
+    (REPLACED, 40, 41, 10),  # a Replace of an untouched order touches nothing
+    (TRADE, 42, 400, 10),  # 400 named 41, the replacement: other
+    (TRADE, 51, 500, 5),  # 500 named 51: 5 shares from it,
+    (TRADE, 52, 500, 5),  # 5 from 52: split_or_partial, other
+    (CANCELLED, 600, 0, 10),  # 600 named 61 and filled nothing: unfilled, placed here
+    (TRADE, 61, 70, 10),  # 61 is touched only after 600's place: 600 stays other
+]
+
+
+def test_each_rule_of_touched_decides_a_class(tmp_path):
+    t, e, s = files(tmp_path, TOUCH_TAKERS, TOUCH_EVENTS, [(1, 10)] * len(TOUCH_TAKERS))
+    j = tr.engine_join(tr.read_seq(s), t, e)
+    assert j["kinds"] == {"exact": 0, "other_only": 5, "split_or_partial": 1, "unfilled": 1}
+    assert j["kinds"] == itch.agreement(t, e)["kinds"]
+    assert j["disagreement_classes"] == {"direct": 0, "knock_on": 3, "other": 4}
+
+
 def test_a_direct_case_the_engine_got_right_is_not_a_disagreement(tmp_path):
     t, e, s = files(tmp_path, [(100, 1, 10)], [(TRADE, 1, 100, 10)], [(0, 10)])
     j = tr.engine_join(tr.read_seq(s), t, e)
@@ -102,8 +135,19 @@ def test_the_join_refuses_files_that_do_not_pair_up(tmp_path):
     with pytest.raises(itch.ItchError, match="pair 5: taker of 10 shares, execution of 11"):
         tr.engine_join(tr.read_seq(s), t, e)
     s.write_bytes(s.read_bytes()[:-1])
-    with pytest.raises(itch.ItchError, match="not a whole number"):
+    with pytest.raises(itch.ItchError, match="not a whole number of executions"):
         tr.read_seq(s)
+
+
+def test_the_join_refuses_a_torn_takers_or_events_file(tmp_path):
+    t, e, s = files(tmp_path, TAKERS, events(True), SEQ)
+    t.write_bytes(t.read_bytes()[:-1])
+    with pytest.raises(itch.ItchError, match="not a whole number of taker records"):
+        tr.engine_join(tr.read_seq(s), t, e)
+    t, e, s = files(tmp_path, TAKERS, events(True), SEQ)
+    e.write_bytes(e.read_bytes()[:-1])
+    with pytest.raises(itch.ItchError, match="ends inside an event"):
+        tr.engine_join(tr.read_seq(s), t, e)
 
 
 def test_end_to_end_converter_engine_and_handler(tmp_path, handler_bin):
@@ -111,13 +155,15 @@ def test_end_to_end_converter_engine_and_handler(tmp_path, handler_bin):
     # at a better, non-displayed price). The engine, which knows displayed prices only,
     # fills ref 10 instead (direct). When Nasdaq then executes ref 10, first in the
     # handler's book, the engine's ref 10 is gone and it fills ref 11 (knock_on).
-    # BBB: an ordinary execution, exact.
+    # BBB: an ordinary execution, exact; then a C above a displayed offer (short of the
+    # display for a sell), first in its queue: exact.
     f = Feed()
     msgs = [f.directory(1, "AAA"), f.directory(2, "BBB")]
     msgs += [f.add(1, 10, "B", 100, "AAA", 100_000), f.add(1, 11, "B", 100, "AAA", 100_000)]
     msgs += [f.executed_px(1, 11, 100, 100_100)]
     msgs += [f.executed(1, 10, 100)]
     msgs += [f.add(2, 20, "S", 50, "BBB", 200_000), f.executed(2, 20, 50)]
+    msgs += [f.add(2, 21, "S", 50, "BBB", 200_000), f.executed_px(2, 21, 50, 200_100)]
     src = write_input(tmp_path, msgs)
     out, takers = tmp_path / "day.bin", tmp_path / "day.takers"
     stats = itch.convert(src, out, top=2, takers_path=takers)
@@ -135,11 +181,11 @@ def test_end_to_end_converter_engine_and_handler(tmp_path, handler_bin):
     assert doc["checks"] == {
         "engine_kinds_equal_itch_agreement": True,
         "takers_equal_handler_executions": True,
-        "converter_exec_price_differs": 1,
+        "converter_exec_price_differs": 2,
         "converter_exec_price_differs_equals_handler": True,
     }
     assert doc["engine"]["kinds"] == {
-        "exact": 1,
+        "exact": 2,
         "other_only": 2,
         "split_or_partial": 0,
         "unfilled": 0,
@@ -150,9 +196,13 @@ def test_end_to_end_converter_engine_and_handler(tmp_path, handler_bin):
     assert doc["top2"]["tracked"] == {"stocks": 2, "how": "top"}
     for key in ("every_stock", "top2"):
         h = doc[key]
-        assert (h["executions"], h["front"], h["not_front"]) == (3, 2, 1)
+        assert (h["executions"], h["front"], h["not_front"]) == (4, 3, 1)
         assert h["by_price"]["C_past_displayed"] == {"front": 0, "not_front": 1}
-        assert h["c_price_minus_displayed"] == {"100": {"front": 0, "not_front": 1}}
+        assert h["by_price"]["C_short_of_displayed"] == {"front": 1, "not_front": 0}
+        assert h["c_price_minus_displayed"] == {
+            "-100": {"front": 1, "not_front": 0},
+            "100": {"front": 0, "not_front": 1},
+        }
         assert h["not_front_classes"] == {"executed_past_displayed_price": 1, "other": 0}
     # Per-execution files go to the detail directory only; the result holds counts.
     assert sorted(p.name for p in detail.iterdir()) == [
@@ -161,4 +211,92 @@ def test_end_to_end_converter_engine_and_handler(tmp_path, handler_bin):
         "truth-top2.seq",
     ]
     assert "AAA" not in res.read_text() and "BBB" not in res.read_text()
-    assert len((detail / "truth-top2.seq").read_bytes()) == 3 * struct.calcsize("<BBHI")
+    assert len((detail / "truth-top2.seq").read_bytes()) == 4 * struct.calcsize("<BBHI")
+    # A converter count that disagrees with the handler fails the check and the exit code.
+    st.write_text(json.dumps({**stats, "notes": {**stats["notes"], "exec_price_differs": 3}}))
+    assert tr.main(argv) == 2
+    doc = json.loads(res.read_text())
+    assert doc["checks"]["converter_exec_price_differs"] == 3
+    assert doc["checks"]["converter_exec_price_differs_equals_handler"] is False
+
+
+def test_the_handler_json_has_each_count_in_its_own_field(tmp_path, handler_bin):
+    """Every pair of neighbouring fields differs, so a swapped label, field or array fails."""
+    p = 100_000
+    f = Feed()
+    f.ts = 32_400_000_000_000  # 09:00, before the open
+    m = [f.add(1, 101, "B", 100, "AAA", p), f.add(1, 102, "B", 100, "AAA", p)]
+    m += [f.executed_px(1, 102, 10, p + 100)]  # row 1: 1 ahead, joined by A, before 09:30
+    f.ts -= 1_000
+    m += [f.executed(1, 101, 100)]  # same ns: every order ahead of row 1 executed; first, best
+    f.ts = 40_000_000_000_000  # 11:06, in the session
+    m += [f.add(2, 201, "B", 100, "AAA", p), f.add(2, 202, "B", 50, "AAA", p)]
+    m += [f.executed_px(2, 202, 50, p + 100)]  # row 2: 1 ahead, A, takes every displayed share
+    m += [f.delete(2, 201)]  # later: deleted
+    m += [f.add(3, r, "B", 100, "AAA", p) for r in (301, 302)]
+    m += [f.add(3, 303, "B", 100, "AAA", p, mpid="ABCD")]
+    m += [f.executed_px(3, 303, 10, p + 100)]  # row 3: 2 ahead, joined by F
+    m += [f.cancel(3, 301, 10), f.delete(3, 302)]  # later: cancelled, deleted
+    m += [f.add(4, 401, "B", 100, "AAA", p + 500)]  # a better level
+    m += [f.add(4, r, "B", 100, "AAA", p) for r in (402, 403, 404)]
+    m += [f.add(4, 405, "B", 100, "AAA", p - 200), f.replace(4, 405, 406, 100, p)]
+    m += [f.executed_px(4, 406, 10, p + 100)]  # row 4: 3 ahead, joined by U, second level
+    m += [f.executed(4, 402, 10)]  # later: executed; first in its queue, not the best level
+    m += [f.replace(4, 403, 407, 100, p)]  # later: replaced; 404: nothing before the end
+    m += [f.add(5, 501, "B", 100, "AAA", p)]
+    m += [f.executed_px(5, 501, 10, p), f.executed_px(5, 501, 10, p - 100)]  # first: C at, short
+    src = write_input(tmp_path, m)
+    out = tmp_path / "t.json"
+    doc = tr.run_handler(str(handler_bin), str(src), out, [])
+    assert doc == {
+        "tool": "itch_handler --truth",
+        "input": {"name": src.name},
+        "tracked": {"stocks": 5, "how": "all"},
+        "messages": len(m),
+        "executions": 8,
+        "front": 4,
+        "front_at_best": 3,
+        "front_not_best": 1,
+        "not_front": 4,
+        "crossed_at_exec": 0,
+        "unknown_ref_exec": 0,
+        "by_price": {
+            "E": {"front": 2, "not_front": 0},
+            "C_at_displayed": {"front": 1, "not_front": 0},
+            "C_past_displayed": {"front": 0, "not_front": 4},
+            "C_short_of_displayed": {"front": 1, "not_front": 0},
+        },
+        "c_price_minus_displayed": {
+            "-100": {"front": 1, "not_front": 0},
+            "0": {"front": 1, "not_front": 0},
+            "100": {"front": 0, "not_front": 4},
+        },
+        "not_front_classes": {"executed_past_displayed_price": 4, "other": 0},
+        "not_front_detail": {
+            "orders_ahead": {"1": 2, "2": 1, "3-5": 1, "6-10": 0, "11+": 0},
+            "level_not_best": 1,
+            "book_locked_or_crossed": 0,
+            "session": {"before_0930": 1, "0930_1600": 3, "after_1600": 0},
+            "order_joined_by": {"A": 2, "F": 1, "U": 1, "unknown": 0},
+            "took_every_displayed_share": 1,
+            "orders_ahead_total": 7,
+            "ahead_first_event_same_ns": {
+                "none": 0,
+                "executed": 1,
+                "cancelled": 0,
+                "deleted": 0,
+                "replaced": 0,
+            },
+            "ahead_first_event_later": {
+                "none": 1,
+                "executed": 1,
+                "cancelled": 1,
+                "deleted": 2,
+                "replaced": 1,
+            },
+            "all_ahead_executed_same_ns": 1,
+        },
+    }
+    # The handler's own refusal reaches the caller.
+    with pytest.raises(itch.ItchError, match="exited"):
+        tr.run_handler(str(handler_bin), str(tmp_path / "missing.itch"), out, [])

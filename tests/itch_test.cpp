@@ -943,3 +943,70 @@ TEST(ItchTruthPlain, TheObserverChangesNoCounter) {
   EXPECT_TRUE(plain.counters() == seen->counters());
   EXPECT_EQ(seen->observer().n.executions, 2u);
 }
+
+TEST(ItchTruthPlain, SummaryCountsEachBucketAtItsEdges) {
+  // Rows built directly; each bucket of each array gets a different count, and a row
+  // sits on every edge, so a moved edge or a swapped bucket changes the array.
+  TruthStudy s;
+  auto row = [&](uint32_t ahead, uint64_t ts, uint8_t via) {
+    TruthRow r;
+    r.type = 'C';
+    r.price_delta = 100;
+    r.ahead = ahead;
+    r.ts = ts;
+    r.via = via;
+    r.shares = 10;
+    r.order_shares = 20;
+    s.rows.push_back(r);
+  };
+  constexpr uint64_t kOpen = 34'200'000'000'000ull, kClose = 57'600'000'000'000ull;
+  // ahead: 1 x1, 2 x2, 3-5 x3 (3, 5, 5), 6-10 x4 (6, 6, 10, 10), 11+ x5 (11 x4, 40)
+  const std::vector<uint32_t> ahead = {1, 2, 2, 3, 5, 5, 6, 6, 10, 10, 11, 11, 11, 11, 40};
+  // session: before x1 (open - 1), in x5 (open exactly x2, mid x3), after x9 (close exactly
+  // x2, close + 1, later x6)
+  const std::vector<uint64_t> ts = {kOpen - 1,
+                                    kOpen,
+                                    kOpen,
+                                    40'000'000'000'000,
+                                    40'000'000'000'000,
+                                    40'000'000'000'000,
+                                    kClose,
+                                    kClose,
+                                    kClose + 1,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000};
+  // joined: A x1, F x2, U x3, unknown x9
+  const std::vector<uint8_t> via = {'A', 'F', 'F', 'U', 'U', 'U', 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  for (size_t k = 0; k < ahead.size(); ++k) row(ahead[k], ts[k], via[k]);
+  s.rows[0].shares = 20;  // takes every displayed share (equal counts)
+  s.rows[1].shares = 30;  // and more
+  s.rows[2].type = 'E';   // not the class
+  s.rows[2].price_delta = 0;
+  s.rows[3].price_delta = -100;  // C short of the display: not the class
+  s.rows[0].fate_same_ns[static_cast<size_t>(Fate::kExecuted)] = 1;  // its one ahead, same ns
+  s.rows[1].fate_same_ns[static_cast<size_t>(Fate::kExecuted)] = 1;  // one of its two
+  s.rows[1].fate_later[static_cast<size_t>(Fate::kDeleted)] = 1;
+  s.rows[4].fate_later[static_cast<size_t>(Fate::kNone)] = 2;
+  s.rows[4].fate_later[static_cast<size_t>(Fate::kCancelled)] = 3;
+  s.rows[5].fate_same_ns[static_cast<size_t>(Fate::kReplaced)] = 4;
+  s.rows[6].level_rank = 2;  // two rows off the best level, one in a crossed book
+  s.rows[7].level_rank = 1;
+  s.rows[8].crossed = 1;
+  const TruthSummary m = s.summarize();
+  EXPECT_EQ(m.orders_ahead, (std::array<uint64_t, 5>{1, 2, 3, 4, 5}));
+  EXPECT_EQ(m.session, (std::array<uint64_t, 3>{1, 5, 9}));
+  EXPECT_EQ(m.via, (std::array<uint64_t, 4>{1, 2, 3, 9}));
+  EXPECT_EQ(m.class_better_hidden_price, 13u);
+  EXPECT_EQ(m.class_other, 2u);
+  EXPECT_EQ(m.fully_executed, 2u);
+  EXPECT_EQ(m.ahead_orders, 134u);
+  EXPECT_EQ(m.fate_same_ns, (std::array<uint64_t, 5>{0, 2, 0, 0, 4}));
+  EXPECT_EQ(m.fate_later, (std::array<uint64_t, 5>{2, 0, 3, 1, 0}));
+  EXPECT_EQ(m.all_ahead_executed_same_ns, 1u);
+  EXPECT_EQ(m.level_not_best, 2u);
+  EXPECT_EQ(m.crossed, 1u);
+}
