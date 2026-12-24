@@ -279,11 +279,13 @@ def test_the_barrier_files_show_every_process_waited_for_every_other(day):
         assert max(stopped.values()) <= (d / "drain").stat().st_mtime_ns
 
 
-def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], set[int], set]:
-    """Part 1 and part 0's carried orders: each carried order's owner; the owners
+def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], dict[int, set[int]], set]:
+    """Part 1 and part 0's carried orders: each carried order's owner; for each owner
     whose carried orders part 1 cancelled or replaced by id (a Cancel's order_id, a
-    Replace's orig_order_id); and the carried orders the engine closed on its own, by
-    trades that filled what was left or by self-trade prevention.
+    Replace's orig_order_id), the account fields of those rows; and the carried orders
+    the engine closed on its own. Closed is read from part 1's events: Trade events
+    on the order (its id as the maker) whose quantities sum to what the carry left
+    open (qty - filled), or a Cancelled with reason self-trade.
 
     The log keeps no account on a Cancel (types.h Message: account is New only, and
     sdk_bot_host sends none), so a Cancel is attributed through its id. An SDK id
@@ -294,13 +296,14 @@ def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], set[int], set
     carry = json.loads((day["snap"] / "carry.json").read_text())
     owner = {(o[2], o[1]): o[0] for o in carry["state"]["open"]}
     left = {(o[2], o[1]): o[5] - o[6] for o in carry["state"]["open"]}
-    acted, closed = set(), set()
+    acted: dict[int, set[int]] = {}
+    closed = set()
     for i, (m, e) in enumerate(carry["marks"]):
         raw = (day["root"] / f"shard{i}" / "input.bin").read_bytes()
         for msg in list(iter_messages(raw))[m:]:
             target = {CANCEL: msg.order_id, REPLACE: msg.orig_order_id}.get(msg.kind)
             if target is not None and (msg.symbol, target) in owner:
-                acted.add(owner[(msg.symbol, target)])
+                acted.setdefault(owner[(msg.symbol, target)], set()).add(msg.account)
         tail = (day["root"] / f"shard{i}" / "events.bin").read_bytes()[e * 48 :]
         for t, aux, _r, sym, _s, id1, _id2, _p, q in iter_events(tail):
             if (sym, id1) not in owner:
@@ -352,9 +355,10 @@ def test_only_a_cancel_or_replace_of_a_carried_id_counts_as_acting_on_it(tmp_pat
     # [account, id, symbol, side, price, qty, filled]: 2 lots left on each
     open_ = [[a, i, 0, 0, 10, 3, 1] for i, a in carried.items()]
     (root / "carry.json").write_text(json.dumps({"marks": [[m, e]], "state": {"open": open_}}))
+    assert {x.account for x in msgs if x.kind in (CANCEL, REPLACE)} == {0}
     owner, acted, closed = acted_on_carry({"snap": root, "root": root})
     assert owner == {(0, i): a for i, a in carried.items()}
-    assert acted == {1002, 1004} and closed == {(0, 14), (0, 15)}
+    assert acted == {1002: {0}, 1004: {0}} and closed == {(0, 14), (0, 15)}
 
 
 @needs_build
@@ -363,17 +367,24 @@ def test_strategy_bots_keep_their_orders_across_the_boundary_and_act_on_them(day
     bots that run in part 1 left orders resting, adopted them, and each one then
     cancelled or replaced one of them by its id (attributed through the id, see
     acted_on_carry). A bot cancels only ids it holds, so a bot that did not adopt its
-    orders fails here.
+    orders fails here. (The fill check this replaced passed with adoption dropped.)
 
     Why each one must act: every strategy kind runs in sdk_bot_host (--parts needs
     --host-impl cpp and --group-size >= 2), and in the day's last part (no
     --keep-orders) each bot's thread ends with on_stop, which is Bot's cancel_all over
     the open orders its state holds, the adopted ones included (bot_host.cpp
     bot_thread, bot_core.h Bot::on_stop and Ctx::cancel_all). A market maker cancels
-    them sooner, on its first tick (its last mid starts empty). The one case with
-    nothing to cancel: the engine closed every carried order of that bot first (trades
-    filled them, or self-trade prevention removed them). Such a bot is not required to
-    act.
+    them sooner, on its first tick (its last mid starts empty). momo, meanrev and arb
+    send IOC orders only and never hold one. A bot is not required to act when the
+    engine closed every one of its carried orders first (filled, or removed by
+    self-trade prevention): it has nothing left to cancel. At least one holder must
+    remain required, or the test would pass on nothing.
+
+    Known ways it could fail that are not adoption: OrderCtx::cancel skips a cancel
+    over the bot's rate limit (--rate-limit, 1,000 orders/s per bot by default; a
+    market maker sends at most 4 symbols x 8 messages per 50 ms tick, --tick-ms 50,
+    so at most 640/s, and its cancel_all adds about 16), and a Cancel whose gRPC call
+    throws before it reaches the shard leaves no row in the log (a venue failure).
 
     A strategy fill is not asserted. It has two channels, both timing races: a market
     maker's carried quote trades only if an order hits it before the maker's first tick
@@ -387,7 +398,10 @@ def test_strategy_bots_keep_their_orders_across_the_boundary_and_act_on_them(day
     held = {a for a in owner.values() if kind.get(a) in STRATEGY}
     assert len(held) >= 2, sorted((a, kind.get(a)) for a in set(owner.values()))
     must = {a for k, a in owner.items() if kind.get(a) in STRATEGY and k not in closed}
-    assert must <= acted, {a: kind[a] for a in must - acted}
+    assert must, "the engine closed every strategy bot's carried orders: nothing to check"
+    assert must <= set(acted), {a: kind[a] for a in must - set(acted)}
+    # the rows are as the hand-made log writes them: sdk_bot_host's carry no account
+    assert {x for a in must for x in acted[a]} == {0}, {a: acted[a] for a in must}
 
 
 @needs_build
