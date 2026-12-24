@@ -287,3 +287,64 @@ share of its episode weight in episodes that start within 5% of input positions
 ## Addendum (2026-12-24, before the first diagnosis job): the commit every job runs at
 
 All six diagnosis jobs run at this addendum's commit: the three plan jobs (the eight rounds above) and the three arm jobs. They run on one SHA, one job at a time. Earlier messages said the plan jobs would run at 98ccd9d. That changed because the arms (a0084f4) and the per-model agreement and default-flag tests (0fbc805) landed before any of those jobs had dispatched. Job 1 at 98ccd9d was queued at offload's cap, stopped before dispatch, and never ran. No diagnosis job ran at 98ccd9d. The only runner work there was the smoke (offload run 51650649727: r1m, r1m-pinned and r1m-nolog at `--scale 0.05`), which stays reported as a smoke at 98ccd9d. The plan set's rounds behave the same at the new commit: both new flags are off by default.
+
+## Addendum (2026-12-24, before the first diagnosis job): Verifier 3's review of 98ccd9d
+
+This changes no threshold. The rules read the results as written, apart from the one
+fix in item 1 and the combination rule in item 3b. Both are stated here before any
+diagnosis job.
+
+1. **The onset window starts no earlier than the round's start.** As built, the window
+   ran from 50 ms before an episode to the end of its peak bin. The sampler starts
+   0.5 s before message 0, so an episode in a round's first 50 ms took in intervals
+   from before the load, while the worker still idled. In the smoke (offload
+   51650649727, r1m), the episode at 0 ms read `worker_run` 0.17 while the round's own
+   series read 0.978 to 1.001, and the job's cause came out as `blocked` at weight
+   0.9995. The window is now clipped at message 0, and a test pins this. The
+   first-bin episode itself is kept: it is reported as seen and weighs what its excess
+   weighs.
+2. **An added measurement: the longest applies.** Each Batch record carries recv
+   returned (t[1]) and applied (t[2]). The applied-minus-recv gap is the order path's
+   own time under `mu_`. For each round the reduction keeps:
+   - the 20 longest applies, each with its time from message 0, its input position
+     (its first request's send time × rate) and its request count;
+   - the applies' percentiles.
+
+   Each episode keeps the longest apply that began in its onset window, with that
+   apply's input position. Log writes are also counted by log (input, events). No rule
+   reads these figures. This is the direct measurement of H-growth: a doubling of a
+   book's pool or id map shows as a long apply at an input position near 1.634M,
+   3.268M or 6.536M.
+3. **Where the rules above cannot say what they mean to:**
+   1. *`input_state` can carry at most 1/3 of the weight.* Only round 1's episodes can
+      match round 6, so it can never reach the 60% a cause needs. The 60% rule stays
+      as it is. Input dependence is read from `growth_weight`, the longest applies
+      (item 2) and the arms (rule 7), not from the cause.
+   2. *"Worker off CPU" is one label in the plan and two in the code* (`preempted`,
+      `blocked`). For the cause their weights sum as `worker_off_cpu`
+      (`cause_weights`). Both stay in `label_weights` separately. A test pins this.
+   3. *A core round with no episode adds no weight.* The pooled weights are means
+      over the three core rounds, so a label seen in one round only carries at most
+      1/3. For example, flush in round 1 and nothing in rounds 2 and 3 gives
+      `{flush: 0.3333}` and `several`. A cause therefore has to recur across rounds:
+      60% needs the label in at least two of the three.
+   4. *"Elsewhere every call is timed" (the LogWrite text above) is wrong off glibc.*
+      There, `traced_fwrite` records nothing. The runners are glibc.
+   5. *"On the same 7 cells" is 8 cells*: the ones that are not EPYC 7763 (0, 1, 2, 4,
+      5, 6, 7, 9). Over them, the 1.25M/s rounds' p99 was 25.2 to 58.7 ms and the 1M/s
+      rounds' was 62.9 to 109.1 ms. The events log writes every 72 messages, not 70
+      (1.188 events a message).
+4. **What rule 2 cannot see.** The smoke recorded 12,811 log writes at a mean of
+   5.1 µs: about 65 ms of a 500 ms window, 13% of the worker's time, spent in write()
+   under `mu_`. Each write is far under rule 2's 1 ms log-write label. Only the no-log
+   arm (rule 4) and the buf1m arm (rule 7) can show that cost.
+5. **The pinned arm pins the whole server.** `taskset` puts the shard's flush thread
+   and gRPC threads on the worker's one CPU, along with the worker. Rule 4's placement
+   arm is read with that in mind.
+6. **Correction to the addendum on the commit every job runs at.** That addendum said
+   all six jobs run at its own commit (c966078). They run instead at the PR head that
+   Verifier 3 clears. That head is the code at a90de0b038dc364136151ddd58fc4217e9f7f6f2 (with origin/main 7c30a2a merged
+   in and the review fixes above) plus this text-only commit. The outcome addendum
+   records the head's full SHA beside each job's run id. Still, no diagnosis job has
+   run at any commit. The only runner work so far is the smoke at 98ccd9d (51650649727),
+   the CI-equivalents, and the verifier's and the owner's mutant runs.
