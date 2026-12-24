@@ -333,13 +333,14 @@ class BasicBinaryServer {
     flush(c);
     if (t_applied != 0)
       if (auto* tr = order_trace())
-        tr->add({TraceKind::Batch,
-                 0,
-                 0,
-                 Codec::trace_symbol(reqs[0]),
-                 reqs.size(),
-                 reqs[0].client_tag,
-                 {t_pass, t_recv, t_applied, OrderTrace::now_ns(), static_cast<int64_t>(c.pending())}});
+        tr->add(
+            {TraceKind::Batch,
+             0,
+             0,
+             Codec::trace_symbol(reqs[0]),
+             reqs.size(),
+             reqs[0].client_tag,
+             {t_pass, t_recv, t_applied, OrderTrace::now_ns(), static_cast<int64_t>(c.pending())}});
     if (bad) {
       ++malformed_;
       c.dead = true;

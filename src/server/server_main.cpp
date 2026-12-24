@@ -480,7 +480,12 @@ class Logs {
     }
     const int64_t t0 = exchange::OrderTrace::now_ns();
     std::fwrite(p, size, count, f);
-    tr.add({exchange::TraceKind::LogWrite, type, 0, 0, messages, before,
+    tr.add({exchange::TraceKind::LogWrite,
+            type,
+            0,
+            0,
+            messages,
+            before,
             {t0, exchange::OrderTrace::now_ns(), 0, 0, 0}});
 #else
     (void)type, (void)messages, (void)tr;
@@ -1038,7 +1043,12 @@ class Service final : public ExchangeCallbackBase {
       if (tr) t_flushed = exchange::OrderTrace::now_ns(), messages = messages_;
     }
     if (tr)
-      tr->add({exchange::TraceKind::LogFlush, 0, 0, 0, messages, 0,
+      tr->add({exchange::TraceKind::LogFlush,
+               0,
+               0,
+               0,
+               messages,
+               0,
                {t_want, t_locked, t_flushed, exchange::OrderTrace::now_ns(), 0}});
   }
 
@@ -1477,7 +1487,8 @@ int serve(const Args& a) {
   std::unique_ptr<exchange::OrderTrace> trace;
   if (a.order_trace) {
     if (a.log_dir.empty() && a.order_trace_file.empty()) {
-      std::fprintf(stderr, "exchange_server: --order-trace needs --log-dir or --order-trace-file\n");
+      std::fprintf(stderr,
+                   "exchange_server: --order-trace needs --log-dir or --order-trace-file\n");
       return 2;
     }
     trace = std::make_unique<exchange::OrderTrace>(size_t{1} << 23);  // 8M records, 512 MiB

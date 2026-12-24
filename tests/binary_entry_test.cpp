@@ -239,11 +239,11 @@ namespace {
 // below the ephemeral range; one client connection. The order trace must be installed
 // (or not) before start(), as the server does.
 struct EchoServer {
-  exchange::net::BinaryServer srv{
-      [](const be::Request* reqs, size_t n, std::string& out) {
-        for (size_t i = 0; i < n; ++i) be::append_response(out, reqs[i].client_tag, nullptr, 0);
-      },
-      1};
+  exchange::net::BinaryServer srv{[](const be::Request* reqs, size_t n, std::string& out) {
+                                    for (size_t i = 0; i < n; ++i)
+                                      be::append_response(out, reqs[i].client_tag, nullptr, 0);
+                                  },
+                                  1};
   int port = 0;
   int fd = -1;
   EchoServer() {

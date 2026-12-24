@@ -26,12 +26,12 @@
 namespace exchange {
 
 enum class TraceKind : uint8_t {
-  Entry = 1,   // leader, Raft loop: an order's proposal was applied and answered
-  Out = 2,     // sender thread: one Raft message written to a peer
-  In = 3,      // gRPC thread: one Raft message received (RaftHost::step)
-  Handle = 4,  // Raft loop: the pass that took a received message
-  Flush = 5,   // binary worker: answers released on a connection were sent
-  Batch = 6,   // binary worker, unreplicated: one connection's batch in one pass
+  Entry = 1,     // leader, Raft loop: an order's proposal was applied and answered
+  Out = 2,       // sender thread: one Raft message written to a peer
+  In = 3,        // gRPC thread: one Raft message received (RaftHost::step)
+  Handle = 4,    // Raft loop: the pass that took a received message
+  Flush = 5,     // binary worker: answers released on a connection were sent
+  Batch = 6,     // binary worker, unreplicated: one connection's batch in one pass
   LogWrite = 7,  // matching path: a log fwrite that handed its stdio buffer to write()
   LogFlush = 8,  // main thread: the periodic log flush under the engine mutex
 };
