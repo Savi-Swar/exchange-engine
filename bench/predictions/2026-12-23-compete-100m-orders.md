@@ -418,3 +418,98 @@ the push, all rerun, and 18 for the new gates. 101 are killed.
 
 The count before the push was 83 killed and 13 survivors. The PR description at 850e761
 said 84 and 12, though its table named the same 13.
+
+## Outcome (2026-12-24)
+
+**12 of 12 claims held. The row "100M orders processed in competition week, no incident"
+is met as defined above (claims 1, 3, 4 and 5): 100,003,237 New orders in 7 days, no
+incident, every log replays identically, and every account reconciles.**
+
+- **The scored run** is 51413915693, the only dispatch. It was dispatched at 19:03:04Z
+  on 2026-12-23 at `5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082` (this file's commit on main,
+  PR 168), on `profile/try-compete-100m-week`, with the inputs under What runs. All 16
+  jobs succeeded, and the merge job ended at 09:05:24Z on 2026-12-24, 14 h 2 min after
+  dispatch.
+- **The run record** (`gh api .../actions/runs/51413915693`, saved outside the
+  artifacts after the run ended) gives `run_attempt` 1, `head_sha` 5fc7751…,
+  `path` `.github/workflows/compete-week.yml`, `head_branch`
+  `profile/try-compete-100m-week`, `event` workflow_dispatch and `conclusion` success.
+- **The plan job's log** (job 158864930017) shows `INCIDENTS_FAIL: true` and an empty
+  `incidents_ok=`. It also shows days 0 to 6, bots 200, target 100,000,000, parts 2, unit
+  new_orders, `--day-orders 14285715`, host_impl cpp and commit 5fc7751.
+- **The score** is `bench/results/week100m-score-gha-51413915693.json`. It was built with
+  the frozen scorer at 5fc7751 (`build week-score.json --commit 5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082 --run 51413915693 --run-meta run.json art`)
+  from all 36 artifacts. Its gate is empty and `check` passes. It keeps the 14 part
+  results, the barrier mtimes, the 14 timings, the merged week and the run record whole.
+
+| Claim | Held | Measured | Bound |
+|---|---|---|---|
+| 1 target_met | yes | 100,003,237 New orders, the sum of the 14 parts; the week's figure equals it; `target_met` true | ≥ 100,000,000 |
+| 2 every part ends by its New-order target | yes | 14 of 14 "new-order target" | all |
+| 3 incident-free | yes | week incidents [], `incident_free` true, every part [] | none |
+| 4 logs replay identically | yes | the week and all 14 parts | all |
+| 5 every account reconciles | yes | 184 in every part 0, 176 in every part 1; 2,520 account-days, 0 mismatches, 0 harness failures | 184; ≥ 176 |
+| 6 part-end and adopt mismatches 0 | yes | part_end [] in all 14; adopt [] over 148 accounts in every part 1; 0 adopted in every part 0 | 0; 148 |
+| 7 barrier files complete and ordered | yes | part 0: 36 ready, 28 stopped = signalled; part 1: 28 and 28; none after go or drain | all |
+| 8 part 1 resumes exactly part 0 | yes | shards 0, 1, 2 replayed exactly part 0's messages every day; resume 1.5 to 2.8 s; adopted = carried, 6,080 to 6,126 orders | ≤ 60 s |
+| 9 New/s per part | yes | 568.3 to 598.9 | 500 to 680 |
+| 10 busy-CPU median | yes | 1.51 to 2.79 of 4, never over_limit | 1.3 to 3.4 |
+| 11 badfix answered | yes | 0 unanswered in every part | 0 |
+| 12 every job under 0.85 of its timeout | yes | timings `total_s` 12,049 to 12,755 s | ≤ 17,850 s |
+
+Every part, from its result (CPU is `machine_before.cpu_model`):
+
+| Day | Part | Job | CPU | Trading wall | New orders (top-level) | New/s (day line) | Busy median (p90) | Resume | Job total_s |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 158865047273 | AMD EPYC 7763 | 12,434.2 s | 7,143,465 | 574.5 | 2.65 (3.28) |  | 12,573 |
+| 0 | 1 | 159115513309 | AMD EPYC 9V74 | 12,527.6 s | 7,142,646 | 570.2 | 1.85 (2.10) | 1.9 s | 12,686 |
+| 1 | 0 | 158865047240 | Intel Xeon 6975P-C | 12,402.9 s | 7,143,302 | 575.9 | 1.73 (2.24) |  | 12,523 |
+| 1 | 1 | 159115513325 | Intel Xeon 6975P-C | 12,470.7 s | 7,142,864 | 572.8 | 1.53 (1.74) | 1.5 s | 12,641 |
+| 2 | 0 | 158865047253 | Intel Xeon Platinum 8573C | 11,926.0 s | 7,143,156 | 598.9 | 2.29 (2.90) |  | 12,049 |
+| 2 | 1 | 159115513251 | AMD EPYC 9V74 | 12,092.4 s | 7,143,324 | 590.7 | 2.28 (2.59) | 2.3 s | 12,275 |
+| 3 | 0 | 158865047243 | AMD EPYC 7763 | 12,377.5 s | 7,143,588 | 577.1 | 2.79 (3.30) |  | 12,516 |
+| 3 | 1 | 159115513271 | Intel Xeon Platinum 8370C | 12,439.7 s | 7,142,741 | 574.2 | 2.10 (2.40) | 2.8 s | 12,629 |
+| 4 | 0 | 158865047112 | Intel Xeon Platinum 8370C | 12,507.5 s | 7,142,985 | 571.1 | 2.13 (2.64) |  | 12,639 |
+| 4 | 1 | 159115513258 | AMD EPYC 7763 | 12,568.1 s | 7,142,991 | 568.3 | 2.42 (2.70) | 2.4 s | 12,755 |
+| 5 | 0 | 158865047308 | AMD EPYC 7763 | 12,414.5 s | 7,143,026 | 575.4 | 2.64 (3.17) |  | 12,549 |
+| 5 | 1 | 159115513395 | Intel Xeon 6975P-C | 12,491.6 s | 7,142,809 | 571.8 | 1.61 (1.81) | 1.5 s | 12,648 |
+| 6 | 0 | 158865047201 | AMD EPYC 9V45 | 12,471.2 s | 7,143,567 | 572.8 | 1.51 (1.91) |  | 12,558 |
+| 6 | 1 | 159115513340 | Intel Xeon Platinum 8573C | 12,542.8 s | 7,142,773 | 569.5 | 1.82 (2.02) | 1.6 s | 12,694 |
+
+- **The week:** 157,814,829 messages and 36,358,159 trades; 1,771,487 drop-copy fills; 0
+  FIX gateway RPC errors.
+- **Days:** each day closed 120 to 765 New orders over its 14,285,715, between 14,285,835
+  and 14,286,480.
+- **The probes** added 2,060 New orders, not about 2,016: 288, 320, 288, 292, 296, 288
+  and 288 for days 0 to 6. That is 0.002% of the week, inside the 3,237 by which the week
+  closed over 100M.
+
+**The dispatch log.**
+
+| Run | Dispatched (UTC) | Attempt | Jobs | Status |
+|---|---|---|---|---|
+| 51413915693 | 2026-12-23 19:03:04 | 1 | 16 of 16 succeeded | scored |
+
+No run was replaced, no job was rerun, and nothing was cancelled. Each job's CPU is in
+the table above.
+
+**What the result says and does not.**
+
+- **Closest to a bound.** Day 6's part 0 had a busy-CPU median of 1.51 against claim 10's
+  floor of 1.3, on an AMD EPYC 9V45. The two part-1 days on Xeon 6975P-C were next, at
+  1.53 and 1.61. The busy-CPU band is about the runner as much as the venue (Limits, One
+  run).
+- **The runner draw.** Six CPU models ran the 14 parts. Exploration had run full-size
+  parts only on AMD EPYC 7763 and Intel Xeon Platinum 8573C (Limits). The other four were
+  new at full size: Intel Xeon 6975P-C (3 parts; exploration's small run used one), Intel
+  Xeon Platinum 8370C (2), AMD EPYC 9V74 (2) and AMD EPYC 9V45 (1). Every part on them
+  stayed inside the New/s and busy-CPU bands.
+- **The boundary held on every day.** Each part 1 replayed exactly its part 0's logs
+  before serving, in 1.5 to 2.8 s, and adopted every carried resting order. From the end
+  of a day's part-0 job to the start of its part-1 job took 3 h 28 min 55 s to
+  3 h 37 min 40 s, because part 1 waits for the whole part-0 matrix.
+- **What "orders" means here.** It means New orders, the unit the row's definition took
+  (Why). The same week carried 157.8M order messages, counting replaces and cancels.
+- **One run.** It shows the harness can carry 100M New orders through a week of chained
+  4-vCPU runners with no incident. It is not a measure of how often that holds. The bots
+  are synthetic, and the venue is one 3-shard cell per day on one runner.
