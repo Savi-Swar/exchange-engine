@@ -31,7 +31,16 @@ from exchange_sdk.compete_carry import day_state
 from exchange_sdk.compete_merge import merge
 from exchange_sdk.compete_week import ACCOUNT_BASE, part_close_at, population
 from exchange_sdk.leaderboard import compute
-from exchange_sdk.wire import CANCEL, NEW, REPLACE, TRADE, iter_events, iter_messages
+from exchange_sdk.wire import (
+    C_SELF_TRADE,
+    CANCEL,
+    CANCELLED,
+    NEW,
+    REPLACE,
+    TRADE,
+    iter_events,
+    iter_messages,
+)
 from test_fix_gateway_shutdown import BUILD
 
 from exchange_tools import refbook
@@ -270,30 +279,43 @@ def test_the_barrier_files_show_every_process_waited_for_every_other(day):
         assert max(stopped.values()) <= (d / "drain").stat().st_mtime_ns
 
 
-def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], set[int]]:
-    """Each carried order's owner, and the owners that acted on one of their carried
-    orders in part 1 themselves: sent a Cancel naming its id (order_id) or a Replace
-    of it (orig_order_id) under the owner's account. A trade on a carried order or a
-    self-trade-prevention cancel of one is not the owner's act: an order rests in the
-    book whether or not its bot adopted it, so neither shows that the bot holds it."""
+def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], set[int], set]:
+    """Part 1 and part 0's carried orders: each carried order's owner; the owners that
+    acted on one of their carried orders themselves (sent a Cancel naming its id, or a
+    Replace of it as orig_order_id, under the owner's account); and the carried orders
+    the engine closed without their owner, by trades that filled what was left or by
+    self-trade prevention. A trade or a self-trade cancel is not the owner's act: an
+    order rests in the book whether or not its bot adopted it."""
     carry = json.loads((day["snap"] / "carry.json").read_text())
     owner = {(o[2], o[1]): o[0] for o in carry["state"]["open"]}
-    acted = set()
-    for i, (m, _e) in enumerate(carry["marks"]):
+    left = {(o[2], o[1]): o[5] - o[6] for o in carry["state"]["open"]}
+    acted, closed = set(), set()
+    for i, (m, e) in enumerate(carry["marks"]):
         raw = (day["root"] / f"shard{i}" / "input.bin").read_bytes()
         for msg in list(iter_messages(raw))[m:]:
             target = {CANCEL: msg.order_id, REPLACE: msg.orig_order_id}.get(msg.kind)
             if target is not None and owner.get((msg.symbol, target)) == msg.account:
                 acted.add(msg.account)
-    return owner, acted
+        tail = (day["root"] / f"shard{i}" / "events.bin").read_bytes()[e * 48 :]
+        for t, aux, _r, sym, _s, id1, _id2, _p, q in iter_events(tail):
+            if (sym, id1) not in owner:
+                continue
+            if t == TRADE:
+                left[(sym, id1)] -= q
+                if left[(sym, id1)] <= 0:
+                    closed.add((sym, id1))
+            elif t == CANCELLED and aux == C_SELF_TRADE:
+                closed.add((sym, id1))
+    return owner, acted, closed
 
 
 def test_only_the_owners_own_cancel_or_replace_counts_as_acting_on_a_carried_order(tmp_path):
-    """acted_on_carry on a hand-made two-segment log. Part 1 touches five carried
-    orders: the owner's Cancel by id and the owner's Replace of one count; another
-    account's Cancel of one, a self-trade-prevention cancel and a trade do not, and
-    neither does an owner's Cancel of an id it placed in part 1."""
-    carried = {11: 1002, 12: 1004, 13: 1006, 14: 1009, 15: 1011}
+    """acted_on_carry on a hand-made two-segment log. The owner's Cancel by id and its
+    Replace count as acting; another account's Cancel, a self-trade-prevention cancel,
+    a trade and an owner's Cancel of an id it placed in part 1 do not. The engine
+    closed the order self-trade prevention removed and the one a trade filled, not the
+    one a trade only partly filled."""
+    carried = {11: 1002, 12: 1004, 13: 1006, 14: 1009, 15: 1011, 16: 1011}
     msgs = [wire.Message(NEW, symbol=0, order_id=i, account=a) for i, a in carried.items()]
     m = len(msgs)  # part 0 ends here
     msgs += [
@@ -302,25 +324,28 @@ def test_only_the_owners_own_cancel_or_replace_counts_as_acting_on_a_carried_ord
         wire.Message(CANCEL, symbol=0, order_id=13, account=1011),  # not 13's owner
         wire.Message(NEW, symbol=0, order_id=98, account=1009),  # crosses 14: STP
         wire.Message(CANCEL, symbol=0, order_id=98, account=1009),  # its own part-1 id
-        wire.Message(NEW, symbol=0, order_id=97, account=1000),  # trades with 15
+        wire.Message(NEW, symbol=0, order_id=97, account=1000),  # fills 15, part of 16
     ]
     evs = [wire.pack_event(wire.ACCEPTED, 0, 0, 0, i, 0, 0, 0) for i in carried]
     e = len(evs)
     evs += [
-        wire.pack_event(wire.CANCELLED, wire.C_USER, 0, 0, 11, 0, 0, 1),
-        wire.pack_event(wire.REPLACED, 0, 0, 0, 12, 99, 8, 1),
-        wire.pack_event(wire.CANCELLED, wire.C_SELF_TRADE, 0, 0, 14, 0, 0, 1),
-        wire.pack_event(TRADE, 0, 0, 0, 15, 97, 11, 1),
+        wire.pack_event(wire.CANCELLED, wire.C_USER, 0, 0, 11, 0, 0, 2),
+        wire.pack_event(wire.REPLACED, 0, 0, 0, 12, 99, 10, 2),
+        wire.pack_event(wire.CANCELLED, wire.C_SELF_TRADE, 0, 0, 14, 0, 0, 2),
+        wire.pack_event(TRADE, 0, 0, 0, 15, 97, 10, 1),
+        wire.pack_event(TRADE, 0, 0, 0, 15, 97, 10, 1),
+        wire.pack_event(TRADE, 0, 0, 0, 16, 97, 10, 1),
     ]
     root = tmp_path / "root"
     (root / "shard0").mkdir(parents=True)
     (root / "shard0" / "input.bin").write_bytes(b"".join(x.pack() for x in msgs))
     (root / "shard0" / "events.bin").write_bytes(b"".join(evs))
-    open_ = [[a, i, 0, 0, 10, 1, 0] for i, a in carried.items()]
+    # [account, id, symbol, side, price, qty, filled]: 2 lots left on each
+    open_ = [[a, i, 0, 0, 10, 3, 1] for i, a in carried.items()]
     (root / "carry.json").write_text(json.dumps({"marks": [[m, e]], "state": {"open": open_}}))
-    owner, acted = acted_on_carry({"snap": root, "root": root})
+    owner, acted, closed = acted_on_carry({"snap": root, "root": root})
     assert owner == {(0, i): a for i, a in carried.items()}
-    assert acted == {1002, 1004}
+    assert acted == {1002, 1004} and closed == {(0, 14), (0, 15)}
 
 
 @needs_build
@@ -328,22 +353,31 @@ def test_strategy_bots_keep_their_orders_across_the_boundary_and_act_on_them(day
     """The carry is not only the vanisher's orders (it never cancels): the strategy
     bots that run in part 1 left orders resting, adopted them, and each one then
     cancelled or replaced one of them by its id. A bot cancels only ids it holds, so a
-    bot that did not adopt its orders fails here (a market maker re-quotes on its first
-    tick, a noise trader cancels what it holds at the day's end).
+    bot that did not adopt its orders fails here.
+
+    Why each one must act: every strategy kind runs in sdk_bot_host (--parts needs
+    --host-impl cpp and --group-size >= 2), and in the day's last part (no
+    --keep-orders) each bot's thread ends with on_stop, which is Bot's cancel_all over
+    the open orders its state holds, the adopted ones included (bot_host.cpp
+    bot_thread, bot_core.h Bot::on_stop and Ctx::cancel_all). A market maker cancels
+    them sooner, on its first tick (its last mid starts empty). The one case with
+    nothing to cancel: the engine closed every carried order of that bot first (trades
+    filled them, or self-trade prevention removed them). Such a bot is not required to
+    act.
 
     A strategy fill is not asserted. It has two channels, both timing races: a market
     maker's carried quote trades only if an order hits it before the maker's first tick
-    (its last mid starts empty, so that tick cancels and re-quotes every quote; DESIGN,
-    "A day in parts"), and a noise trader's carried rest, 1 to 5 ticks off part 0's mid,
-    trades only if part 1's prices reach it. Neither fired in 6 of 226 attempts at
-    aa62a69 (offload runs 51619103156 and 51628053684); the vanisher's carried orders
-    traded in all 226. A carried fill is asserted on every owner together, in
-    test_orders_left_by_part_0_trade_in_part_1_and_their_fills_reconcile."""
+    (DESIGN, "A day in parts"), and a noise trader's carried rest, 1 to 5 ticks off part
+    0's mid, trades only if part 1's prices reach it. Neither fired in 6 of 226
+    attempts at aa62a69 (offload runs 51619103156 and 51628053684); the vanisher's
+    carried orders traded in all 226. A carried fill is asserted on every owner
+    together, in test_orders_left_by_part_0_trade_in_part_1_and_their_fills_reconcile."""
     kind = {p["account"]: p["kind"] for p in population(BOTS, 1)}
-    owner, acted = acted_on_carry(day)
+    owner, acted, closed = acted_on_carry(day)
     held = {a for a in owner.values() if kind.get(a) in STRATEGY}
     assert len(held) >= 2, sorted((a, kind.get(a)) for a in set(owner.values()))
-    assert held <= acted, {a: kind[a] for a in held - acted}
+    must = {a for k, a in owner.items() if kind.get(a) in STRATEGY and k not in closed}
+    assert must <= acted, {a: kind[a] for a in must - acted}
 
 
 @needs_build
