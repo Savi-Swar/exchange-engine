@@ -353,3 +353,10 @@ diagnosis job.
    buffers took all 1.5 MiB of its answers (CI-equivalent 51667020626, rc=8). 6d9acd971379c9138c5691f0b19a2f3e22955726
    raises that output to 24 MiB. Nothing the diagnosis reads changed. The jobs run at
    6d9acd971379c9138c5691f0b19a2f3e22955726 plus this text-only commit, the head Verifier 3 clears.
+8. **Correction to item 7 (2026-12-24).** The code commit is 5e7aed9fd17cda5bf2f316d629984c4bde1492dc, not 6d9acd9. At
+   6d9acd9 the same gtest still failed, this time in the ASan ctest of CI-equivalent
+   51668001127. The Release ctest passed. Under ASan the slow server built its answers
+   after the client had started reading. 5e7aed9fd17cda5bf2f316d629984c4bde1492dc has the client read only after the
+   worker's record, and the worker's stamped-batch count now increments after the
+   record. Nothing the diagnosis reads changed. The jobs run at 5e7aed9fd17cda5bf2f316d629984c4bde1492dc plus this
+   text-only commit.
