@@ -1511,6 +1511,144 @@ def test_the_default_raft_files_are_v2(tmp_path, fsync):
                 assert len(entries) >= 20 and len(log) > end, (i, len(entries), end, len(log))
 
 
+# A rolling upgrade to the default (written by Verifier 2 on #173): a lone v1 replica
+# rejoining a running v2 group, with and without the group compacting past it, and
+# one replica at a time under load. The end state is checked segment by segment from
+# each replica's logs.base (an installed image starts a replica's input.bin and
+# events.bin there), so a snapshot install is allowed, never required.
+ROLL_V1 = ["--raft-fsync", "--snapshot-every", "20", "--keep-history", *V1_FILES]
+ROLL_V2 = ["--raft-fsync", "--snapshot-every", "20", "--keep-history"]  # the default store
+
+
+def check_rolled(c: Cluster, acked: list[int], commits: list[int], converted: list[int]) -> None:
+    """Each replica's logs are the same history from its own base, every acknowledged
+    order applied once (on a replica with the whole history), committed entries
+    agree, every replica is on v2 files with no conversion temp file left, and each
+    replica in `converted` logged both conversions."""
+    root = c.root
+    inputs, events = c.logs("input.bin"), c.logs("events.bin")
+    bases = [log_base(root / f"r{i}") for i in range(c.n)]
+    ref = min(range(c.n), key=lambda i: bases[i])
+    for i in range(c.n):
+        di, de = bases[i][0] - bases[ref][0], bases[i][1] - bases[ref][1]
+        assert di >= 0 and de >= 0, (i, bases)
+        assert inputs[ref][di * 48 :] == inputs[i], (i, bases, c.explain(commits))
+        assert events[ref][de * 48 :] == events[i], (i, bases, c.explain(commits))
+    if bases[ref] == (0, 0):
+        accepted = accepted_counts(events[ref])
+        missing = [k for k in acked if accepted.get(k) != 1]
+        assert not missing, f"acknowledged orders missing or applied twice: {missing[:10]}"
+    c.committed_raft_logs_agree(commits)
+    for i in range(c.n):
+        d = root / f"r{i}"
+        assert (d / "raft.log").read_bytes()[:8] == LOG_MAGIC, i
+        assert (d / "raft.meta").stat().st_size == 2 * META_SLOT, i
+        assert not (d / "raft.log.tmp").exists(), i
+        assert not (d / "raft.meta.v2tmp").exists(), i
+    for i in converted:
+        err = (root / f"r{i}" / "stderr.log").read_bytes()
+        assert b"converting raft.log from v1 to v2" in err, i
+        assert b"converting raft.meta from v1 to v2" in err, i
+
+
+def rolled_v1_group(tmp_path: Path, n_orders: int) -> tuple[Cluster, list[int]]:
+    c = Cluster(tmp_path, extra=list(ROLL_V1))
+    for i in range(3):
+        c.start(i)
+    c.leader()
+    acked = []
+    for k in range(1, n_orders + 1):
+        submit_following_leader(c, k)
+        acked.append(k)
+    c.wait_converged()
+    return c, acked
+
+
+@FILE_ONLY
+@pytest.mark.parametrize("compact_past", [False, True], ids=["small-lag", "compacted-past"])
+def test_a_lone_v1_replica_rejoins_a_running_v2_group(tmp_path, compact_past):
+    """A v1 group stops; replicas 1 and 2 restart on the default (converting) and take
+    more orders, past replica 0's last entry and a compaction or not; replica 0 then
+    restarts on the default over its v1 dir and rejoins (an image install when the
+    group compacted past it). Then the whole group restarts on v2."""
+    c, acked = rolled_v1_group(tmp_path, 50)
+    try:
+        killed = c.stop()
+        assert not killed, killed
+        c.procs = [None] * 3
+        base0, entries0 = raft_entries(tmp_path / "r0" / "raft.log")
+        last0 = base0 + len(entries0)
+        c.extra = list(ROLL_V2)
+        c.start(1)
+        c.start(2)
+        leader = c.leader()
+        for k in range(1001, 1001 + (150 if compact_past else 3)):
+            submit_following_leader(c, k, start=leader)
+            acked.append(k)
+        if compact_past:
+            wait_for(
+                lambda: c.answer(c.leader()).snapshot_index > last0, "no compaction past r0", c
+            )
+        c.start(0)  # its v1 data dir, on the default
+        c.wait_converged(timeout=20.0)
+        for k in range(2001, 2031):
+            submit_following_leader(c, k)
+            acked.append(k)
+        c.wait_converged(timeout=20.0)
+        installed = c.answer(0).snapshots_installed
+        commits = [c.answer(i).commit_index for i in range(3)]
+        if compact_past:
+            assert installed >= 1, installed
+        killed = c.stop()
+        assert not killed, killed
+        check_rolled(c, acked, commits, [0, 1, 2])
+        c.procs = [None] * 3
+        for i in range(3):  # every replica loads what it has, on v2
+            c.start(i)
+        c.leader()
+        for k in range(3001, 3011):
+            submit_following_leader(c, k)
+            acked.append(k)
+        c.wait_converged(timeout=20.0)
+        commits = [c.answer(i).commit_index for i in range(3)]
+        killed = c.stop()
+        assert not killed, killed
+        check_rolled(c, acked, commits, [])
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+
+
+@FILE_ONLY
+def test_a_rolling_upgrade_one_replica_at_a_time_under_load(tmp_path):
+    """A running v1 group: each replica in turn is killed, orders go on without it,
+    and it restarts on the default over its v1 dir, until all three are on v2."""
+    c, acked = rolled_v1_group(tmp_path, 30)
+    try:
+        k = 100
+        for i in range(3):
+            c.kill(i)
+            for _ in range(10):
+                submit_following_leader(c, k)
+                acked.append(k)
+                k += 1
+            c.extra = list(ROLL_V2)
+            c.start(i)
+            c.wait_converged(timeout=20.0)
+        for _ in range(20):
+            submit_following_leader(c, k)
+            acked.append(k)
+            k += 1
+        c.wait_converged(timeout=20.0)
+        commits = [c.answer(i).commit_index for i in range(3)]
+        killed = c.stop()
+        assert not killed, killed
+        check_rolled(c, acked, commits, [0, 1, 2])
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+
+
 def wait_killed_at(c: Cluster, i: int, point: str, timeout: float = 20.0) -> None:
     """Replica i ends in abort() at the kill point, saying so on stderr."""
     try:
