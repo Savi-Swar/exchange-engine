@@ -924,12 +924,32 @@ replica, so feeds can be read from followers.
   Pre-vote keeps that restart from costing an election: `test_replication.py`
   restarts a follower three times and asserts the leader and term never move
   (with pre-vote forced off, the first restart moves the leader).
-- **Raft files, v2 (2026-12-23).** Experimental, behind `exchange_server
-  --raft-files v2`. The default stays `--raft-files v1`, the files as before
-  (`src/raft/files_v1/`, main's store and formats frozen as they were). The
+- **Raft files, v2 (2026-12-23; the default since 2026-12-24, #173).** The
   pre-registered NVMe A/B scored v2 a net win on 2026-12-24
-  (`bench/predictions/2026-12-23-raft-files-ab.md`, Outcome), so v2 passes the rule for
-  becoming the default; switching it is a separate change. The addendum below has v2's rewrite against v1's (more
+  (`bench/predictions/2026-12-23-raft-files-ab.md`, Outcome), so `exchange_server`
+  runs v2 with no flag since #173 (`ReplicaConfig::raft_files = 2`). `--raft-files v1`
+  still runs the files as before
+  (`src/raft/files_v1/`, main's store and formats frozen as they were), and the tests
+  keep running v1 by that flag (`FILES` in `test_replication.py`, `log_store_v1_test.cpp`).
+  A v2 replica that finds v1 files converts them on start and logs it, so a data dir
+  from before the switch keeps its state: `test_a_v1_data_dir_restarted_on_the_default_converts_and_keeps_every_entry`
+  restarts a v1 replica on the default and checks its log's base, base term and every
+  entry, its term and vote, and then a mixed group (one v2 replica, two v1). A lone v1
+  replica rejoins a running v2 group, with an image install when the group compacted
+  past it, and a running group upgrades one replica at a time
+  (`test_a_lone_v1_replica_rejoins_a_running_v2_group`,
+  `test_a_rolling_upgrade_one_replica_at_a_time_under_load`); a kill at each
+  conversion step, with and without fsync, a base and a snapshot, is in
+  `raft_files_v2_test.cpp` (`RaftFilesV2Convert`). Reproduce
+  paths stay on the arm their committed results had: chaos and chaos-soak always pass
+  `--raft-files` and default to v1, soaks.yml takes `raft_files` (default v1),
+  `e2e_profile.py` gives a replicated arm with no `--raft-files` v1, and
+  `submit_stall_probe.py`, `pause_rejoin.py` and `k8s/replicated.yaml` pass v1; CI's
+  chaos smoke passes v1, so v1 keeps an end-to-end run, and its binary chaos smoke v2.
+  `test_raft_files_pins.py` reads each of these pins. The switch rests on 3 scored
+  runners; the one that was not an AMD EPYC 9V74, an Intel Xeon Platinum 8573C, gained
+  less in the rewrite phase and its v2-first rewrite-phase append-dominated slow-pass
+  count would fail the count rule alone (README, Limits). The addendum below has v2's rewrite against v1's (more
   loop time until the replaced file's close moved off the loop, less after) and a
   diagnostic in which v2's append syncs were slower than v1's. A v1 server that finds v2 files
   (the `EXRLOG02` header, or a two-slot `raft.meta`) refuses to start, exit 3,

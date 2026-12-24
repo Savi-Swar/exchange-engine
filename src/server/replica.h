@@ -122,8 +122,9 @@ struct ReplicaConfig {
   // Which raft.log / raft.meta files (--raft-files): 1, the v1 store as before
   // 2026-12-23 (raft::files_v1::FileLogStore, refuses a v2 directory); 2, the v2
   // files (raft::FileLogStore: preallocated log, two-slot meta; converts v1
-  // forward). v1 is the default until the NVMe A/B scores v2.
-  int raft_files = 1;
+  // forward). v2 is the default since 2026-12-24, after the NVMe A/B scored it a
+  // net win (bench/predictions/2026-12-23-raft-files-ab.md, Outcome).
+  int raft_files = 2;
   // Where the Raft state is kept. Unset: the file store above on `dir` with the
   // two fsync settings above, or memory only when `dir` is empty.
   std::shared_ptr<raft::LogStore> store;
@@ -187,7 +188,7 @@ class RaftHost {
     uint64_t seed = 0x9E3779B97F4A7C15ull ^ (static_cast<uint64_t>(cfg_.id) << 32) ^
                     static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     store_ = cfg_.store;
-    if (!store_ && !cfg_.dir.empty() && cfg_.raft_files != 2) {  // as before 2026-12-23
+    if (!store_ && !cfg_.dir.empty() && cfg_.raft_files == 1) {  // v1, as before 2026-12-23
       raft::files_v1::FileLogStore::Options o;
       o.dir = cfg_.dir;
       o.replica = cfg_.id;

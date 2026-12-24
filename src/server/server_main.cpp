@@ -109,8 +109,10 @@ struct Args {
   // old ones (the path until 2026-12-14; raft/file_log_store.h).
   bool raft_rename_over = false;
   // --raft-files v1|v2: which raft.log / raft.meta files (server/replica.h,
-  // ReplicaConfig::raft_files). v1, as before 2026-12-23, is the default.
-  int raft_files = 1;
+  // ReplicaConfig::raft_files). v2 is the default since 2026-12-24 (the NVMe A/B,
+  // bench/predictions/2026-12-23-raft-files-ab.md); v1, as before 2026-12-23,
+  // stays selectable.
+  int raft_files = 2;
   // --raft-stop-and-wait: replicate as before 2026-12-14, one unary call at a time
   // per peer (server/replica.h). Default: pipelined, one stream per peer.
   bool raft_stop_and_wait = false;
@@ -170,7 +172,8 @@ struct Args {
                "       [--retry-window-ms MS] [--peak-new-rate PER_S (per symbol)]\n"
                "       [--resume (unreplicated, with --log-dir)]\n"
                "       [--replicas h:p,h:p,h:p --replica-id I [--raft-tick-ms N] "
-               "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] [--raft-files v1|v2] "
+               "[--raft-fsync | --raft-fsync-async] [--raft-rename-over] "
+               "[--raft-files v1|v2 (default v2)] "
                "[--raft-stop-and-wait | "
                "--raft-pipeline-window N (1..1048576)] [--raft-transport tcp|grpc] "
                "[--raft-tcp h:p,h:p,h:p (default: each --replicas port + 1000)] "

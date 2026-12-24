@@ -84,8 +84,11 @@ class Group:
         # Raft over TCP (exchange_server --raft-tcp): replica i listens on
         # tcp_ports[i] whichever way it sends; "grpc" sends on the Raft.Pipe stream.
         self.raft_transport = raft_transport
-        # Which raft.log / raft.meta files (exchange_server --raft-files): v1, the
-        # server's default, or v2 (DESIGN.md "Raft files, v2", behind the flag).
+        # Which raft.log / raft.meta files (exchange_server --raft-files). Always
+        # passed, so a run never depends on the server's default (v2 since
+        # 2026-12-24). The harness default stays v1, the arm of every chaos and soak
+        # result committed before then, so their reproduce commands keep their arm;
+        # "v2" runs the server's default store.
         self.raft_files = raft_files
         self.tcp_ports = [free_port() for _ in range(n)]
         # Binary order entry on every replica (--client binary): replica i's port.
@@ -1294,7 +1297,9 @@ def main(argv: list[str] | None = None) -> int:
         "--raft-files",
         choices=("v1", "v2"),
         default="v1",
-        help="which raft.log / raft.meta files (exchange_server --raft-files)",
+        help="which raft.log / raft.meta files (exchange_server --raft-files). Default v1, "
+        "the arm of every chaos result committed before 2026-12-24; v2 is the server's "
+        "own default since then",
     )
     ap.add_argument(
         "--snapshot-every",

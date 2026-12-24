@@ -58,9 +58,22 @@ REPL_BPORT = 50711
 # Without it a server from 2026-12-16 on sends Raft over TCP on its gRPC port +
 # 1000 (51611 + i here); "--raft-transport grpc" in an arm's args selects the
 # Raft.Pipe stream, the default before. "--raft-files v2" in an arm's args runs
-# that arm on the v2 raft.log / raft.meta files (v1 is the server's default), so one
+# that arm on the v2 raft.log / raft.meta files (the server's default since
+# 2026-12-24); an arm that names no --raft-files gets "--raft-files v1"
+# (pinned_raft_files: the arm of every replicated result before then), so one
 # binary serves both arms of a files A/B; each run starts on fresh log dirs.
 REPL_TCP_PORT = 50911
+
+
+def pinned_raft_files(server_bin: Path, args: list[str]) -> list[str]:
+    """--raft-files v1 for a replica whose arm names no --raft-files, if its binary
+    has the flag (a build before 2026-12-23 has not; it runs v1 anyway). Every
+    replicated result committed before 2026-12-24 ran v1, the server's default then;
+    the default is v2 since, so a rerun of one of them keeps its arm. An arm that
+    wants the default passes "--raft-files v2"."""
+    if "--raft-files" in args or b"--raft-files" not in server_bin.read_bytes():
+        return []
+    return ["--raft-files", "v1"]
 
 
 def replica_ports(n: int) -> tuple[list[int], list[int]]:
@@ -897,6 +910,7 @@ def run_replicated(
     gports, bports = replica_ports(n)
     addrs = ",".join(f"127.0.0.1:{p}" for p in gports)
     procs, scmds = [], []
+    pin = pinned_raft_files(Path(server_bin), shlex.split(extra_args))
     for i in range(n):
         (d / f"r{i}").mkdir()
         scmd = [
@@ -920,6 +934,7 @@ def run_replicated(
                     "{RTCP}", ",".join(f"127.0.0.1:{REPL_TCP_PORT + j}" for j in range(n))
                 )
             ),
+            *pin,
         ]
         scmds.append(scmd)
         procs.append(subprocess.Popen(scmd, stderr=(d / f"r{i}.err").open("wb")))
