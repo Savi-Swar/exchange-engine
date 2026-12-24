@@ -8,6 +8,7 @@ in sdk/python; this is its CI-sized cousin.
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import signal
 import socket
@@ -384,28 +385,104 @@ def raft_record(term: int, payload: bytes) -> bytes:
     return head + struct.pack("<I", crc32c(payload, crc32c(head))) + payload
 
 
-def raft_entries(path: Path) -> tuple[int, list[tuple[int, bytes]]]:
-    """raft.log as (base index, [(term, payload)]), read the way raft::read_log reads
-    it: records are term u64, len u32, crc32c u32, payload; reading stops at a short
-    record or a bad checksum (the server truncates a torn tail and refuses a corrupt
-    middle). A first record of term 0 and 16 bytes is the base header (index, term
-    of the last entry a snapshot covers). Entry j has index base + j + 1."""
+# --raft-files v2 (server/replica.h): the v2 files are behind the flag, v1 the default.
+V2_FILES = ["--raft-files", "v2"]
+FILES = pytest.mark.parametrize(
+    "files", [pytest.param([], id="v1"), pytest.param(V2_FILES, id="v2")]
+)
+LOG_MAGIC = b"EXRLOG02"  # raft.log v2 (raft/raft_log.h): a 4096-byte header, then records
+LOG_HEADER = 4096
+META_MAGIC = b"EXRMETA2"  # raft.meta v2 (raft/raft_meta.h): two 4096-byte slots
+META_SLOT = 4096
+
+
+def raft_log_v2(
+    base: int, base_term: int, entries: list[tuple[int, bytes]], room: int = 0
+) -> bytes:
+    """A raft.log v2 file as raft::write_log_file writes it: the header (magic, 16, the
+    v1-kind checksum inverted, version 2, base index and term, CRC32C of those 36
+    bytes, zeros to 4096), the records, then `room` zero bytes."""
+    h = bytearray(LOG_HEADER)
+    h[0:8] = LOG_MAGIC
+    h[8:12] = struct.pack("<I", 16)
+    h[16:36] = struct.pack("<IQQ", 2, base, base_term)
+    v1 = crc32c(bytes(h[16:32]), crc32c(bytes(h[0:12])))
+    h[12:16] = struct.pack("<I", v1 ^ 0xFFFFFFFF)
+    h[36:40] = struct.pack("<I", crc32c(bytes(h[0:36])))
+    return bytes(h) + b"".join(raft_record(t, p) for t, p in entries) + bytes(room)
+
+
+def raft_log_v1(base: int, base_term: int, entries: list[tuple[int, bytes]]) -> bytes:
+    """A raft.log v1 file as builds before v2 wrote it: a base record of term 0 (index,
+    term) first when base > 0, then the records."""
+    head = raft_record(0, struct.pack("<QQ", base, base_term)) if base else b""
+    return head + b"".join(raft_record(t, p) for t, p in entries)
+
+
+def raft_log_scan(path: Path) -> tuple[int, list[tuple[int, bytes]], int]:
+    """raft.log as (base index, [(term, payload)], data end), read the way
+    raft::read_log reads it, both versions. v2: the header, then records from byte
+    4096 until a 16-byte record header of zeros (the end of the data) or a bad record.
+    v1: records from byte 0, the first one of term 0 and 16 bytes the base header.
+    Records are term u64, len u32, crc32c u32, payload; reading stops at a short
+    record or a bad checksum (the server drops a torn tail and refuses a corrupt
+    middle). Entry j has index base + j + 1."""
     b = path.read_bytes()
-    out, o = [], 0
+    v2 = b[:8] == LOG_MAGIC
+    out, o = [], LOG_HEADER if v2 else 0
     while o + 16 <= len(b):
         term, n, crc = struct.unpack_from("<QII", b, o)
-        if o + 16 + n > len(b):
+        if v2 and (term, n, crc) == (0, 0, 0):
+            break
+        if o + 16 + n > len(b) or (v2 and term == 0):
             break
         payload = b[o + 16 : o + 16 + n]
         if crc != crc32c(payload, crc32c(b[o : o + 12])):
             break
         out.append((term, payload))
         o += 16 + n
+    if v2:
+        return struct.unpack_from("<Q", b, 20)[0], out, o
     base = 0
     if out and out[0][0] == 0 and len(out[0][1]) == 16:
         base = struct.unpack_from("<Q", out[0][1])[0]
         out = out[1:]
+    return base, out, o
+
+
+def raft_entries(path: Path) -> tuple[int, list[tuple[int, bytes]]]:
+    """raft.log as (base index, [(term, payload)]): raft_log_scan without the data end."""
+    base, out, _ = raft_log_scan(path)
     return base, out
+
+
+def raft_meta(path: Path) -> tuple[int, int]:
+    """raft.meta as (term, votedFor + 1): v2, the valid slot with the highest seq
+    (magic, version 2, seq, term, voted, crc32c over the 32 bytes before it); v1,
+    term u64 | voted u32."""
+    b = path.read_bytes()
+    if len(b) != 2 * META_SLOT:
+        return struct.unpack_from("<QI", b) if len(b) >= 12 else (0, 0)
+    best = None
+    for at in (0, META_SLOT):
+        s = b[at : at + 36]
+        if s[:8] != META_MAGIC or struct.unpack_from("<I", s, 32)[0] != crc32c(s[:32]):
+            continue
+        version, seq, term, voted = struct.unpack_from("<IQQI", s, 8)
+        if version == 2 and (best is None or seq > best[0]):
+            best = (seq, term, voted)
+    assert best is not None, f"{path}: neither slot is valid"
+    return best[1], best[2]
+
+
+def to_v1(d: Path) -> None:
+    """Rewrites a stopped replica's raft.log and raft.meta in the v1 formats, holding
+    the same state: what an old build would have left in the directory."""
+    base, entries = raft_entries(d / "raft.log")
+    base_term = struct.unpack_from("<Q", (d / "raft.log").read_bytes(), 28)[0]
+    (d / "raft.log").write_bytes(raft_log_v1(base, base_term, entries))
+    term, voted = raft_meta(d / "raft.meta")
+    (d / "raft.meta").write_bytes(struct.pack("<QI", term, voted))
 
 
 def snapshot_file_index(path: Path) -> int:
@@ -1058,11 +1135,13 @@ def test_a_replica_restarted_alone_still_knows_its_term(tmp_path):
 
 
 @FILE_ONLY
-def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
-    """A crash mid-append leaves a torn last record in raft.log. Recovery must drop it
-    and cut it off the file; appending behind it loses everything written after the
-    first restart when the replica restarts again."""
-    c = Cluster(tmp_path)
+@FILES
+def test_torn_raft_log_tail_survives_two_restarts(tmp_path, files):
+    """A crash mid-append leaves a torn last record in raft.log (v2: inside the written
+    zeros past the data). Recovery must drop it and cut it off the file (v2: zero its
+    bytes) before the next append; appending behind it loses everything written after
+    the first restart when the replica restarts again."""
+    c = Cluster(tmp_path, extra=files)
     for i in range(3):
         c.start(i)
     try:
@@ -1073,9 +1152,16 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
         follower = (c.leader() + 1) % 3
         c.kill(follower)
         log = tmp_path / f"r{follower}" / "raft.log"
-        with log.open("ab") as f:  # a record header promising 64 bytes, then 5
-            f.write((99).to_bytes(8, "little") + (64).to_bytes(4, "little") + b"torn!")
-        c.start(follower)  # restart 1: drops and truncates the torn tail
+        torn = (99).to_bytes(8, "little") + (64).to_bytes(4, "little") + b"torn!"
+        if files:  # v2: in the zeros at the data end, 64 bytes promised and 5 there
+            _, _, end = raft_log_scan(log)
+            with log.open("r+b") as f:
+                f.seek(end)
+                f.write(torn)
+        else:  # v1: a record header promising 64 bytes, then 5
+            with log.open("ab") as f:
+                f.write(torn)
+        c.start(follower)  # restart 1: drops the torn tail (v1 truncates, v2 zeroes)
         for k in range(100, 140):
             submit_following_leader(c, k)
         c.wait_converged()
@@ -1098,11 +1184,12 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path):
 
 
 @FILE_ONLY
-def test_corrupt_raft_log_refuses_to_start(tmp_path):
+@FILES
+def test_corrupt_raft_log_refuses_to_start(tmp_path, files):
     """A record failing its checksum with good records after it is corruption, not a torn
     write: the replica exits (code 3) instead of dropping entries a quorum may have
     counted, and the other two keep serving."""
-    c = Cluster(tmp_path)
+    c = Cluster(tmp_path, extra=files)
     for i in range(3):
         c.start(i)
     try:
@@ -1115,8 +1202,10 @@ def test_corrupt_raft_log_refuses_to_start(tmp_path):
         c.kill(follower)
         log = tmp_path / f"r{follower}" / "raft.log"
         data = bytearray(log.read_bytes())
-        data[16 + 1] ^= 0x01  # first record's payload (or its first byte if empty)
-        data[2] ^= 0x01  # and its term, so even an empty no-op record fails
+        at = LOG_HEADER if files else 0  # v2: the first record after the header
+        assert (data[:8] == LOG_MAGIC) == bool(files)
+        data[at + 16 + 1] ^= 0x01  # first record's payload (or its first byte if empty)
+        data[at + 2] ^= 0x01  # and its term, so even an empty no-op record fails
         log.write_bytes(bytes(data))
         c.start(follower)
         assert c.procs[follower].wait(timeout=10) == 3
@@ -1131,13 +1220,18 @@ def test_corrupt_raft_log_refuses_to_start(tmp_path):
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root can open a read-only file for append")
 @FILE_ONLY
-def test_a_raft_log_that_cannot_be_opened_for_append_stops_the_replica(tmp_path):
+@FILES
+def test_a_raft_log_that_cannot_be_opened_for_append_stops_the_replica(tmp_path, files):
     """Without the file nothing is appended, and the replica used to run on and acknowledge
     entries that were in no log. It aborts on start instead."""
-    c = Cluster(tmp_path, extra=["--raft-fsync"])
+    c = Cluster(tmp_path, extra=["--raft-fsync", *files])
     d = tmp_path / "r0"
     d.mkdir()
-    (d / "raft.log").touch(mode=0o444)
+    if files:
+        (d / "raft.log").write_bytes(raft_log_v2(0, 0, [], room=8192))  # a valid empty v2 log
+        (d / "raft.log").chmod(0o444)
+    else:
+        (d / "raft.log").touch(mode=0o444)
     c.start(0)
     try:
         assert c.procs[0].wait(timeout=10) == -signal.SIGABRT
@@ -1146,6 +1240,436 @@ def test_a_raft_log_that_cannot_be_opened_for_append_stops_the_replica(tmp_path)
     finally:
         killed = c.stop()
     assert not killed, killed
+
+
+@FILE_ONLY
+def test_the_v2_file_helpers_read_what_the_server_wrote(tmp_path):
+    """Server-free halves first: a v1 file and a v2 file of the same entries read back
+    the same, zeros after the data are no entry, and to_v1 keeps the state. Then the
+    server's own files after a short run: v2, their entries readable, raft.meta 8192
+    bytes whose newest slot holds the term Info reports."""
+    es = _E[:5]
+    f = tmp_path / "x.log"
+    f.write_bytes(raft_log_v1(0, 0, es))
+    assert raft_log_scan(f)[:2] == (0, es)
+    f.write_bytes(raft_log_v2(7, 2, es, room=65536))
+    base, got, end = raft_log_scan(f)
+    assert (base, got) == (7, es) and end == LOG_HEADER + sum(16 + len(p) for _, p in es)
+    c = Cluster(tmp_path, extra=["--raft-fsync", *V2_FILES])
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 21):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        terms = [c.answer(i).term for i in range(3)]
+        commits = [c.answer(i).commit_index for i in range(3)]
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+    for i in range(3):
+        d = tmp_path / f"r{i}"
+        b = (d / "raft.log").read_bytes()
+        assert b[:8] == LOG_MAGIC and len(b) >= LOG_HEADER + 2 * 4 * 1024 * 1024, i
+        assert (d / "raft.meta").stat().st_size == 2 * META_SLOT, i
+        assert raft_meta(d / "raft.meta")[0] >= terms[i], i
+        assert len(raft_entries(d / "raft.log")[1]) >= commits[i], i
+        before = raft_entries(d / "raft.log")
+        to_v1(d)
+        assert (d / "raft.log").read_bytes()[:8] != LOG_MAGIC
+        assert raft_entries(d / "raft.log") == before
+        assert len((d / "raft.meta").read_bytes()) == 12
+
+
+# Each write point of the v2 files (raft/file_log_store.h kill_point_names), by its
+# kind: which event in the run reaches it.
+KILL_POINTS = [
+    ("meta-before-write", "meta"),
+    ("meta-half-slot", "meta"),
+    ("meta-before-sync", "meta"),
+    ("log-header-only", "log"),
+    ("log-half-payload", "log"),
+    ("log-before-sync", "log"),
+    ("extend-mid", "extend"),
+    ("convert-log-before-rename", "convert"),
+    ("convert-between", "convert"),
+    ("convert-meta-before-rename", "convert"),
+]
+KILL = "EXCHANGE_TEST_KILL_POINT"
+SMALL_STEP = {"EXCHANGE_TEST_LOG_STEP_BYTES": "16384"}  # extensions every few hundred orders
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(["v3"], id="v3"),
+        pytest.param(["V2"], id="upper"),
+        pytest.param(["2"], id="digit"),
+        pytest.param([""], id="empty"),
+        pytest.param([], id="no-value"),
+    ],
+)
+def test_a_bad_raft_files_value_is_a_usage_error(tmp_path, value):
+    """--raft-files takes v1 or v2 only: anything else (or none) is a usage error
+    (exit 2) before the server binds or writes a file, never v1 by default."""
+    reps = "127.0.0.1:50991,127.0.0.1:50992,127.0.0.1:50993"
+    p = subprocess.run(
+        [str(SERVER), "--port", "50991", "--shard", "0", "--shards", "1", "--symbols", "2",
+         "--log-dir", str(tmp_path), "--replicas", reps, "--replica-id", "0",
+         "--raft-files", *value],
+        capture_output=True, text=True, timeout=10,
+    )  # fmt: skip
+    assert p.returncode == 2, p.stderr[-500:]
+    assert "usage: exchange_server" in p.stderr
+    assert not (tmp_path / "raft.log").exists()
+
+
+@FILE_ONLY
+def test_v2_converts_a_v1_group_forward_and_v1_refuses_it_after(tmp_path):
+    """--raft-files: a group run on the default (v1 files), stopped, and started with
+    --raft-files v2 converts each replica's files forward on start and keeps every
+    order (input.bin and events.bin identical, more orders taken). A replica then
+    started with v1 again refuses its v2 files: exit 3, naming the file and the flag;
+    nothing converts back."""
+    c = Cluster(tmp_path, extra=["--raft-fsync"])
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 31):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        killed = c.stop()
+        assert not killed, killed
+        for i in range(3):
+            d = tmp_path / f"r{i}"
+            assert (d / "raft.log").read_bytes()[:8] != LOG_MAGIC, i
+            assert (d / "raft.meta").stat().st_size == 12, i
+        c.extra = ["--raft-fsync", *V2_FILES]
+        for i in range(3):
+            c.start(i)
+        c.leader()
+        for k in range(31, 61):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        commits = [c.answer(i).commit_index for i in range(3)]
+        killed = c.stop()
+        assert not killed, killed
+        assert len(set(c.logs("input.bin"))) == 1, "input logs differ\n" + c.explain(commits)
+        assert len(set(c.logs("events.bin"))) == 1, "event logs differ\n" + c.explain(commits)
+        for i in range(3):
+            d = tmp_path / f"r{i}"
+            assert (d / "raft.log").read_bytes()[:8] == LOG_MAGIC, i
+            assert (d / "raft.meta").stat().st_size == 2 * META_SLOT, i
+            assert b"converting" in (d / "stderr.log").read_bytes().lower(), i
+        c.extra = ["--raft-fsync"]
+        c.start(0)
+        assert c.procs[0].wait(timeout=10) == 3
+        c.procs[0] = None
+        err = (tmp_path / "r0" / "stderr.log").read_text()
+        assert "raft.log is a v2 file (written by --raft-files v2)" in err, err[-2000:]
+        assert (tmp_path / "r0" / "raft.log").read_bytes()[:8] == LOG_MAGIC
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+
+
+def wait_killed_at(c: Cluster, i: int, point: str, timeout: float = 20.0) -> None:
+    """Replica i ends in abort() at the kill point, saying so on stderr."""
+    try:
+        rc = c.procs[i].wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise AssertionError(f"replica {i} never reached {point}\n{c.diagnose()}") from None
+    c.procs[i] = None
+    err = (c.root / f"r{i}" / "stderr.log").read_text(errors="replace")
+    assert rc == -signal.SIGABRT, (rc, err[-500:])
+    assert f"test kill point {point}" in err, err[-500:]
+
+
+@FILE_ONLY
+@pytest.mark.parametrize(("point", "kind"), KILL_POINTS, ids=[p for p, _ in KILL_POINTS])
+def test_a_kill_at_each_raft_file_write_point_loses_no_acknowledged_order(tmp_path, point, kind):
+    """kill -9 at each write point of raft.meta / raft.log v2, by a test hook
+    (EXCHANGE_TEST_KILL_POINT names the point; the store calls abort() there), on one
+    replica of three with --raft-fsync, while the group runs:
+
+    - meta: a follower restarted with the hook; the leader is killed, so the follower
+      saves a term or vote in the election and dies inside that save;
+    - log: a follower restarted with the hook dies in its 5th append;
+    - extend: with a 16 KiB step, a follower restarted with the hook dies in its first
+      extension;
+    - convert: the group stopped, one replica's files rewritten as v1 (what an old build
+      leaves), and that replica dies at the conversion step on start.
+
+    The dead replica (and the killed leader) restart without the hook, the group takes
+    more orders, and then: every acknowledged order is in the log once, every replica's
+    input.bin and events.bin are identical, and replaying input.bin gives events.bin."""
+    envs: dict[int, dict] = {i: dict(SMALL_STEP) if kind == "extend" else {} for i in range(3)}
+    c = Cluster(tmp_path, extra=["--raft-fsync", *V2_FILES], env=lambda i: envs[i])
+    for i in range(3):
+        c.start(i)
+    acked: list[int] = []
+    try:
+        c.leader()
+        for k in range(1, 41):
+            submit_following_leader(c, k)
+            acked.append(k)
+        c.wait_converged()
+        leader = c.leader()
+        victim = (leader + 1) % 3
+        if kind == "convert":
+            killed = c.stop()
+            assert not killed, killed
+            c.procs = [None] * 3
+            to_v1(tmp_path / f"r{victim}")
+            envs[victim] = {KILL: f"{point}:1"}
+            c.start(victim)
+            wait_killed_at(c, victim, point)
+            envs[victim] = {}
+            for i in range(3):
+                c.start(i)
+        else:
+            c.kill(victim)
+            envs[victim] = {**envs[victim], KILL: f"{point}:{5 if kind == 'log' else 1}"}
+            c.start(victim)
+            if kind == "meta":
+                c.wait_converged()
+                c.kill(leader)  # the election makes the victim save a term or vote
+                wait_killed_at(c, victim, point)
+                envs[victim] = {}
+                c.start(leader)
+                c.start(victim)
+            else:
+                k = 100
+                while c.procs[victim].poll() is None and k < 3000:
+                    submit_following_leader(c, k, start=leader)
+                    acked.append(k)
+                    k += 1
+                wait_killed_at(c, victim, point)
+                envs[victim] = {k2: v for k2, v in envs[victim].items() if k2 != KILL}
+                c.start(victim)
+        for k in range(5000, 5060):
+            submit_following_leader(c, k)
+            acked.append(k)
+        c.wait_converged(timeout=20.0)
+        commits = [c.answer(i).commit_index for i in range(3)]
+        killed = c.stop()
+        assert not killed, killed
+        inputs, events = c.logs("input.bin"), c.logs("events.bin")
+        assert len(set(inputs)) == 1, "input logs differ\n" + c.explain(commits)
+        assert len(set(events)) == 1, "event logs differ\n" + c.explain(commits)
+        accepted = accepted_counts(events[0])
+        missing = [k for k in acked if accepted.get(k) != 1]
+        assert not missing, f"acknowledged orders missing or applied twice: {missing[:10]}"
+        c.committed_raft_logs_agree(commits)
+        if REPLAY.is_file():
+            out = tmp_path / "re.bin"
+            subprocess.run(
+                [str(REPLAY), str(tmp_path / "r0" / "input.bin")]
+                + ["--symbols", "2", "--out", str(out)],
+                check=True,
+                capture_output=True,
+            )
+            assert out.read_bytes() == events[0], "replay differs"
+        for i in range(3):  # every replica runs on v2 files now
+            assert (tmp_path / f"r{i}" / "raft.log").read_bytes()[:8] == LOG_MAGIC, i
+            assert (tmp_path / f"r{i}" / "raft.meta").stat().st_size == 2 * META_SLOT, i
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+
+
+def stage_of(x, name: str):
+    return next((s for s in x.raft_stages if s.name == name), None)
+
+
+@FILE_ONLY
+def test_info_counts_fdatasyncs_and_extension_stalls(tmp_path):
+    """Info raft_stages carries the store's syncs and extensions (raft::StoreSyncStats):
+    with --raft-fsync, a 16 KiB step and each extension sleeping 30 ms inside the append
+    lock (EXCHANGE_TEST_EXTEND_DELAY_MS), orders make fdatasyncs (appends and the term
+    save), extensions, and appends that waited for one: extension stalls, whose time the
+    slow-pass line reports as extend_us, out of the append's. Without --raft-fsync, no
+    fdatasync at all."""
+    from exchange_sdk.chaos import slow_passes
+
+    env = {
+        **SMALL_STEP,
+        "EXCHANGE_TEST_EXTEND_DELAY_MS": "30",
+        "EXCHANGE_RAFT_SLOW_PASS_MS": "10",
+    }
+    (tmp_path / "on").mkdir()
+    on = ["--raft-fsync", "--raft-tick-ms", "10", *V2_FILES]
+    c = Cluster(tmp_path / "on", extra=on, env=lambda i: env)
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        k = 1
+        while k < 4000:
+            submit_following_leader(c, k, start=leader)
+            k += 1
+            if k % 200 == 0:
+                infos = answered(c)
+                if all(stage_of(x, "extension_stalls").count > 0 for x in infos):
+                    break
+        infos = answered(c)
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+    for i, x in enumerate(infos):
+        for name in ("fdatasyncs", "extensions", "extension_stalls"):
+            st = stage_of(x, name)
+            assert st is not None and len(st.hist) == 24, (i, name)
+        assert stage_of(x, "fdatasyncs").count > 0, i
+        assert stage_of(x, "extensions").count > 0, i
+    stalled = [i for i, x in enumerate(infos) if stage_of(x, "extension_stalls").count > 0]
+    assert stalled, [stage_of(x, "extension_stalls") for x in infos]
+    # A stall waits for the rest of a 30 ms extension, so it can be short; the slow-pass
+    # line (10 ms here) shows the long ones, as extend_us outside append_us, and never
+    # more extend time than the replica's stalls add up to.
+    logged = 0
+    for i in stalled:
+        st = stage_of(infos[i], "extension_stalls")
+        passes = slow_passes(tmp_path / "on" / f"r{i}" / "stderr.log")
+        assert all("extend_us" in p and p["extend_us"] <= p["pass_us"] for p in passes), passes
+        assert sum(p["extend_us"] for p in passes) * 1000 <= st.sum_ns + 1_000_000, (i, st)
+        logged += sum(p["extend_us"] >= 10_000 and p["append_us"] < 10_000 for p in passes)
+    assert logged, [stage_of(x, "extension_stalls") for x in infos]
+    (tmp_path / "off").mkdir()
+    off = Cluster(tmp_path / "off", extra=V2_FILES)
+    for i in range(3):
+        off.start(i)
+    try:
+        leader = off.leader()
+        for k in range(1, 101):
+            submit_following_leader(off, k, start=leader)
+        infos = answered(off)
+    finally:
+        killed = off.stop()
+    assert not killed, killed
+    for i, x in enumerate(infos):
+        assert stage_of(x, "fdatasyncs").count == 0, i
+        assert stage_of(x, "extensions") is not None, i
+
+
+# The loop-time test's limits, from offload runs of this build and of the hand
+# mutant that writes the whole preallocation on the loop again (runs 51290167255
+# and 51293105389, PR 163 body; the env var overrides the threshold for a
+# measurement). The build's longest rewrite took 99.5 ms on a runner disk that also
+# stalls single fsyncs 90 to 150 ms, so "no slow pass" is no bound.
+LOOP_SLOW_PASS_MS = int(os.environ.get("EXCHANGE_TEST_LOOP_SLOW_PASS_MS", "20"))
+# Per replica, of about 20 rewrites: the passes of 20 ms or more whose largest named
+# part is rewrite_us (`slow_rewrite_dominant`, asserted below). Those runs logged
+# passes from 5 ms; counted at 20 ms:
+# - 51290167255 (every pass listed): this build 0 per replica, the mutant 9 to 13;
+# - 51293105389 (lists cut at 60 passes, so these are lower bounds): this build 0 to
+#   1, the mutant 7 to 16.
+# Verifier 2's own runs of this build had 0 to 1. A bound of 5 leaves room for a
+# slower disk and still fails the mutant on its own. The median bound below is a
+# second guard: the mutant's median bucket was never recorded, only its rewrite mean
+# (17.7 to 51 ms per replica), so it is not known to fail the mutant by itself.
+LOOP_MAX_REWRITE_PASSES = 5
+LOOP_MEDIAN_REWRITE_US = 8192  # the median rewrite's histogram bucket, at most
+
+
+def _stage_max_us(st) -> int:
+    """The upper bound of the highest nonempty bucket of a raft stage (stage_stats.h:
+    bucket b holds [2^(b-1), 2^b) us)."""
+    top = max((b for b, n in enumerate(st.hist) if n), default=0)
+    return 1 << top
+
+
+def _stage_median_us(st) -> int:
+    """The upper bound of the bucket that holds a raft stage's median sample."""
+    seen = 0
+    for b, n in enumerate(st.hist):
+        seen += n
+        if seen * 2 >= st.count and st.count:
+            return 1 << b
+    return 0
+
+
+@FILE_ONLY
+def test_a_log_rewrite_leaves_the_zeros_to_the_extender(tmp_path):
+    """What a log rewrite costs the Raft loop, at the default 4 MiB step with
+    --raft-fsync and a rewrite every 40 entries (--snapshot-every 40). The extender
+    thread writes raft.log.spare (zeros to the next preallocation goal) off the loop;
+    the rewrite fills it with the data, fdatasyncs and renames it into place. With no
+    spare ready the loop writes the data and one 256 KiB chunk, and the extender
+    grows the file in 256 KiB chunks, each under the append lock alone: an append
+    that meets one waits (an extension stall, extend_us in the slow-pass line).
+
+    Asserted on every replica: at least 5 rewrites; at most LOOP_MAX_REWRITE_PASSES
+    Raft loop passes of EXCHANGE_RAFT_SLOW_PASS_MS = LOOP_SLOW_PASS_MS or more whose
+    largest part is the rewrite; and the median rewrite in a histogram bucket of at
+    most LOOP_MEDIAN_REWRITE_US. Each run's numbers (rewrite mean, median bucket and
+    max, extensions, extension stalls with their mean and largest bucket, the slow
+    passes) go to the file EXCHANGE_TEST_LOOP_TIME_OUT names, one JSON line per run,
+    if set."""
+    from exchange_sdk.chaos import slow_passes
+
+    c = Cluster(
+        tmp_path,
+        extra=["--raft-fsync", "--snapshot-every", "40", "--raft-tick-ms", "10", *V2_FILES],
+        env=lambda i: {"EXCHANGE_RAFT_SLOW_PASS_MS": str(LOOP_SLOW_PASS_MS)},
+    )
+    for i in range(3):
+        c.start(i)
+    try:
+        leader = c.leader()
+        for k in range(1, 801):
+            submit_following_leader(c, k, start=leader)
+        c.wait_converged()
+        infos = answered(c)
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+    rows = []
+    for i, x in enumerate(infos):
+        rw = stage_of(x, "rewrite")
+        st = stage_of(x, "extension_stalls")
+        passes = slow_passes(tmp_path / f"r{i}" / "stderr.log")
+        named = [
+            {
+                k: v
+                for k, v in p.items()
+                if k.endswith("_us") and k not in ("late_us", "pass_us", "cpu_us", "other_us")
+            }
+            for p in passes
+        ]
+        rows.append(
+            {
+                "replica": i,
+                "rewrites": rw.count,
+                "rewrite_mean_us": rw.sum_ns // max(rw.count, 1) // 1000,
+                "rewrite_max_us": x.log_rewrite_max_us,
+                "rewrite_median_bucket_us": _stage_median_us(rw),
+                "extensions": stage_of(x, "extensions").count,
+                "stalls": st.count,
+                "stall_mean_us": st.sum_ns // max(st.count, 1) // 1000,
+                "stall_max_bucket_us": _stage_max_us(st),
+                "slow_passes": len(passes),
+                "slow_rewrite_dominant": sum(
+                    1 for n in named if n and max(n, key=n.get) == "rewrite_us"
+                ),
+                "slow_rewrite_us": sorted((p["rewrite_us"] for p in passes), reverse=True)[:5],
+                "slow_extend_us": sorted((p["extend_us"] for p in passes), reverse=True)[:5],
+                "slow": [  # every slow pass, not a prefix
+                    [p["pass_us"], max(n, key=n.get) if n else ""]
+                    for p, n in zip(passes, named, strict=True)
+                ],
+            }
+        )
+    out = os.environ.get("EXCHANGE_TEST_LOOP_TIME_OUT")
+    if out:
+        with open(out, "a") as f:
+            f.write(json.dumps({"slow_pass_ms": LOOP_SLOW_PASS_MS, "replicas": rows}) + "\n")
+    for r in rows:
+        assert r["rewrites"] >= 5, rows
+        assert r["slow_rewrite_dominant"] <= LOOP_MAX_REWRITE_PASSES, rows
+        assert r["rewrite_median_bucket_us"] <= LOOP_MEDIAN_REWRITE_US, rows
 
 
 def log_base(d: Path) -> tuple[int, int]:
@@ -1237,14 +1761,15 @@ def schedstat_off() -> bool:
 @pytest.mark.parametrize(
     "rename", [pytest.param([], id="swap"), pytest.param(["--raft-rename-over"], id="rename-over")]
 )
-def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename):
+@FILES
+def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename, files):
     """--snapshot-every 40: each image is followed by a rewrite of the log (the
     loop's `rewrite` step). The store times its parts (raft/rewrite_profile.h):
     each rewrite closes, writes and opens once, and its thread's CPU time is taken
     once; on the default path (the swap) it also creates, flushes and renames twice
     and counts what it wrote. The parts lie inside the loop's own time for the step,
     and cover most of it once the loop's run-queue wait is taken out."""
-    c = image_cluster(tmp_path, ["--snapshot-every", "40", *rename], [])
+    c = image_cluster(tmp_path, ["--snapshot-every", "40", *rename, *files], [])
     for i in range(3):
         c.start(i)
     try:
@@ -1599,13 +2124,17 @@ STAGES = [
 REWRITE_PARTS = [
     f"rewrite_{p}" for p in ("close", "create", "write", "flush", "aside", "rename", "open", "cpu")
 ]
+# and its syncs and raft.log extensions (raft::StoreSyncStats, raft/stage_stats.h)
+STORE_PARTS = ["extensions", "extension_stalls", "fdatasyncs"]
 
 
-def test_info_reports_the_loops_time_per_step(tmp_path):
+@FILES
+def test_info_reports_the_loops_time_per_step(tmp_path, files):
     """Info.raft_stages: each step of the Raft loop with a count, a total and a
     histogram. The per-proposal steps (queue, commit) count on the leader only, one
-    per order it answered; every replica appended and applied the orders."""
-    c = Cluster(tmp_path)
+    per order it answered; every replica appended and applied the orders. The v2 file
+    store adds its syncs and extensions."""
+    c = Cluster(tmp_path, extra=files)
     for i in range(3):
         c.start(i)
     try:
@@ -1619,7 +2148,8 @@ def test_info_reports_the_loops_time_per_step(tmp_path):
         for i in range(3):
             x = c.answer(i)
             st = {s.name: s for s in x.raft_stages}
-            assert [s.name for s in x.raft_stages] == STAGES + REWRITE_PARTS
+            store = STORE_PARTS if files and not STORE else []
+            assert [s.name for s in x.raft_stages] == STAGES + REWRITE_PARTS + store
             for s in x.raft_stages:
                 assert len(s.hist) == 24 and sum(s.hist) == s.count, (i, s)
                 assert (s.sum_ns > 0) == (s.count > 0), (i, s)

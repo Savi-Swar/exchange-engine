@@ -157,6 +157,6 @@ if [ "$asan" = 1 ]; then
   cmake --build build-tsan --target exchange_tests > /tmp/ci-local-tsan-build.log 2>&1 ||
     { tail -40 /tmp/ci-local-tsan-build.log; exit 1; }
   TSAN_OPTIONS=halt_on_error=1 ./build-tsan/tests/exchange_tests \
-    --gtest_filter='LogSyncer*:SyncLedger*:FileLogStore*:MdUdpAsync*' --gtest_brief=1
+    --gtest_filter='LogSyncer*:SyncLedger*:FileLogStore*:RaftFilesV2*:MdUdpAsync*' --gtest_brief=1
 fi
 echo "== all CI equivalents passed"

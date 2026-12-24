@@ -573,8 +573,36 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   (upgrade followers first: an old build refuses a v3 image and exits 3).
   `tests/legacy/` holds frozen copies of the old builder and writer; never edit them.
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
-  last record is truncated on restart; a bad checksum mid-log makes the replica
+  last record is dropped on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.
+  `--raft-files v1|v2` (default v1, `ReplicaConfig::raft_files`) picks the store:
+  v1 is `raft::files_v1::FileLogStore` (`src/raft/files_v1/`, main's v1 store and
+  formats frozen; never edit beyond the v2-dir refusal, exit 3) and v2 is
+  `raft::FileLogStore`. v2 is experimental until the NVMe A/B; tests of v2 behaviour
+  pass `--raft-files v2` (`V2_FILES` in test_replication.py, `FILES` runs both).
+  The v2 files (DESIGN.md "Raft files, v2"): `raft.log` has a
+  4096-byte `EXRLOG02` header, records from byte 4096, and stays preallocated with
+  written zeros (a zero record header ends the data; torn bytes are zeroed at load,
+  never truncated); `raft.meta` is two 4096-byte checksummed slots written in place
+  (`src/raft/raft_meta.h`). Appends and term saves are pwrite + fdatasync, never a
+  rename or dir fsync; never `fallocate` the log (unwritten extents bring the journal
+  commit back). The extender writes most zeros (the loop only on a no-spare rewrite,
+  a rewrite outgrowing its spare, an append past the headroom, and at load): it grows the live file in
+  256 KiB chunks under the append lock (a wait for one is an extension stall) and
+  builds a spare under `raft.log.spare.tmp` (only from spare state None; never
+  open a path the loop may hold) and renames it to `raft.log.spare`, which the next
+  rewrite takes (state Taken), fills and renames into place (not
+  on `--raft-rename-over` without fsync: ext4 flushes a file renamed over another
+  inside rename(), on the loop). The extender also closes a replaced raft.log
+  (`close_later`): closed on the loop before the rename, its last reference went in
+  rename() and ext4 freed its preallocated blocks there (0.5 ms a rewrite). A new
+  replica writes `raft.log` before `raft.meta` (an old build must meet the v2 log).
+  v2 converts v1 files on first start; a v1 server refuses v2 files ("raft.log is
+  a v2 file ...", exit 3) and an older build a v2 log ("raft.log fails its checksum
+  ...", exit 3). Test hooks: `EXCHANGE_TEST_KILL_POINT=
+  name[:n]` (abort at a write point, names in `kill_point_names`),
+  `EXCHANGE_TEST_EXTEND_DELAY_MS`, `EXCHANGE_TEST_LOG_STEP_BYTES`. Python readers of
+  raft.log go through `raft_log_scan` in `test_replication.py` (both versions).
 - `RaftHost` keeps its Raft state through `raft::LogStore` (`src/raft/log_store.h`):
   `persist()` works out what changed and calls `save_meta`/`save_snapshot`/
   `replace_log`/`append`. The files are `raft::FileLogStore`

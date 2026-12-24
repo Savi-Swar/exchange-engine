@@ -10,6 +10,8 @@ add_executable(exchange_tests
   raft_outbox_test.cpp
   raft_log_test.cpp
   log_store_test.cpp
+  log_store_v1_test.cpp
+  raft_files_v2_test.cpp
   stage_stats_test.cpp
   raft_host_clock_test.cpp
   raft_slow_pass_test.cpp

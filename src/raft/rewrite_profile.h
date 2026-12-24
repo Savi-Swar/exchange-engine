@@ -12,6 +12,10 @@
 //   aside   rename of raft.log to raft.log.old.<n>
 //   rename  rename of raft.log.tmp to raft.log
 //   open    fopen of raft.log for appending
+// In the v2 store (raft::FileLogStore, --raft-files v2) close is the hand-over of
+// the old descriptor, starting with any wait for an extension in flight (also an
+// extension stall), and open ends with the hand-off to the extender (the old file
+// to close, a wake), so the parts cover the step.
 // and, for the whole rewrite, the thread's own CPU time (cpu) and its context
 // switches: voluntary (it waited, for the disk or a lock) and involuntary (it
 // was runnable and another thread got the CPU). Wall time minus CPU time is

@@ -518,6 +518,7 @@ def run(a: argparse.Namespace) -> dict:
         a.snapshot_every,
         users,
         raft_transport=a.raft_transport,
+        raft_files=a.raft_files,
     )
     nem = Nemesis(g, root, a.partition_rules)
     # What an fsync costs in each replica's log directory before anything runs.
@@ -725,6 +726,7 @@ def run(a: argparse.Namespace) -> dict:
             "election_timeout_ms": [a.tick_ms * t for t in ELECTION_TIMEOUT_TICKS],
             "fsync": fsync,
             "raft_transport": a.raft_transport,
+            "raft_files": a.raft_files,
             "partition_rules": a.partition_rules,
             "rate": a.rate,
             "restart_after": a.restart_after,
@@ -987,6 +989,12 @@ def main(argv: list[str] | None = None) -> int:
         choices=("tcp", "grpc"),
         default="tcp",
         help="how replicas send Raft messages (exchange_server --raft-transport)",
+    )
+    ap.add_argument(
+        "--raft-files",
+        choices=("v1", "v2"),
+        default="v1",
+        help="which raft.log / raft.meta files (exchange_server --raft-files)",
     )
     ap.add_argument(
         "--partition-rules",

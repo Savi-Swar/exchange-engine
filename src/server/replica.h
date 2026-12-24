@@ -87,6 +87,7 @@
 #include "exchange.grpc.pb.h"
 #include "exchange/types.h"
 #include "raft/file_log_store.h"
+#include "raft/files_v1/file_log_store.h"
 #include "raft/host_clock.h"
 #include "raft/image_schedule.h"
 #include "raft/log_store.h"
@@ -118,7 +119,12 @@ struct ReplicaConfig {
   // Without fsync: sync each stored image and rename new files over the old
   // ones (raft::FileLogStore::Options::rename_over), as before 2026-12-14.
   bool rename_over = false;
-  // Where the Raft state is kept. Unset: raft::FileLogStore on `dir` with the
+  // Which raft.log / raft.meta files (--raft-files): 1, the v1 store as before
+  // 2026-12-23 (raft::files_v1::FileLogStore, refuses a v2 directory); 2, the v2
+  // files (raft::FileLogStore: preallocated log, two-slot meta; converts v1
+  // forward). v1 is the default until the NVMe A/B scores v2.
+  int raft_files = 1;
+  // Where the Raft state is kept. Unset: the file store above on `dir` with the
   // two fsync settings above, or memory only when `dir` is empty.
   std::shared_ptr<raft::LogStore> store;
   uint64_t snapshot_every = 0;  // applied entries between snapshots (0 = never compact)
@@ -181,6 +187,19 @@ class RaftHost {
     uint64_t seed = 0x9E3779B97F4A7C15ull ^ (static_cast<uint64_t>(cfg_.id) << 32) ^
                     static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
     store_ = cfg_.store;
+    if (!store_ && !cfg_.dir.empty() && cfg_.raft_files != 2) {  // as before 2026-12-23
+      raft::files_v1::FileLogStore::Options o;
+      o.dir = cfg_.dir;
+      o.replica = cfg_.id;
+      o.fsync = cfg_.fsync;
+      o.fsync_async = cfg_.fsync_async;
+      o.rename_over = cfg_.rename_over;
+      // Test only, a slow disk: each fsync of appended entries first sleeps the
+      // milliseconds this file holds at that moment (missing or empty: none), so a
+      // test can slow one replica's disk while the group runs.
+      if (const char* f = std::getenv("EXCHANGE_TEST_FSYNC_DELAY_FILE")) o.fsync_delay_file = f;
+      store_ = std::make_shared<raft::files_v1::FileLogStore>(std::move(o));
+    }
     if (!store_ && !cfg_.dir.empty()) {
       raft::FileLogStore::Options o;
       o.dir = cfg_.dir;
@@ -192,6 +211,14 @@ class RaftHost {
       // milliseconds this file holds at that moment (missing or empty: none), so a
       // test can slow one replica's disk while the group runs.
       if (const char* f = std::getenv("EXCHANGE_TEST_FSYNC_DELAY_FILE")) o.fsync_delay_file = f;
+      // Test only, the v2 files (raft/file_log_store.h): abort() at a named write
+      // point ("name" or "name:N"), sleep inside each locked raft.log extension,
+      // and a smaller extension step than 4 MiB.
+      if (const char* v = std::getenv("EXCHANGE_TEST_KILL_POINT")) o.kill_point = v;
+      if (const char* v = std::getenv("EXCHANGE_TEST_EXTEND_DELAY_MS"))
+        o.extend_delay_ms = std::atoi(v);
+      if (const char* v = std::getenv("EXCHANGE_TEST_LOG_STEP_BYTES"); v && *v)
+        o.log_step = std::strtoull(v, nullptr, 10);
       store_ = std::make_shared<raft::FileLogStore>(std::move(o));
     }
     // The store makes appended entries durable off this loop: acknowledge and
@@ -226,6 +253,10 @@ class RaftHost {
   // The store's timings of each part of a log rewrite; null if it keeps none.
   const raft::RewriteProfile* rewrite_profile() const {
     return store_ ? store_->rewrite_profile() : nullptr;
+  }
+  // The store's syncs and raft.log extensions; null if it keeps none.
+  const raft::StoreSyncStats* store_sync_stats() const {
+    return store_ ? store_->sync_stats() : nullptr;
   }
   uint64_t image_phase() const { return image_phase_; }
   bool pipeline() const { return cfg_.pipeline; }
@@ -1237,11 +1268,19 @@ class RaftHost {
       // every preemption inside the step is in the difference (one just outside may
       // be too, which only makes the difference larger).
       const std::optional<uint64_t> queued0 = raft::thread_run_delay_ns();
+      const raft::StoreSyncStats* ss = store_->sync_stats();
+      const uint64_t stalled0 = ss ? ss->extension_stalls.sum_ns() : 0;
       const auto t0 = std::chrono::steady_clock::now();
       store_->replace_log(ps.snapshot_index, ps.snapshot_term, ps.log);
       note_max(log_rewrite_max_us_, t0);
-      stat(raft::Stage::Rewrite).add(std::chrono::steady_clock::now() - t0);
-      if (slow_.on()) slow_.add(raft::PassPart::Rewrite, std::chrono::steady_clock::now() - t0);
+      const auto took = std::chrono::steady_clock::now() - t0;
+      stat(raft::Stage::Rewrite).add(took);
+      if (slow_.on()) {  // a wait for an extension in flight is the extend part, as in append
+        const auto ext = std::chrono::nanoseconds(
+            ss ? static_cast<int64_t>(ss->extension_stalls.sum_ns() - stalled0) : 0);
+        slow_.add(raft::PassPart::Extend, ext);
+        slow_.add(raft::PassPart::Rewrite, took - ext);
+      }
       const std::optional<uint64_t> queued1 = raft::thread_run_delay_ns();
       if (queued0 && queued1 && *queued1 >= *queued0) {
         stat(raft::Stage::RewriteQueued)
@@ -1255,11 +1294,19 @@ class RaftHost {
       return;
     }
     if (ps.log.size() != persisted_entries_) {
+      const raft::StoreSyncStats* ss = store_->sync_stats();
+      const uint64_t stalled0 = ss ? ss->extension_stalls.sum_ns() : 0;
       const auto t0 = std::chrono::steady_clock::now();
       store_->append(ps.log, persisted_entries_, ps.snapshot_index + ps.log.size());
       note_max(log_append_max_us_, t0);
-      stat(raft::Stage::Append).add(std::chrono::steady_clock::now() - t0);
-      if (slow_.on()) slow_.add(raft::PassPart::Append, std::chrono::steady_clock::now() - t0);
+      const auto took = std::chrono::steady_clock::now() - t0;
+      stat(raft::Stage::Append).add(took);
+      if (slow_.on()) {  // the wait for (or making of) a raft.log extension is its own part
+        const auto ext = std::chrono::nanoseconds(
+            ss ? static_cast<int64_t>(ss->extension_stalls.sum_ns() - stalled0) : 0);
+        slow_.add(raft::PassPart::Extend, ext);
+        slow_.add(raft::PassPart::Append, took - ext);
+      }
       persisted_entries_ = ps.log.size();
       persisted_last_term_ = ps.log.back().term;
     }

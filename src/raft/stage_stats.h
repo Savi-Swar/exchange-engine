@@ -35,6 +35,14 @@ class StageStat {
     bump(hist_[bucket(ns / 1000)], 1);
   }
 
+  // Any number of threads at once (a locked add per field).
+  void add_concurrent(std::chrono::nanoseconds d) {
+    const uint64_t ns = d.count() > 0 ? static_cast<uint64_t>(d.count()) : 0;
+    count_.fetch_add(1, std::memory_order_relaxed);
+    sum_ns_.fetch_add(ns, std::memory_order_relaxed);
+    hist_[bucket(ns / 1000)].fetch_add(1, std::memory_order_relaxed);
+  }
+
   uint64_t count() const { return count_.load(std::memory_order_relaxed); }
   uint64_t sum_ns() const { return sum_ns_.load(std::memory_order_relaxed); }
   uint64_t in_bucket(std::size_t b) const { return hist_[b].load(std::memory_order_relaxed); }
@@ -92,5 +100,27 @@ inline const char* stage_name(Stage s) {
   }
   return "?";
 }
+
+// What a file store's syncs and log extensions cost (raft::FileLogStore, v2
+// files): exported in Info raft_stages under these names. Diagnostics only.
+struct StoreSyncStats {
+  // Each extension of raft.log (written zeros past the end, then fsync), on the
+  // extender thread or on the loop; added under the store's append lock.
+  StageStat extensions;
+  // Each append that waited for an extension (the extender held the append lock,
+  // or the entries did not fit and the loop extended the file itself): the time
+  // from asking for the lock to holding it with room, the loop's own extension
+  // included. Loop thread only.
+  StageStat extension_stalls;
+  // Each fdatasync the store issued (appends, the syncer thread, save_meta).
+  StageStat fdatasyncs;
+
+  template <class F>
+  void each(F&& f) const {
+    f("extensions", extensions);
+    f("extension_stalls", extension_stalls);
+    f("fdatasyncs", fdatasyncs);
+  }
+};
 
 }  // namespace raft

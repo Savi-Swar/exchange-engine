@@ -84,6 +84,7 @@ TEST(SlowPassLog, TheLineCarriesEveryPartTheReplicaTheRoleAndTheWakeTime) {
   s.add(PassPart::Append, microseconds(500));  // parts add up within a pass
   s.add(PassPart::Meta, microseconds(250));
   s.add(PassPart::Rewrite, microseconds(40));
+  s.add(PassPart::Extend, microseconds(300));  // a raft.log extension stall (v2 files)
   const auto line = s.end(due + milliseconds(3), 2, 'C', 42);
   ASSERT_EQ(line.back(), '\n');
   auto f = fields(line);
@@ -97,6 +98,7 @@ TEST(SlowPassLog, TheLineCarriesEveryPartTheReplicaTheRoleAndTheWakeTime) {
   EXPECT_EQ(f["append_us"], "2000");
   EXPECT_EQ(f["meta_us"], "250");
   EXPECT_EQ(f["rewrite_us"], "40");
+  EXPECT_EQ(f["extend_us"], "300");
   for (const char* p : {"step", "snapshot", "send", "restore", "apply", "image"})
     EXPECT_EQ(f[std::string(p) + "_us"], "0") << p;
   for (const char* k : {"cpu_us", "vcsw", "ivcsw"}) EXPECT_EQ(f.count(k), 1u) << k;

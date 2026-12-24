@@ -31,17 +31,19 @@ enum class PassPart : std::size_t {
   Meta,      // LogStore::save_meta (term or vote changed)
   Snapshot,  // LogStore::save_snapshot
   Rewrite,   // LogStore::replace_log
-  Append,    // LogStore::append
+  Append,    // LogStore::append, less its Extend part
   Send,      // outbound messages handed to the peer senders
   Restore,   // a state image loaded into the state machine
   Apply,     // committed entries applied
   Image,     // the loop's own share of taking or adopting an image
+  Extend,    // inside LogStore::append: waiting for a raft.log extension, or making one
   kCount,
 };
 
 inline const char* pass_part_name(PassPart p) {
   static constexpr std::array<const char*, static_cast<std::size_t>(PassPart::kCount)> names = {
-      "step", "meta", "snapshot", "rewrite", "append", "send", "restore", "apply", "image"};
+      "step", "meta",    "snapshot", "rewrite", "append",
+      "send", "restore", "apply",    "image",   "extend"};
   return names[static_cast<std::size_t>(p)];
 }
 

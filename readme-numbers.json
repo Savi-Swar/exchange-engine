@@ -15451,6 +15451,11 @@
    "number": "100",
    "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
   },
+  {
+   "context": "refusing to start\") and exit code 3: going back means restoring",
+   "number": "3",
+   "reason": "the exit code of an old build that refuses a v2 raft.log (src/raft/file_log_store.h before v2; tests/legacy/raft_log_v1.h)"
+  },
   {"context": "(4 vCPUs each, loopback)", "number": "4", "reason": "the size of a free GitHub runner (4 vCPUs), not a measurement"},
   {"context": "**11 of 11 claims held on all 3 runners**", "number": "11", "reason": "count of claims held in the score's claims, all 11 true; tests/test_auction_faults_result.py checks it against the committed score"},
   {"context": "11 of 11 claims held on all 3 runners**", "number": "11", "reason": "count of claims in the prediction (11); tests/test_auction_faults_result.py checks it against the committed score"},

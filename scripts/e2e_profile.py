@@ -57,7 +57,9 @@ REPL_BPORT = 50711
 # replica i on REPL_TCP_PORT + i (exchange_server --raft-tcp, since 2026-12-16).
 # Without it a server from 2026-12-16 on sends Raft over TCP on its gRPC port +
 # 1000 (51611 + i here); "--raft-transport grpc" in an arm's args selects the
-# Raft.Pipe stream, the default before.
+# Raft.Pipe stream, the default before. "--raft-files v2" in an arm's args runs
+# that arm on the v2 raft.log / raft.meta files (v1 is the server's default), so one
+# binary serves both arms of a files A/B; each run starts on fresh log dirs.
 REPL_TCP_PORT = 50911
 
 
