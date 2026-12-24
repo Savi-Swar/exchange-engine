@@ -21,6 +21,7 @@
 // is unpinned and recorded as such.
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/utsname.h>
@@ -127,6 +128,51 @@ std::string read_text(const std::string& path) {
 std::string trim(std::string s) {
   while (!s.empty() && (s.back() == '\n' || s.back() == ' ')) s.pop_back();
   return s;
+}
+
+// Udp RcvbufErrors and InErrors from /proc/net/snmp (Linux; zeros elsewhere): datagrams
+// the kernel dropped because a socket's receive buffer was full.
+struct UdpDrops {
+  uint64_t rcvbuf_errors = 0, in_errors = 0;
+};
+UdpDrops udp_drops() {
+  UdpDrops d;
+  std::ifstream in("/proc/net/snmp");
+  std::string names, values, line;
+  while (std::getline(in, line)) {
+    if (line.rfind("Udp: ", 0) != 0) continue;
+    if (names.empty()) {
+      names = line;
+    } else {
+      values = line;
+      break;
+    }
+  }
+  std::istringstream ns(names), vs(values);
+  std::string n, v;
+  while (ns >> n && vs >> v) {
+    if (n == "RcvbufErrors") d.rcvbuf_errors = std::strtoull(v.c_str(), nullptr, 10);
+    if (n == "InErrors") d.in_errors = std::strtoull(v.c_str(), nullptr, 10);
+  }
+  return d;
+}
+
+// This thread's page faults and context switches so far (Linux RUSAGE_THREAD).
+struct ThreadUsage {
+  uint64_t minflt = 0, majflt = 0, nvcsw = 0, nivcsw = 0;
+};
+ThreadUsage thread_usage() {
+  ThreadUsage u;
+#if defined(__linux__)
+  rusage r{};
+  if (getrusage(RUSAGE_THREAD, &r) == 0) {
+    u.minflt = static_cast<uint64_t>(r.ru_minflt);
+    u.majflt = static_cast<uint64_t>(r.ru_majflt);
+    u.nvcsw = static_cast<uint64_t>(r.ru_nvcsw);
+    u.nivcsw = static_cast<uint64_t>(r.ru_nivcsw);
+  }
+#endif
+  return u;
 }
 
 std::string json_str(const std::string& v) {
@@ -315,10 +361,14 @@ struct PassResult {
   uint64_t late_packets = 0;  // sent more than one gap after its due time
   uint64_t orders = 0, orders_back = 0, ring_full_spins = 0;
   std::atomic<bool> receiver_done{false};
-  int pins_failed = 0;        // threads whose affinity call failed (Linux); unpinned elsewhere
-  uint32_t growths = 0;       // pool or reference-table growths inside the pass
-  uint64_t unknown_refs = 0;  // E C X D U naming no live order (a lost packet shows here)
-  int rcvbuf = 0;             // the feed socket's receive buffer as the kernel set it
+  int pins_failed = 0;         // threads whose affinity call failed (Linux); unpinned elsewhere
+  uint32_t growths = 0;        // pool or reference-table growths inside the pass
+  uint64_t unknown_refs = 0;   // E C X D U naming no live order (a lost packet shows here)
+  int rcvbuf = 0;              // the feed socket's receive buffer as the kernel set it
+  uint64_t send_errors = 0;    // sendto calls on the feed that did not send the whole packet
+  UdpDrops drops;              // kernel UDP drop counters over the pass (whole host)
+  ThreadUsage receiver_usage;  // the handler thread's faults and switches inside the pass
+  std::string gap_list;        // the first 8 gaps: packet index, messages lost, ms from start
   exchange::LatencyHistogram per_msg;  // ticks
   Intervals iv;
   std::string summary;  // the pass's latency figures as JSON, taken before iv is pooled
@@ -433,6 +483,9 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
     pin(pl.handler);
     std::vector<uint8_t> buf(65536);
     uint64_t expect = 1;
+    int gaps_listed = 0;
+    uint64_t t_first = 0;
+    const ThreadUsage u0 = thread_usage();
     receiver_ready.store(true);
     for (;;) {
       const ssize_t n = recv(feed_rx, buf.data(), buf.size(), MSG_DONTWAIT);
@@ -444,8 +497,19 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
       MoldHeader mh;
       if (!read_mold_header(buf.data(), static_cast<size_t>(n), mh)) continue;
       if (mh.count == kMoldEndOfSession) break;
+      if (!t_first) t_first = t1;
       ++res.packets_received;
-      if (mh.seq != expect) ++res.gaps;
+      if (mh.seq != expect) {
+        ++res.gaps;
+        if (gaps_listed++ < 8) {
+          char g[96];
+          std::snprintf(g, sizeof g, "%s[%" PRIu64 ", %" PRId64 ", %.1f]",
+                        res.gap_list.empty() ? "" : ", ", res.packets_received,
+                        static_cast<int64_t>(mh.seq) - static_cast<int64_t>(expect),
+                        static_cast<double>(rate.to_ns(t1 - t_first)) / 1e6);
+          res.gap_list += g;
+        }
+      }
       expect = mh.seq + mh.count;
       const long k = apply_packet(
           *handler, buf.data() + kMoldHeader, static_cast<size_t>(n) - kMoldHeader, mh.count, t1,
@@ -467,6 +531,9 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
       end.pkt_seq = ~uint64_t{0};
       while (!ring.try_push(end)) exchange::cpu_relax();
     }
+    const ThreadUsage u1 = thread_usage();
+    res.receiver_usage = {u1.minflt - u0.minflt, u1.majflt - u0.majflt, u1.nvcsw - u0.nvcsw,
+                          u1.nivcsw - u0.nivcsw};
     res.receiver_done.store(true);
   });
 
@@ -478,6 +545,7 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
   std::memcpy(mh.session, "T2T0000001", 10);
   const uint64_t gap_ticks =
       static_cast<uint64_t>(static_cast<double>(gap_us) * 1000.0 * rate.ticks_per_ns);
+  const UdpDrops d0 = udp_drops();
   const auto w0 = steady_ns();
   const uint64_t start = stamp() + 1000 * gap_ticks;
   for (size_t i = 0; i < np; ++i) {
@@ -491,8 +559,10 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
     write_mold_header(pkt.data(), mh);
     std::memcpy(pkt.data() + kMoldHeader, f.data->data() + p.begin, p.end - p.begin);
     t_send[i] = stamp();
-    sendto(feed_tx, pkt.data(), kMoldHeader + (p.end - p.begin), 0,
-           reinterpret_cast<const sockaddr*>(&feed_to), sizeof feed_to);
+    const size_t len = kMoldHeader + (p.end - p.begin);
+    const ssize_t sent = sendto(feed_tx, pkt.data(), len, 0,
+                                reinterpret_cast<const sockaddr*>(&feed_to), sizeof feed_to);
+    if (sent != static_cast<ssize_t>(len)) ++res.send_errors;
     ++res.packets_sent;
   }
   // End of session, repeated until the receiver has seen it.
@@ -508,6 +578,8 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
   stop_orders.store(true);
   order_rx_thread.join();
   res.wall_s = static_cast<double>(steady_ns() - w0) / 1e9;
+  const UdpDrops d1 = udp_drops();
+  res.drops = {d1.rcvbuf_errors - d0.rcvbuf_errors, d1.in_errors - d0.in_errors};
   close(feed_rx);
   close(order_rx);
   close(feed_tx);
@@ -655,18 +727,26 @@ int main(int argc, char** argv) {
     std::string out = head + " \"passes\": [\n";
     for (size_t i = 0; i < done.size(); ++i) {
       const PassResult& r = *done[i];
-      char b[768];
-      std::snprintf(
-          b, sizeof b,
-          "  {\"arm\": \"%s\", \"round\": %d, \"inline_first\": %s, \"wall_s\": %.3f, "
-          "\"packets_sent\": %" PRIu64 ", \"packets_received\": %" PRIu64 ", \"messages\": %" PRIu64
-          ", \"gaps\": %" PRIu64 ", \"late_packets\": %" PRIu64 ", \"orders\": %" PRIu64
-          ", \"orders_back\": %" PRIu64 ", \"ring_full_spins\": %" PRIu64
-          ", \"pins_failed\": %d"
-          ", \"growths\": %u, \"unknown_refs\": %" PRIu64 ", \"rcvbuf\": %d",
-          arm_name(r.pass.arm), r.pass.round, r.pass.inline_first ? "true" : "false", r.wall_s,
-          r.packets_sent, r.packets_received, r.messages, r.gaps, r.late_packets, r.orders,
-          r.orders_back, r.ring_full_spins, r.pins_failed, r.growths, r.unknown_refs, r.rcvbuf);
+      char b[1536];
+      std::snprintf(b, sizeof b,
+                    "  {\"arm\": \"%s\", \"round\": %d, \"inline_first\": %s, \"wall_s\": %.3f, "
+                    "\"packets_sent\": %" PRIu64 ", \"packets_received\": %" PRIu64
+                    ", \"messages\": %" PRIu64 ", \"gaps\": %" PRIu64 ", \"late_packets\": %" PRIu64
+                    ", \"orders\": %" PRIu64 ", \"orders_back\": %" PRIu64
+                    ", \"ring_full_spins\": %" PRIu64
+                    ", \"pins_failed\": %d"
+                    ", \"growths\": %u, \"unknown_refs\": %" PRIu64
+                    ", \"rcvbuf\": %d"
+                    ", \"send_errors\": %" PRIu64 ", \"udp_rcvbuf_errors\": %" PRIu64
+                    ", \"udp_in_errors\": %" PRIu64 ", \"receiver_minflt\": %" PRIu64
+                    ", \"receiver_majflt\": %" PRIu64 ", \"receiver_nvcsw\": %" PRIu64
+                    ", \"receiver_nivcsw\": %" PRIu64 ", \"gap_list\": [%s]",
+                    arm_name(r.pass.arm), r.pass.round, r.pass.inline_first ? "true" : "false",
+                    r.wall_s, r.packets_sent, r.packets_received, r.messages, r.gaps,
+                    r.late_packets, r.orders, r.orders_back, r.ring_full_spins, r.pins_failed,
+                    r.growths, r.unknown_refs, r.rcvbuf, r.send_errors, r.drops.rcvbuf_errors,
+                    r.drops.in_errors, r.receiver_usage.minflt, r.receiver_usage.majflt,
+                    r.receiver_usage.nvcsw, r.receiver_usage.nivcsw, r.gap_list.c_str());
       out += b;
       if (!a.blind) out += r.summary;
       out += i + 1 < done.size() ? "},\n" : "}\n";
