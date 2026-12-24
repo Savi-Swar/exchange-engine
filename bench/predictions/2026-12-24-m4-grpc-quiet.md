@@ -177,3 +177,71 @@ How sure:
   recorded per run.
 - macOS gives no per-thread run-queue wait, and nothing pins threads to performance
   cores.
+
+## Addendum 2026-12-24: after Verifier 1, round 1 (before any timed run)
+
+Written before the window, with no timed run of this design. The text above is unchanged.
+No bound changes: 950,272 ns, 983,040 ns, 1,179,648 ns, 0.5 core per process, 1.0 core in
+total, 0.25 core of Spotlight, 99% of the rate, the 0.5 gate and its 600 s cap all stand.
+The verifier found the harness and scorer short of what the text says in the ways below.
+The coordinator's rulings are recorded here, and the code changed to match them.
+
+**1. Foreign and Spotlight CPU are summed interval by interval.**
+- Before: `foreign` and `spotlight` took each process's CPU from the first and last
+  sample only. A process that exited before the last sample was dropped. A process at
+  0.9 core for 19 of 20 s read 0.05.
+- Now each process's CPU is summed over the 1 s intervals (`interval_cpu`): the time
+  each sample adds to the one before. A process that exits mid-run keeps what it used
+  up to the last sample it was seen in. Twenty 1 s processes in turn are all counted.
+- A pid whose time goes down or whose category changes counts from zero (the pid was
+  reused).
+- Still unseen: a process born and gone inside one interval, and what a process used
+  between its last sample and its exit.
+- `spotlight` now comes from the same samples as `foreign`: from loadgen's start to one
+  sample after it ends. Before, it came from one reading before the run and one after.
+
+**2. The run's settings are checked.** Claim 1 now also needs all of these to be the
+text's (`settings_mismatch` names each that is not):
+- rate 150,000, mode stream, warmup 30,000, 24 symbols;
+- both clients' flags exactly as in the run command, and no other loadgen flags;
+- the gate (0.5 busy cores, 600 s cap), both at the top and in every run's cool-down;
+- a clean source tree (`source_dirty` false);
+- the run order: the recorded order and the rows as run must both be the ABBA order
+  above;
+- `input_detail.file` equal to the result's `input`.
+
+**3. A failed run (coordinator's ruling).** Before, a loadgen run that failed (exit
+status not 0, or no JSON) stopped the harness and left a partial file. The text had no
+rule for it. Now:
+- The harness records the failed run as a row with its `error` and goes on with the
+  remaining runs.
+- The scorer scores that window: claim 1 false, and claims 3 to 5 "not scored (needs
+  1)". The failed run is listed in `failed_runs`.
+- There is no rerun.
+- Only a window that ends early (an external stop) leaves a partial set. That set is not
+  scored, as written above.
+- The scorer now also gives each claim in words (`status`): met, not met, or not scored
+  (needs 1 / needs 2).
+
+**4. Correction to the text above.** It says the kernel's own process goes on its own
+line (`kernel_cores`). That is wrong: ps on macOS does not list pid 0, so that line always
+read 0.0. The kernel's CPU is not measured. The field and its category are removed.
+Loopback work the kernel does for the run is in no foreign figure.
+
+**5. A dry run through the real harness**, unscored and functional only, with no lock
+taken and no timing claim:
+- run under `guarded` with no lock file present;
+- a 60,000-message input, `--repeat 1` (one cb1conn and one cb1sleep run of each arm),
+  the gate cap cut to 5 s;
+- every row carried `foreign` and `spotlight` with categories only;
+- the scorer refused the file as not a scored set;
+- the output was deleted and never committed.
+
+**Known risks, recorded with no change to any bound:**
+- The 0.5 gate may not be met even on a quiet Mac: the 12-17 cool-downs read about 0.3
+  to 0.5 busy cores without Spotlight. Then claim 2 fails after the 600 s waits. That
+  stands.
+- `foreign` and `spotlight` figures are rounded to 3 places before they are compared
+  with the bounds.
+- The public servers on :8790 and :8000 are outside claim 2's bounds. On 12-17 they used
+  0.000 to 0.001 core.

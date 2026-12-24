@@ -28,6 +28,15 @@ Claims, as the prediction words them:
     2026-12-17 median)
 The run set must be 3 blocks x 2 clients x 2 arms, or the scorer exits. A claim that needs
 a figure a run did not record is false, and `missing` lists the run. Standard library only.
+
+Since the prediction's 2026-12-24 addendum (Verifier 1, round 1):
+  - claim 1 also needs the run's settings to be the prediction's (SETTINGS, ORDER: rate,
+    mode, warmup, symbols, both clients' flags, no other loadgen flags, the gate at the
+    top and in every run's cool-down, a clean source tree, the run order as run, and
+    input_detail.file equal to `input`); `settings_mismatch` names each that is not
+  - a run whose loadgen failed is a row with `error`: unsound, so claim 1 is false and
+    claims 3 to 5 are not scored (`status` says "not scored (needs 1)"); no rerun
+  - `status` gives each claim as met, not met, or not scored (needs 1 / needs 2)
 """
 
 from __future__ import annotations
@@ -52,6 +61,21 @@ OLD_MEDIAN_NS = 1_179_648  # cb1conn engine median RTT p99, 2026-12-17
 FOREIGN_PROCESS_LT = 0.5
 FOREIGN_TOTAL_LE = 1.0
 SPOTLIGHT_LE = 0.25
+
+CLIENT_FLAGS = ["--stream-client", "callback", "--stream-channels", "per-target"]
+SETTINGS = {
+    "rate": 150000,
+    "mode": "stream",
+    "warmup": 30000,
+    "symbols": 24,
+    "loadgen_args": [],
+    "clients": {PRIMARY: CLIENT_FLAGS, SECONDARY: [*CLIENT_FLAGS, "--wait", "sleep"]},
+    "gate": {"busy_cores": 0.5, "cap_s": 600},
+    "source_dirty": False,
+}
+# scripts/m4_3shard.py client_order([cb1conn, cb1sleep], 3): ABBA over 3 blocks
+_AB = [(PRIMARY, "engine"), (PRIMARY, "echo"), (SECONDARY, "echo"), (SECONDARY, "engine")]
+ORDER = [[b, c, a] for b in BLOCKS for c, a in (_AB if b % 2 == 0 else _AB[::-1])]
 
 MESSAGE_BYTES = 48
 SYMBOL_OFFSET = 4  # Message: kind, side, tif, flags (1 byte each), then uint32 symbol
@@ -80,16 +104,36 @@ def reading(ns: int) -> str:
     return "over"
 
 
+def settings_mismatch(d: dict) -> list[str]:
+    """The keys whose values are not the prediction's."""
+    bad = [k for k, v in SETTINGS.items() if d.get(k, "absent") != v]
+    if d.get("order") != ORDER:
+        bad.append("order")
+    if [[r.get("block"), r.get("client"), r.get("arm")] for r in d["rows"]] != ORDER:
+        bad.append("rows in run order")
+    for i, r in enumerate(d["rows"]):
+        cd = r.get("cool_down") or {}
+        if (cd.get("limit"), cd.get("cap_s")) != (SETTINGS["gate"]["busy_cores"],
+                                                  SETTINGS["gate"]["cap_s"]):  # fmt: skip
+            bad.append(f"rows[{i}].cool_down")
+    if (d.get("input_detail") or {}).get("file") != d.get("input"):
+        bad.append("input_detail.file")
+    return bad
+
+
 def per_run(r: dict, offered: float, missing: list[str]) -> dict:
-    lg = r["loadgen"]
-    rtt, resp = lg["rtt"], lg["response_time"]
-    share = lg["achieved_rate"] / offered
+    lg = r.get("loadgen") or {}
+    rtt, resp = lg.get("rtt") or {}, lg.get("response_time") or {}
+    share = (lg.get("achieved_rate") or 0) / offered
     replay = r.get("logs_replay_identical")
     name = f"block {r['block']} {r['client']} {r['arm']}"
+    if "error" in r:
+        missing.append(f"{name}: failed run ({r['error']})")
     sound = (
-        lg["errors"] == 0
-        and lg["streams_failed"] == 0
-        and lg["status_frames"] == 0
+        "error" not in r
+        and lg.get("errors") == 0
+        and lg.get("streams_failed") == 0
+        and lg.get("status_frames") == 0
         and share >= SOUND_SHARE
         and (r["arm"] != "engine" or (bool(replay) and all(replay)))
     )
@@ -114,6 +158,10 @@ def per_run(r: dict, offered: float, missing: list[str]) -> dict:
         and sp <= SPOTLIGHT_LE
     )
     lc = r.get("loadgen_cores")
+    p99 = rtt.get("p99_ns")
+    behind = lg.get("max_behind_schedule_ns")
+    cpu_s, msgs = r.get("shard_cpu_s"), lg.get("messages")
+    shards = r.get("shard_cores") or []
     return {
         "client": r["client"],
         "block": r["block"],
@@ -121,17 +169,18 @@ def per_run(r: dict, offered: float, missing: list[str]) -> dict:
         "run": r["run"],
         "sound": sound,
         "quiet": quiet,
+        "error": r.get("error"),
         "achieved_share": round(share, 4),
-        "rtt_p50_ns": rtt["p50_ns"],
-        "rtt_p99_ns": rtt["p99_ns"],
-        "rtt_p99_reading": reading(rtt["p99_ns"]),
-        "rtt_p999_ns": rtt["p999_ns"],
-        "response_p99_ns": resp["p99_ns"],
-        "max_behind_schedule_ms": round(lg["max_behind_schedule_ns"] / 1e6, 2),
+        "rtt_p50_ns": rtt.get("p50_ns"),
+        "rtt_p99_ns": p99,
+        "rtt_p99_reading": None if p99 is None else reading(p99),
+        "rtt_p999_ns": rtt.get("p999_ns"),
+        "response_p99_ns": resp.get("p99_ns"),
+        "max_behind_schedule_ms": None if behind is None else round(behind / 1e6, 2),
         "loadgen_cores": lc,
-        "shard_cores": r["shard_cores"],
-        "busy_cores_ours": None if lc is None else round(lc + sum(r["shard_cores"]), 3),
-        "shard_cpu_us_per_message": round(sum(r["shard_cpu_s"]) * 1e6 / lg["messages"], 3),
+        "shard_cores": shards,
+        "busy_cores_ours": None if lc is None or not shards else round(lc + sum(shards), 3),
+        "shard_cpu_us_per_message": (round(sum(cpu_s) * 1e6 / msgs, 3) if cpu_s and msgs else None),
         "foreign_cores": None if fg is None else fg["cores"],
         "foreign_max_process_cores": None if fg is None else fg["max_process_cores"],
         "foreign_max_process_category": None if fg is None else fg["max_process_category"],
@@ -149,6 +198,7 @@ def score(d: dict) -> dict:
     want = {(b, c, a) for b in BLOCKS for c in CLIENTS for a in ARMS}
     if len(cell) != len(runs) or set(cell) != want:
         raise SystemExit(
+            "not a scored set (a partial window, or not the predicted runs): "
             f"runs are not 3 blocks x {list(CLIENTS)} x {list(ARMS)} once each: "
             f"{sorted(want ^ set(cell))}, {len(runs)} runs"
         )
@@ -159,22 +209,42 @@ def score(d: dict) -> dict:
     def of(client: str, arm: str) -> list[dict]:
         return [cell[(b, client, arm)] for b in BLOCKS]
 
-    sound = sha == INPUT_SHA256 and all(x["sound"] for x in runs)
+    mismatch = settings_mismatch(d)
+    sound = sha == INPUT_SHA256 and not mismatch and all(x["sound"] for x in runs)
     quiet = all(x["quiet"] for x in runs)
     base = sound and quiet
-    median = {
-        c: {arm: statistics.median(x["rtt_p99_ns"] for x in of(c, arm)) for arm in ARMS}
-        for c in CLIENTS
+
+    def med(xs: list) -> float | None:
+        return None if None in xs else statistics.median(xs)
+
+    median = {c: {arm: med([x["rtt_p99_ns"] for x in of(c, arm)]) for arm in ARMS} for c in CLIENTS}
+
+    def ratios(arm: str) -> list[float | None]:
+        out = []
+        for b in BLOCKS:
+            x, y = cell[(b, SECONDARY, arm)]["rtt_p99_ns"], cell[(b, PRIMARY, arm)]["rtt_p99_ns"]
+            out.append(None if x is None or not y else round(x / y, 4))
+        return out
+
+    def under(arm: str) -> bool:
+        ns = [x["rtt_p99_ns"] for x in of(PRIMARY, arm)]
+        return None not in ns and all(v <= MET_MAX_NS for v in ns)
+
+    m5 = median[PRIMARY]["engine"]
+    claims = {
+        "1_sound": sound,
+        "2_quiet": quiet,
+        "3_cb1conn_engine_rtt_p99_under_1ms_every_run": base and under("engine"),
+        "4_cb1conn_echo_rtt_p99_under_1ms_every_run": base and under("echo"),
+        "5_cb1conn_engine_median_below_20261217": base and m5 is not None and m5 < OLD_MEDIAN_NS,
     }
 
-    def ratios(arm: str) -> list[float]:
-        return [
-            round(
-                cell[(b, SECONDARY, arm)]["rtt_p99_ns"] / cell[(b, PRIMARY, arm)]["rtt_p99_ns"],
-                4,
-            )
-            for b in BLOCKS
-        ]
+    def word(k: str) -> str:
+        if k[0] in "345" and not sound:
+            return "not scored (needs 1)"
+        if k[0] in "345" and not quiet:
+            return "not scored (needs 2)"
+        return "met" if claims[k] else "not met"
 
     def span(xs: list) -> list | None:
         xs = [x for x in xs if x is not None]
@@ -200,16 +270,12 @@ def score(d: dict) -> dict:
 
     return {
         "prediction": PREDICTION,
-        "claims": {
-            "1_sound": sound,
-            "2_quiet": quiet,
-            "3_cb1conn_engine_rtt_p99_under_1ms_every_run": base
-            and all(x["rtt_p99_ns"] <= MET_MAX_NS for x in of(PRIMARY, "engine")),
-            "4_cb1conn_echo_rtt_p99_under_1ms_every_run": base
-            and all(x["rtt_p99_ns"] <= MET_MAX_NS for x in of(PRIMARY, "echo")),
-            "5_cb1conn_engine_median_below_20261217": base
-            and median[PRIMARY]["engine"] < OLD_MEDIAN_NS,
-        },
+        "claims": claims,
+        "status": {k: word(k) for k in claims},
+        "settings_mismatch": mismatch,
+        "failed_runs": [
+            [x["block"], x["client"], x["arm"], x["error"]] for x in runs if x["error"]
+        ],
         "missing": missing,
         "input_sha256": sha,
         "unsound_runs": [[x["block"], x["client"], x["arm"]] for x in runs if not x["sound"]],
@@ -236,7 +302,7 @@ def main(argv: list[str]) -> int:
         elif d.get("scored") != s:
             print("scored differs from the recomputed block")
             return 1
-        print(f"claims {s['claims']}")
+        print(f"claims {s['status']}")
         print(f"median RTT p99 (ns) {s['median_rtt_p99_ns']}")
         return 0
     print(__doc__)
