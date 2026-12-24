@@ -7056,20 +7056,8 @@
   {
    "context": "Simulated competition week (200 bots over gRPC",
    "number": "200",
-   "file": "bench/results/week-48311845440.json",
-   "path": "jobs.0.sizing.running"
-  },
-  {
-   "context": "FIX and websocket; 7 days, one 4 vCPU Actions runner",
-   "number": "7",
-   "file": "bench/results/week-48311845440.json",
-   "path": "days_expected"
-  },
-  {
-   "context": "7 days, one 4 vCPU Actions runner per day",
-   "number": "4",
-   "file": "bench/results/week-48311845440.json",
-   "path": "jobs.0.cpus"
+   "file": "bench/results/week100m-score-gha-51413915693.json",
+   "path": "raw.parts.0-0.sizing.running"
   },
   {
    "context": "At 1,000 subscribers p99 went from 11.5",
@@ -12223,25 +12211,6 @@
    "path": "sets.scored-fsync-on-bfb5d50.second_round_total"
   },
   {
-   "context": "**100.05M order messages, 63,402,397 new orders**",
-   "number": "100.05",
-   "file": "bench/results/week-48311845440.json",
-   "path": "messages",
-   "scale": 1e-06
-  },
-  {
-   "context": "**100.05M order messages, 63,402,397 new orders**",
-   "number": "63,402,397",
-   "file": "bench/results/week-48311845440.json",
-   "path": "new_orders"
-  },
-  {
-   "context": "identically, 1,288 account-days reconciled. The message count passed 100M",
-   "number": "1,288",
-   "file": "bench/results/week-48311845440.json",
-   "path": "check.reconciled_account_days"
-  },
-  {
    "context": "It carried 100,050,995 order messages with no incident, of which 63,402,397 were new orders",
    "number": "100,050,995",
    "file": "bench/results/week-48311845440.json",
@@ -12276,7 +12245,103 @@
   {"context": "v2 acknowledged 1.55 to 1.60 times v1's orders under steady load", "number": "1.55", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.steady_orders.v2_first"},
   {"context": "v2 acknowledged 1.55 to 1.60 times v1's orders under steady load", "number": "1.60", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.steady_orders.v1_first"},
   {"context": "and 1.39 to 1.46 times in a log-rewrite stress phase", "number": "1.39", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.rewrite_orders.v1_first"},
-  {"context": "and 1.39 to 1.46 times in a log-rewrite stress phase", "number": "1.46", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.rewrite_orders.v2_first"}
+  {"context": "and 1.39 to 1.46 times in a log-rewrite stress phase", "number": "1.46", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.rewrite_orders.v2_first"},
+ {
+  "context": "FIX and websocket; 7 days, each day in two chained parts",
+  "number": "7",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "raw.week.days_expected"
+ },
+ {
+  "context": "two chained parts on 4 vCPU Actions runners",
+  "number": "4",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "raw.parts.0-0.sizing.cores"
+ },
+ {
+  "context": "**100,003,237 new orders in 7 days**",
+  "number": "100,003,237",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "summary.week.new_orders"
+ },
+ {
+  "context": "**100,003,237 new orders in 7 days**",
+  "number": "7",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "raw.week.days_expected"
+ },
+ {
+  "context": "identically, 2,520 account-days reconciled. The 14 parts",
+  "number": "2,520",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "raw.week.check.reconciled_account_days"
+ },
+ {
+  "context": "the same 200 bots and mix",
+  "number": "200",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "raw.parts.0-0.sizing.running"
+ },
+ {
+  "context": "It carried 100,003,237 new orders in 157,814,829 order messages",
+  "number": "100,003,237",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "summary.week.new_orders"
+ },
+ {
+  "context": "It carried 100,003,237 new orders in 157,814,829 order messages",
+  "number": "157,814,829",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "summary.week.messages"
+ },
+ {
+  "context": "target at 568.3 to 598.9 new orders/s",
+  "number": "568.3",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "summary.parts.4-1.new_per_s"
+ },
+ {
+  "context": "target at 568.3 to 598.9 new orders/s",
+  "number": "598.9",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "summary.parts.2-0.new_per_s"
+ },
+ {
+  "context": "busy-CPU median of 1.51 to 2.79 of 4. Every second",
+  "number": "1.51",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "summary.parts.6-0.cpu_median"
+ },
+ {
+  "context": "busy-CPU median of 1.51 to 2.79 of 4. Every second",
+  "number": "2.79",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "summary.parts.3-0.cpu_median"
+ },
+ {
+  "context": "busy-CPU median of 1.51 to 2.79 of 4. Every second",
+  "number": "4",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "raw.parts.0-0.days.0.cpu_busy.cores"
+ },
+ {
+  "context": "logs in 1.5 to 2.8 s and adopted",
+  "number": "1.5",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "summary.parts.1-1.resume_s"
+ },
+ {
+  "context": "logs in 1.5 to 2.8 s and adopted",
+  "number": "2.8",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "summary.parts.3-1.resume_s"
+ },
+ {
+  "context": "and 2,520 account-days reconciled. The 14 parts ran",
+  "number": "2,520",
+  "file": "bench/results/week100m-score-gha-51413915693.json",
+  "path": "raw.week.check.reconciled_account_days"
+ }
  ],
  "literal": [
   {
@@ -15436,16 +15501,6 @@
    "reason": "date of the first scored run"
   },
   {
-   "context": "target: 100M new orders, **partly met**",
-   "number": "100",
-   "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
-  },
-  {
-   "context": "identically, 1,288 account-days reconciled. The message count passed 100M",
-   "number": "100",
-   "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
-  },
-  {
    "context": "target counts new orders (100M), so the week",
    "number": "100",
    "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
@@ -15471,7 +15526,37 @@
   {"context": "a pre-registered A/B on 3 runners of two CPU models", "number": "3", "reason": "the prediction's runner count (bench/predictions/2026-12-23-raft-files-ab.md, three scored runners: offload 51518343797, 51521586800, 51524956481)"},
   {"context": "one Intel Xeon Platinum 8573C), 3 Raft replicas with fsync", "number": "3", "reason": "replicas per phase, a config value of the harness (scripts/raft_files_ab.py, chaos.Group(server, 3, ...))"},
   {"context": "10 of 11 claims held: the failover-median band missed low", "number": "10", "reason": "count of true verdicts in the score file's verdicts (every claim but F1_failover_median_ratio_in_band)"},
-  {"context": "10 of 11 claims held: the failover-median band missed low", "number": "11", "reason": "the prediction's claim count (CLAIMS in scripts/raft_files_ab_score.py)"}
+  {"context": "10 of 11 claims held: the failover-median band missed low", "number": "11", "reason": "the prediction's claim count (CLAIMS in scripts/raft_files_ab_score.py)"},
+ {
+  "context": "target: 100M new orders, **met**",
+  "number": "100",
+  "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
+ },
+ {
+  "context": "pre-registered, 12 of 12 claims held",
+  "number": "12",
+  "reason": "claims held of the pre-registered 12 in the committed score (bench/results/week100m-score-gha-51413915693.json, claims all true), pinned by tools/tests/test_compete_100m_result.py"
+ },
+ {
+  "context": "identically, 2,520 account-days reconciled. The 14 parts",
+  "number": "14",
+  "reason": "parts in the scored week, 7 days of 2 chained parts (the prediction's design)"
+ },
+ {
+  "context": "The 100M-new-order week (run",
+  "number": "100",
+  "reason": "the roadmap's target of 100M new orders in competition week, a threshold"
+ },
+ {
+  "context": "and 12 of 12 pre-registered claims held",
+  "number": "12",
+  "reason": "claims held of the pre-registered 12 in the committed score (bench/results/week100m-score-gha-51413915693.json, claims all true), pinned by tools/tests/test_compete_100m_result.py"
+ },
+ {
+  "context": "and 2,520 account-days reconciled. The 14 parts ran",
+  "number": "14",
+  "reason": "parts in the scored week, 7 days of 2 chained parts (the prediction's design)"
+ }
  ],
  "cross_machine": [
   {
@@ -15780,7 +15865,8 @@
     "AMD EPYC 9V45 96-Core Processor"
    ]
   },
-  {"label": "3 runners of two CPU models", "reason": "Raft files A/B: every figure is a v2/v1 ratio of paired blocks within one runner, geometric mean over the three scored runners (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]}
+  {"label": "3 runners of two CPU models", "reason": "Raft files A/B: every figure is a v2/v1 ratio of paired blocks within one runner, geometric mean over the three scored runners (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
+  {"label": "The 14 parts ran on six CPU models", "reason": "100M week (run 51413915693): each figure is a week total or a min/max over the 14 parts, one part per runner, and the runners drew six CPU models (raw.parts.*.machine_before.cpu_model in bench/results/week100m-score-gha-51413915693.json); the sentence names that, and the prediction's Outcome lists each part's model", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C", "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"]}
  ],
  "site_literal": [
   {

@@ -1,0 +1,182 @@
+{
+ "source": "gh api repos/Savi-Swar/exchange-engine/actions/runs/51413915693/jobs?per_page=100 (fields kept: id, name, run_id, run_attempt, head_sha, status, conclusion, started_at, completed_at), read 2026-12-24 after the run ended",
+ "run": "51413915693",
+ "jobs": [
+  {
+   "id": 158864930017,
+   "name": "plan",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-23T19:03:13Z",
+   "completed_at": "2026-12-23T19:03:17Z"
+  },
+  {
+   "id": 158865047112,
+   "name": "day (4, 200, day-4, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-23T22:24:27Z",
+   "completed_at": "2026-12-24T01:55:13Z"
+  },
+  {
+   "id": 158865047201,
+   "name": "day (6, 200, day-6, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-23T22:32:30Z",
+   "completed_at": "2026-12-24T02:01:53Z"
+  },
+  {
+   "id": 158865047240,
+   "name": "day (1, 200, day-1, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-23T19:03:38Z",
+   "completed_at": "2026-12-23T22:32:26Z"
+  },
+  {
+   "id": 158865047243,
+   "name": "day (3, 200, day-3, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-23T19:03:24Z",
+   "completed_at": "2026-12-23T22:32:07Z"
+  },
+  {
+   "id": 158865047253,
+   "name": "day (2, 200, day-2, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-23T19:03:24Z",
+   "completed_at": "2026-12-23T22:24:20Z"
+  },
+  {
+   "id": 158865047273,
+   "name": "day (0, 200, day-0, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-23T19:03:24Z",
+   "completed_at": "2026-12-23T22:33:04Z"
+  },
+  {
+   "id": 158865047308,
+   "name": "day (5, 200, day-5, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-23T22:32:13Z",
+   "completed_at": "2026-12-24T02:01:29Z"
+  },
+  {
+   "id": 159115513251,
+   "name": "day2 (2, 200, day-2-part1, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-24T02:02:00Z",
+   "completed_at": "2026-12-24T05:26:40Z"
+  },
+  {
+   "id": 159115513258,
+   "name": "day2 (4, 200, day-4-part1, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-24T05:26:46Z",
+   "completed_at": "2026-12-24T08:59:27Z"
+  },
+  {
+   "id": 159115513271,
+   "name": "day2 (3, 200, day-3-part1, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-24T02:02:00Z",
+   "completed_at": "2026-12-24T05:32:33Z"
+  },
+  {
+   "id": 159115513309,
+   "name": "day2 (0, 200, day-0-part1, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-24T02:01:59Z",
+   "completed_at": "2026-12-24T05:33:29Z"
+  },
+  {
+   "id": 159115513325,
+   "name": "day2 (1, 200, day-1-part1, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-24T02:02:12Z",
+   "completed_at": "2026-12-24T05:33:02Z"
+  },
+  {
+   "id": 159115513340,
+   "name": "day2 (6, 200, day-6-part1, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-24T05:33:08Z",
+   "completed_at": "2026-12-24T09:04:47Z"
+  },
+  {
+   "id": 159115513395,
+   "name": "day2 (5, 200, day-5-part1, 0)",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-24T05:32:42Z",
+   "completed_at": "2026-12-24T09:03:39Z"
+  },
+  {
+   "id": 159324897490,
+   "name": "merge",
+   "run_id": 51413915693,
+   "run_attempt": 1,
+   "head_sha": "5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082",
+   "status": "completed",
+   "conclusion": "success",
+   "started_at": "2026-12-24T09:05:04Z",
+   "completed_at": "2026-12-24T09:05:24Z"
+  }
+ ]
+}

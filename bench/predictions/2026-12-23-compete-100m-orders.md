@@ -425,11 +425,12 @@ said 84 and 12, though its table named the same 13.
 is met as defined above (claims 1, 3, 4 and 5): 100,003,237 New orders in 7 days, no
 incident, every log replays identically, and every account reconciles.**
 
-- **The scored run** is 51413915693, the only dispatch. It was dispatched at 19:03:04Z
-  on 2026-12-23 at `5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082` (this file's commit on main,
-  PR 168), on `profile/try-compete-100m-week`, with the inputs under What runs. All 16
-  jobs succeeded, and the merge job ended at 09:05:24Z on 2026-12-24, 14 h 2 min after
-  dispatch.
+- **The scored run** is 51413915693, the only dispatch. It was created at 19:03:06Z on
+  2026-12-23 (the run record's `created_at`; the dispatch command ran at 19:03:04Z). It
+  ran at `5fc7751fed99e271a8b9f4b33c7dfd8cbe0f3082` (this file's commit on main, PR 168),
+  on `profile/try-compete-100m-week`, with the inputs under What runs. All 16 jobs
+  succeeded, and the merge job ended at 09:05:24Z on 2026-12-24, 14 h 2 min after
+  the run was created.
 - **The run record** (`gh api .../actions/runs/51413915693`, saved outside the
   artifacts after the run ended) gives `run_attempt` 1, `head_sha` 5fc7751…,
   `path` `.github/workflows/compete-week.yml`, `head_branch`
@@ -457,7 +458,9 @@ incident, every log replays identically, and every account reconciles.**
 | 11 badfix answered | yes | 0 unanswered in every part | 0 |
 | 12 every job under 0.85 of its timeout | yes | timings `total_s` 12,049 to 12,755 s | ≤ 17,850 s |
 
-Every part, from its result (CPU is `machine_before.cpu_model`):
+Every part, from its result. The CPU is the result's `machine_before.cpu_model`, because the
+job logs do not print the CPU model. The job ids and times are from the run's jobs record,
+`bench/results/week100m-jobs-gha-51413915693.json`.
 
 | Day | Part | Job | CPU | Trading wall | New orders (top-level) | New/s (day line) | Busy median (p90) | Resume | Job total_s |
 |---|---|---|---|---|---|---|---|---|---|
@@ -482,13 +485,14 @@ Every part, from its result (CPU is `machine_before.cpu_model`):
   and 14,286,480.
 - **The probes** added 2,060 New orders, not about 2,016: 288, 320, 288, 292, 296, 288
   and 288 for days 0 to 6. That is 0.002% of the week, inside the 3,237 by which the week
-  closed over 100M.
+  closed over 100M. Without them, the 14 day lines sum to 100,001,177, also over the
+  target.
 
 **The dispatch log.**
 
-| Run | Dispatched (UTC) | Attempt | Jobs | Status |
+| Run | Created (UTC) | Attempt | Jobs | Status |
 |---|---|---|---|---|
-| 51413915693 | 2026-12-23 19:03:04 | 1 | 16 of 16 succeeded | scored |
+| 51413915693 | 2026-12-23 19:03:06 | 1 | 16 of 16 succeeded | scored |
 
 No run was replaced, no job was rerun, and nothing was cancelled. Each job's CPU is in
 the table above.
@@ -499,11 +503,21 @@ the table above.
   floor of 1.3, on an AMD EPYC 9V45. The two part-1 days on Xeon 6975P-C were next, at
   1.53 and 1.61. The busy-CPU band is about the runner as much as the venue (Limits, One
   run).
-- **The runner draw.** Six CPU models ran the 14 parts. Exploration had run full-size
-  parts only on AMD EPYC 7763 and Intel Xeon Platinum 8573C (Limits). The other four were
-  new at full size: Intel Xeon 6975P-C (3 parts; exploration's small run used one), Intel
-  Xeon Platinum 8370C (2), AMD EPYC 9V74 (2) and AMD EPYC 9V45 (1). Every part on them
-  stayed inside the New/s and busy-CPU bands.
+- **The runner draw.** Six CPU models ran the 14 parts: AMD EPYC 7763 (4 parts), Intel
+  Xeon 6975P-C (3), AMD EPYC 9V74 (2), Intel Xeon Platinum 8573C (2), Intel Xeon Platinum
+  8370C (2) and AMD EPYC 9V45 (1).
+  - Three of them are not among the three that What runs names from exploration: the
+    EPYC 9V74, the Xeon Platinum 8370C and the EPYC 9V45.
+  - Exploration had run full-size parts only on the EPYC 7763 and the Xeon Platinum 8573C
+    (Limits), so the Xeon 6975P-C was also new at full size; only the small run had used
+    it.
+  - Every part on these four stayed inside the New/s and busy-CPU bands.
+- **The barrier files.** The tightest gaps were 6 ms from the last ready file to go (day
+  5, part 0) and 46 ms from the last stopped file to drain (day 6, part 0). Both were in
+  order, so claim 7 holds. In the two exploration runs at `00944f2` (51298056582 and
+  51308278727, two parts each), the smallest gaps were 48 ms from ready to go and 19 ms
+  from stopped to drain. So the scored week's ready-to-go gap was the tighter one, and its
+  stopped-to-drain gap was not. This is a description, not a claim.
 - **The boundary held on every day.** Each part 1 replayed exactly its part 0's logs
   before serving, in 1.5 to 2.8 s, and adopted every carried resting order. From the end
   of a day's part-0 job to the start of its part-1 job took 3 h 28 min 55 s to
