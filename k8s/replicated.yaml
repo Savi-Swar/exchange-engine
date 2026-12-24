@@ -75,11 +75,15 @@ spec:
           # until every pod runs the new build (an older build has no TCP listener,
           # and a mixed group then loses a replica's worth of fault tolerance), then
           # remove it (DESIGN.md 17.7).
+          # --raft-files v1: the Raft files the committed kind zone-loss results ran
+          # on; the server's default is v2 since 2026-12-24. Drop it to
+          # run v2: each pod converts its v1 files on its first v2 start, and nothing
+          # converts back (DESIGN.md "Raft files, v2").
           args:
             - >-
               exec exchange_server --port 50051 --shard 0 --shards 1 --symbols 24 --log-dir /data
               --replicas shard0-0.shard0:50051,shard0-1.shard0:50051,shard0-2.shard0:50051
-              --replica-id "${HOSTNAME##*-}"
+              --replica-id "${HOSTNAME##*-}" --raft-files v1
           ports:
             - {name: grpc, containerPort: 50051}
             - {name: raft-tcp, containerPort: 51051}

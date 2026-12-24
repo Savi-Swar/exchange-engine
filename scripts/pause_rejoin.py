@@ -44,7 +44,9 @@ def fresh_info(addr: str, timeout: float):
 def one(mode: str, pause: float, rate: float, deadline: float) -> dict:
     root = Path(tempfile.mkdtemp(prefix=f"pause-{mode}-"))
     extra = ["--snapshot-every", "40"] if mode == "md-snap" else []
-    c = t.Cluster(root, extra=extra)
+    # The v1 Raft files, as the committed runs had (the server's default before
+    # 2026-12-24), so a rerun keeps their arm.
+    c = t.Cluster(root, extra=[*t.V1_FILES, *extra])
     for i in range(3):
         c.start(i)
     stop = threading.Event()
