@@ -335,10 +335,10 @@ def test_strategy_bots_keep_their_orders_across_the_boundary_and_act_on_them(day
     maker's carried quote trades only if an order hits it before the maker's first tick
     (its last mid starts empty, so that tick cancels and re-quotes every quote; DESIGN,
     "A day in parts"), and a noise trader's carried rest, 1 to 5 ticks off part 0's mid,
-    trades only if part 1's prices reach it. Neither fired in 2 of 107 attempts at
-    aa62a69 (offload run 51619103156) and BASELINE2. The vanisher's carried
-    orders traded in every one; test_orders_left_by_part_0_trade_in_part_1 asserts a
-    carried fill."""
+    trades only if part 1's prices reach it. Neither fired in 6 of 226 attempts at
+    aa62a69 (offload runs 51619103156 and 51628053684); the vanisher's carried orders
+    traded in all 226. A carried fill is asserted on every owner together, in
+    test_orders_left_by_part_0_trade_in_part_1_and_their_fills_reconcile."""
     kind = {p["account"]: p["kind"] for p in population(BOTS, 1)}
     owner, acted = acted_on_carry(day)
     held = {a for a in owner.values() if kind.get(a) in STRATEGY}

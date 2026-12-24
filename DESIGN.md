@@ -741,9 +741,10 @@ strategy's own state. A market maker re-quotes when its mid has moved since it l
 quoted, and that last mid starts empty, so its first tick in part 1 cancels every
 adopted quote and quotes afresh. An uninterrupted day would keep the quotes while the
 mid holds. An adopted quote trades only if an order hits it before that tick. So the
-test asserts that each strategy bot acted on its adopted orders (cancelled or replaced
-one by its id), not that one traded: in 2 of 107 two-part test days
-(offload run 51619103156) no strategy bot's carried order traded. Seeding the last mid
+test (`tools/tests/test_compete_parts.py`) asserts that each strategy bot acted on its
+adopted orders (cancelled or replaced one by its id), not that one traded: in 6 of 226
+two-part test days (offload runs 51619103156 and 51628053684) no strategy bot's carried
+order traded. Seeding the last mid
 from the adopted quotes (`bot_core.h` and its port in `bots.py`) would close the gap.
 It was not done: it changes a strategy, and the project was in maintenance.
 The last part carries the day's leaderboard. `compete-merge` requires every part of
