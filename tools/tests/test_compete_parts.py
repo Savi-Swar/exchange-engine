@@ -288,11 +288,12 @@ def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], dict[int, set
     open (qty - filled), or a Cancelled with reason self-trade.
 
     The log keeps no account on a Cancel (types.h Message: account is New only, and
-    sdk_bot_host sends none), so a Cancel is attributed through its id. An SDK id
-    lives in its owner's range (id >> 48 is the account), and a bot cancels only ids
-    its own state holds (bot_core.h OrderCtx::cancel), so a Cancel naming a carried id
-    came from the bot that adopted it. A trade or a self-trade cancel is not an act of
-    the owner: an order rests in the book whether or not its bot adopted it."""
+    sdk_bot_host sends none), so a Cancel is attributed through its id: an SDK id
+    lives in its owner's range (id >> 48 is the account). A bot cancels only ids its
+    own state holds (bot_core.h OrderCtx::cancel), so a Cancel naming a carried id
+    shows that some bot in part 1 held that order; which bot's state held it, the log
+    does not say. A trade or a self-trade cancel is no act of a bot at all: an order
+    rests in the book whether or not any bot adopted it."""
     carry = json.loads((day["snap"] / "carry.json").read_text())
     owner = {(o[2], o[1]): o[0] for o in carry["state"]["open"]}
     left = {(o[2], o[1]): o[5] - o[6] for o in carry["state"]["open"]}
@@ -318,56 +319,79 @@ def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], dict[int, set
 
 
 def test_only_a_cancel_or_replace_of_a_carried_id_counts_as_acting_on_it(tmp_path):
-    """acted_on_carry on a hand-made two-segment log, Cancels without an account as
-    sdk_bot_host sends them. A Cancel of a carried id and a Replace of one in part 1
-    count as acting; a Cancel of one in part 0, a New reusing one, a self-trade-
-    prevention cancel, a trade and a Cancel of an id placed in part 1 do not. The
-    engine closed the order self-trade prevention removed and the one a trade filled,
-    not the one a trade only partly filled."""
-    carried = {11: 1002, 12: 1004, 13: 1006, 14: 1009, 15: 1011, 16: 1011}
-    msgs = [wire.Message(NEW, symbol=0, order_id=i, account=a) for i, a in carried.items()]
-    msgs.append(wire.Message(CANCEL, symbol=0, order_id=13))  # part 0's, rejected: 13 stays
-    m = len(msgs)  # part 0 ends here
-    msgs += [
+    """acted_on_carry on a hand-made two-shard log, Cancels without an account as
+    sdk_bot_host sends them. Acting: a part-1 Cancel of a carried id (on either shard)
+    and a part-1 Replace of one. Not acting: a Cancel of one in part 0, a New reusing
+    one, a Cancel of a carried id on another symbol, a self-trade-prevention cancel, a
+    trade, and a Cancel of an id placed in part 1. Closed by the engine: the order
+    self-trade prevention removed (part 1's first event), the one two trades filled,
+    and the one a single two-lot trade filled with the aggressor selling; not the one a
+    trade only partly filled, and not the one part 0's last event, a trade, partly
+    filled before the carry (the carry's filled counts it)."""
+    # shard 0, symbol 0: id -> (owner, qty, filled); 2 lots left on each
+    carried0 = {11: (1002, 2, 0), 12: (1004, 2, 0), 13: (1006, 2, 0), 14: (1009, 2, 0),
+                15: (1011, 2, 0), 16: (1011, 2, 0), 17: (1003, 5, 3), 18: (1008, 2, 0)}  # fmt: skip
+    msgs0 = [wire.Message(NEW, symbol=0, order_id=i, account=a) for i, (a, *_) in carried0.items()]
+    msgs0.append(wire.Message(CANCEL, symbol=0, order_id=13))  # part 0's, rejected: 13 stays
+    m0 = len(msgs0)  # part 0 ends here
+    msgs0 += [
         wire.Message(CANCEL, symbol=0, order_id=11),  # a carried id
         wire.Message(REPLACE, symbol=0, order_id=99, orig_order_id=12),
-        wire.Message(CANCEL, symbol=1, order_id=13),  # 13 on another symbol: not carried
+        wire.Message(CANCEL, symbol=2, order_id=13),  # 13 on another symbol: not carried
         wire.Message(NEW, symbol=0, order_id=98, account=1009),  # crosses 14: STP
         wire.Message(CANCEL, symbol=0, order_id=98),  # an id placed in part 1
         wire.Message(NEW, symbol=0, order_id=13, account=1006),  # a duplicate id: rejected
-        wire.Message(NEW, symbol=0, order_id=97, account=1000),  # fills 15, part of 16
+        wire.Message(NEW, symbol=0, order_id=97, account=1000, side=1),  # hits 15, 16, 18
     ]
-    evs = [wire.pack_event(wire.ACCEPTED, 0, 0, 0, i, 0, 0, 0) for i in carried]
-    evs.append(wire.pack_event(wire.REJECTED, 0, 0, 0, 13, 0, 0, 0))
-    e = len(evs)
-    evs += [
+    evs0 = [wire.pack_event(wire.ACCEPTED, 0, 0, 0, i, 0, 0, 0) for i in carried0]
+    evs0.append(wire.pack_event(wire.REJECTED, 0, 0, 0, 13, 0, 0, 0))
+    evs0.append(wire.pack_event(TRADE, 1, 0, 0, 17, 96, 10, 3))  # part 0's last: 17 filled 3
+    e0 = len(evs0)
+    evs0 += [
+        wire.pack_event(wire.CANCELLED, wire.C_SELF_TRADE, 0, 0, 14, 0, 0, 2),
         wire.pack_event(wire.CANCELLED, wire.C_USER, 0, 0, 11, 0, 0, 2),
         wire.pack_event(wire.REPLACED, 0, 0, 0, 12, 99, 10, 2),
-        wire.pack_event(wire.CANCELLED, wire.C_SELF_TRADE, 0, 0, 14, 0, 0, 2),
         wire.pack_event(TRADE, 0, 0, 0, 15, 97, 10, 1),
         wire.pack_event(TRADE, 0, 0, 0, 15, 97, 10, 1),
         wire.pack_event(TRADE, 0, 0, 0, 16, 97, 10, 1),
+        wire.pack_event(TRADE, 1, 0, 0, 18, 97, 10, 2),  # aux: the aggressor sold
     ]
+    # shard 1, symbol 1: one carried order, cancelled in part 1
+    msgs1 = [wire.Message(NEW, symbol=1, order_id=21, account=1005)]
+    evs1 = [wire.pack_event(wire.ACCEPTED, 0, 1, 0, 21, 0, 0, 0)]
+    m1, e1 = len(msgs1), len(evs1)
+    msgs1.append(wire.Message(CANCEL, symbol=1, order_id=21))
+    evs1.append(wire.pack_event(wire.CANCELLED, wire.C_USER, 1, 0, 21, 0, 0, 2))
     root = tmp_path / "root"
-    (root / "shard0").mkdir(parents=True)
-    (root / "shard0" / "input.bin").write_bytes(b"".join(x.pack() for x in msgs))
-    (root / "shard0" / "events.bin").write_bytes(b"".join(evs))
-    # [account, id, symbol, side, price, qty, filled]: 2 lots left on each
-    open_ = [[a, i, 0, 0, 10, 3, 1] for i, a in carried.items()]
-    (root / "carry.json").write_text(json.dumps({"marks": [[m, e]], "state": {"open": open_}}))
-    assert {x.account for x in msgs if x.kind in (CANCEL, REPLACE)} == {0}
+    for k, (msgs, evs) in enumerate(((msgs0, evs0), (msgs1, evs1))):
+        (root / f"shard{k}").mkdir(parents=True)
+        (root / f"shard{k}" / "input.bin").write_bytes(b"".join(x.pack() for x in msgs))
+        (root / f"shard{k}" / "events.bin").write_bytes(b"".join(evs))
+    # [account, id, symbol, side, price, qty, filled]
+    open_ = [[a, i, 0, 0, 10, q, f] for i, (a, q, f) in carried0.items()]
+    open_.append([1005, 21, 1, 0, 10, 2, 0])
+    carry = {"marks": [[m0, e0], [m1, e1]], "state": {"open": open_}}
+    (root / "carry.json").write_text(json.dumps(carry))
+    assert {x.account for x in msgs0 + msgs1 if x.kind in (CANCEL, REPLACE)} == {0}
     owner, acted, closed = acted_on_carry({"snap": root, "root": root})
-    assert owner == {(0, i): a for i, a in carried.items()}
-    assert acted == {1002: {0}, 1004: {0}} and closed == {(0, 14), (0, 15)}
+    assert owner == {(0, i): a for i, (a, *_) in carried0.items()} | {(1, 21): 1005}
+    assert acted == {1002: {0}, 1004: {0}, 1005: {0}}
+    assert closed == {(0, 14), (0, 15), (0, 18)}
 
 
 @needs_build
 def test_strategy_bots_keep_their_orders_across_the_boundary_and_act_on_them(day):
     """The carry is not only the vanisher's orders (it never cancels): the strategy
-    bots that run in part 1 left orders resting, adopted them, and each one then
-    cancelled or replaced one of them by its id (attributed through the id, see
-    acted_on_carry). A bot cancels only ids it holds, so a bot that did not adopt its
-    orders fails here. (The fill check this replaced passed with adoption dropped.)
+    bots that run in part 1 left orders resting, and for each of them part 1
+    cancelled or replaced one of its carried orders by id. A Cancel carries no account
+    (see acted_on_carry), so what this shows is that some bot in part 1 held the order:
+    with adoption dropped no bot holds one and this fails, and so it does when a bot
+    holds an order it cannot cancel. Whose state holds it, and how many orders each bot
+    adopted, is part 1's read-back (adopt_mismatches, asserted in
+    test_both_parts_reconcile_their_own_segment_and_the_day_replays), which compares
+    counts, remaining and position per account, not ids: two accounts that swapped
+    equal numbers of orders would pass both. (With adoption dropped, part 1 exits 1 and
+    the day fixture fails first; the fill assertion this replaced passed on that day.)
 
     Why each one must act: every strategy kind runs in sdk_bot_host (--parts needs
     --host-impl cpp and --group-size >= 2), and in the day's last part (no
