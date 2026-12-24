@@ -204,12 +204,43 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   `bench/results/itch-handler-bx-20261224.json` (`input.sha256`).
 - Savi:
 
+## D12. Queue truth check: an observer on the handler, and a reachability join with the engine
+
+- **Default:**
+  - `Handler<L, Obs = NoObserver>` calls `before`, `linked` and `exec` on the observer
+    behind `if constexpr`; `TruthStudy` (`itch/truth.h`) classes each E and C
+    against the handler's queue (DESIGN.md 19.1);
+  - `itch-truth` joins the handler's 24-stock execution sequence one to one with
+    the converter's takers and the replay's event log, and classes each engine
+    disagreement as direct, knock-on (through orders the divergence touched first,
+    in event order) or other;
+  - committed JSON holds counts only; per-execution rows and the sequence stay in
+    `data/itch/`;
+  - no prediction file: every figure is an exact count with no pass/fail band, and
+    the classes were found on the day they describe. The result is labelled exploratory;
+    a confirmatory day waits for a download OK.
+- **Alternatives:**
+  - (a) a copy of the handler with the study code inline (two handlers to keep in
+    step);
+  - (b) a runtime callback or virtual observer (a branch or indirect call on the
+    timed path);
+  - (c) re-running the engine with each order's hidden ranked price restored (ITCH
+    carries no such price, so this cannot be built from the feed);
+  - (d) pre-registering a band such as "at least 99% of executions on the first
+    order" (the figure was already seen in step 1, so a band would not test anything).
+- **Why:** the template keeps one handler and leaves the timed code unchanged (the
+  same disassembly before and after the change), and the join uses only what the
+  feed and the engine's log contain.
+- Savi:
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the
   front of its level and of the best level (`exec_front`, `exec_front_at_best`, already
   counted). Classify the rest by what the book shows at that moment: queue position,
   a level other than the best, an order hit after a replace.
+  - *2026-12-24:* built as D12 above. Each execution off the first order is a C
+    one cent past the display price at the best level (DESIGN.md 19.1).
 - **D13, the ring (step 3):**
   - a single-producer single-consumer ring of fixed-size slots;
   - cached head and tail indices on separate cache lines (Rigtorp-style);

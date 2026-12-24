@@ -398,6 +398,9 @@ What the conversion loses:
   trade), and what each rejected cancel's order went through. The reject count is
   a smaller, later sign of the same disagreement: a cancel is rejected only when
   an order filled where the venue did not fill it is later cancelled.
+  Every one of the 1,594 disagreements is explained in 19.1 (2026-12-24): 663
+  takers named an order that Nasdaq's book had behind others at its displayed price,
+  and the rest were knock-on effects of those.
 
 The data is Nasdaq's. Neither the file nor anything converted from it is
 committed or redistributed here: the `.bin`, the count file and the stats JSON
@@ -3290,7 +3293,7 @@ run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal pri
   day and another CPU. No ratio between the two is claimed.
 - *Queue truth (a preview of step 2):* 580,281 of the 581,525 executions (E and C,
   99.79%) named the order at the front of its level, and every one of those levels
-  was the best on its side; the 1,244 others are step 2's subject.
+  was the best on its side; the 1,244 others are step 2's subject. Step 2 (19.1) classes them.
 
 **Limits.**
 - *Machine:* the lock held other sessions' guarded steps, not their other processes.
@@ -3318,3 +3321,99 @@ run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal pri
   vector arm and 45.3 for the map; it is not committed and not used.
 - *Not built:* no network input yet (step 4), no mmap or streaming path in the
   timed loop, no NOII or MWCB handling beyond counting, no persistence of books.
+
+### 19.1 Queue truth check (as built, 2026-12-24; Project A step 2)
+
+**Question.** Does each execution name the order the handler's book has next, the first
+order of the best level on its side? If not, why not, and how much of the engine's
+replay disagreement (5.6: 1,594 of 110,875 takers) follows from it?
+
+**Method.**
+- `Handler` takes an observer as a second template parameter (`NoObserver` by default).
+  Its hooks sit behind `if constexpr`, so the plain handlers compile to the same code:
+  `feed()` for `FastHandler` and `MapHandler` in one translation unit at `-O3` gives
+  the same 4,445 lines of arm64 disassembly before and after the change (Apple clang,
+  checked 2026-12-24). A `static_assert` in the tests checks that the default is
+  unobserved, and a test checks that the observer changes no counter.
+- `TruthStudy` (`itch/truth.h`) sees each E and C before it applies. It places the
+  execution as first in its queue or not, at the best level or not, and E, or C
+  priced at, past or short of the display price ("past" means beyond it toward the
+  other side of the book: higher for a bid, lower for an offer, as an order ranked
+  at a more aggressive price than it displays would execute). For each execution not on
+  the first order, it walks the queue ahead: orders and shares ahead, the level's
+  rank, whether the book is locked or crossed, how the order joined (A, F or U), and
+  the first later event on each order ahead (same nanosecond or later).
+- `itch_handler --truth OUT` writes counts only. `--truth-detail` (a row per
+  execution not on the first order) and `--truth-seq` (8 bytes per execution) are
+  per order, so they go to the gitignored `data/itch/` only.
+- `uv run itch-truth` runs the handler for every stock and for the converter's 24.
+  It joins the 24-stock sequence one to one with the converter's takers (the
+  converter writes one taker per E or C on a mapped order, in message order; the
+  join refuses a count or share mismatch) and with the replay's event log. Each
+  taker that did not fill exactly the order it named is then classed:
+  - **direct:** the handler had that order behind others;
+  - **knock-on:** the handler had it first, and the taker named or filled an order
+    the engine's divergence had already touched, in event order. Touched means it
+    was named or filled by an earlier disagreeing taker, it was in a trade with no
+    IOC taker, or it was an engine Replace of such an order;
+  - **other:** neither.
+- The tool checks three things: its taker classes match `itch_agreement`'s; the taker
+  count matches the handler's execution count; and the handler's C executions at a
+  price other than the display price match the converter's `exec_price_differs`.
+
+**Results** (`bench/results/itch-truth-bx-20261224.json`, BX 2019-12-30, all three
+checks pass):
+
+| | every stock (7,380) | converter's 24 |
+|---|---:|---:|
+| executions (E and C) | 581,525 | 110,875 |
+| on the first order of the best level | 580,281 (99.79%) | 110,165 (99.36%) |
+| first order, not the best level | 0 | 0 |
+| not the first order | 1,244 | 710 |
+| E | 578,839, all on the first order | 110,064, all on the first order |
+| C past the display price | 2,686 (1,442 first, 1,244 not) | 811 (101 first, 710 not) |
+| C at, or short of, the display price | 0 | 0 |
+| book locked or crossed at an execution | 0 | 0 |
+
+- **One class.** Every execution not on the first order is a C, priced one cent
+  past the display price (+100 in units of $0.0001), at the best level, between
+  09:30 and 16:00. The orders it went to joined by A (1,143) or by a replace (101),
+  with orders ahead of it (1: 359, 2: 182, 3 to 5: 584, 6 to 10: 103, 11 or more: 16).
+  Of the 3,905 orders ahead, 84% (3,268) were later deleted. 581 were executed, 75 of
+  them in the same nanosecond. For 45 executions, every order ahead was executed in
+  that nanosecond.
+  The C executions on the first order are the same one cent past the display price
+  (1,408) or $0.0001 past it (34).
+- **Engine, all 1,594 explained:** 663 direct and 931 knock-on, 0 other.
+
+  | handler | exact | other only | split or partial | unfilled |
+  |---|---:|---:|---:|---:|
+  | first order | 109,234 | 623 | 276 | 32 |
+  | not the first order | 47 | 636 | 27 | 0 |
+
+  The 47 takers the engine filled exactly, though the handler had others ahead,
+  are not traced further. Without Replace tracking, 2 knock-on takers had been
+  "other".
+
+**Likely mechanism (an inference).** ITCH carries no order type, so the cause cannot
+be read from the feed. A C one increment past the display price, at an order queued
+behind displayed orders at that price, fits an order displayed one increment worse
+than the price it ranks and executes at. BX Rule 4702(b)(1)(A) ("Price to Comply")
+describes such an order: displayed one increment away from a locking price and
+ranked at a non-displayed price. Post-Only orders that would lock another market's
+quote behave the same way (4702(b)(4)(A)). Price priority (4757(a)(1)) puts such an
+order ahead of the displayed orders at its display price. "Price to Display" (4702(b)(2)) ranks at its display price,
+so it does not fit. BX's ITCH 5.0 specification (section 4.4.2) defines C as an
+execution "at a price different from the initial display price". Sources:
+SR-BX-2015-015 and SR-BX-2022-013 Exhibit 5 (sec.gov), the BX TotalView-ITCH 5.0
+specification (nasdaqtrader.com). Caveat: the rule text in force on 2019-12-30 was
+not read, only the versions filed in 2015 and 2022.
+
+**Limits.**
+- *Exploratory:* the class was found on the same day it is reported on, with no
+  prediction made first. The counts are exact and have no pass/fail band. A
+  confirmatory run on another day waits for a download OK (DECISIONS.md D11).
+- *The engine's knock-on class* is a reachability argument (each taker touches an
+  order the divergence reached first), not a replay with the hidden prices put
+  back. That replay would need each order's ranked price, which ITCH does not carry.
+- *One venue, one day.* BX is small (581,525 executions).
