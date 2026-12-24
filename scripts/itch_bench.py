@@ -8,8 +8,9 @@ Arms (each a fresh process that loads and gunzips the file into memory, then run
 `--warmup 1` untimed and `--repeat K` timed passes over the whole day):
   vector  every stock's book, sorted-vector levels (the default)
   map     every stock's book, std::map levels (reference b)
-  top10   books for the 10 stocks with the most adds only (the shape of reference c,
-          poenitens-42/cpp-hft-project's "full replay into 10 books"); not part of the A/B
+  topN    books for the N stocks with the most adds only (`--tracked`, default 10 and 24):
+          top10 has the shape of reference c (poenitens-42/cpp-hft-project's "full replay
+          into 10 books"), top24 covers the converter's stocks; not part of the A/B
 Rounds alternate the A/B order: vector,map,map,vector then map,vector,vector,map, so
 each arm runs first in half the rounds; a gain counts only if it holds in both orders.
 Then reference a: the Python converter (tools/exchange_tools/itch.py, its own
@@ -86,7 +87,10 @@ def run_handler(a, arm: str) -> dict:
             "--json",
             str(out),
         ]
-        cmd += ["--levels", "vector", "--top", "10"] if arm == "top10" else ["--levels", arm]
+        if arm.startswith("top"):
+            cmd += ["--levels", "vector", "--top", arm[3:]]
+        else:
+            cmd += ["--levels", arm]
         t0 = time.monotonic()
         r = subprocess.run(cmd, capture_output=True, text=True)
         wall = time.monotonic() - t0
@@ -149,7 +153,7 @@ def med(xs: list[float]) -> float:
 def summarize(doc: dict) -> dict:
     by_arm: dict[str, list[float]] = {}
     for p in doc["processes"]:
-        if p["arm"] in ARMS + ("top10",):
+        if p["arm"] in ARMS or p["arm"].startswith("top"):
             by_arm.setdefault(p["arm"], []).append(
                 med([r["ns_per_msg"] for r in p["result"]["runs"]])
             )
@@ -168,6 +172,8 @@ def summarize(doc: dict) -> dict:
     ratios = {"vector_first": [], "map_first": []}
     for rnd in sorted({p["round"] for p in doc["processes"] if p["arm"] in ARMS}):
         ps = [p for p in doc["processes"] if p["round"] == rnd and p["arm"] in ARMS]
+        if len(ps) < 4:  # a round still running (the JSON is written after every process)
+            continue
         v = med([r["ns_per_msg"] for p in ps if p["arm"] == "vector" for r in p["result"]["runs"]])
         m = med([r["ns_per_msg"] for p in ps if p["arm"] == "map" for r in p["result"]["runs"]])
         ratios[ps[0]["arm"] + "_first"].append(round(m / v, 4))
@@ -204,7 +210,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--rounds", type=int, default=6)
     ap.add_argument("--repeat", type=int, default=5)
     ap.add_argument("--python-runs", type=int, default=3)
-    ap.add_argument("--no-top10", action="store_true")
+    ap.add_argument(
+        "--tracked",
+        type=lambda v: [int(x) for x in v.split(",") if x],
+        default=[10, 24],
+        help="tracked-stock arms after each round (top N), comma separated; empty: none",
+    )
     ap.add_argument("--gate", type=float, default=1.5, help="most busy cores to start a process")
     ap.add_argument("--gate-cap-s", type=float, default=180)
     ap.add_argument(
@@ -260,8 +271,7 @@ def main(argv: list[str]) -> int:
             if rnd % 2 == 0
             else ["map", "vector", "vector", "map"]
         )
-        if not a.no_top10:
-            order.append("top10")
+        order += [f"top{n}" for n in a.tracked]
         for i, arm in enumerate(order):
             gate = cool_down(a.gate, a.gate_cap_s)
             before = state()
