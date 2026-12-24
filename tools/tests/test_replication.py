@@ -3296,9 +3296,13 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     noise-free attempts (98 and 58 ms, offload 51576806142 to 51576919137, the probe
     quiet; its cause is not known) and once in Verifier 1's 40; none in the 180
     diagnostics runs of offload 51582396764. A server that charges the slow append
-    to every replica (20 on each), or to the other follower on 3 or more of the 20
-    orders, fails; one that logs it under another replica leaves the slowed follower
-    without passes and fails; so does one that logs the wrong role or part."""
+    to every replica (20 on each) fails; so does one that charges it to the other
+    follower on 3 or more of the 20 orders, when the disk does not stall in the
+    window. A pass during a probe stall is excused, so a leak's passes can be too:
+    K=3 such orders passed 4 of 10 runs and 1 of 8 under stalls (offload 51591168917,
+    Verifier 1's 51594649280), and K=5 was caught 16 of 16. A server that logs the
+    slow append under another replica leaves the slowed follower without passes and
+    fails; so does one that logs the wrong role or part."""
     tried, run = [], None
     for name in "abc":  # a fresh cluster until one run is usable (no verdict before)
         passes, slow, t0, t1, probe = _slow_follower_run(tmp_path / name)
