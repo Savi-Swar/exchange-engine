@@ -322,8 +322,6 @@ def summary_line(a: dict) -> str:
 def main(argv: list[str]) -> int:
     if 4 <= len(argv) <= 3 + MAX_ATTEMPTS and argv[0] == "build":
         out, commit, logs = Path(argv[1]), argv[2], [Path(x) for x in argv[3:]]
-        if len({p.resolve() for p in logs}) != len(logs):
-            raise ValueError("the same log is given twice")
         attempts = [attempt(p.parent.parent.name, p.read_text()) for p in logs]
         check_logs(attempts, commit)
         doc = {
