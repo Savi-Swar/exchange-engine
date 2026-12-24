@@ -12276,7 +12276,11 @@
   {"context": "v2 acknowledged 1.55 to 1.60 times v1's orders under steady load", "number": "1.55", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.steady_orders.v2_first"},
   {"context": "v2 acknowledged 1.55 to 1.60 times v1's orders under steady load", "number": "1.60", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.steady_orders.v1_first"},
   {"context": "and 1.39 to 1.46 times in a log-rewrite stress phase", "number": "1.39", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.rewrite_orders.v1_first"},
-  {"context": "and 1.39 to 1.46 times in a log-rewrite stress phase", "number": "1.46", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.rewrite_orders.v2_first"}
+  {"context": "and 1.39 to 1.46 times in a log-rewrite stress phase", "number": "1.46", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.rewrite_orders.v2_first"},
+  {"context": "gained less: 1.26 and 1.22 times v1's orders in the rewrite phase", "number": "1.26", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "by_cpu.INTEL(R) XEON(R) PLATINUM 8573C.figures.rewrite_orders.v1_first"},
+  {"context": "gained less: 1.26 and 1.22 times v1's orders in the rewrite phase", "number": "1.22", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "by_cpu.INTEL(R) XEON(R) PLATINUM 8573C.figures.rewrite_orders.v2_first"},
+  {"context": "append-dominated slow passes (19 against v1's 10)", "number": "19", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "by_cpu.INTEL(R) XEON(R) PLATINUM 8573C.figures.rewrite_append_slow.v2_first.v2"},
+  {"context": "append-dominated slow passes (19 against v1's 10)", "number": "10", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "by_cpu.INTEL(R) XEON(R) PLATINUM 8573C.figures.rewrite_append_slow.v2_first.v1"}
  ],
  "literal": [
   {
@@ -15471,7 +15475,9 @@
   {"context": "a pre-registered A/B on 3 runners of two CPU models", "number": "3", "reason": "the prediction's runner count (bench/predictions/2026-12-23-raft-files-ab.md, three scored runners: offload 51518343797, 51521586800, 51524956481)"},
   {"context": "one Intel Xeon Platinum 8573C), 3 Raft replicas with fsync", "number": "3", "reason": "replicas per phase, a config value of the harness (scripts/raft_files_ab.py, chaos.Group(server, 3, ...))"},
   {"context": "10 of 11 claims held: the failover-median band missed low", "number": "10", "reason": "count of true verdicts in the score file's verdicts (every claim but F1_failover_median_ratio_in_band)"},
-  {"context": "10 of 11 claims held: the failover-median band missed low", "number": "11", "reason": "the prediction's claim count (CLAIMS in scripts/raft_files_ab_score.py)"}
+  {"context": "10 of 11 claims held: the failover-median band missed low", "number": "11", "reason": "the prediction's claim count (CLAIMS in scripts/raft_files_ab_score.py)"},
+  {"context": "The default switch to v2 rests on 3 scored runners", "number": "3", "reason": "the scored runner count of the A/B (score file 'scored': offload 51518343797, 51521586800, 51524956481)"},
+  {"context": "would fail the count rule alone (limit 15)", "number": "15", "reason": "the no-worse limit for that pair: v1's 10 plus max(3, 10/2) (scripts/raft_files_ab_score.py no_worse)"}
  ],
  "cross_machine": [
   {
@@ -15780,7 +15786,8 @@
     "AMD EPYC 9V45 96-Core Processor"
    ]
   },
-  {"label": "3 runners of two CPU models", "reason": "Raft files A/B: every figure is a v2/v1 ratio of paired blocks within one runner, geometric mean over the three scored runners (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]}
+  {"label": "3 runners of two CPU models", "reason": "Raft files A/B: every figure is a v2/v1 ratio of paired blocks within one runner, geometric mean over the three scored runners (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
+  {"label": "One runner is that runner's figures", "reason": "Raft files A/B limit: the 1.26/1.22 and 19/10 figures are the one Intel Xeon Platinum 8573C runner's (by_cpu in the score file), named against the default switch that rests on all 3 scored runners (two AMD EPYC 9V74); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]}
  ],
  "site_literal": [
   {
