@@ -1,0 +1,218 @@
+{
+ "tool": "itch-truth",
+ "input": {
+  "name": "20191230.BX_ITCH_50.gz",
+  "bytes": 390561039,
+  "sha256": "b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f"
+ },
+ "every_stock": {
+  "tool": "itch_handler --truth",
+  "input": {
+   "name": "20191230.BX_ITCH_50.gz"
+  },
+  "tracked": {
+   "stocks": 7380,
+   "how": "all"
+  },
+  "messages": 29156757,
+  "executions": 581525,
+  "front": 580281,
+  "front_at_best": 580281,
+  "front_not_best": 0,
+  "not_front": 1244,
+  "crossed_at_exec": 0,
+  "unknown_ref_exec": 0,
+  "by_price": {
+   "E": {
+    "front": 578839,
+    "not_front": 0
+   },
+   "C_at_displayed": {
+    "front": 0,
+    "not_front": 0
+   },
+   "C_past_displayed": {
+    "front": 1442,
+    "not_front": 1244
+   },
+   "C_short_of_displayed": {
+    "front": 0,
+    "not_front": 0
+   }
+  },
+  "c_price_minus_displayed": {
+   "1": {
+    "front": 34,
+    "not_front": 0
+   },
+   "100": {
+    "front": 1408,
+    "not_front": 1244
+   }
+  },
+  "not_front_classes": {
+   "executed_past_displayed_price": 1244,
+   "other": 0
+  },
+  "not_front_detail": {
+   "orders_ahead": {
+    "1": 359,
+    "2": 182,
+    "3-5": 584,
+    "6-10": 103,
+    "11+": 16
+   },
+   "level_not_best": 0,
+   "book_locked_or_crossed": 0,
+   "session": {
+    "before_0930": 0,
+    "0930_1600": 1244,
+    "after_1600": 0
+   },
+   "order_joined_by": {
+    "A": 1143,
+    "F": 0,
+    "U": 101,
+    "unknown": 0
+   },
+   "took_every_displayed_share": 603,
+   "orders_ahead_total": 3905,
+   "ahead_first_event_same_ns": {
+    "none": 0,
+    "executed": 75,
+    "cancelled": 0,
+    "deleted": 1,
+    "replaced": 0
+   },
+   "ahead_first_event_later": {
+    "none": 0,
+    "executed": 506,
+    "cancelled": 32,
+    "deleted": 3268,
+    "replaced": 23
+   },
+   "all_ahead_executed_same_ns": 45
+  }
+ },
+ "top24": {
+  "tool": "itch_handler --truth",
+  "input": {
+   "name": "20191230.BX_ITCH_50.gz"
+  },
+  "tracked": {
+   "stocks": 24,
+   "how": "top"
+  },
+  "messages": 29156757,
+  "executions": 110875,
+  "front": 110165,
+  "front_at_best": 110165,
+  "front_not_best": 0,
+  "not_front": 710,
+  "crossed_at_exec": 0,
+  "unknown_ref_exec": 0,
+  "by_price": {
+   "E": {
+    "front": 110064,
+    "not_front": 0
+   },
+   "C_at_displayed": {
+    "front": 0,
+    "not_front": 0
+   },
+   "C_past_displayed": {
+    "front": 101,
+    "not_front": 710
+   },
+   "C_short_of_displayed": {
+    "front": 0,
+    "not_front": 0
+   }
+  },
+  "c_price_minus_displayed": {
+   "100": {
+    "front": 101,
+    "not_front": 710
+   }
+  },
+  "not_front_classes": {
+   "executed_past_displayed_price": 710,
+   "other": 0
+  },
+  "not_front_detail": {
+   "orders_ahead": {
+    "1": 102,
+    "2": 87,
+    "3-5": 442,
+    "6-10": 79,
+    "11+": 0
+   },
+   "level_not_best": 0,
+   "book_locked_or_crossed": 0,
+   "session": {
+    "before_0930": 0,
+    "0930_1600": 710,
+    "after_1600": 0
+   },
+   "order_joined_by": {
+    "A": 634,
+    "F": 0,
+    "U": 76,
+    "unknown": 0
+   },
+   "took_every_displayed_share": 290,
+   "orders_ahead_total": 2609,
+   "ahead_first_event_same_ns": {
+    "none": 0,
+    "executed": 26,
+    "cancelled": 0,
+    "deleted": 1,
+    "replaced": 0
+   },
+   "ahead_first_event_later": {
+    "none": 0,
+    "executed": 304,
+    "cancelled": 2,
+    "deleted": 2257,
+    "replaced": 19
+   },
+   "all_ahead_executed_same_ns": 14
+  }
+ },
+ "engine": {
+  "takers": 110875,
+  "pairs_with_equal_shares": 110875,
+  "kinds": {
+   "exact": 109281,
+   "other_only": 1259,
+   "split_or_partial": 303,
+   "unfilled": 32
+  },
+  "disagreed": 1594,
+  "handler_front_by_engine_kind": {
+   "front": {
+    "exact": 109234,
+    "other_only": 623,
+    "split_or_partial": 276,
+    "unfilled": 32
+   },
+   "not_front": {
+    "exact": 47,
+    "other_only": 636,
+    "split_or_partial": 27,
+    "unfilled": 0
+   }
+  },
+  "disagreement_classes": {
+   "direct": 663,
+   "knock_on": 931,
+   "other": 0
+  }
+ },
+ "checks": {
+  "engine_kinds_equal_itch_agreement": true,
+  "takers_equal_handler_executions": true,
+  "converter_exec_price_differs": 811,
+  "converter_exec_price_differs_equals_handler": true
+ }
+}

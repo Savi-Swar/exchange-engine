@@ -101,6 +101,8 @@ gh workflow run compete-week -f days=7     # or label a PR `compete-week`; artif
 # ITCH 5.0 feed handler (src/itch, DESIGN.md 19, DECISIONS.md): every stock's L3 book from a whole day in memory
 ./build/src/itch/itch_handler data/20191230.BX_ITCH_50.gz --levels vector|map --repeat 5 --warmup 1 --json /tmp/h.json [--top N | --symbols A,B]
 ./build/src/itch/itch_handler data/20191230.BX_ITCH_50.gz --facts /tmp/f.json        # the day's shape (refs, price ranges), aggregates only
+./build/src/itch/itch_handler data/20191230.BX_ITCH_50.gz --truth /tmp/t.json [--top 24] [--truth-detail data/itch/rows.csv --truth-seq data/itch/t.seq]   # queue truth (19.1); detail/seq per order: data/ only
+cd tools && uv run itch-truth --handler ../build/src/itch/itch_handler --input ../data/20191230.BX_ITCH_50.gz --top 24 --takers ../data/itch/bx-top24.takers --events ../data/itch/bx-top24.events.bin --converter-stats ../data/itch/bx-top24.bin.stats.json --detail-dir ../data/itch --out /tmp/truth.json   # + engine disagreement classes
 ctest --test-dir build -R Itch                                             # hand-built messages, 1M-message differential fuzz
 cd tools && uv run itch-crosscheck ../data/20191230.BX_ITCH_50.gz --handler ../build/src/itch/itch_handler --top 24 --every 1000000 --out /tmp/x.json   # == the Python converter per stock
 cd tools && uv run python ../scripts/itch_bench.py --handler ../build/src/itch/itch_handler --input ../data/20191230.BX_ITCH_50.gz --out /tmp/b.json   # vector/map ABBA + Python + top-N
@@ -293,6 +295,8 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
     `handler.h` applies A F E C X D U per stock locate with the converter's anomaly
     semantics, `snapshot.h` is the per-stock digest the cross-check compares. Change the
     anomaly rules in `handler.h` and `itch.py` together or `itch-crosscheck` fails.
+    `Handler<L, Obs>` takes an optional observer (hooks behind `if constexpr`, none by
+    default); `truth.h`'s `TruthStudy` is the one used by `--truth` and `itch-truth`.
 
 ## Gotchas
 
