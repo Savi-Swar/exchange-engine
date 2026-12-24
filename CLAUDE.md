@@ -40,6 +40,9 @@ cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON && cmake --build build
 # the 3-shard cell on this Mac under the HARD bench lock: client variants in rotated blocks, scored against its prediction
 python3 scripts/m4_3shard.py --build build --input bench/flow_3m_24sym.bin --out /tmp/m4.json --mode stream --repeat 3 --client sync= --client 'cb1conn=--stream-client callback --stream-channels per-target'
 python3 scripts/m4_grpc_clients_score.py build|check bench/results/m4-3shard-grpc-clients-20261217.json
+# the same cell on a quiet M4 (bench/predictions/2026-12-24-m4-grpc-quiet.md; HARD lock, AC power): cb1conn primary,
+#   cb1sleep recorded only, --gate 0.5 --gate-cap-s 600; rows carry `foreign` (other processes' CPU by category)
+python3 scripts/m4_grpc_quiet_score.py build RESULT.json bench/flow_3m_24sym.bin   # then: check RESULT.json
 # binary order entry (EBO1, DESIGN.md 17) beside gRPC on an unreplicated shard; loadgen --mode binary targets that port
 ./build/src/server/exchange_server --port 50051 --shard 0 --shards 1 --symbols 8 --log-dir /tmp/s0 --binary-port 50061 [--binary-threads K]
 ./build/src/server/loadgen --targets 127.0.0.1:50061 --input bench/flow_600k_8sym.bin --rate 50000 --warmup 30000 --mode binary
@@ -222,6 +225,13 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   which part of a stalled pass: EXCHANGE_RAFT_SLOW_PASS_MS=N on a replica logs each Raft loop pass whose late
 #   wake + duration >= N ms, split into step/meta/snapshot/rewrite/append/send/restore/apply/image, thread CPU
 #   and context switches (raft/slow_pass.h); chaos --slow-pass-ms N attaches survivors' passes to kill_detail
+#   failover A/B (bench/predictions/2026-12-24-failover-fsync-loop-ab.md): gh workflow run soaks.yml
+#   -f suites=kills_ab -f kills_runs=3 on main. Per runner 4 blocks of 500 kills, --raft-fsync vs
+#   --raft-fsync-async in ABBA (even matrix runs) / BAAB (odd), v2 files, slow passes at 20 ms
+#   (scripts/kills_ab_block.sh), scripts/kills_disk_probe.py beside the replicas; artifacts unchanged into
+#   bench/results/failover-ab-RUN/, scored by scripts/failover_ab_score.py build OUT --run RUN --commit SHA DIR | check
+#   -f suites=kills_ab_dry -f kills_runs=1: the same job at 20 kills per block (a check of the job, never scorable);
+#   scripts/failover_timeout_table.py prints the prediction's fault-free timeout table from the 3d87352 runs
 ```
 
 ## Architecture (five lines)
