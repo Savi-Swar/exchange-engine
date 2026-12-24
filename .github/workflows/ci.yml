@@ -124,13 +124,47 @@ jobs:
 
   grpc-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 25 green runs to 2026-12-24 took 13.4 to 16.7 min. 45 leaves room for one crawling
+    # mirror on a cache miss: on dbf67c9 apt-get fetched 33.1 MB in 25 min 14 s (21.9 kB/s)
+    # and the job hit the old 30 min limit before its tests finished.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      # Retry a failed fetch, and give up on a request that sends nothing for 30 s, rather
+      # than fail or hang. A fetch that is slow but moving is what the cache below is for.
+      - name: apt retries and request timeout
+        run: printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retries
+      - name: Runner image
+        id: image
+        run: echo "id=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+      # A download cache only. apt-get update still reads the live package index, and a
+      # cached .deb is reused only when its file name (package, version, arch) and size match
+      # what the index asks for; apt does not hash-check it (tested on apt 3.2.2). So a new
+      # version is downloaded, never masked, and a damaged file fails dpkg loudly: the
+      # install step then empties the cache dir and installs once more from the mirror.
+      # The key also changes with the package list and with the runner image.
+      - name: apt download cache
+        uses: actions/cache@v6
+        with:
+          path: ~/apt-debs
+          key: apt-grpc-${{ steps.image.outputs.id }}-${{ hashFiles('.github/apt-grpc-packages.txt') }}
       - name: Install gRPC and protobuf
-        run: >
-          sudo apt-get update && sudo apt-get install -y ninja-build cmake
-          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+        run: |
+          shopt -s nullglob
+          cached=("$HOME"/apt-debs/*.deb)
+          echo "debs restored from cache: ${#cached[@]}"
+          if (( ${#cached[@]} )); then sudo cp "${cached[@]}" /var/cache/apt/archives/; fi
+          sudo apt-get update
+          apt_install() { xargs -a .github/apt-grpc-packages.txt sudo apt-get install -y -o APT::Keep-Downloaded-Packages=true; }
+          if ! apt_install; then
+            echo "install failed; dropping cached debs and retrying from the mirror"
+            sudo rm -f /var/cache/apt/archives/*.deb
+            apt_install
+          fi
+          mkdir -p "$HOME/apt-debs"
+          debs=(/var/cache/apt/archives/*.deb)
+          echo "debs kept for the cache: ${#debs[@]}"
+          if (( ${#debs[@]} )); then cp "${debs[@]}" "$HOME/apt-debs/"; fi
       - name: Configure with gRPC
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
       - run: cmake --build build
