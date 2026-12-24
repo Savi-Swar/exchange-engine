@@ -1,15 +1,21 @@
 // EBO1 codec (src/server/binary_entry.h): layouts, round trips, and the frames
 // a server must refuse. No sockets. Also the async server's in-order release
-// (BinaryServer::finish, src/server/binary_server.h) over a pipe.
+// (BinaryServer::finish, src/server/binary_server.h) over a pipe, and the order
+// trace's Batch records from a synchronous server on loopback.
 #include "server/binary_entry.h"
 
+#include <arpa/inet.h>
 #include <gtest/gtest.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "server/binary_server.h"
+#include "server/order_trace.h"
 
 using namespace exchange;
 namespace be = exchange::binentry;
@@ -225,4 +231,127 @@ TEST(BinaryEntry, MalformedResponsesAreRefused) {
   std::vector<unsigned char> h(f.begin(), f.end());
   h.at(4) = 1;
   EXPECT_EQ(be::parse_response(h.data(), h.size(), v, used), be::Parse::Bad);
+}
+
+namespace {
+
+// A synchronous BinaryServer answering every request with no events, on a free port
+// below the ephemeral range; one client connection. The order trace must be installed
+// (or not) before start(), as the server does.
+struct EchoServer {
+  exchange::net::BinaryServer srv{
+      [](const be::Request* reqs, size_t n, std::string& out) {
+        for (size_t i = 0; i < n; ++i) be::append_response(out, reqs[i].client_tag, nullptr, 0);
+      },
+      1};
+  int port = 0;
+  int fd = -1;
+  EchoServer() {
+    std::string err;
+    for (int p = 20000 + static_cast<int>(::getpid() % 5000); p < 30000; p += 7)
+      if (srv.bind(p, &err)) {
+        port = p;
+        break;
+      }
+    if (port == 0) return;
+    srv.start();
+    fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in sa{};
+    sa.sin_family = AF_INET;
+    sa.sin_port = htons(static_cast<uint16_t>(port));
+    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (::connect(fd, reinterpret_cast<sockaddr*>(&sa), sizeof sa) != 0) {
+      ::close(fd);
+      fd = -1;
+    }
+  }
+  ~EchoServer() {
+    if (fd >= 0) ::close(fd);
+    srv.stop();
+  }
+  // Sends requests with tags first .. first + n - 1 (symbol 3) in one write and reads
+  // their n answers; returns the tags answered, in order.
+  std::vector<uint64_t> round_trip(uint64_t first, size_t n) {
+    std::string f;
+    Message m = sample();
+    m.symbol = 3;
+    for (size_t i = 0; i < n; ++i) be::append_request(f, m, first + i);
+    if (::send(fd, f.data(), f.size(), 0) != static_cast<ssize_t>(f.size())) return {};
+    std::vector<uint64_t> tags;
+    std::string in;
+    char buf[4096];
+    while (tags.size() < n) {
+      const ssize_t k = ::recv(fd, buf, sizeof buf, 0);
+      if (k <= 0) break;
+      in.append(buf, static_cast<size_t>(k));
+      size_t off = 0, used = 0;
+      be::ResponseView v{};
+      while (be::parse_response(bytes(in) + off, in.size() - off, v, used) == be::Parse::Ok) {
+        tags.push_back(v.client_tag);
+        off += used;
+      }
+      in.erase(0, off);
+    }
+    return tags;
+  }
+};
+
+}  // namespace
+
+// Off (no trace installed, the default): the worker records nothing.
+TEST(BinaryServerTrace, NoTraceInstalledRecordsNothing) {
+  exchange::OrderTrace trace(1024);
+  ASSERT_EQ(exchange::order_trace_slot(), nullptr);
+  {
+    EchoServer s;
+    ASSERT_GE(s.fd, 0);
+    EXPECT_EQ(s.round_trip(10, 4), (std::vector<uint64_t>{10, 11, 12, 13}));
+  }
+  EXPECT_EQ(trace.recorded(), 0u);
+}
+
+// On: one Batch record per connection per pass, naming the connection's symbol, the
+// batch's first client tag and its size, with times in pass order; together the
+// records cover every request exactly once.
+TEST(BinaryServerTrace, BatchRecordsCoverEveryRequestOnce) {
+  exchange::OrderTrace trace(1024);
+  exchange::order_trace_slot() = &trace;
+  {
+    EchoServer s;
+    ASSERT_GE(s.fd, 0);
+    EXPECT_EQ(s.round_trip(100, 5).size(), 5u);
+    EXPECT_EQ(s.round_trip(105, 3).size(), 3u);
+  }  // the worker has stopped: the records are final
+  exchange::order_trace_slot() = nullptr;
+  // Read the records back through the file format the reducer reads.
+  const std::string path = ::testing::TempDir() + "batch-trace.bin";
+  ASSERT_TRUE(trace.write(path));
+  std::FILE* f = std::fopen(path.c_str(), "rb");
+  ASSERT_NE(f, nullptr);
+  uint64_t head[4] = {};
+  ASSERT_EQ(std::fread(head, sizeof head, 1, f), 1u);
+  EXPECT_EQ(head[0], exchange::OrderTrace::kMagic);
+  EXPECT_EQ(head[1], sizeof(exchange::TraceRec));
+  std::vector<exchange::TraceRec> r(head[2]);
+  if (!r.empty()) {
+    ASSERT_EQ(std::fread(r.data(), sizeof(exchange::TraceRec), r.size(), f), r.size());
+  }
+  std::fclose(f);
+  std::remove(path.c_str());
+  ASSERT_GE(r.size(), 2u);  // two writes, each answered before the next: two passes at least
+  uint64_t next = 100, covered = 0;
+  for (const auto& x : r) {
+    EXPECT_EQ(x.kind, exchange::TraceKind::Batch);
+    EXPECT_EQ(x.sym, 3u);
+    EXPECT_EQ(x.seq, next);  // batches follow on in tag order
+    EXPECT_GE(x.idx, 1u);
+    next += x.idx;
+    covered += x.idx;
+    EXPECT_GT(x.t[0], 0);
+    EXPECT_LE(x.t[0], x.t[1]);  // poll returned, then recv returned
+    EXPECT_LE(x.t[1], x.t[2]);  // then the batch was applied
+    EXPECT_LE(x.t[2], x.t[3]);  // then the send returned
+    EXPECT_EQ(x.t[4], 0);       // nothing left unsent on an idle loopback socket
+  }
+  EXPECT_EQ(covered, 8u);
 }

@@ -1,0 +1,176 @@
+# Plan: where the 10-shard RTT tail waits (exploratory, not scored)
+
+Written 2026-12-24, committed before the first diagnosis job. **This is exploratory and
+not scored.** It names the instruments, the rounds and the rules that will read the
+results, so the reading cannot move after the run. Corrections go in a dated addendum
+below; this text stays a byte prefix of the file.
+
+## Why
+
+The scored 10-shard run (`bench/predictions/2026-12-18-ten-shards.md`, run 50549981570)
+missed its latency claim: RTT p99 at 1M/s per shard was 62.9 to 218.1 ms against a
+predicted 2 ms. The sender was on schedule (at most 1.3 ms behind), so the wait comes
+after the send. That run kept only whole-round summaries, which leave the cause open.
+What they do show:
+
+- **The shard's worker was on CPU for the whole window.** `bin-work-0` used 9.97 to
+  10.02 CPU-seconds per ~10.006 s window in all 17 cell-rounds at 1M/s. Allowing for the
+  ~70 ms of `wall_s` after the last answer and the 10 ms tick, it was off CPU for at
+  most ~20 to 40 ms per round. That rules out a 100+ ms block (write, journal, mutex)
+  or a 100+ ms preemption. Hypervisor steal counts as CPU time inside the guest and was
+  not recorded.
+- **No fsync on this path.** The unreplicated shard's logs are `fwrite` calls into
+  1 MiB stdio buffers under `mu_`. The main thread `fflush`es both every 200 ms, also
+  under `mu_`, and the binary worker takes `mu_` for every batch
+  (`binary_batch` in `src/server/server_main.cpp`).
+- **The worker is self-clocked at 100%.** Its CPU per message is 1/rate at every rate
+  it kept up with (1.000 µs at 1M/s, 0.80 at 1.25M/s). Eight connections, each sending
+  every 50 µs, give it ~159k small batches a second. Its real headroom is the large-batch
+  capacity C minus the rate R. C is 1.31 to 1.47M/s on the EPYC 7763 and 1.19 to
+  1.59M/s on the 9V74 (`bench/results/scaling-score-50857947570.json`). A stall of S ms
+  of work then takes S x R / (C - R) to drain.
+- **The tail is per runner and repeatable.** Cell 0's p99 was 96 to 105 ms at N = 1, 2,
+  4 and 10. It ranks with C by CPU model: the 7763 is worst.
+- **It tracks how far into the input a round went, not its rate.** p99 was 25 to 58 ms
+  at 1.25M/s over the first 6.25M messages, against 63 to 109 ms at 1M/s over 10M
+  messages, on the same 7 cells. Round order is a confound.
+- **The reader is not implicated, but not excluded.** It used ~0.1 to 0.27 cores, and
+  the server never held 1 MiB unsent on a connection (0 paused passes). That second
+  point is weak evidence: kernel socket buffers hold more than that.
+
+## Instruments (all off by default)
+
+- **Shard trace.** `exchange_server --order-trace` now also works on an unreplicated
+  shard. On the binary path it writes three record kinds (`src/server/order_trace.h`),
+  in steady_clock ns:
+  - `Batch`: one per connection per worker pass: the connection's symbol, its first
+    client tag, the number of requests, and the times {poll returned, recv returned,
+    batch applied (logs written), send returned}, plus the bytes left unsent.
+  - `LogWrite`: each log `fwrite` that hands its 1 MiB buffer to `write()`. That is
+    detected with glibc's `__fpending`; elsewhere every call is timed. It records the
+    message count at the time and its start and end.
+  - `LogFlush`: each 200 ms flush, with the times {lock wanted, `mu_` acquired, fflush
+    done, `mu_` released}.
+    `--order-trace-file PATH` writes the trace without `--log-dir`.
+- **Client trace.** The existing `loadgen --trace` records each request's send time and
+  answer time (the recv that returned it).
+- **Sampler.** Runs in the harness every 10 ms and records:
+  - for `bin-work-0`, `lg-send-0` and `lg-read-0`: schedstat (on-CPU ns, runqueue-wait
+    ns) and the CPU each thread is on;
+  - per-CPU `/proc/stat`, including steal;
+  - Dirty and Writeback from `/proc/meminfo`;
+  - `/proc/pressure` totals.
+    Once per job it records `lscpu -e` and every CPU's `thread_siblings_list`.
+- **Reduction on the runner** (`scripts/tenshard_diag.py`). It joins each request to its
+  `Batch` by (symbol, tag) and splits its RTT three ways:
+  - `wait_in` = recv returned minus sent: the request sat in the kernel before the
+    worker read it;
+  - `pass` = send returned minus recv returned: it was inside the worker's batch;
+  - `wait_out` = client recv minus send returned: the answer waited for the reader.
+    The output holds percentiles per segment, a series in 10 ms bins (by send time), and
+    episodes. Artifacts hold aggregates only, never per-request rows.
+
+## The jobs
+
+Three offload jobs, one at a time, at one commit. Each is one 4-vCPU `ubuntu-24.04`
+runner, on whatever CPU model it gets (recorded). Each job builds the shard, loadgen
+and replay, generates the scored run's input (`gen-flow -n 10000000 -k 8 -s 1`), and
+runs these rounds with a fresh shard each. Raw JSON is written after every round.
+
+| #   | Name           | Rate        | Window | What differs                                                           |
+| --- | -------------- | ----------- | ------ | ---------------------------------------------------------------------- |
+| 1   | `r1m`          | 1,000,000/s | 10 s   | traced (the scored load)                                               |
+| 2   | `r1m-short`    | 1,000,000/s | 6.25 s | traced; only the first 6.25M messages                                  |
+| 3   | `r1.25m`       | 1,250,000/s | 5 s    | traced (the scored run's round 4)                                      |
+| 4   | `r1m-nolog`    | 1,000,000/s | 10 s   | traced; no `--log-dir` (no logs, no replay check)                      |
+| 5   | `r1m-pinned`   | 1,000,000/s | 10 s   | traced; shard on one CPU, loadgen on the CPUs of another physical core |
+| 6   | `r1m-untraced` | 1,000,000/s | 10 s   | no shard trace (repeat of 1; the shard trace's own cost)               |
+| 7   | `r0.75m`       | 750,000/s   | 10 s   | traced; **a different load**                                           |
+| 8   | `r0.5m`        | 500,000/s   | 10 s   | traced; **a different load**                                           |
+
+Every round uses tick 50 µs, `--pace file`, 8 symbols, 8 connections, one binary worker
+and one unreplicated shard, as in the scored run. The client trace and the sampler run
+in every round. Loadgen takes the client trace's times anyway, so "untraced" means
+without the shard trace. Rounds 7 and 8 are other offered
+loads. They are reported beside the 1M/s result and are never the target.
+
+## Definitions
+
+- **Tail requests** of a round: those with RTT at or above the round's exact p99.
+- **Segment shares**: for the tail requests, total `wait_in`, `pass` and `wait_out`,
+  each divided by their total RTT.
+- **Hot bin**: a 10 ms bin (by send time) whose largest RTT is over 2 ms. An
+  **episode** is a run of hot bins with gaps of at most one bin. It **starts** at its
+  first hot bin. Its **onset window** runs from 50 ms before the start to the bin with
+  its largest RTT. Its **weight** is its share of the round's excess, the sum over
+  requests of max(0, RTT - 2 ms).
+- **Input position** of a time: (send time - round start) x rate. Under `--pace file`,
+  message n is due at start + n / rate.
+
+## Decision rules
+
+Rules 1 to 3 read the traced rounds 1, 2 and 3 of each job. Each job takes the mean
+of the three rounds' tail shares, and pools their episode weights (each round's weights
+sum to 1; the job uses their mean). Round 6 feeds rule 2's input/state match and rule 5.
+A conclusion needs 2 of the 3 jobs to agree. Where they disagree, the result is "mixed"
+and the outcome says so.
+
+1. **Segment.** In the tail requests:
+   - `wait_in` share at least 0.6: a queue in front of the worker (shard side);
+   - `wait_out` share at least 0.6: the reader;
+   - `pass` share at least 0.6: inside the worker's batch;
+   - otherwise mixed.
+2. **Cause, for a shard-side queue.** Each episode is labelled by its onset window. The
+   cause is the label carrying at least 60% of the weight, else "several". Labels are
+   tried in this order; the first that fits wins:
+   - **flush loop**: the onset window has a `LogFlush` with `mu_` held at least 1 ms
+     and the episode starts within 10 ms of that release. Also reported: the share of
+     gaps between consecutive episode starts in round 1 that fall within ±20 ms of a
+     multiple of 200 ms (the flush period). By chance alone that share is about 0.2.
+   - **log write**: a `LogWrite` of at least 1 ms in the onset window.
+   - **worker off CPU**: worker on-CPU share under 0.8 in the onset window (schedstat).
+     If runqueue wait is over 0.1 of the window, it is preemption; otherwise it is
+     blocked.
+   - **steal**: steal on the worker's CPU is at least 10% of the onset window.
+   - **placement (SMT)**: the worker and the sender sit on one physical core (siblings
+     per `thread_siblings_list`) for at least half the onset window's samples, and for
+     under 20% of the samples outside episodes.
+   - **input/state**: the episode's start in round 1 has an episode within ±50,000
+     messages of input position in round 6. For the round as a whole to count, round
+     2's p99 must also be at most 0.5 x round 1's.
+   - **unattributed on-CPU slowdown**: none of the above, with the worker on CPU at
+     least 0.95 of the onset window. The next step is a perf profile of that stretch.
+   - **unlabelled**: none of the above (the worker on CPU 0.8 to 0.95 of the window).
+3. **Reader.** When rule 1 says reader, the reader's on-CPU and runqueue-wait shares
+   over the tail requests' answer times are reported. Runqueue wait at least 0.1 means
+   CPU contention; otherwise the reader is slow per answer.
+4. **Arms.** Compare each arm's p99 with the mean of rounds 1 and 6:
+   - round 4 (no logs) at most 0.5 x: logs implicated;
+   - round 5 (pinned) at most 0.5 x: placement implicated;
+   - otherwise not implicated.
+     An arm whose p99 is at least 2 x is reported as worse.
+5. **The trace's own cost.** Round 6's p50 and p99 are given beside round 1's. If p99
+   differs by more than 2 x either way, the trace perturbs the run, and rules 1 to 3
+   are marked weak for that job.
+6. **Lower loads (rounds 7, 8).** p99 is reported at 0.75M/s and 0.5M/s, with whether
+   it is under 2 ms. These are different loads, stated as such.
+
+## What follows (attempt B), by cause
+
+A fresh frozen prediction at the scored load: 1M/s per shard, 10 runners, tick 50 µs,
+8 connections. Its scorer gets a verifier pass before the dispatch. The candidate fixes:
+
+- **Flush loop or log write**: no stdio flush under `mu_`. The worker hands its full
+  buffers to a writer thread, and the flush takes no engine lock.
+- **Placement or steal**: a tick sender that sleeps until ~20 µs before each tick instead
+  of spinning (frees a CPU), plus thread placement in the cell. Steal cannot be fixed.
+  The prediction would say so and bound the cells it affects.
+- **Input/state** (for example pool or id-map growth): pre-size or chunk the structure
+  that grows.
+- **General margin with no single cause**: cheaper worker passes.
+- **Reader**: a reader that keeps up (no work between recvs beyond the parse).
+
+A bigger tick or fewer connections changes the configuration. It would be stated as a
+different configuration, never as the target. Chances as stated to the coordinator
+before this plan: p99 under 2 ms in all 17 cell-rounds at 1M/s ~25%, and on the
+non-7763 cells only ~50%.

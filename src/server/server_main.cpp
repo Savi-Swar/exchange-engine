@@ -18,6 +18,9 @@
 #include <fcntl.h>
 #include <grpcpp/grpcpp.h>
 #include <poll.h>
+#if defined(__GLIBC__)
+#include <stdio_ext.h>  // __fpending: the order trace's LogWrite records
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -133,9 +136,12 @@ struct Args {
   // Keep the log segment a snapshot install replaces (audit and chaos runs);
   // off by default, so disk stays bounded like memory.
   bool keep_history = false;
-  // Diagnostics: per-order timing records, written to <log-dir>/order-trace.bin at
-  // shutdown (server/order_trace.h). Replicated shards with binary order entry.
+  // Diagnostics: per-order timing records, written to <log-dir>/order-trace.bin (or
+  // --order-trace-file) at shutdown (server/order_trace.h). Replicated shards with
+  // binary order entry; on an unreplicated shard the binary worker's batches, the log
+  // writes and the periodic flush (Batch, LogWrite, LogFlush).
   bool order_trace = false;
+  std::string order_trace_file;
   // State image version written (src/exchange/shard_image.h): 3, or 2 while a
   // replica set still has builds that read only version 2. Both are read.
   int image_version = 3;
@@ -178,7 +184,7 @@ struct Args {
                "--raft-pipeline-window N (1..1048576)] [--raft-transport tcp|grpc] "
                "[--raft-tcp h:p,h:p,h:p (default: each --replicas port + 1000)] "
                "[--snapshot-every N] "
-               "[--keep-history] [--order-trace] "
+               "[--keep-history] [--order-trace [--order-trace-file F]] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
   std::exit(2);
@@ -276,6 +282,8 @@ Args parse(int argc, char** argv) {
       a.keep_history = true;
     else if (s == "--order-trace")
       a.order_trace = true;
+    else if (s == "--order-trace-file")
+      a.order_trace_file = next();
     else if (s == "--image-on-loop")
       a.image_on_loop = true;
     else if (s == "--image-version") {
@@ -434,8 +442,8 @@ class Logs {
       std::perror("log-dir");
       std::exit(1);
     }
-    std::setvbuf(input_, nullptr, _IOFBF, 1 << 20);
-    std::setvbuf(events_, nullptr, _IOFBF, 1 << 20);
+    std::setvbuf(input_, nullptr, _IOFBF, kBuf);
+    std::setvbuf(events_, nullptr, _IOFBF, kBuf);
   }
 
   void write(const Message& m, const Event* ev, size_t n) {
@@ -444,12 +452,42 @@ class Logs {
     std::fwrite(&m, sizeof m, 1, input_);
     std::fwrite(ev, sizeof(Event), n, events_);
   }
+  // The same writes, with a LogWrite record for each fwrite that hands its full stdio
+  // buffer to write() (glibc's __fpending tells which; elsewhere nothing is recorded).
+  // `messages`: messages applied before this one (the record's input position).
+  void write_traced(const Message& m, const Event* ev, size_t n, uint64_t messages,
+                    exchange::OrderTrace& tr) {
+    if (dir_.empty()) return;
+    if (!input_) open_at(0, 0);
+    traced_fwrite(input_, &m, sizeof m, 1, 0, messages, tr);
+    traced_fwrite(events_, ev, sizeof(Event), n, 1, messages, tr);
+  }
   void flush() {
     if (input_) std::fflush(input_);
     if (events_) std::fflush(events_);
   }
 
  private:
+  static constexpr size_t kBuf = size_t{1} << 20;  // each log's stdio buffer
+
+  static void traced_fwrite(std::FILE* f, const void* p, size_t size, size_t count, uint8_t type,
+                            uint64_t messages, exchange::OrderTrace& tr) {
+#if defined(__GLIBC__)
+    const size_t before = __fpending(f);
+    if (before + size * count <= kBuf) {  // fits: a copy into the buffer, no write()
+      std::fwrite(p, size, count, f);
+      return;
+    }
+    const int64_t t0 = exchange::OrderTrace::now_ns();
+    std::fwrite(p, size, count, f);
+    tr.add({exchange::TraceKind::LogWrite, type, 0, 0, messages, before,
+            {t0, exchange::OrderTrace::now_ns(), 0, 0, 0}});
+#else
+    (void)type, (void)messages, (void)tr;
+    std::fwrite(p, size, count, f);
+#endif
+  }
+
   static uint64_t file_size(const std::string& p) {
     struct stat st {};
     return ::stat(p.c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_size) : 0;
@@ -646,6 +684,14 @@ class Service final : public ExchangeCallbackBase {
       return;
     }
     std::lock_guard<std::mutex> g(mu_);
+    if (auto* tr = exchange::order_trace()) {  // one test per batch; null unless --order-trace
+      for (size_t i = 0; i < n; ++i) {
+        apply_locked<true>(reqs[i].msg, tr);
+        binentry::append_response(out, reqs[i].client_tag, sink_.events.data(),
+                                  sink_.events.size());
+      }
+      return;
+    }
     for (size_t i = 0; i < n; ++i) {
       apply_locked(reqs[i].msg);
       binentry::append_response(out, reqs[i].client_tag, sink_.events.data(), sink_.events.size());
@@ -981,8 +1027,19 @@ class Service final : public ExchangeCallbackBase {
   }
 
   void flush() {
-    std::lock_guard<std::mutex> g(mu_);
-    logs_.flush();
+    auto* tr = exchange::order_trace();  // the LogFlush record: once per flush, off by default
+    const int64_t t_want = tr ? exchange::OrderTrace::now_ns() : 0;
+    int64_t t_locked = 0, t_flushed = 0;
+    uint64_t messages = 0;
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      if (tr) t_locked = exchange::OrderTrace::now_ns();
+      logs_.flush();
+      if (tr) t_flushed = exchange::OrderTrace::now_ns(), messages = messages_;
+    }
+    if (tr)
+      tr->add({exchange::TraceKind::LogFlush, 0, 0, 0, messages, 0,
+               {t_want, t_locked, t_flushed, exchange::OrderTrace::now_ns(), 0}});
   }
 
  private:
@@ -1121,9 +1178,15 @@ class Service final : public ExchangeCallbackBase {
 
   // Under mu_: match, log, feed, drop copy. Leaves the events in sink_.
   // The state change is apply_state (shard_state.h), shared with the image copy.
-  void apply_locked(const Message& m) {
+  // Traced (the binary path under --order-trace only): the log writes leave LogWrite
+  // records in *tr. The untraced instantiation is the code without any test.
+  template <bool Traced = false>
+  void apply_locked(const Message& m, exchange::OrderTrace* tr = nullptr) {
     apply_state(layout(), engine_, md_, sink_, md_upd_, m);
-    logs_.write(m, sink_.events.data(), sink_.events.size());
+    if constexpr (Traced)
+      logs_.write_traced(m, sink_.events.data(), sink_.events.size(), messages_, *tr);
+    else
+      logs_.write(m, sink_.events.data(), sink_.events.size());
     ++messages_;
     events_ += sink_.events.size();
     if (!md_upd_.empty()) publish_md(m.symbol);
@@ -1413,8 +1476,8 @@ int serve(const Args& a) {
   // Before any thread that records starts; written after every one has stopped.
   std::unique_ptr<exchange::OrderTrace> trace;
   if (a.order_trace) {
-    if (!host || a.log_dir.empty()) {
-      std::fprintf(stderr, "exchange_server: --order-trace needs --replicas and --log-dir\n");
+    if (a.log_dir.empty() && a.order_trace_file.empty()) {
+      std::fprintf(stderr, "exchange_server: --order-trace needs --log-dir or --order-trace-file\n");
       return 2;
     }
     trace = std::make_unique<exchange::OrderTrace>(size_t{1} << 23);  // 8M records, 512 MiB
@@ -1541,7 +1604,8 @@ int serve(const Args& a) {
   service.flush();
   if (trace) {
     exchange::order_trace_slot() = nullptr;
-    const std::string path = a.log_dir + "/order-trace.bin";
+    const std::string path =
+        a.order_trace_file.empty() ? a.log_dir + "/order-trace.bin" : a.order_trace_file;
     const bool ok = trace->write(path);
     std::fprintf(stderr, "exchange_server: order trace: %llu records, %llu dropped, %s %s\n",
                  static_cast<unsigned long long>(trace->recorded()),
