@@ -569,6 +569,74 @@ at most 1.5 busy cores; the reading just before launch was 0.5 to 4.6.
   Results: `bench/results/bx-inproc-20261217.json`, `bench/results/m4-3shard-bx-20261217.json`,
   scored into `bench/results/bx-replay-score-20261217.json`.
 
+### Tick to trade on the BX day: ITCH 5.0 over loopback UDP (2026-12-24)
+
+**Claims 1, 2 and 4 held in both order groups; claim 3 (the ring's cost over inline)
+missed in both**, on its p99 ratio. One pre-registered run: an AMD EPYC 7763
+GitHub-hosted VM (4 vCPUs, Ubuntu 26.04, offload run 51677521504), the first dispatch of
+the second prediction, which had added the EPYC 7763 to its allowed models. `itch_t2t`
+replays one Nasdaq BX day (2019-12-30) as 623,271 MoldUDP64 packets, one every 20 µs
+over 127.0.0.1, into the ITCH handler, which updates every book; a toy strategy watches
+the busiest stock and sends a 32-byte order on every touch change (211,221 orders a
+pass). 27 passes of the whole day: one unscored warm-up, the A/A round (inline twice),
+then 6 ABBA rounds of 4 passes; every pass lossless.
+
+- **Handler cost per message**: p50 150 ns, p99 419 ns (both groups).
+- **Inline, message start to order encoded**: p50 230 and 220 ns, p99 481 ns. These
+  are in-process handler and strategy cost, not wire-to-wire.
+- **Kernel context**: the inline send call's p50 is 8.42 and 8.43 µs; loopback UDP
+  (the feed packet's send to the order's arrival) p50 is 31.17 and 31.15 µs, on the
+  VM's kernel socket path.
+- **The tails that cut against those figures**: with the strategy on another core
+  behind a ring, start to encoded has p99 72,188 and 72,084 ns, 150.1 and 149.9 times
+  inline's; and inline's loopback p99 is 5.43 ms against the ring arm's 93.1 µs. So
+  481 ns is the in-process tail of the inline path, not an end-to-end tail.
+- **Scope**: every figure is from loopback UDP on a GitHub-hosted VM, kernel socket
+  path: no NIC, no kernel bypass. The p99 figures are about the scheduled-rate load,
+  20 µs spacing, not burst handling: the sender's catch-up burst after a stall over 1
+  ms is deliberately not sent (it re-anchors its schedule instead), while stalls of at
+  most 1 ms still send their backlog back to back. In this run: the warm-up lost 0
+  packets, 0 re-anchors in every pass with 0 ns shifted in total, and 6,826 packets
+  went out late but under the threshold over the 26 A/A and scored passes, at most 403
+  in a pass (0.065% of its packets).
+
+| ns, pooled per order group (inline first / ring first) | p50 | p99 | band | |
+|---|---|---|---|---|
+| 1. Handler, per message | 150 / 150 | 419 / 419 | p50 20 to 250, p99 at most 2,000 | held |
+| 2. Inline: message start to order encoded | 230 / 220 | 481 / 481 | p50 40 to 600, p99 at most 5,000 | held |
+| 3. Ring: the same, strategy on another core | 513 / 499 | 72,188 / 72,084 | ring/inline p50 1.5 to 20, p99 1.0 to 30 | **missed**: p50 ratio 2.23 / 2.27 inside, p99 ratio 150.1 / 149.9 |
+| 4. Inline send call; loopback | 8,416 / 8,426; 31,168 / 31,149 | | send 500 to 20,000, loopback 3,000 to 200,000, inline under a fifth of loopback | held |
+
+- **What the miss means**: the band assumed the ring's tail would be a small multiple
+  of inline's (a cross-core transfer added to a short path). It is not, when the
+  consumer makes a blocking kernel send per order. That is the finding.
+- **Why claim 3 missed: a reading from the pooled sub-stamps, not a claim, not tested
+  here.** The ring arm's wait from the book update to the strategy's decision is p50
+  316 and 309 ns, p90 12,998 and 12,843 ns, p99 72,020 and 71,954 ns; the strategy
+  thread's send call is p50 5.93 and 5.92 µs; the ring was never full (0 full-ring
+  spins in every pass). One reading: when a packet moves the touch several times,
+  later signals wait behind earlier sends. The cause is not established. Follow-ups
+  that would test it, not taken: batching the strategy's sends, or a send thread
+  behind a second ring.
+- The A/A round's second inline pass over its first, start to encoded p50: 0.957; the
+  prediction voids a run outside 0.8 to 1.25. Handler per-message percentiles are
+  histogram bucket edges (6.25% resolution); the others are exact.
+- Prediction (claims, bands, void rules, the addendum before dispatch):
+  `bench/predictions/2026-12-24-itch-t2t-2.md`; record:
+  `bench/results/itch-t2t-bx-2-20261224.json`, scored by `scripts/itch_t2t_score_2.py`.
+
+**The first prediction** for this harness (2026-12-24) was not measured:
+
+`itch_t2t` replays the same BX day as MoldUDP64 packets over loopback UDP, through the
+ITCH 5.0 handler and a toy strategy, with rdtsc stamps from packet received to order
+sent. Every figure it gives is from loopback UDP on a GitHub-hosted VM, through the kernel
+socket path, not wire-to-wire. The pre-registered run
+(`bench/predictions/2026-12-24-itch-t2t.md`) is **not measured: 2 dispatches on a model
+outside the set (EPYC 7763), 1 void (3 packets lost in the unscored warm-up pass on an
+EPYC 9V45)**. The frozen rules decided it. The record is
+`bench/results/itch-t2t-bx-20261224.json`. No latency figure from these dispatches is
+reported or was read; a fresh prediction will score new dispatches only.
+
 ### Across two hosts: two GitHub runners over WireGuard
 
 Every other end-to-end number here has the client and the shards on one machine.
