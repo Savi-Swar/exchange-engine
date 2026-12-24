@@ -219,9 +219,10 @@ jobs:
       - name: Chaos smoke (3 replicas, 3 leader kills, no lost, duplicated or reordered acknowledged orders)
         working-directory: sdk/python
         # --batch 2 over 3 kills: run() saves kills 0-1 in the loop and kill 2 as the tail.
+        # --raft-files v1 here keeps an end-to-end smoke on the old files; the binary smoke below runs v2, the default.
         run: |
           rc=0
-          uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --batch 2 --raft-files v2 --out /tmp/chaos.json > /tmp/chaos.log || rc=$?
+          uv run chaos --build ../../build --kills 3 --seconds-between 0.5 --restart-after 0.3 --batch 2 --raft-files v1 --out /tmp/chaos.json > /tmp/chaos.log || rc=$?
           cat /tmp/chaos.log
           [ "$rc" = 0 ] || exit "$rc"
           python3 - <<'PY'
