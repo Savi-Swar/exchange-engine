@@ -70,13 +70,14 @@ NOT_PARTS = ("late_us", "pass_us", "cpu_us", "other_us")
 # Ratios are v2 / v1: the geometric mean of the pair ratios of one order over every
 # runner (RUNNERS x 2 pairs), and each order must meet the bound.
 # Each band: the 5th to 95th percentile of the simulated per-order statistic, both orders
-# together, from diagnostics D4 and D6 (raft_files_ab_power.py), rounded outward to 0.05.
-STEADY_APPEND_MEAN = (0.30, 0.90)  # claim A1
-REWRITE_APPEND_MEAN = (2.15, 3.15)  # claim A3
-STEADY_ORDERS = (1.20, 2.30)  # claim T1
-REWRITE_ORDERS = (0.35, 0.60)  # claim T2
-REWRITE_MEAN = (0.60, 1.50)  # claim R1
-FAILOVER_MEDIAN = (0.75, 1.10)  # claim F1
+# together, from band runs B1 to B3 at the fixed code (raft_files_ab_power.py), rounded
+# outward to 0.05.
+STEADY_APPEND_MEAN = (0.35, 0.60)  # claim A1
+REWRITE_APPEND_MEAN = (0.35, 0.85)  # claim A3
+STEADY_ORDERS = (1.35, 1.70)  # claim T1
+REWRITE_ORDERS = (1.10, 1.75)  # claim T2
+REWRITE_MEAN = (0.30, 0.60)  # claim R1
+FAILOVER_MEDIAN = (0.95, 1.05)  # claim F1
 # Net-win margins (the decision rule), in each order and in both load phases: append
 # mean at most NW_APPEND_MEAN_MAX, orders acknowledged at least NW_ORDERS_MIN (one call
 # in flight: the inverse of the mean order latency), failover median at most

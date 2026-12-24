@@ -693,12 +693,12 @@ def test_an_unset_band_fails_its_claim_only(tmp_path, monkeypatch):
 
 
 def test_bounds_are_the_predictions():
-    assert sc.STEADY_APPEND_MEAN == (0.30, 0.90)
-    assert sc.REWRITE_APPEND_MEAN == (2.15, 3.15)
-    assert sc.STEADY_ORDERS == (1.20, 2.30)
-    assert sc.REWRITE_ORDERS == (0.35, 0.60)
-    assert sc.REWRITE_MEAN == (0.60, 1.50)
-    assert sc.FAILOVER_MEDIAN == (0.75, 1.10)
+    assert sc.STEADY_APPEND_MEAN == (0.35, 0.60)
+    assert sc.REWRITE_APPEND_MEAN == (0.35, 0.85)
+    assert sc.STEADY_ORDERS == (1.35, 1.70)
+    assert sc.REWRITE_ORDERS == (1.10, 1.75)
+    assert sc.REWRITE_MEAN == (0.30, 0.60)
+    assert sc.FAILOVER_MEDIAN == (0.95, 1.05)
     assert (sc.NW_APPEND_MEAN_MAX, sc.NW_ORDERS_MIN, sc.NW_FAILOVER_MEDIAN_MAX) == (
         1.10,
         0.91,

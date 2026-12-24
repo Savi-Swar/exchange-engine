@@ -1,6 +1,6 @@
 # Prediction: Raft files v2 against v1 on NVMe runners (appends, rewrites, failover)
 
-Written 2026-12-23, before any scored run. Pushed with the harness
+Written 2026-12-23 and 24, before any scored run. Pushed with the harness
 (`scripts/raft_files_ab.py`, `scripts/raft_files_ab_job.sh`), the scorer
 (`scripts/raft_files_ab_score.py`), its tests (`tools/tests/test_raft_files_ab_score.py`)
 and the power simulation (`scripts/raft_files_ab_power.py`). This text is frozen once
@@ -17,31 +17,48 @@ survivor's Raft loop stalled, and the stalls were fsyncs that waited on an ext4 
 commit. v1 appends to a growing file (every fsync carries metadata) and saves a term by a
 rename plus a directory fsync.
 
+The scored commit is on main after PR 163 **and** the fix that sizes v2's preallocation
+from the snapshot interval (branch `claude/raft-files-v2-prealloc`, 81a03eb on PR 163's
+head db82fc6; its own PR after 163 merges). The one diagnostic (D8, Exploration) found
+the fixed 4 MiB step behind v2's rewrite-phase loss; the bands below come from runs of
+the fixed code, which must be tree-equal to what lands.
+
 Control's decision: main keeps v1 as the default until this A/B scores v2 a **net win**
 (the rule below). A miss leaves v1 the default and v2 behind the flag.
 
 What is known before the run, all unscored:
 
-- **Two diagnostic runners of the scored config**, both EPYC 9V74 with the work directory
-  on the "MSFT NVMe Accelerator", at PR 163's head 9e3384c: D4 (offload 51424083225) and
-  D6 (51431504011). Their raw files are the power inputs. The bands below are set from
-  them, so they are not evidence for the claims; the scored runners are new draws.
-- **Steady phase: v2 is faster.** Per order (v1-first, v2-first), D4 and D6 together:
-  append mean 0.62x and 0.47x, orders acknowledged 1.54x and 1.82x (v1 234 to 359
-  orders a second, v2 345 to 646). Append-dominated slow passes about the same (843 v1
-  against 998 v2, and 936 against 851).
-- **Rewrite phase: v2 is slower.** Append mean 2.60x in both orders, orders acknowledged
-  0.46x and 0.47x (v1 188 to 339 a second, v2 94 to 151), append-dominated slow passes
-  2.6x and 2.9x (482 against 1,260, 453 against 1,331). The rewrite's own mean is not
-  clearly different (0.91x and 1.07x; pair ratios 0.68 to 2.34). Not examined here,
-  and only a guess: with a rewrite every 40 entries the extender writes and syncs a
-  spare of several MiB of zeros for every rewrite, on the disk the three replicas'
-  appends share, so the work leaves the rewrite and lands on the appends beside it.
-- **Failover: v2 slightly faster, no fewer stalls.** Median 0.85x and 0.96x; kills of 100
-  ms or more 73 against 52 and 60 against 52; kills with an append-stall in a survivor 170
-  against 167 and 145 against 153. Every block of both runs was safe.
-- **So the net win is predicted to miss** (below): the rewrite phase's orders ratio of
-  about 0.46 is far under the 0.91 bound, with no simulated chance of reaching it.
+- **Three band runners of the scored config at the fixed code** (81a03eb), dispatched
+  2026-12-23 23:20Z to 2026-12-24 00:05Z: B1 (offload 51462287409, EPYC 9V74), B2
+  (51466340577, EPYC 9V45) and B3 (51469560128, EPYC 9V45), each with the work directory
+  on the "MSFT NVMe Accelerator", from 6 dispatches (51461922314, 51465631421 and
+  51465987928 drew an EPYC 7763 on a "Virtual Disk" and were gated out). Their raw files
+  are the power inputs and set the bands, so they are not evidence for the claims; the
+  scored runners are new draws.
+- **Before the fix**: D4 (51424083225) and D6 (51431504011), EPYC 9V74 on the NVMe disk at
+  9e3384c, had v2 slower in the rewrite phase (orders 0.46x and 0.47x, append mean
+  2.60x); D8 (51438831487, 2026-12-23) traced it to the step (Exploration). They set no
+  band now.
+- **Steady phase: v2 is faster.** Per order (v1-first, v2-first), B1 to B3: append mean
+  0.47x in both, orders acknowledged 1.54x and 1.50x (v1 553 to 760 orders a second, v2
+  749 to 1,165). Append-dominated slow passes 115 v1 against 132 v2, and 103 against
+  126: no worse in both orders.
+- **Rewrite phase: v2 is faster in time, not in slow passes.** Append mean 0.55x and
+  0.56x, orders acknowledged 1.40x and 1.36x (v1 500 to 719 a second, v2 537 to 1,065),
+  the rewrite's own mean 0.46x and 0.42x. Append-dominated slow passes are worse: 97
+  against 164 and 50 against 75, mostly on B1 (the 9V74: 58 against 149, and 41 against
+  63; the two 9V45 runners together 39 against 15, and 9 against 12). Rewrite-dominated
+  slow passes 5 against 9 and 2 against 3.
+- **Failover: even.** Median 1.00x and 0.99x; kills of 100 ms or more 8 against 7 and 6
+  against 7; append-stall kills 27 against 32 and 25 against 21. Every block of the three
+  runs was safe.
+- **So the net win is predicted to miss, on one count** (below). Every ratio margin and
+  the gain (steady orders 1.50x) pass with room, but the rewrite phase's append-dominated
+  slow passes failed the count rule in the v1-first order (164 against a limit of 145)
+  and sat on it in the other (75 against 75). That count comes mostly from the 9V74
+  runner; a draw of three 9V45 runners could pass it. Of the 10 NVMe runners logged so
+  far 5 were 9V74, so at least one 9V74 among three is likely (0.875 if p = 1/2), and
+  the miss is predicted as a judgment on the counts, not a simulation.
 
 ## What runs
 
@@ -75,8 +92,8 @@ then `scripts/raft_files_ab.py` with its defaults, which are the scored config:
     extension_stalls) and each Raft loop pass of 20 ms or more
     (`EXCHANGE_RAFT_SLOW_PASS_MS=20`, split into its parts).
   - **rewrite**: the same with `--snapshot-every 40` and a 10 ms tick (PR 163's loop-time
-    config: an image and a log rewrite every 40 entries, so on v2 a spare of several MiB
-    written and synced each time) for 15 s.
+    config: an image and a log rewrite every 40 entries; on v2 each rewrite's spare is
+    twice the interval at a 256 KiB floor plus 256 KiB, written and synced) for 15 s.
   - **failover**: `exchange_sdk.chaos.run`, 50 leader kills (SIGKILL, restart 0.5 s
     later, 1 s apart), `--raft-fsync`, 5 ms tick, the server's snapshot cadence, slow passes
     on; per kill the failover (kill to the first success of a call started after it) and
@@ -84,8 +101,8 @@ then `scripts/raft_files_ab.py` with its defaults, which are the scored config:
     failover; and the run's check (nothing acknowledged lost, accepted twice or reordered;
     replicas identical; logs replay identically).
 - The raw result is written atomically (a temporary file, then a rename) after every
-  block, `"partial": true` until the last block is in. Each block takes 139 to 154 s (D4 and
-  D6), so the harness takes about 20 minutes and the job about 21 (D6: 1,220 s with
+  block, `"partial": true` until the last block is in. Each block takes 134 to 149 s (B1 to
+  B3), so the harness takes about 19 minutes and the job about 20 (1,170 to 1,186 s with
   the build); the offload limit is 60.
 
 The scorer:
@@ -134,28 +151,30 @@ larger of 3 and half of v1's, in each order.
 
 Each ratio claim is a band on the scored per-order statistic, both orders; each count
 claim is the "no worse" rule. A band is the 5th to 95th percentile of the simulated
-per-order statistic from D4 and D6, both orders together, rounded outward to 0.05
+per-order statistic from B1 to B3, both orders together, rounded outward to 0.05
 (`raft_files_ab_power.py`; the chance in brackets is that simulation's chance that
 both orders land in the band).
 
 | Claim | Figure | Predicted | Chance |
 |---|---|---|---|
 | S_safety | every block safe | met | |
-| A1_steady_append_mean_ratio_in_band | steady append mean, v2/v1 | 0.30 to 0.90 | 0.955 |
+| A1_steady_append_mean_ratio_in_band | steady append mean, v2/v1 | 0.35 to 0.60 | 0.981 |
 | A2_steady_append_slow_passes_no_worse | steady append-dominated slow passes | met | |
-| A3_rewrite_phase_append_mean_ratio_in_band | rewrite-phase append mean | 2.15 to 3.15 (worse) | 0.812 |
-| T1_steady_orders_ratio_in_band | steady orders acknowledged | 1.20 to 2.30 | 0.919 |
-| T2_rewrite_phase_orders_ratio_in_band | rewrite-phase orders acknowledged | 0.35 to 0.60 (worse) | 0.980 |
-| R1_rewrite_mean_ratio_in_band | rewrite mean | 0.60 to 1.50 | 0.919 |
-| R2_rewrite_slow_passes_no_worse | rewrite-dominated slow passes | met | |
-| F1_failover_median_ratio_in_band | failover median | 0.75 to 1.10 | 0.965 |
+| A3_rewrite_phase_append_mean_ratio_in_band | rewrite-phase append mean | 0.35 to 0.85 | 0.871 |
+| T1_steady_orders_ratio_in_band | steady orders acknowledged | 1.35 to 1.70 | 0.910 |
+| T2_rewrite_phase_orders_ratio_in_band | rewrite-phase orders acknowledged | 1.10 to 1.75 | 0.884 |
+| R1_rewrite_mean_ratio_in_band | rewrite mean | 0.30 to 0.60 | 0.968 |
+| R2_rewrite_slow_passes_no_worse | rewrite-dominated slow passes | **not met** | |
+| F1_failover_median_ratio_in_band | failover median | 0.95 to 1.05 | 0.909 |
 | F2_failover_over_100ms_no_worse | failovers of 100 ms or more | met | |
-| NW_net_win | the rule below | **not met** | 0.000 |
+| NW_net_win | the rule below | **not met** | a count, not simulated |
 
-The direction of each claim is stated as the diagnostics showed it, not as hoped: v2 is
-predicted faster in the steady phase, slower in the rewrite phase, and about even on
-failover. A3 and T2 are predictions of a loss. R1's band contains 1 (the rewrite's own
-time is not predicted to change); F1's contains 1 too.
+The direction of each claim is stated as the band runs showed it, not as hoped: v2 is
+predicted faster in both load phases (A3 and T2 are now gains), even on failover, and no
+better on slow passes in the rewrite phase. R2 is a count of 2 to 10 per order and arm;
+the band runs missed its rule by one pass (9 against a limit of 8), so it is close to a
+coin flip. R1's band no longer contains 1 (the rewrite itself about 2.3x faster); F1's
+does.
 
 ## The net-win rule (pinned)
 
@@ -189,16 +208,17 @@ was 65.8 to 68.3 ms; 5% is about 3 ms).
 ## Runners, dispatches and failures (named before the run)
 
 - **Three scored runners**, from **at most 12 dispatches** at `<sha>`, one in flight at a
-  time. The cap comes from the measured gate rate: of the 11 runners in this
-  repository's offload logs whose work disk is known, 6 had it on the "MSFT NVMe
-  Accelerator" (51255559834 and 51407561090 EPYC 9V45; 51289663917, 51424083225 and
-  51431504011 EPYC 9V74; 51417646051 Xeon Platinum 8573C) and 5 on a "Virtual Disk"
-  (51294615086, 51423271482 and 51430692549 EPYC 7763; 51407958856 Xeon Platinum 8573C;
-  51254713722, CPU not logged). With p = 6/11 = 0.55 the chance of at least 3 NVMe
-  runners in n dispatches is 1 - P(Binomial(n, p) <= 2): 0.907 for n = 8, 0.947 for 9,
-  0.991 for 12. Eight would meet control's 90% at the observed rate; 12 keeps it at 0.9
-  or more down to p = 0.386, because eleven draws pin p loosely (a one-sided 90% lower
-  bound of 0.32, where 12 gives 0.79). Infra failures also spend dispatches. Every dispatch is listed to the scorer in dispatch order, and each is one of:
+  time. The cap comes from the measured gate rate: of the 19 runners in this
+  repository's offload logs whose work disk is known, 10 had it on the "MSFT NVMe
+  Accelerator" (51255559834, 51407561090, 51466340577 and 51469560128 EPYC 9V45;
+  51289663917, 51424083225, 51431504011, 51438831487 and 51462287409 EPYC 9V74;
+  51417646051 Xeon Platinum 8573C) and 9 on a "Virtual Disk" (51294615086, 51423271482,
+  51430692549, 51438111476, 51461922314, 51465631421 and 51465987928 EPYC 7763;
+  51407958856 Xeon Platinum 8573C; 51254713722, CPU not logged). With p = 10/19 = 0.53
+  the chance of at least 3 NVMe runners in n dispatches is 1 - P(Binomial(n, p) <= 2):
+  0.887 for n = 8, 0.933 for 9, 0.988 for 12. Nine would meet control's 90% at the
+  observed rate; 12 keeps it at 0.9 or more down to p = 0.386 (nineteen draws give a
+  one-sided 90% lower bound of 0.358, where 12 gives 0.86). Infra failures also spend dispatches. Every dispatch is listed to the scorer in dispatch order, and each is one of:
   - *gated out*: the gate refused the runner (`gate.json`, no `harness: start`). It holds
     no data and counts toward the 12.
   - *infra*: no `gate.json` and no `harness: start` (apt, the build or `uv sync` failed,
@@ -227,45 +247,43 @@ was 65.8 to 68.3 ms; 5% is about 3 ms).
 
 ## Power
 
-`python3 scripts/raft_files_ab_power.py D4.json D6.json --sims 20000 --seed 1` with the
-bands and the net-win bounds. Per metric: the effect per order (geometric mean of that
-order's pair ratios over D4 and D6), the pair noise (standard deviation of a pair's log
-ratio about its runner and order mean, 4 cells of 2 pairs), the runner spread (standard
-deviation of the 2 runners' means: two runners, so a rough figure), and the minimum
-detectable effect: the smallest true ratio that the scored statistic puts past 1.05 in
-both orders 80% of the time.
+`python3 scripts/raft_files_ab_power.py B1.json B2.json B3.json --sims 20000 --seed 1` with
+the bands and the net-win bounds. Per metric: the effect per order (geometric mean of
+that order's pair ratios over B1 to B3), the pair noise (standard deviation of a pair's
+log ratio about its runner and order mean, 6 cells of 2 pairs), the runner spread
+(standard deviation of the 3 runners' means: three runners, so a rough figure), and the
+minimum detectable effect: the smallest true ratio that the scored statistic puts past
+1.05 in both orders 80% of the time.
 
 | Metric | v1-first | v2-first | Pair sd (log) | Runner sd (log) | MDE |
 |---|---|---|---|---|---|
-| steady append mean | 0.617 | 0.472 | 0.448 | 0.144 | 1.34 |
-| rewrite-phase append mean | 2.601 | 2.599 | 0.258 | 0.082 | 1.22 |
-| rewrite mean | 0.906 | 1.066 | 0.494 | 0.064 | 1.35 |
-| steady orders | 1.541 | 1.817 | 0.285 | 0.134 | 1.25 |
-| rewrite-phase orders | 0.462 | 0.465 | 0.195 | 0.111 | 1.19 |
-| failover median | 0.846 | 0.961 | 0.146 | 0.016 | 1.13 |
+| steady append mean | 0.465 | 0.472 | 0.161 | 0.134 | 1.20 |
+| rewrite-phase append mean | 0.546 | 0.556 | 0.297 | 0.363 | 1.43 |
+| rewrite mean | 0.456 | 0.424 | 0.188 | 0.192 | 1.26 |
+| steady orders | 1.536 | 1.495 | 0.082 | 0.079 | 1.13 |
+| rewrite-phase orders | 1.403 | 1.361 | 0.155 | 0.182 | 1.22 |
+| failover median | 1.003 | 0.993 | 0.026 | 0.039 | 1.08 |
 
 What this buys:
 
-- The net-win bounds that decide the outcome sit far from the effects on the two that
-  fail: rewrite-phase orders 0.46 against a floor of 0.91 and rewrite-phase appends 2.6
-  against a ceiling of 1.10. The per-order statistic's standard deviation (pair sd over
-  the root of 6, runner sd over the root of 3) is 0.10 and 0.12 in log terms, and the
-  bounds are 0.68 and 0.86 away, more than 6 of them.
-  The simulated chance that both orders clear either bound is 0.000, so the miss is
-  predicted with high confidence, as long as the scored runners resemble D4 and D6.
-- The failover median bound (1.05) is cleared in both orders with chance 0.929; a true
-  failover change smaller than about 1.13x in either direction is below what 6 pairs
-  per order can see.
-- The rewrite mean is the noisiest figure (pair sd 0.49: a single pair went 2.34x), so a
-  change in the rewrite's own time under 1.35x is not detectable; it is not in the
-  rule.
-- Counts are not simulated. Every count claim uses the slack rule (v2 at most v1 plus the
-  larger of 3 and half of v1). Per order and arm in one run the slow-pass counts are 200
-  to 798 except rewrite-dominated passes (7 to 19); failovers of 100 ms or more are 20
-  to 45 and append-stall kills 63 to 85. The count that fails the rule
-  (rewrite-phase append-dominated passes, 2.6x to 2.9x) fails it by far; the claimed
-  ones (A2, R2, F2) passed it in both runs with room (A2's closest: 998 against a
-  limit of 1,264).
+- Every ratio part of the net-win rule clears its bound in both orders with a simulated
+  chance of 0.957 or more: the append means (at most 1.10) 1.000 steady and 0.995 in the
+  rewrite phase, rewrite-phase orders (at least 0.91) 0.999, the steady gain (orders at
+  least 1.25) 0.999, the failover median (at most 1.05) 0.957. So the outcome turns on
+  the counts, which are not simulated.
+- The runner spread is as large as the pair noise or larger on every ratio but steady
+  orders: B1 (the 9V74) is slower than B2 and B3 on both arms and gains less
+  (rewrite-phase orders 1.10x and 1.14x on B1). Three runners give a rough runner
+  spread, and the scored draw's CPU mix moves the statistics more than the pairs do.
+- A failover change smaller than about 1.08x either way is below what 6 pairs per order
+  can see; the band (0.95 to 1.05) is about that width.
+- Counts, per order and arm over the three runs: steady append-dominated slow passes 103
+  to 132, rewrite-phase append-dominated 50 to 164, rewrite-dominated 2 to 9, failovers
+  of 100 ms or more 6 to 8, append-stall kills 21 to 32. B1's are several times the
+  9V45 runners' in both arms, so a sum over three runners is dominated by any 9V74 among
+  them. The count that fails the rule (rewrite-phase append-dominated, 164 against a
+  limit of 145 in the v1-first order) comes from B1 (58 against 149); the claimed ones
+  (A2, F2) pass with room (A2's closest: 126 against a limit of 154).
 
 ## Exploration (unscored)
 
@@ -296,7 +314,8 @@ What this buys:
   live file to the same goal under the append lock (about 13 s of extension stalls per
   15 s block). The smaller step removes the miss and turns it into a gain: the
   rewrite-phase cost was the 4 MiB step floor on the preallocation, written on every
-  rewrite whatever the interval's size.
+  rewrite whatever the interval's size. The fix (81a03eb) sets the step from the last
+  interval, 256 KiB to the log step; the band runs (above) are on it.
 
 - **Per CPU model**: the outcome repeats every figure for each CPU model's runners
   (`by_cpu`), as description only. With three runners, a CPU model with one runner is
@@ -327,10 +346,10 @@ What this buys:
   a power cut leaves (DESIGN.md "Raft files, v2" says what v2 claims there).
 - **The rewrite phase is a stress config.** `--snapshot-every` defaults to 100,000 entries;
   40 is PR 163's loop-time study config, chosen to make rewrites frequent. At 25,000 orders a second the default makes an image and a log rewrite about
-  every 4 s (DESIGN.md, the image thread's problem statement); at the 94 to 646 orders a
-  second of these runs it would be one every few minutes. A rewrite every 40 entries is
-  2,500 times more often: here 7 to 17 rewrites a second per replica (D6: 254 in 15 s on
-  v1, 103 to 112 on v2). A real deployment would keep the default or raise it (the image
+  every 4 s (DESIGN.md, the image thread's problem statement); at the 500 to 1,165 orders
+  a second of the band runs it would be one every 86 to 200 s. A rewrite every 40
+  entries is 2,500 times more often: here 25 to 53 rewrites a second per replica (B1 to
+  B3: 373 to 538 in 15 s on v1, 400 to 797 on v2). A real deployment would keep the default or raise it (the image
   is the whole state machine, so a smaller cadence costs CPU and disk for nothing), and
   would see this phase's per-rewrite costs a few hundred to a few thousand times less
   often. The rewrite phase is in the net-win rule anyway: the rewrite window is the one
@@ -341,7 +360,7 @@ What this buys:
   [2^(b-1), 2^b) us), so medians and tails from them are read to a factor of two. The
   ratio claims use the exact means (sum over count); the tail claims count slow passes,
   exact from the slow-pass lines.
-- **The client is one call in flight.** The load is 94 to 646 orders a second in the
-  diagnostics (by arm and phase), far below
+- **The client is one call in flight.** The load is 500 to 1,165 orders a second in the
+  band runs (by arm and phase), far below
   the replicated ceiling: the A/B measures latency under light load, where a single sync
   stall shows, not throughput.
