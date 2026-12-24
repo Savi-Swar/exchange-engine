@@ -66,15 +66,14 @@ def mount_of(path: Path) -> dict | None:
     return best
 
 
-def disk_model(device: str | None) -> str | None:
-    """/sys/block/<disk>/device/model for a partition such as /dev/nvme0n1p1 or /dev/sda1."""
-    if not device or not device.startswith("/dev/"):
-        return None
-    name = Path(os.path.realpath(device)).name
-    sys_block = Path("/sys/class/block") / name
-    disk = sys_block.resolve().parent.name if (sys_block / "partition").exists() else name
+def disk_model(path: Path) -> str | None:
+    """The model of the disk holding path, from /sys/dev/block/MAJ:MIN of its st_dev
+    (the mount's device may be /dev/root, which names no disk)."""
     try:
-        return (Path("/sys/block") / disk / "device" / "model").read_text().strip()
+        dev = os.stat(path).st_dev
+        node = Path(f"/sys/dev/block/{os.major(dev)}:{os.minor(dev)}").resolve()
+        disk = node.parent if (node / "partition").exists() else node
+        return (disk / "device" / "model").read_text().strip()
     except OSError:
         return None
 
@@ -114,7 +113,7 @@ class Probe:
                 "cpu_model": cpu_model(),
                 "nproc": os.cpu_count(),
                 "mount": m,
-                "disk_model": disk_model(m["device"] if m else None),
+                "disk_model": disk_model(self.data),
             }
         )
         buf = b"\x01" * BLOCK

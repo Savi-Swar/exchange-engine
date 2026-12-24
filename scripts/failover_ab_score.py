@@ -42,7 +42,7 @@ STALL_US = 20_000  # a slow pass, and a probe sync or late wake-up, of 20 ms or 
 WINDOW_BEFORE_MS = 500.0  # the chaos tool's slow-pass window starts 500 ms before the kill
 PROBE_GAP_MAX_NS = 10_000_000_000  # the probe must not go silent 10 s inside a block
 TOP_TICKS = (15, 17)  # a drawn election timeout in the top three ticks of 10..17
-TOP_DROPPED_MAX = 1  # a top-of-range kill has no stall: at most one tick of jitter
+TOP_DROPPED_MAX = 3  # a top-of-range kill has no stall the instruments see: under 4 ticks
 DISK_PARTS = ("meta_us", "snapshot_us", "rewrite_us", "append_us", "extend_us")
 
 # The false-election baseline: run 50984031518 at 3d87352 (fsync on the loop, v1 files),
@@ -69,6 +69,8 @@ RATIO_BAND = (
     1.0,
 )  # async / sync count, scored only when sync has at least RATIO_MIN
 RATIO_MIN = 5
+SPECIFIC_X = 3  # M3: slow kills carry disk evidence at least 3x as often as the others
+SPECIFIC_MIN = 4  # M3 is scored only with at least this many slow kills in the arm
 FLOOR_MIN = 4  # M2 is scored only with at least this many async kills over 100 ms not 'top'
 
 
@@ -219,33 +221,42 @@ def cpu_pass(p: dict) -> bool:
     return p["pass_us"] >= STALL_US and 2 * p["cpu_us"] >= p["pass_us"]
 
 
-def in_window(p: dict, fo_ms: float) -> bool:
-    return p["t_ms"] + p["pass_us"] / 1000 >= -WINDOW_BEFORE_MS and p["t_ms"] <= fo_ms
+def overlaps_ms(p: dict, lo_ms: float, hi_ms: float) -> bool:
+    """The pass (t_ms from the kill, pass_us long) overlaps [lo_ms, hi_ms]."""
+    return p["t_ms"] + p["pass_us"] / 1000 >= lo_ms and p["t_ms"] <= hi_ms
 
 
 def classify(f: dict, kd: dict, syncs: list, lates: list) -> dict:
-    """disk: a survivor's disk-bound slow pass, or a probe sync of 20 ms or more, from
-    500 ms before the kill to the failover. cpu: no disk evidence, and a survivor pass
-    of 20 ms or more mostly on CPU, or a probe wake-up 20 ms or more late, in that
-    window. top: neither, and every survivor that started a pre-vote round started
-    exactly one, fired at a drawn timeout of 15 to 17 ticks, with no refusal, no
-    stretched timeout at the kill and at most one dropped tick (no stall, even one
-    under the slow-pass threshold). Otherwise unexplained."""
+    """One kill's evidence and class. The window is the failover itself, [kill, kill +
+    failover]: a stall there delays it, a stall elsewhere mostly does not.
+
+    disk: (a) a surviving replica logged a disk-bound slow pass (20 ms or more, disk parts
+    at least half of it, thread CPU under half of them) overlapping the window; or (b) a
+    probe sync of 20 ms or more overlaps the window; or (c) a survivor's election timeout
+    at the kill was stretched (over 17 ticks) and that survivor logged a disk-bound pass
+    in the 500 ms before the kill (the adaptive rule stretches after a wide pass).
+    cpu: no disk evidence, and a survivor pass of 20 ms or more at least half on CPU, or
+    a probe wake-up 20 ms or more late, overlapping the window.
+    top: neither, and every survivor that started a pre-vote round started exactly one,
+    fired at a drawn timeout of 15 to 17 ticks, with no refusal, no stretched timeout at
+    the kill and at most 3 dropped ticks (15 ms: under the 20 ms threshold, so no stall
+    the instruments see). Otherwise unexplained."""
     fo = f["failover_ms"]
-    lo = f["t_kill_ns"] - int(WINDOW_BEFORE_MS * 1e6)
+    lo = f["t_kill_ns"]
     hi = f["t_kill_ns"] + int(fo * 1e6)
     killed = str(kd.get("killed", f.get("killed")))
-    passes = [
-        p
-        for r, ps in (kd.get("slow_passes") or {}).items()
-        if r != killed
-        for p in ps
-        if in_window(p, fo)
-    ]
-    disk_by_pass = any(disk_pass(p) for p in passes)
+    survivors = kd.get("survivors") or {}
+    by_survivor = {r: ps for r, ps in (kd.get("slow_passes") or {}).items() if r != killed}
+    during = [p for ps in by_survivor.values() for p in ps if overlaps_ms(p, 0.0, fo)]
+    stretched_after_disk = any(
+        (survivors.get(r) or {}).get("timeout_ticks_at_kill", 0) > TOP_TICKS[1]
+        and any(disk_pass(p) and overlaps_ms(p, -WINDOW_BEFORE_MS, 0.0) for p in ps)
+        for r, ps in by_survivor.items()
+    )
+    disk_by_pass = any(disk_pass(p) for p in during) or stretched_after_disk
     disk_by_probe = overlaps(syncs, lo, hi)
     past_90 = overlaps(syncs, f["t_kill_ns"] + 90_000_000, hi)
-    sv = list((kd.get("survivors") or {}).values())
+    sv = list(survivors.values())
     fired = [s["fired_timeout_ticks"] for s in sv if s and s.get("pre_vote_rounds", 0) > 0]
     top = (
         bool(fired)
@@ -257,7 +268,7 @@ def classify(f: dict, kd: dict, syncs: list, lates: list) -> dict:
     )
     if disk_by_pass or disk_by_probe:
         cls = "disk"
-    elif any(cpu_pass(p) for p in passes) or overlaps(lates, lo, hi):
+    elif any(cpu_pass(p) for p in during) or overlaps(lates, lo, hi):
         cls = "cpu"
     elif top:
         cls = "top"
@@ -297,13 +308,13 @@ def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -
         syncs = probe_intervals(lines or [], "sync")
         lates = probe_intervals(lines or [], "late")
         kd_by_kill = {k.get("kill"): k for k in kds}
-        slow = [
+        judged = [
             classify(f, kd_by_kill.get(f["kill"], {}), syncs, lates)
             for f in fos
-            if f.get("failover_ms") is not None
-            and f["failover_ms"] >= BOUND_MS
-            and f.get("t_kill_ns") is not None
+            if f.get("failover_ms") is not None and f.get("t_kill_ns") is not None
         ]
+        slow = [k for k in judged if k["failover_ms"] >= BOUND_MS]
+        fast = [k for k in judged if k["failover_ms"] < BOUND_MS]
         per_block[f"{r}-{b}"] = {
             "run": r,
             "block": b,
@@ -326,6 +337,8 @@ def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -
             "logs_ok": logs_ok(c),
             "rc": ((d or {}).get("ab") or {}).get("rc"),
             "probe_covers_block": covered,
+            "fast_kills_judged": len(fast),
+            "fast_kills_with_disk_evidence": sum(k["class"] == "disk" for k in fast),
             **elections(fos),
             "slow_kills": slow,
         }
@@ -394,6 +407,8 @@ def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -
             "slow_not_top_with_probe_stall": sum(k["disk_by_probe"] for k in not_top),
             "probe_stall_past_90ms": sum(k["probe_stall_past_90ms"] for k in slow),
             "probe_covers_every_block": all(x["probe_covers_block"] for x in bs),
+            "fast_kills_judged": sum(x["fast_kills_judged"] for x in bs),
+            "fast_kills_with_disk_evidence": sum(x["fast_kills_with_disk_evidence"] for x in bs),
             "by_order": by_order,
             "by_runner": {
                 str(r): {
@@ -466,6 +481,19 @@ def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -
             and other <= other_allowed(a["over_100ms"]),
             {"other": other, "allowed": other_allowed(a["over_100ms"])},
         )
+        # M3: the disk evidence is specific to slow kills, not there by chance: the share
+        # of slow kills with it is at least SPECIFIC_X times the share of the others.
+        fast_share = a["fast_kills_with_disk_evidence"] / max(1, a["fast_kills_judged"])
+        slow_share = a["slow_classes"]["disk"] / max(1, a["over_100ms"])
+        fig = {"slow_share": round(slow_share, 3), "fast_share": round(fast_share, 4)}
+        if a["complete"] and a["over_100ms"] >= SPECIFIC_MIN:
+            claim(
+                f"{arm}_M3_disk_evidence_is_specific",
+                a["probe_covers_every_block"] and slow_share >= SPECIFIC_X * fast_share,
+                fig,
+            )
+        else:
+            claim(f"{arm}_M3_disk_evidence_is_specific", None, fig)
 
     s, y = arms["sync"], arms["async"]
     both = s["complete"] and y["complete"]

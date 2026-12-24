@@ -324,8 +324,18 @@ def test_a_disk_bound_survivor_pass_classifies_as_disk_and_a_cpu_pass_as_cpu():
     # the killed replica's own passes never count
     kd["slow_passes"] = {str(kd["killed"]): [base | parts | {"append_us": 59_000}]}
     assert slow_kill_out(scored(blocks, probes), 1, 0, k)["class"] != "disk"
-    # a pass that ended more than 500 ms before the kill is outside the window
-    kd["slow_passes"] = {survivor(kd): [base | parts | {"append_us": 59_000, "t_ms": -600.0}]}
+    # a pass that ended before the kill is outside the window (the failover itself)...
+    early = base | parts | {"append_us": 59_000, "t_ms": -200.0}
+    kd["slow_passes"] = {survivor(kd): [early]}
+    for s in kd["survivors"].values():
+        s["timeout_ticks_at_kill"] = min(s["timeout_ticks_at_kill"], 17)
+    assert slow_kill_out(scored(blocks, probes), 1, 0, k)["class"] != "disk"
+    # ...unless that survivor's timeout at the kill was stretched (the adaptive rule after
+    # a wide pass) and the pass was in the 500 ms before the kill
+    kd["survivors"][survivor(kd)]["timeout_ticks_at_kill"] = 28
+    got = slow_kill_out(scored(blocks, probes), 1, 0, k)
+    assert got["class"] == "disk" and got["disk_by_pass"]
+    kd["slow_passes"] = {survivor(kd): [early | {"t_ms": -600.0}]}
     assert slow_kill_out(scored(blocks, probes), 1, 0, k)["class"] != "disk"
 
 
@@ -340,6 +350,9 @@ def test_a_probe_stall_in_the_window_classifies_as_disk_and_a_late_wakeup_as_cpu
     assert out["arms"]["async"]["probe_stall_past_90ms"] == 1
     blocks, probes = data()
     probes[1].insert(2, {"type": "sync", "t_ns": t + 40_000_000, "d_ns": 19_999_000})  # under
+    assert slow_kill_out(scored(blocks, probes), 1, 0, k)["class"] != "disk"
+    blocks, probes = data()  # a stall that ended before the kill is outside the window
+    probes[1].insert(2, {"type": "sync", "t_ns": t - 300_000_000, "d_ns": 250_000_000})
     assert slow_kill_out(scored(blocks, probes), 1, 0, k)["class"] != "disk"
     blocks, probes = data()
     probes[1].insert(2, {"type": "late", "t_ns": t + 10_000_000, "late_ns": 30_000_000})
@@ -411,15 +424,18 @@ def test_check_recomputes_and_refuses_an_edit(tmp_path):
 
 def test_a_stalled_kill_at_the_top_of_the_range_is_not_top():
     """Run 1's kill 458 (126.7 ms): survivors fired at 15 and 17 ticks, but one fell 5
-    ticks behind, a stall under the slow-pass threshold. Without disk evidence it is
-    unexplained, never top-of-range; with one dropped tick it would be top."""
+    ticks behind (25 ms in all, at the instruments' threshold). Without disk evidence it is
+    unexplained, never top-of-range; with 3 dropped ticks it would be top, with 4 not."""
     blocks, probes = data()
     out = scored(blocks, probes)
     assert slow_kill_out(out, 1, 0, 458)["class"] == "unexplained"
     kd = blocks[(1, 0)]["kill_detail"][458]
     for s in kd["survivors"].values():
-        s["dropped_ticks"] = min(s["dropped_ticks"], 1)
+        s["dropped_ticks"] = min(s["dropped_ticks"], 3)
     assert slow_kill_out(scored(blocks, probes), 1, 0, 458)["class"] == "top"
+    for s in kd["survivors"].values():
+        s["dropped_ticks"] = 4 if s["dropped_ticks"] == 3 else s["dropped_ticks"]
+    assert slow_kill_out(scored(blocks, probes), 1, 0, 458)["class"] == "unexplained"
 
 
 def test_the_block_script_runs_what_the_scorer_expects():
@@ -438,3 +454,36 @@ def test_the_block_script_runs_what_the_scorer_expects():
     wf = (REPO / ".github" / "workflows" / "soaks.yml").read_text()
     for b in range(4):
         assert f'scripts/kills_ab_block.sh ${{{{ matrix.run }}}} {b} "$GITHUB_WORKSPACE/ab"' in wf
+
+
+def with_probe_stall_on(blocks, probes, pick) -> None:
+    for (r, _b), d in blocks.items():
+        for f in d["failovers"]:
+            if pick(f):
+                probes[r].append({"type": "sync", "t_ns": f["t_kill_ns"], "d_ns": 50_000_000})
+    for r in probes:
+        probes[r] = [probes[r][0]] + sorted(probes[r][1:], key=lambda x: x["t_ns"])
+
+
+def test_m3_needs_the_disk_evidence_to_be_specific_to_slow_kills():
+    blocks, probes = data()
+    with_probe_stall_on(blocks, probes, lambda f: f["failover_ms"] >= fs.BOUND_MS)
+    out = scored(blocks, probes)
+    assert out["arms"]["sync"]["fast_kills_with_disk_evidence"] == 0
+    assert held(out)["sync_M3_disk_evidence_is_specific"]
+    # the same stalls under every other kill too: slow share 1.0, fast share about 1 / 2
+    blocks, probes = data()
+    with_probe_stall_on(
+        blocks, probes, lambda f: f["failover_ms"] >= fs.BOUND_MS or f["kill"] % 2 == 0
+    )
+    out = scored(blocks, probes)
+    fig = out["claims"]["sync_M3_disk_evidence_is_specific"]["figure"]
+    assert fig["slow_share"] == 1.0 and fig["fast_share"] > 1 / 3
+    assert not held(out)["sync_M3_disk_evidence_is_specific"]
+    # under SPECIFIC_MIN slow kills M3 is void
+    blocks, probes = data()
+    for (r, b), d in blocks.items():
+        if fs.ORDER[r % 2][b] == "async":
+            for f in d["failovers"]:
+                f["failover_ms"] = min(f["failover_ms"], 99.9)
+    assert held(scored(blocks, probes))["async_M3_disk_evidence_is_specific"] is None
