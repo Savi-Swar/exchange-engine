@@ -12701,21 +12701,21 @@
   "scale": 0.001
  },
  {
-  "context": "inline loopback p99 5.43 ms, this CPU model's (an unscored attempt on an EPYC 9V45 read 0.19 to 0.25 ms)",
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
   "number": "5.43",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
   "scale": 1e-06
  },
  {
-  "context": "inline loopback p99 5.43 ms, this CPU model's (an unscored attempt on an EPYC 9V45 read 0.19 to 0.25 ms)",
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
   "number": "0.19",
   "file": "bench/results/itch-t2t-bx-20261224.json",
   "path": "attempts.2.result.pooled.ring_first.inline.wire.p99",
   "scale": 1e-06
  },
  {
-  "context": "inline loopback p99 5.43 ms, this CPU model's (an unscored attempt on an EPYC 9V45 read 0.19 to 0.25 ms)",
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
   "number": "0.25",
   "file": "bench/results/itch-t2t-bx-20261224.json",
   "path": "attempts.2.result.pooled.inline_first.inline.wire.p99",
@@ -12792,37 +12792,44 @@
   "scale": 0.001
  },
  {
-  "context": "The inline loopback p99 read 5.23 to 6.85 ms on the two EPYC 7763 attempts and 0.19 to 0.25 ms on an EPYC 9V45",
+  "context": "The inline loopback p99 read 5.23 to 6.85 ms over all three EPYC 7763 runs",
   "number": "5.23",
   "file": "bench/results/itch-t2t-bx-20261224.json",
   "path": "attempts.1.result.pooled.inline_first.inline.wire.p99",
   "scale": 1e-06
  },
  {
-  "context": "The inline loopback p99 read 5.23 to 6.85 ms on the two EPYC 7763 attempts and 0.19 to 0.25 ms on an EPYC 9V45",
+  "context": "The inline loopback p99 read 5.23 to 6.85 ms over all three EPYC 7763 runs",
   "number": "6.85",
   "file": "bench/results/itch-t2t-bx-20261224.json",
   "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
   "scale": 1e-06
  },
  {
-  "context": "The inline loopback p99 read 5.23 to 6.85 ms on the two EPYC 7763 attempts and 0.19 to 0.25 ms on an EPYC 9V45",
+  "context": "EPYC 9V45 attempt (void for a warm-up loss) read 0.19 to 0.25 ms",
   "number": "0.19",
   "file": "bench/results/itch-t2t-bx-20261224.json",
   "path": "attempts.2.result.pooled.ring_first.inline.wire.p99",
   "scale": 1e-06
  },
  {
-  "context": "The inline loopback p99 read 5.23 to 6.85 ms on the two EPYC 7763 attempts and 0.19 to 0.25 ms on an EPYC 9V45",
+  "context": "EPYC 9V45 attempt (void for a warm-up loss) read 0.19 to 0.25 ms",
   "number": "0.25",
   "file": "bench/results/itch-t2t-bx-20261224.json",
   "path": "attempts.2.result.pooled.inline_first.inline.wire.p99",
   "scale": 1e-06
  },
  {
-  "context": "the 5.43 ms tail is this CPU model's",
-  "number": "5.43",
-  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "5.23",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.1.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "6.85",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
   "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
   "scale": 1e-06
  }
@@ -16372,27 +16379,32 @@
   "reason": "processes with arm \"vector\" and contended true in processes[] of bench/results/itch-handler-bx-20261224.json (rounds 2, 4, 4 and 5)"
  },
  {
-  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three, against the band's 30,",
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
   "number": "3",
   "reason": "claim number in bench/predictions/2026-12-24-itch-t2t.md"
  },
  {
-  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three, against the band's 30,",
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
   "number": "133.1",
   "reason": "ring arm start_to_encoded p99 over inline arm start_to_encoded p99, as scripts/itch_t2t_score.py figures() computes it, from bench/results/itch-t2t-bx-20261224.json attempts.0.result.pooled.inline_first: 74,685 / 561; the addendum of bench/predictions/2026-12-24-itch-t2t.md tabulates every attempt"
  },
  {
-  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three, against the band's 30,",
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
   "number": "208.1",
   "reason": "ring arm start_to_encoded p99 over inline arm start_to_encoded p99, as scripts/itch_t2t_score.py figures() computes it, from bench/results/itch-t2t-bx-20261224.json attempts.1.result.pooled.ring_first: 104,239 / 501"
  },
  {
-  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three, against the band's 30,",
-  "number": "30,",
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
+  "number": "30",
   "reason": "upper edge of claim 3's p99 ratio band (1.0 to 30) in bench/predictions/2026-12-24-itch-t2t.md"
  },
  {
-  "context": "The inline loopback p99 read 5.23 to 6.85 ms on the two EPYC 7763 attempts and 0.19 to 0.25 ms on an EPYC 9V45",
+  "context": "The inline loopback p99 read 5.23 to 6.85 ms over all three EPYC 7763 runs",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
   "number": "7763",
   "reason": "part of the CPU model name"
  },
@@ -16717,7 +16729,7 @@
   {"label": "3 runners of two CPU models", "reason": "Raft files A/B: every figure is a v2/v1 ratio of paired blocks within one runner, geometric mean over the three scored runners (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
   {"label": "One runner is that runner's figures", "reason": "Raft files A/B limit: the 1.26/1.22 and 19/10 figures are the one Intel Xeon Platinum 8573C runner's (by_cpu in the score file), named against the default switch that rests on all 3 scored runners (two AMD EPYC 9V74); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
   {"label": "The 14 parts ran on six CPU models", "reason": "100M week (run 51413915693): each figure is a week total or a min/max over the 14 parts, one part per runner, and the runners drew six CPU models (raw.parts.*.machine_before.cpu_model in bench/results/week100m-score-gha-51413915693.json); the sentence names that, and the prediction's Outcome lists each part's model", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C", "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"]},
-  {"label": "the 5.43 ms tail is this CPU model's", "reason": "the unscored-attempts bullet sets the inline loopback p99 of the two EPYC 7763 attempts (and the scored run, EPYC 7763) beside the EPYC 9V45 attempt's only to say the multi-millisecond tail depends on the CPU model; it names each model beside its figures and labels the attempts unscored, not a claim", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor"]}
+  {"label": "The cause is not established: one VM per run does not separate the CPU model", "reason": "the unscored-attempts bullet gives the inline loopback p99 read on the three EPYC 7763 runs (two unscored attempts and the scored run) and on the one void EPYC 9V45 attempt as readings side by side, each model named beside its figures; it attributes the difference to nothing and says the cause is not established, since one VM per run does not separate the CPU model from the host, hypervisor or neighbours", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor"]}
  ],
  "site_literal": [
   {

@@ -1,8 +1,9 @@
 # exchange-engine
 
-An exchange's trading path in C++20, measured piece by piece: an ITCH 5.0 feed
-handler with a tick-to-trade harness, a price-time matching engine, and order entry
-over a binary protocol and gRPC, replicated with Raft and deployable on Kubernetes.
+An exchange and the participant's side of its feed in C++20, measured piece by
+piece: on the exchange's side a price-time matching engine and order entry over a binary
+protocol and gRPC, replicated with Raft and deployable on Kubernetes; on the
+participant's side an ITCH 5.0 feed handler with a tick-to-trade harness.
 Deterministic: the same input file produces a byte-identical trade log every run, and
 CI checks it. Results marked pre-registered were scored against a prediction committed
 under `bench/predictions/` before the run, and misses are reported beside the hits.
@@ -22,7 +23,7 @@ Misses stay in the table, marked in their rows: 4 rows say **not met**, one says
 
 | | Result |
 |---|---|
-| **Tick to trade, ITCH 5.0 over loopback UDP**: the Nasdaq BX day of 2019-12-30 as 623,271 MoldUDP64 packets, one every 20 µs, into the ITCH handler and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes, through the kernel socket path, rdtsc stamps in process | Handler **150 ns p50, 419 ns p99 per message**; inline, message start to order encoded **220 to 230 ns p50, 481 ns p99**: in-process handler and strategy cost, not wire-to-wire. Kernel context: the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs. The tails: inline loopback p99 5.43 ms, this CPU model's (an unscored attempt on an EPYC 9V45 read 0.19 to 0.25 ms); with the strategy on another core behind a ring, start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed** (see [Tick to trade](#tick-to-trade-on-the-bx-day-itch-50-over-loopback-udp-2026-12-24)) |
+| **Tick to trade, ITCH 5.0 over loopback UDP**: the Nasdaq BX day of 2019-12-30 as 623,271 MoldUDP64 packets, one every 20 µs, into the ITCH handler and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes, through the kernel socket path, rdtsc stamps in process | Handler **150 ns p50, 419 ns p99 per message**; inline, message start to order encoded **220 to 230 ns p50, 481 ns p99**: in-process handler and strategy cost, not wire-to-wire. Kernel context: the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs. The tails: inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms; cause not established); with the strategy on another core behind a ring, start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed** (see [Tick to trade](#tick-to-trade-on-the-bx-day-itch-50-over-loopback-udp-2026-12-24)) |
 | ITCH 5.0 handler, in process (Apple M4): the whole BX day of 2019-12-30, 29,156,757 messages into every stock's book, one thread | **23.2 ns per message**, the median of 12 process medians (5 timed passes each, the processes run one after another; process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes are flagged contended in the record ([result](bench/results/itch-handler-bx-20261224.json)) |
 | Matching, one shard in process (Apple M4, 1M synthetic messages) | **20,363,675 messages/s**, p99 208 ns per message |
 | Replay | byte-identical trade log, checked in CI on every push |
@@ -132,11 +133,15 @@ then 6 ABBA rounds of 4 passes; every pass lossless.
   of inline's (a cross-core transfer added to a short path). It is not, when the
   consumer makes a blocking kernel send per order. That is the finding.
 - **Unscored attempts, not a claim**: the first prediction's three attempts (harness
-  7811a03, without the re-anchoring sender), read after this outcome was pushed. Claim
-  3's p99 ratio read 133.1 to 208.1 in all three, against the band's 30, so the miss is
-  not one draw. The inline loopback p99 read 5.23 to 6.85 ms on the two EPYC 7763
-  attempts and 0.19 to 0.25 ms on an EPYC 9V45 (that attempt void for a warm-up loss):
-  the 5.43 ms tail is this CPU model's. Figures in the addendum of
+  7811a03, without the re-anchoring sender). The author and this lane read none of
+  their latency figures before this outcome was pushed (`c3cf4f0`); a verifier read
+  them privately before then, to check that the bands were not fitted, and passed
+  nothing on. Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the
+  band's 30 in all four runs, with the scored one. The inline loopback p99 read 5.23 to
+  6.85 ms over all three EPYC 7763 runs (the two attempts and the scored run); the one
+  EPYC 9V45 attempt (void for a warm-up loss) read 0.19 to 0.25 ms. The cause is not
+  established: one VM per run does not separate the CPU model from the host, the
+  hypervisor or the neighbours. Figures in the addendum of
   `bench/predictions/2026-12-24-itch-t2t.md`.
 - **Why claim 3 missed: a reading from the pooled sub-stamps, not a claim, not tested
   here.** The ring arm's wait from the book update to the strategy's decision is p50
@@ -162,8 +167,9 @@ socket path, not wire-to-wire. The pre-registered run
 (`bench/predictions/2026-12-24-itch-t2t.md`) is **not measured: 2 dispatches on a model
 outside the set (EPYC 7763), 1 void (3 packets lost in the unscored warm-up pass on an
 EPYC 9V45)**. The frozen rules decided it. The record is
-`bench/results/itch-t2t-bx-20261224.json`. No latency figure from these dispatches was
-read before the second prediction's outcome was pushed (`c3cf4f0`); since then they are
+`bench/results/itch-t2t-bx-20261224.json`. The author and this lane read no latency figure
+from these dispatches before the second prediction's outcome was pushed (`c3cf4f0`); a
+verifier read them privately before then and passed nothing on. Since then they are
 reported only as unscored attempts, not a claim (above). The fresh prediction scored new
 dispatches only.
 
