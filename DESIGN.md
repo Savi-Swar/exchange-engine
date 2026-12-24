@@ -3188,3 +3188,133 @@ message. Replication and log bytes leave out framing. The shard runs recorded no
 ratio and floor), and the 24-hour soak saw a shard grow to about 0.9 GB. Clients are not counted, nor
 the free tier or the first free GiB of transfer. Committed-use and Spot prices would lower every
 number; the Balanced class (in the price file) would raise compute by about 45%.
+
+## 19. ITCH 5.0 feed handler (as built, 2026-12-24)
+
+`src/itch/` reads a Nasdaq TotalView-ITCH 5.0 day and keeps an order-by-order (L3)
+book for every stock in it. It replaces the Python converter (5.6) where a book is
+what is wanted: the converter turns 24 stocks into engine orders, the handler keeps
+Nasdaq's own book for all of them. Choices and their alternatives are in
+`DECISIONS.md` (D1 to D11); this section is what was built and what it measured.
+
+**Parser** (`itch.h`). Messages are read in place: a view is a pointer into the
+buffer and each accessor loads its field big-endian at the specification's offset.
+`parse()` walks the 2-byte length framing, checks the length against the type's
+(every ITCH 5.0 type, 23 of them), and calls the visitor; an unknown type byte or a
+wrong length is counted and skipped by the framing, never fatal. A partial last
+frame is left for the caller, and a message limit stops the walk at an exact count
+(the cross-check's checkpoints). The tool loads and gunzips the whole file into
+memory first, so timed passes measure parsing and books, not zlib or the disk.
+
+**Books** (`book.h`, `handler.h`). One book per stock locate (an array of 65,536).
+- **Orders:** 24-byte records in a pool with a LIFO free list.
+- **References:** an open-addressing table maps each reference to its order (linear
+  probing, Fibonacci hashing, backward-shift deletion), 2^18 slots, doubled at half
+  load. The BX day never doubles: at most 76,126 orders are live at once, against
+  references up to 89,116,748.
+- **Queues:** each price level is a FIFO linked through the orders in Nasdaq's time
+  priority. An add or a replace joins the back; a partial execution or cancel keeps
+  its place.
+- **Queue position:** orders and shares ahead of any order come from a walk to the
+  level's head (`queue_ahead`), the input project B needs.
+- **Price index:** a template parameter. `SortedVecLevels` (sorted vector, best at
+  the back, scan then bisect) is the default; `MapLevels` (`std::map`) is the
+  reference arm. Both map a price to a level in one level pool, so they differ only
+  in finding the price.
+- **Other messages:** P, Q and B do not touch the displayed book and are counted.
+  R names a locate, H sets its trading state.
+- **Anomalies:** unknown and duplicate references, zero shares, executions over the
+  shares left, and a locate that is not the order's are counted per type, with the
+  converter's semantics (D7).
+
+**Correctness.**
+- `tests/itch_test.cpp` builds every message by hand at the specification's offsets,
+  with 0xA5 in the fields that must not be read. It covers:
+  - every message kind and every anomaly, on both containers;
+  - framing faults and partial frames;
+  - the reference table against `std::unordered_map` through growth and
+    backward-shift deletion;
+  - a differential run of 1,000,000 random book messages through both containers
+    and a naive model (a map of price to a deque of references), compared in full
+    every 5,000 messages, with growth forced on every pool and table.
+  Eight types never occur on the BX day (B I J K O Q W h); they are tested only by
+  these hand-built messages.
+- `uv run itch-crosscheck` compares the handler with the converter's own state on a
+  real day (D8). Every 1,000,000 messages and at the end it compares each of the 24
+  stocks: live orders, shares and levels per side, best bid and ask, book messages,
+  add orders, and a digest over each level's references, shares and queue order.
+  The converter's side is rebuilt from its live-order dict, whose insertion order is
+  Nasdaq's queue order. Whole-file per-type counts and timestamps are compared too.
+  *Scope:* the per-stock fields and digests cover the orders the converter keeps,
+  priced on the cent at 1 to 65,536 ticks ($0.01 to $655.36); the rest are compared
+  only as a count per checkpoint (`unrepresented_orders`). The day has 78,279 orders
+  off the penny (`bench/results/itch-facts-bx-20261224.json`), which the digests do
+  not see.
+
+**Results on the BX day of 2019-12-30** (Apple M4, 10 cores, macOS 27, AC power, lid
+open; Release build, AppleClang 21; `bench/results/itch-handler-bx-20261224.json`,
+run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal priority).
+- *State:* 29,156,757 messages of 15 types; no unknown type, bad length, unknown or
+  duplicate reference, or zero-share message; at most 76,126 orders live; every book
+  empty at the end; no pool or table growth.
+- *Cross-check:* the handler equals the converter at all 30 checkpoints for all 24
+  stocks: 7,249 values, 0 differences, 27,563 live orders summed over the checkpoints
+  (`bench/results/itch-crosscheck-bx-20261224.json`; per-stock detail stays in the
+  gitignored `data/itch/`).
+- *Speed:* one core, the day in memory (gunzip about 1 s, untimed). Each process
+  makes one untimed warm-up pass (recorded as `warmup_runs`, not in the figures), then
+  5 timed whole-day passes. Vector and map: medians of 12 processes, alternated per
+  round in both orders; the top-N rows: 6 processes each, run after each round's pair;
+  Python: the converter in a subprocess, the day in memory:
+
+  | Configuration | ns/message | messages/s | process medians |
+  |---|---:|---:|---|
+  | all 7,380 stocks, sorted-vector levels | 23.2 | 43.1M | 22.4 to 24.0 |
+  | all stocks, `std::map` levels | 41.2 | 24.3M | 40.2 to 41.9 |
+  | top 24 stocks by adds (the converter's set size) | 5.9 | 169M | 5.8 to 6.0 |
+  | top 10 stocks by adds | 4.54 | 220M | 4.49 to 4.59 |
+  | Python converter, its 24 stocks | 269 | 3.7M | 268 to 270 (3 runs) |
+  | Python converter, every stock | 612 | 1.6M | 1 run |
+
+  `std::map` over the sorted vector, per round: each side is the median of all that
+  round's timed passes of the arm (its 2 processes x 5 passes, 10 values), not the
+  median of the two process medians. 1.79, 1.79, 1.76 with the vector first and
+  1.80, 1.77, 1.81 with the map first (median 1.79); the vector was faster in every
+  round of both orders. The converter takes 45 times as long as the handler on the
+  same 24 stocks, and 26 times as long for every stock.
+- *Reference c, cited, not compared:* poenitens-42/cpp-hft-project reports 99.0M
+  messages/s, 10.1 ns per message, for "full replay into 10 books" of BX 2020-03-02
+  (109.4M messages) on a Ryzen 7 7730U with an isolated core (README read 2026-12-24
+  at bcaa121). Its repository has no license, so it was not built or run here and no
+  same-hardware comparison exists; the top-10 row above is this handler on another
+  day and another CPU. No ratio between the two is claimed.
+- *Queue truth (a preview of step 2):* 580,281 of the 581,525 executions (E and C,
+  99.79%) named the order at the front of its level, and every one of those levels
+  was the best on its side; the 1,244 others are step 2's subject.
+
+**Limits.**
+- *Machine:* the lock held other sessions' guarded steps, not their other processes.
+  Load before each process was 1.38 to 1.86 (gate: under 1.5 and at most 1.5 busy
+  cores, 120 s cap); swap 5.6 GB used throughout, 80% of memory free. 9 of the 38
+  processes are flagged contended: 4 started after the 120 s cap with the load still
+  at 1.5 or more, and 6 had a foreign process at half a core or more just before or
+  after (category `other` for 5 of them, `system` for 1); one process is in both
+  groups. Without them the medians move by 0.05 ns or less (vector 23.2 over 8
+  processes, map 41.2 over 9, top 24 5.9 over 5, top 10 4.56 over 5).
+- *Privacy:* the committed JSON records each sampled process as a category
+  (claude/session, build/compile, browser, docker/vm, system, other; the table is
+  `CATEGORIES` in `scripts/itch_bench.py`) with its CPU share, never its name; the
+  same holds for the processes `pmset` lists as preventing sleep. Names stay in the
+  gitignored raw file under `data/itch/`.
+- *What is timed:* whole passes, so these are throughput figures. The M4's counter
+  ticks every 41.67 ns, longer than a message, so per-message percentiles wait for
+  the x86 runners in step 4. One day of one venue, and BX is a small one (29M messages).
+- *Tracked rows:* `--top N` counts other stocks' book messages without decoding them
+  (23,718,684 of the 29,156,757 messages, 81%, for N = 10), so those rows mostly measure
+  a filter; poenitens-42's 10-book figure has the same shape (its README: 87% of
+  messages untracked on its day).
+- *An earlier run* on a busy machine (2026-12-24 06:00Z, load 2.1 to 3.9, no lock,
+  a foreign full-core process at the start of 14 of its 36 processes and at the end of 20) gave 25.6 ns/message for the
+  vector arm and 45.3 for the map; it is not committed and not used.
+- *Not built:* no network input yet (step 4), no mmap or streaming path in the
+  timed loop, no NOII or MWCB handling beyond counting, no persistence of books.

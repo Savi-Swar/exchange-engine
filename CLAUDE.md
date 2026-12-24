@@ -98,6 +98,12 @@ cd sdk/python && uv run compete-week --build ../../build --shards 2 --symbols 4 
 #   member's "tick_ms"; kinds without one use --tick-ms), recorded in config.think_ms; the workflow's defaults
 cd sdk/python && uv run compete-merge --days 7 --target 100000000 --out week.json day-*.json
 gh workflow run compete-week -f days=7     # or label a PR `compete-week`; artifacts: day-N, compete-week
+# ITCH 5.0 feed handler (src/itch, DESIGN.md 19, DECISIONS.md): every stock's L3 book from a whole day in memory
+./build/src/itch/itch_handler data/20191230.BX_ITCH_50.gz --levels vector|map --repeat 5 --warmup 1 --json /tmp/h.json [--top N | --symbols A,B]
+./build/src/itch/itch_handler data/20191230.BX_ITCH_50.gz --facts /tmp/f.json        # the day's shape (refs, price ranges), aggregates only
+ctest --test-dir build -R Itch                                             # hand-built messages, 1M-message differential fuzz
+cd tools && uv run itch-crosscheck ../data/20191230.BX_ITCH_50.gz --handler ../build/src/itch/itch_handler --top 24 --every 1000000 --out /tmp/x.json   # == the Python converter per stock
+cd tools && uv run python ../scripts/itch_bench.py --handler ../build/src/itch/itch_handler --input ../data/20191230.BX_ITCH_50.gz --out /tmp/b.json   # vector/map ABBA + Python + top-N
 # every local build/test goes through the gate: refuses under another session's HARD lock or at 1-min load >= 6
 scripts/lock-gate.sh cmake --build build -j2
 # continue a stopped unreplicated shard on its own log dir, same flags (exit 3 unless input.bin replays to events.bin)
@@ -279,6 +285,14 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
     (thread `ws-write-<i>`, its own poll loop, handshake to live stream); the gRPC
     reader frames each update once and queues it to every writer under that
     writer's mutex, one wake per batch.
+
+12. `src/itch/` is the ITCH 5.0 feed handler (header-only, library `itch`): `itch.h` parses
+    framed messages in place (big-endian views, unknown types and bad lengths counted),
+    `book.h` holds the order pool, the reference table (open addressing, backward-shift
+    delete) and the two level containers (`SortedVecLevels` default, `MapLevels`),
+    `handler.h` applies A F E C X D U per stock locate with the converter's anomaly
+    semantics, `snapshot.h` is the per-stock digest the cross-check compares. Change the
+    anomaly rules in `handler.h` and `itch.py` together or `itch-crosscheck` fails.
 
 ## Gotchas
 
