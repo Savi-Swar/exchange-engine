@@ -213,6 +213,13 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   which part of a stalled pass: EXCHANGE_RAFT_SLOW_PASS_MS=N on a replica logs each Raft loop pass whose late
 #   wake + duration >= N ms, split into step/meta/snapshot/rewrite/append/send/restore/apply/image, thread CPU
 #   and context switches (raft/slow_pass.h); chaos --slow-pass-ms N attaches survivors' passes to kill_detail
+#   failover A/B (bench/predictions/2026-12-24-failover-fsync-loop-ab.md): gh workflow run soaks.yml
+#   -f suites=kills_ab -f kills_runs=3 on main. Per runner 4 blocks of 500 kills, --raft-fsync vs
+#   --raft-fsync-async in ABBA (even matrix runs) / BAAB (odd), v2 files, slow passes at 20 ms
+#   (scripts/kills_ab_block.sh), scripts/kills_disk_probe.py beside the replicas; artifacts unchanged into
+#   bench/results/failover-ab-RUN/, scored by scripts/failover_ab_score.py build OUT --run RUN --commit SHA DIR | check
+#   -f suites=kills_ab_dry -f kills_runs=1: the same job at 20 kills per block (a check of the job, never scorable);
+#   scripts/failover_timeout_table.py prints the prediction's fault-free timeout table from the 3d87352 runs
 ```
 
 ## Architecture (five lines)
