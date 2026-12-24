@@ -245,3 +245,41 @@ taken and no timing claim:
   with the bounds.
 - The public servers on :8790 and :8000 are outside claim 2's bounds. On 12-17 they used
   0.000 to 0.001 core.
+
+## Addendum 2026-12-24, second note: after Verifier 1, round 2 (before any timed run)
+
+The text above and the first addendum are unchanged. No bound changes.
+
+**1. Correction to the first addendum: an exec is not a reused pid.** The first addendum
+says a pid whose category changes counts from zero. That double-counted a process that
+exec'd into another program: its time kept rising, but its whole lifetime CPU was added
+again in one interval. On real samples, one change added 15.79 s in a single interval,
+so the busiest process read 15.8 cores on a 10-core machine. Now:
+- A pid counts from zero only when its cumulative time goes down (the pid was reused).
+- A category change with the time not lower is the same process: the difference counts,
+  under the new category for that interval.
+- `by_category` splits such a process's time by the category it had in each interval.
+  The busiest process's figure is its whole total, named by the category it spent most
+  of that time in.
+
+**2. Claim 2 is stricter.** A run's cool-down now counts as met only if
+`quiet_gate_met` is true **and** the recorded busy-core reading is at most 0.5.
+Before, the flag alone was trusted.
+
+**3. More tests that pin the window**, with no change in behaviour:
+- a committed test runs the real argparse and `doc()` on the Run section's command, as
+  frozen above, with the runs faked, and expects no settings mismatch;
+- a failed run whose loadgen figures look clean stays unsound;
+- a non-zero exit status with the JSON written is a failed row, and so is exit 0 with no
+  JSON;
+- a setting absent from the file is a mismatch;
+- the last run's cool-down is checked;
+- claims 3 and 4 are false when a cb1conn run has no p99.
+
+**Known limits, recorded:**
+- A process that has exited but not yet been reaped reads CPU time 0. Its last interval
+  counts as a reused pid at zero, so that interval counts nothing for it.
+- A process missing from one sample and present again in the next counts from zero when
+  it returns, so its earlier time is counted again. The verifier saw none in 188 real
+  samples.
+- As the first addendum says, a process born and gone inside one interval is unseen.

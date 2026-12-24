@@ -37,6 +37,8 @@ Since the prediction's 2026-12-24 addendum (Verifier 1, round 1):
   - a run whose loadgen failed is a row with `error`: unsound, so claim 1 is false and
     claims 3 to 5 are not scored (`status` says "not scored (needs 1)"); no rerun
   - `status` gives each claim as met, not met, or not scored (needs 1 / needs 2)
+  - claim 2's cool-down also needs the recorded cpubusy at most 0.5, not only
+    quiet_gate_met (the addendum's second note)
 """
 
 from __future__ import annotations
@@ -139,7 +141,10 @@ def per_run(r: dict, offered: float, missing: list[str]) -> dict:
     )
     fg = r.get("foreign")
     sp = (r.get("spotlight") or {}).get("cores")
-    cool = (r.get("cool_down") or {}).get("quiet_gate_met") is True
+    cd = r.get("cool_down") or {}
+    busy = cd.get("cpubusy")
+    gate = SETTINGS["gate"]["busy_cores"]
+    cool = cd.get("quiet_gate_met") is True and busy is not None and busy <= gate
     power = all(
         "AC Power" in ((r.get(k) or {}).get("power") or "")
         for k in ("machine_before", "machine_after")
@@ -191,7 +196,7 @@ def per_run(r: dict, offered: float, missing: list[str]) -> dict:
 
 
 def score(d: dict) -> dict:
-    offered = float(d["rate"])
+    offered = float(d.get("rate") or SETTINGS["rate"])  # an absent rate is a mismatch
     missing: list[str] = []
     runs = [per_run(r, offered, missing) for r in d["rows"]]
     cell = {(x["block"], x["client"], x["arm"]): x for x in runs}

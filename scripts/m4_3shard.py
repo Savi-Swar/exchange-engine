@@ -159,29 +159,32 @@ def all_cpu() -> dict[int, tuple[int, str, float]]:
 def interval_deltas(a: dict, b: dict, skip) -> dict[int, tuple[str, float]]:
     """CPU seconds each process used between two all_cpu() samples: pid -> (category,
     seconds). A pid not in `a` (born in between) counts from zero, and so does a pid
-    whose time went down or whose category changed (the pid was reused). A process in
-    `a` and gone from `b` is not in the result: what it used after `a` is unseen.
-    `skip(pid, info)` leaves a process out."""
+    whose time went down (the pid was reused). A category change with the time not
+    lower is the same process after an exec: the difference counts, under the new
+    category. A process in `a` and gone from `b` is not in the result: what it used
+    after `a` is unseen. `skip(pid, info)` leaves a process out."""
     out = {}
     for pid, info in b.items():
         if skip(pid, info):
             continue
         prev = a.get(pid)
-        same = prev is not None and prev[1] == info[1] and info[2] >= prev[2]
+        same = prev is not None and info[2] >= prev[2]
         d = info[2] - prev[2] if same else info[2]
         if d > 0:
             out[pid] = (info[1], d)
     return out
 
 
-def interval_cpu(samples: list[tuple[float, dict]], skip) -> dict[int, tuple[str, float]]:
+def interval_cpu(samples: list[tuple[float, dict]], skip) -> dict[int, dict[str, float]]:
     """Each process's CPU seconds over all samples, summed interval by interval
-    (interval_deltas): a process that exits before the last sample keeps what it used up
-    to the last sample it was in. One born and gone inside one interval is unseen."""
-    tot: dict[int, tuple[str, float]] = {}
+    (interval_deltas), by the category it had in each interval: pid -> {category:
+    seconds}. A process that exits before the last sample keeps what it used up to the
+    last sample it was in. One born and gone inside one interval is unseen."""
+    tot: dict[int, dict[str, float]] = {}
     for (_, sa), (_, sb) in zip(samples, samples[1:], strict=False):
         for pid, (cat, d) in interval_deltas(sa, sb, skip).items():
-            tot[pid] = (cat, tot.get(pid, (cat, 0.0))[1] + d)
+            per = tot.setdefault(pid, {})
+            per[cat] = per.get(cat, 0.0) + d
     return tot
 
 
@@ -192,8 +195,9 @@ def spotlight_cores(samples: list[tuple[float, dict]]) -> dict | None:
     if len(samples) < 2 or samples[-1][0] <= samples[0][0]:
         return None
     used = interval_cpu(samples, lambda pid, info: info[1] != "spotlight")
+    secs = sum(d for per in used.values() for d in per.values())
     return {
-        "cores": round(sum(d for _, d in used.values()) / (samples[-1][0] - samples[0][0]), 3),
+        "cores": round(secs / (samples[-1][0] - samples[0][0]), 3),
         "processes": len(used),
     }
 
@@ -219,9 +223,12 @@ def foreign_cores(
         return None
     run = interval_cpu(samples, mine)
     by_cat: dict[str, float] = {}
-    for cat, d in run.values():
-        by_cat[cat] = by_cat.get(cat, 0.0) + d
-    top = max(run.values(), key=lambda x: x[1], default=("none", 0.0))
+    for per in run.values():
+        for cat, d in per.items():
+            by_cat[cat] = by_cat.get(cat, 0.0) + d
+    # a process's total over the run, under the category it spent most of it in
+    procs = [(max(per, key=per.get), sum(per.values())) for per in run.values()]
+    top = max(procs, key=lambda x: x[1], default=("none", 0.0))
     iv_total, iv_proc = 0.0, 0.0
     for (ta, sa), (tb, sb) in zip(samples, samples[1:], strict=False):
         if tb <= ta:

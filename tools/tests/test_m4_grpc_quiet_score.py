@@ -67,7 +67,7 @@ def row(block, client, arm, run, **kw):
         },
         "cool_down": {
             "waited_s": 2.0,
-            "cpubusy": 0.3,
+            "cpubusy": kw.get("busy", 0.3),
             "limit": kw.get("limit", 0.5),
             "cap_s": 600.0,
             "quiet_gate_met": kw.get("cool", True),
@@ -82,6 +82,10 @@ def row(block, client, arm, run, **kw):
             r.pop(field)
     if kw.get("failed"):
         r["loadgen"], r["error"] = None, "loadgen rc=1, json missing"
+    if kw.get("error_only"):  # loadgen figures that look clean, but the run failed
+        r["error"] = "loadgen rc=1, json written"
+    if kw.get("no_p99"):
+        r["loadgen"]["rtt"]["p99_ns"] = None
     return r
 
 
@@ -201,6 +205,10 @@ def test_the_median_edge():
         ({"no_spotlight": True}, False),
         ({"no_cool": True}, False),
         ({"power_after": "Now drawing from 'Battery Power'"}, False),  # battery after only
+        # the recorded reading must be under the gate too, not only quiet_gate_met
+        ({"busy": 0.5}, True),
+        ({"busy": 0.501}, False),
+        ({"busy": None}, False),
     ],
 )
 def test_quiet_edges_and_what_needs_quiet(kw, ok):
@@ -227,6 +235,19 @@ def test_soundness_and_what_needs_it(kw):
     c = s["claims"]
     assert c["1_sound"] is False and not any(c[k] for k in c if k[0] in "345")
     assert all(s["status"][k] == "not scored (needs 1)" for k in c if k[0] in "345")
+
+
+def test_a_failed_run_with_clean_looking_figures_is_unsound():
+    s = qs.score(result({(2, "cb1conn", "echo"): {"error_only": True}}))
+    assert s["claims"]["1_sound"] is False
+    assert s["failed_runs"] == [[2, "cb1conn", "echo", "loadgen rc=1, json written"]]
+
+
+@pytest.mark.parametrize("arm,key", [("engine", "3_"), ("echo", "4_")])
+def test_a_cb1conn_run_with_no_p99_fails_claims_3_and_4(arm, key):
+    c = claims({(1, "cb1conn", arm): {"no_p99": True}})
+    assert c["1_sound"] is True and c["2_quiet"] is True
+    assert next(v for k, v in c.items() if k.startswith(key)) is False
 
 
 def test_exactly_99_percent_achieved_is_sound():
@@ -271,6 +292,8 @@ def wrong(d, key):
         d["rows"][5]["cool_down"]["limit"] = 1.5
     elif key == "cool_down_cap":
         d["rows"][7]["cool_down"]["cap_s"] = 180.0
+    elif key == "last_cool_down":
+        d["rows"][-1]["cool_down"]["limit"] = 1.5
     elif key == "source_dirty":
         d["source_dirty"] = True
     elif key == "order":
@@ -284,6 +307,7 @@ def wrong(d, key):
 
 SETTING_KEYS = ["rate", "mode", "warmup", "symbols", "loadgen_args", "clients_primary",
                 "clients_secondary", "gate", "gate_cap", "cool_down_limit", "cool_down_cap",
+                "last_cool_down",
                 "source_dirty", "order", "rows_order", "input_file"]  # fmt: skip
 
 
@@ -292,6 +316,14 @@ def test_each_setting_not_the_predictions_fails_claim_1(key):
     s = qs.score(wrong(result(), key))
     assert s["claims"]["1_sound"] is False and s["settings_mismatch"], key
     assert not any(s["claims"][k] for k in s["claims"] if k[0] in "345")
+
+
+@pytest.mark.parametrize("key", list(qs.SETTINGS))
+def test_a_setting_absent_from_the_file_is_a_mismatch(key):
+    d = result()
+    del d[key]
+    s = qs.score(d)
+    assert key in s["settings_mismatch"] and s["claims"]["1_sound"] is False
 
 
 def test_the_predicted_settings_have_no_mismatch():
@@ -405,6 +437,16 @@ def test_twenty_one_second_workers_in_turn_are_all_counted():
     f = runner.foreign_cores(samples, set(), 999)
     assert f["cores"] == pytest.approx(0.95, abs=1e-3)
     assert f["max_process_cores"] == pytest.approx(0.95 / 20, abs=1e-3)
+
+
+def test_an_exec_counts_only_the_difference_under_the_new_category():
+    # Verifier round 2: 2.0 s as python, then exec'd into another program, time rising
+    s = [(0.0, {5: (1, "python", 1.0)}), (1.0, {5: (1, "python", 2.0)}),
+         (2.0, {5: (1, "other", 2.5)})]  # fmt: skip
+    f = runner.foreign_cores(s, set(), 999)
+    assert f["by_category"] == {"other": 0.25, "python": 0.5}
+    assert f["cores"] == 0.75 and f["interval_max_process_cores"] == 1.0
+    assert f["max_process_cores"] == 0.75 and f["max_process_category"] == "python"
 
 
 def test_a_reused_pid_counts_from_zero():
@@ -710,3 +752,64 @@ def test_an_external_stop_leaves_a_partial_file(monkeypatch, tmp_path):
     with pytest.raises(KeyboardInterrupt):
         runner.main(argv)
     assert len(json.loads(out.read_text())["rows"]) == 4
+
+
+@pytest.mark.parametrize(
+    "rc,write_json,error",
+    [(1, True, "loadgen rc=1, json written"), (0, False, "loadgen rc=0, json missing")],
+)
+def test_a_bad_exit_status_or_a_missing_json_is_a_failed_row(monkeypatch, tmp_path, rc,
+                                                             write_json, error):  # fmt: skip
+    a, _, _ = fake_harness(monkeypatch, tmp_path, rc=rc, write_json=write_json)
+    row = runner.run_once(a, "echo", 0, tmp_path, "cb1conn", ())
+    assert row["error"] == error
+
+
+def prediction_command() -> list[str]:
+    """The harness command in the prediction's Run section, as frozen."""
+    import shlex
+
+    text = (REPO / qs.PREDICTION).read_text()
+    block = text.split("```\n", 2)[1]
+    line = block.split("\npython3 scripts/m4_grpc_quiet_score.py")[0].replace("\\\n", " ")
+    argv = shlex.split(line)
+    assert argv[:2] == ["python3", "scripts/m4_3shard.py"]
+    return argv[2:]
+
+
+def test_the_predictions_command_writes_a_file_with_no_settings_mismatch(monkeypatch, tmp_path):
+    """The real argparse and doc(), the frozen command, runs faked: nothing in the harness
+    or the scorer may drift from the prediction before the window."""
+    argv = prediction_command()
+    inp = tmp_path / Path(argv[argv.index("--input") + 1]).name
+    inp.write_bytes(bytes(48 * 24))
+    out = tmp_path / "RESULT.json"
+    argv[argv.index("--input") + 1], argv[argv.index("--out") + 1] = str(inp), str(out)
+    argv[argv.index("--build") + 1] = str(tmp_path)
+    good = {(r["block"], r["client"], r["arm"]): r for r in result()["rows"]}
+    seen: list = []
+
+    def fake_run_once(a, arm, idx, work, client="", extra=()):
+        seen.append(extra)
+        row = dict(good[(len(seen) - 1) // 4, client, arm])
+        row["cool_down"] = runner.cool_down(a.gate, a.gate_cap_s) if a.cool_down else None
+        row.update(loadgen_threads=0, loadgen_thread_cores=[])
+        return {k: v for k, v in row.items() if k not in ("client", "block")}
+
+    def run(cmd, **_):
+        if cmd[:2] == ["git", "rev-parse"]:
+            return Done("0" * 40 + "\n")
+        if cmd[:2] == ["git", "status"]:
+            return Done("")
+        return Done("4\n")  # sysctl
+
+    monkeypatch.setattr(runner, "run_once", fake_run_once)
+    monkeypatch.setattr(runner, "cpubusy", lambda: 0.3)
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    monkeypatch.setattr(runner.platform, "platform", lambda: "test")
+    assert runner.main(argv) == 0
+    assert len(seen) == 12
+    assert qs.main(["build", str(out), str(inp)]) == 0
+    s = json.loads(out.read_text())["scored"]
+    assert s["settings_mismatch"] == []
+    assert s["claims"]["2_quiet"] is True  # every run's cool-down: 0.3 busy, limit 0.5
