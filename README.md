@@ -561,6 +561,18 @@ at most 1.5 busy cores; the reading just before launch was 0.5 to 4.6.
   Results: `bench/results/bx-inproc-20261217.json`, `bench/results/m4-3shard-bx-20261217.json`,
   scored into `bench/results/bx-replay-score-20261217.json`.
 
+### Tick to trade on the BX day: not measured yet (2026-12-24)
+
+`itch_t2t` replays the same BX day as MoldUDP64 packets over loopback UDP, through the
+ITCH 5.0 handler and a toy strategy, with rdtsc stamps from packet received to order
+sent. Every figure it gives is from loopback UDP on a GitHub-hosted VM, through the kernel
+socket path, not wire-to-wire. The pre-registered run
+(`bench/predictions/2026-12-24-itch-t2t.md`) is **not measured: 2 dispatches on a model
+outside the set (EPYC 7763), 1 void (3 packets lost in the unscored warm-up pass on an
+EPYC 9V45)**. The frozen rules decided it. The record is
+`bench/results/itch-t2t-bx-20261224.json`. No latency figure from these dispatches is
+reported or was read; a fresh prediction will score new dispatches only.
+
 ### Across two hosts: two GitHub runners over WireGuard
 
 Every other end-to-end number here has the client and the shards on one machine.

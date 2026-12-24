@@ -15562,6 +15562,36 @@
   "context": "and 2,520 account-days reconciled. The 14 parts ran",
   "number": "14",
   "reason": "parts in the scored week, 7 days of 2 chained parts (the prediction's design)"
+ },
+ {
+  "context": "not measured yet (2026-12-24)",
+  "number": "2026",
+  "reason": "date of the dispatches"
+ },
+ {
+  "context": "through the ITCH 5.0 handler",
+  "number": "5.0",
+  "reason": "protocol version (Nasdaq TotalView-ITCH 5.0)"
+ },
+ {
+  "context": "not measured: 2 dispatches on a model outside the set",
+  "number": "2",
+  "reason": "count of wrong_model attempts in bench/results/itch-t2t-bx-20261224.json (attempts 0 and 1, scored.status)"
+ },
+ {
+  "context": "outside the set (EPYC 7763), 1 void",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "(EPYC 7763), 1 void (3 packets lost",
+  "number": "1",
+  "reason": "count of void attempts in bench/results/itch-t2t-bx-20261224.json (attempt 2, scored.status)"
+ },
+ {
+  "context": "1 void (3 packets lost in the unscored warm-up pass",
+  "number": "3",
+  "reason": "623,271 packets sent minus 623,268 received in the warm-up pass: bench/results/itch-t2t-bx-20261224.json attempts.2.result.passes.0 packets_sent and packets_received"
  }
  ],
  "cross_machine": [
