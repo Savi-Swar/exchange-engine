@@ -330,12 +330,16 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
     # byte-identical (asserted for every logged round above, r1m-both included: the
     # pre-reserve and the supplied buffer leave the event log unchanged)
     assert rows["r1m"]["extra"] == [] and rows["r1m-both"]["replay"]["identical"]
-    assert lw["buffer_bytes"] == os.stat(tmp_path).st_blksize
+    blk = os.stat(tmp_path).st_blksize
+    assert lw["buffer_bytes_by_type"] == {"input": blk, "events": blk}
     # the arm's supplied buffer is the size asked for: 2.4 MB of input, flushed at most
     # once in the round, fills 1 MiB at least once
     both = rows["r1m-both"]
     assert both["extra"] == ["--log-buffer-bytes", "1048576", "--initial-orders", "524288"]
-    assert both["reduced"]["log_writes"]["buffer_bytes"] == 1 << 20
+    assert both["reduced"]["log_writes"]["buffer_bytes_by_type"] == {
+        "input": 1 << 20,
+        "events": 1 << 20,
+    }
     assert both["reduced"]["log_writes"]["count"] >= 1
     assert (
         "diagnosis arms: log buffer 1048576 bytes, initial orders 524288"
@@ -416,6 +420,7 @@ def test_log_write_and_flush_durations_read_the_right_fields():
     red = td.reduce(cl, sv, intervals(), START, 1000, 0.1)
     assert red["log_writes"]["p50_us"] == 5.0 and red["log_writes"]["buffer_bytes"] == 4096
     assert red["log_writes"]["by_type"] == {"input": 10, "events": 0}
+    assert red["log_writes"]["buffer_bytes_by_type"] == {"input": 4096, "events": None}
     # hold: acquired to released (2 ms), not wanted to released (10 ms)
     assert red["flushes"]["hold"]["p50_us"] == 2000.0
     assert red["flushes"]["lock_wait"]["p50_us"] == 8000.0

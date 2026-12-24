@@ -379,6 +379,11 @@ def reduce(
     out["log_writes"] = {
         "count": int(len(lw)),
         "by_type": {"input": int((lw["type"] == 0).sum()), "events": int((lw["type"] == 1).sum())},
+        # each log's stdio buffer as its writes report it (None: that log made no write)
+        "buffer_bytes_by_type": {
+            name: (int(lw["t"][lw["type"] == k, 2].max()) if (lw["type"] == k).any() else None)
+            for k, name in ((0, "input"), (1, "events"))
+        },
         "buffer_bytes": int(lw["t"][:, 2].max()) if len(lw) else None,
         **pct(lw_dur, (50, 99)),
     }
