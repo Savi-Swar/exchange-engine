@@ -10395,6 +10395,117 @@
    "scale": 0.001
   },
   {
+   "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.0",
+   "scale": 0.000001
+  },
+  {
+   "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
+   "number": "1.18",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.1",
+   "scale": 0.000001
+  },
+  {
+   "context": "with Spotlight at 0.30 cores, over the 0.25 limit), so the miss",
+   "number": "0.30",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.spotlight_cores.1"
+  },
+  {
+   "context": "the cell itself uses 8.3 to 8.5 of the 10 cores",
+   "number": "8.3",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1sleep.engine.busy_cores_ours.0"
+  },
+  {
+   "context": "the cell itself uses 8.3 to 8.5 of the 10 cores",
+   "number": "8.5",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.busy_cores_ours.1"
+  },
+  {
+   "context": "nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs",
+   "number": "0.31",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.8.foreign_cores"
+  },
+  {
+   "context": "nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs",
+   "number": "0.35",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.0.foreign_cores"
+  },
+  {
+   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.0",
+   "scale": 0.000001
+  },
+  {
+   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
+   "number": "1.18",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.1",
+   "scale": 0.000001
+  },
+  {
+   "context": "with the echo server, 0.79 to 0.85 ms",
+   "number": "0.79",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.echo.rtt_p99_ns.0",
+   "scale": 0.000001
+  },
+  {
+   "context": "with the echo server, 0.79 to 0.85 ms",
+   "number": "0.85",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.echo.rtt_p99_ns.1",
+   "scale": 0.000001
+  },
+  {
+   "context": "In one of the 3 engine runs Spotlight used 0.30 cores, over the prediction's 0.25 limit",
+   "number": "0.30",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.spotlight_cores.1"
+  },
+  {
+   "context": "That run was the lowest of the three (1.05 ms); the two quiet engine runs read 1.11 and 1.18 ms",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.7.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "That run was the lowest of the three (1.05 ms); the two quiet engine runs read 1.11 and 1.18 ms",
+   "number": "1.11",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.8.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "That run was the lowest of the three (1.05 ms); the two quiet engine runs read 1.11 and 1.18 ms",
+   "number": "1.18",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.0.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "The cell itself uses 8.3 to 8.5 of the M4's 10 cores",
+   "number": "8.3",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1sleep.engine.busy_cores_ours.0"
+  },
+  {
+   "context": "The cell itself uses 8.3 to 8.5 of the M4's 10 cores",
+   "number": "8.5",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.busy_cores_ours.1"
+  },
+  {
    "context": "Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s",
    "number": "4,811,565",
    "file": "bench/results/bx-inproc-20261217.json",
@@ -12718,6 +12829,66 @@
    "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
    "number": "1",
    "reason": "the roadmap's 1 ms RTT p99 target"
+  },
+  {
+   "context": "Rerun on 2026-12-24 with the M4 otherwise quiet",
+   "number": "2026",
+   "reason": "date of the rerun (its prediction and result names)"
+  },
+  {
+   "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
+   "number": "3",
+   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs"
+  },
+  {
+   "context": "with Spotlight at 0.30 cores, over the 0.25 limit), so the miss",
+   "number": "0.25",
+   "reason": "the prediction's Spotlight bound, claim 2 (bench/predictions/2026-12-24-m4-grpc-quiet.md)"
+  },
+  {
+   "context": "Rerun with the Mac otherwise quiet, 2026-12-24: still not met",
+   "number": "2026",
+   "reason": "date of the rerun (its prediction and result names)"
+  },
+  {
+   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
+   "number": "3",
+   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs"
+  },
+  {
+   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
+   "number": "1",
+   "reason": "the roadmap's 1 ms RTT p99 target"
+  },
+  {
+   "context": "All 12 runs were sound",
+   "number": "12",
+   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other)"
+  },
+  {
+   "context": "In one of the 3 engine runs Spotlight used 0.30 cores, over the prediction's 0.25 limit",
+   "number": "3",
+   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs"
+  },
+  {
+   "context": "In one of the 3 engine runs Spotlight used 0.30 cores, over the prediction's 0.25 limit",
+   "number": "0.25",
+   "reason": "the prediction's Spotlight bound, claim 2 (bench/predictions/2026-12-24-m4-grpc-quiet.md)"
+  },
+  {
+   "context": "Another session's Python job (about 0.05 cores) ran through the window",
+   "number": "0.05",
+   "reason": "Verifier 2's contention notice for the window: 89 s of CPU in 30 minutes, about 0.05 core (outcome addendum of the prediction)"
+  },
+  {
+   "context": "the cell itself uses 8.3 to 8.5 of the 10 cores",
+   "number": "10",
+   "reason": "the M4's cores: the result records cores.performance 4 and cores.efficiency 6"
+  },
+  {
+   "context": "The cell itself uses 8.3 to 8.5 of the M4's 10 cores",
+   "number": "10",
+   "reason": "the M4's cores: the result records cores.performance 4 and cores.efficiency 6"
   },
   {
    "context": "**Where the EPYC 7763's CPU goes.**",
