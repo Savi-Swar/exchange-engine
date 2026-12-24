@@ -325,12 +325,14 @@ def test_only_a_cancel_or_replace_of_a_carried_id_counts_as_acting_on_it(tmp_pat
     one, a Cancel of a carried id on another symbol, a self-trade-prevention cancel, a
     trade, and a Cancel of an id placed in part 1. Closed by the engine: the order
     self-trade prevention removed (part 1's first event), the one two trades filled,
-    and the one a single two-lot trade filled with the aggressor selling; not the one a
-    trade only partly filled, and not the one part 0's last event, a trade, partly
-    filled before the carry (the carry's filled counts it)."""
+    the one a single two-lot trade filled with the aggressor selling, and the one part
+    0 had half filled whose other half part 1 filled; not the one a trade only partly
+    filled, and not the one part 0's last event, a trade, partly filled before the
+    carry (the carry's filled counts it)."""
     # shard 0, symbol 0: id -> (owner, qty, filled); 2 lots left on each
     carried0 = {11: (1002, 2, 0), 12: (1004, 2, 0), 13: (1006, 2, 0), 14: (1009, 2, 0),
-                15: (1011, 2, 0), 16: (1011, 2, 0), 17: (1003, 5, 3), 18: (1008, 2, 0)}  # fmt: skip
+                15: (1011, 2, 0), 16: (1011, 2, 0), 17: (1003, 5, 3), 18: (1008, 2, 0),
+                19: (1007, 4, 2)}  # fmt: skip
     msgs0 = [wire.Message(NEW, symbol=0, order_id=i, account=a) for i, (a, *_) in carried0.items()]
     msgs0.append(wire.Message(CANCEL, symbol=0, order_id=13))  # part 0's, rejected: 13 stays
     m0 = len(msgs0)  # part 0 ends here
@@ -341,7 +343,7 @@ def test_only_a_cancel_or_replace_of_a_carried_id_counts_as_acting_on_it(tmp_pat
         wire.Message(NEW, symbol=0, order_id=98, account=1009),  # crosses 14: STP
         wire.Message(CANCEL, symbol=0, order_id=98),  # an id placed in part 1
         wire.Message(NEW, symbol=0, order_id=13, account=1006),  # a duplicate id: rejected
-        wire.Message(NEW, symbol=0, order_id=97, account=1000, side=1),  # hits 15, 16, 18
+        wire.Message(NEW, symbol=0, order_id=97, account=1000, side=1),  # hits 15, 16, 18, 19
     ]
     evs0 = [wire.pack_event(wire.ACCEPTED, 0, 0, 0, i, 0, 0, 0) for i in carried0]
     evs0.append(wire.pack_event(wire.REJECTED, 0, 0, 0, 13, 0, 0, 0))
@@ -355,6 +357,7 @@ def test_only_a_cancel_or_replace_of_a_carried_id_counts_as_acting_on_it(tmp_pat
         wire.pack_event(TRADE, 0, 0, 0, 15, 97, 10, 1),
         wire.pack_event(TRADE, 0, 0, 0, 16, 97, 10, 1),
         wire.pack_event(TRADE, 1, 0, 0, 18, 97, 10, 2),  # aux: the aggressor sold
+        wire.pack_event(TRADE, 0, 0, 0, 19, 97, 10, 2),  # 19's last 2 of 4 lots
     ]
     # shard 1, symbol 1: one carried order, cancelled in part 1
     msgs1 = [wire.Message(NEW, symbol=1, order_id=21, account=1005)]
@@ -376,7 +379,7 @@ def test_only_a_cancel_or_replace_of_a_carried_id_counts_as_acting_on_it(tmp_pat
     owner, acted, closed = acted_on_carry({"snap": root, "root": root})
     assert owner == {(0, i): a for i, (a, *_) in carried0.items()} | {(1, 21): 1005}
     assert acted == {1002: {0}, 1004: {0}, 1005: {0}}
-    assert closed == {(0, 14), (0, 15), (0, 18)}
+    assert closed == {(0, 14), (0, 15), (0, 18), (0, 19)}
 
 
 @needs_build
