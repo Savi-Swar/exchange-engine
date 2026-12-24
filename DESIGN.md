@@ -740,6 +740,9 @@ shards write it, instead of messages. Tests: `sdk/python/tests/test_compete_carr
 and `tools/tests/test_compete_parts.py`. The second runs a short two-part day on real
 shards: part 0's orders trade in part 1 and their fills reconcile, the day replays
 end to end, and a carry that does not replay, another config or no carry refuses.
+The scored full-size week (run 51413915693, 2026-12-24) ran 7 days of 2 parts each and
+reached 100,003,237 New orders, with 12 of 12 pre-registered claims held
+(`bench/predictions/2026-12-23-compete-100m-orders.md`, Outcome).
 
 At the sizing that leaves no unanswered clients (think times tripled, the
 load recorded through each day), the week does not reach 100M. One 600 s day
