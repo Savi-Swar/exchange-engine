@@ -190,7 +190,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: replica-dirs-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/pytest/test_*/r[0-9]
+          # test_*/*/r[0-9]: tests that run more than one cluster (tmp_path / "a", "b")
+          path: |
+            ${{ runner.temp }}/pytest/test_*/r[0-9]
+            ${{ runner.temp }}/pytest/test_*/*/r[0-9]
           if-no-files-found: ignore
           retention-days: 14
       - name: Keep the compete logs of a failed smoke
