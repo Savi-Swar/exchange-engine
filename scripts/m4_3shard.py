@@ -17,8 +17,10 @@ the public servers on :8790 and :8000 over the run, and the machine before and
 after: 1-min load, processes above half a core and processes with 1 GB or more
 resident, and Spotlight's CPU over the run (`spotlight`, since the second gRPC client
 run), and every other process's CPU while loadgen runs, by category (`foreign`, since
-bench/predictions/2026-12-24-m4-grpc-quiet.md). Engine runs replay every shard's input
-log and compare it with the shard's event log byte for byte. macOS only (ps -M, lsof).
+bench/predictions/2026-12-24-m4-grpc-quiet.md). Since that prediction a row records
+process categories, never names (BENCH-PROTOCOL; `public_machine`, `spotlight_cores`).
+Engine runs replay every shard's input log and compare it with the shard's event log
+byte for byte. macOS only (ps -M, lsof).
 
 --mode stream|unary runs the gRPC client against the shards' gRPC ports instead.
 --client NAME=ARGS (repeatable; ARGS are more loadgen flags, space-separated, may be
@@ -125,14 +127,13 @@ def spotlight_cpu() -> dict[int, tuple[str, float]]:
 
 
 def spotlight_cores(a: dict, b: dict, wall: float) -> dict:
-    """Cores each Spotlight process name used between two spotlight_cpu() readings
-    (a process that started in between counts from zero)."""
-    by_name: dict[str, float] = {}
-    for pid, (name, t1) in b.items():
-        by_name[name] = by_name.get(name, 0.0) + t1 - a.get(pid, (name, 0.0))[1]
+    """Cores Spotlight's processes used between two spotlight_cpu() readings (a process
+    that started in between counts from zero), and how many used any CPU. No process
+    names (BENCH-PROTOCOL); runs before 2026-12-24 recorded them as `by_name`."""
+    used = [t1 - a.get(pid, (name, 0.0))[1] for pid, (name, t1) in b.items()]
     return {
-        "cores": round(sum(by_name.values()) / wall, 3),
-        "by_name": {k: round(v / wall, 3) for k, v in sorted(by_name.items()) if v > 0},
+        "cores": round(sum(used) / wall, 3),
+        "processes": sum(1 for x in used if x > 0),
     }
 
 
@@ -140,8 +141,8 @@ def spotlight_cores(a: dict, b: dict, wall: float) -> dict:
 # pattern that matches a process's command name (basename) names its category.
 CATEGORIES = (
     ("spotlight", SPOTLIGHT),
-    ("browser", re.compile(r"(?i)chrome|safari|firefox|webkit|renderer|\bhelper\b")),
     ("claude", re.compile(r"(?i)^claude|^node$")),
+    ("browser", re.compile(r"(?i)chrome|safari|firefox|webkit|renderer|\bhelper\b")),
     ("python", re.compile(r"(?i)^python")),
     ("photos", re.compile(r"^(mediaanalysisd|photoanalysisd|photolibraryd)")),
     ("ollama", re.compile(r"(?i)^ollama")),
@@ -234,6 +235,44 @@ def foreign_cores(
         "samples": len(samples),
         "seconds": round(wall, 3),
     }
+
+
+_PREVENTED = re.compile(r"\(sleep prevented by (.*)\)\s*$")
+
+
+def public_power(line: str) -> str:
+    """A pmset line as committed: a list of processes preventing sleep becomes their count
+    and categories, in order; any other line is kept."""
+    m = _PREVENTED.search(line or "")
+    if not m:
+        return line
+    cats = [category(n.strip()) for n in m.group(1).split(",")]
+    return line[: m.start()] + f"(sleep prevented by {len(cats)} processes: {', '.join(cats)})"
+
+
+def public_machine(m: dict) -> dict:
+    """A machine() sample as committed (BENCH-PROTOCOL): process categories, never names.
+    over_half_core and resident_1gb entries keep pid, CPU and RSS with the name's category,
+    top10 lines become "pcpu rss category", and pmset's sleep-prevented list becomes
+    categories. CPU figures are unchanged."""
+    out = dict(m)
+    out["over_half_core"] = [
+        {"pid": x["pid"], "pcpu": x["pcpu"], "category": category(x["comm"])}
+        for x in m.get("over_half_core", [])
+    ]
+    out["resident_1gb"] = [
+        {"pid": x["pid"], "rss_mb": x["rss_mb"], "pcpu": x["pcpu"], "category": category(x["comm"])}
+        for x in m.get("resident_1gb", [])
+    ]
+    top = []
+    for line in m.get("top10", []):
+        f = line.split(None, 2)
+        if len(f) == 3:
+            top.append(f"{f[0]} {f[1]} {category(f[2])}")
+    out["top10"] = top
+    if "power" in m:
+        out["power"] = public_power(m["power"])
+    return out
 
 
 def machine(ours: set[int]) -> dict:
@@ -409,7 +448,8 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         # each shard's four busiest threads over the loadgen's run (ps -M samples)
         "shard_thread_cores": [[round(x, 3) for x in t[:4]] for t in shard_threads],
         "shard_threads": [len(t) for t in shard_threads],
-        # Spotlight's CPU over the run (mds, mds_stores, mdworker, spotlightknowledged, ...)
+        # Spotlight's CPU over the run (mds, mds_stores, mdworker, spotlightknowledged, ...):
+        # total cores and how many processes, no names
         "spotlight": spotlight_cores(sp0, sp1, wall),
         # Every other process's CPU while loadgen ran, by category (foreign_cores)
         "foreign": foreign,
@@ -423,8 +463,8 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
             for port, v in public.items()
         },
         "cool_down": cooled,
-        "machine_before": before,
-        "machine_after": after,
+        "machine_before": public_machine(before),
+        "machine_after": public_machine(after),
     }
     if arm == "engine":
         replay = a.build / "src" / "replay" / "replay"

@@ -51,7 +51,7 @@ def row(block, client, arm, run, **kw):
         "shard_cores": [1.35] * 3,
         "loadgen_cores": kw.get("cores", 3.9),
         "logs_replay_identical": kw.get("replay", [True] * 3) if arm == "engine" else None,
-        "spotlight": {"cores": kw.get("spotlight", 0.01), "by_name": {}},
+        "spotlight": {"cores": kw.get("spotlight", 0.01), "processes": 2},
         "foreign": {
             "cores": kw.get("foreign", 0.3),
             "by_category": {"other": 0.3},
@@ -203,6 +203,7 @@ def test_build_then_check_round_trips(tmp_path):
 def test_categories_are_recorded_not_names():
     assert runner.category("spotlightknowledged") == "spotlight"
     assert runner.category("Google Chrome Helper (Renderer)") == "browser"
+    assert runner.category("Claude Helper (Renderer)") == "claude"
     assert runner.category("kernel_task") == "kernel"
     assert runner.category("mediaanalysisd") == "photos"
     assert runner.category("zsh") == "other"
@@ -229,3 +230,69 @@ def test_foreign_cores_leaves_out_ours_the_harness_its_children_and_the_kernel()
 
 def test_foreign_cores_needs_two_samples():
     assert runner.foreign_cores([(0.0, {})], set(), 1) is None
+
+
+# -- no process name reaches a committed row (BENCH-PROTOCOL: categories, not names) --
+
+NAMES = ["spotlightknowledged", "mds_stores", "Google Chrome Helper (Renderer)", "secretd",
+         "photoanalysisd", "Grok Bot", "powerd", "sharingd"]  # fmt: skip
+
+
+class Done:
+    def __init__(self, stdout):
+        self.stdout, self.returncode = stdout, 0
+
+
+def fake_run(cmd, **_):
+    if cmd[:2] == ["ps", "-Ao"] and cmd[2] == "pid=,pcpu=,rss=,comm=":
+        return Done(
+            " 11  98.0  65248 /System/Library/spotlightknowledged\n"
+            " 12  61.0 2100000 /Applications/Google Chrome Helper (Renderer)\n"
+            " 13   3.0  1000 /usr/libexec/secretd\n"
+            " 14  70.0  1500000 /usr/libexec/photoanalysisd\n"
+        )
+    if cmd[:2] == ["ps", "-Ao"]:
+        return Done(
+            "%CPU   RSS COMM\n 98.0 65248 /System/Library/spotlightknowledged\n"
+            " 61.0 2100000 /Applications/Google Chrome Helper (Renderer)\n"
+            "  0.3 141664 /Applications/Grok Bot\n  0.1 900 /usr/libexec/mds_stores\n"
+        )
+    if cmd[:2] == ["pmset", "-g"]:
+        return Done("Now drawing from 'AC Power' (sleep prevented by powerd, sharingd)\n")
+    return Done("")
+
+
+def test_a_machine_sample_as_committed_has_categories_and_no_names(monkeypatch):
+    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    monkeypatch.setattr(runner, "cpubusy", lambda: 0.3)
+    monkeypatch.setattr(runner, "memory_free", lambda: 60)
+    raw = runner.machine(set())
+    assert "spotlightknowledged" in json.dumps(raw)  # the raw sample has the names
+    pub = runner.public_machine(raw)
+    text = json.dumps(pub)
+    for name in NAMES:
+        assert name not in text, name
+    assert [x["category"] for x in pub["over_half_core"]] == ["spotlight", "browser", "photos"]
+    assert [x["pcpu"] for x in pub["over_half_core"]] == [98.0, 61.0, 70.0]  # CPU unchanged
+    assert [x["category"] for x in pub["resident_1gb"]] == ["browser", "photos"]
+    assert pub["top10"][:2] == ["98.0 65248 spotlight", "61.0 2100000 browser"]
+    assert (
+        pub["power"] == "Now drawing from 'AC Power' (sleep prevented by 2 processes: other, other)"
+    )
+
+
+def test_spotlight_cores_records_no_names():
+    a = {1: ("mds", 1.0), 2: ("spotlightknowledged", 5.0)}
+    b = {1: ("mds", 1.0), 2: ("spotlightknowledged", 7.0), 3: ("mdworker_shared", 1.0)}
+    out = runner.spotlight_cores(a, b, 2.0)
+    assert out == {"cores": 1.5, "processes": 2}
+    assert not any(n in json.dumps(out) for n in ("mds", "spotlightknowledged", "mdworker"))
+
+
+def test_rows_commit_the_public_machine_samples():
+    import inspect
+
+    src = inspect.getsource(runner.run_once)
+    assert '"machine_before": public_machine(before)' in src
+    assert '"machine_after": public_machine(after)' in src
+    assert '"machine_before": before' not in src and '"machine_after": after' not in src

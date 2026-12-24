@@ -216,17 +216,16 @@ def test_foreign_processes_are_counted_per_reading_with_their_cpu_range():
     assert gs.score(result())["machine"]["over_half_core_before"] == {}
 
 
-def test_spotlight_cpu_over_a_run_is_summed_per_name():
+def test_spotlight_cpu_over_a_run_is_summed_with_no_names():
+    # since bench/predictions/2026-12-24-m4-grpc-quiet.md: a total and a process count,
+    # not cores per process name (BENCH-PROTOCOL); older results keep `by_name`
     a = {1: ("mds", 10.0), 2: ("spotlightknowledged", 100.0), 3: ("mdworker_shared", 1.0)}
     b = {
         1: ("mds", 10.5),
         2: ("spotlightknowledged", 119.0),
         4: ("mdworker_shared", 2.0),  # started during the run: counts from zero
     }
-    assert runner.spotlight_cores(a, b, 20.0) == {
-        "cores": 1.075,
-        "by_name": {"mds": 0.025, "mdworker_shared": 0.1, "spotlightknowledged": 0.95},
-    }
+    assert runner.spotlight_cores(a, b, 20.0) == {"cores": 1.075, "processes": 3}
     for name, hit in (
         ("mds", True),
         ("mds_stores", True),
