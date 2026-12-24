@@ -250,6 +250,8 @@ inline std::vector<Pass> schedule(int rounds) {
 // A valid ITCH 5.0 frame stream from a seed: a directory message per stock, then adds,
 // executions, cancels, deletes and replaces on live orders around a drifting price.
 // For tests and the dry run (which must not touch the real day).
+constexpr size_t kSyntheticMaxLive = 80'000;
+
 inline std::vector<uint8_t> synthetic_feed(uint64_t messages, uint16_t stocks, uint64_t seed) {
   std::vector<uint8_t> out;
   std::mt19937_64 rng(seed);
@@ -285,7 +287,10 @@ inline std::vector<uint8_t> synthetic_feed(uint64_t messages, uint16_t stocks, u
   }
   while (n < messages) {
     const uint64_t r = rng() % 100;
-    if (live.empty() || r < 45) {
+    // Adds outnumber removals, so live orders are capped near the BX day's peak (76,126):
+    // an uncapped run of 29M messages reaches 6.4M live orders and grows the handler's
+    // pools mid-pass.
+    if (live.empty() || (r < 45 && live.size() < kSyntheticMaxLive)) {
       const uint16_t l = static_cast<uint16_t>(1 + rng() % stocks);
       const bool buy = rng() % 2;
       const uint32_t off = 100u * static_cast<uint32_t>(1 + rng() % 5);

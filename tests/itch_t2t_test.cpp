@@ -250,3 +250,11 @@ TEST(ItchT2t, SyntheticFeedIsValidItchAndDeterministic) {
   EXPECT_GT(c.by_type['E'], 0u);
   EXPECT_GT(c.by_type['U'], 0u);
 }
+
+TEST(ItchT2t, SyntheticFeedCapsLiveOrdersSoNoPoolGrowsMidPass) {
+  const auto f = synthetic_feed(2'000'000, 50, 1);
+  FastHandler h;
+  EXPECT_EQ(h.feed(f.data(), f.size()), f.size());
+  EXPECT_LE(h.counters().peak_live, kSyntheticMaxLive);
+  EXPECT_GT(h.counters().peak_live, kSyntheticMaxLive / 2);  // the cap is what binds
+}
