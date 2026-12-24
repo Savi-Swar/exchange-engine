@@ -349,6 +349,8 @@ def score(blocks: dict, probes: dict, files: list[str], run: str, commit: str) -
     for (r, b), d in sorted(blocks.items()):
         arm = ORDER[r % 2][b]
         probs = block_problems(d, r, b, commit) + of_runner.get(r, {}).get(b, [])
+        if d is not None and str((d.get("ab") or {}).get("gh_run_id")) != str(run):
+            probs.append(f"ab run id is not the scored run {run}")  # addendum 2
         fos = (d or {}).get("failovers") or []
         kds = (d or {}).get("kill_detail") or []
         c = (d or {}).get("check") or {}

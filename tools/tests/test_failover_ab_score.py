@@ -60,7 +60,7 @@ def make_block(run: int, block: int) -> dict:
             "order": list(fs.ORDER[run % 2]),
             "rc": 0,
             "host": host(run),
-            "gh_run_id": "7",
+            "gh_run_id": "1",
         },
         kills=copy.deepcopy(src["kills"][start : start + fs.KILLS]),
         check=copy.deepcopy(src["check"]),
@@ -85,7 +85,7 @@ def make_probe(run: int) -> list[dict]:
             "cpu_model": SRC[run]["cpu_model"],
             "matrix_run": run,
             "host": host(run),
-            "gh_run_id": "7",
+            "gh_run_id": "1",
         }
     ]
     t = T0 - 5 * 10**9
@@ -961,7 +961,8 @@ def test_m3_holds_at_exactly_three_times_and_fails_past_it():
 
 
 def test_m3_minimum_coverage_and_vacuous_flag():
-    assert m3(4, 4, 0)["held"] is True
+    c = m3(4, 4, 0)
+    assert c["held"] is True and c["vacuous"] is False  # disk evidence on slow kills only
     assert m3(3, 3, 0)["held"] is None
     assert m3(20, 10, 0, silent=True)["held"] is False
     c = m3(14, 0, 0)
@@ -1089,9 +1090,10 @@ def test_a_missing_survivor_trace_is_unclassified_never_disk_or_top():
     s = 20_000_000
     for survivors in ({"1": dict(TOP), "2": None}, {"1": None, "2": None}, {"1": dict(TOP)}, {}):
         f, kd = one(survivors=survivors, passes={"1": [dp], "2": [dp]})
-        got = fs.classify(f, kd, [(TK, TK + s)], [])
+        got = fs.classify(f, kd, [(TK, TK + s), (TK + 95_000_000, TK + 200_000_000)], [])
         assert got["class"] == "unclassified"
         assert got["disk_by_pass"] is False and got["disk_by_probe"] is False
+        assert got["probe_stall_past_90ms"] is False  # a stall past 90 ms is not carried
     f, kd = one()
     assert cls(f, {}) == "unclassified"  # no kill_detail entry
 
@@ -1212,5 +1214,21 @@ def test_a_block_must_carry_its_host_and_run_id_even_without_a_probe(key):
     assert scored(blocks, probes)["blocks"]["0-1"]["problems"] == []
     del blocks[(0, 1)]["ab"][key]
     out = scored(blocks, probes)
-    assert out["blocks"]["0-1"]["problems"] == ["ab stamp names no host or run id"]
+    assert out["blocks"]["0-1"]["problems"][0] == "ab stamp names no host or run id"
     assert held(out)["async_R1_three_runners_1000_kills_complete"] is False
+
+
+def test_every_block_carries_the_scored_run_id():
+    """Addendum 2: all three runners' blocks carry one run id, the one given as --run."""
+    blocks, probes = data()
+    assert held(fs.score(blocks, probes, [], "1", SHA))["sync_R1_three_runners_1000_kills_complete"]
+    out = fs.score(blocks, probes, [], "2", SHA)  # another run's id
+    assert all(x["problems"] for x in out["blocks"].values())
+    blocks[(2, 0)]["ab"]["gh_run_id"] = "9"  # runner 2's sync block from another run
+    probes[2][0]["gh_run_id"] = "9"  # with its probe, so only the run id check sees it
+    for b in (1, 2, 3):
+        blocks[(2, b)]["ab"]["gh_run_id"] = "9"
+    out = scored(blocks, probes)
+    assert out["blocks"]["2-0"]["problems"] == ["ab run id is not the scored run 1"]
+    assert out["blocks"]["0-0"]["problems"] == []
+    assert not held(out)["sync_R1_three_runners_1000_kills_complete"]

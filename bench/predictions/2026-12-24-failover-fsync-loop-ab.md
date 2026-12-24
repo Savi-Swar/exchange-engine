@@ -454,3 +454,9 @@ keeps the comparison like with like.
 
 The verifier's 145 text mutants were adapted to the changed lines, and 18 were added for the
 new code. All 163 are killed.
+
+## Addendum 2, 2026-12-24 (before the pin)
+
+R1 also needs every block's stamped workflow run id to equal the run being scored
+(`failover_ab_score.py build ... --run RUN`), so all three runners' blocks come from one
+dispatch. This only makes scoring stricter.
