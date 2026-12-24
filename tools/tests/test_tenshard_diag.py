@@ -940,7 +940,17 @@ def test_build_and_check_refuse_anything_but_three_finished_jobs_per_set(tmp_pat
     doc = json.loads(out.read_text())
     del doc["jobs"]["a2"]
     out.write_text(json.dumps(doc))
+    capsys.readouterr()
     assert td.main(["check", str(out)]) == 1
+    assert "the arms set has 2 jobs, needs 3" in capsys.readouterr().out
+    # check refuses a job marked unfinished even when every verdict still matches
+    doc = json.loads(out.read_text())
+    doc["jobs"]["a2"] = dict(doc["jobs"]["a1"])
+    doc["jobs"]["a2"]["partial"] = True
+    doc["agree_by_model"] = td.agree_by_model(doc["jobs"])
+    out.write_text(json.dumps(doc))
+    assert td.main(["check", str(out)]) == 1
+    assert "job a2 did not finish" in capsys.readouterr().out
 
 
 def test_a_tie_reads_mixed_whatever_the_hash_seed():
