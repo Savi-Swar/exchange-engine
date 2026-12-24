@@ -30,6 +30,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
@@ -42,6 +43,7 @@
 #include <thread>
 #include <tuple>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "exchange.grpc.pb.h"
@@ -639,6 +641,18 @@ using ExchangeCallbackBase = xv1::Exchange::WithCallbackMethod_Submit<
 template <class Eng>
 class Service final : public ExchangeCallbackBase {
  public:
+  // The books' own reserves, read from every book's containers (the smallest of each):
+  // what the diagnosis rounds record, so an arm can be checked to have taken effect.
+  // Call before the server starts (the books are not locked here).
+  std::pair<size_t, size_t> book_reserves() {
+    size_t pool = SIZE_MAX, ids = SIZE_MAX;
+    for (size_t s = 0; s < args_.symbols; ++s) {
+      auto& b = engine_.engine().book(static_cast<exchange::SymbolId>(s));
+      pool = std::min(pool, b.pool_capacity());
+      ids = std::min(ids, b.id_slots());
+    }
+    return {pool, ids};
+  }
   Service(const Args& a)
       : args_(a),
         engine_(a.symbols, a.risk, a.book_cfg),
@@ -1461,6 +1475,7 @@ void on_signal(int) {
 template <class Eng>
 int serve(const Args& a) {
   Service<Eng> service(a);
+  const auto reserves = service.book_reserves();  // before any thread touches the books
   std::unique_ptr<RaftHost> host;
   std::unique_ptr<RaftService> raft_service;
   if (a.replicated()) {
@@ -1588,6 +1603,11 @@ int serve(const Args& a) {
         stderr,
         "exchange_server diagnosis arms: log buffer %zu bytes, initial orders %zu per book\n",
         a.log_buffer_bytes, a.book_cfg.initial_orders);
+  if (a.order_trace || a.log_buffer_bytes != 0 ||
+      a.book_cfg.initial_orders != exchange::BookConfig{}.initial_orders)
+    std::fprintf(stderr,
+                 "exchange_server books reserve: %zu orders, %zu id slots (smallest per book)\n",
+                 reserves.first, reserves.second);
   if (host) host->start();
   std::fprintf(stderr,
                "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s%s, "

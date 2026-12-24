@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -689,17 +690,57 @@ def growth_weight(red: dict) -> float:
     )
 
 
+# Which set's jobs vote on which conclusion: rules 1 to 6 read the plan's jobs only, rule 7
+# the arm jobs only (an arm job's one r1m round also gets a segment and a cause; it does
+# not vote on them). The set is the job file's "set", written by `run --set`.
+VOTE_KEYS = {
+    "plan": ("segment", "cause", "logs_arm", "placement_arm"),
+    "arms": tuple(ARMS.values()),
+}
+JOBS_PER_SET = 3
+
+
+def strict_majority(vals: list) -> str | None:
+    """The value at least 2 of vals share when no other value has as many, else None.
+    No set iteration: the answer cannot depend on hash order or on the order of vals."""
+    counts: dict = {}
+    for x in vals:
+        counts[x] = counts.get(x, 0) + 1
+    top = max(counts.values(), default=0)
+    winners = [x for x, c in counts.items() if c == top]
+    return winners[0] if top >= 2 and len(winners) == 1 else None
+
+
 def agree(jobs: dict[str, dict]) -> dict:
-    """A conclusion needs 2 of the jobs that have it (3 per set); otherwise 'mixed'."""
+    """A conclusion needs 2 of its set's jobs (3 per set) to agree, a tie or no pair is
+    'mixed'; a job without the verdict (a skipped round) does not vote."""
     out = {}
-    for key in ("segment", "cause", "logs_arm", "placement_arm", *ARMS.values()):
-        vals = [j["verdicts"].get(key) for j in jobs.values()]
-        vals = [x for x in vals if x is not None]
-        if not vals:
-            continue
-        best = max(set(vals), key=vals.count)
-        out[key] = best if vals.count(best) >= 2 else "mixed"
+    for name, keys in VOTE_KEYS.items():
+        mine = [j for j in jobs.values() if j.get("set") == name]
+        for key in keys:
+            vals = [j["verdicts"].get(key) for j in mine]
+            vals = [x for x in vals if x is not None]
+            if not vals:
+                continue
+            best = strict_majority(vals)
+            out[key] = best if best is not None else "mixed"
     return out
+
+
+def set_problems(jobs: dict[str, dict]) -> list[str]:
+    """build and check take exactly 3 finished jobs of each set (the plan does not say what
+    happens otherwise; the addendum: refuse, and run a failed job again at the same commit)."""
+    bad = []
+    for rid, j in sorted(jobs.items()):
+        if j.get("set") not in VOTE_KEYS:
+            bad.append(f"job {rid} has set {j.get('set')!r}, not plan or arms")
+        if j.get("partial"):
+            bad.append(f"job {rid} did not finish (partial)")
+    for name in VOTE_KEYS:
+        n = sum(1 for j in jobs.values() if j.get("set") == name)
+        if n != JOBS_PER_SET:
+            bad.append(f"the {name} set has {n} jobs, needs {JOBS_PER_SET}")
+    return bad
 
 
 # ---------------------------------------------------------------- one round, one job
@@ -794,6 +835,10 @@ def one_round(a, rd: dict, sib, work: Path) -> dict:
     row["server_rc"] = srv.returncode
     srv_err = (d / "server.err").read_text(errors="replace")
     row["server_stderr_head"], row["server_stderr_tail"] = srv_err[:600], srv_err[-600:]
+    # the books' own reserves as the server read them from its books after building them
+    # (printed with --order-trace or an arm flag): rule 7 counts an arm only if they match
+    m = re.search(r"books reserve: (\d+) orders, (\d+) id slots", srv_err)
+    row["book_reserve"] = {"orders": int(m[1]), "id_slots": int(m[2])} if m else None
     if rd["logs"]:
         import ten_shards_cell as tsc
 
@@ -848,6 +893,8 @@ def cmd_run(a) -> int:
         "topology": topology(),
         "input_messages": have,
         "scale": a.scale,
+        # the set whose conclusions this job votes on; an --only job votes on none
+        "set": "only" if only else a.set,
         "partial": True,
         "rounds": [],
     }
@@ -958,11 +1005,15 @@ def main(argv: list[str] | None = None) -> int:
             rid, _, path = item.partition("=")
             jobs[rid] = json.loads(Path(path).read_text())
         jc = dict(item.partition("=")[::2] for item in a.job_commit)
+        bad = set_problems(jobs)
+        if bad:
+            print("build: refused: " + "; ".join(bad))
+            return 2
         a.out.write_text(json.dumps(build(jobs, a.commit, jc), indent=1) + "\n")
         print(json.dumps(json.loads(a.out.read_text())["agree"]))
         return 0
     doc = json.loads(a.out.read_text())
-    bad = []
+    bad = set_problems(doc["jobs"])
     for rid, job in doc["jobs"].items():
         if verdicts(job) != job["verdicts"]:
             bad.append(rid)
@@ -971,7 +1022,7 @@ def main(argv: list[str] | None = None) -> int:
     if agree_by_model(doc["jobs"]) != doc.get("agree_by_model"):
         bad.append("agree_by_model")
     if bad:
-        print("check: verdicts differ for " + ", ".join(bad))
+        print("check: verdicts differ or jobs refused: " + ", ".join(bad))
         return 1
     print("check: ok")
     return 0

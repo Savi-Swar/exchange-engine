@@ -160,7 +160,38 @@ def test_sampler_values_reach_the_episode():
     assert td.label(ep, red["same_core_sender_outside_episodes"]) == "steal"
 
 
-def made_job(cause="flush", p99=50_000.0, short_p99=50_000.0, nolog=50_000.0, pinned=50_000.0):
+def made_ep(cause, weight=1.0):
+    """An episode whose rule-2 label is cause ("none": on CPU throughout, unattributed)."""
+    ep = {"start_ms": 100, "input_position": 100_000, "weight": weight, "worker_run": 1.0,
+          "worker_wait": 0.0, "steal": 0.0, "same_core_sender": 0.0, "flush_hold_us": 0,
+          "log_write_max_us": 0}  # fmt: skip
+    if cause == "flush":
+        ep.update(flush_hold_us=2000, flush_release_to_start_ms=1.0)
+    elif cause == "log_write":
+        ep.update(log_write_max_us=2000)
+    elif cause == "steal":
+        ep.update(steal=0.2)
+    return ep
+
+
+def made_eps(cause):
+    """A round's episodes: "several" is half flush, half steal; "quiet" has none."""
+    if cause == "several":
+        return [made_ep("flush", 0.5), made_ep("steal", 0.5)]
+    return [] if cause == "quiet" else [made_ep(cause)]
+
+
+SHARES = {
+    "shard_queue": {"wait_in": 0.8, "pass": 0.1, "wait_out": 0.1},
+    "batch": {"wait_in": 0.1, "pass": 0.8, "wait_out": 0.1},
+    "mixed": {"wait_in": 0.4, "pass": 0.3, "wait_out": 0.3},
+}
+
+
+def made_job(
+    cause="flush", p99=50_000.0, short_p99=50_000.0, nolog=50_000.0, pinned=50_000.0,
+    seg="shard_queue",
+):  # fmt: skip
     def row(name, p, eps=(), shares=None):
         red = {
             "rtt": {"p99_us": p},
@@ -171,23 +202,19 @@ def made_job(cause="flush", p99=50_000.0, short_p99=50_000.0, nolog=50_000.0, pi
             red["tail_shares"] = shares
         return {"name": name, "reduced": red}
 
-    ep = {"start_ms": 100, "input_position": 100_000, "weight": 1.0, "worker_run": 1.0,
-          "worker_wait": 0.0, "steal": 0.0, "same_core_sender": 0.0, "flush_hold_us": 0,
-          "log_write_max_us": 0}  # fmt: skip
-    if cause == "flush":
-        ep.update(flush_hold_us=2000, flush_release_to_start_ms=1.0)
-    sh = {"wait_in": 0.8, "pass": 0.1, "wait_out": 0.1}
+    eps, sh = made_eps(cause), SHARES[seg]
     return {
+        "set": "plan",
         "rounds": [
-            row("r1m", p99, [ep], sh),
-            row("r1m-short", short_p99, [ep], sh),
-            row("r1.25m", p99, [ep], sh),
+            row("r1m", p99, eps, sh),
+            row("r1m-short", short_p99, eps, sh),
+            row("r1.25m", p99, eps, sh),
             row("r1m-nolog", nolog),
             row("r1m-pinned", pinned),
-            row("r1m-untraced", p99, [ep]),
+            row("r1m-untraced", p99, eps),
             row("r0.75m", 1500.0),
             row("r0.5m", 900.0),
-        ]
+        ],
     }
 
 
@@ -205,20 +232,27 @@ def test_verdicts_on_a_made_up_job():
     assert v3["label_weights"]["input_state"] == pytest.approx(1 / 3, abs=1e-3)
 
 
-def arms_job(buf, reserve, both, pos=1_640_000):
+def arms_job(buf, reserve, both, pos=1_640_000, r1m_cause=None, r1m_seg="shard_queue"):
+    """An arm job; r1m_cause gives its r1m round tail shares and that cause (an arm job's
+    r1m is a core round, so it gets a segment and a cause it must not vote with)."""
     ep = {"start_ms": 1640, "input_position": pos, "weight": 0.75}
     far = {"start_ms": 500, "input_position": 500_000, "weight": 0.25}
 
     def row(name, p, eps=()):
         return {"name": name, "reduced": {"rtt": {"p99_us": p}, "episodes": list(eps)}}
 
+    r1m = row("r1m", 100_000.0, [ep, far])
+    if r1m_cause is not None:
+        r1m["reduced"].update(episodes=made_eps(r1m_cause), tail_shares=SHARES[r1m_seg],
+                              same_core_sender_outside_episodes=0.0)  # fmt: skip
     return {
+        "set": "arms",
         "rounds": [
-            row("r1m", 100_000.0, [ep, far]),
+            r1m,
             row("r1m-buf1m", buf, [ep, far]),
             row("r1m-reserve", reserve, [far]),
             row("r1m-both", both),
-        ]
+        ],
     }
 
 
@@ -236,10 +270,13 @@ def test_the_separation_arms_read_against_the_same_jobs_r1m():
     names = [r["name"] for r in td.ROUNDS if r["name"] == "r1m" or r["group"] == "arms"]
     assert names == ["r1m", "r1m-buf1m", "r1m-reserve", "r1m-both"]
     assert all(r["extra"] == [] for r in td.ROUNDS if r["group"] == "plan")
-    # agreement counts only the jobs that have the key: plan jobs have no arm verdict
-    jobs = {"p": {"verdicts": td.verdicts(made_job())}}
+    # the arm verdicts are voted on by the arm jobs only
+    jobs = {"p": {"set": "plan", "verdicts": td.verdicts(made_job())}}
     for k in range(3):
-        jobs[f"a{k}"] = {"verdicts": td.verdicts(arms_job(90_000.0, 30_000.0, 50_000.0))}
+        jobs[f"a{k}"] = {
+            "set": "arms",
+            "verdicts": td.verdicts(arms_job(90_000.0, 30_000.0, 50_000.0)),
+        }
     jobs["a2"]["verdicts"]["reserve_arm"] = "not_implicated"
     agreed = td.agree(jobs)
     assert agreed["reserve_arm"] == "implicated" and agreed["buf1m_arm"] == "not_implicated"
@@ -253,7 +290,7 @@ def test_the_separation_arms_read_against_the_same_jobs_r1m():
 
 
 def test_two_of_three_jobs_must_agree():
-    jobs = {str(k): {"verdicts": td.verdicts(made_job())} for k in range(3)}
+    jobs = {str(k): {"set": "plan", "verdicts": td.verdicts(made_job())} for k in range(3)}
     assert td.agree(jobs)["cause"] == "flush"
     jobs["1"]["verdicts"]["cause"] = "steal"
     assert td.agree(jobs)["cause"] == "flush"
@@ -270,17 +307,28 @@ def test_coarse_series_keeps_maxima_and_sums_counts():
     assert c["worker_run"] == [0.875, None] and c["worker_cpu"] == [3, 2]
 
 
-def test_build_and_check_catch_an_edited_verdict(tmp_path):
-    for k in range(3):
-        (tmp_path / f"j{k}.json").write_text(json.dumps(made_job()))
-    out = tmp_path / "out.json"
+def six(tmp_path, out, plan=None, arms=None):
+    """build's arguments for three plan jobs (run ids 0 to 2) and three arm jobs (a0 to a2)
+    written to tmp_path."""
+    plan = plan or [made_job() for _ in range(3)]
+    arms = arms or [arms_job(90_000.0, 30_000.0, 50_000.0) for _ in range(3)]
     args = ["build", str(out), "--commit", "abc"]
-    for k in range(3):
-        args += ["--run-id", f"{k}={tmp_path / f'j{k}.json'}"]
+    for rid, j in [(str(k), j) for k, j in enumerate(plan)] + [
+        (f"a{k}", j) for k, j in enumerate(arms)
+    ]:
+        f = tmp_path / f"j{rid}.json"
+        f.write_text(json.dumps(j))
+        args += ["--run-id", f"{rid}={f}"]
+    return args
+
+
+def test_build_and_check_catch_an_edited_verdict(tmp_path):
+    out = tmp_path / "out.json"
+    args = six(tmp_path, out)
     assert td.main(args) == 0
     assert td.main(["check", str(out)]) == 0
     doc = json.loads(out.read_text())
-    assert doc["agree_by_model"]["unknown"]["jobs"] == ["0", "1", "2"]
+    assert doc["agree_by_model"]["unknown"]["jobs"] == ["0", "1", "2", "a0", "a1", "a2"]
     assert td.main(args + ["--job-commit", "1=def"]) == 0
     assert json.loads(out.read_text())["jobs"]["1"]["commit"] == "def"
     doc = json.loads(out.read_text())
@@ -303,7 +351,8 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
     out = tmp_path / "job.json"
     rc = td.main(
         ["run", "--build", str(BUILD), "--input", str(flow), "--out", str(out),
-         "--work", str(tmp_path / "w"), "--only", "r1m,r1m-pinned,r1m-untraced,r1m-both",
+         "--work", str(tmp_path / "w"), "--only",
+         "r1m,r1m-pinned,r1m-untraced,r1m-buf1m,r1m-reserve,r1m-both",
          "--scale", "0.005"]
     )  # fmt: skip
     assert rc == 0
@@ -346,6 +395,25 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
         in both["server_stderr_head"]
     )
     assert "diagnosis arms" not in rows["r1m"]["server_stderr_head"]
+    # the books' reserves as the server read them from the books it built (not the flag
+    # echoed): the reserve arm's 524,288 orders and 2^20 id slots per book, the default
+    # 65,536 and 131,072 elsewhere; no line without the trace or an arm flag
+    default, reserved = (
+        {"orders": 1 << 16, "id_slots": 1 << 17},
+        {"orders": 1 << 19, "id_slots": 1 << 20},
+    )
+    assert {n: r["book_reserve"] for n, r in rows.items()} == {
+        "r1m": default, "r1m-pinned": default, "r1m-untraced": None,
+        "r1m-buf1m": default, "r1m-reserve": reserved, "r1m-both": reserved,
+    }  # fmt: skip
+    assert rows["r1m-buf1m"]["reduced"]["log_writes"]["buffer_bytes_by_type"] == {
+        "input": 1 << 20,
+        "events": 1 << 20,
+    }
+    assert rows["r1m-reserve"]["reduced"]["log_writes"]["buffer_bytes_by_type"] == {
+        "input": blk,
+        "events": blk,
+    }
     # Linux records the plan's rules read: both logs' writes (glibc's 4 KiB buffer: input
     # 48 B a message, events 48 B an event, ~1.19 events a message), each timed from
     # before its write (a 4 KiB write() takes microseconds), and the flushes (every
@@ -642,17 +710,14 @@ def test_rule_5_both_ways():
 
 
 def test_agree_covers_every_verdict_key_and_check_compares_it(tmp_path):
-    jobs = {str(k): {"verdicts": td.verdicts(made_job(nolog=20_000.0, pinned=110_000.0))}
-            for k in range(3)}  # fmt: skip
+    jobs = {
+        str(k): {"set": "plan", "verdicts": td.verdicts(made_job(nolog=20_000.0, pinned=110_000.0))}
+        for k in range(3)
+    }
     a = td.agree(jobs)
     assert a["logs_arm"] == "implicated" and a["placement_arm"] == "worse"
-    for k in range(3):
-        (tmp_path / f"j{k}.json").write_text(json.dumps(made_job()))
     out = tmp_path / "out.json"
-    args = ["build", str(out), "--commit", "abc"]
-    for k in range(3):
-        args += ["--run-id", f"{k}={tmp_path / f'j{k}.json'}"]
-    assert td.main(args) == 0
+    assert td.main(six(tmp_path, out)) == 0
     doc = json.loads(out.read_text())
     doc["agree"]["cause"] = "steal"
     out.write_text(json.dumps(doc))
@@ -663,11 +728,8 @@ def test_build_recomputes_verdicts_and_coarsens_the_series(tmp_path):
     j = made_job()
     j["verdicts"] = {"cause": "made up"}
     j["rounds"][0]["reduced"]["series"] = {"bin_ms": 10, "count": [1] * 10}
-    (tmp_path / "j.json").write_text(json.dumps(j))
     out = tmp_path / "out.json"
-    assert (
-        td.main(["build", str(out), "--commit", "abc", "--run-id", f"0={tmp_path / 'j.json'}"]) == 0
-    )
+    assert td.main(six(tmp_path, out, plan=[j, made_job(), made_job()])) == 0
     doc = json.loads(out.read_text())
     assert doc["jobs"]["0"]["verdicts"]["cause"] == "flush"
     assert doc["jobs"]["0"]["rounds"][0]["reduced"]["series"] == {"bin_ms": 50, "count": [5, 5]}
@@ -767,10 +829,13 @@ def test_raw_json_is_written_after_every_round(tmp_path, monkeypatch):
 def test_an_episode_keeps_the_longest_apply_of_its_own_onset_window():
     # a 1.9 ms apply at 200 ms (under 2 ms: no episode); a read stall at 500 ms whose
     # window holds a 1 ms apply at 480 ms
-    reqs = plain(1000, app={200: 1_900_000, 480: 1 * MS},
+    # window holds a 1 ms apply at 480 ms; a longer 1.5 ms apply at 520 ms began after
+    # the window's end (the end of the peak bin, 500 to 510 ms) and is not the episode's
+    reqs = plain(1000, app={200: 1_900_000, 480: 1 * MS, 520: 1_500_000},
                  slow={i: (540 - i) * MS for i in range(500, 540)})  # fmt: skip
     red = td.reduce(*round_of(reqs), intervals(), START, 1000, 1.0)
     (ep,) = red["episodes"]
+    assert ep["peak_ms"] == 500
     assert ep["apply_max_us"] == 1000.0 and ep["apply_max_input_position"] == 480
     assert red["longest_applies"][0]["apply_us"] == 1900.0
 
@@ -785,11 +850,8 @@ def test_growth_positions_and_tolerance():
 
 
 def test_check_compares_the_per_model_agreement(tmp_path):
-    (tmp_path / "j.json").write_text(json.dumps(made_job()))
     out = tmp_path / "out.json"
-    assert (
-        td.main(["build", str(out), "--commit", "abc", "--run-id", f"0={tmp_path / 'j.json'}"]) == 0
-    )
+    assert td.main(six(tmp_path, out)) == 0
     doc = json.loads(out.read_text())
     doc["agree_by_model"]["unknown"]["agree"]["cause"] = "steal"
     out.write_text(json.dumps(doc))
@@ -812,3 +874,105 @@ def test_the_two_sets_of_rounds(tmp_path, monkeypatch):
     seen.clear()
     assert td.main(base + ["--set", "arms"]) == 0
     assert seen == ["r1m", "r1m-buf1m", "r1m-reserve", "r1m-both"]
+
+
+def test_each_set_votes_only_on_its_own_conclusions(tmp_path):
+    """Verifier 3's two inputs (re-read at 79894b4), all six jobs in one build."""
+    out = tmp_path / "out.json"
+    # input 1: plan jobs all shard_queue, causes flush / steal / log_write; the arm jobs'
+    # r1m rounds read unknown / none (no tail shares). Before: segment unknown or
+    # shard_queue by hash order (3-3), cause none (3 of 6)
+    plan = [made_job(cause=c) for c in ("flush", "steal", "log_write")]
+    assert [td.verdicts(j)["cause"] for j in plan] == ["flush", "steal", "log_write"]
+    arm = td.verdicts(arms_job(90_000.0, 30_000.0, 50_000.0))
+    assert (arm["segment"], arm["cause"]) == ("unknown", "none")
+    assert td.main(six(tmp_path, out, plan=plan)) == 0
+    agreed = json.loads(out.read_text())["agree"]
+    assert agreed == {"segment": "shard_queue", "cause": "mixed", "logs_arm": "not_implicated",
+                      "placement_arm": "not_implicated", "buf1m_arm": "not_implicated",
+                      "reserve_arm": "implicated", "both_arm": "implicated"}  # fmt: skip
+    assert td.main(["check", str(out)]) == 0
+    # input 2: plan causes flush / several / none (segments shard_queue / mixed / batch);
+    # arm jobs whose r1m causes are flush / log_write / steal. Before: cause flush, 2 of 6
+    plan = [made_job(cause="flush"), made_job(cause="several", seg="mixed"),
+            made_job(cause="quiet", seg="batch")]  # fmt: skip
+    assert [td.verdicts(j)["cause"] for j in plan] == ["flush", "several", "none"]
+    arms = [
+        arms_job(90_000.0, 30_000.0, 50_000.0, r1m_cause=c) for c in ("flush", "log_write", "steal")
+    ]
+    assert [td.verdicts(j)["cause"] for j in arms] == ["flush", "log_write", "steal"]
+    assert td.main(six(tmp_path, out, plan=plan, arms=arms)) == 0
+    agreed = json.loads(out.read_text())["agree"]
+    assert (agreed["segment"], agreed["cause"]) == ("mixed", "mixed")
+    # a job without a verdict (a skipped round) does not vote: two arm jobs left still
+    # agree, and one left is not two
+    v = {f"a{k}": {"set": "arms", "verdicts": td.verdicts(arms_job(90_000.0, 30_000.0, 50_000.0))}
+         for k in range(3)}  # fmt: skip
+    del v["a2"]["verdicts"]["reserve_arm"]
+    assert td.agree(v)["reserve_arm"] == "implicated"
+    del v["a1"]["verdicts"]["reserve_arm"]
+    assert td.agree(v)["reserve_arm"] == "mixed"
+    del v["a0"]["verdicts"]["reserve_arm"]
+    assert "reserve_arm" not in td.agree(v)
+
+
+def test_build_and_check_refuse_anything_but_three_finished_jobs_per_set(tmp_path, capsys):
+    out = tmp_path / "out.json"
+    args = six(tmp_path, out)
+    assert td.main(args[:-2]) == 2  # two arm jobs
+    assert "the arms set has 2 jobs, needs 3" in capsys.readouterr().out
+    four = tmp_path / "j3.json"
+    four.write_text(json.dumps(made_job()))
+    assert td.main(args + ["--run-id", f"3={four}"]) == 2  # four plan jobs
+    assert "the plan set has 4 jobs, needs 3" in capsys.readouterr().out
+    assert not out.exists()
+    for bad, says in (({"set": "only"}, "has set 'only'"), ({"partial": True}, "did not finish")):
+        (tmp_path / "j0.json").write_text(json.dumps({**made_job(), **bad}))
+        assert td.main(args) == 2
+        assert says in capsys.readouterr().out
+    (tmp_path / "j0.json").write_text(json.dumps(made_job()))
+    assert td.main(args) == 0
+    doc = json.loads(out.read_text())
+    del doc["jobs"]["a2"]
+    out.write_text(json.dumps(doc))
+    assert td.main(["check", str(out)]) == 1
+
+
+def test_a_tie_reads_mixed_whatever_the_hash_seed():
+    """flush, flush, steal, steal took max over a set: steal under PYTHONHASHSEED=0, flush
+    under 1 to 4. Run in fresh interpreters with different seeds."""
+    code = (
+        "import importlib.util,json,sys;"
+        f"sys.path.insert(0,{str(REPO / 'scripts')!r});"
+        "s=importlib.util.spec_from_file_location("
+        f"'td',{str(REPO / 'scripts' / 'tenshard_diag.py')!r});"
+        "td=importlib.util.module_from_spec(s);s.loader.exec_module(td);"
+        "j=lambda c:{'set':'plan','verdicts':{'cause':c}};"
+        "print(json.dumps([td.agree({str(i):j(c) for i,c in enumerate(cs)})['cause'] for cs in"
+        " (['flush','flush','steal','steal'],['steal','steal','flush','flush'],"
+        "['flush','steal'],['flush','flush','steal'],['steal','flush','flush'])]))"
+    )
+    outs = set()
+    for seed in ("0", "1", "2", "3"):
+        r = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True,
+                           env={**os.environ, "PYTHONHASHSEED": seed}, check=True)  # fmt: skip
+        outs.add(r.stdout.strip())
+    assert outs == {json.dumps(["mixed", "mixed", "mixed", "flush", "flush"])}
+    assert td.strict_majority(["a", "b", "a", "b", "c"]) is None
+    assert td.strict_majority(["b", "a", "b"]) == "b"
+
+
+@pytest.mark.parametrize(
+    "arm_p99,want",
+    [
+        (50_000.0, "implicated"),  # exactly 0.5
+        (50_001.0, "not_implicated"),
+        (55_000.0, "not_implicated"),  # between 0.5 and 0.6
+        (59_999.0, "not_implicated"),
+        (199_999.0, "not_implicated"),
+        (200_000.0, "worse"),  # exactly 2
+    ],
+)
+def test_rule7_thresholds_at_and_around_their_edges(arm_p99, want):
+    v = td.verdicts(arms_job(arm_p99, arm_p99, arm_p99))  # r1m is 100,000 us
+    assert v["buf1m_arm"] == v["reserve_arm"] == v["both_arm"] == want
