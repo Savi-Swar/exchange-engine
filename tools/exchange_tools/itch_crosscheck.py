@@ -33,6 +33,7 @@ derived from Nasdaq's data: keep that file under data/.
 from __future__ import annotations
 
 import argparse
+import array
 import json
 import os
 import subprocess
@@ -63,6 +64,8 @@ ANOMALIES = {
     "duplicate_ref": "duplicate_ref",
     "zero_shares": "zero_shares",
 }
+# The converter counts a replace to 0 shares as zero_shares U; the handler counts it in
+# replace_to_zero (a scalar), so U's handler figure is the sum of both.
 
 
 def mix64(x: int) -> int:
@@ -77,14 +80,14 @@ class _Records:
     """File-like sink for the converter's records: keeps engine id -> stock only."""
 
     def __init__(self) -> None:
-        self.stock_of = bytearray()  # engine id -> symbol index (0xFF: a taker or none)
+        self.stock_of = array.array("H")  # engine id -> symbol index (0xFFFF: a taker or none)
 
     def write(self, data: bytes) -> int:
         ids = self.stock_of
         for kind, _, _, _, sym, oid, *_ in MSG.iter_unpack(data):
             if kind in (NEW, REPLACE):
                 if oid >= len(ids):
-                    ids.extend(b"\xff" * (oid + 1 - len(ids) + (1 << 16)))
+                    ids.extend([0xFFFF] * (oid + 1 - len(ids) + (1 << 16)))
                 ids[oid] = sym
         return len(data)
 
@@ -262,8 +265,13 @@ def compare(py_cps: list[dict], py_stats: dict, cpp: dict) -> dict:
     anomalies = {}
     for cc_key, py_key in ANOMALIES.items():
         py_by = py_stats["skipped"].get(py_key, {})
-        for t in set(py_by) | set(counters[cc_key]):
+        keys = set(py_by) | set(counters[cc_key])
+        if cc_key == "zero_shares" and counters["replace_to_zero"]:
+            keys.add("U")
+        for t in keys:
             pn, cn = py_by.get(t, 0), counters[cc_key].get(t, 0)
+            if cc_key == "zero_shares" and t == "U":
+                cn += counters["replace_to_zero"]
             ok = pn <= cn and (cn > 0 or pn == 0)
             anomalies[f"{cc_key} {t}"] = {"python_chosen": pn, "cpp_all": cn, "ok": ok}
             compared += 1
@@ -279,8 +287,17 @@ def compare(py_cps: list[dict], py_stats: dict, cpp: dict) -> dict:
     compared += 1
     if not anomalies["exec_exceeds_remaining"]["ok"]:
         differ("anomalies", "exec_exceeds_remaining", pe, ce)
+    # Guard against a vacuous pass: a ticker not in the file is all zeros on both sides.
+    orders_compared = sum(v["orders"] for p in py_cps for v in p["symbols"].values())
+    last = py_cps[-1]["symbols"] if py_cps else {}
+    no_adds = [s for s, v in enumerate(last.values()) if v["add_orders"] == 0]
+    if no_adds:
+        differ("stocks", "stocks with no add orders (not in the file?)", no_adds[:10], None)
+    if orders_compared == 0:
+        differ("checkpoints", "no live order at any checkpoint", 0, None)
     return {
         "equal": not diffs,
+        "orders_compared": orders_compared,
         "checkpoints": len(py_cps),
         "checkpoints_differing": differing_cps,
         "values_compared": compared,

@@ -100,6 +100,7 @@ cd sdk/python && uv run compete-merge --days 7 --target 100000000 --out week.jso
 gh workflow run compete-week -f days=7     # or label a PR `compete-week`; artifacts: day-N, compete-week
 # ITCH 5.0 feed handler (src/itch, DESIGN.md 19, DECISIONS.md): every stock's L3 book from a whole day in memory
 ./build/src/itch/itch_handler data/20191230.BX_ITCH_50.gz --levels vector|map --repeat 5 --warmup 1 --json /tmp/h.json [--top N | --symbols A,B]
+./build/src/itch/itch_handler data/20191230.BX_ITCH_50.gz --facts /tmp/f.json        # the day's shape (refs, price ranges), aggregates only
 ctest --test-dir build -R Itch                                             # hand-built messages, 1M-message differential fuzz
 cd tools && uv run itch-crosscheck ../data/20191230.BX_ITCH_50.gz --handler ../build/src/itch/itch_handler --top 24 --every 1000000 --out /tmp/x.json   # == the Python converter per stock
 cd tools && uv run python ../scripts/itch_bench.py --handler ../build/src/itch/itch_handler --input ../data/20191230.BX_ITCH_50.gz --out /tmp/b.json   # vector/map ABBA + Python + top-N

@@ -7,6 +7,7 @@
 //                [--top N | --symbols T1,T2,..]   (books for those stocks only; DECISIONS.md D5)
 //   itch_handler FILE --snapshot-tickers T1,T2,.. --snapshot-every N --snapshot-out F
 //                [--repr-tick 100 --repr-max-ticks 65536]
+//   itch_handler FILE --facts OUT   (the day's shape, aggregates only: DECISIONS.md)
 //
 // Without --json the result JSON goes to stdout. Every run uses a fresh handler
 // (pools reserved before the clock starts); the counters reported are the last run's,
@@ -52,6 +53,7 @@ struct Args {
   std::vector<std::string> symbols;  // or these tickers
   uint64_t snap_every = 0;
   std::string snap_out;
+  std::string facts;  // --facts OUT
   Represent rep{100, 65536};
 };
 
@@ -100,6 +102,8 @@ Args parse_args(int argc, char** argv) {
       a.rep.tick = static_cast<uint32_t>(to_u64(val(), "--repr-tick"));
     else if (k == "--repr-max-ticks")
       a.rep.max_ticks = static_cast<uint32_t>(to_u64(val(), "--repr-max-ticks"));
+    else if (k == "--facts")
+      a.facts = val();
     else if (k == "--top")
       a.top = static_cast<uint32_t>(to_u64(val(), "--top"));
     else if (k == "--snapshot-tickers" || k == "--symbols") {
@@ -474,6 +478,73 @@ int bench(const Args& a, const std::vector<uint8_t>& data, double load_s, bool g
   return 0;
 }
 
+// --facts: the day's shape, the numbers DECISIONS.md D2 and D3 rest on. One pass,
+// no books; aggregates only (no ticker, no per-stock row).
+struct Facts {
+  uint64_t refs = 0, ref_min = ~uint64_t{0}, ref_max = 0, ref_lower = 0, last_ref = 0;
+  uint64_t adds = 0, off_tick = 0;
+  uint32_t max_price = 0;
+  std::vector<uint32_t> lo = std::vector<uint32_t>(65536, ~uint32_t{0});
+  std::vector<uint32_t> hi = std::vector<uint32_t>(65536, 0);
+  void ref(uint64_t r) {
+    ++refs;
+    ref_min = std::min(ref_min, r);
+    ref_max = std::max(ref_max, r);
+    if (refs > 1 && r < last_ref) ++ref_lower;
+    last_ref = r;
+  }
+  void price(uint16_t l, uint32_t p) {
+    lo[l] = std::min(lo[l], p);
+    hi[l] = std::max(hi[l], p);
+    max_price = std::max(max_price, p);
+    if (p % 100) ++off_tick;
+  }
+  void on(View v) {
+    const uint8_t t = v.type();
+    if (t == 'A' || t == 'F') {
+      const AddOrder m{v};
+      ++adds;
+      ref(m.ref());
+      price(v.locate(), m.price());
+    } else if (t == 'U') {
+      const OrderReplace m{v};
+      ref(m.new_ref());
+      price(v.locate(), m.price());
+    }
+  }
+  void on_unknown(uint8_t) {}
+  void on_bad_length(uint8_t) {}
+};
+
+int facts(const Args& a, const std::vector<uint8_t>& data) {
+  Facts f;
+  FrameStats fs;
+  parse(data.data(), data.size(), f, fs, a.max_messages);
+  std::vector<uint32_t> span;  // per stock with a price: (max - min) in cents
+  for (uint32_t l = 0; l < 65536; ++l)
+    if (f.hi[l] >= f.lo[l]) span.push_back((f.hi[l] - f.lo[l]) / 100);
+  std::sort(span.begin(), span.end());
+  auto pct = [&](double q) -> uint32_t {
+    if (span.empty()) return 0;
+    return span[static_cast<size_t>(q * static_cast<double>(span.size() - 1))];
+  };
+  char buf[1024];
+  std::snprintf(buf, sizeof buf,
+                "{\n \"messages\": %" PRIu64 ",\n \"orders_created\": %" PRIu64
+                ",\n \"add_orders\": %" PRIu64 ",\n \"ref_min\": %" PRIu64
+                ",\n \"ref_max\": %" PRIu64 ",\n \"refs_lower_than_previous\": %" PRIu64
+                ",\n \"stocks_with_prices\": %zu,\n \"price_span_cents_p50\": %u"
+                ",\n \"price_span_cents_p99\": %u,\n \"price_span_cents_max\": %u"
+                ",\n \"max_price_1e4\": %u,\n \"orders_off_penny\": %" PRIu64 "\n}\n",
+                fs.messages, f.refs, f.adds, f.refs ? f.ref_min : 0, f.ref_max, f.ref_lower,
+                span.size(), pct(0.5), pct(0.99), pct(1.0), f.max_price, f.off_tick);
+  if (!write_file(a.facts, buf)) {
+    std::fprintf(stderr, "itch_handler: cannot write %s\n", a.facts.c_str());
+    return 1;
+  }
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -501,6 +572,7 @@ int main(int argc, char** argv) {
     data.swap(raw);
   }
   const double load_s = std::chrono::duration<double>(Clock::now() - t0).count();
+  if (!a.facts.empty()) return facts(a, data);
   if (!a.snap_tickers.empty())
     return a.levels == "map" ? snapshots<MapHandler>(a, data) : snapshots<FastHandler>(a, data);
   return a.levels == "map" ? bench<MapHandler>(a, data, load_s, gz, disk_bytes)

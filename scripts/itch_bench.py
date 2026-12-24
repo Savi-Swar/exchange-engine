@@ -239,6 +239,8 @@ def main(argv: list[str]) -> int:
         a.out.write_text(json.dumps(doc, indent=1) + "\n")
         print(json.dumps(doc["summary"], indent=1))
         return 0
+    if a.handler is None or a.input is None:
+        ap.error("--handler and --input are required (except with --resummarize)")
     commit = run_text(["git", "-C", str(Path(__file__).parent), "rev-parse", "HEAD"])
     dirty = bool(
         run_text(

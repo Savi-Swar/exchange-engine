@@ -3225,10 +3225,12 @@ open; `bench/results/itch-handler-bx-20261224.json`, commit c78616c).
   duplicate reference, or zero-share message; at most 76,126 orders live; every book
   empty at the end; no pool or table growth.
 - *Cross-check:* the handler equals the converter at all 30 checkpoints for all 24
-  stocks: 7,249 values, 0 differences (detail kept in the gitignored `data/itch/`).
-  Mid-day checkpoints hold about 1,000 live orders in 600 levels across the 24.
-- *Speed:* one core, the day in memory (gunzip 1.1 s, untimed). Medians of 12
-  processes × 5 whole-day passes per arm, arms alternated per round in both orders:
+  stocks: 7,249 values, 0 differences, 27,563 live orders summed over the checkpoints
+  (`bench/results/itch-crosscheck-bx-20261224.json`; per-stock detail stays in the
+  gitignored `data/itch/`).
+- *Speed:* one core, the day in memory (gunzip 1.1 s, untimed). Vector and map: medians of
+  12 processes × 5 whole-day passes, alternated per round in both orders; the top-N
+  rows: 6 processes each, run after each round's pair; Python: in-process runs:
 
   | Configuration | ns/message | messages/s | process medians |
   |---|---:|---:|---|

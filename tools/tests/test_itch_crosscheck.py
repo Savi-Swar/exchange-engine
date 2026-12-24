@@ -165,3 +165,22 @@ def test_random_flow_on_three_stocks(tmp_path, handler_bin):
     res = xc.crosscheck(str(src), str(handler_bin), symbols=["AAA", "CCC"], every=97)
     assert res["equal"], res["differences_shown"]
     assert res["checkpoints"] == len(msgs) // 97 + (1 if len(msgs) % 97 else 0)
+
+
+def test_a_ticker_not_in_the_file_is_not_a_pass(tmp_path, handler_bin):
+    # All zeros on both sides would compare equal; the check must refuse it.
+    src = write_input(tmp_path, hand_feed())
+    res = xc.crosscheck(str(src), str(handler_bin), symbols=["NOPE"], every=5)
+    assert not res["equal"]
+    assert res["orders_compared"] == 0
+
+
+def test_a_replace_to_zero_shares_agrees(tmp_path, handler_bin):
+    # The converter counts it as zero_shares U, the handler as replace_to_zero.
+    f = Feed()
+    m = [f.directory(1, "AAA"), f.add(1, 1, "B", 100, "AAA", 10050)]  # off tick
+    m += [f.add(1, 2, "S", 100, "AAA", 10100), f.replace(1, 1, 3, 0, 10000)]
+    src = write_input(tmp_path, m)
+    res = xc.crosscheck(str(src), str(handler_bin), symbols=["AAA"], every=1)
+    assert res["equal"], res["differences_shown"]
+    assert res["anomalies"]["zero_shares U"]["ok"]

@@ -11,9 +11,9 @@
 // displayed book and are counted. R names a locate's ticker, H sets its trading
 // state; every other type is counted only.
 //
-// Anomalies never stop the run; each is counted by type, exactly as the Python
-// converter (tools/exchange_tools/itch.py) counts the same case, so the two can be
-// compared field by field: unknown reference (E C X D U), duplicate reference (A F,
+// Anomalies never stop the run; each is counted by type, following the Python
+// converter (tools/exchange_tools/itch.py) so the cross-check can compare them
+// (differences: DECISIONS.md D7): unknown reference (E C X D U), duplicate reference (A F,
 // and U's new reference), zero shares (A F E C X; U to 0 shares removes the order),
 // an execution larger than the order (clamped), a message whose locate is not the
 // order's. Unknown type bytes and wrong lengths are counted by parse().

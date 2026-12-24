@@ -7,11 +7,14 @@ line for Savi's sign-off. Work proceeds on the defaults; a changed decision gets
 dated note under its entry, not an edit of the original text.
 
 Facts the choices rest on come from the Nasdaq BX TotalView-ITCH 5.0 file of
-2019-12-30 (`data/`, not committed), measured by the handler itself:
-29,156,757 messages; 7,380 stocks with add orders; references from 2 to 89,116,748,
+2019-12-30 (`data/`, not committed), measured by the handler itself
+(`itch_handler --facts`, committed as `day_facts` in
+`bench/results/itch-crosscheck-bx-20261224.json`; the peak from the benchmark JSON):
+29,156,757 messages; 7,380 stocks with prices; references from 2 to 89,116,748,
 not increasing (4.2M of the 14.0M orders created had a lower reference than the one
-before); at most 76,126 orders live at once and none at the end of the day; one
-stock's prices span up to 429,466 cents over the day, and 78,279 adds are sub-penny.
+before); at most 76,126 orders live at once and none at the end of the day; a
+stock's price range over the day is 602 cents at the median, 12,044 at the 99th
+percentile and 429,466 at most; 78,279 orders (adds and replaces) are priced off the penny.
 
 ## D1. Which stocks get a book
 
@@ -32,7 +35,7 @@ stock's prices span up to 429,466 cents over the day, and 78,279 adds are sub-pe
   - `std::map` (built: the reference arm);
   - a hash of price to level plus a separately tracked best price.
 - **Why:** prices are raw 1/10000 dollars with sub-penny orders, and one stock's
-  range over the day is 429,466 cents. So a per-stock dense array needs a moving
+  range over the day reaches 429,466 cents (12,044 at the 99th percentile). So a per-stock dense array needs a moving
   window and a fallback, which is the complexity a sorted vector avoids. Books are
   shallow and the work sits near the touch, so the scan usually ends within a few
   entries.
@@ -99,9 +102,14 @@ stock's prices span up to 429,466 cents over the day, and 78,279 adds are sub-pe
   - unknown and duplicate references, zero-share messages, executions over the
     shares left (clamped), and a locate that is not the order's are counted per type;
   - the duplicate check comes before the zero-share check; a replace onto a live new
-    reference is skipped. All of this as in `itch.py`, so the two compare field by field;
+    reference is skipped. All of this follows `itch.py`, with these differences:
   - a reference of 0 counts as a duplicate, because it is the table's empty key and
-    Nasdaq references start at 1.
+    Nasdaq references start at 1 (the converter accepts it);
+  - a replace to 0 shares is `replace_to_zero` here and `zero_shares U` there; the
+    cross-check adds the two.
+  - The cross-check's anomaly test is one-sided: the converter's count, over its 24
+    stocks, must not exceed the handler's over every stock. `cancel_to_zero` and
+    `locate_mismatch` have no converter counterpart and are not compared.
 - **Alternatives:** fail on the first anomaly (the converter fails on unknown types
   and lengths).
 - **Why:** a feed handler must survive a bad message. Strictness belongs to the
@@ -122,8 +130,10 @@ stock's prices span up to 429,466 cents over the day, and 78,279 adds are sub-pe
   - replay the converter's records through the engine and compare books: that
     measures the engine's queue disagreement (DESIGN.md 5.6), not the handler.
 - **Why:** it compares the state an order-level consumer reads, at points where the
-  books hold about 1,000 orders in 600 levels, and it fails on a swapped queue
-  (`test_the_digest_sees_queue_order`).
+  books are full (27,563 live orders summed over the 30 checkpoints of the BX day),
+  and it fails on a swapped queue (`test_the_digest_sees_queue_order`). It refuses a
+  vacuous pass: a stock with no add orders, or no live order at any checkpoint, is a
+  difference (`test_a_ticker_not_in_the_file_is_not_a_pass`).
 - Savi:
 
 ## D9. Timing method on the M4
@@ -168,7 +178,8 @@ stock's prices span up to 429,466 cents over the day, and 78,279 adds are sub-pe
 - **Default:**
   - the BX file stays in the gitignored `data/`;
   - committed results carry aggregates only (message counts, timings, equal or not),
-    never tickers, per-stock values or orders;
+    never tickers, per-stock rows or orders (distributions over stocks, such as the
+    price-range percentiles, name no stock);
   - per-stock cross-check detail stays in `data/itch/`.
 - **Downloads:** Savi's relayed OK of 2026-12-24 covers free sample days from
   emi.nasdaq.com, including runners fetching `20191230.BX_ITCH_50.gz`. Each fetch

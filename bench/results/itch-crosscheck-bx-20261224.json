@@ -1,0 +1,60 @@
+{
+ "tool": "exchange_tools.itch_crosscheck",
+ "converter_version": "1.2.0",
+ "input": {
+  "name": "20191230.BX_ITCH_50.gz",
+  "bytes": 390561039,
+  "sha256": "b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f"
+ },
+ "stocks": 24,
+ "selection": {
+  "top": 24
+ },
+ "every": 1000000,
+ "tick": 100,
+ "max_messages": null,
+ "messages": 29156757,
+ "python_seconds": 12.4,
+ "cpp_seconds": 1.9,
+ "equal": true,
+ "orders_compared": 27563,
+ "checkpoints": 30,
+ "checkpoints_differing": 0,
+ "values_compared": 7249,
+ "differences_shown": [],
+ "anomalies": {
+  "exec_exceeds_remaining": {
+   "python_chosen": 0,
+   "cpp_all": 0,
+   "ok": true
+  }
+ },
+ "handler_locate_mismatch": 0,
+ "handler_end_state": {
+  "live_orders": 0,
+  "live_levels": 0,
+  "levels_indexed": 0,
+  "books_not_empty": 0,
+  "order_pool_growths": 0,
+  "level_pool_growths": 0,
+  "ref_table_slots": 262144,
+  "ref_table_growths": 0
+ },
+ "date": "2026-12-24",
+ "day_facts": {
+  "tool": "itch_handler --facts",
+  "note": "one pass, no books; aggregates only",
+  "messages": 29156757,
+  "orders_created": 13996869,
+  "add_orders": 12255197,
+  "ref_min": 2,
+  "ref_max": 89116748,
+  "refs_lower_than_previous": 4232306,
+  "stocks_with_prices": 7380,
+  "price_span_cents_p50": 602,
+  "price_span_cents_p99": 12044,
+  "price_span_cents_max": 429466,
+  "max_price_1e4": 44868800,
+  "orders_off_penny": 78279
+ }
+}
