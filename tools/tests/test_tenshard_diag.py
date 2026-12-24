@@ -871,9 +871,14 @@ def test_the_two_sets_of_rounds(tmp_path, monkeypatch):
     assert td.main(base) == 0
     assert seen == ["r1m", "r1m-short", "r1.25m", "r1m-nolog", "r1m-pinned", "r1m-untraced",
                     "r0.75m", "r0.5m"]  # fmt: skip
+    assert json.loads((tmp_path / "j.json").read_text())["set"] == "plan"
     seen.clear()
     assert td.main(base + ["--set", "arms"]) == 0
     assert seen == ["r1m", "r1m-buf1m", "r1m-reserve", "r1m-both"]
+    assert json.loads((tmp_path / "j.json").read_text())["set"] == "arms"
+    # a job of picked rounds votes in no set (build refuses it)
+    assert td.main(base + ["--set", "arms", "--only", "r1m"]) == 0
+    assert json.loads((tmp_path / "j.json").read_text())["set"] == "only"
 
 
 def test_each_set_votes_only_on_its_own_conclusions(tmp_path):
