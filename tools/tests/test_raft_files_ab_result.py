@@ -106,11 +106,22 @@ def test_the_merged_prediction_is_a_byte_prefix():
     )
 
 
+# The PR that made v2 the server's default (after this outcome).
+DEFAULT_PR = "173"
+
+
+def server_default() -> str:
+    """The --raft-files default in the server's code."""
+    src = (REPO / "src/server/server_main.cpp").read_text()
+    return {"1": "v1", "2": "v2"}[re.search(r"^  int raft_files = (\d);$", src, re.M)[1]]
+
+
 def test_the_readme_row_and_note():
     nw = "met" if V["NW"] else "missed"
+    assert V["NW"] and server_default() == "v2"
     assert (
-        f"**Net win {nw}: v2 passes the rule for becoming the default** "
-        "(the default is still v1; switching it is a separate change)"
+        f"**Net win {nw}: v2 is the default since #{DEFAULT_PR}** "
+        "(`--raft-files v1` keeps the old files)"
     ) in README
     s, r = F["steady_orders"], F["rewrite_orders"]
     assert (
@@ -131,10 +142,7 @@ def test_the_readme_row_and_note():
         "append syncs were slower than v1's; the scored A/B on NVMe runners found them "
         + ("faster" if faster else "slower")
     ) in README
-    assert (
-        "The pre-registered NVMe A/B scored v2 a " + ("net win" if V["NW"] else "net loss")
-        in README
-    )
+    assert "pre-registered NVMe A/B scored v2 a " + ("net win" if V["NW"] else "net loss") in README
 
 
 def test_the_design_note():

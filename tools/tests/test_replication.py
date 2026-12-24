@@ -385,11 +385,21 @@ def raft_record(term: int, payload: bytes) -> bytes:
     return head + struct.pack("<I", crc32c(payload, crc32c(head))) + payload
 
 
-# --raft-files v2 (server/replica.h): the v2 files are behind the flag, v1 the default.
+# --raft-files (server/replica.h): v2 the default since 2026-12-24, v1 behind the flag.
+V1_FILES = ["--raft-files", "v1"]
 V2_FILES = ["--raft-files", "v2"]
+# Both stores: v1 by its flag, v2 as the default (no flag), so these tests also run
+# whatever the default is.
 FILES = pytest.mark.parametrize(
-    "files", [pytest.param([], id="v1"), pytest.param(V2_FILES, id="v2")]
+    "files", [pytest.param(V1_FILES, id="v1"), pytest.param([], id="v2-default")]
 )
+
+
+def on_v2(files: list[str]) -> bool:
+    """A FILES case runs the v2 store: every case but an explicit --raft-files v1."""
+    return files != V1_FILES
+
+
 LOG_MAGIC = b"EXRLOG02"  # raft.log v2 (raft/raft_log.h): a 4096-byte header, then records
 LOG_HEADER = 4096
 META_MAGIC = b"EXRMETA2"  # raft.meta v2 (raft/raft_meta.h): two 4096-byte slots
@@ -1153,7 +1163,7 @@ def test_torn_raft_log_tail_survives_two_restarts(tmp_path, files):
         c.kill(follower)
         log = tmp_path / f"r{follower}" / "raft.log"
         torn = (99).to_bytes(8, "little") + (64).to_bytes(4, "little") + b"torn!"
-        if files:  # v2: in the zeros at the data end, 64 bytes promised and 5 there
+        if on_v2(files):  # v2: in the zeros at the data end, 64 bytes promised and 5 there
             _, _, end = raft_log_scan(log)
             with log.open("r+b") as f:
                 f.seek(end)
@@ -1202,8 +1212,8 @@ def test_corrupt_raft_log_refuses_to_start(tmp_path, files):
         c.kill(follower)
         log = tmp_path / f"r{follower}" / "raft.log"
         data = bytearray(log.read_bytes())
-        at = LOG_HEADER if files else 0  # v2: the first record after the header
-        assert (data[:8] == LOG_MAGIC) == bool(files)
+        at = LOG_HEADER if on_v2(files) else 0  # v2: the first record after the header
+        assert (data[:8] == LOG_MAGIC) == on_v2(files)
         data[at + 16 + 1] ^= 0x01  # first record's payload (or its first byte if empty)
         data[at + 2] ^= 0x01  # and its term, so even an empty no-op record fails
         log.write_bytes(bytes(data))
@@ -1227,7 +1237,7 @@ def test_a_raft_log_that_cannot_be_opened_for_append_stops_the_replica(tmp_path,
     c = Cluster(tmp_path, extra=["--raft-fsync", *files])
     d = tmp_path / "r0"
     d.mkdir()
-    if files:
+    if on_v2(files):
         (d / "raft.log").write_bytes(raft_log_v2(0, 0, [], room=8192))  # a valid empty v2 log
         (d / "raft.log").chmod(0o444)
     else:
@@ -1312,7 +1322,7 @@ SMALL_STEP = {"EXCHANGE_TEST_LOG_STEP_BYTES": "16384"}  # extensions every few h
 )
 def test_a_bad_raft_files_value_is_a_usage_error(tmp_path, value):
     """--raft-files takes v1 or v2 only: anything else (or none) is a usage error
-    (exit 2) before the server binds or writes a file, never v1 by default."""
+    (exit 2) before the server binds or writes a file, never the default store."""
     reps = "127.0.0.1:50991,127.0.0.1:50992,127.0.0.1:50993"
     p = subprocess.run(
         [str(SERVER), "--port", "50991", "--shard", "0", "--shards", "1", "--symbols", "2",
@@ -1327,12 +1337,13 @@ def test_a_bad_raft_files_value_is_a_usage_error(tmp_path, value):
 
 @FILE_ONLY
 def test_v2_converts_a_v1_group_forward_and_v1_refuses_it_after(tmp_path):
-    """--raft-files: a group run on the default (v1 files), stopped, and started with
-    --raft-files v2 converts each replica's files forward on start and keeps every
-    order (input.bin and events.bin identical, more orders taken). A replica then
-    started with v1 again refuses its v2 files: exit 3, naming the file and the flag;
-    nothing converts back."""
-    c = Cluster(tmp_path, extra=["--raft-fsync"])
+    """--raft-files: a group run on --raft-files v1, stopped, and started again on the
+    default (v2 since 2026-12-24, no flag), which is what an upgrade does to a v1 data
+    dir: each replica converts its files forward on start and keeps every order
+    (input.bin and events.bin identical, more orders taken). A replica then started
+    with --raft-files v1 again refuses its v2 files: exit 3, naming the file and the
+    flag; nothing converts back."""
+    c = Cluster(tmp_path, extra=["--raft-fsync", *V1_FILES])
     for i in range(3):
         c.start(i)
     try:
@@ -1346,7 +1357,7 @@ def test_v2_converts_a_v1_group_forward_and_v1_refuses_it_after(tmp_path):
             d = tmp_path / f"r{i}"
             assert (d / "raft.log").read_bytes()[:8] != LOG_MAGIC, i
             assert (d / "raft.meta").stat().st_size == 12, i
-        c.extra = ["--raft-fsync", *V2_FILES]
+        c.extra = ["--raft-fsync"]  # the default: v2
         for i in range(3):
             c.start(i)
         c.leader()
@@ -1363,7 +1374,7 @@ def test_v2_converts_a_v1_group_forward_and_v1_refuses_it_after(tmp_path):
             assert (d / "raft.log").read_bytes()[:8] == LOG_MAGIC, i
             assert (d / "raft.meta").stat().st_size == 2 * META_SLOT, i
             assert b"converting" in (d / "stderr.log").read_bytes().lower(), i
-        c.extra = ["--raft-fsync"]
+        c.extra = ["--raft-fsync", *V1_FILES]
         c.start(0)
         assert c.procs[0].wait(timeout=10) == 3
         c.procs[0] = None
@@ -1373,6 +1384,131 @@ def test_v2_converts_a_v1_group_forward_and_v1_refuses_it_after(tmp_path):
     finally:
         killed = c.stop()
     assert not killed, killed
+
+
+def raft_log_base_term(path: Path) -> int:
+    """The term of raft.log's base: v2 from its header, v1 from its base record."""
+    b = path.read_bytes()
+    if b[:8] == LOG_MAGIC:
+        return struct.unpack_from("<Q", b, 28)[0]
+    term, n, _ = struct.unpack_from("<QII", b, 0)
+    return struct.unpack_from("<Q", b, 24)[0] if term == 0 and n == 16 else 0
+
+
+@FILE_ONLY
+def test_a_v1_data_dir_restarted_on_the_default_converts_and_keeps_every_entry(tmp_path):
+    """The upgrade the default switch makes: a group runs on --raft-files v1 (with
+    images, so the log has a base) and stops, and replica 0 restarts on the default
+    (no flag, v2 since 2026-12-24) over its v1 data dir. It never reads the v1 files as
+    v2 and loses nothing: it converts them on start and says so, and its v2 raft.log
+    holds the v1 log's base index, base term and every entry byte for byte, its
+    raft.meta the same term and vote. Then the group runs mixed (replica 0 on v2, 1 and
+    2 still on v1), takes more orders, stops and starts again mixed (a second load of
+    the converted files); every replica's input.bin and events.bin agree, and committed
+    entries agree across the logs."""
+    v1 = ["--raft-fsync", "--snapshot-every", "20", *V1_FILES]
+    c = Cluster(tmp_path, extra=v1)
+    d0 = tmp_path / "r0"
+    for i in range(3):
+        c.start(i)
+    try:
+        c.leader()
+        for k in range(1, 51):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        killed = c.stop()
+        assert not killed, killed
+        assert (d0 / "raft.log").read_bytes()[:8] != LOG_MAGIC
+        assert (d0 / "raft.meta").stat().st_size == 12
+        base, entries = raft_entries(d0 / "raft.log")
+        base_term = raft_log_base_term(d0 / "raft.log")
+        meta = raft_meta(d0 / "raft.meta")
+        assert base > 0 and base_term > 0 and entries, (base, base_term, len(entries))
+        c.extra = ["--raft-fsync", "--snapshot-every", "20"]  # the default: v2
+        c.start(0)  # alone: no leader, so nothing is appended or voted after the load
+        wait_for(
+            lambda: b"converting raft.meta" in (d0 / "stderr.log").read_bytes(),
+            "replica 0 never converted its v1 files",
+            c,
+        )
+        time.sleep(0.5)
+        assert c.procs[0].poll() is None, (d0 / "stderr.log").read_text()[-2000:]
+        killed = c.stop()
+        assert not killed, killed
+        err = (d0 / "stderr.log").read_text()
+        assert f"converting raft.log from v1 to v2 (base {base}, {len(entries)} entries)" in err
+        assert (d0 / "raft.log").read_bytes()[:8] == LOG_MAGIC
+        assert (d0 / "raft.meta").stat().st_size == 2 * META_SLOT
+        assert raft_entries(d0 / "raft.log") == (base, entries)
+        assert raft_log_base_term(d0 / "raft.log") == base_term
+        assert raft_meta(d0 / "raft.meta") == meta
+        c.start(0)  # still the default
+        c.extra = v1
+        c.start(1)
+        c.start(2)
+        c.leader()
+        for k in range(51, 81):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        killed = c.stop()  # the whole group, converged: no replica needs an image install
+        assert not killed, killed
+        c.extra = ["--raft-fsync", "--snapshot-every", "20"]
+        c.start(0)  # a second load of the converted files
+        c.extra = v1
+        c.start(1)
+        c.start(2)
+        c.leader()
+        for k in range(81, 101):
+            submit_following_leader(c, k)
+        c.wait_converged()
+        commits = [c.answer(i).commit_index for i in range(3)]
+        killed = c.stop()
+        assert not killed, killed
+        assert (d0 / "raft.log").read_bytes()[:8] == LOG_MAGIC
+        assert (tmp_path / "r1" / "raft.log").read_bytes()[:8] != LOG_MAGIC
+        assert len(set(c.logs("input.bin"))) == 1, "input logs differ\n" + c.explain(commits)
+        assert len(set(c.logs("events.bin"))) == 1, "event logs differ\n" + c.explain(commits)
+        c.committed_raft_logs_agree(commits)
+    finally:
+        killed = c.stop()
+    assert not killed, killed
+
+
+@FILE_ONLY
+@pytest.mark.parametrize(
+    "fsync", [pytest.param(["--raft-fsync"], id="fsync"), pytest.param([], id="no-fsync")]
+)
+def test_the_default_raft_files_are_v2(tmp_path, fsync):
+    """No --raft-files: the v2 store since 2026-12-24. Each replica writes a v2 raft.log
+    (magic, preallocated past the data) and a two-slot raft.meta, and its extender
+    makes raft.log.spare, which only v2 has. --raft-files v1 on the same group shape
+    still writes the v1 files and no spare, so the checks tell the two stores apart."""
+    for files in ([], V1_FILES):
+        root = tmp_path / ("default" if not files else "v1")
+        root.mkdir()
+        c = Cluster(root, extra=[*fsync, *files])
+        for i in range(3):
+            c.start(i)
+        try:
+            c.leader()
+            for k in range(1, 21):
+                submit_following_leader(c, k)
+            c.wait_converged()
+            spares = [root / f"r{i}" / "raft.log.spare" for i in range(3)]
+            if not files:
+                wait_for(lambda s=spares: all(p.exists() for p in s), "no raft.log.spare", c)
+        finally:
+            killed = c.stop()
+        assert not killed, killed
+        for i in range(3):
+            d = root / f"r{i}"
+            log = (d / "raft.log").read_bytes()
+            assert (log[:8] == LOG_MAGIC) == (not files), (files, i)
+            assert (d / "raft.meta").stat().st_size == (12 if files else 2 * META_SLOT), i
+            assert (d / "raft.log.spare").exists() == (not files), (files, i)
+            if not files:
+                _, entries, end = raft_log_scan(d / "raft.log")
+                assert len(entries) >= 20 and len(log) > end, (i, len(entries), end, len(log))
 
 
 def wait_killed_at(c: Cluster, i: int, point: str, timeout: float = 20.0) -> None:
@@ -2148,7 +2284,7 @@ def test_info_reports_the_loops_time_per_step(tmp_path, files):
         for i in range(3):
             x = c.answer(i)
             st = {s.name: s for s in x.raft_stages}
-            store = STORE_PARTS if files and not STORE else []
+            store = STORE_PARTS if on_v2(files) and not STORE else []
             assert [s.name for s in x.raft_stages] == STAGES + REWRITE_PARTS + store
             for s in x.raft_stages:
                 assert len(s.hist) == 24 and sum(s.hist) == s.count, (i, s)
