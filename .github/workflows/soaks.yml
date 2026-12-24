@@ -9,6 +9,11 @@
 #   kills1000 - the 1,000-kill chaos run, repeated (correctness at scale; failover
 #              timings for the README stay on the Mac). `kills_fsync: true` runs it
 #              with --raft-fsync.
+#   kills_ab - the failover A/B (bench/predictions/2026-12-24-failover-fsync-loop-ab.md):
+#              per runner, 4 blocks of 500 kills, fsync on the Raft loop (sync) against
+#              fsync off it (async), ABBA on even matrix runs and BAAB on odd ones,
+#              v2 Raft files, slow passes at 20 ms, a disk probe beside the replicas
+#              (scripts/kills_ab_block.sh, scripts/kills_disk_probe.py). kills_runs runners.
 #
 # Segments run on separate runners (at most `chaos_parallel` chaos (default 3), 1
 # soak and 1 kill job at a time, with 3 competition days: 8 runners for this repo),
@@ -24,7 +29,7 @@ on:
     inputs:
       suites:
         {
-          description: "comma list: chaos48,soak24,kills1000",
+          description: "comma list: chaos48,soak24,kills1000,kills_ab",
           default: "chaos48,soak24,kills1000",
         }
       chaos_segments: { default: "10" }
@@ -59,6 +64,7 @@ jobs:
       chaos: ${{ steps.p.outputs.chaos }}
       soak: ${{ steps.p.outputs.soak }}
       kills: ${{ steps.p.outputs.kills }}
+      kills_ab: ${{ steps.p.outputs.kills_ab }}
       n_chaos: ${{ steps.p.outputs.n_chaos }}
       chaos_hours: ${{ steps.p.outputs.chaos_hours }}
       soak_hours: ${{ steps.p.outputs.soak_hours }}
@@ -79,6 +85,7 @@ jobs:
           print("chaos=" + on("chaos48", os.environ["NC"]))
           print("soak=" + on("soak24", os.environ["NS"]))
           print("kills=" + on("kills1000", os.environ["NK"]))
+          print("kills_ab=" + on("kills_ab", os.environ["NK"]))
           print("n_chaos=" + (os.environ["NC"] if "chaos48" in s else "0"))
           print("chaos_hours=" + str(float(os.environ["CH"])))
           print("soak_hours=" + str(float(os.environ["SH"])))
@@ -370,3 +377,77 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "timings-${{ github.job }}-${{ strategy.job-index }}", path: "timings-*.json", retention-days: 90 }
+
+  kills_ab:
+    needs: plan
+    if: needs.plan.outputs.kills_ab != '[]'
+    runs-on: ubuntu-latest
+    # 2,000 kills per runner at 33 to 35 min per 1,000 (run 50984031518) plus setup: about
+    # 75 min. Pessimistic: 45 min per 1,000 and 15 min of setup, 105 min; 2x that is 210.
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 1  # as kills: one runner at a time
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.kills_ab) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.HEAD_SHA }}" }
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Build server and replay
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server replay
+      - uses: astral-sh/setup-uv@v5
+        with: { enable-cache: true, cache-dependency-glob: sdk/python/uv.lock }
+      - name: Start the disk probe
+        run: |
+          (cd sdk/python && uv sync --frozen)
+          nproc; free -m; uptime
+          sudo mkdir -p /mnt/kills-ab && sudo chown "$USER" /mnt/kills-ab
+          df -h /mnt/kills-ab; findmnt -T /mnt/kills-ab; lsblk -o NAME,MODEL,SIZE,MOUNTPOINT || true
+          setsid nohup python3 scripts/kills_disk_probe.py /mnt/kills-ab/probe.dat \
+            "$GITHUB_WORKSPACE/kills-ab-probe-${{ matrix.run }}.jsonl" > /tmp/probe.log 2>&1 &
+          echo $! > /tmp/probe.pid
+          sleep 2; head -c 600 "$GITHUB_WORKSPACE/kills-ab-probe-${{ matrix.run }}.jsonl"
+      - name: Block 0
+        if: ${{ !cancelled() }}
+        run: scripts/kills_ab_block.sh ${{ matrix.run }} 0 "$GITHUB_WORKSPACE/ab"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "kills-ab-${{ matrix.run }}-0", path: "ab/kills-ab-${{ matrix.run }}-0-*.json", retention-days: 90 }
+      - name: Block 1
+        if: ${{ !cancelled() }}
+        run: scripts/kills_ab_block.sh ${{ matrix.run }} 1 "$GITHUB_WORKSPACE/ab"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "kills-ab-${{ matrix.run }}-1", path: "ab/kills-ab-${{ matrix.run }}-1-*.json", retention-days: 90 }
+      - name: Block 2
+        if: ${{ !cancelled() }}
+        run: scripts/kills_ab_block.sh ${{ matrix.run }} 2 "$GITHUB_WORKSPACE/ab"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "kills-ab-${{ matrix.run }}-2", path: "ab/kills-ab-${{ matrix.run }}-2-*.json", retention-days: 90 }
+      - name: Block 3
+        if: ${{ !cancelled() }}
+        run: scripts/kills_ab_block.sh ${{ matrix.run }} 3 "$GITHUB_WORKSPACE/ab"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "kills-ab-${{ matrix.run }}-3", path: "ab/kills-ab-${{ matrix.run }}-3-*.json", retention-days: 90 }
+      - name: Stop the disk probe
+        if: always()
+        run: |
+          if [ -f /tmp/probe.pid ]; then
+            pid=$(cat /tmp/probe.pid)
+            kill -TERM "$pid" 2>/dev/null || true
+            for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+          fi
+          cat /tmp/probe.log 2>/dev/null || true
+          tail -n 2 "$GITHUB_WORKSPACE/kills-ab-probe-${{ matrix.run }}.jsonl" || true
+          df -h /mnt/kills-ab || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "kills-ab-probe-${{ matrix.run }}", path: "kills-ab-probe-*.jsonl", retention-days: 90 }
