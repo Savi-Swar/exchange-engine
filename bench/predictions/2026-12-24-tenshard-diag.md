@@ -348,3 +348,8 @@ diagnosis job.
    records the head's full SHA beside each job's run id. Still, no diagnosis job has
    run at any commit. The only runner work so far is the smoke at 98ccd9d (51650649727),
    the CI-equivalents, and the verifier's and the owner's mutant runs.
+7. **Correction to item 6 (2026-12-24).** The code commit is 6d9acd971379c9138c5691f0b19a2f3e22955726, not a90de0b. At
+   a90de0b the gtest for bytes left unsent failed on Linux: loopback's autotuned socket
+   buffers took all 1.5 MiB of its answers (CI-equivalent 51667020626, rc=8). 6d9acd971379c9138c5691f0b19a2f3e22955726
+   raises that output to 24 MiB. Nothing the diagnosis reads changed. The jobs run at
+   6d9acd971379c9138c5691f0b19a2f3e22955726 plus this text-only commit, the head Verifier 3 clears.
