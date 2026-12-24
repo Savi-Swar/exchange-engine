@@ -372,3 +372,67 @@ def test_tonights_record_under_this_scorer_as_the_addendum_quotes_it():
     assert [x[1:] for x in u["readings"]["4_engine_response_p99"]] == [
         [1_048_576, "over"], [983_040, "undecided"], [1_114_112, "over"]]  # fmt: skip
     assert (u[U4], u[U4B], u[U5], u[U6]) == (False, True, True, True)
+
+
+# Round 3 (Verifier 2, round 2)
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {(1, "cb1sleep", "engine"): {"errors": 3}},  # unanswered requests
+        {(0, "cb1conn", "echo"): {"failed": True}},
+    ],
+)
+def test_an_unsound_run_draws_no_plain_reading(over):
+    s = score(over=over)
+    u = s["unvoided_reading"]
+    assert s["claims"]["1_sound"] is False
+    assert u["held"]["1_sound"] is False
+    assert u["plain_reading"] == "none: from an unsound run, figures as recorded"
+    assert u[U4] is None and u[U4B] is None and u[U5] is None and u[U6] is None
+    # the figures stay as recorded, with no under/over word
+    r = u["readings"]["4_engine_response_p99"]
+    assert [x[1] for x in r] == [SLEEP["resp"]] * 3
+    assert [x[2] for x in r] == [None] * 3
+
+
+def test_a_wrong_input_is_unsound_for_the_unvoided_reading_too():
+    d = result()
+    d["input_detail"]["sha256"] = "0" * 64
+    u = ss.score(d)["unvoided_reading"]
+    assert u["held"]["1_sound"] is False and u[U4] is None
+
+
+def test_a_sound_run_draws_the_reading():
+    u = score()["unvoided_reading"]
+    assert u["held"]["1_sound"] is True and u["plain_reading"] == "drawn"
+    assert u[U4] is True
+
+
+def test_claim_5_readings_come_from_the_echo_arm():
+    figs = {(b, "cb1sleep", "echo"): {"resp": 655_360 + b * 32_768} for b in range(3)}
+    figs[(1, "cb1sleep", "echo")] = {"resp": 1_048_576}
+    r = score(figs)["unvoided_reading"]["readings"]["5_echo_response_p99"]
+    assert r == [[0, 655_360, "under"], [1, 1_048_576, "over"], [2, 720_896, "under"]]
+    e = score(figs)["unvoided_reading"]["readings"]["4_engine_response_p99"]
+    assert [x[1] for x in e] == [SLEEP["resp"]] * 3
+
+
+def test_check_prints_status_on_the_claims_line_and_the_label_on_the_unvoided_line(
+    tmp_path, capsys
+):
+    p, inp = tmp_path / "r.json", tmp_path / "flow_3m_24sym.bin"
+    inp.write_bytes(bytes(48 * 24))
+    p.write_text(json.dumps(result()))
+    assert ss.main(["build", str(p), str(inp)]) == 0
+    capsys.readouterr()
+    assert ss.main(["check", str(p)]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    s = json.loads(p.read_text())["scored"]
+    assert lines[0] == f"claims {s['status']}"
+    assert lines[1].startswith("median (ns) ")
+    assert lines[2].startswith("unvoided reading (the addendum's, not the verdict) {")
+    assert "unvoided" not in lines[0] and "4_engine_response" not in lines[0]
+    u = {k: v for k, v in s["unvoided_reading"].items() if k[0] in "456"}
+    assert lines[2] == f"unvoided reading (the addendum's, not the verdict) {u}"

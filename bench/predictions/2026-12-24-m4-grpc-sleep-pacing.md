@@ -280,3 +280,7 @@ Claim 3 scores as pushed. Committed before any run:
     scorer;
   - the unvoided reading in both cases above;
   - tonight's record as quoted here (skipped until the file is on the branch).
+
+### Note 2026-12-24 (Verifier 2, round 2)
+
+- When claim 1 fails, the figures are given as recorded and no plain reading is drawn from them. Unanswered requests are the worst samples and are missing from the histogram. The README words say "from an unsound run". This narrows section 3's "in every branch", and the scorer's `unvoided_reading` then draws nothing (`plain_reading`: "none: from an unsound run, figures as recorded").

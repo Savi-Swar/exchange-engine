@@ -37,6 +37,9 @@ Since the prediction's 2026-12-24 addendum (Verifier 2, round 1):
   - `unvoided_reading` gives claims 4, 4b, 5 and 6 on the figures alone, without claims
     1 to 3, with each run's reading against the bound. It is the addendum's reading,
     printed beside the verdict, never the verdict: `claims` and `status` are unchanged.
+  - (round 3) when claim 1 is false the unvoided reading draws nothing: its claims and
+    per-run words are None, and `plain_reading` says "none: from an unsound run"; the
+    per-run figures stay as recorded.
   - `tails` records, per run and for both clients, RTT and response p99, p99.9 and max
     from the loadgen JSON, in no claim.
   - claims 1 and 2 come from scripts/m4_grpc_quiet_score.py at run time; a test pins
@@ -150,18 +153,23 @@ def score(d: dict) -> dict:
 
     def runs_read(arm: str, key: str) -> list[list]:
         return [
-            [x["block"], x[key], None if x[key] is None else q.reading(x[key])]
+            [x["block"], x[key], None if x[key] is None or not sound else q.reading(x[key])]
             for x in of(PRIMARY, arm)
         ]
 
     # the addendum's reading: claims 4 to 6 on the figures alone, never the verdict
+    # an unsound run (claim 1 false) gives its figures as recorded and no reading
+    def drawn(x: bool) -> bool | None:
+        return x if sound else None
+
     unvoided = {
         "label": "the addendum's reading without claims 1 to 3; not the verdict",
         "held": {"1_sound": sound, "2_quiet": quiet, "3_fair": fair},
-        "4_engine_response_p99_under_1ms_every_run": under("engine", "response_p99_ns"),
-        "4b_engine_rtt_p99_under_1ms_every_run": under("engine", "rtt_p99_ns"),
-        "5_echo_response_p99_under_1ms_every_run": under("echo", "response_p99_ns"),
-        "6_fewer_loadgen_cores_every_block_and_arm": fewer_cores,
+        "plain_reading": ("drawn" if sound else "none: from an unsound run, figures as recorded"),
+        "4_engine_response_p99_under_1ms_every_run": drawn(under("engine", "response_p99_ns")),
+        "4b_engine_rtt_p99_under_1ms_every_run": drawn(under("engine", "rtt_p99_ns")),
+        "5_echo_response_p99_under_1ms_every_run": drawn(under("echo", "response_p99_ns")),
+        "6_fewer_loadgen_cores_every_block_and_arm": drawn(fewer_cores),
         "readings": {
             "4_engine_response_p99": runs_read("engine", "response_p99_ns"),
             "4b_engine_rtt_p99": runs_read("engine", "rtt_p99_ns"),
