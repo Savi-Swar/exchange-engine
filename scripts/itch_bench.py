@@ -17,11 +17,15 @@ Then reference a: the Python converter (tools/exchange_tools/itch.py, its own
 _Converter.consume) over the same day decompressed into memory, `--python-runs` times
 for the 24 stocks with the most adds (how it is used) and once for every stock.
 
-Before each process: the quiet gate (scripts/m4_3shard.py cool_down: at most 1.5 busy
-cores, waiting up to 180 s) and the machine's state (load, processes over half a core,
-1 GB+ resident processes, memory, swap, power, `pmset -g` sleep settings, uptime).
-A process whose gate was not met, or that saw a 1 GB+ process using CPU, is flagged
-`contended`. The raw JSON is rewritten after every process.
+Before each process: the quiet gate (scripts/m4_3shard.py cool_down: at most `--gate`
+busy cores, then a 1-minute load under `--max-load`, both within `--gate-cap-s`; defaults
+1.5 cores, load 1.5, 120 s), and the machine's state before and after it (load, processes
+over half a core, 1 GB+ resident processes, memory, swap, power, `pmset -g` sleep
+settings, the bench lock line, uptime). A process is flagged `contended` if a gate was not
+met or, before or after it, a foreign process held half a core or more or 1 GB+ resident
+(`contended()`). The raw JSON (`--out`, kept under the gitignored data/) is rewritten
+after every process and holds process names; the committed form (`--public-out`,
+`public_doc`) records process CATEGORIES only (`CATEGORIES`), never names.
 """
 
 from __future__ import annotations
@@ -89,6 +93,124 @@ def quiet_gate(a) -> dict:
     return g
 
 
+# Process categories for the committed form: names never leave the machine (Control,
+# 2026-12-24). Checked in order on the basename, lower-cased: exact names, then
+# substrings; then system paths; anything else is "other".
+CATEGORIES: tuple[tuple[str, frozenset[str], tuple[str, ...]], ...] = (
+    ("claude/session", frozenset(), ("claude",)),
+    (
+        "build/compile",
+        frozenset(
+            [
+                "clang",
+                "clang++",
+                "cc",
+                "cc1",
+                "cc1plus",
+                "c++",
+                "gcc",
+                "g++",
+                "ld",
+                "ld64",
+                "ld64.lld",
+                "lld",
+                "as",
+                "ninja",
+                "cmake",
+                "make",
+                "cargo",
+                "rustc",
+                "swift-frontend",
+                "swiftc",
+                "ccache",
+                "xcodebuild",
+            ]
+        ),
+        (),
+    ),
+    ("browser", frozenset(["safari", "firefox", "arc"]), ("chrome", "webkit", "edge")),
+    (
+        "docker/vm",
+        frozenset(["qemu-system-aarch64", "vfkit", "colima", "kind", "limactl"]),
+        ("docker", "virtualization", "virtualmachine"),
+    ),
+    (
+        "system",
+        frozenset(
+            [
+                "kernel_task",
+                "windowserver",
+                "mds",
+                "mds_stores",
+                "mdworker",
+                "mdworker_shared",
+                "launchd",
+                "top",
+                "sleep",
+                "caffeinate",
+                "runningboardd",
+                "addressbooksourcesync",
+                "locationd",
+                "airportd",
+                "distnoted",
+                "clocksyncd",
+                "loginwindow",
+                "searchpartyd",
+                "trustd",
+                "securityd",
+                "controlcenter",
+                "perfpowerservices",
+                "dasd",
+                "cfprefsd",
+                "mdnsresponder",
+                "symptomsd",
+                "dataaccessd",
+                "sysmond",
+                "frauddefensed",
+                "finder",
+                "powerd",
+                "coreaudiod",
+                "logd",
+                "fseventsd",
+                "syspolicyd",
+                "mediaanalysisd",
+                "photoanalysisd",
+                "bluetoothd",
+                "sharingd",
+                "useractivityd",
+            ]
+        ),
+        ("com.apple.",),
+    ),
+)
+CATEGORY_SET = frozenset([c for c, _, _ in CATEGORIES] + ["other"])
+SYSTEM_PATHS = ("/system/", "/usr/libexec/", "/usr/sbin/", "/sbin/")
+
+
+def category(comm: str) -> str:
+    """The category of a process name or path (CATEGORIES); never the name itself."""
+    base = os.path.basename(comm.strip()).lower()
+    for cat, exact, subs in CATEGORIES:
+        if base in exact or any(x in base for x in subs):
+            return cat
+    if comm.strip().lower().startswith(SYSTEM_PATHS):
+        return "system"
+    return "other"
+
+
+_PREVENTED = re.compile(r"\(sleep prevented by (.*)\)\s*$")
+
+
+def public_pmset(line: str) -> str:
+    """`pmset -g` lines unchanged, except the list of processes preventing sleep, which
+    becomes their count and categories (in order)."""
+    m = _PREVENTED.search(line)
+    if not m:
+        return line
+    cats = [category(n) for n in m.group(1).split(", ")]
+    return line[: m.start()] + f"(sleep prevented by {len(cats)} processes: {', '.join(cats)})"
+
+
 def lock_line() -> str | None:
     try:
         return Path.home().joinpath("Projects", ".bench-lock").read_text().strip() or None
@@ -107,8 +229,9 @@ def contended(gate: dict, *states: dict) -> bool:
 
 
 def public_state(m: dict) -> dict:
-    """The committed form of a machine sample: counts and the top three process names
-    with their CPU share; no pids, command lines or paths."""
+    """The committed form of a machine sample: counts, and the top three processes as
+    their category with their CPU share (same order); no names, pids, command lines or
+    paths."""
     out = {k: v for k, v in m.items() if k not in ("over_half_core", "resident_1gb", "top10")}
     out["over_half_core_count"] = len(m["over_half_core"])
     out["resident_1gb_count"] = len(m["resident_1gb"])
@@ -116,9 +239,37 @@ def public_state(m: dict) -> dict:
     for line in m["top10"][:3]:
         f = line.split(None, 2)
         if len(f) == 3:
-            top.append({"comm": os.path.basename(f[2]), "pcpu": float(f[0])})
+            top.append({"category": category(f[2]), "pcpu": float(f[0])})
     out["top3"] = top
+    if "pmset" in m:
+        out["pmset"] = [public_pmset(ln) for ln in m["pmset"]]
     return out
+
+
+def process_values(pub: dict) -> list[str]:
+    """Every value in a committed doc's process fields (top3 categories and the
+    categories in pmset's sleep-prevented list); each must be in CATEGORY_SET."""
+    vals = []
+    for rec in pub["processes"] + list(pub["python"].values()):
+        for k in ("machine_before", "machine_after"):
+            m = rec.get(k)
+            if not m:
+                continue
+            assert not {"top10", "over_half_core", "resident_1gb"} & m.keys(), k
+            for t in m["top3"]:
+                assert set(t) == {"category", "pcpu"}, t
+                vals.append(t["category"])
+            for ln in m.get("pmset", []):
+                if "prevented" in ln:
+                    mm = re.search(r"\(sleep prevented by \d+ processes: (.*)\)$", ln)
+                    assert mm, ln
+                    vals += mm.group(1).split(", ")
+    return vals
+
+
+def bg_work(recs: list[dict]) -> bool:
+    """BENCH-PROTOCOL: false only if every timed process started under a HARD lock."""
+    return not all(" HARD " in (p["machine_before"].get("bench_lock") or "") for p in recs)
 
 
 def public_doc(doc: dict) -> dict:
@@ -241,7 +392,9 @@ def summarize(doc: dict) -> dict:
             "noise_floor_ns": round(max(xs) - min(xs), 3),  # spread of the process medians
             "msgs_per_sec_median": round(msgs / (med(xs) * 1e-9 * msgs)),
         }
-    # Paired ratio per round: map / vector, each the median of the round's two processes.
+    # Paired ratio per round: map / vector, each side the median of all the round's timed
+    # passes of that arm (its two processes x --repeat, 10 at the defaults), not the
+    # median of the two process medians.
     ratios = {"vector_first": [], "map_first": []}
     for rnd in sorted({p["round"] for p in doc["processes"] if p["arm"] in ARMS}):
         ps = [p for p in doc["processes"] if p["round"] == rnd and p["arm"] in ARMS]
@@ -298,8 +451,8 @@ def main(argv: list[str]) -> int:
         help="tracked-stock arms after each round (top N), comma separated; empty: none",
     )
     ap.add_argument("--gate", type=float, default=1.5, help="most busy cores to start a process")
-    ap.add_argument("--gate-cap-s", type=float, default=180)
-    ap.add_argument("--max-load", type=float, default=99.0, help="1-minute load to start under")
+    ap.add_argument("--gate-cap-s", type=float, default=120)
+    ap.add_argument("--max-load", type=float, default=1.5, help="1-minute load to start under")
     ap.add_argument(
         "--counts",
         type=Path,
@@ -356,10 +509,7 @@ def main(argv: list[str]) -> int:
 
     def save() -> None:
         recs = doc["processes"] + list(doc["python"].values())
-        # BENCH-PROTOCOL: bg_work is false only if every timed process ran under a HARD lock.
-        doc["bg_work"] = not all(
-            " HARD " in (p["machine_before"].get("bench_lock") or "") for p in recs
-        )
+        doc["bg_work"] = bg_work(recs)
         if doc["processes"]:
             doc["messages"] = doc["processes"][0]["result"]["counters"]["messages"]
             doc["summary"] = summarize(doc)

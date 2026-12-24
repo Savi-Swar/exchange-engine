@@ -3273,7 +3273,9 @@ run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal pri
   | Python converter, its 24 stocks | 269 | 3.7M | 268 to 270 (3 runs) |
   | Python converter, every stock | 612 | 1.6M | 1 run |
 
-  `std::map` over the sorted vector: 1.79, 1.79, 1.76 with the vector first and
+  `std::map` over the sorted vector, per round: each side is the median of all that
+  round's timed passes of the arm (its 2 processes x 5 passes, 10 values), not the
+  median of the two process medians. 1.79, 1.79, 1.76 with the vector first and
   1.80, 1.77, 1.81 with the map first (median 1.79); the vector was faster in every
   round of both orders. The converter takes 45 times as long as the handler on the
   same 24 stocks, and 26 times as long for every stock.
@@ -3293,9 +3295,14 @@ run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal pri
   cores, 120 s cap); swap 5.6 GB used throughout, 80% of memory free. 9 of the 38
   processes are flagged contended: 4 started after the 120 s cap with the load still
   at 1.5 or more, and 6 had a foreign process at half a core or more just before or
-  after (another session's Python, one `top`); one process is in both groups. Without them the medians move by
-  0.05 ns or less (vector 23.2 over 8 processes, map 41.2 over 9, top 24 5.9 over 5,
-  top 10 4.56 over 5).
+  after (category `other` for 5 of them, `system` for 1); one process is in both
+  groups. Without them the medians move by 0.05 ns or less (vector 23.2 over 8
+  processes, map 41.2 over 9, top 24 5.9 over 5, top 10 4.56 over 5).
+- *Privacy:* the committed JSON records each sampled process as a category
+  (claude/session, build/compile, browser, docker/vm, system, other; the table is
+  `CATEGORIES` in `scripts/itch_bench.py`) with its CPU share, never its name; the
+  same holds for the processes `pmset` lists as preventing sleep. Names stay in the
+  gitignored raw file under `data/itch/`.
 - *What is timed:* whole passes, so these are throughput figures. The M4's counter
   ticks every 41.67 ns, longer than a message, so per-message percentiles wait for
   the x86 runners in step 4. One day of one venue, and BX is a small one (29M messages).

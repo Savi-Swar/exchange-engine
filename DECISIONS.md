@@ -154,8 +154,11 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   - a process is flagged `contended` if the gate was not met or a foreign process
     held half a core or more (or 1 GB+) just before or after it; figures are given
     with and without the flagged processes;
-  - the committed JSON keeps counts and the top three process names with CPU share,
-    not process lists or paths; the full samples stay in `data/itch/`.
+  - the committed JSON keeps counts and the top three processes as categories with
+    their CPU share (`CATEGORIES`: claude/session, build/compile, browser, docker/vm,
+    system, other), never names, pids or paths, and `pmset`'s sleep-preventing
+    processes as a count and categories; the named samples stay in `data/itch/`
+    (gitignored). (Control, 2026-12-24: privacy.)
   - (2026-12-24, after Verifier 1 and Verifier 2: the first run held no lock, ran at
     nice 10 and flagged only 1 GB+ processes, so it said 0 contended beside foreign
     full-core processes. It is not committed.)

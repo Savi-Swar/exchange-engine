@@ -343,3 +343,42 @@ def test_handler_exits_2_when_runs_disagree(tmp_path, handler_bin):
     r = subprocess.run(cmd, capture_output=True, text=True, env=env)
     assert r.returncode == 2, r.stderr
     assert json.loads((tmp_path / "h.json").read_text())["runs_agree"] is False
+
+
+def test_handler_keeps_the_warm_up_pass_out_of_the_timed_runs(tmp_path, handler_bin):
+    # DESIGN.md 19: each process's warm-up pass is reported apart and not in the figures.
+    src = write_input(tmp_path, hand_feed())
+    out = tmp_path / "h.json"
+    cmd = [str(handler_bin), str(src), "--warmup", "1", "--repeat", "2", "--json", str(out)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    doc = json.loads(out.read_text())
+    assert len(doc["runs"]) == 2 and len(doc["warmup_runs"]) == 1
+    assert doc["config"]["warmup"] == 1 and doc["config"]["repeat"] == 2
+
+
+def test_handler_facts_counts_only_spans_over_65536_cents(tmp_path, handler_bin):
+    # AAA spans exactly 65,536 cents (fits the engine's window, not counted), BBB 65,537
+    # through a replace (counted), CCC has one off-penny price.
+    f = Feed()
+    m = [f.directory(1, "AAA"), f.directory(2, "BBB"), f.directory(3, "CCC")]
+    m += [f.add(1, 5, "B", 100, "AAA", 10000), f.add(1, 3, "S", 100, "AAA", 10000 + 6553600)]
+    m += [f.add(2, 7, "B", 100, "BBB", 10000), f.replace(2, 7, 9, 100, 10000 + 6553700)]
+    m += [f.add(3, 8, "B", 100, "CCC", 10050)]
+    src = write_input(tmp_path, m)
+    out = tmp_path / "facts.json"
+    r = subprocess.run([str(handler_bin), str(src), "--facts", str(out)], capture_output=True)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(out.read_text()) == {
+        "messages": 8,
+        "orders_created": 5,
+        "add_orders": 4,
+        "ref_min": 3,
+        "ref_max": 9,
+        "refs_lower_than_previous": 2,
+        "stocks_with_prices": 3,
+        "price_span_cents_p50": 65536,
+        "price_span_cents_p99": 65536,
+        "stocks_span_over_65536_cents": 1,
+        "orders_off_penny": 1,
+    }
