@@ -283,3 +283,7 @@ share of its episode weight in episodes that start within 5% of input positions
   faults in the reserved pool, which are spread over the round.
 - The id maps of 8 books × 2^20 slots are built at start-up, before the round.
 - Like the rest of this plan, the arms are exploratory and not scored.
+
+## Addendum (2026-12-24, before the first diagnosis job): the commit every job runs at
+
+All six diagnosis jobs run at this addendum's commit: the three plan jobs (the eight rounds above) and the three arm jobs. They run on one SHA, one job at a time. Earlier messages said the plan jobs would run at 98ccd9d. That changed because the arms (a0084f4) and the per-model agreement and default-flag tests (0fbc805) landed before any of those jobs had dispatched. Job 1 at 98ccd9d was queued at offload's cap, stopped before dispatch, and never ran. No diagnosis job ran at 98ccd9d. The only runner work there was the smoke (offload run 51650649727: r1m, r1m-pinned and r1m-nolog at `--scale 0.05`), which stays reported as a smoke at 98ccd9d. The plan set's rounds behave the same at the new commit: both new flags are off by default.
