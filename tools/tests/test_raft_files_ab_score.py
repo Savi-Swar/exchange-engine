@@ -246,7 +246,42 @@ def test_the_synthetic_tree_meets_every_claim(tmp_path, bands):
     assert f["steady_orders"] == {"v1_first": 1.3333, "v2_first": 1.3333}
     assert f["rewrite_orders"] == {"v1_first": 1.0, "v2_first": 1.0}
     cpu = "AMD EPYC 9V74 80-Core Processor"
-    assert r["by_cpu"] == {cpu: {"runners": 3, "figures": f}}
+    zero = {o: {"v1": 0.0, "v2": 0.0} for o in ("v1_first", "v2_first")}
+    per_k = {k: zero for k in ("steady_append_slow", "rewrite_append_slow", "rewrite_slow")}
+    assert r["slow_per_1000_orders"] == per_k
+    assert r["by_cpu"] == {cpu: {"runners": 3, "figures": f, "slow_per_1000_orders": per_k}}
+
+
+def test_slow_passes_per_1000_orders_are_described_never_scored(tmp_path, bands):
+    """v2 acknowledges 2,500 rewrite-phase orders a block with 6 append slow passes, v1
+    2,000 with 3 (the steady phase's 3,000 and 4,000 differ, so the right phase divides):
+    per order and arm over 3 runners x 2 blocks, v2 36 / 15,000 = 2.4 per 1,000, v1
+    18 / 12,000 = 1.5. The count rule fails (36 > 18 + 9); the description changes no
+    verdict."""
+
+    def arm(rewrite_us, n, k):
+        def fn(b):
+            b["rewrite"] = load(100.0, rewrite_us, appslow=k, rwslow=1, acked=n)
+
+        return fn
+
+    dirs = bend_arm(tmp_path, "v1", arm(1000.0, 2000, 3))
+    for i in (1, 3, 4):
+        p = dirs[i] / "raft-files-ab.json"
+        x = json.loads(p.read_text())
+        for b in x["blocks"]:
+            if b["arm"] == "v2":
+                arm(500.0, 2500, 6)(b)
+        p.write_text(json.dumps(x))
+    r = scored(dirs)
+    both = {o: {"v1": 1.5, "v2": 2.4} for o in ("v1_first", "v2_first")}
+    assert r["slow_per_1000_orders"]["rewrite_append_slow"] == both
+    rw = {o: {"v1": 0.5, "v2": 0.4} for o in ("v1_first", "v2_first")}
+    assert r["slow_per_1000_orders"]["rewrite_slow"] == rw
+    cpu = "AMD EPYC 9V74 80-Core Processor"
+    assert r["by_cpu"][cpu]["slow_per_1000_orders"] == r["slow_per_1000_orders"]
+    assert not r["verdicts"]["NW_net_win"]  # the fixed-time count still fails the rule
+    assert r["verdicts"]["R2_rewrite_slow_passes_no_worse"]  # 6 against 6
 
 
 def test_build_then_check_round_trips_and_check_catches_an_edit(tmp_path, bands):

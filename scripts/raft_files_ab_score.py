@@ -19,6 +19,9 @@ start": a failure before the harness, replaceable) and "scored" (the log has "ha
 start", whatever came after). The scored runners are the first RUNNERS scored
 dispatches; there must be exactly RUNNERS of them, within MAX_DISPATCHES dispatches.
 `by_cpu` repeats the figures for each CPU model's runners: description, never scored.
+`slow_per_1000_orders` is each counted slow pass per 1,000 acknowledged orders of its phase,
+per arm order and arm (also in `by_cpu`): description, never scored. The count rules use the
+fixed-time counts; this shows how much of a count is load (more orders, more appends).
 
 The gate: every dispatch's run.json is a readable object with id = the run, run_attempt
 1, path and head_branch the offload workflow's, and a display title naming
@@ -484,6 +487,26 @@ def figures(runs: list[list[dict]]) -> dict:
     }
 
 
+def slow_per_1000_orders(runs: list[list[dict]]) -> dict:
+    """Description only: each counted slow pass per 1,000 acknowledged orders of its phase,
+    per order and arm (summed over the runners, as the counts are)."""
+    out = {}
+    for name, path, phase in (
+        ("steady_append_slow", "steady.append_slow", "steady"),
+        ("rewrite_append_slow", "rewrite.append_slow", "rewrite"),
+        ("rewrite_slow", "rewrite.rewrite_slow", "rewrite"),
+    ):
+        c, a = counts(runs, path), counts(runs, phase + ".acked")
+        out[name] = {
+            o: {
+                arm: round(1000 * c[o][arm] / a[o][arm], 3) if a[o][arm] else None
+                for arm in ("v1", "v2")
+            }
+            for o in c
+        }
+    return out
+
+
 def verdicts(f: dict, safe: bool) -> dict:
     v = {
         "S_safety": safe,
@@ -533,22 +556,24 @@ def score(dispatches: list[dict], sha: str) -> dict:
             summaries = runs
         except (Bad, KeyError, TypeError, ZeroDivisionError) as e:
             ok, why = False, f"a block does not summarize: {e}"
-    figs, by_cpu, v = None, None, dict.fromkeys(CLAIMS, False)
+    figs, by_cpu, per_k, v = None, None, None, dict.fromkeys(CLAIMS, False)
     if ok:
         try:
             figs = figures(runs)
+            per_k = slow_per_1000_orders(runs)
             cpus = [dispatches[i]["raw"]["cpu_model"] for i in scored]
-            by_cpu = {
-                c: {
+            by_cpu = {}
+            for c in sorted(set(cpus)):
+                mine = [r for r, x in zip(runs, cpus, strict=True) if x == c]
+                by_cpu[c] = {
                     "runners": cpus.count(c),
-                    "figures": figures([r for r, x in zip(runs, cpus, strict=True) if x == c]),
+                    "figures": figures(mine),
+                    "slow_per_1000_orders": slow_per_1000_orders(mine),
                 }
-                for c in sorted(set(cpus))
-            }
             safe = all(b["safe"] for blocks in runs for b in blocks)
             v = verdicts(figs, safe)
         except (KeyError, TypeError, ZeroDivisionError) as e:
-            figs, by_cpu, why = None, None, f"figures failed: {e}"
+            figs, by_cpu, per_k, why = None, None, None, f"figures failed: {e}"
             v = dict.fromkeys(CLAIMS, False)
     return {
         "gate_ok": ok,
@@ -558,6 +583,7 @@ def score(dispatches: list[dict], sha: str) -> dict:
         "summaries": summaries,
         "figures": figs,
         "by_cpu": by_cpu,
+        "slow_per_1000_orders": per_k,
         "verdicts": v,
     }
 

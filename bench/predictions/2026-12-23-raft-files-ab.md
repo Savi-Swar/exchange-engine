@@ -55,10 +55,12 @@ What is known before the run, all unscored:
 - **So the net win is predicted to miss, on one count** (below). Every ratio margin and
   the gain (steady orders 1.50x) pass with room, but the rewrite phase's append-dominated
   slow passes failed the count rule in the v1-first order (164 against a limit of 145)
-  and sat on it in the other (75 against 75). That count comes mostly from the 9V74
-  runner; a draw of three 9V45 runners could pass it. Of the 10 NVMe runners logged so
-  far 5 were 9V74, so at least one 9V74 among three is likely (0.875 if p = 1/2), and
-  the miss is predicted as a judgment on the counts, not a simulation.
+  and sat on it in the other (75 against 75). **The miss prediction rests on B1, the
+  9V74**: 58 against 149 there, while the two 9V45 runners pass the rule alone (39
+  against 15, and 9 against 12). So the outcome may depend on which CPUs draw; that is
+  what the scorer's `by_cpu` split is for. Of the 10 NVMe runners logged so far 5 were
+  9V74, so at least one 9V74 among three is likely (0.875 if p = 1/2), and the miss is
+  predicted as a judgment on the counts, not a simulation.
 
 ## What runs
 
@@ -144,6 +146,11 @@ larger of 3 and half of v1's, in each order.
 - *Failover median*: the median of the block's 50 failover times; *over 100 ms*: how many
   of them are 100 ms or more. *Append-stall kills*: kills where any survivor logged an
   append-dominated slow pass from 500 ms before the kill to the failover.
+- *Slow passes per 1,000 acknowledged orders* (the scorer's `slow_per_1000_orders`, also
+  in `by_cpu`): each counted slow pass over its phase's acknowledged orders, per arm order
+  and arm. Description only, never scored: the count rules use the fixed-time counts, and
+  this shows how much of a count is load (a faster arm makes more appends in the same
+  time).
 - Medians and tails from Info histograms (powers of two) are reported in the outcome, not
   scored.
 
@@ -356,6 +363,16 @@ What this buys:
   this work set out to shorten, and a v2 that slows the appends in it has moved the
   stall, not removed it. A reader weighing the result should read the steady and
   failover phases as the deployment case and the rewrite phase as a worst case.
+- **The failing count is per second, not per order.** A count in a fixed time rises with
+  throughput, and v2 acknowledges more orders in the rewrite phase: over B1 to B3, 1.44x
+  and 1.39x v1's (sums per order). Per 1,000 acknowledged orders, v2's rewrite-phase
+  append-dominated slow passes were 2.01 against v1's 1.71 (1.18x) and 0.89 against 0.82
+  (1.09x). On B1, where the count fails, v2 acknowledged only 1.11x and 1.14x v1's orders,
+  and per 1,000 orders its count was 7.98 against 3.43 (2.33x) and 3.08 against 2.29
+  (1.34x): there the extra slow passes are more than the extra load. The rule stays the
+  fixed-time count (more slow passes per second of wall time is a cost on the loop);
+  the outcome reports the per-order figure beside it, unscored, so a reader can judge
+  how much of a miss is load and how much is v2.
 - **Histogram resolution.** Info stage histograms are powers of two (bucket b is
   [2^(b-1), 2^b) us), so medians and tails from them are read to a factor of two. The
   ratio claims use the exact means (sum over count); the tail claims count slow passes,
