@@ -83,6 +83,8 @@ ARMS = {"r1m-buf1m": "buf1m_arm", "r1m-reserve": "reserve_arm", "r1m-both": "bot
 # the addendum's H-growth. An episode "at a growth position" starts within 5% of one.
 GROWTH_POSITIONS = (1_634_000, 3_268_000, 6_536_000)
 GROWTH_TOL = 0.05
+LONGEST_APPLIES = 20  # per round
+OFF_CPU = ("preempted", "blocked")  # the plan's one label "worker off CPU", two in code
 
 KIND_BATCH, KIND_LOGWRITE, KIND_LOGFLUSH = 6, 7, 8
 WORKER, SENDER, READER = "bin-work-0", "lg-send-0", "lg-read-0"
@@ -196,9 +198,7 @@ class Sampler(threading.Thread):
             st = _read(f"/proc/{pid}/task/{tid}/stat")
             if not ss or not st:
                 continue
-            run, wait = (int(x) for x in ss.split()[:2])
-            cpu = int(st.rsplit(")", 1)[1].split()[36])  # field 39: processor
-            s["th"][label] = (run, wait, cpu)
+            s["th"][label] = thread_sample(ss, st)
         stat = _read("/proc/stat") or ""
         s["cpus"] = {
             int(ln.split()[0][3:]): [int(x) for x in ln.split()[1:9]]
@@ -214,6 +214,13 @@ class Sampler(threading.Thread):
             if p:  # "some avg10=.. total=<us>"
                 s["psi_" + res] = int(p.splitlines()[0].rsplit("total=", 1)[1])
         return s
+
+
+def thread_sample(schedstat: str, stat: str) -> tuple[int, int, int]:
+    """(on-CPU ns, runqueue-wait ns, CPU) from a thread's schedstat and stat files."""
+    run, wait = (int(x) for x in schedstat.split()[:2])
+    cpu = int(stat.rsplit(")", 1)[1].split()[36])  # field 39: processor
+    return run, wait, cpu
 
 
 def sampler_intervals(samples: list[dict], sib: dict[int, tuple[int, ...]]) -> list[dict]:
@@ -340,6 +347,27 @@ def reduce(
         tail = ok & (rtt >= p99)
         tot = float(rtt[tail].sum()) or 1.0
         out["tail_shares"] = {k: round(float(v[tail].sum()) / tot, 4) for k, v in seg.items()}
+        # the longest applies (t[2] - t[1]: recv returned to the batch applied, under
+        # mu_), each with its input position (the first request's send time x rate)
+        # and size: where the order path itself took long, e.g. a pool or id-map growth
+        apply_ns = batches["t"][:, 2] - batches["t"][:, 1]
+        first_sent = np.full(len(batches), np.iinfo(np.int64).max, np.int64)
+        np.minimum.at(first_sent, j[ok], sent[ok])
+        top = np.argsort(apply_ns, kind="stable")[::-1][:LONGEST_APPLIES]
+        out["longest_applies"] = [
+            {
+                "apply_us": round(float(apply_ns[i]) / 1e3, 1),
+                "at_ms": round(float(batches["t"][i, 1] - start_ns) / 1e6, 1),
+                "input_position": (
+                    int((first_sent[i] - start_ns) / 1e9 * rate)
+                    if first_sent[i] != np.iinfo(np.int64).max
+                    else None
+                ),
+                "requests": int(batches["idx"][i]),
+            }
+            for i in top
+        ]
+        out["applies"] = pct(apply_ns, (50, 99, 99.9))
         out["batches"] = {
             "count": int(len(batches)),
             "requests_mean": round(float(batches["idx"].mean()), 2),
@@ -350,6 +378,7 @@ def reduce(
     lw_dur = lw["t"][:, 1] - lw["t"][:, 0]
     out["log_writes"] = {
         "count": int(len(lw)),
+        "by_type": {"input": int((lw["type"] == 0).sum()), "events": int((lw["type"] == 1).sum())},
         "buffer_bytes": int(lw["t"][:, 2].max()) if len(lw) else None,
         **pct(lw_dur, (50, 99)),
     }
@@ -429,7 +458,11 @@ def reduce(
     for s0, e0 in eps:
         pk = s0 + int(np.argmax(mx[s0 : e0 + 1]))
         t_start = start_ns + s0 * BIN_NS
-        on0, on1 = t_start - ONSET_LEAD_NS, start_ns + (pk + 1) * BIN_NS
+        # the onset window: ONSET_LEAD_NS before the episode to the end of its peak bin,
+        # clipped at the round's start (the sampler starts 0.5 s early, while the worker
+        # still idles; addendum of 2026-12-24)
+        on0 = max(t_start - ONSET_LEAD_NS, start_ns)
+        on1 = start_ns + (pk + 1) * BIN_NS
         ep: dict = {
             "start_ms": s0 * BIN_NS // 1_000_000,
             "end_ms": (e0 + 1) * BIN_NS // 1_000_000,
@@ -463,6 +496,16 @@ def reduce(
             )
             lws = [int(lw_dur[i]) for i in range(len(lw)) if on0 <= lw["t"][i, 0] < on1]
             ep["log_write_max_us"] = max(lws, default=0) // 1000
+            # the longest apply that began (recv returned) in the onset window
+            inw = np.nonzero((batches["t"][:, 1] >= on0) & (batches["t"][:, 1] < on1))[0]
+            if len(inw):
+                i = int(inw[np.argmax(apply_ns[inw])])
+                ep["apply_max_us"] = round(float(apply_ns[i]) / 1e3, 1)
+                ep["apply_max_input_position"] = (
+                    int((first_sent[i] - start_ns) / 1e9 * rate)
+                    if first_sent[i] != np.iinfo(np.int64).max
+                    else None
+                )
         episodes.append(ep)
     outside = [iv["same_core_sender"] for iv in on_core if not _in_any(iv["mid"], eps, start_ns)]
     out["same_core_sender_outside_episodes"] = (
@@ -571,7 +614,14 @@ def verdicts(job: dict) -> dict:
             lab = label(e2, out_sc)
             weights[lab] = weights.get(lab, 0.0) + e["weight"] / len(core)
     v["label_weights"] = {k: round(x, 4) for k, x in sorted(weights.items())}
-    top = max(weights.items(), key=lambda kv: kv[1], default=(None, 0.0))
+    # the cause: preempted and blocked sum as the plan's "worker off CPU" (both stay in
+    # label_weights); a core round with no episode adds no weight (addendum)
+    merged: dict[str, float] = {}
+    for k, x in weights.items():
+        key = "worker_off_cpu" if k in OFF_CPU else k
+        merged[key] = merged.get(key, 0.0) + x
+    v["cause_weights"] = {k: round(x, 4) for k, x in sorted(merged.items())}
+    top = max(merged.items(), key=lambda kv: kv[1], default=(None, 0.0))
     v["cause"] = top[0] if top[1] >= SHARE_DOMINANT else ("several" if weights else "none")
     # the flush period: episode starts at multiples of 200 ms +- 20 ms of each other
     starts = sorted(e["start_ms"] for e in r1.get("episodes", []))
@@ -650,16 +700,10 @@ def agree(jobs: dict[str, dict]) -> dict:
 # ---------------------------------------------------------------- one round, one job
 
 
-def one_round(a, rd: dict, sib, work: Path) -> dict:
-    d = work / rd["name"]
-    subprocess.run(["rm", "-rf", str(d)], check=False)
-    (d / "log").mkdir(parents=True)
-    count = int(rd["rate"] * rd["seconds"])
-    port, bport = ac.free_port(), ac.free_port()
-    srv_pin, lg_pin = pin_sets(sib) if rd["pin"] else (None, None)
+def server_cmd(build: Path, rd: dict, d: Path, port: int, bport: int, srv_pin) -> list[str]:
+    """The shard of one round: unreplicated, one binary worker, its flags from the round."""
     pre_srv = ["taskset", "-c", ",".join(map(str, srv_pin))] if srv_pin else []
-    pre_lg = ["taskset", "-c", ",".join(map(str, lg_pin))] if lg_pin else []
-    srv_cmd = pre_srv + [str(a.build / "src/server/exchange_server"), "--port", str(port),
+    srv_cmd = pre_srv + [str(build / "src/server/exchange_server"), "--port", str(port),
                "--shard", "0", "--shards", "1", "--symbols", str(SYMBOLS),
                "--binary-port", str(bport), "--binary-threads", "1"]  # fmt: skip
     if rd["logs"]:
@@ -667,6 +711,29 @@ def one_round(a, rd: dict, sib, work: Path) -> dict:
     if rd["trace"]:
         srv_cmd += ["--order-trace", "--order-trace-file", str(d / "srv-trace.bin")]
     srv_cmd += rd.get("extra", [])
+    return srv_cmd
+
+
+def loadgen_cmd(build: Path, inp: Path, rd: dict, d: Path, bport: int, lg_pin, count: int,
+                start_ms: int) -> list[str]:  # fmt: skip
+    """The scored run's tick client: file pacing, client trace, a wall-clock start."""
+    pre_lg = ["taskset", "-c", ",".join(map(str, lg_pin))] if lg_pin else []
+    j = d / "loadgen.json"
+    return pre_lg + [str(build / "src/server/loadgen"), "--targets", f"127.0.0.1:{bport}",
+               "--input", str(inp), "--count", str(count), "--mode", "binary",
+               "--binary-client", "tick", "--binary-tick-us", str(TICK_US),
+               "--rate", str(rd["rate"]), "--pace", "file", "--json", str(j),
+               "--trace", str(d / "lg-trace.bin"), "--start-at-unix-ms", str(start_ms)]  # fmt: skip
+
+
+def one_round(a, rd: dict, sib, work: Path) -> dict:
+    d = work / rd["name"]
+    subprocess.run(["rm", "-rf", str(d)], check=False)
+    (d / "log").mkdir(parents=True)
+    count = int(rd["rate"] * rd["seconds"])
+    port, bport = ac.free_port(), ac.free_port()
+    srv_pin, lg_pin = pin_sets(sib) if rd["pin"] else (None, None)
+    srv_cmd = server_cmd(a.build, rd, d, port, bport, srv_pin)
     row: dict = {**rd, "count": count, "pinned": {"shard": srv_pin, "loadgen": lg_pin}}
     err = (d / "server.err").open("w")
     srv = lg = None
@@ -675,11 +742,7 @@ def one_round(a, rd: dict, sib, work: Path) -> dict:
         ac.wait_listening(bport, proc=srv)
         start_ms = int(time.time() * 1000) + 4000  # loadgen reads its input first
         j = d / "loadgen.json"
-        cmd = pre_lg + [str(a.build / "src/server/loadgen"), "--targets", f"127.0.0.1:{bport}",
-               "--input", str(a.input), "--count", str(count), "--mode", "binary",
-               "--binary-client", "tick", "--binary-tick-us", str(TICK_US),
-               "--rate", str(rd["rate"]), "--pace", "file", "--json", str(j),
-               "--trace", str(d / "lg-trace.bin"), "--start-at-unix-ms", str(start_ms)]  # fmt: skip
+        cmd = loadgen_cmd(a.build, a.input, rd, d, bport, lg_pin, count, start_ms)
         row["cmd"] = " ".join(cmd[cmd.index(str(a.build / "src/server/loadgen")) + 1 :])
         lg = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         sampler = Sampler(
@@ -724,7 +787,8 @@ def one_round(a, rd: dict, sib, work: Path) -> dict:
         err.close()
         signal.signal(signal.SIGTERM, held)
     row["server_rc"] = srv.returncode
-    row["server_stderr_tail"] = (d / "server.err").read_text(errors="replace")[-600:]
+    srv_err = (d / "server.err").read_text(errors="replace")
+    row["server_stderr_head"], row["server_stderr_tail"] = srv_err[:600], srv_err[-600:]
     if rd["logs"]:
         import ten_shards_cell as tsc
 

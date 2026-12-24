@@ -1583,6 +1583,11 @@ int serve(const Args& a) {
   }
   listener.start();
   if (binary) binary->start();
+  if (a.log_buffer_bytes != 0 || a.book_cfg.initial_orders != exchange::BookConfig{}.initial_orders)
+    std::fprintf(
+        stderr,
+        "exchange_server diagnosis arms: log buffer %zu bytes, initial orders %zu per book\n",
+        a.log_buffer_bytes, a.book_cfg.initial_orders);
   if (host) host->start();
   std::fprintf(stderr,
                "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s%s, "

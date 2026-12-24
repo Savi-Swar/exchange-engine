@@ -166,6 +166,9 @@ class BasicBinaryServer {
   uint64_t requests() const { return requests_.load(); }
   uint64_t malformed() const { return malformed_.load(); }
   uint64_t paused() const { return paused_.load(); }  // passes a connection was not read: kMaxOut
+  // Batches the worker took trace times for (diagnostics: 0 unless an order trace was
+  // installed when the pass began; the test of the off path reads it)
+  uint64_t stamped_batches() const { return stamped_.load(); }
 
  private:
   struct Conn {
@@ -331,7 +334,8 @@ class BasicBinaryServer {
       }
     }
     flush(c);
-    if (t_applied != 0)
+    if (t_applied != 0) {  // stamped: the pass saw a trace installed (never on the off path)
+      stamped_.fetch_add(1, std::memory_order_relaxed);
       if (auto* tr = order_trace())
         tr->add(
             {TraceKind::Batch,
@@ -341,6 +345,7 @@ class BasicBinaryServer {
              reqs.size(),
              reqs[0].client_tag,
              {t_pass, t_recv, t_applied, OrderTrace::now_ns(), static_cast<int64_t>(c.pending())}});
+    }
     if (bad) {
       ++malformed_;
       c.dead = true;
@@ -453,7 +458,7 @@ class BasicBinaryServer {
   std::thread acceptor_;
   int lfd_ = -1, stop_r_ = -1, stop_w_ = -1;
   std::atomic<bool> stopping_{false};
-  std::atomic<uint64_t> connections_{0}, requests_{0}, malformed_{0}, paused_{0};
+  std::atomic<uint64_t> connections_{0}, requests_{0}, malformed_{0}, paused_{0}, stamped_{0};
 };
 
 using BinaryServer = BasicBinaryServer<binentry::Codec>;

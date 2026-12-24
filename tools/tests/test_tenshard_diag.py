@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -336,3 +337,423 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
     assert both["extra"] == ["--log-buffer-bytes", "1048576", "--initial-orders", "524288"]
     assert both["reduced"]["log_writes"]["buffer_bytes"] == 1 << 20
     assert both["reduced"]["log_writes"]["count"] >= 1
+    assert (
+        "diagnosis arms: log buffer 1048576 bytes, initial orders 524288"
+        in both["server_stderr_head"]
+    )
+    assert "diagnosis arms" not in rows["r1m"]["server_stderr_head"]
+    # Linux records the plan's rules read: both logs' writes (glibc's 4 KiB buffer: input
+    # 48 B a message, events 48 B an event, ~1.19 events a message), each timed from
+    # before its write (a 4 KiB write() takes microseconds), and the flushes (every
+    # 200 ms over the server's ~4 s life before and through the round)
+    bt = lw["by_type"]
+    assert 0.9 * 50_000 * 48 / 4096 <= bt["input"] <= 1.1 * 50_000 * 48 / 4096
+    assert bt["events"] >= bt["input"]
+    assert lw["p50_us"] >= 0.3
+    assert traced["flushes"]["count"] >= 5 and traced["flushes"]["hold"]["p50_us"] > 0
+    # the round's time axis starts at loadgen's message 0 (start_steady_ns): its sends
+    # spread over the round's 10 ms bins (~10,000 each), not all past its end
+    assert max(traced["series"]["count"]) < 25_000
+    assert traced["applies"]["p50_us"] > 0 and traced["longest_applies"]
+
+
+# ---------------------------------------------------------------- pins (verifier 3, PR 186)
+# Each test below fixes a definition, threshold or order that decides a label or a
+# verdict: the per-request files are deleted on the runner, so none can be recomputed.
+
+
+def round_of(reqs, extra_recs=(), n_bins=None):
+    """Requests (sym 1) as (index, sent, wait_in, apply, wait_out) in ns; each alone in a
+    batch. Returns (client, server)."""
+    cl, sv = [], []
+    for i, sent, w_in, app, w_out in reqs:
+        t_recv = sent + w_in
+        t_app = t_recv + app
+        t_send = t_app + 1_000
+        cl.append((1, i, sent, t_send + w_out))
+        sv.append((td.KIND_BATCH, 1, 1, i, (t_recv - 500, t_recv, t_app, t_send, 0)))
+    sv.extend(extra_recs)
+    return client_recs(cl), server_recs(sv)
+
+
+def plain(n=1000, gap=MS, slow=None, app=None, w_out=None):
+    """n requests, one per gap from START: 10 us in, 5 us apply, 10 us out; `slow`,
+    `app`, `w_out` map an index to its wait_in, apply or wait_out instead."""
+    slow, app, w_out = slow or {}, app or {}, w_out or {}
+    return [
+        (i, START + i * gap, slow.get(i, 10_000), app.get(i, 5_000), w_out.get(i, 10_000))
+        for i in range(n)
+    ]
+
+
+def flush(release, hold, want_before=100):
+    """A LogFlush record (literal kind 8, as in order_trace.h)."""
+    return (8, 0, 0, 0, (release - hold - want_before, release - hold, release - 50, release))
+
+
+def logwrite(start, dur, buf=4096, typ=0):
+    """A LogWrite record (literal kind 7)."""
+    return (7, 0, 0, 0, (start, start + dur, buf))
+
+
+def test_record_kinds_match_order_trace_h():
+    src = (REPO / "src/server/order_trace.h").read_text()
+    for name, k in (("Batch", td.KIND_BATCH), ("LogWrite", td.KIND_LOGWRITE),
+                    ("LogFlush", td.KIND_LOGFLUSH)):  # fmt: skip
+        assert f"  {name} = {k}," in src
+    assert (td.KIND_BATCH, td.KIND_LOGWRITE, td.KIND_LOGFLUSH) == (6, 7, 8)
+    # the reducer reads records by those literal kinds
+    cl, sv = round_of(plain(100), [logwrite(START, 5_000), flush(START + 50 * MS, 2 * MS),
+                                   flush(START + 90 * MS, 1 * MS)])  # fmt: skip
+    red = td.reduce(cl, sv, intervals(), START, 1000, 0.1)
+    assert red["log_writes"]["count"] == 1 and red["flushes"]["count"] == 2
+
+
+def test_log_write_and_flush_durations_read_the_right_fields():
+    lws = [logwrite(START + k * MS, 5_000) for k in range(10)]
+    fls = [flush(START + 50 * MS, 2 * MS, want_before=8 * MS)]
+    cl, sv = round_of(plain(100), lws + fls)
+    red = td.reduce(cl, sv, intervals(), START, 1000, 0.1)
+    assert red["log_writes"]["p50_us"] == 5.0 and red["log_writes"]["buffer_bytes"] == 4096
+    assert red["log_writes"]["by_type"] == {"input": 10, "events": 0}
+    # hold: acquired to released (2 ms), not wanted to released (10 ms)
+    assert red["flushes"]["hold"]["p50_us"] == 2000.0
+    assert red["flushes"]["lock_wait"]["p50_us"] == 8000.0
+
+
+def test_hot_means_over_2_ms_exactly():
+    # one request 2.5 ms (hot), one exactly 2 ms (not hot): one episode
+    reqs = plain(1000, slow={300: 2_500_000 - 16_000, 700: 2_000_000 - 16_000})
+    cl, sv = round_of(reqs)
+    red = td.reduce(cl, sv, intervals(), START, 1000, 1.0)
+    assert [e["start_ms"] for e in red["episodes"]] == [300]
+    assert red["series"]["rtt_max_us"][70] == 2000
+
+
+def test_hot_bins_one_apart_are_one_episode_two_apart_are_two():
+    one = td.reduce(*round_of(plain(1000, slow={500: 3 * MS, 520: 3 * MS})), intervals(),
+                    START, 1000, 1.0)  # fmt: skip
+    assert [(e["start_ms"], e["end_ms"]) for e in one["episodes"]] == [(500, 530)]
+    two = td.reduce(*round_of(plain(1000, slow={500: 3 * MS, 530: 3 * MS})), intervals(),
+                    START, 1000, 1.0)  # fmt: skip
+    assert [e["start_ms"] for e in two["episodes"]] == [500, 530]
+
+
+def test_onset_window_ends_with_the_peak_bin_and_input_position_is_the_start():
+    # episode bins 50..53, peak at bin 51 (510..520 ms); flushes released at 515 ms
+    # (in the window, hold 1.5 ms) and 525 ms (after it, hold 2.5 ms)
+    reqs = plain(1000, slow={500: 3 * MS, 510: 10 * MS, 530: 3 * MS})
+    fls = [flush(START + 515 * MS, 1_500_000), flush(START + 525 * MS, 2_500_000)]
+    red = td.reduce(*round_of(reqs, fls), intervals(), START, 2000, 1.0)
+    (ep,) = red["episodes"]
+    assert (ep["start_ms"], ep["peak_ms"], ep["end_ms"]) == (500, 510, 540)
+    assert ep["flush_hold_us"] == 1500
+    assert ep["input_position"] == 1000  # 0.5 s x 2,000/s: the start, at the given rate
+
+
+def test_flush_attaches_by_its_release_and_hold_and_reports_the_nearest_release():
+    # stall at 500 ms, peak bin 50: onset window [450, 510) ms
+    reqs = plain(1000, slow={i: (540 - i) * MS for i in range(500, 540)})
+    fls = [
+        flush(START + 498 * MS, 1_500_000),  # nearest release: 2 ms before the start
+        flush(START + 470 * MS, 1_200_000),  # 30 ms before
+        flush(START + 480 * MS, 500_000),  # held under 1 ms: never attached
+        flush(START + 520 * MS, 2 * MS, want_before=50 * MS),  # wanted in, released after
+    ]
+    (ep,) = td.reduce(*round_of(reqs, fls), intervals(), START, 1000, 1.0)["episodes"]
+    assert ep["flush_hold_us"] == 1500
+    assert ep["flush_release_to_start_ms"] == 2.0
+
+
+def test_log_writes_attach_by_start_time_and_the_longest_counts():
+    reqs = plain(1000, slow={i: (540 - i) * MS for i in range(500, 540)})
+    lws = [logwrite(START + 200 * MS, 5 * MS), logwrite(START + 480 * MS, 1_200_000),
+           logwrite(START + 490 * MS, 300_000)]  # fmt: skip
+    (ep,) = td.reduce(*round_of(reqs, lws), intervals(), START, 1000, 1.0)["episodes"]
+    assert ep["log_write_max_us"] == 1200
+
+
+def test_the_tail_is_the_top_percent():
+    # 10 requests waited 5 ms to be read (the top 1%); 100 more waited 1 ms for the
+    # reader: the tail's segment is the read wait, not a mix
+    reqs = plain(1000, slow={i: 5 * MS for i in range(10)},
+                 w_out={i: 1 * MS for i in range(10, 110)})  # fmt: skip
+    red = td.reduce(*round_of(reqs), intervals(), START, 1000, 1.0)
+    assert red["tail_shares"]["wait_in"] > 0.95
+
+
+def test_the_onset_window_is_clipped_at_the_rounds_start():
+    # a hot first bin; the sampler's intervals before the round show an idle worker
+    pre = [{"mid": START - k * 10 * MS + 5 * MS, "dt": 10 * MS,
+            td.WORKER: {"run": 0.0, "wait": 0.0, "cpu": 0}} for k in range(1, 6)]  # fmt: skip
+    red = td.reduce(*round_of(plain(1000, slow={0: 3 * MS})), pre + intervals(), START,
+                    1000, 1.0)  # fmt: skip
+    (ep,) = red["episodes"]
+    assert ep["start_ms"] == 0 and ep["worker_run"] == 1.0
+    assert td.label(ep, 0.0) == "unattributed_on_cpu"
+
+
+def test_longest_applies_are_kept_with_their_input_position():
+    reqs = plain(1000, app={400: 3 * MS, 700: 1 * MS}, slow={401: 3 * MS})
+    red = td.reduce(*round_of(reqs), intervals(), START, 2000, 1.0)
+    la = red["longest_applies"]
+    assert len(la) == td.LONGEST_APPLIES
+    assert la[0] == {"apply_us": 3000.0, "at_ms": 400.0, "input_position": 800, "requests": 1}
+    assert la[1]["apply_us"] == 1000.0 and la[1]["input_position"] == 1400
+    (ep,) = red["episodes"]  # request 401 waited behind the 3 ms apply
+    assert ep["apply_max_us"] == 3000.0 and ep["apply_max_input_position"] == 800
+
+
+def test_label_boundaries_and_order():
+    base = {"flush_hold_us": 0, "log_write_max_us": 0, "worker_run": 1.0, "worker_wait": 0.0,
+            "steal": 0.0, "same_core_sender": 0.0}  # fmt: skip
+    fl = {"flush_hold_us": 1000, "flush_release_to_start_ms": 10}
+    assert td.label({**base, **fl}, 0.0) == "flush"  # 1 ms hold, 10 ms away: inclusive
+    assert td.label({**base, **fl, "flush_hold_us": 999}, 0.0) != "flush"
+    assert td.label({**base, "log_write_max_us": 999}, 0.0) != "log_write"
+    assert td.label({**base, "worker_run": 0.8}, 0.0) == "unlabelled"  # < 0.8 is off CPU
+    assert td.label({**base, "worker_run": 0.85}, 0.0) == "unlabelled"
+    assert td.label({**base, "worker_run": 0.5, "worker_wait": 0.1}, 0.0) == "blocked"
+    assert td.label({**base, "worker_run": 0.5, "worker_wait": 0.11}, 0.0) == "preempted"
+    assert td.label({**base, "worker_run": 0.95}, 0.0) == "unattributed_on_cpu"
+    assert td.label({**base, "steal": 0.0999}, 0.0) == "unattributed_on_cpu"
+    # the plan's order: flush, log_write, off CPU, steal, placement, input, on CPU
+    assert td.label({**base, **fl, "log_write_max_us": 5000}, 0.0) == "flush"
+    assert td.label({**base, "worker_run": 0.5, "steal": 0.3}, 0.0) == "blocked"
+    plc = {"same_core_sender": 0.5, "input_matched": True}
+    assert td.label({**base, **plc}, 0.1) == "placement"
+    assert td.label({**base, "steal": 0.2, **plc}, 0.1) == "steal"
+
+
+def test_segment_names():
+    assert td.segment({"wait_in": 0.6, "pass": 0.2, "wait_out": 0.2}) == "shard_queue"
+    assert td.segment({"wait_in": 0.2, "pass": 0.2, "wait_out": 0.6}) == "reader"
+    assert td.segment({"wait_in": 0.2, "pass": 0.6, "wait_out": 0.2}) == "batch"
+    assert td.segment({"wait_in": 0.5, "pass": 0.0, "wait_out": 0.5}) == "mixed"
+
+
+def job(rounds: dict, eps: dict | None = None, shares=None, extra=None):
+    """A job from {round: p99_us}; eps maps a round to its episodes (dicts)."""
+    eps = eps or {}
+    sh = shares or {"wait_in": 0.8, "pass": 0.1, "wait_out": 0.1}
+    out = []
+    for n, p in rounds.items():
+        red = {"rtt": {"p99_us": p}, "episodes": eps.get(n, []),
+               "same_core_sender_outside_episodes": 0.0}  # fmt: skip
+        if n in ("r1m", "r1m-short", "r1.25m") or (extra and n in extra):
+            red["tail_shares"] = (extra or {}).get(n, sh)
+        out.append({"name": n, "reduced": red})
+    return {"rounds": out}
+
+
+def ep(start_ms=100, pos=100_000, w=1.0, **kw):
+    e = {"start_ms": start_ms, "input_position": pos, "weight": w, "worker_run": 1.0,
+         "worker_wait": 0.0, "steal": 0.0, "same_core_sender": 0.0, "flush_hold_us": 0,
+         "log_write_max_us": 0}  # fmt: skip
+    e.update(kw)
+    return e
+
+
+P = {"r1m": 50_000.0, "r1m-short": 50_000.0, "r1.25m": 50_000.0, "r1m-nolog": 50_000.0,
+     "r1m-pinned": 50_000.0, "r1m-untraced": 50_000.0}  # fmt: skip
+FL = {"flush_hold_us": 2000, "flush_release_to_start_ms": 1.0}
+
+
+def test_the_cause_needs_60_percent():
+    # flush 0.55 of the weight in every core round, on-CPU 0.45: several
+    e = [ep(w=0.55, **FL), ep(start_ms=500, pos=500_000, w=0.45)]
+    v = td.verdicts(job(P, {n: e for n in ("r1m", "r1m-short", "r1.25m")}))
+    assert v["label_weights"]["flush"] == pytest.approx(0.55) and v["cause"] == "several"
+    e = [ep(w=0.6, **FL), ep(start_ms=500, pos=500_000, w=0.4)]
+    assert td.verdicts(job(P, {n: e for n in ("r1m", "r1m-short", "r1.25m")}))["cause"] == "flush"
+
+
+def test_off_cpu_labels_sum_for_the_cause_and_stay_apart():
+    e = [ep(w=0.5, worker_run=0.5, worker_wait=0.3), ep(start_ms=500, w=0.5, worker_run=0.5)]
+    v = td.verdicts(job(P, {n: e for n in ("r1m", "r1m-short", "r1.25m")}))
+    assert v["label_weights"] == {"blocked": 0.5, "preempted": 0.5}
+    assert v["cause_weights"] == {"worker_off_cpu": 1.0} and v["cause"] == "worker_off_cpu"
+
+
+def test_a_core_round_with_no_episode_adds_no_weight():
+    v = td.verdicts(job(P, {"r1m": [ep(**FL)]}))
+    assert v["label_weights"] == {"flush": 0.3333} and v["cause"] == "several"
+
+
+def test_input_state_needs_round_2_at_half_and_a_match_in_round_6():
+    on = {"r1m": [ep()], "r1m-short": [ep()], "r1.25m": [ep()], "r1m-untraced": [ep()]}
+    half = {**P, "r1m-short": 25_000.0}
+    v = td.verdicts(job(half, on))  # at exactly half: matched; at most 1/3 (r1m only)
+    assert v["label_weights"]["input_state"] == pytest.approx(1 / 3, abs=1e-3)
+    assert v["cause"] == "unattributed_on_cpu"
+    assert "input_state" not in td.verdicts(job({**P, "r1m-short": 35_000.0}, on))["label_weights"]
+    assert "input_state" not in td.verdicts(job(P, on))["label_weights"]  # round 2 not short
+    far = {**on, "r1m-untraced": [ep(pos=200_000)]}  # 100k messages away: no match
+    assert "input_state" not in td.verdicts(job(half, far))["label_weights"]
+    near = {**on, "r1m-untraced": [ep(pos=150_000)]}  # 50k: a match
+    assert "input_state" in td.verdicts(job(half, near))["label_weights"]
+    none6 = {k: v for k, v in on.items() if k != "r1m-untraced"}  # round 6 has no episode
+    assert "input_state" not in td.verdicts(job(half, none6))["label_weights"]
+
+
+def test_the_flush_period_reads_gaps_against_200_ms():
+    e = [ep(start_ms=100), ep(start_ms=300), ep(start_ms=600)]  # gaps 200 and 300
+    assert td.verdicts(job(P, {"r1m": e}))["flush_period_gaps"] == 0.5
+    e = [ep(start_ms=100), ep(start_ms=319), ep(start_ms=540)]  # 219 (in), 221 (out)
+    assert td.verdicts(job(P, {"r1m": e}))["flush_period_gaps"] == 0.5
+
+
+def test_the_reader_rule():
+    rd = {"wait_in": 0.1, "pass": 0.1, "wait_out": 0.8}
+    j = job(P, shares=rd)
+    for r in j["rounds"]:
+        r["reduced"]["reader_at_tail"] = {"run": 0.5, "wait": 0.1}
+    assert td.verdicts(j)["reader"] == "cpu_contention"
+    for r in j["rounds"]:
+        r["reduced"]["reader_at_tail"] = {"run": 0.5, "wait": 0.09}
+    assert td.verdicts(j)["reader"] == "slow_per_answer"
+
+
+def test_the_core_rounds_are_rounds_1_to_3_only():
+    pinned = {"r1m-pinned": {"wait_in": 0.0, "pass": 0.0, "wait_out": 1.0}}
+    v = td.verdicts(job(P, extra=pinned))
+    assert v["tail_shares"]["wait_in"] == 0.8 and v["segment"] == "shard_queue"
+
+
+def test_rule_4_arms_against_the_mean_of_rounds_1_and_6():
+    base = {**P, "r1m": 50_000.0, "r1m-untraced": 30_000.0}  # base 40,000
+    v = td.verdicts(job({**base, "r1m-nolog": 20_000.0, "r1m-pinned": 22_000.0}))
+    assert v["base_p99_us"] == 40_000.0
+    assert v["logs_arm"] == "implicated" and v["placement_arm"] == "not_implicated"
+    v = td.verdicts(job({**base, "r1m-nolog": 28_000.0, "r1m-pinned": 80_000.0}))
+    assert v["logs_arm"] == "not_implicated" and v["placement_arm"] == "worse"
+
+
+def test_rule_5_both_ways():
+    for r6, perturbs in ((125_000.0, True), (20_000.0, True), (26_000.0, False),
+                         (99_000.0, False)):  # fmt: skip
+        v = td.verdicts(job({**P, "r1m-untraced": r6}))
+        assert v["trace_perturbs"] is perturbs, r6
+
+
+def test_agree_covers_every_verdict_key_and_check_compares_it(tmp_path):
+    jobs = {str(k): {"verdicts": td.verdicts(made_job(nolog=20_000.0, pinned=110_000.0))}
+            for k in range(3)}  # fmt: skip
+    a = td.agree(jobs)
+    assert a["logs_arm"] == "implicated" and a["placement_arm"] == "worse"
+    for k in range(3):
+        (tmp_path / f"j{k}.json").write_text(json.dumps(made_job()))
+    out = tmp_path / "out.json"
+    args = ["build", str(out), "--commit", "abc"]
+    for k in range(3):
+        args += ["--run-id", f"{k}={tmp_path / f'j{k}.json'}"]
+    assert td.main(args) == 0
+    doc = json.loads(out.read_text())
+    doc["agree"]["cause"] = "steal"
+    out.write_text(json.dumps(doc))
+    assert td.main(["check", str(out)]) == 1
+
+
+def test_build_recomputes_verdicts_and_coarsens_the_series(tmp_path):
+    j = made_job()
+    j["verdicts"] = {"cause": "made up"}
+    j["rounds"][0]["reduced"]["series"] = {"bin_ms": 10, "count": [1] * 10}
+    (tmp_path / "j.json").write_text(json.dumps(j))
+    out = tmp_path / "out.json"
+    assert (
+        td.main(["build", str(out), "--commit", "abc", "--run-id", f"0={tmp_path / 'j.json'}"]) == 0
+    )
+    doc = json.loads(out.read_text())
+    assert doc["jobs"]["0"]["verdicts"]["cause"] == "flush"
+    assert doc["jobs"]["0"]["rounds"][0]["reduced"]["series"] == {"bin_ms": 50, "count": [5, 5]}
+
+
+def test_the_round_table_is_the_plans():
+    rows = {r["name"]: (r["rate"], r["seconds"], r["trace"], r["logs"], r["pin"], r["load"],
+                        r["extra"], r["group"]) for r in td.ROUNDS}  # fmt: skip
+    buf, res = ["--log-buffer-bytes", "1048576"], ["--initial-orders", "524288"]
+    assert rows == {
+        "r1m": (1_000_000, 10.0, True, True, False, "target", [], "plan"),
+        "r1m-short": (1_000_000, 6.25, True, True, False, "target", [], "plan"),
+        "r1.25m": (1_250_000, 5.0, True, True, False, "target", [], "plan"),
+        "r1m-nolog": (1_000_000, 10.0, True, False, False, "target", [], "plan"),
+        "r1m-pinned": (1_000_000, 10.0, True, True, True, "target", [], "plan"),
+        "r1m-untraced": (1_000_000, 10.0, False, True, False, "target", [], "plan"),
+        "r0.75m": (750_000, 10.0, True, True, False, "different", [], "plan"),
+        "r0.5m": (500_000, 10.0, True, True, False, "different", [], "plan"),
+        "r1m-buf1m": (1_000_000, 10.0, True, True, False, "target", buf, "arms"),
+        "r1m-reserve": (1_000_000, 10.0, True, True, False, "target", res, "arms"),
+        "r1m-both": (1_000_000, 10.0, True, True, False, "target", buf + res, "arms"),
+    }
+    assert [r["name"] for r in td.ROUNDS][:8] == ["r1m", "r1m-short", "r1.25m", "r1m-nolog",
+        "r1m-pinned", "r1m-untraced", "r0.75m", "r0.5m"]  # fmt: skip
+    assert (td.TICK_US, td.SYMBOLS, td.HOT_NS, td.BIN_NS, td.ONSET_LEAD_NS) == (
+        50, 8, 2_000_000, 10_000_000, 50_000_000)  # fmt: skip
+    assert (td.INPUT_MATCH, td.SHARE_DOMINANT) == (50_000, 0.6)
+
+
+def test_commands_of_a_round(tmp_path):
+    b, d = Path("/b"), Path("/w/r")
+    rd = {r["name"]: r for r in td.ROUNDS}
+    srv = td.server_cmd(b, rd["r1m"], d, 1, 2, None)
+    assert srv == ["/b/src/server/exchange_server", "--port", "1", "--shard", "0", "--shards",
+                   "1", "--symbols", "8", "--binary-port", "2", "--binary-threads", "1",
+                   "--log-dir", "/w/r/log", "--order-trace", "--order-trace-file",
+                   "/w/r/srv-trace.bin"]  # fmt: skip
+    assert "--log-dir" not in td.server_cmd(b, rd["r1m-nolog"], d, 1, 2, None)
+    assert "--order-trace" not in td.server_cmd(b, rd["r1m-untraced"], d, 1, 2, None)
+    assert td.server_cmd(b, rd["r1m-both"], d, 1, 2, None)[-4:] == rd["r1m-both"]["extra"]
+    assert td.server_cmd(b, rd["r1m-pinned"], d, 1, 2, [0])[:3] == ["taskset", "-c", "0"]
+    lg = td.loadgen_cmd(b, Path("/in.bin"), rd["r1m"], d, 2, [2, 3], 10, 77)
+    assert lg == ["taskset", "-c", "2,3", "/b/src/server/loadgen", "--targets",
+                  "127.0.0.1:2", "--input", "/in.bin", "--count", "10", "--mode", "binary",
+                  "--binary-client", "tick", "--binary-tick-us", "50", "--rate", "1000000",
+                  "--pace", "file", "--json", "/w/r/loadgen.json", "--trace",
+                  "/w/r/lg-trace.bin", "--start-at-unix-ms", "77"]  # fmt: skip
+
+
+def test_thread_names_match_the_binaries():
+    assert '"bin-work-" + std::to_string(idx)' in (REPO / "src/server/binary_server.h").read_text()
+    lg = (REPO / "src/server/loadgen_main.cpp").read_text()
+    assert '"lg-%s-%d"' in lg and '"send"' in lg and '"read"' in lg
+    assert (td.WORKER, td.SENDER, td.READER) == ("bin-work-0", "lg-send-0", "lg-read-0")
+
+
+def test_sampler_parsing_and_intervals():
+    # /proc/<pid>/task/<tid>/stat: field 39 (processor) is 5, field 38 is 9
+    fields = [str(k) for k in range(3, 53)]
+    fields[38 - 3], fields[39 - 3] = "9", "5"
+    stat = "1234 (bin-work-0) " + " ".join(fields)
+    assert td.thread_sample("8000 1000 7\n", stat) == (8000, 1000, 5)
+    sib = {0: (0, 1), 1: (0, 1), 2: (2, 3), 3: (2, 3)}
+    cpu0 = [0] * 8
+    a = {"t": 0, "th": {td.WORKER: (0, 0, 0), td.SENDER: (0, 0, 1), td.READER: (0, 0, 2)},
+         "cpus": {0: cpu0}}  # fmt: skip
+    b = {"t": 10 * MS, "th": {td.WORKER: (8 * MS, 1 * MS, 0), td.SENDER: (MS, 0, 1),
+                              td.READER: (MS, 0, 2)},
+         "cpus": {0: [50, 0, 10, 10, 0, 0, 10, 20]}}  # fmt: skip
+    (iv,) = td.sampler_intervals([a, b], sib)
+    assert iv[td.WORKER] == {"run": 0.8, "wait": 0.1, "cpu": 0}
+    assert iv["steal"] == 0.2  # index 7 of the cpu line, not softirq (6)
+    assert iv["same_core_sender"] is True and iv["same_core_reader"] is False
+
+
+def test_raw_json_is_written_after_every_round(tmp_path, monkeypatch):
+    inp = tmp_path / "in.bin"
+    inp.write_bytes(b"\0" * 48 * 2000)
+    calls = []
+
+    def fake_round(a, rd, sib, work):
+        if calls:
+            raise RuntimeError("runner lost")
+        calls.append(rd["name"])
+        return {"name": rd["name"], "reduced": {}}
+
+    monkeypatch.setattr(td, "one_round", fake_round)
+    monkeypatch.setattr(td, "topology", lambda: {})
+    out = tmp_path / "job.json"
+    with pytest.raises(RuntimeError):
+        td.main(["run", "--build", str(tmp_path), "--input", str(inp), "--out", str(out),
+                 "--work", str(tmp_path / "w"), "--scale", "0.0001"])  # fmt: skip
+    doc = json.loads(out.read_text())
+    assert doc["partial"] is True and [r["name"] for r in doc["rounds"]] == ["r1m"]

@@ -10,8 +10,11 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
+#include <chrono>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "server/binary_server.h"
@@ -239,11 +242,23 @@ namespace {
 // below the ephemeral range; one client connection. The order trace must be installed
 // (or not) before start(), as the server does.
 struct EchoServer {
-  exchange::net::BinaryServer srv{[](const be::Request* reqs, size_t n, std::string& out) {
-                                    for (size_t i = 0; i < n; ++i)
-                                      be::append_response(out, reqs[i].client_tag, nullptr, 0);
-                                  },
-                                  1};
+  // spin_ns: the handler busy-waits that long per batch (a known apply time);
+  // events_per_answer: each answer carries that many events (enough to fill the socket)
+  int64_t spin_ns = 0;
+  size_t events_per_answer = 0;
+  std::vector<Event> fake_events = std::vector<Event>(4096);
+  exchange::net::BinaryServer srv{
+      [this](const be::Request* reqs, size_t n, std::string& out) {
+        if (spin_ns > 0) {
+          const int64_t until = exchange::OrderTrace::now_ns() + spin_ns;
+          while (exchange::OrderTrace::now_ns() < until) {
+          }
+        }
+        for (size_t i = 0; i < n; ++i)
+          be::append_response(out, reqs[i].client_tag,
+                              events_per_answer ? fake_events.data() : nullptr, events_per_answer);
+      },
+      1};
   int port = 0;
   int fd = -1;
   EchoServer() {
@@ -271,15 +286,17 @@ struct EchoServer {
   }
   // Sends requests with tags first .. first + n - 1 (symbol 3) in one write and reads
   // their n answers; returns the tags answered, in order.
-  std::vector<uint64_t> round_trip(uint64_t first, size_t n) {
+  // read_delay_ms: wait that long before reading (the server meets a full socket).
+  std::vector<uint64_t> round_trip(uint64_t first, size_t n, int read_delay_ms = 0) {
     std::string f;
     Message m = sample();
     m.symbol = 3;
     for (size_t i = 0; i < n; ++i) be::append_request(f, m, first + i);
     if (::send(fd, f.data(), f.size(), 0) != static_cast<ssize_t>(f.size())) return {};
+    if (read_delay_ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(read_delay_ms));
     std::vector<uint64_t> tags;
     std::string in;
-    char buf[4096];
+    char buf[65536];
     while (tags.size() < n) {
       const ssize_t k = ::recv(fd, buf, sizeof buf, 0);
       if (k <= 0) break;
@@ -298,17 +315,39 @@ struct EchoServer {
 
 }  // namespace
 
-// Off (no trace installed, the default): the worker records nothing.
-TEST(BinaryServerTrace, NoTraceInstalledRecordsNothing) {
-  exchange::OrderTrace trace(1024);
+// Off (no trace installed, the default): the worker takes no trace time at all, so it
+// stamps no batch and records nothing.
+TEST(BinaryServerTrace, NoTraceInstalledTakesNoTraceTimes) {
   ASSERT_EQ(exchange::order_trace_slot(), nullptr);
-  {
-    EchoServer s;
-    ASSERT_GE(s.fd, 0);
-    EXPECT_EQ(s.round_trip(10, 4), (std::vector<uint64_t>{10, 11, 12, 13}));
-  }
-  EXPECT_EQ(trace.recorded(), 0u);
+  EchoServer s;
+  ASSERT_GE(s.fd, 0);
+  EXPECT_EQ(s.round_trip(10, 4), (std::vector<uint64_t>{10, 11, 12, 13}));
+  EXPECT_EQ(s.round_trip(14, 1), (std::vector<uint64_t>{14}));
+  s.srv.stop();
+  EXPECT_EQ(s.srv.stamped_batches(), 0u);
+  EXPECT_EQ(s.srv.requests(), 5u);
 }
+
+namespace {
+std::vector<exchange::TraceRec> read_back(const exchange::OrderTrace& trace, const char* name) {
+  // Read the records back through the file format the reducer reads.
+  const std::string path = ::testing::TempDir() + name;
+  std::vector<exchange::TraceRec> r;
+  if (!trace.write(path)) return r;
+  std::FILE* f = std::fopen(path.c_str(), "rb");
+  if (!f) return r;
+  uint64_t head[4] = {};
+  if (std::fread(head, sizeof head, 1, f) == 1 && head[0] == exchange::OrderTrace::kMagic &&
+      head[1] == sizeof(exchange::TraceRec)) {
+    r.resize(head[2]);
+    if (!r.empty() && std::fread(r.data(), sizeof(exchange::TraceRec), r.size(), f) != r.size())
+      r.clear();
+  }
+  std::fclose(f);
+  std::remove(path.c_str());
+  return r;
+}
+}  // namespace
 
 // On: one Batch record per connection per pass, naming the connection's symbol, the
 // batch's first client tag and its size, with times in pass order; together the
@@ -316,29 +355,22 @@ TEST(BinaryServerTrace, NoTraceInstalledRecordsNothing) {
 TEST(BinaryServerTrace, BatchRecordsCoverEveryRequestOnce) {
   exchange::OrderTrace trace(1024);
   exchange::order_trace_slot() = &trace;
+  uint64_t stamped = 0;
   {
     EchoServer s;
     ASSERT_GE(s.fd, 0);
+    s.spin_ns = 50'000;  // each batch takes at least 50 us to apply
     EXPECT_EQ(s.round_trip(100, 5).size(), 5u);
     EXPECT_EQ(s.round_trip(105, 3).size(), 3u);
-  }  // the worker has stopped: the records are final
-  exchange::order_trace_slot() = nullptr;
-  // Read the records back through the file format the reducer reads.
-  const std::string path = ::testing::TempDir() + "batch-trace.bin";
-  ASSERT_TRUE(trace.write(path));
-  std::FILE* f = std::fopen(path.c_str(), "rb");
-  ASSERT_NE(f, nullptr);
-  uint64_t head[4] = {};
-  ASSERT_EQ(std::fread(head, sizeof head, 1, f), 1u);
-  EXPECT_EQ(head[0], exchange::OrderTrace::kMagic);
-  EXPECT_EQ(head[1], sizeof(exchange::TraceRec));
-  std::vector<exchange::TraceRec> r(head[2]);
-  if (!r.empty()) {
-    ASSERT_EQ(std::fread(r.data(), sizeof(exchange::TraceRec), r.size(), f), r.size());
+    EXPECT_EQ(s.round_trip(108, 1).size(), 1u);  // a batch of one is recorded too
+    s.srv.stop();                                // the worker has stopped: the records are final
+    stamped = s.srv.stamped_batches();
   }
-  std::fclose(f);
-  std::remove(path.c_str());
-  ASSERT_GE(r.size(), 2u);  // two writes, each answered before the next: two passes at least
+  exchange::order_trace_slot() = nullptr;
+  const auto r = read_back(trace, "batch-trace.bin");
+  ASSERT_GE(r.size(), 3u);  // three writes, each answered before the next: three passes at least
+  EXPECT_EQ(stamped, r.size());
+  bool saw_one = false;
   uint64_t next = 100, covered = 0;
   for (const auto& x : r) {
     EXPECT_EQ(x.kind, exchange::TraceKind::Batch);
@@ -347,11 +379,35 @@ TEST(BinaryServerTrace, BatchRecordsCoverEveryRequestOnce) {
     EXPECT_GE(x.idx, 1u);
     next += x.idx;
     covered += x.idx;
+    saw_one = saw_one || x.idx == 1;
     EXPECT_GT(x.t[0], 0);
-    EXPECT_LE(x.t[0], x.t[1]);  // poll returned, then recv returned
-    EXPECT_LE(x.t[1], x.t[2]);  // then the batch was applied
-    EXPECT_LE(x.t[2], x.t[3]);  // then the send returned
-    EXPECT_EQ(x.t[4], 0);       // nothing left unsent on an idle loopback socket
+    EXPECT_LT(x.t[0], x.t[1]);                  // poll returned, then recv returned
+    EXPECT_LT(x.t[1] - x.t[0], 1'000'000'000);  // ... in this pass, not a stale time
+    EXPECT_GE(x.t[2] - x.t[1], 50'000);         // then the batch was applied (the spin)
+    EXPECT_LT(x.t[2], x.t[3]);                  // then the send returned
+    EXPECT_EQ(x.t[4], 0);                       // nothing left unsent on an idle loopback socket
   }
-  EXPECT_EQ(covered, 8u);
+  EXPECT_EQ(covered, 9u);
+  EXPECT_TRUE(saw_one);
+}
+
+// The record is taken after the pass's send: answers too big for the socket leave bytes
+// unsent, and the record says how many.
+TEST(BinaryServerTrace, BatchRecordCountsBytesLeftUnsentAfterTheSend) {
+  exchange::OrderTrace trace(1024);
+  exchange::order_trace_slot() = &trace;
+  {
+    EchoServer s;
+    ASSERT_GE(s.fd, 0);
+    s.events_per_answer = 4096;  // 192 KiB an answer: 8 answers fill any loopback socket
+    EXPECT_EQ(s.round_trip(1, 8, 200).size(), 8u);  // nothing read for 200 ms
+    s.srv.stop();
+  }
+  exchange::order_trace_slot() = nullptr;
+  const auto r = read_back(trace, "unsent-trace.bin");
+  ASSERT_FALSE(r.empty());
+  int64_t most = 0;
+  for (const auto& x : r) most = std::max(most, x.t[4]);
+  EXPECT_GT(most, 0);  // a batch's send could not take all its answers
+  EXPECT_LE(most, static_cast<int64_t>(8 * (4096 * sizeof(Event) + 64)));
 }
