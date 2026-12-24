@@ -400,3 +400,19 @@ the run).**
   activity is not in the quiet record.
 - **No rerun:** the no-rerun rule stands, and the recorded cb1conn engine p99s were over
   1 ms in every run anyway.
+
+### Note 2026-12-24 (Verifier 1): two wording corrections
+
+The text above stays as pushed at fcad27760535d33b10a012b42c659a1b1da954b9.
+
+- **The quiet engine runs' figures.** The "Reading" names "Spotlight 0.003 to 0.011
+  core, foreign 0.21 to 0.35 core in the two quiet engine runs". Those ranges are wrong
+  for those two runs.
+  - The two quiet cb1conn engine runs record Spotlight 0.011 core (block 0) and 0.008
+    core (block 2), and foreign 0.35 and 0.307 core.
+  - 0.21 to 0.35 is the foreign range over all 11 quiet runs.
+- **What the record supports.** The record measures CPU only. It shows the miss was not
+  the Spotlight core, nor other processes' CPU in the two quiet engine runs. It does not
+  show the miss was not other processes' load of any kind. The README now says so.
+- **Who the 8.33 to 8.47 cores cover.** That range covers the 6 engine runs of both
+  clients. cb1conn's three engine runs alone read 8.42 to 8.47.

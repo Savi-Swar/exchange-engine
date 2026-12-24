@@ -10427,6 +10427,18 @@
    "path": "scored.ranges.cb1conn.engine.busy_cores_ours.1"
   },
   {
+   "context": "nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs",
+   "number": "0.31",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.8.foreign_cores"
+  },
+  {
+   "context": "nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs",
+   "number": "0.35",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.0.foreign_cores"
+  },
+  {
    "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
    "number": "1.05",
    "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
