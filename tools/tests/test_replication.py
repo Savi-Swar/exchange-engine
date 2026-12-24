@@ -1296,6 +1296,9 @@ def test_the_v2_file_helpers_read_what_the_server_wrote(tmp_path):
         d = tmp_path / f"r{i}"
         b = (d / "raft.log").read_bytes()
         end = raft_log_scan(d / "raft.log")[2]
+        # Not a store invariant: appends after a rewrite may use up headroom before
+        # the extender acts. It holds here because these orders (~1.3 KB) fit in the
+        # page rounding of the rewrite's target (Verifier 2 on PR 175).
         assert b[:8] == LOG_MAGIC and len(b) >= end + 2 * 256 * 1024, (i, len(b), end)
         if not rewrites[i]:
             assert len(b) >= LOG_HEADER + 2 * 4 * 1024 * 1024, (i, len(b), rewrites)
@@ -3102,12 +3105,86 @@ def answered(c: Cluster, timeout: float = 5.0) -> list:
 SLOW_MS = 400  # several election timeouts (50 to 85 ms)
 
 
+class DiskProbe:
+    """The runner's disk as a v2 replica sees it, without the test's fsync delay: a
+    thread that times a 4 KiB pwrite + fdatasync into a preallocated file beside the
+    replicas' dirs (what a v2 append does, file size unchanged) every few ms. When
+    one of its syncs takes 20 ms or more, the disk itself was slow, and a replica's
+    disk-bound pass at that time says nothing about which replica's fsync was
+    delayed. (Its syncs also stall at times no replica does, e.g. this thread waiting
+    for the GIL; that only makes it explain more.)"""
+
+    STALL_NS = 20_000_000  # the slow-pass threshold
+
+    BLOCKS = 256
+
+    def __init__(self, path: Path, period_s: float = 0.005):
+        self.path, self.period_s = path, period_s
+        # (start ns, duration ns) on chaos.steady_ns, the clock of the passes' t_ns: on
+        # macOS time.monotonic_ns reads another clock (CLOCK_UPTIME_RAW), days apart.
+        self.samples: list[tuple[int, int]] = []
+        self._stop = threading.Event()
+        self._sync = getattr(os, "fdatasync", os.fsync)  # macOS has no fdatasync
+
+    def __enter__(self) -> DiskProbe:
+        self.fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o644)
+        os.pwrite(self.fd, bytes(4096 * self.BLOCKS), 0)
+        os.fsync(self.fd)
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+        return self
+
+    def _run(self) -> None:
+        from exchange_sdk.chaos import steady_ns
+
+        buf, k = b"\x01" * 4096, 0
+        while not self._stop.is_set():
+            t = steady_ns()
+            os.pwrite(self.fd, buf, 4096 * (k % self.BLOCKS))
+            self._sync(self.fd)
+            self.samples.append((t, steady_ns() - t))
+            k += 1
+            self._stop.wait(self.period_s)
+
+    def __exit__(self, *exc) -> None:
+        self._stop.set()
+        self.thread.join(timeout=10)
+        os.close(self.fd)
+
+    def stalled_during(self, t0_ns: int, t1_ns: int) -> bool:
+        """One of its syncs of STALL_NS or more overlapped [t0, t1]."""
+        return any(s < t1_ns and s + d > t0_ns and d >= self.STALL_NS for s, d in self.samples)
+
+    def coverage(self, t0_ns: int, t1_ns: int, pass_ns: int = 50_000_000) -> float:
+        """The share of [t0, t1] at which a pass of pass_ns would overlap a stall:
+        the chance that a disk-bound pass at a random time is explained."""
+        spans = sorted(
+            (max(t0_ns, s - pass_ns), min(t1_ns, s + d))
+            for s, d in self.samples
+            if d >= self.STALL_NS and s - pass_ns < t1_ns and s + d > t0_ns
+        )
+        covered, end = 0, t0_ns
+        for a, b in spans:
+            a = max(a, end)
+            if b > a:
+                covered, end = covered + b - a, b
+        return covered / max(1, t1_ns - t0_ns)
+
+    def summary(self) -> dict:
+        ds = sorted(d for _, d in self.samples)
+        return {
+            "syncs": len(ds),
+            "p50_ms": round(ds[len(ds) // 2] / 1e6, 2) if ds else None,
+            "max_ms": round(ds[-1] / 1e6, 2) if ds else None,
+            "over_20ms": sum(d >= self.STALL_NS for d in ds),
+        }
+
+
 def _slow_follower_run(root: Path):
     """One cluster with --raft-fsync and a 10 ms tick: 5 orders, then one follower's fsync slowed to
-    40 ms for 20 orders spaced 50 ms apart. Returns each replica's slow passes, the
-    slowed replica, the window [t0, t1] on chaos.steady_ns, whether each other replica
-    logged at most one disk-bound pass (append of 40 ms or more) inside the window, and
-    those passes."""
+    40 ms for 20 orders spaced 50 ms apart, with a DiskProbe running over that window.
+    Returns each replica's slow passes, the slowed replica, the window [t0, t1] on
+    chaos.steady_ns, and the probe."""
     from exchange_sdk.chaos import slow_passes, steady_ns
 
     root.mkdir()
@@ -3125,6 +3202,7 @@ def _slow_follower_run(root: Path):
     )
     for i in range(3):
         c.start(i)
+    probe = DiskProbe(root / "disk-probe")
     try:
         leader = c.leader()
         for k in range(1, 6):
@@ -3134,23 +3212,22 @@ def _slow_follower_run(root: Path):
         # Never replica 0, so a server that logs replica=0 on every line fails the
         # replica checks below whichever replica leads (Verifier 2's P4).
         slow = 1 if leader != 1 else 2
-        t0 = steady_ns()
-        slow_disk(c, slow, 40)
-        for k in range(6, 26):  # spaced, so the slow follower appends most of them apart
-            submit_following_leader(c, k, start=leader)
-            time.sleep(0.05)
-        c.wait_converged()
-        slow_disk(c, slow, 0)
-        t1 = steady_ns()
+        with probe:
+            t0 = steady_ns()
+            slow_disk(c, slow, 40)
+            for k in range(6, 26):  # spaced, so the slow follower appends most of them apart
+                submit_following_leader(c, k, start=leader)
+                time.sleep(0.05)
+            c.wait_converged()
+            slow_disk(c, slow, 0)
+            t1 = steady_ns()
     finally:
         killed = c.stop()
     assert not killed, killed
     passes = {i: slow_passes(root / f"r{i}" / "stderr.log") for i in range(3)}
     for i in range(3):  # each replica logs its own id
         assert all(p["replica"] == i for p in passes[i]), (i, passes[i][:3])
-    others = {i: _disk_bound_in(passes[i], t0, t1) for i in range(3) if i != slow}
-    quiet = all(len(theirs) <= 1 for theirs in others.values())
-    return passes, slow, t0, t1, quiet, others
+    return passes, slow, t0, t1, probe
 
 
 def _disk_bound_in(passes, t0, t1):
@@ -3161,6 +3238,30 @@ def _follower_disk_bound_in(passes, t0, t1):
     return [p for p in _disk_bound_in(passes, t0, t1) if p["role"] == "F"]
 
 
+# The most unexplained disk-bound passes a replica that was not slowed may log in the
+# window (test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only).
+OTHER_DISK_BOUND_MAX = 2
+
+
+def test_the_disk_probe_times_its_syncs_on_the_passes_clock(tmp_path):
+    """DiskProbe stamps its syncs on chaos.steady_ns, the clock of a slow pass's t_ns,
+    so a stall it saw explains a pass at the same time. It stamped them with
+    time.monotonic_ns, which on macOS is another clock (Verifier 1 on PR 177: 682,965 s
+    apart on the Mac), so there it explained nothing and never skipped."""
+    from exchange_sdk.chaos import steady_ns
+
+    a = steady_ns()
+    with DiskProbe(tmp_path / "probe") as probe:
+        time.sleep(0.05)
+    b = steady_ns()
+    assert probe.samples and all(a <= s and s + d <= b for s, d in probe.samples), (a, b)
+    s = probe.samples[len(probe.samples) // 2][0]
+    probe.samples.append((s, DiskProbe.STALL_NS))  # a stall the disk had then
+    assert probe.stalled_during(s - 1_000_000, s + 1_000_000)
+    assert not probe.stalled_during(b + 10**9, b + 2 * 10**9)
+    assert probe.coverage(a, b) > 0
+
+
 @FILE_ONLY
 def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     """EXCHANGE_RAFT_SLOW_PASS_MS (raft/slow_pass.h): with --raft-fsync and one
@@ -3168,31 +3269,67 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     whose largest part is the append, as a follower (role F), timed on the clock the
     chaos harness reads (chaos.steady_ns), and the pass after each wakes late by about
     as much (late_us repeats the overrun; it does not add to it). While the disk is
-    slow the other replicas log at most one such pass each.
+    slow each other replica logs at most OTHER_DISK_BOUND_MAX (2) such passes that
+    the runner's own disk does not explain.
 
-    Only passes the slowed replica logged as a follower (role F) count, so the claim
-    holds whatever happens to leadership: under CI load the slowed follower can win an
-    election mid-window (PR CI 51237848516, 51250405586), and its passes as leader are
-    left out. Two things the runner can do on its own make one run unusable, and then
-    the scenario runs once more on a fresh cluster and must pass there:
-    - fewer than 5 follower passes in the window (leadership moved early);
-    - another replica's own fsync stalls for 40 ms or more twice inside the window
-      (the runner's disk; 2 runs in about 150 on 544f4f6..e913b34, e.g. 91 and 144 ms on
-      offload 51247376642).
-    A server that charges the slow append to every replica, or logs the wrong role,
-    fails both runs."""
-    passes, slow, t0, t1, quiet, others = _slow_follower_run(tmp_path / "a")
-    mine = _follower_disk_bound_in(passes[slow], t0, t1)
-    if not (quiet and len(mine) >= 5):
-        passes, slow, t0, t1, quiet, others = _slow_follower_run(tmp_path / "b")
+    A DiskProbe in the test process syncs beside the replicas every 5 ms over the
+    window. A pass during which one of its syncs took 20 ms or more is explained: the
+    disk itself was slow then, and every replica's fsync with it. Such passes are not
+    judged, on any replica. The old rule (at most one disk-bound pass per other
+    replica, one retry on a fresh cluster) failed PR 174's grpc-build (run
+    51564357852) on two runs in which the replicas that were not slowed logged
+    passes of 60 and 67 ms, and it failed every attempt under a dd fdatasync loop
+    (offload 51582396764: 15 of 15).
+
+    A run is unusable when the slowed follower logged fewer than 5 follower passes
+    (leadership moved early: under CI load it can win an election mid-window, PR CI
+    51237848516, 51250405586; only its passes as a follower count), or when the
+    probe's stalls cover over half the window (DiskProbe.coverage), so that a server
+    charging the slowed disk to every replica would be explained away by chance. Up
+    to 3 runs, each on a fresh cluster, until one is usable; the first usable run
+    decides. If the only problem was the disk in all 3, the test is skipped with the
+    probe's figures (no verdict, never a pass).
+
+    In a usable run each other replica may log at most 2 unexplained disk-bound
+    passes; the slowed follower logs 20 when all its appends are apart. The most on
+    a replica that was not slowed in any usable run measured is 2: once in 210
+    noise-free attempts (98 and 58 ms, offload 51576806142 to 51576919137, the probe
+    quiet; its cause is not known) and once in Verifier 1's 40; none in the 180
+    diagnostics runs of offload 51582396764. A server that charges the slow append
+    to every replica (20 on each) fails; so does one that charges it to the other
+    follower on 3 or more of the 20 orders, when the disk does not stall in the
+    window. A pass during a probe stall is excused, so a leak's passes can be too:
+    K=3 such orders passed 4 of 10 runs and 1 of 8 under stalls (offload 51591168917,
+    Verifier 1's 51594649280), and K=5 was caught 16 of 16. A server that logs the
+    slow append under another replica leaves the slowed follower without passes and
+    fails; so does one that logs the wrong role or part."""
+    tried, run = [], None
+    for name in "abc":  # a fresh cluster until one run is usable (no verdict before)
+        passes, slow, t0, t1, probe = _slow_follower_run(tmp_path / name)
         mine = _follower_disk_bound_in(passes[slow], t0, t1)
-        assert quiet, ("another replica logged 2+ disk-bound passes in both runs", others)
+        cover = probe.coverage(t0, t1)
+        tried.append({"follower_passes": len(mine), "cover": round(cover, 3), **probe.summary()})
+        if len(mine) >= 5 and cover <= 0.5:
+            run = (passes, slow, t0, t1, mine, probe)
+            break
+    if run is None:
+        if any(x["follower_passes"] >= 5 for x in tried):
+            pytest.skip(f"the runner's disk stalled over half the window in all 3 runs: {tried}")
+        raise AssertionError(("fewer than 5 follower passes in the window in 3 runs", tried))
+    for i, ps in _judge_slow_disk_run(*run).items():
+        assert len(ps) <= OTHER_DISK_BOUND_MAX, (i, len(run[4]), ps, tried)
 
-    def disk_bound(p):
-        return p["append_us"] >= 40_000
 
-    assert len(mine) >= 5, ("fewer than 5 follower passes in the window", passes[slow][:5])
+def _judge_slow_disk_run(passes, slow, t0, t1, mine, probe) -> dict:
+    """Asserts on the slowed follower's passes; returns each other replica's
+    disk-bound passes that the probe does not explain."""
+
+    def explained(p):
+        return probe.stalled_during(p["t_ns"], p["t_ns"] + 1000 * p["pass_us"])
+
     for p in mine:
+        if explained(p):
+            continue
         named = {
             k: v
             for k, v in p.items()
@@ -3208,13 +3345,15 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     late_after = [
         ps[k + 1]["late_us"] >= p["append_us"] / 2
         for k, p in enumerate(ps[:-1])
-        if disk_bound(p) and p["role"] == "F" and t0 <= p["t_ns"] <= t1
+        if p["append_us"] >= 40_000 and p["role"] == "F" and t0 <= p["t_ns"] <= t1
     ]
     assert sum(late_after) * 2 >= len(late_after) >= 4, (late_after, ps[:6])
-    for i in range(3):
-        if i != slow:
-            theirs = _disk_bound_in(passes[i], t0, t1)
-            assert len(theirs) <= 1, (i, theirs)
+    theirs = {
+        i: [p for p in _disk_bound_in(passes[i], t0, t1) if not explained(p)]
+        for i in range(3)
+        if i != slow
+    }
+    return theirs
 
 
 @FILE_ONLY
