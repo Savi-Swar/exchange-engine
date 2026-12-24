@@ -137,10 +137,12 @@ jobs:
       - name: Runner image
         id: image
         run: echo "id=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
-      # A download cache only. apt-get update still reads the live package index, and
-      # apt-get install checks each cached .deb against that index's hash, downloading any
-      # version that differs, so a stale package cannot be installed from it. The key also
-      # changes with the package list and with the runner image.
+      # A download cache only. apt-get update still reads the live package index, and a
+      # cached .deb is reused only when its file name (package, version, arch) and size match
+      # what the index asks for; apt does not hash-check it (tested on apt 3.2.2). So a new
+      # version is downloaded, never masked, and a damaged file fails dpkg loudly: the
+      # install step then empties the cache dir and installs once more from the mirror.
+      # The key also changes with the package list and with the runner image.
       - name: apt download cache
         uses: actions/cache@v6
         with:
@@ -153,7 +155,12 @@ jobs:
           echo "debs restored from cache: ${#cached[@]}"
           if (( ${#cached[@]} )); then sudo cp "${cached[@]}" /var/cache/apt/archives/; fi
           sudo apt-get update
-          xargs -a .github/apt-grpc-packages.txt sudo apt-get install -y -o APT::Keep-Downloaded-Packages=true
+          apt_install() { xargs -a .github/apt-grpc-packages.txt sudo apt-get install -y -o APT::Keep-Downloaded-Packages=true; }
+          if ! apt_install; then
+            echo "install failed; dropping cached debs and retrying from the mirror"
+            sudo rm -f /var/cache/apt/archives/*.deb
+            apt_install
+          fi
           mkdir -p "$HOME/apt-debs"
           debs=(/var/cache/apt/archives/*.deb)
           echo "debs kept for the cache: ${#debs[@]}"
