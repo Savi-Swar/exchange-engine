@@ -254,31 +254,51 @@ def test_the_load_gate_is_met_only_under_max_load(monkeypatch):
     assert bench.quiet_gate(A)["load_gate_met"] is True
 
 
+def test_the_load_gate_waits_for_the_load_to_drop_within_its_cap(monkeypatch):
+    monkeypatch.setattr(bench, "cool_down", lambda limit, cap: {"quiet_gate_met": True})
+    clock = iter(range(0, 10_000, 10))  # a fake clock: 10 s per reading, no real sleep
+    monkeypatch.setattr(bench.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(bench.time, "sleep", lambda s: None)
+
+    class A:
+        gate, gate_cap_s, max_load = 1.5, 60.0, 1.5
+
+    loads = iter([3.0, 2.0, 1.6, 1.0, 9.0])  # under 1.5 on the 4th reading
+    monkeypatch.setattr(bench.os, "getloadavg", lambda: (next(loads), 0.0, 0.0))
+    g = bench.quiet_gate(A)
+    assert g["load_gate_met"] is True and g["load_1m"] == 1.0 and next(loads) == 9.0
+    # Load that never drops: gives up at the cap, not met.
+    monkeypatch.setattr(bench.os, "getloadavg", lambda: (2.0, 0.0, 0.0))
+    g = bench.quiet_gate(A)
+    assert g["load_gate_met"] is False and 60 <= g["waited_s"] <= 80
+
+
 # The harness loop, with a fake sampler, gate, handler and converter.
 
 
-def run_fake_harness(tmp_path, monkeypatch, lock):
+def run_fake_harness(tmp_path, monkeypatch, lock, busy=(3, 21), missed=()):
+    """10 handler processes (2 rounds of 4 + top10), then the converter's top24 and all
+    rows. Sample n: process n // 2, before if n is even, after if odd (handler processes
+    take samples 0-19, top24 20-21, all 22-23). Gate call k: process k (top24 is 10,
+    all is 11). `busy` samples see a foreign process at 0.9 cores; `missed` gates fail."""
     samples = iter(range(10_000))
+    gates = iter(range(10_000))
 
     def fake_state():
-        # Foreign busy process only in two after-samples: the round-0 map process's (the
-        # 2nd process, sample 3) and the converter's top-24 run's (10 handler processes
-        # take samples 0-19, so sample 21). Every before-sample is quiet.
-        n = next(samples)
-        m = sample(busy=[90.0] if n in (3, 21) else ())
+        m = sample(busy=[90.0] if next(samples) in busy else ())
         m["bench_lock"] = lock
         return m
+
+    def fake_gate(a):
+        met = next(gates) not in missed
+        return {"quiet_gate_met": met, "load_gate_met": True, "cpubusy": 0.2}
 
     def fake_handler(a, arm):
         ns = {"vector": 10.0, "map": 20.0}.get(arm, 2.0)
         return {"runs": [{"ns_per_msg": ns}] * a.repeat, "counters": {"messages": 1000}}
 
     monkeypatch.setattr(bench, "state", fake_state)
-    monkeypatch.setattr(
-        bench,
-        "quiet_gate",
-        lambda a: {"quiet_gate_met": True, "load_gate_met": True, "cpubusy": 0.2},
-    )
+    monkeypatch.setattr(bench, "quiet_gate", fake_gate)
     monkeypatch.setattr(bench, "run_handler", fake_handler)
     monkeypatch.setattr(bench, "run_python", lambda a, t, runs: [{"ns_per_msg": 300.0}] * runs)
     monkeypatch.setattr(bench, "run_text", lambda cmd: "x")
@@ -295,8 +315,22 @@ def run_fake_harness(tmp_path, monkeypatch, lock):
     return json.loads(out.read_text()), json.loads(pub.read_text())
 
 
+def flagged(raw):
+    hp = [i for i, p in enumerate(raw["processes"]) if p["contended"]]
+    return hp, sorted(k for k, r in raw["python"].items() if r["contended"])
+
+
+def test_the_loop_flags_a_process_from_its_before_sample_or_its_gate(tmp_path, monkeypatch):
+    # Process 2: busy before-sample (4); process 5: missed gate; the converter's top24 row:
+    # missed gate (call 10); its all row: busy before-sample (22). Nothing else.
+    raw, _ = run_fake_harness(tmp_path, monkeypatch, None, busy=(4, 22), missed=(5, 10))
+    assert flagged(raw) == ([2, 5], ["all", "top24"])
+    assert raw["summary"]["contended_processes"] == 4
+
+
 def test_the_loop_flags_a_process_from_its_after_sample(tmp_path, monkeypatch):
     raw, pub = run_fake_harness(tmp_path, monkeypatch, None)
+    assert flagged(raw) == ([1], ["top24"])
     flags = [(p["round"], p["slot"], p["contended"]) for p in raw["processes"]]
     assert flags[1] == (0, 1, True) and sum(f[2] for f in flags) == 1
     assert len(raw["processes"]) == 10 and set(raw["python"]) == {"top24", "all"}
