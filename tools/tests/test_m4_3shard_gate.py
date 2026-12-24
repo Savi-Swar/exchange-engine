@@ -76,8 +76,10 @@ def test_no_reading_never_meets_the_gate(monkeypatch):
 # -- the flags reach cool_down through main() and run_once, and the result records them --
 
 
-class Stop(Exception):
-    pass
+class Stop(BaseException):
+    """Stops main() like an external stop: since the 2026-12-24 addendum of
+    bench/predictions/2026-12-24-m4-grpc-quiet.md main() records any Exception from a
+    run as a failed row and goes on, so the stop must not be an Exception."""
 
 
 class FakeShard:

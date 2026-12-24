@@ -16,8 +16,15 @@ busiest thread's share of a core shows a saturated sender or reader), the CPU of
 the public servers on :8790 and :8000 over the run, and the machine before and
 after: 1-min load, processes above half a core and processes with 1 GB or more
 resident, and Spotlight's CPU over the run (`spotlight`, since the second gRPC client
-run). Engine runs replay every shard's input log and compare it with the shard's
-event log byte for byte. macOS only (ps -M, lsof).
+run), and every other process's CPU while loadgen runs, by category (`foreign`, since
+bench/predictions/2026-12-24-m4-grpc-quiet.md). Since that prediction a row records
+process categories, never names (BENCH-PROTOCOL; `public_machine`, `spotlight_cores`).
+Since its 2026-12-24 addendum `spotlight` and `foreign` sum each process's CPU interval by
+interval over the 1 s samples (`interval_cpu`), so a process that exits mid-run keeps
+what it used up to its last sample, and a loadgen run that fails is a row with `error`
+(the remaining runs go on); only an external stop leaves a partial file.
+Engine runs replay every shard's input log and compare it with the shard's event log
+byte for byte. macOS only (ps -M, lsof).
 
 --mode stream|unary runs the gRPC client against the shards' gRPC ports instead.
 --client NAME=ARGS (repeatable; ARGS are more loadgen flags, space-separated, may be
@@ -112,27 +119,171 @@ def listening(port: int) -> list[int]:
 SPOTLIGHT = re.compile(r"^(mds|mds_stores|mdworker\w*|mdsync|spotlightknowledged|corespotlightd)$")
 
 
-def spotlight_cpu() -> dict[int, tuple[str, float]]:
-    """Cumulative CPU seconds of every Spotlight process: pid -> (name, seconds)."""
-    out = subprocess.run(["ps", "-Ao", "pid=,time=,comm="], capture_output=True, text=True).stdout
+# Foreign processes are recorded by category, not by name (BENCH-PROTOCOL): the first
+# pattern that matches a process's command name (basename) names its category.
+CATEGORIES = (
+    ("spotlight", SPOTLIGHT),
+    ("claude", re.compile(r"(?i)^claude|^node$")),
+    ("browser", re.compile(r"(?i)chrome|safari|firefox|webkit|renderer|\bhelper\b")),
+    ("python", re.compile(r"(?i)^python")),
+    ("photos", re.compile(r"^(mediaanalysisd|photoanalysisd|photolibraryd)")),
+    ("ollama", re.compile(r"(?i)^ollama")),
+    ("windowserver", re.compile(r"^WindowServer$")),
+)
+
+
+def category(name: str) -> str:
+    for cat, pat in CATEGORIES:
+        if pat.search(name):
+            return cat
+    return "other"
+
+
+def all_cpu() -> dict[int, tuple[int, str, float]]:
+    """Every process's cumulative CPU seconds: pid -> (ppid, category, seconds)."""
+    out = subprocess.run(
+        ["ps", "-Ao", "pid=,ppid=,time=,comm="], capture_output=True, text=True
+    ).stdout
     res = {}
     for line in out.splitlines():
-        f = line.split(None, 2)
-        if len(f) == 3 and SPOTLIGHT.match(os.path.basename(f[2])):
-            res[int(f[0])] = (os.path.basename(f[2]), cpu_seconds(f[1]))
+        f = line.split(None, 3)
+        if len(f) == 4 and TIME.match(f[2]):
+            res[int(f[0])] = (
+                int(f[1]),
+                category(os.path.basename(f[3])),
+                cpu_seconds(f[2]),
+            )
     return res
 
 
-def spotlight_cores(a: dict, b: dict, wall: float) -> dict:
-    """Cores each Spotlight process name used between two spotlight_cpu() readings
-    (a process that started in between counts from zero)."""
-    by_name: dict[str, float] = {}
-    for pid, (name, t1) in b.items():
-        by_name[name] = by_name.get(name, 0.0) + t1 - a.get(pid, (name, 0.0))[1]
+def interval_deltas(a: dict, b: dict, skip) -> dict[int, tuple[str, float]]:
+    """CPU seconds each process used between two all_cpu() samples: pid -> (category,
+    seconds). A pid not in `a` (born in between) counts from zero, and so does a pid
+    whose time went down (the pid was reused). A category change with the time not
+    lower is the same process after an exec: the difference counts, under the new
+    category. A process in `a` and gone from `b` is not in the result: what it used
+    after `a` is unseen. `skip(pid, info)` leaves a process out."""
+    out = {}
+    for pid, info in b.items():
+        if skip(pid, info):
+            continue
+        prev = a.get(pid)
+        same = prev is not None and info[2] >= prev[2]
+        d = info[2] - prev[2] if same else info[2]
+        if d > 0:
+            out[pid] = (info[1], d)
+    return out
+
+
+def interval_cpu(samples: list[tuple[float, dict]], skip) -> dict[int, dict[str, float]]:
+    """Each process's CPU seconds over all samples, summed interval by interval
+    (interval_deltas), by the category it had in each interval: pid -> {category:
+    seconds}. A process that exits before the last sample keeps what it used up to the
+    last sample it was in. One born and gone inside one interval is unseen."""
+    tot: dict[int, dict[str, float]] = {}
+    for (_, sa), (_, sb) in zip(samples, samples[1:], strict=False):
+        for pid, (cat, d) in interval_deltas(sa, sb, skip).items():
+            per = tot.setdefault(pid, {})
+            per[cat] = per.get(cat, 0.0) + d
+    return tot
+
+
+def spotlight_cores(samples: list[tuple[float, dict]]) -> dict | None:
+    """Cores Spotlight's processes used over all_cpu() samples (interval_cpu), and how
+    many used any CPU. No process names (BENCH-PROTOCOL); runs before 2026-12-24
+    recorded them as `by_name`, from a reading before and after the run."""
+    if len(samples) < 2 or samples[-1][0] <= samples[0][0]:
+        return None
+    used = interval_cpu(samples, lambda pid, info: info[1] != "spotlight")
+    secs = sum(d for per in used.values() for d in per.values())
     return {
-        "cores": round(sum(by_name.values()) / wall, 3),
-        "by_name": {k: round(v / wall, 3) for k, v in sorted(by_name.items()) if v > 0},
+        "cores": round(secs / (samples[-1][0] - samples[0][0]), 3),
+        "processes": len(used),
     }
+
+
+def foreign_cores(
+    samples: list[tuple[float, dict]], ours: set[int], me: int
+) -> dict | None:
+    """Foreign CPU during the run, from all_cpu() samples taken about every second while
+    loadgen ran and once after it: everything but `ours` (shards, loadgen, public
+    servers), this harness (`me`) and the harness's own children (ps, lsof, top). Each
+    process's CPU is summed interval by interval (interval_cpu). Over the run: total
+    cores, cores by category, and the busiest single process's cores and category. Per
+    interval between two samples: the largest total and the largest single process.
+    ps on macOS does not list pid 0, so the kernel's own CPU is in no figure."""
+    if len(samples) < 2:
+        return None
+
+    def mine(pid: int, info: tuple) -> bool:
+        return pid in ours or pid == me or info[0] == me
+
+    wall = samples[-1][0] - samples[0][0]
+    if wall <= 0:
+        return None
+    run = interval_cpu(samples, mine)
+    by_cat: dict[str, float] = {}
+    for per in run.values():
+        for cat, d in per.items():
+            by_cat[cat] = by_cat.get(cat, 0.0) + d
+    # a process's total over the run, under the category it spent most of it in
+    procs = [(max(per, key=per.get), sum(per.values())) for per in run.values()]
+    top = max(procs, key=lambda x: x[1], default=("none", 0.0))
+    iv_total, iv_proc = 0.0, 0.0
+    for (ta, sa), (tb, sb) in zip(samples, samples[1:], strict=False):
+        if tb <= ta:
+            continue
+        d = interval_deltas(sa, sb, mine)
+        iv_total = max(iv_total, sum(x[1] for x in d.values()) / (tb - ta))
+        iv_proc = max(iv_proc, max((x[1] for x in d.values()), default=0.0) / (tb - ta))
+    return {
+        "cores": round(sum(by_cat.values()) / wall, 3),
+        "by_category": {k: round(v / wall, 3) for k, v in sorted(by_cat.items())},
+        "max_process_cores": round(top[1] / wall, 3),
+        "max_process_category": top[0],
+        "interval_max_total_cores": round(iv_total, 3),
+        "interval_max_process_cores": round(iv_proc, 3),
+        "samples": len(samples),
+        "seconds": round(wall, 3),
+    }
+
+
+_PREVENTED = re.compile(r"\(sleep prevented by (.*)\)\s*$")
+
+
+def public_power(line: str) -> str:
+    """A pmset line as committed: a list of processes preventing sleep becomes their count
+    and categories, in order; any other line is kept."""
+    m = _PREVENTED.search(line or "")
+    if not m:
+        return line
+    cats = [category(n.strip()) for n in m.group(1).split(",")]
+    return line[: m.start()] + f"(sleep prevented by {len(cats)} processes: {', '.join(cats)})"
+
+
+def public_machine(m: dict) -> dict:
+    """A machine() sample as committed (BENCH-PROTOCOL): process categories, never names.
+    over_half_core and resident_1gb entries keep pid, CPU and RSS with the name's category,
+    top10 lines become "pcpu rss category", and pmset's sleep-prevented list becomes
+    categories. CPU figures are unchanged."""
+    out = dict(m)
+    out["over_half_core"] = [
+        {"pid": x["pid"], "pcpu": x["pcpu"], "category": category(x["comm"])}
+        for x in m.get("over_half_core", [])
+    ]
+    out["resident_1gb"] = [
+        {"pid": x["pid"], "rss_mb": x["rss_mb"], "pcpu": x["pcpu"], "category": category(x["comm"])}
+        for x in m.get("resident_1gb", [])
+    ]
+    top = []
+    for line in m.get("top10", []):
+        f = line.split(None, 2)
+        if len(f) == 3:
+            top.append(f"{f[0]} {f[1]} {category(f[2])}")
+    out["top10"] = top
+    if "power" in m:
+        out["power"] = public_power(m["power"])
+    return out
 
 
 def machine(ours: set[int]) -> dict:
@@ -241,7 +392,6 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         pub_pids = [x for v in public.values() for x in v]
         before = machine(set(pids))
         c0 = proc_cpu(pids + pub_pids)
-        sp0 = spotlight_cpu()
         js = work / f"{client}{arm}{idx}-lg.json"
         ports = bports if a.mode == "binary" else gports
         lg_args = [str(loadgen), "--targets", ",".join(f"127.0.0.1:{p}" for p in ports),
@@ -253,8 +403,9 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         lg = subprocess.Popen(
             lg_args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
         )
-        samples, shard_samples, lg_cpu = [], [], []
+        samples, shard_samples, lg_cpu, fg = [], [], [], []
         while lg.poll() is None:
+            fg.append((time.monotonic(), all_cpu()))
             ts = thread_cpu(lg.pid)
             if ts:
                 samples.append((time.monotonic(), ts))
@@ -264,13 +415,17 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
             shard_samples.append((time.monotonic(), [thread_cpu(p) for p in pids]))
             time.sleep(1.0)
         wall = time.monotonic() - t0
+        fg.append((time.monotonic(), all_cpu()))
+        foreign = foreign_cores(fg, set(pids) | {lg.pid} | set(pub_pids), os.getpid())
         lg_out = lg.stdout.read()
         c1 = proc_cpu(pids + pub_pids)
-        sp1 = spotlight_cpu()
         after = machine(set(pids))
+        error = None
         if lg.returncode != 0 or not js.exists():
-            raise RuntimeError(f"loadgen rc={lg.returncode}: {lg_out[-2000:]}")
-        res = json.loads(js.read_text())
+            # recorded as a failed run (the prediction's addendum): no rerun, the set goes on
+            error = f"loadgen rc={lg.returncode}, json {'written' if js.exists() else 'missing'}"
+            print(f"{client} {arm} {idx}: {error}\n{lg_out[-2000:]}", flush=True)
+        res = json.loads(js.read_text()) if js.exists() else None
     finally:
         for p, _ in shards:
             p.send_signal(signal.SIGTERM)
@@ -305,8 +460,11 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         # each shard's four busiest threads over the loadgen's run (ps -M samples)
         "shard_thread_cores": [[round(x, 3) for x in t[:4]] for t in shard_threads],
         "shard_threads": [len(t) for t in shard_threads],
-        # Spotlight's CPU over the run (mds, mds_stores, mdworker, spotlightknowledged, ...)
-        "spotlight": spotlight_cores(sp0, sp1, wall),
+        # Spotlight's CPU over the run (mds, mds_stores, mdworker, spotlightknowledged, ...):
+        # total cores and how many processes, no names
+        "spotlight": spotlight_cores(fg),
+        # Every other process's CPU while loadgen ran, by category (foreign_cores)
+        "foreign": foreign,
         "public_servers": {
             port: {
                 "pids": v,
@@ -317,9 +475,11 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
             for port, v in public.items()
         },
         "cool_down": cooled,
-        "machine_before": before,
-        "machine_after": after,
+        "machine_before": public_machine(before),
+        "machine_after": public_machine(after),
     }
+    if error is not None:
+        row["error"] = error
     if arm == "engine":
         replay = a.build / "src" / "replay" / "replay"
         same = []
@@ -380,15 +540,21 @@ def main(argv: list[str]) -> int:
         for block, client, arm in order:
             idx = count.get((client, arm), 0)
             count[(client, arm)] = idx + 1
-            rows.append(run_once(a, arm, idx, work, client, clients.get(client, ())))
-            r = rows[-1]
+            try:
+                r = run_once(a, arm, idx, work, client, clients.get(client, ()))
+            except Exception as e:  # noqa: BLE001 - a failed run is a row (no rerun)
+                msg = str(e).replace(str(Path.home()), "~")[:300]
+                r = {"arm": arm, "run": idx, "error": f"{type(e).__name__}: {msg}"}
+                print(f"{client} {arm} {idx}: failed: {r['error']}", flush=True)
+            rows.append(r)
             if clients:
                 r["client"], r["block"] = client, block
-            lg = r["loadgen"]
-            print(f"{client} {arm} {r['run']}: achieved {lg['achieved_rate']:.0f} rtt p99 "
-                  f"{lg['rtt']['p99_ns'] / 1e3:.0f} us, shards {r['shard_cores']}, "
-                  f"loadgen {r['loadgen_cores']} cores in {r['loadgen_threads']} threads, "
-                  f"busiest {r['loadgen_thread_cores'][:2]}", flush=True)  # fmt: skip
+            lg = r.get("loadgen")
+            if "error" not in r:
+                print(f"{client} {arm} {r['run']}: achieved {lg['achieved_rate']:.0f} rtt p99 "
+                      f"{lg['rtt']['p99_ns'] / 1e3:.0f} us, shards {r['shard_cores']}, "
+                      f"loadgen {r['loadgen_cores']} cores in {r['loadgen_threads']} threads, "
+                      f"busiest {r['loadgen_thread_cores'][:2]}", flush=True)  # fmt: skip
             a.out.write_text(json.dumps(doc(a, order, rows), indent=1) + "\n")
     finally:
         shutil.rmtree(work, ignore_errors=True)
