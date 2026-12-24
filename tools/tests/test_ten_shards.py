@@ -424,6 +424,26 @@ def test_the_cells_ports_come_from_below_the_ephemeral_range():
     assert all(LOWEST <= p < lo for p in ports), (lo, sorted(ports)[-3:])
 
 
+def test_the_cells_ports_are_distinct_without_the_sdk_package():
+    """The workflows run the cell with the runner's python3, where exchange_sdk does
+    not import and auction_ceiling loads ports.py by path. That module must be
+    loaded once per process: loaded on each call, its record of ports given out
+    started empty every time, and the shard's two ports could be the same one
+    (Verifier 2, offload 51582512673: 10 equal pairs in 300,000)."""
+    code = (
+        "import sys; sys.modules['exchange_sdk'] = None; "
+        f"sys.path.insert(0, {str(REPO / 'scripts')!r}); import auction_ceiling as ac; "
+        "assert ac._sdk_ports() is ac._sdk_ports(); "
+        "ps = [ac.free_port() for _ in range(1000)]; "
+        "print(ac._sdk_ports().__name__, len(set(ps)))"
+    )
+    r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.split() == ["exchange_sdk_ports", "1000"], (
+        r.stdout,
+        r.stderr[-1500:],
+    )
+
+
 def test_a_shard_that_exits_before_listening_fails_the_cell_with_its_stderr(tmp_path):
     """A shard that dies at start (here: its port is taken) ends the cell at once,
     and the error carries the shard's stderr, not a bare 10 s timeout."""

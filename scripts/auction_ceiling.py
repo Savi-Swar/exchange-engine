@@ -25,6 +25,7 @@ MemAvailable during each round and the server's peak RSS are recorded.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import platform
@@ -252,12 +253,14 @@ def wait_rusage(p: subprocess.Popen, timeout: float) -> tuple[int, float]:
         time.sleep(0.02)
 
 
+@functools.cache
 def _sdk_ports():
     """exchange_sdk.ports: the package's when it imports (the uv environments, where
     a caller's own free_port() calls share its record of ports given out), else
     ports.py loaded by path. The workflows run these scripts with the runner's
     python3, which lacks grpc, and the package's __init__ imports it; ports.py
-    needs only the standard library."""
+    needs only the standard library. Loaded once per process: its record of ports
+    given out is what keeps a cell's two ports apart."""
     try:
         from exchange_sdk import ports
     except ImportError:
