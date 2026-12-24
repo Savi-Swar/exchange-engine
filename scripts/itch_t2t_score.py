@@ -1,12 +1,22 @@
 #!/usr/bin/env python3
 """Score the tick-to-trade run (bench/predictions/2026-12-24-itch-t2t.md).
 
-  itch_t2t_score.py build OUT.json COMMIT LOG    offload log -> result file with `scored`
-  itch_t2t_score.py check RESULT.json            recompute `scored` and compare
+  itch_t2t_score.py build OUT.json COMMIT LOG [LOG [LOG]]   every dispatch's offload log,
+                                                           in dispatch order
+  itch_t2t_score.py check RESULT.json                      recompute and compare
 
-The offload log prints `SHA256: <hex>` and `BYTES: <n>` for the downloaded file, then
-itch_t2t's result JSON between ==T2T_JSON_BEGIN and ==T2T_JSON_END. score() reads only
-that JSON and those two lines. Written before the scored run; frozen once pushed.
+The offload log prints `MODEL: <cpu>`, `SHA256: <hex>` and `BYTES: <n>` for the
+downloaded file, then itch_t2t's result JSON between ==T2T_JSON_BEGIN and
+==T2T_JSON_END. score() reads only that JSON and the SHA256 and BYTES lines.
+
+Attempts (the prediction's addendum of 2026-12-24): the scored command gets at most 3
+dispatches, counting every outcome (a model outside the set, any void); an offload
+exit 75 is not a dispatch and has no log here. The first attempt that scores is the
+result and must be the last log given; with 3 attempts and none scored the result is
+"not measured". Every attempt's model, status and reasons are recorded.
+
+Written before the scored run; frozen once pushed, except the model set and the
+attempt record, amended by the addendum before any run on the real day.
 
 Every figure is from loopback UDP on a GitHub-hosted VM through the kernel socket path.
 "In-process" means the handler and strategy cost (stamps 1 to 5 of itch/t2t.h); the send
@@ -22,7 +32,13 @@ from pathlib import Path
 
 # ---------------------------------------------------------------- pre-registered constants
 
-PRIMARY_MODEL = "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"  # the dry runs' model
+# The three models the dry runs landed on (addendum of 2026-12-24: any of them scores).
+MODELS = (
+    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "AMD EPYC 9V45 96-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C",
+)
+MAX_ATTEMPTS = 3
 INPUT_NAME = "20191230.BX_ITCH_50.gz"
 INPUT_BYTES = 390_561_039
 INPUT_SHA256 = "b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f"
@@ -48,7 +64,7 @@ def _p(d: dict, *path):
 
 
 def model_ok(res: dict) -> bool:
-    return res["host"]["cpu_model"] == PRIMARY_MODEL
+    return res["host"]["cpu_model"] in MODELS
 
 
 def siblings(res: dict, cpu: int) -> set[int]:
@@ -200,41 +216,91 @@ def score(res: dict, sha256: str | None, size: int | None) -> dict:
 # ---------------------------------------------------------------- log handling
 
 
-def parse_log(text: str) -> tuple[dict, str | None, int | None]:
+def parse_log(text: str) -> tuple[dict | None, str | None, int | None, str | None]:
+    """(result JSON or None, sha256, bytes, MODEL line) from one offload log."""
     j = re.search(r"==T2T_JSON_BEGIN\n(.*?)\n==T2T_JSON_END", text, re.S)
-    if not j:
-        raise SystemExit("log has no itch_t2t JSON between the markers")
     sha = re.search(r"^SHA256: ([0-9a-f]{64})$", text, re.M)
     size = re.search(r"^BYTES: (\d+)$", text, re.M)
+    model = re.search(r"^MODEL: (.+)$", text, re.M)
+    res = None
+    if j:
+        try:
+            res = json.loads(j.group(1))
+        except json.JSONDecodeError:
+            res = None
     return (
-        json.loads(j.group(1)),
+        res,
         sha.group(1) if sha else None,
         int(size.group(1)) if size else None,
+        model.group(1).strip() if model else None,
     )
 
 
+def attempt(run: str, text: str) -> dict:
+    """One dispatch: its model, its score, and the aggregates it produced."""
+    res, sha, size, model = parse_log(text)
+    a = {
+        "run": run,
+        "cpu_model": res["host"]["cpu_model"] if res is not None else model,
+        "input_check": {"sha256": sha, "bytes": size},
+        "result": res,
+    }
+    a["scored"] = rescore(a)
+    return a
+
+
+def rescore(a: dict) -> dict:
+    if a["result"] is None:
+        # The command stopped before a whole result (a failed size or sha256 check, a
+        # crash): void if the model is in the set, a wrong model otherwise.
+        if a["cpu_model"] not in MODELS:
+            return {"status": "wrong_model", "cpu_model": a["cpu_model"]}
+        return {"status": "void", "why": ["no result JSON in the log"]}
+    ic = a["input_check"]
+    return score(a["result"], ic["sha256"], ic["bytes"])
+
+
+def outcome(attempts: list[dict]) -> dict:
+    """The run's result from its attempts in dispatch order (raises on a broken order)."""
+    if len(attempts) > MAX_ATTEMPTS:
+        raise ValueError(f"{len(attempts)} attempts: at most {MAX_ATTEMPTS} dispatches")
+    for i, a in enumerate(attempts):
+        if a["scored"]["status"] == "scored":
+            if i != len(attempts) - 1:
+                raise ValueError("an attempt follows a scored one: no dispatch after a result")
+            return {"status": "scored", "attempt": i + 1, "cpu_model": a["cpu_model"]}
+    if len(attempts) == MAX_ATTEMPTS:
+        return {"status": "not_measured", "attempt": None, "cpu_model": None}
+    return {"status": "redispatch", "attempt": None, "cpu_model": None}
+
+
+def summary_line(a: dict) -> str:
+    s = a["scored"]
+    detail = s.get("held") or s.get("why") or ""
+    return f"{a['run']} {a['cpu_model']} {s['status']} {s.get('held_count', '')} {detail}"
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) == 4 and argv[0] == "build":
-        out, commit, log = Path(argv[1]), argv[2], Path(argv[3])
-        res, sha, size = parse_log(log.read_text())
-        s = score(res, sha, size)
+    if 4 <= len(argv) <= 3 + MAX_ATTEMPTS and argv[0] == "build":
+        out, commit, logs = Path(argv[1]), argv[2], [Path(x) for x in argv[3:]]
+        attempts = [attempt(p.parent.parent.name, p.read_text()) for p in logs]
         doc = {
             "_doc": "bench/predictions/2026-12-24-itch-t2t.md; loopback UDP on a GitHub-hosted "
             "VM, kernel socket path",
             "commit": commit,
-            "run": log.parent.parent.name,
-            "input_check": {"sha256": sha, "bytes": size},
-            "scored": s,
-            "result": res,
+            "outcome": outcome(attempts),
+            "attempts": attempts,
         }
         out.write_text(json.dumps(doc, indent=1) + "\n")
-        print(s["status"], s.get("held_count", ""), s.get("held", s.get("why", "")))
+        for a in attempts:
+            print(summary_line(a))
+        print("outcome:", doc["outcome"])
         return 0
     if len(argv) == 2 and argv[0] == "check":
         d = json.loads(Path(argv[1]).read_text())
-        ic = d["input_check"]
-        same = score(d["result"], ic["sha256"], ic["bytes"]) == d["scored"]
-        print("scored block matches" if same else "MISMATCH")
+        same = all(rescore(a) == a["scored"] for a in d["attempts"])
+        same = same and outcome(d["attempts"]) == d["outcome"]
+        print("scored blocks match" if same else "MISMATCH")
         return 0 if same else 1
     print(__doc__, file=sys.stderr)
     return 2

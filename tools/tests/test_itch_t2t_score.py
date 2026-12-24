@@ -85,7 +85,7 @@ def good():
         },
         "config": {"rounds": ts.ROUNDS, "gap_us": ts.GAP_US, "payload": ts.PAYLOAD},
         "host": {
-            "cpu_model": ts.PRIMARY_MODEL,
+            "cpu_model": ts.MODELS[0],
             "constant_tsc": True,
             "nonstop_tsc": True,
             "tsc_known_freq": True,
@@ -107,13 +107,30 @@ def test_a_sound_run_scores_every_claim():
     assert s["figures"]["inline_first"]["ratio_p50"] == 4.0
 
 
-def test_wrong_model_is_not_scored_and_says_which():
+@pytest.mark.parametrize("model", ts.MODELS)
+def test_each_dry_run_model_scores(model):
     r = good()
-    r["host"]["cpu_model"] = "AMD EPYC 7763 64-Core Processor"
-    assert ts.score(r, SHA, SIZE) == {
-        "status": "wrong_model",
-        "cpu_model": "AMD EPYC 7763 64-Core Processor",
-    }
+    r["host"]["cpu_model"] = model
+    assert ts.score(r, SHA, SIZE)["status"] == "scored"
+
+
+def test_the_set_is_the_three_dry_run_models():
+    assert ts.MODELS == (
+        "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+        "AMD EPYC 9V45 96-Core Processor",
+        "Intel(R) Xeon(R) 6975P-C",
+    )
+    assert ts.MAX_ATTEMPTS == 3
+
+
+@pytest.mark.parametrize(
+    "model",
+    ["AMD EPYC 7763 64-Core Processor", "Intel(R) Xeon(R) 6975P", "intel(r) xeon(r) 6975p-c"],
+)
+def test_a_model_outside_the_set_is_not_scored_and_says_which(model):
+    r = good()
+    r["host"]["cpu_model"] = model
+    assert ts.score(r, SHA, SIZE) == {"status": "wrong_model", "cpu_model": model}
 
 
 def edit(path, value):
@@ -276,41 +293,120 @@ def test_claim_bands_inclusive_edges_hold():
     assert ts.score(r, SHA, SIZE)["held"]["4_kernel_context"] is False
 
 
-def log_text(res, sha=SHA, size=SIZE):
-    return (
-        f"noise\nSHA256: {sha}\nBYTES: {size}\n==T2T_JSON_BEGIN\n"
-        + json.dumps(res, indent=1)
-        + "\n==T2T_JSON_END\nmore\n"
+def log_text(res, sha=SHA, size=SIZE, model=None):
+    model = model or (res["host"]["cpu_model"] if res else ts.MODELS[0])
+    body = (
+        "==T2T_JSON_BEGIN\n" + json.dumps(res, indent=1) + "\n==T2T_JSON_END\n"
+        if res is not None
+        else "sha256 differs; harness not run\n"
     )
+    return f"noise\nMODEL: {model}\nSHA256: {sha}\nBYTES: {size}\n{body}more\n"
 
 
-def test_build_and_check_round_trip(tmp_path):
-    d = tmp_path / "r" / "123" / "x"
+def write_log(tmp_path, run, text):
+    d = tmp_path / "r" / str(run) / "x"
     d.mkdir(parents=True)
     log = d / "offload.log"
-    log.write_text(log_text(good()))
+    log.write_text(text)
+    return str(log)
+
+
+def wrong_model_run():
+    r = good()
+    r["host"]["cpu_model"] = "AMD EPYC 7763 64-Core Processor"
+    return r
+
+
+def void_run():
+    r = good()
+    r["passes"][5]["gaps"] = 1
+    return r
+
+
+def build(tmp_path, texts):
+    logs = [write_log(tmp_path, 100 + i, t) for i, t in enumerate(texts)]
     out = tmp_path / "out.json"
-    assert ts.main(["build", str(out), "abc", str(log)]) == 0
-    doc = json.loads(out.read_text())
-    assert doc["run"] == "123"
-    assert doc["scored"]["held_count"] == 4
-    assert doc["input_check"] == {"sha256": SHA, "bytes": SIZE}
+    assert ts.main(["build", str(out), "abc", *logs]) == 0
+    return out, json.loads(out.read_text())
+
+
+def test_build_and_check_round_trip_one_attempt(tmp_path):
+    out, doc = build(tmp_path, [log_text(good())])
+    assert doc["outcome"] == {"status": "scored", "attempt": 1, "cpu_model": ts.MODELS[0]}
+    a = doc["attempts"][0]
+    assert a["run"] == "100"
+    assert a["scored"]["held_count"] == 4
+    assert a["input_check"] == {"sha256": SHA, "bytes": SIZE}
     assert ts.main(["check", str(out)]) == 0
     doc2 = copy.deepcopy(doc)
-    doc2["scored"]["held_count"] = 3
+    doc2["attempts"][0]["scored"]["held_count"] = 3
     out.write_text(json.dumps(doc2))
     assert ts.main(["check", str(out)]) == 1
     doc3 = copy.deepcopy(doc)
-    doc3["input_check"]["sha256"] = "0" * 64
+    doc3["attempts"][0]["input_check"]["sha256"] = "0" * 64
     out.write_text(json.dumps(doc3))
+    assert ts.main(["check", str(out)]) == 1
+    doc4 = copy.deepcopy(doc)
+    doc4["outcome"]["attempt"] = 2
+    out.write_text(json.dumps(doc4))
     assert ts.main(["check", str(out)]) == 1
 
 
-def test_log_without_markers_or_sha_lines():
-    with pytest.raises(SystemExit):
-        ts.parse_log("no json here")
-    res, sha, size = ts.parse_log("==T2T_JSON_BEGIN\n{}\n==T2T_JSON_END\n")
-    assert (res, sha, size) == ({}, None, None)
+def test_wrong_model_and_void_each_use_an_attempt_and_are_recorded(tmp_path):
+    r = good()
+    r["host"]["cpu_model"] = ts.MODELS[2]
+    out, doc = build(tmp_path, [log_text(wrong_model_run()), log_text(void_run()), log_text(r)])
+    assert doc["outcome"] == {"status": "scored", "attempt": 3, "cpu_model": ts.MODELS[2]}
+    st = [a["scored"]["status"] for a in doc["attempts"]]
+    assert st == ["wrong_model", "void", "scored"]
+    assert doc["attempts"][0]["cpu_model"] == "AMD EPYC 7763 64-Core Processor"
+    assert doc["attempts"][1]["scored"]["why"] == [
+        "ring round 0: packets lost or the book diverged"
+    ]
+    assert ts.main(["check", str(out)]) == 0
+
+
+def test_three_attempts_without_a_score_is_not_measured(tmp_path):
+    texts = [log_text(void_run()), log_text(None), log_text(wrong_model_run())]
+    out, doc = build(tmp_path, texts)
+    assert doc["outcome"] == {"status": "not_measured", "attempt": None, "cpu_model": None}
+    a = doc["attempts"][1]
+    assert a["result"] is None
+    assert a["cpu_model"] == ts.MODELS[0]
+    assert a["scored"] == {"status": "void", "why": ["no result JSON in the log"]}
+    assert ts.main(["check", str(out)]) == 0
+
+
+def test_fewer_than_three_without_a_score_asks_for_a_redispatch(tmp_path):
+    _, doc = build(tmp_path, [log_text(void_run())])
+    assert doc["outcome"]["status"] == "redispatch"
+
+
+def test_a_log_without_json_on_another_model_is_a_wrong_model(tmp_path):
+    _, doc = build(tmp_path, [log_text(None, model="AMD EPYC 7763 64-Core Processor")])
+    assert doc["attempts"][0]["scored"] == {
+        "status": "wrong_model",
+        "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    }
+    _, doc = build(tmp_path / "b", ["no model line, no json\n"])
+    assert doc["attempts"][0]["scored"]["status"] == "wrong_model"
+
+
+def test_no_dispatch_after_a_result_and_at_most_three(tmp_path):
+    logs = [write_log(tmp_path, 200 + i, log_text(good())) for i in range(4)]
+    out = tmp_path / "o.json"
+    with pytest.raises(ValueError, match="follows a scored one"):
+        ts.main(["build", str(out), "abc", logs[0], logs[1]])
+    with pytest.raises(ValueError, match="at most 3"):
+        ts.outcome([{"scored": {"status": "void"}}] * 4)
+    assert ts.main(["build", str(out), "abc", *logs]) == 2  # four logs: refused
+
+
+def test_log_parsing_without_markers_or_lines():
+    assert ts.parse_log("no json here") == (None, None, None, None)
+    assert ts.parse_log("==T2T_JSON_BEGIN\n{}\n==T2T_JSON_END\n") == ({}, None, None, None)
+    torn = 'MODEL: x\n==T2T_JSON_BEGIN\n{"a": \n==T2T_JSON_END\n'
+    assert ts.parse_log(torn) == (None, None, None, "x")
 
 
 def test_siblings_parse():

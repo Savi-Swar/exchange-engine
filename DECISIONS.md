@@ -287,6 +287,11 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
 - **Why:** the hosted fleet mixes models (the dry runs landed on three), and a
   number is only comparable within one model.
 - Savi:
+- *2026-12-24 (coordinator's ruling, before any BX-day run):* the scored run is the
+  first dispatch on any of the three dry-run models (8370C, EPYC 9V45, 6975P-C), the
+  model recorded with the result; the scored command gets at most 3 dispatches,
+  counting every wrong model and every void (exit 75 is not a dispatch). Addendum
+  in `bench/predictions/2026-12-24-itch-t2t.md`.
 
 ## D17. Download: the BX day on the runners
 
