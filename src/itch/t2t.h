@@ -245,6 +245,43 @@ inline std::vector<Pass> schedule(int rounds) {
   return out;
 }
 
+// ---------------------------------------------------------------- sender pacing
+
+// The sender's schedule: packet i is due at start + shift + i * gap (ticks). Without a
+// stall, shift stays 0 and the schedule is start + i * gap exactly. After waiting for
+// packet i's due time, the sender calls sent(i, now): a packet more than one gap late is
+// counted late (as before), and one more than `threshold` late (a VM stall) moves the
+// rest of the schedule back by its lateness, so the next packet is due one gap after
+// now instead of the backlog going out back to back (a catch-up burst that can overflow
+// the receiver's socket buffer). Each re-anchor is counted with the time it shifted, and
+// the late counter still counts the packets the stall held back (lateness / gap in all,
+// the stalled packet included), as many as it counted before re-anchoring existed; those
+// are also `held`, the packets a stall re-timed. A packet late by more than one gap but
+// not past the threshold is `late_under`: its backlog still goes out back to back.
+struct Pacer {
+  uint64_t start = 0, gap = 0, threshold = 0;
+  uint64_t shift = 0, max_shift = 0;
+  uint64_t late = 0, late_under = 0, held = 0, reanchors = 0;
+  uint64_t due(size_t i) const { return start + shift + static_cast<uint64_t>(i) * gap; }
+  void sent(size_t i, uint64_t now) {
+    const uint64_t d = due(i);
+    const uint64_t lateness = now > d ? now - d : 0;
+    if (lateness > gap) ++late;
+    if (lateness > threshold) {
+      late += lateness / gap - 1;
+      held += lateness / gap;
+      shift += lateness;
+      if (lateness > max_shift) max_shift = lateness;
+      ++reanchors;
+    } else if (lateness > gap) {
+      ++late_under;
+    }
+  }
+};
+
+// A stall longer than this many packet gaps re-anchors the schedule (50 x 20 us = 1 ms).
+constexpr uint64_t kReanchorGaps = 50;
+
 // ---------------------------------------------------------------- synthetic feed
 
 // A valid ITCH 5.0 frame stream from a seed: a directory message per stock, then adds,

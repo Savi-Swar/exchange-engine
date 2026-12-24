@@ -258,3 +258,75 @@ TEST(ItchT2t, SyntheticFeedCapsLiveOrdersSoNoPoolGrowsMidPass) {
   EXPECT_LE(h.counters().peak_live, kSyntheticMaxLive);
   EXPECT_GT(h.counters().peak_live, kSyntheticMaxLive / 2);  // the cap is what binds
 }
+
+// The sender's schedule, driven by a fake clock: `now(i)` is when the sender wakes for
+// packet i (at or after its due time).
+namespace {
+struct PaceRun {
+  std::vector<uint64_t> due;
+  Pacer p;
+};
+template <class Late>
+PaceRun pace(size_t n, Late extra) {
+  PaceRun r;
+  r.p.start = 1'000'000;
+  r.p.gap = 20'000;
+  r.p.threshold = kReanchorGaps * r.p.gap;
+  for (size_t i = 0; i < n; ++i) {
+    const uint64_t d = r.p.due(i);
+    r.due.push_back(d);
+    r.p.sent(i, d + extra(i));
+  }
+  return r;
+}
+}  // namespace
+
+TEST(ItchT2tPacer, NoStallKeepsTodaysScheduleExactly) {
+  // Wakeups jitter up to one gap: the schedule is start + i * gap, as before the pacer.
+  const auto r = pace(10'000, [](size_t i) { return static_cast<uint64_t>((i * 7919) % 20'000); });
+  for (size_t i = 0; i < r.due.size(); ++i) ASSERT_EQ(r.due[i], 1'000'000 + i * 20'000);
+  EXPECT_EQ(r.p.reanchors, 0u);
+  EXPECT_EQ(r.p.shift, 0u);
+  EXPECT_EQ(r.p.late, 0u);
+  EXPECT_EQ(r.p.late_under + r.p.held + r.p.max_shift, 0u);
+}
+
+TEST(ItchT2tPacer, StallPastTheThresholdShiftsOnceThenSpacingIsOneGap) {
+  const uint64_t stall = 51 * 20'000 + 1;  // just over 50 gaps
+  const auto r = pace(1'000, [&](size_t i) { return i == 300 ? stall : uint64_t{0}; });
+  EXPECT_EQ(r.p.reanchors, 1u);
+  EXPECT_EQ(r.p.shift, stall);
+  // The packets the stall held back still count late (51 of them); none bursts after it.
+  EXPECT_EQ(r.p.late, 51u);
+  EXPECT_EQ(r.p.held, 51u);
+  EXPECT_EQ(r.p.max_shift, stall);
+  EXPECT_EQ(r.p.late_under, 0u);
+  for (size_t i = 1; i < r.due.size(); ++i) {
+    const uint64_t want = i == 301 ? 20'000 + stall : 20'000;
+    ASSERT_EQ(r.due[i] - r.due[i - 1], want) << i;
+  }
+  // Packet 301 is due one gap after the stalled packet actually went out.
+  EXPECT_EQ(r.due[301], r.due[300] + stall + 20'000);
+}
+
+TEST(ItchT2tPacer, StallAtTheThresholdDoesNotShift) {
+  const uint64_t stall = 50 * 20'000;  // exactly 50 gaps: not more than the threshold
+  const auto r = pace(1'000, [&](size_t i) { return i == 300 ? stall : uint64_t{0}; });
+  EXPECT_EQ(r.p.reanchors, 0u);
+  EXPECT_EQ(r.p.shift, 0u);
+  for (size_t i = 0; i < r.due.size(); ++i) ASSERT_EQ(r.due[i], 1'000'000 + i * 20'000);
+  EXPECT_EQ(r.p.late, 1u);
+  EXPECT_EQ(r.p.late_under, 1u);  // its backlog goes out back to back, and is counted
+  EXPECT_EQ(r.p.held, 0u);
+}
+
+TEST(ItchT2tPacer, TwoStallsAddUp) {
+  const uint64_t s1 = 60 * 20'000, s2 = 100 * 20'000;
+  const auto r = pace(1'000, [&](size_t i) { return i == 100 ? s1 : i == 700 ? s2 : uint64_t{0}; });
+  EXPECT_EQ(r.p.reanchors, 2u);
+  EXPECT_EQ(r.p.shift, s1 + s2);
+  EXPECT_EQ(r.due[999], 1'000'000 + 999 * 20'000 + s1 + s2);
+  EXPECT_EQ(r.p.late, 160u);
+  EXPECT_EQ(r.p.held, 160u);
+  EXPECT_EQ(r.p.max_shift, s2);
+}

@@ -1,7 +1,7 @@
 // itch_t2t: tick-to-trade on loopback UDP (DESIGN.md 19.2, DECISIONS.md D13 to D16).
 //
 //   itch_t2t FILE|--synthetic N [--rounds R] [--gap-us G] [--payload B] [--json OUT]
-//            [--blind] [--count] [--max-messages N]
+//            [--blind] [--count] [--max-messages N] [--drop-warmup N (tests only)]
 //
 // A sender thread replays the feed as MoldUDP64 packets over loopback UDP, one packet
 // every G microseconds (busy-wait pacing). The handler thread busy-polls the socket,
@@ -66,12 +66,14 @@ struct Args {
   bool blind = false;
   bool count = false;
   uint64_t max_messages = ~uint64_t{0};
+  size_t drop_warmup = 0;  // tests only: warm-up packets dropped before the socket
 };
 
 [[noreturn]] void usage(const char* why) {
   std::fprintf(stderr,
                "itch_t2t: %s\nusage: itch_t2t FILE|--synthetic N [--rounds R] [--gap-us G] "
-               "[--payload B] [--json OUT] [--blind] [--count] [--max-messages N]\n",
+               "[--payload B] [--json OUT] [--blind] [--count] [--max-messages N] "
+               "[--drop-warmup N]\n",
                why);
   std::exit(2);
 }
@@ -105,6 +107,8 @@ Args parse_args(int argc, char** argv) {
       a.blind = true;
     else if (k == "--count")
       a.count = true;
+    else if (k == "--drop-warmup")
+      a.drop_warmup = static_cast<size_t>(num(next()));
     else if (k == "--max-messages")
       a.max_messages = num(next());
     else if (!k.empty() && k[0] != '-' && a.input.empty())
@@ -359,6 +363,11 @@ struct PassResult {
   double wall_s = 0;
   uint64_t packets_sent = 0, packets_received = 0, messages = 0, gaps = 0;
   uint64_t late_packets = 0;  // sent more than one gap after its due time
+  uint64_t reanchors = 0;     // stalls past kReanchorGaps that moved the schedule back
+  uint64_t reanchor_ns = 0;   // total time the schedule moved back
+  uint64_t reanchor_max_ns = 0;  // the largest single move
+  uint64_t reanchor_held = 0;    // packets the stalls held back (re-timed)
+  uint64_t late_under = 0;       // late, but not past the threshold: sent back to back
   uint64_t orders = 0, orders_back = 0, ring_full_spins = 0;
   std::atomic<bool> receiver_done{false};
   int pins_failed = 0;         // threads whose affinity call failed (Linux); unpinned elsewhere
@@ -381,7 +390,8 @@ struct Feed {
 };
 
 std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Placement& pl,
-                                     const TscRate& rate, uint64_t gap_us, size_t payload) {
+                                     const TscRate& rate, uint64_t gap_us, size_t payload,
+                                     size_t drop_warmup) {
   auto res_p = std::make_unique<PassResult>();
   PassResult& res = *res_p;
   res.pass = pass;
@@ -547,24 +557,40 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
       static_cast<uint64_t>(static_cast<double>(gap_us) * 1000.0 * rate.ticks_per_ns);
   const UdpDrops d0 = udp_drops();
   const auto w0 = steady_ns();
-  const uint64_t start = stamp() + 1000 * gap_ticks;
+  Pacer pacer;
+  pacer.start = stamp() + 1000 * gap_ticks;
+  pacer.gap = gap_ticks;
+  pacer.threshold = kReanchorGaps * gap_ticks;
+  // --drop-warmup (tests only): these warm-up packets count as sent but never reach the
+  // socket, as if the kernel had dropped them.
+  const size_t drop_from = np / 2, drop_to = pass.round == -2 ? np / 2 + drop_warmup : np / 2;
   for (size_t i = 0; i < np; ++i) {
     const PacketPlan& p = f.plan[i];
-    const uint64_t due = start + static_cast<uint64_t>(i) * gap_ticks;
+    const uint64_t due = pacer.due(i);
     uint64_t now;
     while ((now = stamp()) < due) exchange::cpu_relax();
-    if (now - due > gap_ticks) ++res.late_packets;
+    pacer.sent(i, now);
     mh.seq = p.seq;
     mh.count = p.count;
     write_mold_header(pkt.data(), mh);
     std::memcpy(pkt.data() + kMoldHeader, f.data->data() + p.begin, p.end - p.begin);
     t_send[i] = stamp();
+    if (i >= drop_from && i < drop_to) {
+      ++res.packets_sent;
+      continue;
+    }
     const size_t len = kMoldHeader + (p.end - p.begin);
     const ssize_t sent = sendto(feed_tx, pkt.data(), len, 0,
                                 reinterpret_cast<const sockaddr*>(&feed_to), sizeof feed_to);
     if (sent != static_cast<ssize_t>(len)) ++res.send_errors;
     ++res.packets_sent;
   }
+  res.late_packets = pacer.late;
+  res.reanchors = pacer.reanchors;
+  res.reanchor_ns = rate.to_ns(pacer.shift);
+  res.reanchor_max_ns = rate.to_ns(pacer.max_shift);
+  res.reanchor_held = pacer.held;
+  res.late_under = pacer.late_under;
   // End of session, repeated until the receiver has seen it.
   mh.count = kMoldEndOfSession;
   write_mold_header(pkt.data(), mh);
@@ -689,8 +715,9 @@ int main(int argc, char** argv) {
            ", \"packets\": " + std::to_string(f.plan.size()) + "},\n";
     std::snprintf(b, sizeof b,
                   " \"config\": {\"rounds\": %d, \"gap_us\": %" PRIu64
-                  ", \"payload\": %zu, \"watched_stock\": \"the stock with the most adds\"},\n",
-                  a.rounds, a.gap_us, a.payload);
+                  ", \"payload\": %zu, \"watched_stock\": \"the stock with the most adds\""
+                  ", \"reanchor_gaps\": %" PRIu64 ", \"drop_warmup\": %zu},\n",
+                  a.rounds, a.gap_us, a.payload, kReanchorGaps, a.drop_warmup);
     head += b;
     head += " \"host\": {\"cpu_model\": " + json_str(host.cpu_model) +
             ", \"microcode\": " + json_str(host.microcode) +
@@ -727,26 +754,28 @@ int main(int argc, char** argv) {
     std::string out = head + " \"passes\": [\n";
     for (size_t i = 0; i < done.size(); ++i) {
       const PassResult& r = *done[i];
-      char b[1536];
-      std::snprintf(b, sizeof b,
-                    "  {\"arm\": \"%s\", \"round\": %d, \"inline_first\": %s, \"wall_s\": %.3f, "
-                    "\"packets_sent\": %" PRIu64 ", \"packets_received\": %" PRIu64
-                    ", \"messages\": %" PRIu64 ", \"gaps\": %" PRIu64 ", \"late_packets\": %" PRIu64
-                    ", \"orders\": %" PRIu64 ", \"orders_back\": %" PRIu64
-                    ", \"ring_full_spins\": %" PRIu64
-                    ", \"pins_failed\": %d"
-                    ", \"growths\": %u, \"unknown_refs\": %" PRIu64
-                    ", \"rcvbuf\": %d"
-                    ", \"send_errors\": %" PRIu64 ", \"udp_rcvbuf_errors\": %" PRIu64
-                    ", \"udp_in_errors\": %" PRIu64 ", \"receiver_minflt\": %" PRIu64
-                    ", \"receiver_majflt\": %" PRIu64 ", \"receiver_nvcsw\": %" PRIu64
-                    ", \"receiver_nivcsw\": %" PRIu64 ", \"gap_list\": [%s]",
-                    arm_name(r.pass.arm), r.pass.round, r.pass.inline_first ? "true" : "false",
-                    r.wall_s, r.packets_sent, r.packets_received, r.messages, r.gaps,
-                    r.late_packets, r.orders, r.orders_back, r.ring_full_spins, r.pins_failed,
-                    r.growths, r.unknown_refs, r.rcvbuf, r.send_errors, r.drops.rcvbuf_errors,
-                    r.drops.in_errors, r.receiver_usage.minflt, r.receiver_usage.majflt,
-                    r.receiver_usage.nvcsw, r.receiver_usage.nivcsw, r.gap_list.c_str());
+      char b[2048];
+      std::snprintf(
+          b, sizeof b,
+          "  {\"arm\": \"%s\", \"round\": %d, \"inline_first\": %s, \"wall_s\": %.3f, "
+          "\"packets_sent\": %" PRIu64 ", \"packets_received\": %" PRIu64 ", \"messages\": %" PRIu64
+          ", \"gaps\": %" PRIu64 ", \"late_packets\": %" PRIu64 ", \"orders\": %" PRIu64
+          ", \"orders_back\": %" PRIu64 ", \"ring_full_spins\": %" PRIu64
+          ", \"pins_failed\": %d"
+          ", \"growths\": %u, \"unknown_refs\": %" PRIu64
+          ", \"rcvbuf\": %d"
+          ", \"send_errors\": %" PRIu64 ", \"udp_rcvbuf_errors\": %" PRIu64
+          ", \"udp_in_errors\": %" PRIu64 ", \"receiver_minflt\": %" PRIu64
+          ", \"receiver_majflt\": %" PRIu64 ", \"receiver_nvcsw\": %" PRIu64
+          ", \"receiver_nivcsw\": %" PRIu64 ", \"reanchors\": %" PRIu64
+          ", \"reanchor_ns\": %" PRIu64 ", \"reanchor_max_ns\": %" PRIu64
+          ", \"reanchor_held\": %" PRIu64 ", \"late_under\": %" PRIu64 ", \"gap_list\": [%s]",
+          arm_name(r.pass.arm), r.pass.round, r.pass.inline_first ? "true" : "false", r.wall_s,
+          r.packets_sent, r.packets_received, r.messages, r.gaps, r.late_packets, r.orders,
+          r.orders_back, r.ring_full_spins, r.pins_failed, r.growths, r.unknown_refs, r.rcvbuf,
+          r.send_errors, r.drops.rcvbuf_errors, r.drops.in_errors, r.receiver_usage.minflt,
+          r.receiver_usage.majflt, r.receiver_usage.nvcsw, r.receiver_usage.nivcsw, r.reanchors,
+          r.reanchor_ns, r.reanchor_max_ns, r.reanchor_held, r.late_under, r.gap_list.c_str());
       out += b;
       if (!a.blind) out += r.summary;
       out += i + 1 < done.size() ? "},\n" : "}\n";
@@ -779,7 +808,7 @@ int main(int argc, char** argv) {
 
   int aa_seen = 0;
   for (const Pass& p : schedule(a.rounds)) {
-    std::unique_ptr<PassResult> rp = run_pass(f, p, pl, rate, a.gap_us, a.payload);
+    std::unique_ptr<PassResult> rp = run_pass(f, p, pl, rate, a.gap_us, a.payload, a.drop_warmup);
     PassResult& r = *rp;
     std::fprintf(stderr,
                  "itch_t2t: %s round %d: %.2f s, %" PRIu64 " packets, gaps %" PRIu64
