@@ -360,3 +360,10 @@ diagnosis job.
    worker's record, and the worker's stamped-batch count now increments after the
    record. Nothing the diagnosis reads changed. The jobs run at 5e7aed9fd17cda5bf2f316d629984c4bde1492dc plus this
    text-only commit.
+9. **Correction to item 8 (2026-12-24).** The code commit is 48da57885e76f03ac676f8a420c0dd4cba29e934, not 5e7aed9. The
+   wait at 5e7aed9 (the first stamped batch) was still a race on Linux, where the
+   server's send buffer can take a first batch's answers whole. The CI-equivalent at
+   fbe7342 was cancelled before it finished. 48da57885e76f03ac676f8a420c0dd4cba29e934 has the client read nothing until
+   the server pauses the connection at 1 MiB unsent, so the test depends on no clock;
+   the bytes-left-unsent assertion is now at least 1 MiB. Nothing the diagnosis reads
+   changed. The jobs run at 48da57885e76f03ac676f8a420c0dd4cba29e934 plus this text-only commit.
