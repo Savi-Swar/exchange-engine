@@ -61,6 +61,7 @@ def state() -> dict:
         for ln in pm.splitlines()
         if any(k in ln for k in ("sleep", "lowpowermode", "powermode"))
     ]
+    m["bench_lock"] = lock_line()
     m["clamshell"] = (
         run_text(["ioreg", "-r", "-k", "AppleClamshellState", "-d", "1"]).count(
             '"AppleClamshellState" = Yes'
@@ -70,8 +71,33 @@ def state() -> dict:
     return m
 
 
+def quiet_gate(a) -> dict:
+    """cool_down's busy-core gate, then the 1-minute load under --max-load (same cap)."""
+    t0 = time.monotonic()
+    g = cool_down(a.gate, a.gate_cap_s)
+    load = os.getloadavg()[0]
+    while load >= a.max_load and time.monotonic() - t0 < a.gate_cap_s:
+        time.sleep(5)
+        load = os.getloadavg()[0]
+    g["waited_s"] = round(time.monotonic() - t0, 1)
+    g["load_1m"] = round(load, 2)
+    g["max_load"] = a.max_load
+    g["load_gate_met"] = load < a.max_load
+    return g
+
+
+def lock_line() -> str | None:
+    try:
+        return Path.home().joinpath("Projects", ".bench-lock").read_text().strip() or None
+    except OSError:
+        return None
+
+
 def contended(gate: dict, m: dict) -> bool:
-    return (not gate["quiet_gate_met"]) or any(p["pcpu"] >= 50 for p in m["resident_1gb"])
+    """Gate missed, or any 1 GB+ resident process other than ours (BENCH-PROTOCOL)."""
+    return (
+        not gate["quiet_gate_met"] or not gate.get("load_gate_met", True) or bool(m["resident_1gb"])
+    )
 
 
 def run_handler(a, arm: str) -> dict:
@@ -225,6 +251,7 @@ def main(argv: list[str]) -> int:
     )
     ap.add_argument("--gate", type=float, default=1.5, help="most busy cores to start a process")
     ap.add_argument("--gate-cap-s", type=float, default=180)
+    ap.add_argument("--max-load", type=float, default=99.0, help="1-minute load to start under")
     ap.add_argument(
         "--counts",
         type=Path,
@@ -268,12 +295,20 @@ def main(argv: list[str]) -> int:
             "sha256": sha256(a.input),
         },
         "rounds": a.rounds,
+        "bench_lock_at_start": lock_line(),
+        "harness_nice": os.nice(0),
+        "bg_work": None,
         "repeat": a.repeat,
         "processes": [],
         "python": {},
     }
 
     def save() -> None:
+        recs = doc["processes"] + list(doc["python"].values())
+        # BENCH-PROTOCOL: bg_work is false only if every timed process ran under a HARD lock.
+        doc["bg_work"] = not all(
+            " HARD " in (p["machine_before"].get("bench_lock") or "") for p in recs
+        )
         if doc["processes"]:
             doc["messages"] = doc["processes"][0]["result"]["counters"]["messages"]
             doc["summary"] = summarize(doc)
@@ -289,7 +324,7 @@ def main(argv: list[str]) -> int:
         )
         order += [f"top{n}" for n in a.tracked]
         for i, arm in enumerate(order):
-            gate = cool_down(a.gate, a.gate_cap_s)
+            gate = quiet_gate(a)
             before = state()
             res = run_handler(a, arm)
             after = state()
@@ -325,7 +360,7 @@ def main(argv: list[str]) -> int:
             ("top24", ranked[:24], a.python_runs),
             ("all", ranked, 1),
         ):
-            gate = cool_down(a.gate, a.gate_cap_s)
+            gate = quiet_gate(a)
             before = state()
             t0 = time.monotonic()
             res = run_python(a, tickers, runs)
