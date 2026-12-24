@@ -173,3 +173,60 @@ How sure:
   easier), likely well under 1 ms on an idle 4-vCPU runner. The probe's traffic (about
   1,000 small packets/s) is under 1% of the cell's.
 - **No local rows:** this run says nothing about the one-host reference.
+
+## Addendum 2026-12-24: the fallback probe (before any scored run)
+
+Written before the scored dispatch and before the verifier's scorer pass. The text above
+is unchanged, and so are the claims, the bounds, the run and the stopping rule (at most 3
+redispatches; a run with no tunnel is not scored and is not a result).
+
+**The two probes and the NAT pairs drawn.**
+- multihost-probe run 51635944005 (main, dbf67c9, the old punch):
+  - one AWS-hosted runner behind an endpoint-dependent NAT (two STUN servers saw two
+    ports, 8890 and 60218);
+  - one Azure runner behind an endpoint-independent NAT (one port, 61504);
+  - no pong either way, so no tunnel.
+- multihost-probe run 51647608732 (this branch, 4353db9, the one-sided fallback):
+  - side a: AWS us-west-2, endpoint-dependent (54368 and 45046);
+  - side b: Azure centralus, endpoint-independent (29696);
+  - the plan chose `to-peer` on the AWS side and `learn` on the Azure side;
+  - 600 pings each way, 0 received on either side; WireGuard got 0 of 200 pings; TCP
+    timed out both ways.
+- The 2026-12-17 cell run (50137987544) drew two Azure runners (WestUS3, westus2), both
+  endpoint-independent, and its tunnel came up.
+
+**Why the fallback did not open a path.** Azure's NAT also filters by source port: it
+passes a packet only from an address and port that its own side has sent to. AWS's NAT
+gives each destination a new port (54368 and 45046 here, not sequential), so the port
+the AWS side uses toward Azure cannot be known in advance. The Azure side never sends to
+that port, and its NAT drops every packet from it. A one-sided punch cannot pair these
+two NAT types.
+
+**Tunnel odds, revised.** The text above gave about 80% for a tunnel within 4 attempts.
+That is now **about 55%**. The working assumption is that only two Azure runners give a
+tunnel (every Azure runner seen so far was endpoint-independent):
+- Today's two draws each had one AWS runner out of two, which suggests about half of
+  runners are on AWS now.
+- That gives about 25% per attempt and 68% over 4.
+- Attempts made close together are likely to draw from the same mix, which lowers it
+  further.
+- Over all three known draws (2 AWS out of 6 runners) the figure would be higher. Today's
+  draws are weighted more heavily because the scored dispatch follows them closely.
+
+**A birthday punch was considered and not taken.** It would need one side to spray
+about 1,000 UDP packets/s at random ports of a shared cloud NAT address, used by other
+tenants. From a hosted runner that reads as a port scan. The coordinator ruled it out,
+whatever the odds.
+
+**The fallback code stays, as a path untested in the field.**
+- Against the only NAT pair seen it does no harm: it ends where the old code ended,
+  with no tunnel, written as `tunnel_error` with the NAT pair. It adds at most about
+  70 s (a 10 s punch, then 60 s waiting for a tunnel ping).
+- It is unit-tested on loopback (the plan, and learning the peer's real address).
+- It can only help if a later draw pairs an endpoint-dependent side with an
+  endpoint-independent side that does not filter by port. That has not been seen.
+
+**One harness change since the text above.** The cell now writes *any* failure to bring
+the tunnel up as data (`tunnel_error` with the exception's type, the NAT pair, no rows,
+exit 0). Before, only the harness's own errors were written; a failing `wg` or `ip`
+command would have ended the job with no result file. It is tested.

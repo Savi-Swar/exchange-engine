@@ -317,3 +317,29 @@ def test_the_workflow_runs_the_predicted_design():
     )
     assert "$CELL_FLAGS" in wf
     assert ts.PREDICTION == "bench/predictions/2026-12-24-multihost-trace.md"
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        RuntimeError("no ping across the tunnel in 60 s"),
+        cell.subprocess.CalledProcessError(1, ["wg", "set"]),
+    ],  # fmt: skip
+)
+def test_a_tunnel_that_never_comes_up_is_written_as_data(monkeypatch, tmp_path, exc):
+    def no_tunnel(a, side, info):
+        info["nat"] = {"mode": "to-peer"}
+        raise exc
+
+    monkeypatch.setattr(cell, "tunnel", no_tunnel)
+    monkeypatch.setattr(cell, "machine", lambda: {"cloud": "aws"})
+    out = tmp_path / "cell.json"
+    argv = ["--role", "client", "--build", str(tmp_path), "--addr-out", str(tmp_path / "a.json"),
+            "--peer-file", str(tmp_path / "p.json"), "--out", str(out),
+            "--input", str(tmp_path / "in.bin")]  # fmt: skip
+    assert cell.main(argv) == 0
+    d = json.loads(out.read_text())
+    assert d["rows"] == [] and d["tunnel"]["nat"] == {"mode": "to-peer"}
+    assert d["tunnel_error"].startswith(type(exc).__name__)
+    s = ts.score(d)
+    assert s["measured"] is False and not any(s["claims"].values())

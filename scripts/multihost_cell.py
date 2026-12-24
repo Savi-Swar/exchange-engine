@@ -653,10 +653,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         try:
             tunnel(a, side, info)
-        except RuntimeError as e:
+        except Exception as e:  # noqa: BLE001 - any failure to bring the tunnel up
             # no tunnel, no measurement: written as data (the NAT pair drawn), exit 0
             out = {"prediction": a.prediction, "role": a.role, "tunnel": info,
-                   "tunnel_error": str(e), "machine": machine(), "rows": []}  # fmt: skip
+                   "tunnel_error": f"{type(e).__name__}: {e}", "machine": machine(),
+                   "rows": []}  # fmt: skip
             a.out.write_text(json.dumps(out, indent=1) + "\n")
             print(f"tunnel never came up: {e}", flush=True)
             return 0
