@@ -399,8 +399,10 @@ TEST(BinaryServerTrace, BatchRecordCountsBytesLeftUnsentAfterTheSend) {
   {
     EchoServer s;
     ASSERT_GE(s.fd, 0);
-    s.events_per_answer = 4096;  // 192 KiB an answer: 8 answers fill any loopback socket
-    EXPECT_EQ(s.round_trip(1, 8, 200).size(), 8u);  // nothing read for 200 ms
+    // 192 KiB an answer, 128 answers: 24 MiB, past any loopback socket's buffers (Linux
+    // autotunes send and receive buffers to several MiB)
+    s.events_per_answer = 4096;
+    EXPECT_EQ(s.round_trip(1, 128, 200).size(), 128u);  // nothing read for 200 ms
     s.srv.stop();
   }
   exchange::order_trace_slot() = nullptr;
@@ -409,5 +411,5 @@ TEST(BinaryServerTrace, BatchRecordCountsBytesLeftUnsentAfterTheSend) {
   int64_t most = 0;
   for (const auto& x : r) most = std::max(most, x.t[4]);
   EXPECT_GT(most, 0);  // a batch's send could not take all its answers
-  EXPECT_LE(most, static_cast<int64_t>(8 * (4096 * sizeof(Event) + 64)));
+  EXPECT_LE(most, static_cast<int64_t>(128 * (4096 * sizeof(Event) + 64)));
 }
