@@ -19,7 +19,10 @@ spec.loader.exec_module(ts)
 SHA, SIZE = ts.INPUT_SHA256, ts.INPUT_BYTES
 
 
-def stats(p50, p99, count=1_000_000):
+COMMIT = "270801090915d497aae6a503965468202dd8755c"
+
+
+def stats(p50, p99, count=ts.ORDER_SAMPLES):
     return {"count": count, "p50": p50, "p90": p50, "p99": p99, "p999": p99, "max": p99}
 
 
@@ -37,7 +40,7 @@ def group():
     return {
         "inline": arm(150, 900),
         "ring": arm(600, 3_000),
-        "per_message_inline": stats(60, 400, count=100_000_000),
+        "per_message_inline": stats(60, 400, count=ts.MESSAGE_SAMPLES),
     }
 
 
@@ -187,11 +190,14 @@ VOIDS = {
     "aa high": (edit(["aa", "second", "start_to_encoded", "p50"], 188), SHA, SIZE),
     "aa low": (edit(["aa", "second", "start_to_encoded", "p50"], 119), SHA, SIZE),
     "aa zero": (edit(["aa", "first", "start_to_encoded", "p50"], 0), SHA, SIZE),
-    "few orders": (
-        edit(["pooled", "ring_first", "ring", "start_to_encoded", "count"], 99_999),
+    "residual nan": (edit(["tsc", "residual"], float("nan")), SHA, SIZE),
+    "more passes": (lambda r: r["passes"].append(dict(r["passes"][-1])), SHA, SIZE),
+    "orders and back both short": (
+        lambda r: r["passes"][9].update(orders=211_220, orders_back=211_220),
         SHA,
         SIZE,
     ),
+    "late in round 0": (every_pass("late_packets", 6_233, 3), SHA, SIZE),
 }
 
 
@@ -224,10 +230,54 @@ def test_boundaries_that_still_score():
     r["aa"]["second"]["start_to_encoded"]["p50"] = 187  # 1.2467
     r["passes"][0]["late_packets"] = 10**6  # warm-up and A/A passes are not held to it
     r["passes"][20]["late_packets"] = 6_232  # just under 1% of 623,271
-    r["pooled"]["inline_first"]["ring"]["start_to_encoded"]["count"] = 100_000
+    r["passes"][1]["late_packets"] = 7_000  # an A/A pass: the late rule skips it
     assert ts.score(r, SHA, SIZE)["status"] == "scored"
     r["aa"]["second"]["start_to_encoded"]["p50"] = 120  # 0.8 exactly
     assert ts.score(r, SHA, SIZE)["status"] == "scored"
+    r["aa"]["second"]["start_to_encoded"]["p50"] = 187.5  # 1.25 exactly
+    assert ts.score(r, SHA, SIZE)["status"] == "scored"
+    r["aa"]["second"]["start_to_encoded"]["p50"] = 187.6
+    assert ts.score(r, SHA, SIZE)["status"] == "void"
+
+
+def test_counts_are_six_whole_passes():
+    assert ts.ORDER_SAMPLES == 1_267_326
+    assert ts.MESSAGE_SAMPLES == 174_940_542
+
+
+@pytest.mark.parametrize("g", ts.GROUPS)
+@pytest.mark.parametrize("arm_", ["inline", "ring"])
+@pytest.mark.parametrize("k", ["start_to_encoded", "send", "wire"])
+@pytest.mark.parametrize("delta", [-1, 1])
+def test_every_order_sample_count_must_be_whole(g, arm_, k, delta):
+    r = good()
+    r["pooled"][g][arm_][k]["count"] = ts.ORDER_SAMPLES + delta
+    s = ts.score(r, SHA, SIZE)
+    assert s["status"] == "void"
+    assert s["why"] == [f"{g} {arm_} {k}: not 1,267,326 samples"]
+
+
+@pytest.mark.parametrize("g", ts.GROUPS)
+@pytest.mark.parametrize("n", [1, ts.MESSAGE_SAMPLES - 1, ts.MESSAGE_SAMPLES + 1])
+def test_per_message_count_must_be_whole(g, n):
+    r = good()
+    r["pooled"][g]["per_message_inline"]["count"] = n
+    assert ts.score(r, SHA, SIZE)["why"] == [f"{g} per_message_inline: not 174,940,542 samples"]
+
+
+def test_a_loopback_count_of_one_voids():  # the verifier's probe
+    r = good()
+    for g in ts.GROUPS:
+        r["pooled"][g]["inline"]["wire"]["count"] = 1
+    assert ts.score(r, SHA, SIZE)["status"] == "void"
+
+
+def test_the_reported_ring_p99_is_the_p99():
+    r = good()
+    r["pooled"]["inline_first"]["ring"]["start_to_encoded"]["p999"] = 9_999
+    f = ts.score(r, SHA, SIZE)["figures"]["inline_first"]
+    assert f["ring_p99"] == 3_000
+    assert f["inline_p99"] == 900
 
 
 def set_group(r, g, **kv):
@@ -288,19 +338,28 @@ def test_claim_bands_inclusive_edges_hold():
         set_group(r, g, send=500, wire=3_001 if g == "inline_first" else 200_000)
     s = ts.score(r, SHA, SIZE)
     assert s["held_count"] == 4, s["held_by_group"]
+    r2 = good()
+    for g in ts.GROUPS:
+        set_group(r2, g, send=20_000, wire=3_000, i50=150, r50=600)
+    s2 = ts.score(r2, SHA, SIZE)
+    assert s2["held"]["4_kernel_context"] is True  # 150 < 0.2 x 3,000 = 600
     # claim 4's last part: in-process under a fifth of the loopback figure
     set_group(r, "inline_first", wire=3_000, i50=600)
     assert ts.score(r, SHA, SIZE)["held"]["4_kernel_context"] is False
 
 
-def log_text(res, sha=SHA, size=SIZE, model=None):
+def log_text(res, sha=SHA, size=SIZE, model=None, rc=0, commit=COMMIT):
     model = model or (res["host"]["cpu_model"] if res else ts.MODELS[0])
     body = (
         "==T2T_JSON_BEGIN\n" + json.dumps(res, indent=1) + "\n==T2T_JSON_END\n"
         if res is not None
         else "sha256 differs; harness not run\n"
     )
-    return f"noise\nMODEL: {model}\nSHA256: {sha}\nBYTES: {size}\n{body}more\n"
+    tail = f"--- rc={rc} seconds=400\n" if rc is not None else ""
+    return (
+        f"repo Savi-Swar/exchange-engine commit {commit}\nrunner x86_64 nproc 4 mem 15G\n"
+        f"noise\nMODEL: {model}\nSHA256: {sha}\nBYTES: {size}\n{body}more\n{tail}"
+    )
 
 
 def write_log(tmp_path, run, text):
@@ -326,7 +385,7 @@ def void_run():
 def build(tmp_path, texts):
     logs = [write_log(tmp_path, 100 + i, t) for i, t in enumerate(texts)]
     out = tmp_path / "out.json"
-    assert ts.main(["build", str(out), "abc", *logs]) == 0
+    assert ts.main(["build", str(out), COMMIT, *logs]) == 0
     return out, json.loads(out.read_text())
 
 
@@ -388,18 +447,111 @@ def test_a_log_without_json_on_another_model_is_a_wrong_model(tmp_path):
         "status": "wrong_model",
         "cpu_model": "AMD EPYC 7763 64-Core Processor",
     }
-    _, doc = build(tmp_path / "b", ["no model line, no json\n"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"repo Savi-Swar/exchange-engine commit {COMMIT}\n",  # empty after offload's header
+        f"repo Savi-Swar/exchange-engine commit {COMMIT}\napt: E: failed\n--- rc=100 s\n",
+    ],
+)
+def test_a_log_that_stops_before_the_model_line_is_no_model_line(tmp_path, text):
+    _, doc = build(tmp_path, [text])
+    a = doc["attempts"][0]
+    assert a["scored"] == {"status": "no_model_line"}
+    assert a["cpu_model"] is None
+    assert doc["outcome"]["status"] == "redispatch"  # it used an attempt
+
+
+def test_two_unscored_attempts_ask_for_a_redispatch(tmp_path):
+    _, doc = build(tmp_path, [log_text(void_run()), log_text(wrong_model_run())])
+    assert doc["outcome"] == {"status": "redispatch", "attempt": None, "cpu_model": None}
+
+
+def test_check_fails_if_any_one_attempt_differs(tmp_path):
+    out, doc = build(tmp_path, [log_text(void_run()), log_text(good())])
+    assert ts.main(["check", str(out)]) == 0
+    for i in range(2):
+        d = copy.deepcopy(doc)
+        d["attempts"][i]["scored"]["status"] = "x"
+        out.write_text(json.dumps(d))
+        assert ts.main(["check", str(out)]) == 1, i
+
+
+@pytest.mark.parametrize("rc", [1, 137, None])
+def test_a_nonzero_or_missing_rc_voids_a_complete_result(tmp_path, rc):
+    out, doc = build(tmp_path, [log_text(good(), rc=rc)])
+    a = doc["attempts"][0]
+    assert a["rc"] == rc
+    assert a["scored"]["status"] == "void"
+    want = f"offload rc {rc}" if rc is not None else "no rc line in the log"
+    assert a["scored"]["why"] == [want]
+    assert doc["outcome"]["status"] == "redispatch"
+    assert ts.main(["check", str(out)]) == 0
+    d = copy.deepcopy(doc)
+    d["attempts"][0]["rc"] = 0
+    out.write_text(json.dumps(d))
+    assert ts.main(["check", str(out)]) == 1
+
+
+def test_rc_is_read_and_a_wrong_model_stays_a_wrong_model(tmp_path):
+    _, doc = build(tmp_path, [log_text(good(), rc=0)])
+    assert doc["attempts"][0]["rc"] == 0
+    assert doc["attempts"][0]["commit"] == COMMIT
+    _, doc = build(tmp_path / "b", [log_text(wrong_model_run(), rc=1)])
     assert doc["attempts"][0]["scored"]["status"] == "wrong_model"
+
+
+def test_a_log_of_another_commit_is_refused(tmp_path):
+    other = "0" * 40
+    log = write_log(tmp_path, 300, log_text(good(), commit=other))
+    with pytest.raises(ValueError, match="is not"):
+        ts.main(["build", str(tmp_path / "o.json"), COMMIT, log])
+    log2 = write_log(tmp_path, 301, "no offload header\n" + log_text(good()))
+    with pytest.raises(ValueError, match="is not"):
+        ts.main(["build", str(tmp_path / "o.json"), COMMIT, log2])
+
+
+def test_check_refuses_a_commit_or_run_id_edit(tmp_path):
+    out, doc = build(tmp_path, [log_text(void_run()), log_text(good())])
+    d = copy.deepcopy(doc)
+    d["commit"] = "1" * 40
+    out.write_text(json.dumps(d))
+    with pytest.raises(ValueError):
+        ts.main(["check", str(out)])
+    d = copy.deepcopy(doc)
+    d["attempts"][1]["run"] = d["attempts"][0]["run"]
+    out.write_text(json.dumps(d))
+    with pytest.raises(ValueError):
+        ts.main(["check", str(out)])
+
+
+def test_the_same_log_twice_or_one_run_id_twice_is_refused(tmp_path):
+    log = write_log(tmp_path, 400, log_text(void_run()))
+    with pytest.raises(ValueError, match="twice"):
+        ts.main(["build", str(tmp_path / "o.json"), COMMIT, log, log])
+    a = write_log(tmp_path / "a", 401, log_text(void_run()))
+    b = write_log(tmp_path / "b", 401, log_text(good()))
+    with pytest.raises(ValueError, match="twice"):
+        ts.main(["build", str(tmp_path / "o.json"), COMMIT, a, b])
+
+
+def test_offload_header_and_rc_parse():
+    t = f"repo Savi-Swar/exchange-engine commit {COMMIT}\nx\n--- rc=0 seconds=5\n"
+    assert ts.parse_offload(t) == (COMMIT, 0)
+    assert ts.parse_offload("x\n--- rc=-9 seconds=1\n") == (None, -9)
+    assert ts.parse_offload("") == (None, None)
 
 
 def test_no_dispatch_after_a_result_and_at_most_three(tmp_path):
     logs = [write_log(tmp_path, 200 + i, log_text(good())) for i in range(4)]
     out = tmp_path / "o.json"
     with pytest.raises(ValueError, match="follows a scored one"):
-        ts.main(["build", str(out), "abc", logs[0], logs[1]])
+        ts.main(["build", str(out), COMMIT, logs[0], logs[1]])
     with pytest.raises(ValueError, match="at most 3"):
         ts.outcome([{"scored": {"status": "void"}}] * 4)
-    assert ts.main(["build", str(out), "abc", *logs]) == 2  # four logs: refused
+    assert ts.main(["build", str(out), COMMIT, *logs]) == 2  # four logs: refused
 
 
 def test_log_parsing_without_markers_or_lines():

@@ -15,8 +15,13 @@ exit 75 is not a dispatch and has no log here. The first attempt that scores is 
 result and must be the last log given; with 3 attempts and none scored the result is
 "not measured". Every attempt's model, status and reasons are recorded.
 
-Written before the scored run; frozen once pushed, except the model set and the
-attempt record, amended by the addendum before any run on the real day.
+Each log must name the COMMIT argument on its first line (`repo ... commit <sha>`); its
+`--- rc=N` line is read, and rc other than 0 (or no rc line) voids the attempt. A log
+with no MODEL line and no result is `no_model_line`. One run id may appear only once.
+
+Written before the scored run; frozen once pushed, except what the two addenda of
+2026-12-24 amend (model set, attempt record, sample counts, commit, rc, run ids),
+all before any run on the real day.
 
 Every figure is from loopback UDP on a GitHub-hosted VM through the kernel socket path.
 "In-process" means the handler and strategy cost (stamps 1 to 5 of itch/t2t.h); the send
@@ -49,7 +54,12 @@ ROUNDS, GAP_US, PAYLOAD = 6, 20, 1400
 TSC_RESIDUAL_MAX = 0.002  # 0.2% between calibration windows
 AA_BAND = (0.8, 1.25)  # A/A: second inline pass p50 / first, start_to_encoded
 LATE_MAX_FRACTION = 0.01  # packets sent over one gap late, per scored pass
-MIN_ORDERS = 100_000  # per arm per order group: p99 rests on 1,000+ samples
+# Addendum 2 (2026-12-24): every pooled count must be whole, 6 passes per arm per group
+# (this replaces the first push's "at least 100,000 orders" guard).
+PASSES_PER_ARM_PER_GROUP = ROUNDS  # ROUNDS / 2 rounds per group x 2 passes of each arm
+ORDER_SAMPLES = PASSES_PER_ARM_PER_GROUP * ORDERS_PER_PASS  # 1,267,326
+MESSAGE_SAMPLES = PASSES_PER_ARM_PER_GROUP * INPUT_MESSAGES  # 174,940,542
+COUNTED = ("start_to_encoded", "send", "wire")
 
 GROUPS = ("inline_first", "ring_first")
 
@@ -105,7 +115,7 @@ def void_reasons(res: dict, sha256: str | None, size: int | None) -> list[str]:
     if not (h["constant_tsc"] and h["nonstop_tsc"]):
         why.append("no invariant TSC (constant_tsc and nonstop_tsc)")
     t = res["tsc"]
-    if t["source"] != "rdtsc" or t["residual"] > TSC_RESIDUAL_MAX:
+    if t["source"] != "rdtsc" or not (t["residual"] <= TSC_RESIDUAL_MAX):  # NaN fails
         why.append("counter not rdtsc, or calibration residual over 0.2%")
     pl = res["placement"]
     if not (pl["ok"] and pl["pinned"]):
@@ -140,8 +150,11 @@ def void_reasons(res: dict, sha256: str | None, size: int | None) -> list[str]:
         why.append("A/A ratio outside 0.8 to 1.25")
     for g in GROUPS:
         for arm in ("inline", "ring"):
-            if _p(res, "pooled", g, arm, "start_to_encoded", "count") < MIN_ORDERS:
-                why.append(f"{g} {arm}: fewer than 100,000 orders")
+            for k in COUNTED:
+                if _p(res, "pooled", g, arm, k, "count") != ORDER_SAMPLES:
+                    why.append(f"{g} {arm} {k}: not {ORDER_SAMPLES:,} samples")
+        if _p(res, "pooled", g, "per_message_inline", "count") != MESSAGE_SAMPLES:
+            why.append(f"{g} per_message_inline: not {MESSAGE_SAMPLES:,} samples")
     return why
 
 
@@ -236,11 +249,21 @@ def parse_log(text: str) -> tuple[dict | None, str | None, int | None, str | Non
     )
 
 
+def parse_offload(text: str) -> tuple[str | None, int | None]:
+    """(commit from offload's first line, rc from its `--- rc=` line)."""
+    c = re.match(r"repo \S+ commit ([0-9a-f]{40})$", text.split("\n", 1)[0])
+    rc = re.search(r"^--- rc=(-?\d+)\b", text, re.M)
+    return (c.group(1) if c else None, int(rc.group(1)) if rc else None)
+
+
 def attempt(run: str, text: str) -> dict:
-    """One dispatch: its model, its score, and the aggregates it produced."""
+    """One dispatch: its commit, rc, model, score, and the aggregates it produced."""
     res, sha, size, model = parse_log(text)
+    commit, rc = parse_offload(text)
     a = {
         "run": run,
+        "commit": commit,
+        "rc": rc,
         "cpu_model": res["host"]["cpu_model"] if res is not None else model,
         "input_check": {"sha256": sha, "bytes": size},
         "result": res,
@@ -251,13 +274,29 @@ def attempt(run: str, text: str) -> dict:
 
 def rescore(a: dict) -> dict:
     if a["result"] is None:
-        # The command stopped before a whole result (a failed size or sha256 check, a
-        # crash): void if the model is in the set, a wrong model otherwise.
+        # The command stopped before a whole result (apt or build failure, a failed size
+        # or sha256 check, a crash, the offload timeout).
+        if a["cpu_model"] is None:
+            return {"status": "no_model_line"}
         if a["cpu_model"] not in MODELS:
             return {"status": "wrong_model", "cpu_model": a["cpu_model"]}
         return {"status": "void", "why": ["no result JSON in the log"]}
     ic = a["input_check"]
-    return score(a["result"], ic["sha256"], ic["bytes"])
+    s = score(a["result"], ic["sha256"], ic["bytes"])
+    if s["status"] != "wrong_model" and a["rc"] != 0:
+        why = [f"offload rc {a['rc']}" if a["rc"] is not None else "no rc line in the log"]
+        s = {"status": "void", "why": why + s.get("why", [])}
+    return s
+
+
+def check_logs(attempts: list[dict], commit: str) -> None:
+    """Refuse a record that cannot be the dispatches of one commit, each once."""
+    runs = [a["run"] for a in attempts]
+    if len(set(runs)) != len(runs):
+        raise ValueError(f"a run id appears twice: {runs}")
+    for a in attempts:
+        if a["commit"] != commit:
+            raise ValueError(f"run {a['run']}: log commit {a['commit']} is not {commit}")
 
 
 def outcome(attempts: list[dict]) -> dict:
@@ -283,7 +322,10 @@ def summary_line(a: dict) -> str:
 def main(argv: list[str]) -> int:
     if 4 <= len(argv) <= 3 + MAX_ATTEMPTS and argv[0] == "build":
         out, commit, logs = Path(argv[1]), argv[2], [Path(x) for x in argv[3:]]
+        if len({p.resolve() for p in logs}) != len(logs):
+            raise ValueError("the same log is given twice")
         attempts = [attempt(p.parent.parent.name, p.read_text()) for p in logs]
+        check_logs(attempts, commit)
         doc = {
             "_doc": "bench/predictions/2026-12-24-itch-t2t.md; loopback UDP on a GitHub-hosted "
             "VM, kernel socket path",
@@ -298,6 +340,7 @@ def main(argv: list[str]) -> int:
         return 0
     if len(argv) == 2 and argv[0] == "check":
         d = json.loads(Path(argv[1]).read_text())
+        check_logs(d["attempts"], d["commit"])
         same = all(rescore(a) == a["scored"] for a in d["attempts"])
         same = same and outcome(d["attempts"]) == d["outcome"]
         print("scored blocks match" if same else "MISMATCH")
