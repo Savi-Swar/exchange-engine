@@ -457,7 +457,7 @@ def test_flush_attaches_by_its_release_and_hold_and_reports_the_nearest_release(
     fls = [
         flush(START + 498 * MS, 1_500_000),  # nearest release: 2 ms before the start
         flush(START + 470 * MS, 1_200_000),  # 30 ms before
-        flush(START + 480 * MS, 500_000),  # held under 1 ms: never attached
+        flush(START + 499 * MS, 500_000),  # held under 1 ms: never attached, though nearer
         flush(START + 520 * MS, 2 * MS, want_before=50 * MS),  # wanted in, released after
     ]
     (ep,) = td.reduce(*round_of(reqs, fls), intervals(), START, 1000, 1.0)["episodes"]
@@ -497,7 +497,7 @@ def test_longest_applies_are_kept_with_their_input_position():
     reqs = plain(1000, app={400: 3 * MS, 700: 1 * MS}, slow={401: 3 * MS})
     red = td.reduce(*round_of(reqs), intervals(), START, 2000, 1.0)
     la = red["longest_applies"]
-    assert len(la) == td.LONGEST_APPLIES
+    assert len(la) == td.LONGEST_APPLIES == 20
     assert la[0] == {"apply_us": 3000.0, "at_ms": 400.0, "input_position": 800, "requests": 1}
     assert la[1]["apply_us"] == 1000.0 and la[1]["input_position"] == 1400
     (ep,) = red["episodes"]  # request 401 waited behind the 3 ms apply
@@ -757,3 +757,53 @@ def test_raw_json_is_written_after_every_round(tmp_path, monkeypatch):
                  "--work", str(tmp_path / "w"), "--scale", "0.0001"])  # fmt: skip
     doc = json.loads(out.read_text())
     assert doc["partial"] is True and [r["name"] for r in doc["rounds"]] == ["r1m"]
+
+
+def test_an_episode_keeps_the_longest_apply_of_its_own_onset_window():
+    # a 1.9 ms apply at 200 ms (under 2 ms: no episode); a read stall at 500 ms whose
+    # window holds a 1 ms apply at 480 ms
+    reqs = plain(1000, app={200: 1_900_000, 480: 1 * MS},
+                 slow={i: (540 - i) * MS for i in range(500, 540)})  # fmt: skip
+    red = td.reduce(*round_of(reqs), intervals(), START, 1000, 1.0)
+    (ep,) = red["episodes"]
+    assert ep["apply_max_us"] == 1000.0 and ep["apply_max_input_position"] == 480
+    assert red["longest_applies"][0]["apply_us"] == 1900.0
+
+
+def test_growth_positions_and_tolerance():
+    def g(pos):
+        return td.growth_weight({"episodes": [{"input_position": pos, "weight": 1.0}]})
+
+    assert (g(1_634_000), g(3_268_000), g(6_536_000)) == (1.0, 1.0, 1.0)
+    assert g(int(6_536_000 * 1.05)) == 1.0 and g(int(6_536_000 * 1.06)) == 0.0
+    assert g(int(1_634_000 * 0.94)) == 0.0 and g(2_500_000) == 0.0
+
+
+def test_check_compares_the_per_model_agreement(tmp_path):
+    (tmp_path / "j.json").write_text(json.dumps(made_job()))
+    out = tmp_path / "out.json"
+    assert (
+        td.main(["build", str(out), "--commit", "abc", "--run-id", f"0={tmp_path / 'j.json'}"]) == 0
+    )
+    doc = json.loads(out.read_text())
+    doc["agree_by_model"]["unknown"]["agree"]["cause"] = "steal"
+    out.write_text(json.dumps(doc))
+    assert td.main(["check", str(out)]) == 1
+
+
+def test_the_two_sets_of_rounds(tmp_path, monkeypatch):
+    inp = tmp_path / "in.bin"
+    inp.write_bytes(b"\0" * 48 * 2000)
+    seen = []
+    monkeypatch.setattr(td, "one_round", lambda a, rd, sib, work: seen.append(rd["name"]) or
+                        {"name": rd["name"], "reduced": {}})  # fmt: skip
+    monkeypatch.setattr(td, "topology", lambda: {})
+    base = ["run", "--build", str(tmp_path), "--input", str(inp), "--out",
+            str(tmp_path / "j.json"), "--work", str(tmp_path / "w"),
+            "--scale", "0.0001"]  # fmt: skip
+    assert td.main(base) == 0
+    assert seen == ["r1m", "r1m-short", "r1.25m", "r1m-nolog", "r1m-pinned", "r1m-untraced",
+                    "r0.75m", "r0.5m"]  # fmt: skip
+    seen.clear()
+    assert td.main(base + ["--set", "arms"]) == 0
+    assert seen == ["r1m", "r1m-buf1m", "r1m-reserve", "r1m-both"]
