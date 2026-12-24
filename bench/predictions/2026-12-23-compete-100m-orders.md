@@ -486,7 +486,9 @@ job logs do not print the CPU model. The job ids and times are from the run's jo
 - **The probes** added 2,060 New orders, not about 2,016: 288, 320, 288, 292, 296, 288
   and 288 for days 0 to 6. That is 0.002% of the week, inside the 3,237 by which the week
   closed over 100M. Without them, the 14 day lines sum to 100,001,177, also over the
-  target.
+  target. The margin is by construction: each part closes once its New-order target is
+  reached, so each day ends a little over its 14,285,715, and 7 of those make
+  100,000,005.
 
 **The dispatch log.**
 
@@ -499,7 +501,7 @@ the table above.
 
 **What the result says and does not.**
 
-- **Closest to a bound.** Day 6's part 0 had a busy-CPU median of 1.51 against claim 10's
+- **Closest to a band edge.** Day 6's part 0 had a busy-CPU median of 1.51 against claim 10's
   floor of 1.3, on an AMD EPYC 9V45. The two part-1 days on Xeon 6975P-C were next, at
   1.53 and 1.61. The busy-CPU band is about the runner as much as the venue (Limits, One
   run).
@@ -509,8 +511,9 @@ the table above.
   - Three of them are not among the three that What runs names from exploration: the
     EPYC 9V74, the Xeon Platinum 8370C and the EPYC 9V45.
   - Exploration had run full-size parts only on the EPYC 7763 and the Xeon Platinum 8573C
-    (Limits), so the Xeon 6975P-C was also new at full size; only the small run had used
-    it.
+    (Limits). So four of the six were not used by any full-size exploration part: those
+    three and the Xeon 6975P-C, which only the small run had used. The earlier full week
+    (48311845440) recorded no CPU model, so it cannot say either way.
   - Every part on these four stayed inside the New/s and busy-CPU bands.
 - **The barrier files.** The tightest gaps were 6 ms from the last ready file to go (day
   5, part 0) and 46 ms from the last stopped file to drain (day 6, part 0). Both were in

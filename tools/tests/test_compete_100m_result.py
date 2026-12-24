@@ -82,6 +82,34 @@ def held() -> int:
     return sum(D["claims"].values())
 
 
+def no_incident() -> str:
+    """The verdict words the text uses, derived from the score."""
+    w = RAW["week"]
+    clean = (
+        w["incident_free"] and w["incidents"] == [] and all(P[k]["incidents"] == [] for k in KEYS)
+    )
+    return "no incident" if clean else "incidents"
+
+
+def identically() -> str:
+    ok = RAW["week"]["check"]["logs_replay_identically"] and all(P[k]["replay"] for k in KEYS)
+    return "identically" if ok else "differently"
+
+
+# Exploration's full-size parts ran only on these (the prediction's Limits): typed, not
+# measured. The CPU clause counts the scored week's models outside this set.
+EXPLORED_FULL_SIZE = {"AMD EPYC 7763", "Intel Xeon Platinum 8573C"}
+
+
+def cpu_clause() -> str:
+    counts = Counter(cpu(k) for k in KEYS)
+    new = len(set(counts) - EXPLORED_FULL_SIZE)
+    return (
+        f"{WORDS[len(counts)]} CPU models, {WORDS[new]} of them "
+        "not used by any full-size exploration part"
+    )
+
+
 def gaps(k: str) -> tuple[float, float]:
     mt = {
         f[0]: float(f[1]) for f in (x.split() for x in RAW["sync"][k].splitlines()) if len(f) == 2
@@ -283,28 +311,25 @@ def test_the_barrier_sentence():
 def test_the_readme_row_and_paragraph():
     new, w = D["summary"]["week"]["new_orders"], RAW["week"]
     acct = n(w["check"]["reconciled_account_days"])
-    counts = Counter(cpu(k) for k in KEYS)
-    full_size = {"AMD EPYC 7763", "Intel Xeon Platinum 8573C"}  # exploration's full-size CPUs
-    cpus = "six CPU models, four of them new at full size"
-    assert (WORDS[len(counts)], WORDS[len(set(counts) - full_size)]) == ("six", "four")
+    cpus = cpu_clause()
+    assert cpus.startswith("six CPU models, four of them")
     assert "target: 100M new orders, **met** |" in ROW and "partly" not in ROW
     assert (
         f"**{n(new)} new orders in 7 days** (run `{RUN}`, "
-        f"pre-registered, {held()} of 12 claims held), no incident" in ROW
-    )
-    assert (
-        f"replayed identically, {acct} account-days reconciled. The 14 parts ran on {cpus}" in ROW
-    )
+        f"pre-registered, {held()} of 12 claims held), {no_incident()}; every shard log "
+        f"replayed {identically()}, {acct} account-days reconciled. The 14 parts ran on {cpus} ("
+    ) in ROW
     nps, cm = [P[k]["new_per_s"] for k in KEYS], [P[k]["cpu_median"] for k in KEYS]
     res = [P[k]["resume_s"] for k in PART1]
     for s in (
-        "The 100M-new-order week (run",
+        f"The 100M-new-order week (run `{RUN}` at `{COMMIT[:7]}`, prediction",
         f"It carried {n(new)} new orders in {n(w['messages'])} order messages "
-        f"with no incident, and {held()} of 12 pre-registered claims held",
+        f"with {no_incident()}, and {held()} of 12 pre-registered claims held",
         f"new-order target at {min(nps):.1f} to {max(nps):.1f} new orders/s",
         f"busy-CPU median of {min(cm)} to {max(cm)} of 4",
         f"logs in {min(res)} to {max(res)} s and adopted every carried order",
-        f"and {acct} account-days reconciled. The 14 parts ran on {cpus}",
+        f"Every shard log replayed {identically()}, and {acct} account-days reconciled. "
+        f"The 14 parts ran on {cpus}, so the rate and CPU ranges span runners.",
     ):
         assert s in PARA, s
     assert f"`{RUN}`" in README and "week100m-score-gha-51413915693.json" in README
@@ -339,3 +364,43 @@ def test_claims_6_7_8_and_11_figures():
     assert {p["badfix_unanswered"] for p in p0 + p1} == {0}
     assert "| 11 badfix answered | yes | 0 unanswered in every part |" in OUT
     assert f"carried {sum(P[k]['messages'] for k in KEYS) / 1e6:.1f}M order messages" in OUT
+
+
+def test_the_remaining_outcome_figures_and_verdict_words():
+    m, w = RAW["run_meta"], RAW["week"]
+    ended = sum(P[k]["ended_by"] == "new-order target" for k in KEYS)
+    assert f"| 2 every part ends by its New-order target | yes | {ended} of {len(KEYS)} " in OUT
+    replayed = sum(bool(P[k]["replay"]) for k in KEYS)
+    assert f"| 4 logs replay {identically()} | yes | the week and all {replayed} parts |" in OUT
+    hf = len(w["check"]["harness_failures"]) + sum(len(P[k]["harness_failures"]) for k in KEYS)
+    mm = len(w["check"]["mismatches"])
+    assert f"account-days, {mm} mismatches, {hf} harness failures |" in OUT
+    # The headline's verdict words.
+    assert f"days, {no_incident()}, every log replays {identically()}, and every account" in OUT
+    # The run, its jobs, the run record and the plan job.
+    ok = sum(j["conclusion"] == "success" for j in J)
+    assert ok == len(J)
+    assert f"**The scored run** is {m['id']}, the only dispatch." in OUT
+    assert f"All {ok} jobs succeeded" in OUT
+    assert f"gives `run_attempt` {m['run_attempt']}, `head_sha` {m['head_sha'][:7]}" in OUT
+    plan = next(j for j in J if j["name"] == "plan")
+    assert f"**The plan job's log** (job {plan['id']}) shows" in OUT
+    # The boundary bullet repeats the resume range; One run repeats the verdict.
+    res = [P[k]["resume_s"] for k in PART1]
+    assert f"before serving, in {min(res)} to {max(res)} s, and adopted every carried" in OUT
+    assert f"4-vCPU runners with {no_incident()}. It is not a measure" in OUT
+    # The margin sentence.
+    assert (
+        f"each day ends a little over its {n(sc.DAY_ORDERS)}, and 7 of those make "
+        f"{n(7 * sc.DAY_ORDERS)}."
+    ) in OUT
+
+
+def test_the_cpu_scope_sentence():
+    counts = Counter(cpu(k) for k in KEYS)
+    new = sorted(set(counts) - EXPLORED_FULL_SIZE)
+    assert len(new) == 4 and "Intel Xeon 6975P-C" in new
+    assert (
+        f"So {WORDS[len(new)]} of the {WORDS[len(counts)]} were not used "
+        "by any full-size exploration part" in OUT
+    )
