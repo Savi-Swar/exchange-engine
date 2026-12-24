@@ -59,6 +59,9 @@ git push origin <sha>:refs/heads/claude/ten-shards-run    # or: gh workflow run 
 #   --order-trace-file F without --log-dir); loadgen --trace is the client half; a 10 ms /proc sampler (schedstat,
 #   steal, SMT siblings). Reduced on the runner to aggregates; per-request files never leave it
 ~/Projects/bin/offload -t 60 Savi-Swar/exchange-engine <sha> bash scripts/tenshard_diag_job.sh
+#   separation arms (addendum): ... tenshard_diag_job.sh --set arms (r1m, then r1m-buf1m / r1m-reserve / r1m-both:
+#   exchange_server --log-buffer-bytes N, a supplied stdio buffer (glibc ignores setvbuf's size with a null one:
+#   4 KiB on ext4); --initial-orders N, BookConfig::initial_orders; both off by default, event log unchanged)
 cd tools && uv run python ../scripts/tenshard_diag.py build OUT.json --commit SHA --run-id RUN=job.json ... | check OUT.json
 #   --pace file (shared client): message n of the input at start + n / rate, symbols interleaved as in the file
 #   (the default paces each symbol at rate / symbols; a real day's symbols have unequal counts)

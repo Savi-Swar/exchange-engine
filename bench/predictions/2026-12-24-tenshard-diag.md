@@ -228,3 +228,58 @@ There, the live test's `LogWrite` count was 0, because the detection compared ag
 `LogWrite` record carries that size. The rules are unchanged: a `LogWrite` of at least
 1 ms in an onset window is still the log-write label. The server's behaviour is
 unchanged too, so the diagnosis measures the scored run's shard as it was.
+
+## Addendum (2026-12-24, before the arm jobs): two separation arms
+
+There are now two leads: the 4 KiB `write()` path under `mu_` (correction above) and
+the pool and id-map doublings (H-growth). Neither is fixed before it is measured. The
+server's default behaviour is unchanged, and jobs 1 to 3 run the eight planned rounds
+exactly as written. Three more jobs, after those, separate the two leads.
+
+**Flags.** Two server flags, both off by default. Neither changes the event log; the
+replay check runs on every round.
+- `--log-buffer-bytes N` gives each log a stdio buffer of N bytes that the server
+  allocates itself. That way the size takes effect: glibc honours a supplied buffer.
+- `--initial-orders N` sets `BookConfig::initial_orders`, which reserves each book's
+  order pool and id map.
+
+**Rounds.** Each arm job (`tenshard_diag.py run --set arms`, ubuntu-24.04, one runner,
+same input and client as the plan) runs four traced rounds at 1M/s for 10 s, in this
+order:
+
+| Round | Extra server flags |
+|---|---|
+| `r1m` | none: the same job's control |
+| `r1m-buf1m` | `--log-buffer-bytes 1048576` |
+| `r1m-reserve` | `--initial-orders 524288` (the largest book in the scored input stays under it, so nothing doubles) |
+| `r1m-both` | both of the above |
+
+**Rule 7.** Compare each arm's p99 with the same job's `r1m`:
+- at most 0.5x: the arm is *implicated*;
+- at least 2x: *worse*;
+- otherwise: *not implicated*.
+
+A conclusion needs 2 of the 3 arm jobs. Each round also reports `growth_weight`: the
+share of its episode weight in episodes that start within 5% of input positions
+1.634M, 3.268M or 6.536M.
+
+**What each outcome means:**
+- *reserve implicated, buf1m not.* The doublings explain the tail. It is corroborated
+  if `growth_weight` is at least 0.5 in `r1m` and near 0 in `r1m-reserve`. Attempt B's
+  fix is books that never copy on the order path, through sizing or chunked storage.
+- *buf1m implicated, reserve not.* The 4 KiB writes under `mu_` explain it. Attempt
+  B's fix is a supplied log buffer, or log writes moved off the worker.
+- *both implicated alone.* Both contribute, and `r1m-both` gives the combined effect.
+  Attempt B fixes both.
+- *neither implicated alone, `r1m-both` implicated.* Each lead hides the other, and
+  the tail needs both removed. Attempt B fixes both.
+- *none implicated, `r1m-both` included.* Neither lead explains the tail. The
+  diagnosis rests on rules 1 to 6.
+- *buf1m worse.* A 1 MiB `write()` under `mu_` holds the lock longer than many small
+  ones. This is a negative result for that fix, and is reported as one.
+
+**Limits.**
+- `r1m-reserve` removes the copies and rehashes. It does not remove first-touch page
+  faults in the reserved pool, which are spread over the round.
+- The id maps of 8 books × 2^20 slots are built at start-up, before the round.
+- Like the rest of this plan, the arms are exploratory and not scored.

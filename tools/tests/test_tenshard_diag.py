@@ -203,6 +203,46 @@ def test_verdicts_on_a_made_up_job():
     assert v3["label_weights"]["input_state"] == pytest.approx(1 / 3, abs=1e-3)
 
 
+def arms_job(buf, reserve, both, pos=1_640_000):
+    ep = {"start_ms": 1640, "input_position": pos, "weight": 0.75}
+    far = {"start_ms": 500, "input_position": 500_000, "weight": 0.25}
+
+    def row(name, p, eps=()):
+        return {"name": name, "reduced": {"rtt": {"p99_us": p}, "episodes": list(eps)}}
+
+    return {
+        "rounds": [
+            row("r1m", 100_000.0, [ep, far]),
+            row("r1m-buf1m", buf, [ep, far]),
+            row("r1m-reserve", reserve, [far]),
+            row("r1m-both", both),
+        ]
+    }
+
+
+def test_the_separation_arms_read_against_the_same_jobs_r1m():
+    v = td.verdicts(arms_job(buf=90_000.0, reserve=30_000.0, both=50_000.0))
+    assert v["buf1m_arm"] == "not_implicated" and v["buf1m_arm_p99_ratio"] == 0.9
+    assert v["reserve_arm"] == "implicated" and v["both_arm"] == "implicated"
+    # 1,640,000 is within 5% of the first growth position (1,634,000); 500,000 is not
+    assert v["growth_weight"] == {"r1m": 0.75, "r1m-buf1m": 0.75, "r1m-reserve": 0.0,
+                                  "r1m-both": 0.0}  # fmt: skip
+    assert td.verdicts(arms_job(250_000.0, 100_000.0, 100_000.0))["buf1m_arm"] == "worse"
+    far = td.verdicts(arms_job(1.0, 1.0, 1.0, pos=1_800_000))["growth_weight"]["r1m"]
+    assert far == 0.0
+    # the arm set's rounds: r1m, then the three arms; the plan set has no arm
+    names = [r["name"] for r in td.ROUNDS if r["name"] == "r1m" or r["group"] == "arms"]
+    assert names == ["r1m", "r1m-buf1m", "r1m-reserve", "r1m-both"]
+    assert all(r["extra"] == [] for r in td.ROUNDS if r["group"] == "plan")
+    # agreement counts only the jobs that have the key: plan jobs have no arm verdict
+    jobs = {"p": {"verdicts": td.verdicts(made_job())}}
+    for k in range(3):
+        jobs[f"a{k}"] = {"verdicts": td.verdicts(arms_job(90_000.0, 30_000.0, 50_000.0))}
+    jobs["a2"]["verdicts"]["reserve_arm"] = "not_implicated"
+    agreed = td.agree(jobs)
+    assert agreed["reserve_arm"] == "implicated" and agreed["buf1m_arm"] == "not_implicated"
+
+
 def test_two_of_three_jobs_must_agree():
     jobs = {str(k): {"verdicts": td.verdicts(made_job())} for k in range(3)}
     assert td.agree(jobs)["cause"] == "flush"
@@ -250,7 +290,8 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
     out = tmp_path / "job.json"
     rc = td.main(
         ["run", "--build", str(BUILD), "--input", str(flow), "--out", str(out),
-         "--work", str(tmp_path / "w"), "--only", "r1m,r1m-pinned,r1m-untraced", "--scale", "0.005"]
+         "--work", str(tmp_path / "w"), "--only", "r1m,r1m-pinned,r1m-untraced,r1m-both",
+         "--scale", "0.005"]
     )  # fmt: skip
     assert rc == 0
     doc = json.loads(out.read_text())
@@ -271,3 +312,9 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
     assert "joined" not in rows["r1m-untraced"]["reduced"]  # no shard trace there
     assert rows["r1m-pinned"]["pinned"]["shard"] and rows["r1m-pinned"]["pinned"]["loadgen"]
     assert not list((tmp_path / "w").glob("*/lg-trace.bin"))  # per-request files deleted
+    # the arm's supplied buffer is the size asked for: 2.4 MB of input, flushed at most
+    # once in the round, fills 1 MiB at least once
+    both = rows["r1m-both"]
+    assert both["extra"] == ["--log-buffer-bytes", "1048576", "--initial-orders", "524288"]
+    assert both["reduced"]["log_writes"]["buffer_bytes"] == 1 << 20
+    assert both["reduced"]["log_writes"]["count"] >= 1

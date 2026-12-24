@@ -2,7 +2,7 @@
 """Where the 10-shard RTT tail waits: the instrumented diagnosis of
 bench/predictions/2026-12-24-tenshard-diag.md (exploratory, not scored).
 
-  tenshard_diag.py run --build BUILD --input FLOW --out OUT.json [--only NAME,...]
+  tenshard_diag.py run --build BUILD --input FLOW --out OUT.json [--set plan|arms] [--only NAME,...]
                        [--work DIR] [--scale F]
   tenshard_diag.py build OUT.json --run-id ID=JOB.json [ID=JOB.json ...] --commit SHA
   tenshard_diag.py check OUT.json
@@ -50,9 +50,18 @@ SHARE_DOMINANT = 0.6
 # The plan's round table. trace: the shard's order trace (the client trace is kept in
 # every round: loadgen takes those times anyway). target: the scored load (1M/s per
 # shard) or the same rig at another rate; "different" rounds are other loads.
-def _rd(name, rate, seconds, trace=True, logs=True, pin=False, load="target"):
+# extra: server flags of a diagnosis arm; group: "plan" (the plan's eight rounds, `run`'s
+# default) or "arms" (the separation arms of the 2026-12-24 addendum, `run --set arms`,
+# which runs them after an r1m of the same job).
+def _rd(
+    name, rate, seconds, trace=True, logs=True, pin=False, load="target", extra=(), group="plan"
+):
     return {"name": name, "rate": rate, "seconds": seconds, "trace": trace, "logs": logs,
-            "pin": pin, "load": load}  # fmt: skip
+            "pin": pin, "load": load, "extra": list(extra), "group": group}  # fmt: skip
+
+
+BUF_1M = ("--log-buffer-bytes", str(1 << 20))  # a real 1 MiB stdio buffer per log
+RESERVE = ("--initial-orders", str(1 << 19))  # no pool or id-map growth up to 524,288 per book
 
 
 ROUNDS = [
@@ -64,7 +73,16 @@ ROUNDS = [
     _rd("r1m-untraced", 1_000_000, 10.0, trace=False),
     _rd("r0.75m", 750_000, 10.0, load="different"),
     _rd("r0.5m", 500_000, 10.0, load="different"),
+    _rd("r1m-buf1m", 1_000_000, 10.0, extra=BUF_1M, group="arms"),
+    _rd("r1m-reserve", 1_000_000, 10.0, extra=RESERVE, group="arms"),
+    _rd("r1m-both", 1_000_000, 10.0, extra=BUF_1M + RESERVE, group="arms"),
 ]
+ARMS = {"r1m-buf1m": "buf1m_arm", "r1m-reserve": "reserve_arm", "r1m-both": "both_arm"}
+# Input positions where each book's pool and id map double, read off the scored input's
+# resting count (0.32 resting orders per message; 8 books of 65,536, 131,072, 262,144):
+# the addendum's H-growth. An episode "at a growth position" starts within 5% of one.
+GROWTH_POSITIONS = (1_634_000, 3_268_000, 6_536_000)
+GROWTH_TOL = 0.05
 
 KIND_BATCH, KIND_LOGWRITE, KIND_LOGFLUSH = 6, 7, 8
 WORKER, SENDER, READER = "bin-work-0", "lg-send-0", "lg-read-0"
@@ -586,6 +604,18 @@ def verdicts(job: dict) -> dict:
         ratio = p99s["r1m"] / p99s["r1m-untraced"]
         v["trace_p99_ratio"] = round(ratio, 3)
         v["trace_perturbs"] = ratio > 2 or ratio < 0.5
+    # rule 7 (addendum): the separation arms against the same job's r1m
+    if p99s.get("r1m"):
+        for n, key in ARMS.items():
+            p = p99s.get(n)
+            if p is None:
+                continue
+            ratio = p / p99s["r1m"]
+            v[key + "_p99_ratio"] = round(ratio, 3)
+            v[key] = "implicated" if ratio <= 0.5 else "worse" if ratio >= 2 else "not_implicated"
+    v["growth_weight"] = {
+        n: round(growth_weight(red[n]), 4) for n in red if red[n].get("episodes") is not None
+    }
     # rule 6: other loads
     v["other_loads"] = {
         n: {"p99_us": p99s.get(n), "under_2ms": (p99s.get(n) or 1e9) < 2000}
@@ -595,13 +625,25 @@ def verdicts(job: dict) -> dict:
     return v
 
 
+def growth_weight(red: dict) -> float:
+    """Share of a round's episode weight in episodes that start near a growth position."""
+    return sum(
+        e["weight"]
+        for e in red.get("episodes", [])
+        if any(abs(e["input_position"] - g) <= GROWTH_TOL * g for g in GROWTH_POSITIONS)
+    )
+
+
 def agree(jobs: dict[str, dict]) -> dict:
-    """A conclusion needs 2 of the 3 jobs; otherwise 'mixed'."""
+    """A conclusion needs 2 of the jobs that have it (3 per set); otherwise 'mixed'."""
     out = {}
-    for key in ("segment", "cause", "logs_arm", "placement_arm"):
+    for key in ("segment", "cause", "logs_arm", "placement_arm", *ARMS.values()):
         vals = [j["verdicts"].get(key) for j in jobs.values()]
-        best = max(set(vals), key=vals.count) if vals else None
-        out[key] = best if best is not None and vals.count(best) >= 2 else "mixed"
+        vals = [x for x in vals if x is not None]
+        if not vals:
+            continue
+        best = max(set(vals), key=vals.count)
+        out[key] = best if vals.count(best) >= 2 else "mixed"
     return out
 
 
@@ -624,6 +666,7 @@ def one_round(a, rd: dict, sib, work: Path) -> dict:
         srv_cmd += ["--log-dir", str(d / "log")]
     if rd["trace"]:
         srv_cmd += ["--order-trace", "--order-trace-file", str(d / "srv-trace.bin")]
+    srv_cmd += rd.get("extra", [])
     row: dict = {**rd, "count": count, "pinned": {"shard": srv_pin, "loadgen": lg_pin}}
     err = (d / "server.err").open("w")
     srv = lg = None
@@ -716,9 +759,11 @@ LOADGEN_KEYS = (
 
 def cmd_run(a) -> int:
     only = set(a.only.split(",")) if a.only else None
-    rounds = [
-        dict(r, seconds=r["seconds"] * a.scale) for r in ROUNDS if not only or r["name"] in only
-    ]
+    pick = (lambda r: r["name"] in only) if only else (
+        (lambda r: r["group"] == "plan") if a.set == "plan"
+        else (lambda r: r["name"] == "r1m" or r["group"] == "arms")
+    )  # fmt: skip
+    rounds = [dict(r, seconds=r["seconds"] * a.scale) for r in ROUNDS if pick(r)]
     need = max(int(r["rate"] * r["seconds"]) for r in rounds)
     have = a.input.stat().st_size // 48
     if have < need:
@@ -811,6 +856,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", type=Path, required=True)
     r.add_argument("--work", type=Path, default=Path("/tmp/tenshard-diag-work"))
     r.add_argument("--only", default="")
+    r.add_argument("--set", choices=("plan", "arms"), default="plan")
     r.add_argument("--scale", type=float, default=1.0)
     r.add_argument("--timeout", type=float, default=300.0)
     b = sub.add_parser("build")

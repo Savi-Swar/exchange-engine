@@ -142,6 +142,12 @@ struct Args {
   // writes and the periodic flush (Batch, LogWrite, LogFlush).
   bool order_trace = false;
   std::string order_trace_file;
+  // Diagnosis arms (bench/predictions/2026-12-24-tenshard-diag.md), off by default:
+  // --log-buffer-bytes N gives each log a stdio buffer of N bytes the server allocates
+  // (0: setvbuf with a null buffer, whose size glibc ignores: st_blksize, 4 KiB on ext4);
+  // --initial-orders N reserves each book's order pool and id map for N orders
+  // (BookConfig::initial_orders, default 65,536). Neither changes the event log.
+  size_t log_buffer_bytes = 0;
   // State image version written (src/exchange/shard_image.h): 3, or 2 while a
   // replica set still has builds that read only version 2. Both are read.
   int image_version = 3;
@@ -184,7 +190,8 @@ struct Args {
                "--raft-pipeline-window N (1..1048576)] [--raft-transport tcp|grpc] "
                "[--raft-tcp h:p,h:p,h:p (default: each --replicas port + 1000)] "
                "[--snapshot-every N] "
-               "[--keep-history] [--order-trace [--order-trace-file F]] "
+               "[--keep-history] [--order-trace [--order-trace-file F]] [--log-buffer-bytes N] "
+               "[--initial-orders N] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
   std::exit(2);
@@ -284,6 +291,10 @@ Args parse(int argc, char** argv) {
       a.order_trace = true;
     else if (s == "--order-trace-file")
       a.order_trace_file = next();
+    else if (s == "--log-buffer-bytes")
+      a.log_buffer_bytes = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--initial-orders")
+      a.book_cfg.initial_orders = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--image-on-loop")
       a.image_on_loop = true;
     else if (s == "--image-version") {
@@ -305,7 +316,9 @@ Args parse(int argc, char** argv) {
       a.peak_new_rate > 1'000'000'000)
     usage();
   if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.md_queue_max == 0 ||
-      a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN)
+      a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN ||
+      a.book_cfg.initial_orders == 0 || a.book_cfg.initial_orders > (size_t{1} << 24) ||
+      a.log_buffer_bytes > (size_t{1} << 28))
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo))
     usage();
@@ -387,7 +400,8 @@ void to_proto(const Event& e, xv1::Event* out) {
 
 class Logs {
  public:
-  Logs(const std::string& dir, bool keep_history) : dir_(dir), keep_history_(keep_history) {}
+  Logs(const std::string& dir, bool keep_history, size_t buffer_bytes = 0)
+      : dir_(dir), keep_history_(keep_history), buffer_bytes_(buffer_bytes) {}
   ~Logs() { close(); }
 
   // Continue the history from a state with `msgs` messages and `evs` events
@@ -442,8 +456,15 @@ class Logs {
       std::perror("log-dir");
       std::exit(1);
     }
-    std::setvbuf(input_, nullptr, _IOFBF, kBuf);
-    std::setvbuf(events_, nullptr, _IOFBF, kBuf);
+    if (buffer_bytes_ != 0) {  // a buffer of that size, kept for the life of the files
+      if (!input_buf_) input_buf_ = std::make_unique<char[]>(buffer_bytes_);
+      if (!events_buf_) events_buf_ = std::make_unique<char[]>(buffer_bytes_);
+      std::setvbuf(input_, input_buf_.get(), _IOFBF, buffer_bytes_);
+      std::setvbuf(events_, events_buf_.get(), _IOFBF, buffer_bytes_);
+    } else {
+      std::setvbuf(input_, nullptr, _IOFBF, kBuf);
+      std::setvbuf(events_, nullptr, _IOFBF, kBuf);
+    }
   }
 
   void write(const Message& m, const Event* ev, size_t n) {
@@ -510,6 +531,8 @@ class Logs {
   FILE* input_ = nullptr;
   bool keep_history_ = false;
   FILE* events_ = nullptr;
+  size_t buffer_bytes_ = 0;
+  std::unique_ptr<char[]> input_buf_, events_buf_;  // only with buffer_bytes_ (outlive the FILEs)
 };
 
 class ExecStream;
@@ -619,7 +642,7 @@ class Service final : public ExchangeCallbackBase {
   Service(const Args& a)
       : args_(a),
         engine_(a.symbols, a.risk, a.book_cfg),
-        logs_(a.log_dir, a.keep_history),
+        logs_(a.log_dir, a.keep_history, a.log_buffer_bytes),
         md_(a.symbols),
         md_log_(a.md_queue_max),
         md_pub_(md_log_, a.md_queue_max, a.md_fanout_threads, encode_entry) {
