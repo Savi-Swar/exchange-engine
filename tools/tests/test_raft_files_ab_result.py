@@ -297,3 +297,86 @@ def test_the_cpu_notes():
     fo = F["failover_over_100"]
     v1, v2 = (sum(fo[o][a] for o in ORDERS) for a in ("v1", "v2"))
     assert f"({v1} against {v2} over both orders)" in OUTCOME
+
+
+PREFIX = flat(PRED.read_bytes()[:PREFIX_BYTES].decode())
+CPU_NAMES = {  # the table's short names for the CPUs the gate lines log
+    "AMD EPYC 7763 64-Core Processor": "AMD EPYC 7763",
+    "AMD EPYC 9V74 80-Core Processor": "AMD EPYC 9V74",
+    "INTEL(R) XEON(R) PLATINUM 8573C": "Intel Xeon Platinum 8573C",
+}
+GATE_LINE = re.compile(r"gate: cpu '([^']+)', work on '([^']+)', disk '[^']+' model '([^']+)'")
+RC_LINE = re.compile(r"^--- rc=(\d+) seconds=(\d+)$", re.M)
+
+
+def test_this_outcome_does_not_switch_the_default():
+    assert (
+        "This outcome does not switch the default. The rule says when v2 may become the "
+        "default; switching it is a separate code change, and this PR does not make it."
+    ) in OUTCOME
+
+
+def test_every_dispatch_row_against_its_log_offload_json_and_run_json():
+    for i, (d, cls) in enumerate(zip(DIRS, D["classes"], strict=True), 1):
+        log = (d / "offload.log").read_text()
+        cpu, work, disk = GATE_LINE.search(log).groups()
+        rcs = RC_LINE.findall(log)
+        off = json.loads((d / "offload.json").read_text())
+        meta = json.loads((d / "run.json").read_text())
+        assert rcs == [("0", str(off["seconds"]))] and off["rc"] == 0, d
+        gate = D["dispatches"][i - 1]["gate"]
+        if gate is not None:  # a gated-out dispatch's gate.json says the same
+            assert (gate["cpu_model"], gate["work_device"], gate["disk_model"]) == (cpu, work, disk)
+        state = "scored" if cls == "scored" else cls.replace("_", " ")
+        tail = f", {off['seconds']:,} s" if cls == "scored" else ""
+        row = (
+            f"| {i} | {meta['id']} | {meta['created_at'][11:19]} to {meta['updated_at'][11:19]} "
+            f"| {CPU_NAMES[cpu]} | {disk} (`{work}`) | {state}, `--- rc=0`{tail} |"
+        )
+        assert row in OUTCOME, row
+
+
+def test_the_dispatch_record_sentences():
+    metas = [json.loads((d / "run.json").read_text()) for d in DIRS]
+    assert all(m["run_attempt"] == 1 for m in metas)
+    assert (
+        f"{WORDS[len(RUNS)]} dispatches of the {sc.MAX_DISPATCHES} allowed, every one at "
+        "`run_attempt` 1."
+    ) in OUTCOME
+    rising = all(
+        b["id"] > a["id"] and b["created_at"] > a["updated_at"]
+        for a, b in zip(metas, metas[1:], strict=False)
+    )
+    assert rising
+    assert (
+        "The ids rise, and each run was created after the previous one's last update."
+    ) in OUTCOME
+    # Re-run: a run_attempt above 1; cancelled: a conclusion other than success;
+    # replaced: a dispatch whose class is infra (the rule's only replaceable kind).
+    assert all(m["conclusion"] == "success" for m in metas)
+    assert "infra" not in D["classes"]
+    assert "No dispatch was re-run, cancelled or replaced, and none was infra." in OUTCOME
+    assert f"Every title ends `Savi-Swar/exchange-engine@{COMMIT}`." in OUTCOME
+
+
+def test_the_b1_and_band_figures_come_from_the_frozen_prefix():
+    b1 = re.search(r"the 9V74: (\d+) against (\d+), and (\d+) against (\d+);", PREFIX)
+    v1a, v2a, v1b, v2b = map(int, b1.groups())
+    assert (f"| B1 (band run, EPYC 9V74) | {v1a} against {v2a} | {v1b} against {v2b} |") in OUTCOME
+    e = D["by_cpu"][EPYC]["figures"]["rewrite_append_slow"]
+    b1_fails = v2a > limit(v1a) or v2b > limit(v1b)
+    scored_pass = all(e[o]["v2"] <= limit(e[o]["v1"]) for o in ORDERS)
+    assert b1_fails and scored_pass
+    assert "So the two scored 9V74s did not repeat B1's count." in OUTCOME
+    band = re.search(r"\*\*Failover: even\.\*\* Median ([\d.]+)x and ([\d.]+)x", PREFIX)
+    assert (
+        f"The band was built from B1 to B3, whose failover medians were {band[1]}x and {band[2]}x."
+    ) in OUTCOME
+
+
+def test_the_xeon_lead_in_words():
+    x = D["by_cpu"][XEON]["figures"]
+    less = all(x["rewrite_orders"][o] < F["rewrite_orders"][o] for o in ORDERS)
+    even = all(abs(x["failover_median"][o] - 1) <= 0.02 for o in ORDERS)
+    assert less and even
+    assert ("it gained less in the rewrite phase, and its failover median was even:") in OUTCOME
