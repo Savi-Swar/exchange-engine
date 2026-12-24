@@ -512,3 +512,135 @@ and NW false, every other claim true.
   With t, the 256 KiB arm's arm-first interval includes 1. The conclusion that v2's
   miss came from the 4 MiB step floor does not change: the bands rest on B1 to B3 at the
   fixed code, not on D8.
+
+## Outcome (2026-12-24, three scored runners at 3e55b61)
+
+**The net win is met, so v2 passes the pinned rule for becoming main's default. v2
+wins throughput in both load phases (orders 1.55x to 1.60x steady, 1.39x to 1.46x in the
+rewrite phase) and passes every slow-pass rule.** 10 of 11 claims held. F1 missed low: v2's
+failover median came out at 0.94x of v1's in the v2-first order, below the band's 0.95,
+so v2 was faster than predicted. Three of the predictions were wrong:
+
+- R2 and NW were predicted "not met", and both held.
+- F1 was predicted in its band, and missed it.
+
+This outcome does not switch the default. The rule says when v2 may become the default;
+switching it is a separate code change, and this PR does not make it.
+
+**Scored commit and command.** `<sha>` is `3e55b61bae5fe4ecb1b75509d1437cad66f81f09`,
+the merge commit of the prediction PR (#170), tree 3b92b10d. Main had no commit after it
+when the runs were made, so the drift list is empty. Each dispatch was this command, one
+in flight at a time:
+
+    offload -L -n -t 60 Savi-Swar/exchange-engine 3e55b61bae5fe4ecb1b75509d1437cad66f81f09 "bash scripts/raft_files_ab_job.sh"
+
+Every dispatch, from the API (run.json fetched after the last one ended) and its log:
+
+| # | Offload run | Created to updated (UTC) | CPU | Work disk | Class |
+|---|---|---|---|---|---|
+| 1 | 51517717930 | 05:26:45 to 05:27:06 | AMD EPYC 7763 | Virtual Disk (`/dev/sda1`) | gated out, `--- rc=0` |
+| 2 | 51518020034 | 05:28:56 to 05:29:14 | AMD EPYC 7763 | Virtual Disk (`/dev/sda1`) | gated out, `--- rc=0` |
+| 3 | 51518343797 | 05:31:07 to 05:51:21 | AMD EPYC 9V74 | MSFT NVMe Accelerator v1.0 (`/dev/nvme0n1p1`) | scored, `--- rc=0`, 1,196 s |
+| 4 | 51521586800 | 05:53:26 to 06:13:27 | AMD EPYC 9V74 | MSFT NVMe Accelerator v1.0 (`/dev/nvme0n1p1`) | scored, `--- rc=0`, 1,182 s |
+| 5 | 51524621358 | 06:13:44 to 06:14:05 | Intel Xeon Platinum 8573C | Virtual Disk (`/dev/sda1`) | gated out, `--- rc=0` |
+| 6 | 51524956481 | 06:15:54 to 06:35:55 | Intel Xeon Platinum 8573C | MSFT NVMe Accelerator v1.0 (`/dev/nvme0n1p1`) | scored, `--- rc=0`, 1,181 s |
+
+The dispatch record:
+
+- Six dispatches of the 12 allowed, every one at `run_attempt` 1.
+- The ids rise, and each run was created after the previous one's last update.
+- No dispatch was re-run, cancelled or replaced, and none was infra.
+- Every title ends `Savi-Swar/exchange-engine@3e55b61bae5fe4ecb1b75509d1437cad66f81f09`.
+- Each scored raw file has `partial` false, commit 3e55b61, its run's id and 8 blocks.
+
+The six directories are in `bench/results/raft-files-ab-gha-3e55b61/`, each holding the
+artifact as `offload wait` downloaded it plus run.json.
+
+**The score.** The file is
+`bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json`. It came
+from the frozen scorer at 3e55b61:
+
+    python3 scripts/raft_files_ab_score.py build OUT --commit 3e55b61bae5fe4ecb1b75509d1437cad66f81f09 bench/results/raft-files-ab-gha-3e55b61/0*
+
+Rebuilding from the committed directories gives the same bytes, and `check` passes.
+
+- **Gate:** passed.
+- **Classes:** gated out, gated out, scored, scored, gated out, scored.
+- **Scored runners:** dispatches 3, 4 and 6.
+
+Per order, v1-first / v2-first:
+
+| Claim | Figure | Bound | Held |
+|---|---|---|---|
+| S | every one of the 24 blocks safe | all | yes |
+| A1 | steady append mean 0.4311 / 0.4417 | 0.35 to 0.60 | yes |
+| A2 | steady append-dominated slow passes, v1 against v2: 290 against 171, 280 against 172 | no worse | yes |
+| A3 | rewrite-phase append mean 0.5456 / 0.5151 | 0.35 to 0.85 | yes |
+| T1 | steady orders 1.6041 / 1.5494 | 1.35 to 1.70 | yes |
+| T2 | rewrite-phase orders 1.3937 / 1.4593 | 1.10 to 1.75 | yes |
+| R1 | rewrite mean 0.4066 / 0.3797 | 0.30 to 0.60 | yes |
+| R2 | rewrite-dominated slow passes 12 against 4, 10 against 3 | no worse | yes (predicted not met) |
+| F1 | failover median 0.9554 / 0.9388 | 0.95 to 1.05 | **no** (predicted met): under the band in the v2-first order |
+| F2 | failovers of 100 ms or more 8 against 3, 24 against 10 | no worse | yes |
+| NW | the rule | all four parts | **yes** (predicted not met) |
+
+The net win, part by part:
+
+1. **Safety** held: every block was safe.
+2. **Both load phases** held:
+   - the append mean was at most 0.5456 of v1's against the 1.10 limit;
+   - orders acknowledged were at least 1.3937 of v1's against the 0.91 floor;
+   - the append-dominated slow passes were no worse in each order and phase. The steady
+     counts are above. The rewrite phase's were 140 against 116 (limit 210) and 141
+     against 52. That rewrite-phase count is the one the prediction expected to fail, at
+     164 against 145 in the band runs.
+3. **Failover** held:
+   - the median was at most 0.9554 of v1's against 1.05;
+   - failovers of 100 ms or more were fewer, as in F2;
+   - append-stall kills were 50 against 43 and 86 against 46.
+4. **The gain** held, on three items, each in both orders:
+   - steady orders at least 1.25x;
+   - rewrite-phase orders at least 1.25x;
+   - failovers of 100 ms or more halved (8 to 3, 24 to 10).
+
+   Every slow pass of the steady phase halved in one order only (368 to 172), so that
+   item is no gain.
+
+**Against the prediction and its CPU notes.** These are descriptions; the verdicts above
+are only what the frozen rule gives.
+
+- **The miss was predicted to rest on B1, the EPYC 9V74, and it did not reproduce.** Two
+  of the three scored runners were EPYC 9V74s, the draw the prediction expected to fail.
+  Their rewrite-phase append-dominated counts (`by_cpu`) were:
+
+  | Runners | v1-first, v1 against v2 | v2-first, v1 against v2 |
+  |---|---|---|
+  | B1 (band run, EPYC 9V74) | 58 against 149 | 41 against 63 |
+  | The two scored EPYC 9V74s | 104 against 97 | 131 against 33 |
+
+  So B1's count was one runner's, not the CPU model's.
+- **A2's dependence on the CPU mix was never tested.** Addendum 1 noted that the two 9V45
+  runners alone failed the steady count. No 9V45 was drawn, and A2 held on the 9V74s and
+  the Xeon.
+- **Dispatch 6 was the only scored runner that was not a 9V74:** an Intel Xeon Platinum
+  8573C, a CPU model no band run had. Alone it gained less in the rewrite phase:
+  - orders 1.26x and 1.22x;
+  - append mean 0.67x and 0.73x;
+  - failover median 0.99x and 1.01x;
+  - rewrite-phase append-dominated count 36 against 19 and 10 against 19. Alone, the
+    second would fail the count rule (limit 15).
+
+  One runner of a model is that runner's figures, not a finding, and nothing here is
+  scored per CPU.
+- **Per 1,000 acknowledged orders** (description), v1 against v2:
+
+  | Slow passes | v1-first | v2-first |
+  |---|---|---|
+  | Rewrite-phase append-dominated | 3.151 against 1.862 | 3.207 against 0.809 |
+  | Steady append-dominated | 3.162 against 1.164 | 2.944 against 1.173 |
+
+  Measured either way, per second or per order, v2 had fewer slow passes.
+- **F1 missed in v2's favour.** The two 9V74s' failover medians were 0.9375x and 0.9047x,
+  and the Xeon's was even. The band was built from B1 to B3, whose failover medians were
+  1.00x and 0.99x. Fewer failovers of 100 ms or more (32 against 13 over both orders)
+  point the same way. This is unscored: the miss is the band's, not the net win's.
