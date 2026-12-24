@@ -16,8 +16,9 @@ busiest thread's share of a core shows a saturated sender or reader), the CPU of
 the public servers on :8790 and :8000 over the run, and the machine before and
 after: 1-min load, processes above half a core and processes with 1 GB or more
 resident, and Spotlight's CPU over the run (`spotlight`, since the second gRPC client
-run). Engine runs replay every shard's input log and compare it with the shard's
-event log byte for byte. macOS only (ps -M, lsof).
+run), and every other process's CPU while loadgen runs, by category (`foreign`, since
+bench/predictions/2026-12-24-m4-grpc-quiet.md). Engine runs replay every shard's input
+log and compare it with the shard's event log byte for byte. macOS only (ps -M, lsof).
 
 --mode stream|unary runs the gRPC client against the shards' gRPC ports instead.
 --client NAME=ARGS (repeatable; ARGS are more loadgen flags, space-separated, may be
@@ -132,6 +133,106 @@ def spotlight_cores(a: dict, b: dict, wall: float) -> dict:
     return {
         "cores": round(sum(by_name.values()) / wall, 3),
         "by_name": {k: round(v / wall, 3) for k, v in sorted(by_name.items()) if v > 0},
+    }
+
+
+# Foreign processes are recorded by category, not by name (BENCH-PROTOCOL): the first
+# pattern that matches a process's command name (basename) names its category.
+CATEGORIES = (
+    ("spotlight", SPOTLIGHT),
+    ("browser", re.compile(r"(?i)chrome|safari|firefox|webkit|renderer|\bhelper\b")),
+    ("claude", re.compile(r"(?i)^claude|^node$")),
+    ("python", re.compile(r"(?i)^python")),
+    ("photos", re.compile(r"^(mediaanalysisd|photoanalysisd|photolibraryd)")),
+    ("ollama", re.compile(r"(?i)^ollama")),
+    ("windowserver", re.compile(r"^WindowServer$")),
+    ("kernel", re.compile(r"^kernel_task$")),
+)
+
+
+def category(name: str) -> str:
+    for cat, pat in CATEGORIES:
+        if pat.search(name):
+            return cat
+    return "other"
+
+
+def all_cpu() -> dict[int, tuple[int, str, float]]:
+    """Every process's cumulative CPU seconds: pid -> (ppid, category, seconds)."""
+    out = subprocess.run(
+        ["ps", "-Ao", "pid=,ppid=,time=,comm="], capture_output=True, text=True
+    ).stdout
+    res = {}
+    for line in out.splitlines():
+        f = line.split(None, 3)
+        if len(f) == 4 and TIME.match(f[2]):
+            res[int(f[0])] = (
+                int(f[1]),
+                category(os.path.basename(f[3])),
+                cpu_seconds(f[2]),
+            )
+    return res
+
+
+def foreign_cores(
+    samples: list[tuple[float, dict]], ours: set[int], me: int
+) -> dict | None:
+    """Foreign CPU during the run, from all_cpu() samples taken about every second while
+    loadgen ran: everything but `ours` (shards, loadgen, public servers), this harness
+    (`me`) and the harness's own children (ps, lsof, top). A process that started
+    between two samples counts from zero. Over the run: total cores, cores by category,
+    and the busiest single process's cores and category. Per interval between two
+    samples: the largest total and the largest single process. kernel_task is reported
+    on its own (`kernel_cores`) and left out of every other figure: it does the
+    loopback traffic of the run's own processes."""
+    if len(samples) < 2:
+        return None
+
+    def mine(pid: int, info: tuple) -> bool:
+        return pid in ours or pid == me or info[0] == me
+
+    def deltas(a: dict, b: dict) -> dict[int, tuple[str, float]]:
+        out = {}
+        for pid, info in b.items():
+            if mine(pid, info):
+                continue
+            prev = a.get(pid)
+            d = info[2] - (prev[2] if prev else 0.0)
+            if d > 0:
+                out[pid] = (info[1], d)
+        return out
+
+    def no_kernel(d: dict[int, tuple[str, float]]) -> dict[int, tuple[str, float]]:
+        return {k: v for k, v in d.items() if v[0] != "kernel"}
+
+    (t0, s0), (t1, s1) = samples[0], samples[-1]
+    everything = deltas(s0, s1)
+    run = no_kernel(everything)
+    wall = t1 - t0
+    if wall <= 0:
+        return None
+    kernel = sum(d for cat, d in everything.values() if cat == "kernel")
+    by_cat: dict[str, float] = {}
+    for cat, d in run.values():
+        by_cat[cat] = by_cat.get(cat, 0.0) + d
+    top = max(run.values(), key=lambda x: x[1], default=("none", 0.0))
+    iv_total, iv_proc = 0.0, 0.0
+    for (ta, sa), (tb, sb) in zip(samples, samples[1:], strict=False):
+        if tb <= ta:
+            continue
+        d = no_kernel(deltas(sa, sb))
+        iv_total = max(iv_total, sum(x[1] for x in d.values()) / (tb - ta))
+        iv_proc = max(iv_proc, max((x[1] for x in d.values()), default=0.0) / (tb - ta))
+    return {
+        "cores": round(sum(by_cat.values()) / wall, 3),
+        "by_category": {k: round(v / wall, 3) for k, v in sorted(by_cat.items())},
+        "max_process_cores": round(top[1] / wall, 3),
+        "max_process_category": top[0],
+        "kernel_cores": round(kernel / wall, 3),
+        "interval_max_total_cores": round(iv_total, 3),
+        "interval_max_process_cores": round(iv_proc, 3),
+        "samples": len(samples),
+        "seconds": round(wall, 3),
     }
 
 
@@ -253,8 +354,9 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         lg = subprocess.Popen(
             lg_args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
         )
-        samples, shard_samples, lg_cpu = [], [], []
+        samples, shard_samples, lg_cpu, fg = [], [], [], []
         while lg.poll() is None:
+            fg.append((time.monotonic(), all_cpu()))
             ts = thread_cpu(lg.pid)
             if ts:
                 samples.append((time.monotonic(), ts))
@@ -264,6 +366,8 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
             shard_samples.append((time.monotonic(), [thread_cpu(p) for p in pids]))
             time.sleep(1.0)
         wall = time.monotonic() - t0
+        fg.append((time.monotonic(), all_cpu()))
+        foreign = foreign_cores(fg, set(pids) | {lg.pid} | set(pub_pids), os.getpid())
         lg_out = lg.stdout.read()
         c1 = proc_cpu(pids + pub_pids)
         sp1 = spotlight_cpu()
@@ -307,6 +411,8 @@ def run_once(a, arm: str, idx: int, work: Path, client: str = "", extra=()) -> d
         "shard_threads": [len(t) for t in shard_threads],
         # Spotlight's CPU over the run (mds, mds_stores, mdworker, spotlightknowledged, ...)
         "spotlight": spotlight_cores(sp0, sp1, wall),
+        # Every other process's CPU while loadgen ran, by category (foreign_cores)
+        "foreign": foreign,
         "public_servers": {
             port: {
                 "pids": v,
