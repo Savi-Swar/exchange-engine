@@ -403,6 +403,10 @@ int bench(const Args& a, const std::vector<uint8_t>& data, double load_s, bool g
   std::string end_state;
   size_t consumed = 0;
   bool mismatch = false;
+  // Test hook: ITCH_TEST_DISAGREE=1 alters run 1's counters after its clock stops, so
+  // a test can see the disagreement exit (2). Never set in a measurement.
+  const char* disagree_env = std::getenv("ITCH_TEST_DISAGREE");
+  const bool disagree = disagree_env != nullptr && disagree_env[0] == '1';
   for (int r = 0; r < a.warmup + a.repeat; ++r) {
     auto h = std::make_unique<H>(a.cfg);
     if (!tracked.empty()) h->track_only(tracked);
@@ -415,10 +419,12 @@ int bench(const Args& a, const std::vector<uint8_t>& data, double load_s, bool g
     const double pf = c1.user > c0.user ? static_cast<double>(c1.user_p - c0.user_p) /
                                               static_cast<double>(c1.user - c0.user)
                                         : -1.0;
+    Counters got = h->counters();
+    if (disagree && r == 1) ++got.untracked;
     if (r == 0) {
-      ref_counters = h->counters();
+      ref_counters = got;
       end_state = end_state_json(*h);
-    } else if (!same_counters(ref_counters, h->counters())) {
+    } else if (!same_counters(ref_counters, got)) {
       mismatch = true;
     }
     (r >= a.warmup ? runs : warmups).push_back({sec, pf});

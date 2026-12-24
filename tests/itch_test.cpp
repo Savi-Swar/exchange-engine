@@ -260,19 +260,20 @@ TYPED_TEST(ItchBook, ExecutionKeepsThePlaceAndCountsTheFront) {
 // (Verifier mutants H4 front read as back, H5 best inverted.)
 TYPED_TEST(ItchBook, FrontMeansTheHeadAndBestMeansTheTouch) {
   Feed f;
+  // Counts differ under every swap: 3 front (2 at the best, 1 not), and no execution
+  // hits the back of a queue, so reading the back instead of the front gives 0.
   f.add(1, 1, 'B', 100, 10000);  // best bid level: 1, 2, 3
   f.add(1, 2, 'B', 100, 10000);
   f.add(1, 3, 'B', 100, 10000);
   f.add(1, 4, 'B', 100, 9900);  // a worse level: 4, 5
   f.add(1, 5, 'B', 100, 9900);
   f.exec(1, 2, 10);  // middle of three: neither
-  f.exec(1, 3, 10);  // back of three: neither
-  f.exec(1, 4, 10);  // front, not the best level
   f.exec(1, 1, 10);  // front of the best level
-  f.exec(1, 5, 10);  // back of the worse level: neither
+  f.exec(1, 1, 10);  // still the front
+  f.exec(1, 4, 10);  // front, not the best level
   const auto h = run<TypeParam>(f);
-  EXPECT_EQ(h.counters().exec_front, 2u);
-  EXPECT_EQ(h.counters().exec_front_at_best, 1u);
+  EXPECT_EQ(h.counters().exec_front, 3u);
+  EXPECT_EQ(h.counters().exec_front_at_best, 2u);
   EXPECT_EQ(queue(h, 1, 0, 10000), (std::vector<uint64_t>{1, 2, 3}));
 }
 

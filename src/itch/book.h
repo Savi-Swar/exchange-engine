@@ -126,17 +126,10 @@ class RefTable {
   }
   // False if ref is 0 or already present.
   bool insert(uint64_t ref, uint32_t order) {
-    if (ref == 0) return false;
-    if ((size_ + 1) * 2 > slots_.size()) grow();
-    for (uint64_t i = home(ref);; i = (i + 1) & mask_) {
-      Slot& s = slots_[i];
-      if (s.ref == ref) return false;
-      if (s.ref == 0) {
-        s = Slot{ref, order};
-        ++size_;
-        return true;
-      }
-    }
+    uint32_t* slot = insert_slot(ref);
+    if (slot == nullptr) return false;
+    *slot = order;
+    return true;
   }
   // Removes ref (present or not); backward-shift keeps every probe chain whole.
   void erase(uint64_t ref) {

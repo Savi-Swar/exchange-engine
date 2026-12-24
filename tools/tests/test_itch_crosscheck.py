@@ -333,3 +333,13 @@ def test_handler_top_ranks_by_most_adds(tmp_path, handler_bin):
     assert doc["end_state"]["live_orders"] == 3
     assert doc["build"]["type"] and doc["build"]["compiler"]
     assert len(doc["warmup_runs"]) == 0 and len(doc["runs"]) == 1
+
+
+def test_handler_exits_2_when_runs_disagree(tmp_path, handler_bin):
+    src = write_input(tmp_path, hand_feed())
+    cmd = [str(handler_bin), str(src), "--repeat", "2", "--json", str(tmp_path / "h.json")]
+    assert subprocess.run(cmd, capture_output=True).returncode == 0
+    env = {**os.environ, "ITCH_TEST_DISAGREE": "1"}  # the handler's test hook
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    assert r.returncode == 2, r.stderr
+    assert json.loads((tmp_path / "h.json").read_text())["runs_agree"] is False
