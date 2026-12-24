@@ -66,7 +66,7 @@ def test_a_missed_gate_marks_contention():
     assert bench.contended({"quiet_gate_met": False}, sample())
 
 
-def test_public_form_keeps_counts_and_three_names_only():
+def test_public_form_keeps_counts_and_three_categories_only():
     pub = bench.public_state(sample(busy=[101.0], big=[1]))
     assert pub["over_half_core_count"] == 1 and pub["resident_1gb_count"] == 1
     assert pub["top3"] == [
