@@ -24,6 +24,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "itch/book.h"
@@ -73,11 +74,21 @@ constexpr std::array<uint8_t, 256> make_book_types() {
 }
 inline constexpr std::array<uint8_t, 256> kBookType = make_book_types();
 
-template <template <bool> class L>
+// No observer: the hooks compile away.
+struct NoObserver {};
+
+// An observer (a study, such as the queue truth check in itch/truth.h) sees the book
+// around each message; with NoObserver every hook is compiled out. Hooks, called only
+// for tracked locates:
+//   before(h, v)              each message, before it is applied
+//   linked(h, i, ts, t)       order i joined the book (t: 'A', 'F' or 'U')
+//   exec(h, i, shares, t, c)  E/C on order i, before the shares leave (c: C's fields)
+template <template <bool> class L, class Obs = NoObserver>
 class Handler {
  public:
   using BookT = Book<L>;
   static constexpr const char* kLevels = L<true>::kName;
+  static constexpr bool kObserved = !std::is_same_v<Obs, NoObserver>;
 
   explicit Handler(const Config& cfg = {})
       : orders_(cfg.order_cap),
@@ -106,6 +117,7 @@ class Handler {
       ++c_.untracked;
       return;
     }
+    if constexpr (kObserved) obs_.before(*this, v);
     switch (t) {
       case 'A':
       case 'F':
@@ -153,6 +165,8 @@ class Handler {
 
   // Read side.
   const Counters& counters() const { return c_; }
+  Obs& observer() { return obs_; }
+  const Obs& observer() const { return obs_; }
   const BookT& book(uint16_t locate) const { return books_[locate]; }
   const Order& order(uint32_t i) const { return orders_[i]; }
   const Level& level(uint32_t i) const { return levels_[i]; }
@@ -217,6 +231,7 @@ class Handler {
       return;
     }
     *slot = link(b, ref, loc, static_cast<uint8_t>(sb == 'S'), a.price(), shares);
+    if constexpr (kObserved) obs_.linked(*this, *slot, c_.last_ts, t);
   }
 
   // A new order for ref whose table slot the caller fills; returns its index.
@@ -314,6 +329,7 @@ class Handler {
       if (c->printable() == 'N') ++c_.exec_nonprintable;
       if (c->price() != o.price) ++c_.exec_price_differs;
     }
+    if constexpr (kObserved) obs_.exec(*this, i, shares, t, c);
     reduce(ref, i, shares);
   }
 
@@ -357,6 +373,7 @@ class Handler {
     }
     const uint32_t j = link(books_[loc], nref, loc, side, u.price(), shares);
     refs_.insert(nref, j);  // free: checked above, and orig's slot is gone
+    if constexpr (kObserved) obs_.linked(*this, j, c_.last_ts, uint8_t{'U'});
   }
 
   Pool<Order> orders_;
@@ -368,6 +385,7 @@ class Handler {
   Counters c_;
   bool filtered_ = false;
   std::vector<uint8_t> tracked_;
+  [[no_unique_address]] Obs obs_;
 };
 
 using FastHandler = Handler<SortedVecLevels>;

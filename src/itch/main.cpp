@@ -8,6 +8,9 @@
 //   itch_handler FILE --snapshot-tickers T1,T2,.. --snapshot-every N --snapshot-out F
 //                [--repr-tick 100 --repr-max-ticks 65536]
 //   itch_handler FILE --facts OUT   (the day's shape, aggregates only: DECISIONS.md)
+//   itch_handler FILE --truth OUT [--top N | --symbols ..] [--truth-detail CSV]
+//                [--truth-seq BIN]   (queue truth check, itch/truth.h; detail and seq
+//                                     are per execution: gitignored data/ only)
 //
 // Without --json the result JSON goes to stdout. Every run uses a fresh handler
 // (pools reserved before the clock starts); the counters reported are the last run's,
@@ -26,6 +29,7 @@
 #include "itch/handler.h"
 #include "itch/load.h"
 #include "itch/snapshot.h"
+#include "itch/truth.h"
 
 #ifndef ITCH_BUILD_TYPE
 #define ITCH_BUILD_TYPE "unknown"
@@ -61,6 +65,10 @@ struct Args {
   uint64_t snap_every = 0;
   std::string snap_out;
   std::string facts;  // --facts OUT
+  std::string truth;  // --truth OUT (aggregates)
+  std::string
+      truth_detail;  // --truth-detail F (one row per execution not on the first order; local only)
+  std::string truth_seq;  // --truth-seq F (8 bytes per execution, message order; local only)
   Represent rep{100, 65536};
 };
 
@@ -111,6 +119,12 @@ Args parse_args(int argc, char** argv) {
       a.rep.max_ticks = static_cast<uint32_t>(to_u64(val(), "--repr-max-ticks"));
     else if (k == "--facts")
       a.facts = val();
+    else if (k == "--truth")
+      a.truth = val();
+    else if (k == "--truth-detail")
+      a.truth_detail = val();
+    else if (k == "--truth-seq")
+      a.truth_seq = val();
     else if (k == "--top")
       a.top = static_cast<uint32_t>(to_u64(val(), "--top"));
     else if (k == "--snapshot-tickers" || k == "--symbols") {
@@ -389,6 +403,125 @@ int snapshots(const Args& a, const std::vector<uint8_t>& data) {
   return 0;
 }
 
+// --truth: the queue truth check (itch/truth.h, DESIGN.md 19). Aggregates only to
+// OUT; --truth-detail (one CSV row per execution not on the first order) and
+// --truth-seq (8 bytes per execution) are for the gitignored data/ only.
+int truth(const Args& a, const std::vector<uint8_t>& data) {
+  double select_s = 0;
+  const std::vector<uint16_t> locs = chosen_locates(a, data, select_s);
+  using TH = Handler<SortedVecLevels, TruthStudy>;
+  auto h = std::make_unique<TH>(a.cfg);
+  if (a.top || !a.symbols.empty()) h->track_only(locs);
+  h->observer().keep_seq = !a.truth_seq.empty();
+  h->feed(data.data(), data.size(), a.max_messages);
+  TruthStudy& s = h->observer();
+  s.finish();
+  if (!a.truth_seq.empty() &&
+      !write_file(a.truth_seq, std::string(reinterpret_cast<const char*>(s.seq.data()),
+                                           s.seq.size() * sizeof(TruthExec)))) {
+    std::fprintf(stderr, "itch_handler: cannot write %s\n", a.truth_seq.c_str());
+    return 1;
+  }
+  char buf[1024];
+  if (!a.truth_detail.empty()) {
+    std::string out =
+        "ts,locate,side,type,printable,price_differs,price_delta,via,crossed,shares,"
+        "order_shares,ahead,ahead_shares,level_rank,age_ns,ahead_min_age_ns,"
+        "ahead_joined_same_ns,same_none,same_exec,same_cancel,same_delete,same_replace,"
+        "later_none,later_exec,later_cancel,later_delete,later_replace\n";
+    for (const TruthRow& r : s.rows) {
+      std::snprintf(buf, sizeof buf,
+                    "%" PRIu64 ",%u,%u,%c,%u,%u,%" PRId64 ",%c,%u,%u,%u,%u,%" PRIu64 ",%u,%" PRIu64
+                    ",%" PRIu64 ",%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n",
+                    r.ts, r.locate, r.side, r.type, r.printable, r.price_differs, r.price_delta,
+                    r.via ? r.via : '?', r.crossed, r.shares, r.order_shares, r.ahead,
+                    r.ahead_shares, r.level_rank, r.age_ns, r.ahead_min_age_ns,
+                    r.ahead_joined_same_ns, r.fate_same_ns[0], r.fate_same_ns[1], r.fate_same_ns[2],
+                    r.fate_same_ns[3], r.fate_same_ns[4], r.fate_later[0], r.fate_later[1],
+                    r.fate_later[2], r.fate_later[3], r.fate_later[4]);
+      out += buf;
+    }
+    if (!write_file(a.truth_detail, out)) {
+      std::fprintf(stderr, "itch_handler: cannot write %s\n", a.truth_detail.c_str());
+      return 1;
+    }
+  }
+  const TruthCounts& n = s.n;
+  const TruthSummary m = s.summarize();
+  const Counters& c = h->counters();
+  size_t stocks = 0;  // locates with a book message (all of them, or the tracked ones)
+  for (uint32_t l = 0; l < 65536; ++l) stocks += h->locate_messages(static_cast<uint16_t>(l)) > 0;
+  const size_t slash = a.input.find_last_of('/');
+  std::string out = "{\n \"tool\": \"itch_handler --truth\",\n \"input\": {\"name\": " +
+                    json_str(slash == std::string::npos ? a.input : a.input.substr(slash + 1));
+  std::snprintf(
+      buf, sizeof buf,
+      "},\n \"tracked\": {\"stocks\": %zu, \"how\": \"%s\"},\n \"messages\": %" PRIu64
+      ",\n \"executions\": %" PRIu64 ",\n \"front\": %" PRIu64 ",\n \"front_at_best\": %" PRIu64
+      ",\n \"front_not_best\": %" PRIu64 ",\n \"not_front\": %" PRIu64
+      ",\n \"crossed_at_exec\": %" PRIu64 ",\n \"unknown_ref_exec\": %" PRIu64 ",\n",
+      stocks, a.top ? "top" : (a.symbols.empty() ? "all" : "symbols"), c.frames.messages,
+      n.executions, n.front, n.front_at_best, n.front_not_best, n.not_front, n.crossed_at_exec,
+      c.unknown_ref[static_cast<uint8_t>('E')] + c.unknown_ref[static_cast<uint8_t>('C')]);
+  out += buf;
+  const char* kinds[] = {"E", "C_at_displayed", "C_past_displayed", "C_short_of_displayed"};
+  out += " \"by_price\": {";
+  for (size_t k = 0; k < kPriced; ++k) {
+    std::snprintf(buf, sizeof buf, "%s\"%s\": {\"front\": %" PRIu64 ", \"not_front\": %" PRIu64 "}",
+                  k ? ", " : "", kinds[k], n.by_priced[1][k], n.by_priced[0][k]);
+    out += buf;
+  }
+  out += "},\n \"c_price_minus_displayed\": {";
+  bool first = true;
+  for (const auto& [d, v] : n.c_delta) {
+    std::snprintf(buf, sizeof buf,
+                  "%s\"%" PRId64 "\": {\"front\": %" PRIu64 ", \"not_front\": %" PRIu64 "}",
+                  first ? "" : ", ", d, v[1], v[0]);
+    out += buf;
+    first = false;
+  }
+  std::snprintf(buf, sizeof buf,
+                "},\n \"not_front_classes\": {\"executed_past_displayed_price\": %" PRIu64
+                ", \"other\": %" PRIu64
+                "},\n \"not_front_detail\": {\n"
+                "  \"orders_ahead\": {\"1\": %" PRIu64 ", \"2\": %" PRIu64 ", \"3-5\": %" PRIu64
+                ", \"6-10\": %" PRIu64 ", \"11+\": %" PRIu64
+                "},\n"
+                "  \"level_not_best\": %" PRIu64 ", \"book_locked_or_crossed\": %" PRIu64
+                ",\n"
+                "  \"session\": {\"before_0930\": %" PRIu64 ", \"0930_1600\": %" PRIu64
+                ", \"after_1600\": %" PRIu64
+                "},\n"
+                "  \"order_joined_by\": {\"A\": %" PRIu64 ", \"F\": %" PRIu64 ", \"U\": %" PRIu64
+                ", \"unknown\": %" PRIu64
+                "},\n"
+                "  \"took_every_displayed_share\": %" PRIu64 ",\n  \"orders_ahead_total\": %" PRIu64
+                ",\n",
+                m.class_better_hidden_price, m.class_other, m.orders_ahead[0], m.orders_ahead[1],
+                m.orders_ahead[2], m.orders_ahead[3], m.orders_ahead[4], m.level_not_best,
+                m.crossed, m.session[0], m.session[1], m.session[2], m.via[0], m.via[1], m.via[2],
+                m.via[3], m.fully_executed, m.ahead_orders);
+  out += buf;
+  const char* fates[] = {"none", "executed", "cancelled", "deleted", "replaced"};
+  for (int w = 0; w < 2; ++w) {
+    const auto& f = w ? m.fate_later : m.fate_same_ns;
+    out += w ? "  \"ahead_first_event_later\": {" : "  \"ahead_first_event_same_ns\": {";
+    for (size_t k = 0; k < 5; ++k) {
+      std::snprintf(buf, sizeof buf, "%s\"%s\": %" PRIu64, k ? ", " : "", fates[k], f[k]);
+      out += buf;
+    }
+    out += "},\n";
+  }
+  std::snprintf(buf, sizeof buf, "  \"all_ahead_executed_same_ns\": %" PRIu64 "\n }\n}\n",
+                m.all_ahead_executed_same_ns);
+  out += buf;
+  if (!write_file(a.truth, out)) {
+    std::fprintf(stderr, "itch_handler: cannot write %s\n", a.truth.c_str());
+    return 1;
+  }
+  return 0;
+}
+
 template <class H>
 int bench(const Args& a, const std::vector<uint8_t>& data, double load_s, bool gz,
           uint64_t disk_bytes) {
@@ -596,6 +729,7 @@ int main(int argc, char** argv) {
   }
   const double load_s = std::chrono::duration<double>(Clock::now() - t0).count();
   if (!a.facts.empty()) return facts(a, data);
+  if (!a.truth.empty()) return truth(a, data);
   if (!a.snap_tickers.empty())
     return a.levels == "map" ? snapshots<MapHandler>(a, data) : snapshots<FastHandler>(a, data);
   return a.levels == "map" ? bench<MapHandler>(a, data, load_s, gz, disk_bytes)

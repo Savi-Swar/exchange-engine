@@ -8,10 +8,12 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <deque>
 #include <map>
+#include <memory>
 #include <random>
 #include <string>
 #include <tuple>
@@ -20,6 +22,7 @@
 
 #include "itch/handler.h"
 #include "itch/snapshot.h"
+#include "itch/truth.h"
 
 using namespace itch;
 
@@ -759,4 +762,251 @@ TEST(ItchDifferential, BothContainersMatchANaiveModel) {
                 fast.counters().unknown_ref['X'] + fast.counters().unknown_ref['U'],
             slow.counters().unknown_ref['D'] + slow.counters().unknown_ref['E'] +
                 slow.counters().unknown_ref['X'] + slow.counters().unknown_ref['U']);
+}
+
+// ---- Queue truth check (itch/truth.h) ----
+
+namespace {
+
+template <class H>
+class ItchTruth : public ::testing::Test {};
+using TruthHandlers =
+    ::testing::Types<Handler<SortedVecLevels, TruthStudy>, Handler<MapLevels, TruthStudy>>;
+TYPED_TEST_SUITE(ItchTruth, TruthHandlers);
+
+template <class H>
+std::unique_ptr<H> run_truth(const Feed& f, bool seq = false) {
+  auto h = std::make_unique<H>();
+  h->observer().keep_seq = seq;
+  EXPECT_EQ(h->feed(f.bytes.data(), f.bytes.size()), f.bytes.size());
+  h->observer().finish();
+  return h;
+}
+
+size_t fate(Fate f) {
+  return static_cast<size_t>(f);
+}
+size_t priced(Priced p) {
+  return static_cast<size_t>(p);
+}
+
+}  // namespace
+
+static_assert(!FastHandler::kObserved && !MapHandler::kObserved);  // hooks compiled out
+
+TYPED_TEST(ItchTruth, EveryExecutionIsPlacedByQueueLevelAndPrice) {
+  Feed f;
+  f.add(1, 1, 'B', 100, 10000);
+  f.add(1, 2, 'B', 100, 10000);
+  f.add(1, 3, 'B', 100, 10000, true);  // F
+  f.add(1, 4, 'B', 100, 9900);         // a worse level
+  f.add(1, 10, 'S', 100, 10100);
+  f.exec(1, 1, 10);                 // E, first order, best level
+  f.exec_px(1, 2, 10, 'Y', 10100);  // C a cent past its bid, behind ref 1: not first
+  f.exec(1, 4, 10);                 // first order of a level that is not the best
+  f.exec_px(1, 1, 5, 'N', 10000);   // C at the displayed price, first order
+  f.exec_px(1, 10, 5, 'Y', 10200);  // C short of the displayed offer, first order
+  const auto h = run_truth<TypeParam>(f, true);
+  const TruthStudy& s = h->observer();
+  EXPECT_EQ(s.n.executions, 5u);
+  EXPECT_EQ(s.n.front, 4u);
+  EXPECT_EQ(s.n.front_at_best, 3u);
+  EXPECT_EQ(s.n.front_not_best, 1u);
+  EXPECT_EQ(s.n.not_front, 1u);
+  EXPECT_EQ(s.n.crossed_at_exec, 0u);
+  EXPECT_EQ(s.n.by_priced[1][priced(Priced::kE)], 2u);
+  EXPECT_EQ(s.n.by_priced[1][priced(Priced::kCSame)], 1u);
+  EXPECT_EQ(s.n.by_priced[1][priced(Priced::kCWorse)], 1u);
+  EXPECT_EQ(s.n.by_priced[0][priced(Priced::kCBetter)], 1u);
+  EXPECT_EQ(s.n.by_priced[0][priced(Priced::kE)], 0u);
+  using D = std::map<int64_t, std::array<uint64_t, 2>>;
+  EXPECT_EQ(s.n.c_delta, (D{{-100, {0, 1}}, {0, {0, 1}}, {100, {1, 0}}}));
+  ASSERT_EQ(s.rows.size(), 1u);
+  const TruthRow& r = s.rows[0];
+  EXPECT_EQ(r.type, 'C');
+  EXPECT_EQ(r.side, 0);
+  EXPECT_EQ(r.price_delta, 100);
+  EXPECT_EQ(r.price_differs, 1);
+  EXPECT_EQ(r.printable, 1);
+  EXPECT_EQ(r.via, 'A');
+  EXPECT_EQ(r.ahead, 1u);
+  EXPECT_EQ(r.ahead_shares, 90u);  // ref 1 after its 10-share execution
+  EXPECT_EQ(r.level_rank, 0u);
+  EXPECT_EQ(r.shares, 10u);
+  EXPECT_EQ(r.order_shares, 100u);
+  EXPECT_EQ(r.age_ns, 5000u);                          // joined 5 messages (1000 ns each) before
+  EXPECT_EQ(r.fate_later[fate(Fate::kExecuted)], 1u);  // ref 1's C, a later ns
+  // The sequence, in message order.
+  ASSERT_EQ(s.seq.size(), 5u);
+  EXPECT_EQ(s.seq[0].front, 1);
+  EXPECT_EQ(s.seq[1].front, 0);
+  EXPECT_EQ(s.seq[1].priced, priced(Priced::kCBetter));
+  EXPECT_EQ(s.seq[1].shares, 10u);
+  EXPECT_EQ(s.seq[4].priced, priced(Priced::kCWorse));
+  EXPECT_EQ(s.seq[4].locate, 1);
+  const TruthSummary m = s.summarize();
+  EXPECT_EQ(m.class_better_hidden_price, 1u);
+  EXPECT_EQ(m.class_other, 0u);
+  EXPECT_EQ(m.session[1], 1u);
+}
+
+TYPED_TEST(ItchTruth, OrdersAheadAreFollowedToTheirFirstEvent) {
+  Feed f;
+  for (uint64_t r = 1; r <= 5; ++r) f.add(1, r, 'S', 100, 10000);
+  f.add(1, 7, 'S', 100, 10500);
+  f.replace(1, 7, 6, 100, 10000);  // ref 6 joins at the back by a replace
+  f.add(1, 8, 'B', 100, 9900);
+  f.exec_px(1, 6, 100, 'Y', 9900);  // C a cent under its offer, five orders ahead
+  f.ts -= 1000;                     // the same nanosecond:
+  f.exec(1, 1, 100);                //   ref 1 executed
+  f.cancel(1, 2, 10);               // later: ref 2 cancelled in part,
+  f.del(1, 3);                      //   ref 3 deleted,
+  f.replace(1, 4, 40, 100, 10000);  //   ref 4 replaced,
+  f.exec(1, 2, 5);                  //   (a second event on ref 2: only the first counts)
+  f.del(1, 5);                      //   ref 5 deleted
+  const auto h = run_truth<TypeParam>(f);
+  const TruthStudy& s = h->observer();
+  ASSERT_EQ(s.rows.size(), 1u);
+  const TruthRow& r = s.rows[0];
+  EXPECT_EQ(r.side, 1);
+  EXPECT_EQ(r.price_delta, 100);  // a sell that got a cent less
+  EXPECT_EQ(r.via, 'U');
+  EXPECT_EQ(r.ahead, 5u);
+  EXPECT_EQ(r.fate_same_ns[fate(Fate::kExecuted)], 1u);
+  EXPECT_EQ(r.fate_later[fate(Fate::kCancelled)], 1u);
+  EXPECT_EQ(r.fate_later[fate(Fate::kDeleted)], 2u);  // refs 3 and 5
+  EXPECT_EQ(r.fate_later[fate(Fate::kReplaced)], 1u);
+  EXPECT_EQ(r.fate_later[fate(Fate::kExecuted)], 0u);
+  EXPECT_EQ(r.fate_later[fate(Fate::kNone)], 0u);
+  const TruthSummary m = s.summarize();
+  EXPECT_EQ(m.orders_ahead, (std::array<uint64_t, 5>{0, 0, 1, 0, 0}));
+  EXPECT_EQ(m.via, (std::array<uint64_t, 4>{0, 0, 1, 0}));
+  EXPECT_EQ(m.fully_executed, 1u);
+  EXPECT_EQ(m.ahead_orders, 5u);
+  EXPECT_EQ(m.all_ahead_executed_same_ns, 0u);
+}
+
+TYPED_TEST(ItchTruth, AnOrderAheadOfTwoExecutionsCountsForBothAndTheEndIsNone) {
+  Feed f;
+  f.add(1, 1, 'B', 100, 10000);
+  f.add(1, 2, 'B', 100, 10000);
+  f.add(1, 3, 'B', 100, 10000);
+  f.exec(1, 2, 10);  // an E behind ref 1: a queue disagreement of the other class
+  f.exec(1, 3, 10);  // behind refs 1 and 2
+  f.ts -= 1000;
+  f.exec(1, 1, 100);  // ref 1 executed in the same ns as the second execution only
+  const auto h = run_truth<TypeParam>(f);
+  const TruthStudy& s = h->observer();
+  ASSERT_EQ(s.rows.size(), 2u);
+  EXPECT_EQ(s.rows[0].fate_later[fate(Fate::kExecuted)], 1u);
+  EXPECT_EQ(s.rows[1].fate_same_ns[fate(Fate::kExecuted)], 1u);
+  EXPECT_EQ(s.rows[1].fate_later[fate(Fate::kNone)], 1u);  // ref 2: no event before the end
+  const TruthSummary m = s.summarize();
+  EXPECT_EQ(m.class_better_hidden_price, 0u);
+  EXPECT_EQ(m.class_other, 2u);
+  EXPECT_EQ(m.orders_ahead, (std::array<uint64_t, 5>{1, 1, 0, 0, 0}));
+  EXPECT_EQ(m.all_ahead_executed_same_ns, 0u);
+}
+
+TYPED_TEST(ItchTruth, ALockedOrCrossedBookAndALevelBehindTheBestAreSeen) {
+  Feed f;
+  f.add(1, 1, 'B', 100, 10000);
+  f.add(1, 2, 'B', 100, 9900);
+  f.add(1, 3, 'B', 100, 9900);
+  f.add(1, 4, 'S', 100, 10000);  // locks the bid
+  f.exec(1, 3, 10);              // behind ref 2, one level below the best
+  f.ts = 57'600'000'000'000ull;  // 16:00
+  f.exec(1, 1, 10);
+  const auto h = run_truth<TypeParam>(f);
+  const TruthStudy& s = h->observer();
+  EXPECT_EQ(s.n.crossed_at_exec, 2u);
+  ASSERT_EQ(s.rows.size(), 1u);
+  EXPECT_EQ(s.rows[0].level_rank, 1u);
+  EXPECT_EQ(s.rows[0].crossed, 1);
+  const TruthSummary m = s.summarize();
+  EXPECT_EQ(m.level_not_best, 1u);
+  EXPECT_EQ(m.crossed, 1u);
+  EXPECT_EQ(m.session, (std::array<uint64_t, 3>{0, 1, 0}));
+}
+
+TEST(ItchTruthPlain, TheObserverChangesNoCounter) {
+  Feed f;
+  for (uint64_t r = 1; r <= 6; ++r) f.add(1, r, r % 2 ? 'B' : 'S', 100, r % 2 ? 9900 : 10100);
+  f.exec(1, 1, 10);
+  f.exec_px(1, 3, 10, 'Y', 10000);
+  f.cancel(1, 2, 10);
+  f.replace(1, 4, 40, 50, 10200);
+  f.del(1, 5);
+  f.exec(1, 99, 1);  // unknown reference
+  const auto plain = run<FastHandler>(f);
+  const auto seen = run_truth<Handler<SortedVecLevels, TruthStudy>>(f);
+  EXPECT_TRUE(plain.counters() == seen->counters());
+  EXPECT_EQ(seen->observer().n.executions, 2u);
+}
+
+TEST(ItchTruthPlain, SummaryCountsEachBucketAtItsEdges) {
+  // Rows built directly; each bucket of each array gets a different count, and a row
+  // sits on every edge, so a moved edge or a swapped bucket changes the array.
+  TruthStudy s;
+  auto row = [&](uint32_t ahead, uint64_t ts, uint8_t via) {
+    TruthRow r;
+    r.type = 'C';
+    r.price_delta = 100;
+    r.ahead = ahead;
+    r.ts = ts;
+    r.via = via;
+    r.shares = 10;
+    r.order_shares = 20;
+    s.rows.push_back(r);
+  };
+  constexpr uint64_t kOpen = 34'200'000'000'000ull, kClose = 57'600'000'000'000ull;
+  // ahead: 1 x1, 2 x2, 3-5 x3 (3, 5, 5), 6-10 x4 (6, 6, 10, 10), 11+ x5 (11 x4, 40)
+  const std::vector<uint32_t> ahead = {1, 2, 2, 3, 5, 5, 6, 6, 10, 10, 11, 11, 11, 11, 40};
+  // session: before x1 (open - 1), in x5 (open exactly x2, mid x3), after x9 (close exactly
+  // x2, close + 1, later x6)
+  const std::vector<uint64_t> ts = {kOpen - 1,
+                                    kOpen,
+                                    kOpen,
+                                    40'000'000'000'000,
+                                    40'000'000'000'000,
+                                    40'000'000'000'000,
+                                    kClose,
+                                    kClose,
+                                    kClose + 1,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000,
+                                    60'000'000'000'000};
+  // joined: A x1, F x2, U x3, unknown x9
+  const std::vector<uint8_t> via = {'A', 'F', 'F', 'U', 'U', 'U', 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  for (size_t k = 0; k < ahead.size(); ++k) row(ahead[k], ts[k], via[k]);
+  s.rows[0].shares = 20;  // takes every displayed share (equal counts)
+  s.rows[1].shares = 30;  // and more
+  s.rows[2].type = 'E';   // not the class
+  s.rows[2].price_delta = 0;
+  s.rows[3].price_delta = -100;  // C short of the display: not the class
+  s.rows[0].fate_same_ns[static_cast<size_t>(Fate::kExecuted)] = 1;  // its one ahead, same ns
+  s.rows[1].fate_same_ns[static_cast<size_t>(Fate::kExecuted)] = 1;  // one of its two
+  s.rows[1].fate_later[static_cast<size_t>(Fate::kDeleted)] = 1;
+  s.rows[4].fate_later[static_cast<size_t>(Fate::kNone)] = 2;
+  s.rows[4].fate_later[static_cast<size_t>(Fate::kCancelled)] = 3;
+  s.rows[5].fate_same_ns[static_cast<size_t>(Fate::kReplaced)] = 4;
+  s.rows[6].level_rank = 2;  // two rows off the best level, one in a crossed book
+  s.rows[7].level_rank = 1;
+  s.rows[8].crossed = 1;
+  const TruthSummary m = s.summarize();
+  EXPECT_EQ(m.orders_ahead, (std::array<uint64_t, 5>{1, 2, 3, 4, 5}));
+  EXPECT_EQ(m.session, (std::array<uint64_t, 3>{1, 5, 9}));
+  EXPECT_EQ(m.via, (std::array<uint64_t, 4>{1, 2, 3, 9}));
+  EXPECT_EQ(m.class_better_hidden_price, 13u);
+  EXPECT_EQ(m.class_other, 2u);
+  EXPECT_EQ(m.fully_executed, 2u);
+  EXPECT_EQ(m.ahead_orders, 134u);
+  EXPECT_EQ(m.fate_same_ns, (std::array<uint64_t, 5>{0, 2, 0, 0, 4}));
+  EXPECT_EQ(m.fate_later, (std::array<uint64_t, 5>{2, 0, 3, 1, 0}));
+  EXPECT_EQ(m.all_ahead_executed_same_ns, 1u);
+  EXPECT_EQ(m.level_not_best, 2u);
+  EXPECT_EQ(m.crossed, 1u);
 }
