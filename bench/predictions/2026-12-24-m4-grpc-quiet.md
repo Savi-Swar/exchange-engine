@@ -283,3 +283,136 @@ Before, the flag alone was trusted.
   it returns, so its earlier time is counted again. The verifier saw none in 188 real
   samples.
 - As the first addendum says, a process born and gone inside one interval is unseen.
+
+## Outcome 2026-12-24: the scored run (one window, no rerun)
+
+The text above is unchanged. Result: `bench/results/m4-3shard-grpc-quiet-20261224.json`,
+scored by `scripts/m4_grpc_quiet_score.py build` at 7c30a2a (the cleared commit, which
+holds this file's text up to the outcome). `check` matches. The input's sha256 is the
+12-17 file's. `settings_mismatch` and `failed_runs` are empty.
+
+**Verdict, by the frozen rule:**
+
+- **Claim 1 (sound): met.** All 12 runs: 0 errors, 99.62% of 150,000/s, and every engine
+  run's shard logs replay to the same events.
+- **Claim 2 (quiet): not met, in 1 run of 12.** In block 1's cb1conn engine run,
+  Spotlight used 0.298 core against the 0.25 limit. The foreign total was 0.436 and the
+  busiest foreign process was 0.295 (Spotlight). The other 11 runs were quiet.
+- **Claims 3 to 5: not decided.**
+  - The Run section says a run that fails the quiet record still counts, "and claims 3
+    to 5 then fail". The scorer's booleans read false for all three. Its `status`
+    words read "not scored (needs 2)".
+  - "What would mean what" says, for claim 2 failing: "No claim about the target is
+    drawn, and the result is recorded as not decided."
+  - The two wordings describe the same verdict. No claim about the target holds.
+
+**Recorded figures, not scored:**
+
+- **cb1conn engine RTT p99:** 1,179,648, 1,048,576 and 1,114,112 ns (median
+  1,114,112).
+  - All three are above claim 3's 950,272 ns bound and above 1 ms.
+  - The unquiet run is the 1,048,576 ns one (block 1), the lowest of the three. The two
+    quiet runs read 1,179,648 and 1,114,112 ns.
+  - So the row would not have been met even with a clean quiet record.
+- **cb1conn echo RTT p99:** 851,968, 786,432 and 819,200 ns, all at most 950,272 ns
+  (median 819,200).
+- **cb1sleep (recorded only, in no claim):** engine 884,736, 786,432 and 884,736 ns;
+  echo 655,360, 557,056 and 589,824 ns.
+  - It reads 0.71 to 0.79 times cb1conn in each block.
+  - It does not make the target met: it was not the primary client.
+
+**Per run:**
+
+| block | client | arm | RTT p99 (ns) | cool-down cpubusy | foreign total | busiest foreign process | Spotlight | quiet |
+|---|---|---|---|---|---|---|---|---|
+| 0 | cb1conn | engine | 1,179,648 | 0.4 | 0.35 | 0.081 (python) | 0.011 | yes |
+| 0 | cb1conn | echo | 851,968 | 0.5 | 0.239 | 0.055 (python) | 0.003 | yes |
+| 0 | cb1sleep | echo | 655,360 | 0.5 | 0.284 | 0.056 (python) | 0.02 | yes |
+| 0 | cb1sleep | engine | 884,736 | 0.4 | 0.239 | 0.047 (python) | 0.003 | yes |
+| 1 | cb1sleep | engine | 786,432 | 0.4 | 0.245 | 0.056 (python) | 0.006 | yes |
+| 1 | cb1sleep | echo | 557,056 | 0.4 | 0.21 | 0.044 (python) | 0.002 | yes |
+| 1 | cb1conn | echo | 786,432 | 0.5 | 0.21 | 0.051 (python) | 0.002 | yes |
+| 1 | cb1conn | engine | 1,048,576 | 0.5 | 0.436 | 0.295 (spotlight) | 0.298 | no |
+| 2 | cb1conn | engine | 1,114,112 | 0.4 | 0.307 | 0.053 (python) | 0.008 | yes |
+| 2 | cb1conn | echo | 819,200 | 0.5 | 0.298 | 0.056 (python) | 0.004 | yes |
+| 2 | cb1sleep | echo | 589,824 | 0.5 | 0.259 | 0.097 (python) | 0.008 | yes |
+| 2 | cb1sleep | engine | 884,736 | 0.4 | 0.29 | 0.078 (python) | 0.002 | yes |
+
+**Reading, within what this run measured:**
+
+- The frozen branch for claim 2 failing draws no claim about the target.
+- The recorded figures still say one thing: with the Mac quiet (Spotlight 0.003 to 0.011
+  core, foreign 0.21 to 0.35 core in the two quiet engine runs), the primary client's
+  engine p99 stayed at 1.11 to 1.18 ms.
+- So the 12-17 miss was not the Spotlight core that ran through that window. Control
+  confirmed this reading for the README (2026-12-24).
+- What the remaining gap is, the run does not say. The frozen text's next suspect,
+  the cell's own CPU (about 8 cores of thread hops), was recorded but not separated:
+  the cell used 8.33 to 8.47 busy cores in its engine runs. The client and the gRPC
+  path are inside that, with no per-hop timing.
+
+**The window:**
+
+- The waiter fired at 22:05:35Z: HID idle 830 s, AC power, lid open, no lock.
+- **The public servers:**
+  - :8000 runs under `~/Projects/bin/guarded`, with `GUARDED_SERVER=1` on its process
+    chain.
+  - :8790 (nanoserve) is launchd-managed (ppid 1) with no `GUARDED_SERVER` flag and no
+    guarded parent.
+  - The coordinator held the lock while Control was asked. Control cleared the take: a
+    HARD lock cannot stop a launchd server, and nothing else acts on the lock.
+  - Both servers' CPU was recorded per run, as the Limits section says: :8790 0.0 core
+    in every run, :8000 0.0 to 0.001.
+- **HARD lock:** written 22:07:07Z, deleted 22:14:51Z. The harness ran 22:08:31Z to
+  22:14:40Z with rc 0.
+- **Pre-check,** 60 s under the lock, with the harness's own sampler, before the run:
+  - cpubusy 0.4 and 0.4;
+  - foreign 0.403 core in total, busiest process 0.1;
+  - Spotlight 0.02 core;
+  - by category: other 0.158, python 0.101, claude 0.098, browser 0.022, spotlight
+    0.02, photos 0.003, windowserver 0.001.
+- **Measured processes:** the harness, 3 shards and loadgen ran at nice 0 (pri 31), not
+  under guarded.
+- **Build:** AppleClang 21.0.0, Homebrew grpc 1.85.4, protobuf 36.2, Release with gRPC
+  at 7c30a2a. The cool-down gate was met before every run (waits 1.5 to 21.2 s).
+
+**A known limit, added after the run (Verifier 1, round 3):** a pid can be reused inside
+one interval by a process that has already used more CPU than the old holder. Its time
+then reads as the difference (0.30 s then 0.90 s reads 0.60 s). This is bounded by the
+old holder's total and needs a pid wrap inside one interval.
+
+**Disclosure: another session's job ran through the window (Verifier 2's notice, after
+the run).**
+
+- Another session's long-running Python job, about 0.05 core, with network and disk
+  writes, ran from 21:35Z, before the lock, until 22:15:36Z. It was not under guarded,
+  so the lock did not stop it.
+- **The foreign record counts it.** The harness sums every process but its own, so the
+  job's CPU is inside each run's foreign total (0.21 to 0.35 core on the quiet runs)
+  and in the `python` category, which read 0.044 to 0.149 core per run.
+  - On the quiet runs the busiest foreign process was a python one at 0.044 to 0.097
+    core, consistent with a job at about 0.05 core.
+  - The record keeps categories, not pids, so it cannot confirm that this job was that
+    process.
+- **No quiet verdict changes.** By the frozen rule each foreign process must stay under
+  0.5 core, and this one was about a tenth of that.
+- **A known limit:** the quiet rule measures CPU only. The job's disk and network
+  activity is not in the quiet record.
+- **No rerun:** the no-rerun rule stands, and the recorded cb1conn engine p99s were over
+  1 ms in every run anyway.
+
+### Note 2026-12-24 (Verifier 1): two wording corrections
+
+The text above stays as pushed at fcad27760535d33b10a012b42c659a1b1da954b9.
+
+- **The quiet engine runs' figures.** The "Reading" names "Spotlight 0.003 to 0.011
+  core, foreign 0.21 to 0.35 core in the two quiet engine runs". Those ranges are wrong
+  for those two runs.
+  - The two quiet cb1conn engine runs record Spotlight 0.011 core (block 0) and 0.008
+    core (block 2), and foreign 0.35 and 0.307 core.
+  - 0.21 to 0.35 is the foreign range over all 11 quiet runs.
+- **What the record supports.** The record measures CPU only. It shows the miss was not
+  the Spotlight core, nor other processes' CPU in the two quiet engine runs. It does not
+  show the miss was not other processes' load of any kind. The README now says so.
+- **Who the 8.33 to 8.47 cores cover.** That range covers the 6 engine runs of both
+  clients. cb1conn's three engine runs alone read 8.42 to 8.47.

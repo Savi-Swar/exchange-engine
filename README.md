@@ -26,7 +26,7 @@ leader kills, and shards on Kubernetes.
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
 | **Ten shards, one per machine**: 10 GitHub runners (4 vCPUs each, 10 runners of 5 CPU models), one shard and its load generator on each, binary protocol over loopback, every load generator started on one wall-clock instant | **9,964,045 orders/s** answered together in one 10.036 s window at 1M/s per shard, every shard log replayed identically. RTT p99 62.9 to 218.1 ms at that rate, against a predicted 2 ms (see Ten shards, one per runner) |
 | Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s in total, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p50 **20.5 to 22.5 µs**, p99 **63.5 to 360.4 µs** in 3 runs, every shard log replayed identically; in process the day runs at 11.6 million messages/s, p99 208 ns per message (see [A real day](#a-real-day-nasdaq-bx-2019-12-30)). With every run started after a cool-down reading of at most 0.5 busy cores (the BX runs read 0.2 to 0.3 just before launch): RTT p99 **69.6 to 73.7 µs**, p99.9 155.6 to 229.4 µs in 3 runs |
-| The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A Spotlight process used most of a core through the run (see Three shards over gRPC with a callback client) |
+| The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A Spotlight process used most of a core through the run (see Three shards over gRPC with a callback client). Rerun on 2026-12-24 with the M4 otherwise quiet: still not met, engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them with Spotlight at 0.30 cores, over the 0.25 limit), so the miss was not the Spotlight core, nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs; the record is CPU only); the cell itself uses 8.3 to 8.5 of the 10 cores in the engine runs of both clients |
 | **Three shards over gRPC, one per machine**: 3 GitHub runners (4 vCPUs each, all AMD EPYC 9V45), one unreplicated shard and its gRPC load generator (callback API, one connection) on each over loopback, 50,000 orders/s per shard, every load generator started on one wall-clock instant | RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds, 149,218 to 149,219 orders/s answered together per round, every shard log replayed identically. The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards) is met on these runners, each client on its shard's machine, not across a network (see Three shards over gRPC, one per runner) |
 | Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,776 to 148,795 orders/s** in all 6 cross-host runs, 0 errors, every shard log replayed identically. RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99, as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs (see Across two hosts) |
 | Market-data fan-out to 1,000 subscribers over the shard's UDP multicast feed, pre-registered on 8 runners of four CPU models (4 vCPUs each; the subscribers share the shard's runner, loopback) | **p99 under 2 ms on all 8 runners**: 0.70 to 1.65 ms at 100 orders/s, every update delivered. On loopback the shard makes all 1,000 copies, where a network switch would make them, so its side is an upper bound; 2 of 12 unscored probes the same day missed (see the fan-out section) |
@@ -280,6 +280,19 @@ rotated blocks, the clients and the shards on one Apple M4 over loopback
 - **The roadmap's 1 ms is still not met over gRPC,** narrowly: the best client's
   median engine run was 1,179.6 µs. Without matching (the echo server) 2 of its 3
   runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were.
+- **Rerun with the Mac otherwise quiet, 2026-12-24: still not met.** The same cell
+  and client (callback API, one connection per shard), rerun on the M4 under the
+  bench lock ([prediction and outcome](bench/predictions/2026-12-24-m4-grpc-quiet.md),
+  `bench/results/m4-3shard-grpc-quiet-20261224.json`). Engine RTT p99 was 1.05 to
+  1.18 ms in its 3 runs, every one over 1 ms; with the echo server, 0.79 to 0.85 ms.
+  All 12 runs were sound. In one of the 3 engine runs Spotlight used 0.30 cores, over
+  the prediction's 0.25 limit, so its target claims are not decided. That run was the
+  lowest of the three (1.05 ms); the two quiet engine runs read 1.11 and 1.18 ms. So
+  the miss above was not the Spotlight core, nor other processes' CPU (0.31 and 0.35
+  cores in the two quiet engine runs; the record is CPU only). The cell itself uses
+  8.3 to 8.5 of the M4's 10 cores in the engine runs of both clients, so the Mac is still near saturation by the cell's own work, and
+  this run does not separate where that time goes. Another session's Python job
+  (about 0.05 cores) ran through the window; it is inside the foreign CPU record.
 - **Sound:** all 24 runs had 0 errors and achieved 99.33% to 99.62% of the offered
   rate, and every engine run's shard logs replayed to the same events.
 - **Client CPU:** the callback clients used 3.25 to 4.07 cores in 17 to 21 threads.
@@ -568,6 +581,74 @@ at most 1.5 busy cores; the reading just before launch was 0.5 to 4.6.
 - Prediction (5 of 9 held) and outcome: `bench/predictions/2026-12-17-bx-timed-replay.md`.
   Results: `bench/results/bx-inproc-20261217.json`, `bench/results/m4-3shard-bx-20261217.json`,
   scored into `bench/results/bx-replay-score-20261217.json`.
+
+### Tick to trade on the BX day: ITCH 5.0 over loopback UDP (2026-12-24)
+
+**Claims 1, 2 and 4 held in both order groups; claim 3 (the ring's cost over inline)
+missed in both**, on its p99 ratio. One pre-registered run: an AMD EPYC 7763
+GitHub-hosted VM (4 vCPUs, Ubuntu 26.04, offload run 51677521504), the first dispatch of
+the second prediction, which had added the EPYC 7763 to its allowed models. `itch_t2t`
+replays one Nasdaq BX day (2019-12-30) as 623,271 MoldUDP64 packets, one every 20 µs
+over 127.0.0.1, into the ITCH handler, which updates every book; a toy strategy watches
+the busiest stock and sends a 32-byte order on every touch change (211,221 orders a
+pass). 27 passes of the whole day: one unscored warm-up, the A/A round (inline twice),
+then 6 ABBA rounds of 4 passes; every pass lossless.
+
+- **Handler cost per message**: p50 150 ns, p99 419 ns (both groups).
+- **Inline, message start to order encoded**: p50 230 and 220 ns, p99 481 ns. These
+  are in-process handler and strategy cost, not wire-to-wire.
+- **Kernel context**: the inline send call's p50 is 8.42 and 8.43 µs; loopback UDP
+  (the feed packet's send to the order's arrival) p50 is 31.17 and 31.15 µs, on the
+  VM's kernel socket path.
+- **The tails that cut against those figures**: with the strategy on another core
+  behind a ring, start to encoded has p99 72,188 and 72,084 ns, 150.1 and 149.9 times
+  inline's; and inline's loopback p99 is 5.43 ms against the ring arm's 93.1 µs. So
+  481 ns is the in-process tail of the inline path, not an end-to-end tail.
+- **Scope**: every figure is from loopback UDP on a GitHub-hosted VM, kernel socket
+  path: no NIC, no kernel bypass. The p99 figures are about the scheduled-rate load,
+  20 µs spacing, not burst handling: the sender's catch-up burst after a stall over 1
+  ms is deliberately not sent (it re-anchors its schedule instead), while stalls of at
+  most 1 ms still send their backlog back to back. In this run: the warm-up lost 0
+  packets, 0 re-anchors in every pass with 0 ns shifted in total, and 6,826 packets
+  went out late but under the threshold over the 26 A/A and scored passes, at most 403
+  in a pass (0.065% of its packets).
+
+| ns, pooled per order group (inline first / ring first) | p50 | p99 | band | |
+|---|---|---|---|---|
+| 1. Handler, per message | 150 / 150 | 419 / 419 | p50 20 to 250, p99 at most 2,000 | held |
+| 2. Inline: message start to order encoded | 230 / 220 | 481 / 481 | p50 40 to 600, p99 at most 5,000 | held |
+| 3. Ring: the same, strategy on another core | 513 / 499 | 72,188 / 72,084 | ring/inline p50 1.5 to 20, p99 1.0 to 30 | **missed**: p50 ratio 2.23 / 2.27 inside, p99 ratio 150.1 / 149.9 |
+| 4. Inline send call; loopback | 8,416 / 8,426; 31,168 / 31,149 | | send 500 to 20,000, loopback 3,000 to 200,000, inline under a fifth of loopback | held |
+
+- **What the miss means**: the band assumed the ring's tail would be a small multiple
+  of inline's (a cross-core transfer added to a short path). It is not, when the
+  consumer makes a blocking kernel send per order. That is the finding.
+- **Why claim 3 missed: a reading from the pooled sub-stamps, not a claim, not tested
+  here.** The ring arm's wait from the book update to the strategy's decision is p50
+  316 and 309 ns, p90 12,998 and 12,843 ns, p99 72,020 and 71,954 ns; the strategy
+  thread's send call is p50 5.93 and 5.92 µs; the ring was never full (0 full-ring
+  spins in every pass). One reading: when a packet moves the touch several times,
+  later signals wait behind earlier sends. The cause is not established. Follow-ups
+  that would test it, not taken: batching the strategy's sends, or a send thread
+  behind a second ring.
+- The A/A round's second inline pass over its first, start to encoded p50: 0.957; the
+  prediction voids a run outside 0.8 to 1.25. Handler per-message percentiles are
+  histogram bucket edges (6.25% resolution); the others are exact.
+- Prediction (claims, bands, void rules, the addendum before dispatch):
+  `bench/predictions/2026-12-24-itch-t2t-2.md`; record:
+  `bench/results/itch-t2t-bx-2-20261224.json`, scored by `scripts/itch_t2t_score_2.py`.
+
+**The first prediction** for this harness (2026-12-24) was not measured:
+
+`itch_t2t` replays the same BX day as MoldUDP64 packets over loopback UDP, through the
+ITCH 5.0 handler and a toy strategy, with rdtsc stamps from packet received to order
+sent. Every figure it gives is from loopback UDP on a GitHub-hosted VM, through the kernel
+socket path, not wire-to-wire. The pre-registered run
+(`bench/predictions/2026-12-24-itch-t2t.md`) is **not measured: 2 dispatches on a model
+outside the set (EPYC 7763), 1 void (3 packets lost in the unscored warm-up pass on an
+EPYC 9V45)**. The frozen rules decided it. The record is
+`bench/results/itch-t2t-bx-20261224.json`. No latency figure from these dispatches is
+reported or was read; a fresh prediction will score new dispatches only.
 
 ### Across two hosts: two GitHub runners over WireGuard
 
