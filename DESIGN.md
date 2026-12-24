@@ -959,7 +959,8 @@ replica, so feeds can be read from followers.
   log step, and the extender keeps a step of headroom. With a fixed 4 MiB step a
   rewrite every few kilobytes asked for 8 MiB of written, synced zeros per rewrite,
   and v2 ran the rewrite phase of PR 163's A/B at 0.36 to 0.40 of v1's orders; a
-  256 KiB step ran it at 1.25 to 1.30 (offload 51438831487). An extender thread writes most of those zeros; the loop
+  fixed 256 KiB step at 9e3384c ran it at 1.25 to 1.30 (offload 51438831487; there the
+  same as this rule, as every interval of that phase is a few KiB). An extender thread writes most of those zeros; the loop
   writes zeros only on a rewrite with no spare ready (the data and one 256 KiB
   chunk), a rewrite whose data outgrows the spare (the rest of its size), an append
   that does not fit the headroom (one extension, inline), and at load (a new or

@@ -822,12 +822,50 @@ TEST(RaftFilesV2, TheStepFollowsTheIntervalBetweenRewrites) {
   EXPECT_LE(s.file_size(),
             raft::round_up(s.data_end() + 2 * Store::kMinStep, 4096) + Store::kRewriteRoom)
       << "twice the small step and a room, not twice the log step";
-  interval_then_rewrite(600);  // 600 KiB, between the floor and the log step
-  EXPECT_EQ(s.step(), 600u * 1024u);
+  interval_then_rewrite(601);  // 615,424 bytes, between the floor and the log step
+  EXPECT_EQ(s.step(), 618'496u) << "rounded up to 4 KiB (151 pages)";
   interval_then_rewrite(1536);  // 1.5 MiB, past the log step
   EXPECT_EQ(s.step(), 1u << 20) << "never past the log step";
   ASSERT_TRUE(soon([&] { return s.preallocated(); }));
   EXPECT_GE(s.file_size() - s.data_end(), 2u * 1536u * 1024u) << "twice the interval";
+  s.stop();
+}
+
+// The same with no spare file (no fsync, renames over: the extender grows the new
+// raft.log itself): after a long interval then a short one, the rewrite's goal uses
+// the short interval's step, set before the goal, so the extender stops at twice
+// the floor past the data, not twice the long interval's step.
+TEST(RaftFilesV2, WithNoSpareTheGoalUsesTheStepOfTheIntervalJustEnded) {
+  auto o = fresh("v2_step_nospare");
+  o.fsync = false;
+  o.rename_over = true;
+  o.log_step = 1u << 20;
+  Store s(o);
+  (void)s.load();
+  s.start([] {});
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  std::vector<raft::Entry> log;
+  raft::Index i = 0;
+  auto interval_then_rewrite = [&](int n) {
+    for (int k = 0; k < n; ++k) {
+      ++i;
+      log.push_back({1, i, std::string(1008, 'q')});
+      s.append(log, log.size() - 1, i);
+    }
+    log.erase(log.begin(), log.end() - 2);
+    s.save_snapshot(i - 2, 1, "image");
+    s.replace_log(i - 2, 1, log);
+  };
+  interval_then_rewrite(600);  // 600 KiB
+  EXPECT_EQ(s.step(), 600u * 1024u);
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  EXPECT_FALSE(s.spare_ready()) << "no spare file in this mode";
+  interval_then_rewrite(8);  // 8 KiB
+  EXPECT_EQ(s.step(), Store::kMinStep);
+  ASSERT_TRUE(soon([&] { return s.preallocated(); }));
+  EXPECT_LE(s.file_size(),
+            raft::round_up(s.data_end() + 2 * Store::kMinStep, 4096) + Store::kRewriteRoom)
+      << "the goal is twice the new step past the data, not twice 600 KiB";
   s.stop();
 }
 
