@@ -261,10 +261,11 @@ def run_fake_harness(tmp_path, monkeypatch, lock):
     samples = iter(range(10_000))
 
     def fake_state():
-        # The after-sample of the round-0 map process (the 2nd process, its 4th sample)
-        # sees a foreign busy process; every before-sample is quiet.
+        # Foreign busy process only in two after-samples: the round-0 map process's (the
+        # 2nd process, sample 3) and the converter's top-24 run's (10 handler processes
+        # take samples 0-19, so sample 21). Every before-sample is quiet.
         n = next(samples)
-        m = sample(busy=[90.0] if n == 3 else ())
+        m = sample(busy=[90.0] if n in (3, 21) else ())
         m["bench_lock"] = lock
         return m
 
@@ -299,8 +300,9 @@ def test_the_loop_flags_a_process_from_its_after_sample(tmp_path, monkeypatch):
     flags = [(p["round"], p["slot"], p["contended"]) for p in raw["processes"]]
     assert flags[1] == (0, 1, True) and sum(f[2] for f in flags) == 1
     assert len(raw["processes"]) == 10 and set(raw["python"]) == {"top24", "all"}
+    assert raw["python"]["top24"]["contended"] and not raw["python"]["all"]["contended"]
     s = raw["summary"]
-    assert s["contended_processes"] == 1 and s["map_over_vector_median"] == 2.0
+    assert s["contended_processes"] == 2 and s["map_over_vector_median"] == 2.0
     assert raw["bg_work"] is True  # no lock
     assert check_process_fields(pub) == 2 * 12 * 6  # 12 records x 2 samples x (3 + 3)
     assert pub["summary"] == s
