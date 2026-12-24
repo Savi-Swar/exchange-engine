@@ -232,6 +232,20 @@ def test_verdicts_on_a_made_up_job():
     assert v3["label_weights"]["input_state"] == pytest.approx(1 / 3, abs=1e-3)
 
 
+# what each round of an arm job shows when its flags took effect: the books' reserve as
+# the server reads it back, and each log's stdio buffer (4096: glibc's own on ext4)
+DEFAULT_RES, ARM_RES = (
+    {"orders": 65_536, "id_slots": 131_072},
+    {"orders": 524_288, "id_slots": 1_048_576},
+)
+ARM_RECORDS = {
+    "r1m": (DEFAULT_RES, 4096),
+    "r1m-buf1m": (DEFAULT_RES, 1_048_576),
+    "r1m-reserve": (ARM_RES, 4096),
+    "r1m-both": (ARM_RES, 1_048_576),
+}
+
+
 def arms_job(buf, reserve, both, pos=1_640_000, r1m_cause=None, r1m_seg="shard_queue"):
     """An arm job; r1m_cause gives its r1m round tail shares and that cause (an arm job's
     r1m is a core round, so it gets a segment and a cause it must not vote with)."""
@@ -239,7 +253,16 @@ def arms_job(buf, reserve, both, pos=1_640_000, r1m_cause=None, r1m_seg="shard_q
     far = {"start_ms": 500, "input_position": 500_000, "weight": 0.25}
 
     def row(name, p, eps=()):
-        return {"name": name, "reduced": {"rtt": {"p99_us": p}, "episodes": list(eps)}}
+        res, buf = ARM_RECORDS[name]
+        return {
+            "name": name,
+            "book_reserve": dict(res),
+            "reduced": {
+                "rtt": {"p99_us": p},
+                "episodes": list(eps),
+                "log_writes": {"buffer_bytes_by_type": {"input": buf, "events": buf}},
+            },
+        }
 
     r1m = row("r1m", 100_000.0, [ep, far])
     if r1m_cause is not None:
@@ -402,6 +425,13 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
         {"orders": 1 << 16, "id_slots": 1 << 17},
         {"orders": 1 << 19, "id_slots": 1 << 20},
     )
+    # so no arm is void: each arm's verdict counts (rule 7, addendum of the re-read)
+    assert "void" not in doc["verdicts"]
+    assert {doc["verdicts"][k] for k in ("buf1m_arm", "reserve_arm", "both_arm")} <= {
+        "implicated",
+        "not_implicated",
+        "worse",
+    }
     assert {n: r["book_reserve"] for n, r in rows.items()} == {
         "r1m": default, "r1m-pinned": default, "r1m-untraced": None,
         "r1m-buf1m": default, "r1m-reserve": reserved, "r1m-both": reserved,
@@ -991,3 +1021,47 @@ def test_a_tie_reads_mixed_whatever_the_hash_seed():
 def test_rule7_thresholds_at_and_around_their_edges(arm_p99, want):
     v = td.verdicts(arms_job(arm_p99, arm_p99, arm_p99))  # r1m is 100,000 us
     assert v["buf1m_arm"] == v["reserve_arm"] == v["both_arm"] == want
+
+
+def test_an_arm_counts_only_with_the_reserve_and_buffers_it_was_meant_to_have(tmp_path, capsys):
+    good = arms_job(30_000.0, 30_000.0, 30_000.0)
+    v = td.verdicts(good)
+    assert "void" not in v and v["buf1m_arm"] == v["reserve_arm"] == v["both_arm"] == "implicated"
+
+    def broken(name, what, value):
+        j = json.loads(json.dumps(good))
+        row = next(r for r in j["rounds"] if r["name"] == name)
+        if what == "reserve":
+            row["book_reserve"] = value
+        else:
+            row["reduced"]["log_writes"]["buffer_bytes_by_type"] = value
+        return td.verdicts(j)
+
+    cases = [
+        ("r1m-reserve", "reserve", DEFAULT_RES, {"reserve_arm"}),  # the reserve did nothing
+        ("r1m-reserve", "reserve", None, {"reserve_arm"}),  # no reserve line
+        ("r1m-both", "reserve", DEFAULT_RES, {"both_arm"}),
+        ("r1m-buf1m", "reserve", ARM_RES, {"buf1m_arm"}),
+        ("r1m-buf1m", "buffer", {"input": 4096, "events": 4096}, {"buf1m_arm"}),
+        ("r1m-buf1m", "buffer", {"input": 1_048_576, "events": 4096}, {"buf1m_arm"}),
+        ("r1m-buf1m", "buffer", {"input": 1_048_576, "events": None}, {"buf1m_arm"}),
+        ("r1m-both", "buffer", {"input": 4096, "events": 4096}, {"both_arm"}),
+        ("r1m-reserve", "buffer", {"input": 1_048_576, "events": 1_048_576}, {"reserve_arm"}),
+        ("r1m-reserve", "buffer", {"input": 4096, "events": None}, {"reserve_arm"}),
+        # the job's r1m is every arm's base: wrong there voids all three
+        ("r1m", "reserve", ARM_RES, {"buf1m_arm", "reserve_arm", "both_arm"}),
+        ("r1m", "buffer", {"input": 1_048_576, "events": 1_048_576},
+         {"buf1m_arm", "reserve_arm", "both_arm"}),
+    ]  # fmt: skip
+    for name, what, value, want in cases:
+        v = broken(name, what, value)
+        got = {k for k in ("buf1m_arm", "reserve_arm", "both_arm") if v[k] == "void"}
+        assert got == want, (name, what, value)
+        assert set(v["void"]) == {n for n, k in td.ARMS.items() if k in want}
+    # build and check refuse a void arm job (it is run again, once)
+    out = tmp_path / "out.json"
+    j = json.loads(json.dumps(good))
+    j["rounds"][2]["book_reserve"] = DEFAULT_RES
+    args = six(tmp_path, out, arms=[good, good, j])
+    assert td.main(args) == 2
+    assert "job a2 is void (r1m-reserve: book_reserve" in capsys.readouterr().out

@@ -79,6 +79,10 @@ ROUNDS = [
     _rd("r1m-both", 1_000_000, 10.0, extra=BUF_1M + RESERVE, group="arms"),
 ]
 ARMS = {"r1m-buf1m": "buf1m_arm", "r1m-reserve": "reserve_arm", "r1m-both": "both_arm"}
+# What the books reserve per book, as the server reads them back (book_reserve): the
+# default BookConfig, and the reserve arm's 524,288 orders (id map: 2x, a power of two).
+DEFAULT_RESERVE = {"orders": 1 << 16, "id_slots": 1 << 17}
+ARM_RESERVE = {"orders": 1 << 19, "id_slots": 1 << 20}
 # Input positions where each book's pool and id map double, read off the scored input's
 # resting count (0.32 resting orders per message; 8 books of 65,536, 131,072, 262,144):
 # the addendum's H-growth. An episode "at a growth position" starts within 5% of one.
@@ -660,11 +664,19 @@ def verdicts(job: dict) -> dict:
         ratio = p99s["r1m"] / p99s["r1m-untraced"]
         v["trace_p99_ratio"] = round(ratio, 3)
         v["trace_perturbs"] = ratio > 2 or ratio < 0.5
-    # rule 7 (addendum): the separation arms against the same job's r1m
+    # rule 7 (addendum): the separation arms against the same job's r1m. An arm counts
+    # only if its round, and the job's r1m, show what they were meant to have (addendum
+    # of the re-read); otherwise it reads "void" and the job is run again
     if p99s.get("r1m"):
+        base_bad = arm_problems(rows["r1m"])
         for n, key in ARMS.items():
             p = p99s.get(n)
             if p is None:
+                continue
+            bad = base_bad + arm_problems(rows[n])
+            if bad:
+                v[key] = "void"
+                v.setdefault("void", {})[n] = bad
                 continue
             ratio = p / p99s["r1m"]
             v[key + "_p99_ratio"] = round(ratio, 3)
@@ -679,6 +691,24 @@ def verdicts(job: dict) -> dict:
         if n in rows
     }
     return v
+
+
+def arm_problems(row: dict) -> list[str]:
+    """What a round of an arm job shows against what its flags (the round table's, not the
+    record's) were meant to give: the books' reserve and each log's stdio buffer."""
+    extra = next(r["extra"] for r in ROUNDS if r["name"] == row["name"])
+    want = ARM_RESERVE if RESERVE[0] in extra else DEFAULT_RESERVE
+    out = []
+    if row.get("book_reserve") != want:
+        out.append(f"{row['name']}: book_reserve {row.get('book_reserve')}, not {want}")
+    buf = ((row.get("reduced") or {}).get("log_writes") or {}).get("buffer_bytes_by_type") or {}
+    if BUF_1M[0] in extra:
+        ok = all(buf.get(k) == 1 << 20 for k in ("input", "events"))
+    else:
+        ok = all(buf.get(k) and buf[k] != 1 << 20 for k in ("input", "events"))
+    if not ok:
+        out.append(f"{row['name']}: log buffers {buf or None}")
+    return out
 
 
 def growth_weight(red: dict) -> float:
@@ -736,6 +766,10 @@ def set_problems(jobs: dict[str, dict]) -> list[str]:
             bad.append(f"job {rid} has set {j.get('set')!r}, not plan or arms")
         if j.get("partial"):
             bad.append(f"job {rid} did not finish (partial)")
+        elif j.get("set") == "arms" and j.get("rounds") is not None:
+            void = verdicts(j).get("void")
+            if void:
+                bad.append(f"job {rid} is void ({'; '.join(sum(void.values(), []))})")
     for name in VOTE_KEYS:
         n = sum(1 for j in jobs.values() if j.get("set") == name)
         if n != JOBS_PER_SET:
