@@ -280,12 +280,17 @@ def test_the_barrier_files_show_every_process_waited_for_every_other(day):
 
 
 def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], set[int], set]:
-    """Part 1 and part 0's carried orders: each carried order's owner; the owners that
-    acted on one of their carried orders themselves (sent a Cancel naming its id, or a
-    Replace of it as orig_order_id, under the owner's account); and the carried orders
-    the engine closed without their owner, by trades that filled what was left or by
-    self-trade prevention. A trade or a self-trade cancel is not the owner's act: an
-    order rests in the book whether or not its bot adopted it."""
+    """Part 1 and part 0's carried orders: each carried order's owner; the owners
+    whose carried orders part 1 cancelled or replaced by id (a Cancel's order_id, a
+    Replace's orig_order_id); and the carried orders the engine closed on its own, by
+    trades that filled what was left or by self-trade prevention.
+
+    The log keeps no account on a Cancel (types.h Message: account is New only, and
+    sdk_bot_host sends none), so a Cancel is attributed through its id. An SDK id
+    lives in its owner's range (id >> 48 is the account), and a bot cancels only ids
+    its own state holds (bot_core.h OrderCtx::cancel), so a Cancel naming a carried id
+    came from the bot that adopted it. A trade or a self-trade cancel is not an act of
+    the owner: an order rests in the book whether or not its bot adopted it."""
     carry = json.loads((day["snap"] / "carry.json").read_text())
     owner = {(o[2], o[1]): o[0] for o in carry["state"]["open"]}
     left = {(o[2], o[1]): o[5] - o[6] for o in carry["state"]["open"]}
@@ -294,8 +299,8 @@ def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], set[int], set
         raw = (day["root"] / f"shard{i}" / "input.bin").read_bytes()
         for msg in list(iter_messages(raw))[m:]:
             target = {CANCEL: msg.order_id, REPLACE: msg.orig_order_id}.get(msg.kind)
-            if target is not None and owner.get((msg.symbol, target)) == msg.account:
-                acted.add(msg.account)
+            if target is not None and (msg.symbol, target) in owner:
+                acted.add(owner[(msg.symbol, target)])
         tail = (day["root"] / f"shard{i}" / "events.bin").read_bytes()[e * 48 :]
         for t, aux, _r, sym, _s, id1, _id2, _p, q in iter_events(tail):
             if (sym, id1) not in owner:
@@ -309,21 +314,21 @@ def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], set[int], set
     return owner, acted, closed
 
 
-def test_only_the_owners_own_cancel_or_replace_counts_as_acting_on_a_carried_order(tmp_path):
-    """acted_on_carry on a hand-made two-segment log. The owner's Cancel by id and its
-    Replace count as acting; another account's Cancel, a self-trade-prevention cancel,
-    a trade and an owner's Cancel of an id it placed in part 1 do not. The engine
-    closed the order self-trade prevention removed and the one a trade filled, not the
-    one a trade only partly filled."""
+def test_only_a_cancel_or_replace_of_a_carried_id_counts_as_acting_on_it(tmp_path):
+    """acted_on_carry on a hand-made two-segment log, Cancels without an account as
+    sdk_bot_host sends them. A Cancel of a carried id and a Replace of one count as
+    acting; a self-trade-prevention cancel, a trade and a Cancel of an id placed in
+    part 1 do not. The engine closed the order self-trade prevention removed and the
+    one a trade filled, not the one a trade only partly filled."""
     carried = {11: 1002, 12: 1004, 13: 1006, 14: 1009, 15: 1011, 16: 1011}
     msgs = [wire.Message(NEW, symbol=0, order_id=i, account=a) for i, a in carried.items()]
     m = len(msgs)  # part 0 ends here
     msgs += [
-        wire.Message(CANCEL, symbol=0, order_id=11, account=1002),  # the owner's cancel
-        wire.Message(REPLACE, symbol=0, order_id=99, orig_order_id=12, account=1004),
-        wire.Message(CANCEL, symbol=0, order_id=13, account=1011),  # not 13's owner
+        wire.Message(CANCEL, symbol=0, order_id=11),  # a carried id
+        wire.Message(REPLACE, symbol=0, order_id=99, orig_order_id=12),
+        wire.Message(CANCEL, symbol=1, order_id=13),  # 13 on another symbol: not carried
         wire.Message(NEW, symbol=0, order_id=98, account=1009),  # crosses 14: STP
-        wire.Message(CANCEL, symbol=0, order_id=98, account=1009),  # its own part-1 id
+        wire.Message(CANCEL, symbol=0, order_id=98),  # an id placed in part 1
         wire.Message(NEW, symbol=0, order_id=97, account=1000),  # fills 15, part of 16
     ]
     evs = [wire.pack_event(wire.ACCEPTED, 0, 0, 0, i, 0, 0, 0) for i in carried]
@@ -352,8 +357,9 @@ def test_only_the_owners_own_cancel_or_replace_counts_as_acting_on_a_carried_ord
 def test_strategy_bots_keep_their_orders_across_the_boundary_and_act_on_them(day):
     """The carry is not only the vanisher's orders (it never cancels): the strategy
     bots that run in part 1 left orders resting, adopted them, and each one then
-    cancelled or replaced one of them by its id. A bot cancels only ids it holds, so a
-    bot that did not adopt its orders fails here.
+    cancelled or replaced one of them by its id (attributed through the id, see
+    acted_on_carry). A bot cancels only ids it holds, so a bot that did not adopt its
+    orders fails here.
 
     Why each one must act: every strategy kind runs in sdk_bot_host (--parts needs
     --host-impl cpp and --group-size >= 2), and in the day's last part (no
