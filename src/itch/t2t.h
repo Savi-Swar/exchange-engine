@@ -1,0 +1,347 @@
+// Tick-to-trade harness pieces (DESIGN.md 19.2, DECISIONS.md D13 to D16): the toy
+// strategy, the order it sends, the per-packet work of the handler thread with its
+// stamps, CPU placement from the SMT topology, the round schedule, and a synthetic
+// feed for tests and the dry run. itch_t2t (t2t_main.cpp) adds the sockets and threads.
+//
+// The six stamps, in the order a triggering message passes them:
+//   1 packet received  recv() returned the MoldUDP64 packet holding the message
+//   2 message start    the handler thread is about to decode the message
+//   3 book updated     the handler has applied it to the book
+//   4 decision made    the strategy has decided its order (in the strategy thread for
+//                      the ring arm, after the hop; in the handler thread inline)
+//   5 order encoded    the order's bytes are ready to send
+//   6 order sent       sendto() returned
+// In-process figures (handler and strategy cost) use stamps 1 to 5. 5 to 6 is the
+// kernel's send path, and the loopback figure (the sender's stamp before it sent the
+// packet, to the order receiver's stamp after recv() of the order) is kernel context.
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <random>
+#include <string>
+#include <vector>
+
+#include "itch/handler.h"
+#include "itch/itch.h"
+#include "itch/mold.h"
+
+namespace itch {
+
+// ---------------------------------------------------------------- the order out
+
+// A toy order (not OUCH): 32 bytes, big-endian, so the strategy pays for an encode.
+//   0 kind ('O' new, 'U' replace), 1 side ('B'), 2 locate (2), 4 price (4),
+//   8 shares (4), 12 order id (8), 20 packet sequence that triggered it (8), 28 zero (4)
+inline constexpr size_t kOrderBytes = 32;
+
+struct OrderOut {
+  uint8_t kind = 'O';
+  uint8_t side = 'B';
+  uint16_t locate = 0;
+  uint32_t price = 0;
+  uint32_t shares = 0;
+  uint64_t id = 0;
+  uint64_t pkt_seq = 0;
+  bool operator==(const OrderOut&) const = default;
+};
+
+inline void encode_order(const OrderOut& o, uint8_t* p) {
+  p[0] = o.kind;
+  p[1] = o.side;
+  put_be16(p + 2, o.locate);
+  for (int i = 0; i < 4; ++i) p[4 + i] = static_cast<uint8_t>(o.price >> (24 - 8 * i));
+  for (int i = 0; i < 4; ++i) p[8 + i] = static_cast<uint8_t>(o.shares >> (24 - 8 * i));
+  put_be64(p + 12, o.id);
+  put_be64(p + 20, o.pkt_seq);
+  std::memset(p + 28, 0, 4);
+}
+
+inline OrderOut decode_order(const uint8_t* p) {
+  OrderOut o;
+  o.kind = p[0];
+  o.side = p[1];
+  o.locate = be16(p + 2);
+  o.price = be32(p + 4);
+  o.shares = be32(p + 8);
+  o.id = be64(p + 12);
+  o.pkt_seq = be64(p + 20);
+  return o;
+}
+
+// ---------------------------------------------------------------- the strategy
+
+// What the handler thread hands the strategy when the watched stock's touch moves.
+struct Signal {
+  uint64_t t_packet = 0;  // stamp 1
+  uint64_t t_start = 0;   // stamp 2
+  uint64_t t_book = 0;    // stamp 3
+  uint64_t pkt_seq = 0;
+  uint32_t bid = 0;  // 0: no bid
+  uint32_t ask = 0;  // 0: no ask
+  uint16_t locate = 0;
+};
+
+// Quote one tick (one cent, 100 in ITCH price units) inside the best bid when the spread
+// is at least two ticks, else join the best bid; 100 shares; a replace of the live quote
+// after the first. No bid: no order. The decision is deliberately cheap next to decode
+// and book (D15).
+struct Strategy {
+  static constexpr uint32_t kTick = 100;
+  bool live = false;
+  uint64_t next_id = 1;
+  bool decide(const Signal& s, OrderOut& o) {
+    if (s.bid == 0) return false;
+    uint32_t px = s.bid;
+    if (s.ask && s.ask >= s.bid + 2 * kTick) px = s.bid + kTick;
+    o = OrderOut{
+        static_cast<uint8_t>(live ? 'U' : 'O'), 'B', s.locate, px, 100, next_id++, s.pkt_seq};
+    live = true;
+    return true;
+  }
+};
+
+// Watches one stock's touch in the handler's book; fires when the best bid or ask price
+// changes (a size change at the same prices does not fire).
+template <class H>
+struct TouchWatch {
+  uint16_t locate = 0;
+  uint32_t bid = 0, ask = 0;
+  bool check(const H& h, uint32_t& b, uint32_t& a) {
+    const auto& book = h.book(locate);
+    const uint32_t lb = book.bids.best(), la = book.asks.best();
+    b = lb == kNil ? 0 : h.level(lb).price;
+    a = la == kNil ? 0 : h.level(la).price;
+    if (b == bid && a == ask) return false;
+    bid = b;
+    ask = a;
+    return true;
+  }
+};
+
+// ---------------------------------------------------------------- the handler thread's work
+
+// Applies one packet's message blocks to `h`, stamping each message before and after
+// the handler (stamps 2 and 3, `clock()` returns ticks) and recording the difference in
+// `per_msg`; when a book message of the watched stock moves its touch, calls
+// emit(Signal). Returns the messages applied, or -1 if the blocks do not fit the packet.
+template <class H, class Clock, class Hist, class Emit>
+long apply_packet(H& h, const uint8_t* p, size_t n, uint16_t count, uint64_t t_packet,
+                  uint64_t pkt_seq, TouchWatch<H>& w, Clock&& clock, Hist& per_msg, Emit&& emit) {
+  size_t pos = 0;
+  for (uint16_t k = 0; k < count; ++k) {
+    if (pos + 2 > n) return -1;
+    const size_t len = be16(p + pos);
+    if (pos + 2 + len > n) return -1;
+    const uint8_t* m = p + pos + 2;
+    pos += 2 + len;
+    const uint8_t t = len ? m[0] : uint8_t{0};
+    if (kLength[t] != len || !len) {
+      len ? h.on_bad_length(t) : h.on_unknown(t);
+      continue;
+    }
+    const uint64_t t2 = clock();
+    h.on(View{m});
+    const uint64_t t3 = clock();
+    per_msg.record(t3 - t2);
+    if (kBookType[t] && be16(m + 1) == w.locate) {
+      uint32_t b, a;
+      if (w.check(h, b, a)) emit(Signal{t_packet, t2, t3, pkt_seq + k, b, a, w.locate});
+    }
+  }
+  return count;
+}
+
+// ---------------------------------------------------------------- CPU placement
+
+// "0,2" or "0-1" or "0-1,4" -> {0, 2} etc. (the kernel's cpulist format).
+inline std::vector<int> parse_cpulist(const std::string& s) {
+  std::vector<int> out;
+  size_t i = 0;
+  while (i < s.size()) {
+    size_t j = s.find(',', i);
+    if (j == std::string::npos) j = s.size();
+    const std::string part = s.substr(i, j - i);
+    const size_t dash = part.find('-');
+    if (!part.empty() && part.find_first_not_of("0123456789-\n ") == std::string::npos) {
+      if (dash == std::string::npos) {
+        out.push_back(std::stoi(part));
+      } else {
+        const int a = std::stoi(part.substr(0, dash)), b = std::stoi(part.substr(dash + 1));
+        for (int c = a; c <= b; ++c) out.push_back(c);
+      }
+    }
+    i = j + 1;
+  }
+  std::sort(out.begin(), out.end());
+  out.erase(std::unique(out.begin(), out.end()), out.end());
+  return out;
+}
+
+// Where each thread runs. The scored pairing (the prediction): handler and strategy on
+// different physical cores; the sender and the order receiver on the handler core's
+// SMT sibling, or on a third core when the CPUs have no siblings. ok = false when the
+// topology cannot give that (one physical core, or no CPU left for the sender).
+struct Placement {
+  bool ok = false;
+  int handler = -1, strategy = -1, sender = -1;
+  std::string why;
+};
+
+// `siblings[c]` is CPU c's thread_siblings_list (CPUs sharing its physical core),
+// for each online CPU c in `cpus`.
+inline Placement place(const std::vector<int>& cpus,
+                       const std::vector<std::vector<int>>& siblings) {
+  Placement p;
+  std::vector<std::vector<int>> cores;  // each physical core's CPUs, first seen first
+  for (size_t i = 0; i < cpus.size(); ++i) {
+    std::vector<int> s = siblings[i];
+    if (s.empty()) s = {cpus[i]};
+    if (std::find(cores.begin(), cores.end(), s) == cores.end()) cores.push_back(s);
+  }
+  if (cores.size() < 2) {
+    p.why = "fewer than 2 physical cores";
+    return p;
+  }
+  p.handler = cores[0][0];
+  p.strategy = cores[1][0];
+  if (cores[0].size() > 1) {
+    p.sender = cores[0][1];
+  } else if (cores.size() > 2) {
+    p.sender = cores[2][0];
+  } else {
+    p.why = "no CPU left for the sender";
+    return p;
+  }
+  p.ok = true;
+  return p;
+}
+
+// ---------------------------------------------------------------- the schedule
+
+enum class Arm : uint8_t { kInline, kRing };
+inline const char* arm_name(Arm a) {
+  return a == Arm::kInline ? "inline" : "ring";
+}
+
+struct Pass {
+  Arm arm;
+  int round;          // -2 warm-up (not recorded), -1 the A/A round, 0.. scored rounds
+  bool inline_first;  // the round's order: inline, ring, ring, inline (else the mirror)
+};
+
+// Warm-up (one inline pass), the A/A round (inline twice), then `rounds` ABBA rounds,
+// even rounds inline first and odd rounds ring first.
+inline std::vector<Pass> schedule(int rounds) {
+  std::vector<Pass> out{
+      {Arm::kInline, -2, true}, {Arm::kInline, -1, true}, {Arm::kInline, -1, true}};
+  for (int r = 0; r < rounds; ++r) {
+    const bool f = r % 2 == 0;
+    const Arm a = f ? Arm::kInline : Arm::kRing, b = f ? Arm::kRing : Arm::kInline;
+    for (Arm x : {a, b, b, a}) out.push_back({x, r, f});
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- synthetic feed
+
+// A valid ITCH 5.0 frame stream from a seed: a directory message per stock, then adds,
+// executions, cancels, deletes and replaces on live orders around a drifting price.
+// For tests and the dry run (which must not touch the real day).
+inline std::vector<uint8_t> synthetic_feed(uint64_t messages, uint16_t stocks, uint64_t seed) {
+  std::vector<uint8_t> out;
+  std::mt19937_64 rng(seed);
+  uint64_t ts = 34'200'000'000'000ull;
+  auto frame = [&](char t, uint16_t loc) -> uint8_t* {
+    const size_t len = kLength[static_cast<uint8_t>(t)];
+    const size_t at = out.size();
+    out.resize(at + 2 + len, 0);
+    put_be16(out.data() + at, static_cast<uint16_t>(len));
+    uint8_t* m = out.data() + at + 2;
+    m[0] = static_cast<uint8_t>(t);
+    put_be16(m + 1, loc);
+    for (int i = 0; i < 6; ++i) m[5 + i] = static_cast<uint8_t>(ts >> (40 - 8 * i));
+    ts += 1000;
+    return m;
+  };
+  auto be32w = [](uint8_t* p, uint32_t v) {
+    for (int i = 0; i < 4; ++i) p[i] = static_cast<uint8_t>(v >> (24 - 8 * i));
+  };
+  struct Live {
+    uint64_t ref;
+    uint16_t loc;
+    uint32_t shares;
+    bool buy;
+  };
+  std::vector<Live> live;
+  std::vector<uint32_t> mid(stocks + 1u, 0);
+  uint64_t next_ref = 1, n = 0;
+  for (uint16_t l = 1; l <= stocks && n < messages; ++l, ++n) {
+    uint8_t* m = frame('R', l);
+    std::memcpy(m + 11, "SYN     ", 8);
+    mid[l] = 100'000 + 100u * static_cast<uint32_t>(rng() % 1000);
+  }
+  while (n < messages) {
+    const uint64_t r = rng() % 100;
+    if (live.empty() || r < 45) {
+      const uint16_t l = static_cast<uint16_t>(1 + rng() % stocks);
+      const bool buy = rng() % 2;
+      const uint32_t off = 100u * static_cast<uint32_t>(1 + rng() % 5);
+      const uint32_t px = buy ? mid[l] - off : mid[l] + off;
+      uint8_t* m = frame('A', l);
+      put_be64(m + 11, next_ref);
+      m[19] = buy ? 'B' : 'S';
+      const uint32_t sh = 100u * static_cast<uint32_t>(1 + rng() % 10);
+      be32w(m + 20, sh);
+      std::memcpy(m + 24, "SYN     ", 8);
+      be32w(m + 32, px);
+      live.push_back({next_ref++, l, sh, buy});
+      if (rng() % 10 == 0) {
+        if (rng() % 2)
+          mid[l] += 100;
+        else
+          mid[l] -= 100;
+      }
+    } else {
+      const size_t i = static_cast<size_t>(rng() % live.size());
+      Live& o = live[i];
+      if (r < 65) {  // execute part or all
+        uint8_t* m = frame('E', o.loc);
+        put_be64(m + 11, o.ref);
+        const uint32_t sh = std::min<uint32_t>(o.shares, 100);
+        be32w(m + 19, sh);
+        put_be64(m + 23, n);
+        o.shares -= sh;
+      } else if (r < 75) {  // cancel part
+        uint8_t* m = frame('X', o.loc);
+        put_be64(m + 11, o.ref);
+        const uint32_t sh = std::min<uint32_t>(o.shares, 100);
+        be32w(m + 19, sh);
+        o.shares -= sh;
+      } else if (r < 92) {  // delete
+        uint8_t* m = frame('D', o.loc);
+        put_be64(m + 11, o.ref);
+        o.shares = 0;
+      } else {  // replace at a new price
+        uint8_t* m = frame('U', o.loc);
+        put_be64(m + 11, o.ref);
+        put_be64(m + 19, next_ref);
+        be32w(m + 27, 100);
+        const uint32_t off = 100u * static_cast<uint32_t>(1 + rng() % 3);
+        be32w(m + 31, o.buy ? mid[o.loc] - off : mid[o.loc] + off);
+        o.ref = next_ref++;
+        o.shares = 100;
+      }
+      if (o.shares == 0) {
+        live[i] = live.back();
+        live.pop_back();
+      }
+    }
+    ++n;
+  }
+  return out;
+}
+
+}  // namespace itch
