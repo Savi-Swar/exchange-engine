@@ -3229,7 +3229,8 @@ memory first, so timed passes measure parsing and books, not zlib or the disk.
   not see.
 
 **Results on the BX day of 2019-12-30** (Apple M4, 10 cores, macOS 27, AC power, lid
-open; `bench/results/itch-handler-bx-20261224.json`, commit c78616c).
+open; Release build, AppleClang 21; `bench/results/itch-handler-bx-20261224.json`,
+run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal priority).
 - *State:* 29,156,757 messages of 15 types; no unknown type, bad length, unknown or
   duplicate reference, or zero-share message; at most 76,126 orders live; every book
   empty at the end; no pool or table growth.
@@ -3237,44 +3238,53 @@ open; `bench/results/itch-handler-bx-20261224.json`, commit c78616c).
   stocks: 7,249 values, 0 differences, 27,563 live orders summed over the checkpoints
   (`bench/results/itch-crosscheck-bx-20261224.json`; per-stock detail stays in the
   gitignored `data/itch/`).
-- *Speed:* one core, the day in memory (gunzip 1.1 s, untimed). Vector and map: medians of
-  12 processes × 5 whole-day passes, alternated per round in both orders; the top-N
-  rows: 6 processes each, run after each round's pair; Python: in-process runs:
+- *Speed:* one core, the day in memory (gunzip about 1 s, untimed). Each process
+  makes one untimed warm-up pass (recorded as `warmup_runs`, not in the figures), then
+  5 timed whole-day passes. Vector and map: medians of 12 processes, alternated per
+  round in both orders; the top-N rows: 6 processes each, run after each round's pair;
+  Python: the converter in a subprocess, the day in memory:
 
   | Configuration | ns/message | messages/s | process medians |
   |---|---:|---:|---|
-  | all 7,380 stocks, sorted-vector levels | 25.6 | 39.1M | 24.6 to 29.2 |
-  | all stocks, `std::map` levels | 45.3 | 22.1M | 43.8 to 49.4 |
-  | top 24 stocks by adds (the converter's set size) | 6.7 | 150M | 6.4 to 6.9 |
-  | top 10 stocks by adds (poenitens-42's shape) | 5.05 | 198M | 4.96 to 5.28 |
-  | Python converter, its 24 stocks, in memory | 282 | 3.5M | 280 to 284 (3 runs) |
-  | Python converter, every stock | 706 | 1.4M | 1 run |
+  | all 7,380 stocks, sorted-vector levels | 23.2 | 43.1M | 22.4 to 24.0 |
+  | all stocks, `std::map` levels | 41.2 | 24.3M | 40.2 to 41.9 |
+  | top 24 stocks by adds (the converter's set size) | 5.9 | 169M | 5.8 to 6.0 |
+  | top 10 stocks by adds | 4.54 | 220M | 4.49 to 4.59 |
+  | Python converter, its 24 stocks | 269 | 3.7M | 268 to 270 (3 runs) |
+  | Python converter, every stock | 612 | 1.6M | 1 run |
 
-  `std::map` over the sorted vector: 1.72, 1.77, 1.80 with the vector first and
-  1.83, 1.79, 1.91 with the map first (median 1.80); the vector was faster in every
-  round of both orders. The converter is 42x slower than the handler on the same 24
-  stocks and 28x slower for every stock.
-- *Reference c:* poenitens-42/cpp-hft-project reports 99.0M messages/s, 10.1 ns per
-  message, for "full replay into 10 books" of BX 2020-03-02 (109.4M messages) on a
-  Ryzen 7 7730U with an isolated core (README read 2026-12-24 at bcaa121; no license,
-  so not run here). This handler's top-10 row is 198M messages/s on another day and
-  another CPU: a like-for-like shape, not a head-to-head.
+  `std::map` over the sorted vector: 1.79, 1.79, 1.76 with the vector first and
+  1.80, 1.77, 1.81 with the map first (median 1.79); the vector was faster in every
+  round of both orders. The converter takes 45 times as long as the handler on the
+  same 24 stocks, and 26 times as long for every stock.
+- *Reference c, cited, not compared:* poenitens-42/cpp-hft-project reports 99.0M
+  messages/s, 10.1 ns per message, for "full replay into 10 books" of BX 2020-03-02
+  (109.4M messages) on a Ryzen 7 7730U with an isolated core (README read 2026-12-24
+  at bcaa121). Its repository has no license, so it was not built or run here and no
+  same-hardware comparison exists; the top-10 row above is this handler on another
+  day and another CPU. No ratio between the two is claimed.
 - *Queue truth (a preview of step 2):* 580,281 of the 581,525 executions (E and C,
   99.79%) named the order at the front of its level, and every one of those levels
   was the best on its side; the 1,244 others are step 2's subject.
 
 **Limits.**
-- *Machine:* the gate (at most 1.5 busy cores, met before all 36 C++ processes, none
-  flagged contended) is not an idle machine. Other sessions' Python processes and
-  Spotlight were running: load 2.1 to 3.9, and a second sample right after the gate
-  read 0.3 to 2.5 busy cores. The arms were paired per round, so the ratio holds; the
-  absolute figures are a busy desktop's, and the vector arm's one slow process (29.2)
-  sets its 4.6 ns spread.
+- *Machine:* the lock held other sessions' guarded steps, not their other processes.
+  Load before each process was 1.38 to 1.86 (gate: under 1.5 and at most 1.5 busy
+  cores, 120 s cap); swap 5.6 GB used throughout, 80% of memory free. 9 of the 38
+  processes are flagged contended: 4 started after the 120 s cap with the load still
+  at 1.5 or more, and 6 had a foreign process at half a core or more just before or
+  after (another session's Python, one `top`); one process is in both groups. Without them the medians move by
+  0.05 ns or less (vector 23.2 over 8 processes, map 41.2 over 9, top 24 5.9 over 5,
+  top 10 4.56 over 5).
 - *What is timed:* whole passes, so these are throughput figures. The M4's counter
   ticks every 41.67 ns, longer than a message, so per-message percentiles wait for
   the x86 runners in step 4. One day of one venue, and BX is a small one (29M messages).
 - *Tracked rows:* `--top N` counts other stocks' book messages without decoding them
   (23,718,684 of the 29,156,757 messages, 81%, for N = 10), so those rows mostly measure
-  a filter; poenitens-42's 10-book figure has the same shape (its README: 87% of messages untracked on its day).
+  a filter; poenitens-42's 10-book figure has the same shape (its README: 87% of
+  messages untracked on its day).
+- *An earlier run* on a busy machine (2026-12-24 06:00Z, load 2.1 to 3.9, no lock,
+  a foreign full-core process at the start of 14 of its 36 processes and at the end of 20) gave 25.6 ns/message for the
+  vector arm and 45.3 for the map; it is not committed and not used.
 - *Not built:* no network input yet (step 4), no mmap or streaming path in the
   timed loop, no NOII or MWCB handling beyond counting, no persistence of books.

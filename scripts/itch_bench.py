@@ -127,6 +127,21 @@ def public_doc(doc: dict) -> dict:
         for k in ("machine_before", "machine_after"):
             if k in rec:
                 rec[k] = public_state(rec[k])
+    # No home directory in committed results: the input becomes data/<name>.
+    home = str(Path.home())
+    inp = pub.get("args", {}).get("input")
+
+    def scrub(v):
+        if isinstance(v, str):
+            if inp and v == inp:
+                return f"data/{pub['input']['name']}"
+            return "~" + v[len(home) :] if v.startswith(home) else v
+        return v
+
+    if "argv" in pub:
+        pub["argv"] = [scrub(v) for v in pub["argv"]]
+    if "args" in pub:
+        pub["args"] = {k: scrub(v) for k, v in pub["args"].items()}
     pub["public_form"] = "process samples reduced by scripts/itch_bench.py public_state"
     return pub
 

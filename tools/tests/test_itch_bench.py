@@ -68,3 +68,19 @@ def test_public_form_keeps_counts_and_three_names_only():
     ]
     text = json.dumps(pub)
     assert "/" not in text and "pid" not in text
+
+
+def test_public_doc_has_no_home_directory():
+    home = str(Path.home())
+    proc = {"machine_before": sample(), "machine_after": sample(), "result": {}}
+    doc = {
+        "input": {"name": "day.gz"},
+        "args": {"input": f"{home}/x/day.gz", "out": f"{home}/x/raw.json", "rounds": 6},
+        "argv": ["itch_bench.py", "--input", f"{home}/x/day.gz"],
+        "processes": [proc],
+        "python": {},
+    }
+    pub = bench.public_doc(doc)
+    assert home not in json.dumps(pub)
+    assert pub["args"]["input"] == "data/day.gz" and pub["argv"][-1] == "data/day.gz"
+    assert pub["args"]["out"] == "~/x/raw.json" and pub["args"]["rounds"] == 6

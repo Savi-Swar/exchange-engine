@@ -145,13 +145,23 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   - the figure is the median of process medians; the noise floor is the spread of
     the process medians;
   - QoS user-interactive, P-core share recorded per pass;
-  - every process starts after a gate of at most 1.5 busy cores (180 s cap), with
-    load, foreign CPU users, 1 GB+ processes, `pmset -g`, power and clamshell
-    recorded, and is flagged `contended` if the gate was not met;
-  - run under `guarded` at nice 10 without the HARD bench lock, so other lanes keep
-    working.
+  - start only in a quiet window (1-minute load under 1.5, no foreign 1 GB+
+    process), then hold the HARD bench lock for the timed runs alone and run the
+    harness at normal priority (`GUARDED_OWNER`); release by `rm`;
+  - every process starts after a gate of at most 1.5 busy cores and a 1-minute load
+    under 1.5 (120 s cap); load, swap, foreign CPU users, 1 GB+ processes,
+    `pmset -g`, power, clamshell and the lock line are recorded before and after;
+  - a process is flagged `contended` if the gate was not met or a foreign process
+    held half a core or more (or 1 GB+) just before or after it; figures are given
+    with and without the flagged processes;
+  - the committed JSON keeps counts and the top three process names with CPU share,
+    not process lists or paths; the full samples stay in `data/itch/`.
+  - (2026-12-24, after Verifier 1 and Verifier 2: the first run held no lock, ran at
+    nice 10 and flagged only 1 GB+ processes, so it said 0 contended beside foreign
+    full-core processes. It is not committed.)
 - **Alternatives:**
-  - hold the HARD lock (quieter, but stops every other session);
+  - run without the lock at nice 10 (other lanes keep working, but the numbers are a
+    busy desktop's);
   - per-message latency percentiles. The M4's counter ticks every 41.67 ns, longer
     than a message takes, so those wait for the x86 runners' TSC in step 4.
 - **Why:** whole-pass throughput is resolvable on this clock, and the per-round
