@@ -1,0 +1,241 @@
+"""scripts/m4_grpc_sleep_score.py (bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md):
+one edge per bound, the fairness void rule, claims 4 to 6 need claims 1 to 3, the primary
+claim reads response time (from the intended send), and the #3 design is reused unchanged."""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def load(name: str, where: str = "scripts"):
+    spec = importlib.util.spec_from_file_location(name, REPO / where / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ss = load("m4_grpc_sleep_score")
+t3 = load("test_m4_grpc_quiet_score", "tools/tests")  # its row()/result() build the #3 shape
+
+# the expected shape: every claim holds
+SLEEP = {"rtt": 786_432, "resp": 917_504, "cores": 3.1}
+CONN = {"rtt": 1_114_112, "resp": 1_966_080, "cores": 4.0}
+K4, K4B, K5, K6 = (
+    "4_cb1sleep_engine_response_p99_under_1ms_every_run",
+    "4b_cb1sleep_engine_rtt_p99_under_1ms_every_run",
+    "5_cb1sleep_echo_response_p99_under_1ms_every_run",
+    "6_cb1sleep_fewer_loadgen_cores_every_block_and_arm",
+)
+
+
+def result(figs=None, over=None):
+    """figs maps (block, client, arm) -> {rtt, resp, cores}; over -> #3 row kwargs."""
+    d = t3.result(over)
+    for r in d["rows"]:
+        f = {**(SLEEP if r["client"] == "cb1sleep" else CONN)}
+        f.update((figs or {}).get((r["block"], r["client"], r["arm"]), {}))
+        if r.get("loadgen"):
+            r["loadgen"]["rtt"]["p99_ns"] = f["rtt"]
+            r["loadgen"]["response_time"]["p99_ns"] = f["resp"]
+        r["loadgen_cores"] = f["cores"]
+    return d
+
+
+def score(figs=None, over=None):
+    return ss.score(result(figs, over))
+
+
+def claims(figs=None, over=None):
+    return score(figs, over)["claims"]
+
+
+def test_every_claim_holds_on_the_expected_shape():
+    s = score()
+    assert all(s["claims"].values()), s["claims"]
+    assert set(s["status"].values()) == {"met"}
+
+
+def test_the_design_is_the_3_run_unchanged():
+    assert ss.q.PREDICTION == "bench/predictions/2026-12-24-m4-grpc-quiet.md"
+    assert ss.PREDICTION == "bench/predictions/2026-12-24-m4-grpc-sleep-pacing.md"
+    assert (ss.PRIMARY, ss.REFERENCE) == ("cb1sleep", "cb1conn")
+    assert ss.MET_MAX_NS == 950_272 and ss.SOUND_SHARE == 0.99
+    assert score()["settings_mismatch"] == []
+
+
+@pytest.mark.parametrize("block", [0, 1, 2])
+def test_claim_4_reads_response_time_at_the_bucket_edge(block):
+    k = (block, "cb1sleep", "engine")
+    assert claims({k: {"resp": 950_272}})[K4] is True
+    assert claims({k: {"resp": 983_040}})[K4] is False  # straddles 1 ms: not met
+    # RTT under the bound does not make claim 4: the late wakes are in response time
+    c = claims({k: {"rtt": 786_432, "resp": 983_040}})
+    assert (c[K4], c[K4B]) == (False, True)
+
+
+@pytest.mark.parametrize("block", [0, 1, 2])
+def test_claim_4b_reads_rtt(block):
+    k = (block, "cb1sleep", "engine")
+    assert claims({k: {"rtt": 950_272}})[K4B] is True
+    c = claims({k: {"rtt": 983_040}})
+    assert (c[K4B], c[K4]) == (False, True)
+
+
+@pytest.mark.parametrize("block", [0, 1, 2])
+def test_claim_5_reads_echo_response_time(block):
+    k = (block, "cb1sleep", "echo")
+    assert claims({k: {"resp": 950_272}})[K5] is True
+    c = claims({k: {"resp": 983_040, "rtt": 557_056}})
+    assert (c[K5], c[K4]) == (False, True)
+
+
+def test_the_reference_client_is_in_no_bound():
+    # cb1conn over 1 ms on both measures leaves claims 4, 4b and 5 alone
+    big = {"rtt": 2_097_152, "resp": 4_194_304}
+    figs = {(b, "cb1conn", a): big for b in range(3) for a in ("engine", "echo")}
+    assert all(claims(figs).values())
+
+
+@pytest.mark.parametrize("arm", ["engine", "echo"])
+@pytest.mark.parametrize("block", [0, 1, 2])
+def test_fair_needs_response_at_most_the_reference_in_every_block_and_arm(block, arm):
+    ref = CONN["resp"]
+    assert claims({(block, "cb1sleep", arm): {"resp": ref}})["3_fair"] is True
+    # equal is fair; one bucket over the reference is not
+    s = score(
+        {(block, "cb1conn", arm): {"resp": 917_504}, (block, "cb1sleep", arm): {"resp": 950_272}}
+    )
+    assert s["claims"]["3_fair"] is False
+    assert s["fair_parts"] == {"rate_kept": True, "response_at_most_reference": False}
+    assert {s["status"][k] for k in (K4, K4B, K5, K6)} == {"void (claim 3)"}
+    assert not any(s["claims"][k] for k in (K4, K4B, K5, K6))
+
+
+def test_fair_needs_the_rate_kept_at_exactly_99_percent():
+    k = (1, "cb1sleep", "engine")
+    assert claims(over={k: {"achieved": 148_500.0}})["3_fair"] is True
+    s = score(over={k: {"achieved": 148_499.0}})
+    assert s["claims"]["3_fair"] is False and s["claims"]["1_sound"] is False  # also unsound
+    assert s["fair_parts"]["rate_kept"] is False
+    # the reference client's rate is claim 1's, not claim 3's
+    s = score(over={(1, "cb1conn", "engine"): {"achieved": 148_499.0}})
+    assert s["fair_parts"]["rate_kept"] is True and s["claims"]["1_sound"] is False
+
+
+def test_a_missing_response_figure_is_unfair():
+    d = result()
+    r = next(x for x in d["rows"] if (x["block"], x["client"], x["arm"]) == (2, "cb1sleep", "echo"))
+    r["loadgen"]["response_time"]["p99_ns"] = None
+    s = ss.score(d)
+    assert s["claims"]["3_fair"] is False and not s["claims"][K5]
+    d = result()
+    r = next(x for x in d["rows"] if (x["block"], x["client"], x["arm"]) == (2, "cb1conn", "echo"))
+    r["loadgen"]["response_time"]["p99_ns"] = None
+    assert ss.score(d)["claims"]["3_fair"] is False
+
+
+@pytest.mark.parametrize("arm", ["engine", "echo"])
+@pytest.mark.parametrize("block", [0, 1, 2])
+def test_claim_6_fewer_loadgen_cores_in_every_block_and_arm(block, arm):
+    assert claims({(block, "cb1sleep", arm): {"cores": 3.999}})[K6] is True
+    assert claims({(block, "cb1sleep", arm): {"cores": 4.0}})[K6] is False  # equal is not fewer
+    assert claims({(block, "cb1sleep", arm): {"cores": None}})[K6] is False
+    assert claims({(block, "cb1conn", arm): {"cores": None}})[K6] is False
+
+
+def test_claim_6_has_no_rtt_median_half():
+    # cb1sleep's RTT above cb1conn's in every run: recorded, not in claim 6
+    figs = {(b, "cb1sleep", a): {"rtt": 917_504} for b in range(3) for a in ("engine", "echo")}
+    figs.update({(b, "cb1conn", a): {"rtt": 851_968} for b in range(3) for a in ("engine", "echo")})
+    s = score(figs)
+    assert s["claims"][K6] is True
+    assert (
+        s["median_ns"]["cb1sleep"]["engine"]["rtt_p99_ns"]
+        > s["median_ns"]["cb1conn"]["engine"]["rtt_p99_ns"]
+    )
+
+
+@pytest.mark.parametrize(
+    "over,need",
+    [
+        ({(1, "cb1conn", "echo"): {"errors": 1}}, "not scored (needs 1)"),
+        ({(0, "cb1conn", "engine"): {"spotlight": 0.26}}, "not scored (needs 2)"),
+        ({(2, "cb1sleep", "echo"): {"foreign_max": 0.5}}, "not scored (needs 2)"),
+    ],  # fmt: skip
+)
+def test_claims_3_to_6_need_1_and_2(over, need):
+    s = score(over=over)
+    assert not any(s["claims"][k] for k in ("3_fair", K4, K4B, K5, K6))
+    assert {s["status"][k] for k in ("3_fair", K4, K4B, K5, K6)} == {need}
+
+
+def test_a_failed_run_is_unsound_and_nothing_after_is_scored():
+    s = score(over={(1, "cb1sleep", "engine"): {"failed": True}})
+    assert s["claims"]["1_sound"] is False and s["failed_runs"]
+    assert s["status"][K4] == "not scored (needs 1)"
+
+
+def test_a_setting_not_the_predictions_fails_claim_1():
+    d = result()
+    d["clients"]["cb1sleep"] = d["clients"]["cb1sleep"][:-2]  # no --wait sleep
+    s = ss.score(d)
+    assert "clients" in s["settings_mismatch"] and s["claims"]["1_sound"] is False
+
+
+def test_a_partial_window_is_not_a_scored_set():
+    d = result()
+    d["rows"].pop()
+    with pytest.raises(SystemExit):
+        ss.score(d)
+
+
+def test_the_input_must_be_the_old_file():
+    d = result()
+    d["input_detail"]["sha256"] = "0" * 64
+    assert ss.score(d)["claims"]["1_sound"] is False
+
+
+def test_recorded_only_figures():
+    s = score({(0, "cb1sleep", "engine"): {"resp": 983_040}})
+    assert s["primary_engine_response_readings"] == ["undecided", "under", "under"]
+    assert s["primary_engine_rtt_readings"] == ["under"] * 3
+    assert s["cb1sleep_over_cb1conn"]["engine"]["loadgen_cores"] == [0.775] * 3
+    assert s["max_behind_schedule_ms"]["cb1sleep"]["echo"] == [2.0] * 3
+
+
+def test_build_then_check_round_trips(tmp_path):
+    p, inp = tmp_path / "r.json", tmp_path / "flow_3m_24sym.bin"
+    inp.write_bytes(bytes(48 * 24))
+    p.write_text(json.dumps(result()))
+    assert ss.main(["build", str(p), str(inp)]) == 0
+    d = json.loads(p.read_text())
+    assert d["scored"]["claims"]["1_sound"] is False  # not the 12-17 input
+    assert ss.main(["check", str(p)]) == 0
+    d2 = copy.deepcopy(d)
+    d2["scored"]["claims"]["3_fair"] = True
+    p.write_text(json.dumps(d2))
+    assert ss.main(["check", str(p)]) == 1
+
+
+def test_the_predictions_command_is_the_3_command():
+    """The frozen Run blocks of both predictions name the same harness command."""
+
+    def cmd(path):
+        text = (REPO / path).read_text()
+        block = text.split("```\n", 2)[1]
+        return block.split("\npython3 scripts/m4_grpc_")[0]
+
+    assert cmd(ss.PREDICTION) == cmd(ss.q.PREDICTION)
+    assert (
+        "python3 scripts/m4_grpc_sleep_score.py build RESULT.json"
+        in (REPO / ss.PREDICTION).read_text()
+    )
