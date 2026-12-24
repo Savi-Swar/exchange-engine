@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import statistics
 import subprocess
 import sys
@@ -62,6 +63,8 @@ def state() -> dict:
         if any(k in ln for k in ("sleep", "lowpowermode", "powermode"))
     ]
     m["bench_lock"] = lock_line()
+    sw = re.search(r"used = ([0-9.]+)M", m.get("swap") or "")
+    m["swap_used_mb"] = float(sw.group(1)) if sw else None
     m["clamshell"] = (
         run_text(["ioreg", "-r", "-k", "AppleClamshellState", "-d", "1"]).count(
             '"AppleClamshellState" = Yes'
@@ -327,6 +330,8 @@ def main(argv: list[str]) -> int:
         },
         "rounds": a.rounds,
         "bench_lock_at_start": lock_line(),
+        "argv": [os.path.basename(sys.argv[0]), *argv],
+        "args": {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(a).items()},
         "harness_nice": os.nice(0),
         "bg_work": None,
         "repeat": a.repeat,

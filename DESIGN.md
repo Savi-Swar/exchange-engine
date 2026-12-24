@@ -3212,12 +3212,19 @@ memory first, so timed passes measure parsing and books, not zlib or the disk.
   - a differential run of 1,000,000 random book messages through both containers
     and a naive model (a map of price to a deque of references), compared in full
     every 5,000 messages, with growth forced on every pool and table.
+  Eight types never occur on the BX day (B I J K O Q W h); they are tested only by
+  these hand-built messages.
 - `uv run itch-crosscheck` compares the handler with the converter's own state on a
   real day (D8). Every 1,000,000 messages and at the end it compares each of the 24
   stocks: live orders, shares and levels per side, best bid and ask, book messages,
   add orders, and a digest over each level's references, shares and queue order.
   The converter's side is rebuilt from its live-order dict, whose insertion order is
   Nasdaq's queue order. Whole-file per-type counts and timestamps are compared too.
+  *Scope:* the per-stock fields and digests cover the orders the converter keeps,
+  priced on the cent at 1 to 65,536 ticks ($0.01 to $655.36); the rest are compared
+  only as a count per checkpoint (`unrepresented_orders`). The day has 78,279 orders
+  off the penny (`bench/results/itch-facts-bx-20261224.json`), which the digests do
+  not see.
 
 **Results on the BX day of 2019-12-30** (Apple M4, 10 cores, macOS 27, AC power, lid
 open; `bench/results/itch-handler-bx-20261224.json`, commit c78616c).
