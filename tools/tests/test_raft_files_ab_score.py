@@ -433,11 +433,99 @@ def test_a_scored_dispatch_with_no_raw_is_scored_and_fails(tmp_path, bands):
     assert r["classes"][3] == "scored" and all_false(r)
 
 
-def test_a_gate_file_beside_a_raw_file_is_malformed(tmp_path, bands):
+def test_a_raw_file_with_no_harness_start_is_malformed(tmp_path, bands):
     dirs = tree(tmp_path)
     (dirs[2] / "raft-files-ab.json").write_text(json.dumps(raw(51400000002)))
     r = scored(dirs)
     assert r["classes"][2] == "malformed" and all_false(r)
+
+
+@pytest.mark.parametrize("i", [0, 3])  # beside a gated-out dispatch's gate, a scored one's raw
+def test_a_gate_file_beside_a_raw_file_is_malformed(tmp_path, bands, i):
+    """Prediction: "a gate.json beside a raw file is malformed", whatever the log says (the
+    job writes gate.json only when it exits before the harness)."""
+    dirs = tree(tmp_path)
+    (dirs[i] / "raft-files-ab.json").write_text(json.dumps(raw(51400000000 + i)))
+    (dirs[i] / "gate.json").write_text(json.dumps({"gate": "skipped", "cpu_model": "x"}))
+    r = scored(dirs)
+    assert r["classes"][i] == "malformed" and all_false(r)
+
+
+@pytest.mark.parametrize(
+    "rc_line", ["--- rc=1 seconds=900", "--- rc=137 seconds=3600", "--- rc=01 seconds=9", None]
+)
+def test_a_scored_runner_that_did_not_exit_zero_fails_the_gate(tmp_path, bands, rc_line):
+    """A crash fails the gate even with a complete raw file; no exit line (cancelled at
+    the limit) too."""
+    dirs = tree(tmp_path)
+    log = dirs[3] / "offload.log"
+    lines = [ln for ln in log.read_text().splitlines() if not ln.startswith("--- rc=")]
+    log.write_text("\n".join(lines + ([rc_line] if rc_line else [])) + "\n")
+    r = scored(dirs)
+    assert r["classes"][3] == "scored" and all_false(r)
+
+
+def test_a_gated_out_dispatch_need_not_exit_zero(tmp_path, bands):
+    dirs = tree(tmp_path)
+    log = dirs[0] / "offload.log"
+    log.write_text(log.read_text().replace("--- rc=0 ", "--- rc=1 "))
+    assert scored(dirs)["gate_ok"]
+
+
+EVIDENCE = ROOT / "tools" / "tests" / "evidence" / "raft_files_ab_cancelled"
+CANCELLED_SHA = "34cd338e2005580a644a43348a5a53e8979758bb"  # offload 51448451880's commit
+
+
+def cancelled_tree(root: Path, *, log: bool = True) -> list[Path]:
+    """Offload 51448451880 copied as `offload wait` left it (offload.log only, cancelled
+    in `uv sync`'s checks) with its API record, then three scored runners after it."""
+    d = root / "offload-51448451880"
+    d.mkdir(parents=True)
+    (d / "run.json").write_bytes((EVIDENCE / "run.json").read_bytes())
+    if log:
+        (d / "offload.log").write_bytes((EVIDENCE / "offload.log").read_bytes())
+    return [d] + [write_dispatch(root, 51448451881 + i, "scored") for i in range(3)]
+
+
+@pytest.mark.parametrize("log", [True, False])  # cancelled, or never started (no log)
+def test_a_cancelled_infra_dispatch_is_bound_by_its_title(tmp_path, bands, monkeypatch, log):
+    monkeypatch.setattr(sys.modules[__name__], "SHA", CANCELLED_SHA)
+    dirs = cancelled_tree(tmp_path, log=log)
+    assert not (dirs[0] / "offload.json").exists()
+    r = sc.score(sc.collect(dirs), CANCELLED_SHA)
+    assert r["classes"] == ["infra", "scored", "scored", "scored"]
+    assert r["gate_ok"], r["gate_why"]
+    assert all(r["verdicts"].values())
+
+
+def test_a_cancelled_dispatch_titled_with_another_commit_fails(tmp_path, bands):
+    dirs = cancelled_tree(tmp_path)  # the runners at SHA, the cancelled run at 34cd338
+    r = scored(dirs)
+    assert r["classes"][0] == "infra" and all_false(r)
+
+
+@pytest.mark.parametrize("i", [0, 1])
+def test_a_gated_out_or_scored_dispatch_needs_its_offload_json(tmp_path, bands, i):
+    dirs = tree(tmp_path)
+    (dirs[i] / "offload.json").unlink()
+    assert all_false(scored(dirs))
+
+
+def test_an_infra_dispatch_offload_json_still_names_the_commit(tmp_path, bands):
+    assert all_false(scored(bend(tmp_path, 2, "offload.json", lambda m: m.update(commit="0" * 40))))
+
+
+@pytest.mark.parametrize(
+    "pick",
+    [
+        lambda d: [d[1], d[1], d[1]],  # one run listed three times
+        lambda d: [d[4], d[3], d[1]],  # out of dispatch order
+        lambda d: [d[0], d[0], d[1], d[3], d[4]],  # a gated-out run listed twice
+        lambda d: [d[0], d[1], d[2], d[4], d[3]],  # the last two swapped
+    ],
+)
+def test_dispatches_are_distinct_and_in_dispatch_order(tmp_path, bands, pick):
+    assert all_false(scored(pick(tree(tmp_path))))
 
 
 def test_a_short_commit_fails_the_gate(tmp_path, bands, monkeypatch):
@@ -810,3 +898,81 @@ def test_a_margin_broken_in_one_order_only_fails_the_net_win(tmp_path, bands):
     r = scored(dirs)
     assert r["figures"]["failover_median"] == {"v1_first": 1.125, "v2_first": 1.0}
     assert not r["verdicts"]["NW_net_win"]
+
+
+# ---- pins (hand mutants that survived Verifier 2's round on 04558db) -------------------
+
+
+def test_a_band_includes_both_edges():
+    assert sc.in_band({"a": 0.35, "b": 0.5}, (0.35, 0.60))
+    assert sc.in_band({"a": 0.60, "b": 0.5}, (0.35, 0.60))
+
+
+def test_halved_needs_each_order():
+    assert not sc.halved({"a": {"v1": 10, "v2": 4}, "b": {"v1": 10, "v2": 6}})
+    assert not sc.halved({"a": {"v1": 10, "v2": 4}, "b": {"v1": 3, "v2": 0}})
+
+
+def test_the_v2_first_order_reads_both_its_pairs(tmp_path, bands):
+    """v1 slower only in block 7 (the second v2-first pair, (7, 6)): that order is
+    sqrt(1 x 0.5) over every runner, the other order unmoved."""
+    dirs = tree(tmp_path)
+    for i in (1, 3, 4):
+        p = dirs[i] / "raft-files-ab.json"
+        x = json.loads(p.read_text())
+        set_mean(x["blocks"][7]["steady"], "append", 200.0)
+        p.write_text(json.dumps(x))
+    f = scored(dirs)["figures"]
+    assert f["steady_append_mean"] == {"v1_first": 1.0, "v2_first": 0.7071}
+
+
+def test_rewrite_phase_orders_alone_are_a_gain(tmp_path, bands):
+    def fn(b):
+        b["steady"]["acked"] = 3000
+        b["rewrite"]["acked"] = 3750
+
+    r = scored(bend_arm(tmp_path, "v2", fn))
+    assert r["figures"]["steady_orders"] == {"v1_first": 1.0, "v2_first": 1.0}
+    assert r["figures"]["rewrite_orders"] == {"v1_first": 1.25, "v2_first": 1.25}
+    assert r["verdicts"]["NW_net_win"]
+
+
+def test_failovers_over_100_ms_halved_alone_are_a_gain(tmp_path, bands):
+    """v1 8 kills of 150 ms per block, v2 2: 48 against 12 per order, medians equal."""
+    dirs = bend_arm(tmp_path, "v1", lambda b: b.update(failover=failover(80.0, over=8)))
+    for i in (1, 3, 4):
+        p = dirs[i] / "raft-files-ab.json"
+        x = json.loads(p.read_text())
+        for blk in x["blocks"]:
+            if blk["arm"] == "v2":
+                blk["steady"]["acked"] = 3000
+                blk["failover"] = failover(80.0, over=2)
+        p.write_text(json.dumps(x))
+    r = scored(dirs)
+    f = r["figures"]
+    assert f["failover_over_100"]["v1_first"] == {"v1": 48, "v2": 12}
+    assert f["failover_median"] == {"v1_first": 1.0, "v2_first": 1.0}
+    assert f["steady_orders"] == {"v1_first": 1.0, "v2_first": 1.0}
+    assert r["verdicts"]["NW_net_win"]
+
+
+def test_an_append_stall_kill_needs_an_append_dominated_pass():
+    fo = failover(80.0)
+    fo["kill_detail"][0]["slow_passes"]["1"] = [{"t_ms": -3.0, **slow(0, 40_000, "rewrite_us")}]
+    assert sc.failover_phase(fo, sc.SCORED_ARGS["kills"])["append_stall_kills"] == 0
+    fo["kill_detail"][1]["slow_passes"]["2"] = [{"t_ms": -3.0, **slow(0, 40_000, "extend_us")}]
+    assert sc.failover_phase(fo, sc.SCORED_ARGS["kills"])["append_stall_kills"] == 1
+
+
+def test_the_median_of_an_even_count_is_the_mean_of_the_middle_two():
+    assert sc.median([4.0, 1.0, 3.0, 2.0]) == 2.5
+    fo = failover(60.0)  # 50 kills: 25 at 60 ms, 25 at 80 ms
+    for k in fo["kill_detail"][25:]:
+        k["failover_ms"] = 80.0
+    assert sc.failover_phase(fo, sc.SCORED_ARGS["kills"])["failover_median_ms"] == 70.0
+
+
+def test_a_pass_that_woke_as_the_load_started_counts():
+    """The prediction: a pass that woke at or after the load started (t_ns >= t_load_ns)."""
+    assert sc.slow_count([slow(1_000, 25_000, "append_us")], sc.APPEND_PARTS, 1_000) == 1
+    assert sc.slow_count([slow(999, 25_000, "append_us")], sc.APPEND_PARTS, 1_000) == 0

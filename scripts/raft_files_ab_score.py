@@ -15,9 +15,11 @@ any differs.
 
 Dispatch classes, from the log: "gated_out" (the job's NVMe gate refused the runner:
 gate.json says skipped, no "harness: start"), "infra" (no gate.json and no "harness:
-start": a failure before the harness, replaceable) and "scored" (the log has "harness:
-start", whatever came after). The scored runners are the first RUNNERS scored
-dispatches; there must be exactly RUNNERS of them, within MAX_DISPATCHES dispatches.
+start": a failure before the harness, replaceable; a cancelled or never-started run
+may have no offload.json or offload.log) and "scored" (the log has "harness: start",
+whatever came after). A gate.json beside a raw file is "malformed", whatever the log
+says. The scored runners are the first RUNNERS scored dispatches; there must be exactly
+RUNNERS of them, within MAX_DISPATCHES dispatches.
 `by_cpu` repeats the figures for each CPU model's runners: description, never scored.
 `slow_per_1000_orders` is each counted slow pass per 1,000 acknowledged orders of its phase,
 per arm order and arm (also in `by_cpu`): description, never scored. The count rules use the
@@ -25,13 +27,14 @@ fixed-time counts; this shows how much of a count is load (more orders, more app
 
 The gate: every dispatch's run.json is a readable object with id = the run, run_attempt
 1, path and head_branch the offload workflow's, and a display title naming
-Savi-Swar/exchange-engine@SHA; offload.json's commit is SHA. Every scored runner's raw
-result is complete (partial false), at SHA, with the run's id, the scored arguments,
-the ABBA order, a CPU model recorded (any CPU: the gate is the disk) and a work disk
-model naming NVME_MODEL, and every block summarizes. Anything else makes every claim
-false. A missing, truncated or mistyped field never crashes the scorer: it fails the
-gate (a runner's structure) or its claim (a figure). Standard library only; tested by
-tools/tests/test_raft_files_ab_score.py.
+Savi-Swar/exchange-engine@SHA; the ids rise strictly in the order given; offload.json's
+commit is SHA (an infra dispatch may have none). Every scored runner's log ends
+"--- rc=0" and its raw result is complete (partial false), at SHA, with the run's id,
+the scored arguments, the ABBA order, a CPU model recorded (any CPU: the gate is the
+disk) and a work disk model naming NVME_MODEL, and every block summarizes. Anything
+else makes every claim false. A missing, truncated or mistyped field never crashes the
+scorer: it fails the gate (a runner's structure) or its claim (a figure). Standard
+library only; tested by tools/tests/test_raft_files_ab_score.py.
 """
 
 from __future__ import annotations
@@ -63,6 +66,7 @@ RUN_META = {
     "head_branch": "main",
 }
 SHA40 = re.compile(r"[0-9a-f]{40}")
+RC_ZERO = re.compile(r"--- rc=0(\s|$)")
 
 SLOW_US = 20_000  # a slow pass: pass_us at least this (the harness logs from 20 ms)
 FAILOVER_SLOW_MS = 100.0  # at or over it: not "under 100 ms" (the failover row's bound)
@@ -139,9 +143,11 @@ def log_lines(p: Path) -> list[str]:
 
 
 def dispatch_class(lines: list[str], gate: dict | None, raw: dict | None) -> str:
+    if gate is not None and raw is not None:
+        return "malformed"  # the job writes gate.json only when it exits before the harness
     if any(ln.startswith("harness: start") for ln in lines):
         return "scored"
-    if gate is not None and gate.get("gate") == "skipped" and raw is None:
+    if gate is not None and gate.get("gate") == "skipped":
         return "gated_out"
     if gate is None and raw is None:
         return "infra"
@@ -373,8 +379,16 @@ def run_meta_ok(m, sha: str) -> bool:
     return isinstance(t, str) and t.endswith(f"Savi-Swar/exchange-engine@{sha}")
 
 
+def exited_zero(lines: list[str]) -> bool:
+    """The log's offload exit line says rc=0 (no line: the run was cancelled or hung)."""
+    rcs = [ln for ln in lines if ln.startswith("--- rc=")]
+    return bool(rcs) and all(RC_ZERO.match(ln) for ln in rcs)
+
+
 def runner_ok(d: dict, sha: str) -> bool:
     raw, m = d["raw"], d["run_meta"]
+    if not exited_zero(d["log_lines"]):
+        return False
     if not isinstance(raw, dict) or raw.get("partial") is not False:
         return False
     if raw.get("schema") != 1 or raw.get("commit") != sha:
@@ -398,10 +412,15 @@ def gate(dispatches: list[dict], sha: str) -> tuple[bool, list[str], list[int]]:
     scored = [i for i, c in enumerate(classes) if c == "scored"]
     ok = bool(SHA40.fullmatch(sha)) and 0 < len(dispatches) <= MAX_DISPATCHES
     ok = ok and "malformed" not in classes and len(scored) == RUNNERS
-    for d in dispatches:
+    for d, c in zip(dispatches, classes, strict=True):
         ok = ok and run_meta_ok(d["run_meta"], sha)
         off = d["offload"]
+        if c == "infra" and off is None:
+            continue  # a cancelled or never-started run uploads none: run.json's title binds it
         ok = ok and isinstance(off, dict) and off.get("commit") == sha
+    ids = [d["run_meta"].get("id") if isinstance(d["run_meta"], dict) else None for d in dispatches]
+    ok = ok and all(isinstance(x, int) for x in ids)
+    ok = ok and all(a < b for a, b in zip(ids, ids[1:]))  # dispatch order, none listed twice
     ok = ok and all(runner_ok(dispatches[i], sha) for i in scored)
     return ok, classes, scored
 

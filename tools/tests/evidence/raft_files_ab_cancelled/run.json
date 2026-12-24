@@ -1,0 +1,15 @@
+{
+ "conclusion": "cancelled",
+ "created_at": "2026-12-23T22:01:47Z",
+ "display_title": "o179806330514160 Savi-Swar/exchange-engine@34cd338e2005580a644a43348a5a53e8979758bb",
+ "event": "workflow_dispatch",
+ "head_branch": "main",
+ "head_sha": "ee3b19a83d0818bc64d0051a936d09863b3e018f",
+ "id": 51448451880,
+ "name": "o179806330514160 Savi-Swar/exchange-engine@34cd338e2005580a644a43348a5a53e8979758bb",
+ "path": ".github/workflows/run.yml",
+ "run_attempt": 1,
+ "run_started_at": "2026-12-23T22:01:47Z",
+ "status": "completed",
+ "updated_at": "2026-12-23T22:18:20Z"
+}

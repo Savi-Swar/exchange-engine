@@ -1,0 +1,145 @@
+repo Savi-Swar/exchange-engine commit 34cd338e2005580a644a43348a5a53e8979758bb
+runner x86_64 nproc 4 mem 15G
+cmd: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q ninja-build cmake libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc >/dev/null && cmake -S . -B build -G Ninja -DEXCHANGE_BUILD_GRPC=ON >/dev/null && cmake --build build && CMAKE_BUILD_PARALLEL_LEVEL=4 scripts/ci-local.sh --no-docker
+rc=$?
+echo "CI_RC=$rc"
+grep -m1 "model name" /proc/cpuinfo; nproc
+exit $rc
+---
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+[1/87] protoc auction.proto
+[2/87] protoc exchange.proto
+[3/87] Building CXX object src/auction/CMakeFiles/auction.dir/auction.cpp.o
+[4/87] Building CXX object src/rkv/CMakeFiles/rkv.dir/json.cpp.o
+[5/87] Building CXX object src/raft/CMakeFiles/raft.dir/raft.cpp.o
+[6/87] Linking CXX static library src/raft/libraft.a
+[7/87] Building CXX object src/rkv/CMakeFiles/rkv.dir/codec.cpp.o
+[8/87] Building CXX object src/server/CMakeFiles/exchange_proto.dir/gen/exchange.pb.cc.o
+[9/87] Linking CXX static library src/auction/libauction.a
+[10/87] Building CXX object src/rkv/CMakeFiles/rkv.dir/client.cpp.o
+[11/87] Linking CXX static library src/rkv/librkv.a
+[12/87] Building CXX object src/server/CMakeFiles/auction_proto.dir/gen/auction.pb.cc.o
+[13/87] Building CXX object src/rkv/CMakeFiles/rkv_log_store.dir/rkv_log_store.cpp.o
+[14/87] Linking CXX static library src/rkv/librkv_log_store.a
+[15/87] Building CXX object src/auction/CMakeFiles/pacing_sim.dir/pacing_sim_main.cpp.o
+[16/87] Building CXX object src/tools/CMakeFiles/mdsub.dir/mdsub_main.cpp.o
+[17/87] Building CXX object src/rkv/CMakeFiles/rkv_client_driver.dir/driver_main.cpp.o
+[18/87] Building CXX object src/server/CMakeFiles/auction_proto.dir/gen/auction.grpc.pb.cc.o
+[19/87] Building CXX object src/replay/CMakeFiles/replay.dir/main.cpp.o
+[20/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/histogram_test.cpp.o
+[21/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/id_map_test.cpp.o
+[22/87] Building CXX object src/server/CMakeFiles/exchange_proto.dir/gen/exchange.grpc.pb.cc.o
+[23/87] Building CXX object src/tools/CMakeFiles/handoff_bench.dir/handoff_bench.cpp.o
+[24/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/engine_test.cpp.o
+[25/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/risk_test.cpp.o
+[26/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/id_history_test.cpp.o
+[27/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/raft_outbox_test.cpp.o
+[28/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/raft_pipeline_test.cpp.o
+[29/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/raft_test.cpp.o
+[30/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/raft_log_test.cpp.o
+[31/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/order_book_test.cpp.o
+[32/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/stage_stats_test.cpp.o
+[33/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/raft_slow_pass_test.cpp.o
+[34/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/raft_host_clock_test.cpp.o
+[35/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/log_store_test.cpp.o
+[36/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/market_data_test.cpp.o
+[37/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/shard_resume_test.cpp.o
+[38/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/log_store_v1_test.cpp.o
+[39/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/state_image_test.cpp.o
+[40/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/md_udp_test.cpp.o
+[41/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/md_log_test.cpp.o
+[42/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/md_fanout_ring_test.cpp.o
+[43/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/raft_files_v2_test.cpp.o
+[44/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/auction_test.cpp.o
+[45/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/fix_test.cpp.o
+[46/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/rkv_codec_test.cpp.o
+[47/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/fix_bot_test.cpp.o
+[48/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/rkv_log_store_test.cpp.o
+[49/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/auction_entry_test.cpp.o
+[50/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/handoff_test.cpp.o
+[51/87] Linking CXX static library src/server/libexchange_proto.a
+[52/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/bot_core_test.cpp.o
+[53/87] Linking CXX static library src/server/libauction_proto.a
+[54/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/rkv_client_test.cpp.o
+[55/87] Building CXX object tests/CMakeFiles/exchange_tests.dir/binary_entry_test.cpp.o
+[56/87] Building CXX object tests/CMakeFiles/raft_zone_study.dir/raft_zone_study.cpp.o
+[57/87] Building CXX object src/server/CMakeFiles/bidder_sim.dir/__/auction/bidder_sim_main.cpp.o
+[58/87] Building CXX object src/server/CMakeFiles/fix_gateway.dir/fix_gateway_main.cpp.o
+[59/87] Building CXX object src/server/CMakeFiles/auction_server.dir/__/auction/auction_server_main.cpp.o
+[60/87] Building CXX object src/server/CMakeFiles/auction_loadgen.dir/__/auction/auction_loadgen_main.cpp.o
+[61/87] Building CXX object src/server/CMakeFiles/loadgen.dir/loadgen_main.cpp.o
+[62/87] Building CXX object src/server/CMakeFiles/peer_channel_args_test.dir/__/__/tests/peer_channel_args_test.cpp.o
+[63/87] Building CXX object src/server/CMakeFiles/md_ws_gateway.dir/md_ws_gateway_main.cpp.o
+[64/87] Linking CXX executable src/auction/pacing_sim
+[65/87] Linking CXX executable src/replay/replay
+[66/87] Linking CXX executable src/rkv/rkv_client_driver
+[67/87] Linking CXX executable src/tools/mdsub
+[68/87] Linking CXX executable src/tools/handoff_bench
+[69/87] Linking CXX executable tests/exchange_tests
+[70/87] Linking CXX executable tests/raft_zone_study
+[71/87] Linking CXX executable src/server/loadgen
+[72/87] Linking CXX executable src/server/fix_gateway
+[73/87] Linking CXX executable src/server/auction_server
+[74/87] Building CXX object src/server/CMakeFiles/md_fanout.dir/md_fanout_main.cpp.o
+[75/87] Linking CXX executable src/server/auction_loadgen
+[76/87] Linking CXX executable src/server/bidder_sim
+[77/87] Linking CXX executable src/server/md_ws_gateway
+[78/87] Linking CXX executable src/server/md_fanout
+[79/87] Linking CXX executable src/server/peer_channel_args_test
+[80/87] Building CXX object sdk/cpp/CMakeFiles/sdk_mm_bot.dir/examples/mm_bot.cpp.o
+[81/87] Linking CXX executable sdk/cpp/sdk_mm_bot
+[82/87] Building CXX object src/server/CMakeFiles/raft_tcp_test.dir/__/__/tests/raft_tcp_test.cpp.o
+[83/87] Linking CXX executable src/server/raft_tcp_test
+[84/87] Building CXX object src/server/CMakeFiles/exchange_server.dir/server_main.cpp.o
+[85/87] Linking CXX executable src/server/exchange_server
+[86/87] Building CXX object sdk/cpp/CMakeFiles/sdk_bot_host.dir/examples/bot_host.cpp.o
+[87/87] Linking CXX executable sdk/cpp/sdk_bot_host
+== local Release build + ctest
+100% tests passed out of 526
+run 0: 20000 msgs in 0.003 s = 6829059 msgs/s, 23698 events, 2974 trades, P-core -1.00
+run 0: 20000 msgs in 0.002 s = 8369672 msgs/s, 23698 events, 2974 trades, P-core -1.00
+determinism gate ok (fast map)
+zone study ok
+== python: tools and sdk (ruff + pytest)
+Using CPython 3.14.4 interpreter at: /usr/bin/python3
+Creating virtual environment at: .venv
+   Building exchange-tools @ file:///home/runner/work/offload/offload/tools
+   Building exchange-sdk @ file:///home/runner/work/offload/offload/sdk/python
+Downloading ruff (10.2MiB)
+Downloading pygments (1.2MiB)
+Downloading pillow (6.8MiB)
+Downloading hypothesis (1.1MiB)
+Downloading matplotlib (10.4MiB)
+Downloading numpy (15.0MiB)
+Downloading grpcio (7.1MiB)
+Downloading kiwisolver (1.4MiB)
+Downloading fonttools (6.3MiB)
+Downloading grpcio-tools (2.7MiB)
+ Downloaded hypothesis
+ Downloaded kiwisolver
+ Downloaded pygments
+ Downloaded grpcio-tools
+ Downloaded fonttools
+ Downloaded grpcio
+ Downloaded pillow
+ Downloaded ruff
+ Downloaded matplotlib
+ Downloaded numpy
+      Built exchange-tools @ file:///home/runner/work/offload/offload/tools
+      Built exchange-sdk @ file:///home/runner/work/offload/offload/sdk/python
+Installed 27 packages in 34ms
+All checks passed!
+147 files already formatted
+readme-check: 0 problem(s)
