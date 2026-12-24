@@ -66,7 +66,10 @@ git push origin <sha>:refs/heads/claude/ten-shards-run    # or: gh workflow run 
 #   exchange_server --log-buffer-bytes N, a supplied stdio buffer (glibc ignores setvbuf's size with a null one:
 #   4 KiB on ext4); --initial-orders N, BookConfig::initial_orders; both off by default, event log unchanged)
 cd tools && uv run python ../scripts/tenshard_diag.py build OUT.json --commit SHA --run-id RUN=job.json [--job-commit RUN=SHA] ... | check OUT.json
-#   build recomputes every verdict, agree (2 of 3) and agree_by_model (per CPU model)
+#   build recomputes every verdict, agree and agree_by_model (per CPU model); it takes exactly 3 finished jobs per
+#   set (the job file's "set"): rules 1-6 vote over the plan jobs, rule 7 over the arm jobs, a strict 2 of 3 or
+#   mixed; an arm round must show its flags took effect (book_reserve: the server's "books reserve" stderr line,
+#   read back from the books; each log's buffer size) or the arm reads void and build refuses the job
 #   --pace file (shared client): message n of the input at start + n / rate, symbols interleaved as in the file
 #   (the default paces each symbol at rate / symbols; a real day's symbols have unequal counts)
 # the 3-shard gRPC run (bench/predictions/2026-12-20-grpc-shards.md): the same cells with --client grpc

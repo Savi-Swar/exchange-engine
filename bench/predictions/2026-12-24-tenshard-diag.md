@@ -367,3 +367,53 @@ diagnosis job.
    the server pauses the connection at 1 MiB unsent, so the test depends on no clock;
    the bytes-left-unsent assertion is now at least 1 MiB. Nothing the diagnosis reads
    changed. The jobs run at 48da57885e76f03ac676f8a420c0dd4cba29e934 plus this text-only commit.
+
+## Addendum (2026-12-24, before the first diagnosis job): Verifier 3's re-read of 79894b4
+
+None of the six jobs has run, so these are still rules set before any data.
+
+1. **Each set votes only on its own conclusions.** Rules 1 to 6 (segment, cause, logs
+   arm, placement arm) read the three plan jobs only. Rule 7 (the three separation arms)
+   reads the three arm jobs only. An arm job's r1m round still gets a segment and a
+   cause, but it does not vote on them. Each job file records its set (`run --set`).
+   Before this, `agree()` pooled all six jobs, so the arm jobs' r1m rounds could
+   outvote the plan jobs: 3 unknown against 3 shard_queue, or a cause winning 2 of 6.
+2. **A conclusion is a strict majority of its set.** It needs at least 2 jobs to share
+   a value and no other value to have as many; otherwise it is "mixed". The earlier
+   code broke a tie by hash order, so `check` could disagree with `build`. A job
+   without the verdict (a skipped round) does not vote, so 1 against 1 reads mixed.
+3. **What happens with other than 3 jobs in a set.** The plan did not say.
+   - `build` and `check` refuse anything but exactly 3 finished jobs per set, and
+     exit non-zero naming the count. A job of picked rounds (`--only`) is in no set.
+   - A job that does not finish is run again once, at the same commit. Its run id is
+     reported in the outcome beside the rerun's.
+4. **An arm counts only if its round shows what the arm was meant to have.**
+   - exchange_server now prints each book's own reserve, read back from the books'
+     containers after they are built (not echoed from the flag): the order pool's
+     capacity and the id map's slots. It prints this with --order-trace or an arm flag,
+     and each round records it as `book_reserve`.
+   - For each arm round, and for the job's r1m (every arm's base), rule 7 checks the
+     round table's flags against the record:
+     - the reserve arms (r1m-reserve, r1m-both) need 524,288 orders and 1,048,576 id
+       slots per book; the others need the default 65,536 and 131,072;
+     - the buffer arms (r1m-buf1m, r1m-both) need a 1 MiB buffer on both logs; the
+       others need a buffer on both logs that is not 1 MiB.
+   - A mismatch makes that arm's verdict "void", with the reason. `build` and
+     `check` refuse a void arm job, and it is run again once at the same commit. If
+     the rerun is void too, nothing is built and the owner reports it before anything
+     else is decided.
+   - Before this, a reserve arm reading not_implicated could not be told apart from a
+     reserve that did nothing. Verifier 3's mutant, which builds the books with the
+     default reserve whatever the flag says, passed every test.
+5. **Rule 7's thresholds are unchanged** (at most 0.5 implicated, at least 2 worse).
+   Tests now sit at exactly 0.5, between 0.5 and 0.6, and at exactly 2.
+6. **Known limit: traced rounds' end times.** On this branch loadgen stamps its end
+   after writing its `--trace` file (PR 185 moves it). So a traced round's
+   `achieved_rate`, `seconds` and `end_unix_ns` include that write: about 77 ms
+   per 2M records on a hosted runner, roughly 0.4 s of a 10M-message round. No rule
+   reads them, and the outcome does not quote them for traced rounds.
+7. **The episode's `apply_max_us` window** (recorded, read by no rule) is pinned at
+   both ends: its upper end is the end of the episode's peak bin.
+8. **Correction to item 9 of the previous addendum.** The code commit is cc53954bb34fcc904e5a8581b2e29d44d16c999a, not
+   48da578. All six jobs run at cc53954bb34fcc904e5a8581b2e29d44d16c999a plus this text-only commit, the head Verifier 3
+   clears. The outcome records that head's full SHA beside each run id.
