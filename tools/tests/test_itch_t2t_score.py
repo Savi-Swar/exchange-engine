@@ -566,3 +566,26 @@ def test_siblings_parse():
     r["host"]["thread_siblings"] = ["0,2", "1,3", "0,2", "1,3"]
     assert ts.siblings(r, 0) == {0, 2}
     assert ts.siblings(r, 3) == {1, 3}
+
+
+def test_a_wrong_model_that_is_also_void_is_labelled_wrong_model():
+    r = void_run()
+    r["host"]["cpu_model"] = "AMD EPYC 7763 64-Core Processor"
+    assert ts.score(r, SHA, SIZE)["status"] == "wrong_model"
+
+
+def test_sha_and_bytes_are_read_from_their_own_lines(tmp_path):
+    # The command prints HEAD_BYTES before BYTES; only the BYTES line is the file's size.
+    text = log_text(good(), size=5).replace("BYTES: 5\n", f"HEAD_BYTES: {SIZE}\nBYTES: 5\n")
+    text = text.replace("noise\n", f"noise: expected SHA256: {SHA}\n")
+    t2 = text.replace(f"SHA256: {SHA}\nHEAD", f"SHA256: {'0' * 64}\nHEAD")
+    _, doc = build(tmp_path, [t2])
+    a = doc["attempts"][0]
+    assert a["input_check"] == {"sha256": "0" * 64, "bytes": 5}
+    assert a["scored"]["why"] == ["input sha256 or size differs from the Mac copy"]
+
+
+def test_the_model_recorded_is_the_results_not_the_echoed_line(tmp_path):
+    _, doc = build(tmp_path, [log_text(good(), model="something else")])
+    assert doc["attempts"][0]["cpu_model"] == ts.MODELS[0]
+    assert doc["outcome"]["cpu_model"] == ts.MODELS[0]
