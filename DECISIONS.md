@@ -309,6 +309,27 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   committed, never in an artifact or a log; logs and artifacts carry aggregates only.
 - Savi:
 
+## D18. The second tick-to-trade prediction: the sender re-anchors, the set widens
+
+- **Default:** the first prediction ended "not measured" (2 dispatches on an EPYC 7763,
+  outside its set; 1 void: 3 packets lost in the unscored warm-up after a VM stall).
+  A fresh prediction, `bench/predictions/2026-12-24-itch-t2t-2.md`, scored by
+  `scripts/itch_t2t_score_2.py`, new dispatches only: the sender re-anchors its
+  schedule after a stall of more than 50 gaps (the catch-up burst is not sent; each
+  re-anchor recorded); an A/A or scored pass voids over 10 re-anchors or 623 packets
+  re-timed; a warm-up loss of at most 6 packets is recorded, not void; the set adds
+  the EPYC 7763 and the 9V74 (the dry run of this build landed on it, lossless);
+  bands, claims and the 3-dispatch stopping rule unchanged.
+- **Alternatives:** an addendum to the first prediction (refused by Control: its
+  attempts' figures exist); larger socket buffers instead of re-anchoring (absorbs
+  longer stalls but keeps the bursts); keeping the warm-up loss rule.
+- **Why:** the loss came from a catch-up burst after a stall, which can hit any pass;
+  re-anchoring removes the burst from the measured load, and the caps keep a pass
+  that was re-timed enough to move a p99 out of the result. The p99 figures are about
+  the scheduled-rate load, not burst handling, and say so.
+- Savi:
+- *2026-12-24:* rulings by the coordinator and Control, recorded in the prediction.
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the
