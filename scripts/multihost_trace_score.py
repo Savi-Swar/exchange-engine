@@ -34,6 +34,16 @@ Claims, as the prediction words them (6 remote rows: 3 blocks x engine, echo):
   5 diagnostic: every row, the first-2 s excess (first RTT p99 minus the probe's first
     p99) is at least 3 x max(the steady excess of claim 4, 0.5 ms)
 Claims 2 to 5 need claim 1. A figure a row did not record makes its claim false.
+
+Since the prediction's 2026-12-24 addendum after Verifier 2:
+  - claim 1 also needs the configuration the claims name (CONFIG: rate, warmup,
+    steady_from_s, probe_hz, the input's name, size and sha256); `config_mismatch` lists
+    each that is not the prediction's, an absent one included
+  - only a client result is scored (`role` client): the shards job's file is refused,
+    and so is a client result with no rows and no `tunnel_error`
+  - "every probe came back" covers the concurrent probe and both idle probes
+  - multihost_trace_score.py outcome build|check ATTEMPTS.json applies the stopping rule
+    to every dispatched attempt in order (see `outcome`)
 Standard library only.
 """
 
@@ -50,6 +60,20 @@ SOUND_SHARE = 0.99
 ADDED_LIMIT_MS = 5.0
 DIAG_RATIO = 3.0
 DIAG_FLOOR_MS = 0.5
+RATE = 150000
+MAX_ATTEMPTS = 4  # the first dispatch and at most 3 redispatches
+INPUT_SHA256 = "93e24780d2e5b16c638486df9cba916d1165bd5972a0e0ad4f30d2b389d145e6"
+CONFIG = {  # dotted path in the client result -> the prediction's value
+    "rate": RATE,
+    "warmup": 30000,
+    "instrument.steady_from_s": 2.0,
+    "instrument.probe_hz": 1000,
+    "input": "flow_2m_24sym.bin",  # gen-flow -n 2000000 -k 24 -s 1
+    "input_detail.bytes": 96_000_000,
+    "input_detail.sha256": INPUT_SHA256,
+}
+NAMES = ("1_sound", "2_b1_idle100_le_5ms", "3_b2_concurrent_le_5ms",
+         "4_b3_steady_le_5ms", "5_diagnostic_first_ge_3x_steady")  # fmt: skip
 
 
 def ms(ns) -> float | None:
@@ -138,25 +162,34 @@ def nat(d: dict) -> dict:
     }
 
 
+def config_mismatch(d: dict) -> list[str]:
+    """The CONFIG keys whose recorded value is not the prediction's (absent counts)."""
+    return [k for k, v in CONFIG.items() if get(d, *k.split(".")) != v]
+
+
 def score(d: dict) -> dict:
-    names = ("1_sound", "2_b1_idle100_le_5ms", "3_b2_concurrent_le_5ms",
-             "4_b3_steady_le_5ms", "5_diagnostic_first_ge_3x_steady")  # fmt: skip
-    if d.get("tunnel_error") or not d.get("rows"):
+    names = NAMES
+    if d.get("role") != "client":
+        raise SystemExit(f"not a client result (role {d.get('role')!r}): refused")
+    if d.get("tunnel_error"):
         return {
             "prediction": PREDICTION,
             "measured": False,
-            "reason": d.get("tunnel_error") or "no rows",
+            "reason": d["tunnel_error"],
             "claims": dict.fromkeys(names, False),
             "pair": nat(d),
         }
-    rate = float(d["rate"])
-    rows = [per_row(r, rate) for r in d["rows"] if r.get("where") == "remote"]
+    if not d.get("rows"):
+        raise SystemExit("a client result with no rows and no tunnel_error: refused")
+    mismatch = config_mismatch(d)
+    rows = [per_row(r, RATE) for r in d["rows"] if r.get("where") == "remote"]
     cell = {(x["block"], x["arm"]): x for x in rows}
     full = len(cell) == len(rows) == len(BLOCKS) * len(ARMS) and set(cell) == {
         (b, a) for b in BLOCKS for a in ARMS
     }
     sound = (
         full
+        and not mismatch
         and all(x["sound"] for x in rows)
         and not any(r.get("where") != "remote" for r in d["rows"])
     )
@@ -178,6 +211,7 @@ def score(d: dict) -> dict:
             names[3]: every(lambda x: le(x["added_ms"]["b3_steady"], ADDED_LIMIT_MS)),
             names[4]: every(diag),
         },
+        "config_mismatch": mismatch,
         "pair": nat(d),
         "rows": rows,
         "ranges_ms": {
@@ -193,7 +227,72 @@ def score(d: dict) -> dict:
     }
 
 
+def outcome(lst: dict, base: Path) -> dict:
+    """The stopping rule over every dispatched multihost.yml attempt, in order.
+
+    lst["attempts"]: one entry per dispatched run, in dispatch order, each with `run_id`
+    and one of
+      `result`: the client job's result file (relative to `base`), tunnel_error or not
+      `no_tunnel_report`: why the run ended with no client result before any tunnel
+          report (install or build failure, a runner never acquired, a cancel), by hand
+      `tunnel_up_no_result`: the tunnel came up but the client left no result file, by
+          hand; it is the scored run, with every claim false
+    A run with no tunnel is not a result. The first tunnel-up attempt is the scored run,
+    whatever its figures; nothing may follow it. At most MAX_ATTEMPTS attempts; none
+    tunnel-up in MAX_ATTEMPTS is "not measured: rig unavailable"."""
+    att = lst.get("attempts") or []
+    if not att or len(att) > MAX_ATTEMPTS:
+        raise SystemExit(f"{len(att)} attempts: want 1 to {MAX_ATTEMPTS}")
+    ids = [int(a["run_id"]) for a in att]
+    if ids != sorted(set(ids)):
+        raise SystemExit(f"attempts not in dispatch order: {ids}")
+    rec, scored = [], None
+    for a in att:
+        kinds = [k for k in ("result", "no_tunnel_report", "tunnel_up_no_result") if k in a]
+        if len(kinds) != 1:
+            raise SystemExit(f"attempt {a['run_id']}: want exactly one of result, "
+                             f"no_tunnel_report, tunnel_up_no_result")  # fmt: skip
+        if scored is not None:
+            raise SystemExit(f"attempt {a['run_id']} follows the scored run {scored['run_id']}")
+        k = kinds[0]
+        if k == "result":
+            d = json.loads((base / a["result"]).read_text())
+            if str(d.get("run_id")) != str(a["run_id"]):
+                raise SystemExit(f"{a['result']}: run_id {d.get('run_id')} is not {a['run_id']}")
+            s = score(d)
+            rec.append({"run_id": a["run_id"], "kind": "result", "measured": s["measured"],
+                        "pair": s["pair"]})  # fmt: skip
+            if s["measured"]:
+                scored = {"run_id": a["run_id"], "claims": s["claims"]}
+        elif k == "no_tunnel_report":
+            rec.append({"run_id": a["run_id"], "kind": k, "reason": a[k]})
+        else:
+            rec.append({"run_id": a["run_id"], "kind": k, "reason": a[k]})
+            scored = {"run_id": a["run_id"], "claims": dict.fromkeys(NAMES, False)}
+    if scored is not None:
+        verdict = "scored"
+    elif len(att) == MAX_ATTEMPTS:
+        verdict = "not measured: rig unavailable"
+    else:
+        verdict = f"incomplete: {len(att)} of {MAX_ATTEMPTS} attempts, no tunnel yet"
+    return {"prediction": PREDICTION, "verdict": verdict, "scored": scored, "attempts": rec}
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 3 and argv[0] == "outcome" and argv[1] in ("build", "check"):
+        path = Path(argv[2])
+        lst = json.loads(path.read_text())
+        fresh = json.loads(json.dumps(outcome(lst, path.parent)))
+        if argv[1] == "build":
+            lst["outcome"] = fresh
+            path.write_text(json.dumps(lst, indent=1) + "\n")
+            print(fresh["verdict"])
+            return 0
+        if lst.get("outcome") != fresh:
+            print(f"{path}: outcome differs from a fresh one", file=sys.stderr)
+            return 1
+        print(f"{path}: matches; {fresh['verdict']}")
+        return 0
     if len(argv) == 2 and argv[0] in ("build", "check"):
         path = Path(argv[1])
         d = json.loads(path.read_text())

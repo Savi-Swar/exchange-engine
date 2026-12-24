@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import importlib.util
 import json
 import os
@@ -594,10 +595,22 @@ def client_role(a, work: Path, info: dict) -> dict:
     return doc(a, info, me, shard_machine, rows)
 
 
+def input_detail(path: Path | None) -> dict | None:
+    """Size and sha256 of the input file: the scorer checks both against the prediction."""
+    if path is None or not path.exists():
+        return None
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return {"bytes": path.stat().st_size, "sha256": h.hexdigest()}
+
+
 def doc(a, info: dict, me: dict, shard_machine: dict, rows: list) -> dict:
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout
     return {
         "prediction": a.prediction,
+        "role": "client",
         "commit": commit.strip(),
         "run_id": os.environ.get("GITHUB_RUN_ID"),
         "rate": a.rate,
@@ -605,6 +618,7 @@ def doc(a, info: dict, me: dict, shard_machine: dict, rows: list) -> dict:
         "symbols": a.symbols,
         "shards": 3,
         "input": a.input.name if a.input else None,
+        "input_detail": input_detail(a.input),
         "blocks": a.blocks,
         "instrument": {
             "rows": a.rows,
@@ -655,13 +669,18 @@ def main(argv: list[str] | None = None) -> int:
             tunnel(a, side, info)
         except Exception as e:  # noqa: BLE001 - any failure to bring the tunnel up
             # no tunnel, no measurement: written as data (the NAT pair drawn), exit 0
-            out = {"prediction": a.prediction, "role": a.role, "tunnel": info,
+            out = {"prediction": a.prediction, "role": a.role,
+                   "run_id": os.environ.get("GITHUB_RUN_ID"), "tunnel": info,
                    "tunnel_error": f"{type(e).__name__}: {e}", "machine": machine(),
                    "rows": []}  # fmt: skip
             a.out.write_text(json.dumps(out, indent=1) + "\n")
             print(f"tunnel never came up: {e}", flush=True)
             return 0
+        # the stopping rule's hand label reads this line: a client job that logged it and
+        # left no result file is the scored run, with every claim false
+        print("TUNNEL_UP", flush=True)
         out = shard_role(a, work) if a.role == "shards" else client_role(a, work, info)
+        out["role"] = a.role
         out["tunnel"] = info
         a.out.write_text(json.dumps(out, indent=1) + "\n")
     finally:

@@ -230,3 +230,83 @@ whatever the odds.
 the tunnel up as data (`tunnel_error` with the exception's type, the NAT pair, no rows,
 exit 0). Before, only the harness's own errors were written; a failing `wg` or `ip`
 command would have ended the job with no result file. It is tested.
+
+## Addendum 2026-12-24: after Verifier 2, round 1 (before any scored run)
+
+No claim and no bound changes. One instrument fix (loadgen's end time, below) and the
+scorer's checks are written out here.
+
+- **Claim 1 also needs the predicted configuration.**
+  - rate 150,000; warmup 30,000; `instrument.steady_from_s` 2.0;
+    `instrument.probe_hz` 1000.
+  - The input: `flow_2m_24sym.bin`, 96,000,000 bytes, sha256 `93e24780d2e5b16c...` (in
+    full in `INPUT_SHA256`). That is `gen-flow -n 2000000 -k 24 -s 1`: the same bytes
+    on this Mac and on a hosted ubuntu-latest runner (offload run 51657251044).
+  - The client result now records `input_detail` (bytes, sha256). A key that is absent
+    counts as different. `config_mismatch` lists each one that differs.
+  - The 99% check reads 150,000 from the prediction, not from the file.
+- **"Every probe came back"** covers the concurrent probe and both idle probes. Each
+  must have sent > 0 and received == sent. Both 100-ping references need n == 100.
+- **The stopping rule, in code:** `multihost_trace_score.py outcome build|check
+  attempts.json`.
+  - Only a client result (`role` client) is scored. The shards job's file is refused,
+    and so is a client result with no rows and no `tunnel_error`. "Not measured" comes
+    only from a client result that carries `tunnel_error`.
+  - Every dispatched multihost.yml run counts as an attempt, whatever ended it.
+    - A run that left no client result (an install or build failure, a runner never
+      acquired, a cancel) is entered by hand as `no_tunnel_report`, with its run id
+      and the reason.
+    - A dispatch that never started a run is not an attempt.
+    - The cap stays at 4.
+  - The client prints `TUNNEL_UP` once the tunnel answers a ping. A client job that
+    logged it and left no result file is entered by hand as `tunnel_up_no_result`. It is
+    the scored run, with every claim false.
+  - The outcome commits every attempt's client result, in dispatch order, with the
+    attempts list.
+    - The scorer refuses: a list out of order, a repeated run, a result whose `run_id`
+      is not its entry's, more than 4 attempts, or any attempt after the scored one.
+    - Fewer than 4 attempts with no tunnel reads "incomplete".
+- **What would mean what, when claim 1 fails:**
+  - Claims 2 to 5 are false by rule and say nothing about the mechanism.
+  - The outcome reads "unsound: <the check that failed>", and the README says the rerun
+    was unsound, naming the check. It is still the scored run.
+- **The 99% rule and the path length**, checked against
+  bench/results/multihost-cell-gha-50137987544-20261217.json:
+  - loadgen's `achieved_rate` is messages divided by the seconds from the first
+    message's due time to the last answer.
+  - On 12-17 the six remote rows ended 108.0 to 109.7 ms after the ideal 13.333 s
+    (148,776 to 148,795/s, 99.18% to 99.20%). The pings' tunnel p50 was 36.8 to 37.2 ms.
+  - 99% allows 13.333 s / 0.99 - 13.333 s = 134.7 ms.
+  - The file does not say how the 108 ms splits.
+    - If it is one round trip plus a fixed ~71 ms, a tunnel p50 above ~63 ms fails claim
+      1 by arithmetic alone.
+    - If all of it scales with the round trip (2.9 of them), the line is ~46 ms.
+    - The Limits section expects 12 to 60 ms.
+  - The rule does not change. Such a run is recorded as "unsound: path too long for the
+    99% rule", and it is still the scored run.
+- **The trace write sat inside those seconds (fixed).**
+  - Found while checking the arithmetic above: loadgen stamped the run's end after
+    writing the `--trace` file.
+  - For 2,000,000 records, building and writing them took 76.8 to 79.4 ms over 5 reps,
+    using a copy of `write_trace` on a hosted ubuntu-latest runner (offload run
+    51657712044).
+  - On the 12-17 path that makes ~185 ms, past 134.7 ms. Every row would have read
+    about 98.6% and failed claim 1 from the instrument alone.
+  - loadgen now stamps the end at the last answer, before the trace write and the
+    progress-thread join. That is what its JSON's own comment already said ("the last
+    answer"). The 12-17 run had no trace, so its figures do not move.
+  - Claim 1 odds go from about 85% to about 75%, for the path-length line above. The
+    other odds stand.
+- **Correction to "Why":** "The three undecided rows are the three whose reference
+  caught a spike" holds for two of the three.
+  - The undecided rows' references: 42.735 (block 0 engine), 38.665 (block 0 echo) and
+    40.507 ms (block 1 engine).
+  - The decided rows' references: 39.794, 38.714 and 39.026 ms.
+  - Block 0 echo's 38.665 ms is the lowest of all six.
+- **Tests and mutants:**
+  - A test now pins the 12-17 reference as `q[int(0.99 x 100)]`, the largest of 100.
+  - `client_role` runs with the network and loadgen faked: window bounds, the 2 s cut,
+    `covers_run` at both ends, and probe samples keyed by send time.
+  - Of Verifier 2's 126 hand mutants, 123 are killed. The other 3 sit on lines this
+    round rewrote, and their equivalents are among 36 new mutants on the new lines,
+    all killed.
