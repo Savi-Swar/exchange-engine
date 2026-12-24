@@ -145,7 +145,11 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
     try:  # from the shard's start: a SIGTERM any time after it still stops the shard
         srv = subprocess.Popen(srv_cmd, stderr=err)
         record(a.work, "exchange_server", srv.pid)
-        ac.wait_listening(port if grpc else bport)
+        try:
+            ac.wait_listening(port if grpc else bport, proc=srv)
+        except SystemExit as e:  # with the server's own words: a bind error, say
+            err.flush()
+            raise SystemExit(f"{e}\n{(d / 'server.err').read_text()[-1500:]}") from None
         j = d / "loadgen.json"
         if grpc:
             cmd = [str(a.build / "src/server/loadgen"), "--targets", f"127.0.0.1:{port}",

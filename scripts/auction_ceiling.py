@@ -252,19 +252,48 @@ def wait_rusage(p: subprocess.Popen, timeout: float) -> tuple[int, float]:
         time.sleep(0.02)
 
 
+def _sdk_ports():
+    """exchange_sdk.ports: the package's when it imports (the uv environments, where
+    a caller's own free_port() calls share its record of ports given out), else
+    ports.py loaded by path. The workflows run these scripts with the runner's
+    python3, which lacks grpc, and the package's __init__ imports it; ports.py
+    needs only the standard library."""
+    try:
+        from exchange_sdk import ports
+    except ImportError:
+        import importlib.util
+
+        sdk = Path(__file__).resolve().parents[1] / "sdk" / "python"
+        path = sdk / "exchange_sdk" / "ports.py"
+        spec = importlib.util.spec_from_file_location("exchange_sdk_ports", path)
+        ports = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ports)
+    return ports
+
+
 def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """A port below the kernel's ephemeral range that nothing listens on, never the
+    same one twice in a process (exchange_sdk.ports.free_port). It used to bind port
+    0: the OS then picks from the ephemeral range, and the port is free for anyone
+    between this call and the server's bind (the race #41 took the tests out of).
+    A ten-shards cell's stand-in shard found nothing to listen on that way (offload
+    51558991821: "nothing listening on 51731")."""
+    return _sdk_ports().free_port()
 
 
-def wait_listening(port: int, timeout: float = 10.0) -> None:
+def wait_listening(port: int, timeout: float = 10.0, proc=None) -> None:
+    """Until a connection to the port succeeds; fails at once if proc (the server)
+    has exited."""
     end = time.time() + timeout
     while time.time() < end:
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=0.2):
                 return
         except OSError:
+            if proc is not None and proc.poll() is not None:
+                raise SystemExit(
+                    f"nothing listening on {port}: the server exited ({proc.returncode})"
+                ) from None
             time.sleep(0.05)
     raise SystemExit(f"nothing listening on {port}")
 

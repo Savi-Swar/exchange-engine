@@ -408,6 +408,43 @@ def test_the_committed_run_rescores_to_its_outcome():
     assert d["claims"]["3_rtt_p99_under_2ms_at_1m"]["max_p99_ns"] == 218_103_808
 
 
+def test_the_cells_ports_come_from_below_the_ephemeral_range():
+    """A cell's shard ports (auction_ceiling.free_port) are exchange_sdk.ports': below
+    the kernel's ephemeral range and each given once. They were the OS's pick from
+    that range (a bind to port 0, released at once), open to any process until the
+    shard bound them; the stand-in shard below then never listened (offload
+    51558991821 at 13e31a9: "nothing listening on 51731")."""
+    from exchange_sdk.ports import LOWEST, ephemeral_range
+
+    lo, _ = ephemeral_range()
+    if lo <= LOWEST + 1000:
+        pytest.skip(f"no room below this host's ephemeral range ({lo})")
+    ports = [cell.ac.free_port() for _ in range(200)]
+    assert len(set(ports)) == len(ports), ports
+    assert all(LOWEST <= p < lo for p in ports), (lo, sorted(ports)[-3:])
+
+
+def test_a_shard_that_exits_before_listening_fails_the_cell_with_its_stderr(tmp_path):
+    """A shard that dies at start (here: its port is taken) ends the cell at once,
+    and the error carries the shard's stderr, not a bare 10 s timeout."""
+    srv_dir = tmp_path / "build" / "src" / "server"
+    srv_dir.mkdir(parents=True)
+    (srv_dir / "exchange_server").write_text(
+        f"#!{sys.executable}\nimport sys\nsys.exit('bind: Address already in use')\n"
+    )
+    (srv_dir / "exchange_server").chmod(0o755)
+    flow = tmp_path / "flow.bin"
+    flow.write_bytes(bytes(48 * 2000))
+    cmd = [sys.executable, "-B", str(REPO / "scripts" / "ten_shards_cell.py"),
+           "--build", str(tmp_path / "build"), "--input", str(flow),
+           "--out", str(tmp_path / "c0.json"), "--cell", "0", "--rounds", "1@1000",
+           "--seconds", "1", "--work", str(tmp_path / "w0")]  # fmt: skip
+    t0 = time.monotonic()
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and time.monotonic() - t0 < 8, (r.returncode, r.stderr[-500:])
+    assert "the server exited (1)" in r.stderr and "Address already in use" in r.stderr, r.stderr
+
+
 SLOW_SHARD = """#!{py}
 # Stand-in exchange_server: listens on its ports; on SIGTERM marks the file and takes 1.5 s.
 import signal, socket, sys, time
