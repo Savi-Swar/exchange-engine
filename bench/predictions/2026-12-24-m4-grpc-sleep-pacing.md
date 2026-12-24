@@ -284,3 +284,7 @@ Claim 3 scores as pushed. Committed before any run:
 ### Note 2026-12-24 (Verifier 2, round 2)
 
 - When claim 1 fails, the figures are given as recorded and no plain reading is drawn from them. Unanswered requests are the worst samples and are missing from the histogram. The README words say "from an unsound run". This narrows section 3's "in every branch", and the scorer's `unvoided_reading` then draws nothing (`plain_reading`: "none: from an unsound run, figures as recorded").
+
+### Note 2026-12-24: the #3 record's citation
+
+- PR 187 is merged as 9a25dfc871cefbd86e9c19e455922e4142ac12ed. Section 4 above cites `bench/results/m4-3shard-grpc-quiet-20261224.json` at PR 187's head (fcad27760535d33b10a012b42c659a1b1da954b9). Read it now at main's commit 9a25dfc871cefbd86e9c19e455922e4142ac12ed. The file there is the one this addendum read.
