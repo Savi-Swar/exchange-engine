@@ -221,7 +221,9 @@ def test_end_to_end_converter_engine_and_handler(tmp_path, handler_bin):
 
 
 def test_the_handler_json_has_each_count_in_its_own_field(tmp_path, handler_bin):
-    """Every pair of neighbouring fields differs, so a swapped label, field or array fails."""
+    """Neighbouring fields of each group hold different counts (orders ahead 2/1/2/1/0,
+    joined 2/3/1/0, later first events 1/2/4/3/6), so a swapped label, field or array
+    fails."""
     p = 100_000
     f = Feed()
     f.ts = 32_400_000_000_000  # 09:00, before the open
@@ -243,6 +245,15 @@ def test_the_handler_json_has_each_count_in_its_own_field(tmp_path, handler_bin)
     m += [f.executed_px(4, 406, 10, p + 100)]  # row 4: 3 ahead, joined by U, second level
     m += [f.executed(4, 402, 10)]  # later: executed; first in its queue, not the best level
     m += [f.replace(4, 403, 407, 100, p)]  # later: replaced; 404: nothing before the end
+    m += [f.add(6, r, "B", 100, "AAA", p) for r in (601, 602, 603, 604)]
+    m += [f.add(6, 605, "B", 100, "AAA", p, mpid="ABCD")]
+    m += [f.executed_px(6, 605, 10, p + 100)]  # row 5: 4 ahead, joined by F
+    m += [f.cancel(6, r, 10) for r in (601, 602, 603)] + [f.delete(6, 604)]  # 3 cancels, 1 delete
+    m += [f.add(7, r, "B", 100, "AAA", p) for r in range(701, 707)]
+    m += [f.add(7, 707, "B", 100, "AAA", p, mpid="ABCD")]
+    m += [f.executed_px(7, 707, 10, p + 100)]  # row 6: 6 ahead, joined by F
+    m += [f.executed(7, 701, 10)]  # later: executed; first, best
+    m += [f.replace(7, r, r + 10, 100, p) for r in range(702, 707)]  # 5 replaced
     m += [f.add(5, 501, "B", 100, "AAA", p)]
     m += [f.executed_px(5, 501, 10, p), f.executed_px(5, 501, 10, p - 100)]  # first: C at, short
     src = write_input(tmp_path, m)
@@ -251,35 +262,35 @@ def test_the_handler_json_has_each_count_in_its_own_field(tmp_path, handler_bin)
     assert doc == {
         "tool": "itch_handler --truth",
         "input": {"name": src.name},
-        "tracked": {"stocks": 5, "how": "all"},
+        "tracked": {"stocks": 7, "how": "all"},
         "messages": len(m),
-        "executions": 8,
-        "front": 4,
-        "front_at_best": 3,
+        "executions": 11,
+        "front": 5,
+        "front_at_best": 4,
         "front_not_best": 1,
-        "not_front": 4,
+        "not_front": 6,
         "crossed_at_exec": 0,
         "unknown_ref_exec": 0,
         "by_price": {
-            "E": {"front": 2, "not_front": 0},
+            "E": {"front": 3, "not_front": 0},
             "C_at_displayed": {"front": 1, "not_front": 0},
-            "C_past_displayed": {"front": 0, "not_front": 4},
+            "C_past_displayed": {"front": 0, "not_front": 6},
             "C_short_of_displayed": {"front": 1, "not_front": 0},
         },
         "c_price_minus_displayed": {
             "-100": {"front": 1, "not_front": 0},
             "0": {"front": 1, "not_front": 0},
-            "100": {"front": 0, "not_front": 4},
+            "100": {"front": 0, "not_front": 6},
         },
-        "not_front_classes": {"executed_past_displayed_price": 4, "other": 0},
+        "not_front_classes": {"executed_past_displayed_price": 6, "other": 0},
         "not_front_detail": {
-            "orders_ahead": {"1": 2, "2": 1, "3-5": 1, "6-10": 0, "11+": 0},
+            "orders_ahead": {"1": 2, "2": 1, "3-5": 2, "6-10": 1, "11+": 0},
             "level_not_best": 1,
             "book_locked_or_crossed": 0,
-            "session": {"before_0930": 1, "0930_1600": 3, "after_1600": 0},
-            "order_joined_by": {"A": 2, "F": 1, "U": 1, "unknown": 0},
+            "session": {"before_0930": 1, "0930_1600": 5, "after_1600": 0},
+            "order_joined_by": {"A": 2, "F": 3, "U": 1, "unknown": 0},
             "took_every_displayed_share": 1,
-            "orders_ahead_total": 7,
+            "orders_ahead_total": 17,
             "ahead_first_event_same_ns": {
                 "none": 0,
                 "executed": 1,
@@ -289,10 +300,10 @@ def test_the_handler_json_has_each_count_in_its_own_field(tmp_path, handler_bin)
             },
             "ahead_first_event_later": {
                 "none": 1,
-                "executed": 1,
-                "cancelled": 1,
-                "deleted": 2,
-                "replaced": 1,
+                "executed": 2,
+                "cancelled": 4,
+                "deleted": 3,
+                "replaced": 6,
             },
             "all_ahead_executed_same_ns": 1,
         },

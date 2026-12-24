@@ -3398,7 +3398,8 @@ all three checks pass; the classes were found on this same day, with no predicti
 - **How selective "touched" is** (Verifier 1's measure, reproduced with a local
   script on the same files; not in the committed JSON): of the 109,234 takers the
   handler had first and the engine filled exactly, 103 (0.09%) named an order
-  already touched, against all 931 disagreeing takers the handler had first. Of
+  already touched, against all 931 disagreeing takers the handler had first, which
+  named or filled one. Of
   those 931, 207 named a touched order and 724 qualify only through an order the
   engine filled instead.
 
