@@ -174,3 +174,41 @@ A bigger tick or fewer connections changes the configuration. It would be stated
 different configuration, never as the target. Chances as stated to the coordinator
 before this plan: p99 under 2 ms in all 17 cell-rounds at 1M/s ~25%, and on the
 non-7763 cells only ~50%.
+
+## Addendum (2026-12-24, before any diagnosis job): a hypothesis stated in advance
+
+This addendum adds no rule and changes none. The rules above read the results as
+written. It records one hypothesis and the evidence for it, written down before the
+first diagnosis job.
+
+**Evidence.** The scored input's resting book grows almost linearly with the messages
+applied. `replay --json` on prefixes of `gen-flow -n 10000000 -k 8 -s 1` (Mac, a count,
+not a timing) gives these resting orders:
+
+| Messages | Resting orders |
+|---|---|
+| 1,000,000 | 321,574 |
+| 2,000,000 | 643,044 |
+| 4,000,000 | 1,282,596 |
+| 6,250,000 | 2,004,362 |
+| 6,500,000 | 2,085,387 |
+| 7,500,000 | 2,406,066 |
+| 10,000,000 | 3,208,446 |
+
+Each symbol's book reserves 65,536 orders in its pool (`BookConfig::initial_orders`).
+Its id map starts at 131,072 slots and keeps its load at or under 0.5. So both double
+when a symbol's resting count crosses 65,536, 131,072 and 262,144. With 8 symbols of
+about equal share, those crossings fall near input positions 1.63M, 3.27M and 6.54M.
+Each doubling happens on the binary worker, under `mu_`, on CPU: a vector copy with
+fresh pages, and a rehash. The worker's thread CPU would not show it. The scored run's
+1.25M/s round (5 s, 6.25M messages) stops just before the third doubling. That fits the
+tail's dependence on input position.
+
+**Hypothesis (H-growth):**
+- In `r1m`, the episodes with the most weight start within ±5% of input positions
+  1.63M, 3.27M or 6.54M, and the largest one comes near 6.54M.
+- Rule 2 labels them `input_state` or `unattributed_on_cpu`: the worker is on CPU.
+- `r1m-short` (6.25M messages) has a p99 at most half of `r1m`'s.
+
+If it holds, attempt B's candidate fix is to size or chunk the pools and id maps so
+they never copy on the order path.
