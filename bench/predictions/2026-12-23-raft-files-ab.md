@@ -397,3 +397,118 @@ What this buys:
   band runs (by arm and phase), far below
   the replicated ceiling: the A/B measures latency under light load, where a single sync
   stall shows, not throughput.
+
+## Addendum 1 (2026-12-24, before any scored run; Verifier 2 on PR 170 at 04558db)
+
+Everything above is unchanged, byte for byte as pushed at 04558db. No band, chance, claim
+or part of the net-win rule changes. Where the scorer and the text above disagreed, the
+text holds and the scorer was brought to it. That was before any scored run, at commit
+958836b, and these are the only scorer changes, all in the gate:
+
+1. **An infra dispatch may have no offload.json.** The text calls infra dispatches
+   replaceable, but it also asked for offload.json with commit `<sha>` from every
+   dispatch, and the scorer required it. A cancelled run uploads only offload.log
+   (offload 51448451880, 51417333461 and 51407561090), and a run that never started
+   uploads nothing. So one such dispatch would have failed the gate and made every claim
+   false. Now an infra dispatch with no offload.json is bound to `<sha>` by its run.json
+   alone: `display_title` ends with `Savi-Swar/exchange-engine@<sha>`, and run.json is
+   still required from every dispatch. An offload.json that is there must still name
+   `<sha>`. Gated-out and scored dispatches still need one. The test uses a copy of
+   51448451880's directory (`tools/tests/evidence/raft_files_ab_cancelled`: its
+   offload.log byte for byte and its API record).
+2. **The dispatches are distinct and in dispatch order.** The text says every dispatch is
+   listed in dispatch order, but the scorer did not check it. One scored run listed three
+   times, the runs listed in reverse, or a gated-out run listed twice all passed. Now the
+   run.json ids must rise strictly in the order given.
+3. **A gate.json beside a raw file is malformed, whatever the log says**, as "The
+   scorer's gate" above states. The scorer had classed such a dispatch as scored when its
+   log had `harness: start`, and could then score it. The job writes gate.json only when
+   it refuses the runner and exits before the harness. So the two files together mean a
+   mixed-up directory, and every claim is false. That is also what "scored" above gives
+   for a broken scored runner, so no outcome under the text changes. Only the class
+   printed for that dispatch does.
+4. **A scored runner must exit 0.** The text says a crash fails the gate, but the scorer
+   never read the exit code, so a scored runner with a complete raw file and a non-zero
+   exit passed. Now the log's `--- rc=` line must say 0. A scored runner with no such
+   line (cancelled at the time limit) fails too. The harness returns 0 whenever it
+   finishes, unsafe blocks included, so this cannot turn an S miss into a gate failure.
+   The exit codes of gated-out and infra dispatches are not read.
+
+New tests cover each probe above and pin nine edges that hand mutants found unpinned
+(the code was already right on each):
+
+- a band includes its lower edge;
+- "halved" holds only in each order;
+- the v2-first order reads its pair (7, 6);
+- rewrite-phase orders of 1.25x or more are a gain on their own;
+- failovers of 100 ms or more, halved, are a gain on their own;
+- a gate.json beside a gated-out dispatch's raw file is malformed;
+- an append-stall kill needs an append-dominated slow pass;
+- the median of an even count is the mean of the middle two. Every block has 50 kills,
+  so this one moves F1 and the net win on real data;
+- a pass with `t_ns` equal to `t_load_ns` counts ("at or after").
+
+Run on the six real band dispatches at 81a03eb, the scorer gives the verdicts above: R2
+and NW false, every other claim true.
+
+**Checked by the outcome's verifier, not the scorer:**
+
+- The verifier lists every offload run whose title ends `@<sha>` from the API and
+  compares that list with the scorer's input. So an omitted dispatch is caught, such as a
+  crashed scored run left out and replaced by a fourth.
+- "One in flight": each dispatch was created after the previous run's last update
+  (`created_at` and `updated_at` in run.json).
+
+**Corrections and additions to the text** (no claim, band or chance changes):
+
+- **T2's band.** "Claims" says each band is the 5th to 95th percentile with both orders
+  together. For T2 that method gives 1.10 to 1.70. The 1.75 is the wider of the two
+  per-order ranges: the v1-first order's 95th percentile is 1.714, rounded outward to
+  1.75. T2 keeps 1.75 because its 0.884 chance was computed against 1.75, so the chance
+  still matches the band. T2 is the only band where the two methods differ.
+- **A2 depends on B1 too.** On their own, the two 9V45 runners fail the steady
+  append-dominated count in the v2-first order, 1 against 15 (B2 0 against 5, B3 1
+  against 10; the limit is 4). A2's "met" with room (126 against 154) rests on B1's
+  counts, as the rewrite-phase miss does. An all-9V45 draw would miss A2, and the net
+  win would then miss on the steady count instead. A2's prediction stays "met". NW "not
+  met" holds under either mix: with a 9V74 drawn, the rewrite-phase count is predicted to
+  fail; with none, the steady one is.
+- **The cadence** ("The rewrite phase is a stress config"). Each acknowledged order is
+  about 2 Raft entries: the order and its cancel, sent 64 acknowledgements later (commit
+  index over acknowledged orders was 1.992 to 1.998 in every phase of B1 to B3). So at
+  the band runs' 500 to 1,165 orders a second, the default `--snapshot-every` makes one
+  image every 43 to 100 s, not every 86 to 200 s. The comparison with 40 entries counts
+  entries, and stands.
+- **The order round trip** ("How a figure is read", *Orders acknowledged*). The one call
+  in flight carries the cancels as well as the orders. So the "mean order round trip" is
+  the time per acknowledged order, including its cancel's call. The ratio is still the
+  inverse of that mean time per order.
+- **The gain quantifier.** "In at least one of", read with "each in each arm order",
+  means that one gain item holds in both orders. Two different items, each holding in
+  one order only, are no gain. The scorer does this: each item is tested over both
+  orders, and then the items are combined.
+- **Fewer than 50 kills.** A block whose kill log or `kill_detail` has fewer than 50
+  entries is scored unsafe (S and NW false), not a gate failure. A kill list that is
+  missing or not a list fails the gate.
+- **R2's range** is 2 to 9 per order and arm (the Power section has it right), not "2 to
+  10".
+- **Run 51254713722's CPU** was logged: an AMD EPYC 7763 (its gate line). The tally's
+  p = 10/19 is unchanged.
+- **"The failing count is per second"**: the v2-first per-1,000 ratio is 0.893 / 0.824 =
+  1.083, shown as 1.09x.
+- **Power table**: the steady append runner sd is 0.1335, printed as 0.134.
+- **Power simulation**: it draws the runner effects for each order separately. A real run
+  shares its three runners between the two orders, which correlates them, so the
+  simulated both-orders chances are conservative.
+- **D8's intervals** are normal intervals (z = 1.645) on 6 rounds per order. Student t
+  intervals (df 5, t = 2.015) are wider, for rewrite-phase orders over v1:
+
+  | Arm | v1 first | arm first |
+  |---|---|---|
+  | v2 | 0.282 to 0.470 | 0.333 to 0.477 |
+  | v2, no spare | 0.344 to 0.430 | 0.310 to 0.474 |
+  | v2, 256 KiB step | 1.037 to 1.626 | 0.965 to 1.608 |
+
+  With t, the 256 KiB arm's arm-first interval includes 1. The conclusion that v2's
+  miss came from the 4 MiB step floor does not change: the bands rest on B1 to B3 at the
+  fixed code, not on D8.
