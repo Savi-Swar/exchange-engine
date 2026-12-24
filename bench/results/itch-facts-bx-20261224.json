@@ -1,0 +1,23 @@
+{
+ "tool": "itch_handler --facts",
+ "date": "2026-12-24",
+ "input": {
+  "name": "20191230.BX_ITCH_50.gz",
+  "bytes": 390561039,
+  "sha256": "b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f"
+ },
+ "added_by_hand": "tool, date and input (from itch-handler-bx-20261224.json) wrap the tool's output in 'facts'",
+ "facts": {
+  "messages": 29156757,
+  "orders_created": 13996869,
+  "add_orders": 12255197,
+  "ref_min": 2,
+  "ref_max": 89116748,
+  "refs_lower_than_previous": 4232306,
+  "stocks_with_prices": 7380,
+  "price_span_cents_p50": 602,
+  "price_span_cents_p99": 12044,
+  "stocks_span_over_65536_cents": 14,
+  "orders_off_penny": 78279
+ }
+}

@@ -1,0 +1,228 @@
+# Decisions: ITCH feed handler and tick-to-trade path
+
+Design and research choices for the ITCH 5.0 handler (DESIGN.md 19) and the work
+that follows it: the queue truth check, the SPSC ring A/B, the tick-to-trade
+harness. Each entry gives the default the code uses, the alternatives, why, and a
+line for Savi's sign-off. Work proceeds on the defaults; a changed decision gets a
+dated note under its entry, not an edit of the original text.
+
+Facts the choices rest on come from the Nasdaq BX TotalView-ITCH 5.0 file of
+2019-12-30 (`data/`, not committed), measured by the handler itself
+(`itch_handler --facts`, committed as `bench/results/itch-facts-bx-20261224.json`;
+the peak from the benchmark JSON):
+29,156,757 messages; 7,380 stocks with prices; references from 2 to 89,116,748,
+not increasing (4.2M of the 14.0M orders created had a lower reference than the one
+before); at most 76,126 orders live at once and none at the end of the day; a
+stock's price range over the day is 602 cents at the median and 12,044 at the 99th
+percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds and replaces) are priced off the penny.
+
+## D1. Which stocks get a book
+
+- **Default:** every stock in the file (every locate with an add).
+- **Alternatives:** a chosen set (`--top N`, `--symbols`), with every other stock's
+  book messages counted and not decoded; the 24 stocks the converter covers.
+- **Why:** the deliverable is every symbol, and a whole-day number over every stock
+  is the honest throughput figure. The chosen-set mode gives a 10-book row of the same
+  shape as poenitens-42's cited figure (D10); it is labelled wherever it is used.
+- Savi:
+
+## D2. Price levels: sorted vector, not an array by price offset
+
+- **Default:** per side, a sorted vector of {price, level index} with the best price
+  at the back. A lookup scans 8 entries from the best end, then bisects.
+- **Alternatives:**
+  - a dense array by price offset with a bitmap, as the engine's `ArrayLevels`;
+  - `std::map` (built: the reference arm);
+  - a hash of price to level plus a separately tracked best price.
+- **Why:** prices are raw 1/10000 dollars with sub-penny orders, and 14 stocks range
+  over more than 65,536 cents in the day (the engine's dense window; 12,044 at the 99th
+  percentile). So a per-stock dense array needs a moving
+  window and a fallback, which is the complexity a sorted vector avoids. Books are
+  shallow and the work sits near the touch, so the scan usually ends within a few
+  entries.
+- Savi:
+
+## D3. Reference to order: open addressing, sized from a cap
+
+- **Default:**
+  - linear probing with Fibonacci hashing and backward-shift deletion (no tombstones);
+  - 2^18 slots to start (4 MB), doubled at half load, every doubling counted. The BX
+    day never doubles: peak 76,126 live against 131,072 at half load.
+- **Alternatives:**
+  - a direct array by reference: 89.1M entries, 2.1 GB at 24 B, for 1.8 MB of live orders;
+  - identity hashing (`ref & mask`): tried once, informally, on a loaded machine, and
+    within the run-to-run spread; it also degrades on patterned references;
+  - `std::unordered_map`;
+  - sizing from a first pass. That costs a second pass, and a cap does the job,
+    because doubling is counted and is 0 on the day.
+- **Why:** the live set is small and the references are sparse, so a small table
+  stays cache-resident and a direct array would not.
+- Savi:
+
+## D4. The order record and queue position
+
+- **Default:**
+  - 24-byte pooled orders: price, shares, level, prev, next, locate, side;
+  - a LIFO free list, so freed slots are reused while still cached;
+  - each level's queue is a doubly linked FIFO in Nasdaq's time priority;
+  - queue position (orders and shares ahead) is a walk towards the head;
+  - each order's reference sits in a side array, written on add and never read on
+    the hot path.
+- **Alternatives:**
+  - the reference inside the order (32 bytes);
+  - running shares-ahead counters per order, which cost O(level) on every
+    execution and cancel.
+- **Why:** project B needs exact queue position per order, but only when it asks.
+  The walk is O(orders ahead), and the hot path stays 24 bytes.
+- Savi:
+
+## D5. Untracked stocks are skipped before decoding
+
+- **Default (only when a set is chosen):** a 64 KiB per-locate flag is checked after
+  the type count; book messages of other stocks are counted in `untracked`.
+- **Alternatives:** decode then drop (what poenitens-42 measured as its next cost).
+- **Why:** the locate sits at a fixed offset in every message.
+- Savi:
+
+## D6. Input: the whole file in memory before the clock starts
+
+- **Default:** read the file and gunzip it (zlib, optional at build time) into one
+  buffer, then time the walk over it.
+- **Alternatives:**
+  - stream through the decompressor (what the converter does);
+  - `mmap` a plain file.
+- **Why:** the number should be parsing plus books, not gzip or the disk. A live feed
+  has no gzip; the handler's `feed()` already takes arbitrary chunks and leaves a
+  partial frame for the caller, which is what the UDP path in step 4 needs.
+- Savi:
+
+## D7. Anomalies are counted, never fatal, with the converter's semantics
+
+- **Default:**
+  - an unknown type byte or a wrong length is counted and skipped by its framing;
+  - unknown and duplicate references, zero-share messages, executions over the
+    shares left (clamped), and a locate that is not the order's are counted per type;
+  - the duplicate check comes before the zero-share check; a replace onto a live new
+    reference is skipped. All of this follows `itch.py`, with these differences:
+  - a reference of 0 counts as a duplicate, because it is the table's empty key and
+    Nasdaq references start at 1 (the converter accepts it);
+  - a replace to 0 shares is `replace_to_zero` here and `zero_shares U` there; the
+    cross-check adds the two.
+  - The cross-check's anomaly test is one-sided: the converter's count, over its 24
+    stocks, must not exceed the handler's over every stock. `cancel_to_zero` and
+    `locate_mismatch` have no converter counterpart and are not compared.
+- **Alternatives:** fail on the first anomaly (the converter fails on unknown types
+  and lengths).
+- **Why:** a feed handler must survive a bad message. Strictness belongs to the
+  check, and the BX day has none of these anomalies (every counter is 0).
+- Savi:
+
+## D8. Cross-check against the converter: summaries at checkpoints, with a queue digest
+
+- **Default:**
+  - every 1,000,000 messages and at the end, compare each of the converter's 24
+    stocks: live orders, shares and levels per side, best bid and ask, book messages,
+    add orders, and a digest over each level's references, shares and queue order;
+  - the converter's side is rebuilt from its own live-order dict, whose insertion
+    order is the queue order;
+  - whole-file per-type counts and timestamps are compared too.
+- **Alternatives:**
+  - compare only end-of-day counts: vacuous, because every book is empty at the end;
+  - replay the converter's records through the engine and compare books: that
+    measures the engine's queue disagreement (DESIGN.md 5.6), not the handler.
+- **Why:** it compares the state an order-level consumer reads, at points where the
+  books are full (27,563 live orders summed over the 30 checkpoints of the BX day),
+  and it fails on a swapped queue (`test_the_digest_sees_queue_order`). It refuses a
+  vacuous pass: a stock with no add orders, or no live order at any checkpoint, is a
+  difference (`test_a_ticker_not_in_the_file_is_not_a_pass`).
+- Savi:
+
+## D9. Timing method on the M4
+
+- **Default:**
+  - each arm is a fresh process: load, 1 untimed pass, 5 timed whole-day passes;
+  - arms alternate per round (vector, map, map, vector, then map, vector, vector, map);
+  - the figure is the median of process medians; the noise floor is the spread of
+    the process medians;
+  - QoS user-interactive, P-core share recorded per pass;
+  - start only in a quiet window (1-minute load under 1.5, no foreign 1 GB+
+    process), then hold the HARD bench lock for the timed runs alone and run the
+    harness at normal priority (`GUARDED_OWNER`); release by `rm`;
+  - every process starts after a gate of at most 1.5 busy cores and a 1-minute load
+    under 1.5 (120 s cap); load, swap, foreign CPU users, 1 GB+ processes,
+    `pmset -g`, power, clamshell and the lock line are recorded before and after;
+  - a process is flagged `contended` if the gate was not met or a foreign process
+    held half a core or more (or 1 GB+) just before or after it; figures are given
+    with and without the flagged processes;
+  - the committed JSON keeps counts and the top three processes as categories with
+    their CPU share (`CATEGORIES`: claude/session, build/compile, browser, docker/vm,
+    system, other), never names, pids or paths, and `pmset`'s sleep-preventing
+    processes as a count and categories; the named samples stay in `data/itch/`
+    (gitignored). (Control, 2026-12-24: privacy.)
+  - (2026-12-24, after Verifier 1 and Verifier 2: the first run held no lock, ran at
+    nice 10 and flagged only 1 GB+ processes, so it said 0 contended beside foreign
+    full-core processes. It is not committed.)
+- **Alternatives:**
+  - run without the lock at nice 10 (other lanes keep working, but the numbers are a
+    busy desktop's);
+  - per-message latency percentiles. The M4's counter ticks every 41.67 ns, longer
+    than a message takes, so those wait for the x86 runners' TSC in step 4.
+- **Why:** whole-pass throughput is resolvable on this clock, and the per-round
+  pairing and both orders guard against drift.
+- Savi:
+
+## D10. References for the handler's speed
+
+- **Default:**
+  - (a) the Python converter's own `_Converter.consume` on the same day in memory,
+    for its 24 stocks (how it is used) and once for every stock;
+  - (b) the same handler with `std::map` levels;
+  - (c) poenitens-42/cpp-hft-project cited from its README, read 2026-12-24 at commit
+    bcaa121: 99.0M msg/s, 10.1 ns/msg over the whole file, "full replay into 10
+    books", Nasdaq BX 2020-03-02 (109,386,091 messages), Ryzen 7 7730U, one isolated
+    core. The repository has no license, so it is cited, not built, run or vendored,
+    and a same-hardware comparison is not possible. Its figure is shown as a cited
+    reference with its own conditions, beside this handler's `--top 10` row with its
+    conditions (another day, another CPU); no "faster than" and no ratio between them.
+- **Why:** (a) is what the handler replaces, (b) isolates the level container, and
+  (c) is the best public student figure.
+- Savi:
+
+## D11. Data handling
+
+- **Default:**
+  - the BX file stays in the gitignored `data/`;
+  - committed results carry aggregates only (message counts, timings, equal or not),
+    never tickers, per-stock rows or orders (distributions over stocks, such as the
+    price-range percentiles, name no stock);
+  - per-stock cross-check detail stays in `data/itch/`.
+- **Downloads:** Savi's relayed OK of 2026-12-24 covers free sample days from
+  emi.nasdaq.com, including runners fetching `20191230.BX_ITCH_50.gz`. Each fetch
+  is logged here (name, URL, size, sha256) and checked against the Mac copy's
+  sha256 (below). This PR downloads nothing.
+- **The Mac copy:** `20191230.BX_ITCH_50.gz`, 390,561,039 bytes, sha256 in
+  `bench/results/itch-handler-bx-20261224.json` (`input.sha256`).
+- Savi:
+
+## Proposed for the next steps (not built yet)
+
+- **D12, the truth check (step 2):** count executions whose named order is at the
+  front of its level and of the best level (`exec_front`, `exec_front_at_best`, already
+  counted). Classify the rest by what the book shows at that moment: queue position,
+  a level other than the best, an order hit after a replace.
+- **D13, the ring (step 3):**
+  - a single-producer single-consumer ring of fixed-size slots;
+  - cached head and tail indices on separate cache lines (Rigtorp-style);
+  - power-of-two capacity, the consumer spinning with a pause;
+  - A/B against the mutex handoff already in `src/exchange/handoff.h`, with
+    p50/p99/p99.9 over interleaved arms in both orders, the prediction pushed first.
+- **D14, stamps (step 4):** rdtsc at UDP receive, after decode, after the book update,
+  after the strategy's decision, after encode, after send. TSC calibrated against
+  `steady_clock` over 1 s, and invariant TSC recorded from `/proc/cpuinfo`
+  (`constant_tsc nonstop_tsc`).
+- **D15, toy strategy (step 4):** quote one tick inside the touch on a book change for
+  one stock, with a fixed size and a cancel-replace when the touch moves. Simple
+  enough that its own time is small next to decode and book.
+- **D16, runners (step 4):** offload's x86 `ubuntu-24.04` runners, one CPU model
+  per run recorded (several models over runs). The real BX day is fetched on the
+  runner under D11; the Mac takes the same harness for an M4 row.
