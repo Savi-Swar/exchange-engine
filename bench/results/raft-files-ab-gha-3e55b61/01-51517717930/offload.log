@@ -1,0 +1,9 @@
+repo Savi-Swar/exchange-engine commit 3e55b61bae5fe4ecb1b75509d1437cad66f81f09
+runner x86_64 nproc 4 mem 15G
+cmd: bash scripts/raft_files_ab_job.sh
+---
+NAME MODEL         SIZE ROTA
+sda  Virtual Disk  150G    1
+gate: cpu 'AMD EPYC 7763 64-Core Processor', work on '/dev/sda1', disk 'sda' model 'Virtual Disk'
+gate: not run (needs an MSFT NVMe Accelerator work disk)
+--- rc=0 seconds=0
