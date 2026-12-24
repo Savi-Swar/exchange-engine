@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""Time the ITCH handler on a full day: sorted-vector vs std::map levels, plus references.
+
+    cd tools && uv run python ../scripts/itch_bench.py --handler ../build/src/itch/itch_handler \
+        --input ../data/20191230.BX_ITCH_50.gz --rounds 6 --repeat 5 --out /tmp/itch-bench.json
+
+Arms (each a fresh process that loads and gunzips the file into memory, then runs
+`--warmup 1` untimed and `--repeat K` timed passes over the whole day):
+  vector  every stock's book, sorted-vector levels (the default)
+  map     every stock's book, std::map levels (reference b)
+  top10   books for the 10 stocks with the most adds only (the shape of reference c,
+          poenitens-42/cpp-hft-project's "full replay into 10 books"); not part of the A/B
+Rounds alternate the A/B order: vector,map,map,vector then map,vector,vector,map, so
+each arm runs first in half the rounds; a gain counts only if it holds in both orders.
+Then reference a: the Python converter (tools/exchange_tools/itch.py, its own
+_Converter.consume) over the same day decompressed into memory, `--python-runs` times
+for the 24 stocks with the most adds (how it is used) and once for every stock.
+
+Before each process: the quiet gate (scripts/m4_3shard.py cool_down: at most 1.5 busy
+cores, waiting up to 180 s) and the machine's state (load, processes over half a core,
+1 GB+ resident processes, memory, swap, power, `pmset -g` sleep settings, uptime).
+A process whose gate was not met, or that saw a 1 GB+ process using CPU, is flagged
+`contended`. The raw JSON is rewritten after every process.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from m4_3shard import cool_down, machine, run_text  # noqa: E402
+
+ARMS = ("vector", "map")
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while b := f.read(1 << 20):
+            h.update(b)
+    return h.hexdigest()
+
+
+def state() -> dict:
+    m = machine({os.getpid()})
+    m["uptime"] = run_text(["uptime"])
+    pm = run_text(["pmset", "-g"])
+    m["pmset"] = [
+        ln.strip()
+        for ln in pm.splitlines()
+        if any(k in ln for k in ("sleep", "lowpowermode", "powermode"))
+    ]
+    m["clamshell"] = (
+        run_text(["ioreg", "-r", "-k", "AppleClamshellState", "-d", "1"]).count(
+            '"AppleClamshellState" = Yes'
+        )
+        > 0
+    )
+    return m
+
+
+def contended(gate: dict, m: dict) -> bool:
+    return (not gate["quiet_gate_met"]) or any(p["pcpu"] >= 50 for p in m["resident_1gb"])
+
+
+def run_handler(a, arm: str) -> dict:
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d) / "r.json"
+        cmd = [
+            str(a.handler),
+            str(a.input),
+            "--repeat",
+            str(a.repeat),
+            "--warmup",
+            "1",
+            "--json",
+            str(out),
+        ]
+        cmd += ["--levels", "vector", "--top", "10"] if arm == "top10" else ["--levels", arm]
+        t0 = time.monotonic()
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        wall = time.monotonic() - t0
+        if r.returncode != 0:
+            raise SystemExit(f"itch_handler {arm} exited {r.returncode}: {r.stderr}")
+        res = json.loads(out.read_text())
+    res["wall_s"] = round(wall, 2)
+    res["cmd"] = " ".join(cmd[:1] + ["FILE"] + cmd[2:]).replace(str(out), "OUT")
+    return res
+
+
+PY_REF = r"""
+import gzip, json, os, sys, time
+from exchange_tools import itch
+path, runs, tickers_json = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+tickers = json.loads(open(tickers_json).read())
+raw = open(path, "rb").read()
+data = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+del raw
+chunk = itch.RAW_CHUNK
+out = []
+for _ in range(runs):
+    with open(os.devnull, "wb") as sink:
+        conv = itch._Converter(tickers, 100, sink)
+        n = len(data)
+        t0 = time.perf_counter()
+        pos, tail = 0, b""
+        while pos < n:
+            buf = tail + data[pos:pos + chunk]
+            pos += chunk
+            used = conv.consume(buf, 0)
+            tail = buf[used:]
+        sec = time.perf_counter() - t0
+        assert not tail
+    st = conv.stats()
+    out.append({"seconds": sec, "messages": st["messages"], "records": st["records"],
+                "msgs_per_sec": st["messages"] / sec, "ns_per_msg": sec * 1e9 / st["messages"]})
+print(json.dumps(out))
+"""
+
+
+def run_python(a, tickers: list[str], runs: int) -> list[dict]:
+    with tempfile.TemporaryDirectory() as d:
+        tj = Path(d) / "tickers.json"
+        tj.write_text(json.dumps(tickers))
+        r = subprocess.run(
+            [sys.executable, "-c", PY_REF, str(a.input), str(runs), str(tj)],
+            capture_output=True,
+            text=True,
+        )
+        if r.returncode != 0:
+            raise SystemExit(f"python reference exited {r.returncode}: {r.stderr}")
+        return json.loads(r.stdout)
+
+
+def med(xs: list[float]) -> float:
+    return statistics.median(xs)
+
+
+def summarize(doc: dict) -> dict:
+    by_arm: dict[str, list[float]] = {}
+    for p in doc["processes"]:
+        if p["arm"] in ARMS + ("top10",):
+            by_arm.setdefault(p["arm"], []).append(
+                med([r["ns_per_msg"] for r in p["result"]["runs"]])
+            )
+    arms = {}
+    for arm, xs in by_arm.items():
+        msgs = doc["messages"]
+        arms[arm] = {
+            "processes": len(xs),
+            "ns_per_msg_median": round(med(xs), 3),
+            "ns_per_msg_min": round(min(xs), 3),
+            "ns_per_msg_max": round(max(xs), 3),
+            "noise_floor_ns": round(max(xs) - min(xs), 3),  # spread of the process medians
+            "msgs_per_sec_median": round(msgs / (med(xs) * 1e-9 * msgs)),
+        }
+    # Paired ratio per round: map / vector, each the median of the round's two processes.
+    ratios = {"vector_first": [], "map_first": []}
+    for rnd in sorted({p["round"] for p in doc["processes"] if p["arm"] in ARMS}):
+        ps = [p for p in doc["processes"] if p["round"] == rnd and p["arm"] in ARMS]
+        v = med([r["ns_per_msg"] for p in ps if p["arm"] == "vector" for r in p["result"]["runs"]])
+        m = med([r["ns_per_msg"] for p in ps if p["arm"] == "map" for r in p["result"]["runs"]])
+        ratios[ps[0]["arm"] + "_first"].append(round(m / v, 4))
+    out = {"arms": arms, "map_over_vector_by_order": ratios}
+    allr = ratios["vector_first"] + ratios["map_first"]
+    if allr:
+        out["map_over_vector_median"] = round(med(allr), 4)
+        out["vector_faster_in_every_round"] = all(r > 1 for r in allr)
+        out["vector_faster_in_each_order"] = all(ratios[k] and min(ratios[k]) > 1 for k in ratios)
+    py = doc.get("python") or {}
+    for key, runs in py.items():
+        xs = [r["ns_per_msg"] for r in runs["runs"]]
+        out[f"python_{key}"] = {
+            "runs": len(xs),
+            "ns_per_msg_median": round(med(xs), 1),
+            "ns_per_msg_min": round(min(xs), 1),
+            "ns_per_msg_max": round(max(xs), 1),
+            "msgs_per_sec_median": round(doc["messages"] / (med(xs) * 1e-9 * doc["messages"])),
+        }
+        if "vector" in arms:
+            out[f"python_{key}_over_vector"] = round(
+                med(xs) / arms["vector"]["ns_per_msg_median"], 1
+            )
+    out["contended_processes"] = sum(1 for p in doc["processes"] if p["contended"])
+    return out
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--handler", type=Path, required=True)
+    ap.add_argument("--input", type=Path, required=True)
+    ap.add_argument("--rounds", type=int, default=6)
+    ap.add_argument("--repeat", type=int, default=5)
+    ap.add_argument("--python-runs", type=int, default=3)
+    ap.add_argument("--no-top10", action="store_true")
+    ap.add_argument("--gate", type=float, default=1.5, help="most busy cores to start a process")
+    ap.add_argument("--gate-cap-s", type=float, default=180)
+    ap.add_argument(
+        "--counts",
+        type=Path,
+        help="the converter's count file, for the python top-24 tickers",
+    )
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    commit = run_text(["git", "-C", str(Path(__file__).parent), "rev-parse", "HEAD"])
+    dirty = bool(
+        run_text(
+            [
+                "git",
+                "-C",
+                str(Path(__file__).parent),
+                "status",
+                "--porcelain",
+                "--",
+                "src",
+                "scripts",
+            ]
+        )
+    )
+    doc = {
+        "tool": "scripts/itch_bench.py",
+        "cpu_model": run_text(["sysctl", "-n", "machdep.cpu.brand_string"]) or platform.processor(),
+        "platform": platform.platform(),
+        "commit": commit,
+        "source_dirty": dirty,
+        "input": {
+            "name": a.input.name,
+            "bytes": a.input.stat().st_size,
+            "sha256": sha256(a.input),
+        },
+        "rounds": a.rounds,
+        "repeat": a.repeat,
+        "processes": [],
+        "python": {},
+    }
+
+    def save() -> None:
+        if doc["processes"]:
+            doc["messages"] = doc["processes"][0]["result"]["counters"]["messages"]
+            doc["summary"] = summarize(doc)
+        tmp = a.out.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, indent=1) + "\n")
+        os.replace(tmp, a.out)
+
+    for rnd in range(a.rounds):
+        order = (
+            ["vector", "map", "map", "vector"]
+            if rnd % 2 == 0
+            else ["map", "vector", "vector", "map"]
+        )
+        if not a.no_top10:
+            order.append("top10")
+        for i, arm in enumerate(order):
+            gate = cool_down(a.gate, a.gate_cap_s)
+            before = state()
+            res = run_handler(a, arm)
+            after = state()
+            doc["processes"].append(
+                {
+                    "round": rnd,
+                    "slot": i,
+                    "arm": arm,
+                    "gate": gate,
+                    "machine_before": before,
+                    "machine_after": after,
+                    "contended": contended(gate, before),
+                    "result": res,
+                }
+            )
+            med_ns = med([r["ns_per_msg"] for r in res["runs"]])
+            print(
+                f"round {rnd} {arm}: median {med_ns:.2f} ns/msg, busy {gate['cpubusy']}, "
+                f"load {before['load_1m']}",
+                flush=True,
+            )
+            save()
+    if a.python_runs:
+        if a.counts and a.counts.exists():
+            counts = json.loads(a.counts.read_text())
+        else:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+            from exchange_tools import itch
+
+            counts = itch.count_adds(a.input)
+        ranked = sorted(counts["add_orders"], key=lambda t: (-counts["add_orders"][t], t))
+        for key, tickers, runs in (
+            ("top24", ranked[:24], a.python_runs),
+            ("all", ranked, 1),
+        ):
+            gate = cool_down(a.gate, a.gate_cap_s)
+            before = state()
+            t0 = time.monotonic()
+            res = run_python(a, tickers, runs)
+            doc["python"][key] = {
+                "stocks": len(tickers),
+                "gate": gate,
+                "machine_before": before,
+                "contended": contended(gate, before),
+                "wall_s": round(time.monotonic() - t0, 1),
+                "runs": res,
+            }
+            print(
+                f"python {key}: {[round(r['ns_per_msg'], 1) for r in res]} ns/msg",
+                flush=True,
+            )
+            save()
+    save()
+    print(json.dumps(doc["summary"], indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
