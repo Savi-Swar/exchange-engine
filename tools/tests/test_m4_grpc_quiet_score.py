@@ -296,3 +296,28 @@ def test_rows_commit_the_public_machine_samples():
     assert '"machine_before": public_machine(before)' in src
     assert '"machine_after": public_machine(after)' in src
     assert '"machine_before": before' not in src and '"machine_after": after' not in src
+
+
+def test_bx_inproc_rows_hold_no_process_name(monkeypatch, tmp_path):
+    bx = load("bx_inproc")
+
+    def run(cmd, **kw):
+        if cmd and cmd[0].endswith("replay"):
+            out = Path(cmd[cmd.index("--json") + 1])
+            out.write_text(json.dumps({"runs": [{"msgs_per_sec": 1.0e7}]}))
+            return Done("")
+        return fake_run(cmd, **kw)
+
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    monkeypatch.setattr(runner, "cpubusy", lambda: 0.3)
+    monkeypatch.setattr(runner, "memory_free", lambda: 60)
+    a = type("A", (), {"build": tmp_path, "symbols": 24, "repeat": 1, "cool_down": False})()
+    row = bx.run_one(a, "bx", tmp_path / "in.bin", False, tmp_path, 0)
+    text = json.dumps(row)
+    for name in NAMES:
+        assert name not in text, name
+    assert row["machine_before"]["over_half_core"][0] == {
+        "pid": 11,
+        "pcpu": 98.0,
+        "category": "spotlight",
+    }
