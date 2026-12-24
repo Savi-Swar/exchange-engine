@@ -315,7 +315,10 @@ struct PassResult {
   uint64_t late_packets = 0;  // sent more than one gap after its due time
   uint64_t orders = 0, orders_back = 0, ring_full_spins = 0;
   std::atomic<bool> receiver_done{false};
-  int pins_failed = 0;  // threads whose affinity call failed (Linux); unpinned elsewhere
+  int pins_failed = 0;        // threads whose affinity call failed (Linux); unpinned elsewhere
+  uint32_t growths = 0;       // pool or reference-table growths inside the pass
+  uint64_t unknown_refs = 0;  // E C X D U naming no live order (a lost packet shows here)
+  int rcvbuf = 0;             // the feed socket's receive buffer as the kernel set it
   exchange::LatencyHistogram per_msg;  // ticks
   Intervals iv;
   std::string summary;  // the pass's latency figures as JSON, taken before iv is pooled
@@ -362,7 +365,16 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
 #endif
   };
 
-  auto handler = std::make_unique<FastHandler>();
+  // Sized so nothing grows inside a pass (the BX day peaks at 76,126 live orders).
+  Config cfg;
+  cfg.order_cap = 1u << 22;
+  cfg.level_cap = 1u << 18;
+  cfg.ref_log2 = 23;
+  auto handler = std::make_unique<FastHandler>(cfg);
+  {
+    socklen_t len = sizeof res.rcvbuf;
+    getsockopt(feed_rx, SOL_SOCKET, SO_RCVBUF, &res.rcvbuf, &len);
+  }
   TouchWatch<FastHandler> watch;
   watch.locate = f.watch;
   exchange::SpscRing<Signal> ring(1 << 16);
@@ -502,6 +514,9 @@ std::unique_ptr<PassResult> run_pass(const Feed& f, const Pass& pass, const Plac
   close(order_tx);
 
   res.pins_failed = pins_failed.load();
+  res.growths =
+      handler->order_pool_growths() + handler->level_pool_growths() + handler->ref_table_growths();
+  for (uint64_t v : handler->counters().unknown_ref) res.unknown_refs += v;
   res.orders = samples.size();
   res.orders_back = back.size();
   for (const Sample& s : samples) res.iv.add(s);
@@ -641,15 +656,17 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < done.size(); ++i) {
       const PassResult& r = *done[i];
       char b[768];
-      std::snprintf(b, sizeof b,
-                    "  {\"arm\": \"%s\", \"round\": %d, \"inline_first\": %s, \"wall_s\": %.3f, "
-                    "\"packets_sent\": %" PRIu64 ", \"packets_received\": %" PRIu64
-                    ", \"messages\": %" PRIu64 ", \"gaps\": %" PRIu64 ", \"late_packets\": %" PRIu64
-                    ", \"orders\": %" PRIu64 ", \"orders_back\": %" PRIu64
-                    ", \"ring_full_spins\": %" PRIu64 ", \"pins_failed\": %d",
-                    arm_name(r.pass.arm), r.pass.round, r.pass.inline_first ? "true" : "false",
-                    r.wall_s, r.packets_sent, r.packets_received, r.messages, r.gaps,
-                    r.late_packets, r.orders, r.orders_back, r.ring_full_spins, r.pins_failed);
+      std::snprintf(
+          b, sizeof b,
+          "  {\"arm\": \"%s\", \"round\": %d, \"inline_first\": %s, \"wall_s\": %.3f, "
+          "\"packets_sent\": %" PRIu64 ", \"packets_received\": %" PRIu64 ", \"messages\": %" PRIu64
+          ", \"gaps\": %" PRIu64 ", \"late_packets\": %" PRIu64 ", \"orders\": %" PRIu64
+          ", \"orders_back\": %" PRIu64 ", \"ring_full_spins\": %" PRIu64
+          ", \"pins_failed\": %d"
+          ", \"growths\": %u, \"unknown_refs\": %" PRIu64 ", \"rcvbuf\": %d",
+          arm_name(r.pass.arm), r.pass.round, r.pass.inline_first ? "true" : "false", r.wall_s,
+          r.packets_sent, r.packets_received, r.messages, r.gaps, r.late_packets, r.orders,
+          r.orders_back, r.ring_full_spins, r.pins_failed, r.growths, r.unknown_refs, r.rcvbuf);
       out += b;
       if (!a.blind) out += r.summary;
       out += i + 1 < done.size() ? "},\n" : "}\n";

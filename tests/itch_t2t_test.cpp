@@ -1,0 +1,252 @@
+// Tick-to-trade harness pieces (itch/t2t.h, itch/mold.h, itch/tsc.h): framing, the toy
+// strategy and its order, the handler thread's per-packet work, CPU placement, the round
+// schedule, counter calibration and the synthetic feed. Messages come from
+// synthetic_feed() or are built by hand; no market data.
+#include <gtest/gtest.h>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "itch/handler.h"
+#include "itch/mold.h"
+#include "itch/t2t.h"
+#include "itch/tsc.h"
+
+using namespace itch;
+
+namespace {
+
+struct CountHist {
+  std::vector<uint64_t> v;
+  void record(uint64_t x) { v.push_back(x); }
+};
+
+// One framed message of type t (length from the spec table), fields left zero.
+std::vector<uint8_t> frame(char t, uint16_t locate) {
+  const size_t len = kLength[static_cast<uint8_t>(t)];
+  std::vector<uint8_t> b(2 + len, 0);
+  put_be16(b.data(), static_cast<uint16_t>(len));
+  b[2] = static_cast<uint8_t>(t);
+  put_be16(b.data() + 3, locate);
+  return b;
+}
+
+std::vector<uint8_t> add(uint16_t loc, uint64_t ref, char side, uint32_t shares, uint32_t px) {
+  auto b = frame('A', loc);
+  uint8_t* m = b.data() + 2;
+  put_be64(m + 11, ref);
+  m[19] = static_cast<uint8_t>(side);
+  for (int i = 0; i < 4; ++i) m[20 + i] = static_cast<uint8_t>(shares >> (24 - 8 * i));
+  for (int i = 0; i < 4; ++i) m[32 + i] = static_cast<uint8_t>(px >> (24 - 8 * i));
+  return b;
+}
+
+std::vector<uint8_t> del(uint16_t loc, uint64_t ref) {
+  auto b = frame('D', loc);
+  put_be64(b.data() + 2 + 11, ref);
+  return b;
+}
+
+void append(std::vector<uint8_t>& to, const std::vector<uint8_t>& f) {
+  to.insert(to.end(), f.begin(), f.end());
+}
+
+}  // namespace
+
+TEST(ItchMold, HeaderRoundTripsAtItsOffsets) {
+  MoldHeader h;
+  std::memcpy(h.session, "ABCDEFGHIJ", 10);
+  h.seq = 0x0102030405060708ull;
+  h.count = 0x0A0B;
+  uint8_t b[kMoldHeader];
+  write_mold_header(b, h);
+  EXPECT_EQ(std::string(reinterpret_cast<char*>(b), 10), "ABCDEFGHIJ");  // session: 0, 10
+  EXPECT_EQ(b[10], 0x01);                                                // seq: 10, 8, BE
+  EXPECT_EQ(b[17], 0x08);
+  EXPECT_EQ(b[18], 0x0A);  // count: 18, 2, BE
+  EXPECT_EQ(b[19], 0x0B);
+  MoldHeader r;
+  ASSERT_TRUE(read_mold_header(b, sizeof b, r));
+  EXPECT_EQ(r.seq, h.seq);
+  EXPECT_EQ(r.count, h.count);
+  EXPECT_FALSE(read_mold_header(b, kMoldHeader - 1, r));
+}
+
+TEST(ItchMold, PacketsCoverEveryFrameInOrderWithinTheBounds) {
+  const std::vector<uint8_t> feed = synthetic_feed(5000, 7, 3);
+  const auto plan = plan_packets(feed.data(), feed.size(), 300, 9);
+  ASSERT_FALSE(plan.empty());
+  size_t pos = 0;
+  uint64_t seq = 1;
+  for (const PacketPlan& p : plan) {
+    EXPECT_EQ(p.begin, pos);  // contiguous
+    EXPECT_EQ(p.seq, seq);    // numbered from 1 without a gap
+    EXPECT_LE(p.end - p.begin, 300u);
+    EXPECT_LE(p.count, 9);
+    EXPECT_GE(p.count, 1);
+    pos = p.end;
+    seq += p.count;
+  }
+  EXPECT_EQ(pos, feed.size());
+  EXPECT_EQ(seq - 1, 5000u);
+  // A frame longer than the payload gets a packet of its own; the limit stops early.
+  const auto one = plan_packets(feed.data(), feed.size(), 10);
+  EXPECT_EQ(one.size(), 5000u);
+  const auto lim = plan_packets(feed.data(), feed.size(), 300, 9, 100);
+  uint64_t n = 0;
+  for (const PacketPlan& p : lim) n += p.count;
+  EXPECT_EQ(n, 100u);
+}
+
+TEST(ItchT2t, OrderBytesAreAtTheirOffsetsAndRoundTrip) {
+  OrderOut o{
+      'U', 'B', 0x0102, 0x03040506, 0x0708090A, 0x1112131415161718ull, 0x2122232425262728ull};
+  uint8_t b[kOrderBytes];
+  std::memset(b, 0xA5, sizeof b);
+  encode_order(o, b);
+  EXPECT_EQ(b[0], 'U');
+  EXPECT_EQ(b[1], 'B');
+  EXPECT_EQ(b[2], 0x01);
+  EXPECT_EQ(b[4], 0x03);
+  EXPECT_EQ(b[8], 0x07);
+  EXPECT_EQ(b[12], 0x11);
+  EXPECT_EQ(b[20], 0x21);
+  EXPECT_EQ(b[27], 0x28);
+  EXPECT_EQ(b[28] | b[29] | b[30] | b[31], 0);
+  EXPECT_EQ(decode_order(b), o);
+}
+
+TEST(ItchT2t, StrategyQuotesInsideAWideSpreadAndJoinsANarrowOne) {
+  Strategy s;
+  OrderOut o;
+  EXPECT_FALSE(s.decide(Signal{1, 2, 3, 9, 0, 100'500, 4}, o));  // no bid
+  ASSERT_TRUE(s.decide(Signal{1, 2, 3, 9, 100'000, 100'200, 4}, o));
+  EXPECT_EQ(o, (OrderOut{'O', 'B', 4, 100'100, 100, 1, 9}));  // two ticks wide: one inside
+  ASSERT_TRUE(s.decide(Signal{1, 2, 3, 10, 100'000, 100'100, 4}, o));
+  EXPECT_EQ(o, (OrderOut{'U', 'B', 4, 100'000, 100, 2, 10}));  // one tick: join; a replace
+  ASSERT_TRUE(s.decide(Signal{1, 2, 3, 11, 100'000, 0, 4}, o));
+  EXPECT_EQ(o.price, 100'000u);  // no ask: join
+}
+
+TEST(ItchT2t, ThePacketWorkStampsEachMessageAndSignalsOnlyTouchMoves) {
+  std::vector<uint8_t> p;
+  append(p, add(5, 1, 'B', 100, 100'000));  // watched: bid appears        -> signal
+  append(p, add(5, 2, 'B', 100, 100'000));  // same price, more size       -> none
+  append(p, add(6, 3, 'B', 100, 200'000));  // another stock               -> none
+  append(p, add(5, 4, 'S', 100, 100'300));  // ask appears                 -> signal
+  append(p, frame('S', 0));                 // system event: not a book message
+  append(p, del(5, 1));                     // bid still 100'000 (ref 2)  -> none
+  append(p, del(5, 2));                     // bid gone                    -> signal
+  FastHandler h;
+  TouchWatch<FastHandler> w;
+  w.locate = 5;
+  uint64_t tick = 1000;
+  CountHist hist;
+  std::vector<Signal> sig;
+  const long n = apply_packet(
+      h, p.data(), p.size(), 7, 77, 40, w, [&] { return tick += 10; }, hist,
+      [&](const Signal& s) { sig.push_back(s); });
+  EXPECT_EQ(n, 7);
+  ASSERT_EQ(hist.v.size(), 7u);
+  for (uint64_t d : hist.v) EXPECT_EQ(d, 10u);  // each message between its two stamps
+  ASSERT_EQ(sig.size(), 3u);
+  EXPECT_EQ(sig[0].pkt_seq, 40u);  // the message's own sequence number
+  EXPECT_EQ(sig[1].pkt_seq, 43u);
+  EXPECT_EQ(sig[2].pkt_seq, 46u);
+  EXPECT_EQ(sig[0].bid, 100'000u);
+  EXPECT_EQ(sig[0].ask, 0u);
+  EXPECT_EQ(sig[1].ask, 100'300u);
+  EXPECT_EQ(sig[2].bid, 0u);
+  EXPECT_EQ(sig[0].t_packet, 77u);
+  EXPECT_EQ(sig[0].t_start, 1010u);  // stamps 2 and 3 around the first message
+  EXPECT_EQ(sig[0].t_book, 1020u);
+  EXPECT_EQ(sig[0].locate, 5);
+  // Blocks that do not fit the packet are refused; a bad length is counted and skipped.
+  EXPECT_EQ(apply_packet(
+                h, p.data(), p.size() - 1, 7, 0, 1, w, [] { return uint64_t{0}; }, hist,
+                [](const Signal&) {}),
+            -1);
+  std::vector<uint8_t> bad = {0, 3, 'A', 0, 0};
+  EXPECT_EQ(apply_packet(
+                h, bad.data(), bad.size(), 1, 0, 1, w, [] { return uint64_t{0}; }, hist,
+                [](const Signal&) {}),
+            1);
+  EXPECT_EQ(h.counters().bad_length['A'], 1u);
+}
+
+TEST(ItchT2t, CpuListsParse) {
+  EXPECT_EQ(parse_cpulist("0,2\n"), (std::vector<int>{0, 2}));
+  EXPECT_EQ(parse_cpulist("0-1"), (std::vector<int>{0, 1}));
+  EXPECT_EQ(parse_cpulist("4,0-1"), (std::vector<int>{0, 1, 4}));
+  EXPECT_TRUE(parse_cpulist("").empty());
+}
+
+TEST(ItchT2t, PlacementPutsHandlerAndStrategyOnDifferentPhysicalCores) {
+  // 2 cores x 2 threads, numbered as Linux does on these VMs: siblings {0,2} and {1,3}.
+  const Placement smt = place({0, 1, 2, 3}, {{0, 2}, {1, 3}, {0, 2}, {1, 3}});
+  EXPECT_TRUE(smt.ok);
+  EXPECT_EQ(smt.handler, 0);
+  EXPECT_EQ(smt.strategy, 1);
+  EXPECT_EQ(smt.sender, 2);  // the handler core's sibling
+  // 4 cores, no SMT: the sender gets a third core.
+  const Placement flat = place({0, 1, 2, 3}, {{0}, {1}, {2}, {3}});
+  EXPECT_TRUE(flat.ok);
+  EXPECT_EQ(flat.sender, 2);
+  // 2 cores without SMT: nowhere for the sender. 1 core x 2 threads: no second core.
+  EXPECT_FALSE(place({0, 1}, {{0}, {1}}).ok);
+  const Placement one = place({0, 1}, {{0, 1}, {0, 1}});
+  EXPECT_FALSE(one.ok);
+  EXPECT_EQ(one.why, "fewer than 2 physical cores");
+  EXPECT_FALSE(place({}, {}).ok);
+}
+
+TEST(ItchT2t, ScheduleIsWarmUpThenAAThenAbbaRoundsInBothOrders) {
+  const auto s = schedule(2);
+  ASSERT_EQ(s.size(), 3u + 8u);
+  EXPECT_EQ(s[0].round, -2);
+  EXPECT_EQ(s[1].round, -1);
+  EXPECT_EQ(s[2].round, -1);
+  for (int i = 0; i < 3; ++i) EXPECT_EQ(s[static_cast<size_t>(i)].arm, Arm::kInline);
+  const Arm I = Arm::kInline, R = Arm::kRing;
+  const std::vector<Arm> want = {I, R, R, I, R, I, I, R};
+  for (size_t i = 0; i < 8; ++i) {
+    EXPECT_EQ(s[3 + i].arm, want[i]) << i;
+    EXPECT_EQ(s[3 + i].round, static_cast<int>(i / 4));
+    EXPECT_EQ(s[3 + i].inline_first, i < 4);
+  }
+}
+
+TEST(ItchTsc, RateIsTheMeanWindowAndResidualTheWorstWindow) {
+  // Windows of 1,000 ns at 2.0, 2.0 and 2.3 ticks per ns.
+  const TscRate r = rate_from_edges({{0, 0}, {2000, 1000}, {4000, 2000}, {6300, 3000}});
+  ASSERT_EQ(r.windows.size(), 3u);
+  EXPECT_NEAR(r.ticks_per_ns, 2.1, 1e-12);
+  EXPECT_NEAR(r.residual, 0.2 / 2.1, 1e-12);
+  EXPECT_EQ(r.to_ns(2100), 1000u);
+  const TscRate empty = rate_from_edges({{5, 5}});
+  EXPECT_TRUE(empty.windows.empty());
+  EXPECT_EQ(empty.ticks_per_ns, 1.0);
+  // The real counter advances and calibrates to a positive rate.
+  const uint64_t a = stamp(), b = stamp();
+  EXPECT_LE(a, b);
+  EXPECT_GT(calibrate(2, 20).ticks_per_ns, 0.0);
+}
+
+TEST(ItchT2t, SyntheticFeedIsValidItchAndDeterministic) {
+  const auto a = synthetic_feed(20000, 5, 9), b = synthetic_feed(20000, 5, 9);
+  EXPECT_EQ(a, b);
+  EXPECT_NE(a, synthetic_feed(20000, 5, 10));
+  FastHandler h;
+  EXPECT_EQ(h.feed(a.data(), a.size()), a.size());
+  const Counters& c = h.counters();
+  EXPECT_EQ(c.frames.messages, 20000u);
+  EXPECT_EQ(c.frames.unknown + c.frames.bad_length, 0u);
+  uint64_t unknown_refs = 0;
+  for (uint64_t v : c.unknown_ref) unknown_refs += v;
+  EXPECT_EQ(unknown_refs, 0u);  // every E, X, D, U names a live order
+  EXPECT_EQ(c.by_type['R'], 5u);
+  EXPECT_GT(c.by_type['A'], 0u);
+  EXPECT_GT(c.by_type['E'], 0u);
+  EXPECT_GT(c.by_type['U'], 0u);
+}
