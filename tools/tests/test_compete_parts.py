@@ -316,12 +316,14 @@ def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], set[int], set
 
 def test_only_a_cancel_or_replace_of_a_carried_id_counts_as_acting_on_it(tmp_path):
     """acted_on_carry on a hand-made two-segment log, Cancels without an account as
-    sdk_bot_host sends them. A Cancel of a carried id and a Replace of one count as
-    acting; a self-trade-prevention cancel, a trade and a Cancel of an id placed in
-    part 1 do not. The engine closed the order self-trade prevention removed and the
-    one a trade filled, not the one a trade only partly filled."""
+    sdk_bot_host sends them. A Cancel of a carried id and a Replace of one in part 1
+    count as acting; a Cancel of one in part 0, a New reusing one, a self-trade-
+    prevention cancel, a trade and a Cancel of an id placed in part 1 do not. The
+    engine closed the order self-trade prevention removed and the one a trade filled,
+    not the one a trade only partly filled."""
     carried = {11: 1002, 12: 1004, 13: 1006, 14: 1009, 15: 1011, 16: 1011}
     msgs = [wire.Message(NEW, symbol=0, order_id=i, account=a) for i, a in carried.items()]
+    msgs.append(wire.Message(CANCEL, symbol=0, order_id=13))  # part 0's, rejected: 13 stays
     m = len(msgs)  # part 0 ends here
     msgs += [
         wire.Message(CANCEL, symbol=0, order_id=11),  # a carried id
@@ -329,9 +331,11 @@ def test_only_a_cancel_or_replace_of_a_carried_id_counts_as_acting_on_it(tmp_pat
         wire.Message(CANCEL, symbol=1, order_id=13),  # 13 on another symbol: not carried
         wire.Message(NEW, symbol=0, order_id=98, account=1009),  # crosses 14: STP
         wire.Message(CANCEL, symbol=0, order_id=98),  # an id placed in part 1
+        wire.Message(NEW, symbol=0, order_id=13, account=1006),  # a duplicate id: rejected
         wire.Message(NEW, symbol=0, order_id=97, account=1000),  # fills 15, part of 16
     ]
     evs = [wire.pack_event(wire.ACCEPTED, 0, 0, 0, i, 0, 0, 0) for i in carried]
+    evs.append(wire.pack_event(wire.REJECTED, 0, 0, 0, 13, 0, 0, 0))
     e = len(evs)
     evs += [
         wire.pack_event(wire.CANCELLED, wire.C_USER, 0, 0, 11, 0, 0, 2),
