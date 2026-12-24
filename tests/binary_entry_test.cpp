@@ -291,16 +291,19 @@ struct EchoServer {
   }
   // Sends requests with tags first .. first + n - 1 (symbol 3) in one write and reads
   // their n answers; returns the tags answered, in order.
-  // read_after_stamped: read only once the worker has stamped that many batches (it
-  // stamps after the pass's send), so the server meets a socket nobody is reading.
-  std::vector<uint64_t> round_trip(uint64_t first, size_t n, uint64_t read_after_stamped = 0) {
+  // read_after_pause: read nothing until the worker has skipped reading this connection
+  // for kMaxOut bytes unsent (BinaryServer::paused). No clock decides it: the client never
+  // reads first, so the answers pile up until the server pauses (the wait's bound only
+  // turns a server that never pauses into a failure instead of a hang).
+  std::vector<uint64_t> round_trip(uint64_t first, size_t n, bool read_after_pause = false) {
     std::string f;
     Message m = sample();
     m.symbol = 3;
     for (size_t i = 0; i < n; ++i) be::append_request(f, m, first + i);
     if (::send(fd, f.data(), f.size(), 0) != static_cast<ssize_t>(f.size())) return {};
-    for (int k = 0; k < 10'000 && srv.stamped_batches() < read_after_stamped; ++k)
+    for (int k = 0; read_after_pause && k < 120'000 && srv.paused() == 0; ++k)
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    if (read_after_pause && srv.paused() == 0) return {};
     std::vector<uint64_t> tags;
     std::string in;
     char buf[65536];
@@ -406,10 +409,11 @@ TEST(BinaryServerTrace, BatchRecordCountsBytesLeftUnsentAfterTheSend) {
   {
     EchoServer s(true);
     ASSERT_GE(s.fd, 0);
-    // 192 KiB an answer, 128 answers: 24 MiB, past the server's send buffer (Linux
-    // autotunes it to a few MiB) and the client's fixed 4 KiB receive buffer
+    // 192 KiB an answer, 128 answers: 24 MiB, more than the server's send buffer (Linux
+    // autotunes it to at most a few MiB), the client's small receive buffer and kMaxOut
     s.events_per_answer = 4096;
-    EXPECT_EQ(s.round_trip(1, 128, 1).size(), 128u);  // read after the first batch's record
+    EXPECT_EQ(s.round_trip(1, 128, true).size(), 128u);  // read only after the pause
+    EXPECT_GT(s.srv.paused(), 0u);
     s.srv.stop();
   }
   exchange::order_trace_slot() = nullptr;
@@ -417,6 +421,9 @@ TEST(BinaryServerTrace, BatchRecordCountsBytesLeftUnsentAfterTheSend) {
   ASSERT_FALSE(r.empty());
   int64_t most = 0;
   for (const auto& x : r) most = std::max(most, x.t[4]);
-  EXPECT_GT(most, 0);  // a batch's send could not take all its answers
+  // The pass that paused saw at least kMaxOut unsent. Only a batch adds unsent bytes and
+  // each batch's record is taken after its send; after the last record before the pause
+  // only sends ran, which lower it. So that record holds at least kMaxOut.
+  EXPECT_GE(most, static_cast<int64_t>(exchange::net::BinaryServer::kMaxOut));
   EXPECT_LE(most, static_cast<int64_t>(128 * (4096 * sizeof(Event) + 64)));
 }
