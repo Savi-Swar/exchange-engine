@@ -22,7 +22,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <map>
+#include <type_traits>
 #include <vector>
 
 namespace itch {

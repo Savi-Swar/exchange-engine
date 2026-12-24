@@ -7,10 +7,14 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <map>
 #include <random>
+#include <string>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -172,7 +176,7 @@ TYPED_TEST_SUITE(ItchBook, Handlers);
 TEST(Itch, LengthsAreTheSpecs) {
   for (const auto& [t, n] : kSpec) EXPECT_EQ(kLength[static_cast<uint8_t>(t)], n) << t;
   size_t known = 0;
-  for (int t = 0; t < 256; ++t) known += kLength[static_cast<size_t>(t)] ? 1 : 0;
+  for (int t = 0; t < 256; ++t) known += kLength[static_cast<size_t>(t)] ? size_t{1} : size_t{0};
   EXPECT_EQ(known, kSpec.size());
 }
 

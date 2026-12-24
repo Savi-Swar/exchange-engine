@@ -215,7 +215,7 @@ class Handler {
       ++c_.duplicate_ref[t];
       return;
     }
-    *slot = link(b, ref, loc, sb == 'S' ? 1 : 0, a.price(), shares);
+    *slot = link(b, ref, loc, static_cast<uint8_t>(sb == 'S'), a.price(), shares);
   }
 
   // A new order for ref whose table slot the caller fills; returns its index.

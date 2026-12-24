@@ -167,7 +167,7 @@ size_t parse(const uint8_t* buf, size_t n, Visitor& v, FrameStats& fs,
     const size_t end = pos + 2 + len;
     if (end > n) break;
     const uint8_t* m = buf + pos + 2;
-    const uint8_t t = len ? m[0] : 0;  // a zero-length frame has no type byte
+    const uint8_t t = len ? m[0] : uint8_t{0};  // a zero-length frame has no type byte
     ++fs.messages;
     if (kLength[t] == len && len) [[likely]] {
       v.on(View{m});

@@ -97,6 +97,7 @@ def run_handler(a, arm: str) -> dict:
         if r.returncode != 0:
             raise SystemExit(f"itch_handler {arm} exited {r.returncode}: {r.stderr}")
         res = json.loads(out.read_text())
+    res["input"]["path"] = f"data/{a.input.name}"  # no home directory in committed results
     res["wall_s"] = round(wall, 2)
     res["cmd"] = " ".join(cmd[:1] + ["FILE"] + cmd[2:]).replace(str(out), "OUT")
     return res
@@ -197,6 +198,12 @@ def summarize(doc: dict) -> dict:
             out[f"python_{key}_over_vector"] = round(
                 med(xs) / arms["vector"]["ns_per_msg_median"], 1
             )
+    # Like for like: the converter's 24 stocks against the handler's top24 arm, every
+    # stock against the vector arm.
+    if "python_top24" in out and "top24" in arms:
+        out["python_top24_over_top24"] = round(
+            out["python_top24"]["ns_per_msg_median"] / arms["top24"]["ns_per_msg_median"], 1
+        )
     out["contended_processes"] = sum(1 for p in doc["processes"] if p["contended"])
     return out
 
@@ -205,8 +212,8 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--handler", type=Path, required=True)
-    ap.add_argument("--input", type=Path, required=True)
+    ap.add_argument("--handler", type=Path)
+    ap.add_argument("--input", type=Path)
     ap.add_argument("--rounds", type=int, default=6)
     ap.add_argument("--repeat", type=int, default=5)
     ap.add_argument("--python-runs", type=int, default=3)
@@ -224,7 +231,14 @@ def main(argv: list[str]) -> int:
         help="the converter's count file, for the python top-24 tickers",
     )
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--resummarize", action="store_true", help="recompute --out's summary only")
     a = ap.parse_args(argv)
+    if a.resummarize:
+        doc = json.loads(a.out.read_text())
+        doc["summary"] = summarize(doc)
+        a.out.write_text(json.dumps(doc, indent=1) + "\n")
+        print(json.dumps(doc["summary"], indent=1))
+        return 0
     commit = run_text(["git", "-C", str(Path(__file__).parent), "rev-parse", "HEAD"])
     dirty = bool(
         run_text(
