@@ -233,6 +233,77 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   feed and the engine's log contain.
 - Savi:
 
+## D13. The feed-path ring: the engine's SpscRing, against the strategy inline
+
+- **Default:** the ring arm reuses `exchange::SpscRing` (`src/exchange/handoff.h`:
+  fixed slots, Rigtorp-style cached indices on separate cache lines, power-of-two
+  capacity, a busy-spinning consumer). The A/B is the strategy inline in the handler
+  thread against handler -> ring -> a strategy thread on another physical core.
+- **Alternatives:** a new ring written for the feed path; order entry ring vs mutex
+  again.
+- **Why:** the ring already exists and is tested, and ring vs mutex for order entry
+  was measured on 2026-12-08 (`handoff_bench`, Xeon 6975P, ring round trip p50
+  1.02 µs); what is new here is the cost of moving the decision off the handler
+  thread.
+- Savi:
+
+## D14. Stamps and the counter: rdtsc at six points, calibrated per run
+
+- **Default:** `lfence; rdtsc` (`src/itch/tsc.h`) at packet received, message start,
+  book updated, decision made, order encoded and order sent; the rate from 5
+  windows of 200 ms against `steady_clock` (mean rate, worst-window residual); the
+  run records `constant_tsc`, `nonstop_tsc`, `tsc_known_freq` and the clocksource
+  and is void without invariant TSC or with a residual above 0.2%. Transport is
+  MoldUDP64 over loopback UDP (`src/itch/mold.h`), one packet every 20 µs, whole
+  messages up to 1,400 bytes a packet.
+- **Alternatives:** `clock_gettime` (slower, coarser on some VMs); `rdtscp`; a NIC
+  timestamp (no NIC on a hosted runner); replaying at the file's own timestamps
+  (bursts would measure queueing, not the path).
+- **Why:** rdtsc is the cheapest stamp with sub-ns resolution and is the instrument
+  HFT readers expect; a fixed gap keeps the handler from queueing so each stamp
+  pair measures work, not backlog.
+- Savi:
+
+## D15. Toy strategy: one stock, one tick inside, cancel-replace
+
+- **Default:** watch the stock with the most adds (chosen in the run, never named);
+  on a best bid or ask price change, bid one tick inside if the spread is at least two
+  ticks, else join the bid; 100 shares; the first order is new and every later one a
+  replace; a 32-byte order sent back over a second UDP socket.
+- **Alternatives:** a strategy per stock; a signal model.
+- **Why:** its own time is small next to decode and book, so the A/B measures the
+  handoff, and it fires 211,221 times on the BX day, enough for a p99.9.
+- Savi:
+
+## D16. Runners: offload's ubuntu-latest (26.04), one CPU model per scored run
+
+- **Default:** offload `-L` (`ubuntu-latest` = Ubuntu 26.04), 4 vCPUs as 2 cores x 2
+  SMT threads; handler and strategy on different physical cores, the sender and the
+  order receiver on the handler core's sibling; the scored model is the first dry
+  run's (Xeon Platinum 8370C). Dry runs are synthetic and blind. The rules are in
+  `bench/predictions/2026-12-24-itch-t2t.md`.
+- **Alternatives:** `ubuntu-24.04` (the proposal above); scoring whichever model
+  lands; pooling models.
+- **Why:** the hosted fleet mixes models (the dry runs landed on three), and a
+  number is only comparable within one model.
+- Savi:
+
+## D17. Download: the BX day on the runners
+
+- **File:** `20191230.BX_ITCH_50.gz`, from
+  `https://emi.nasdaq.com/ITCH/Nasdaq%20BX%20ITCH/20191230.BX_ITCH_50.gz`,
+  390,561,039 bytes (HEAD `content-length` on 2026-12-24), sha256
+  `b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f` (the Mac copy's;
+  the runner checks its download against it and stops if it differs). Date of the
+  OK: 2026-12-24.
+- **OK:** Savi: "ya both downloads are good" (relayed by Control, 2026-12-24). It
+  covers this one file onto offload runners only; any other day needs its own OK.
+- **Handling:** fetched only inside the offload command with a plain HTTPS GET into
+  its own empty directory outside the artifact directory, read in place by the
+  harness (no extraction, no Python), deleted at the end of the job; never
+  committed, never in an artifact or a log; logs and artifacts carry aggregates only.
+- Savi:
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the
@@ -247,13 +318,18 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
   - power-of-two capacity, the consumer spinning with a pause;
   - A/B against the mutex handoff already in `src/exchange/handoff.h`, with
     p50/p99/p99.9 over interleaved arms in both orders, the prediction pushed first.
+  - *2026-12-24:* built as D13 above: the existing ring, against the strategy
+    inline; ring vs mutex was already measured.
 - **D14, stamps (step 4):** rdtsc at UDP receive, after decode, after the book update,
   after the strategy's decision, after encode, after send. TSC calibrated against
   `steady_clock` over 1 s, and invariant TSC recorded from `/proc/cpuinfo`
   (`constant_tsc nonstop_tsc`).
+  - *2026-12-24:* built as D14 above (5 windows of 200 ms).
 - **D15, toy strategy (step 4):** quote one tick inside the touch on a book change for
   one stock, with a fixed size and a cancel-replace when the touch moves. Simple
   enough that its own time is small next to decode and book.
+  - *2026-12-24:* built as D15 above.
 - **D16, runners (step 4):** offload's x86 `ubuntu-24.04` runners, one CPU model
   per run recorded (several models over runs). The real BX day is fetched on the
   runner under D11; the Mac takes the same harness for an M4 row.
+  - *2026-12-24:* built as D16 above, on `ubuntu-latest` (26.04); the fetch is D17.
