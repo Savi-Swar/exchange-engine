@@ -261,7 +261,8 @@ struct EchoServer {
       1};
   int port = 0;
   int fd = -1;
-  EchoServer() {
+  // small_rcvbuf: the client's receive buffer fixed small before connecting (no autotuning)
+  explicit EchoServer(bool small_rcvbuf = false) {
     std::string err;
     for (int p = 20000 + static_cast<int>(::getpid() % 5000); p < 30000; p += 7)
       if (srv.bind(p, &err)) {
@@ -271,6 +272,10 @@ struct EchoServer {
     if (port == 0) return;
     srv.start();
     fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (small_rcvbuf) {
+      const int sz = 4096;
+      (void)::setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &sz, sizeof sz);
+    }
     sockaddr_in sa{};
     sa.sin_family = AF_INET;
     sa.sin_port = htons(static_cast<uint16_t>(port));
@@ -286,14 +291,16 @@ struct EchoServer {
   }
   // Sends requests with tags first .. first + n - 1 (symbol 3) in one write and reads
   // their n answers; returns the tags answered, in order.
-  // read_delay_ms: wait that long before reading (the server meets a full socket).
-  std::vector<uint64_t> round_trip(uint64_t first, size_t n, int read_delay_ms = 0) {
+  // read_after_stamped: read only once the worker has stamped that many batches (it
+  // stamps after the pass's send), so the server meets a socket nobody is reading.
+  std::vector<uint64_t> round_trip(uint64_t first, size_t n, uint64_t read_after_stamped = 0) {
     std::string f;
     Message m = sample();
     m.symbol = 3;
     for (size_t i = 0; i < n; ++i) be::append_request(f, m, first + i);
     if (::send(fd, f.data(), f.size(), 0) != static_cast<ssize_t>(f.size())) return {};
-    if (read_delay_ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(read_delay_ms));
+    for (int k = 0; k < 10'000 && srv.stamped_batches() < read_after_stamped; ++k)
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
     std::vector<uint64_t> tags;
     std::string in;
     char buf[65536];
@@ -397,12 +404,12 @@ TEST(BinaryServerTrace, BatchRecordCountsBytesLeftUnsentAfterTheSend) {
   exchange::OrderTrace trace(1024);
   exchange::order_trace_slot() = &trace;
   {
-    EchoServer s;
+    EchoServer s(true);
     ASSERT_GE(s.fd, 0);
-    // 192 KiB an answer, 128 answers: 24 MiB, past any loopback socket's buffers (Linux
-    // autotunes send and receive buffers to several MiB)
+    // 192 KiB an answer, 128 answers: 24 MiB, past the server's send buffer (Linux
+    // autotunes it to a few MiB) and the client's fixed 4 KiB receive buffer
     s.events_per_answer = 4096;
-    EXPECT_EQ(s.round_trip(1, 128, 200).size(), 128u);  // nothing read for 200 ms
+    EXPECT_EQ(s.round_trip(1, 128, 1).size(), 128u);  // read after the first batch's record
     s.srv.stop();
   }
   exchange::order_trace_slot() = nullptr;

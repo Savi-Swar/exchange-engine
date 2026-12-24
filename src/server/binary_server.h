@@ -335,7 +335,6 @@ class BasicBinaryServer {
     }
     flush(c);
     if (t_applied != 0) {  // stamped: the pass saw a trace installed (never on the off path)
-      stamped_.fetch_add(1, std::memory_order_relaxed);
       if (auto* tr = order_trace())
         tr->add(
             {TraceKind::Batch,
@@ -345,6 +344,7 @@ class BasicBinaryServer {
              reqs.size(),
              reqs[0].client_tag,
              {t_pass, t_recv, t_applied, OrderTrace::now_ns(), static_cast<int64_t>(c.pending())}});
+      stamped_.fetch_add(1, std::memory_order_relaxed);  // after the record
     }
     if (bad) {
       ++malformed_;
