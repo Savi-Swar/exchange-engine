@@ -37,6 +37,7 @@
 
 #include "legacy/raft_log_v1.h"
 #include "raft/file_log_store.h"
+#include "raft/files_v1/file_log_store.h"
 #include "raft/raft.h"
 #include "raft/raft_log.h"
 #include "raft/raft_meta.h"
@@ -2091,3 +2092,182 @@ TEST(RaftFilesV2, EachExtensionIsOneFsync) {
 }
 
 }  // namespace
+
+// ---- the v1 -> v2 conversion's crash states (written by Verifier 2 on #173) ------
+
+namespace {
+
+constexpr uint64_t kConvTerm = 7;
+constexpr uint32_t kConvVotedPlus1 = 3;  // voted for node 2
+
+struct ConvCase {
+  raft::Index base;
+  raft::Term base_term;
+  bool snap;
+};
+
+void conv_write_v1_dir(const std::string& dir, const ConvCase& c,
+                       const std::vector<raft::Entry>& es) {
+  ASSERT_TRUE(raft::legacy_v1::write_log_file(dir + "/raft.log", c.base, c.base_term, es, false));
+  write_v1_meta(dir, kConvTerm, kConvVotedPlus1);
+  if (c.snap) {
+    ASSERT_TRUE(
+        raft::write_snapshot(dir + "/raft.snap", {c.base, c.base_term, "image-conv"}, false));
+  }
+}
+
+// One load of the v2 store: the v1 state, whole, and v2 files with no temp file left.
+void conv_expect_loaded(const Store::Options& o, const ConvCase& c,
+                        const std::vector<raft::Entry>& es, const std::string& what) {
+  {
+    Store s(o);
+    const auto ps = s.load();
+    EXPECT_EQ(ps.current_term, kConvTerm) << what;
+    ASSERT_TRUE(ps.voted_for.has_value()) << what;
+    EXPECT_EQ(*ps.voted_for, kConvVotedPlus1 - 1) << what;
+    EXPECT_EQ(ps.snapshot_index, c.snap ? c.base : 0u) << what;
+    EXPECT_EQ(ps.snapshot_term, c.snap ? c.base_term : 0u) << what;
+    if (c.snap) {
+      EXPECT_EQ(ps.snapshot, "image-conv") << what;
+    }
+    ASSERT_EQ(ps.log.size(), es.size()) << what;
+    for (std::size_t k = 0; k < es.size(); ++k) {
+      EXPECT_EQ(ps.log[k].index, es[k].index) << what << " entry " << k;
+      EXPECT_EQ(ps.log[k].term, es[k].term) << what << " entry " << k;
+      EXPECT_EQ(ps.log[k].payload, es[k].payload) << what << " entry " << k;
+    }
+  }
+  const std::string logp = o.dir + "/raft.log";
+  EXPECT_TRUE(raft::is_log_v2(logp)) << what;
+  const raft::LoadedLog l = raft::read_log(logp);
+  EXPECT_EQ(l.version, 2) << what;
+  EXPECT_EQ(l.base_index, c.base) << what;
+  EXPECT_EQ(l.base_term, c.base_term) << what;
+  EXPECT_EQ(l.entries.size(), es.size()) << what;
+  EXPECT_EQ(raft::read_meta(o.dir + "/raft.meta").kind, raft::LoadedMeta::Kind::V2) << what;
+  EXPECT_FALSE(std::filesystem::exists(logp + ".tmp")) << what;
+  EXPECT_FALSE(std::filesystem::exists(o.dir + "/raft.meta.v2tmp")) << what;
+  if (c.snap) {
+    const raft::LoadedSnapshot sn = raft::read_snapshot(o.dir + "/raft.snap");
+    ASSERT_TRUE(sn.snapshot.has_value()) << what;
+    EXPECT_EQ(sn.snapshot->index, c.base) << what;
+    EXPECT_EQ(sn.snapshot->data, "image-conv") << what;
+  }
+}
+
+// The frozen v1 store (--raft-files v1) on `dir`, in a child: its exit status, or
+// 0 when it loaded `want` entries (5 when it loaded another count).
+int conv_v1_store_status(const std::string& dir, std::size_t want) {
+  std::fflush(nullptr);
+  const pid_t pid = ::fork();
+  if (pid == 0) {
+    const int fd = ::open("/dev/null", O_WRONLY);
+    if (fd >= 0) ::dup2(fd, 2);
+    raft::files_v1::FileLogStore::Options vo;
+    vo.dir = dir;
+    int rc = 0;
+    {
+      raft::files_v1::FileLogStore s(vo);
+      rc = s.load().log.size() == want ? 0 : 5;
+    }
+    ::_exit(rc);
+  }
+  int st = 0;
+  ::waitpid(pid, &st, 0);
+  return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+}
+
+void conv_copy_dir(const std::string& from, const std::string& to) {
+  std::filesystem::remove_all(to);
+  std::filesystem::copy(from, to, std::filesystem::copy_options::recursive);
+}
+
+}  // namespace
+
+// A kill at each conversion step, with and without fsync, with a base and a
+// snapshot or without: the files on disk are always a state one store reads whole
+// (never a v2 meta beside a v1 log), the temp file is the one the step names, an
+// old build's reader still reads the v1 log whole or refuses the v2 one, the v1
+// store refuses once the log is v2, and the next v2 load has every entry, the term,
+// the vote, the snapshot and the base, twice.
+TEST(RaftFilesV2Convert, AKillAtEachStepLeavesOneReadableStateAndLosesNothing) {
+  for (const bool sync_on : {true, false}) {
+    for (const ConvCase c : {ConvCase{0, 0, false}, ConvCase{20, 2, true}}) {
+      for (const char* point :
+           {"convert-log-before-rename", "convert-between", "convert-meta-before-rename"}) {
+        const std::string what = std::string(point) + (sync_on ? " fsync" : " no-fsync") +
+                                 " base " + std::to_string(c.base);
+        auto o = fresh("v2_conv_kill");
+        o.fsync = sync_on;
+        const auto es = entries(3, c.base + 1, c.base + 9, 40);
+        conv_write_v1_dir(o.dir, c, es);
+        const std::string err = killed_at(o, point, [](Store&) {});
+        EXPECT_NE(err.find(std::string("test kill point ") + point), std::string::npos) << what;
+        const std::string logp = o.dir + "/raft.log";
+        const bool log2 = raft::is_log_v2(logp);
+        const auto mk = raft::read_meta(o.dir + "/raft.meta").kind;
+        EXPECT_FALSE(mk == raft::LoadedMeta::Kind::V2 && !log2) << what;
+        EXPECT_EQ(mk, raft::LoadedMeta::Kind::V1) << what;
+        const bool first = std::string(point) == "convert-log-before-rename";
+        EXPECT_EQ(log2, !first) << what;
+        EXPECT_EQ(std::filesystem::exists(logp + ".tmp"), first) << what;
+        EXPECT_EQ(std::filesystem::exists(o.dir + "/raft.meta.v2tmp"),
+                  std::string(point) == "convert-meta-before-rename")
+            << what;
+        const raft::legacy_v1::LoadedLog old = raft::legacy_v1::read_log(logp);
+        if (first) {
+          EXPECT_FALSE(old.corrupt) << what;
+          EXPECT_EQ(old.entries.size(), es.size()) << what;
+        } else {
+          EXPECT_TRUE(old.corrupt) << what;
+        }
+        const std::string probe = o.dir + "-v1probe";
+        conv_copy_dir(o.dir, probe);
+        EXPECT_EQ(conv_v1_store_status(probe, es.size()), first ? 0 : 3) << what;
+        std::filesystem::remove_all(probe);
+        conv_expect_loaded(o, c, es, what + " load 1");
+        conv_expect_loaded(o, c, es, what + " load 2");
+      }
+    }
+  }
+}
+
+// Temp files an earlier crash left (a whole or torn raft.log.tmp holding fewer
+// entries, a raft.meta.v2tmp holding another term) are never taken for the
+// conversion: the v1 files are the state.
+TEST(RaftFilesV2Convert, StaleTempFilesFromAnEarlierCrashAreNotTrusted) {
+  for (const bool sync_on : {true, false}) {
+    for (const bool torn : {false, true}) {
+      const std::string what =
+          std::string(sync_on ? "fsync" : "no-fsync") + (torn ? " torn tmp" : " whole tmp");
+      auto o = fresh("v2_conv_stale");
+      o.fsync = sync_on;
+      const ConvCase c{20, 2, true};
+      const auto es = entries(3, 21, 29, 40);
+      conv_write_v1_dir(o.dir, c, es);
+      const std::vector<raft::Entry> few(es.begin(), es.begin() + 3);
+      const std::string tmp = o.dir + "/raft.log.tmp";
+      ASSERT_TRUE(raft::write_log_file(tmp, c.base, c.base_term, few, false));
+      if (torn) std::filesystem::resize_file(tmp, raft::kLogHeaderBytes + 30);
+      ASSERT_TRUE(raft::write_meta_file(o.dir + "/raft.meta.v2tmp", {1, 99, 1}, false));
+      conv_expect_loaded(o, c, es, what);
+    }
+  }
+}
+
+// The conversion of a v1 log whose snapshot was written and whose log was not yet
+// rewritten (base below the snapshot, as v1 leaves a crash between the two): the
+// entries the snapshot covers go, the rest stay, and the log's base becomes the
+// snapshot's.
+TEST(RaftFilesV2Convert, AV1LogBehindItsSnapshotConvertsToTheSnapshotBase) {
+  for (const bool sync_on : {true, false}) {
+    auto o = fresh("v2_conv_behind");
+    o.fsync = sync_on;
+    const auto all = entries(2, 11, 40, 20);
+    ASSERT_TRUE(raft::legacy_v1::write_log_file(o.dir + "/raft.log", 10, 2, all, false));
+    write_v1_meta(o.dir, kConvTerm, kConvVotedPlus1);
+    ASSERT_TRUE(raft::write_snapshot(o.dir + "/raft.snap", {30, 2, "image-conv"}, false));
+    const std::vector<raft::Entry> rest(all.begin() + 20, all.end());  // 31..40
+    conv_expect_loaded(o, ConvCase{30, 2, true}, rest, sync_on ? "fsync" : "no-fsync");
+  }
+}

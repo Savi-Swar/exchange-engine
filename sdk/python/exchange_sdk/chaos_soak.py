@@ -994,7 +994,9 @@ def main(argv: list[str] | None = None) -> int:
         "--raft-files",
         choices=("v1", "v2"),
         default="v1",
-        help="which raft.log / raft.meta files (exchange_server --raft-files)",
+        help="which raft.log / raft.meta files (exchange_server --raft-files). Default v1, "
+        "the arm of every chaos result committed before 2026-12-24; v2 is the server's "
+        "own default since then",
     )
     ap.add_argument(
         "--partition-rules",

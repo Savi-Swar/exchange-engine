@@ -1,4 +1,4 @@
-// --raft-files v1 (the default): main's tests of the file store, as they were
+// --raft-files v1 (the default until 2026-12-24): main's tests of the file store, as they were
 // before the v2 files (2026-12-23), run against the frozen v1 store
 // (raft/files_v1/file_log_store.h). Only the namespace and the suite names
 // differ from that copy; the v2 store's tests are log_store_test.cpp and
