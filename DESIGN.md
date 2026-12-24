@@ -3322,7 +3322,7 @@ run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal pri
 - *Not built:* no network input yet (step 4), no mmap or streaming path in the
   timed loop, no NOII or MWCB handling beyond counting, no persistence of books.
 
-### 19.1 Queue truth check (as built, 2026-12-24; Project A step 2)
+### 19.1 Queue truth check: exploratory (as built, 2026-12-24; Project A step 2)
 
 **Question.** Does each execution name the order the handler's book has next, the first
 order of the best level on its side? If not, why not, and how much of the engine's
@@ -3361,8 +3361,8 @@ replay disagreement (5.6: 1,594 of 110,875 takers) follows from it?
   count matches the handler's execution count; and the handler's C executions at a
   price other than the display price match the converter's `exec_price_differs`.
 
-**Results** (`bench/results/itch-truth-bx-20261224.json`, BX 2019-12-30, all three
-checks pass):
+**Results, exploratory** (`bench/results/itch-truth-bx-20261224.json`, BX 2019-12-30,
+all three checks pass; the classes were found on this same day, with no prediction):
 
 | | every stock (7,380) | converter's 24 |
 |---|---:|---:|
