@@ -47,15 +47,24 @@ def test_a_pipelining_session_does_not_starve_a_new_one(tmp_path):
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    done = threading.Event()
+    done, dropped = threading.Event(), threading.Event()
+    t = None
     try:
         wait_port(gp)
         a = FixClient("127.0.0.1", gp, sender="FLOODA", timeout=60)
         a.logon(reset=True)
 
         def pipeline() -> None:  # never reads: replies pile up in the gateway's buffer
-            for i in range(PIPELINED):
-                a.new_order(f"a{i}", "SYM0", "1", qty=1, price=1 + i % 50)
+            try:
+                for i in range(PIPELINED):
+                    a.new_order(f"a{i}", "SYM0", "1", qty=1, price=1 + i % 50)
+            except OSError:
+                # The gateway closed A: as a slow consumer (16 MiB of unread replies),
+                # or at teardown, when it is killed under a sender still running. The
+                # thread used to die of it after the test (an unhandled thread
+                # exception in grpc-build runs 51566325938 and 51566569562).
+                dropped.set()
+                return
             done.set()
 
         t = threading.Thread(target=pipeline, daemon=True)
@@ -68,9 +77,13 @@ def test_a_pipelining_session_does_not_starve_a_new_one(tmp_path):
         waited = time.monotonic() - t0
         print(f"QUIETB logon answered after {waited * 1000:.1f} ms")  # evidence file records it
         assert not done.is_set(), "A's sender finished before B was served: no starvation shown"
+        assert not dropped.is_set(), "the gateway closed A before B was served"
         assert waited < WAIT_S, waited
         b.close()
     finally:
         for p in (gw, s):
             if p.poll() is None:
                 p.kill()
+        if t is not None:
+            t.join(10)  # its socket fails once the gateway is gone
+    assert t is None or not t.is_alive(), "A's sender outlived the gateway"

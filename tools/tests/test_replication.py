@@ -1257,7 +1257,17 @@ def test_the_v2_file_helpers_read_what_the_server_wrote(tmp_path):
     """Server-free halves first: a v1 file and a v2 file of the same entries read back
     the same, zeros after the data are no entry, and to_v1 keeps the state. Then the
     server's own files after a short run: v2, their entries readable, raft.meta 8192
-    bytes whose newest slot holds the term Info reports."""
+    bytes whose newest slot holds the term Info reports.
+
+    raft.log's preallocation: two log steps (4 MiB each) past the header on a replica
+    that never rewrote its log. A rewrite (a leader change that cut a follower's
+    uncommitted tail) sizes the next step from the interval since the last one, down
+    to 256 KiB (#169), so that replica's file holds at least two of those past its
+    data. The old check asked every replica for two 4 MiB steps and failed grpc-build
+    twice when one had rewritten (runs 51566325938 and 51566569562: 532,480 bytes, the
+    data and two 256 KiB steps). The preallocation past the first room is the
+    extender thread's; it builds raft.log.spare only once the live file has it, so
+    the run waits for every spare before it stops."""
     es = _E[:5]
     f = tmp_path / "x.log"
     f.write_bytes(raft_log_v1(0, 0, es))
@@ -1273,15 +1283,22 @@ def test_the_v2_file_helpers_read_what_the_server_wrote(tmp_path):
         for k in range(1, 21):
             submit_following_leader(c, k)
         c.wait_converged()
-        terms = [c.answer(i).term for i in range(3)]
-        commits = [c.answer(i).commit_index for i in range(3)]
+        spares = [tmp_path / f"r{i}" / "raft.log.spare" for i in range(3)]
+        wait_for(lambda: all(p.exists() for p in spares), "the extenders never finished", c, 30)
+        infos = answered(c)
+        terms = [x.term for x in infos]
+        commits = [x.commit_index for x in infos]
+        rewrites = [stage_of(x, "rewrite").count for x in infos]
     finally:
         killed = c.stop()
     assert not killed, killed
     for i in range(3):
         d = tmp_path / f"r{i}"
         b = (d / "raft.log").read_bytes()
-        assert b[:8] == LOG_MAGIC and len(b) >= LOG_HEADER + 2 * 4 * 1024 * 1024, i
+        end = raft_log_scan(d / "raft.log")[2]
+        assert b[:8] == LOG_MAGIC and len(b) >= end + 2 * 256 * 1024, (i, len(b), end)
+        if not rewrites[i]:
+            assert len(b) >= LOG_HEADER + 2 * 4 * 1024 * 1024, (i, len(b), rewrites)
         assert (d / "raft.meta").stat().st_size == 2 * META_SLOT, i
         assert raft_meta(d / "raft.meta")[0] >= terms[i], i
         assert len(raft_entries(d / "raft.log")[1]) >= commits[i], i
