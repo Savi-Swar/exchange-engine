@@ -37,6 +37,9 @@ on:
         description: "chaos48 fsync: sync (on the Raft loop), async (off it), or ab (each segment runs half its hours each way on its one runner; even segments sync first, odd ones async first)"
         default: "sync"
       chaos_parallel: { description: "chaos segments at a time", default: "3" }
+      raft_files:
+        description: "chaos48 and kills1000: exchange_server --raft-files. v1 is the arm of every soak result committed before 2026-12-24 (kept so a rerun reproduces them); v2 is the server's default since then"
+        default: "v1"
   pull_request:
     types: [labeled]
 
@@ -159,6 +162,7 @@ jobs:
               --segment $seg \
               --faults kill_leader,kill_follower,pause,partition,disk --require-all \
               --users chaos0,chaos1,chaos2 --logs /srv/chaos $flag --probe-dir /mnt \
+              --raft-files "${{ inputs.raft_files || 'v1' }}" \
               --out "$GITHUB_WORKSPACE/$out"
             if [ "$CHAOS_FSYNC" = ab ]; then
               mkdir -p "$GITHUB_WORKSPACE/dbg-$mode"
@@ -336,6 +340,7 @@ jobs:
           nproc; free -m; uptime
           sudo mkdir -p /mnt/kills && sudo chown "$USER" /mnt/kills
           uv run chaos --build ../../build --kills 1000 --logs /mnt/kills $KILLS_FSYNC \
+            --raft-files "${{ inputs.raft_files || 'v1' }}" \
             --out "$GITHUB_WORKSPACE/chaos-kills1000-${{ matrix.run }}.json"
       - name: Record the commit in the result
         if: always()

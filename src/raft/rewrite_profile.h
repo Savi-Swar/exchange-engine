@@ -12,7 +12,7 @@
 //   aside   rename of raft.log to raft.log.old.<n>
 //   rename  rename of raft.log.tmp to raft.log
 //   open    fopen of raft.log for appending
-// In the v2 store (raft::FileLogStore, --raft-files v2) close is the hand-over of
+// In the v2 store (raft::FileLogStore, --raft-files v2, the default) close is the hand-over of
 // the old descriptor, starting with any wait for an extension in flight (also an
 // extension stall), and open ends with the hand-off to the extender (the old file
 // to close, a wake), so the parts cover the step.

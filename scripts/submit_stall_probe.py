@@ -50,6 +50,10 @@ def start(
             if replicated
             else []
         )
+        # The v1 Raft files, the arm of the committed runs (the server's default
+        # until 2026-12-24), on a binary that has the flag (older ones run v1 anyway).
+        if replicated and b"--raft-files" in server.read_bytes():
+            extra += ["--raft-files", "v1"]
         procs.append(
             subprocess.Popen(
                 [

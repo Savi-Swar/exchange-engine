@@ -1,11 +1,12 @@
-// --raft-files v1 (the default): the file store as on main before the v2 files
+// --raft-files v1 (the default until 2026-12-24): the file store as on main before the v2 files
 // (2026-12-23), frozen in its own namespace with its own copy of the v1 formats
 // (raft/files_v1/raft_log.h). One addition: load() refuses a directory that
 // holds v2 files (exit 3), since v1 does not convert back. The v2 store is
-// raft::FileLogStore (raft/file_log_store.h), chosen by --raft-files v2.
+// raft::FileLogStore (raft/file_log_store.h), --raft-files v2, the default.
 //
 // raft::LogStore on three files in one directory: raft.log, raft.meta and
-// raft.snap (formats in raft/raft_log.h). The default store of a replica.
+// raft.snap (formats in raft/raft_log.h). The default store of a replica
+// until 2026-12-24.
 //
 // With `fsync` every change is synced before the call returns, on the caller's
 // thread. With `fsync_async` on top (--raft-fsync-async) the fsync of appended

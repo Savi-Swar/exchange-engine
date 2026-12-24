@@ -589,11 +589,16 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
 - `raft.log` records are term|len|crc32c|payload (`src/raft/raft_log.h`). A torn
   last record is dropped on restart; a bad checksum mid-log makes the replica
   exit 3. Logs written before the checksum (2026-12-03) do not load: delete them.
-  `--raft-files v1|v2` (default v1, `ReplicaConfig::raft_files`) picks the store:
+  `--raft-files v1|v2` (default v2 since 2026-12-24, `ReplicaConfig::raft_files`) picks the store:
   v1 is `raft::files_v1::FileLogStore` (`src/raft/files_v1/`, main's v1 store and
   formats frozen; never edit beyond the v2-dir refusal, exit 3) and v2 is
-  `raft::FileLogStore`. v2 is experimental until the NVMe A/B; tests of v2 behaviour
-  pass `--raft-files v2` (`V2_FILES` in test_replication.py, `FILES` runs both).
+  `raft::FileLogStore`. v2 became the default after the NVMe A/B scored it a net win;
+  tests of v1 behaviour pass `--raft-files v1` (`V1_FILES` in test_replication.py;
+  `FILES` runs v1 by its flag and v2 as the default, `on_v2(files)` tells them apart),
+  and `test_the_default_raft_files_are_v2` pins the default. Reproduce paths keep v1,
+  the arm of every result before 2026-12-24: chaos/chaos-soak default `--raft-files v1`
+  (always passed), soaks.yml `raft_files` input (default v1), e2e_profile pins v1 on a
+  replicated arm that names no `--raft-files`; pass v2 to run the default.
   The v2 files (DESIGN.md "Raft files, v2"): `raft.log` has a
   4096-byte `EXRLOG02` header, records from byte 4096, and stays preallocated with
   written zeros (a zero record header ends the data; torn bytes are zeroed at load,

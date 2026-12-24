@@ -1,7 +1,8 @@
 // The v1 raft.log / raft.snap formats, frozen as on main before the v2 files
-// (2026-12-23, raft/raft_log.h): the store of --raft-files v1 (the default)
-// reads and writes through this copy, in its own namespace. Change it only to
-// fix a bug in v1 itself; the v2 formats live in raft/raft_log.h.
+// (2026-12-23, raft/raft_log.h): the store of --raft-files v1 (the default
+// until 2026-12-24) reads and writes through this copy, in its own namespace.
+// Change it only to fix a bug in v1 itself; the v2 formats live in
+// raft/raft_log.h.
 //
 // raft.log: the replicated server's append-only Raft log on disk.
 //

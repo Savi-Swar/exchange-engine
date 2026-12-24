@@ -106,11 +106,22 @@ def test_the_merged_prediction_is_a_byte_prefix():
     )
 
 
+# The PR that made v2 the server's default (after this outcome).
+DEFAULT_PR = "173"
+
+
+def server_default() -> str:
+    """The --raft-files default in the server's code."""
+    src = (REPO / "src/server/server_main.cpp").read_text()
+    return {"1": "v1", "2": "v2"}[re.search(r"^  int raft_files = (\d);$", src, re.M)[1]]
+
+
 def test_the_readme_row_and_note():
     nw = "met" if V["NW"] else "missed"
+    assert V["NW"] and server_default() == "v2"
     assert (
-        f"**Net win {nw}: v2 passes the rule for becoming the default** "
-        "(the default is still v1; switching it is a separate change)"
+        f"**Net win {nw}: v2 is the default since #{DEFAULT_PR}** "
+        "(`--raft-files v1` keeps the old files)"
     ) in README
     s, r = F["steady_orders"], F["rewrite_orders"]
     assert (
@@ -131,10 +142,7 @@ def test_the_readme_row_and_note():
         "append syncs were slower than v1's; the scored A/B on NVMe runners found them "
         + ("faster" if faster else "slower")
     ) in README
-    assert (
-        "The pre-registered NVMe A/B scored v2 a " + ("net win" if V["NW"] else "net loss")
-        in README
-    )
+    assert "pre-registered NVMe A/B scored v2 a " + ("net win" if V["NW"] else "net loss") in README
 
 
 def test_the_design_note():
@@ -380,3 +388,71 @@ def test_the_xeon_lead_in_words():
     even = all(abs(x["failover_median"][o] - 1) <= 0.02 for o in ORDERS)
     assert less and even
     assert ("it gained less in the rewrite phase, and its failover median was even:") in OUTCOME
+
+
+CLAUDE_MD = flat((REPO / "CLAUDE.md").read_text())
+
+
+def test_the_default_switch_prose():
+    """The README, DESIGN.md and CLAUDE.md sentences on the switch, from the server's
+    default, the store's conversion log lines, the tests they name and the score."""
+    default = server_default()
+    assert V["NW"] and default == "v2"
+    host = (REPO / "src/server/replica.h").read_text()
+    assert re.search(r"^  int raft_files = 2;$", host, re.M)
+    store = (REPO / "src/raft/file_log_store.h").read_text()
+    assert "converting raft.log from v1 to v2" in store
+    assert "converting raft.meta from v1 to v2" in store
+    tests = (REPO / "tools/tests/test_replication.py").read_text()
+    conv = "test_a_v1_data_dir_restarted_on_the_default_converts_and_keeps_every_entry"
+    assert f"def {conv}(" in tests and "def test_the_default_raft_files_are_v2(" in tests
+    date = json.loads((DIRS[-1] / "run.json").read_text())["updated_at"][:10]
+    # README, the v2 bullet: the default, the PR, the verdict; the restart sentence.
+    assert (
+        f"Raft's files have a {default} format, the default since #{DEFAULT_PR}, after the "
+        "pre-registered NVMe A/B scored v2 a net win"
+    ) in README
+    assert (
+        f"A replica started on {default} (the default, or `--raft-files v2`) converts v1 files on "
+        "its first start and logs that, so an upgraded v1 data dir keeps its state; nothing "
+        "converts back."
+    ) in README
+    # README, Limits: the scored runner count, the CPUs and the Xeon's figures.
+    by = D["by_cpu"]
+    assert len(D["scored"]) == sum(c["runners"] for c in by.values()) == 3
+    x = by[XEON]["figures"]
+    xa = x["rewrite_append_slow"]["v2_first"]
+    assert xa["v2"] > limit(xa["v1"])
+    assert (
+        f"The default switch to v2 rests on {len(D['scored'])} scored runners, two of them "
+        "AMD EPYC 9V74. The one scored runner that was not an AMD EPYC 9V74, an Intel Xeon "
+        f"Platinum 8573C, gained less: {pair(x['rewrite_orders'], '{:.2f}', ' and ')} times "
+        "v1's orders in the rewrite phase, and its v2-first rewrite-phase count of "
+        f"append-dominated slow passes ({xa['v2']} against v1's {xa['v1']}) would fail the "
+        f"count rule alone (limit {limit(xa['v1'])})."
+    ) in README
+    assert by[EPYC]["runners"] == 2 and by[XEON]["runners"] == 1
+    # DESIGN.md, the v2 note.
+    assert (
+        f"- **Raft files, v2 (2026-12-23; the default since {date}, #{DEFAULT_PR}).**"
+    ) in DESIGN
+    assert (
+        f"runs v2 with no flag since #{DEFAULT_PR} (`ReplicaConfig::raft_files = 2`). "
+        "`--raft-files v1` still runs the files as before"
+    ) in DESIGN
+    assert (
+        "A v2 replica that finds v1 files converts them on start and logs it, so a data dir "
+        f"from before the switch keeps its state: `{conv}` restarts a v1 replica on the default"
+    ) in DESIGN
+    assert (
+        f"The switch rests on {len(D['scored'])} scored runners; the one that was not an AMD "
+        "EPYC 9V74, an Intel Xeon Platinum 8573C, gained less in the rewrite phase and its "
+        "v2-first rewrite-phase append-dominated slow-pass count would fail the count rule "
+        "alone (README, Limits)."
+    ) in DESIGN
+    # CLAUDE.md, the store line.
+    assert (
+        f"`--raft-files v1|v2` (default {default} since {date}, `ReplicaConfig::raft_files`) "
+        "picks the store"
+    ) in CLAUDE_MD
+    assert "and `test_the_default_raft_files_are_v2` pins the default" in CLAUDE_MD
