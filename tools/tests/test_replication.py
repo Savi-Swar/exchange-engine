@@ -3120,7 +3120,9 @@ class DiskProbe:
 
     def __init__(self, path: Path, period_s: float = 0.005):
         self.path, self.period_s = path, period_s
-        self.samples: list[tuple[int, int]] = []  # (start ns, duration ns), monotonic
+        # (start ns, duration ns) on chaos.steady_ns, the clock of the passes' t_ns: on
+        # macOS time.monotonic_ns reads another clock (CLOCK_UPTIME_RAW), days apart.
+        self.samples: list[tuple[int, int]] = []
         self._stop = threading.Event()
         self._sync = getattr(os, "fdatasync", os.fsync)  # macOS has no fdatasync
 
@@ -3133,12 +3135,14 @@ class DiskProbe:
         return self
 
     def _run(self) -> None:
+        from exchange_sdk.chaos import steady_ns
+
         buf, k = b"\x01" * 4096, 0
         while not self._stop.is_set():
-            t = time.monotonic_ns()
+            t = steady_ns()
             os.pwrite(self.fd, buf, 4096 * (k % self.BLOCKS))
             self._sync(self.fd)
-            self.samples.append((t, time.monotonic_ns() - t))
+            self.samples.append((t, steady_ns() - t))
             k += 1
             self._stop.wait(self.period_s)
 
@@ -3234,9 +3238,28 @@ def _follower_disk_bound_in(passes, t0, t1):
     return [p for p in _disk_bound_in(passes, t0, t1) if p["role"] == "F"]
 
 
-# How many times the slowed follower's disk-bound passes must outnumber another
-# replica's unexplained ones (test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only).
-SLOW_DISK_RATIO = 4
+# The most unexplained disk-bound passes a replica that was not slowed may log in the
+# window (test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only).
+OTHER_DISK_BOUND_MAX = 2
+
+
+def test_the_disk_probe_times_its_syncs_on_the_passes_clock(tmp_path):
+    """DiskProbe stamps its syncs on chaos.steady_ns, the clock of a slow pass's t_ns,
+    so a stall it saw explains a pass at the same time. It stamped them with
+    time.monotonic_ns, which on macOS is another clock (Verifier 1 on PR 177: 682,965 s
+    apart on the Mac), so there it explained nothing and never skipped."""
+    from exchange_sdk.chaos import steady_ns
+
+    a = steady_ns()
+    with DiskProbe(tmp_path / "probe") as probe:
+        time.sleep(0.05)
+    b = steady_ns()
+    assert probe.samples and all(a <= s and s + d <= b for s, d in probe.samples), (a, b)
+    s = probe.samples[len(probe.samples) // 2][0]
+    probe.samples.append((s, DiskProbe.STALL_NS))  # a stall the disk had then
+    assert probe.stalled_during(s - 1_000_000, s + 1_000_000)
+    assert not probe.stalled_during(b + 10**9, b + 2 * 10**9)
+    assert probe.coverage(a, b) > 0
 
 
 @FILE_ONLY
@@ -3246,8 +3269,8 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     whose largest part is the append, as a follower (role F), timed on the clock the
     chaos harness reads (chaos.steady_ns), and the pass after each wakes late by about
     as much (late_us repeats the overrun; it does not add to it). While the disk is
-    slow each other replica logs few such passes that the runner's own disk does
-    not explain: at most a quarter as many as the slowed follower (or one).
+    slow each other replica logs at most OTHER_DISK_BOUND_MAX (2) such passes that
+    the runner's own disk does not explain.
 
     A DiskProbe in the test process syncs beside the replicas every 5 ms over the
     window. A pass during which one of its syncs took 20 ms or more is explained: the
@@ -3267,16 +3290,15 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
     decides. If the only problem was the disk in all 3, the test is skipped with the
     probe's figures (no verdict, never a pass).
 
-    In a usable run each other replica may log max(1, n // SLOW_DISK_RATIO)
-    unexplained disk-bound passes, n being the slowed follower's (20 when all its
-    appends are apart). A server that charges the slow append to every replica logs
-    about n on each (20 of 20, offload 51582396764) and fails; one that logs it under
-    another replica leaves the slowed follower without passes and fails; so does one
-    that logs the wrong role or part. One noise-free attempt in 210 had a replica
-    log two unexplained passes (98 and 58 ms, offload 51576806142 to 51576919137)
-    that the probe did not see; the ratio allows that. The diagnostics run (180
-    runs, every other replica's pass logged in full, offload 51582396764) did not
-    see one again, so its cause is not known."""
+    In a usable run each other replica may log at most 2 unexplained disk-bound
+    passes; the slowed follower logs 20 when all its appends are apart. The most on
+    a replica that was not slowed in any usable run measured is 2: once in 210
+    noise-free attempts (98 and 58 ms, offload 51576806142 to 51576919137, the probe
+    quiet; its cause is not known) and once in Verifier 1's 40; none in the 180
+    diagnostics runs of offload 51582396764. A server that charges the slow append
+    to every replica (20 on each), or to the other follower on 3 or more of the 20
+    orders, fails; one that logs it under another replica leaves the slowed follower
+    without passes and fails; so does one that logs the wrong role or part."""
     tried, run = [], None
     for name in "abc":  # a fresh cluster until one run is usable (no verdict before)
         passes, slow, t0, t1, probe = _slow_follower_run(tmp_path / name)
@@ -3290,11 +3312,8 @@ def test_a_slow_disk_shows_as_slow_append_passes_of_that_replica_only(tmp_path):
         if any(x["follower_passes"] >= 5 for x in tried):
             pytest.skip(f"the runner's disk stalled over half the window in all 3 runs: {tried}")
         raise AssertionError(("fewer than 5 follower passes in the window in 3 runs", tried))
-    theirs = _judge_slow_disk_run(*run)
-    # The slowed follower's disk-bound passes outnumber each other replica's
-    # unexplained ones at least SLOW_DISK_RATIO to one (one is always allowed).
-    for i, ps in theirs.items():
-        assert len(ps) <= max(1, len(run[4]) // SLOW_DISK_RATIO), (i, len(run[4]), ps, tried)
+    for i, ps in _judge_slow_disk_run(*run).items():
+        assert len(ps) <= OTHER_DISK_BOUND_MAX, (i, len(run[4]), ps, tried)
 
 
 def _judge_slow_disk_run(passes, slow, t0, t1, mine, probe) -> dict:
