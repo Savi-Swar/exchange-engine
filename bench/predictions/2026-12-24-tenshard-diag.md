@@ -212,3 +212,19 @@ tail's dependence on input position.
 
 If it holds, attempt B's candidate fix is to size or chunk the pools and id maps so
 they never copy on the order path.
+
+## Correction (2026-12-24, before any diagnosis job): the log buffers are 4 KiB on the runners
+
+The text above says the shard's logs go through "1 MiB stdio buffers". That is what
+the code asks for (`setvbuf(f, nullptr, _IOFBF, 1 << 20)`). glibc ignores the size
+when the buffer pointer is null and allocates `st_blksize` instead, which is 4 KiB on
+ext4. On the Linux runners each log therefore calls `write()` about every 85 messages
+(input.bin) or 70 messages (events.bin), on the worker, under `mu_`. macOS honours the
+size.
+
+This came to light in the CI-equivalent run of the instruments (offload 51642707294).
+There, the live test's `LogWrite` count was 0, because the detection compared against
+1 MiB. The detection now uses the buffer's real size (`__fbufsize`), and each
+`LogWrite` record carries that size. The rules are unchanged: a `LogWrite` of at least
+1 ms in an onset window is still the log-write label. The server's behaviour is
+unchanged too, so the diagnosis measures the scored run's shard as it was.

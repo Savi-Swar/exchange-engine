@@ -19,7 +19,7 @@
 #include <grpcpp/grpcpp.h>
 #include <poll.h>
 #if defined(__GLIBC__)
-#include <stdio_ext.h>  // __fpending: the order trace's LogWrite records
+#include <stdio_ext.h>  // __fpending, __fbufsize: the order trace's LogWrite records
 #endif
 #include <sys/stat.h>
 #include <unistd.h>
@@ -453,7 +453,8 @@ class Logs {
     std::fwrite(ev, sizeof(Event), n, events_);
   }
   // The same writes, with a LogWrite record for each fwrite that hands its full stdio
-  // buffer to write() (glibc's __fpending tells which; elsewhere nothing is recorded).
+  // buffer to write() (glibc's __fpending and __fbufsize tell which; elsewhere nothing
+  // is recorded).
   // `messages`: messages applied before this one (the record's input position).
   void write_traced(const Message& m, const Event* ev, size_t n, uint64_t messages,
                     exchange::OrderTrace& tr) {
@@ -468,13 +469,15 @@ class Logs {
   }
 
  private:
-  static constexpr size_t kBuf = size_t{1} << 20;  // each log's stdio buffer
+  // The stdio buffer asked for. glibc ignores the size of setvbuf(f, nullptr, _IOFBF, n)
+  // and allocates st_blksize (4 KiB on ext4); macOS allocates n.
+  static constexpr size_t kBuf = size_t{1} << 20;
 
   static void traced_fwrite(std::FILE* f, const void* p, size_t size, size_t count, uint8_t type,
                             uint64_t messages, exchange::OrderTrace& tr) {
 #if defined(__GLIBC__)
-    const size_t before = __fpending(f);
-    if (before + size * count <= kBuf) {  // fits: a copy into the buffer, no write()
+    const size_t before = __fpending(f), buf = __fbufsize(f);  // buf: 0 before the first write
+    if (buf != 0 && before + size * count <= buf) {  // fits: a copy into the buffer, no write()
       std::fwrite(p, size, count, f);
       return;
     }
@@ -486,7 +489,7 @@ class Logs {
             0,
             messages,
             before,
-            {t0, exchange::OrderTrace::now_ns(), 0, 0, 0}});
+            {t0, exchange::OrderTrace::now_ns(), static_cast<int64_t>(buf), 0, 0}});
 #else
     (void)type, (void)messages, (void)tr;
     std::fwrite(p, size, count, f);

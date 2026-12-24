@@ -263,7 +263,10 @@ def test_live_rounds_join_every_request_and_record_the_logs(tmp_path):
         assert r["samples"] > 0
     traced = rows["r1m"]["reduced"]
     assert traced["joined"] == 50_000
-    assert traced["log_writes"]["count"] >= 2  # 50,000 x 48 B of input fills 1 MiB twice
+    # the stdio buffer glibc really allocates (it ignores setvbuf's size with a null
+    # buffer): every write() it makes is a record, at least one per buffer of input
+    lw = traced["log_writes"]
+    assert lw["buffer_bytes"] and lw["count"] >= 50_000 * 48 // lw["buffer_bytes"]
     assert rows["r1m"]["server_trace"]["dropped"] == 0
     assert "joined" not in rows["r1m-untraced"]["reduced"]  # no shard trace there
     assert rows["r1m-pinned"]["pinned"]["shard"] and rows["r1m-pinned"]["pinned"]["loadgen"]

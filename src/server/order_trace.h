@@ -51,7 +51,8 @@ enum class TraceKind : uint8_t {
 //           idx = requests in the batch, t = {poll returned (the pass start), recv
 //           returned, batch applied and logged, send returned, bytes left unsent}
 //   LogWrite: type = 0 input.bin / 1 events.bin, idx = messages applied so far,
-//           seq = bytes in the stdio buffer before the call, t = {start, end}
+//           seq = bytes in the stdio buffer before the call, t = {start, end, the
+//           buffer's size (0 before its first write)}
 //   LogFlush: idx = messages applied so far, t = {lock wanted, engine mutex
 //           acquired, fflush done, mutex released}
 struct TraceRec {

@@ -330,7 +330,11 @@ def reduce(
         }
     lw = server[server["kind"] == KIND_LOGWRITE]
     lw_dur = lw["t"][:, 1] - lw["t"][:, 0]
-    out["log_writes"] = {"count": int(len(lw)), **pct(lw_dur, (50, 99))}
+    out["log_writes"] = {
+        "count": int(len(lw)),
+        "buffer_bytes": int(lw["t"][:, 2].max()) if len(lw) else None,
+        **pct(lw_dur, (50, 99)),
+    }
     fl = server[server["kind"] == KIND_LOGFLUSH]
     fl_hold, fl_wait = fl["t"][:, 3] - fl["t"][:, 1], fl["t"][:, 1] - fl["t"][:, 0]
     out["flushes"] = {
