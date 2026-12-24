@@ -12272,7 +12272,11 @@
   {"context": "hang cost 136 to 141 timeouts", "number": "141", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.0.summary.stall_b2_timeouts"},
   {"context": "a bidder kill 69 to 78 errors", "number": "69", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.0.summary.kill_b2_errors"},
   {"context": "a bidder kill 69 to 78 errors", "number": "78", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "runners.1.summary.kill_b2_errors"},
-  {"context": "A day here is 400,000 auctions, not 24 hours", "number": "400,000", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "raw.0.raw.args.day"}
+  {"context": "A day here is 400,000 auctions, not 24 hours", "number": "400,000", "file": "bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json", "path": "raw.0.raw.args.day"},
+  {"context": "v2 acknowledged 1.55 to 1.60 times v1's orders under steady load", "number": "1.55", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.steady_orders.v2_first"},
+  {"context": "v2 acknowledged 1.55 to 1.60 times v1's orders under steady load", "number": "1.60", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.steady_orders.v1_first"},
+  {"context": "and 1.39 to 1.46 times in a log-rewrite stress phase", "number": "1.39", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.rewrite_orders.v1_first"},
+  {"context": "and 1.39 to 1.46 times in a log-rewrite stress phase", "number": "1.46", "file": "bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json", "path": "figures.rewrite_orders.v2_first"}
  ],
  "literal": [
   {
@@ -15463,7 +15467,11 @@
   {"context": "budget pacing within 1% of each day's target", "number": "1", "reason": "the roadmap's and the prediction's bound (claim 10)"},
   {"context": "on 49 of 49 advertiser-days per runner", "number": "49", "reason": "advertiser-days within 1% per runner: 7 days x 7 advertisers, all within; tests/test_auction_faults_result.py checks it against the committed score"},
   {"context": "49 of 49 advertiser-days per runner (worst", "number": "49", "reason": "7 days x 7 paced advertisers (B3, never answering, excluded by claim 10)"},
-  {"context": "A day here is 400,000 auctions, not 24 hours", "number": "24", "reason": "hours in a calendar day, for contrast with the count-based day"}
+  {"context": "A day here is 400,000 auctions, not 24 hours", "number": "24", "reason": "hours in a calendar day, for contrast with the count-based day"},
+  {"context": "a pre-registered A/B on 3 runners of two CPU models", "number": "3", "reason": "the prediction's runner count (bench/predictions/2026-12-23-raft-files-ab.md, three scored runners: offload 51518343797, 51521586800, 51524956481)"},
+  {"context": "one Intel Xeon Platinum 8573C), 3 Raft replicas with fsync", "number": "3", "reason": "replicas per phase, a config value of the harness (scripts/raft_files_ab.py, chaos.Group(server, 3, ...))"},
+  {"context": "10 of 11 claims held: the failover-median band missed low", "number": "10", "reason": "count of true verdicts in the score file's verdicts (every claim but F1_failover_median_ratio_in_band)"},
+  {"context": "10 of 11 claims held: the failover-median band missed low", "number": "11", "reason": "the prediction's claim count (CLAIMS in scripts/raft_files_ab_score.py)"}
  ],
  "cross_machine": [
   {
@@ -15771,7 +15779,8 @@
     "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
     "AMD EPYC 9V45 96-Core Processor"
    ]
-  }
+  },
+  {"label": "3 runners of two CPU models", "reason": "Raft files A/B: every figure is a v2/v1 ratio of paired blocks within one runner, geometric mean over the three scored runners (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]}
  ],
  "site_literal": [
   {

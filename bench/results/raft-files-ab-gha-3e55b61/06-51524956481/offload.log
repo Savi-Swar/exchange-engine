@@ -1,0 +1,76 @@
+repo Savi-Swar/exchange-engine commit 3e55b61bae5fe4ecb1b75509d1437cad66f81f09
+runner x86_64 nproc 4 mem 15G
+cmd: bash scripts/raft_files_ab_job.sh
+---
+NAME    MODEL                       SIZE ROTA
+nvme0n1 MSFT NVMe Accelerator v1.0  150G    0
+gate: cpu 'INTEL(R) XEON(R) PLATINUM 8573C', work on '/dev/nvme0n1p1', disk 'nvme0n1' model 'MSFT NVMe Accelerator v1.0'
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+[1/16] protoc exchange.proto
+[2/16] Building CXX object src/rkv/CMakeFiles/rkv.dir/json.cpp.o
+[3/16] Building CXX object src/rkv/CMakeFiles/rkv.dir/codec.cpp.o
+[4/16] Building CXX object src/raft/CMakeFiles/raft.dir/raft.cpp.o
+[5/16] Linking CXX static library src/raft/libraft.a
+[6/16] Building CXX object src/server/CMakeFiles/exchange_proto.dir/gen/exchange.pb.cc.o
+[7/16] Building CXX object src/rkv/CMakeFiles/rkv_log_store.dir/rkv_log_store.cpp.o
+[8/16] Building CXX object src/rkv/CMakeFiles/rkv.dir/client.cpp.o
+[9/16] Linking CXX static library src/rkv/librkv.a
+[10/16] Linking CXX static library src/rkv/librkv_log_store.a
+[11/16] Building CXX object src/replay/CMakeFiles/replay.dir/main.cpp.o
+[12/16] Linking CXX executable src/replay/replay
+[13/16] Building CXX object src/server/CMakeFiles/exchange_proto.dir/gen/exchange.grpc.pb.cc.o
+[14/16] Linking CXX static library src/server/libexchange_proto.a
+[15/16] Building CXX object src/server/CMakeFiles/exchange_server.dir/server_main.cpp.o
+[16/16] Linking CXX executable src/server/exchange_server
+4
+               total        used        free      shared  buff/cache   available
+Mem:           15982        1486       11918          46        2944       14495
+Swap:           3071           0        3071
+ 06:16:52 up 1 min,  0 users,  load average: 1.71, 0.53, 0.19
+harness: start
+block 0 v1: steady
+block 0 v1: rewrite
+block 0 v1: failover
+CHAOS_BATCH {"from": 0, "kills": [[0, 81.9, null], [1, 66.7, null], [2, 55.8, null], [3, 66.9, null], [4, 77.9, null], [5, 70.3, null], [6, 61.0, null], [7, 78.7, null], [8, 88.0, null], [9, 75.6, null], [10, 63.3, null], [11, 63.7, null], [12, 65.1, null], [13, 58.8, null], [14, 88.2, null], [15, 84.3, null], [16, 79.3, null], [17, 63.4, null], [18, 59.6, null], [19, 79.6, null], [20, 88.7, null], [21, 56.4, null], [22, 53.5, null], [23, 89.5, null], [24, 70.2, null], [25, 75.4, null], [26, 63.2, null], [27, 76.5, null], [28, 95.2, null], [29, 64.5, null], [30, 89.5, null], [31, 60.8, null], [32, 55.1, null], [33, 98.2, null], [34, 64.8, null], [35, 69.7, null], [36, 58.4, null], [37, 57.5, null], [38, 63.0, null], [39, 58.3, null], [40, 61.8, null], [41, 81.7, null], [42, 75.6, null], [43, 51.7, null], [44, 50.8, null], [45, 59.5, null], [46, 81.0, null], [47, 74.2, null], [48, 75.5, null], [49, 80.9, null]]}
+block 1 v2: steady
+block 1 v2: rewrite
+block 1 v2: failover
+CHAOS_BATCH {"from": 0, "kills": [[0, 81.6, null], [1, 60.5, null], [2, 91.1, null], [3, 79.5, null], [4, 50.7, null], [5, 83.4, null], [6, 51.0, null], [7, 58.5, null], [8, 57.9, null], [9, 69.0, null], [10, 69.9, null], [11, 77.6, null], [12, 83.1, null], [13, 79.1, null], [14, 59.1, null], [15, 57.3, null], [16, 55.0, null], [17, 51.8, null], [18, 63.3, null], [19, 52.6, null], [20, 88.3, null], [21, 71.1, null], [22, 88.8, null], [23, 55.6, null], [24, 84.9, null], [25, 62.7, null], [26, 80.5, null], [27, 67.4, null], [28, 64.5, null], [29, 89.3, null], [30, 71.9, null], [31, 60.6, null], [32, 64.2, null], [33, 67.9, null], [34, 57.6, null], [35, 70.7, null], [36, 60.0, null], [37, 92.3, null], [38, 76.1, null], [39, 61.0, null], [40, 67.2, null], [41, 84.7, null], [42, 83.2, null], [43, 75.5, null], [44, 65.5, null], [45, 52.5, null], [46, 54.4, null], [47, 65.8, null], [48, 55.8, null], [49, 62.9, null]]}
+block 2 v2: steady
+block 2 v2: rewrite
+block 2 v2: failover
+CHAOS_BATCH {"from": 0, "kills": [[0, 57.2, null], [1, 58.3, null], [2, 54.3, null], [3, 68.5, null], [4, 73.7, null], [5, 58.8, null], [6, 61.3, null], [7, 55.5, null], [8, 59.5, null], [9, 59.2, null], [10, 74.0, null], [11, 62.2, null], [12, 65.0, null], [13, 74.9, null], [14, 83.5, null], [15, 50.5, null], [16, 67.0, null], [17, 63.6, null], [18, 55.7, null], [19, 79.3, null], [20, 79.3, null], [21, 72.0, null], [22, 63.3, null], [23, 81.1, null], [24, 68.8, null], [25, 80.7, null], [26, 62.1, null], [27, 59.0, null], [28, 59.0, null], [29, 56.6, null], [30, 54.1, null], [31, 61.0, null], [32, 71.1, null], [33, 59.8, null], [34, 67.7, null], [35, 67.2, null], [36, 65.1, null], [37, 76.9, null], [38, 67.5, null], [39, 64.0, null], [40, 55.3, null], [41, 82.8, null], [42, 56.9, null], [43, 65.7, null], [44, 70.9, null], [45, 77.7, null], [46, 64.8, null], [47, 58.0, null], [48, 64.8, null], [49, 56.2, null]]}
+block 3 v1: steady
+block 3 v1: rewrite
+block 3 v1: failover
+CHAOS_BATCH {"from": 0, "kills": [[0, 65.9, null], [1, 74.2, null], [2, 70.2, null], [3, 56.6, null], [4, 61.6, null], [5, 66.5, null], [6, 71.0, null], [7, 59.8, null], [8, 56.2, null], [9, 62.1, null], [10, 84.7, null], [11, 79.9, null], [12, 74.1, null], [13, 69.8, null], [14, 84.5, null], [15, 84.7, null], [16, 64.7, null], [17, 53.5, null], [18, 59.2, null], [19, 55.4, null], [20, 63.7, null], [21, 61.4, null], [22, 60.8, null], [23, 65.8, null], [24, 79.8, null], [25, 57.1, null], [26, 58.2, null], [27, 55.3, null], [28, 67.3, null], [29, 75.0, null], [30, 77.7, null], [31, 76.0, null], [32, 80.7, null], [33, 68.3, null], [34, 63.3, null], [35, 56.6, null], [36, 64.4, null], [37, 67.9, null], [38, 72.2, null], [39, 61.8, null], [40, 63.0, null], [41, 74.7, null], [42, 53.8, null], [43, 87.2, null], [44, 74.6, null], [45, 67.4, null], [46, 82.4, null], [47, 58.7, null], [48, 88.4, null], [49, 74.4, null]]}
+block 4 v1: steady
+block 4 v1: rewrite
+block 4 v1: failover
+CHAOS_BATCH {"from": 0, "kills": [[0, 78.5, null], [1, 59.2, null], [2, 72.5, null], [3, 67.2, null], [4, 69.8, null], [5, 66.6, null], [6, 71.5, null], [7, 79.8, null], [8, 148.6, null], [9, 98.9, null], [10, 93.1, null], [11, 99.2, null], [12, 59.3, null], [13, 54.3, null], [14, 64.2, null], [15, 93.1, null], [16, 62.9, null], [17, 63.5, null], [18, 61.8, null], [19, 70.7, null], [20, 89.5, null], [21, 57.2, null], [22, 59.0, null], [23, 98.3, null], [24, 83.5, null], [25, 57.1, null], [26, 61.0, null], [27, 64.9, null], [28, 68.1, null], [29, 61.8, null], [30, 73.0, null], [31, 82.4, null], [32, 78.5, null], [33, 76.1, null], [34, 59.9, null], [35, 64.5, null], [36, 79.8, null], [37, 68.5, null], [38, 57.3, null], [39, 63.8, null], [40, 81.5, null], [41, 77.2, null], [42, 54.3, null], [43, 74.2, null], [44, 81.3, null], [45, 64.2, null], [46, 54.9, null], [47, 67.6, null], [48, 63.5, null], [49, 85.4, null]]}
+block 5 v2: steady
+block 5 v2: rewrite
+block 5 v2: failover
+CHAOS_BATCH {"from": 0, "kills": [[0, 61.5, null], [1, 82.2, null], [2, 57.6, null], [3, 73.7, null], [4, 78.4, null], [5, 69.7, null], [6, 58.7, null], [7, 59.1, null], [8, 83.1, null], [9, 87.0, null], [10, 74.5, null], [11, 63.6, null], [12, 59.8, null], [13, 83.0, null], [14, 62.9, null], [15, 57.1, null], [16, 55.7, null], [17, 56.6, null], [18, 63.0, null], [19, 53.4, null], [20, 56.7, null], [21, 78.3, null], [22, 84.0, null], [23, 70.0, null], [24, 68.3, null], [25, 77.2, null], [26, 58.7, null], [27, 75.8, null], [28, 71.0, null], [29, 64.6, null], [30, 53.7, null], [31, 63.7, null], [32, 69.9, null], [33, 65.5, null], [34, 55.9, null], [35, 83.9, null], [36, 84.0, null], [37, 72.1, null], [38, 70.9, null], [39, 70.8, null], [40, 68.4, null], [41, 59.2, null], [42, 89.6, null], [43, 93.3, null], [44, 57.9, null], [45, 64.1, null], [46, 95.7, null], [47, 66.7, null], [48, 72.4, null], [49, 85.3, null]]}
+block 6 v2: steady
+block 6 v2: rewrite
+block 6 v2: failover
+CHAOS_BATCH {"from": 0, "kills": [[0, 81.8, null], [1, 54.9, null], [2, 69.6, null], [3, 73.6, null], [4, 83.0, null], [5, 69.2, null], [6, 66.2, null], [7, 59.0, null], [8, 63.2, null], [9, 69.6, null], [10, 68.4, null], [11, 52.4, null], [12, 82.8, null], [13, 71.3, null], [14, 83.4, null], [15, 56.7, null], [16, 73.1, null], [17, 58.0, null], [18, 78.7, null], [19, 79.8, null], [20, 79.4, null], [21, 64.2, null], [22, 71.2, null], [23, 70.0, null], [24, 61.3, null], [25, 59.9, null], [26, 62.3, null], [27, 85.4, null], [28, 59.5, null], [29, 57.7, null], [30, 60.9, null], [31, 60.6, null], [32, 58.0, null], [33, 79.4, null], [34, 79.3, null], [35, 61.3, null], [36, 71.3, null], [37, 86.5, null], [38, 55.5, null], [39, 88.1, null], [40, 59.6, null], [41, 72.1, null], [42, 53.0, null], [43, 60.1, null], [44, 70.1, null], [45, 81.8, null], [46, 73.1, null], [47, 57.0, null], [48, 72.2, null], [49, 76.0, null]]}
+block 7 v1: steady
+block 7 v1: rewrite
+block 7 v1: failover
+CHAOS_BATCH {"from": 0, "kills": [[0, 58.9, null], [1, 74.1, null], [2, 58.1, null], [3, 70.0, null], [4, 77.6, null], [5, 53.6, null], [6, 74.6, null], [7, 58.9, null], [8, 53.2, null], [9, 74.5, null], [10, 52.5, null], [11, 58.4, null], [12, 59.9, null], [13, 71.1, null], [14, 64.0, null], [15, 72.0, null], [16, 59.8, null], [17, 63.0, null], [18, 63.6, null], [19, 60.3, null], [20, 79.2, null], [21, 75.1, null], [22, 69.0, null], [23, 70.3, null], [24, 70.8, null], [25, 58.8, null], [26, 60.9, null], [27, 67.0, null], [28, 63.5, null], [29, 82.2, null], [30, 68.1, null], [31, 79.8, null], [32, 76.9, null], [33, 55.8, null], [34, 59.6, null], [35, 79.8, null], [36, 75.8, null], [37, 64.8, null], [38, 66.3, null], [39, 63.3, null], [40, 62.7, null], [41, 90.6, null], [42, 56.3, null], [43, 72.4, null], [44, 64.5, null], [45, 62.3, null], [46, 73.0, null], [47, 73.8, null], [48, 71.0, null], [49, 56.6, null]]}
+raft_files_ab: done
+--- rc=0 seconds=1181

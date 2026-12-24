@@ -34,6 +34,7 @@ leader kills, and shards on Kubernetes.
 | Auction service over binary entry: the same target, 2 shards and the load generator on one 4-vCPU runner | **Met** on 3 runners: 1,049,960 to 1,049,980 auctions/s answered at 1.05M/s offered, every answer equal to its shard's log; server CPU 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC front end's in the same jobs. Bidders in process ([result](bench/results/eba1-auction-1m-gha-50266799034-50266822357-50266846485-20261218.json), `bench/predictions/2026-12-17-auction-1m.md`, 7 of 7 claims held; see Auction service). The gRPC comparison's load generator sent in bursts of its thread count (`--schedule burst`) |
 | Auction service under bidder faults: a 7-day week through the gRPC exchange at 2,000 auctions/s, with one healthy, one flaky (5% of calls dropped), one hung then killed and one always-slow (80 ms) remote bidder; pre-registered, on three runners of three CPU models (4 vCPUs each, loopback) | **11 of 11 claims held on all 3 runners**: budget pacing within 1% of each day's target on 49 of 49 advertiser-days per runner (worst 0.280%, none overspent), read from the exchange's log; a bidder hang cost 136 to 141 timeouts and a bidder kill 69 to 78 errors over each 40 s fault (the breaker open for nearly all of it), and the healthy bidder never failed; every auction answered and the log replayed identically ([score](bench/results/faults-week-auction-score-gha-51284793698-51289663917-51294615086.json), `bench/predictions/2026-12-23-auction-faults.md`). A day here is 400,000 auctions, not 24 hours |
 | Cost on GKE Autopilot per million new orders: an estimate from measured CPU, not a GKE run, against the roadmap's under $0.50 | **$0.0137 to $0.0141** for one shard at 50,000 messages/s, **$0.0181 to $0.0207** for 3 Raft replicas at 25,000/s, **$0.094 to $0.129** for the whole competition venue at 897 to 940 messages/s (every run: the shard and replica runs on Actions runners of six CPU models, the competition days on runners whose model was not recorded; CPU requested at 1x to 2x the CPU used; list prices retrieved 2026-12-16; clients excluded, the venue's client traffic not priced) |
+| Raft log files, v2 against v1, on NVMe runners: a pre-registered A/B on 3 runners of two CPU models (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C), 3 Raft replicas with fsync, one client call in flight | **Net win met: v2 passes the rule for becoming the default** (the default is still v1; switching it is a separate change). v2 acknowledged 1.55 to 1.60 times v1's orders under steady load and 1.39 to 1.46 times in a log-rewrite stress phase, with every slow-pass count no worse and every block safe. 10 of 11 claims held: the failover-median band missed low, v2 faster than predicted. The prediction had said the net win would miss on one slow-pass count; it did not ([score](bench/results/raft-files-ab-score-gha-51518343797-51521586800-51524956481.json), `bench/predictions/2026-12-23-raft-files-ab.md`) |
 
 Each number comes from committed JSON in `bench/results/`, shown in full under
 [Results](#results) with its machine, load and commit. [Limits](#limits) says
@@ -1752,9 +1753,10 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   with a slow disk, and none happened with `--raft-fsync-async`, which takes the
   leader's fsync off the Raft loop (soak table). The long soak repeated with
   that flag had 0 down windows in 172,823 and 13 elections with no fault.
-- Raft's files have a v2 format that is experimental, behind `--raft-files v2`; the
-  default stays v1 until an NVMe A/B scores v2 a net win (DESIGN.md, "Raft files,
-  v2"). A v1 server refuses a directory with v2 files, with the same exit code as
+- Raft's files have a v2 format, behind `--raft-files v2`. The pre-registered NVMe A/B
+  scored v2 a net win (the table at the top), so v2 passes the rule for becoming the
+  default, but the default is still v1 until a separate change switches it (DESIGN.md,
+  "Raft files, v2"). A v1 server refuses a directory with v2 files, with the same exit code as
   below. In v2, `raft.meta` is two
   checksummed slots overwritten in place, `raft.log` a checksummed header and then
   records in a file kept preallocated with written zeros, so an append is a write and
@@ -1767,7 +1769,7 @@ Kubernetes on kind: see [k8s/README.md](k8s/README.md).
   counted in Info and in the slow-pass line). A rewrite with `--raft-fsync` cost the
   loop more than v1's until the replaced file's close moved to the background thread;
   DESIGN.md has the split and the times against v1, and a diagnostic in which v2's
-  append syncs were slower than v1's, which the A/B has to settle. A replica started with `--raft-files v2` converts v1 files on its
+  append syncs were slower than v1's; the scored A/B on NVMe runners found them faster. A replica started with `--raft-files v2` converts v1 files on its
   first start and logs that; nothing converts back. A build from before v2 refuses a
   v2 `raft.log` with its own message ("raft.log fails its checksum after ... and more
   records follow; refusing to start") and exit code 3: going back means restoring

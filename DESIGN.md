@@ -923,8 +923,10 @@ replica, so feeds can be read from followers.
   (with pre-vote forced off, the first restart moves the leader).
 - **Raft files, v2 (2026-12-23).** Experimental, behind `exchange_server
   --raft-files v2`. The default stays `--raft-files v1`, the files as before
-  (`src/raft/files_v1/`, main's store and formats frozen as they were), until an NVMe
-  A/B scores v2 a net win. The addendum below has v2's rewrite against v1's (more
+  (`src/raft/files_v1/`, main's store and formats frozen as they were). The
+  pre-registered NVMe A/B scored v2 a net win on 2026-12-24
+  (`bench/predictions/2026-12-23-raft-files-ab.md`, Outcome), so v2 passes the rule for
+  becoming the default; switching it is a separate change. The addendum below has v2's rewrite against v1's (more
   loop time until the replaced file's close moved off the loop, less after) and a
   diagnostic in which v2's append syncs were slower than v1's. A v1 server that finds v2 files
   (the `EXRLOG02` header, or a two-slot `raft.meta`) refuses to start, exit 3,
