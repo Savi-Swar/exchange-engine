@@ -34,7 +34,7 @@ against, and the noise floor from repeated runs.
   1. `std::map<Price, Level>` baseline (simple, O(log n) per level lookup).
   2. A dense array of levels indexed by price offset from a reference price,
      with a bitmap for best-bid/ask discovery (O(1) in the common case).
-  The README reports both; the second is the one that targets 1M orders/s.
+     The README reports both; the second is the one that targets 1M orders/s.
 - Orders live in a pool indexed by `OrderId`; a level holds an intrusive
   doubly-linked list of resting orders so cancel is O(1) after the id lookup.
 - Quantities and prices are `int64_t` ticks. No floating point anywhere in the
@@ -55,7 +55,7 @@ against, and the noise floor from repeated runs.
   at the clearing price.
 - Same determinism rule as the book: given an input file of auction requests
   and bids and a fixed RNG seed, the output log is byte-identical.
-- The core ships with its tests; the auction *service* (OpenRTB-style
+- The core ships with its tests; the auction _service_ (OpenRTB-style
   requests over gRPC) is built on top of it, section 11.
 
 ### 2.3 gRPC front end (`exchange_server`)
@@ -174,34 +174,34 @@ which the replay tool already verifies.
 
 ### 3.1 Types
 
-| Type | Representation | Notes |
-|---|---|---|
-| `Price` | `int64_t` ticks | tick size is per-symbol config; 0 means "market" |
-| `Qty` | `int64_t` | lots |
-| `OrderId` | `uint64_t` | client-assigned, unique per symbol, 0 reserved; the engine rejects duplicates (from PR 1, any id it remembers, not only resting ones: section 14). This keeps the input file self-contained (a cancel names the id its client chose) and matches FIX ClOrdID / LOBSTER order ids. |
-| `SymbolId` | `uint32_t` | dense index into the shard's book table |
-| `Side` | `enum : uint8_t { Buy, Sell }` | |
-| `TimeInForce` | `enum : uint8_t { GTC, IOC }` | FOK is quarter 2 |
-| `SeqNo` | `uint64_t` | position in the shard's input sequence |
+| Type          | Representation                 | Notes                                                                                                                                                                                                                                                                             |
+| ------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Price`       | `int64_t` ticks                | tick size is per-symbol config; 0 means "market"                                                                                                                                                                                                                                  |
+| `Qty`         | `int64_t`                      | lots                                                                                                                                                                                                                                                                              |
+| `OrderId`     | `uint64_t`                     | client-assigned, unique per symbol, 0 reserved; the engine rejects duplicates (from PR 1, any id it remembers, not only resting ones: section 14). This keeps the input file self-contained (a cancel names the id its client chose) and matches FIX ClOrdID / LOBSTER order ids. |
+| `SymbolId`    | `uint32_t`                     | dense index into the shard's book table                                                                                                                                                                                                                                           |
+| `Side`        | `enum : uint8_t { Buy, Sell }` |                                                                                                                                                                                                                                                                                   |
+| `TimeInForce` | `enum : uint8_t { GTC, IOC }`  | FOK is quarter 2                                                                                                                                                                                                                                                                  |
+| `SeqNo`       | `uint64_t`                     | position in the shard's input sequence                                                                                                                                                                                                                                            |
 
 ### 3.2 Order types (inbound messages)
 
-| Message | Fields | Semantics |
-|---|---|---|
-| `NewOrder` (limit) | symbol, side, price, qty, tif, client_id | Match against the opposite side at prices at or better than `price`; rest the remainder if GTC, cancel the remainder if IOC. |
-| `NewOrder` (market) | price = 0 | Match against the opposite side at any price until filled or the book is empty; the remainder is always cancelled (market orders never rest). |
-| `Cancel` | order_id | Remove the resting order. Reject if unknown or already done. |
-| `Replace` | order_id (new), orig_order_id, new_price, new_qty | Cancel-replace with a fresh client id (FIX ClOrdID/OrigClOrdID). If `new_qty <= filled` reject. Same price and qty decrease keeps queue position; any price change or qty increase re-enters as a new aggressive order. Either way the order continues under the new id. |
+| Message             | Fields                                            | Semantics                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NewOrder` (limit)  | symbol, side, price, qty, tif, client_id          | Match against the opposite side at prices at or better than `price`; rest the remainder if GTC, cancel the remainder if IOC.                                                                                                                                             |
+| `NewOrder` (market) | price = 0                                         | Match against the opposite side at any price until filled or the book is empty; the remainder is always cancelled (market orders never rest).                                                                                                                            |
+| `Cancel`            | order_id                                          | Remove the resting order. Reject if unknown or already done.                                                                                                                                                                                                             |
+| `Replace`           | order_id (new), orig_order_id, new_price, new_qty | Cancel-replace with a fresh client id (FIX ClOrdID/OrigClOrdID). If `new_qty <= filled` reject. Same price and qty decrease keeps queue position; any price change or qty increase re-enters as a new aggressive order. Either way the order continues under the new id. |
 
 ### 3.3 Events (outbound, the deterministic log)
 
-| Event | Fields |
-|---|---|
-| `Accepted` | seq, order_id, client_id |
-| `Rejected` | seq, client_id, reason |
-| `Trade` | seq, maker_order_id, taker_order_id, price, qty, aggressor_side |
+| Event       | Fields                                                                         |
+| ----------- | ------------------------------------------------------------------------------ |
+| `Accepted`  | seq, order_id, client_id                                                       |
+| `Rejected`  | seq, client_id, reason                                                         |
+| `Trade`     | seq, maker_order_id, taker_order_id, price, qty, aggressor_side                |
 | `Cancelled` | seq, order_id, remaining_qty, reason (user, ioc, market_remainder, self_trade) |
-| `Replaced` | seq, old_order_id, new_order_id |
+| `Replaced`  | seq, old_order_id, new_order_id                                                |
 
 Trades print at the **maker's** price (price improvement goes to the taker).
 
@@ -281,12 +281,12 @@ measurement is repeated and the spread is reported.
 
 ### 5.3 Measurements
 
-| Measurement | Method | Reported as |
-|---|---|---|
-| In-process throughput | Replay the whole file through one book in one thread, time the loop with `steady_clock`, divide. | orders/s, median of N runs, with min and max |
-| In-process latency | Per message, `steady_clock` before and after `book.apply()`; store nanoseconds in an HDR-style histogram (log-linear buckets). The timer overhead is measured separately with an empty apply and subtracted from nothing, only reported. | p50, p90, p99, p99.9, max in ns |
-| gRPC end to end | Load generator sends unary `SubmitOrder` at a fixed rate from a separate process on the same machine, records client-observed round trip per request into the same histogram. | p50, p99 in µs at a stated offered rate, per shard count |
-| Noise floor | The in-process benchmark is run 10 times back to back with the same input, in each of 11 separate processes (`bench --invocations 11`, since 2026-12-05: on the M4 a single process of either build sometimes ran about 20% slow for all its runs); the headline is the median of the process medians and the noise floor their spread (max minus min). Every timed run records the share of its CPU time on performance cores (macOS `proc_pid_rusage`). Any improvement smaller than the noise floor is reported as "no measurable change". | spread in orders/s and in ns at p99 |
+| Measurement           | Method                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Reported as                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| In-process throughput | Replay the whole file through one book in one thread, time the loop with `steady_clock`, divide.                                                                                                                                                                                                                                                                                                                                                                                                                                              | orders/s, median of N runs, with min and max             |
+| In-process latency    | Per message, `steady_clock` before and after `book.apply()`; store nanoseconds in an HDR-style histogram (log-linear buckets). The timer overhead is measured separately with an empty apply and subtracted from nothing, only reported.                                                                                                                                                                                                                                                                                                      | p50, p90, p99, p99.9, max in ns                          |
+| gRPC end to end       | Load generator sends unary `SubmitOrder` at a fixed rate from a separate process on the same machine, records client-observed round trip per request into the same histogram.                                                                                                                                                                                                                                                                                                                                                                 | p50, p99 in µs at a stated offered rate, per shard count |
+| Noise floor           | The in-process benchmark is run 10 times back to back with the same input, in each of 11 separate processes (`bench --invocations 11`, since 2026-12-05: on the M4 a single process of either build sometimes ran about 20% slow for all its runs); the headline is the median of the process medians and the noise floor their spread (max minus min). Every timed run records the share of its CPU time on performance cores (macOS `proc_pid_rusage`). Any improvement smaller than the noise floor is reported as "no measurable change". | spread in orders/s and in ns at p99                      |
 
 Every table in the README includes: the commit hash, the input file and its
 size, the machine line above, the number of repetitions, and the noise floor.
@@ -349,15 +349,15 @@ chosen by ticker (`--symbols`, engine symbols in the order given) or as the N
 with the most add orders (`--top N`, one counting pass first, or none with a
 saved count file).
 
-| ITCH message | Record | Notes |
-|---|---|---|
-| `A`, `F` add order | New GTC limit, price / tick | account = 1 + reference % 1000; the MPID of `F` is not used |
-| `E` order executed | New IOC from the opposite side at the resting order's price, for the executed shares | account 0; price-time priority picks the maker, which is the ITCH order while the books agree (as in 5.2) |
-| `C` executed with price | the same IOC, at the resting order's price | the engine prints at the maker's price, so the message's execution price is not kept; non-printable ones are converted too, because the shares leave the book either way |
-| `X` partial cancel | Replace to the remaining size at the same price, new id | the engine keeps the queue position, as Nasdaq does; qty is the engine's total (remaining + executed) |
-| `D` delete | Cancel | |
-| `U` replace | Replace with a new id, the new price and size | a replaced order goes to the back of the queue at Nasdaq; the engine's Replace keeps the position for a smaller size at the same price, so that one case is written as Cancel + New |
-| `P`, `Q`, `B` and all administrative types | none | counted per type |
+| ITCH message                               | Record                                                                               | Notes                                                                                                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `A`, `F` add order                         | New GTC limit, price / tick                                                          | account = 1 + reference % 1000; the MPID of `F` is not used                                                                                                                         |
+| `E` order executed                         | New IOC from the opposite side at the resting order's price, for the executed shares | account 0; price-time priority picks the maker, which is the ITCH order while the books agree (as in 5.2)                                                                           |
+| `C` executed with price                    | the same IOC, at the resting order's price                                           | the engine prints at the maker's price, so the message's execution price is not kept; non-printable ones are converted too, because the shares leave the book either way            |
+| `X` partial cancel                         | Replace to the remaining size at the same price, new id                              | the engine keeps the queue position, as Nasdaq does; qty is the engine's total (remaining + executed)                                                                               |
+| `D` delete                                 | Cancel                                                                               |                                                                                                                                                                                     |
+| `U` replace                                | Replace with a new id, the new price and size                                        | a replaced order goes to the back of the queue at Nasdaq; the engine's Replace keeps the position for a smaller size at the same price, so that one case is written as Cancel + New |
+| `P`, `Q`, `B` and all administrative types | none                                                                                 | counted per type                                                                                                                                                                    |
 
 Engine ids come from one counter starting at 1 (New, Replace and taker each
 take the next), because ITCH references are 64-bit and the engine's duplicate
@@ -392,7 +392,7 @@ What the conversion loses:
   not take the first displayed order at the best price), the taker fills another
   order. `--takers FILE` writes each taker's engine id with the engine id of the
   order its execution named, and `python -I -m exchange_tools.itch_agreement TAKERS
-  EVENTS` joins that with the replay's event log: how many takers filled exactly
+EVENTS` joins that with the replay's event log: how many takers filled exactly
   that order, only others, partly or not at all, and how many trades had no IOC
   taker at all (a converted New or Replace crossing where the venue did not
   trade), and what each rejected cancel's order went through. The reject count is
@@ -405,6 +405,7 @@ stay under the gitignored `data/`, and the tests build every message by hand.
 The whole day has been converted (2026-12-17, `data/README.md`): 29,156,757
 messages read with the framing, every length and every type as the specification
 says; 4,811,565 records for the 24 stocks with the most adds. Replayed:
+
 - 109,281 of the 110,875 takers (98.56%) filled exactly the order their execution
   named, for all its shares; 1,594 (1.44%) did not: 1,259 filled only other orders,
   303 split or filled partly, 32 filled nothing.
@@ -418,15 +419,15 @@ says; 4,811,565 records for the 24 stocks with the most adds. Replayed:
 
 ## 6. Targets (Dec 2026 to Feb 2027, from the roadmap)
 
-| Target | Value |
-|---|---|
-| Single-shard in-process throughput | 1M orders/s |
-| In-process latency | median < 1 µs, p99 < 10 µs |
-| End to end over gRPC | p99 < 1 ms at 50k orders/s per shard, 3 shards |
-| Determinism | byte-identical trade log on replay (CI gate) |
-| Soak | 24 hours, zero dropped or duplicated orders |
-| Resilience | pod kill recovers in < 5 s |
-| Input | replay of real order flow (LOBSTER or crypto L3) |
+| Target                             | Value                                            |
+| ---------------------------------- | ------------------------------------------------ |
+| Single-shard in-process throughput | 1M orders/s                                      |
+| In-process latency                 | median < 1 µs, p99 < 10 µs                       |
+| End to end over gRPC               | p99 < 1 ms at 50k orders/s per shard, 3 shards   |
+| Determinism                        | byte-identical trade log on replay (CI gate)     |
+| Soak                               | 24 hours, zero dropped or duplicated orders      |
+| Resilience                         | pod kill recovers in < 5 s                       |
+| Input                              | replay of real order flow (LOBSTER or crypto L3) |
 
 ### 6.1 Risks
 
@@ -733,6 +734,18 @@ Each part reconciles its own segment: the log's counts minus what `carry.json`
 carried. At every part's end each gRPC account's own open orders and position must
 equal what the logs give it (`part_end_mismatches`): at part 0's end that is the carry,
 at part 1's end it checks what was adopted.
+
+A known limit: a split day differs from an uninterrupted one at the boundary for the
+market makers. Adoption carries an account's orders, position and cash, not a
+strategy's own state. A market maker re-quotes when its mid has moved since it last
+quoted, and that last mid starts empty, so its first tick in part 1 cancels every
+adopted quote and quotes afresh. An uninterrupted day would keep the quotes while the
+mid holds. An adopted quote trades only if an order hits it before that tick. So the
+test asserts that each strategy bot acted on its adopted orders (cancelled or replaced
+one by its id), not that one traded: in 2 of 107 two-part test days
+(offload run 51619103156) no strategy bot's carried order traded. Seeding the last mid
+from the adopted quotes (`bot_core.h` and its port in `bots.py`) would close the gap.
+It was not done: it changes a strategy, and the project was in maintenance.
 The last part carries the day's leaderboard. `compete-merge` requires every part of
 every day; a missing part is a missing day. `--day-orders` (workflow input
 `unit=new_orders`) closes the day on New orders, counted in `input.bin` as the
@@ -792,12 +805,12 @@ replica, so feeds can be read from followers.
   Actions put the client-observed failover on a ladder (62, 79, 97, 118,
   140 ms ...) with a median of 97 ms while the election itself took 67. Three
   causes, three changes:
-  1. *Client retries.* The SDK slept 2 ms x attempt, so retry k came after
+  1. _Client retries._ The SDK slept 2 ms x attempt, so retry k came after
      k(k+1) ms; survivors keep naming the dead leader until they hear from the
      new one, and the client followed that hint back. Now retries start 1 ms
      apart and grow 5% each (cap 50 ms), and a replica that failed without
      answering (no `leader` metadata) is skipped for 250 ms.
-  2. *Split votes.* Two survivors whose timers fire within a message round
+  2. _Split votes._ Two survivors whose timers fire within a message round
      trip both pass pre-vote, both stand in the same term and split, and the
      next round waits a whole timeout (12 to 26 kills in 1,000; all the
      longest failovers). With `pre_vote_yield` a node that is still pre-voting
@@ -817,7 +830,7 @@ replica, so feeds can be read from followers.
      `Raft.YieldAppliesOnlyToAPreVoteForTheNextTerm` and
      `Raft.PreVoteYieldRemovesSplitVotesAfterALeaderCrash` (with the
      simulator's invariant checks) cover it.
-  3. *The timeout's maximum.* A clean election ends near the smaller of the two
+  3. _The timeout's maximum._ A clean election ends near the smaller of the two
      survivors' timeouts, so the maximum bounds it: 100 ms became 85 ms. The
      minimum, which also sets how long a silent leader counts as alive, stays
      at 50 ms, so a slow heartbeat is no more likely to cause an election.
@@ -828,6 +841,7 @@ replica, so feeds can be read from followers.
   p99 168 ms, max 322 ms; with yield 0, p99 101 ms, max 108 ms; with yield and
   the 85 ms maximum 0, p99 87 ms, max 95 ms. Process kills on Actions are the
   test of record; their results are in the README.
+
 - **Client semantics.** Submit on the leader blocks until the entry commits and
   is applied; the reply is the events. Followers answer `UNAVAILABLE` with
   trailing metadata `leader`; the SDK follows the hint. A leadership change does
@@ -1020,8 +1034,7 @@ replica, so feeds can be read from followers.
   inside rename(), so the spare's unsynced zeros would be flushed on the loop. That
   path writes the data and one chunk instead, and the extender grows the live file.
   This rests on the documented ext4 behaviour alone: the leader that moved in
-  `test_info_times_each_part_of_every_log_rewrite[rename-over]` (offload
-  51296333496) was the flake main has too (the same assertion on `ec4f3d8`, no v2
+  `test_info_times_each_part_of_every_log_rewrite[rename-over]` (offload 51296333496) was the flake main has too (the same assertion on `ec4f3d8`, no v2
   files, offload 51274567535), and the spare on that path was never measured. The
   loop still pays per rewrite for the data, one fdatasync, the rename and the
   directory fsync, as v1 did, and more than v1 did: the measured times are in the
@@ -1129,72 +1142,71 @@ replica, so feeds can be read from followers.
      find), and 16 zeroed bytes in the middle end the data like the zero header of
      a lost page (the note's step 4), so the records after them are zeroed as
      stale: both drop entries silently, as v1 did for the first.
-  Also: start-up with `--raft-fsync` is a full fsync of the log and an fdatasync
-  of the meta, no directory fsync; a meta of any size but 12 or 8192 and a slot or
-  header with a valid checksum over another version exit 3
-  (`AMetaOfAnyOtherSizeRefusesToStart`, `AnotherVersionWithAValidChecksumRefusesToStart`;
-  mutants meta-size-unchecked, meta-version-unchecked, log-version-unchecked); a new
-  replica writes the log before the meta (`ANewReplicaCreatesTheLogBeforeTheMeta`,
-  kill point `create-between`; mutant meta-before-log). `GoldenBytes` fixes one
-  slot, one header and one record against an independent CRC32C, and
-  `ExtensionsWriteEveryByteOfThePreallocation` checks that the blocks cover the
-  file (st_blocks; SEEK_HOLE and FIEMAP unwritten extents on Linux ext4/xfs; skipped
-  on filesystems that may compress zeros), which kills the ftruncate mutant.
-  What the loop pays per rewrite, measured by `test_a_log_rewrite_leaves_the_zeros_to_the_extender`
-  (3 replicas on one runner disk, `--raft-fsync`, `--snapshot-every 40`, 800
-  orders, about 20 rewrites per replica, slow passes logged from 5 ms; offload run
-  51293105389, AMD EPYC 9V74, NVMe ext4, 5 runs per arm in rotated order). This
-  build: rewrite mean 1.1 to 10.4 ms per replica, longest 1.8 to 99.5 ms; 0 to 5
-  passes of 5 ms or more dominated by the rewrite (counted over every pass), and
-  0 to 3 per replica with a rewrite of 20 ms or more (from the five longest
-  rewrites; an earlier "0 or 1" was read from a pass list cut at 60 entries);
-  0 to 15 extension stalls per replica, about as many as the mutant arm has (2 to
-  17), whose rewrites leave the extender nothing to grow: the start-up growth of
-  the live file, before the first spare. The mutant that writes the whole
-  preallocation on the loop again: mean 32.5 to 51.0 ms, longest 61 to 153 ms,
-  20 or 21 rewrite-dominated passes of 5 ms or more per replica, its five longest
-  rewrites 30 ms or more in every replica-run. Chunks without the spare (the
-  build before this one, as an arm): mean 2.9 to 21.5 ms, longest 6.4 to 242 ms, and
-  185 to 481 extension stalls per replica (a 256 KiB chunk's write and sync,
-  mean 1.6 to 6.8 ms each), which is why the spare exists: on run 51290167255
-  (Intel Xeon 6975P-C) chunks alone cut the rewrite mean from 17.7 to 27.4 ms to
-  1.6 to 4.0 ms but added 398 to 523 stalls of 0.5 to 1.4 ms mean per replica, about
-  the same loop time per rewrite. The longest passes on the fix arm (up to 99.5 ms
-  rewrite, 166 ms extend) are that runner disk, which also stalls a single fsync
-  for 90 to 150 ms; the test therefore bounds the count of rewrite-dominated
-  passes of 20 ms or more per replica (at most 3) and the median rewrite (bucket at
-  most 8.2 ms), not the longest.
-  Against v1 (main's build `1faecb7` beside this one on one runner, rotated, offload
-  51328950257, 12 runs each, 3 replicas): in the same `--raft-fsync` configuration the
-  rewrite's mean per replica was 0.46 to 1.62 ms (v1: 0.27 to 0.37 ms) and its longest
-  0.64 to 11.39 ms (v1: 0.31 to 0.79 ms), with no extension stall. So v2 added loop
-  time per rewrite. The split (strace -T on each replica's raft-loop thread; both
-  arms from one binary through `--raft-files`, rotated, 8 runs per arm with the trace
-  and 8 without; offload 51345566808, Intel Xeon 6975P-C, ext4 on device-mapper) put
-  it in the rename into `raft.log`: 500 us a rewrite (v1: 42 us), against 49 us for
-  the new file's fdatasync (v1: 155 us), 94 us for the directory fsync (v1: 77 us)
-  and 14 us for the data writes (v1: 22 us). The loop closed the old file before the
-  rename, so the rename dropped its last reference and ext4 freed its megabytes of
-  preallocated blocks inside the call. The old descriptor now stays open across the
-  rename and the extender closes it (`close_later`). After that (offload
-  51347881386, Intel Xeon 6973P-C, NVMe ext4): the rename 44 us (v1: 339 us), the
-  untraced rewrite mean per replica 382 to 961 us, median 407 us (v1: 975 to 2,580
-  us, median 1,074 us), the longest 11.4 ms (v1: 20.1 ms), with 39 extension stalls
-  in v2's 24 replica-runs. Not fixed, and for the A/B to settle: in this
-  configuration (a rewrite every 40 orders, so an 8 MiB spare written and fsynced
-  each time) v2's append fdatasync took 327 us per call traced on the first runner
-  (v1's append fsync: 91 us) and 1.23 ms on the second (v1: 0.39 ms). Without fsync, the median per
-  rewrite was 39 us on the default path (v1: 59 us) and 752 us with
-  `--raft-rename-over` (v1: 106 us; the chunk of zeros written on the loop, then
-  extension stalls in every run). With 4 busy loops on the runner (offload
-  51329998778) those were 61 vs 88 us and 2.9 vs 0.76 ms. Under that load, main's own
-  build failed `test_info_times_each_part_of_every_log_rewrite[swap]`'s lower bound
-  (the parts at least a quarter of the step) in 8 of 48 replica-runs, and v2 in 11 of 48,
-  with no extension stall in any: preemption outside the timed parts of a 60 to 90 us
-  rewrite. That is the failure in PR CI 51325868704 (parts 0.27 ms of a 1.13 ms step).
-  The test is unchanged here; the flake is a follow-up. Start-up still grows the live file from one chunk
-  past the data to the goal in chunks, and appends in the first seconds after a
-  start can wait for them.
+     Also: start-up with `--raft-fsync` is a full fsync of the log and an fdatasync
+     of the meta, no directory fsync; a meta of any size but 12 or 8192 and a slot or
+     header with a valid checksum over another version exit 3
+     (`AMetaOfAnyOtherSizeRefusesToStart`, `AnotherVersionWithAValidChecksumRefusesToStart`;
+     mutants meta-size-unchecked, meta-version-unchecked, log-version-unchecked); a new
+     replica writes the log before the meta (`ANewReplicaCreatesTheLogBeforeTheMeta`,
+     kill point `create-between`; mutant meta-before-log). `GoldenBytes` fixes one
+     slot, one header and one record against an independent CRC32C, and
+     `ExtensionsWriteEveryByteOfThePreallocation` checks that the blocks cover the
+     file (st_blocks; SEEK_HOLE and FIEMAP unwritten extents on Linux ext4/xfs; skipped
+     on filesystems that may compress zeros), which kills the ftruncate mutant.
+     What the loop pays per rewrite, measured by `test_a_log_rewrite_leaves_the_zeros_to_the_extender`
+     (3 replicas on one runner disk, `--raft-fsync`, `--snapshot-every 40`, 800
+     orders, about 20 rewrites per replica, slow passes logged from 5 ms; offload run
+     51293105389, AMD EPYC 9V74, NVMe ext4, 5 runs per arm in rotated order). This
+     build: rewrite mean 1.1 to 10.4 ms per replica, longest 1.8 to 99.5 ms; 0 to 5
+     passes of 5 ms or more dominated by the rewrite (counted over every pass), and
+     0 to 3 per replica with a rewrite of 20 ms or more (from the five longest
+     rewrites; an earlier "0 or 1" was read from a pass list cut at 60 entries);
+     0 to 15 extension stalls per replica, about as many as the mutant arm has (2 to
+     17), whose rewrites leave the extender nothing to grow: the start-up growth of
+     the live file, before the first spare. The mutant that writes the whole
+     preallocation on the loop again: mean 32.5 to 51.0 ms, longest 61 to 153 ms,
+     20 or 21 rewrite-dominated passes of 5 ms or more per replica, its five longest
+     rewrites 30 ms or more in every replica-run. Chunks without the spare (the
+     build before this one, as an arm): mean 2.9 to 21.5 ms, longest 6.4 to 242 ms, and
+     185 to 481 extension stalls per replica (a 256 KiB chunk's write and sync,
+     mean 1.6 to 6.8 ms each), which is why the spare exists: on run 51290167255
+     (Intel Xeon 6975P-C) chunks alone cut the rewrite mean from 17.7 to 27.4 ms to
+     1.6 to 4.0 ms but added 398 to 523 stalls of 0.5 to 1.4 ms mean per replica, about
+     the same loop time per rewrite. The longest passes on the fix arm (up to 99.5 ms
+     rewrite, 166 ms extend) are that runner disk, which also stalls a single fsync
+     for 90 to 150 ms; the test therefore bounds the count of rewrite-dominated
+     passes of 20 ms or more per replica (at most 3) and the median rewrite (bucket at
+     most 8.2 ms), not the longest.
+     Against v1 (main's build `1faecb7` beside this one on one runner, rotated, offload
+     51328950257, 12 runs each, 3 replicas): in the same `--raft-fsync` configuration the
+     rewrite's mean per replica was 0.46 to 1.62 ms (v1: 0.27 to 0.37 ms) and its longest
+     0.64 to 11.39 ms (v1: 0.31 to 0.79 ms), with no extension stall. So v2 added loop
+     time per rewrite. The split (strace -T on each replica's raft-loop thread; both
+     arms from one binary through `--raft-files`, rotated, 8 runs per arm with the trace
+     and 8 without; offload 51345566808, Intel Xeon 6975P-C, ext4 on device-mapper) put
+     it in the rename into `raft.log`: 500 us a rewrite (v1: 42 us), against 49 us for
+     the new file's fdatasync (v1: 155 us), 94 us for the directory fsync (v1: 77 us)
+     and 14 us for the data writes (v1: 22 us). The loop closed the old file before the
+     rename, so the rename dropped its last reference and ext4 freed its megabytes of
+     preallocated blocks inside the call. The old descriptor now stays open across the
+     rename and the extender closes it (`close_later`). After that (offload
+     51347881386, Intel Xeon 6973P-C, NVMe ext4): the rename 44 us (v1: 339 us), the
+     untraced rewrite mean per replica 382 to 961 us, median 407 us (v1: 975 to 2,580
+     us, median 1,074 us), the longest 11.4 ms (v1: 20.1 ms), with 39 extension stalls
+     in v2's 24 replica-runs. Not fixed, and for the A/B to settle: in this
+     configuration (a rewrite every 40 orders, so an 8 MiB spare written and fsynced
+     each time) v2's append fdatasync took 327 us per call traced on the first runner
+     (v1's append fsync: 91 us) and 1.23 ms on the second (v1: 0.39 ms). Without fsync, the median per
+     rewrite was 39 us on the default path (v1: 59 us) and 752 us with
+     `--raft-rename-over` (v1: 106 us; the chunk of zeros written on the loop, then
+     extension stalls in every run). With 4 busy loops on the runner (offload 51329998778) those were 61 vs 88 us and 2.9 vs 0.76 ms. Under that load, main's own
+     build failed `test_info_times_each_part_of_every_log_rewrite[swap]`'s lower bound
+     (the parts at least a quarter of the step) in 8 of 48 replica-runs, and v2 in 11 of 48,
+     with no extension stall in any: preemption outside the timed parts of a 60 to 90 us
+     rewrite. That is the failure in PR CI 51325868704 (parts 0.27 ms of a 1.13 ms step).
+     The test is unchanged here; the flake is a follow-up. Start-up still grows the live file from one chunk
+     past the data to the goal in chunks, and appends in the first seconds after a
+     start can wait for them.
 - **Snapshots in the server.** Every `--snapshot-every` applied entries (default
   100,000; 0 turns it off) the Raft loop asks the shard for a state image and
   compacts the log up to the last applied entry. The image is the whole state
@@ -1305,10 +1317,11 @@ replica, so feeds can be read from followers.
     followers on time, keeps its seat. A leader that alone is much later than
     its followers' timeout is still replaced; adapting to the leader's own
     lateness would need it to advertise its cadence, which is not done.
-  On Actions (Linux runners, which wake on time), chaos with 30 kills per side
-  gave failover medians of 99.1 ms before and 79.0 ms after, a difference that
-  is not significant; no extra elections on either side
-  (`tools/tests/evidence/raft_wall_time_failover_ab.md`).
+    On Actions (Linux runners, which wake on time), chaos with 30 kills per side
+    gave failover medians of 99.1 ms before and 79.0 ms after, a difference that
+    is not significant; no extra elections on either side
+    (`tools/tests/evidence/raft_wall_time_failover_ab.md`).
+
 - **Known gaps.** Membership is fixed at start; the transport is unary gRPC
   rather than a stream (a stream since 17.5); a snapshot serializes under the engine mutex, so a very
   large book pauses matching for the time it takes to copy it (measured per
@@ -1381,8 +1394,8 @@ gRPC service, second-price clearing with budget pacing (section 10).
   price) before the auction, which runs under one mutex together with the local
   synthetic bidders' draws, the day rollover and the log append. The log holds,
   per auction, exactly the bids the auction saw and its outcome; `auction_loadgen
-  --verify-log` replays it through a fresh `Auctioneer` and reports `identical`
-  or `DIFFERENT`. The network layer decides *which* bids compete; the auction
+--verify-log` replays it through a fresh `Auctioneer` and reports `identical`
+  or `DIFFERENT`. The network layer decides _which_ bids compete; the auction
   itself is a pure function of them. Same split as the matching engine's
   input log and event log.
 - **Three throughput numbers, kept apart.** `auction_loadgen --inproc K` is the
@@ -1424,6 +1437,7 @@ channel, and its CPU is counted separately.
     load-generator CPU, 82.8 to 145.0 µs in all.
 
   No round's server went past 2.03 cores.
+
 - **Where the limit sits: the gRPC layer, not the engine.** On each sweep runner
   the core's CPU per auction is under 1% of the server's. In perf samples of the
   server at 10,000 and 80,000/s offered (3 runners), `auction_server`'s own code
@@ -1486,6 +1500,7 @@ The reflection plugin is gone with it, as in the exchange.
   outside the lock is a precaution: if a cancel ran that call's callback
   inline, the callback would take the same mutex. That gRPC does so is not
   confirmed (see Limits below).
+
 - **Tests.** `tools/tests/test_auction_service.py` passes unchanged (timeouts,
   breaker, pacing cap, log replay). On Linux a new check finds no
   `grpcpp_sync_ser` thread after every method has run.
@@ -1636,6 +1651,7 @@ Two shards answered 1,049,960 to 1,049,980/s at 1.05M/s offered, with response p
 1.049 ms. All 375,750,000 answers of the 63 binary rounds matched their shard's log.
 Server CPU was 1.061 to 1.789 µs per auction, 0.045 to 0.057 of the gRPC front end's. Two
 things the claims do not show:
+
 - **The EPYC 7763 is the narrow one.** Its server cost is 1.6 to 1.7x the Xeon's, and
   at 1.5M/s it kept the rate but not the latency (p99 60.8 to 121.6 ms, against 0.72 to
   1.70 ms on the Xeons). At 2.0M/s it fell to 1.12 to 1.14M/s with fewer busy cores than at
@@ -1910,11 +1926,11 @@ The engine answers `EventType::Status = 5` (appended after `Replaced = 4`):
 id1 = the id, aux = state, qty = remaining, price = limit price, id2 = the
 oldest retained seq (below).
 
-| State | Meaning |
-|---|---|
-| `Resting` | on the book; qty and price are its remaining and limit |
-| `Done` | in the history as accepted, no longer resting: filled, cancelled, replaced away or IOC. The history does not keep which (14.6). |
-| `Fenced` | not in the history. The query inserts the id as fenced, so the original, if it ever arrives, is `DuplicateOrder`. |
+| State     | Meaning                                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `Resting` | on the book; qty and price are its remaining and limit                                                                          |
+| `Done`    | in the history as accepted, no longer resting: filled, cancelled, replaced away or IOC. The history does not keep which (14.6). |
+| `Fenced`  | not in the history. The query inserts the id as fenced, so the original, if it ever arrives, is `DuplicateOrder`.               |
 
 **What `Fenced` proves.** "Not in the history" means either "never accepted"
 or "accepted and evicted". The answer carries in id2 the seq of the oldest
@@ -2040,7 +2056,7 @@ What it covers:
 
 - **Codec** (`codec.h`): unsigned LEB128 varints (a tenth byte above 1 is
   refused rather than wrapped), byte strings, frames (`u32 LE len | tag |
-  payload`, a length of 0 or above 256 MiB refused), Hello, the requests Put,
+payload`, a length of 0 or above 256 MiB refused), Hello, the requests Put,
   Delete, Get and Scan with the optional session trailer, and response bodies 0
   to 7 and 9. Decoding is total: truncated or malformed input is an error, a
   count larger than the bytes left is refused, a count reserves at most 1,024
@@ -2190,9 +2206,9 @@ another account's order, ids not resting, and risk rejects.
 **Result** (offload run 48586851049, one AMD EPYC runner, 6 repeats in random,
 balanced order; `bench/predictions/2026-12-10-own-live-fold.md`).
 
-| measure | before | after |
-|---|---|---|
-| memory per resting order | 208.9 B | 75.9 B (−63.7%) |
+| measure                       | before       | after               |
+| ----------------------------- | ------------ | ------------------- |
+| memory per resting order      | 208.9 B      | 75.9 B (−63.7%)     |
 | `replay --md` at 322k resting | 4.60M msgs/s | 8.15M msgs/s (+77%) |
 
 - Every repeat favoured the change, in both run orders.
@@ -2208,6 +2224,7 @@ the transport. Venues run a binary order-entry protocol beside FIX for the same
 reason; this is the venue's.
 
 **Wire (EBO1, `src/server/binary_entry.h`).**
+
 - Little-endian, fixed layouts, length-prefixed so a reader never scans.
 - Header (16 bytes): u32 length (bytes after it), u16 type (1 request, 2 response,
   3 status), u16 flags (0), u64 client_tag (echoed).
@@ -2225,6 +2242,7 @@ reason; this is the venue's.
 
 **Server (`src/server/binary_server.h`, `exchange_server --binary-port P
 --binary-threads K`).**
+
 - An acceptor thread (`bin-accept`) hands connection i to worker i mod K
   (`bin-work-<i>`), each a poll() loop over its own connections.
 - Per readable connection and pass: one recv of at most 64 KiB, every complete
@@ -2258,6 +2276,7 @@ the runner. This step measures how much of the tail is the client's own threads
 queueing for the CPUs left to them.
 
 **How the e2e cells are pinned (facts, so nobody re-derives them).**
+
 - `scripts/e2e_profile.py` pins `-pinned` cells with `taskset`: the server gets
   cpu 0 and its SMT siblings (`/sys/devices/system/cpu/cpu0/topology/thread_siblings_list`),
   and loadgen gets the rest. Each process has one physical core of the 4-vCPU runner.
@@ -2271,12 +2290,13 @@ queueing for the CPUs left to them.
   physical cores. Pinning is not what differs between their good and bad runs.
 - Unpinned cells (no `-pinned` suffix) run both processes with no affinity.
 - The only unpinned 50,000/s figure in earlier results is not comparable with
-  the pinned ones: one Xeon 8573C runner with a *spinning* client
+  the pinned ones: one Xeon 8573C runner with a _spinning_ client
   (`--wait spin`), RTT p99 9.96 ms, in PR 95, cited in
   `bench/predictions/2026-12-10-confirm-50k.md`. It differs in CPU model, client
   wait mode and runner, so it says nothing about pinning.
 
 **The client under test (`loadgen --binary-client shared`).**
+
 - `per-symbol`, the default until this step and the client every earlier binary
   result used: one connection per symbol, each with a sender thread and a reader
   thread. 8 symbols
@@ -2285,7 +2305,7 @@ queueing for the CPUs left to them.
   thread that poll()s all of them.
 - **What stays identical:**
   - Message i of a symbol's connection is intended at `start + i / per-symbol
-    rate`, as before. At each step the sender sends that message on every
+rate`, as before. At each step the sender sends that message on every
     connection, in symbol order, so the offered rate and each message's intended
     time are unchanged.
   - `sent_at` is taken just before the send and the receive time just after the
@@ -2297,7 +2317,7 @@ queueing for the CPUs left to them.
   - response time, from the intended send;
   - `max_behind_schedule_ns`;
   - the achieved rate.
-  The client's run-queue wait comes from `/proc` thread schedstat, also per row.
+    The client's run-queue wait comes from `/proc` thread schedstat, also per row.
 - **`--pace file` (2026-12-17, shared client only):** message n of the input file
   is intended at `start + n / rate`, whatever its symbol, and goes out on its
   symbol's connection. The default above gives every symbol `rate / symbols`, which
@@ -2308,6 +2328,7 @@ queueing for the CPUs left to them.
   keeps its messages in file order, and `--trace` records the same fields.
 
 **Cells.**
+
 - `sleep-engine-50000-pinned`: the cell that missed.
 - `sleep-engine-50000`: the same cell unpinned.
 - `sleep-echo-50000-pinned`: added for this step, the client-alone baseline. Echo
@@ -2332,6 +2353,7 @@ trip, and every order still pays gRPC's server cost. Binary entry pipelines, and
 costs the leader 0.27 to 0.37x gRPC's CPU per order unreplicated (section 17).
 
 **Server.**
+
 - `BinaryServer` gets an async mode (`AsyncHandler`). A worker hands a
   connection's whole read to `RaftHost::submit_batch` (one lock and one wake for the
   batch) and returns to its poll loop. Each proposal's completion runs on the Raft
@@ -2353,6 +2375,7 @@ costs the leader 0.27 to 0.37x gRPC's CPU per order unreplicated (section 17).
 - When a connection closes, its requests in flight run on with no one to answer.
 
 **Chaos client (`chaos --client binary`, `exchange_sdk/chaos_binary.py`).**
+
 - Pipelined: up to `--binary-window` requests in flight at `--binary-rate` new
   calls per second, to the replica it believes leads; cancels each acknowledged
   order 64 acknowledgements later, as the gRPC client does.
@@ -2388,6 +2411,7 @@ with three replicas and a client, every 25,000/s run lost its leader mid-run
 and runs on a 10-core Mac kept their leader. The default tick (5 ms; elections
 after 10 to 17 ticks without a heartbeat) is shorter than the scheduling delay
 there. Three things follow:
+
 - **The tick drives heartbeats and election timers only.** `Node::propose` sends
   AppendEntries at once, an AppendEntriesResp advances commit and sends the next
   window, and the host's loop wakes on proposals and inbound messages.
@@ -2763,17 +2787,17 @@ change: all 9 claims held on each of six 4-vCPU runners at 25,000 orders/s, base
     14 to 33, rename 4 to 16, flush 4 to 24, close and open under 10 (medians).
   - The seven parts are 78 to 100% of the loop's own time for the step in every
     replica-run; the rest is the call around them.
-  What this does not split is the write part's own CPU between the checksum,
-  stdio's per-call cost and the `write` syscalls.
-  **Not changed: too small to matter for orders.** The leader's rewrites take
-  0.008% to 0.061% of each run's time. Only 46 to 368 of a run's 600,000 orders
-  arrive while one is running (each run's rewrite time times its achieved rate).
-  Identical arms of this A/A already differ by 0.88 to 1.24x in RTT p99 (ratio of
-  the arms' medians, per runner and cell). Removing the rewrite whole could not show in p99, and
-  could hardly show in p99.9.
-  One change stays listed, unbuilt: copying the kept entries' bytes from the
-  old file instead of encoding them again. They were written there before,
-  encoded and checksummed, except any appended in the same pass.
+    What this does not split is the write part's own CPU between the checksum,
+    stdio's per-call cost and the `write` syscalls.
+    **Not changed: too small to matter for orders.** The leader's rewrites take
+    0.008% to 0.061% of each run's time. Only 46 to 368 of a run's 600,000 orders
+    arrive while one is running (each run's rewrite time times its achieved rate).
+    Identical arms of this A/A already differ by 0.88 to 1.24x in RTT p99 (ratio of
+    the arms' medians, per runner and cell). Removing the rewrite whole could not show in p99, and
+    could hardly show in p99.9.
+    One change stays listed, unbuilt: copying the kept entries' bytes from the
+    old file instead of encoding them again. They were written there before,
+    encoded and checksummed, except any appended in the same pass.
 - **Dropped: peer log retention** (keeping, on the leader, the entries a lagging
   follower still needs instead of compacting past them). It had been planned after
   this change. In this A/B
@@ -2806,7 +2830,7 @@ already.
   symbol and the request's sequence), each Raft message a sender wrote (produced,
   write start, write end), each one a replica received (sent, received) and the
   loop pass that handled it, and each flush of the binary worker. `loadgen --trace
-  FILE` (binary shared client) writes each answered request's send and receive
+FILE` (binary shared client) writes each answered request's send and receive
   times. `scripts/order_trace_report.py` joins them into 14 hops per order that sum
   to its RTT exactly: to the leader, the worker's queue, the leader's hold before
   the append left, its write, to the follower, the follower's wake, hold and write
@@ -2914,6 +2938,7 @@ replay to the same events.
 Hand mutants of `raft_tcp.h`, `replica.h` and `server_main.cpp`: my 16 and the
 verifier's 24. The verifier's nine survivors (at 9d91c32) were rerun against the
 tests above. Seven are now killed:
+
 - `Sender::stop()` and `abort()` without the shutdown, an abort during connect
   ignored, a bad frame not ending its connection, readers never reaped: by
   `raft_tcp_test`;
@@ -2977,13 +3002,13 @@ within 10 s. What stays:
 twelve runners at 25,000 orders/s against the gRPC stream
 (`bench/results/rafttcp-ab-gha-49711686121-20261216.json`).
 
-| Runner model             | Runners | Base RTT p99, µs   | Change RTT p99, µs |
-| ------------------------ | ------- | ------------------ | ------------------ |
-| Xeon 6975P-C             | 6       | 254.0 to 311.3     | 172.0 to 196.6     |
-| Xeon Platinum 8573C      | 2       | 376.8 to 1,015.8   | 229.4 to 278.5     |
-| EPYC 9V74                | 2       | 655.4 to 852.0     | 262.1 to 311.3     |
-| EPYC 7763                | 1       | 1,310.7 to 1,572.9 | 688.1 to 852.0     |
-| EPYC 9V45                | 1       | 720.9 to 1,114.1   | 327.7 to 1,048.6   |
+| Runner model        | Runners | Base RTT p99, µs   | Change RTT p99, µs |
+| ------------------- | ------- | ------------------ | ------------------ |
+| Xeon 6975P-C        | 6       | 254.0 to 311.3     | 172.0 to 196.6     |
+| Xeon Platinum 8573C | 2       | 376.8 to 1,015.8   | 229.4 to 278.5     |
+| EPYC 9V74           | 2       | 655.4 to 852.0     | 262.1 to 311.3     |
+| EPYC 7763           | 1       | 1,310.7 to 1,572.9 | 688.1 to 852.0     |
+| EPYC 9V45           | 1       | 720.9 to 1,114.1   | 327.7 to 1,048.6   |
 
 - The replicas' CPU per order fell to 0.558 to 0.736 of the stream's on every runner,
   in both run orders, and RTT p50 to 0.474 to 0.704.
@@ -3006,12 +3031,12 @@ took 1 ms or more.
 `scripts/tail_study_report.py build|check` computes every number below from the
 four round files into `bench/results/tail-9v45-summary-20261216.json`.
 
-| Round | Result file                                     | Question                              |
-| ----- | ----------------------------------------------- | ------------------------------------- |
-| 1     | `cputimeline-gha-49798002827-20261216.json`     | steal, per-CPU busy (A/A)             |
-| 2     | `cputimeline-r2-gha-49801909372-20261216.json`  | clock-gap probe; images off           |
-| 3     | `cputimeline-r3-gha-49806167192-20261216.json`  | images off, with the per-order trace  |
-| 4     | `cputimeline-r4-gha-49807640469-20261216.json`  | replicas' logs on tmpfs against ext4  |
+| Round | Result file                                    | Question                             |
+| ----- | ---------------------------------------------- | ------------------------------------ |
+| 1     | `cputimeline-gha-49798002827-20261216.json`    | steal, per-CPU busy (A/A)            |
+| 2     | `cputimeline-r2-gha-49801909372-20261216.json` | clock-gap probe; images off          |
+| 3     | `cputimeline-r3-gha-49806167192-20261216.json` | images off, with the per-order trace |
+| 4     | `cputimeline-r4-gha-49807640469-20261216.json` | replicas' logs on tmpfs against ext4 |
 
 **What the tail is.** On the default path (images on, no probe: 30 runs on 9V45
 runners), the machine was 1.61 to 1.90 cores busy, and the median 100 ms interval's
@@ -3020,6 +3045,7 @@ p99 was 188 to 251 µs. Each window had 5 to 17 stall intervals, and they held 2
 of about 105 ms (its slowest order took 105,095.2 µs) held all of that window's
 slowest 1%. The per-order trace (round 3, 12 runs on one 9V45) splits
 the tail's time by hop:
+
 - Images on: `queue` (submit to the leader's Raft loop proposing the order) is the
   largest hop in all 6 runs, but at 0.88 of the tail's time in one and 0.18 to 0.23
   in the other five.
@@ -3031,6 +3057,7 @@ So the tail is Raft loops, the leader's or a follower's, not running for
 milliseconds while orders wait on them.
 
 **Ruled out.**
+
 - Steal: the `/proc/stat` steal counter stayed 0 since boot on every 9V45, 9V74,
   8573C and 7763 runner. Only Xeon 6975P-C runners count it, at most 31 jiffies.
 - Hypervisor pauses: on the 9V45 (6 runs) the probe thread saw no gap without its
@@ -3113,6 +3140,7 @@ The scores, per claim, as runners held:
 
 Reserve's two misses and the deque's no-harm miss were each one runner, decided by a
 single pair in one run order. Every runner but the 9V45 ran one pair per order.
+
 - Reserve, Step passes: a 6975P-C at 0.526x.
 - Reserve, no harm: a 6973P-C's CPU at 1.047x.
 - Deque, no harm: the 8573C, in its base-first pair, at p99 1.226x and CPU 1.046x.
@@ -3145,6 +3173,7 @@ sizing assumptions list (node type, utilisation headroom, replicas, logs, client
 what each number assumes; every figure there is a range over runs and over the two sizings.
 
 **What is priced.** Three groups of committed runs, every run of each, no selection:
+
 - one unreplicated shard with binary entry at 50,000 orders/s offered (the shared-client arm of
   `binclient-gha-49017094821`, 18 runs on 3 runners): one pod, the server process;
 - one shard as 3 Raft replicas over TCP at 25,000/s offered (the TCP arm of
@@ -3161,6 +3190,7 @@ split of a venue's CPU over its pods would hide that the FIX gateway sits on the
 verifier's PR 122 finding). Memory per pod is the largest of its measured peak, 1 GiB per requested
 vCPU (the class's lowest ratio) and 512 MiB; ephemeral storage is Autopilot's default 1 GiB per pod.
 Per hour on top:
+
 - the cluster fee ($0.10) and one forwarding rule for client traffic ($0.025);
 - in the binary runs, load-balancer data in and out ($0.008 per GiB each way) and internet data
   transfer out ($0.12 per GiB, Iowa to North America) at the binary protocol's sizes, 64 bytes per
@@ -3169,10 +3199,10 @@ Per hour on top:
   2 followers;
 - 24 hours of logs on balanced persistent disk: 48 bytes of input and 48 per event per message,
   and 48 more of `raft.log` payload on each replica (the venue's shards at one event per message).
-Dollars per million messages = dollars per hour / (messages per hour / 10^6). Messages are orders,
-cancels and replaces; dollars per million new orders multiply that by the input's messages per new
-order (1.369 for `gen-flow -n 600000 -k 8 -s 1`, pinned by a test that regenerates it; 1.578 over the
-competition week). The target is judged per new order, the larger figure.
+  Dollars per million messages = dollars per hour / (messages per hour / 10^6). Messages are orders,
+  cancels and replaces; dollars per million new orders multiply that by the input's messages per new
+  order (1.369 for `gen-flow -n 600000 -k 8 -s 1`, pinned by a test that regenerates it; 1.578 over the
+  competition week). The target is judged per new order, the larger figure.
 
 **What it shows.** Every run is under $0.50 per million new orders in both sizings: the worst, a
 competition day with pods at 50% CPU, is $0.129 ($0.082 per million messages). In the binary runs
@@ -3207,6 +3237,7 @@ frame is left for the caller, and a message limit stops the walk at an exact cou
 memory first, so timed passes measure parsing and books, not zlib or the disk.
 
 **Books** (`book.h`, `handler.h`). One book per stock locate (an array of 65,536).
+
 - **Orders:** 24-byte records in a pool with a LIFO free list.
 - **References:** an open-addressing table maps each reference to its order (linear
   probing, Fibonacci hashing, backward-shift deletion), 2^18 slots, doubled at half
@@ -3228,6 +3259,7 @@ memory first, so timed passes measure parsing and books, not zlib or the disk.
   converter's semantics (D7).
 
 **Correctness.**
+
 - `tests/itch_test.cpp` builds every message by hand at the specification's offsets,
   with 0xA5 in the fields that must not be read. It covers:
   - every message kind and every anomaly, on both containers;
@@ -3237,15 +3269,15 @@ memory first, so timed passes measure parsing and books, not zlib or the disk.
   - a differential run of 1,000,000 random book messages through both containers
     and a naive model (a map of price to a deque of references), compared in full
     every 5,000 messages, with growth forced on every pool and table.
-  Eight types never occur on the BX day (B I J K O Q W h); they are tested only by
-  these hand-built messages.
+    Eight types never occur on the BX day (B I J K O Q W h); they are tested only by
+    these hand-built messages.
 - `uv run itch-crosscheck` compares the handler with the converter's own state on a
   real day (D8). Every 1,000,000 messages and at the end it compares each of the 24
   stocks: live orders, shares and levels per side, best bid and ask, book messages,
   add orders, and a digest over each level's references, shares and queue order.
   The converter's side is rebuilt from its live-order dict, whose insertion order is
   Nasdaq's queue order. Whole-file per-type counts and timestamps are compared too.
-  *Scope:* the per-stock fields and digests cover the orders the converter keeps,
+  _Scope:_ the per-stock fields and digests cover the orders the converter keeps,
   priced on the cent at 1 to 65,536 ticks ($0.01 to $655.36); the rest are compared
   only as a count per checkpoint (`unrepresented_orders`). The day has 78,279 orders
   off the penny (`bench/results/itch-facts-bx-20261224.json`), which the digests do
@@ -3254,27 +3286,28 @@ memory first, so timed passes measure parsing and books, not zlib or the disk.
 **Results on the BX day of 2019-12-30** (Apple M4, 10 cores, macOS 27, AC power, lid
 open; Release build, AppleClang 21; `bench/results/itch-handler-bx-20261224.json`,
 run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal priority).
-- *State:* 29,156,757 messages of 15 types; no unknown type, bad length, unknown or
+
+- _State:_ 29,156,757 messages of 15 types; no unknown type, bad length, unknown or
   duplicate reference, or zero-share message; at most 76,126 orders live; every book
   empty at the end; no pool or table growth.
-- *Cross-check:* the handler equals the converter at all 30 checkpoints for all 24
+- _Cross-check:_ the handler equals the converter at all 30 checkpoints for all 24
   stocks: 7,249 values, 0 differences, 27,563 live orders summed over the checkpoints
   (`bench/results/itch-crosscheck-bx-20261224.json`; per-stock detail stays in the
   gitignored `data/itch/`).
-- *Speed:* one core, the day in memory (gunzip about 1 s, untimed). Each process
+- _Speed:_ one core, the day in memory (gunzip about 1 s, untimed). Each process
   makes one untimed warm-up pass (recorded as `warmup_runs`, not in the figures), then
   5 timed whole-day passes. Vector and map: medians of 12 processes, alternated per
   round in both orders; the top-N rows: 6 processes each, run after each round's pair;
   Python: the converter in a subprocess, the day in memory:
 
-  | Configuration | ns/message | messages/s | process medians |
-  |---|---:|---:|---|
-  | all 7,380 stocks, sorted-vector levels | 23.2 | 43.1M | 22.4 to 24.0 |
-  | all stocks, `std::map` levels | 41.2 | 24.3M | 40.2 to 41.9 |
-  | top 24 stocks by adds (the converter's set size) | 5.9 | 169M | 5.8 to 6.0 |
-  | top 10 stocks by adds | 4.54 | 220M | 4.49 to 4.59 |
-  | Python converter, its 24 stocks | 269 | 3.7M | 268 to 270 (3 runs) |
-  | Python converter, every stock | 612 | 1.6M | 1 run |
+  | Configuration                                    | ns/message | messages/s | process medians     |
+  | ------------------------------------------------ | ---------: | ---------: | ------------------- |
+  | all 7,380 stocks, sorted-vector levels           |       23.2 |      43.1M | 22.4 to 24.0        |
+  | all stocks, `std::map` levels                    |       41.2 |      24.3M | 40.2 to 41.9        |
+  | top 24 stocks by adds (the converter's set size) |        5.9 |       169M | 5.8 to 6.0          |
+  | top 10 stocks by adds                            |       4.54 |       220M | 4.49 to 4.59        |
+  | Python converter, its 24 stocks                  |        269 |       3.7M | 268 to 270 (3 runs) |
+  | Python converter, every stock                    |        612 |       1.6M | 1 run               |
 
   `std::map` over the sorted vector, per round: each side is the median of all that
   round's timed passes of the arm (its 2 processes x 5 passes, 10 values), not the
@@ -3282,18 +3315,20 @@ run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal pri
   1.80, 1.77, 1.81 with the map first (median 1.79); the vector was faster in every
   round of both orders. The converter takes 45 times as long as the handler on the
   same 24 stocks, and 26 times as long for every stock.
-- *Reference c, cited, not compared:* poenitens-42/cpp-hft-project reports 99.0M
+
+- _Reference c, cited, not compared:_ poenitens-42/cpp-hft-project reports 99.0M
   messages/s, 10.1 ns per message, for "full replay into 10 books" of BX 2020-03-02
   (109.4M messages) on a Ryzen 7 7730U with an isolated core (README read 2026-12-24
   at bcaa121). Its repository has no license, so it was not built or run here and no
   same-hardware comparison exists; the top-10 row above is this handler on another
   day and another CPU. No ratio between the two is claimed.
-- *Queue truth (a preview of step 2):* 580,281 of the 581,525 executions (E and C,
+- _Queue truth (a preview of step 2):_ 580,281 of the 581,525 executions (E and C,
   99.79%) named the order at the front of its level, and every one of those levels
   was the best on its side; the 1,244 others are step 2's subject.
 
 **Limits.**
-- *Machine:* the lock held other sessions' guarded steps, not their other processes.
+
+- _Machine:_ the lock held other sessions' guarded steps, not their other processes.
   Load before each process was 1.38 to 1.86 (gate: under 1.5 and at most 1.5 busy
   cores, 120 s cap); swap 5.6 GB used throughout, 80% of memory free. 9 of the 38
   processes are flagged contended: 4 started after the 120 s cap with the load still
@@ -3301,20 +3336,20 @@ run at fcea2d7 under the HARD bench lock, 09:16 to 09:43Z, harness at normal pri
   after (category `other` for 5 of them, `system` for 1); one process is in both
   groups. Without them the medians move by 0.05 ns or less (vector 23.2 over 8
   processes, map 41.2 over 9, top 24 5.9 over 5, top 10 4.56 over 5).
-- *Privacy:* the committed JSON records each sampled process as a category
+- _Privacy:_ the committed JSON records each sampled process as a category
   (claude/session, build/compile, browser, docker/vm, system, other; the table is
   `CATEGORIES` in `scripts/itch_bench.py`) with its CPU share, never its name; the
   same holds for the processes `pmset` lists as preventing sleep. Names stay in the
   gitignored raw file under `data/itch/`.
-- *What is timed:* whole passes, so these are throughput figures. The M4's counter
+- _What is timed:_ whole passes, so these are throughput figures. The M4's counter
   ticks every 41.67 ns, longer than a message, so per-message percentiles wait for
   the x86 runners in step 4. One day of one venue, and BX is a small one (29M messages).
-- *Tracked rows:* `--top N` counts other stocks' book messages without decoding them
+- _Tracked rows:_ `--top N` counts other stocks' book messages without decoding them
   (23,718,684 of the 29,156,757 messages, 81%, for N = 10), so those rows mostly measure
   a filter; poenitens-42's 10-book figure has the same shape (its README: 87% of
   messages untracked on its day).
-- *An earlier run* on a busy machine (2026-12-24 06:00Z, load 2.1 to 3.9, no lock,
+- _An earlier run_ on a busy machine (2026-12-24 06:00Z, load 2.1 to 3.9, no lock,
   a foreign full-core process at the start of 14 of its 36 processes and at the end of 20) gave 25.6 ns/message for the
   vector arm and 45.3 for the map; it is not committed and not used.
-- *Not built:* no network input yet (step 4), no mmap or streaming path in the
+- _Not built:_ no network input yet (step 4), no mmap or streaming path in the
   timed loop, no NOII or MWCB handling beyond counting, no persistence of books.

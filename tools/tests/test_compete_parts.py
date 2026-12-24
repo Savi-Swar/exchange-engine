@@ -26,11 +26,12 @@ import sys
 from pathlib import Path
 
 import pytest
+from exchange_sdk import wire
 from exchange_sdk.compete_carry import day_state
 from exchange_sdk.compete_merge import merge
 from exchange_sdk.compete_week import ACCOUNT_BASE, part_close_at, population
 from exchange_sdk.leaderboard import compute
-from exchange_sdk.wire import NEW, TRADE, iter_events, iter_messages
+from exchange_sdk.wire import CANCEL, NEW, REPLACE, TRADE, iter_events, iter_messages
 from test_fix_gateway_shutdown import BUILD
 
 from exchange_tools import refbook
@@ -269,22 +270,80 @@ def test_the_barrier_files_show_every_process_waited_for_every_other(day):
         assert max(stopped.values()) <= (d / "drain").stat().st_mtime_ns
 
 
-@needs_build
-def test_strategy_bots_keep_their_orders_across_the_boundary_and_trade_them(day):
-    """The carry is not only the vanisher's orders (it never cancels): the strategy
-    bots that run in part 1 left orders resting, adopted them, and part 1 filled them."""
-    kind = {p["account"]: p["kind"] for p in population(BOTS, 1)}
+def acted_on_carry(day: dict) -> tuple[dict[tuple[int, int], int], set[int]]:
+    """Each carried order's owner, and the owners that acted on one of their carried
+    orders in part 1 themselves: sent a Cancel naming its id (order_id) or a Replace
+    of it (orig_order_id) under the owner's account. A trade on a carried order or a
+    self-trade-prevention cancel of one is not the owner's act: an order rests in the
+    book whether or not its bot adopted it, so neither shows that the bot holds it."""
     carry = json.loads((day["snap"] / "carry.json").read_text())
-    held = {o[0] for o in carry["state"]["open"] if kind.get(o[0]) in STRATEGY}
-    assert len(held) >= 2, [(o[0], kind.get(o[0])) for o in carry["state"]["open"]]
-    adopted = {(o[2], o[1]): o[0] for o in carry["state"]["open"]}
-    filled_for = set()
-    for i, (_m, e) in enumerate(carry["marks"]):
-        tail = (day["root"] / f"shard{i}" / "events.bin").read_bytes()[e * 48 :]
-        for t, _a, _r, sym, _s, id1, _id2, _p, _q in iter_events(tail):
-            if t == TRADE and (sym, id1) in adopted:
-                filled_for.add(adopted[(sym, id1)])
-    assert {a for a in filled_for if kind.get(a) in STRATEGY}, filled_for
+    owner = {(o[2], o[1]): o[0] for o in carry["state"]["open"]}
+    acted = set()
+    for i, (m, _e) in enumerate(carry["marks"]):
+        raw = (day["root"] / f"shard{i}" / "input.bin").read_bytes()
+        for msg in list(iter_messages(raw))[m:]:
+            target = {CANCEL: msg.order_id, REPLACE: msg.orig_order_id}.get(msg.kind)
+            if target is not None and owner.get((msg.symbol, target)) == msg.account:
+                acted.add(msg.account)
+    return owner, acted
+
+
+def test_only_the_owners_own_cancel_or_replace_counts_as_acting_on_a_carried_order(tmp_path):
+    """acted_on_carry on a hand-made two-segment log. Part 1 touches five carried
+    orders: the owner's Cancel by id and the owner's Replace of one count; another
+    account's Cancel of one, a self-trade-prevention cancel and a trade do not, and
+    neither does an owner's Cancel of an id it placed in part 1."""
+    carried = {11: 1002, 12: 1004, 13: 1006, 14: 1009, 15: 1011}
+    msgs = [wire.Message(NEW, symbol=0, order_id=i, account=a) for i, a in carried.items()]
+    m = len(msgs)  # part 0 ends here
+    msgs += [
+        wire.Message(CANCEL, symbol=0, order_id=11, account=1002),  # the owner's cancel
+        wire.Message(REPLACE, symbol=0, order_id=99, orig_order_id=12, account=1004),
+        wire.Message(CANCEL, symbol=0, order_id=13, account=1011),  # not 13's owner
+        wire.Message(NEW, symbol=0, order_id=98, account=1009),  # crosses 14: STP
+        wire.Message(CANCEL, symbol=0, order_id=98, account=1009),  # its own part-1 id
+        wire.Message(NEW, symbol=0, order_id=97, account=1000),  # trades with 15
+    ]
+    evs = [wire.pack_event(wire.ACCEPTED, 0, 0, 0, i, 0, 0, 0) for i in carried]
+    e = len(evs)
+    evs += [
+        wire.pack_event(wire.CANCELLED, wire.C_USER, 0, 0, 11, 0, 0, 1),
+        wire.pack_event(wire.REPLACED, 0, 0, 0, 12, 99, 8, 1),
+        wire.pack_event(wire.CANCELLED, wire.C_SELF_TRADE, 0, 0, 14, 0, 0, 1),
+        wire.pack_event(TRADE, 0, 0, 0, 15, 97, 11, 1),
+    ]
+    root = tmp_path / "root"
+    (root / "shard0").mkdir(parents=True)
+    (root / "shard0" / "input.bin").write_bytes(b"".join(x.pack() for x in msgs))
+    (root / "shard0" / "events.bin").write_bytes(b"".join(evs))
+    open_ = [[a, i, 0, 0, 10, 1, 0] for i, a in carried.items()]
+    (root / "carry.json").write_text(json.dumps({"marks": [[m, e]], "state": {"open": open_}}))
+    owner, acted = acted_on_carry({"snap": root, "root": root})
+    assert owner == {(0, i): a for i, a in carried.items()}
+    assert acted == {1002, 1004}
+
+
+@needs_build
+def test_strategy_bots_keep_their_orders_across_the_boundary_and_act_on_them(day):
+    """The carry is not only the vanisher's orders (it never cancels): the strategy
+    bots that run in part 1 left orders resting, adopted them, and each one then
+    cancelled or replaced one of them by its id. A bot cancels only ids it holds, so a
+    bot that did not adopt its orders fails here (a market maker re-quotes on its first
+    tick, a noise trader cancels what it holds at the day's end).
+
+    A strategy fill is not asserted. It has two channels, both timing races: a market
+    maker's carried quote trades only if an order hits it before the maker's first tick
+    (its last mid starts empty, so that tick cancels and re-quotes every quote; DESIGN,
+    "A day in parts"), and a noise trader's carried rest, 1 to 5 ticks off part 0's mid,
+    trades only if part 1's prices reach it. Neither fired in 2 of 107 attempts at
+    aa62a69 (offload run 51619103156) and BASELINE2. The vanisher's carried
+    orders traded in every one; test_orders_left_by_part_0_trade_in_part_1 asserts a
+    carried fill."""
+    kind = {p["account"]: p["kind"] for p in population(BOTS, 1)}
+    owner, acted = acted_on_carry(day)
+    held = {a for a in owner.values() if kind.get(a) in STRATEGY}
+    assert len(held) >= 2, sorted((a, kind.get(a)) for a in set(owner.values()))
+    assert held <= acted, {a: kind[a] for a in held - acted}
 
 
 @needs_build
