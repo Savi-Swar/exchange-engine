@@ -953,8 +953,14 @@ replica, so feeds can be read from followers.
   a record of term 0 is bad. The file is kept preallocated with written zeros
   (never `fallocate`, whose unwritten extents would need a journal commit on first
   write). The goal after a rewrite is the data plus twice the larger of the step
-  (4 MiB, `EXCHANGE_TEST_LOG_STEP_BYTES` in tests) and the bytes appended in the
-  last snapshot interval. An extender thread writes most of those zeros; the loop
+  and the bytes appended in the last snapshot interval. The step is the log step
+  (4 MiB, `EXCHANGE_TEST_LOG_STEP_BYTES` in tests) until the first rewrite; each
+  rewrite then sets it to the interval just ended, at least 256 KiB and at most the
+  log step, and the extender keeps a step of headroom. With a fixed 4 MiB step a
+  rewrite every few kilobytes asked for 8 MiB of written, synced zeros per rewrite,
+  and v2 ran the rewrite phase of PR 163's A/B at 0.36 to 0.40 of v1's orders; a
+  fixed 256 KiB step at 9e3384c ran it at 1.25 to 1.30 (offload 51438831487; there the
+  same as this rule, as every interval of that phase is a few KiB). An extender thread writes most of those zeros; the loop
   writes zeros only on a rewrite with no spare ready (the data and one 256 KiB
   chunk), a rewrite whose data outgrows the spare (the rest of its size), an append
   that does not fit the headroom (one extension, inline), and at load (a new or
@@ -1055,7 +1061,7 @@ replica, so feeds can be read from followers.
      slot 1, and a kill halfway through that save); mutants slot-always-0,
      slot-current, slot-lowest-seq, slot-after-restart-inverted and -constant.
   2. Preallocation: a rewrite's goal is the data plus twice the larger of the step
-     and the last interval's bytes, so a steady stream of small intervals does not
+     (from the last interval, 256 KiB to the log step) and the last interval's bytes, so a steady stream of small intervals does not
      extend right after every rewrite. Most zeros are off the Raft loop: the loop
      fills a spare file the extender made, or with none ready writes the data and
      one 256 KiB chunk, and the extender writes the rest in 256 KiB chunks. The loop

@@ -111,6 +111,11 @@ class FileLogStore : public LogStore {
   // The zeros the extender writes and syncs per hold of the append lock (at most
   // a step): what an append that meets an extension waits for, at most.
   static constexpr uint64_t kExtendChunk = uint64_t{256} << 10;  // 256 KiB
+  // The smallest headroom step: a rewrite after an interval shorter than the
+  // log step sizes the next step from that interval, down to this (or the log
+  // step, if smaller). With a rewrite every few kilobytes of appends a 4 MiB step
+  // made each rewrite ask for 8 MiB of written, synced zeros (offload 51438831487).
+  static constexpr uint64_t kMinStep = uint64_t{256} << 10;  // 256 KiB
 
   // Test only: what the store did to raft.log and when (Options::io_trace).
   struct IoTrace {
@@ -189,6 +194,7 @@ class FileLogStore : public LogStore {
 
   explicit FileLogStore(Options o) : o_(std::move(o)) {
     o_.log_step = round_up(o_.log_step < 4096 ? 4096 : o_.log_step, 4096);
+    step_ = o_.log_step;  // until a rewrite measures an interval
     if (!o_.kill_point.empty()) {
       const auto colon = o_.kill_point.find(':');
       kill_name_ = o_.kill_point.substr(0, colon);
@@ -255,8 +261,10 @@ class FileLogStore : public LogStore {
   bool preallocated() {
     std::shared_lock<std::shared_mutex> lk(append_mu_);
     std::lock_guard<std::mutex> f(fd_mu_);
-    return file_size_ >= want_size_ && durable_end_ - data_end_ >= o_.log_step;
+    return file_size_ >= want_size_ && durable_end_ - data_end_ >= step_;
   }
+  // For tests, from the caller's thread between calls: the headroom step now.
+  uint64_t step() const { return step_; }
   int meta_slot() const { return meta_slot_; }
   uint64_t meta_seq() const { return meta_seq_; }
 
@@ -567,7 +575,8 @@ class FileLogStore : public LogStore {
     const uint64_t to = round_up(size, 4096);
     const uint64_t wrote = spare >= to ? end : to;  // the end of what the loop wrote
     file_size_ = durable_end_ = spare > to ? spare : to;
-    want_size_ = target_size(end);  // with this interval's size, before it is reset
+    step_ = step_for(interval_bytes_);  // the next interval's step, from this one
+    want_size_ = target_size(end);      // with this interval's size, before it is reset
     {
       std::lock_guard<std::mutex> g(spare_mu_);
       spare_goal_ = spare_goal(end);  // the next spare, for the next rewrite
@@ -722,15 +731,23 @@ class FileLogStore : public LogStore {
   // larger of a step and what was appended since the last rewrite, so that the
   // next interval stays above the extension threshold (one step of headroom).
   uint64_t target_size(uint64_t data_end) const {
-    const uint64_t interval = interval_bytes_ > o_.log_step ? interval_bytes_ : o_.log_step;
+    const uint64_t interval = interval_bytes_ > step_ ? interval_bytes_ : step_;
     return round_up(data_end + 2 * interval, 4096);
+  }
+  // The step after a rewrite: the interval just ended, rounded up to 4 KiB, at
+  // least kMinStep (or the log step, if smaller) and at most the log step. Before
+  // the first rewrite (no interval known yet) it is the log step.
+  uint64_t step_for(uint64_t interval) const {
+    const uint64_t lo = kMinStep < o_.log_step ? kMinStep : o_.log_step;
+    const uint64_t x = round_up(interval, 4096);
+    return x < lo ? lo : (x > o_.log_step ? o_.log_step : x);
   }
   // What a rewrite writes on the caller's thread: the data and at most a step of
   // zeros (kRewriteRoom), so the Raft loop never writes the whole preallocation.
   // The extender's rule: less than a step of synced zeros past the data, or a
   // file smaller than the last rewrite's preallocation goal.
   bool extension_wanted() const {
-    return durable_end_ - data_end_ < o_.log_step || file_size_ < want_size_;
+    return durable_end_ - data_end_ < step_ || file_size_ < want_size_;
   }
   // The zeros one hold of the append lock writes (and syncs) in the extender.
   uint64_t extend_chunk() const { return o_.log_step < kExtendChunk ? o_.log_step : kExtendChunk; }
@@ -1124,6 +1141,9 @@ class FileLogStore : public LogStore {
   // so.
   uint64_t data_end_ = 0, file_size_ = 0, durable_end_ = 0;
   uint64_t interval_bytes_ = 0;  // appended since the last rewrite; loop only
+  // The headroom step (step_for): written by the loop in a rewrite with fd_mu_
+  // held, read by the loop and by the extender with fd_mu_.
+  uint64_t step_ = 0;
   // The size the extender grows the file to (the rewrite's preallocation goal).
   // Written by the loop with fd_mu_ held, read by the extender with it.
   uint64_t want_size_ = 0;
