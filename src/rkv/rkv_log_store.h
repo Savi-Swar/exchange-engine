@@ -34,7 +34,14 @@
 // crc or a malformed value is damage: a message and exit code 3.
 //
 // Errors: Unavailable (and Timeout, which the client retries) is retried
-// forever, with one stderr line every 5 s: the analogue of a hung disk. Rejected,
+// forever while the replica runs, with one stderr line every 5 s: the analogue of
+// a hung disk. After request_stop() (RaftHost::request_stop(), the first thing
+// exchange_server does once it stops) it is retried for Options::stop_grace
+// from the first attempt that fails after it, then the write is abandoned as
+// after a crash: StoreStopped ends the host's loop and the process exits with
+// exchange_server's kExitStopAbandonedWrite. A store that answers never sees
+// the grace, and a store back within it completes the write: the stop is then
+// clean. Rejected,
 // WrongCluster, WrongShard and Frozen print a message and abort, and so does
 // TooLarge: a request over the protocol's 256 MiB frame limit is refused by the
 // client before sending, never retried. Snapshot chunks are at most chunk_bytes
@@ -49,10 +56,12 @@
 // one still held by a stalled rkv node can apply after the new process's load()
 // and its writes (an old-term Put over a new entry, or a Delete of one). That
 // needs a request to outlive the restart, so it is rare, but nothing prevents
-// it. The cluster must be one rkv shard (the client
+// it. A stop that abandons a write opens the same window a SIGKILL does: the
+// abandoned request may still be held by an rkv node. The cluster must be one rkv shard (the client
 // does not route WrongShard). Not thread-safe: the Raft loop is the one caller.
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -86,6 +95,10 @@ class RkvLogStore : public raft::LogStore {
     // One request's deadline; Unavailable after it is retried (forever).
     std::chrono::milliseconds attempt_timeout{5000};
     std::chrono::milliseconds report_every{5000};
+    // After request_stop(): how long an unavailable store is retried, from the first
+    // attempt that fails after it, before the write is abandoned (StoreStopped). No
+    // retry runs past it; a store that answers never sees it.
+    std::chrono::milliseconds stop_grace{2000};
   };
 
   explicit RkvLogStore(Options o);
@@ -98,6 +111,7 @@ class RkvLogStore : public raft::LogStore {
   void save_snapshot(raft::Index index, raft::Term term, const std::string& image) override;
   void replace_log(raft::Index base, raft::Term base_term, const std::vector<raft::Entry>& log) override;
   void append(const std::vector<raft::Entry>& log, std::size_t from, raft::Index last) override;
+  void request_stop() override;
 
   // Keys, for tests and tools.
   std::string prefix() const { return prefix_; }
@@ -116,6 +130,7 @@ class RkvLogStore : public raft::LogStore {
   std::optional<Bytes> get(const std::string& key);
   Kvs scan_page(const std::string& start, const std::string& end);
   [[noreturn]] void damaged(const std::string& what) const;
+  std::optional<Clock::time_point> stop_requested_at() const;
 
   Options o_;
   std::unique_ptr<Client> client_;
@@ -128,6 +143,8 @@ class RkvLogStore : public raft::LogStore {
   std::deque<std::uint32_t> put_micros_;
   std::uint64_t put_count_ = 0;
   std::uint32_t put_max_ = 0;
+  // When request_stop() was called (steady clock, ns since its epoch); 0: not yet.
+  std::atomic<std::int64_t> stop_at_ns_{0};
 };
 
 }  // namespace rkv

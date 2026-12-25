@@ -10,6 +10,8 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import queue
+import re
 import signal
 import socket
 import struct
@@ -2073,6 +2075,11 @@ def schedstat_off() -> bool:
     "rename", [pytest.param([], id="swap"), pytest.param(["--raft-rename-over"], id="rename-over")]
 )
 @FILES
+@pytest.mark.skipif(
+    bool(STORE),
+    reason="times the file store's log rewrite (raft/rewrite_profile.h: rewrite_close, "
+    "rewrite_write, ...); the rkv store keeps no rewrite profile",
+)
 def test_info_times_each_part_of_every_log_rewrite(tmp_path, rename, files):
     """--snapshot-every 40: each image is followed by a rewrite of the log (the
     loop's `rewrite` step). The store times its parts (raft/rewrite_profile.h):
@@ -2159,6 +2166,21 @@ def check_image_path(tmp_path: Path, image: list[str]) -> None:
         assert "verified" not in logs
     else:
         assert " verified (" in logs, logs[-2000:]
+
+
+def restored_from_store(tmp_path: Path, since: list[int]) -> tuple[list[int], list[int]]:
+    """Each replica's last log index and snapshot index as its store held them, read
+    back by its own load() at the restart that began at byte `since[i]` of its stderr
+    ("restored term T, snapshot at S, K log entries after it": entries S+1..S+K,
+    raft.h PersistentState). For the rkv store, whose state is not in files."""
+    last, snaps = [], []
+    for i in range(3):
+        text = (tmp_path / f"r{i}" / "stderr.log").read_bytes()[since[i] :].decode(errors="replace")
+        m = re.search(r"restored term \d+, snapshot at (\d+), (\d+) log entries after it", text)
+        assert m, f"r{i}: no restored line after the restart: {text[-1000:]}"
+        snaps.append(int(m.group(1)))
+        last.append(int(m.group(1)) + int(m.group(2)))
+    return last, snaps
 
 
 @IMAGE_PATHS
@@ -2269,10 +2291,13 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
     )
     assert out.read_bytes() == ref_ev
     # What each replica holds at the stop: its last raft.log index and its image's.
-    last = [
-        len(e) + b for b, e in (raft_entries(tmp_path / f"r{i}" / "raft.log") for i in range(3))
-    ]
-    snaps = [snapshot_file_index(tmp_path / f"r{i}" / "raft.snap") for i in range(3)]
+    if not STORE:
+        last = [
+            len(e) + b for b, e in (raft_entries(tmp_path / f"r{i}" / "raft.log") for i in range(3))
+        ]
+        snaps = [snapshot_file_index(tmp_path / f"r{i}" / "raft.snap") for i in range(3)]
+    else:  # the rkv store: the same two numbers, as each replica's load() reads them back
+        since = [(tmp_path / f"r{i}" / "stderr.log").stat().st_size for i in range(3)]
     # Restart everyone: each restores its own image and replays only the tail.
     for i in range(3):
         c.start(i)
@@ -2280,6 +2305,8 @@ def test_snapshots_compact_install_and_restore(tmp_path, fsync, image):
         c.leader()
         c.wait_converged()
         assert all(c.answer(i).snapshot_index > 0 for i in range(3))
+        if STORE:
+            last, snaps = restored_from_store(tmp_path, since)
     finally:
         killed = c.stop()
     assert not killed, killed
@@ -2468,7 +2495,10 @@ def test_info_reports_the_loops_time_per_step(tmp_path, files):
             x = c.answer(i)
             st = {s.name: s for s in x.raft_stages}
             store = STORE_PARTS if on_v2(files) and not STORE else []
-            assert [s.name for s in x.raft_stages] == STAGES + REWRITE_PARTS + store
+            if STORE:  # rkv: no rewrite profile (RkvLogStore::rewrite_profile() is null)
+                assert [s.name for s in x.raft_stages] == STAGES
+            else:
+                assert [s.name for s in x.raft_stages] == STAGES + REWRITE_PARTS + store
             for s in x.raft_stages:
                 assert len(s.hist) == 24 and sum(s.hist) == s.count, (i, s)
                 assert (s.sum_ns > 0) == (s.count > 0), (i, s)
@@ -3664,5 +3694,506 @@ def test_a_minority_leader_times_out_a_submit_and_still_stops(tmp_path):
         c.procs[leader] = None
         assert done.wait(5), "the pending Submit was never answered"
     finally:
+        killed = c.stop()
+    assert not killed, killed
+
+
+# A replica stopped while its rkv store is down (src/rkv/rkv_log_store.h, Errors).
+RKV_CLUSTER = os.environ.get("RKV_CLUSTER", "")
+STORE_DOWN = pytest.mark.skipif(
+    not (STORE.startswith("rkv://") and RKV_CLUSTER),
+    reason="needs EXCHANGE_TEST_STORE=rkv://... and RKV_CLUSTER (the cluster script) to take "
+    "the store down: rkv.yml's replication-on-rkv job",
+)
+
+
+def source_int(path: str, pattern: str) -> int:
+    """An integer the C++ source sets, read from it so the bounds below follow it."""
+    m = re.search(pattern, (REPO / path).read_text())
+    assert m, f"{pattern!r} not found in {path}"
+    return int(m.group(1))
+
+
+STOP_GRACE_S = source_int("src/rkv/rkv_log_store.h", r"stop_grace\{(\d+)\}") / 1000
+ATTEMPT_S = source_int("src/rkv/rkv_log_store.h", r"attempt_timeout\{(\d+)\}") / 1000
+SHUTDOWN_S = source_int("src/server/server_main.cpp", r"kShutdownDeadline\{(\d+)\}")
+EXIT_ABANDONED = source_int("src/server/server_main.cpp", r"kExitStopAbandonedWrite = (\d+);")
+# A store write can start as late as the gRPC shutdown's deadline (open streams run
+# until then, and the Raft loop with them); its first failing attempt runs to its own
+# deadline, then the grace; then the process exits. Slack for the exit and a loaded
+# runner.
+ABANDON_WITHIN_S = SHUTDOWN_S + ATTEMPT_S + STOP_GRACE_S + 3.0
+CLEAN_STOP_S = 1.0  # a stop with no store write pending: well under the grace
+ABANDONED = "the pending write is abandoned"
+# The abandon test's rkv request deadline (--test-rkv-attempt-ms): far above the grace,
+# so a stop whose retries were not capped at the grace would run a whole attempt past
+# it (8 s here), while the real one gives up at the grace. Connection refused does not
+# end an attempt early: the client retries inside it until its deadline.
+ABANDON_ATTEMPT_S = 10.0
+# The abandon line's own measure (a steady clock in the process) is the grace: never
+# less (the abandon waits for it), and over it only by the last capped request's return.
+# A half or a double grace (1 s, 4 s) or an uncapped retry (~10 s) falls outside.
+MEASURE_BELOW_S, MEASURE_ABOVE_S = 0.1, 0.7
+# The test's own clock around the same span: the exit comes within this much of the
+# write's start + one request + the grace, and of the logged figure + one request. On
+# a runner it lands ~0.035 s after both, so a real grace outside about 1.5-2.5 s fails
+# even with a line that prints the configured grace.
+CLOCK_SLACK_S = 0.5
+QUIET_TICK = ["--raft-tick-ms", "3000"]  # an election timeout of 30 s or more: never campaigns
+
+
+class StoreDownCluster(Cluster):
+    """Replica 0 leads; 1 and 2 never campaign (QUIET_TICK), so while the store is down
+    only the leader has a store write pending, and the idle followers have none."""
+
+    def __init__(self, root: Path, more: list[str] | None = None):
+        super().__init__(root)
+        self.more = more or []
+        self.since = [0] * self.n  # where each replica's current process starts in stderr.log
+
+    def start(self, i: int) -> None:
+        self.extra = [*self.more, *([] if i == 0 else QUIET_TICK)]
+        f = self.root / f"r{i}" / "stderr.log"
+        self.since[i] = f.stat().st_size if f.exists() else 0
+        super().start(i)
+
+    def stderr(self, i: int) -> str:
+        """What replica i's latest process wrote to stderr (the file is appended to)."""
+        b = (self.root / f"r{i}" / "stderr.log").read_bytes()
+        return b[self.since[i] :].decode(errors="replace")
+
+    def signal_and_wait(self, i: int, sig: int, within: float) -> tuple[int, float]:
+        """Sends `sig` to replica i and waits up to `within` s for it to exit: (rc, s)."""
+        p = self.procs[i]
+        t0 = time.monotonic()
+        p.send_signal(sig)
+        try:
+            rc = p.wait(timeout=within)
+        except subprocess.TimeoutExpired:
+            raise AssertionError(
+                f"replica {i} still running {within} s after signal {sig}\n{self.diagnose()}"
+            ) from None
+        self.procs[i] = None
+        return rc, time.monotonic() - t0
+
+
+def restart_with_a_fresh_follower(c: StoreDownCluster, stopped: int) -> None:
+    """Restart replica `stopped` (replica 0, the one that campaigns) after a clean stop
+    of replica 1 (rc 0) and its restart. A QUIET_TICK follower that heard from a leader
+    refuses pre-votes for its alive window (raft.cpp, handle_vote_request: 30 s at
+    3000 ms ticks); a restarted one knows no leader and grants at once."""
+    rc, took = c.signal_and_wait(1, signal.SIGTERM, ABANDON_WITHIN_S)
+    assert rc == 0 and ABANDONED not in c.stderr(1), (rc, c.diagnose())
+    assert took < CLEAN_STOP_S, f"replica 1 took {took:.2f} s to stop"
+    c.start(stopped)
+    c.start(1)
+
+
+class RkvNodes:
+    """The shared rkv cluster's nodes, taken down and brought back by the test; a node
+    still down when the test ends is restarted, so the tests after it find the store."""
+
+    def __init__(self) -> None:
+        self.down: list[int] = []
+        st = subprocess.run([RKV_CLUSTER, "addrs"], capture_output=True, text=True, check=True)
+        self.n = len(st.stdout.strip().split(","))
+
+    def kill_all(self) -> None:
+        for k in range(1, self.n + 1):
+            subprocess.run([RKV_CLUSTER, "kill", str(k)], capture_output=True, check=True)
+            self.down.append(k)
+
+    def restart_all(self) -> None:
+        while self.down:
+            subprocess.run(
+                [RKV_CLUSTER, "restart", str(self.down[0])], capture_output=True, check=True
+            )
+            self.down.pop(0)
+
+
+def ids_in(inputs: bytes) -> list[int]:
+    return [int.from_bytes(inputs[o + 8 : o + 16], "little") for o in range(0, len(inputs), 48)]
+
+
+def submit_in_background(c: Cluster, k: int, timeout: float) -> tuple[threading.Thread, dict]:
+    out: dict = {}
+
+    def run() -> None:
+        try:
+            out["events"] = submit(c.stubs[0], k, timeout=timeout)
+        except grpc.RpcError as e:
+            out["code"] = e.code().name
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    return t, out
+
+
+def converged_and_replayed(c: Cluster, tmp_path: Path, must_hold: list[int]) -> list[int]:
+    """Every replica up and at one commit index, then stopped (rc 0, the store up, each
+    under CLEAN_STOP_S); their input and event logs identical, every order in
+    `must_hold` accepted exactly once, and the event log what replaying the input
+    gives. Returns the order ids in the input log."""
+    c.leader(30)
+    c.wait_converged(30)
+    c.committed_logs_agree()
+    for i in range(c.n):
+        rc, took = c.signal_and_wait(i, signal.SIGTERM, ABANDON_WITHIN_S)
+        assert rc == 0 and ABANDONED not in c.stderr(i), (i, rc, c.diagnose())
+        assert took < CLEAN_STOP_S, f"replica {i}: a stop with the store up took {took:.2f} s"
+    inputs, events = c.logs("input.bin"), c.logs("events.bin")
+    assert len(set(inputs)) == 1 and len(set(events)) == 1, c.explain()
+    accepted = accepted_counts(events[0])
+    assert all(accepted.get(k) == 1 for k in must_hold), (must_hold, accepted)
+    assert max(accepted.values()) == 1
+    if REPLAY.is_file():
+        out = tmp_path / "re.bin"
+        subprocess.run(
+            [str(REPLAY), str(tmp_path / "r0" / "input.bin"), "--symbols", "2", "--out", str(out)],
+            check=True,
+            capture_output=True,
+        )
+        assert out.read_bytes() == events[0]
+    return ids_in(inputs[0])
+
+
+@STORE_DOWN
+@pytest.mark.parametrize("how", ["sigterm", "sigkill"])
+def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_path, how):
+    """The leader's store write never returns (every rkv node down), so the order is
+    never acknowledged: the host persists before anything leaves the node, and an
+    order is answered only once its entry commits (replica.h, the loop). SIGTERM then
+    ends the leader within the grace bound, exit EXIT_ABANDONED, and the idle follower
+    exits 0 at once. SIGKILL is the control: after the store is back, both restart
+    through load() and the group converges the same way, the unacknowledged order in
+    every log or in none. The abandon line's measure (failed attempts after the stop
+    request, up to the abandon) is the grace (the production default, 2 s), within
+    MEASURE_BELOW_S/MEASURE_ABOVE_S; and the leader
+    exits one request deadline + the grace after the write's start, within
+    CLOCK_SLACK_S by the test's own clock: an uncapped retry would add a whole
+    ABANDON_ATTEMPT_S, and a real grace off by 0.5 s or more falls outside."""
+    c = StoreDownCluster(tmp_path, ["--test-rkv-attempt-ms", str(int(ABANDON_ATTEMPT_S * 1000))])
+    store = RkvNodes()
+    for i in range(3):
+        c.start(i)
+    try:
+        assert c.leader(30) == 0
+        submit_following_leader(c, 1)
+        c.wait_converged(20)
+
+        store.kill_all()
+        t_write = time.monotonic()  # the leader's first attempt starts with this order
+        with pytest.raises(grpc.RpcError) as ei:
+            submit(c.stubs[0], 2, timeout=3.0)  # the leader is now inside that write
+        assert ei.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+
+        if how == "sigterm":
+            within = SHUTDOWN_S + ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0
+            rc, took = c.signal_and_wait(0, signal.SIGTERM, within)
+            since_write = time.monotonic() - t_write
+            assert rc == EXIT_ABANDONED, (rc, c.diagnose())
+            m = re.search(r"abandoned after (\d+) ms of failed attempts", c.stderr(0))
+            assert m, c.diagnose()
+            measured = int(m.group(1)) / 1000
+            # The retries after the first failure end at the grace (the last one's
+            # deadline is capped to it), never sooner.
+            low, high = STOP_GRACE_S - MEASURE_BELOW_S, STOP_GRACE_S + MEASURE_ABOVE_S
+            assert low <= measured <= high, (
+                measured,
+                c.diagnose(),
+            )
+            # The test's own clock, which does not trust the logged figure. The write
+            # starts with order 2 (t_write); its first attempt fails at its deadline,
+            # ABANDON_ATTEMPT_S (10 s) later; the SIGTERM came 3 s in (the submit's
+            # timeout). Capped: the retries end STOP_GRACE_S (2 s) after that failure,
+            # so the exit is ~12 s after t_write and ~9 s after the SIGTERM. Uncapped:
+            # the retry after the failure runs a whole attempt, exit ~20 s after
+            # t_write and ~17 s after the SIGTERM. Bound: attempt + grace + 3 s = 15 s
+            # from the SIGTERM.
+            after_failure = since_write - ABANDON_ATTEMPT_S
+            print(f"took={took:.3f} since_write={since_write:.3f} measured={measured:.3f}")
+            assert took < ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0, (took, since_write)
+            # The window, independent of the line: the exit comes one request + the
+            # grace after t_write (12 s), within CLOCK_SLACK_S. A real grace of 1.5 s or
+            # 2.5 s and beyond falls outside, whatever the line prints.
+            expect = ABANDON_ATTEMPT_S + STOP_GRACE_S
+            assert abs(since_write - expect) <= CLOCK_SLACK_S, (since_write, expect)
+            # And the logged figure matches the clock: from the first failure (t_write
+            # + the attempt) to the exit is the logged time, within CLOCK_SLACK_S.
+            assert abs(after_failure - measured) <= CLOCK_SLACK_S, (after_failure, measured)
+        else:
+            rc, took = c.signal_and_wait(0, signal.SIGKILL, CLEAN_STOP_S)
+            assert rc == -signal.SIGKILL
+        # Stopped after the leader: had the leader sent order 2 on, this follower
+        # would now be inside its own write.
+        rc1, took1 = c.signal_and_wait(1, signal.SIGTERM, ABANDON_WITHIN_S)
+        assert rc1 == 0 and ABANDONED not in c.stderr(1), (rc1, c.diagnose())
+        assert took1 < CLEAN_STOP_S, f"the idle follower took {took1:.2f} s to stop"
+
+        store.restart_all()
+        c.start(0)
+        c.start(1)
+        submit_following_leader(c, 3, timeout=30)
+        ids = converged_and_replayed(c, tmp_path, [1, 3])
+        assert ids.count(2) in (0, 1), ids
+    finally:
+        store.restart_all()
+        killed = c.stop()
+    assert not killed, killed
+
+
+@STORE_DOWN
+def test_a_store_back_within_the_grace_completes_the_write_and_stops_clean(tmp_path):
+    """The store is down for under STOP_GRACE_S around a SIGTERM: the leader's write
+    completes, the order commits, and the stop is clean (exit 0). Requests of 200 ms
+    (--test-rkv-attempt-ms) end long before the store is back, so a leader that gave
+    up at the first one ending after the stop (no grace) would exit EXIT_ABANDONED."""
+    attempt_s = 0.2
+    c = StoreDownCluster(tmp_path, ["--test-rkv-attempt-ms", str(int(attempt_s * 1000))])
+    store = RkvNodes()
+    for i in range(3):
+        c.start(i)
+    try:
+        assert c.leader(30) == 0
+        submit_following_leader(c, 1)
+        c.wait_converged(20)
+
+        store.kill_all()
+        t, out = submit_in_background(c, 2, timeout=10.0)
+        time.sleep(0.5)  # the leader is retrying the write, one request per 200 ms
+        p = c.procs[0]
+        p.send_signal(signal.SIGTERM)
+        t_stop = time.monotonic()
+        time.sleep(2.5 * attempt_s)  # a leader with no grace has given up by now
+        store.restart_all()
+        back = time.monotonic() - t_stop
+        try:
+            rc = p.wait(timeout=ABANDON_WITHIN_S)
+        except subprocess.TimeoutExpired:
+            raise AssertionError(f"the leader is still running\n{c.diagnose()}") from None
+        c.procs[0] = None
+        why = f"store back {back:.2f} s after the stop; {c.diagnose()}"
+        assert rc == 0 and ABANDONED not in c.stderr(0), (rc, why)
+        # The blip was shorter than the grace with room to spare (checked after the
+        # outcome, so a failure above is about the leader, not this test's timing).
+        assert back < STOP_GRACE_S / 2, f"the store restart took until {back:.2f} s"
+        t.join(15)
+
+        restart_with_a_fresh_follower(c, 0)
+        converged_and_replayed(c, tmp_path, [1, 2])
+    finally:
+        store.restart_all()
+        killed = c.stop()
+    assert not killed, killed
+
+
+def test_the_abandon_exit_code_is_4_and_no_other_exit_uses_it():
+    """kExitStopAbandonedWrite is 4 (DESIGN.md says so, and scripts may key on it), and
+    no other exit of the server or its host uses 4. The taken codes are read from the
+    source, so the regexes are checked against the ones known to be there."""
+    assert EXIT_ABANDONED == 4
+    taken: set[int] = set()
+    for f in ("src/server/server_main.cpp", "src/server/replica.h"):
+        text = (REPO / f).read_text()
+        taken |= {int(x) for x in re.findall(r"std::_?[Ee]xit\((\d+)\)", text)}
+        for a, b in re.findall(r"refuse = a\.resume \? (\d+) : (\d+);", text):
+            taken |= {int(a), int(b)}
+    assert {1, 2, 3, 5} <= taken, taken  # errors, usage, refused logs, a test-only crash
+    assert EXIT_ABANDONED not in taken | {0}, taken
+
+
+class OrderStreams:
+    """`n` SubmitStream calls to one replica, each with one order in flight and paced to
+    one order per `every_s`, until the call ends (a stop or a leader change ends it) or
+    stop() closes them. Records each acknowledged order id and when (time.monotonic())."""
+
+    def __init__(self, stub, n: int, first_id: int, every_s: float = 0.01) -> None:
+        self.acked: list[tuple[int, float]] = []
+        self.ended: list[tuple[str, float]] = []
+        self.lock = threading.Lock()
+        self.closing = threading.Event()
+        self.every_s = every_s
+        self.threads = [
+            threading.Thread(target=self.run, args=(stub, first_id + j * 1_000_000), daemon=True)
+            for j in range(n)
+        ]
+        for t in self.threads:
+            t.start()
+
+    def run(self, stub, base: int) -> None:
+        q: queue.Queue = queue.Queue()
+
+        def requests():
+            while (k := q.get()) is not None:
+                yield pb.OrderRequest(
+                    kind=0, side=k % 2, symbol=k % 2, order_id=k, account=1, price=100, qty=1
+                )
+
+        k = base + 1
+        q.put(k)
+        sent = time.monotonic()
+        try:
+            for resp in stub.SubmitStream(requests(), timeout=120):
+                if resp.events and resp.events[0].type == ACCEPTED:
+                    with self.lock:
+                        self.acked.append((k, time.monotonic()))
+                if self.closing.is_set():
+                    q.put(None)  # the client is done writing: the server finishes the call
+                    continue
+                k += 1
+                time.sleep(max(0.0, sent + self.every_s - time.monotonic()))
+                sent = time.monotonic()
+                q.put(k)
+            end = "OK"
+        except grpc.RpcError as e:
+            end = e.code().name
+        finally:
+            q.put(None)
+        with self.lock:
+            self.ended.append((end, time.monotonic()))
+
+    def acked_between(self, t0: float, t1: float) -> list[float]:
+        with self.lock:
+            return [t for _, t in self.acked if t0 < t < t1]
+
+    def stop(self, timeout: float) -> None:
+        self.closing.set()
+        for t in self.threads:
+            t.join(timeout)
+        assert not any(t.is_alive() for t in self.threads), "an order stream did not end"
+
+
+STREAMS_GRACE_S = 0.3  # --test-rkv-stop-grace-ms in the streams test, well under SHUTDOWN_S
+LATE_MARGIN_S = 0.5
+
+
+@pytest.mark.skipif(not STORE.startswith("rkv://"), reason="the rkv store's stop grace")
+@pytest.mark.parametrize("who", ["leader", "follower"])
+def test_a_stop_with_the_store_up_and_streams_open_is_clean(tmp_path, who):
+    """The rkv store's stop grace applies only to a store that fails: with the store
+    up, a stop exits 0 however late its last write comes. A stop grace of 0.3 s
+    (--test-rkv-stop-grace-ms) leaves a wide window, up to the gRPC shutdown's
+    SHUTDOWN_S, in which the stopped replica still writes to a healthy store: the
+    leader, whose shutdown lets the order streams to it run until then, or a follower
+    held open until then by a market data stream while the leader's appends keep
+    coming. Premise, asserted: an order acknowledged later than the grace + a margin
+    after the SIGTERM and before the stopped replica exited. It exits 0 without the
+    abandon line; on a follower stop the streams to the leader run on through it; and
+    after restarts every acknowledged order is in every replica's logs exactly once.
+    Replica 0 leads and the others never campaign, so the leader does not move."""
+    c = StoreDownCluster(tmp_path, ["--test-rkv-stop-grace-ms", str(int(STREAMS_GRACE_S * 1000))])
+    for i in range(3):
+        c.start(i)
+    md = None
+    streams = None
+    try:
+        assert c.leader(30) == 0
+        submit_following_leader(c, 1)
+        c.wait_converged(20)
+        target = 0 if who == "leader" else 1
+        if who == "follower":  # held open until the follower's shutdown cancels it
+            md = c.stubs[1].SubscribeMarketData(pb.MarketDataRequest(depth=10), timeout=120)
+            next(md)  # the call is open: its first batch (the snapshot) came
+        streams = OrderStreams(c.stubs[0], 4, 10_000)
+        time.sleep(0.5)
+        with streams.lock:
+            assert streams.acked, f"no order acknowledged before the stop: {streams.ended}"
+        t_stop = time.monotonic()
+        rc, took = c.signal_and_wait(target, signal.SIGTERM, SHUTDOWN_S + ABANDON_WITHIN_S)
+        t_exit = t_stop + took
+        assert rc == 0 and ABANDONED not in c.stderr(target), (rc, round(took, 2), c.diagnose())
+        late = streams.acked_between(t_stop + STREAMS_GRACE_S + LATE_MARGIN_S, t_exit)
+        assert late, (
+            f"premise: no order acknowledged between {STREAMS_GRACE_S + LATE_MARGIN_S} s "
+            f"after the SIGTERM and the exit ({took:.2f} s); streams ended: {streams.ended}"
+        )
+        # The stopped replica's window really was open (a stop that cut the streams or
+        # the market data call at once would leave none to write in).
+        assert took >= SHUTDOWN_S - 0.2, f"stopped in {took:.2f} s: the window was not held open"
+        if who == "follower":
+            # The leader kept serving, and the follower kept receiving, through the window.
+            assert streams.acked_between(t_stop + SHUTDOWN_S - 0.5, t_exit), (
+                f"no order acknowledged in the last 0.5 s of the follower's window: {streams.ended}"
+            )
+            time.sleep(1.0)  # the leader goes on acknowledging with one follower
+            with streams.lock:
+                assert not streams.ended, f"streams to the leader ended: {streams.ended}"
+            streams.stop(30)
+            with streams.lock:
+                assert all(e == "OK" for e, _ in streams.ended), streams.ended
+            c.start(1)
+        else:
+            streams.stop(30)  # ended by the leader's shutdown
+            restart_with_a_fresh_follower(c, 0)
+        submit_following_leader(c, 2, timeout=30)
+        with streams.lock:
+            acked = [k for k, _ in streams.acked]
+        # Paced: about 400 orders a second while the streams ran. A restarted replica
+        # catches up on all of them.
+        c.leader(30)
+        c.wait_converged(30 + len(acked) / 500)
+        c.committed_logs_agree()
+        killed = c.stop()
+        assert not killed, killed
+        inputs, events = c.logs("input.bin"), c.logs("events.bin")
+        assert len(set(inputs)) == 1 and len(set(events)) == 1, c.explain()
+        accepted = accepted_counts(events[0])
+        missing = [k for k in [1, 2, *acked] if accepted.get(k) != 1]
+        assert not missing, f"acknowledged orders missing or doubled: {missing[:10]}"
+    finally:
+        if md is not None:
+            md.cancel()
+        if streams is not None:
+            streams.closing.set()
+        killed = c.stop()
+    assert not killed, killed
+
+
+def test_the_stop_grace_is_2_s_unless_a_test_flag_sets_it():
+    """The production stop grace is RkvLogStore's default, 2 s (DESIGN.md); the server
+    overrides it only from --test-rkv-stop-grace-ms, which defaults to 0 (unset), is
+    left out of usage(), and is set by tests alone."""
+    assert STOP_GRACE_S == 2.0
+    main = (REPO / "src/server/server_main.cpp").read_text()
+    assert "int test_rkv_stop_grace_ms = 0;" in main
+    assert "if (a.test_rkv_stop_grace_ms > 0)" in main
+    usage = main[main.index("[[noreturn]] void usage()") :]
+    usage = usage[: usage.index("\n}\n")]
+    assert "test-rkv" not in usage, "a test-only rkv flag is in usage()"
+    users = subprocess.run(
+        ["git", "grep", "-l", "test-rkv-stop-grace-ms"], cwd=REPO, capture_output=True, text=True
+    ).stdout.split()
+    assert sorted(users) == ["src/server/server_main.cpp", "tools/tests/test_replication.py"], users
+
+
+@STORE_DOWN
+def test_a_running_leader_rides_out_a_store_outage_longer_than_the_grace(tmp_path):
+    """The grace is for a stop only: with no stop, an unavailable store is retried for
+    as long as it takes. The store is down for longer than one request and the grace
+    (200 ms requests, --test-rkv-attempt-ms); then it is back. The order sent during
+    the outage commits, the leader is still the leader and takes a new order, and a
+    stop afterwards is clean."""
+    attempt_s = 0.2
+    c = StoreDownCluster(tmp_path, ["--test-rkv-attempt-ms", str(int(attempt_s * 1000))])
+    store = RkvNodes()
+    for i in range(3):
+        c.start(i)
+    try:
+        assert c.leader(30) == 0
+        submit_following_leader(c, 1)
+        c.wait_converged(20)
+
+        store.kill_all()
+        t, out = submit_in_background(c, 2, timeout=10.0)
+        time.sleep(attempt_s + STOP_GRACE_S + 1.0)
+        assert c.procs[0].poll() is None, c.diagnose()
+        store.restart_all()
+        t.join(15)
+        at, ev = submit_following_leader(c, 3, timeout=10)
+        assert at == 0 and ev is not None and ev[0].type == ACCEPTED, (at, ev, c.diagnose())
+        assert ABANDONED not in c.stderr(0), c.diagnose()
+        converged_and_replayed(c, tmp_path, [1, 2, 3])
+    finally:
+        store.restart_all()
         killed = c.stop()
     assert not killed, killed

@@ -181,6 +181,9 @@ struct Args {
   // that window. Not a tuning knob; 0 (the default) skips them.
   int test_delay_before_bind_ms = 0;
   int test_delay_after_bind_ms = 0;
+  // Test only, with --store, and kept out of usage(): set by tools/tests only.
+  int test_rkv_attempt_ms = 0;     // 0: RkvLogStore's own attempt_timeout
+  int test_rkv_stop_grace_ms = 0;  // 0: RkvLogStore's own stop_grace (2 s)
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -328,6 +331,10 @@ Args parse(int argc, char** argv) {
       a.test_delay_before_bind_ms = std::atoi(next().c_str());
     else if (s == "--test-delay-after-bind-ms")
       a.test_delay_after_bind_ms = std::atoi(next().c_str());
+    else if (s == "--test-rkv-attempt-ms")  // test only: one rkv request's deadline
+      a.test_rkv_attempt_ms = std::atoi(next().c_str());
+    else if (s == "--test-rkv-stop-grace-ms")  // test only: the rkv store's stop grace
+      a.test_rkv_stop_grace_ms = std::atoi(next().c_str());
     else
       usage();
   }
@@ -371,6 +378,12 @@ Args parse(int argc, char** argv) {
   if (a.binary_commit_timeout_ms < 1 || a.binary_commit_timeout_ms > 60000) usage();
   if (a.test_delay_before_bind_ms < 0 || a.test_delay_before_bind_ms > 60000 ||
       a.test_delay_after_bind_ms < 0 || a.test_delay_after_bind_ms > 60000)
+    usage();
+  if (a.test_rkv_attempt_ms < 0 || a.test_rkv_attempt_ms > 60000 ||
+      (a.test_rkv_attempt_ms > 0 && a.store.empty()))
+    usage();
+  if (a.test_rkv_stop_grace_ms < 0 || a.test_rkv_stop_grace_ms > 60000 ||
+      (a.test_rkv_stop_grace_ms > 0 && a.store.empty()))
     usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
@@ -1496,6 +1509,17 @@ class RaftService final : public xv1::Raft::CallbackService {
 };
 
 std::atomic<bool> g_stop{false};
+// Exit code of a stop that abandoned a pending Raft store write: the rkv store was
+// unavailable for its whole stop grace (RkvLogStore::Options::stop_grace), so the
+// replica ended as after a crash at that write (DESIGN.md, the rkv store's Limits).
+// A clean stop exits 0; 1, 2 and 3 are taken (errors, usage, refused logs), 5 by a
+// test-only crash (RaftHost's exit after publish).
+constexpr int kExitStopAbandonedWrite = 4;
+// How long a stop lets open calls run (order and market data streams) before the
+// gRPC server cancels them. The Raft loop keeps going meanwhile, so a store write
+// can start this late in a stop; with the store down it then takes up to one rkv
+// attempt plus the stop grace to give up (DESIGN.md, the rkv store's Limits).
+constexpr std::chrono::seconds kShutdownDeadline{2};
 // SIGTERM/SIGINT set g_stop and write a byte here, so the main loop wakes at once
 // instead of at its next 200 ms flush (a pod's shard stops sooner; k8s/podkill_phases.py).
 // A signal handled on the main thread also ends its poll() with EINTR (sleep_for resumed
@@ -1555,6 +1579,10 @@ int serve(const Args& a) {
       so.ns = url.value->ns;
       so.shard = a.shard;
       so.replica = a.replica_id;
+      if (a.test_rkv_attempt_ms > 0)
+        so.attempt_timeout = std::chrono::milliseconds(a.test_rkv_attempt_ms);
+      if (a.test_rkv_stop_grace_ms > 0)
+        so.stop_grace = std::chrono::milliseconds(a.test_rkv_stop_grace_ms);
       rc.store = std::make_shared<rkv::RkvLogStore>(std::move(so));
     }
     host = std::make_unique<RaftHost>(
@@ -1699,6 +1727,8 @@ int serve(const Args& a) {
     }
     if (!g_stop) service.flush();
   }
+  // First: server->Shutdown below waits for orders that only the Raft loop answers.
+  if (host) host->request_stop();
   if (binary) {
     binary->stop();
     std::fprintf(
@@ -1712,10 +1742,12 @@ int serve(const Args& a) {
   }
   listener.stop();
   if (raft_service) raft_service->stop();
-  server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));
+  server->Shutdown(std::chrono::system_clock::now() + kShutdownDeadline);
   listener.report("exchange_server");
+  bool abandoned = false;
   if (host) {
     host->stop();
+    abandoned = host->store_write_abandoned();
     std::fprintf(stderr,
                  "replica %u: applied %llu entries, %llu leader changes, %llu appends coalesced, "
                  "%llu sends failed\n",
@@ -1751,8 +1783,9 @@ int serve(const Args& a) {
                  ok ? "written to" : "FAILED to write", path.c_str());
   }
   if (a.book_stats) service.print_book_stats(a.shard);
-  std::fprintf(stderr, "exchange_server shard %u stopped\n", a.shard);
-  return 0;
+  std::fprintf(stderr, "exchange_server shard %u stopped%s\n", a.shard,
+               abandoned ? " with a store write abandoned" : "");
+  return abandoned ? kExitStopAbandonedWrite : 0;
 }
 
 }  // namespace
