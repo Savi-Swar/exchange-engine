@@ -437,6 +437,12 @@ deployment and README figure uses it.
 - **Limits:** a reserve only moves the growth later. A shard that outgrows it doubles
   again, under `mu_`, with the same pause. Chunked or incremental growth would remove the
   pause itself, and is not built.
+- **Outcome of the scored run (2026-12-25, run 51776372289 at `tenshard-reserve-pin`,
+  `0c1f92f`):** at the reserve, no book grew in any of the 80 books (largest peak 401,724
+  resting orders, under 524,288). The largest shard peak RSS was 335,444 kB, and start-up
+  took 0.1016 to 0.1026 s. RTT p99 MISSED the 2 ms claim: cell 0's p99 was 113.2 ms, against
+  0.26 to 1.38 ms in the other nine cells (cell 0's runner: Xeon Platinum 8370C), so the
+  row stays missed with or without the reserve. Result: `bench/results/tenshard-reserve-gha-51776372289.json`.
 - **Status:** proposed by the ten-shard lane, 2026-12-25; not adopted.
 - Savi:
 
