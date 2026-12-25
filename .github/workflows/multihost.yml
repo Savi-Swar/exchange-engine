@@ -1,5 +1,7 @@
-# The multi-host cell (bench/predictions/2026-12-17-multihost-cell.md): 3 shards on one
-# runner, loadgen on another, over WireGuard on a UDP hole punch (scripts/multihost_cell.py).
+# The multi-host cell: 3 shards on one runner, loadgen on another, over WireGuard on a UDP
+# hole punch (scripts/multihost_cell.py). Since bench/predictions/2026-12-24-multihost-trace.md
+# it runs that prediction's design (CELL_FLAGS: remote rows only, loadgen --trace reduced on
+# the runner, the open-loop tunnel probe); the 2026-12-17 run used none of those flags.
 # Runs only on pushes to claude/multihost-run (or by hand), never on PRs or main.
 name: multihost
 on:
@@ -24,6 +26,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       RUN: ${{ github.run_id }}
+      CELL_FLAGS: >-
+        --rows remote --trace --probe-hz 1000 --idle-probe-s 3 --steady-from-s 2
+        --prediction bench/predictions/2026-12-24-multihost-trace.md
     steps:
       - uses: actions/checkout@v4
       - name: Install gRPC, protobuf and WireGuard tools
@@ -49,7 +54,7 @@ jobs:
           extra=""
           if [ "$ROLE" = client ]; then extra="--input bench/flow_2m_24sym.bin"; fi
           # shellcheck disable=SC2086
-          nohup python3 -I scripts/multihost_cell.py --role "$ROLE" --build build $extra \
+          nohup python3 -I scripts/multihost_cell.py --role "$ROLE" --build build $extra $CELL_FLAGS \
             --addr-out "addr/$SIDE.json" --peer-file peer/peer.json --out "cell-$ROLE.json" > "cell-$ROLE.log" 2>&1 &
           echo $! > cell.pid
           for _ in $(seq 1 120); do test -s "addr/$SIDE.json" && break; sleep 1; done

@@ -22,11 +22,28 @@ each with an engine arm and an echo arm (--echo), 3 blocks of 4 in rotated order
 Engine rows replay every shard's input log and compare it with the shard's events.
 The client writes the result (rows, both runners' machine facts) to --out and prints
 each row as a ROUND_JSON line. Linux only (reads /proc).
+
+Since bench/predictions/2026-12-24-multihost-trace.md:
+  --rows remote    only the remote rows (3 blocks of engine and echo, alternating)
+  --trace          remote loadgen runs write --trace (one record per answered order); the
+                   runner reduces it to exact nearest-rank quantiles (all measured orders
+                   after the warmup, sends before and from --steady-from-s, per second)
+                   and deletes it: only aggregates leave the runner
+  --probe-hz H     an open-loop tunnel probe: 48-byte timestamped messages at H per second
+                   on their own TCP connection to the shard runner's echo server, during
+                   each remote loadgen run (concurrent) and for --idle-probe-s before and
+                   after it (idle); the 100 closed-loop ping-pongs stay as they were
+The tunnel's punch follows multihost_probe.plan (an endpoint-dependent NAT on one side
+is punched through from that side, the other learns its address), and the NAT pair
+drawn is recorded. A tunnel that never comes up is written as data (`tunnel_error`, no
+rows) and the process exits 0.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import hashlib
 import importlib.util
 import json
 import os
@@ -35,6 +52,7 @@ import shutil
 import signal
 import socket
 import statistics
+import struct
 import subprocess
 import sys
 import tempfile
@@ -68,29 +86,27 @@ def order(blocks: int) -> list[tuple[int, str, str]]:
     return [(k, *cells[(k + i) % 4]) for k in range(blocks) for i in range(4)]
 
 
+def remote_order(blocks: int) -> list[tuple[int, str, str]]:
+    """(block, "remote", arm): engine then echo in even blocks, echo then engine in odd."""
+    return [
+        (k, "remote", arm)
+        for k in range(blocks)
+        for arm in (("engine", "echo") if k % 2 == 0 else ("echo", "engine"))
+    ]
+
+
 def machine() -> dict:
     model = ""
     for line in Path("/proc/cpuinfo").read_text().splitlines():
         if line.startswith("model name"):
             model = line.split(":", 1)[1].strip()
             break
-    region = subprocess.run(
-        [
-            "curl",
-            "-s",
-            "-m",
-            "3",
-            "-H",
-            "Metadata:true",
-            "http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text",
-        ],
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
+    where = probe.cloud_region()
     return {
         "cpu_model": model,
         "cpus": os.cpu_count(),
-        "region": region or None,
+        "cloud": where["cloud"],
+        "region": where["region"],
         "platform": platform.platform(),
         "load_1m": round(os.getloadavg()[0], 2),
     }
@@ -222,7 +238,167 @@ def pingpong(ip: str, port: int, n: int = 100) -> dict:
     }
 
 
-def loadgen(build: Path, ip: str, ports: list[int], a, js: Path) -> dict:
+QS_BP = {"p50": 5000, "p90": 9000, "p99": 9900, "p999": 9990}
+
+
+def nearest_rank(s: list[int], p_bp: int) -> int:
+    """src/exchange/histogram.h nearest_rank on a sorted list: the smallest value with at
+    least p_bp / 100 percent at or below it, rank ceil(p_bp x N / 10000) in integers."""
+    n = len(s)
+    return s[min(max((p_bp * n + 9999) // 10000, 1), n) - 1]
+
+
+def quantiles(vals: list[int]) -> dict:
+    if not vals:
+        return {"count": 0}
+    s = sorted(vals)
+    return {**{f"{k}_ns": nearest_rank(s, bp) for k, bp in QS_BP.items()},
+            "max_ns": s[-1], "count": len(s)}  # fmt: skip
+
+
+def bucket_lower(v: int) -> int:
+    """The lower bound of v's bucket in src/exchange/histogram.h (16 per power of two)."""
+    if v < 16:
+        return v
+    e = v.bit_length() - 1
+    return (v >> (e - 4)) << (e - 4)
+
+
+TRACE_MAGIC = 0x31494C4344524F45  # "EORDCLI1"
+TRACE_REC = struct.Struct("<IIQqq")  # symbol, pad, sequence on its connection, sent, got
+
+
+def trace_summary(path: Path, steady_from_s: float, hist: dict | None = None) -> dict:
+    """Exact RTT quantiles from loadgen --trace (steady_clock ns; RTT = answer received
+    minus the stamp taken just before the request's send(), as loadgen's histogram has
+    it). Measured = sequence >= the warmup per connection, as loadgen counts. t0 is the
+    first send of the run, warmup included; `steady` = measured orders sent at or after
+    t0 + steady_from_s, `first` = measured orders sent before it."""
+    b = path.read_bytes()
+    magic, size, n, warm = struct.unpack_from("<4Q", b, 0)
+    if magic != TRACE_MAGIC or size != TRACE_REC.size or len(b) != 32 + n * size:
+        raise RuntimeError(f"{path.name}: not a loadgen trace ({magic:#x}, {size}, {n})")
+    t0, last = None, None
+    rtt, steady, first = [], [], []
+    per: dict[int, list[int]] = {}
+    recs = list(TRACE_REC.iter_unpack(memoryview(b)[32:]))
+    del b
+    t0 = min(r[3] for r in recs)
+    last = max(r[3] for r in recs)
+    cut = t0 + int(steady_from_s * 1e9)
+    for _sym, _pad, seq, sent, got in recs:
+        if seq < warm:
+            continue
+        x = got - sent
+        rtt.append(x)
+        (steady if sent >= cut else first).append(x)
+        per.setdefault((sent - t0) // 1_000_000_000, []).append(x)
+    out = {
+        "records": n,
+        "warmup_per_connection": warm,
+        "t0_ns": t0,
+        "last_send_ns": last,
+        "steady_from_s": steady_from_s,
+        "rtt": quantiles(rtt),
+        "steady_rtt": quantiles(steady),
+        "first_rtt": quantiles(first),
+        "per_second": [
+            {
+                "second": k,
+                **{
+                    q: v
+                    for q, v in quantiles(per[k]).items()
+                    if q in ("p50_ns", "p99_ns", "max_ns", "count")
+                },
+            }
+            for k in sorted(per)
+        ],  # fmt: skip
+    }
+    if hist:
+        out["histogram_count_agrees"] = hist.get("count") == len(rtt)
+        out["histogram_bucket_agrees"] = {
+            q: bucket_lower(out["rtt"][f"{q}_ns"]) == hist.get(f"{q}_ns") for q in QS_BP if rtt
+        }
+    return out
+
+
+class Prober:
+    """Open-loop tunnel probe: a 48-byte message carrying (sequence, send time) every
+    1/hz s on one TCP connection to the shard runner's echo server, each timed on its
+    return. Send times are time.monotonic_ns(), CLOCK_MONOTONIC on Linux, the clock
+    loadgen's steady_clock trace uses, so windows can be cut by the trace's send times.
+    A sender that falls behind sends at once and keeps its schedule."""
+
+    def __init__(self, ip: str, port: int, hz: float):
+        self.c = probe.connect(ip, port)
+        self.c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.period = int(1e9 / hz)
+        self.start_ns = time.monotonic_ns()
+        self.samples: list[tuple[int, int]] = []
+        self.sent = 0
+        self.stop_ev = threading.Event()
+        self.tx = threading.Thread(target=self._send, daemon=True)
+        self.rx = threading.Thread(target=self._recv, daemon=True)
+        self.tx.start()
+        self.rx.start()
+
+    def _send(self) -> None:
+        nxt = time.monotonic_ns()
+        pad = b"\0" * (probe.MSG - 16)
+        while not self.stop_ev.is_set():
+            now = time.monotonic_ns()
+            if now < nxt:
+                time.sleep((nxt - now) / 1e9)
+            t = time.monotonic_ns()
+            try:
+                self.c.sendall(struct.pack("<Qq", self.sent, t) + pad)
+            except OSError:
+                return
+            self.sent += 1
+            nxt += self.period
+
+    def _recv(self) -> None:
+        while True:
+            try:
+                d = self.c.recv(probe.MSG, socket.MSG_WAITALL)
+            except OSError:
+                return
+            if len(d) != probe.MSG:
+                return
+            _seq, t = struct.unpack_from("<Qq", d)
+            self.samples.append((t, time.monotonic_ns() - t))
+
+    def stop(self, drain_s: float = 5.0) -> dict:
+        self.stop_ev.set()
+        self.tx.join()
+        t0 = time.monotonic()
+        while len(self.samples) < self.sent and time.monotonic() - t0 < drain_s:
+            time.sleep(0.01)
+        with contextlib.suppress(OSError):
+            self.c.shutdown(socket.SHUT_RDWR)
+        self.c.close()
+        self.rx.join(2)
+        return {"sent": self.sent, "received": len(self.samples)}
+
+    def window(self, lo: int | None = None, hi: int | None = None) -> dict:
+        return quantiles(
+            [r for t, r in self.samples if (lo is None or t >= lo) and (hi is None or t <= hi)]
+        )
+
+
+PROBE_SETTLE_S = 0.5  # a new probe connection's first sends wait on TCP's opening window
+
+
+def idle_probe(ip: str, port: int, hz: float, seconds: float) -> dict:
+    """The tunnel with nothing else on it: `seconds` of probes after PROBE_SETTLE_S."""
+    pr = Prober(ip, port, hz)
+    time.sleep(PROBE_SETTLE_S + seconds)
+    counts = pr.stop()
+    return {**counts, "settle_s": PROBE_SETTLE_S,
+            "rtt": pr.window(pr.start_ns + int(PROBE_SETTLE_S * 1e9))}  # fmt: skip
+
+
+def loadgen(build: Path, ip: str, ports: list[int], a, js: Path, trace: Path | None = None) -> dict:
     args = [
         str(build / "src/server/loadgen"),
         "--targets",
@@ -240,6 +416,8 @@ def loadgen(build: Path, ip: str, ports: list[int], a, js: Path) -> dict:
         "--json",
         str(js),
     ]
+    if trace is not None:
+        args += ["--trace", str(trace)]
     t0 = time.monotonic()
     r = subprocess.run(args, capture_output=True, text=True)
     lg = json.loads(js.read_text()) if js.exists() else {}
@@ -251,8 +429,9 @@ def loadgen(build: Path, ip: str, ports: list[int], a, js: Path) -> dict:
     }
 
 
-def tunnel(a, side: str) -> dict:
-    """The probe's punch + WireGuard, then wait until the peer answers over the tunnel."""
+def tunnel(a, side: str, info: dict) -> dict:
+    """The probe's punch + WireGuard, then wait until the peer answers over the tunnel.
+    Fills `info` as it goes (the NAT pair first), so a failure still leaves the data."""
     u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     u.bind(("0.0.0.0", a.udp_port))
     pub = probe.new_key()
@@ -262,6 +441,7 @@ def tunnel(a, side: str) -> dict:
         "side": side,
         "stun": maps,
         "endpoint_independent_mapping": probe.eim(maps),
+        "where": probe.cloud_region(),
         "public_ip": next(iter(ports))[0] if ports else None,
         "mapped_port": next(iter(ports))[1] if len(ports) == 1 else None,
         "wg_pub": pub,
@@ -274,20 +454,22 @@ def tunnel(a, side: str) -> dict:
             raise RuntimeError("peer addresses never arrived")
         time.sleep(0.5)
     peer = json.loads(a.peer_file.read_text())
-    if not (me["mapped_port"] and peer.get("mapped_port")):
-        raise RuntimeError(f"no single mapped UDP port: me {maps}, peer {peer.get('stun')}")
-    punched = probe.punch(u, (peer["public_ip"], peer["mapped_port"]), 10, side)
+    how = probe.plan(me, peer)
+    info["nat"] = probe.nat_pair(me, peer, how)
+    if how["mode"] == "none":
+        raise RuntimeError("neither side has a single mapped UDP port")
+    punched = probe.punch(u, tuple(how["target"]), 10, side)
+    info["punch"] = {k: v for k, v in punched.items() if k not in ("peer", "learned")}
     u.close()
-    probe.wg_up(side, a.udp_port, peer)
+    ep = how["target"] if how["mode"] in ("both", "to-peer") else punched["learned"]
+    probe.wg_up(side, a.udp_port, peer, ep)
     other = probe.TUNNEL["b" if side == "a" else "a"]
     t0 = time.monotonic()
     while subprocess.run(["ping", "-c", "1", "-W", "1", other], capture_output=True).returncode:
         if time.monotonic() - t0 > 60:
             raise RuntimeError("no ping across the tunnel in 60 s")
-    return {
-        "punch": {k: v for k, v in punched.items() if k != "peer"},
-        "tunnel_up_s": round(time.monotonic() - t0, 1),
-    }
+    info["tunnel_up_s"] = round(time.monotonic() - t0, 1)
+    return info
 
 
 def send(c: socket.socket, obj: dict) -> None:
@@ -345,7 +527,8 @@ def client_role(a, work: Path, info: dict) -> dict:
     shard_machine = next(inbox)["machine"]
     me = machine()
     rows = []
-    for block, where, arm in order(a.blocks):
+    plan_ = remote_order(a.blocks) if a.rows == "remote" else order(a.blocks)
+    for block, where, arm in plan_:
         name = f"{where}-{arm}-{block}"
         js = work / f"{name}.json"
         row = {
@@ -356,16 +539,48 @@ def client_role(a, work: Path, info: dict) -> dict:
         }
         if where == "remote":
             row["tunnel_before"] = pingpong(SHARD_IP, ECHO_PORT)
+            if a.probe_hz:
+                row["probe_idle_before"] = idle_probe(SHARD_IP, ECHO_PORT, a.probe_hz,
+                                                      a.idle_probe_s)  # fmt: skip
             send(c, {"cmd": "start", "name": name, "arm": arm})
             started = next(inbox)
             if not started.get("ok"):
                 raise RuntimeError(f"{name}: {started}")
             row["shard_load_1m_before"] = started["load_1m"]
-            row.update(loadgen(a.build, SHARD_IP, started["ports"], a, js))
+            tr = work / f"{name}.trace" if a.trace else None
+            pr = Prober(SHARD_IP, ECHO_PORT, a.probe_hz) if a.probe_hz else None
+            if pr is not None:
+                time.sleep(2 * PROBE_SETTLE_S)  # the probe's own window opens before loadgen
+            try:
+                row.update(loadgen(a.build, SHARD_IP, started["ports"], a, js, tr))
+            finally:
+                counts = pr.stop() if pr else None
             send(c, {"cmd": "stop", "name": name})
             stopped = next(inbox)
             row["shard_load_1m_after"] = stopped.pop("load_1m")
             row.update(stopped)
+            if tr is not None and tr.exists():
+                row["trace"] = trace_summary(tr, a.steady_from_s,
+                                             (row.get("loadgen") or {}).get("rtt"))  # fmt: skip
+                tr.unlink()  # per-order records never leave the runner
+            if pr is not None:
+                cut = {"probe": counts}
+                if "trace" in row:
+                    t0, last = row["trace"]["t0_ns"], row["trace"]["last_send_ns"]
+                    mid = t0 + int(a.steady_from_s * 1e9)
+                    sends = [t for t, _ in pr.samples]
+                    cut.update(
+                        covers_run=bool(sends) and min(sends) <= t0 and max(sends) >= last,
+                        run=pr.window(t0, last),
+                        steady=pr.window(mid, last),
+                        first=pr.window(t0, mid - 1),
+                    )
+                else:
+                    cut["all"] = pr.window()
+                row["probe_concurrent"] = cut
+            if a.probe_hz:
+                row["probe_idle_after"] = idle_probe(SHARD_IP, ECHO_PORT, a.probe_hz,
+                                                     a.idle_probe_s)  # fmt: skip
             row["tunnel_after"] = pingpong(SHARD_IP, ECHO_PORT)
         else:
             sh = Shards(a.build, work, name, arm, LOCAL_PORTS, a.symbols)
@@ -380,10 +595,22 @@ def client_role(a, work: Path, info: dict) -> dict:
     return doc(a, info, me, shard_machine, rows)
 
 
+def input_detail(path: Path | None) -> dict | None:
+    """Size and sha256 of the input file: the scorer checks both against the prediction."""
+    if path is None or not path.exists():
+        return None
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return {"bytes": path.stat().st_size, "sha256": h.hexdigest()}
+
+
 def doc(a, info: dict, me: dict, shard_machine: dict, rows: list) -> dict:
     commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout
     return {
-        "prediction": "bench/predictions/2026-12-17-multihost-cell.md",
+        "prediction": a.prediction,
+        "role": "client",
         "commit": commit.strip(),
         "run_id": os.environ.get("GITHUB_RUN_ID"),
         "rate": a.rate,
@@ -391,7 +618,18 @@ def doc(a, info: dict, me: dict, shard_machine: dict, rows: list) -> dict:
         "symbols": a.symbols,
         "shards": 3,
         "input": a.input.name if a.input else None,
+        "input_detail": input_detail(a.input),
         "blocks": a.blocks,
+        "instrument": {
+            "rows": a.rows,
+            "trace": a.trace,
+            "probe_hz": a.probe_hz,
+            "idle_probe_s": a.idle_probe_s,
+            "steady_from_s": a.steady_from_s,
+            # loadgen: RTT from the stamp just before each request's send() to its answer;
+            # response time from the request's intended send time
+            "rtt_from": "actual send",
+        },
         "client_machine": me,
         "shard_machine": shard_machine,
         "tunnel": info,
@@ -413,15 +651,36 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--blocks", type=int, default=3)
     ap.add_argument("--udp-port", type=int, default=40000)
     ap.add_argument("--peer-wait-s", type=float, default=1500)
+    ap.add_argument("--rows", choices=["all", "remote"], default="all")
+    ap.add_argument("--trace", action="store_true")
+    ap.add_argument("--probe-hz", type=float, default=0)
+    ap.add_argument("--idle-probe-s", type=float, default=3.0)
+    ap.add_argument("--steady-from-s", type=float, default=2.0)
+    ap.add_argument("--prediction", default="bench/predictions/2026-12-17-multihost-cell.md")
     a = ap.parse_args(argv)
     if a.role == "client" and not a.input:
         ap.error("--input is required for the client")
     a.build = a.build.resolve()
     work = Path(tempfile.mkdtemp(prefix="multihost-"))
     side = "a" if a.role == "shards" else "b"
+    info: dict = {}
     try:
-        info = tunnel(a, side)
+        try:
+            tunnel(a, side, info)
+        except Exception as e:  # noqa: BLE001 - any failure to bring the tunnel up
+            # no tunnel, no measurement: written as data (the NAT pair drawn), exit 0
+            out = {"prediction": a.prediction, "role": a.role,
+                   "run_id": os.environ.get("GITHUB_RUN_ID"), "tunnel": info,
+                   "tunnel_error": f"{type(e).__name__}: {e}", "machine": machine(),
+                   "rows": []}  # fmt: skip
+            a.out.write_text(json.dumps(out, indent=1) + "\n")
+            print(f"tunnel never came up: {e}", flush=True)
+            return 0
+        # the stopping rule's hand label reads this line: a client job that logged it and
+        # left no result file is the scored run, with every claim false
+        print("TUNNEL_UP", flush=True)
         out = shard_role(a, work) if a.role == "shards" else client_role(a, work, info)
+        out["role"] = a.role
         out["tunnel"] = info
         a.out.write_text(json.dumps(out, indent=1) + "\n")
     finally:
