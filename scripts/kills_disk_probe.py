@@ -92,16 +92,31 @@ def backing_disks(path: Path, sys_root: Path = Path("/sys")) -> list[dict] | Non
     from the block device of its st_dev down through `slaves/` (device-mapper, md) to
     each partition's parent disk. One {"name", "model"} per disk, sorted by name, model
     None where the disk names none. A plain partition gives its one disk; a
-    device-mapper root over two NVMe devices gives both. None if sysfs has no entry.
+    device-mapper root over two NVMe devices gives both.
+    [] when the walk completes and finds no disk: a cycle of stacked devices, or slaves
+    that all lead nowhere (a dangling link or a link to itself is skipped, the same on
+    every Python version). None when the walk cannot be made: no sysfs entry for the
+    file's device (or that entry leads nowhere), or any error while walking (an
+    unreadable directory, a model file that is not UTF-8).
     Only the first line of the model string is read: no serial, WWN or other identifier.
-    Recorded only, never gated on: any failure of the walk gives None, so this field can
-    never stop the probe before its start line."""
+    Recorded only, never gated on, so this field can never stop the probe before its
+    start line."""
     try:
         root = sys_root.resolve()
         dev = os.stat(path).st_dev
-        start = (root / "dev" / "block" / f"{os.major(dev)}:{os.minor(dev)}").resolve()
-        return disks_under(start, root) if start.exists() else None
+        start = follow(root / "dev" / "block" / f"{os.major(dev)}:{os.minor(dev)}")
+        return disks_under(start, root) if start is not None else None
     except Exception:  # noqa: BLE001 - a recorded-only field must not stop the probe
+        return None
+
+
+def follow(link: Path) -> Path | None:
+    """link fully resolved, or None if it leads nowhere (dangling, or a loop). Strict
+    resolution, so the answer does not depend on the Python version: a self-link raises
+    RuntimeError up to 3.12 and OSError from 3.13 under strict=True."""
+    try:
+        return link.resolve(strict=True)
+    except (OSError, RuntimeError):
         return None
 
 
@@ -120,7 +135,7 @@ def disks_under(start: Path, root: Path | None = None) -> list[dict]:
         slaves = node / "slaves"
         under = sorted(slaves.iterdir()) if slaves.is_dir() else []
         if under:  # a stacked device: walk to what it is built on
-            todo.extend(s.resolve() for s in under)
+            todo.extend(n for n in map(follow, under) if n is not None)
             continue
         # A partition's disk is its parent directory, when that is a block device
         # (has a dev file); otherwise the node stands for itself.

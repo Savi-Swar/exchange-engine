@@ -230,10 +230,41 @@ def test_a_slaves_directory_that_cannot_be_listed_gives_none(tmp_path):
         (dm / "slaves").chmod(0o755)
 
 
-def test_a_slave_linking_to_itself_gives_none(tmp_path):
+def test_a_slave_linking_to_itself_is_skipped_on_every_python(tmp_path):
+    # Lax resolve() raises on 3.12 and returns the path from 3.13; follow() is strict,
+    # so the walk completes and finds no disk on every version.
     dm = stacked(tmp_path, "dm-0", [])
     (dm / "slaves" / "loop").symlink_to(dm / "slaves" / "loop")
-    assert probe.backing_disks(linked(tmp_path, dm), sys_root=tmp_path) is None
+    assert probe.backing_disks(linked(tmp_path, dm), sys_root=tmp_path) == []
+
+
+def test_a_self_linked_slave_beside_a_real_disk_keeps_the_disk(tmp_path):
+    nv = disk(tmp_path, "nvme0n1", "M")
+    dm = stacked(tmp_path, "dm-0", [nv])
+    (dm / "slaves" / "loop").symlink_to(dm / "slaves" / "loop")
+    assert probe.backing_disks(linked(tmp_path, dm), sys_root=tmp_path) == [
+        {"name": "nvme0n1", "model": "M"}
+    ]
+
+
+def test_a_device_entry_that_leads_nowhere_gives_none(tmp_path):
+    f = tmp_path / "probe.dat"
+    f.write_bytes(b"x")
+    dev = f.stat().st_dev
+    link = tmp_path / "dev" / "block" / f"{probe.os.major(dev)}:{probe.os.minor(dev)}"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(link)  # a loop: lax resolve() differs by version, follow() does not
+    assert probe.backing_disks(f, sys_root=tmp_path) is None
+
+
+def test_follow_is_none_for_a_loop_and_a_dangling_link(tmp_path):
+    (tmp_path / "loop").symlink_to(tmp_path / "loop")
+    (tmp_path / "dang").symlink_to(tmp_path / "nowhere")
+    (tmp_path / "real").mkdir()
+    (tmp_path / "ok").symlink_to(tmp_path / "real")
+    assert probe.follow(tmp_path / "loop") is None
+    assert probe.follow(tmp_path / "dang") is None
+    assert probe.follow(tmp_path / "ok") == (tmp_path / "real").resolve()
 
 
 def test_the_probe_still_writes_its_start_line_when_the_walk_raises(tmp_path, monkeypatch):
