@@ -167,6 +167,7 @@ CASES = [
     "exchange_server-after-bind",
     "exchange_server-before-bind",
     "exchange_server-replicated-after-bind",
+    "exchange_server-replicated-before-bind",
     "auction_server-after-bind",
     "auction_server-before-bind",
     "bidder_sim-after-bind",
@@ -217,11 +218,14 @@ def test_a_signal_during_start_up_ends_in_the_normal_shutdown(tmp_path, case, si
             str(bport),
         ]
         last, stopped = bport, "exchange_server shard 0 stopped"
+        ports = [port, bport]
         if "replicated" in case:  # one replica of two, alone: its Raft host starts and stops
             peers = [free_port(), port]
+            raft = [free_port() for _ in peers]  # raft[0] is this replica's Raft TCP port
             cmd += ["--replicas", ",".join(f"127.0.0.1:{q}" for q in reversed(peers)),
                     "--replica-id", "0",
-                    "--raft-tcp", ",".join(f"127.0.0.1:{free_port()}" for _ in peers)]  # fmt: skip
+                    "--raft-tcp", ",".join(f"127.0.0.1:{q}" for q in raft)]  # fmt: skip
+            ports.append(raft[0])
             also = "replica 0: applied"  # the Raft host's stop line, before the last one
     elif case.startswith("auction_server"):
         cmd = [
@@ -234,9 +238,11 @@ def test_a_signal_during_start_up_ends_in_the_normal_shutdown(tmp_path, case, si
             str(bport),
         ]
         last, stopped = bport, " auctions, "
+        ports = [port, bport]
     else:
         cmd = [str(BIDDER), "--port", str(port)]
         last, stopped = port, "bidder_sim: 0 requests"
+        ports = [port]
     if not Path(cmd[0]).is_file():
         pytest.skip(f"{cmd[0]} not built")
     err = tmp_path / "err.txt"
@@ -245,9 +251,14 @@ def test_a_signal_during_start_up_ends_in_the_normal_shutdown(tmp_path, case, si
     try:
         if "before" in case:
             wait_line(err, "ms before binding", p)  # in the window: no port bound yet
+            t_open = time.monotonic()
+            # The handlers are in, so no port may accept yet: gRPC, binary, and a
+            # replica's own Raft TCP port (its listener binds in RaftHost::start()).
+            open_ports = [q for q in ports if accepts(q)]
+            assert not open_ports, (open_ports, err.read_text(errors="replace")[-800:])
         else:
             wait_port(last, timeout=30)  # every port listens; the loop has not started
-        t_open = time.monotonic()
+            t_open = time.monotonic()
         t0 = time.monotonic()
         p.send_signal(sig)
         in_window = "test: hold over" not in err.read_text(errors="replace")
