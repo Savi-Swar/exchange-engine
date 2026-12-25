@@ -179,6 +179,11 @@ def test_an_unreplicated_shard_traces_every_request_it_answers(tmp_path):
     raw = (logs / "order-trace.bin").read_bytes()
     kinds = {r[0] for r in sts.REC.iter_unpack(raw[sts.HEAD.size :])}
     assert sts.BATCH in kinds and kinds <= {sts.BATCH, 7, 8}, kinds
+    # the server's own Batch records, read field by field: requests from idx, then
+    # recv returned, applied and send returned from t[1..3] (t[0] is the pass start)
+    batch = [r for r in sts.REC.iter_unpack(raw[sts.HEAD.size :]) if r[0] == sts.BATCH]
+    assert recs == [(r[7], r[8], r[9], r[4]) for r in batch]
+    assert all(r[6] <= r[7] for r in batch)  # the pass began before its recv returned
     assert sum(n for *_, n in recs) == sent == 3000
     assert all(a <= b <= c for a, b, c, _ in recs)
     # handled -> sent spans a send() syscall; stamped after the send (S5), the handler
@@ -238,6 +243,18 @@ def test_residence_is_weighted_by_the_requests_in_each_read(tmp_path):
     assert s["residence"]["p50_ns"] == 10_000
     assert s["residence"]["p99_ns"] == 900_000  # the 99th of 100 is in the slow read
     assert s["residence"]["max_ns"] == 900_000
+
+
+def test_a_batch_record_is_read_from_idx_and_t1_to_t3(tmp_path):
+    """Batch (order_trace.h): idx = requests, seq = the first request's tag, t = {pass
+    start, recv returned, applied, send returned, bytes unsent}. Every field distinct."""
+    rec = (sts.BATCH, 0, 0, 7, 5, 99, 1_000, 2_000, 3_500, 9_000, 64)
+    write_trace(tmp_path / "a", [rec])
+    recs, counts = sts.read_serve(tmp_path / "a" / "order-trace.bin")
+    assert recs == [(2_000, 3_500, 9_000, 5)] and counts["other_kinds"] == 0
+    s = sts.summarize([tmp_path / "a"])
+    assert s["residence"]["requests"] == 5 and s["residence"]["max_ns"] == 7_000
+    assert s["handler"]["max_ns"] == 1_500
 
 
 def test_seconds_are_wall_clock_seconds_from_the_sidecar(tmp_path):
