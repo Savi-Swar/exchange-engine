@@ -3874,13 +3874,16 @@ def test_a_store_back_within_the_grace_completes_the_write_and_stops_clean(tmp_p
         time.sleep(2.5 * attempt_s)  # a leader with no grace has given up by now
         store.restart_all()
         back = time.monotonic() - t_stop
-        assert back < STOP_GRACE_S / 2, f"the store restart took until {back:.2f} s"
         try:
             rc = p.wait(timeout=ABANDON_WITHIN_S)
         except subprocess.TimeoutExpired:
             raise AssertionError(f"the leader is still running\n{c.diagnose()}") from None
         c.procs[0] = None
-        assert rc == 0 and ABANDONED not in c.stderr(0), (rc, c.diagnose())
+        why = f"store back {back:.2f} s after the stop; {c.diagnose()}"
+        assert rc == 0 and ABANDONED not in c.stderr(0), (rc, why)
+        # The blip was shorter than the grace with room to spare (checked after the
+        # outcome, so a failure above is about the leader, not this test's timing).
+        assert back < STOP_GRACE_S / 2, f"the store restart took until {back:.2f} s"
         t.join(15)
 
         c.start(0)
