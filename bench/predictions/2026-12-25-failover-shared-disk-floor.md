@@ -114,9 +114,9 @@ whether shorter failure detection, a flag that exists today, lowers the floor en
   - A description-only line per job gives the probe's rate in each arm.
 - **Run-level condition (one condition, so F is scored whenever the run counts).** At least 3
   informative jobs AND the pooled async μ_lo / 1.5 of at least 3 (μ_lo: the floor below with
-  one exposure, L = d, from each job's own probe and kills). In runner terms: one Accelerator-like job
-  (μ_lo about 55), or about four moderate ones (about 1.3 each; three give about 3.9 / 1.5 = 2.6,
-  not enough).
+  one exposure, L = d, from each job's own probe and kills). In runner terms: one
+  Accelerator-like job (μ_lo about 57; 57 / 1.5 = 37.8), or four moderate ones (about 1.29 each;
+  four give 3.45, three give 2.59, not enough).
   - If the cap is reached with at least 3 informative jobs but F untestable: "F not testable on
     this draw"; P, the row lines and the election rule are still reported.
   - Fewer than 3 informative jobs: "not informative", said plainly.
@@ -163,9 +163,11 @@ rate λ and length L from the job's own probe, under load and settle-excluded (�
   | quiet runner 2 of 12-24 | 6 | 0.045 / 0.059 / 0.092 | 0.014 / 0.021 / 0.040 |
 
 - Checked by simulation on the same series (kill times uniform under load, phases 1 ms apart;
-  different code from the scorer's): Accelerator-like 55.4 against the formula's 55.4 uncorrected,
-  59.1 against 64.0 with each stall started up to 10 ms early; moderate 1.07 against 1.27, and
-  1.20 against 1.87.
+  different code from the scorer's), against the draft's own formula code: Accelerator-like 55.4
+  against 55.4 uncorrected, and 59.1 against 64.0 with each stall started up to 10 ms early;
+  moderate 1.07 against 1.27, and 1.20 against 1.87. The draft's formula code differs from the
+  scorer's function only in the load time it divides by and a 20 ms F0 floor, so it reads 55.4
+  and 1.27 where the scorer reads 57 and 1.29.
 - Check on existing data (different runners from the ones whose kills are compared, so a
   check, not a test):
   - 12-24's quiet runners: predicted about 0, 0 and 0.05 per 1,000 per arm; observed 0 of 3,000
@@ -178,9 +180,9 @@ rate λ and length L from the job's own probe, under load and settle-excluded (�
   Accelerator-like 35 to 40, moderate 0.37 to 0.49, quiet about 0.02 or less.
 - What this means for the row:
   - On an Accelerator-like runner, no arm can meet it at either tick (about 35 slow kills per
-    1,000 at best).
-  - On a moderate runner, P(no slow kill in 1,000) is about 0.30 at the default tick and about
-    0.70 at tick 2.
+    1,000 at best: tick 2's μ_lo).
+  - On a moderate runner, P(no slow kill in 1,000) is 0.15 to 0.27 at the default tick and 0.61
+    to 0.69 at tick 2 (Poisson zero at the L = d + 10 and L = d floors).
   - Quiet runners: on the 12-24 run's quiet runners, sync had 3,000 of 3,000 under 100 ms and
     async 2,999. This prediction's gate removes quiet runners, so it doesn't test them again,
     except in the description-only kill-free blocks of gated-out jobs.
@@ -192,23 +194,27 @@ rate λ and length L from the job's own probe, under load and settle-excluded (�
   informative jobs.
   - Lower edge: the 5% Poisson quantile of μ_lo / 1.5. The 1.5 is model error: simulation
     against formula differs by up to 1.56x (moderate, corrected), and the one cross-runner point
-    (12-24's bad runner) sits at 1.2x. That is one point, not a calibration.
+    (12-24's bad runner) sits at 1.15x μ_lo (0.99x at L = d + 10). That is one point, not a
+    calibration.
   - The claim can be refuted only when μ_lo / 1.5 is at least 3: below the lower edge refutes.
-    Three moderate jobs (μ_lo about 1.3 each) can't refute it, which is why the run-level
-    condition requires it; four can, and one Accelerator-like job (μ_lo about 55; lower edge
-    about 27) can.
+    Three moderate jobs (μ_lo about 1.29 each) can't refute it, which is why the run-level
+    condition requires it; four can, and one Accelerator-like job can (μ_lo about 57, 57 / 1.5 =
+    37.8: refuted at 27 or fewer slow async kills).
   - Above μ_hi: description (sync-like extras in async: stretch, extra elections, unexplained).
 - **P (paired), pooled over informative jobs.** "Async removed slow kills" only if sync has at
   least 3 more slow kills than async AND the one-sided binomial split of their total is under 5%;
   otherwise "no difference shown". The same for short against async. Per-job counts are
   description.
   - Power at the class floors (async at its floor; P(rule fires) at sync 0 / 25 / 50 / 100 / 200%
-    above it): one Accelerator-like job 0.04 / 0.31 / 0.73 / 1.00 / 1.00; three 0.04 / 0.67 /
+    above it): one Accelerator-like job 0.04 / 0.32 / 0.75 / 1.00 / 1.00; three 0.04 / 0.68 /
     0.99 / 1.00 / 1.00; four moderate jobs 0.02 / 0.06 / 0.11 / 0.29 / 0.69. A moderate-only draw
     will show little.
-  - Short against async at the floors (async 55, short 35 per Accelerator-like job; 1.3 against
-    0.37 per moderate one): 0.64 for one Accelerator-like job, 0.98 for three, 0.25 for four
-    moderate ones.
+  - Short against async at the floors (async 57, short 35 per Accelerator-like job; 1.29
+    against 0.37 per moderate one): 0.70 for one Accelerator-like job, 0.99 for three, 0.25 for
+    four moderate ones.
+  - The "at least 3 more" clause is kept, but at these counts the 5% split implies it: 5 against 0
+    is the smallest pair that passes. It does no separate work. The same holds for the election
+    rule below.
 - **Row lines, per arm:** "this run met the row" for an arm only at 0 slow kills among scored
   kills, with both the arm's and async's absolute spurious-election rates beside it. The short
   arm's line is dated and separate; the default row is unchanged. Any change of default is a
@@ -229,54 +235,74 @@ rate λ and length L from the job's own probe, under load and settle-excluded (�
 
 ## Odds of an informative run (stated before the run)
 
-**Factor 1: the draw.** Every draw on record, with disk model and CPU per runner. Neither
-model stands in for "stalling".
-- This repo's `soaks.yml`, `ubuntu-latest`:
-  - 12-22 05:46Z (50984031518): Xeon 8370C, EPYC 9V45, EPYC 9V45; disk not recorded.
-  - 12-24 18:32Z (51644473435, dry run): EPYC 9V74, Accelerator.
-  - 12-24 20:02Z (51657856929): Xeon 6975P-C (AWS; device-mapper over EBS and instance-store
-    NVMe) x2, EPYC 7763 Virtual Disk.
-  - Accelerator: 1 of 4 known.
-- The offload repo, `ubuntu-latest` (another pool, for comparison):
-  - 12-24: 05:26Z 7763 VD, 05:28Z 7763 VD, 05:31Z 9V74 Acc, 05:53Z 9V74 Acc, 06:13Z 8573C VD,
-    06:15Z 8573C Acc, 17:29Z 9V45 Acc, 23:56Z 9V74 Acc.
-  - 12-25: 00:13Z VD, 00:16Z Acc, 00:20Z Acc, 00:27Z Acc, 00:34Z 8573C VD.
-  - Accelerator: 8 of 13.
-- Draws cluster by hour, so they are not independent.
+**Factor 1: the draw.** Every draw on record, by the runner label its job asked for, with CPU and
+disk per runner. Neither model stands in for "stalling". Draws cluster by hour, so they are not
+independent.
+
+| Label | When (UTC) | Run | CPU | Disk |
+|---|---|---|---|---|
+| ubuntu-latest (soaks.yml) | 12-22 05:46 | 50984031518 | Xeon 8370C, EPYC 9V45, EPYC 9V45 | not recorded |
+| ubuntu-latest (soaks.yml) | 12-24 18:32 | 51644473435 (dry run) | EPYC 9V74 | Accelerator |
+| ubuntu-latest (soaks.yml) | 12-24 20:02 | 51657856929 | Xeon 6975P-C x2, EPYC 7763 | device-mapper x2, Virtual Disk |
+| ubuntu-latest (offload) | 12-24 05:26, 05:28 | 51517717930, 51518020034 | EPYC 7763 x2 | Virtual Disk |
+| ubuntu-latest (offload) | 12-24 05:31, 05:53 | 51518343797, 51521586800 | EPYC 9V74 x2 | Accelerator |
+| ubuntu-latest (offload) | 12-24 06:13 | 51524621358 | Xeon 8573C | Virtual Disk |
+| ubuntu-latest (offload) | 12-24 06:15 | 51524956481 | Xeon 8573C | Accelerator |
+| ubuntu-latest (offload) | 12-24 17:29 | 51634652556 | EPYC 9V45 | Accelerator |
+| ubuntu-latest (offload) | 12-24 23:56 | 51689938438 | EPYC 9V74 | Accelerator |
+| ubuntu-latest (offload) | 12-25 00:13 | 51692120695 | not recorded | Virtual Disk |
+| ubuntu-latest (offload) | 12-25 00:16, 00:20, 00:27 | 51692525017, 51693017496, 51693965507 | not recorded | Accelerator |
+| ubuntu-latest (offload) | 12-25 00:34 | 51694841742 | Xeon 8573C | Virtual Disk |
+| ubuntu-24.04 (offload) | 12-25 01:26 | 51701633324 (commit=10 round) | Xeon 6975P-C | device-mapper |
+| ubuntu-24.04 (offload) | 12-25 02:07 | 51706904072 (tick exploration) | Xeon 6975P-C | device-mapper |
+| ubuntu-latest (offload, image ubuntu26 20261214.36.1) | 12-25 02:36, 02:45, 03:00 | 51710580286, 51711734917, 51713512492 (gated tries) | EPYC 7763 x2, Xeon 6975P-C | Virtual Disk x2, device-mapper |
+
+- ubuntu-latest, soaks.yml: the Accelerator disk on 1 of 4 runners whose disk is known.
+- ubuntu-latest, both repos: 9 of 20.
+- ubuntu-24.04: 0 of 2.
 
 **Factor 2: stalling, given the runner** (probe readings, syncs of 20 ms or more, under load):
 
-| Class | Runner | Disk | Idle | Under load (v2) |
+| Class | Runner | Label | Disk | Under load (v2) |
 |---|---|---|---|---|
-| quiet | Xeon 6975P-C x2 | device-mapper | not measured | 2/h, 0/h |
-| quiet | EPYC 7763 | Virtual Disk | not measured | 6/h |
-| moderate | Xeon 8573C | Virtual Disk | 0 | 310/h (v1 97/h) |
-| Accelerator-like | EPYC 9V74 | Accelerator | not measured | 3,511/h |
-| Accelerator-like | EPYC 9V74 (soaks dry run) | Accelerator | - | about 4,000/h |
-| Accelerator-like | EPYC 9V45 (offload dry run) | Accelerator | - | about 2,000/h |
+| quiet | Xeon 6975P-C x2 (12-24 scored run) | ubuntu-latest | device-mapper | 2/h, 0/h |
+| quiet | EPYC 7763 (12-24 scored run) | ubuntu-latest | Virtual Disk | 6/h |
+| quiet | EPYC 7763 x2, Xeon 6975P-C (gated tries) | ubuntu-latest | Virtual Disk x2, device-mapper | 0 in each gate window (135 s) |
+| quiet | Xeon 6975P-C x2 (commit=10 round, tick exploration) | ubuntu-24.04 | device-mapper | 0 of 10 ms or more in about 26 and 30 min |
+| moderate | Xeon 8573C | ubuntu-latest | Virtual Disk | 310/h (v1 97/h), 0 idle |
+| Accelerator-like | EPYC 9V74 | ubuntu-latest | Accelerator | 3,511/h |
+| Accelerator-like | EPYC 9V74 (soaks dry run) | ubuntu-latest | Accelerator | about 4,000/h |
+| Accelerator-like | EPYC 9V45 (offload dry run) | ubuntu-latest | Accelerator | about 2,000/h |
+
+On ubuntu-latest, 1 of 7 probed non-Accelerator runners was moderate (1 of 9 counting
+ubuntu-24.04). Before the gated tries it was 1 of 4. 3 of 3 probed Accelerator runners stalled.
 
 **Odds of meeting the run-level condition** (3 informative jobs AND pooled async μ_lo / 1.5 ≥ 3).
-Simulated with beta posteriors: P(Accelerator) from 1 of 4 soaks draws, P(stalling | Accelerator)
-from 3 of 3 probed Accelerator draws, P(moderate | not Accelerator) from 1 of 4, and a moderate
-runner passing the gate with probability 0.93. The dispatch limit stays at 4.
+Simulated with beta posteriors (uniform priors), updated with the gated tries. Inputs:
+- P(stalling | Accelerator) from 3 of 3.
+- P(moderate | not Accelerator) from 1 of 7 (ubuntu-latest).
+- A moderate runner passes the gate with probability 0.93.
+- μ_lo 57 per Accelerator-like job and 1.29 per moderate one.
 
-| Cap | P(informative and F testable) | P(3 informative, F untestable) | Runner-hours mean | p90 | max |
+P(Accelerator) is taken two ways: from soaks.yml's draws alone (1 of 4; A), and from every
+ubuntu-latest draw in both repos (9 of 20; B). A is the primary figure: this prediction runs on
+soaks.yml, and whether the two repos draw from one pool is not established. B is the reading if
+they do. The dispatch limit stays at 4.
+
+| Cap | A: P(informative and F testable) | A: P(3 informative, F untestable) | A: runner-hours mean / p90 / max | B: P(informative and F testable) | B: runner-hours mean / p90 / max |
 |---|---|---|---|---|---|
-| 4 | 0.87 | 0.02 | 10.8 | 15.0 | 26.8 |
-| 5 | 0.93 | 0.01 | 11.2 | 15.0 | 33.5 |
-| 6 | 0.95 | 0.01 | 11.5 | 15.0 | 38.5 |
+| 4 | 0.81 | 0.02 | 10.8 / 15.0 / 26.8 | 0.92 | 10.9 / 15.0 / 26.8 |
+| 5 | 0.88 | 0.01 | 11.5 / 15.0 / 33.5 | 0.96 | 11.2 / 15.0 / 31.8 |
+| 6 | 0.92 | 0.01 | 11.8 / 16.6 / 40.1 | 0.98 | 11.4 / 16.7 / 36.8 |
 
-The inputs are thin: 1 of 4 soaks draws with the Accelerator disk, 3 of 3 probed Accelerator
-draws stalling, 1 of 4 probed non-Accelerator runners moderate. The hours are conservative: the
-simulation charges a full job to an Accelerator runner that doesn't stall, which the gate would
-stop at about 0.55 h. The exposure minimum adds a second way to fail: a
-draw of only moderate runners gives an expected sync floor of about 4 to 6, which passes, but a
-single moderate runner with two quiet-but-gated-in ones might not. How thin this is:
-p(Accelerator) rests on 1 of 4 draws (90% interval 0.01 to 0.75), and factor 2 on six probed
-runners. Cost: about 2.2 runner-hours per informative job and about 0.55 per gated-out one. At cap 4,
-mean about 10.8 runner-hours with early stop, p90 15.0, worst case 26.8 (a conservative figure:
-the simulation charges a full job to an Accelerator runner that doesn't stall, which the gate
-would stop at about 0.55 h).
+- Before the tries, with moderate at 1 of 4 and A's P(Accelerator), cap 4 read 0.87.
+- The inputs are thin: 4 or 20 draws for the disk, 3 probed Accelerator runners, 7 probed
+  others.
+- The odds rest mostly on drawing one Accelerator-like runner. Moderate-only draws rarely reach
+  F (four moderate jobs are needed).
+- Cost: about 2.2 runner-hours per informative job and about 0.55 per gated-out one. The hours
+  are conservative: the simulation charges a full job to an Accelerator runner that doesn't
+  stall, which the gate would stop at about 0.55 h.
 
 ## What has been seen (before this text)
 
@@ -284,7 +310,7 @@ would stop at about 0.55 h).
   33.1 s after a group's start, in 5 of 12 groups; after 60 s there was 1 in about 3.1 hours.
   On the moderate staller, stalls recur at about 28 to 30 s spacing through every round under
   load. Cause: not established; consistent with ext4's journal commit interval (commit=30),
-  under test in step 3.
+  tested in the gated tries below, which drew no stalling runner: not established.
 - **Restarts.**
   - By the rule written before exploration run 2: "undecided", in both the committed run and
     the moderate staller. The rule's minimum of 5 stalls was set for the Accelerator class and is
@@ -313,12 +339,25 @@ would stop at about 0.55 h).
     runner's and says nothing about a stalling one. The scored run measures each arm's own F0 on
     its own runner, so the floor doesn't inherit the image; the choice between tick 2 and tick 3
     does. A gated try on ubuntu-latest that contradicts it by the same rule decides instead.
-  - The commit=10 round (offload 51701633324) drew a quiet runner and was not read; any later
-    gated tries are reported here with their class.
+  - The commit=10 round (offload 51701633324, ubuntu-24.04, Xeon 6975P-C, device-mapper) drew a
+    quiet runner and was not read.
+  - Three gated tries, each opening with this prediction's gate under load, then (had it passed)
+    commit=30 and commit=10 rounds and kill-free blocks at ticks 5, 3 and 2. All on
+    ubuntu-latest, image ubuntu26 20261214.36.1, and all stopped at the gate with 0 stalls of
+    20 ms or more in its window (7 needed): 51710580286 (EPYC 7763, Virtual Disk), 51711734917
+    (EPYC 7763, Virtual Disk), 51713512492 (Xeon 6975P-C, device-mapper over EBS and
+    instance-store NVMe).
+  - So whether the ~30 s spacing follows the journal commit interval, and the default-tick
+    spurious-election baseline on a stalling runner, are both not established. No claim rests on
+    either.
   - The floor's factor (one exposure per kill) was fixed after a simulation. The earlier form,
     n_phases x λ x E[(L − h)+] with n of 2 or 3, overstated it by 2 to 3x. μ_hi's second exposure
     replaced the draft's simulated third phase before this text was frozen; the worked figures
-    above are the scorer's.
+    above are the scorer's. The moderate upper end rose from 2.3 (third phase at g = 30) to 3.21
+    (second exposure 30 ms later, L = d + 10), and the Accelerator-like one from 81 to 88; every
+    figure derived from them (runner terms, forecasts, F's example edge, P's power, the odds)
+    was recomputed by script from the scorer's functions. The lane note's earlier figures are
+    the draft's.
 
 ## Limits, known before
 
