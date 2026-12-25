@@ -52,6 +52,12 @@ cd tools && uv run pytest -q tests/test_binary_entry.py   # same events as Submi
 #   tick with every request due by then (shared's per-request send capped a runner near 200k/s); binary_sends in JSON
 #   --start-at-unix-ms T: message 0 due at that wall-clock instant (loadgens on several runners start together);
 #   start_unix_ns/end_unix_ns in every run's JSON
+#   shared and tick open every connection before stamping the start (since 2026-12-25; connect_ns in the JSON),
+#   so 24 slow connects across hosts are no longer a backlog sent at the start of the run
+# per-read shard residence on an unreplicated shard: exchange_server --order-trace (needs --log-dir for the clock file; off by default)
+#   writes Batch records + order-trace-clock.json; scripts/serve_trace_summary.py DIR... gives per-second quantiles.
+#   scripts/path_sampler.py: TCP/ss/wg counters at 10 Hz per second (aggregates only, never ss's lines).
+#   scripts/trace_cost_ab.py: their cost single host, A/B plus A/A blocks (offload; tools' uv env for numpy)
 # the 10-shard run (bench/predictions/2026-12-18-ten-shards.md): 10 hosted runners, one shard + tick loadgen each,
 #   rounds N@R[xS] started on one wall-clock instant; scripts/ten_shards_cell.py is a cell, the workflow's last job
 #   scores the cells' JSON (scripts/ten_shards_score.py build|check)
