@@ -12345,6 +12345,105 @@
   "number": "2,520",
   "file": "bench/results/week100m-score-gha-51413915693.json",
   "path": "raw.week.check.reconciled_account_days"
+ },
+ {
+  "context": "Base p99 was 57 to 116 ms",
+  "number": "57",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51717784966.verdicts.base_p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "Base p99 was 57 to 116 ms",
+  "number": "116",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51708224791.verdicts.base_p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "(wait_in 0.976 to 0.986 of the tail)",
+  "number": "0.976",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51712373856.verdicts.tail_shares.wait_in"
+ },
+ {
+  "context": "(wait_in 0.976 to 0.986 of the tail)",
+  "number": "0.986",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51708224791.verdicts.tail_shares.wait_in"
+ },
+ {
+  "context": "The longest single applies, 13.4 to 17.9 ms",
+  "number": "13.4",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51717784966.rounds.0.reduced.episodes.9.apply_max_us",
+  "scale": 0.001
+ },
+ {
+  "context": "The longest single applies, 13.4 to 17.9 ms",
+  "number": "17.9",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51708224791.rounds.0.reduced.episodes.15.apply_max_us",
+  "scale": 0.001
+ },
+ {
+  "context": "reserving each book at 524,288 orders and 1,048,576 id slots",
+  "number": "524,288",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51715968669.rounds.2.book_reserve.orders"
+ },
+ {
+  "context": "reserving each book at 524,288 orders and 1,048,576 id slots",
+  "number": "1,048,576",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51715968669.rounds.2.book_reserve.id_slots"
+ },
+ {
+  "context": "p99 0.32, 0.37 and 1.17 ms",
+  "number": "0.32",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51715968669.rounds.2.reduced.rtt.p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "p99 0.32, 0.37 and 1.17 ms",
+  "number": "0.37",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51717784966.rounds.2.reduced.rtt.p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "p99 0.32, 0.37 and 1.17 ms",
+  "number": "1.17",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51719051761.rounds.2.reduced.rtt.p99_us",
+  "scale": 0.001
+ },
+ {
+  "context": "0.4% to 1.2% of each job's own base",
+  "number": "0.4",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51715968669.verdicts.reserve_arm_p99_ratio",
+  "scale": 100
+ },
+ {
+  "context": "0.4% to 1.2% of each job's own base",
+  "number": "1.2",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51719051761.verdicts.reserve_arm_p99_ratio",
+  "scale": 100
+ },
+ {
+  "context": "was not (0.965x to 1.055x)",
+  "number": "0.965",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51719051761.verdicts.buf1m_arm_p99_ratio"
+ },
+ {
+  "context": "was not (0.965x to 1.055x)",
+  "number": "1.055",
+  "file": "bench/results/tenshard-diag-outcome.json",
+  "path": "jobs.51717784966.verdicts.buf1m_arm_p99_ratio"
  }
  ],
  "literal": [
@@ -15565,6 +15664,56 @@
   "context": "and 2,520 account-days reconciled. The 14 parts ran",
   "number": "14",
   "reason": "parts in the scored week, 7 days of 2 chained parts (the prediction's design)"
+ },
+ {
+  "context": "an exploratory diagnosis (2026-12-25, unscored)",
+  "number": "2026",
+  "reason": "a date"
+ },
+ {
+  "context": "replayed the same input at 1M/s, one shard",
+  "number": "1",
+  "reason": "the offered rate per shard, a config value of the plan's rounds"
+ },
+ {
+  "context": "Under the plan's rule 7 (an arm at most 0.5x",
+  "number": "7",
+  "reason": "the plan's rule number (bench/predictions/2026-12-24-tenshard-diag.md)"
+ },
+ {
+  "context": "Under the plan's rule 7 (an arm at most 0.5x",
+  "number": "0.5",
+  "reason": "the plan's rule 7 threshold"
+ },
+ {
+  "context": "A 1 MiB log buffer was not",
+  "number": "1",
+  "reason": "the arm's --log-buffer-bytes 1048576, a config value"
+ },
+ {
+  "context": "the 10 s rounds end with about 401,000 orders per book",
+  "number": "10",
+  "reason": "the rounds' window, a config value of the plan"
+ },
+ {
+  "context": "the 10 s rounds end with about 401,000 orders per book",
+  "number": "401,000",
+  "reason": "3,208,446 resting orders after 10M messages (the plan's addendum, a replay count) over 8 symbols, rounded down"
+ },
+ {
+  "context": "a run past about 13M messages would double again",
+  "number": "13",
+  "reason": "arithmetic: the third doubling's position 6.536M (the plan's addendum) times 2"
+ },
+ {
+  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
+  "number": "320",
+  "reason": "arithmetic: 8 books x (524,288 x 48-byte orders + 1,048,576 x 16-byte id slots) = 320 MiB"
+ },
+ {
+  "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
+  "number": "3.2",
+  "reason": "arithmetic: ten shards x 320 MiB"
  }
  ],
  "cross_machine": [
@@ -15876,7 +16025,18 @@
   },
   {"label": "3 runners of two CPU models", "reason": "Raft files A/B: every figure is a v2/v1 ratio of paired blocks within one runner, geometric mean over the three scored runners (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
   {"label": "One runner is that runner's figures", "reason": "Raft files A/B limit: the 1.26/1.22 and 19/10 figures are the one Intel Xeon Platinum 8573C runner's (by_cpu in the score file), named against the default switch that rests on all 3 scored runners (two AMD EPYC 9V74); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
-  {"label": "The 14 parts ran on six CPU models", "reason": "100M week (run 51413915693): each figure is a week total or a min/max over the 14 parts, one part per runner, and the runners drew six CPU models (raw.parts.*.machine_before.cpu_model in bench/results/week100m-score-gha-51413915693.json); the sentence names that, and the prediction's Outcome lists each part's model", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C", "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"]}
+  {"label": "The 14 parts ran on six CPU models", "reason": "100M week (run 51413915693): each figure is a week total or a min/max over the 14 parts, one part per runner, and the runners drew six CPU models (raw.parts.*.machine_before.cpu_model in bench/results/week100m-score-gha-51413915693.json); the sentence names that, and the prediction's Outcome lists each part's model", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C", "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"]},
+ {
+  "label": "on six runners of five CPU models",
+  "reason": "the exploratory diagnosis gives ranges over six single-runner jobs on five CPU models; every ratio in it (an arm against r1m, r1m-short against r1m) compares two rounds of one job on one runner, and the paragraph says no two jobs of a set shared a model",
+  "models": [
+   "AMD EPYC 9V45 96-Core Processor",
+   "AMD EPYC 9V74 80-Core Processor",
+   "INTEL(R) XEON(R) PLATINUM 8573C",
+   "Intel(R) Xeon(R) 6973P-C",
+   "Intel(R) Xeon(R) 6975P-C"
+  ]
+ }
  ],
  "site_literal": [
   {

@@ -417,3 +417,140 @@ None of the six jobs has run, so these are still rules set before any data.
 8. **Correction to item 9 of the previous addendum.** The code commit is cc53954bb34fcc904e5a8581b2e29d44d16c999a, not
    48da578. All six jobs run at cc53954bb34fcc904e5a8581b2e29d44d16c999a plus this text-only commit, the head Verifier 3
    clears. The outcome records that head's full SHA beside each run id.
+
+## Outcome (2026-12-25): the six diagnosis jobs. Exploratory and unscored
+
+This section adds no rule and changes none. It reads the six jobs by the rules above.
+Everything in it is exploratory and unscored, as this plan says from the start. The
+#2 row (the ten-shard p99) stays **missed**. Only a scored attempt under a fresh frozen
+prediction can change that.
+
+**The jobs.** All six ran at feb9505fa13d431d81841af7889d7b1c3315221b (line 1 of each
+log). Each job made one attempt and returned `--- rc=0`, at scale 1.0, partial false. The
+files are committed byte for byte as offload returned them, at
+`bench/results/tenshard-diag-<run>.json`.
+
+| Job | Set | Run | Seconds | CPU model | sha256 | Bytes |
+|---|---|---|---|---|---|---|
+| 1 | plan | 51708224791 | 794 | INTEL(R) XEON(R) PLATINUM 8573C | 92f627ecc088bab2a5a28bc83c5b1ee39f441ffb82a324f6fece56af54fc25db | 1495449 |
+| 2 | plan | 51710319473 | 859 | AMD EPYC 9V45 96-Core Processor | ef718f8d0a27093a38ee6f52b4887c17e88642a99a072e832adef415f126b951 | 1484985 |
+| 3 | plan | 51712373856 | 784 | Intel(R) Xeon(R) 6975P-C | 9eb14efbc2ee820738f1ced0b8d619bca30bf82c11b7e68c7b4f2c9816aaa382 | 1453701 |
+| 4 | arms | 51715968669 | 830 | Intel(R) Xeon(R) 6975P-C | db3e4bc67d51d87f0f16804cae78803f460540fcbc6c65ccfd8d1395f77fa450 | 858545 |
+| 5 | arms | 51717784966 | 533 | Intel(R) Xeon(R) 6973P-C | a5abe120e023af0ccd653afa31024c3a48c7568de52b2c200ae1d75b540f4c46 | 860696 |
+| 6 | arms | 51719051761 | 938 | AMD EPYC 9V74 80-Core Processor | 602053e9547c3511ee1e99b7398330f27ad474691a7a8ab8b8a6b78dce259ff8 | 867607 |
+
+`bench/results/tenshard-diag-outcome.json` is what `tenshard_diag.py build` gives from
+the six files, with each job's `--job-commit` set to feb9505 as read from its log. `check`
+reads it back as ok. No arm is void: every arms round shows the reserve and buffers its
+row names (rule 7's check, item 4 of the last addendum).
+
+**No same-model repeat.** No two jobs of one set ran on the same CPU model, so every
+agreement below is across models, three of three. Jobs 3 and 4 share a model, but they
+belong to different sets. The outcome's `agree_by_model` field reads "mixed" for every
+model and every key. That is by construction: a conclusion needs 2 jobs of a set on one
+model, and no model has them. It is not a disagreement.
+
+**Load.** The load generator's achieved rate in every round:
+
+| Set | Rounds | Lowest | Highest | Against the 110,000/s floor |
+|---|---|---|---|---|
+| plan | 24 | 487,031/s (r0.5m, job 1) | 1,193,508/s (r1.25m, job 3) | 4.43x to 10.85x |
+| arms | 12 | 950,819/s (r1m-both, job 6) | 954,057/s (r1m-reserve, job 5) | 8.64x to 8.67x |
+
+In all 36 rounds, loadgen errors were 0 and both exit codes were 0. Item 6 of the last
+addendum said the outcome would not quote a traced round's rate. It is quoted here only
+for the floor check, which the review asked for, and no rule reads it. In traced rounds
+the rate includes loadgen's trace write, so it understates the rate the shard saw. The
+floor check holds either way.
+
+**Plan set (rules 1 to 6), three of three:**
+- segment `shard_queue`, with wait_in carrying 0.976 to 0.986 of the tail;
+- cause `unattributed_on_cpu`: the worker was on CPU, and no rule named what it was doing;
+- logs not implicated, placement not implicated;
+- the trace's own cost: round 6 against round 1 gave ratios 0.904, 0.978 and 1.102, so
+  the trace does not perturb the run.
+
+Base p99 (the mean of r1m and r1m-untraced): 116.4, 72.1 and 66.6 ms. At the other loads:
+- r0.75m: 92.8, 60.9 and 52.0 ms;
+- r0.5m: 4.88, 2.36 and 1.39 ms; only job 3's is under 2 ms.
+
+**Arms set (rule 7: an arm's p99 at most 0.5 x the same job's r1m is "implicated", at
+least 2 x is "worse"), three of three:**
+
+| Job | r1m p99 | r1m-buf1m | r1m-reserve | r1m-both |
+|---|---|---|---|---|
+| 4 (Xeon 6975P-C) | 84.70 ms | 86.92 ms (1.026x) | 0.32 ms (0.004x) | 0.55 ms (0.007x) |
+| 5 (Xeon 6973P-C) | 56.89 ms | 60.00 ms (1.055x) | 0.37 ms (0.007x) | 0.57 ms (0.010x) |
+| 6 (EPYC 9V74) | 100.21 ms | 96.72 ms (0.965x) | 1.17 ms (0.012x) | 0.71 ms (0.007x) |
+
+Under rule 7 the reserve arm is *implicated* in all three jobs, exploratory and unscored:
+with the books reserved at 524,288 orders and 1,048,576 id slots each, the round's p99
+was 0.4% to 1.2% of the same job's r1m. The 1 MiB log buffer is *not implicated*
+(0.965x to 1.055x). r1m-both cannot be told apart from r1m-reserve here (0.007, 0.010
+and 0.007 against 0.004, 0.007 and 0.012). These figures say nothing about whether the
+buffer helps or hurts on top of the reserve. By the arms addendum's table, this is the
+outcome "reserve implicated, buf1m not".
+
+**What the reserve does here: it removes the growth from the run. It does not make
+growth free.** These rounds replay the first 10,000,000 messages of the scored input. By
+the earlier addendum's count, that leaves 3,208,446 orders resting across 8 symbols at
+the end, about 401,000 per book. That is under the larger reserve of 524,288 orders,
+whose 1,048,576 id slots hold 524,288 at the map's load limit of 0.5. So no book grows
+during a reserve round.
+- Per book the figure is an average. Per-book counts were not recorded. The base arm's
+  doublings landing at the positions an equal split predicts (below) is the evidence that
+  the books are close to equal.
+- At the default reserve (65,536 orders, 131,072 id slots), every book doubles three
+  times in the round: near input positions 1.63M, 3.27M and 6.54M.
+- With this input, the next doubling at the larger reserve would come near 13.1M
+  messages, about 13 s into a 1M/s run. **A run longer than these 10 s grows again.**
+  These rounds do not show what that growth costs at 524,288 orders and up.
+
+**When the base arm's stalls happen.** The trace records each episode's longest single
+apply and its input position. In every r1m round of all six jobs:
+- the heaviest episode's longest apply sits at input position 6,520,280 to 6,528,432,
+  within 0.3% of the third doubling (6.536M), and lasts 13.4 to 17.9 ms;
+- the second sits at 3,255,213 to 3,270,015, near the second doubling (3.268M), and lasts
+  7.4 to 9.1 ms;
+- those two episodes carry 0.96 to 0.98 of the round's episode weight;
+- `growth_weight` in r1m is 0.9997 to 0.9999.
+
+In the reserve rounds the longest apply in any episode carrying at least 0.05 of the
+weight is 0.04 to 0.64 ms. There, `growth_weight` is 0.149, 0.256 and 0.0001. Those are
+shares of a far smaller total; the plan gave no number for its "near 0". The trace has
+no record of a resize. So "the pool copy and id-map rehash on the binary worker, under
+`mu_`" is **inferred** from the timing and the positions, not observed. Read together,
+the two sets say: on-CPU time in the shard queue, at the book-doubling positions, that
+the larger reserve removes from a 10 s round. They say no more than that.
+
+H-growth, the earlier addendum's hypothesis, checked against the plan jobs:
+- (1) the heaviest episodes start near the doubling positions, with the largest near
+  6.54M: holds in all three;
+- (2) the label is `input_state` or `unattributed_on_cpu`: holds, with
+  `unattributed_on_cpu` in all three;
+- (3) r1m-short's p99 at most half of r1m's: holds in two of three. The ratios are 0.40
+  (44.2 against 110.5 ms) and 0.23 (16.3 against 69.9 ms). Job 2 gives 0.76 (54.2
+  against 71.3 ms).
+
+**What the reserve costs.** This is arithmetic, not measured: no round recorded peak
+RSS or start-up time.
+- An order slot is 48 bytes and an id-map slot is 16 bytes (sizeof on this commit).
+- At 524,288 orders and 1,048,576 id slots, a book allocates 24 MiB of pool and 16 MiB of
+  id map, 40 MiB in all. The id map is filled at construction, so it is resident from the
+  start; the pool's pages are touched as orders arrive.
+- Per shard of 8 books: 320 MiB, of which 128 MiB is id map. Across ten shards: 3.2 GiB.
+- At the default reserve a book starts at 3 MiB of pool and 2 MiB of id map: 40 MiB per
+  shard, 400 MiB across ten.
+- But in a 10M-message run the default books double to the same sizes before the round
+  ends. For this run length, then, the reserve moves the allocation to start-up rather
+  than adding to the final size, and it skips the copies, each of which briefly holds old
+  and new together.
+- Whether start-up takes longer was not measured.
+
+**What follows.** The next step is a scored attempt at #2 with the larger reserve passed
+as a flag or setting, under a fresh frozen prediction whose scorer gets a verifier pass
+first. Making the larger reserve the default is a product change, which is Savi's to
+decide. That attempt will carry a proposed, unsigned DECISIONS entry asking for it.
+Attempt B as first planned ("What follows (attempt B), by cause", input/state: pre-size
+or chunk the structure that grows) is the same direction. The round length set against
+the reserve is that prediction's to state.
