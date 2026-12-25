@@ -43,26 +43,33 @@ BLOCKS = 256
 BEAT_NS = 5_000_000_000
 
 
-def cpu_model() -> str | None:
+def cpu_model(cpuinfo: Path = Path("/proc/cpuinfo")) -> str | None:
+    """The first "model name" line's value; None when it can't be read (an unreadable or
+    non-UTF-8 file), so the start line is still written."""
     try:
-        for line in Path("/proc/cpuinfo").read_text().splitlines():
+        for line in cpuinfo.read_text().splitlines():
             if line.startswith("model name"):
                 return line.split(":", 1)[1].strip()
-    except OSError:
+    except (OSError, ValueError):
         pass
     return None
 
 
-def mount_of(path: Path) -> dict | None:
-    """The /proc/mounts entry with the longest mount point that holds path."""
+def mount_of(path: Path, mounts: Path = Path("/proc/mounts")) -> dict | None:
+    """The /proc/mounts entry with the longest mount point that holds path. None when the
+    file can't be read (unreadable or non-UTF-8); a line of fewer than four fields is
+    skipped. Either way the start line is still written."""
     best = None
     try:
-        lines = Path("/proc/mounts").read_text().splitlines()
-    except OSError:
+        lines = mounts.read_text().splitlines()
+    except (OSError, ValueError):
         return None
     p = str(path.resolve())
     for line in lines:
-        dev, mnt, fstype, opts = line.split()[:4]
+        fields = line.split()
+        if len(fields) < 4:
+            continue
+        dev, mnt, fstype, opts = fields[:4]
         if (p == mnt or p.startswith(mnt.rstrip("/") + "/")) and (
             best is None or len(mnt) > len(best["mount"])
         ):

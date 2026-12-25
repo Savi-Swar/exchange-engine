@@ -31,7 +31,7 @@ on:
     inputs:
       suites:
         {
-          description: "comma list: chaos48,soak24,kills1000,kills_ab (or kills_ab_dry: 20 kills per block, unscored)",
+          description: "comma list: chaos48,soak24,kills1000,kills_ab (or kills_ab_dry: 20 kills per block, unscored),kills_floor (or kills_floor_dry: 20 kills per block, 30 s kill-free blocks, unscored)",
           default: "chaos48,soak24,kills1000",
         }
       chaos_segments: { default: "10" }
@@ -67,6 +67,9 @@ jobs:
       soak: ${{ steps.p.outputs.soak }}
       kills: ${{ steps.p.outputs.kills }}
       kills_ab: ${{ steps.p.outputs.kills_ab }}
+      kills_floor: ${{ steps.p.outputs.kills_floor }}
+      kills_floor_kills: ${{ steps.p.outputs.kills_floor_kills }}
+      kills_floor_killfree_s: ${{ steps.p.outputs.kills_floor_killfree_s }}
       kills_ab_kills: ${{ steps.p.outputs.kills_ab_kills }}
       n_chaos: ${{ steps.p.outputs.n_chaos }}
       chaos_hours: ${{ steps.p.outputs.chaos_hours }}
@@ -92,6 +95,11 @@ jobs:
               raise SystemExit("kills_ab and kills_ab_dry in one dispatch")
           print("kills_ab=" + on("kills_ab_dry" if "kills_ab_dry" in s else "kills_ab", os.environ["NK"]))
           print("kills_ab_kills=" + ("20" if "kills_ab_dry" in s else "500"))
+          if "kills_floor" in s and "kills_floor_dry" in s:
+              raise SystemExit("kills_floor and kills_floor_dry in one dispatch")
+          print("kills_floor=" + on("kills_floor_dry" if "kills_floor_dry" in s else "kills_floor", os.environ["NK"]))
+          print("kills_floor_kills=" + ("20" if "kills_floor_dry" in s else "540"))
+          print("kills_floor_killfree_s=" + ("30" if "kills_floor_dry" in s else "300"))
           print("n_chaos=" + (os.environ["NC"] if "chaos48" in s else "0"))
           print("chaos_hours=" + str(float(os.environ["CH"])))
           print("soak_hours=" + str(float(os.environ["SH"])))
@@ -459,3 +467,115 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "kills-ab-probe-${{ matrix.run }}", path: "kills-ab-probe-*.jsonl", retention-days: 90 }
+
+  kills_floor:
+    # The shared-disk floor run (bench/predictions/2026-12-25-failover-shared-disk-floor.md):
+    # a gate block, three kill-free blocks, then (gate passed) six blocks of 540 kills in a
+    # Latin square of sync / async / short. About 134 min on a runner that passes the gate
+    # (build 8, gate 3.5, kill-free 15, blocks 107); pessimistic 1.5x is 200; the timeout is
+    # the kills_ab job's 240.
+    needs: plan
+    if: needs.plan.outputs.kills_floor != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.kills_floor) }}
+    env:
+      KILLS: ${{ needs.plan.outputs.kills_floor_kills }}  # 540, or 20 for kills_floor_dry
+      SHORT_TICK: "2"  # the short arm's --raft-tick-ms, fixed by the prediction
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.HEAD_SHA }}" }
+      - name: Install gRPC and protobuf
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build cmake
+          libgrpc++-dev libprotobuf-dev protobuf-compiler protobuf-compiler-grpc
+      - name: Build server and replay
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEXCHANGE_BUILD_GRPC=ON -DEXCHANGE_BUILD_TESTS=OFF
+          cmake --build build --target exchange_server replay
+      - uses: astral-sh/setup-uv@v5
+        with: { enable-cache: true, cache-dependency-glob: sdk/python/uv.lock }
+      - name: Start the disk probe
+        run: |
+          (cd sdk/python && uv sync --frozen)
+          echo "image: ${ImageOS:-} ${ImageVersion:-}"; grep PRETTY_NAME /etc/os-release; uname -r
+          nproc; free -m; uptime
+          sudo mkdir -p /mnt/kills-floor && sudo chown "$USER" /mnt/kills-floor
+          df -h /mnt/kills-floor; findmnt -T /mnt/kills-floor; lsblk -o NAME,MODEL,SIZE,MOUNTPOINT || true
+          setsid nohup python3 scripts/kills_disk_probe.py /mnt/kills-floor/probe.dat \
+            "$GITHUB_WORKSPACE/kills-floor-probe-${{ matrix.run }}.jsonl" --run ${{ matrix.run }} > /tmp/probe.log 2>&1 &
+          echo $! > /tmp/probe.pid
+          sleep 2; head -c 600 "$GITHUB_WORKSPACE/kills-floor-probe-${{ matrix.run }}.jsonl"
+      - name: Gate (unscored sync block, 90 kills)
+        id: gate
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p floor
+          (cd sdk/python && uv run chaos --build ../../build --kills 90 --logs /mnt/kills-floor/gate --fsync \
+            --raft-files v2 --slow-pass-ms 20 --out "$GITHUB_WORKSPACE/floor/kills-floor-${{ matrix.run }}-gate.json") || true
+          python3 scripts/kills_floor_gate.py "floor/kills-floor-${{ matrix.run }}-gate.json" \
+            "kills-floor-probe-${{ matrix.run }}.jsonl" "floor/kills-floor-${{ matrix.run }}-gate-result.json" >> "$GITHUB_OUTPUT"
+          cat "floor/kills-floor-${{ matrix.run }}-gate-result.json"
+      - name: Kill-free blocks (spurious elections; gated-out jobs too)
+        if: ${{ !cancelled() }}
+        run: |
+          cd sdk/python && uv run python -B ../../scripts/kills_floor_killfree.py --build ../../build \
+            --run ${{ matrix.run }} --short-tick "$SHORT_TICK" --work /mnt/kills-floor \
+            --seconds ${{ needs.plan.outputs.kills_floor_killfree_s }} --out-dir "$GITHUB_WORKSPACE/floor" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "kills-floor-${{ matrix.run }}-pre", path: "floor/kills-floor-${{ matrix.run }}-*.json", retention-days: 90 }
+      - name: Block 0
+        if: ${{ !cancelled() && steps.gate.outputs.pass == 'true' }}
+        run: scripts/kills_floor_block.sh ${{ matrix.run }} 0 "$GITHUB_WORKSPACE/floor-blocks"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.gate.outputs.pass == 'true' }}
+        with: { name: "kills-floor-${{ matrix.run }}-0", path: "floor-blocks/kills-floor-${{ matrix.run }}-0-*.json", retention-days: 90 }
+      - name: Block 1
+        if: ${{ !cancelled() && steps.gate.outputs.pass == 'true' }}
+        run: scripts/kills_floor_block.sh ${{ matrix.run }} 1 "$GITHUB_WORKSPACE/floor-blocks"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.gate.outputs.pass == 'true' }}
+        with: { name: "kills-floor-${{ matrix.run }}-1", path: "floor-blocks/kills-floor-${{ matrix.run }}-1-*.json", retention-days: 90 }
+      - name: Block 2
+        if: ${{ !cancelled() && steps.gate.outputs.pass == 'true' }}
+        run: scripts/kills_floor_block.sh ${{ matrix.run }} 2 "$GITHUB_WORKSPACE/floor-blocks"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.gate.outputs.pass == 'true' }}
+        with: { name: "kills-floor-${{ matrix.run }}-2", path: "floor-blocks/kills-floor-${{ matrix.run }}-2-*.json", retention-days: 90 }
+      - name: Block 3
+        if: ${{ !cancelled() && steps.gate.outputs.pass == 'true' }}
+        run: scripts/kills_floor_block.sh ${{ matrix.run }} 3 "$GITHUB_WORKSPACE/floor-blocks"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.gate.outputs.pass == 'true' }}
+        with: { name: "kills-floor-${{ matrix.run }}-3", path: "floor-blocks/kills-floor-${{ matrix.run }}-3-*.json", retention-days: 90 }
+      - name: Block 4
+        if: ${{ !cancelled() && steps.gate.outputs.pass == 'true' }}
+        run: scripts/kills_floor_block.sh ${{ matrix.run }} 4 "$GITHUB_WORKSPACE/floor-blocks"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.gate.outputs.pass == 'true' }}
+        with: { name: "kills-floor-${{ matrix.run }}-4", path: "floor-blocks/kills-floor-${{ matrix.run }}-4-*.json", retention-days: 90 }
+      - name: Block 5
+        if: ${{ !cancelled() && steps.gate.outputs.pass == 'true' }}
+        run: scripts/kills_floor_block.sh ${{ matrix.run }} 5 "$GITHUB_WORKSPACE/floor-blocks"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.gate.outputs.pass == 'true' }}
+        with: { name: "kills-floor-${{ matrix.run }}-5", path: "floor-blocks/kills-floor-${{ matrix.run }}-5-*.json", retention-days: 90 }
+      - name: Stop the disk probe
+        if: always()
+        run: |
+          if [ -f /tmp/probe.pid ]; then
+            pid=$(cat /tmp/probe.pid)
+            kill -TERM "$pid" 2>/dev/null || true
+            for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+          fi
+          cat /tmp/probe.log 2>/dev/null || true
+          tail -n 2 "$GITHUB_WORKSPACE/kills-floor-probe-${{ matrix.run }}.jsonl" || true
+          df -h /mnt/kills-floor || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "kills-floor-probe-${{ matrix.run }}", path: "kills-floor-probe-*.jsonl", retention-days: 90 }
