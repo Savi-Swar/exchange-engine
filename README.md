@@ -33,7 +33,7 @@ Misses stay in the table, marked in their rows: 4 rows say **not met**, one says
 | Unreplicated order entry, 3 shards at 50,000 orders/s each, **binary protocol, single host**: the shards and the client share one Apple M4 over loopback | RTT p99 **131.1 to 155.6 µs** in all 3 runs, every shard log replayed identically. Under 1 ms for binary on a single host only: the roadmap's target names gRPC, where the same cell is 1.05 to 1.25 ms with the callback client (next row), not met. The client's sender thread used a full core in every run (see Three shards over binary order entry) |
 | The same 3-shard cell over **gRPC streams**, single host: load generator on gRPC's callback API with one connection per shard, the client and the shards on one Apple M4 over loopback | RTT p99 **1.05 to 1.25 ms** in 3 runs, every shard log replayed identically; the earlier thread-per-symbol client measured 184.5 to 209.7 ms in the same run, which suggests most of the 125.8 ms recorded on 2026-12-04 was the load generator (that run had other input and an older server, so it is not one comparison). The roadmap's 1 ms is narrowly not met. A Spotlight process used most of a core through the run (see Three shards over gRPC with a callback client). Rerun on 2026-12-24 with the M4 otherwise quiet: still not met, engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them with Spotlight at 0.30 cores, over the 0.25 limit), so the miss was not the Spotlight core, nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs; the record is CPU only); the cell itself uses 8.3 to 8.5 of the 10 cores in the engine runs of both clients |
 | **Three shards over gRPC, one per machine**: 3 GitHub runners (4 vCPUs each, all AMD EPYC 9V45), one unreplicated shard and its gRPC load generator (callback API, one connection) on each over loopback, 50,000 orders/s per shard, every load generator started on one wall-clock instant | RTT p99 **221.2 to 524.3 µs** in all 15 shard-rounds, 149,218 to 149,219 orders/s answered together per round, every shard log replayed identically. The roadmap's gRPC row (p99 under 1 ms at 50k orders/s per shard, 3 shards) is met on these runners, each client on its shard's machine, not across a network (see Three shards over gRPC, one per runner) |
-| Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,776 to 148,795 orders/s** in all 6 cross-host runs, 0 errors, every shard log replayed identically. RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99, as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs (see Across two hosts). Rerun on 2026-12-24 on another pair of runners (Azure westus2 to southcentralus, EPYC 9V74 client, Xeon 8573C shards, tunnel p50 53.7 ms; a different pair, so its figures are not one comparison with those above) with exact quantiles from a per-request trace: 148,596 to 148,612 orders/s, 0 errors, every shard log replayed identically; RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99, not met in 6 of 6; after the first 2 s, from 0.19 ms under to 2.09 ms over the concurrent probe in five runs and 11.90 ms over in one, so the predicted at most 5 ms is not met there either. The client starts about 1 s behind schedule (24 connects in a row); in the run at 11.90 ms over, and slightly in one other, it was still sending that backlog after 2 s |
+| Unreplicated order entry **across two hosts**: 3 shards on one 4 vCPU Actions runner (AMD EPYC 7763), the load generator on another (AMD EPYC 9V74) in a different Azure region, binary protocol over a WireGuard tunnel, 150,000 orders/s offered | **148,776 to 148,795 orders/s** in all 6 cross-host runs, 0 errors, every shard log replayed identically. RTT p50 35.65 to 37.75 ms against the tunnel's own ping-pong p50 of 36.84 to 37.18 ms: the round trip is the network's. RTT p99 41.94 to 52.43 ms, 3.28 to 12.63 ms above the tunnel's p99, as lower bounds: loadgen's latency buckets are 2.10 ms wide at these round trips; the predicted at most 5 ms was not met in at least 3 of 6 runs (see Across two hosts). Rerun on 2026-12-24 on another pair of runners (Azure westus2 to southcentralus, EPYC 9V74 client, Xeon 8573C shards, tunnel p50 53.7 ms; a different pair, so its figures are not one comparison with those above) with exact quantiles from a per-request trace: 148,596 to 148,612 orders/s, 0 errors, every shard log replayed identically; RTT p99 70.10 to 86.54 ms, 13.4 to 31.4 ms over the tunnel's own p99, not met in 6 of 6; after the first 2 s, from 0.19 ms under to 2.09 ms over the concurrent probe in five runs and 11.90 ms over in one, so the predicted at most 5 ms is not met there either. The client starts about 1 s behind schedule (24 connects in a row); in the run at 11.90 ms over, and slightly in one other, it was still sending that backlog after 2 s. Third run on 2026-12-25, with all connections opened before the start stamp, same harness, on a third pair of runners (Azure northcentralus to eastus, EPYC 9V74 client, EPYC 9V45 shards, tunnel p50 16.35 to 16.57 ms): **B1 MISSED**, RTT p99 4.62 to 7.66 ms over the tunnel's own p99, over 5 ms in 5 of 6 runs; 149,014 to 149,020 orders/s, 0 errors, every shard log replayed identically; the connect fix missed as well (up to 159.4 ms behind schedule, against at most 50 ms), and the diagnostic is void (a harness timeout, see Across two hosts) |
 | **Platform and services** | |
 | Simulated competition week (200 bots over gRPC, FIX and websocket; 7 days, each day in two chained parts on 4 vCPU Actions runners); target: 100M new orders, **met** | **100,003,237 new orders in 7 days** (run `51413915693`, pre-registered, 12 of 12 claims held), no incident; every shard log replayed identically, 2,520 account-days reconciled. The 14 parts ran on six CPU models, four of them not used by any full-size exploration part (see the competition week under Results) |
 | Failover, kill to the next accepted order (3 x 1,000 kills on Actions); target: every one under 100 ms, **not met** | fsync on, v1 Raft files, the code of 2026-12-22 (`3d87352`, pre-registered, three runners, two CPU models): median 65.8 to 68.3 ms, p99 93.4 to 99.8 ms; **2,986 of 3,000** under 100 ms, 12 of the 14 slower ones with a replica's loop stalled. No runner was an AMD EPYC 9V74, the model on which those stalls were most common in exploration, so this figure may be the better side of the runner draw; the first scored run, before a Raft TCP fix, is in Failover tail. Fsync on, v2 Raft files (the server's default since 2026-12-24; `85233c1`, 2026-12-24, pre-registered A/B, three runners, two CPU models): this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms. Its runners were two AWS Xeon 6975P-C (root on device-mapper over Amazon EBS and EC2 instance-store NVMe) and one Azure EPYC 7763 (Virtual Disk), none with the MSFT NVMe Accelerator disk that all three scored runners of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded); the fsync probe saw 2, 0 and 7 syncs of 20 ms or more in 66 to 68 minutes of probing each. The same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups ([Raft files A/B](bench/predictions/2026-12-23-raft-files-ab.md#outcome-2026-12-24-three-scored-runners-at-3e55b61)), so the row is not met. Fsync off the loop (`--raft-fsync-async`), same run: 2,999 of 3,000; the one slower kill, 133.7 ms, classed disk ([outcome](bench/predictions/2026-12-24-failover-fsync-loop-ab.md#outcome-2026-12-24-run-51657856929-at-85233c1)). Fsync off (`48ec449`, 2026-12-07): median 65.5 to 65.9 ms, p99 91.8 to 93.9 ms; 2,994 of 3,000 under 100 ms, including all 2,986 in which no replica's loop stalled (see Failover tail) |
@@ -759,6 +759,59 @@ figures from 2 s on carry it in that row and slightly in one other.
   `bench/results/multihost-trace-gha-51688010696-20261224.json`, scored by
   `scripts/multihost_trace_score.py`. Next, under a fresh prediction: connect all 24
   before stamping the start, and per-hop timing.
+
+**Third run, all connections opened before the start stamp, 2026-12-25: B1 MISSED.** The
+primary claim, B1, needed RTT p99 at most 5 ms over the tunnel's own p99 (the larger of the
+100 ping-pongs before and after the row) in every row. It was 4.62 to 7.66 ms over: block 0
+engine 6.04 ms, block 0 echo 4.62 ms, block 1 echo 6.71 ms, block 1 engine 7.66 ms, block 2
+engine 6.38 ms, block 2 echo 6.14 ms. The prediction gave B1 about 30% (25 to 35%). The run
+drew a third pair, so its figures are not one comparison with either run above: the client
+on an AMD EPYC 9V74 runner in Azure northcentralus, EPYC 9V45 shards in Azure eastus, both
+NATs endpoint-independent, tunnel ping-pong p50 16.35 to 16.57 ms. The harness is
+`scripts/multihost_cell.py` as above, and the load generator now opens all 24 connections
+before it stamps its start. A fresh prediction, frozen before any run, allowed at most 4
+dispatches; the first, run 51816551771 at the tag `multihost-connect-first-pin` (main's
+`d2f3e1d`), got a tunnel, so it is the scored run and nothing follows it.
+
+```
+1_sound                                 met       forecast about 80%
+2_b1_idle100_le_5ms (primary)           MISSED    forecast about 30% (25 to 35%)
+3_b2_concurrent_le_5ms                  met       forecast about 35%
+4_b3_steady_le_5ms                      met       forecast about 55%
+5_connect_fix_works                     MISSED    forecast about 55%
+6_diagnostic_spikes_outside_the_shard   void      forecast 45% held, 25% not held, 30% void
+```
+
+On the same pair (EPYC 9V74 client, EPYC 9V45 shards), **claim 1, sound, met** (forecast
+about 80%): 149,014 to 149,020 orders/s in all 6 rows, 0 errors, all 2,000,000 orders sent
+in each, and every engine row's 3 shard logs replayed identically. **B2 and B3 met**
+(forecasts about 35% and about 55%). They are a different reference and a different window,
+not the target: RTT p99 minus the probe's p99 over the same run was from 4.41 ms under to
+0.71 ms over, and from 2 s on, against the probe over the same window, from 1.35 ms under to
+0.73 ms over. **Claim 5, the connect fix, MISSED on part a** (forecast about 55%): loadgen's
+time behind its schedule had to stay at most 50 ms in every row, and it reached 30.9 to
+159.4 ms, over 50 ms in 4 of 6 rows (block 0 engine 61.4 ms, block 0 echo 124.1 ms, block 2
+engine 159.4 ms, block 2 echo 55.5 ms). Parts b and c held: in the first 2 s the orders' p99
+was from 21.91 ms under to 0.63 ms over the probe's, with at least 1,999 probe samples, and
+every whole second sent within 5% of the offered rate. The prediction set this reading for a
+claim 5 miss, quoted as written: "the connect fix did not remove the start backlog on this
+pair, and B1 and B2 still carry it." On this run's figures B2 was met in every row, and B1's
+two largest excesses (7.66 and 6.71 ms) were in the two rows least behind schedule (31.4 and
+30.9 ms), so the second half of that reading is not borne out here.
+
+**Claim 6, the diagnostic, void** (forecast 30% void). After the 6 scored rows were written,
+the client timed out waiting for the shard runner's reply to the first diagnostic row's stop:
+its control socket has a 5 s receive limit, and that traced stop took longer. The result
+therefore has no diagnostic rows and no clock readings, which the prediction makes void. It
+is a harness bug, and it does not touch claims 1 to 5, which read only the 6 scored rows,
+all written before the timeout.
+
+- The cross-host row stays missed: the 2026-12-17 and 2026-12-24 misses stand, and this run
+  missed B1 on a third pair. Prediction:
+  `bench/predictions/2026-12-25-multihost-connect-first.md`. Result:
+  `bench/results/multihost-connect-gha-51816551771-20261225.json`, scored by
+  `scripts/multihost_connect_score.py` (`check` repeats it); the attempts and outcome:
+  `bench/results/multihost-connect-attempts-20261225.json`.
 
 ### Handoff: ring vs mutex (in process, no gRPC)
 
