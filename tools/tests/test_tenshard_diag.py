@@ -37,8 +37,8 @@ START = 10_000 * MS
 
 def server_recs(recs):
     a = np.zeros(len(recs), otr.SERVER_DT)
-    for k, (kind, sym, idx, seq, t) in enumerate(recs):
-        a[k] = (kind, 0, 0, sym, idx, seq, tuple(t) + (0,) * (5 - len(t)))
+    for k, (kind, sym, idx, seq, t, *typ) in enumerate(recs):  # typ: a LogWrite's log
+        a[k] = (kind, typ[0] if typ else 0, 0, sym, idx, seq, tuple(t) + (0,) * (5 - len(t)))
     return a
 
 
@@ -336,13 +336,60 @@ def six(tmp_path, out, plan=None, arms=None):
     plan = plan or [made_job() for _ in range(3)]
     arms = arms or [arms_job(90_000.0, 30_000.0, 50_000.0) for _ in range(3)]
     args = ["build", str(out), "--commit", "abc"]
-    for rid, j in [(str(k), j) for k, j in enumerate(plan)] + [
-        (f"a{k}", j) for k, j in enumerate(arms)
-    ]:
+    for n, (rid, j) in enumerate(
+        [(str(k), j) for k, j in enumerate(plan)] + [(f"a{k}", j) for k, j in enumerate(arms)]
+    ):
+        j = json.loads(json.dumps(j))
+        for r in j.get("rounds") or []:
+            r.setdefault("wall_s", 10.0 + n / 1000)  # six real jobs never match exactly
         f = tmp_path / f"j{rid}.json"
         f.write_text(json.dumps(j))
         args += ["--run-id", f"{rid}={f}"]
     return args
+
+
+def test_build_refuses_one_job_twice_and_a_label_that_disagrees_with_its_rounds(tmp_path, capsys):
+    out = tmp_path / "out.json"
+    args = six(tmp_path, out)
+    assert td.main(args) == 0
+    capsys.readouterr()
+
+    def refused(argv, *why):
+        assert td.main(argv) == 2
+        text = capsys.readouterr().out
+        assert text.startswith("build: refused: ") and all(w in text for w in why), text
+
+    # the same file under two run ids (a third plan job left out so the count still holds)
+    paths = dict(a.split("=", 1) for a in args if "=" in a)
+    head = args[: args.index("--run-id")]
+    without2 = head + [
+        x for rid, p in paths.items() if rid != "2" for x in ("--run-id", f"{rid}={p}")
+    ]
+    dup = without2 + ["--run-id", f"2={paths['0']}"]
+    refused(dup, f"{paths['0']} given for runs 0 and 2", "jobs 0 and 2 hold the same rounds")
+    # the same content at another path
+    copy = tmp_path / "copy.json"
+    copy.write_text(Path(paths["0"]).read_text())
+    refused(without2 + ["--run-id", f"2={copy}"],
+            "jobs 0 and 2 hold the same rounds")  # fmt: skip
+    # a run id given twice
+    refused(args + ["--run-id", f"0={paths['1']}"], "run id 0 given twice")
+    # one plan and one arm label swapped: each set would still count three jobs
+    for rid, other in (("0", "plan"), ("a0", "arms")):
+        j = json.loads(Path(paths[rid]).read_text())
+        j["set"] = "arms" if other == "plan" else "plan"
+        Path(paths[rid]).write_text(json.dumps(j))
+    refused(args, "job 0 is labelled arms but holds rounds ['r1m', 'r1m-short'",
+            "job a0 is labelled plan but holds rounds ['r1m', 'r1m-buf1m'")  # fmt: skip
+    # check refuses the same in a built file
+    assert td.main(six(tmp_path, out)) == 0
+    doc = json.loads(out.read_text())
+    doc["jobs"]["0"]["set"], doc["jobs"]["a0"]["set"] = "arms", "plan"
+    out.write_text(json.dumps(doc))
+    capsys.readouterr()
+    assert td.main(["check", str(out)]) == 1
+    text = capsys.readouterr().out
+    assert "job 0 is labelled arms" in text and "job a0 is labelled plan" in text, text
 
 
 def test_build_and_check_catch_an_edited_verdict(tmp_path):
@@ -494,8 +541,30 @@ def flush(release, hold, want_before=100):
 
 
 def logwrite(start, dur, buf=4096, typ=0):
-    """A LogWrite record (literal kind 7)."""
-    return (7, 0, 0, 0, (start, start + dur, buf))
+    """A LogWrite record (literal kind 7) of log `typ` (0 input, 1 events)."""
+    return (7, 0, 0, 0, (start, start + dur, buf), typ)
+
+
+def test_each_log_reports_its_own_buffer_through_reduce():
+    """Rule 7 reads buffer_bytes_by_type: each log's largest write, not the round's."""
+    lws = [logwrite(START + k * MS, 5_000, buf=4096, typ=0) for k in range(5)]
+    lws += [logwrite(START + k * MS, 5_000, buf=1 << 20, typ=1) for k in range(5, 8)]
+    lws += [logwrite(START + 9 * MS, 5_000, buf=700, typ=1)]  # a flush's short write
+    cl, sv = round_of(plain(100), lws)
+    lw = td.reduce(cl, sv, intervals(), START, 1000, 0.1)["log_writes"]
+    assert lw["by_type"] == {"input": 5, "events": 4}
+    assert lw["buffer_bytes_by_type"] == {"input": 4096, "events": 1 << 20}
+    assert lw["buffer_bytes"] == 1 << 20
+    # swapped: the per-log selection follows the record's type, not its position
+    swapped = [(*r[:5], 1 - r[5]) for r in lws]
+    cl, sv = round_of(plain(100), swapped)
+    lw = td.reduce(cl, sv, intervals(), START, 1000, 0.1)["log_writes"]
+    assert lw["buffer_bytes_by_type"] == {"input": 1 << 20, "events": 4096}
+    # and rule 7 voids a 1 MiB arm whose input log kept glibc's buffer
+    row = {"name": "r1m-buf1m", "book_reserve": DEFAULT_RES,
+           "reduced": {"log_writes": {"buffer_bytes_by_type": {"input": 4096,
+                                                               "events": 1 << 20}}}}  # fmt: skip
+    assert td.arm_problems(row) == ["r1m-buf1m: log buffers {'input': 4096, 'events': 1048576}"]
 
 
 def test_record_kinds_match_order_trace_h():

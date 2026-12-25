@@ -757,6 +757,13 @@ def agree(jobs: dict[str, dict]) -> dict:
     return out
 
 
+def set_round_names(name: str) -> list[str]:
+    """The rounds a job of a set runs (cmd_run's pick): plan, its group; arms, r1m and the
+    arms. A job's set label must name the rounds it holds."""
+    return [r["name"] for r in ROUNDS if (r["group"] == "plan" if name == "plan"
+            else r["name"] == "r1m" or r["group"] == "arms")]  # fmt: skip
+
+
 def set_problems(jobs: dict[str, dict]) -> list[str]:
     """build and check take exactly 3 finished jobs of each set (the plan does not say what
     happens otherwise; the addendum: refuse, and run a failed job again at the same commit)."""
@@ -764,12 +771,24 @@ def set_problems(jobs: dict[str, dict]) -> list[str]:
     for rid, j in sorted(jobs.items()):
         if j.get("set") not in VOTE_KEYS:
             bad.append(f"job {rid} has set {j.get('set')!r}, not plan or arms")
+        if j.get("set") in VOTE_KEYS and not j.get("partial"):
+            names = [r.get("name") for r in j.get("rounds") or []]
+            if names != set_round_names(j["set"]):
+                bad.append(f"job {rid} is labelled {j['set']} but holds rounds {names}")
         if j.get("partial"):
             bad.append(f"job {rid} did not finish (partial)")
         elif j.get("set") == "arms" and j.get("rounds") is not None:
             void = verdicts(j).get("void")
             if void:
                 bad.append(f"job {rid} is void ({'; '.join(sum(void.values(), []))})")
+    # one job file under two run ids: two real jobs never record the same rounds
+    seen: dict[str, str] = {}
+    for rid, j in sorted(jobs.items()):
+        key = json.dumps(j.get("rounds"), sort_keys=True)
+        if key in seen:
+            bad.append(f"jobs {seen[key]} and {rid} hold the same rounds (one job twice)")
+        else:
+            seen[key] = rid
     for name in VOTE_KEYS:
         n = sum(1 for j in jobs.values() if j.get("set") == name)
         if n != JOBS_PER_SET:
@@ -1034,12 +1053,18 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "run":
         return cmd_run(a)
     if a.cmd == "build":
-        jobs = {}
+        jobs, paths, bad = {}, {}, []
         for item in a.run_id:
             rid, _, path = item.partition("=")
+            real = str(Path(path).resolve())
+            if rid in jobs:
+                bad.append(f"run id {rid} given twice")
+            if real in paths:
+                bad.append(f"{path} given for runs {paths[real]} and {rid}")
+            paths.setdefault(real, rid)
             jobs[rid] = json.loads(Path(path).read_text())
         jc = dict(item.partition("=")[::2] for item in a.job_commit)
-        bad = set_problems(jobs)
+        bad += set_problems(jobs)
         if bad:
             print("build: refused: " + "; ".join(bad))
             return 2
