@@ -184,6 +184,10 @@ def test_an_unreplicated_shard_traces_every_request_it_answers(tmp_path):
     batch = [r for r in sts.REC.iter_unpack(raw[sts.HEAD.size :]) if r[0] == sts.BATCH]
     assert recs == [(r[7], r[8], r[9], r[4]) for r in batch]
     assert all(r[6] <= r[7] for r in batch)  # the pass began before its recv returned
+    # and strictly before in some read: each read spends a recv() syscall between the two
+    # stamps and the run has thousands of reads, so `any` cannot flake. A recv stamp filled
+    # with the pass start would make every residence grow by the poll-to-recv time.
+    assert any(r[6] < r[7] for r in batch)
     assert sum(n for *_, n in recs) == sent == 3000
     assert all(a <= b <= c for a, b, c, _ in recs)
     # handled -> sent spans a send() syscall; stamped after the send (S5), the handler
