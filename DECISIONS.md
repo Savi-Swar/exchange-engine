@@ -330,6 +330,26 @@ percentile, and 14 stocks range over more than 65,536 cents; 78,279 orders (adds
 - Savi:
 - *2026-12-24:* rulings by the coordinator and Control, recorded in the prediction.
 
+## D19. md_ws_gateway: a closing connection is closed after 5 s (proposed)
+
+Not an ITCH decision: recorded here because it changes what a deployed binary does by
+default.
+
+- **Default:** `md_ws_gateway --close-timeout-ms 5000`. A connection marked closing (a
+  slow-consumer cut at `--max-buffer-bytes`, the echo of a client's close frame, a
+  socket error) is closed 5 s after it started closing, with whatever is still unsent;
+  until then it gets its close frame as soon as the socket takes it. The value 5 s was
+  chosen by Control. `--close-timeout-ms 0` turns it off: wait for the close frame
+  however long, the behaviour before 2026-12-25.
+- **Alternatives:** no limit (a client that never reads again keeps its socket and
+  the bytes queued for it until it goes away); closing at once on a cut (a slow
+  client that reads again soon never learns why it was dropped).
+- **Why:** the cut exists to stop one client holding the gateway's memory, and
+  without a limit a client that stops reading for good still holds its socket and
+  everything queued before its close frame. A client that reads within 5 s gets every
+  frame and the close frame (`tools/tests/test_md_ws_slow_consumer.py`).
+- Savi:
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the

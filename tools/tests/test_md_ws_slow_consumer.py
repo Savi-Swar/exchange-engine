@@ -325,6 +325,132 @@ def test_a_reset_with_bytes_buffered_is_closed_with_the_upstream_silent(tmp_path
         v.close()
 
 
+# -- --close-timeout-ms ---------------------------------------------------------------
+# A closing connection whose close frame cannot go out is closed at the close timeout.
+# The client's own close frame makes one that cannot drain on purpose: behind it the
+# gateway holds UNREAD updates (~0.9 MB, under the 4 MiB --max-buffer-bytes) for a
+# client that then never reads. macOS grows a socket's receive buffer past SO_RCVBUF
+# (to some hundreds of KB), so fewer would drain into it there. (A slow-consumer
+# cut leaves only the 17-byte close frame, which usually gets into the socket once the
+# kernel frees a little room, so it cannot make the case deterministic.)
+CLOSE_TIMEOUT_MS = 300
+TIMEOUT_BOUND_S = 5.0  # 0.3 s plus margin for a slow hosted runner
+UNREAD = 15000
+
+
+def closing_behind_unread_updates(v: Venue) -> StalledClient:
+    c = StalledClient(v.ws)
+    v.rest(UNREAD, 10000)
+    time.sleep(1.0)  # every update is in the gateway's buffer for c
+    c.send_close()
+    return c
+
+
+def timeouts(log: str) -> int:
+    m = re.search(r"(\d+) closing connection\(s\) closed at the close timeout", log)
+    assert m, log
+    return int(m.group(1))
+
+
+@needs_build
+def test_a_closing_client_that_never_reads_is_closed_at_the_close_timeout(tmp_path):
+    v = Venue(tmp_path, ["--close-timeout-ms", str(CLOSE_TIMEOUT_MS)])
+    try:
+        c = closing_behind_unread_updates(v)
+        took = v.sockets_back_to_base(TIMEOUT_BOUND_S)
+        assert took is not None, f"socket still held {TIMEOUT_BOUND_S} s after the close"
+        print(f"closed {took:.3f} s after the client's close frame (timeout {CLOSE_TIMEOUT_MS} ms)")
+        c.s.close()
+    finally:
+        log = v.close()
+    assert timeouts(log) == 1, log
+
+
+@needs_build
+def test_a_closing_client_that_reads_within_the_timeout_gets_every_frame_and_the_echo(
+    tmp_path,
+):
+    """The clock does not cut short a client that is slow but reads in time."""
+    v = Venue(tmp_path, ["--close-timeout-ms", "3000"])
+    try:
+        c = closing_behind_unread_updates(v)
+        time.sleep(0.5)
+        ended = c.read_to_eof(timeout=READ_S)
+        got = frames(bytes(c.raw))
+        l2 = [p for op, p in got if op == 0x1 and p.startswith(b'{"t":"l2"')]
+        why = f"read {len(c.raw)} bytes, {len(l2)} l2 frames, last {got[-1:]!r}"
+        assert ended, why
+        assert len(l2) == UNREAD, why
+        assert got[-1] == (0x8, struct.pack(">H", 1000)), why
+        c.s.close()
+    finally:
+        log = v.close()
+    assert timeouts(log) == 0, log
+
+
+@needs_build
+def test_close_timeout_0_keeps_a_closing_client_that_never_reads(tmp_path):
+    v = Venue(tmp_path, ["--close-timeout-ms", "0"])
+    try:
+        c = closing_behind_unread_updates(v)
+        time.sleep(2.0)
+        held = v.sockets()
+        assert held == v.base_sockets + 1, (held, v.base_sockets)
+        c.s.close()
+    finally:
+        log = v.close()
+    assert timeouts(log) == 0, log
+
+
+@needs_build
+def test_a_slow_open_client_is_not_closed_by_the_close_timeout(tmp_path):
+    """The limit is for closing connections only: a client that stops reading for longer
+    than the close timeout, under --max-buffer-bytes, then reads, gets every update and
+    keeps its connection."""
+    v = Venue(tmp_path, ["--close-timeout-ms", str(CLOSE_TIMEOUT_MS)])
+    try:
+        c = StalledClient(v.ws)
+        v.rest(UNREAD, 10000)
+        time.sleep(1.5)  # 5x the close timeout with most of ~0.9 MB unsent
+        c.s.settimeout(0.5)
+        deadline = time.time() + READ_S
+        l2: list[bytes] = []
+        while time.time() < deadline and len(l2) < UNREAD:
+            try:
+                b = c.s.recv(1 << 16)
+            except TimeoutError:
+                continue
+            assert b, "the gateway closed an open slow client"
+            c.raw += b
+            l2 = [p for op, p in frames(bytes(c.raw)) if op == 0x1 and p.startswith(b'{"t":"l2"')]
+        assert len(l2) == UNREAD, len(l2)
+        assert v.sockets() == v.base_sockets + 1
+        c.s.close()
+    finally:
+        log = v.close()
+    assert timeouts(log) == 0 and dropped(log) == 0, log
+
+
+@pytest.mark.skipif(not GATEWAY.is_file(), reason="needs the gRPC build")
+@pytest.mark.parametrize("value", ["-1", "abc", "1.5", "", " 5", "+5", "5ms", "86400001"])
+def test_close_timeout_rejects_what_is_not_a_whole_number_of_ms_up_to_a_day(value):
+    r = subprocess.run(
+        [str(GATEWAY), "--port", "0", "--targets", "127.0.0.1:1", "--close-timeout-ms", value],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert r.returncode == 2 and "--close-timeout-ms" in r.stderr, (r.returncode, r.stderr)
+
+
+@pytest.mark.skipif(not GATEWAY.is_file(), reason="needs the gRPC build")
+def test_help_documents_the_close_timeout():
+    r = subprocess.run([str(GATEWAY), "--help"], capture_output=True, text=True, timeout=10)
+    assert r.returncode == 0, r
+    assert "--close-timeout-ms MS" in r.stdout and "default 5000" in r.stdout, r.stdout
+    assert "0 = wait" in r.stdout, r.stdout
+
+
 def test_no_harness_sets_the_test_hooks():
     """EXCHANGE_TEST_WS_SNDBUF shrinks every client socket's send buffer and
     EXCHANGE_TEST_MD_STALL_FILE stops the shard's market data: a timing run with either
