@@ -194,6 +194,11 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
 #   k8s/podkill_cell.sh per runner), scored by scripts/podkill_score.py build|check
 #   the warm-node run (bench/predictions/2026-12-21-podkill-warm.md): gh workflow run podkill.yml -f warm_s=30
 #   (each block's first kill 30 s after its rollout), scored by scripts/podkill_warm_score.py build|check
+#   the variant run (bench/predictions/2026-12-25-podkill-deployments.md): gh workflow run podkill-variant.yml
+#   (8 runners x 9 fresh-cluster blocks of 8 kills; arms: k8s/exchange.yaml at 1 CPU, the same at 500m, and
+#   k8s/exchange-deployments.yaml, the non-default per-shard Deployments at 500m), k8s/podkill_variant_cell.sh
+#   per runner (podkill_phases.py --selector --journal-node --node-facts), scored by
+#   scripts/podkill_variant_score.py build|check
 # UDP fan-out target on 8 runners (bench/predictions/2026-12-21-udp-target.md): 8 offload jobs at one commit, each
 #   CONFIGS=target scripts/udp_cost_profile.sh build OUT/udptarget.json 20 3 (1,000 subscribers, exact p99 from
 #   md_fanout's latency_exact_us); scripts/udp_target_score.py build OUT --commit SHA RUN=FILE... (RUN=- if none) | check

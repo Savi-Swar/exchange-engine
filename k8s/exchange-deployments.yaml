@@ -5,8 +5,8 @@
 # Why it exists: a StatefulSet makes a deleted pod's replacement only after the old pod
 # object is gone, so the replacement waits for the kubelet to stop the old container. On a
 # node that has just come up that stop starts late (the pod worker is still in a sync) and
-# containerd's first StopContainer returns about 0.8 s after the process exits (offload
-# 51691569304, one unscored runner). A Deployment's ReplicaSet makes the replacement as
+# containerd's first StopContainer returns 0.8 to 2.6 s after the process exits (offloads
+# 51691569304 and 51700689304, two unscored runners). A Deployment's ReplicaSet makes the replacement as
 # soon as the old pod is marked for deletion, so it starts while the old one is stopping.
 #
 # What it gives up: a StatefulSet keeps at most one pod per shard. Here the old shard
