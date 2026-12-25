@@ -318,11 +318,13 @@ def test_punch_learns_the_peer_address_and_answers_there():
 
 
 def test_the_workflow_runs_the_predicted_design():
+    """The 2026-12-24 run's flags are still the head of the workflow's; since
+    bench/predictions/2026-12-25-multihost-connect-first.md it adds the steady rule and
+    the diagnostic rows and names that prediction (pinned in test_multihost_connect.py)."""
     wf = (REPO / ".github/workflows/multihost.yml").read_text()
     flags = " ".join(wf.split("CELL_FLAGS: >-", 1)[1].split("steps:", 1)[0].split())
-    assert flags == (
+    assert flags.startswith(
         "--rows remote --trace --probe-hz 1000 --idle-probe-s 3 --steady-from-s 2 "
-        "--prediction bench/predictions/2026-12-24-multihost-trace.md"
     )
     assert "$CELL_FLAGS" in wf
     assert ts.PREDICTION == "bench/predictions/2026-12-24-multihost-trace.md"
