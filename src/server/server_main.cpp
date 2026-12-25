@@ -18,6 +18,9 @@
 #include <fcntl.h>
 #include <grpcpp/grpcpp.h>
 #include <poll.h>
+#if defined(__GLIBC__)
+#include <stdio_ext.h>  // __fpending, __fbufsize: the order trace's LogWrite records
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -27,6 +30,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
@@ -39,6 +43,7 @@
 #include <thread>
 #include <tuple>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "exchange.grpc.pb.h"
@@ -133,9 +138,18 @@ struct Args {
   // Keep the log segment a snapshot install replaces (audit and chaos runs);
   // off by default, so disk stays bounded like memory.
   bool keep_history = false;
-  // Diagnostics: per-order timing records, written to <log-dir>/order-trace.bin at
-  // shutdown (server/order_trace.h). Replicated shards with binary order entry.
+  // Diagnostics: per-order timing records, written to <log-dir>/order-trace.bin (or
+  // --order-trace-file) at shutdown (server/order_trace.h). Replicated shards with
+  // binary order entry; on an unreplicated shard the binary worker's batches, the log
+  // writes and the periodic flush (Batch, LogWrite, LogFlush).
   bool order_trace = false;
+  std::string order_trace_file;
+  // Diagnosis arms (bench/predictions/2026-12-24-tenshard-diag.md), off by default:
+  // --log-buffer-bytes N gives each log a stdio buffer of N bytes the server allocates
+  // (0: setvbuf with a null buffer, whose size glibc ignores: st_blksize, 4 KiB on ext4);
+  // --initial-orders N reserves each book's order pool and id map for N orders
+  // (BookConfig::initial_orders, default 65,536). Neither changes the event log.
+  size_t log_buffer_bytes = 0;
   // State image version written (src/exchange/shard_image.h): 3, or 2 while a
   // replica set still has builds that read only version 2. Both are read.
   int image_version = 3;
@@ -157,6 +171,11 @@ struct Args {
   // applied from an empty state and every event must equal events.bin's, or the
   // server exits 3 without touching the files (exchange/shard_resume.h).
   bool resume = false;
+  // Test only (tools/tests/test_server_stop.py): sleep this long just before the
+  // first port is bound, or once every port listens, so a test can land a SIGTERM in
+  // that window. Not a tuning knob; 0 (the default) skips them.
+  int test_delay_before_bind_ms = 0;
+  int test_delay_after_bind_ms = 0;
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -178,9 +197,12 @@ struct Args {
                "--raft-pipeline-window N (1..1048576)] [--raft-transport tcp|grpc] "
                "[--raft-tcp h:p,h:p,h:p (default: each --replicas port + 1000)] "
                "[--snapshot-every N] "
-               "[--keep-history] [--order-trace] "
+               "[--keep-history] [--order-trace [--order-trace-file F]] [--log-buffer-bytes N] "
+               "[--initial-orders N] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
-               "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
+               "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n"
+               "       [--test-delay-before-bind-ms MS] [--test-delay-after-bind-ms MS] "
+               "(test only: a window for a SIGTERM during start-up)\n");
   std::exit(2);
 }
 
@@ -276,6 +298,12 @@ Args parse(int argc, char** argv) {
       a.keep_history = true;
     else if (s == "--order-trace")
       a.order_trace = true;
+    else if (s == "--order-trace-file")
+      a.order_trace_file = next();
+    else if (s == "--log-buffer-bytes")
+      a.log_buffer_bytes = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--initial-orders")
+      a.book_cfg.initial_orders = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--image-on-loop")
       a.image_on_loop = true;
     else if (s == "--image-version") {
@@ -289,6 +317,10 @@ Args parse(int argc, char** argv) {
       a.peak_new_rate = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--resume")
       a.resume = true;
+    else if (s == "--test-delay-before-bind-ms")
+      a.test_delay_before_bind_ms = std::atoi(next().c_str());
+    else if (s == "--test-delay-after-bind-ms")
+      a.test_delay_after_bind_ms = std::atoi(next().c_str());
     else
       usage();
   }
@@ -297,7 +329,9 @@ Args parse(int argc, char** argv) {
       a.peak_new_rate > 1'000'000'000)
     usage();
   if (a.shards == 0 || a.shard >= a.shards || a.symbols == 0 || a.md_queue_max == 0 ||
-      a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN)
+      a.book_cfg.id_history == 0 || a.book_cfg.id_history > exchange::IdHistory::kMaxN ||
+      a.book_cfg.initial_orders == 0 || a.book_cfg.initial_orders > (size_t{1} << 24) ||
+      a.log_buffer_bytes > (size_t{1} << 28))
     usage();
   if (a.replicated() && (a.replica_id >= a.replicas.size() || a.replicas.size() < 2 || a.echo))
     usage();
@@ -328,6 +362,9 @@ Args parse(int argc, char** argv) {
   if (a.binary_port < 0 || a.binary_port > 65535 || a.binary_threads == 0 || a.binary_threads > 64)
     usage();
   if (a.binary_commit_timeout_ms < 1 || a.binary_commit_timeout_ms > 60000) usage();
+  if (a.test_delay_before_bind_ms < 0 || a.test_delay_before_bind_ms > 60000 ||
+      a.test_delay_after_bind_ms < 0 || a.test_delay_after_bind_ms > 60000)
+    usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
     std::fprintf(stderr,
@@ -379,7 +416,8 @@ void to_proto(const Event& e, xv1::Event* out) {
 
 class Logs {
  public:
-  Logs(const std::string& dir, bool keep_history) : dir_(dir), keep_history_(keep_history) {}
+  Logs(const std::string& dir, bool keep_history, size_t buffer_bytes = 0)
+      : dir_(dir), keep_history_(keep_history), buffer_bytes_(buffer_bytes) {}
   ~Logs() { close(); }
 
   // Continue the history from a state with `msgs` messages and `evs` events
@@ -434,8 +472,15 @@ class Logs {
       std::perror("log-dir");
       std::exit(1);
     }
-    std::setvbuf(input_, nullptr, _IOFBF, 1 << 20);
-    std::setvbuf(events_, nullptr, _IOFBF, 1 << 20);
+    if (buffer_bytes_ != 0) {  // a buffer of that size, kept for the life of the files
+      if (!input_buf_) input_buf_ = std::make_unique<char[]>(buffer_bytes_);
+      if (!events_buf_) events_buf_ = std::make_unique<char[]>(buffer_bytes_);
+      std::setvbuf(input_, input_buf_.get(), _IOFBF, buffer_bytes_);
+      std::setvbuf(events_, events_buf_.get(), _IOFBF, buffer_bytes_);
+    } else {
+      std::setvbuf(input_, nullptr, _IOFBF, kBuf);
+      std::setvbuf(events_, nullptr, _IOFBF, kBuf);
+    }
   }
 
   void write(const Message& m, const Event* ev, size_t n) {
@@ -444,12 +489,50 @@ class Logs {
     std::fwrite(&m, sizeof m, 1, input_);
     std::fwrite(ev, sizeof(Event), n, events_);
   }
+  // The same writes, with a LogWrite record for each fwrite that hands its full stdio
+  // buffer to write() (glibc's __fpending and __fbufsize tell which; elsewhere nothing
+  // is recorded).
+  // `messages`: messages applied before this one (the record's input position).
+  void write_traced(const Message& m, const Event* ev, size_t n, uint64_t messages,
+                    exchange::OrderTrace& tr) {
+    if (dir_.empty()) return;
+    if (!input_) open_at(0, 0);
+    traced_fwrite(input_, &m, sizeof m, 1, 0, messages, tr);
+    traced_fwrite(events_, ev, sizeof(Event), n, 1, messages, tr);
+  }
   void flush() {
     if (input_) std::fflush(input_);
     if (events_) std::fflush(events_);
   }
 
  private:
+  // The stdio buffer asked for. glibc ignores the size of setvbuf(f, nullptr, _IOFBF, n)
+  // and allocates st_blksize (4 KiB on ext4); macOS allocates n.
+  static constexpr size_t kBuf = size_t{1} << 20;
+
+  static void traced_fwrite(std::FILE* f, const void* p, size_t size, size_t count, uint8_t type,
+                            uint64_t messages, exchange::OrderTrace& tr) {
+#if defined(__GLIBC__)
+    const size_t before = __fpending(f), buf = __fbufsize(f);  // buf: 0 before the first write
+    if (buf != 0 && before + size * count <= buf) {  // fits: a copy into the buffer, no write()
+      std::fwrite(p, size, count, f);
+      return;
+    }
+    const int64_t t0 = exchange::OrderTrace::now_ns();
+    std::fwrite(p, size, count, f);
+    tr.add({exchange::TraceKind::LogWrite,
+            type,
+            0,
+            0,
+            messages,
+            before,
+            {t0, exchange::OrderTrace::now_ns(), static_cast<int64_t>(buf), 0, 0}});
+#else
+    (void)type, (void)messages, (void)tr;
+    std::fwrite(p, size, count, f);
+#endif
+  }
+
   static uint64_t file_size(const std::string& p) {
     struct stat st {};
     return ::stat(p.c_str(), &st) == 0 ? static_cast<uint64_t>(st.st_size) : 0;
@@ -464,6 +547,8 @@ class Logs {
   FILE* input_ = nullptr;
   bool keep_history_ = false;
   FILE* events_ = nullptr;
+  size_t buffer_bytes_ = 0;
+  std::unique_ptr<char[]> input_buf_, events_buf_;  // only with buffer_bytes_ (outlive the FILEs)
 };
 
 class ExecStream;
@@ -570,10 +655,22 @@ using ExchangeCallbackBase = xv1::Exchange::WithCallbackMethod_Submit<
 template <class Eng>
 class Service final : public ExchangeCallbackBase {
  public:
+  // The books' own reserves, read from every book's containers (the smallest of each):
+  // what the diagnosis rounds record, so an arm can be checked to have taken effect.
+  // Call before the server starts (the books are not locked here).
+  std::pair<size_t, size_t> book_reserves() {
+    size_t pool = SIZE_MAX, ids = SIZE_MAX;
+    for (size_t s = 0; s < args_.symbols; ++s) {
+      auto& b = engine_.engine().book(static_cast<exchange::SymbolId>(s));
+      pool = std::min(pool, b.pool_capacity());
+      ids = std::min(ids, b.id_slots());
+    }
+    return {pool, ids};
+  }
   Service(const Args& a)
       : args_(a),
         engine_(a.symbols, a.risk, a.book_cfg),
-        logs_(a.log_dir, a.keep_history),
+        logs_(a.log_dir, a.keep_history, a.log_buffer_bytes),
         md_(a.symbols),
         md_log_(a.md_queue_max),
         md_pub_(md_log_, a.md_queue_max, a.md_fanout_threads, encode_entry) {
@@ -646,6 +743,14 @@ class Service final : public ExchangeCallbackBase {
       return;
     }
     std::lock_guard<std::mutex> g(mu_);
+    if (auto* tr = exchange::order_trace()) {  // one test per batch; null unless --order-trace
+      for (size_t i = 0; i < n; ++i) {
+        apply_locked<true>(reqs[i].msg, tr);
+        binentry::append_response(out, reqs[i].client_tag, sink_.events.data(),
+                                  sink_.events.size());
+      }
+      return;
+    }
     for (size_t i = 0; i < n; ++i) {
       apply_locked(reqs[i].msg);
       binentry::append_response(out, reqs[i].client_tag, sink_.events.data(), sink_.events.size());
@@ -981,8 +1086,24 @@ class Service final : public ExchangeCallbackBase {
   }
 
   void flush() {
-    std::lock_guard<std::mutex> g(mu_);
-    logs_.flush();
+    auto* tr = exchange::order_trace();  // the LogFlush record: once per flush, off by default
+    const int64_t t_want = tr ? exchange::OrderTrace::now_ns() : 0;
+    int64_t t_locked = 0, t_flushed = 0;
+    uint64_t messages = 0;
+    {
+      std::lock_guard<std::mutex> g(mu_);
+      if (tr) t_locked = exchange::OrderTrace::now_ns();
+      logs_.flush();
+      if (tr) t_flushed = exchange::OrderTrace::now_ns(), messages = messages_;
+    }
+    if (tr)
+      tr->add({exchange::TraceKind::LogFlush,
+               0,
+               0,
+               0,
+               messages,
+               0,
+               {t_want, t_locked, t_flushed, exchange::OrderTrace::now_ns(), 0}});
   }
 
  private:
@@ -1121,9 +1242,15 @@ class Service final : public ExchangeCallbackBase {
 
   // Under mu_: match, log, feed, drop copy. Leaves the events in sink_.
   // The state change is apply_state (shard_state.h), shared with the image copy.
-  void apply_locked(const Message& m) {
+  // Traced (the binary path under --order-trace only): the log writes leave LogWrite
+  // records in *tr. The untraced instantiation is the code without any test.
+  template <bool Traced = false>
+  void apply_locked(const Message& m, exchange::OrderTrace* tr = nullptr) {
     apply_state(layout(), engine_, md_, sink_, md_upd_, m);
-    logs_.write(m, sink_.events.data(), sink_.events.size());
+    if constexpr (Traced)
+      logs_.write_traced(m, sink_.events.data(), sink_.events.size(), messages_, *tr);
+    else
+      logs_.write(m, sink_.events.data(), sink_.events.size());
     ++messages_;
     events_ += sink_.events.size();
     if (!md_upd_.empty()) publish_md(m.symbol);
@@ -1362,6 +1489,7 @@ void on_signal(int) {
 template <class Eng>
 int serve(const Args& a) {
   Service<Eng> service(a);
+  const auto reserves = service.book_reserves();  // before any thread touches the books
   std::unique_ptr<RaftHost> host;
   std::unique_ptr<RaftService> raft_service;
   if (a.replicated()) {
@@ -1410,11 +1538,29 @@ int serve(const Args& a) {
     service.attach(host.get());
     raft_service = std::make_unique<RaftService>(host.get());
   }
+  // The stop handlers, before any port is bound (tools/tests/test_server_stop.py). A
+  // harness that sends SIGTERM as soon as a port connects must find them: until
+  // 2026-12-25 they came after the ports listened, and such a SIGTERM killed the shard
+  // outright, without its shutdown or log flush. Not earlier than here: until this
+  // point start-up can wait without bound (RaftHost's constructor loads its state
+  // through the rkv store, whose must() retries an unavailable store forever), and a
+  // signal there must still kill the process, as it always did. Nothing listens
+  // before this line: the Raft TCP listener binds in host->start(). From here a
+  // signal only sets g_stop: start-up runs to the end (every wait left is bounded),
+  // the main loop is skipped and the shutdown after it stops what was started.
+  if (::pipe(g_wake) == 0) {
+    for (const int f : g_wake) ::fcntl(f, F_SETFL, ::fcntl(f, F_GETFL) | O_NONBLOCK);
+  } else {
+    g_wake[0] = g_wake[1] = -1;  // then the loop just sleeps 200 ms per pass
+  }
+  std::signal(SIGINT, on_signal);
+  std::signal(SIGTERM, on_signal);
   // Before any thread that records starts; written after every one has stopped.
   std::unique_ptr<exchange::OrderTrace> trace;
   if (a.order_trace) {
-    if (!host || a.log_dir.empty()) {
-      std::fprintf(stderr, "exchange_server: --order-trace needs --replicas and --log-dir\n");
+    if (a.log_dir.empty() && a.order_trace_file.empty()) {
+      std::fprintf(stderr,
+                   "exchange_server: --order-trace needs --log-dir or --order-trace-file\n");
       return 2;
     }
     trace = std::make_unique<exchange::OrderTrace>(size_t{1} << 23);  // 8M records, 512 MiB
@@ -1430,6 +1576,12 @@ int serve(const Args& a) {
   // it would reject as UnknownSymbol).
   exchange::net::OwnListener listener;
   std::string bind_err;
+  if (a.test_delay_before_bind_ms > 0) {
+    std::fprintf(stderr, "exchange_server: test: %d ms before binding\n",
+                 a.test_delay_before_bind_ms);
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_before_bind_ms));
+    std::fprintf(stderr, "exchange_server: test: hold over\n");
+  }
   if (!listener.bind(a.port, &bind_err)) {
     std::fprintf(stderr, "failed to bind %s: %s\n", addr.c_str(), bind_err.c_str());
     return 1;
@@ -1483,6 +1635,16 @@ int serve(const Args& a) {
   }
   listener.start();
   if (binary) binary->start();
+  if (a.log_buffer_bytes != 0 || a.book_cfg.initial_orders != exchange::BookConfig{}.initial_orders)
+    std::fprintf(
+        stderr,
+        "exchange_server diagnosis arms: log buffer %zu bytes, initial orders %zu per book\n",
+        a.log_buffer_bytes, a.book_cfg.initial_orders);
+  if (a.order_trace || a.log_buffer_bytes != 0 ||
+      a.book_cfg.initial_orders != exchange::BookConfig{}.initial_orders)
+    std::fprintf(stderr,
+                 "exchange_server books reserve: %zu orders, %zu id slots (smallest per book)\n",
+                 reserves.first, reserves.second);
   if (host) host->start();
   std::fprintf(stderr,
                "exchange_server shard %u/%u, %u symbols, %s book%s, listening on %s%s%s, "
@@ -1497,13 +1659,10 @@ int serve(const Args& a) {
                                  std::to_string(a.replicas.size()))
                                     .c_str()
                               : "");
-  if (::pipe(g_wake) == 0) {
-    for (const int f : g_wake) ::fcntl(f, F_SETFL, ::fcntl(f, F_GETFL) | O_NONBLOCK);
-  } else {
-    g_wake[0] = g_wake[1] = -1;  // then the loop just sleeps 200 ms per pass
+  if (a.test_delay_after_bind_ms > 0) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_after_bind_ms));
+    std::fprintf(stderr, "exchange_server: test: hold over\n");
   }
-  std::signal(SIGINT, on_signal);
-  std::signal(SIGTERM, on_signal);
   while (!g_stop) {
     if (g_wake[0] >= 0) {
       pollfd p{g_wake[0], POLLIN, 0};
@@ -1541,7 +1700,8 @@ int serve(const Args& a) {
   service.flush();
   if (trace) {
     exchange::order_trace_slot() = nullptr;
-    const std::string path = a.log_dir + "/order-trace.bin";
+    const std::string path =
+        a.order_trace_file.empty() ? a.log_dir + "/order-trace.bin" : a.order_trace_file;
     const bool ok = trace->write(path);
     std::fprintf(stderr, "exchange_server: order trace: %llu records, %llu dropped, %s %s\n",
                  static_cast<unsigned long long>(trace->recorded()),

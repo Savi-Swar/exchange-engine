@@ -1718,7 +1718,12 @@ own books (`snapshot_begin`, `snap` levels, `snapshot_end`) on the poll thread,
 then the live stream, so no update is missed or duplicated between the two. A
 client whose outbound buffer exceeds `--max-buffer-bytes` gets a close frame
 (1009) and is dropped: the same slow-subscriber policy as the gRPC stream and
-the UDP feed's gap detection, chosen over unbounded buffering.
+the UDP feed's gap detection, chosen over unbounded buffering. A closing
+connection (that cut, the echo of a client's close frame, a socket error) is
+flushed like any other and closed once its close frame is out, or
+`--close-timeout-ms` (default 5,000) after it started closing, with whatever is
+still unsent, so a client that never reads again does not keep its socket; 0
+waits for the close frame however long (the behaviour before 2026-12-25).
 
 Test: two websocket clients and the shard's own gRPC stream see the same
 (seq, type, side, price, qty) sequence for a symbol; snapshot carries the
