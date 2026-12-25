@@ -78,6 +78,16 @@ cd tools && uv run python ../scripts/tenshard_diag.py build OUT.json --commit SH
 #   read back from the books; each log's buffer size) or the arm reads void and build refuses the job
 #   --pace file (shared client): message n of the input at start + n / rate, symbols interleaved as in the file
 #   (the default paces each symbol at rate / symbols; a real day's symbols have unequal counts)
+# the scored ten-shard attempt with the order reserve set for the run's size (bench/predictions/2026-12-25-tenshard-reserve.md):
+#   one ten-shards.yml dispatch at the pin tag, ten cells at once, one 10M-message round at 1M/s, every shard at
+#   --initial-orders 524288 --book-stats (exchange_server prints per book at shutdown: resting, peak = pool size, pool
+#   capacity and id slots, beside the capacity and slots the book was built with; growth = they differ; no counters on
+#   the order path); inputs server_args / omit_host / scorer (defaults = the 12-18 run); ten_shards_cell.py
+#   --server-arg ARG (repeat) --omit-host; the workflow runs the scorer's `aggregate` (exit 2 = refused: REFUSED in the
+#   step summary, rc + output in tenshard-reserve-gha-RUN.rc.json, job stays green; any other failure fails it)
+gh workflow run ten-shards.yml --ref tenshard-reserve-pin -f cells=10 -f rounds=10@1000000 -f seconds=10 -f server_args="--initial-orders 524288 --book-stats" -f omit_host=true -f scorer=tenshard_reserve
+cd tools && uv run python ../scripts/tenshard_reserve_score.py build OUT.json --run RUN --commit SHA cell-*.json | check OUT.json
+cd tools && uv run python ../scripts/tenshard_reserve_sizing.py FLOW.bin --out OUT.json   # per-book peaks, reference book (the plan's table)
 # the 3-shard gRPC run (bench/predictions/2026-12-20-grpc-shards.md): the same cells with --client grpc
 #   (callback stream client, per-target channel, --wait sleep, --warmup 30000), 3 runners, 50k/s each;
 #   .github/workflows/grpc-shards.yml, scored by scripts/grpc_shards_score.py build|check
@@ -180,7 +190,10 @@ cd tools && uv run mdfanout --build ../build --subscribers 100,1000 --rate 1000 
 cd tools && uv run mdfanout --build ../build --subscribers 1000 --rate 100 --client-variant 'udp3=--client udp --udp 239.255.0.1:30200 --udp-threads 3' --out /tmp/mdu.json
 # the same over the websocket gateway: mdfanout starts md_ws_gateway on the variant's port for each run
 cd tools && uv run mdfanout --build ../build --subscribers 1000 --rate 100 --client-variant 'ws3=--client ws --ws 127.0.0.1:30300 --ws-threads 3' --out /tmp/mdw.json
-#   --gateway-writers K in a ws variant goes to md_ws_gateway as --writers K (the writer sweep: scripts/ws_writers_score.py)
+#   --gateway-writers K in a ws variant goes to md_ws_gateway as --writers K (the writer sweep: scripts/ws_writers_score.py);
+#   --gateway-wait poll|epoll and --gateway-write copy|shared go to its --writer-wait and --write-mode
+# unscored poll+copy vs epoll+shared exploration on one runner (offload; JSON labelled UNSCORED)
+scripts/ws_epoll_explore.sh build OUT/wsexplore.json 20 3
 gh workflow run fanout -f base_ref=<sha>   # fan-out on one Actions runner, never the Mac; or label a PR `fanout` (this head) / `fanout-ab` (PR base vs head, alternating)
 # soak: hours of steady load, then dropped/duplicated count and replay of every shard log
 cd tools && uv run soak --input ../bench/flow_600k_24sym.bin --shards 3 --rate 2000 --hours 24 --out ../bench/results/soak-$(date -u +%Y%m%dT%H%M%SZ).json
@@ -339,7 +352,15 @@ gh workflow run rkv.yml --ref <branch>     # or label a PR `rkv`; pins storage-e
     (default 1): the main thread accepts and hands connection i to writer i mod K
     (thread `ws-write-<i>`, its own poll loop, handshake to live stream); the gRPC
     reader frames each update once and queues it to every writer under that
-    writer's mutex, one wake per batch.
+    writer's mutex, one wake per batch. Opt-in paths, defaults unchanged:
+    `--writer-wait epoll` (Linux; one epoll set per writer, EPOLLOUT only while a
+    connection has unsent bytes) and `--write-mode shared` (one writev of the shared
+    frames per connection per batch, only the unsent tail copied; same 1009 cutoff
+    rule as copy). `EXCHANGE_WS_WRITER_WAIT`/`EXCHANGE_WS_WRITE_MODE` set their
+    defaults (run a whole suite on the new path); `EXCHANGE_TEST_WS_SNDBUF` is test
+    only. Each writer prints per-pass stats at exit (`writer <i> passes ...`:
+    wall, CPU, wake to first write, queue to wake, loop work, short writes), which
+    mdfanout keeps as `ws_gateway.writer_stats`. Tests: `tools/tests/test_md_ws_paths.py`.
 
 12. `src/itch/` is the ITCH 5.0 feed handler (header-only, library `itch`): `itch.h` parses
     framed messages in place (big-endian views, unknown types and bad lengths counted),
@@ -526,7 +547,7 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
 - md_ws_gateway: each writer's poll loop takes its newly handed connections at the
   top of a pass, and only connections that were polled are read in that pass (a
   connection handed over mid-pass has no pollfd until the next one). A closing connection (slow-consumer
-  cut, close echo, socket error) is flushed on POLLOUT like any other and closed once its buffer, the
+  cut, close echo, socket error) is flushed on POLLOUT (EPOLLOUT under `--writer-wait epoll`) like any other and closed once its buffer, the
   close frame, is out; its client's input meanwhile is read and dropped (a FIN stops the reads, the
   flush goes on). Before 2026-12-25 only the next batch's flush sent it, so with the upstream
   silent it never went out and the writer spun on POLLOUT/POLLERR (`test_md_ws_slow_consumer.py`,

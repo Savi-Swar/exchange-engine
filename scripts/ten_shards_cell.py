@@ -12,6 +12,7 @@ latency figures.
                      --rounds 1@1000000,10@1000000,10@2000000x5
                      [--seconds 10] [--start-unix-ms T0 --period-s P] [--tick-us 50]
                      [--client binary|grpc] [--warmup N]
+                     [--server-arg ARG ...] [--omit-host]
 
 Round k is N@R[xS]: the cells numbered below N run it, each at R messages/s for S
 seconds (--seconds unless given); a cell numbered N or above records the round as idle
@@ -30,6 +31,14 @@ job keeps what ran. Logs are deleted once a round is checked. Every shard and lo
 cell starts is listed in <work>/server.pids as it starts; SIGTERM stops the round's shard
 and loadgen before the cell exits (tools/exchange_tools/procstop.reap_cells stops what a
 killed cell left).
+
+Each --server-arg is passed to every round's shard (the scored reserve attempt,
+bench/predictions/2026-12-25-tenshard-reserve.md: --initial-orders 524288 --book-stats).
+Each round also records the machine's MemAvailable at the shard's start, the time from the
+shard's spawn to its first accepted connection, the shard's peak RSS (VmHWM) once loadgen
+has ended (both memory figures need Linux), and the per-book lines and the reserve line
+the shard prints, if any. The result records when the cell started (cell_started_unix_ms).
+--omit-host leaves the runner's host name out of the result.
 """
 
 from __future__ import annotations
@@ -39,6 +48,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import subprocess
@@ -50,6 +60,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import auction_ceiling as ac  # noqa: E402  (the /proc helpers, ports, Out)
 
 SYMBOLS = 8
+BOOK_LINE = re.compile(
+    r"^exchange_server shard \d+ book (\d+): resting (\d+) peak (\d+) pool_capacity (\d+) "
+    r"pool_initial (\d+) id_slots (\d+) id_initial (\d+)$"
+)
+RESERVE_LINE = re.compile(
+    r"^exchange_server books reserve: (\d+) orders, (\d+) id slots \(smallest per book\)$"
+)
 
 
 def sha256(path: Path) -> str:
@@ -74,6 +91,78 @@ def on_sigterm(signum, frame):
     """SIGTERM ends the cell through SystemExit, so each round's finally stops its loadgen
     and shard; Python's default for SIGTERM exits at once and leaves them running."""
     raise SystemExit(128 + signum)
+
+
+def meminfo_kb(key: str) -> int | None:
+    """A /proc/meminfo field in kB (MemAvailable, say); None off Linux."""
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            name, _, rest = line.partition(":")
+            if name == key:
+                return int(rest.split()[0])
+    except OSError:
+        return None
+    return None
+
+
+def vmhwm_kb(pid: int) -> int | None:
+    """A process's peak resident set (VmHWM) in kB; None off Linux or once it has gone."""
+    try:
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            if line.startswith("VmHWM:"):
+                return int(line.split()[1])
+    except OSError:
+        return None
+    return None
+
+
+def shard_lines(text: str) -> dict:
+    """The per-book lines (--book-stats) and the reserve line a shard printed."""
+    books, reserve = [], None
+    for line in text.splitlines():
+        if m := BOOK_LINE.match(line):
+            b, rest, peak, cap, cap0, slots, slots0 = (int(x) for x in m.groups())
+            books.append({"book": b, "resting": rest, "peak": peak, "pool_capacity": cap,
+                          "pool_initial": cap0, "id_slots": slots,
+                          "id_initial": slots0})  # fmt: skip
+        elif m := RESERVE_LINE.match(line):
+            reserve = {"orders": int(m.group(1)), "id_slots": int(m.group(2))}
+    return {"books": books, "book_reserve": reserve}
+
+
+def server_cmd(a, port: int, bport: int, log_dir: Path) -> list[str]:
+    """One round's shard: the 2026-12-18 cell's flags, then every --server-arg in order."""
+    cmd = [str(a.build / "src/server/exchange_server"), "--port", str(port), "--shard", "0",
+           "--shards", "1", "--symbols", str(SYMBOLS), "--log-dir", str(log_dir)]  # fmt: skip
+    if a.client != "grpc":
+        cmd += ["--binary-port", str(bport), "--binary-threads", "1"]
+    return cmd + list(a.server_arg or [])
+
+
+def header(a, rounds: list[dict], have: int) -> dict:
+    """The result's header: what the cell was asked to run and where (no host with --omit-host)."""
+    return {
+        "kind": "ten-shards-cell",
+        "cell": a.cell,
+        "cpu_model": ac.cpu_model(),
+        # the CPUs this process may run on (Linux); the machine's elsewhere
+        "nproc": len(os.sched_getaffinity(0))
+        if hasattr(os, "sched_getaffinity")
+        else os.cpu_count(),
+        **({} if a.omit_host else {"host": platform.node()}),
+        "input_messages": have,
+        "symbols": SYMBOLS,
+        "tick_us": a.tick_us,
+        "client": a.client,
+        "warmup": a.warmup,
+        "server_args": list(a.server_arg or []),
+        # when this cell's harness started (wall clock): with --start-unix-ms, how long
+        # before the common start it was ready to wait for it
+        "cell_started_unix_ms": int(time.time() * 1000),
+        "rounds_spec": rounds,
+        "start_unix_ms": a.start_unix_ms or None,
+        "period_s": a.period_s or None,
+    }
 
 
 def replay_check(a, d: Path) -> dict:
@@ -129,10 +218,7 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
     port, bport = ac.free_port(), ac.free_port()
     grpc = a.client == "grpc"
     err = (d / "server.err").open("w")
-    srv_cmd = [str(a.build / "src/server/exchange_server"), "--port", str(port), "--shard", "0",
-               "--shards", "1", "--symbols", str(SYMBOLS), "--log-dir", str(d / "log")]  # fmt: skip
-    if not grpc:
-        srv_cmd += ["--binary-port", str(bport), "--binary-threads", "1"]
+    srv_cmd = server_cmd(a, port, bport, d / "log")
     srv = lg = None
     row: dict = {
         "round": k,
@@ -143,10 +229,13 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
         "idle": False,
     }
     try:  # from the shard's start: a SIGTERM any time after it still stops the shard
+        row["mem_available_kb_at_start"] = meminfo_kb("MemAvailable")
+        spawned = time.monotonic()
         srv = subprocess.Popen(srv_cmd, stderr=err)
         record(a.work, "exchange_server", srv.pid)
         try:
             ac.wait_listening(port if grpc else bport, proc=srv)
+            row["startup_s"] = round(time.monotonic() - spawned, 4)
         except SystemExit as e:  # with the server's own words: a bind error, say
             err.flush()
             raise SystemExit(f"{e}\n{(d / 'server.err').read_text()[-1500:]}") from None
@@ -193,6 +282,7 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
         row["server_threads"] = ac.threads_delta(th0, th1, wall)
         row["busy_cores"] = ac.busy_cores(m0, m1)
         row["wall_s"] = round(wall, 3)
+        row["server_vmhwm_kb"] = vmhwm_kb(srv.pid)  # after loadgen, before the SIGTERM
     finally:
         # a second SIGTERM must not cut this short: it is what stops the shard
         held = signal.signal(signal.SIGTERM, signal.SIG_IGN)
@@ -209,7 +299,9 @@ def cell_round(a, k: int, rd: dict, work: Path) -> dict:
         err.close()
         signal.signal(signal.SIGTERM, held)
     row["server_rc"] = srv.returncode
-    row["server_stderr_tail"] = (d / "server.err").read_text(errors="replace")[-600:]
+    srv_err = (d / "server.err").read_text(errors="replace")
+    row["server_stderr_tail"] = srv_err[-600:]
+    row.update(shard_lines(srv_err))
     row["replay"] = replay_check(a, d / "log")
     lj = row.get("loadgen") or {}
     answered = lj.get("messages", 0) - lj.get("errors", 0) - lj.get("status_frames", 0)
@@ -237,6 +329,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cell", type=int, required=True, help="this cell's number, from 0")
     ap.add_argument("--client", choices=("binary", "grpc"), default="binary")
     ap.add_argument("--warmup", type=int, default=0, help="loadgen --warmup")
+    ap.add_argument("--server-arg", action="append", help="passed to every round's shard")
+    ap.add_argument("--omit-host", action="store_true", help="no host name in the result")
     a = ap.parse_args(argv)
     signal.signal(signal.SIGTERM, on_sigterm)
     try:
@@ -250,27 +344,7 @@ def main(argv: list[str] | None = None) -> int:
     have = a.input.stat().st_size // 48
     if have < need:
         ap.error(f"--input has {have} messages, a round needs {need}")
-    out = ac.Out(
-        a.out,
-        {
-            "kind": "ten-shards-cell",
-            "cell": a.cell,
-            "cpu_model": ac.cpu_model(),
-            # the CPUs this process may run on (Linux); the machine's elsewhere
-            "nproc": len(os.sched_getaffinity(0))
-            if hasattr(os, "sched_getaffinity")
-            else os.cpu_count(),
-            "host": platform.node(),
-            "input_messages": have,
-            "symbols": SYMBOLS,
-            "tick_us": a.tick_us,
-            "client": a.client,
-            "warmup": a.warmup,
-            "rounds_spec": rounds,
-            "start_unix_ms": a.start_unix_ms or None,
-            "period_s": a.period_s or None,
-        },
-    )
+    out = ac.Out(a.out, header(a, rounds, have))
     a.work.mkdir(parents=True, exist_ok=True)
     for k, rd in enumerate(rounds):
         if a.cell >= rd["cells"]:
