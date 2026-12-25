@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import math
 import random
 import sys
 from pathlib import Path
@@ -461,7 +462,7 @@ def test_the_harness_runs_what_the_scorer_expects():
             '"$GITHUB_WORKSPACE/floor-blocks"' in wf
         )
     # the gate: an unscored sync block of 90 kills, through the same script, before the gate check
-    assert "arm=sync" in src and "kills=${GATE_KILLS:-90}" in src
+    assert "arm=sync" in src and "kills=${GATE_KILLS:-100}" in src
     assert 'f="$out/kills-floor-$run-gate.json"' in src
     gate = wf.index('scripts/kills_floor_block.sh ${{ matrix.run }} gate "$GITHUB_WORKSPACE/floor"')
     assert (
@@ -529,3 +530,81 @@ def test_two_informative_jobs_are_not_enough_even_on_accelerator_like_runners():
     out = scored(jobs)
     assert len(out["informative_jobs"]) == 2
     assert out["verdict"] == "not informative" and out["claims"] == {}
+
+
+# --- the prediction's worked figures, recomputed ---------------------------------------
+
+SERIES = json.loads((REPO / "bench" / "results" / "failover-floor-worked-series.json").read_text())
+ROW_NAMES = {
+    "Accelerator-like": "Accelerator-like (EPYC 9V74, MSFT NVMe Accelerator)",
+    "moderate": "moderate (Xeon 8573C, Virtual Disk)",
+    "quiet runner 2": "quiet runner 2 of 12-24",
+}
+
+
+def worked(cls: str, tick: int) -> tuple[float, float, float]:
+    c = SERIES["classes"][cls]
+    shift = 0.0 if tick == 5 else SERIES["tick2_shift_ms"]
+    f0 = [max(SERIES["f0_min_ms"], f - shift) for f in SERIES["f0_ms"]["values"]]
+    args = (c["stalls_ms"], f0, c["window_ms"], 1000)
+    return (
+        fs.floor_expected(*args, 0.0, None),
+        fs.floor_expected(*args, fs.INSTRUMENT_MS, None),
+        fs.floor_expected(*args, fs.INSTRUMENT_MS, fs.G_HI_MS),
+    )
+
+
+def fmt(x: float, like: str) -> str:
+    d = len(like.split(".")[1]) if "." in like else 0
+    return f"{x:.{d}f}"
+
+
+@pytest.mark.parametrize("cls", list(ROW_NAMES))
+def test_the_worked_figures_table_is_the_scorers_own(cls):
+    text = fs.PRED_PATH.read_text()
+    row = next(
+        ln.strip() for ln in text.splitlines() if ln.strip().startswith(f"| {ROW_NAMES[cls]} |")
+    )
+    cells = [x.strip() for x in row.strip("|").split("|")]
+    c = SERIES["classes"][cls]
+    rate = sum(d >= 20 for d in c["stalls_ms"]) / (c["window_ms"] / 3.6e6)
+    assert cells[1].replace(",", "") == f"{rate:.0f}"
+    for tick, cell in ((5, cells[2]), (2, cells[3])):
+        want = [x.strip() for x in cell.split("/")]
+        got = [fmt(v, w) for v, w in zip(worked(cls, tick), want, strict=True)]
+        assert got == want, (cls, tick)
+
+
+def test_the_figures_derived_from_the_worked_ones():
+    text = " ".join(fs.PRED_PATH.read_text().split())
+    acc, mod = worked("Accelerator-like", 5)[0], worked("moderate", 5)[0]
+    assert f"μ_lo about {acc:.0f}; {acc:.0f} / 1.5 = {acc / 1.5:.1f}" in text
+    assert f"four give {4 * mod / 1.5:.2f}, three give {3 * mod / 1.5:.2f}" in text
+    m = acc / fs.MODEL_ERROR
+    k = 0
+    while fs.poisson_cdf(k, m) < fs.ALPHA:
+        k += 1
+    assert f"refuted at {k - 1} or fewer slow async kills" in text
+    p5 = (math.exp(-worked("moderate", 5)[1]), math.exp(-worked("moderate", 5)[0]))
+    p2 = (math.exp(-worked("moderate", 2)[1]), math.exp(-worked("moderate", 2)[0]))
+    assert (
+        f"is {p5[0]:.2f} to {p5[1]:.2f} at the default tick and "
+        f"{p2[0]:.2f} to {p2[1]:.2f} at tick 2" in text
+    )
+    assert f"about {worked('Accelerator-like', 2)[0]:.0f} slow kills per 1,000 at best" in text
+    assert (
+        f"sits at {65 / acc:.2f}x μ_lo ({65 / worked('Accelerator-like', 5)[1]:.2f}x at L = d + 10)"
+        in text
+    )
+
+
+def test_a_gate_block_is_never_scored_even_under_a_block_name():
+    """The gate's file is not a block file; and a gate-stamped block under block 0's name (540
+    kills, every other field right) is refused by its stamp."""
+    jobs = run_of(rate_per_h=3000)
+    jb = jobs[("5000", 0)]
+    jb["gate"] = copy.deepcopy(jb["blocks"][0])
+    jb["blocks"][0]["floor"]["block"] = "gate"
+    j = scored(jobs)["jobs"]["5000-0"]
+    assert any(p.startswith("block 0:") and "floor stamp" in p for p in j["problems"])
+    assert all(bl["block"] != 0 for a in fs.ARMS for bl in j["arms"][a]["blocks"])

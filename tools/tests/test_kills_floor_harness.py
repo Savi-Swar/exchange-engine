@@ -57,7 +57,7 @@ def test_order_repeats_by_run_mod_3_and_refuses_negative_runs():
 # --- the gate -----------------------------------------------------------------------
 
 
-def gate_doc(t0=100 * S, kills=90, gap_s=2.0):
+def gate_doc(t0=100 * S, kills=100, gap_s=2.0):
     return {
         "failovers": [
             {
@@ -102,6 +102,31 @@ def test_t0_is_the_group_start_not_the_first_kill():
     # the first kill is 5 s after t0: a stall at first-kill + 41 s is t0 + 46 s, inside
     assert gate_m.judge(gate_doc(), probe(t0, [46] * 7))["t0_ns"] == t0
     assert gate_m.judge(gate_doc(), probe(t0, [46] * 7))["pass"] is True
+
+
+def gate_kills() -> int:
+    src = (REPO / "scripts" / "kills_floor_block.sh").read_text()
+    return int(src.split("kills=${GATE_KILLS:-", 1)[1].split("}", 1)[0])
+
+
+def test_the_gate_blocks_load_spans_the_window_on_real_kill_timings():
+    """On the committed sync kills1000 runs (50984031518), the gate's GATE_KILLS kills reach past
+    t0 + 180 s; their first 90 would not (kill 89 came at 174.8 to 176.7 s)."""
+    for i in range(3):
+        d = json.loads(
+            (REPO / "bench/results" / f"soaks-kills1000-50984031518-{i}.json").read_text()
+        )
+        t0 = 100 * S
+        fos = [
+            {
+                "t_kill_s": f["t_kill_s"],
+                "t_kill_ns": t0 + int(f["t_kill_s"] * S),
+                "failover_ms": f["failover_ms"],
+            }
+            for f in d["failovers"]
+        ]
+        assert gate_m.judge({"failovers": fos[: gate_kills()]}, [])["covered"] is True
+        assert gate_m.judge({"failovers": fos[:90]}, [])["covered"] is False
 
 
 def test_a_gate_block_that_stops_before_its_window_ends_fails():

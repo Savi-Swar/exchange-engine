@@ -374,3 +374,30 @@ they do. The dispatch limit stays at 4.
   waits are visible only where a survivor wrote, so the bound is conservative.
 - The short arm's false-election cost has no kill-free async data on a stalling runner yet; this
   run is the first.
+
+
+## Addendum (2026-12-25 04:07 UTC, before any kills_floor run and before the pin)
+
+The text above was pushed at 7c0dc48 and stays a byte prefix. Two changes to the harness, and
+one to how the worked figures are held, made after that push:
+
+- **The gate block runs 100 kills, not about 90.** On the committed sync kills1000 runs
+  (50984031518), kill 89 came 174.8 to 176.7 s after the group's start; on 12-24's scored run, 173.4
+  to 181.7 s. So a 90-kill gate block can end its load inside the t0 + 45 s to t0 + 180 s window,
+  and the window's tail would be read unloaded. 100 kills reach past 194 s on those runs. A gate
+  block passes only if its load spans the window: its last kill plus that kill's failover ends at
+  or after t0 + 180 s. A test pins both facts on the committed timings.
+  - The three gated tries (51710580286, 51711734917, 51713512492) used the 90-kill form, called in
+    process with the same chaos arguments (sync, v2, tick 5, gap 1.0 s, restart 0.5 s, gRPC client,
+    slow passes 20 ms). Their gate blocks ended 0.7 to 5.4 s after the window's end, and their last
+    kills were within 5 s of it. So up to about 5 s of each 135 s window may have been unloaded.
+    Their "quiet" readings (0 stalls of 20 ms or more in each window) were taken under that older
+    form.
+- **The gate runs through `scripts/kills_floor_block.sh RUN gate`**, because `soaks.yml` passes
+  `--raft-files` only through its input. The block script writes `kills-floor-R-gate.json`, which
+  is never read as a scored block. A gate-stamped file under a block's name is refused by its
+  stamp.
+- **The worked figures' inputs are committed** as `bench/results/failover-floor-worked-series.json`:
+  each class's stall durations and window length, and the F0 sample. A test recomputes the table
+  and the figures derived from it with the scorer's functions, and compares them with this text.
+  The figures above are unchanged.

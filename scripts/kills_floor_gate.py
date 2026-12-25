@@ -3,12 +3,13 @@
 
     scripts/kills_floor_gate.py GATE_KILLS_JSON PROBE_JSONL OUT_JSON
 
-The gate block is an unscored sync chaos run (about 90 kills) with the disk probe running.
+The gate block is an unscored sync chaos run (100 kills: see the prediction's 2026-12-25 addendum)
+with the disk probe running.
 It counts the probe's syncs of 20 ms or more that start from t0 + 45 s to t0 + 180 s, t0
 being the group's start (kill 0's t_kill_ns minus its t_kill_s). At least GATE_N: the job
 goes on ("pass": true). Prints "pass=true" or "pass=false" for $GITHUB_OUTPUT. A filter only:
-nothing here is scored. A gate block that did not cover the window (its last kill more than
-5 s before the window's end), or has no kill, fails the gate.
+nothing here is scored. A gate block whose load did not span the window (its last kill plus that
+kill's failover ends before the window does), or that has no kill, fails the gate.
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ from pathlib import Path
 GATE_N = 7
 STALL_NS = 20_000_000
 WINDOW_NS = (45_000_000_000, 180_000_000_000)
-COVER_SLACK_NS = 5_000_000_000
 
 
 def group_start_ns(failovers: list[dict]) -> int | None:
@@ -48,7 +48,7 @@ def judge(gate: dict, probe_lines) -> dict:
     if t0 is None:
         return {"pass": False, "reason": "no kill recorded", "stalls20": None}
     a, b = t0 + WINDOW_NS[0], t0 + WINDOW_NS[1]
-    covered = max(f["t_kill_ns"] for f in fos) >= b - COVER_SLACK_NS
+    covered = max(f["t_kill_ns"] + int((f.get("failover_ms") or 0) * 1e6) for f in fos) >= b
     n = count_stalls(probe_lines, a, b)
     out = {
         "t0_ns": t0,

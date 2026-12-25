@@ -510,7 +510,7 @@ jobs:
             "$GITHUB_WORKSPACE/kills-floor-probe-${{ matrix.run }}.jsonl" --run ${{ matrix.run }} > /tmp/probe.log 2>&1 &
           echo $! > /tmp/probe.pid
           sleep 2; head -c 600 "$GITHUB_WORKSPACE/kills-floor-probe-${{ matrix.run }}.jsonl"
-      - name: Gate (unscored sync block, 90 kills)
+      - name: Gate (unscored sync block, 100 kills)
         id: gate
         if: ${{ !cancelled() }}
         run: |

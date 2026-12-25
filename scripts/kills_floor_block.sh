@@ -4,7 +4,7 @@
 #
 #   scripts/kills_floor_block.sh RUN BLOCK OUTDIR
 #   scripts/kills_floor_block.sh RUN gate OUTDIR    (the gate: an unscored sync block of
-#                                                    GATE_KILLS, default 90, kills)
+#                                                    GATE_KILLS, default 100, kills)
 #
 # soaks.yml's kills_floor job calls it six times per runner (BLOCK 0..5), only after the
 # runner passed the gate. The arm comes from a Latin square by RUN mod 3:
@@ -30,7 +30,7 @@ order=$(scripts/kills_floor_order.py "$run")
 read -r -a arms <<<"$order"
 if [ "$block" = gate ]; then
   arm=sync
-  kills=${GATE_KILLS:-90}
+  kills=${GATE_KILLS:-100}
 else
   arm=${arms[$block]}
 fi
