@@ -401,3 +401,16 @@ one to how the worked figures are held, made after that push:
   each class's stall durations and window length, and the F0 sample. A test recomputes the table
   and the figures derived from it with the scorer's functions, and compares them with this text.
   The figures above are unchanged.
+
+
+## Addendum (2026-12-25 05:05 UTC, before any kills_floor run and before the pin)
+
+The text above, up to and including the 04:07 addendum, was pushed and stays a byte prefix.
+
+- **Could the older gate form have changed any try's reading? No.** Each try counted 0 stalls of
+  20 ms or more in its 135 s window, against 7 needed. At most 5.4 s of a window was unloaded, so at
+  least 129.6 s was under load and showed 0. An unloaded tail can only lower the count. Loading it
+  instead would need 7 stalls in 5.4 s to reach the threshold, a rate of about 4,700 per hour.
+  That is above every runner on record (the Accelerator-like ones: about 2,000 to 4,000 per hour)
+  and against 0 in the loaded 129.6 s. So the three quiet readings, and the odds that use them,
+  stand as stated.
