@@ -1375,19 +1375,6 @@ void on_signal(int) {
 
 template <class Eng>
 int serve(const Args& a) {
-  // The stop handlers come first, before any port is bound: a harness that sends
-  // SIGTERM as soon as a port connects must find them (they were installed after the
-  // ports listened until 2026-12-25, so such a SIGTERM killed the shard outright: no
-  // log flush, tools/tests/test_server_stop.py). A signal during start-up only sets
-  // g_stop: start-up runs to the end, every thread it starts exists, the main loop
-  // below is skipped and the shutdown after it stops them as usual.
-  if (::pipe(g_wake) == 0) {
-    for (const int f : g_wake) ::fcntl(f, F_SETFL, ::fcntl(f, F_GETFL) | O_NONBLOCK);
-  } else {
-    g_wake[0] = g_wake[1] = -1;  // then the loop just sleeps 200 ms per pass
-  }
-  std::signal(SIGINT, on_signal);
-  std::signal(SIGTERM, on_signal);
   Service<Eng> service(a);
   std::unique_ptr<RaftHost> host;
   std::unique_ptr<RaftService> raft_service;
@@ -1437,6 +1424,23 @@ int serve(const Args& a) {
     service.attach(host.get());
     raft_service = std::make_unique<RaftService>(host.get());
   }
+  // The stop handlers, before any port is bound (tools/tests/test_server_stop.py). A
+  // harness that sends SIGTERM as soon as a port connects must find them: until
+  // 2026-12-25 they came after the ports listened, and such a SIGTERM killed the shard
+  // outright, without its shutdown or log flush. Not earlier than here: until this
+  // point start-up can wait without bound (RaftHost's constructor loads its state
+  // through the rkv store, whose must() retries an unavailable store forever), and a
+  // signal there must still kill the process, as it always did. Nothing listens
+  // before this line: the Raft TCP listener binds in host->start(). From here a
+  // signal only sets g_stop: start-up runs to the end (every wait left is bounded),
+  // the main loop is skipped and the shutdown after it stops what was started.
+  if (::pipe(g_wake) == 0) {
+    for (const int f : g_wake) ::fcntl(f, F_SETFL, ::fcntl(f, F_GETFL) | O_NONBLOCK);
+  } else {
+    g_wake[0] = g_wake[1] = -1;  // then the loop just sleeps 200 ms per pass
+  }
+  std::signal(SIGINT, on_signal);
+  std::signal(SIGTERM, on_signal);
   // Before any thread that records starts; written after every one has stopped.
   std::unique_ptr<exchange::OrderTrace> trace;
   if (a.order_trace) {
