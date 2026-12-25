@@ -930,7 +930,7 @@ container still runs:** the old container outlived the replacement's Ready on 2 
 by containerd's exit event (at most 0.125 s after it), and on 20 of 192 by the API poll (the
 old container reported stopped at most 2.648 s after it). The API poll saw each old
 container stopped after containerd's exit event, on all 192 kills, by 0.089 to 3.637 s
-(median 0.16 s, first kills 0.999 s); which component adds that lag was not measured. W,
+(median 0.1555 s, first kills 0.999 s); which component adds that lag was not measured. W,
 the overlap figure the frozen prediction defined before the run as the larger of the two
 clocks' maxima, is therefore 2.648 s. The manifest does nothing to stop two pods of one shard running at once:
 it has no lock and no shared volume. Each pod has its own emptyDir log directory and, as

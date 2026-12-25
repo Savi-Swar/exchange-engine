@@ -13305,13 +13305,13 @@
    "path": "outcome.overlap.api_stop_minus_containerd_exit_s.max"
   },
   {
-   "context": "(median 0.16 s, first kills 0.999 s)",
-   "number": "0.16",
+   "context": "(median 0.1555 s, first kills 0.999 s)",
+   "number": "0.1555",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "outcome.overlap.api_stop_minus_containerd_exit_s.median"
   },
   {
-   "context": "(median 0.16 s, first kills 0.999 s)",
+   "context": "(median 0.1555 s, first kills 0.999 s)",
    "number": "0.999",
    "file": "bench/results/podkill-variant-score-51713681072.json",
    "path": "outcome.overlap.api_stop_minus_containerd_exit_s.first_kills_median"
