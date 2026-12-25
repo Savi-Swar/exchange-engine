@@ -14,6 +14,7 @@ class IdMap {
  public:
   static constexpr uint32_t kNotFound = 0xFFFFFFFFu;
 
+  size_t slots() const { return table_.size(); }  // grows (doubles) past half full
   explicit IdMap(size_t initial_capacity = 1024) {
     size_t cap = 16;
     while (cap < initial_capacity * 2) cap <<= 1;

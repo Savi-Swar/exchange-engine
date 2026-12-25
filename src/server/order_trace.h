@@ -1,9 +1,12 @@
 #pragma once
-// Per-order timing records for the replicated binary path (diagnostics only).
+// Per-order timing records for the binary path (diagnostics only).
 // `exchange_server --order-trace` keeps them in memory and writes
-// <log-dir>/order-trace.bin at shutdown; `loadgen --trace FILE` writes the client
-// half. scripts/order_trace_report.py joins them into the time each order spent
-// between its send and its answer, hop by hop (DESIGN.md 17.6).
+// <log-dir>/order-trace.bin (or --order-trace-file) at shutdown; `loadgen --trace FILE`
+// writes the client half. Replicated shards: scripts/order_trace_report.py joins them
+// into the time each order spent between its send and its answer, hop by hop
+// (DESIGN.md 17.6). Unreplicated shards (Batch, LogWrite, LogFlush):
+// scripts/tenshard_diag.py splits each RTT into the wait before the worker read the
+// request, the worker's batch, and the wait for the client's reader.
 //
 // Off unless enabled: every call site tests `order_trace()` for null first, so a
 // server without the flag pays one load of a global per site. On, a record is a
@@ -23,11 +26,14 @@
 namespace exchange {
 
 enum class TraceKind : uint8_t {
-  Entry = 1,   // leader, Raft loop: an order's proposal was applied and answered
-  Out = 2,     // sender thread: one Raft message written to a peer
-  In = 3,      // gRPC thread: one Raft message received (RaftHost::step)
-  Handle = 4,  // Raft loop: the pass that took a received message
-  Flush = 5,   // binary worker: answers released on a connection were sent
+  Entry = 1,     // leader, Raft loop: an order's proposal was applied and answered
+  Out = 2,       // sender thread: one Raft message written to a peer
+  In = 3,        // gRPC thread: one Raft message received (RaftHost::step)
+  Handle = 4,    // Raft loop: the pass that took a received message
+  Flush = 5,     // binary worker: answers released on a connection were sent
+  Batch = 6,     // binary worker, unreplicated: one connection's batch in one pass
+  LogWrite = 7,  // matching path: a log fwrite that handed its stdio buffer to write()
+  LogFlush = 8,  // main thread: the periodic log flush under the engine mutex
 };
 
 // One record. Fields by kind (t[] in steady_clock ns; unused fields are 0):
@@ -41,6 +47,14 @@ enum class TraceKind : uint8_t {
 //   Handle: type, peer = from, idx as Out, t = {received, pass start}
 //   Flush : sym = the connection's symbol, seq = answers released so far on it,
 //           t = {taken from the released queue, send returned}
+//   Batch : sym = the connection's symbol, seq = its first request's client tag,
+//           idx = requests in the batch, t = {poll returned (the pass start), recv
+//           returned, batch applied and logged, send returned, bytes left unsent}
+//   LogWrite: type = 0 input.bin / 1 events.bin, idx = messages applied so far,
+//           seq = bytes in the stdio buffer before the call, t = {start, end, the
+//           buffer's size (0 before its first write)}
+//   LogFlush: idx = messages applied so far, t = {lock wanted, engine mutex
+//           acquired, fflush done, mutex released}
 struct TraceRec {
   TraceKind kind;
   uint8_t type;
