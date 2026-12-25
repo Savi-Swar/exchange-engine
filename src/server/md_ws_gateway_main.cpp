@@ -91,6 +91,7 @@
 #include "exchange.grpc.pb.h"
 #include "server/cancel_slots.h"
 #include "server/channel_args.h"
+#include "server/iov_tail.h"
 
 namespace xv1 = exchange::v1;
 
@@ -690,6 +691,9 @@ class Gateway {
         if (cp == nullptr) continue;
         Conn& c = *cp;
         const uint32_t re = evs[i].events;
+        // A reset also reports EPOLLIN and EPOLLOUT (Linux tcp_poll), whose read or write error
+        // ends the connection on its own; no test can tell this guard is here. It stays so an
+        // error or hang-up reported alone can never leave a connection open.
         if (re & (kErr | kHup)) c.closing = true;
         if (re & kIn) {
           if (!c.closing)
@@ -884,38 +888,17 @@ class Gateway {
   }
 
   // writev of w.iov to an idle connection; the unsent tail (from inside a frame,
-  // if a write stopped there) is copied into c.out.
+  // if a write stopped there) is copied into c.out (server/iov_tail.h).
   void write_iov(Worker& w, Conn& c) {
-    const size_t n = w.iov.size();
-    size_t i = 0;
-    while (i < n) {
-      const size_t end = i + std::min<size_t>(n - i, static_cast<size_t>(IOV_MAX));
+    auto wv = [&](const iovec* v, int count) {
       note_write(w);
-      ssize_t r = writev(c.fd, &w.iov[i], static_cast<int>(end - i));
-      if (r < 0) {
-        if (errno == EAGAIN || errno == EWOULDBLOCK) {
-          ++w.short_writes;
-          break;
-        }
-        c.closing = true;
-        c.out.clear();
-        return;
-      }
-      size_t done = static_cast<size_t>(r);
-      while (i < end && done >= w.iov[i].iov_len) {
-        done -= w.iov[i].iov_len;
-        ++i;
-      }
-      if (i < end) {  // the socket took less than the chunk
-        ++w.short_writes;
-        if (done > 0) {
-          c.out.append(static_cast<const char*>(w.iov[i].iov_base) + done, w.iov[i].iov_len - done);
-          ++i;
-        }
-        break;
-      }
+      return writev(c.fd, v, count);
+    };
+    if (exchange::net::write_iov_tail(w.iov.data(), w.iov.size(), static_cast<size_t>(IOV_MAX), wv,
+                                      c.out, w.short_writes) == exchange::net::IovWrite::kError) {
+      c.closing = true;
+      c.out.clear();
     }
-    for (; i < n; ++i) c.out.append(static_cast<const char*>(w.iov[i].iov_base), w.iov[i].iov_len);
   }
 
   void note_write(Worker& w) {

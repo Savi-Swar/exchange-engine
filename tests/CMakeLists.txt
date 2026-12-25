@@ -31,6 +31,7 @@ add_executable(exchange_tests
   handoff_test.cpp
   binary_entry_test.cpp
   cancel_slots_test.cpp
+  iov_tail_test.cpp
   auction_entry_test.cpp
   itch_test.cpp
   itch_t2t_test.cpp)
