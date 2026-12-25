@@ -1729,7 +1729,22 @@ int serve(const Args& a) {
     exchange::order_trace_slot() = nullptr;
     const std::string path =
         a.order_trace_file.empty() ? a.log_dir + "/order-trace.bin" : a.order_trace_file;
-    const bool ok = trace->write(path);
+    bool ok = trace->write(path);
+    // The steady clock read beside the wall clock, so a reader can put the records on
+    // the wall clock (another machine's steady clock is unrelated). Beside a trace in
+    // the log dir only: an --order-trace-file run's directory is left as it was.
+    if (a.order_trace_file.empty()) {
+      if (std::FILE* f = std::fopen((a.log_dir + "/order-trace-clock.json").c_str(), "w")) {
+        const long long steady = exchange::OrderTrace::now_ns();
+        const long long wall = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                   std::chrono::system_clock::now().time_since_epoch())
+                                   .count();
+        std::fprintf(f, "{\"steady_ns\": %lld, \"unix_ns\": %lld}\n", steady, wall);
+        ok = std::fclose(f) == 0 && ok;
+      } else {
+        ok = false;
+      }
+    }
     std::fprintf(stderr, "exchange_server: order trace: %llu records, %llu dropped, %s %s\n",
                  static_cast<unsigned long long>(trace->recorded()),
                  static_cast<unsigned long long>(trace->dropped()),
