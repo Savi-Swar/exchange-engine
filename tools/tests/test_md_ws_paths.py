@@ -65,9 +65,9 @@ def wait_port(port: int) -> None:
 
 class Venue:
     """One shard and a gateway on the given path, with clean environment defaults
-    (the flags alone pick the path)."""
+    (the flags alone pick the path; path None passes neither flag)."""
 
-    def __init__(self, tmp: Path, path: tuple[str, str], extra: list[str] | None = None):
+    def __init__(self, tmp: Path, path: tuple[str, str] | None, extra: list[str] | None = None):
         self.log = tmp / "gw.log"
         self.port, self.ws = free_port(), free_port()
         (tmp / "s0").mkdir()
@@ -85,10 +85,10 @@ class Venue:
             if k not in ("EXCHANGE_WS_WRITER_WAIT", "EXCHANGE_WS_WRITE_MODE")
         }
         env["EXCHANGE_TEST_WS_SNDBUF"] = "8192"  # short writes after a few KB unread
-        wait, write = path
+        flags = [] if path is None else ["--writer-wait", path[0], "--write-mode", path[1]]
         self.gw = subprocess.Popen(
             [str(GATEWAY), "--port", str(self.ws), "--targets", f"127.0.0.1:{self.port}"]
-            + ["--symbols", "2", "--writer-wait", wait, "--write-mode", write, *(extra or [])],
+            + ["--symbols", "2", *flags, *(extra or [])],
             stderr=self.log.open("w"),
             env=env,
         )
@@ -388,3 +388,128 @@ def test_connections_that_close_mid_batch_leave_the_rest_whole(tmp_path, path):
     assert l2(got_a) == l2(got_b)
     check_stream(texts(frames), more)
     assert exit_counts(log)["served"] >= 43
+
+
+def test_with_neither_flag_nor_env_the_gateway_takes_poll_and_copy(tmp_path):
+    """The defaults: no --writer-wait, no --write-mode, neither environment variable."""
+    v = Venue(tmp_path, None)
+    try:
+        ws = RawWs(v.ws)
+        prices = v.rest(10, 1000)
+        frames, _ = ws.read_all(lambda f: count_l2(f) >= 10)
+        ws.close()
+    finally:
+        log = v.close()
+    check_stream(texts(frames), prices)
+    assert "writer(s), wait poll, write copy\n" in log.splitlines(keepends=True)[0], log
+    c = exit_counts(log)
+    assert (c["wait"], c["write"]) == ("poll", "copy")
+
+
+LIMIT = 100_000  # --max-buffer-bytes in the two bound tests
+# What the kernel holds of a client's backlog on Linux, outside the gateway's buffer:
+# EXCHANGE_TEST_WS_SNDBUF=8192 and SO_RCVBUF 4096 (each doubled by the kernel), so about
+# 25 KB; the tests allow up to 40 KB. macOS grows a loopback receive buffer past
+# SO_RCVBUF (to ~330 KB), so these two run on Linux only.
+SLACK = 40_000
+linux_only = pytest.mark.skipif(not LINUX, reason="socket slack is bounded on Linux only")
+
+
+def send_until(v: Venue, fast: RawWs, target: int, price0: int) -> list[int]:
+    """Resting orders in blocks of 50 until the fast client, reading on, has `target`
+    bytes after its upgrade; a slow client that joined first is offered the same bytes."""
+    prices: list[int] = []
+    while len(fast.raw) < target:
+        prices += v.rest(50, price0 + len(prices))
+        fast.read_all(l2_at_least(len(prices)))
+    return prices
+
+
+def l2_at_least(n: int):
+    return lambda f: count_l2(f) >= n
+
+
+@linux_only
+@pytest.mark.parametrize("path", PATHS)
+def test_a_backlog_between_1x_and_2x_the_limit_is_cut(tmp_path, path):
+    """A client that reads nothing is offered 170 KB: at least 130 KB of it (170 KB less
+    the slack) waits in the gateway, past the 100 KB limit and under twice it. It gets
+    the 1009 close, and what it read before it is within the slack."""
+    v = Venue(tmp_path, path, ["--max-buffer-bytes", str(LIMIT)])
+    try:
+        slow = RawWs(v.ws, rcvbuf=4096)
+        fast = RawWs(v.ws)
+        send_until(v, fast, 170_000, 10000)
+        offered = len(fast.raw)
+        time.sleep(1.0)
+        _, ended = slow.read_all(lambda f: False, timeout=5)
+        slow.close()
+        fast.close()
+    finally:
+        log = v.close()
+    assert LIMIT + SLACK < offered < 2 * LIMIT, offered
+    why = f"offered {offered} bytes, slow client read {len(slow.raw)}; gateway {exit_counts(log)}"
+    assert ended, "the gateway never cut the slow client: " + why
+    assert bytes(slow.raw).endswith(CLOSE_1009), why
+    assert len(slow.raw) - len(CLOSE_1009) <= SLACK, why
+    assert exit_counts(log)["dropped"] == 1, why
+
+
+@linux_only
+@pytest.mark.parametrize("path", PATHS)
+def test_a_backlog_under_the_limit_arrives_whole(tmp_path, path):
+    """A client that reads nothing is offered 92 KB to 99 KB, under the 100 KB limit even
+    counted whole: it is not cut, and then reads every frame. (A cut at half the limit
+    would fire: at least 52 KB of it waits in the gateway.)"""
+    v = Venue(tmp_path, path, ["--max-buffer-bytes", str(LIMIT)])
+    try:
+        slow = RawWs(v.ws, rcvbuf=4096)
+        fast = RawWs(v.ws)
+        prices = send_until(v, fast, 92_000, 10000)
+        offered = len(fast.raw)
+        time.sleep(1.0)
+        frames, ended = slow.read_all(lambda f: count_l2(f) >= len(prices), timeout=30)
+        slow.close()
+        fast.close()
+    finally:
+        log = v.close()
+    assert offered < LIMIT, offered
+    why = f"offered {offered} bytes, slow client read {len(slow.raw)}; gateway {exit_counts(log)}"
+    assert not ended, "the gateway closed a client under the limit: " + why
+    check_stream(texts(frames), prices)
+    assert exit_counts(log)["dropped"] == 0, why
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_frames_sent_is_every_text_frame_the_clients_got(tmp_path, path):
+    """Three clients (symbol 0, symbol 1, both) read until the gateway exits: the exit
+    line's frames sent equals the text frames they received in all (snapshot, l2,
+    heartbeats), and each got its own symbols' updates."""
+    v = Venue(tmp_path, path)
+    clients = [RawWs(v.ws, q) for q in ("symbols=0", "symbols=1", "symbols=0,1")]
+    got: list[list] = [[], [], []]
+
+    def read_to_eof(i: int) -> None:
+        frames, _ = clients[i].read_all(lambda f: False, timeout=60)
+        got[i] = frames
+
+    readers = [threading.Thread(target=read_to_eof, args=(i,), daemon=True) for i in range(3)]
+    try:
+        for t in readers:
+            t.start()
+        p0 = v.rest(300, 1000, symbol=0)
+        p1 = v.rest(200, 5000, symbol=1)
+        deadline = time.time() + 30
+        while count_l2(clients[2].frames) < 500 and time.time() < deadline:
+            time.sleep(0.05)
+    finally:
+        log = v.close()
+    for t in readers:
+        t.join(timeout=70)
+    for c in clients:
+        c.close()
+    assert [count_l2(g) for g in got] == [300, 200, 500]
+    check_stream(texts(got[0]), p0)
+    check_stream(texts(got[1]), p1)
+    received = sum(1 for g in got for op, _ in g if op == 0x1)
+    assert exit_counts(log)["frames"] == received, (exit_counts(log), received)

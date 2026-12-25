@@ -92,6 +92,7 @@
 #include "server/cancel_slots.h"
 #include "server/channel_args.h"
 #include "server/iov_tail.h"
+#include "server/pass_quantile.h"
 
 namespace xv1 = exchange::v1;
 
@@ -332,14 +333,7 @@ int64_t thread_cpu_ns() {
   return static_cast<int64_t>(ts.tv_sec) * 1000000000 + static_cast<int64_t>(ts.tv_nsec);
 }
 
-// Nearest-rank quantile of nanosecond samples, in microseconds (0 when empty).
-double quant_us(std::vector<int64_t>& v, double q) {
-  if (v.empty()) return 0.0;
-  std::sort(v.begin(), v.end());
-  size_t rank = static_cast<size_t>(q * static_cast<double>(v.size()) + 0.999999);
-  rank = std::clamp<size_t>(rank, 1, v.size());
-  return static_cast<double>(v[rank - 1]) / 1000.0;
-}
+using exchange::net::quant_us;  // server/pass_quantile.h
 
 class Gateway {
  public:
