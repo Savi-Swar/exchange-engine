@@ -916,6 +916,55 @@ above the median later kill. The change recovers in a median 1.93 s against 2.62
 claims held; the one missed was every change first kill under 3.5 s (4.14 s on an AMD EPYC
 9V74).
 
+The per-shard Deployments run (2026-12-25; `bench/results/podkill-variant-score-51713681072.json`,
+against `bench/predictions/2026-12-25-podkill-deployments.md`) tried a second, non-default
+manifest, `k8s/exchange-deployments.yaml`: the three unreplicated shards as one-pod
+Deployments at a 500m CPU request, beside the default StatefulSet and the same StatefulSet
+at 500m. On the node's 4 allocatable CPUs the requests came to 2.45 CPUs with three 500m
+shards, in the Deployments arm and the 500m StatefulSet arm alike, against 3.95 with three
+1-CPU shards, which would leave no room for a fourth 1-CPU pod (arithmetic: no arm ran
+Deployments at 1 CPU). The run used 8 runners of three CPU models (hosted, kind v0.33.0), one dispatch, each block on
+a fresh kind cluster. **With per-shard Deployments at a 500m request (the non-default manifest), every
+pod kill recovered in under 5 s cold: 192 of 192, at most 2.437 s, the 24 first kills on a
+node that had just come up at most 2.322 s. The replacement can be Ready while the old
+container still runs:** the old container outlived the replacement's Ready on 2 of 192 kills
+by containerd's exit event (at most 0.125 s after it), and on 20 of 192 by the API poll (the
+old container reported stopped at most 2.648 s after it). The API poll saw each old
+container stopped after containerd's exit event, on all 192 kills, by 0.089 to 3.637 s
+(median 0.1555 s, first kills 0.999 s); which component adds that lag was not measured. W,
+the overlap figure the frozen prediction defined before the run as the larger of the two
+clocks' maxima, is therefore 2.648 s. The manifest does nothing to stop two pods of one shard running at once:
+it has no lock and no shared volume. Each pod has its own emptyDir log directory and, as
+every pod does, its own address, so the two share no files and no port, and both run as the
+same shard until the old one exits. This run did not measure where Service traffic went
+during that time. The variant is not for the replicated manifest.
+Whether that overlap is acceptable is the proposal in DECISIONS.md (D19).
+
+All 6 primary claims held. The
+Deployments' first kills were faster than the default StatefulSet's in each run order
+(medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s) and on each of the 8 runners of three CPU models;
+in this draw one CPU model ran in both orders (one runner in one, two in the other), all
+three runners of a second model ran one order and both runners of the third the other, so
+the run cannot separate the two. Their first-kill median was 0.094 s above their later kills'. Their replacement's
+sandbox started at most 0.905 s after the delete, while every StatefulSet replacement started
+its sandbox at least 0.454 s after the old container's stop returned. No replacement was
+ever unschedulable; the 72 FailedScheduling events left out by the rule were all the
+cluster's own system pods (coredns and the local-path provisioner, 3 per block, none an
+exchange pod). No kill lacked its containerd times (0 of 576), and every job ran once.
+The three arms, for description:
+
+| Arm, over the 8 runners of three CPU models | Kills | 5 s or more | Median | First kills: median / max | Later kills: median / max |
+|---|---:|---:|---:|---:|---:|
+| Default StatefulSet, 1 CPU request | 192 | 10 | 1.945 s | 4.3435 / 7.187 s | 1.9255 / 4.294 s |
+| StatefulSet, 500m request | 192 | 9 | 1.954 s | 4.238 / 6.289 s | 1.937 / 3.478 s |
+| Per-shard Deployments, 500m request | 192 | 0 | 1.591 s | 1.679 / 2.322 s | 1.585 / 2.437 s |
+
+Claims 5 and 8 were secondary in this attempt (the prediction's addendum) and both held.
+Claim 8's count, 10 of 192 default StatefulSet kills at 5 s or more in this run over the 8 runners of three CPU models, only sets
+this paragraph's wording. Claim 5: the 500m StatefulSet's median first kill was 0.106 s
+below the default's. The default StatefulSet's own result is unchanged: missed cold (the
+scored rerun above), met after a 30 s node warm-up.
+
 The replicated shard on the three-zone kind cluster
 (`bench/results/zoneloss-kind-48079425233.json`, also kind on one 4-vCPU GitHub
 Actions runner, not GKE) placed one replica in each zone. Losing the leader's
