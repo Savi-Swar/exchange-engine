@@ -17957,6 +17957,7 @@
  },
  "outcome": {
   "runner_score_sha256": "4f6a849507a778e4c31dc3816551d7ee57df91e859a074ae6fadee19e1c6cc4d",
+  "independent_score": "Verifier 1 scored run 51713681072 from its own download with its own scorer, before downloading the run's score artifact: all eight claims held, 6 of 6 primary, branch A, every figure equal to the run's score file; the run's scorer rebuilt that file byte for byte on the verifier's download (2026-12-25)",
   "jobs": [
    {
     "job": "cell (3, ACBCBABAC)",

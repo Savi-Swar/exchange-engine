@@ -17471,12 +17471,12 @@
    "reason": "the variant's CPU request, a config value in k8s/exchange-deployments.yaml"
   },
   {
-   "context": "the same StatefulSet at 500m, on 8 runners of three CPU models",
+   "context": "the same StatefulSet at 500m. The variant runs at 500m so that",
    "number": "500",
    "reason": "the sts500 arm's CPU request, a config value (k8s/podkill_variant_cell.sh)"
   },
   {
-   "context": "the same StatefulSet at 500m, on 8 runners of three CPU models",
+   "context": "The run used 8 runners of three CPU models",
    "number": "8",
    "reason": "the run's design: 8 runner cells (.github/workflows/podkill-variant.yml)"
   },

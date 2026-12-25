@@ -920,7 +920,9 @@ The per-shard Deployments run (2026-12-25; `bench/results/podkill-variant-score-
 against `bench/predictions/2026-12-25-podkill-deployments.md`) tried a second, non-default
 manifest, `k8s/exchange-deployments.yaml`: the three unreplicated shards as one-pod
 Deployments at a 500m CPU request, beside the default StatefulSet and the same StatefulSet
-at 500m, on 8 runners of three CPU models (hosted, kind v0.33.0), one dispatch, each block on
+at 500m. The variant runs at 500m so that a replacement fits beside the old pod: on the
+node's 4 allocatable CPUs the requests came to 2.45 CPUs with three 500m shards, against
+3.95 with three 1-CPU shards, which leaves no room for a fourth 1-CPU pod. The run used 8 runners of three CPU models (hosted, kind v0.33.0), one dispatch, each block on
 a fresh kind cluster. **With per-shard Deployments at a 500m request (the non-default manifest), every
 pod kill recovered in under 5 s cold: 192 of 192, at most 2.437 s, the 24 first kills on a
 node that had just come up at most 2.322 s. The replacement can be Ready while the old
@@ -933,13 +935,10 @@ the overlap figure the frozen prediction defined before the run as the larger of
 clocks' maxima, is therefore 2.648 s. The manifest does nothing to stop two pods of one shard running at once:
 it has no lock and no shared volume. Each pod has its own emptyDir log directory and, as
 every pod does, its own address, so the two share no files and no port, and both run as the
-same shard until the old one exits, the old one removed from its Service. That is
-acceptable for today's unreplicated shard, which restarts with an empty book anyway, and is
-never for the replicated manifest. The replacement fits: on the node's 4 allocatable CPUs
-the requests came to 2.45 CPUs with three 500m shards, against 3.95 with three 1-CPU
-shards, which leaves no room for a fourth 1-CPU pod.
+same shard until the old one exits. The variant is not for the replicated manifest.
+Whether that overlap is acceptable is the proposal in DECISIONS.md (D19).
 
-All 6 primary claims held, and the verifier's own score from its own download agreed. The
+All 6 primary claims held. The
 Deployments' first kills were faster than the default StatefulSet's in each run order
 (medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s) and on each of the 8 runners of three CPU models;
 in this draw the run order and the runner model are tied, so the run cannot separate the

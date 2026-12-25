@@ -345,8 +345,8 @@ the default, and the README's deploy steps use it.
   each, with a NodePort Service `exchange-N` per shard.
 - **What the run showed** (`bench/results/podkill-variant-score-51713681072.json`, 8
   runners of three CPU models, kind v0.33.0, one dispatch, scored against
-  `bench/predictions/2026-12-25-podkill-deployments.md`, the verifier's own score
-  agreeing):
+  `bench/predictions/2026-12-25-podkill-deployments.md`; Verifier 1's own score from its
+  own download agreed):
   - 192 of 192 kills recovered in under 5 s cold, at most 2.437 s, and first kills at
     most 2.322 s;
   - all 6 primary claims held.
@@ -354,7 +354,8 @@ the default, and the README's deploy steps use it.
     replacement waits for the old container's stop to return.
 - **What it gives up:**
   - **At most one pod per shard.** For a short time two processes of one shard run at
-    once. The old one is removed from its Service. The manifest does nothing to prevent
+    once. Kubernetes' documented behaviour for a terminating pod is to remove it from its
+    Service's endpoints; this run did not measure that. The manifest does nothing to prevent
     this (no lock, no shared volume). Each pod has its own emptyDir log directory and its
     own address, so the two share no files and no port. Measured, on 192 kills:
     - by containerd's exit event, the old container outlived the replacement's Ready on
@@ -364,9 +365,10 @@ the default, and the README's deploy steps use it.
     - the API poll saw every stop after the exit event, by 0.089 to 3.637 s.
     - The bound written before the run is the kubelet's termination start plus the 5 s
       grace period, after the replacement's Ready.
-    - This is harmless today, because the unreplicated shard restarts with an empty book.
-      It would not be harmless with a shared log, a shared volume or anything that
-      assumes one writer per shard.
+    - **The judgement this entry asks Savi to make:** the proposal holds that the overlap
+      is acceptable for today's unreplicated shard, because it restarts with an empty book
+      anyway and the two pods share no files or port. It would not be acceptable with a
+      shared log, a shared volume or anything that assumes one writer per shard.
   - **Stable pod names.** The shard index moves from the hostname to the args and labels.
     Clients use the Service `exchange-N`, not `exchange-N.exchange`.
   - **CPU per shard.** The request drops from 1 to 500m, so that a replacement fits next

@@ -201,3 +201,36 @@ def test_claim_4_margin_reads_both_statefulset_arms():
     k = next(ps.arm_blocks(raw, "sts500", "3"))["kills"][2]["containerd"]
     k["new_sandbox_s"] = k["old_stop_returned_s"] + 0.1  # the smallest margin, in sts500 only
     assert po.sts_wait_margin(raw) == 0.1
+
+
+def test_stand_ins_are_one_to_one():
+    ids = [f"{i:08x}-0000-4000-8000-{i:012x}" for i in range(1, 5)]
+    cids = [f"{i:064x}" for i in range(1, 4)]
+
+    def blk(a, b, c):
+        return {
+            "kills": [
+                {"old_uid": ids[a], "new_uid": ids[b], "old_container_id": cids[c]},
+                {"old_uid": ids[b], "new_uid": ids[a], "old_container_id": cids[c]},
+            ]
+        }
+
+    raw = {
+        "0": {"cell": {"blocks": ["x.json"]}, "blocks": {"x.json": blk(0, 1, 0)}},
+        "1": {"cell": {"blocks": ["y.json"]}, "blocks": {"y.json": blk(2, 3, 1)}},
+        "2": {"cell": {"blocks": ["z.json"]}, "blocks": {"z.json": blk(0, 3, 2)}},
+    }
+    out = po.redact(raw)
+    pairs = {}  # original -> stand-in, and back
+    for c in raw:
+        for name, b in raw[c]["blocks"].items():
+            for k0, k1 in zip(b["kills"], out[c]["blocks"][name]["kills"], strict=True):
+                for f in ("old_uid", "new_uid", "old_container_id"):
+                    pairs.setdefault(k0[f], set()).add(k1[f])
+    assert all(len(v) == 1 for v in pairs.values())  # no id to two stand-ins
+    stand = [next(iter(v)) for v in pairs.values()]
+    assert len(set(stand)) == len(stand) == len(ids) + len(cids)  # no two ids to one
+
+
+def test_the_independent_score_is_recorded(doc):
+    assert doc["outcome"]["independent_score"].startswith("Verifier 1 scored run 51713681072")

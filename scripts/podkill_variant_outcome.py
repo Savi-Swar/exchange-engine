@@ -2,16 +2,17 @@
 """The committed result of the pod-kill variant run: the runner's score JSON with its raw
 identifiers replaced, plus the outcome's aggregates.
 
-  podkill_variant_outcome.py build RUNNER_SCORE.json JOBS.tsv OUT.json
+  podkill_variant_outcome.py build RUNNER_SCORE.json JOBS.tsv OUT.json [--independent TEXT]
   podkill_variant_outcome.py check OUT.json
 
 `build` reads the score JSON the run's score job uploaded and the run's jobs
 (name, run_attempt, conclusion: tab-separated, from the Actions API). It replaces every pod
 uid, container id, generated pod-name suffix and the kind node's name in "raw" by a stable
-stand-in (the same id gets the same stand-in throughout, so every claim scores the same),
+stand-in (one-to-one: the same id gets the same stand-in throughout and no two ids share one, so
+every claim scores the same),
 then adds "outcome": the jobs' attempt numbers, the kind versions drawn, the kills without
 containerd times, the overlap read on both clocks, and kills at 5 s or more per runner CPU
-model (description only). Nothing per kill, per pod or per node is added. `check`
+model (description only), and --independent's note (who else scored the run). Nothing per kill, per pod or per node is added. `check`
 recomputes the outcome block from "raw" and the scorer's figures with
 scripts/podkill_variant_score.py and exits 1 if anything differs.
 """
@@ -83,6 +84,8 @@ def redact(raw: dict) -> dict:
             for e in node.get("failed_scheduling", []):
                 e["pod"] = pod_base(e["pod"]) if e.get("pod") else e.get("pod")
                 e["uid"] = u(e.get("uid"))
+    for m in (uids, cids):  # one-to-one: no two ids share a stand-in
+        assert len(set(m.values())) == len(m)
     return raw
 
 
@@ -173,10 +176,13 @@ def other_failed_scheduling(raw: dict) -> dict:
     return dict(sorted(out.items()))
 
 
-def outcome(doc: dict, jobs: list[dict], runner_sha256: str) -> dict:
+def outcome(
+    doc: dict, jobs: list[dict], runner_sha256: str, independent: str | None = None
+) -> dict:
     raw = doc["raw"]
     return {
         "runner_score_sha256": runner_sha256,
+        "independent_score": independent,
         "jobs": jobs,
         "all_jobs_first_attempt": all(j["run_attempt"] == 1 for j in jobs),
         "kind_versions": sorted({raw[c]["cell"].get("kind_version") for c in raw}),
@@ -190,13 +196,19 @@ def outcome(doc: dict, jobs: list[dict], runner_sha256: str) -> dict:
 
 
 def derived(doc: dict) -> dict:
-    o = outcome(doc, doc["outcome"]["jobs"], doc["outcome"]["runner_score_sha256"])
+    o = outcome(
+        doc,
+        doc["outcome"]["jobs"],
+        doc["outcome"]["runner_score_sha256"],
+        doc["outcome"].get("independent_score"),
+    )
     return {k: v for k, v in o.items()}
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) == 4 and argv[0] == "build":
+    if len(argv) in (4, 6) and argv[0] == "build":
         src, jobs_tsv, out = Path(argv[1]), Path(argv[2]), Path(argv[3])
+        independent = argv[5] if len(argv) == 6 and argv[4] == "--independent" else None
         body = src.read_bytes()
         doc = json.loads(body)
         jobs = []
@@ -209,7 +221,7 @@ def main(argv: list[str]) -> int:
         if bad:
             print(f"redaction changed the score: {bad}", file=sys.stderr)
             return 1
-        doc["outcome"] = outcome(doc, jobs, hashlib.sha256(body).hexdigest())
+        doc["outcome"] = outcome(doc, jobs, hashlib.sha256(body).hexdigest(), independent)
         left = identifiers_left(doc)
         if left:
             print(f"identifiers left: {left[:5]}", file=sys.stderr)
