@@ -16202,7 +16202,7 @@
    "reason": "12 of the 14: the kills over 100 ms with a survivor's dropped ticks, 0 + 9 + 3 over the three runs (over_100ms_dropped_ticks in bench/results/failover-prevote-50984031518.json; tools/tests/test_failover_rerun_result.py pins it)"
   },
   {
-   "context": "the code of 2026-12-22 ( , 2026-12-22, pre-registered",
+   "context": "the code of 2026-12-22 ( , pre-registered",
    "number": "2026",
    "reason": "date of the scored rerun"
   },
@@ -16240,11 +16240,6 @@
    "context": "The worst was 1,065.6 ms, early in a run, with the two survivors 51 and 108 ticks behind. The other 2 (104.5 and 105.2 ms",
    "number": "2",
    "reason": "14 kills over 100 ms less the 12 with a stalled survivor"
-  },
-  {
-   "context": "fsync on, v1 Raft files, 2026-12-22, three runners",
-   "number": "2026",
-   "reason": "date of the scored rerun"
   },
   {
    "context": "put 2,986 of 3,000 kills under 100 ms; 12 of the 14 over it",
