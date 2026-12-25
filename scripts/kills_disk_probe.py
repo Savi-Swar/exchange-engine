@@ -16,7 +16,9 @@ did not: the runner's CPUs, not its disk.
 
 OUT gets one JSON object per line, flushed as written:
   {"type": "start", "t_ns", "period_ms", "record_ms", "cpu_model", "nproc", "mount", "disk_model",
-   "matrix_run", "host", "gh_run_id"}  (the last three tie the file to its runner's blocks)
+   "backing_disks", "matrix_run", "host", "gh_run_id"}  (the last three tie the file to its
+                                        runner's blocks; backing_disks: every whole disk
+                                        under the filesystem, through device-mapper)
   {"type": "sync", "t_ns", "d_ns"}     a sync of record_ms or more (start, duration)
   {"type": "late", "t_ns", "late_ns"}  a wake-up record_ms or more after its due time
   {"type": "beat", "t_ns", "syncs", "hist_us"}  every 5 s: syncs so far, and how many
@@ -70,7 +72,8 @@ def mount_of(path: Path) -> dict | None:
 
 def disk_model(path: Path) -> str | None:
     """The model of the disk holding path, from /sys/dev/block/MAJ:MIN of its st_dev
-    (the mount's device may be /dev/root, which names no disk)."""
+    (the mount's device may be /dev/root, which names no disk). None on a stacked
+    device (device-mapper, md), which has no model of its own: see backing_disks."""
     try:
         dev = os.stat(path).st_dev
         node = Path(f"/sys/dev/block/{os.major(dev)}:{os.minor(dev)}").resolve()
@@ -78,6 +81,43 @@ def disk_model(path: Path) -> str | None:
         return (disk / "device" / "model").read_text().strip()
     except OSError:
         return None
+
+
+def backing_disks(path: Path, sys_root: Path = Path("/sys")) -> list[dict] | None:
+    """The whole disks under the filesystem holding path, as lsblk's tree shows them:
+    from the block device of its st_dev down through `slaves/` (device-mapper, md) to
+    each partition's parent disk. One {"name", "model"} per disk, sorted by name, model
+    None where the disk names none. A plain partition gives its one disk; a
+    device-mapper root over two NVMe devices gives both. None if sysfs has no entry."""
+    try:
+        dev = os.stat(path).st_dev
+        start = (sys_root / "dev" / "block" / f"{os.major(dev)}:{os.minor(dev)}").resolve()
+    except OSError:
+        return None
+    return disks_under(start) if start.exists() else None
+
+
+def disks_under(start: Path) -> list[dict]:
+    """backing_disks from a resolved /sys block device node."""
+    disks: dict[str, str | None] = {}
+    todo, seen = [start], set()
+    while todo:
+        node = todo.pop()
+        if node in seen:
+            continue
+        seen.add(node)
+        slaves = node / "slaves"
+        under = sorted(slaves.iterdir()) if slaves.is_dir() else []
+        if under:  # a stacked device: walk to what it is built on
+            todo.extend(s.resolve() for s in under)
+            continue
+        disk = node.parent if (node / "partition").exists() else node
+        try:
+            model = (disk / "device" / "model").read_text().strip() or None
+        except OSError:
+            model = None
+        disks[disk.name] = model
+    return [{"name": n, "model": disks[n]} for n in sorted(disks)]
 
 
 class Probe:
@@ -118,6 +158,7 @@ class Probe:
                 "nproc": os.cpu_count(),
                 "mount": m,
                 "disk_model": disk_model(self.data),
+                "backing_disks": backing_disks(self.data),
                 "matrix_run": self.matrix_run,
                 "host": socket.gethostname(),
                 "gh_run_id": os.environ.get("GITHUB_RUN_ID"),
