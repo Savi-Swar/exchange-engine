@@ -289,3 +289,91 @@ cross-host row. The 12-17 and 12-24 misses stay.
   The path can change in between, so a spike in a diagnostic row is not the same event
   as one in a scored row.
 - **No local rows:** this run says nothing about the one-host reference.
+
+## Outcome 2026-12-25: run 51816551771
+
+Appended after the run. The text above stays as pushed; the run used
+d2f3e1d83fdcbabb8d3de7499af993d38b77dc53 (tag `multihost-connect-first-pin`), the commit
+the verifier cleared, which holds this file unchanged.
+
+**Verdict, as scored: claim 2 (B1, primary) MISSED; claim 5 MISSED; claims 1, 3 and 4
+met; claim 6 void. The cross-host row stays "not met".** The frozen "Claim 5 fails"
+branch applies. It reads: "the connect fix did not remove the start backlog on this pair,
+and B1 and B2 still carry it. The README names which of a, b and c failed." Part a
+failed; b and c held. Claim 6 takes the frozen void branch, with its reason.
+
+### The attempts
+
+- One dispatch: run 51816551771 at d2f3e1d, run_attempt 1, created 2026-12-25 16:44:19Z,
+  by `gh workflow run multihost.yml --ref multihost-connect-first-pin`. It is the only
+  multihost.yml run after 51688010696.
+- The client logged `TUNNEL_UP` and left a result, so the first tunnel-up attempt is the
+  scored run. The stopping rule ends there; nothing followed it.
+- `bench/results/multihost-connect-attempts-20261225.json` holds the one entry and
+  `outcome` ("scored").
+- The client result, `bench/results/multihost-connect-gha-51816551771-20261225.json`, is
+  the client job's artifact byte for byte plus `scored` as `build` wrote it. It records
+  `commit` d2f3e1d, `run_id` 51816551771 and `config_mismatch` []. `check` matches.
+
+### The pair
+
+- Client: Azure northcentralus, AMD EPYC 9V74, 4 vCPU. Shards: Azure eastus, AMD EPYC
+  9V45, 4 vCPU. Both NATs endpoint-independent.
+- Tunnel ping-pong p50 16.35 to 16.57 ms in the rows.
+- A different pair from 12-17's and 12-24's, so the runs' p99s are not one comparison.
+
+### Recorded figures (as recorded)
+
+| row | B1 idle100 | B2 concurrent | B3 steady | first 2 s | max behind |
+|---|---:|---:|---:|---:|---:|
+| block 0 engine | 6.04 | -1.09 | -1.03 | -1.59 | 61.4 |
+| block 0 echo | 4.62 | -2.11 | -1.35 | -1.88 | 124.1 |
+| block 1 echo | 6.71 | -0.40 | -0.69 | -0.39 | 30.9 |
+| block 1 engine | 7.66 | 0.71 | 0.73 | -0.39 | 31.4 |
+| block 2 engine | 6.38 | 0.68 | 0.72 | 0.63 | 159.4 |
+| block 2 echo | 6.14 | -4.41 | -0.48 | -21.91 | 55.5 |
+
+Added ms over each claim's reference, and loadgen's `max_behind_schedule_ns` in ms. The
+claims bound B1, B2, B3 and 5b at 5 ms and 5a at 50 ms.
+
+- **Claim 2, B1 (PRIMARY): MISSED.** It needed at most 5 ms in every row; the excess was
+  4.62 to 7.66 ms, over 5 ms in five rows. Only block 0 echo, at 4.62 ms, was within it.
+- **Claim 1: met.** 149,014 to 149,020 orders/s against the 148,500 floor (99.34% to
+  99.35%). 0 errors and all 2,000,000 orders sent in every row; every engine row's 3 shard
+  logs replayed identically.
+  - Every probe came back: concurrent 15,353 to 15,364 per row, idle 3,502 of 3,502.
+  - Both 100-ping references present; histogram buckets agree with the exact quantiles;
+    `connect_ns` above 0 in every row (connect 388.89 to 389.71 ms).
+- **Claim 3, B2: met** (a different reference, not the target): -4.41 to 0.71 ms.
+- **Claim 4, B3: met** (a different window, not the target): -1.35 to 0.73 ms. The steady
+  window opened at second 2 in every row.
+- **Claim 5: MISSED, on part a.** `max_behind_schedule` was 30.9 to 159.4 ms, over 50 ms
+  in four rows (block 0 engine, block 0 echo, block 2 engine, block 2 echo). Part b held:
+  first-2 s excess -21.91 to 0.63 ms, with 1,999 to 2,000 probe samples. Part c held: every
+  whole second sent 146,783 to 153,344 orders, inside 142,500 to 157,500.
+- **RTT:** p99 22.72 to 25.84 ms; steady p99 22.84 to 26.64 ms; idle100 p99 16.68 to
+  18.99 ms; concurrent probe p99 over the run 23.11 to 29.41 ms.
+
+### Claim 6: void
+
+- The scorer's reason: "void: diagnostic rows unsound". The result has no diagnostic rows
+  and no clock readings, both void grounds above.
+- Why, from the logs: after the 6 scored rows were written, the client timed out waiting
+  for the shard runner's reply to the first diagnostic row's stop (`TimeoutError` in
+  `multihost_cell.py`'s control-channel read). The client's control socket has a 5 s
+  receive limit (`multihost_probe.connect`, `timeout=5`), and that traced stop took longer.
+  The shard side recorded the row as served.
+- It is a harness bug. Claims 1 to 5 read only the 6 scored rows, all written before the
+  timeout, so it does not touch them. A fix is a separate change and runs under no claim
+  here.
+
+How sure, as given above: claim 1 about 80%, claim 2 about 30% (25 to 35%), claim 3 about
+35%, claim 4 about 55%, claim 5 about 55%, claim 6 about 45% held, 25% not held, 30% void.
+
+## Note 2026-12-25: on the claim 5 reading quoted in the outcome
+
+Appended after the outcome above, which stays as pushed. The outcome quotes the frozen
+"Claim 5 fails" reading: "the connect fix did not remove the start backlog on this pair,
+and B1 and B2 still carry it." On this run's figures B2 was met in every row, and B1's two
+largest excesses (7.66 and 6.71 ms) were in the two rows least behind schedule (31.4 and
+30.9 ms), so the second half of that reading is not borne out here.
