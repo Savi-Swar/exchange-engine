@@ -187,3 +187,31 @@ def test_leaderless_counts_samples_with_no_replica_reporting_leader(kf):
         [2, [None, None, None]],
     ]
     assert kf.leaderless(s) == 2
+
+
+def test_coverage_counts_the_last_kills_failover():
+    t0 = 100 * S
+    b = t0 + gate_m.WINDOW_NS[1]
+    fos = [
+        {"t_kill_s": 5.0, "t_kill_ns": t0 + 5 * S, "failover_ms": 60.0},
+        {"t_kill_s": 179.95, "t_kill_ns": b - 50 * MS, "failover_ms": 60.0},
+    ]
+    assert gate_m.judge({"failovers": fos}, [])["covered"] is True
+    fos[-1]["failover_ms"] = 40.0
+    assert gate_m.judge({"failovers": fos}, [])["covered"] is False
+
+
+def test_every_scored_block_step_runs_only_after_a_passed_gate():
+    import yaml
+
+    wf = yaml.safe_load((REPO / ".github" / "workflows" / "soaks.yml").read_text())
+    steps = wf["jobs"]["kills_floor"]["steps"]
+    names = [s.get("name", "") for s in steps]
+    gate_i = next(i for i, n in enumerate(names) if n.startswith("Gate"))
+    kf_i = next(i for i, n in enumerate(names) if n.startswith("Kill-free"))
+    blocks = [i for i, n in enumerate(names) if n.startswith("Block ")]
+    assert len(blocks) == 6 and gate_i < kf_i < blocks[0]
+    for i in blocks:
+        assert steps[i]["if"] == "${{ !cancelled() && steps.gate.outputs.pass == 'true' }}"
+    assert steps[gate_i]["id"] == "gate" and "kills_floor_gate.py" in steps[gate_i]["run"]
+    assert '>> "$GITHUB_OUTPUT"' in steps[gate_i]["run"]
