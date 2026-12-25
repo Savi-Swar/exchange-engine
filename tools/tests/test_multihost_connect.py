@@ -246,6 +246,8 @@ def first_scored(r):
     lambda r: first_scored(r).update(rc=1),
     lambda r: first_scored(r)["loadgen"].update(errors=1),
     lambda r: first_scored(r)["loadgen"].update(achieved_rate=148_499.0),
+    lambda r: first_scored(r)["loadgen"].update(messages=1_999_999),
+    lambda r: first_scored(r)["loadgen"].pop("messages"),
     lambda r: first_scored(r).update(logs_replay_identical=[True, False, True]),
     lambda r: first_scored(r).update(logs_replay_identical=[True, True]),
     lambda r: first_scored(r)["trace"].update(histogram_count_agrees=False),
@@ -292,6 +294,38 @@ def test_claim_1_needs_the_predicted_configuration(key):
     assert s["config_mismatch"] == [key] and s["claims"][N[0]] is False
     d.pop(last)
     assert cs.score(r)["config_mismatch"] == [key]
+
+
+def test_the_scorer_s_constants_restate_the_prediction():
+    """Each bound is written in the prediction as the scorer holds it, so neither can
+    move without the other (and this test) changing."""
+    text = " ".join((REPO / cs.PREDICTION).read_text().split())
+    needles = {
+        "behind": f"`max_behind_schedule_ns` is at most {cs.BEHIND_LIMIT_MS:.0f} ms",
+        "late rule": f"at most {cs.BEHIND_LIMIT_MS:.0f} ms after its intended time",
+        "late flag": f"--steady-late-ms {cs.BEHIND_LIMIT_MS:.0f}",
+        "late config": f"`steady_late_ms` {cs.BEHIND_LIMIT_MS:.0f}",
+        "diag flag": f"--diag-blocks {len(cs.DIAG_BLOCKS)}",
+        "diag config": f"`diag_blocks` {len(cs.DIAG_BLOCKS)}",
+        "diag rows": f"the {len(cs.DIAG_BLOCKS) * len(cs.ARMS)} rows (blocks 0 and 1",
+        "scored rows": f"the {len(cs.BLOCKS) * len(cs.ARMS)} scored remote rows",
+        "residence": f"is under {cs.RESIDENCE_LIMIT_MS:.0f} ms in each of the shard-clock",
+        "clock": f"is over {cs.CLOCK_LIMIT_NS // 1_000_000_000} s at either reading",
+        "spike": f"by more than {cs.SPIKE_MS:.0f} ms",
+        "probe second": f"fewer than {cs.PROBE_SECOND_MIN} samples is unresolved",
+        "probe first": f"at least {cs.FIRST_PROBE_MIN:,} probe samples",
+        "band": f"number {cs.SENDS_BAND[0]:,} to {cs.SENDS_BAND[1]:,}",
+        "added": f"is at most {cs.ADDED_LIMIT_MS:.0f} ms",
+        "share": f"at least {cs.SOUND_SHARE:.0%} of {cs.RATE:,}/s",
+        "messages": f"all {cs.MESSAGES:,} orders sent",
+        "attempts": f"at most {cs.MAX_ATTEMPTS} (the first dispatch and at most "
+                    f"{cs.MAX_ATTEMPTS - 1} redispatches)",
+        "input": f"`{cs.INPUT_SHA256[:16]}...`",
+    }  # fmt: skip
+    missing = {k: v for k, v in needles.items() if v not in text}
+    assert not missing, missing
+    assert (cs.BEHIND_LIMIT_MS, cs.RESIDENCE_LIMIT_MS, cs.CLOCK_LIMIT_NS) == (50.0, 1.0, S)
+    assert cs.DIAG_BLOCKS == (0, 1) and cs.SPIKE_MS == 10.0
 
 
 def test_the_configuration_is_the_prediction_s():
@@ -403,6 +437,7 @@ def diag_rows(r):
     lambda r: diag_rows(r)[0].update(rc=1),
     lambda r: diag_rows(r)[0]["loadgen"].update(errors=1),
     lambda r: diag_rows(r)[0]["loadgen"].update(achieved_rate=140_000.0),
+    lambda r: diag_rows(r)[0]["loadgen"].update(messages=1_999_999),
     lambda r: diag_rows(r)[0].update(logs_replay_identical=[False] * 3),
     lambda r: diag_rows(r)[0]["trace"].update(histogram_count_agrees=False),
     lambda r: diag_rows(r)[0]["probe_concurrent"].update(covers_run=False),
@@ -423,6 +458,25 @@ def test_unsound_diagnostic_rows_void_claim_6_and_nothing_else(mutate):
     s = cs.score(r)
     assert s["claim6"]["reason"] == "void: diagnostic rows unsound"
     assert s["claims"] == {**dict.fromkeys(N[:5], True), N[5]: None}
+
+
+def test_a_dry_diagnostic_row_cannot_score_held():
+    """A short row (loadgen --count, as a dry run would use) with its own counts
+    consistent and a spike drawn: void, never held."""
+    r = result(diag_over=SPIKE)
+    d = diag_rows(r)[0]
+    d["loadgen"]["messages"] = 20_000
+    d["residence"]["per_shard"] = [{"requests": 7_000}, {"requests": 7_000}, {"requests": 6_000}]
+    s = cs.score(r)
+    assert s["claims"][N[5]] is None and s["claim6"]["reason"] == "void: diagnostic rows unsound"
+
+
+def test_a_partial_diagnostic_row_cannot_score_held():
+    """Residence from fewer requests than were sent (a shard whose trace stopped early):
+    void, never held, even with every recorded second under 1 ms."""
+    r = result(diag_over=SPIKE)
+    diag_rows(r)[0]["residence"]["per_shard"][2]["requests"] = 600_000
+    assert cs.score(r)["claim6"]["reason"] == "void: diagnostic rows unsound"
 
 
 def test_claim_6_needs_claim_1():

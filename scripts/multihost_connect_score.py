@@ -31,12 +31,13 @@ k - 1 left at most 50 ms after its intended time. A row with no such second has 
 steady window, and claim 4 is false for it.
 
 Claims (claims 2 to 6 need claim 1; a figure a row did not record makes its claim false):
-  1 sound: the 6 scored rows; rc 0, errors 0, at least 99% of 150,000/s; engine rows'
-    3 shard logs replay identically; the trace's measured count equals loadgen's; the
-    concurrent probe covers the run and every probe (concurrent, both idle) came back;
-    both 100-ping references; loadgen records connect_ns (the connect-first build); the
-    trace records the steady rule's figures; no scored row carries the shard trace or a
-    sampler; the configuration is the prediction's (CONFIG)
+  1 sound: the 6 scored rows; rc 0, errors 0, at least 99% of 150,000/s, all 2,000,000
+    orders sent; engine rows' 3 shard logs replay identically; the trace's measured
+    count equals loadgen's; the concurrent probe covers the run and every probe
+    (concurrent, both idle) came back; both 100-ping references; loadgen records
+    connect_ns (the connect-first build); the trace records the steady rule's figures;
+    no scored row carries the shard trace or a sampler; the configuration is the
+    prediction's (CONFIG)
   2 B1 (PRIMARY): every scored row, exact RTT p99 minus idle100 p99 <= 5 ms
   3 B2: every scored row, exact RTT p99 minus the concurrent probe's run p99 <= 5 ms
   4 B3: every scored row, steady RTT p99 minus the probe's steady p99 <= 5 ms
@@ -72,6 +73,7 @@ DIAG_BLOCKS = (0, 1)
 SOUND_SHARE = 0.99
 ADDED_LIMIT_MS = 5.0
 RATE = 150000
+MESSAGES = 2_000_000  # every order of the input: a dry or partial row is not sound
 BEHIND_LIMIT_MS = 50.0
 FIRST_PROBE_MIN = 1900  # of 2,000 sent in the first 2 s; p99 of 2,000 is the 20th largest
 SENDS_BAND = (142_500, 157_500)  # 150,000/s +- 5%, 5% = 50 ms of sends
@@ -134,6 +136,7 @@ def common_sound(r: dict) -> bool:
         r.get("rc") == 0
         and lg.get("errors") == 0
         and (lg.get("achieved_rate") or 0) >= SOUND_SHARE * RATE
+        and lg.get("messages") == MESSAGES
         and (r["arm"] != "engine" or (bool(rep) and len(rep) == 3 and all(rep)))
         and tr.get("histogram_count_agrees") is True
         and pc.get("covers_run") is True
@@ -222,7 +225,6 @@ def connect_fix(x: dict) -> bool:
 
 
 def diag_sound(r: dict) -> bool:
-    lg = r.get("loadgen") or {}
     res = r.get("residence") or {}
     tr = r.get("trace") or {}
     pc = r.get("probe_concurrent") or {}
@@ -231,8 +233,7 @@ def diag_sound(r: dict) -> bool:
         common_sound(r)
         and res.get("shards") == 3
         and res.get("dropped") == 0
-        and isinstance(lg.get("messages"), int)
-        and requests == lg["messages"]
+        and requests == MESSAGES
         and isinstance(res.get("per_second"), list)
         and "steady_from_s_effective" in tr
         and isinstance(tr.get("per_unix_second"), list)

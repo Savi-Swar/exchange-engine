@@ -146,7 +146,8 @@ reads the 4 diagnostic rows.
 
 1. **Sound:**
    - the 6 scored remote rows (3 blocks x engine and echo), and no local row;
-   - in every row: rc 0, 0 errors, at least 99% of 150,000/s;
+   - in every row: rc 0, 0 errors, at least 99% of 150,000/s, and all 2,000,000 orders
+     sent (loadgen's `messages`), so a dry or partial row is not sound;
    - every engine row's 3 shard logs replay identically;
    - the trace's measured count equals loadgen's;
    - the concurrent probe covers the run, and every probe (concurrent, both idle) came
@@ -192,10 +193,10 @@ reads the 4 diagnostic rows.
      - no spike second was drawn in any diagnostic row: the outcome says "no spike was
        drawn";
      - the diagnostic rows are unsound. Sound means: the 4 rows (blocks 0 and 1, engine
-       and echo, remote); rc 0, 0 errors, at least 99% of the rate, engine replays
-       identical, the trace count agrees, the probe covers the run and every probe came
+       and echo, remote); rc 0, 0 errors, at least 99% of the rate, all 2,000,000
+       orders sent, engine replays identical, the trace count agrees, the probe covers the run and every probe came
        back; residence from 3 shards with 0 dropped records and requests summing to
-       loadgen's messages; the per-Unix-second figures present on both sides. The
+       2,000,000; the per-Unix-second figures present on both sides. The
        samplers are recorded and read by no claim;
      - the clock offset plus its bound is over 1 s at either reading, or either reading
        is missing;
