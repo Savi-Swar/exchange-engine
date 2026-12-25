@@ -277,10 +277,13 @@ def containerd_times(lines: list[str], kill: dict) -> dict:
 
 def node_facts(node: str) -> dict:
     """The node's allocatable CPU, each pod's CPU request (cores) and the FailedScheduling
-    events by involved pod. Read after the block's kills."""
+    events by involved pod. Read after the block's kills. `read_rcs` keeps each kubectl
+    call's exit code, so a failed read is not taken for an empty one."""
+    rcs: dict[str, int] = {}
 
-    def kj(*a: str) -> dict:
+    def kj(key: str, *a: str) -> dict:
         r = subprocess.run(["kubectl", *a, "-o", "json"], capture_output=True, text=True)
+        rcs[key] = r.returncode
         return json.loads(r.stdout) if r.returncode == 0 else {}
 
     def cores(v: str | None) -> float:
@@ -288,10 +291,13 @@ def node_facts(node: str) -> dict:
             return 0.0
         return float(v[:-1]) / 1000 if v.endswith("m") else float(v)
 
-    n = kj("get", "node", node)
-    pods = kj("get", "pods", "-A").get("items", [])
-    ev = kj("get", "events", "-A", "--field-selector", "reason=FailedScheduling").get("items", [])
+    n = kj("node", "get", "node", node)
+    pods = kj("pods", "get", "pods", "-A").get("items", [])
+    ev = kj("events", "get", "events", "-A", "--field-selector", "reason=FailedScheduling").get(
+        "items", []
+    )
     return {
+        "read_rcs": rcs,
         "allocatable_cpu": cores(n.get("status", {}).get("allocatable", {}).get("cpu")),
         "pod_cpu_requests": {
             f"{p['metadata']['namespace']}/{p['metadata']['name']}": round(

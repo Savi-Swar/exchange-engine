@@ -307,7 +307,18 @@ def test_node_facts_sum_requests_on_the_node_and_list_events(monkeypatch):
 
     monkeypatch.setattr(ph.subprocess, "run", run)
     assert ph.node_facts("pk") == {
+        "read_rcs": {"node": 0, "pods": 0, "events": 0},
         "allocatable_cpu": 4.0,
         "pod_cpu_requests": {"default/exchange-0": 0.5, "kube-system/etcd": 0.1},
         "failed_scheduling": [{"pod": "coredns-x", "uid": "u9", "count": 3}],
     }
+
+    def failing_events(c, **k):
+        r = run(c)
+        if c[2] == "events":
+            r.returncode, r.stdout = 1, ""
+        return r
+
+    monkeypatch.setattr(ph.subprocess, "run", failing_events)
+    f = ph.node_facts("pk")  # a failed read is kept as failed, not as "no events"
+    assert f["read_rcs"] == {"node": 0, "pods": 0, "events": 1} and f["failed_scheduling"] == []

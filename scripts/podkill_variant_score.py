@@ -16,8 +16,10 @@ trip). A first kill is kill 0 of a block: the first kill on a node that just cam
 
 An incomplete run (a missing cell, block or kill, a block whose arm or selector is not
 the one its cell's order puts there, a cell not on the scored commit) makes every claim
-false. Claims 4 and 6 also need each kill's containerd times, and claim 7 each dep500
-block's node facts; a kill or block without them makes that claim false.
+false. Claims 4 and 6 also need every kill's containerd times (all four, in every arm:
+the prediction's rule, read literally), and claim 7 each dep500 block's node facts; a kill
+or block without them makes those claims false. Node facts from a failed read (a kubectl
+call that did not return 0, no allocatable CPU, or no pod requests) count as missing.
 """
 
 from __future__ import annotations
@@ -43,6 +45,26 @@ FIRST_GAP_S = 0.5  # claim 3: dep500's first-kill median at most this above its 
 SANDBOX_S = 1.0  # claim 4: dep500's replacement sandbox started within this of the delete
 STS500_BAND_S = 0.5  # claim 5: sts500's first-kill median within this of base's, either way
 OVERLAP_S = 5.0  # claim 6: the old process outlives the replacement's Ready by less than this
+CONTAINERD_TIMES = ("old_stop_call_s", "old_exit_s", "old_stop_returned_s", "new_sandbox_s")
+NODE_READS = ("node", "pods", "events")
+# Claims 5 and 8 are secondary in this attempt (the prediction's 2026-12-25 addendum): the file
+# was first committed after the unscored smoke, which showed both claims' events. They are
+# scored and reported, never counted among the claims held; claim 8 only switches the README
+# wording between branches A and B. No attribution sentence (claim 2 with claim 5) is made.
+PRIMARY = (
+    "1_dep500_every_kill_under_5s",
+    "2_dep500_first_kills_beat_base_each_order_and_runner",
+    "3_dep500_first_kill_near_its_later_kills",
+    "4_mechanism_replacement_starts_without_waiting",
+    "6_dep500_overlap_under_5s",
+    "7_dep500_replacement_never_unschedulable",
+)
+SECONDARY = ("5_sts500_first_kills_within_band_of_base", "8_base_reproduces_the_cold_miss")
+ATTRIBUTION = (
+    "not made in this attempt: claim 5 is secondary, so the first-kill figures of all three "
+    "arms and the sts500-minus-base difference are description only; putting the gain on the "
+    "controller kind would need its own prediction"
+)
 PHASES = (
     "old_not_ready",
     "old_stopped",
@@ -67,8 +89,39 @@ def q(v: list[float], p: float) -> float | None:
 
 
 def ms(x: float) -> float:
-    """Rounded to the millisecond, the kills' own resolution, before any band compare."""
+    """Rounded to the millisecond, the kills' own resolution, before a band compare the
+    prediction says is rounded (claims 3 and 5)."""
     return round(x, 3)
+
+
+def us(x: float) -> int:
+    """Whole microseconds: an exact compare for values the harness writes to the
+    millisecond (and their medians), with no rounding of the difference (claim 2)."""
+    return round(x * 1_000_000)
+
+
+def has_times(k: dict) -> bool:
+    c = k.get("containerd") or {}
+    return all(c.get(t) is not None for t in CONTAINERD_TIMES)
+
+
+def kills_without_times(blocks: list[dict]) -> int:
+    """Kills in any arm missing any of their containerd times: one makes claims 4 and 6
+    false (the prediction's rule)."""
+    return sum(1 for b in blocks for k in b["block"].get("kills", []) if not has_times(k))
+
+
+def node_ok(node: dict | None) -> bool:
+    """Node facts that were read: every kubectl call returned 0, the node has allocatable
+    CPU and at least one pod request."""
+    if not node:
+        return False
+    rcs = node.get("read_rcs") or {}
+    return (
+        all(rcs.get(r) == 0 for r in NODE_READS)
+        and bool(node.get("allocatable_cpu"))
+        and bool(node.get("pod_cpu_requests"))
+    )
 
 
 def blocks_of(raw: dict) -> list[dict]:
@@ -199,7 +252,7 @@ def claim2(blocks: list[dict]) -> dict:
         orders[o] = {
             "dep500_first_median_s": d,
             "base_first_median_s": base,
-            "held": d is not None and base is not None and ms(base - d) >= PAIR_MARGIN_S,
+            "held": d is not None and base is not None and us(base) - us(d) >= us(PAIR_MARGIN_S),
         }
     cells = {}
     for c in range(CELLS):
@@ -220,21 +273,17 @@ def claim2(blocks: list[dict]) -> dict:
 
 
 def claim4(blocks: list[dict]) -> dict:
-    dep, sts_ok, missing = [], True, 0
+    dep, sts_ok, missing = [], True, kills_without_times(blocks)
     for b in blocks:
         for k in b["block"].get("kills", []):
             c = k.get("containerd") or {}
             sb = c.get("new_sandbox_s")
             if b["arm"] == "dep500":
-                if sb is None:
-                    missing += 1
-                else:
+                if sb is not None:
                     dep.append(sb)
             else:
                 ret = c.get("old_stop_returned_s")
-                if sb is None or ret is None:
-                    missing += 1
-                elif sb < ret:
+                if sb is not None and ret is not None and sb < ret:
                     sts_ok = False
     return {
         "dep500_sandbox_max_s": max(dep) if dep else None,
@@ -261,12 +310,13 @@ def claim6(blocks: list[dict]) -> dict:
     pairs = [overlaps(k) for k in ks]
     polls = [p for p, _ in pairs if p is not None]
     jours = [j for _, j in pairs if j is not None]
-    complete_ = bool(ks) and len(polls) == len(ks) and len(jours) == len(ks)
+    missing = kills_without_times(blocks)
+    complete_ = bool(ks) and len(polls) == len(ks) and len(jours) == len(ks) and missing == 0
     return {
         "poll_max_s": max(polls) if polls else None,
         "journal_max_s": max(jours) if jours else None,
         "kills_old_outlived_ready_journal": sum(1 for j in jours if j > 0),
-        "kills_without_times": len(ks) - min(len(polls), len(jours)),
+        "kills_without_times": missing,
         "held": complete_ and max(polls) < OVERLAP_S and max(jours) < OVERLAP_S,
     }
 
@@ -282,7 +332,7 @@ def claim7(blocks: list[dict]) -> dict:
         ks = b["block"].get("kills", [])
         seen += sum(1 for k in ks if k.get("unschedulable_first_s") is not None)
         node = b["block"].get("node")
-        if node is None:
+        if not node_ok(node):
             missing += 1
             continue
         uids = {k.get("new_uid") for k in ks if k.get("new_uid")}
@@ -357,6 +407,10 @@ def score(raw: dict, run: str, commit: str) -> dict:
         "cpu_models": {c: raw[c]["cell"].get("cpu_model") for c in sorted(raw, key=int)},
         "arms": arms,
         "claims": claims,
+        "primary": list(PRIMARY),
+        "secondary": list(SECONDARY),
+        "primary_held": sum(1 for k in PRIMARY if claims[k]["held"]),
+        "attribution": ATTRIBUTION,
         "readme_branch": branch,
     }
 
@@ -389,11 +443,16 @@ def main(argv: list[str]) -> int:
         raw = {}
         for d in dirs:
             raw.update(load(d))
-        doc = score(raw, opts.get("run", ""), opts.get("commit", ""))
+        if not opts.get("commit"):
+            print("build needs --commit SHA (the dispatched commit)", file=sys.stderr)
+            return 2
+        doc = score(raw, opts.get("run", ""), opts["commit"])
         doc["raw"] = raw
         out.write_text(json.dumps(doc, indent=1) + "\n")
         for name, cl in doc["claims"].items():
-            print(f"{name}: {'held' if cl['held'] else 'MISSED'}")
+            tag = " (secondary)" if name in SECONDARY else ""
+            print(f"{name}: {'held' if cl['held'] else 'MISSED'}{tag}")
+        print(f"primary claims held: {doc['primary_held']} of {len(PRIMARY)}")
         print(f"README branch: {doc['readme_branch']}")
         return 0
     if len(argv) == 2 and argv[0] == "check":

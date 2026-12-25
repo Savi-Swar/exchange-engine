@@ -67,6 +67,7 @@ def block(arm: str, tag: str) -> dict:
         "node": {
             "allocatable_cpu": 4.0,
             "pod_cpu_requests": {"kube-system/x": 0.95, "default/a": 0.5 if "500" in arm else 1.0},
+            "read_rcs": {"node": 0, "pods": 0, "events": 0},
             # the cluster's own start: not a replacement, never counted
             "failed_scheduling": [{"pod": "coredns-1", "uid": "u-coredns", "count": 3}],
         },
@@ -340,3 +341,98 @@ def test_build_then_check_round_trips_and_check_catches_an_edit(tmp_path, capsys
     out.write_text(json.dumps(bad))
     assert pv.main(["check", str(out)]) == 1
     assert "differs" in capsys.readouterr().out
+
+
+def test_claim_2_compares_the_unrounded_gap():
+    raw = made_raw()
+    set_first(raw, "dep500", 4.7004)  # 5.5 - 4.7004 = 0.7996: 0.8 only after rounding
+    assert not held(raw)["2_dep500_first_kills_beat_base_each_order_and_runner"]
+    set_first(raw, "dep500", 4.7)  # exactly 0.8 at the microsecond, not 0.79999... in floats
+    assert held(raw)["2_dep500_first_kills_beat_base_each_order_and_runner"]
+
+
+def test_claim_4_holds_at_sandbox_equal_to_the_old_stop_return():
+    raw = made_raw()
+    s = next(arm_blocks(raw, "sts500", "4"))
+    c = s["kills"][3]["containerd"]
+    c["new_sandbox_s"] = c["old_stop_returned_s"]  # "at or after"
+    assert held(raw)["4_mechanism_replacement_starts_without_waiting"]
+
+
+@pytest.mark.parametrize("field", pv.CONTAINERD_TIMES)
+def test_any_missing_containerd_time_in_any_arm_misses_claims_4_and_6(field):
+    raw = made_raw()
+    next(arm_blocks(raw, "sts500", "3"))["kills"][5]["containerd"][field] = None
+    s = score(raw)
+    h = {k: v["held"] for k, v in s["claims"].items()}
+    assert not h["4_mechanism_replacement_starts_without_waiting"]
+    assert not h["6_dep500_overlap_under_5s"]
+    assert s["claims"]["6_dep500_overlap_under_5s"]["kills_without_times"] == 1
+    assert h["1_dep500_every_kill_under_5s"] and h["7_dep500_replacement_never_unschedulable"]
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda n: n.update(allocatable_cpu=0.0),
+        lambda n: n.update(pod_cpu_requests={}),
+        lambda n: n["read_rcs"].update(events=1),
+        lambda n: n.pop("read_rcs"),
+        lambda n: n.clear(),
+    ],
+)
+def test_claim_7_takes_a_failed_node_read_as_missing(spoil):
+    raw = made_raw()
+    spoil(next(arm_blocks(raw, "dep500", "6"))["node"])
+    c7 = score(raw)["claims"]["7_dep500_replacement_never_unschedulable"]
+    assert not c7["held"] and c7["blocks_without_node_facts"] == 1
+
+
+def test_a_cell_that_ran_the_other_parity_order_is_rejected():
+    raw = made_raw()
+    order = pv.ORDERS[1]  # cell 2 should run ABCBCACAB; this one ran ACBCBABAC, labels matching
+    names = [f"block-{i}-{pv.ARMS[a]}.json" for i, a in enumerate(order)]
+    raw["2"]["cell"].update(order=order, blocks=names)
+    raw["2"]["blocks"] = {
+        n: block(pv.ARMS[a], f"c2b{i}") for i, (n, a) in enumerate(zip(names, order, strict=True))
+    }
+    assert len(pv.blocks_of(raw)) == 9 * pv.CELLS  # every block's label matches its order
+    s = score(raw)
+    assert not s["complete"] and s["readme_branch"] == "incomplete"
+
+
+def test_claim_3_later_median_leaves_out_the_first_kill():
+    raw = made_raw()
+    for b in arm_blocks(raw, "dep500"):
+        b["kills"][0]["ready"] = 4.0
+        for i, k in enumerate(b["kills"][1:]):
+            k["ready"] = 1.0 if i < 4 else 2.0  # later median 1.0; with the first kills, 1.5
+    s = score(raw)
+    assert s["arms"]["dep500"]["later_kill_median_s"] == 1.0
+    assert s["claims"]["3_dep500_first_kill_near_its_later_kills"]["gap_s"] == 3.0
+
+
+def test_claims_5_and_8_are_secondary_and_never_counted():
+    s = score(made_raw())
+    assert s["primary"] == list(pv.PRIMARY) and s["secondary"] == list(pv.SECONDARY)
+    assert set(s["primary"]) | set(s["secondary"]) == set(s["claims"])
+    assert s["primary_held"] == 6
+    raw = made_raw()
+    set_first(raw, "sts500", 6.001)  # claim 5 misses: the primary count does not move
+    assert score(raw)["primary_held"] == 6
+
+
+def test_claims_2_and_5_held_make_no_attribution_sentence():
+    s = score(made_raw())
+    c = s["claims"]
+    assert c["2_dep500_first_kills_beat_base_each_order_and_runner"]["held"]
+    assert c["5_sts500_first_kills_within_band_of_base"]["held"]
+    assert s["attribution"].startswith("not made in this attempt")
+    assert "controller kind would need its own prediction" in s["attribution"]
+
+
+def test_build_refuses_an_empty_commit(tmp_path, capsys):
+    out = tmp_path / "s.json"
+    assert pv.main(["build", str(out), "--run", "9", str(tmp_path)]) == 2
+    assert pv.main(["build", str(out), "--run", "9", "--commit", "", str(tmp_path)]) == 2
+    assert not out.exists() and "--commit" in capsys.readouterr().err
