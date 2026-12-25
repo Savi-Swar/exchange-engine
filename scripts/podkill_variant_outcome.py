@@ -37,6 +37,9 @@ _spec.loader.exec_module(pv)
 NODE = "pk-control-plane"  # the kind node's name (k8s/podkill_variant_cell.sh, cluster pk)
 GENERATED = re.compile(r"^(?P<base>.+?)(?:-[a-z0-9]{8,10})?-[a-z0-9]{5}$")
 UID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+# A generated pod-name suffix: Kubernetes' random strings use this alphabet (no vowels), 5
+# characters for the pod, 8 to 10 for a ReplicaSet's hash before it.
+SUFFIX = re.compile(r"-[bcdfghjklmnpqrstvwxz2456789]{5}(?![\w-])")
 DIGESTS = ("image", "runner_score_sha256")  # content digests, not identifiers
 CID = re.compile(r"(?<![0-9a-f:])[0-9a-f]{64}(?![0-9a-f])")
 
@@ -89,19 +92,26 @@ def redact(raw: dict) -> dict:
     return raw
 
 
+def identifying(x: str) -> bool:
+    return bool(NODE in x or UID.search(x) or CID.search(x) or SUFFIX.search(x))
+
+
 def identifiers_left(doc: dict) -> list[str]:
-    """Node names, uids and container ids anywhere in the file (content digests excepted)."""
+    """Node names, uids, container ids and generated pod-name suffixes anywhere in the file,
+    in keys as well as values (content digests excepted)."""
     out = []
 
     def walk(x, path):
         if isinstance(x, dict):
             for k, v in x.items():
+                if identifying(k):
+                    out.append(f"{path}.<key {k}>")
                 if k not in DIGESTS:
                     walk(v, f"{path}.{k}")
         elif isinstance(x, list):
             for i, v in enumerate(x):
                 walk(v, f"{path}.{i}")
-        elif isinstance(x, str) and (NODE in x or UID.search(x) or CID.search(x)):
+        elif isinstance(x, str) and identifying(x):
             out.append(path)
 
     walk(doc, "")

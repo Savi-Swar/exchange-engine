@@ -920,9 +920,10 @@ The per-shard Deployments run (2026-12-25; `bench/results/podkill-variant-score-
 against `bench/predictions/2026-12-25-podkill-deployments.md`) tried a second, non-default
 manifest, `k8s/exchange-deployments.yaml`: the three unreplicated shards as one-pod
 Deployments at a 500m CPU request, beside the default StatefulSet and the same StatefulSet
-at 500m. The variant runs at 500m so that a replacement fits beside the old pod: on the
-node's 4 allocatable CPUs the requests came to 2.45 CPUs with three 500m shards, against
-3.95 with three 1-CPU shards, which leaves no room for a fourth 1-CPU pod. The run used 8 runners of three CPU models (hosted, kind v0.33.0), one dispatch, each block on
+at 500m. On the node's 4 allocatable CPUs the requests came to 2.45 CPUs with three 500m
+shards, in the Deployments arm and the 500m StatefulSet arm alike, against 3.95 with three
+1-CPU shards, which would leave no room for a fourth 1-CPU pod (arithmetic: no arm ran
+Deployments at 1 CPU). The run used 8 runners of three CPU models (hosted, kind v0.33.0), one dispatch, each block on
 a fresh kind cluster. **With per-shard Deployments at a 500m request (the non-default manifest), every
 pod kill recovered in under 5 s cold: 192 of 192, at most 2.437 s, the 24 first kills on a
 node that had just come up at most 2.322 s. The replacement can be Ready while the old
@@ -935,14 +936,16 @@ the overlap figure the frozen prediction defined before the run as the larger of
 clocks' maxima, is therefore 2.648 s. The manifest does nothing to stop two pods of one shard running at once:
 it has no lock and no shared volume. Each pod has its own emptyDir log directory and, as
 every pod does, its own address, so the two share no files and no port, and both run as the
-same shard until the old one exits. The variant is not for the replicated manifest.
+same shard until the old one exits. This run did not measure where Service traffic went
+during that time. The variant is not for the replicated manifest.
 Whether that overlap is acceptable is the proposal in DECISIONS.md (D19).
 
 All 6 primary claims held. The
 Deployments' first kills were faster than the default StatefulSet's in each run order
 (medians 1.5595 against 3.946 s, and 1.8495 against 5.666 s) and on each of the 8 runners of three CPU models;
-in this draw the run order and the runner model are tied, so the run cannot separate the
-two. Their first-kill median was 0.094 s above their later kills'. Their replacement's
+in this draw one CPU model ran in both orders (one runner in one, two in the other), all
+three runners of a second model ran one order and both runners of the third the other, so
+the run cannot separate the two. Their first-kill median was 0.094 s above their later kills'. Their replacement's
 sandbox started at most 0.905 s after the delete, while every StatefulSet replacement started
 its sandbox at least 0.454 s after the old container's stop returned. No replacement was
 ever unschedulable; the 72 FailedScheduling events left out by the rule were all the

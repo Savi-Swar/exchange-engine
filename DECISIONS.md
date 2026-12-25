@@ -354,8 +354,14 @@ the default, and the README's deploy steps use it.
     replacement waits for the old container's stop to return.
 - **What it gives up:**
   - **At most one pod per shard.** For a short time two processes of one shard run at
-    once. Kubernetes' documented behaviour for a terminating pod is to remove it from its
-    Service's endpoints; this run did not measure that. The manifest does nothing to prevent
+    once. The Kubernetes documentation (EndpointSlices,
+    https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/, read
+    2026-12-25) says a deleted pod's endpoint is not removed at once. It is marked
+    `terminating` (and so not `ready`), and Service proxies may still route traffic to an
+    endpoint that is both `serving` and `terminating` when all available endpoints are
+    terminating. That is the state between the delete and the replacement's Ready, so
+    connections may still reach the old shard process then. This run did not measure where
+    traffic went. The manifest does nothing to prevent
     this (no lock, no shared volume). Each pod has its own emptyDir log directory and its
     own address, so the two share no files and no port. Measured, on 192 kills:
     - by containerd's exit event, the old container outlived the replacement's Ready on

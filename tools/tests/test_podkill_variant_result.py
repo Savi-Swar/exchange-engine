@@ -234,3 +234,103 @@ def test_stand_ins_are_one_to_one():
 
 def test_the_independent_score_is_recorded(doc):
     assert doc["outcome"]["independent_score"].startswith("Verifier 1 scored run 51713681072")
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        "0a164160-01dc-49e0-af0e-73260ad57932",  # a pod uid alone
+        "4460070100c843165bc59447c74e250dd578cd6249d23c006b36e686e31ca270",  # a container id
+        "etcd-" + "pk-control-plane",  # the kind node's name
+        "kindnet-lsll9",  # a generated pod-name suffix
+    ],
+)
+def test_check_refuses_each_kind_of_identifier(doc, tmp_path, plant, capsys):
+    bad = json.loads(json.dumps(doc))
+    bad["raw"]["0"]["cell"]["note"] = plant
+    f = tmp_path / "a.json"
+    f.write_text(json.dumps(bad))
+    assert po.main(["check", str(f)]) == 1 and "identifiers" in capsys.readouterr().out
+    bad = json.loads(json.dumps(doc))  # as a key, where pod_cpu_requests keeps pod names
+    b = bad["raw"]["0"]["blocks"][bad["raw"]["0"]["cell"]["blocks"][0]]
+    b["node"]["pod_cpu_requests"][f"kube-system/{plant}"] = 0.0
+    assert po.identifiers_left(bad) != []
+
+
+def test_check_fails_when_a_scored_figure_is_edited(doc, tmp_path, capsys):
+    bad = json.loads(json.dumps(doc))
+    bad["claims"]["1_dep500_every_kill_under_5s"]["max_s"] = 2.0
+    f = tmp_path / "a.json"
+    f.write_text(json.dumps(bad))
+    assert po.main(["check", str(f)]) == 1
+    assert "claims" in capsys.readouterr().out
+
+
+def test_redact_shortens_event_pod_names_and_the_scan_sees_suffixes():
+    raw = {
+        "0": {
+            "cell": {"blocks": ["b.json"]},
+            "blocks": {
+                "b.json": {
+                    "kills": [],
+                    "node": {
+                        "pod_cpu_requests": {"kube-system/kindnet-lsll9": 0.1},
+                        "failed_scheduling": [
+                            {"pod": "coredns-559f6c778d-5452p", "uid": None, "count": 1},
+                            {
+                                "pod": "local-path-provisioner-75f7fc7dc5-ctzhl",
+                                "uid": None,
+                                "count": 1,
+                            },
+                        ],
+                    },
+                }
+            },
+        }
+    }
+    assert po.identifiers_left(raw) != []  # suffixes in a key and in event pod names
+    out = po.redact(raw)
+    n = out["0"]["blocks"]["b.json"]["node"]
+    assert [e["pod"] for e in n["failed_scheduling"]] == ["coredns", "local-path-provisioner"]
+    assert list(n["pod_cpu_requests"]) == ["kube-system/kindnet"]
+    assert po.identifiers_left(out) == []
+
+
+def test_kills_without_times_are_counted(doc):
+    bad = json.loads(json.dumps(doc))
+    b = bad["raw"]["4"]["blocks"][bad["raw"]["4"]["cell"]["blocks"][3]]
+    b["kills"][5]["containerd"]["old_exit_s"] = None
+    assert po.outcome(bad, doc["outcome"]["jobs"], "0" * 64)["kills_without_containerd_times"] == 1
+
+
+def runner_file(tmp_path, raw) -> Path:
+    doc = ps.score(raw)
+    doc["raw"] = raw
+    f = tmp_path / "runner.json"
+    f.write_text(json.dumps(doc))
+    return f
+
+
+def test_build_refuses_identifiers_it_does_not_replace_and_a_changed_score(tmp_path, monkeypatch):
+    jobs = tmp_path / "jobs.tsv"
+    jobs.write_text("cell (0, x)\t1\tcompleted\tsuccess\n")
+    raw = ps.made_raw()
+    raw["0"]["cell"]["note"] = "etcd-" + po.NODE  # not a field redact() replaces
+    assert (
+        po.main(["build", str(runner_file(tmp_path, raw)), str(jobs), str(tmp_path / "o.json")])
+        == 1
+    )
+    raw = ps.made_raw()
+    real = po.redact
+
+    def shifting(r):
+        out = real(r)
+        out["0"]["blocks"]["block-0-base.json"]["kills"][0]["ready"] = 9.0
+        return out
+
+    monkeypatch.setattr(po, "redact", shifting)
+    assert (
+        po.main(["build", str(runner_file(tmp_path, raw)), str(jobs), str(tmp_path / "o.json")])
+        == 1
+    )
+    assert not (tmp_path / "o.json").exists()

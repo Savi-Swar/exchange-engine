@@ -17471,7 +17471,7 @@
    "reason": "the variant's CPU request, a config value in k8s/exchange-deployments.yaml"
   },
   {
-   "context": "the same StatefulSet at 500m. The variant runs at 500m so that",
+   "context": "and the same StatefulSet at 500m. On the node's",
    "number": "500",
    "reason": "the sts500 arm's CPU request, a config value (k8s/podkill_variant_cell.sh)"
   },
@@ -17496,12 +17496,12 @@
    "reason": "the design: 8 runners x 3 dep500 blocks, one first kill each"
   },
   {
-   "context": "on the node's 4 allocatable CPUs",
+   "context": "On the node's 4 allocatable CPUs",
    "number": "4",
    "reason": "allocatable CPUs of a 4-vCPU kind node (node facts in every block)"
   },
   {
-   "context": "with three 500m shards, against",
+   "context": "with three 500m shards, in the Deployments arm and the 500m StatefulSet arm alike",
    "number": "500",
    "reason": "the variant's CPU request, a config value"
   },
@@ -17589,6 +17589,11 @@
    "context": "met after a 30 s node warm-up",
    "number": "30",
    "reason": "the warm-node run's design (bench/predictions/2026-12-21-podkill-warm.md)"
+  },
+  {
+   "context": "(arithmetic: no arm ran Deployments at 1 CPU)",
+   "number": "1",
+   "reason": "the default's CPU request, a config value in k8s/exchange.yaml"
   }
  ],
  "cross_machine": [
