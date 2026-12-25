@@ -59,6 +59,26 @@ struct Fixture : ::testing::Test {
 using Books = ::testing::Types<MapBook, FastBook>;
 TYPED_TEST_SUITE(Fixture, Books);
 
+// The reserves a book reports are its containers' own: the pool holds initial_orders
+// before it grows and the id map has 2 x initial_orders slots (rounded up to a power of
+// two; it doubles when an insert would pass half full). The diagnosis's reserve arm reads these.
+TYPED_TEST(Fixture, ReservesComeFromTheConfigAndGrowOnlyWhenFull) {
+  EXPECT_EQ(this->book.pool_capacity(), BookConfig{}.initial_orders);
+  EXPECT_EQ(this->book.id_slots(), 2 * BookConfig{}.initial_orders);
+  BookConfig cfg;
+  cfg.initial_orders = 1024;
+  TypeParam small(0, cfg);
+  EXPECT_EQ(small.pool_capacity(), 1024u);
+  EXPECT_EQ(small.id_slots(), 2048u);
+  EventSink out;
+  for (uint64_t id = 1; id <= 1024; ++id) small.apply(limit(id, Side::Buy, 100, 1), out);
+  EXPECT_EQ(small.pool_capacity(), 1024u);  // 1,024 resting: no growth yet
+  EXPECT_EQ(small.id_slots(), 2048u);
+  small.apply(limit(1025, Side::Buy, 100, 1), out);
+  EXPECT_GT(small.pool_capacity(), 1024u);
+  EXPECT_EQ(small.id_slots(), 4096u);
+}
+
 TYPED_TEST(Fixture, EmptyBookRestsLimitOrder) {
   auto ev = this->apply(limit(1, Side::Buy, 100, 10));
   ASSERT_EQ(ev.size(), 1u);
