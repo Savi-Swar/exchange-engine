@@ -666,3 +666,5 @@ in some blocks; the pooled p99 per arm is the same under either rule.
 4. The probe spans given as "about 65 minutes per runner" (line 548) were 66.3, 66.0 and
    68.1 minutes, by the probe files' own first and last records. No rate in this file was
    computed from 65.
+5. (Added 2026-12-25, after review.) The list in item 1 missed line 96, "The mechanism, from
+   the 12-23 Raft-files A/B": that is the same run, made on 2026-12-24.

@@ -16683,7 +16683,7 @@
  {
   "context": "the server's default since 2026-12-24; , 2026-12-24, pre-registered A/B",
   "number": "2026",
-  "reason": "date of the run (2026-12-24 failover A/B, 2026-12-23 Raft files A/B, 2026-12-22 rerun)"
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
  },
  {
   "context": "this run met the row, **3,000 of 3,000** under 100 ms, median 63.6 ms, p99 90.6 ms, max 96.8 ms.",
@@ -16693,7 +16693,7 @@
  {
   "context": "of the Raft files A/B (predicted 2026-12-23, run 2026-12-24) had (the 2026-12-22 run's disk model is not recorded)",
   "number": "2026",
-  "reason": "date of the run (2026-12-24 failover A/B, 2026-12-23 Raft files A/B, 2026-12-22 rerun)"
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
  },
  {
   "context": "Its runners were two AWS Xeon 6975P-C (root on device-mapper over Amazon EBS and EC2 instance-store NVMe)",
@@ -16718,7 +16718,7 @@
  {
   "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "13",
-  "reason": "kills of 100 ms or more in the v2 arm of the 2026-12-23 Raft files A/B: F2's 3 + 10 (bench/predictions/2026-12-23-raft-files-ab.md, Outcome), all 13 in dispatch 3's raw file (bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json)"
+  "reason": "kills of 100 ms or more in the v2 arm of the Raft files A/B (predicted 2026-12-23, run 2026-12-24): F2's 3 + 10 (bench/predictions/2026-12-23-raft-files-ab.md, Outcome), all 13 in dispatch 3's raw file (bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json)"
  },
  {
   "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
@@ -16733,12 +16733,12 @@
  {
   "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "2026",
-  "reason": "date of the run (2026-12-24 failover A/B, 2026-12-23 Raft files A/B, 2026-12-22 rerun)"
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
  },
  {
   "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "50",
-  "reason": "kills per failover group in the 2026-12-23 Raft files A/B (scripts/raft_files_ab.py --kills 50)"
+  "reason": "kills per failover group in the Raft files A/B, predicted 2026-12-23, run 2026-12-24 (scripts/raft_files_ab.py --kills 50)"
  },
  {
   "context": "had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B, all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
@@ -16748,7 +16748,7 @@
  {
   "context": "The pre-registered A/B of 2026-12-24 ( , v2 Raft files",
   "number": "2026",
-  "reason": "date of the run (2026-12-24 failover A/B, 2026-12-23 Raft files A/B, 2026-12-22 rerun)"
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
  },
  {
   "context": "put 3,000 of 3,000 sync failovers and 2,999 of 3,000 async ones under 100 ms. Its three runners (two AWS Xeon 6975P-C, one Azure EPYC 7763)",
@@ -16778,7 +16778,7 @@
  {
   "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "2026",
-  "reason": "date of the run (2026-12-24 failover A/B, 2026-12-23 Raft files A/B, 2026-12-22 rerun)"
+  "reason": "date of the run (2026-12-24 failover A/B; the Raft files A/B, predicted 2026-12-23, run 2026-12-24; 2026-12-22 rerun)"
  },
  {
   "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
@@ -16788,7 +16788,7 @@
  {
   "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "13",
-  "reason": "kills of 100 ms or more in the v2 arm of the 2026-12-23 Raft files A/B: F2's 3 + 10 (bench/predictions/2026-12-23-raft-files-ab.md, Outcome), all 13 in dispatch 3's raw file (bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json)"
+  "reason": "kills of 100 ms or more in the v2 arm of the Raft files A/B (predicted 2026-12-23, run 2026-12-24): F2's 3 + 10 (bench/predictions/2026-12-23-raft-files-ab.md, Outcome), all 13 in dispatch 3's raw file (bench/results/raft-files-ab-gha-3e55b61/03-51518343797/raft-files-ab.json)"
  },
  {
   "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
@@ -16808,7 +16808,7 @@
  {
   "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
   "number": "50",
-  "reason": "kills per failover group in the 2026-12-23 Raft files A/B (scripts/raft_files_ab.py --kills 50)"
+  "reason": "kills per failover group in the Raft files A/B, predicted 2026-12-23, run 2026-12-24 (scripts/raft_files_ab.py --kills 50)"
  },
  {
   "context": "With v2 Raft files ( , 2026-12-24) a run on three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763), none with the MSFT NVMe Accelerator disk, put 3,000 of 3,000 under 100 ms, while the same server, store and fsync flags had 13 of 600 kills of 100 ms or more on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, an EPYC 9V74; a second EPYC 9V74 and a Xeon 8573C, all three with that disk, had none in 200 kills each. That A/B used jittered kill gaps and 50-kill groups where this run had fixed gaps and 500-kill groups",
@@ -17192,7 +17192,7 @@
  },
  {
   "label": "three other runners (two AWS Xeon 6975P-C, one Azure EPYC 7763)",
-  "reason": "the Limits bullet gives two pre-registered fsync-on runs side by side, each a total over its own three runners, named in the bullet: 3d87352 (v1 Raft files; an Intel Xeon Platinum 8370C and two AMD EPYC 9V45) and 85233c1 (v2 Raft files; two Xeon 6975P-C, one EPYC 7763). It attributes the difference to neither the CPU nor the store alone: it says the second run drew no MSFT NVMe Accelerator disk, and that the same v2 store had kills over 100 ms on such a disk on 2026-12-23",
+  "reason": "the Limits bullet gives two pre-registered fsync-on runs side by side, each a total over its own three runners, named in the bullet: 3d87352 (v1 Raft files; an Intel Xeon Platinum 8370C and two AMD EPYC 9V45) and 85233c1 (v2 Raft files; two Xeon 6975P-C, one EPYC 7763). It attributes the difference to neither the CPU nor the store alone: it says the second run drew no MSFT NVMe Accelerator disk, and that the same v2 store had kills over 100 ms on 2026-12-24 in the Raft files A/B (predicted 2026-12-23), all on one of its three runners, the other two having none in 200 each, all three with that disk",
   "models": [
    "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
    "AMD EPYC 9V45 96-Core Processor",
