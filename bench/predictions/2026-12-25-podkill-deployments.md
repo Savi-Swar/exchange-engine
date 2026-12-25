@@ -347,3 +347,104 @@ what it gives up, and that it never applies to the replicated manifest.
   (medians of 61 to 72 ms per kill in the exploration, at most 139 ms). Containerd times are to the microsecond from the
   journal, then rounded to the millisecond.
 - **The server source changed since the cold run** (above).
+
+## Addendum, 2026-12-25 (before any scored run)
+
+Written after Verifier 1's pass on the scorer and the coordinator's and Control's rulings
+on it. Nothing above changes. The bands, claims and odds stand as pushed. What follows
+corrects one sentence, sets how two claims are read, and lists scorer corrections.
+
+### Provenance of the bands; claims 5 and 8 secondary
+
+- **What the record shows.** The smoke (offload 51700689304) ran from 01:19:13Z to
+  01:23:26Z. This file was first committed at 01:27:44Z (`d4ee1f0`) and first pushed at
+  01:35:02Z. No record shows that the bands predate the smoke.
+- **Correction.** The sentence near the top ("written while the smoke was queued, before
+  its results were read") is withdrawn.
+- **What the smoke showed.** Two claims' events:
+  - claim 8's event: base's first kill took 5.493 s;
+  - a sts500-minus-base first-kill difference of 0.481 s, inside claim 5's band.
+  Claims 5 and 8 are therefore read as set with that one unscored cell possibly seen.
+- **What follows.** Claims 5 and 8 are secondary in this attempt.
+  - Both are still scored and reported with their bands and odds as pushed.
+  - Neither is a headline, and neither is counted among the claims held.
+  - The primary claims are 1, 2, 3, 4, 6 and 7. The one scored dispatch stands.
+- **Claim 8's one remaining use** is as a brake on the README wording, branch A against
+  branch B:
+  - Its event (a base kill of 5 s or more) and its threshold (the row's 5 s) were fixed
+    before the smoke, by the coordinator's ruling that reached this lane at 00:21Z on
+    2026-12-25, before the smoke was dispatched.
+  - Only its stated odds may have been shaped by the smoke. The 0.70 is not evidence of
+    anything and is not scored as a forecast.
+  - "Where the default missed on the same runners" is stated as a count of the scored
+    run's own base kills, and nothing else.
+- **Attribution (claims 2 and 5).** The attribution sentence is not made in this attempt.
+  - All three arms' first-kill figures and the sts500-minus-base difference are reported
+    as description.
+  - Putting the gain on the controller kind, rather than the request, would need its own
+    prediction.
+  - The "Attribution" rule above and the claim-5 sentence under "In every branch" are not
+    used.
+
+### Scorer corrections, made before any scored run (commits after `7c4bb6a`)
+
+Where the frozen text and the scorer disagreed, the text wins at its strictest reading.
+
+1. **Missing containerd times (claims 4 and 6).** The text says "a kill without its
+   containerd times makes claims 4 and 6 false". The scorer had required only the times
+   each claim reads. It now requires all four times (StopContainer call, exit event,
+   StopContainer return, sandbox start) on every kill of every arm.
+   - One kill missing one time makes both claims false.
+   - In the data so far, every kill had its times: all 6 in the smoke, at default
+     verbosity, and the stop return on all 18 in the exploration.
+2. **Claim 2's gap is not rounded.** The text rounds only claims 3 and 5. The scorer had
+   rounded claim 2's order gap to the millisecond.
+   - It now compares the unrounded gap, exactly, in whole microseconds.
+   - Floating-point subtraction would put an exact 0.800 s gap at 0.79999... s.
+3. **A failed cluster read is missing data (claim 7).**
+   - `node_facts()` used to turn a failed `kubectl` call into empty facts, which claim 7
+     took as present: no events, so the claim held.
+   - The harness now records each call's exit code (`read_rcs`).
+   - The scorer treats a dep500 block's node facts as missing if any of the three calls
+     did not return 0, if the node has no allocatable CPU, or if no pod requests were
+     read. That block makes claim 7 false.
+4. **Secondary claims in the output.** The scorer emits `primary` and `secondary` lists and
+   `primary_held`, the count of primary claims held, and ignores claims 5 and 8 in that
+   count. `attribution` says the sentence is not made. Claim 8 still switches branch A
+   against B.
+5. **Empty `--commit`.** `build` refuses an empty `--commit`, since every cell is checked
+   against it.
+
+Tests were added for each correction, and for three cases the first tests missed:
+- claim 4's "at or after" holds when the sandbox start equals the old StopContainer return;
+- a cell that ran the other parity's order, with labels matching that order, makes the run
+  incomplete;
+- claim 3's later median leaves out the first kill.
+
+### Three more harness differences from the 2026-12-21 cold run
+
+These add to the list under "The harness: what matches the cold run and what differs".
+
+- **kind and its node image are the runner's own, not pinned.**
+  - The cold run's runners had kind v0.33.0, as today's do.
+  - Each cell records its kind version.
+  - The outcome states the version drawn, and says so if it differs from the cold run's.
+- **The image tag differs.** The base arm is applied with image tag `dev`, as
+  `k8s/exchange.yaml` has it. The cold run's change arm was applied with tag `change`. So
+  "byte for byte the cold run's change arm's" is true of the manifest file, not of the
+  object applied.
+- **One apply, not two.** Each StatefulSet arm makes one `kubectl apply` of
+  `k8s/exchange.yaml` and `k8s/nodeports.yaml` together. The cold run made two.
+
+### How the README wording above is read
+
+- **Branch B states the overlap too.** Any line that reports the variant's recovery
+  figures states the overlap trade and its bound: up to W s, with the bound the kubelet's
+  termination start plus the 5 s grace, minus the replacement's Ready. This holds in
+  branch B as in branch A.
+- **Branch A's scope comes before its figure:** "With per-shard Deployments at a 500m
+  request (a second, non-default manifest), every pod kill recovered in under 5 s cold:
+  N of N ...".
+- **A kill that never recovers.** A kill with no new Ready pod within 120 s ends its block
+  with no result. That cell then writes no `cell.json`, so the run scores incomplete, not
+  branch C. If it happens, the outcome says so in words.
