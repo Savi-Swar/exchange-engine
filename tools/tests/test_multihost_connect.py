@@ -1169,3 +1169,24 @@ def test_the_readme_gives_each_claim_s_forecast_as_the_prediction_does():
         "30% void",
     ):
         assert line in text
+
+
+def test_the_prediction_s_pushed_text_is_a_byte_prefix_and_the_outcome_follows():
+    """The text as pushed and cleared (sha256 e20f1281..., 18,601 bytes) stays a byte
+    prefix; the dated outcome is appended after it, never above."""
+    import hashlib
+
+    raw = (REPO / cs.PREDICTION).read_bytes()
+    pushed, rest = raw[:18_601], raw[18_601:].decode()
+    want = "e20f128116673c8a8886cd2c5eb924d7f874fd5640d2df6fdbcea3e335927838"
+    assert hashlib.sha256(pushed).hexdigest() == want
+    assert rest.startswith("\n## Outcome 2026-12-25: run 51816551771\n")
+    assert "claim 2 (B1, primary) MISSED" in rest and "### Claim 6: void" in rest
+    assert "d2f3e1d83fdcbabb8d3de7499af993d38b77dc53" in rest
+    s = json.loads(OUT_RESULT.read_text())["scored"]
+    for r in s["rows"]:
+        a = r["added_ms"]
+        assert (
+            f"| block {r['block']} {r['arm']} | {a['b1_idle100']:.2f} | {a['b2_concurrent']:.2f} "
+            f"| {a['b3_steady']:.2f} | {a['first']:.2f} | {r['max_behind_ms']:.1f} |"
+        ) in rest
