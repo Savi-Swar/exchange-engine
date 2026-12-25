@@ -239,7 +239,7 @@ reads the 4 diagnostic rows.
 
 How sure:
 
-- Claim 1: about 75%, as on 12-24 (the 99% rule allows a path up to about 63 ms of
+- Claim 1: about 80%, as on 12-24 (the 99% rule allows a path up to about 63 ms of
   tunnel p50; 12-24's was 53.7 ms).
 - Claim 2: **about 30%** (25 to 35%). Without the backlog, 12-24's steady figures put
   three of six rows over 5 ms against idle100, and this run draws a new pair.

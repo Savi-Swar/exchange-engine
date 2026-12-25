@@ -11,6 +11,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 import socket
 import struct
 import subprocess
@@ -204,6 +205,13 @@ def test_b1_reads_the_larger_100_ping_p99():
     assert cs.score(r)["claims"][N[1]] is False
 
 
+def test_b3_reads_the_probe_s_steady_p99_not_its_run_p99():
+    c = claims({(0, "engine"): {"steady": 45.0, "c_steady": 40.0, "c_run": 38.0}})
+    assert c[N[3]] is True  # 45 - 40 = 5; against the run p99 it would be 7
+    c = claims({(0, "engine"): {"steady": 45.0, "c_steady": 39.0, "c_run": 41.0}})
+    assert c[N[3]] is False  # 45 - 39 = 6; against the run p99 it would be 4
+
+
 def test_a_row_with_no_steady_window_fails_b3_only():
     c = claims({(2, "engine"): {"steady": None, "k": None}})
     assert c[N[0]] is True and c[N[3]] is False and c[N[1]] is True
@@ -370,6 +378,18 @@ def test_the_configuration_is_the_prediction_s():
     assert cs.CONFIG["instrument.diag_blocks"] == 2 and cs.BLOCKS == (0, 1, 2)
 
 
+def test_the_configuration_checks_every_predicted_key():
+    """The key set itself is pinned: the parametrized test above runs over whatever
+    CONFIG holds, so a dropped key would drop its own check."""
+    assert set(cs.CONFIG) == {
+        "rate", "warmup", "instrument.rows", "instrument.trace", "instrument.steady_from_s",
+        "instrument.probe_hz", "instrument.steady_late_ms", "instrument.diag_blocks", "input",
+        "input_detail.bytes", "input_detail.sha256",
+    }  # fmt: skip
+    assert cs.CONFIG["instrument.steady_late_ms"] == 50.0
+    assert cs.CONFIG["input_detail.sha256"] == cs.INPUT_SHA256
+
+
 def test_only_a_client_result_is_scored():
     with pytest.raises(SystemExit):
         cs.score({**result(), "role": "shards"})
@@ -426,8 +446,10 @@ def test_a_second_the_probe_cannot_resolve_is_not_a_spike():
     kw = {"spikes": {U0 + 5: (60.0, 38.0)}}
     x = c6({(0, "engine"): {**kw, "probe_counts": {U0 + 5: 899}}})
     assert x["value"] is None and x["unresolved_seconds"] == 1
+    # listed, as the prediction says, not only counted
+    assert x["unresolved"] == [{"block": 0, "arm": "engine", "unix_s": U0 + 5, "probe_count": 899}]
     y = c6({(0, "engine"): {**kw, "probe_counts": {U0 + 5: 900}}})
-    assert y["value"] is True
+    assert y["value"] is True and y["unresolved"] == []
 
 
 @pytest.mark.parametrize(("u", "counted"), [(U0 + 1, False), (U0 + 2, True), (U0 + 12, True),
@@ -557,11 +579,14 @@ def test_a_probe_second_with_no_record_or_no_p99_is_unresolved():
     ]
     x = cs.score(r)["claim6"]
     assert x["value"] is None and x["unresolved_seconds"] == 1
+    assert [(y["unix_s"], y["probe_count"]) for y in x["unresolved"]] == [(U0 + 5, None)]
     r = result(diag_over=SPIKE)
     d = diag_rows(r)[0]
     next(y for y in d["probe_concurrent"]["per_unix_second"] if y["unix_s"] == U0 + 5).pop("p99_ns")
     x = cs.score(r)["claim6"]
     assert x["value"] is None and x["unresolved_seconds"] == 1
+    assert [(y["block"], y["arm"], y["unix_s"]) for y in x["unresolved"]] == [
+        (d["block"], d["arm"], U0 + 5)]  # fmt: skip
 
 
 def test_an_order_second_with_no_p99_is_not_a_spike():
@@ -661,6 +686,7 @@ def test_outcome_tunnel_up_with_no_result_scores_1_to_5_false_and_6_void(tmp_pat
     [],
     [{"run_id": i, "no_tunnel_report": "x"} for i in range(5)],
     [{"run_id": 2, "no_tunnel_report": "x"}, {"run_id": 1, "no_tunnel_report": "x"}],
+    [{"run_id": 1, "no_tunnel_report": "x"}, {"run_id": 1, "no_tunnel_report": "x"}],
     [{"run_id": 1, "no_tunnel_report": "x", "tunnel_up_no_result": "y"}],
     [{"run_id": 1, "tunnel_up_no_result": "y"}, {"run_id": 2, "no_tunnel_report": "x"}],
 ])  # fmt: skip
@@ -914,6 +940,18 @@ def test_client_role_applies_the_rule_and_cuts_the_probe_by_it(monkeypatch, tmp_
     assert [x["unix_s"] for x in tr["per_unix_second"]] == [U0, U0 + 1, U0 + 2, U0 + 3]
 
 
+def test_the_probe_s_steady_window_opens_at_the_rule_s_second(monkeypatch, tmp_path):
+    """With the rule's second at 3 (not steady_from_s's 2), the probe's steady window
+    opens at t0 + 3 s with the orders'."""
+    monkeypatch.setattr(cell, "steady_start", lambda *a: 3)
+    d, _ = fake_client(monkeypatch, tmp_path)
+    r = d["rows"][0]
+    assert r["trace"]["steady_from_s_effective"] == 3
+    pc = r["probe_concurrent"]
+    assert pc["steady"]["count"] == pc["run"]["count"] - 3000
+    assert pc["first"]["count"] == 2000  # the first window stays t0 to t0 + 2 s
+
+
 def test_without_diagnostic_blocks_there_is_no_clock_exchange(monkeypatch, tmp_path):
     d, sent = fake_client(monkeypatch, tmp_path, diag_blocks=0)
     assert len(d["rows"]) == 6 and "clock_offset" not in d
@@ -1015,3 +1053,18 @@ def test_traced_shards_give_residence_for_every_request(tmp_path, arm, monkeypat
     assert any(s["requests"] for s in res["per_shard"])
     assert res["per_second"] and all("p99_ns" in s for s in res["per_second"])
     assert not list(tmp_path.glob(f"diag-{arm}-0-s*"))  # the trace files went with the dirs
+
+
+def test_the_workflow_runs_only_on_its_own_branch_or_by_hand():
+    text = (REPO / ".github" / "workflows" / "multihost.yml").read_text()
+    after = text.split("\non:\n", 1)[1].splitlines()
+    on = "\n".join(x for x in after[: next(i for i, x in enumerate(after) if x[:1].isalpha())])
+    assert re.findall(r"^\s*branches:\s*\[(.*)\]\s*$", on, re.M) == ["claude/multihost-run"]
+    keys = re.findall(r"^  (\w+):", on, re.M)
+    assert keys == ["push", "workflow_dispatch"]
+
+
+def test_ci_runs_this_file_in_the_grpc_job():
+    text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
+    lines = [x for x in text.splitlines() if "tests/test_connect_first.py" in x]
+    assert len(lines) == 1 and "tests/test_multihost_connect.py" in lines[0].split()

@@ -51,7 +51,8 @@ Claims (claims 2 to 6 need claim 1; a figure a row did not record makes its clai
     A spike second is a whole Unix second (client clock) inside a diagnostic row's steady
     window whose order RTT p99 exceeds the probe's p99 over the same second by more than
     10 ms; a second where the probe has fewer than 900 samples is unresolved, not a
-    spike. Held: for every spike second u, the shard's residence p99 (recv returned to
+    spike, and is listed (`claim6.unresolved`: block, arm, unix_s, probe_count).
+    Held: for every spike second u, the shard's residence p99 (recv returned to
     send returned, weighted by requests) is under 1 ms in each of the shard-clock
     seconds u - 1, u and u + 1. Void if no spike second was drawn ("no spike was
     drawn"), if the diagnostic rows are unsound, if the clock offset (with its bound) is
@@ -243,25 +244,31 @@ def diag_sound(r: dict) -> bool:
     )
 
 
-def spikes_of(r: dict) -> tuple[list[dict], int, int]:
-    """(spike seconds with their residence window, steady seconds, unresolved seconds)."""
+def spikes_of(r: dict) -> tuple[list[dict], int, list[dict]]:
+    """(spike seconds with their residence window, steady seconds, unresolved seconds:
+    block, arm, unix_s and the probe's sample count there, None with no record)."""
     tr, pc = r["trace"], r["probe_concurrent"]
     k = tr.get("steady_from_s_effective")
     if k is None:
-        return [], 0, 0
+        return [], 0, []
     lo = tr["t0_unix_ns"] + k * 1_000_000_000
     hi = tr["last_send_unix_ns"]
     orders = {x["unix_s"]: x for x in tr["per_unix_second"]}
     probe = {x["unix_s"]: x for x in pc["per_unix_second"]}
     res = {x.get("unix_s"): x for x in r["residence"]["per_second"]}
-    out, steady, unresolved = [], 0, 0
+    out, steady, unresolved = [], 0, []
     for u in sorted(orders):
         if u * 1_000_000_000 < lo or (u + 1) * 1_000_000_000 > hi:
             continue  # only whole seconds inside the steady window
         steady += 1
         p = probe.get(u)
         if p is None or (p.get("count") or 0) < PROBE_SECOND_MIN or p.get("p99_ns") is None:
-            unresolved += 1
+            unresolved.append({
+                "block": r["block"],
+                "arm": r["arm"],
+                "unix_s": u,
+                "probe_count": p.get("count") if p is not None else None,
+            })  # fmt: skip
             continue
         over = minus(ms(orders[u].get("p99_ns")), ms(p["p99_ns"]))
         if over is None or over <= SPIKE_MS:
@@ -295,7 +302,7 @@ def claim6(d: dict, sound: bool) -> dict:
     """{"value": True | False | None, "reason": ..., spikes and counts}."""
     diag = [r for r in d.get("rows") or [] if r.get("diag")]
     cell = {(r.get("block"), r.get("arm")): r for r in diag}
-    out: dict = {"spikes": [], "steady_seconds": 0, "unresolved_seconds": 0}
+    out: dict = {"spikes": [], "steady_seconds": 0, "unresolved_seconds": 0, "unresolved": []}
     bound = clock_bound_ns(d)
     out["clock_bound_ms"] = ms(bound)
     rows_ok = len(cell) == len(diag) == len(DIAG_BLOCKS) * len(ARMS) and set(cell) == {
@@ -316,7 +323,8 @@ def claim6(d: dict, sound: bool) -> dict:
             s, n, un = spikes_of(cell[(b, a)])
             out["spikes"] += s
             out["steady_seconds"] += n
-            out["unresolved_seconds"] += un
+            out["unresolved"] += un
+            out["unresolved_seconds"] += len(un)
     out["residence_p99_ms"] = {
         f"{b}-{a}": ms(get(cell[(b, a)], "residence", "residence", "p99_ns"))
         for b in DIAG_BLOCKS
