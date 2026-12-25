@@ -1068,3 +1068,104 @@ def test_ci_runs_this_file_in_the_grpc_job():
     text = (REPO / ".github" / "workflows" / "ci.yml").read_text()
     lines = [x for x in text.splitlines() if "tests/test_connect_first.py" in x]
     assert len(lines) == 1 and "tests/test_multihost_connect.py" in lines[0].split()
+
+
+# Outcome (2026-12-25): the scored run 51816551771 at multihost-connect-first-pin
+
+RESULTS = REPO / "bench" / "results"
+OUT_RESULT = RESULTS / "multihost-connect-gha-51816551771-20261225.json"
+OUT_ATTEMPTS = RESULTS / "multihost-connect-attempts-20261225.json"
+SCORED_CLAIMS = {
+    "1_sound": True,
+    "2_b1_idle100_le_5ms": False,
+    "3_b2_concurrent_le_5ms": True,
+    "4_b3_steady_le_5ms": True,
+    "5_connect_fix_works": False,
+    "6_diagnostic_spikes_outside_the_shard": None,
+}
+
+
+def test_outcome_records_the_scored_run_claim_for_claim():
+    lst = json.loads(OUT_ATTEMPTS.read_text())
+    o = cs.outcome(lst, RESULTS)
+    assert o["verdict"] == "scored" and o["scored"]["run_id"] == 51816551771
+    assert o["scored"]["claims"] == SCORED_CLAIMS
+    assert [a["kind"] for a in o["attempts"]] == ["result"]  # one dispatch, nothing after it
+    assert lst["outcome"] == json.loads(json.dumps(o))
+    d = json.loads(OUT_RESULT.read_text())
+    assert d["scored"] == json.loads(json.dumps(cs.score(d)))
+    assert d["scored"]["claims"] == SCORED_CLAIMS and d["scored"]["config_mismatch"] == []
+    assert d["run_id"] == "51816551771"
+    assert d["commit"] == "d2f3e1d83fdcbabb8d3de7499af993d38b77dc53"  # the tag's commit
+
+
+def test_the_committed_result_is_the_download_plus_build_s_score():
+    """Without "scored", the file is the client job's artifact byte for byte."""
+    import hashlib
+
+    d = json.loads(OUT_RESULT.read_text())
+    d.pop("scored")
+    raw = (json.dumps(d, indent=1) + "\n").encode()
+    want = "d5dd7d0f6be6fefa473adc48b0cc28bd00d490878cd00f9a00819eeb04813063"
+    assert hashlib.sha256(raw).hexdigest() == want
+
+
+def test_claim_6_is_void_because_the_diagnostic_rows_never_came():
+    d = json.loads(OUT_RESULT.read_text())
+    assert len(d["rows"]) == 6 and not any(r.get("diag") for r in d["rows"])
+    assert "clock_offset" not in d  # written only after the last row; the client timed out
+    assert d["scored"]["claim6"]["value"] is None
+    assert d["scored"]["claim6"]["reason"] == "void: diagnostic rows unsound"
+
+
+def _readme_prose() -> str:
+    return re.sub(r"\s+", " ", (REPO / "README.md").read_text())
+
+
+def test_the_readme_s_per_row_figures_are_the_result_s():
+    s = json.loads(OUT_RESULT.read_text())["scored"]
+    text = _readme_prose()
+    b1 = [r["added_ms"]["b1_idle100"] for r in s["rows"]]
+    for r, v in zip(s["rows"], b1, strict=True):
+        assert f"block {r['block']} {r['arm']} {v:.2f} ms" in text
+    over = [r for r, v in zip(s["rows"], b1, strict=True) if v > cs.ADDED_LIMIT_MS]
+    assert len(over) == 5 and "over 5 ms in 5 of 6 runs" in text
+    assert [(r["block"], r["arm"]) for r in s["rows"] if r not in over] == [(0, "echo")]
+    late = [r for r in s["rows"] if r["max_behind_ms"] > cs.BEHIND_LIMIT_MS]
+    assert len(late) == 4 and "over 50 ms in 4 of 6 rows" in text
+    for r in late:
+        assert f"block {r['block']} {r['arm']} {r['max_behind_ms']:.1f} ms" in text
+    assert "**B1 MISSED**" in text and "B1 MISSED.**" in text  # the row and the section lead
+
+
+def test_the_readme_s_sound_figures_hold_in_every_row():
+    d = json.loads(OUT_RESULT.read_text())
+    assert all(r["loadgen"]["errors"] == 0 for r in d["rows"])
+    assert all(r["loadgen"]["messages"] == 2_000_000 for r in d["rows"])
+    engine = [r["logs_replay_identical"] for r in d["rows"] if r["arm"] == "engine"]
+    assert len(engine) == 3 and all(x == [True, True, True] for x in engine)
+    assert "0 errors, all 2,000,000 orders sent in each" in _readme_prose()
+
+
+def test_the_readme_gives_each_claim_s_forecast_as_the_prediction_does():
+    pred = re.sub(r"\s+", " ", (REPO / cs.PREDICTION).read_text())
+    for line in (
+        "Claim 1: about 80%",
+        "Claim 2: **about 30%** (25 to 35%)",
+        "Claim 3: about 35%",
+        "Claim 4: about 55%",
+        "Claim 5: about 55%",
+        "Claim 6: about 45% held, 25% not held, 30% void",
+    ):
+        assert line in pred
+    text = (REPO / "README.md").read_text()
+    for line in (
+        "1_sound                                 met       forecast about 80%",
+        "2_b1_idle100_le_5ms (primary)           MISSED    forecast about 30% (25 to 35%)",
+        "3_b2_concurrent_le_5ms                  met       forecast about 35%",
+        "4_b3_steady_le_5ms                      met       forecast about 55%",
+        "5_connect_fix_works                     MISSED    forecast about 55%",
+        "6_diagnostic_spikes_outside_the_shard   void      forecast 45% held, 25% not held, "
+        "30% void",
+    ):
+        assert line in text

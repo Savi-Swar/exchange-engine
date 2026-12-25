@@ -118,6 +118,8 @@ python3 scripts/bx_replay_score.py build|check /tmp/inproc.json /tmp/e2e.json be
 #   --diag-blocks 2 (4 rows after the scored 6 with shard --order-trace + path samplers, residence per second;
 #   clocks compared over the control channel); scored by scripts/multihost_connect_score.py build|check|outcome
 #   (claim 6 is three-valued: True held, False not held, None void with claim6.reason)
+#   the scored run's outcome: bench/results/multihost-connect-gha-51816551771-20261225.json (the client artifact
+#   byte for byte plus build's "scored"; check repeats it) and multihost-connect-attempts-20261225.json (outcome check)
 # gRPC vs binary A/B on a runner: scripts/e2e_profile.py ... --base-args '--binary-port {BPORT}' --change-args '--binary-port {BPORT}'
 #   --change-loadgen-args '--mode binary --targets 127.0.0.1:{BPORT}'; scored by scripts/binentry_score.py
 # end-to-end benchmark: starts shards, runs loadgen, replays every shard log, writes README block

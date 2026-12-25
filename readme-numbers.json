@@ -13643,6 +13643,243 @@
   "number": "1.055",
   "file": "bench/results/tenshard-diag-outcome.json",
   "path": "jobs.51717784966.verdicts.buf1m_arm_p99_ratio"
+ },
+ {
+  "context": "16.35 to 16.57 ms",
+  "number": "16.35",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "rows.0.tunnel_after.p50_ms"
+ },
+ {
+  "context": "16.35 to 16.57 ms",
+  "number": "16.57",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "rows.5.tunnel_before.p50_ms"
+ },
+ {
+  "context": "4.62 to 7.66 ms over",
+  "number": "4.62",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.1.added_ms.b1_idle100"
+ },
+ {
+  "context": "4.62 to 7.66 ms over",
+  "number": "7.66",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.3.added_ms.b1_idle100"
+ },
+ {
+  "context": "149,014 to 149,020 orders/s",
+  "number": "149,014",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.5.achieved_rate"
+ },
+ {
+  "context": "149,014 to 149,020 orders/s",
+  "number": "149,020",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.3.achieved_rate"
+ },
+ {
+  "context": "up to 159.4 ms behind schedule",
+  "number": "159.4",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.4.max_behind_ms"
+ },
+ {
+  "context": "run 51816551771 at the tag",
+  "number": "51816551771",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "run_id"
+ },
+ {
+  "context": "all 2,000,000 orders sent in each",
+  "number": "2,000,000",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "rows.0.loadgen.messages"
+ },
+ {
+  "context": "from 4.41 ms under to 0.71 ms over",
+  "number": "4.41",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.5.added_ms.b2_concurrent",
+  "scale": -1.0
+ },
+ {
+  "context": "from 4.41 ms under to 0.71 ms over",
+  "number": "0.71",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.3.added_ms.b2_concurrent"
+ },
+ {
+  "context": "and from 2 s on, against the probe over the same window",
+  "number": "2",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "instrument.steady_from_s"
+ },
+ {
+  "context": "from 1.35 ms under to 0.73 ms over",
+  "number": "1.35",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.1.added_ms.b3_steady",
+  "scale": -1.0
+ },
+ {
+  "context": "from 1.35 ms under to 0.73 ms over",
+  "number": "0.73",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.3.added_ms.b3_steady"
+ },
+ {
+  "context": "it reached 30.9 to 159.4 ms",
+  "number": "30.9",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.2.max_behind_ms"
+ },
+ {
+  "context": "it reached 30.9 to 159.4 ms",
+  "number": "159.4",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.4.max_behind_ms"
+ },
+ {
+  "context": "from 21.91 ms under to 0.63 ms over the probe's",
+  "number": "21.91",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.5.added_ms.first",
+  "scale": -1.0
+ },
+ {
+  "context": "from 21.91 ms under to 0.63 ms over the probe's",
+  "number": "0.63",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.4.added_ms.first"
+ },
+ {
+  "context": "at least 1,999 probe samples",
+  "number": "1,999",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.2.probe_first_count"
+ },
+ {
+  "context": "block 0 engine 6.04 ms",
+  "number": "6.04",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.0.added_ms.b1_idle100"
+ },
+ {
+  "context": "block 0 engine 6.04 ms",
+  "number": "0",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.0.block"
+ },
+ {
+  "context": "block 0 engine 61.4 ms",
+  "number": "61.4",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.0.max_behind_ms"
+ },
+ {
+  "context": "block 0 engine 61.4 ms",
+  "number": "0",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.0.block"
+ },
+ {
+  "context": "block 0 echo 4.62 ms",
+  "number": "4.62",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.1.added_ms.b1_idle100"
+ },
+ {
+  "context": "block 0 echo 4.62 ms",
+  "number": "0",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.1.block"
+ },
+ {
+  "context": "block 0 echo 124.1 ms",
+  "number": "124.1",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.1.max_behind_ms"
+ },
+ {
+  "context": "block 0 echo 124.1 ms",
+  "number": "0",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.1.block"
+ },
+ {
+  "context": "block 1 echo 6.71 ms",
+  "number": "6.71",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.2.added_ms.b1_idle100"
+ },
+ {
+  "context": "block 1 echo 6.71 ms",
+  "number": "1",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.2.block"
+ },
+ {
+  "context": "block 1 engine 7.66 ms",
+  "number": "7.66",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.3.added_ms.b1_idle100"
+ },
+ {
+  "context": "block 1 engine 7.66 ms",
+  "number": "1",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.3.block"
+ },
+ {
+  "context": "block 2 engine 6.38 ms",
+  "number": "6.38",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.4.added_ms.b1_idle100"
+ },
+ {
+  "context": "block 2 engine 6.38 ms",
+  "number": "2",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.4.block"
+ },
+ {
+  "context": "block 2 engine 159.4 ms",
+  "number": "159.4",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.4.max_behind_ms"
+ },
+ {
+  "context": "block 2 engine 159.4 ms",
+  "number": "2",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.4.block"
+ },
+ {
+  "context": "block 2 echo 6.14 ms",
+  "number": "6.14",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.5.added_ms.b1_idle100"
+ },
+ {
+  "context": "block 2 echo 6.14 ms",
+  "number": "2",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.5.block"
+ },
+ {
+  "context": "block 2 echo 55.5 ms",
+  "number": "55.5",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.5.max_behind_ms"
+ },
+ {
+  "context": "block 2 echo 55.5 ms",
+  "number": "2",
+  "file": "bench/results/multihost-connect-gha-51816551771-20261225.json",
+  "path": "scored.rows.5.block"
  }
  ],
  "literal": [
@@ -17743,6 +17980,196 @@
   "context": "the larger reserve costs about 320 MiB per shard, 3.2 GiB across ten",
   "number": "3.2",
   "reason": "arithmetic: ten shards x 320 MiB"
+ },
+ {
+  "context": "Third run on 2026-12-25, with all connections",
+  "number": "2026",
+  "reason": "date of the run (its prediction and result names)"
+ },
+ {
+  "context": "own p99, over 5 ms in",
+  "number": "5",
+  "reason": "the README target and claim 2's bound (bench/predictions/2026-12-25-multihost-connect-first.md)"
+ },
+ {
+  "context": "in 5 of 6 runs;",
+  "number": "5",
+  "reason": "count of the 6 scored rows with scored.rows.*.added_ms.b1_idle100 over 5 ms in bench/results/multihost-connect-gha-51816551771-20261225.json (all but block 0 echo); pinned by a test"
+ },
+ {
+  "context": "in 5 of 6 runs;",
+  "number": "6",
+  "reason": "the 6 scored rows (3 blocks x engine and echo)"
+ },
+ {
+  "context": "149,020 orders/s, 0 errors",
+  "number": "0",
+  "reason": "rows.*.loadgen.errors is 0 in all 6 rows of bench/results/multihost-connect-gha-51816551771-20261225.json (claim 1 requires it); pinned by a test"
+ },
+ {
+  "context": "against at most 50 ms",
+  "number": "50",
+  "reason": "claim 5a's bound on max_behind_schedule (bench/predictions/2026-12-25-multihost-connect-first.md)"
+ },
+ {
+  "context": "all connections opened before the start stamp, 2026-12-25: B1",
+  "number": "2026",
+  "reason": "date of the run (its prediction and result names)"
+ },
+ {
+  "context": "needed RTT p99 at most 5 ms over the tunnel's own p99",
+  "number": "5",
+  "reason": "the README target and claim 2's bound (bench/predictions/2026-12-25-multihost-connect-first.md)"
+ },
+ {
+  "context": "the larger of the 100 ping-pongs",
+  "number": "100",
+  "reason": "multihost_cell.pingpong: 100 closed-loop ping-pongs before and after each row"
+ },
+ {
+  "context": "The prediction gave B1 about 30% (25 to 35%)",
+  "number": "30",
+  "reason": "the prediction's forecast (bench/predictions/2026-12-25-multihost-connect-first.md, How sure)"
+ },
+ {
+  "context": "The prediction gave B1 about 30% (25 to 35%)",
+  "number": "25",
+  "reason": "the prediction's forecast (bench/predictions/2026-12-25-multihost-connect-first.md, How sure)"
+ },
+ {
+  "context": "The prediction gave B1 about 30% (25 to 35%)",
+  "number": "35",
+  "reason": "the prediction's forecast (bench/predictions/2026-12-25-multihost-connect-first.md, How sure)"
+ },
+ {
+  "context": "opens all 24 connections",
+  "number": "24",
+  "reason": "loadgen's connections, one per symbol (24 symbols)"
+ },
+ {
+  "context": "allowed at most 4 dispatches",
+  "number": "4",
+  "reason": "the prediction's attempt limit (bench/predictions/2026-12-25-multihost-connect-first.md, Run and the stopping rule)"
+ },
+ {
+  "context": "claim 1, sound, met",
+  "number": "1,",
+  "reason": "claim number in the prediction"
+ },
+ {
+  "context": "sound, met** (forecast about 80%)",
+  "number": "80",
+  "reason": "the prediction's forecast (bench/predictions/2026-12-25-multihost-connect-first.md, How sure)"
+ },
+ {
+  "context": "orders/s in all 6 rows, 0 errors",
+  "number": "6",
+  "reason": "the 6 scored rows (3 blocks x engine and echo)"
+ },
+ {
+  "context": "orders/s in all 6 rows, 0 errors",
+  "number": "0",
+  "reason": "rows.*.loadgen.errors is 0 in all 6 rows of bench/results/multihost-connect-gha-51816551771-20261225.json; pinned by a test"
+ },
+ {
+  "context": "every engine row's 3 shard logs",
+  "number": "3",
+  "reason": "the cell's 3 shards (rows.*.logs_replay_identical has 3 entries per engine row)"
+ },
+ {
+  "context": "(forecasts about 35% and about 55%)",
+  "number": "35",
+  "reason": "the prediction's forecast (bench/predictions/2026-12-25-multihost-connect-first.md, How sure)"
+ },
+ {
+  "context": "(forecasts about 35% and about 55%)",
+  "number": "55",
+  "reason": "the prediction's forecast (bench/predictions/2026-12-25-multihost-connect-first.md, How sure)"
+ },
+ {
+  "context": "MISSED on part a** (forecast about 55%)",
+  "number": "55",
+  "reason": "the prediction's forecast (bench/predictions/2026-12-25-multihost-connect-first.md, How sure)"
+ },
+ {
+  "context": "Claim 5, the connect fix",
+  "number": "5,",
+  "reason": "claim number in the prediction"
+ },
+ {
+  "context": "had to stay at most 50 ms in every row",
+  "number": "50",
+  "reason": "claim 5a's bound on max_behind_schedule (bench/predictions/2026-12-25-multihost-connect-first.md)"
+ },
+ {
+  "context": "over 50 ms in 4 of 6 rows",
+  "number": "50",
+  "reason": "claim 5a's bound on max_behind_schedule (bench/predictions/2026-12-25-multihost-connect-first.md)"
+ },
+ {
+  "context": "over 50 ms in 4 of 6 rows",
+  "number": "4",
+  "reason": "count of the 6 scored rows with scored.rows.*.max_behind_ms over 50 in bench/results/multihost-connect-gha-51816551771-20261225.json; pinned by a test"
+ },
+ {
+  "context": "over 50 ms in 4 of 6 rows",
+  "number": "6",
+  "reason": "the 6 scored rows (3 blocks x engine and echo)"
+ },
+ {
+  "context": "in the first 2 s the orders' p99",
+  "number": "2",
+  "reason": "claim 5b's window, the first 2 s from t0 (bench/predictions/2026-12-25-multihost-connect-first.md)"
+ },
+ {
+  "context": "within 5% of the offered rate",
+  "number": "5",
+  "reason": "claim 5c's band, 150,000/s +- 5% (bench/predictions/2026-12-25-multihost-connect-first.md)"
+ },
+ {
+  "context": "reading for a claim 5 miss, quoted as written",
+  "number": "5",
+  "reason": "claim number in the prediction"
+ },
+ {
+  "context": "Claim 6, the diagnostic, void",
+  "number": "6,",
+  "reason": "claim number in the prediction"
+ },
+ {
+  "context": "void** (forecast 30% void)",
+  "number": "30",
+  "reason": "the prediction's forecast (bench/predictions/2026-12-25-multihost-connect-first.md, How sure)"
+ },
+ {
+  "context": "After the 6 scored rows were written",
+  "number": "6",
+  "reason": "the 6 scored rows (3 blocks x engine and echo)"
+ },
+ {
+  "context": "has a 5 s receive limit",
+  "number": "5",
+  "reason": "scripts/multihost_probe.py connect(): socket.create_connection(..., timeout=5), the client's control socket"
+ },
+ {
+  "context": "it does not touch claims 1 to 5, which read only the 6 scored rows",
+  "number": "1",
+  "reason": "claim numbers in the prediction"
+ },
+ {
+  "context": "it does not touch claims 1 to 5, which read only the 6 scored rows",
+  "number": "5,",
+  "reason": "claim numbers in the prediction"
+ },
+ {
+  "context": "it does not touch claims 1 to 5, which read only the 6 scored rows",
+  "number": "6",
+  "reason": "the 6 scored rows (3 blocks x engine and echo)"
+ },
+ {
+  "context": "the 2026-12-17 and 2026-12-24 misses stand",
+  "number": "2026",
+  "reason": "dates of the two earlier runs (their prediction and result names)"
  }
  ],
  "cross_machine": [
@@ -18097,6 +18524,24 @@
    "INTEL(R) XEON(R) PLATINUM 8573C",
    "Intel(R) Xeon(R) 6973P-C",
    "Intel(R) Xeon(R) 6975P-C"
+  ]
+ },
+ {
+  "label": "a third pair of runners",
+  "reason": "the cross-host row quotes three runs, each with its own pair named: 2026-12-17 (EPYC 7763 shards, EPYC 9V74 client), 2026-12-24 (Xeon Platinum 8573C shards, EPYC 9V74 client) and 2026-12-25 (EPYC 9V45 shards, EPYC 9V74 client); each run's figures stay its own, and no p99 is set beside another run's as one comparison",
+  "models": [
+   "AMD EPYC 7763 64-Core Processor",
+   "AMD EPYC 9V74 80-Core Processor",
+   "INTEL(R) XEON(R) PLATINUM 8573C",
+   "AMD EPYC 9V45 96-Core Processor"
+  ]
+ },
+ {
+  "label": "EPYC 9V45 shards",
+  "reason": "the 2026-12-25 cross-host result holds two machines, the client on an AMD EPYC 9V74 runner and the shards on an AMD EPYC 9V45 runner; every figure is one row's round trip across both, or a range over the 6 rows, and the paragraph names the pair",
+  "models": [
+   "AMD EPYC 9V74 80-Core Processor",
+   "AMD EPYC 9V45 96-Core Processor"
   ]
  }
  ],
