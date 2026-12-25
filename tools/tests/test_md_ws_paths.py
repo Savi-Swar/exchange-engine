@@ -166,6 +166,13 @@ class RawWs:
         head, self.buf = self.buf.split(b"\r\n\r\n", 1)
         assert head.startswith(b"HTTP/1.1 101"), head
         self.raw = bytearray(self.buf)  # every byte after the upgrade, for the tail check
+        self.frames: list[tuple[int, bytes]] = []
+        self.pos = 0  # raw[:pos] is parsed into frames (incremental: a reader keeps up)
+
+    def parse(self) -> list[tuple[int, bytes]]:
+        got, self.pos = parse_frames(self.raw, self.pos)
+        self.frames += got
+        return self.frames
 
     def read_all(self, until, timeout: float = 30.0) -> tuple[list[tuple[int, bytes]], bool]:
         """Reads until until(frames) is true, EOF or timeout; returns the parsed frames
@@ -175,9 +182,8 @@ class RawWs:
         deadline = time.time() + timeout
         ended = False
         while time.time() < deadline:
-            frames = parse_frames(bytes(self.raw))
-            if until(frames):
-                return frames, ended
+            if until(self.parse()):
+                return self.frames, ended
             try:
                 b = self.s.recv(1 << 16)
             except TimeoutError:
@@ -189,7 +195,7 @@ class RawWs:
                 ended = True
                 break
             self.raw += b
-        return parse_frames(bytes(self.raw)), ended
+        return self.parse(), ended
 
     def reset(self) -> None:
         """Close with SO_LINGER 0: the gateway's next write to it fails."""
@@ -201,9 +207,10 @@ class RawWs:
             self.s.close()
 
 
-def parse_frames(b: bytes) -> list[tuple[int, bytes]]:
-    """Server frames (unmasked) from the start of b; stops at a partial frame."""
-    out, i = [], 0
+def parse_frames(b: bytes | bytearray, i: int = 0) -> tuple[list[tuple[int, bytes]], int]:
+    """Server frames (unmasked) from offset i of b, and the offset after the last whole
+    one; stops at a partial frame."""
+    out = []
     while i + 2 <= len(b):
         op, n, h = b[i] & 0x0F, b[i + 1] & 0x7F, 2
         if n == 126:
@@ -216,9 +223,9 @@ def parse_frames(b: bytes) -> list[tuple[int, bytes]]:
             n, h = int.from_bytes(b[i + 2 : i + 10], "big"), 10
         if i + h + n > len(b):
             break
-        out.append((op, b[i + h : i + h + n]))
+        out.append((op, bytes(b[i + h : i + h + n])))
         i += h + n
-    return out
+    return out, i
 
 
 def texts(frames: list[tuple[int, bytes]]) -> list[dict]:
@@ -233,8 +240,12 @@ def l2(msgs: list[dict]) -> list[dict]:
 
 def drain_reader(ws: RawWs, n_l2: int, out: list, timeout: float = 60.0) -> None:
     """Thread body: read continuously until n_l2 l2 frames arrived."""
-    frames, _ = ws.read_all(lambda f: len(l2(texts(f))) >= n_l2, timeout)
+    frames, _ = ws.read_all(lambda f: count_l2(f) >= n_l2, timeout)
     out.extend(texts(frames))
+
+
+def count_l2(frames: list[tuple[int, bytes]]) -> int:
+    return sum(1 for op, p in frames if op == 0x1 and p.startswith(b'{"t":"l2"'))
 
 
 def check_stream(msgs: list[dict], prices: list[int]) -> None:
@@ -253,7 +264,7 @@ def test_the_exit_line_names_the_path_and_prints_pass_stats(tmp_path, path):
     try:
         ws = RawWs(v.ws)
         prices = v.rest(20, 1000)
-        frames, _ = ws.read_all(lambda f: len(l2(texts(f))) >= 20)
+        frames, _ = ws.read_all(lambda f: count_l2(f) >= 20)
         ws.close()
     finally:
         log = v.close()
@@ -266,12 +277,12 @@ def test_the_exit_line_names_the_path_and_prints_pass_stats(tmp_path, path):
 
 @pytest.mark.parametrize("path", PATHS)
 def test_a_slow_consumer_is_cut_off_and_the_others_get_everything(tmp_path, path):
-    """A client that reads nothing while ~700 KB of frames go out is closed with
+    """A client that reads nothing while ~500 KB of frames go out is closed with
     1009 once its unsent bytes pass --max-buffer-bytes; a client that reads on gets
     every update. The close frame is the last thing on the slow client's stream.
     (macOS grows a loopback receive buffer past SO_RCVBUF, to ~330 KB here, hence
     the volume; Linux keeps the 4 KB asked for.)"""
-    v = Venue(tmp_path, path, ["--max-buffer-bytes", "20000"])
+    v = Venue(tmp_path, path, ["--max-buffer-bytes", "100000"])
     fast_msgs: list[dict] = []
     try:
         slow = RawWs(v.ws, rcvbuf=4096)
@@ -302,7 +313,7 @@ def test_a_slow_reader_under_the_limit_gets_every_frame_whole(tmp_path, path):
         slow = RawWs(v.ws, rcvbuf=4096)
         prices = v.rest(3000, 20000)
         time.sleep(0.5)
-        frames, ended = slow.read_all(lambda f: len(l2(texts(f))) >= 3000, timeout=60)
+        frames, ended = slow.read_all(lambda f: count_l2(f) >= 3000, timeout=60)
         slow.close()
     finally:
         log = v.close()
@@ -324,7 +335,7 @@ def test_a_snapshot_larger_than_the_socket_buffers_then_live(tmp_path, path):
         time.sleep(0.3)
         live = v.rest(200, 40000)
         time.sleep(0.3)
-        frames, ended = slow.read_all(lambda f: len(l2(texts(f))) >= 200, timeout=60)
+        frames, ended = slow.read_all(lambda f: count_l2(f) >= 200, timeout=60)
         slow.close()
     finally:
         log = v.close()
@@ -368,7 +379,7 @@ def test_connections_that_close_mid_batch_leave_the_rest_whole(tmp_path, path):
         tb.join(timeout=60)
         late = RawWs(v.ws)  # still accepting and serving after the resets
         more = v.rest(5, 60000)
-        frames, _ = late.read_all(lambda f: len(l2(texts(f))) >= 5)
+        frames, _ = late.read_all(lambda f: count_l2(f) >= 5)
         for s in (a, b, late):
             s.close()
     finally:

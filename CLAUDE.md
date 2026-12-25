@@ -493,7 +493,9 @@ thread` hands them to `AsyncUdpPublisher` (`src/exchange/md_udp_async.h`, thread
   DESIGN.md 17.2), with `elections_during_run` on every e2e row.
 - md_ws_gateway: each writer's poll loop takes its newly handed connections at the
   top of a pass, and only connections that were polled are read in that pass (a
-  connection handed over mid-pass has no pollfd until the next one). Websocket tests must use a second account for
+  connection handed over mid-pass has no pollfd until the next one). A closing connection is
+  still flushed on POLLOUT/EPOLLOUT (its buffer holds the close frame) and closed once empty;
+  before 2026-12-24 it was not, so a cut slow consumer whose socket was full stayed open. Websocket tests must use a second account for
   the aggressor or self-trade prevention cancels the resting order instead of trading.
 - Auction exchange: bids are sorted by advertiser before the auction because
   arrival order is not reproducible; the log records that order, so `--verify-log`

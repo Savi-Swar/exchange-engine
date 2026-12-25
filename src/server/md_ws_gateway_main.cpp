@@ -568,7 +568,11 @@ class Gateway {
         short re = pfds[i + 1].revents;
         if (re & (POLLERR | POLLHUP | POLLNVAL)) c.closing = true;
         if (!c.closing && (re & POLLIN)) on_readable(w, c);
-        if (!c.closing && (re & POLLOUT)) flush(w, c);
+        // A closing connection still flushes: its buffer holds the close frame (a
+        // slow-consumer cut or a close echo), and it is closed once that is out.
+        // (Before 2026-12-24 a closing connection was never flushed here, so a cut
+        // client whose socket was full kept its connection until the gateway exited.)
+        if (re & POLLOUT) flush(w, c);
       }
       // Close what asked to close once its buffer drained (or immediately on error).
       for (size_t i = 0; i < w.conns.size();) {
@@ -623,7 +627,7 @@ class Gateway {
         const uint32_t re = evs[i].events;
         if (re & (kErr | kHup)) c.closing = true;
         if (!c.closing && (re & kIn)) on_readable(w, c);
-        if (!c.closing && (re & kOut)) flush(w, c);
+        if (re & kOut) flush(w, c);  // closing too: the close frame goes out first
       }
       for (size_t i = 0; i < w.conns.size();) {
         Conn& c = *w.conns[i];
