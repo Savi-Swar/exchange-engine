@@ -2159,6 +2159,8 @@ so does a write whose store is back within the grace. The bound with the store
 down: a write can start as late as the gRPC shutdown's 2 s (`kShutdownDeadline`;
 open order and market data streams run until then, and the loop with them), its
 first failing attempt runs to its own 5 s deadline, then the grace: about 9 s.
+No retry after that first failure runs past the grace, and the abandon line
+gives the measured time from it to the abandon.
 `tools/tests/test_replication.py` checks it in the rkv job: a leader with the
 store down, SIGTERM against a SIGKILL control (both restart and converge); a
 store back within the grace; and a stop with the store up and order streams

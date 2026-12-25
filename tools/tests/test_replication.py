@@ -3725,6 +3725,12 @@ EXIT_ABANDONED = source_int("src/server/server_main.cpp", r"kExitStopAbandonedWr
 ABANDON_WITHIN_S = SHUTDOWN_S + ATTEMPT_S + STOP_GRACE_S + 3.0
 CLEAN_STOP_S = 1.0  # a stop with no store write pending: well under the grace
 ABANDONED = "the pending write is abandoned"
+# The abandon test's rkv request deadline (--test-rkv-attempt-ms): far above the grace,
+# so a stop whose retries were not capped at the grace would run a whole attempt past
+# it (8 s here), while the real one gives up at the grace. Connection refused does not
+# end an attempt early: the client retries inside it until its deadline.
+ABANDON_ATTEMPT_S = 10.0
+MEASURE_SLACK_S = 2.0  # on the abandon line's own measure (a steady clock in the process)
 QUIET_TICK = ["--raft-tick-ms", "3000"]  # an election timeout of 30 s or more: never campaigns
 
 
@@ -3840,8 +3846,11 @@ def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_
     ends the leader within the grace bound, exit EXIT_ABANDONED, and the idle follower
     exits 0 at once. SIGKILL is the control: after the store is back, both restart
     through load() and the group converges the same way, the unacknowledged order in
-    every log or in none."""
-    c = StoreDownCluster(tmp_path)
+    every log or in none. The abandon line's measure (failed attempts after the stop
+    request, up to the abandon) is the grace, within MEASURE_SLACK_S; and the leader
+    exits within one request deadline + the grace of the write's start: an uncapped
+    retry would add a whole ABANDON_ATTEMPT_S to both."""
+    c = StoreDownCluster(tmp_path, ["--test-rkv-attempt-ms", str(int(ABANDON_ATTEMPT_S * 1000))])
     store = RkvNodes()
     for i in range(3):
         c.start(i)
@@ -3851,14 +3860,28 @@ def test_a_leader_stopped_with_the_store_down_abandons_its_write_as_a_crash(tmp_
         c.wait_converged(20)
 
         store.kill_all()
+        t_write = time.monotonic()  # the leader's first attempt starts with this order
         with pytest.raises(grpc.RpcError) as ei:
             submit(c.stubs[0], 2, timeout=3.0)  # the leader is now inside that write
         assert ei.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
 
         if how == "sigterm":
-            rc, took = c.signal_and_wait(0, signal.SIGTERM, ABANDON_WITHIN_S)
+            within = SHUTDOWN_S + ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0
+            rc, took = c.signal_and_wait(0, signal.SIGTERM, within)
+            since_write = time.monotonic() - t_write
             assert rc == EXIT_ABANDONED, (rc, c.diagnose())
-            assert ABANDONED in c.stderr(0)
+            m = re.search(r"abandoned after (\d+) ms of failed attempts", c.stderr(0))
+            assert m, c.diagnose()
+            measured = int(m.group(1)) / 1000
+            # The retries after the first failure end at the grace (the last one's
+            # deadline is capped to it), never sooner.
+            assert STOP_GRACE_S - 0.05 <= measured <= STOP_GRACE_S + MEASURE_SLACK_S, (
+                measured,
+                c.diagnose(),
+            )
+            # The first attempt failed at its deadline, after the SIGTERM (3 s in); the
+            # grace; the exit.
+            assert since_write <= ABANDON_ATTEMPT_S + STOP_GRACE_S + 3.0, (since_write, took)
         else:
             rc, took = c.signal_and_wait(0, signal.SIGKILL, CLEAN_STOP_S)
             assert rc == -signal.SIGKILL
