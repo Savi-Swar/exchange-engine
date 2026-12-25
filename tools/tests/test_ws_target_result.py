@@ -90,6 +90,31 @@ LIMITS = [
 ]
 
 
+COUNT = r"([1-8]|one|two|three|four|five|six|seven|eight)"
+NEAR_MISS = [
+    re.compile(rf"\b{COUNT} of (the )?8 runners (was |were )?under 2 ms", re.I),
+    re.compile(rf"under 2 ms on {COUNT} of (the )?8 runners", re.I),
+]
+
+
+def near_miss(text: str) -> list[str]:
+    """Claim 1 is all 8 or missed: any count of runners under 2 ms other than 0 reads as a
+    near miss."""
+    return [m.group(0) for r in NEAR_MISS for m in r.finditer(text)]
+
+
+def test_near_miss_guard():
+    for bad in (
+        "One of 8 runners was under 2 ms.",
+        "Under 2 ms on 1 of 8 runners.",
+        "7 of the 8 runners were under 2 ms",
+        "under 2 ms on three of 8 runners",
+    ):
+        assert near_miss(bad), bad
+    for ok in ("under 2 ms on 0 of 8 runners", "0 of 8 runners were under 2 ms"):
+        assert not near_miss(ok), ok
+
+
 def test_check_recomputes_the_committed_file():
     assert ws.main(["check", str(FILE)]) == 0
     assert ws.score(D["raw"], D["commit"]) == {k: v for k, v in D.items() if k != "raw"}
@@ -178,6 +203,7 @@ def test_prediction_is_a_byte_prefix_and_the_outcome_follows_it():
     ):
         cells = [c.strip() for c in ln.strip("|").split("|")]
         assert cells == [str(i + 1), run, created, done, cpu, new, old]
+    assert not near_miss(flat)
     assert "first run was created at 18:11:01Z" in flat
     assert "last completed at 18:50:32Z" in flat
     assert "0 to 2 other exchange offload runs were in flight" in flat
@@ -267,7 +293,6 @@ def test_readme_leads_with_missed_and_gives_no_pass_count():
     )
     assert "Limits, as the prediction lists them: " + "; ".join(LIMITS) in flat
     # claim 1 is all 8 or missed: no near-miss count, no moving the clients elsewhere
-    assert not re.search(r"\b[1-8] of 8 runners (were )?under 2 ms", flat)
-    assert not re.search(r"under 2 ms on [1-8] of 8 runners", flat)
+    assert not near_miss(flat)
     assert "under 2 ms on 0 of 8 runners (forecast 0.02)" in flat
     assert not re.search(r"clients? (must|should) (move|run) (to|on) other machines", flat)
