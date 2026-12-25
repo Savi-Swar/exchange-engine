@@ -12540,14 +12540,14 @@
   "path": "attempts.0.scored.figures.ring_first.ratio_p99"
  },
  {
-  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 µs",
+  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 and 92.2 µs",
   "number": "5.43",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
   "scale": 1e-06
  },
  {
-  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 µs",
+  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 and 92.2 µs",
   "number": "93.1",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.result.pooled.inline_first.ring.wire.p99",
@@ -12752,6 +12752,197 @@
   "number": "0.957",
   "file": "bench/results/itch-t2t-bx-2-20261224.json",
   "path": "attempts.0.scored.aa_ratio"
+ },
+ {
+  "context": "Handler **150 ns p50, 419 ns p99 per message**",
+  "number": "150",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.per_message_p50"
+ },
+ {
+  "context": "Handler **150 ns p50, 419 ns p99 per message**",
+  "number": "419",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.per_message_p99"
+ },
+ {
+  "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
+  "number": "220",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.inline_p50"
+ },
+ {
+  "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
+  "number": "230",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.inline_p50"
+ },
+ {
+  "context": "message start to order encoded **220 to 230 ns p50, 481 ns p99**",
+  "number": "481",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.inline_p99"
+ },
+ {
+  "context": "the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs",
+  "number": "8.42",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.send_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs",
+  "number": "8.43",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.send_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs",
+  "number": "31.15",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.wire_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "the send call p50 8.42 to 8.43 µs, loopback p50 31.15 to 31.17 µs",
+  "number": "31.17",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.wire_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "5.43",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "0.19",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.2.result.pooled.ring_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "0.25",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.2.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed**",
+  "number": "72.1",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.ring_p99",
+  "scale": 0.001
+ },
+ {
+  "context": "start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed**",
+  "number": "72.2",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.ring_p99",
+  "scale": 0.001
+ },
+ {
+  "context": "the whole BX day of 2019-12-30, 29,156,757 messages",
+  "number": "29,156,757",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "messages"
+ },
+ {
+  "context": "**23.2 ns per message**, the median of 12 process medians (5 timed passes each",
+  "number": "23.2",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.ns_per_msg_median"
+ },
+ {
+  "context": "**23.2 ns per message**, the median of 12 process medians (5 timed passes each",
+  "number": "12",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.processes"
+ },
+ {
+  "context": "**23.2 ns per message**, the median of 12 process medians (5 timed passes each",
+  "number": "5",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "args.repeat"
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "22.4",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.ns_per_msg_min"
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "24.0",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.ns_per_msg_max"
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "43.1",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.msgs_per_sec_median",
+  "scale": 1e-06
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "12",
+  "file": "bench/results/itch-handler-bx-20261224.json",
+  "path": "summary.arms.vector.processes"
+ },
+ {
+  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 and 92.2 µs",
+  "number": "92.2",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.ring.wire.p99",
+  "scale": 0.001
+ },
+ {
+  "context": "The inline loopback p99 read 5.23 to 6.85 ms over all three EPYC 7763 runs",
+  "number": "5.23",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.1.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "The inline loopback p99 read 5.23 to 6.85 ms over all three EPYC 7763 runs",
+  "number": "6.85",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "EPYC 9V45 attempt (void for a warm-up loss) read 0.19 to 0.25 ms",
+  "number": "0.19",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.2.result.pooled.ring_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "EPYC 9V45 attempt (void for a warm-up loss) read 0.19 to 0.25 ms",
+  "number": "0.25",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.2.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "5.23",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.1.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "6.85",
+  "file": "bench/results/itch-t2t-bx-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
  }
  ],
  "literal": [
@@ -16292,6 +16483,111 @@
   "context": "**Why claim 3 missed: a reading",
   "number": "3",
   "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "ITCH 5.0 feed handler",
+  "number": "5.0",
+  "reason": "the ITCH protocol version"
+ },
+ {
+  "context": "4 rows say **not met**",
+  "number": "4",
+  "reason": "count of headline-table rows containing the words \"not met\" (failover, unreplicated binary single host, gRPC streams single host, across two hosts)"
+ },
+ {
+  "context": "RTT p99 against a predicted 2 ms. The rows",
+  "number": "2",
+  "reason": "the ten-shards prediction's RTT p99 bound (bench/predictions/2026-12-18-ten-shards.md), as in its row"
+ },
+ {
+  "context": "Tick to trade, ITCH 5.0 over",
+  "number": "5.0",
+  "reason": "the ITCH protocol version"
+ },
+ {
+  "context": "the Nasdaq BX day of 2019-12-30 as",
+  "number": "2019",
+  "reason": "date of the BX day"
+ },
+ {
+  "context": "packets, one every 20 µs, into",
+  "number": "20",
+  "reason": "the harness's gap_us (config.gap_us = 20)"
+ },
+ {
+  "context": "and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes",
+  "number": "4",
+  "reason": "vCPUs of the GitHub-hosted runner (ubuntu-latest, 4 vCPUs)"
+ },
+ {
+  "context": "and a toy strategy; one pre-registered run on an AMD EPYC 7763 GitHub-hosted VM (4 vCPUs), 27 lossless passes",
+  "number": "27",
+  "reason": "len(attempts.0.result.passes) in bench/results/itch-t2t-bx-2-20261224.json: 1 warm-up, 2 A/A and 24 scored passes, every one lossless"
+ },
+ {
+  "context": "start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed**",
+  "number": "3",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "start to encoded p99 72.1 to 72.2 µs, so **claim 3 of 4 missed**",
+  "number": "4",
+  "reason": "claim count in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "ITCH 5.0 handler, in process",
+  "number": "5.0",
+  "reason": "the ITCH protocol version"
+ },
+ {
+  "context": "the whole BX day of 2019-12-30, 29,156,757 messages",
+  "number": "2019",
+  "reason": "date of the BX day"
+ },
+ {
+  "context": "process medians 22.4 to 24.0 ns), so **43.1 million messages/s** on one thread; 4 of the 12 processes",
+  "number": "4",
+  "reason": "processes with arm \"vector\" and contended true in processes[] of bench/results/itch-handler-bx-20261224.json (rounds 2, 4, 4 and 5)"
+ },
+ {
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
+  "number": "3",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t.md"
+ },
+ {
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
+  "number": "133.1",
+  "reason": "ring arm start_to_encoded p99 over inline arm start_to_encoded p99, as scripts/itch_t2t_score.py figures() computes it, from bench/results/itch-t2t-bx-20261224.json attempts.0.result.pooled.inline_first: 74,685 / 561; the addendum of bench/predictions/2026-12-24-itch-t2t.md tabulates every attempt"
+ },
+ {
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
+  "number": "208.1",
+  "reason": "ring arm start_to_encoded p99 over inline arm start_to_encoded p99, as scripts/itch_t2t_score.py figures() computes it, from bench/results/itch-t2t-bx-20261224.json attempts.1.result.pooled.ring_first: 104,239 / 501"
+ },
+ {
+  "context": "Claim 3's p99 ratio read 133.1 to 208.1 in all three attempts: over the band's 30 in all four runs",
+  "number": "30",
+  "reason": "upper edge of claim 3's p99 ratio band (1.0 to 30) in bench/predictions/2026-12-24-itch-t2t.md"
+ },
+ {
+  "context": "The inline loopback p99 read 5.23 to 6.85 ms over all three EPYC 7763 runs",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "inline loopback p99 5.43 ms (5.23 to 6.85 ms over all three EPYC 7763 runs, two of them unscored; the one unscored EPYC 9V45 attempt read 0.19 to 0.25 ms",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "load (one packet every 20 µs) plus stalls up to 1 ms",
+  "number": "20",
+  "reason": "the harness's gap_us (config.gap_us = 20)"
+ },
+ {
+  "context": "load (one packet every 20 µs) plus stalls up to 1 ms",
+  "number": "1",
+  "reason": "kReanchorGaps (50) x gap_us (20 µs) in src/itch/t2t.h: lateness over 1 ms re-anchors the sender"
  }
  ],
  "cross_machine": [
@@ -16603,7 +16899,8 @@
   },
   {"label": "3 runners of two CPU models", "reason": "Raft files A/B: every figure is a v2/v1 ratio of paired blocks within one runner, geometric mean over the three scored runners (two AMD EPYC 9V74, one Intel Xeon Platinum 8573C); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
   {"label": "One runner is that runner's figures", "reason": "Raft files A/B limit: the 1.26/1.22 and 19/10 figures are the one Intel Xeon Platinum 8573C runner's (by_cpu in the score file), named against the default switch that rests on all 3 scored runners (two AMD EPYC 9V74); the AMD EPYC 7763 is in the file only as the CPU of two gated-out dispatches, which hold no figure", "models": ["AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "AMD EPYC 7763 64-Core Processor"]},
-  {"label": "The 14 parts ran on six CPU models", "reason": "100M week (run 51413915693): each figure is a week total or a min/max over the 14 parts, one part per runner, and the runners drew six CPU models (raw.parts.*.machine_before.cpu_model in bench/results/week100m-score-gha-51413915693.json); the sentence names that, and the prediction's Outcome lists each part's model", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C", "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"]}
+  {"label": "The 14 parts ran on six CPU models", "reason": "100M week (run 51413915693): each figure is a week total or a min/max over the 14 parts, one part per runner, and the runners drew six CPU models (raw.parts.*.machine_before.cpu_model in bench/results/week100m-score-gha-51413915693.json); the sentence names that, and the prediction's Outcome lists each part's model", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor", "AMD EPYC 9V74 80-Core Processor", "INTEL(R) XEON(R) PLATINUM 8573C", "Intel(R) Xeon(R) 6975P-C", "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"]},
+  {"label": "The cause is not established: one VM per run does not separate the CPU model", "reason": "the unscored-attempts bullet gives the inline loopback p99 read on the three EPYC 7763 runs (two unscored attempts and the scored run) and on the one void EPYC 9V45 attempt as readings side by side, each model named beside its figures; it attributes the difference to nothing and says the cause is not established, since one VM per run does not separate the CPU model from the host, hypervisor or neighbours", "models": ["AMD EPYC 7763 64-Core Processor", "AMD EPYC 9V45 96-Core Processor"]}
  ],
  "site_literal": [
   {
