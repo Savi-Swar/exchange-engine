@@ -1,0 +1,162 @@
+# NOT the default deployment: k8s/exchange.yaml (the StatefulSet) is, and k8s/README.md
+# deploys that. This is the pod-kill variant of bench/predictions/2026-12-25-podkill-deployments.md:
+# the three unreplicated shards as three Deployments of one pod each, at a 500m CPU request.
+#
+# Why it exists: a StatefulSet makes a deleted pod's replacement only after the old pod
+# object is gone, so the replacement waits for the kubelet to stop the old container. On a
+# node that has just come up that stop starts late (the pod worker is still in a sync) and
+# containerd's first StopContainer returns about 0.8 s after the process exits (offload
+# 51691569304, one unscored runner). A Deployment's ReplicaSet makes the replacement as
+# soon as the old pod is marked for deletion, so it starts while the old one is stopping.
+#
+# What it gives up: a StatefulSet keeps at most one pod per shard. Here the old shard
+# process can still be running, removed from its Service, while its replacement serves:
+# from the replacement's Ready until the old container exits (the kubelet's termination
+# start plus at most the 5 s grace period). Fine for today's unreplicated shard, which
+# starts with an empty book anyway; never for k8s/replicated.yaml, whose replicas need
+# their identity. Pods have generated names, so the shard index is in the args and the
+# label, not the hostname; clients use the Service exchange-N (ClusterIP, NodePort
+# 3005N+1 as in k8s/nodeports.yaml) instead of exchange-N.exchange.
+#
+# The 500m request (1 in k8s/exchange.yaml): a 4-vCPU kind node has 4 allocatable CPUs and
+# 950m of system requests, so three 1-CPU shards leave 50m and a fourth 1-CPU pod (the
+# replacement, while the old pod still counts) could not be scheduled. With 500m the node
+# is at 2450m and the replacement fits.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exchange-s0
+  labels: {app: exchange, shard: "0"}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: exchange, shard: "0"}
+  template:
+    metadata:
+      labels: {app: exchange, shard: "0"}
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: shard
+          image: exchange-engine:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - exec exchange_server --port 50051 --shard 0 --shards 3 --symbols 24 --log-dir /data
+          ports:
+            - {name: grpc, containerPort: 50051}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          readinessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 1
+          livenessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: exchange-0}
+spec:
+  type: NodePort
+  selector: {app: exchange, shard: "0"}
+  ports: [{port: 50051, targetPort: 50051, nodePort: 30051}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exchange-s1
+  labels: {app: exchange, shard: "1"}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: exchange, shard: "1"}
+  template:
+    metadata:
+      labels: {app: exchange, shard: "1"}
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: shard
+          image: exchange-engine:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - exec exchange_server --port 50051 --shard 1 --shards 3 --symbols 24 --log-dir /data
+          ports:
+            - {name: grpc, containerPort: 50051}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          readinessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 1
+          livenessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: exchange-1}
+spec:
+  type: NodePort
+  selector: {app: exchange, shard: "1"}
+  ports: [{port: 50051, targetPort: 50051, nodePort: 30052}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exchange-s2
+  labels: {app: exchange, shard: "2"}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: exchange, shard: "2"}
+  template:
+    metadata:
+      labels: {app: exchange, shard: "2"}
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: shard
+          image: exchange-engine:dev
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - exec exchange_server --port 50051 --shard 2 --shards 3 --symbols 24 --log-dir /data
+          ports:
+            - {name: grpc, containerPort: 50051}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          readinessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 1
+          livenessProbe:
+            grpc: {port: 50051}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: exchange-2}
+spec:
+  type: NodePort
+  selector: {app: exchange, shard: "2"}
+  ports: [{port: 50051, targetPort: 50051, nodePort: 30053}]
