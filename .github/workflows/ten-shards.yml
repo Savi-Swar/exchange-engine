@@ -5,6 +5,13 @@
 #   gh workflow run ten-shards.yml --ref <branch> -f cells=10 -f rounds=10@1000000
 #   git push origin <sha>:refs/heads/claude/ten-shards-run   # the defaults, before merge
 #
+# The scored reserve attempt (bench/predictions/2026-12-25-tenshard-reserve.md) is one
+# dispatch at its pin tag with server_args, omit_host and scorer set; with none of them
+# given the run is the 2026-12-18 one:
+#   gh workflow run ten-shards.yml --ref tenshard-reserve-pin -f cells=10 -f rounds=10@1000000
+#     -f seconds=10 -f server_args="--initial-orders 524288 --book-stats" -f omit_host=true
+#     -f scorer=tenshard_reserve
+#
 # plan picks the start: now + lead_s. Each cell builds, generates its input, and must be
 # ready by then (loadgen refuses a start under 300 ms away, so a late cell fails its
 # round instead of starting late). aggregate merges the cells' JSON into one scored file
@@ -32,6 +39,17 @@ on:
         }
       period_s: { description: "seconds between round starts", default: "45" }
       tick_us: { description: "loadgen --binary-tick-us", default: "50" }
+      server_args:
+        {
+          description: "extra exchange_server arguments, space-separated (each a --server-arg)",
+          default: "",
+        }
+      omit_host: { description: "true: no host name in the cells' JSON", default: "false" }
+      scorer:
+        {
+          description: "ten_shards (2026-12-18) or tenshard_reserve (2026-12-25)",
+          default: "ten_shards",
+        }
 
 permissions:
   contents: read
@@ -96,12 +114,18 @@ jobs:
           now=$(python3 -c "import time; print(int(time.time() * 1000))")
           echo "ready at $now, start at ${{ needs.plan.outputs.start_ms }}: $(( (${{ needs.plan.outputs.start_ms }} - now) / 1000 )) s to spare" | tee -a "$RUNNER_TEMP/out/facts-${{ matrix.cell }}.txt"
       - name: Cell ${{ matrix.cell }}
-        run: >
-          python3 -B scripts/ten_shards_cell.py --build build --input "$RUNNER_TEMP/flow.bin"
-          --out "$RUNNER_TEMP/out/cell-${{ matrix.cell }}.json" --cell "${{ matrix.cell }}"
-          --rounds "${{ inputs.rounds || '1@1000000,2@1000000,4@1000000,10@1000000,10@1250000x5,10@1500000x5,10@2000000x5' }}" --seconds "${{ inputs.seconds || '10' }}"
-          --tick-us "${{ inputs.tick_us || '50' }}" --start-unix-ms "${{ needs.plan.outputs.start_ms }}"
-          --period-s "${{ inputs.period_s || '45' }}" --work "$RUNNER_TEMP/work"
+        env:
+          SERVER_ARGS: ${{ inputs.server_args || '' }}
+          OMIT_HOST: ${{ inputs.omit_host || 'false' }}
+        run: |
+          extra=()
+          for arg in $SERVER_ARGS; do extra+=("--server-arg=$arg"); done
+          if [ "$OMIT_HOST" = true ]; then extra+=(--omit-host); fi
+          python3 -B scripts/ten_shards_cell.py --build build --input "$RUNNER_TEMP/flow.bin" \
+            --out "$RUNNER_TEMP/out/cell-${{ matrix.cell }}.json" --cell "${{ matrix.cell }}" \
+            --rounds "${{ inputs.rounds || '1@1000000,2@1000000,4@1000000,10@1000000,10@1250000x5,10@1500000x5,10@2000000x5' }}" --seconds "${{ inputs.seconds || '10' }}" \
+            --tick-us "${{ inputs.tick_us || '50' }}" --start-unix-ms "${{ needs.plan.outputs.start_ms }}" \
+            --period-s "${{ inputs.period_s || '45' }}" --work "$RUNNER_TEMP/work" "${extra[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -120,11 +144,21 @@ jobs:
       - name: Aggregate
         env:
           CELLS: ${{ inputs.cells || '10' }}
-        run: >
-          python3 -B scripts/ten_shards_score.py build "ten-shards-gha-${{ github.run_id }}.json"
-          --cells "$CELLS" --run "${{ github.run_id }}" --commit "${{ github.sha }}" cells/cell-*.json
+          SCORER: ${{ inputs.scorer || 'ten_shards' }}
+        run: |
+          if [ "$SCORER" = tenshard_reserve ]; then
+            # exit 0 also for a refusal (the smoke's end): REFUSED and the reason go to the step
+            # summary and, with the exit code, to the .rc.json uploaded below; any other failure fails
+            python3 -B scripts/tenshard_reserve_score.py aggregate "tenshard-reserve-gha-${{ github.run_id }}.json" \
+              --run "${{ github.run_id }}" --commit "${{ github.sha }}" cells/cell-*.json
+          else
+            python3 -B scripts/ten_shards_score.py build "ten-shards-gha-${{ github.run_id }}.json" \
+              --cells "$CELLS" --run "${{ github.run_id }}" --commit "${{ github.sha }}" cells/cell-*.json
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ten-shards-aggregate
-          path: ten-shards-gha-*.json
+          path: |
+            ten-shards-gha-*.json
+            tenshard-reserve-gha-*.json

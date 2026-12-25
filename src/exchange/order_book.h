@@ -54,6 +54,9 @@ class OrderBook {
   // slots (the map doubles past half full). Read from the containers, not the config.
   size_t pool_capacity() const { return pool_.capacity(); }
   size_t id_slots() const { return ids_.slots(); }
+  // The order pool's size: the most orders it has held at once, since a freed slot is
+  // reused before the pool takes a new one (`exchange_server --book-stats` prints it).
+  size_t pool_size() const { return pool_.size(); }
 
   void apply(const Message& m, EventSink& out) {
     switch (m.kind) {

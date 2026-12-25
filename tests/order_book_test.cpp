@@ -70,13 +70,42 @@ TYPED_TEST(Fixture, ReservesComeFromTheConfigAndGrowOnlyWhenFull) {
   TypeParam small(0, cfg);
   EXPECT_EQ(small.pool_capacity(), 1024u);
   EXPECT_EQ(small.id_slots(), 2048u);
-  EventSink out;
-  for (uint64_t id = 1; id <= 1024; ++id) small.apply(limit(id, Side::Buy, 100, 1), out);
+  EventSink sink;
+  for (uint64_t id = 1; id <= 1024; ++id) small.apply(limit(id, Side::Buy, 100, 1), sink);
   EXPECT_EQ(small.pool_capacity(), 1024u);  // 1,024 resting: no growth yet
   EXPECT_EQ(small.id_slots(), 2048u);
-  small.apply(limit(1025, Side::Buy, 100, 1), out);
+  small.apply(limit(1025, Side::Buy, 100, 1), sink);
   EXPECT_GT(small.pool_capacity(), 1024u);
   EXPECT_EQ(small.id_slots(), 4096u);
+}
+
+// What `exchange_server --book-stats` compares: a book inside its reserve keeps the pool
+// capacity and id slots it was built with, and its pool size is the most orders resting
+// at once (freed slots are reused first); one order past the reserve changes both.
+TYPED_TEST(Fixture, CapacityAndSlotsChangeOnlyPastTheReserve) {
+  BookConfig cfg;
+  cfg.initial_orders = 1024;
+  TypeParam small(0, cfg);
+  const size_t cap0 = small.pool_capacity(), slots0 = small.id_slots();
+  EXPECT_EQ(cap0, 1024u);
+  EXPECT_EQ(slots0, 2048u);
+  EXPECT_EQ(small.pool_size(), 0u);
+  EventSink sink;
+  for (uint64_t id = 1; id <= 1024; ++id) small.apply(limit(id, Side::Buy, 100, 1), sink);
+  EXPECT_EQ(small.pool_size(), 1024u);  // exactly full: nothing has grown
+  EXPECT_EQ(small.pool_capacity(), cap0);
+  EXPECT_EQ(small.id_slots(), slots0);
+  // Cancel 10 and rest 10 new: the freed slots are reused, so nothing moves.
+  for (uint64_t id = 1; id <= 10; ++id) small.apply(cancel(id), sink);
+  for (uint64_t id = 2001; id <= 2010; ++id) small.apply(limit(id, Side::Buy, 100, 1), sink);
+  EXPECT_EQ(small.pool_size(), 1024u);
+  EXPECT_EQ(small.open_orders(), 1024u);
+  EXPECT_EQ(small.pool_capacity(), cap0);
+  EXPECT_EQ(small.id_slots(), slots0);
+  small.apply(limit(3000, Side::Buy, 100, 1), sink);  // the 1,025th resting order
+  EXPECT_EQ(small.pool_size(), 1025u);
+  EXPECT_GT(small.pool_capacity(), cap0);  // the pool reallocated
+  EXPECT_GT(small.id_slots(), slots0);     // and the id map doubled (past half full)
 }
 
 TYPED_TEST(Fixture, EmptyBookRestsLimitOrder) {
