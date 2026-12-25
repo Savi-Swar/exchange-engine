@@ -10526,6 +10526,117 @@
    "scale": 0.001
   },
   {
+   "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.0",
+   "scale": 0.000001
+  },
+  {
+   "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
+   "number": "1.18",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.1",
+   "scale": 0.000001
+  },
+  {
+   "context": "with Spotlight at 0.30 cores, over the 0.25 limit), so the miss",
+   "number": "0.30",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.spotlight_cores.1"
+  },
+  {
+   "context": "the cell itself uses 8.3 to 8.5 of the 10 cores",
+   "number": "8.3",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1sleep.engine.busy_cores_ours.0"
+  },
+  {
+   "context": "the cell itself uses 8.3 to 8.5 of the 10 cores",
+   "number": "8.5",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.busy_cores_ours.1"
+  },
+  {
+   "context": "nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs",
+   "number": "0.31",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.8.foreign_cores"
+  },
+  {
+   "context": "nor other processes' CPU (0.31 and 0.35 cores in the two quiet engine runs",
+   "number": "0.35",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.0.foreign_cores"
+  },
+  {
+   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.0",
+   "scale": 0.000001
+  },
+  {
+   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
+   "number": "1.18",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.rtt_p99_ns.1",
+   "scale": 0.000001
+  },
+  {
+   "context": "with the echo server, 0.79 to 0.85 ms",
+   "number": "0.79",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.echo.rtt_p99_ns.0",
+   "scale": 0.000001
+  },
+  {
+   "context": "with the echo server, 0.79 to 0.85 ms",
+   "number": "0.85",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.echo.rtt_p99_ns.1",
+   "scale": 0.000001
+  },
+  {
+   "context": "In one of the 3 engine runs Spotlight used 0.30 cores, over the prediction's 0.25 limit",
+   "number": "0.30",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.spotlight_cores.1"
+  },
+  {
+   "context": "That run was the lowest of the three (1.05 ms); the two quiet engine runs read 1.11 and 1.18 ms",
+   "number": "1.05",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.7.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "That run was the lowest of the three (1.05 ms); the two quiet engine runs read 1.11 and 1.18 ms",
+   "number": "1.11",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.8.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "That run was the lowest of the three (1.05 ms); the two quiet engine runs read 1.11 and 1.18 ms",
+   "number": "1.18",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.runs.0.rtt_p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "The cell itself uses 8.3 to 8.5 of the M4's 10 cores",
+   "number": "8.3",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1sleep.engine.busy_cores_ours.0"
+  },
+  {
+   "context": "The cell itself uses 8.3 to 8.5 of the M4's 10 cores",
+   "number": "8.5",
+   "file": "bench/results/m4-3shard-grpc-quiet-20261224.json",
+   "path": "scored.ranges.cb1conn.engine.busy_cores_ours.1"
+  },
+  {
    "context": "Real order flow: Nasdaq BX's day of 2019-12-30 for 24 stocks (4,811,565 records), 3 shards at 150,000 orders/s",
    "number": "4,811,565",
    "file": "bench/results/bx-inproc-20261217.json",
@@ -12476,6 +12587,302 @@
   "number": "2,520",
   "file": "bench/results/week100m-score-gha-51413915693.json",
   "path": "raw.week.check.reconciled_account_days"
+ },
+ {
+  "context": "message**: p50 150 ns, p99 419 ns",
+  "number": "150",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.per_message_p50"
+ },
+ {
+  "context": "message**: p50 150 ns, p99 419 ns",
+  "number": "419",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.per_message_p99"
+ },
+ {
+  "context": "encoded**: p50 230 and 220 ns, p99 481 ns",
+  "number": "230",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.inline_p50"
+ },
+ {
+  "context": "encoded**: p50 230 and 220 ns, p99 481 ns",
+  "number": "220",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.inline_p50"
+ },
+ {
+  "context": "encoded**: p50 230 and 220 ns, p99 481 ns",
+  "number": "481",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.inline_p99"
+ },
+ {
+  "context": "send call's p50 is 8.42 and 8.43 µs",
+  "number": "8.42",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.send_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "send call's p50 is 8.42 and 8.43 µs",
+  "number": "8.43",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.send_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "arrival) p50 is 31.17 and 31.15 µs",
+  "number": "31.17",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.wire_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "arrival) p50 is 31.17 and 31.15 µs",
+  "number": "31.15",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.wire_p50",
+  "scale": 0.001
+ },
+ {
+  "context": "has p99 72,188 and 72,084 ns, 150.1 and 149.9 times",
+  "number": "72,188",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.ring_p99"
+ },
+ {
+  "context": "has p99 72,188 and 72,084 ns, 150.1 and 149.9 times",
+  "number": "72,084",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.ring_p99"
+ },
+ {
+  "context": "has p99 72,188 and 72,084 ns, 150.1 and 149.9 times",
+  "number": "150.1",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.ratio_p99"
+ },
+ {
+  "context": "has p99 72,188 and 72,084 ns, 150.1 and 149.9 times",
+  "number": "149.9",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.ratio_p99"
+ },
+ {
+  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 µs",
+  "number": "5.43",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.inline.wire.p99",
+  "scale": 1e-06
+ },
+ {
+  "context": "inline's loopback p99 is 5.43 ms against the ring arm's 93.1 µs",
+  "number": "93.1",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.ring.wire.p99",
+  "scale": 0.001
+ },
+ {
+  "context": "So 481 ns is the in-process tail",
+  "number": "481",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.inline_p99"
+ },
+ {
+  "context": "the warm-up lost 0 packets",
+  "number": "0",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.sender.warmup.packets_lost"
+ },
+ {
+  "context": "packets, 0 re-anchors in every pass with 0 ns shifted",
+  "number": "0",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.sender.aa_and_scored.reanchors"
+ },
+ {
+  "context": "re-anchors in every pass with 0 ns shifted",
+  "number": "0",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.sender.aa_and_scored.reanchor_ns"
+ },
+ {
+  "context": "and 6,826 packets went out late",
+  "number": "6,826",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.sender.aa_and_scored.late_under"
+ },
+ {
+  "context": "at most 403 in a pass",
+  "number": "403",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.passes.24.late_under"
+ },
+ {
+  "context": "| 150 / 150 | 419 / 419 |",
+  "number": "150",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.per_message_p50"
+ },
+ {
+  "context": "| 150 / 150 | 419 / 419 |",
+  "number": "419",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.per_message_p99"
+ },
+ {
+  "context": "| 230 / 220 | 481 / 481 |",
+  "number": "230",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.inline_p50"
+ },
+ {
+  "context": "| 230 / 220 | 481 / 481 |",
+  "number": "220",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.inline_p50"
+ },
+ {
+  "context": "| 230 / 220 | 481 / 481 |",
+  "number": "481",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.inline_p99"
+ },
+ {
+  "context": "| 513 / 499 | 72,188 / 72,084 |",
+  "number": "513",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.ring_p50"
+ },
+ {
+  "context": "| 513 / 499 | 72,188 / 72,084 |",
+  "number": "499",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.ring_p50"
+ },
+ {
+  "context": "| 513 / 499 | 72,188 / 72,084 |",
+  "number": "72,188",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.ring_p99"
+ },
+ {
+  "context": "| 513 / 499 | 72,188 / 72,084 |",
+  "number": "72,084",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.ring_p99"
+ },
+ {
+  "context": "p50 ratio 2.23 / 2.27 inside, p99 ratio 150.1 / 149.9",
+  "number": "2.23",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.ratio_p50"
+ },
+ {
+  "context": "p50 ratio 2.23 / 2.27 inside, p99 ratio 150.1 / 149.9",
+  "number": "2.27",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.ratio_p50"
+ },
+ {
+  "context": "p50 ratio 2.23 / 2.27 inside, p99 ratio 150.1 / 149.9",
+  "number": "150.1",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.ratio_p99"
+ },
+ {
+  "context": "p50 ratio 2.23 / 2.27 inside, p99 ratio 150.1 / 149.9",
+  "number": "149.9",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.ratio_p99"
+ },
+ {
+  "context": "| 8,416 / 8,426; 31,168 / 31,149 |",
+  "number": "8,416",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.send_p50"
+ },
+ {
+  "context": "| 8,416 / 8,426; 31,168 / 31,149 |",
+  "number": "8,426",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.send_p50"
+ },
+ {
+  "context": "| 8,416 / 8,426; 31,168 / 31,149 |",
+  "number": "31,168",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.inline_first.wire_p50"
+ },
+ {
+  "context": "| 8,416 / 8,426; 31,168 / 31,149 |",
+  "number": "31,149",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.figures.ring_first.wire_p50"
+ },
+ {
+  "context": "decision is p50 316 and 309 ns, p90 12,998 and 12,843 ns, p99 72,020 and 71,954 ns",
+  "number": "316",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.ring.book_to_decision.p50"
+ },
+ {
+  "context": "decision is p50 316 and 309 ns, p90 12,998 and 12,843 ns, p99 72,020 and 71,954 ns",
+  "number": "309",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.ring.book_to_decision.p50"
+ },
+ {
+  "context": "decision is p50 316 and 309 ns, p90 12,998 and 12,843 ns, p99 72,020 and 71,954 ns",
+  "number": "12,998",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.ring.book_to_decision.p90"
+ },
+ {
+  "context": "decision is p50 316 and 309 ns, p90 12,998 and 12,843 ns, p99 72,020 and 71,954 ns",
+  "number": "12,843",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.ring.book_to_decision.p90"
+ },
+ {
+  "context": "decision is p50 316 and 309 ns, p90 12,998 and 12,843 ns, p99 72,020 and 71,954 ns",
+  "number": "72,020",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.ring.book_to_decision.p99"
+ },
+ {
+  "context": "decision is p50 316 and 309 ns, p90 12,998 and 12,843 ns, p99 72,020 and 71,954 ns",
+  "number": "71,954",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.ring.book_to_decision.p99"
+ },
+ {
+  "context": "send call is p50 5.93 and 5.92 µs",
+  "number": "5.93",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.inline_first.ring.send.p50",
+  "scale": 0.001
+ },
+ {
+  "context": "send call is p50 5.93 and 5.92 µs",
+  "number": "5.92",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.pooled.ring_first.ring.send.p50",
+  "scale": 0.001
+ },
+ {
+  "context": "(0 full-ring spins in every pass)",
+  "number": "0",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.result.passes.4.ring_full_spins"
+ },
+ {
+  "context": "start to encoded p50: 0.957",
+  "number": "0.957",
+  "file": "bench/results/itch-t2t-bx-2-20261224.json",
+  "path": "attempts.0.scored.aa_ratio"
  }
  ],
  "literal": [
@@ -12633,6 +13040,66 @@
    "context": "runs were under 1 ms, 0.82 to 1.25 ms; with matching, none were",
    "number": "1",
    "reason": "the roadmap's 1 ms RTT p99 target"
+  },
+  {
+   "context": "Rerun on 2026-12-24 with the M4 otherwise quiet",
+   "number": "2026",
+   "reason": "date of the rerun (its prediction and result names)"
+  },
+  {
+   "context": "engine RTT p99 1.05 to 1.18 ms in 3 runs (one of them",
+   "number": "3",
+   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs"
+  },
+  {
+   "context": "with Spotlight at 0.30 cores, over the 0.25 limit), so the miss",
+   "number": "0.25",
+   "reason": "the prediction's Spotlight bound, claim 2 (bench/predictions/2026-12-24-m4-grpc-quiet.md)"
+  },
+  {
+   "context": "Rerun with the Mac otherwise quiet, 2026-12-24: still not met",
+   "number": "2026",
+   "reason": "date of the rerun (its prediction and result names)"
+  },
+  {
+   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
+   "number": "3",
+   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs"
+  },
+  {
+   "context": "Engine RTT p99 was 1.05 to 1.18 ms in its 3 runs, every one over 1 ms",
+   "number": "1",
+   "reason": "the roadmap's 1 ms RTT p99 target"
+  },
+  {
+   "context": "All 12 runs were sound",
+   "number": "12",
+   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other)"
+  },
+  {
+   "context": "In one of the 3 engine runs Spotlight used 0.30 cores, over the prediction's 0.25 limit",
+   "number": "3",
+   "reason": "the prediction's run set: 3 blocks x 2 clients x 2 arms, 12 runs (the scorer refuses any other); 3 cb1conn engine runs"
+  },
+  {
+   "context": "In one of the 3 engine runs Spotlight used 0.30 cores, over the prediction's 0.25 limit",
+   "number": "0.25",
+   "reason": "the prediction's Spotlight bound, claim 2 (bench/predictions/2026-12-24-m4-grpc-quiet.md)"
+  },
+  {
+   "context": "Another session's Python job (about 0.05 cores) ran through the window",
+   "number": "0.05",
+   "reason": "Verifier 2's contention notice for the window: 89 s of CPU in 30 minutes, about 0.05 core (outcome addendum of the prediction)"
+  },
+  {
+   "context": "the cell itself uses 8.3 to 8.5 of the 10 cores",
+   "number": "10",
+   "reason": "the M4's cores: the result records cores.performance 4 and cores.efficiency 6"
+  },
+  {
+   "context": "The cell itself uses 8.3 to 8.5 of the M4's 10 cores",
+   "number": "10",
+   "reason": "the M4's cores: the result records cores.performance 4 and cores.efficiency 6"
   },
   {
    "context": "**Where the EPYC 7763's CPU goes.**",
@@ -15776,6 +16243,266 @@
   "context": "and 2,520 account-days reconciled. The 14 parts ran",
   "number": "14",
   "reason": "parts in the scored week, 7 days of 2 chained parts (the prediction's design)"
+ },
+ {
+  "context": "through the ITCH 5.0 handler",
+  "number": "5.0",
+  "reason": "protocol version (Nasdaq TotalView-ITCH 5.0)"
+ },
+ {
+  "context": "not measured: 2 dispatches on a model outside the set",
+  "number": "2",
+  "reason": "count of wrong_model attempts in bench/results/itch-t2t-bx-20261224.json (attempts 0 and 1, scored.status)"
+ },
+ {
+  "context": "outside the set (EPYC 7763), 1 void",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "(EPYC 7763), 1 void (3 packets lost",
+  "number": "1",
+  "reason": "count of void attempts in bench/results/itch-t2t-bx-20261224.json (attempt 2, scored.status)"
+ },
+ {
+  "context": "1 void (3 packets lost in the unscored warm-up pass",
+  "number": "3",
+  "reason": "623,271 packets sent minus 623,268 received in the warm-up pass: bench/results/itch-t2t-bx-20261224.json attempts.2.result.passes.0 packets_sent and packets_received"
+ },
+ {
+  "context": "ITCH 5.0 over loopback UDP (2026-12-24)",
+  "number": "5.0",
+  "reason": "protocol version (Nasdaq TotalView-ITCH 5.0)"
+ },
+ {
+  "context": "ITCH 5.0 over loopback UDP (2026-12-24)",
+  "number": "2026",
+  "reason": "date of the run"
+ },
+ {
+  "context": "**Claims 1, 2 and 4 held",
+  "number": "1,",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "**Claims 1, 2 and 4 held",
+  "number": "2",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "**Claims 1, 2 and 4 held",
+  "number": "4",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "claim 3 (the ring's cost over inline)",
+  "number": "3",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "an AMD EPYC 7763 GitHub-hosted VM",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "VM (4 vCPUs, Ubuntu 26.04, offload",
+  "number": "4",
+  "reason": "vCPUs of a GitHub-hosted ubuntu-latest runner (nproc in the offload log)"
+ },
+ {
+  "context": "VM (4 vCPUs, Ubuntu 26.04, offload",
+  "number": "26.04",
+  "reason": "OS version, attempts.0.result.host.os in bench/results/itch-t2t-bx-2-20261224.json"
+ },
+ {
+  "context": "offload run 51677521504)",
+  "number": "51677521504",
+  "reason": "offload run id, attempts.0.run in bench/results/itch-t2t-bx-2-20261224.json"
+ },
+ {
+  "context": "which had added the EPYC 7763 to its allowed",
+  "number": "7763",
+  "reason": "part of the CPU model name"
+ },
+ {
+  "context": "one Nasdaq BX day (2019-12-30)",
+  "number": "2019",
+  "reason": "date of the BX day"
+ },
+ {
+  "context": "as 623,271 MoldUDP64 packets",
+  "number": "623,271",
+  "reason": "INPUT_PACKETS in scripts/itch_t2t_score_2.py (itch_t2t --count on the Mac copy)"
+ },
+ {
+  "context": "packets, one every 20 µs over",
+  "number": "20",
+  "reason": "the harness's gap_us (config.gap_us = 20)"
+ },
+ {
+  "context": "sends a 32-byte order",
+  "number": "32",
+  "reason": "kOrderBytes in src/itch/t2t.h"
+ },
+ {
+  "context": "(211,221 orders a pass)",
+  "number": "211,221",
+  "reason": "ORDERS_PER_PASS in scripts/itch_t2t_score_2.py (itch_t2t --count)"
+ },
+ {
+  "context": "pass). 27 passes of the whole day",
+  "number": "27",
+  "reason": "passes in the schedule: 3 + 4 x 6 rounds"
+ },
+ {
+  "context": "then 6 ABBA rounds of 4 passes",
+  "number": "6",
+  "reason": "rounds in the prediction's config"
+ },
+ {
+  "context": "then 6 ABBA rounds of 4 passes",
+  "number": "4",
+  "reason": "passes per ABBA round"
+ },
+ {
+  "context": "(0.065% of its packets)",
+  "number": "0.065",
+  "reason": "403 / 623,271 packets: attempts.0.result.passes.24.late_under over INPUT_PACKETS, in bench/results/itch-t2t-bx-2-20261224.json"
+ },
+ {
+  "context": "over the 26 A/A and scored passes",
+  "number": "26",
+  "reason": "attempts.0.scored.sender.aa_and_scored.passes in bench/results/itch-t2t-bx-2-20261224.json"
+ },
+ {
+  "context": "stall over 1 ms is deliberately not sent",
+  "number": "1",
+  "reason": "kReanchorGaps 50 x 20 us in src/itch/t2t.h"
+ },
+ {
+  "context": "stalls of at most 1 ms still send",
+  "number": "1",
+  "reason": "kReanchorGaps 50 x 20 us in src/itch/t2t.h"
+ },
+ {
+  "context": "scheduled-rate load, 20 µs spacing, not burst",
+  "number": "20",
+  "reason": "the harness's gap_us (config.gap_us = 20)"
+ },
+ {
+  "context": "| 1. Handler, per message |",
+  "number": "1",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "| 2. Inline: message start",
+  "number": "2",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "| 3. Ring: the same",
+  "number": "3",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "| 4. Inline send call",
+  "number": "4",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "p50 20 to 250, p99 at most 2,000",
+  "number": "20",
+  "reason": "claim 1's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "p50 20 to 250, p99 at most 2,000",
+  "number": "250,",
+  "reason": "claim 1's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "p50 20 to 250, p99 at most 2,000",
+  "number": "2,000",
+  "reason": "claim 1's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "p50 40 to 600, p99 at most 5,000",
+  "number": "40",
+  "reason": "claim 2's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "p50 40 to 600, p99 at most 5,000",
+  "number": "600,",
+  "reason": "claim 2's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "p50 40 to 600, p99 at most 5,000",
+  "number": "5,000",
+  "reason": "claim 2's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "ring/inline p50 1.5 to 20, p99 1.0 to 30",
+  "number": "1.5",
+  "reason": "claim 3's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "ring/inline p50 1.5 to 20, p99 1.0 to 30",
+  "number": "20,",
+  "reason": "claim 3's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "ring/inline p50 1.5 to 20, p99 1.0 to 30",
+  "number": "1.0",
+  "reason": "claim 3's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "ring/inline p50 1.5 to 20, p99 1.0 to 30",
+  "number": "30",
+  "reason": "claim 3's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "send 500 to 20,000, loopback 3,000 to 200,000",
+  "number": "500",
+  "reason": "claim 4's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "send 500 to 20,000, loopback 3,000 to 200,000",
+  "number": "20,000,",
+  "reason": "claim 4's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "send 500 to 20,000, loopback 3,000 to 200,000",
+  "number": "3,000",
+  "reason": "claim 4's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "send 500 to 20,000, loopback 3,000 to 200,000",
+  "number": "200,000",
+  "reason": "claim 4's band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "prediction voids a run outside 0.8 to 1.25",
+  "number": "0.8",
+  "reason": "the A/A band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "prediction voids a run outside 0.8 to 1.25",
+  "number": "1.25",
+  "reason": "the A/A band in bench/predictions/2026-12-24-itch-t2t-2.md"
+ },
+ {
+  "context": "histogram bucket edges (6.25% resolution)",
+  "number": "6.25",
+  "reason": "16 buckets per power of two (src/itch/t2t.h); the prediction's stated resolution"
+ },
+ {
+  "context": "**The first prediction** for this harness (2026-12-24)",
+  "number": "2026",
+  "reason": "date of the first prediction"
+ },
+ {
+  "context": "**Why claim 3 missed: a reading",
+  "number": "3",
+  "reason": "claim number in bench/predictions/2026-12-24-itch-t2t-2.md"
  }
  ],
  "cross_machine": [

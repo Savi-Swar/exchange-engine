@@ -1,0 +1,2614 @@
+{
+ "_doc": "bench/predictions/2026-12-24-itch-t2t-2.md; loopback UDP on a GitHub-hosted VM, kernel socket path, at the scheduled rate (20 us spacing)",
+ "commit": "49e88b83f842a535beda48a4d7fd8b4548f2573b",
+ "outcome": {
+  "status": "scored",
+  "attempt": 1,
+  "cpu_model": "AMD EPYC 7763 64-Core Processor"
+ },
+ "attempts": [
+  {
+   "run": "51677521504",
+   "commit": "49e88b83f842a535beda48a4d7fd8b4548f2573b",
+   "rc": 0,
+   "cpu_model": "AMD EPYC 7763 64-Core Processor",
+   "input_check": {
+    "sha256": "b7a56dafeaa8300308e24828b21f5595909b0fff3b5182b5c2f160917f76302f",
+    "bytes": 390561039
+   },
+   "result": {
+    "tool": "itch_t2t",
+    "blind": false,
+    "input": {
+     "name": "20191230.BX_ITCH_50.gz",
+     "messages": 29156757,
+     "packets": 623271
+    },
+    "config": {
+     "rounds": 6,
+     "gap_us": 20,
+     "payload": 1400,
+     "watched_stock": "the stock with the most adds",
+     "reanchor_gaps": 50,
+     "drop_warmup": 0
+    },
+    "host": {
+     "cpu_model": "AMD EPYC 7763 64-Core Processor",
+     "microcode": "0xffffffff",
+     "nproc": 4,
+     "constant_tsc": true,
+     "nonstop_tsc": true,
+     "tsc_known_freq": true,
+     "clocksource": "tsc",
+     "os": "Ubuntu 26.04.1 LTS",
+     "kernel": "Linux 7.0.0-1024-azure x86_64",
+     "thread_siblings": [
+      "0-1",
+      "0-1",
+      "2-3",
+      "2-3"
+     ],
+     "lscpu_e": "CPU NODE SOCKET CORE L1d:L1i:L2:L3 ONLINE\n  0    0      0    0 0:0:0:0          yes\n  1    0      0    0 0:0:0:0          yes\n  2    0      0    1 1:1:1:0          yes\n  3    0      0    1 1:1:1:0          yes\n"
+    },
+    "tsc": {
+     "source": "rdtsc",
+     "ticks_per_ns": 2.445388,
+     "residual": 0.0,
+     "windows": [
+      2.445388,
+      2.445388,
+      2.445388,
+      2.445388,
+      2.445388
+     ]
+    },
+    "placement": {
+     "ok": true,
+     "handler": 0,
+     "strategy": 2,
+     "sender": 1,
+     "why": "",
+     "pinned": true
+    },
+    "passes": [
+     {
+      "arm": "inline",
+      "round": -2,
+      "inline_first": true,
+      "wall_s": 12.698,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 480,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 4061,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 2,
+      "receiver_nivcsw": 20,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 480,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 628,
+       "max": 7933284
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 220,
+        "p90": 291,
+        "p99": 491,
+        "p999": 631,
+        "max": 18545
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6883,
+        "p90": 24837,
+        "p99": 54723,
+        "p999": 105669,
+        "max": 300977
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 170,
+        "max": 16221
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8406,
+        "p90": 9718,
+        "p99": 12273,
+        "p999": 24626,
+        "max": 49714
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31149,
+        "p90": 89619,
+        "p99": 5490305,
+        "p999": 8078067,
+        "max": 9851736
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": -1,
+      "inline_first": true,
+      "wall_s": 12.701,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 311,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3488,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 22,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 311,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 38152
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 230,
+        "p90": 291,
+        "p99": 491,
+        "p999": 651,
+        "max": 19507
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6833,
+        "p90": 24727,
+        "p99": 54693,
+        "p999": 103956,
+        "max": 289495
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 130,
+        "p999": 180,
+        "max": 13515
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8406,
+        "p90": 9718,
+        "p99": 12403,
+        "p999": 24646,
+        "max": 52178
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31108,
+        "p90": 88416,
+        "p99": 5393203,
+        "p999": 7871849,
+        "max": 9671456
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": -1,
+      "inline_first": true,
+      "wall_s": 12.701,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 267,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 1026,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 267,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 35176
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 220,
+        "p90": 291,
+        "p99": 481,
+        "p999": 641,
+        "max": 34315
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6863,
+        "p90": 24817,
+        "p99": 55154,
+        "p999": 105859,
+        "max": 296548
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 170,
+        "max": 14026
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8416,
+        "p90": 9708,
+        "p99": 13766,
+        "p999": 26009,
+        "max": 45716
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31159,
+        "p90": 89368,
+        "p99": 5389716,
+        "p999": 7833145,
+        "max": 9573231
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 0,
+      "inline_first": true,
+      "wall_s": 12.702,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 301,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 24,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 301,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 38653
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 220,
+        "p90": 290,
+        "p99": 481,
+        "p999": 641,
+        "max": 17152
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6853,
+        "p90": 24767,
+        "p99": 54653,
+        "p999": 104196,
+        "max": 302860
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 171,
+        "max": 15810
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8406,
+        "p90": 9698,
+        "p99": 12123,
+        "p999": 24396,
+        "max": 44263
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31108,
+        "p90": 88727,
+        "p99": 5311870,
+        "p999": 7755359,
+        "max": 9536422
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 0,
+      "inline_first": true,
+      "wall_s": 12.688,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 171,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 595,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 21,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 171,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 38072
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 493,
+        "p90": 12967,
+        "p99": 70525,
+        "p999": 287183,
+        "max": 558183
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6895,
+        "p90": 17796,
+        "p99": 75104,
+        "p999": 291591,
+        "max": 564896
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 313,
+        "p90": 12826,
+        "p99": 70295,
+        "p999": 287103,
+        "max": 558103
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5941,
+        "p90": 7153,
+        "p99": 10430,
+        "p999": 20528,
+        "max": 131808
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29956,
+        "p90": 33834,
+        "p99": 91722,
+        "p999": 310444,
+        "max": 589300
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 0,
+      "inline_first": true,
+      "wall_s": 12.689,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 206,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 25,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 206,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 35487
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 503,
+        "p90": 12856,
+        "p99": 69133,
+        "p999": 301921,
+        "max": 563843
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6935,
+        "p90": 17816,
+        "p99": 72499,
+        "p999": 305367,
+        "max": 570586
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 313,
+        "p90": 12716,
+        "p99": 69012,
+        "p999": 301850,
+        "max": 563774
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5931,
+        "p90": 7194,
+        "p99": 10640,
+        "p999": 20699,
+        "max": 45576
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29996,
+        "p90": 34094,
+        "p99": 91823,
+        "p999": 377060,
+        "max": 871811
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 0,
+      "inline_first": true,
+      "wall_s": 12.697,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 304,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3482,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 1033,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 304,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 445,
+       "p999": 628,
+       "max": 44514
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 230,
+        "p90": 301,
+        "p99": 491,
+        "p999": 641,
+        "max": 27642
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 7073,
+        "p90": 24987,
+        "p99": 55094,
+        "p999": 105258,
+        "max": 323820
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 180,
+        "max": 18575
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8406,
+        "p90": 9708,
+        "p99": 13826,
+        "p999": 25809,
+        "max": 56406
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31189,
+        "p90": 89448,
+        "p99": 5509211,
+        "p999": 8168236,
+        "max": 9915295
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 1,
+      "inline_first": false,
+      "wall_s": 12.691,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 194,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 34,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 194,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 445,
+       "p999": 628,
+       "max": 36889
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 510,
+        "p90": 13033,
+        "p99": 75060,
+        "p999": 298440,
+        "max": 573598
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 7012,
+        "p90": 17982,
+        "p99": 79027,
+        "p999": 302678,
+        "max": 581062
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 319,
+        "p90": 12883,
+        "p99": 74950,
+        "p999": 298250,
+        "max": 573518
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5941,
+        "p90": 7113,
+        "p99": 10620,
+        "p999": 20288,
+        "max": 49814
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29976,
+        "p90": 34224,
+        "p99": 93035,
+        "p999": 321505,
+        "max": 593277
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 1,
+      "inline_first": false,
+      "wall_s": 12.696,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 337,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 16,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 337,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 56106
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 220,
+        "p90": 291,
+        "p99": 481,
+        "p999": 641,
+        "max": 16902
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6873,
+        "p90": 24807,
+        "p99": 54442,
+        "p999": 104747,
+        "max": 290146
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 180,
+        "max": 16731
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8406,
+        "p90": 9738,
+        "p99": 12153,
+        "p999": 24416,
+        "max": 41768
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31129,
+        "p90": 88988,
+        "p99": 5351153,
+        "p999": 7798540,
+        "max": 9571157
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 1,
+      "inline_first": false,
+      "wall_s": 12.699,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 319,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 21,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 319,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 419,
+       "p999": 628,
+       "max": 39705
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 230,
+        "p90": 291,
+        "p99": 481,
+        "p999": 641,
+        "max": 17012
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6973,
+        "p90": 24877,
+        "p99": 54833,
+        "p999": 104286,
+        "max": 293132
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 190,
+        "max": 16902
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8406,
+        "p90": 9718,
+        "p99": 11983,
+        "p999": 24366,
+        "max": 128161
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31179,
+        "p90": 89098,
+        "p99": 5571238,
+        "p999": 8064892,
+        "max": 9829704
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 1,
+      "inline_first": false,
+      "wall_s": 12.687,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 181,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 16,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 181,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 34756
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 510,
+        "p90": 13033,
+        "p99": 73166,
+        "p999": 291707,
+        "max": 568769
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 7001,
+        "p90": 17982,
+        "p99": 76783,
+        "p999": 296096,
+        "max": 576233
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 319,
+        "p90": 12883,
+        "p99": 72996,
+        "p999": 291617,
+        "max": 568679
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5921,
+        "p90": 7244,
+        "p99": 10970,
+        "p999": 19897,
+        "max": 111800
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29927,
+        "p90": 34134,
+        "p99": 92133,
+        "p999": 311777,
+        "max": 591734
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 2,
+      "inline_first": true,
+      "wall_s": 12.701,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 326,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 1021,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 326,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 445,
+       "p999": 628,
+       "max": 426222
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 230,
+        "p90": 291,
+        "p99": 481,
+        "p999": 641,
+        "max": 22392
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6953,
+        "p90": 24887,
+        "p99": 54984,
+        "p999": 105669,
+        "max": 292050
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 170,
+        "max": 18314
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8416,
+        "p90": 9738,
+        "p99": 12864,
+        "p999": 25648,
+        "max": 41959
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31169,
+        "p90": 89358,
+        "p99": 5451843,
+        "p999": 7870045,
+        "max": 9633524
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 2,
+      "inline_first": true,
+      "wall_s": 12.689,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 161,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 83,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 161,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 50615
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 506,
+        "p90": 12969,
+        "p99": 70327,
+        "p999": 288157,
+        "max": 557945
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6928,
+        "p90": 17828,
+        "p99": 74024,
+        "p999": 291704,
+        "max": 565069
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 326,
+        "p90": 12819,
+        "p99": 70237,
+        "p999": 287977,
+        "max": 557855
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5921,
+        "p90": 7164,
+        "p99": 10409,
+        "p999": 20579,
+        "max": 65543
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29936,
+        "p90": 34074,
+        "p99": 91592,
+        "p999": 310755,
+        "max": 589279
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 2,
+      "inline_first": true,
+      "wall_s": 12.689,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 153,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 23,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 153,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 33844
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 516,
+        "p90": 13000,
+        "p99": 72672,
+        "p999": 311952,
+        "max": 563896
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6998,
+        "p90": 17939,
+        "p99": 76539,
+        "p999": 316531,
+        "max": 572262
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 326,
+        "p90": 12849,
+        "p99": 72451,
+        "p999": 311892,
+        "max": 563826
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5931,
+        "p90": 7184,
+        "p99": 10630,
+        "p999": 19848,
+        "max": 45315
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29947,
+        "p90": 34195,
+        "p99": 92064,
+        "p999": 331945,
+        "max": 590512
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 2,
+      "inline_first": true,
+      "wall_s": 12.7,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 354,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 21,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 354,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 48692
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 220,
+        "p90": 291,
+        "p99": 481,
+        "p999": 631,
+        "max": 14417
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6883,
+        "p90": 24807,
+        "p99": 54683,
+        "p999": 105007,
+        "max": 307138
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 180,
+        "max": 14217
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8426,
+        "p90": 9728,
+        "p99": 12073,
+        "p999": 24666,
+        "max": 52288
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31159,
+        "p90": 89178,
+        "p99": 5468935,
+        "p999": 7931090,
+        "max": 9671797
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 3,
+      "inline_first": false,
+      "wall_s": 12.689,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 158,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 15,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 158,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 445,
+       "p999": 602,
+       "max": 52950
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 509,
+        "p90": 12943,
+        "p99": 71072,
+        "p999": 292078,
+        "max": 577445
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 7001,
+        "p90": 17862,
+        "p99": 76102,
+        "p999": 296757,
+        "max": 585190
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 319,
+        "p90": 12792,
+        "p99": 70882,
+        "p999": 291998,
+        "max": 577375
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5931,
+        "p90": 7163,
+        "p99": 10600,
+        "p999": 20248,
+        "max": 43191
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29927,
+        "p90": 34054,
+        "p99": 91803,
+        "p999": 311907,
+        "max": 609067
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 3,
+      "inline_first": false,
+      "wall_s": 12.697,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 298,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 1019,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 298,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 43692
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 220,
+        "p90": 291,
+        "p99": 481,
+        "p999": 641,
+        "max": 19597
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6883,
+        "p90": 24897,
+        "p99": 55344,
+        "p999": 106350,
+        "max": 303842
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 190,
+        "max": 18946
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8426,
+        "p90": 9748,
+        "p99": 14327,
+        "p999": 26079,
+        "max": 46197
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31148,
+        "p90": 89639,
+        "p99": 5448426,
+        "p999": 7917434,
+        "max": 9720809
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 3,
+      "inline_first": false,
+      "wall_s": 12.702,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 325,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 15,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 325,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 39244
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 230,
+        "p90": 301,
+        "p99": 491,
+        "p999": 661,
+        "max": 18545
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6913,
+        "p90": 24807,
+        "p99": 54623,
+        "p999": 103865,
+        "max": 299614
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 130,
+        "p999": 180,
+        "max": 18375
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8406,
+        "p90": 9688,
+        "p99": 12524,
+        "p999": 24686,
+        "max": 48331
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31148,
+        "p90": 89017,
+        "p99": 5593870,
+        "p999": 8219753,
+        "max": 9977943
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 3,
+      "inline_first": false,
+      "wall_s": 12.69,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 203,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 18,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 203,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 628,
+       "max": 48521
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 509,
+        "p90": 12933,
+        "p99": 70711,
+        "p999": 311034,
+        "max": 570532
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6942,
+        "p90": 17842,
+        "p99": 74118,
+        "p999": 312677,
+        "max": 577716
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 319,
+        "p90": 12793,
+        "p99": 70561,
+        "p999": 310834,
+        "max": 570462
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5921,
+        "p90": 7244,
+        "p99": 10409,
+        "p999": 19897,
+        "max": 78638
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29987,
+        "p90": 34094,
+        "p99": 91662,
+        "p999": 330823,
+        "max": 593307
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 4,
+      "inline_first": true,
+      "wall_s": 12.698,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 342,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 16,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 342,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 40146
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 220,
+        "p90": 291,
+        "p99": 481,
+        "p999": 641,
+        "max": 17152
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6913,
+        "p90": 24887,
+        "p99": 55214,
+        "p999": 104938,
+        "max": 296258
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 171,
+        "max": 16531
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8406,
+        "p90": 9708,
+        "p99": 12113,
+        "p999": 24596,
+        "max": 49864
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31159,
+        "p90": 89077,
+        "p99": 5490225,
+        "p999": 7957700,
+        "max": 9741167
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 4,
+      "inline_first": true,
+      "wall_s": 12.693,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 315,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 1045,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 315,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 222,
+       "p99": 445,
+       "p999": 654,
+       "max": 3072444
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 525,
+        "p90": 14250,
+        "p99": 77329,
+        "p999": 329955,
+        "max": 2924529
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 7297,
+        "p90": 19641,
+        "p99": 80916,
+        "p999": 332059,
+        "max": 2929488
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 324,
+        "p90": 14110,
+        "p99": 77169,
+        "p999": 329814,
+        "max": 2924318
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5951,
+        "p90": 8406,
+        "p99": 12303,
+        "p999": 22472,
+        "max": 58109
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 30087,
+        "p90": 39194,
+        "p99": 129374,
+        "p999": 1489203,
+        "max": 3190526
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 4,
+      "inline_first": true,
+      "wall_s": 12.689,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 222,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 26,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 222,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 445,
+       "p999": 628,
+       "max": 65554
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 505,
+        "p90": 12858,
+        "p99": 72701,
+        "p999": 300309,
+        "max": 916760
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 7117,
+        "p90": 17908,
+        "p99": 76408,
+        "p999": 304797,
+        "max": 924043
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 314,
+        "p90": 12708,
+        "p99": 72520,
+        "p999": 300109,
+        "max": 916679
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5921,
+        "p90": 7023,
+        "p99": 10510,
+        "p999": 17183,
+        "max": 48221
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 30017,
+        "p90": 34154,
+        "p99": 92023,
+        "p999": 329370,
+        "max": 949427
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 4,
+      "inline_first": true,
+      "wall_s": 12.696,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 291,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 25,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 291,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 445,
+       "p999": 628,
+       "max": 60043
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 230,
+        "p90": 301,
+        "p99": 491,
+        "p999": 651,
+        "max": 16781
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 7023,
+        "p90": 24887,
+        "p99": 54984,
+        "p999": 104857,
+        "max": 292080
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 130,
+        "p999": 180,
+        "max": 16060
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8426,
+        "p90": 9718,
+        "p99": 12143,
+        "p999": 24045,
+        "max": 48542
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31209,
+        "p90": 89458,
+        "p99": 5451282,
+        "p999": 7911633,
+        "max": 9636941
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 5,
+      "inline_first": false,
+      "wall_s": 12.688,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 231,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 23,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 231,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 157,
+       "p90": 209,
+       "p99": 445,
+       "p999": 628,
+       "max": 44704
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 492,
+        "p90": 13026,
+        "p99": 70554,
+        "p999": 295878,
+        "max": 568873
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 7075,
+        "p90": 18035,
+        "p99": 74572,
+        "p999": 299555,
+        "max": 576467
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 302,
+        "p90": 12876,
+        "p99": 70354,
+        "p999": 295808,
+        "max": 568792
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5931,
+        "p90": 7203,
+        "p99": 10830,
+        "p999": 19978,
+        "max": 60213
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29956,
+        "p90": 34285,
+        "p99": 94187,
+        "p999": 508367,
+        "max": 3038510
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 5,
+      "inline_first": false,
+      "wall_s": 12.697,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 403,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 23,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 403,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 40566
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 220,
+        "p90": 290,
+        "p99": 481,
+        "p999": 631,
+        "max": 17393
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6843,
+        "p90": 24807,
+        "p99": 55033,
+        "p999": 104287,
+        "max": 292491
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 180,
+        "max": 17163
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8436,
+        "p90": 9788,
+        "p99": 12574,
+        "p999": 24566,
+        "max": 261783
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31149,
+        "p90": 88988,
+        "p99": 5447665,
+        "p999": 7929968,
+        "max": 9679641
+       }
+      }
+     },
+     {
+      "arm": "inline",
+      "round": 5,
+      "inline_first": false,
+      "wall_s": 12.697,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 296,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 3481,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 1033,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 296,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 38813
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 220,
+        "p90": 291,
+        "p99": 491,
+        "p999": 641,
+        "max": 19036
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6863,
+        "p90": 24817,
+        "p99": 54673,
+        "p999": 105238,
+        "max": 308200
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 180,
+        "max": 16141
+       },
+       "send": {
+        "count": 211221,
+        "p50": 8446,
+        "p90": 9738,
+        "p99": 12253,
+        "p999": 24877,
+        "max": 54883
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 31139,
+        "p90": 88567,
+        "p99": 5386460,
+        "p999": 7851109,
+        "max": 9609399
+       }
+      }
+     },
+     {
+      "arm": "ring",
+      "round": 5,
+      "inline_first": false,
+      "wall_s": 12.689,
+      "packets_sent": 623271,
+      "packets_received": 623271,
+      "messages": 29156757,
+      "gaps": 0,
+      "late_packets": 157,
+      "orders": 211221,
+      "orders_back": 211221,
+      "ring_full_spins": 0,
+      "pins_failed": 0,
+      "growths": 0,
+      "unknown_refs": 0,
+      "rcvbuf": 16777216,
+      "send_errors": 0,
+      "udp_rcvbuf_errors": 0,
+      "udp_in_errors": 0,
+      "receiver_minflt": 594,
+      "receiver_majflt": 0,
+      "receiver_nvcsw": 0,
+      "receiver_nivcsw": 27,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 157,
+      "gap_list": [],
+      "per_message": {
+       "count": 29156757,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 628,
+       "max": 43021
+      },
+      "orders_ns": {
+       "start_to_encoded": {
+        "count": 211221,
+        "p50": 470,
+        "p90": 12953,
+        "p99": 73487,
+        "p999": 286899,
+        "max": 564772
+       },
+       "packet_to_encoded": {
+        "count": 211221,
+        "p50": 6902,
+        "p90": 17852,
+        "p99": 76894,
+        "p999": 291518,
+        "max": 571825
+       },
+       "book_to_decision": {
+        "count": 211221,
+        "p50": 279,
+        "p90": 12813,
+        "p99": 73407,
+        "p999": 286808,
+        "max": 564692
+       },
+       "send": {
+        "count": 211221,
+        "p50": 5911,
+        "p90": 7254,
+        "p99": 10600,
+        "p999": 20218,
+        "max": 46227
+       },
+       "wire": {
+        "count": 211221,
+        "p50": 29946,
+        "p90": 34174,
+        "p99": 92524,
+        "p999": 310505,
+        "max": 590341
+       }
+      }
+     }
+    ],
+    "complete": true,
+    "aa": {
+     "first": {
+      "start_to_encoded": {
+       "count": 211221,
+       "p50": 230,
+       "p90": 291,
+       "p99": 491,
+       "p999": 651,
+       "max": 19507
+      },
+      "packet_to_encoded": {
+       "count": 211221,
+       "p50": 6833,
+       "p90": 24727,
+       "p99": 54693,
+       "p999": 103956,
+       "max": 289495
+      },
+      "book_to_decision": {
+       "count": 211221,
+       "p50": 60,
+       "p90": 90,
+       "p99": 130,
+       "p999": 180,
+       "max": 13515
+      },
+      "send": {
+       "count": 211221,
+       "p50": 8406,
+       "p90": 9718,
+       "p99": 12403,
+       "p999": 24646,
+       "max": 52178
+      },
+      "wire": {
+       "count": 211221,
+       "p50": 31108,
+       "p90": 88416,
+       "p99": 5393203,
+       "p999": 7871849,
+       "max": 9671456
+      }
+     },
+     "second": {
+      "start_to_encoded": {
+       "count": 211221,
+       "p50": 220,
+       "p90": 291,
+       "p99": 481,
+       "p999": 641,
+       "max": 34315
+      },
+      "packet_to_encoded": {
+       "count": 211221,
+       "p50": 6863,
+       "p90": 24817,
+       "p99": 55154,
+       "p999": 105859,
+       "max": 296548
+      },
+      "book_to_decision": {
+       "count": 211221,
+       "p50": 60,
+       "p90": 90,
+       "p99": 120,
+       "p999": 170,
+       "max": 14026
+      },
+      "send": {
+       "count": 211221,
+       "p50": 8416,
+       "p90": 9708,
+       "p99": 13766,
+       "p999": 26009,
+       "max": 45716
+      },
+      "wire": {
+       "count": 211221,
+       "p50": 31159,
+       "p90": 89368,
+       "p99": 5389716,
+       "p999": 7833145,
+       "max": 9573231
+      }
+     }
+    },
+    "pooled": {
+     "inline_first": {
+      "inline": {
+       "start_to_encoded": {
+        "count": 1267326,
+        "p50": 230,
+        "p90": 291,
+        "p99": 481,
+        "p999": 641,
+        "max": 27642
+       },
+       "packet_to_encoded": {
+        "count": 1267326,
+        "p50": 6953,
+        "p90": 24867,
+        "p99": 54914,
+        "p999": 105028,
+        "max": 323820
+       },
+       "book_to_decision": {
+        "count": 1267326,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 171,
+        "max": 18575
+       },
+       "send": {
+        "count": 1267326,
+        "p50": 8416,
+        "p90": 9718,
+        "p99": 12303,
+        "p999": 24877,
+        "max": 56406
+       },
+       "wire": {
+        "count": 1267326,
+        "p50": 31168,
+        "p90": 89288,
+        "p99": 5429711,
+        "p999": 7972107,
+        "max": 9915295
+       }
+      },
+      "ring": {
+       "start_to_encoded": {
+        "count": 1267326,
+        "p50": 513,
+        "p90": 13140,
+        "p99": 72188,
+        "p999": 300269,
+        "max": 2924529
+       },
+       "packet_to_encoded": {
+        "count": 1267326,
+        "p50": 7025,
+        "p90": 18119,
+        "p99": 76336,
+        "p999": 304407,
+        "max": 2929488
+       },
+       "book_to_decision": {
+        "count": 1267326,
+        "p50": 316,
+        "p90": 12998,
+        "p99": 72020,
+        "p999": 300079,
+        "max": 2924318
+       },
+       "send": {
+        "count": 1267326,
+        "p50": 5931,
+        "p90": 7364,
+        "p99": 11451,
+        "p999": 20479,
+        "max": 131808
+       },
+       "wire": {
+        "count": 1267326,
+        "p50": 29987,
+        "p90": 34425,
+        "p99": 93075,
+        "p999": 403560,
+        "max": 3190526
+       }
+      },
+      "per_message_inline": {
+       "count": 174940542,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 628,
+       "max": 426222
+      }
+     },
+     "ring_first": {
+      "inline": {
+       "start_to_encoded": {
+        "count": 1267326,
+        "p50": 220,
+        "p90": 291,
+        "p99": 481,
+        "p999": 641,
+        "max": 19597
+       },
+       "packet_to_encoded": {
+        "count": 1267326,
+        "p50": 6883,
+        "p90": 24837,
+        "p99": 54843,
+        "p999": 104737,
+        "max": 308200
+       },
+       "book_to_decision": {
+        "count": 1267326,
+        "p50": 60,
+        "p90": 90,
+        "p99": 120,
+        "p999": 180,
+        "max": 18946
+       },
+       "send": {
+        "count": 1267326,
+        "p50": 8426,
+        "p90": 9738,
+        "p99": 12414,
+        "p999": 24877,
+        "max": 261783
+       },
+       "wire": {
+        "count": 1267326,
+        "p50": 31149,
+        "p90": 89198,
+        "p99": 5433078,
+        "p999": 8025628,
+        "max": 9977943
+       }
+      },
+      "ring": {
+       "start_to_encoded": {
+        "count": 1267326,
+        "p50": 499,
+        "p90": 12983,
+        "p99": 72084,
+        "p999": 294496,
+        "max": 577445
+       },
+       "packet_to_encoded": {
+        "count": 1267326,
+        "p50": 6985,
+        "p90": 17932,
+        "p99": 76352,
+        "p999": 297418,
+        "max": 585190
+       },
+       "book_to_decision": {
+        "count": 1267326,
+        "p50": 309,
+        "p90": 12843,
+        "p99": 71954,
+        "p999": 294343,
+        "max": 577375
+       },
+       "send": {
+        "count": 1267326,
+        "p50": 5921,
+        "p90": 7203,
+        "p99": 10670,
+        "p999": 20078,
+        "max": 111800
+       },
+       "wire": {
+        "count": 1267326,
+        "p50": 29956,
+        "p90": 34164,
+        "p99": 92174,
+        "p999": 331464,
+        "max": 3038510
+       }
+      },
+      "per_message_inline": {
+       "count": 174940542,
+       "p50": 150,
+       "p90": 209,
+       "p99": 419,
+       "p999": 602,
+       "max": 56106
+      }
+     }
+    }
+   },
+   "scored": {
+    "status": "scored",
+    "aa_ratio": 0.957,
+    "figures": {
+     "inline_first": {
+      "per_message_p50": 150,
+      "per_message_p99": 419,
+      "inline_p50": 230,
+      "inline_p99": 481,
+      "ring_p50": 513,
+      "ring_p99": 72188,
+      "ratio_p50": 2.23,
+      "ratio_p99": 150.079,
+      "send_p50": 8416,
+      "wire_p50": 31168
+     },
+     "ring_first": {
+      "per_message_p50": 150,
+      "per_message_p99": 419,
+      "inline_p50": 220,
+      "inline_p99": 481,
+      "ring_p50": 499,
+      "ring_p99": 72084,
+      "ratio_p50": 2.268,
+      "ratio_p99": 149.863,
+      "send_p50": 8426,
+      "wire_p50": 31149
+     }
+    },
+    "held_by_group": {
+     "inline_first": {
+      "1_per_message_handler_cost": true,
+      "2_inline_start_to_encoded": true,
+      "3_ring_over_inline": false,
+      "4_kernel_context": true
+     },
+     "ring_first": {
+      "1_per_message_handler_cost": true,
+      "2_inline_start_to_encoded": true,
+      "3_ring_over_inline": false,
+      "4_kernel_context": true
+     }
+    },
+    "held": {
+     "1_per_message_handler_cost": true,
+     "2_inline_start_to_encoded": true,
+     "3_ring_over_inline": false,
+     "4_kernel_context": true
+    },
+    "held_count": 3,
+    "sender": {
+     "warmup": {
+      "packets_lost": 0,
+      "late_packets": 480,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "late_under": 480
+     },
+     "aa_and_scored": {
+      "passes": 26,
+      "reanchors": 0,
+      "reanchor_ns": 0,
+      "reanchor_max_ns": 0,
+      "reanchor_held": 0,
+      "reanchor_held_max_pass": 0,
+      "late_under": 6826,
+      "late_packets_max_pass": 403
+     }
+    }
+   }
+  }
+ ]
+}
