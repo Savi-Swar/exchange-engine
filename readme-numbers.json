@@ -13012,19 +13012,6 @@
    "path": "scored.rows.5.added_ms.b3_steady"
   },
   {
-   "context": "The client starts about 1 s behind schedule (24 connects in a row) and sends that backlog inside the first 2 s",
-   "number": "1",
-   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
-   "path": "rows.0.loadgen.max_behind_schedule_ns",
-   "scale": 0.000000001
-  },
-  {
-   "context": "The client starts about 1 s behind schedule (24 connects in a row) and sends that backlog inside the first 2 s",
-   "number": "2",
-   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
-   "path": "instrument.steady_from_s"
-  },
-  {
    "context": "tunnel ping-pong p50 53.62 to 53.70 ms. That is a different pair",
    "number": "53.62",
    "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
@@ -13049,28 +13036,96 @@
    "path": "instrument.steady_from_s"
   },
   {
-   "context": "whose p99 rose to 72.0 to 108.1 ms",
-   "number": "72.0",
-   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
-   "path": "rows.5.trace.per_second.2.p99_ns",
-   "scale": 0.000001
-  },
-  {
-   "context": "whose p99 rose to 72.0 to 108.1 ms",
-   "number": "108.1",
-   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
-   "path": "rows.5.trace.per_second.7.p99_ns",
-   "scale": 0.000001
-  },
-  {
-   "context": "so on this pair it started about 1 s behind schedule and sent that backlog inside the first 2 s",
+   "context": "The client starts about 1 s behind schedule (24 connects in a row); in the run at 11.90 ms over",
    "number": "1",
    "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
    "path": "rows.0.loadgen.max_behind_schedule_ns",
    "scale": 0.000000001
   },
   {
-   "context": "so on this pair it started about 1 s behind schedule and sent that backlog inside the first 2 s",
+   "context": "The client starts about 1 s behind schedule (24 connects in a row); in the run at 11.90 ms over",
+   "number": "11.90",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "scored.rows.5.added_ms.b3_steady"
+  },
+  {
+   "context": "it was still sending that backlog after 2 s",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "start backlog in second 2: it sent 205,098 orders",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.2.second"
+  },
+  {
+   "context": "start backlog in second 2: it sent 205,098 orders",
+   "number": "205,098",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.2.count"
+  },
+  {
+   "context": "against the offered 150,000 per second, at a p99 of 72.0",
+   "number": "150,000",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.loadgen.offered_rate"
+  },
+  {
+   "context": "against the offered 150,000 per second, at a p99 of 72.0",
+   "number": "72.0",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.2.p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "3",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.3.second"
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "7",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.7.second"
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "99.9",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.3.p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "108.1",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.7.p99_ns",
+   "scale": 0.000001
+  },
+  {
+   "context": "row's excess from 2 s on would be without second 2",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "instrument.steady_from_s"
+  },
+  {
+   "context": "row's excess from 2 s on would be without second 2",
+   "number": "2",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.5.trace.per_second.2.second"
+  },
+  {
+   "context": "so on this pair it started about 1 s behind schedule; the figures",
+   "number": "1",
+   "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
+   "path": "rows.0.loadgen.max_behind_schedule_ns",
+   "scale": 0.000000001
+  },
+  {
+   "context": "and the figures from 2 s on carry it in that row",
    "number": "2",
    "file": "bench/results/multihost-trace-gha-51688010696-20261224.json",
    "path": "instrument.steady_from_s"
@@ -16799,6 +16854,11 @@
    "context": "connect all 24 before stamping the start",
    "number": "24",
    "reason": "loadgen's connections, one per symbol (24 symbols)"
+  },
+  {
+   "context": "steady seconds over 70 ms, seconds 3 and 7 (99.9 and 108.1 ms)",
+   "number": "70",
+   "reason": "the outcome's reading threshold (per-second RTT p99 over 70 ms, bench/predictions/2026-12-24-multihost-trace.md), not a measurement"
   }
  ],
  "cross_machine": [

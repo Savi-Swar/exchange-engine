@@ -517,3 +517,68 @@ Added ms over each claim's reference; the claims bound B1, B2 and B3 at 5 ms.
   whether the old miss would recur on the old pair.
 - Claims 2 and 3 include the client's start backlog. The steady seconds' spikes are not
   separated into path, runner or venue.
+
+## Correction 2026-12-25: after Verifier 3's outcome review
+
+The verdict is unchanged: the frozen scorer scores the run as it is, and claims 2 to 5
+are not met. Four statements in the outcome above are corrected here; the text above
+stays as pushed.
+
+### 1. The start backlog was not sent wholly inside the first 2 s in two rows
+
+- **Seconds 0 to 3 of every row** (the first 4 seconds the addendum's limit promised;
+  the outcome quoted second 0 only). Each cell is measured orders sent in that second /
+  RTT p99 in ms, by send time from the run's first send (t0). The last column is the
+  orders still due and unsent at t0 + 2 s: messages due by then on loadgen's schedule
+  (24 connections at 6,250/s each from `start`, read from `start_steady_ns`) minus the
+  warmup plus the orders sent in seconds 0 and 1.
+
+| row | s0 | s1 | s2 | s3 | behind at t0 + 2 s |
+|---|---|---|---|---|---|
+| block 0 engine | 192,725 / 94.8 | 225,894 / 57.8 | 150,212 / 57.8 | 149,580 / 57.2 | 301 |
+| block 0 echo | 205,143 / 88.1 | 213,705 / 117.4 | 148,658 / 62.1 | 151,630 / 59.2 | 288 |
+| block 1 echo | 190,346 / 94.5 | 219,252 / 62.2 | 158,218 / 58.6 | 151,145 / 58.5 | 9,826 |
+| block 1 engine | 229,566 / 99.0 | 189,314 / 65.1 | 150,003 / 56.8 | 149,940 / 57.3 | 88 |
+| block 2 engine | 234,939 / 96.4 | 184,152 / 57.6 | 149,625 / 60.2 | 150,474 / 56.6 | 213 |
+| block 2 echo | 185,543 / 89.7 | 178,054 / 64.5 | 205,098 / 72.0 | 150,748 / 99.9 | 56,547 |
+
+- **Block 2 echo** sent 205,098 orders in second 2, about 55,000 over the offered
+  150,000/s, and was about 56,500 orders (about 0.38 s of the schedule) behind at
+  t0 + 2 s. **Block 1 echo** was about 9,800 behind and sent 158,218 in second 2. The
+  other four rows were within about 300 orders of the schedule at t0 + 2 s.
+- So block 2 echo's steady window holds the end of its catch-up, and its second 2
+  (p99 72.0 ms) is a catch-up second, not an isolated second of unknown cause.
+- **The pre-run inference was wrong (addendum after Verifier 3, round 2, line 360).** It
+  argued that the burst falls inside the first 2 s whenever `max_behind_schedule` is
+  under 2 s. That bounds the send stamps of the messages due before t0 (each is sent
+  by t0 + `max_behind_schedule`). It does not bound the catch-up: the messages due
+  after t0 are late too, and each is sent by its due time plus `max_behind_schedule`,
+  so the catch-up can run past t0 + 2 s while every lateness stays under 2 s. Block 2
+  echo's did.
+- **What changes in the reading:**
+  - The row claim 4 fails on, block 2 echo, is the row still catching up at 2 s. The
+    limit "claims 2 and 3 include the client's start backlog" also covers claim 4 in
+    block 2 echo, and slightly in block 1 echo.
+  - The aggregates cannot say what block 2 echo's steady excess would be without
+    second 2. No estimate is made, and nothing here says claim 4 would have held.
+  - **Isolated seconds, corrected:** without block 2 echo's second 2, seven steady
+    seconds read a p99 over 70 ms, in four rows, 71.4 to 108.1 ms:
+    - block 0 echo: s9 72.9, s12 93.2 (the last, partial second);
+    - block 1 echo: s11 105.2;
+    - block 2 engine: s7 106.5, s9 71.4;
+    - block 2 echo: s3 99.9, s7 108.1. Both were sent at the rate (150,748 and 151,218
+      orders). s3 directly follows the catch-up second; the aggregates do not separate
+      a drain of bytes queued in the kernel from an unrelated spike.
+    Their cause is not established.
+- **Where the wrong sentence stood:** the outcome's "The start backlog" section
+  ("falls wholly inside the first 2 s by send stamp"); the README row and paragraph and
+  the PR description, which are corrected in place.
+
+### 2. Claim 5's ratios, from unrounded values
+
+The other five rows read 17.0 to 60.5 times their steady excess, not 17.1 to 60.5:
+block 2 engine is 35.662731 / 2.091682 = 17.0498.
+
+### 3. The 99% line's `seconds`
+
+`seconds` read 13.4579 to 13.4593, not 13.4580 to 13.4593 (block 0 engine: 13.4579).

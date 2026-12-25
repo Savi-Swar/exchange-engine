@@ -942,3 +942,16 @@ def test_each_run_s_figures_stay_on_its_side_of_the_rerun_line():
         if e["file"] == OLD:
             assert ctx not in para, ctx
     assert seen[OLD] >= 5 and seen[NEW] >= 15
+
+
+def test_check_passes_on_the_committed_result_and_attempts(tmp_path):
+    """The committed files are what the frozen scorer builds: `check` (and `outcome check`)
+    read 0 on them, and an edit of a stored figure, such as a sign flip, reads 1."""
+    base = REPO / "bench" / "results"
+    assert ts.main(["check", str(REPO / NEW)]) == 0
+    assert ts.main(["outcome", "check", str(base / "multihost-trace-attempts-20261224.json")]) == 0
+    d = json.loads((REPO / NEW).read_text())
+    d["scored"]["ranges_ms"]["added_b3_steady"][0] *= -1
+    p = tmp_path / "flipped.json"
+    p.write_text(json.dumps(d))
+    assert ts.main(["check", str(p)]) == 1
