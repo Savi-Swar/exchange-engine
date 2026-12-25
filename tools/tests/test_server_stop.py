@@ -11,6 +11,13 @@ A SIGTERM to the process lands on the main thread, whose poll() then returns EIN
 alone wakes the main loop. The second test sends it to another thread instead (Linux,
 tgkill), where only the self-pipe's byte wakes the main loop.
 
+The last test lands a SIGTERM inside start-up: before the first port is bound, and once
+every port listens but before the main loop (each server's test-only
+--test-delay-*-bind-ms flag holds that window open). Until 2026-12-25 every server here
+installed its handlers after its ports listened, so a harness that stopped a server as
+soon as its port connected could kill it outright (no log flush; test_ten_shards' slow
+shard flaked on exactly that).
+
 Skipped unless the gRPC build exists (set EXCHANGE_BUILD or build into ./build).
 """
 
@@ -120,3 +127,85 @@ def test_sigterm_to_another_thread_stops_the_server_within_40_ms(tmp_path):
     took = [one_stop(tmp_path, i, to_another_thread) for i in range(N)]
     print("SIGTERM to another thread to exit, ms:", [round(t * 1000, 1) for t in took])
     assert statistics.median(took) < 0.04, [round(t * 1000, 1) for t in took]
+
+
+AUCTION = BUILD / "src" / "server" / "auction_server"
+BIDDER = BUILD / "src" / "server" / "bidder_sim"
+HOLD_MS = 1500  # the start-up window each case holds open
+
+
+def wait_line(path: Path, text: str, p: subprocess.Popen, timeout: float = 30) -> None:
+    end = time.monotonic() + timeout
+    while text not in path.read_text(errors="replace"):
+        assert p.poll() is None, path.read_text()[-1000:]
+        assert time.monotonic() < end, f"{text!r} never printed"
+        time.sleep(0.01)
+
+
+CASES = [
+    "exchange_server-after-bind",
+    "exchange_server-before-bind",
+    "auction_server-after-bind",
+    "bidder_sim-after-bind",
+]
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_a_sigterm_during_start_up_ends_in_the_normal_shutdown(tmp_path, case):
+    """SIGTERM the moment the last port connects (or, before-bind, while the server
+    waits to bind): the server must exit 0 through its own shutdown, not die of the
+    signal (-15, the order before 2026-12-25)."""
+    port, bport = free_port(), free_port()
+    hold = ["--test-delay-before-bind-ms" if "before" in case else "--test-delay-after-bind-ms",
+            str(HOLD_MS)]  # fmt: skip
+    if case.startswith("exchange_server"):
+        (tmp_path / "log").mkdir()
+        cmd = [
+            str(SERVER),
+            "--port",
+            str(port),
+            "--shard",
+            "0",
+            "--shards",
+            "1",
+            "--symbols",
+            "2",
+            "--log-dir",
+            str(tmp_path / "log"),
+            "--binary-port",
+            str(bport),
+        ]
+        last, stopped = bport, "exchange_server shard 0 stopped"
+    elif case.startswith("auction_server"):
+        cmd = [
+            str(AUCTION),
+            "--port",
+            str(port),
+            "--local-bidders",
+            "2",
+            "--binary-port",
+            str(bport),
+        ]
+        last, stopped = bport, " auctions, "
+    else:
+        cmd = [str(BIDDER), "--port", str(port)]
+        last, stopped = port, "bidder_sim: 0 requests"
+    if not Path(cmd[0]).is_file():
+        pytest.skip(f"{cmd[0]} not built")
+    err = tmp_path / "err.txt"
+    with err.open("w") as f:
+        p = subprocess.Popen(cmd + hold, stderr=f)  # fmt: skip
+    try:
+        if "before" in case:
+            wait_line(err, "ms before binding", p)  # in the window: no port bound yet
+        else:
+            wait_port(last, timeout=30)  # every port listens; the loop has not started
+        p.send_signal(signal.SIGTERM)
+        rc = p.wait(timeout=30)  # a failure bound: the window is 1.5 s
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+    text = err.read_text(errors="replace")
+    assert rc == 0, (rc, text[-1500:])
+    assert stopped in text, text[-1500:]

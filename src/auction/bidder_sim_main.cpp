@@ -39,12 +39,18 @@ struct Args {
   double drop_prob = 0.0;
   uint64_t seed = 1;
   std::string creative = "c1";
+  // Test only: sleep this long once the port listens, a window for a SIGTERM during
+  // start-up (tools/tests/test_server_stop.py). Not a tuning knob; 0 skips it.
+  int test_delay_after_bind_ms = 0;
 };
 
 [[noreturn]] void usage() {
-  std::fprintf(stderr,
-               "usage: bidder_sim --port P [--mean-micros M] [--sigma S] [--participation p] [--delay-ms D] "
-               "[--jitter-ms J] [--drop-prob q] [--seed S] [--creative ID]\n");
+  std::fprintf(
+      stderr,
+      "usage: bidder_sim --port P [--mean-micros M] [--sigma S] [--participation p] [--delay-ms D] "
+      "[--jitter-ms J] [--drop-prob q] [--seed S] [--creative ID]\n"
+      "       [--test-delay-after-bind-ms MS (test only: a window for a SIGTERM during "
+      "start-up)]\n");
   std::exit(2);
 }
 
@@ -65,8 +71,11 @@ Args parse(int argc, char** argv) {
     else if (s == "--drop-prob") a.drop_prob = std::atof(next().c_str());
     else if (s == "--seed") a.seed = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--creative") a.creative = next();
+    else if (s == "--test-delay-after-bind-ms")
+      a.test_delay_after_bind_ms = std::atoi(next().c_str());
     else usage();
   }
+  if (a.test_delay_after_bind_ms < 0 || a.test_delay_after_bind_ms > 60000) usage();
   return a;
 }
 
@@ -160,6 +169,11 @@ void on_signal(int) { g_stop.store(true); }
 
 int main(int argc, char** argv) {
   Args a = parse(argc, argv);
+  // Stop handlers before any port is bound: a SIGTERM sent once the port connects must
+  // find them (until 2026-12-25 they came after the ports listened). A signal during
+  // start-up only sets g_stop; start-up runs to the end and the loop below is skipped.
+  std::signal(SIGINT, on_signal);
+  std::signal(SIGTERM, on_signal);
   BidderService service(a);
   grpc::ServerBuilder b;
   std::string addr = "0.0.0.0:" + std::to_string(a.port);
@@ -180,8 +194,8 @@ int main(int argc, char** argv) {
   listener.start();
   std::fprintf(stderr, "bidder_sim: listening on %s, mean %.0f micros, delay %u+%u ms, drop %.2f\n", addr.c_str(),
                a.mean, a.delay_ms, a.jitter_ms, a.drop_prob);
-  std::signal(SIGINT, on_signal);
-  std::signal(SIGTERM, on_signal);
+  if (a.test_delay_after_bind_ms > 0)
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_after_bind_ms));
   while (!g_stop.load()) std::this_thread::sleep_for(std::chrono::milliseconds(50));
   listener.stop();
   server->Shutdown(std::chrono::system_clock::now() + std::chrono::seconds(2));

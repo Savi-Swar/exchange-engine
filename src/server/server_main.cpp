@@ -157,6 +157,11 @@ struct Args {
   // applied from an empty state and every event must equal events.bin's, or the
   // server exits 3 without touching the files (exchange/shard_resume.h).
   bool resume = false;
+  // Test only (tools/tests/test_server_stop.py): sleep this long just before the
+  // first port is bound, or once every port listens, so a test can land a SIGTERM in
+  // that window. Not a tuning knob; 0 (the default) skips them.
+  int test_delay_before_bind_ms = 0;
+  int test_delay_after_bind_ms = 0;
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -180,7 +185,9 @@ struct Args {
                "[--snapshot-every N] "
                "[--keep-history] [--order-trace] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
-               "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
+               "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n"
+               "       [--test-delay-before-bind-ms MS] [--test-delay-after-bind-ms MS] "
+               "(test only: a window for a SIGTERM during start-up)\n");
   std::exit(2);
 }
 
@@ -289,6 +296,10 @@ Args parse(int argc, char** argv) {
       a.peak_new_rate = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--resume")
       a.resume = true;
+    else if (s == "--test-delay-before-bind-ms")
+      a.test_delay_before_bind_ms = std::atoi(next().c_str());
+    else if (s == "--test-delay-after-bind-ms")
+      a.test_delay_after_bind_ms = std::atoi(next().c_str());
     else
       usage();
   }
@@ -328,6 +339,9 @@ Args parse(int argc, char** argv) {
   if (a.binary_port < 0 || a.binary_port > 65535 || a.binary_threads == 0 || a.binary_threads > 64)
     usage();
   if (a.binary_commit_timeout_ms < 1 || a.binary_commit_timeout_ms > 60000) usage();
+  if (a.test_delay_before_bind_ms < 0 || a.test_delay_before_bind_ms > 60000 ||
+      a.test_delay_after_bind_ms < 0 || a.test_delay_after_bind_ms > 60000)
+    usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
     std::fprintf(stderr,
@@ -1361,6 +1375,19 @@ void on_signal(int) {
 
 template <class Eng>
 int serve(const Args& a) {
+  // The stop handlers come first, before any port is bound: a harness that sends
+  // SIGTERM as soon as a port connects must find them (they were installed after the
+  // ports listened until 2026-12-25, so such a SIGTERM killed the shard outright: no
+  // log flush, tools/tests/test_server_stop.py). A signal during start-up only sets
+  // g_stop: start-up runs to the end, every thread it starts exists, the main loop
+  // below is skipped and the shutdown after it stops them as usual.
+  if (::pipe(g_wake) == 0) {
+    for (const int f : g_wake) ::fcntl(f, F_SETFL, ::fcntl(f, F_GETFL) | O_NONBLOCK);
+  } else {
+    g_wake[0] = g_wake[1] = -1;  // then the loop just sleeps 200 ms per pass
+  }
+  std::signal(SIGINT, on_signal);
+  std::signal(SIGTERM, on_signal);
   Service<Eng> service(a);
   std::unique_ptr<RaftHost> host;
   std::unique_ptr<RaftService> raft_service;
@@ -1430,6 +1457,11 @@ int serve(const Args& a) {
   // it would reject as UnknownSymbol).
   exchange::net::OwnListener listener;
   std::string bind_err;
+  if (a.test_delay_before_bind_ms > 0) {
+    std::fprintf(stderr, "exchange_server: test: %d ms before binding\n",
+                 a.test_delay_before_bind_ms);
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_before_bind_ms));
+  }
   if (!listener.bind(a.port, &bind_err)) {
     std::fprintf(stderr, "failed to bind %s: %s\n", addr.c_str(), bind_err.c_str());
     return 1;
@@ -1497,13 +1529,8 @@ int serve(const Args& a) {
                                  std::to_string(a.replicas.size()))
                                     .c_str()
                               : "");
-  if (::pipe(g_wake) == 0) {
-    for (const int f : g_wake) ::fcntl(f, F_SETFL, ::fcntl(f, F_GETFL) | O_NONBLOCK);
-  } else {
-    g_wake[0] = g_wake[1] = -1;  // then the loop just sleeps 200 ms per pass
-  }
-  std::signal(SIGINT, on_signal);
-  std::signal(SIGTERM, on_signal);
+  if (a.test_delay_after_bind_ms > 0)
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_after_bind_ms));
   while (!g_stop) {
     if (g_wake[0] >= 0) {
       pollfd p{g_wake[0], POLLIN, 0};
