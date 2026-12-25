@@ -416,6 +416,30 @@ default.
   frame and the close frame (`tools/tests/test_md_ws_slow_consumer.py`).
 - Savi:
 
+## D21. Books: keep the 65,536-order default reserve, or reserve for the expected depth (proposed, not adopted)
+
+The scored ten-shard attempt (`bench/predictions/2026-12-25-tenshard-reserve.md`) runs the
+shard with `--initial-orders 524288`. This entry is the decision it leaves for Savi.
+Nothing changes until he signs. `BookConfig::initial_orders` stays 65,536, and every
+deployment and README figure uses it.
+
+- **Default (unchanged):** 65,536 orders per book. The pool and id map double as a book
+  grows, on the binary worker, under `mu_`. On the ten-shard input that means three
+  doublings per book inside a 10M-message round, and the ten-shard RTT p99 row is missed
+  (62.9 to 218.1 ms, run 50549981570).
+- **Proposed alternative:** reserve for the expected depth. Either make 524,288 the
+  default, or size it from a deployment's symbols and expected resting orders (a flag the
+  k8s manifests set).
+- **Cost:** per book, 24 MiB of pool (reserved, touched as used) and 16 MiB of id map
+  (touched at start). That is 320 MiB reserved per 8-symbol shard and 3,200 MiB (3.1 GiB)
+  across ten, against 40 MiB per shard today. The scored run records RSS and start-up
+  time at the reserve; its outcome adds them here.
+- **Limits:** a reserve only moves the growth later. A shard that outgrows it doubles
+  again, under `mu_`, with the same pause. Chunked or incremental growth would remove the
+  pause itself, and is not built.
+- **Status:** proposed by the ten-shard lane, 2026-12-25; not adopted.
+- Savi:
+
 ## Proposed for the next steps (not built yet)
 
 - **D12, the truth check (step 2):** count executions whose named order is at the

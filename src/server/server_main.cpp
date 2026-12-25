@@ -150,6 +150,11 @@ struct Args {
   // --initial-orders N reserves each book's order pool and id map for N orders
   // (BookConfig::initial_orders, default 65,536). Neither changes the event log.
   size_t log_buffer_bytes = 0;
+  // --book-stats: at shutdown, one line per book with its resting orders, its pool's size
+  // (the peak) and capacity, its id map's slots, and the capacity and slots the book had
+  // when it was built: a growth changes capacity or slots (the scored reserve attempt,
+  // bench/predictions/2026-12-25-tenshard-reserve.md, reads them). Off by default.
+  bool book_stats = false;
   // State image version written (src/exchange/shard_image.h): 3, or 2 while a
   // replica set still has builds that read only version 2. Both are read.
   int image_version = 3;
@@ -198,7 +203,7 @@ struct Args {
                "[--raft-tcp h:p,h:p,h:p (default: each --replicas port + 1000)] "
                "[--snapshot-every N] "
                "[--keep-history] [--order-trace [--order-trace-file F]] [--log-buffer-bytes N] "
-               "[--initial-orders N] "
+               "[--initial-orders N] [--book-stats] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
                "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n"
                "       [--test-delay-before-bind-ms MS] [--test-delay-after-bind-ms MS] "
@@ -304,6 +309,8 @@ Args parse(int argc, char** argv) {
       a.log_buffer_bytes = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--initial-orders")
       a.book_cfg.initial_orders = std::strtoull(next().c_str(), nullptr, 10);
+    else if (s == "--book-stats")
+      a.book_stats = true;
     else if (s == "--image-on-loop")
       a.image_on_loop = true;
     else if (s == "--image-version") {
@@ -667,6 +674,18 @@ class Service final : public ExchangeCallbackBase {
     }
     return {pool, ids};
   }
+  // --book-stats: one line per book, the current figures beside the ones it was built with.
+  // Call after every thread that applies has stopped.
+  void print_book_stats(unsigned shard) {
+    for (size_t s = 0; s < args_.symbols; ++s) {
+      auto& b = engine_.engine().book(static_cast<exchange::SymbolId>(s));
+      std::fprintf(stderr,
+                   "exchange_server shard %u book %zu: resting %zu peak %zu pool_capacity %zu "
+                   "pool_initial %zu id_slots %zu id_initial %zu\n",
+                   shard, s, b.open_orders(), b.pool_size(), b.pool_capacity(), built_[s].first,
+                   b.id_slots(), built_[s].second);
+    }
+  }
   Service(const Args& a)
       : args_(a),
         engine_(a.symbols, a.risk, a.book_cfg),
@@ -674,6 +693,12 @@ class Service final : public ExchangeCallbackBase {
         md_(a.symbols),
         md_log_(a.md_queue_max),
         md_pub_(md_log_, a.md_queue_max, a.md_fanout_threads, encode_entry) {
+    // Each book's pool capacity and id slots as built, before --resume or a restore can
+    // apply anything (--book-stats prints them beside the figures at shutdown).
+    for (size_t sym = 0; sym < a.symbols; ++sym) {
+      auto& b = engine_.engine().book(static_cast<exchange::SymbolId>(sym));
+      built_.emplace_back(b.pool_capacity(), b.id_slots());
+    }
     // A replica may restore a snapshot before its first entry; it opens its logs then.
     if (!a.replicated()) {
       if (a.resume)
@@ -1370,6 +1395,8 @@ class Service final : public ExchangeCallbackBase {
   }
 
   Args args_;
+  // Each book's pool capacity and id slots as built (read once in the constructor).
+  std::vector<std::pair<size_t, size_t>> built_;
   RaftHost* host_ = nullptr;
   std::unique_ptr<ShardCopy<Eng>> image_copy_;  // the image thread's; null on the old path
   std::mutex mu_;
@@ -1723,6 +1750,7 @@ int serve(const Args& a) {
                  static_cast<unsigned long long>(trace->dropped()),
                  ok ? "written to" : "FAILED to write", path.c_str());
   }
+  if (a.book_stats) service.print_book_stats(a.shard);
   std::fprintf(stderr, "exchange_server shard %u stopped\n", a.shard);
   return 0;
 }
