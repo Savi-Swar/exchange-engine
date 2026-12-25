@@ -171,6 +171,11 @@ struct Args {
   // applied from an empty state and every event must equal events.bin's, or the
   // server exits 3 without touching the files (exchange/shard_resume.h).
   bool resume = false;
+  // Test only (tools/tests/test_server_stop.py): sleep this long just before the
+  // first port is bound, or once every port listens, so a test can land a SIGTERM in
+  // that window. Not a tuning knob; 0 (the default) skips them.
+  int test_delay_before_bind_ms = 0;
+  int test_delay_after_bind_ms = 0;
   bool replicated() const { return !replicas.empty(); }
 };
 
@@ -195,7 +200,9 @@ struct Args {
                "[--keep-history] [--order-trace [--order-trace-file F]] [--log-buffer-bytes N] "
                "[--initial-orders N] "
                "[--image-version 2|3] [--image-on-loop] [--image-phase N] "
-               "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n");
+               "[--store rkv://h:p,h:p/NS[?cluster=N]]]\n"
+               "       [--test-delay-before-bind-ms MS] [--test-delay-after-bind-ms MS] "
+               "(test only: a window for a SIGTERM during start-up)\n");
   std::exit(2);
 }
 
@@ -310,6 +317,10 @@ Args parse(int argc, char** argv) {
       a.peak_new_rate = std::strtoull(next().c_str(), nullptr, 10);
     else if (s == "--resume")
       a.resume = true;
+    else if (s == "--test-delay-before-bind-ms")
+      a.test_delay_before_bind_ms = std::atoi(next().c_str());
+    else if (s == "--test-delay-after-bind-ms")
+      a.test_delay_after_bind_ms = std::atoi(next().c_str());
     else
       usage();
   }
@@ -351,6 +362,9 @@ Args parse(int argc, char** argv) {
   if (a.binary_port < 0 || a.binary_port > 65535 || a.binary_threads == 0 || a.binary_threads > 64)
     usage();
   if (a.binary_commit_timeout_ms < 1 || a.binary_commit_timeout_ms > 60000) usage();
+  if (a.test_delay_before_bind_ms < 0 || a.test_delay_before_bind_ms > 60000 ||
+      a.test_delay_after_bind_ms < 0 || a.test_delay_after_bind_ms > 60000)
+    usage();
   const size_t need = exchange::min_id_history(a.peak_new_rate, a.retry_window_ms);
   if (need > exchange::IdHistory::kMaxN) {
     std::fprintf(stderr,
@@ -1524,6 +1538,23 @@ int serve(const Args& a) {
     service.attach(host.get());
     raft_service = std::make_unique<RaftService>(host.get());
   }
+  // The stop handlers, before any port is bound (tools/tests/test_server_stop.py). A
+  // harness that sends SIGTERM as soon as a port connects must find them: until
+  // 2026-12-25 they came after the ports listened, and such a SIGTERM killed the shard
+  // outright, without its shutdown or log flush. Not earlier than here: until this
+  // point start-up can wait without bound (RaftHost's constructor loads its state
+  // through the rkv store, whose must() retries an unavailable store forever), and a
+  // signal there must still kill the process, as it always did. Nothing listens
+  // before this line: the Raft TCP listener binds in host->start(). From here a
+  // signal only sets g_stop: start-up runs to the end (every wait left is bounded),
+  // the main loop is skipped and the shutdown after it stops what was started.
+  if (::pipe(g_wake) == 0) {
+    for (const int f : g_wake) ::fcntl(f, F_SETFL, ::fcntl(f, F_GETFL) | O_NONBLOCK);
+  } else {
+    g_wake[0] = g_wake[1] = -1;  // then the loop just sleeps 200 ms per pass
+  }
+  std::signal(SIGINT, on_signal);
+  std::signal(SIGTERM, on_signal);
   // Before any thread that records starts; written after every one has stopped.
   std::unique_ptr<exchange::OrderTrace> trace;
   if (a.order_trace) {
@@ -1545,6 +1576,12 @@ int serve(const Args& a) {
   // it would reject as UnknownSymbol).
   exchange::net::OwnListener listener;
   std::string bind_err;
+  if (a.test_delay_before_bind_ms > 0) {
+    std::fprintf(stderr, "exchange_server: test: %d ms before binding\n",
+                 a.test_delay_before_bind_ms);
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_before_bind_ms));
+    std::fprintf(stderr, "exchange_server: test: hold over\n");
+  }
   if (!listener.bind(a.port, &bind_err)) {
     std::fprintf(stderr, "failed to bind %s: %s\n", addr.c_str(), bind_err.c_str());
     return 1;
@@ -1622,13 +1659,10 @@ int serve(const Args& a) {
                                  std::to_string(a.replicas.size()))
                                     .c_str()
                               : "");
-  if (::pipe(g_wake) == 0) {
-    for (const int f : g_wake) ::fcntl(f, F_SETFL, ::fcntl(f, F_GETFL) | O_NONBLOCK);
-  } else {
-    g_wake[0] = g_wake[1] = -1;  // then the loop just sleeps 200 ms per pass
+  if (a.test_delay_after_bind_ms > 0) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(a.test_delay_after_bind_ms));
+    std::fprintf(stderr, "exchange_server: test: hold over\n");
   }
-  std::signal(SIGINT, on_signal);
-  std::signal(SIGTERM, on_signal);
   while (!g_stop) {
     if (g_wake[0] >= 0) {
       pollfd p{g_wake[0], POLLIN, 0};
