@@ -882,3 +882,63 @@ def test_outcome_copies_a_mixed_score_claim_for_claim(tmp_path):
     assert want["1_sound"] and not all(want.values())
     o = ts.outcome(attempts(tmp_path, [no_tunnel(19), r]), tmp_path)
     assert o["scored"] == {"run_id": "20", "claims": want}
+
+
+# The README's figures for the 2026-12-24 rerun (Verifier 3, at the outcome)
+
+NEW = "bench/results/multihost-trace-gha-51688010696-20261224.json"
+OLD = "bench/results/multihost-cell-gha-50137987544-20261217.json"
+
+
+def _manifest():
+    return json.loads((REPO / "readme-numbers.json").read_text())
+
+
+def test_the_0_19_under_declaration_is_bound_to_the_negative_value(tmp_path):
+    """'from 0.19 ms under' is declared with scale -1: a sign flip in the result fails."""
+    from exchange_tools import readme_check
+
+    ctx = "0.19 ms under to 2.09 ms over"
+    ents = [e for e in _manifest()["measured"] if e["context"] == ctx]
+    assert {e["number"]: e.get("scale", 1.0) for e in ents} == {"0.19": -1, "2.09": 1.0}
+    man = {"measured": ents, "literal": []}
+    text = f"after the first 2 s, from {ctx} the concurrent probe"
+    text = text.replace("2 s", "two seconds")
+    d = json.loads((REPO / NEW).read_text())
+    assert d["scored"]["rows"][2]["added_ms"]["b3_steady"] < 0
+    (tmp_path / "bench" / "results").mkdir(parents=True)
+    (tmp_path / NEW).write_text(json.dumps(d))
+    assert readme_check.check_numbers(text, man, tmp_path) == []
+    d["scored"]["rows"][2]["added_ms"]["b3_steady"] *= -1
+    (tmp_path / NEW).write_text(json.dumps(d))
+    errs = readme_check.check_numbers(text, man, tmp_path)
+    assert len(errs) == 1 and "measured '0.19'" in errs[0] and "b3_steady" in errs[0]
+
+
+def test_each_run_s_figures_stay_on_its_side_of_the_rerun_line():
+    """The cross-host row quotes both runs (the 'another pair of runners' label lets the
+    paragraph hold three CPU models): every declared figure from the 12-17 file sits
+    before 'Rerun on 2026-12-24', every one from the 12-24 file after it, and the
+    rerun paragraph holds 12-24 figures only."""
+    import re
+
+    readme = (REPO / "README.md").read_text()
+    row = next(ln for ln in readme.splitlines() if "Rerun on 2026-12-24 on another pair" in ln)
+    before, after = row.split("Rerun on 2026-12-24 on another pair", 1)
+    flat = re.sub(r"\s+", " ", readme)
+    start = flat.index("**Rerun with exact quantiles on another pair of runners, 2026-12-24")
+    para = flat[start : flat.index("- Prediction (claim 1 of 5 held)", start)]
+    seen = {OLD: 0, NEW: 0}
+    for e in _manifest()["measured"]:
+        if e["file"] not in seen:
+            continue
+        ctx = re.sub(r"\s+", " ", e["context"])
+        if e["file"] == OLD and ctx in row:
+            assert ctx in before and ctx not in after, ctx
+            seen[OLD] += 1
+        if e["file"] == NEW and (ctx in row or ctx in para):
+            assert ctx not in before, ctx
+            seen[NEW] += 1
+        if e["file"] == OLD:
+            assert ctx not in para, ctx
+    assert seen[OLD] >= 5 and seen[NEW] >= 15
